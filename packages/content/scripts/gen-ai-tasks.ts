@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AI_PREFIX } from "../src/ai/prefix.js";
-import { readNotes, renderNotes } from "../src/ai/notes/render.js";
+import { readNotes, renderNotes, withDeep } from "../src/ai/notes/render.js";
 import {
   problemsOf,
   readWorkbook,
@@ -31,11 +31,17 @@ const read = (folder: string) => (course: string) => {
 
 // The workbook first: its problems are part of the bank. Only new or changed ones are run.
 const book = readWorkbook(read("workbook"));
+// Problems that are only for practice: in the bank, and in no module.
+const extra = new Map(readWorkbook(read("practice")));
+const bankBook = [
+  ...book.map(([course, modules]) => [course, [...modules, ...(extra.get(course) ?? [])]] as const),
+  ...[...extra].filter(([course]) => !book.some(([known]) => known === course)),
+].map(([course, modules]): (typeof book)[number] => [course, [...modules]]);
 const answersFile = "../workbook/answers.json";
 const known: Answers = existsSync(at(answersFile))
   ? (JSON.parse(readFileSync(at(answersFile), "utf8")) as Answers)
   : {};
-const todo = unanswered(book, known);
+const todo = unanswered(bankBook, known);
 if (todo.length) {
   const done = spawnSync("python3", ["-I", at("answers.py")], {
     input: JSON.stringify(
@@ -58,14 +64,14 @@ if (todo.length) {
     process.exit(1);
   }
 }
-const slugs = new Set(problemsOf(book).map((problem) => problem.slug));
+const slugs = new Set(problemsOf(bankBook).map((problem) => problem.slug));
 const kept = Object.fromEntries(
   Object.entries(known)
     .filter(([slug]) => slugs.has(slug))
     .sort(([a], [b]) => a.localeCompare(b)),
 );
 write(answersFile, `${JSON.stringify(kept, null, 1)}\n`);
-for (const [path, text] of Object.entries(renderWorkbook(book, kept)))
+for (const [path, text] of Object.entries(renderWorkbook(bankBook, kept)))
   write(`../src/ai/workbook/${path}`, text);
 
 const { renderAiTasks } = await import("../src/ai/render.js");
@@ -76,7 +82,7 @@ for (const [path, text] of Object.entries(renderBank())) write(`../src/ai/bank/$
 const { AI_TASKS_BY_MODULE, levelsIn } = await import("../src/ai/workbook/levels.js");
 const notes = readNotes(read("notes"));
 const levels = levelsIn(notes, AI_TASKS_BY_MODULE);
-const full = withWorkbook(notes, book, (course, number) =>
+const full = withWorkbook(withDeep(notes, read("deep")), book, (course, number) =>
   levels(`${AI_PREFIX[course]}-${number}`),
 );
 for (const [path, text] of Object.entries(renderNotes(full)))

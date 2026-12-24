@@ -1,31 +1,21 @@
 import type { AiTrackState } from "@witness/content";
 import { AI_COURSES_INFO, isAiCourseId, type AiCourseId, type AiTrackId } from "@witness/shared";
-import { useMemo, useState } from "react";
-import { Bar } from "@/features/dashboard/parts";
-import { ShelfCard } from "./cards";
+import { useEffect, useMemo, useState } from "react";
+import { Monogram, ShelfCard } from "./cards";
 import { CourseView } from "./CourseView";
-import {
-  courseById,
-  courseProgress,
-  doneSets,
-  nextUp,
-  placeOf,
-  searchFor,
-  stagesForTrack,
-  type AiRoute,
-} from "./model";
+import { courseById, courseProgress, doneSets, levelsForTrack, type AiRoute } from "./model";
 import { ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
 import type { Done } from "./steps";
 import { ToolShelf, ToolView } from "./ToolsView";
 
 const WAYS = [
-  { view: undefined, label: "Step by step" },
+  { view: undefined, label: "By level" },
   { view: "tools", label: "By language and tool" },
 ] as const;
 
 /**
- * The Learn tab: the track's courses a stage at a time, or every language and tool by name.
+ * The Learn tab: the track's courses by level, or every language and tool by name.
  * A course and a tool open as pages of their own.
  */
 export function LearnTab({
@@ -60,7 +50,7 @@ export function LearnTab({
         lead={
           byTool
             ? "Pick a language or a tool. Its modules come from every course, in the order to learn them."
-            : "One stage at a time, from your first line of code to a job. Every module has theory, a lab, questions and graded tasks."
+            : "From your first day to research papers. Open a course to see its modules: lessons to read, labs in the code editor, a quiz, and three tasks."
         }
       />
       <PartsNav
@@ -73,13 +63,108 @@ export function LearnTab({
       {byTool ? (
         <ToolShelf done={done} onNavigate={onNavigate} />
       ) : (
-        <Stages state={state} track={track} view={route.view} done={done} onNavigate={onNavigate} />
+        <Levels state={state} track={track} view={route.view} done={done} onNavigate={onNavigate} />
       )}
     </div>
   );
 }
 
-function Stages({
+const YEARS = [
+  {
+    id: "1",
+    label: "First year",
+    line: "Begin with ideas, then your first code. One course at a time is enough.",
+    courses: ["ai_basics", "python_zero", "maths_ml"],
+  },
+  {
+    id: "2",
+    label: "Second year",
+    line: "Work with real data and see what you enjoy: analysis, statistics or databases.",
+    courses: ["python_ml", "data_analysis", "sql_ds"],
+  },
+  {
+    id: "3",
+    label: "Third year",
+    line: "Build models and one project you can explain. That's what internships ask about.",
+    courses: ["ml", "genai", "agents"],
+  },
+  {
+    id: "4",
+    label: "Fourth year",
+    line: "Close the gaps, then practise under time: coding, repo rounds and interviews.",
+    courses: ["ai_coding", "llm_eval", "ml_design"],
+  },
+] as const satisfies readonly { id: string; label: string; line: string; courses: AiCourseId[] }[];
+const YEAR_KEY = "witness-year";
+const savedYear = () => {
+  try {
+    return localStorage.getItem(YEAR_KEY);
+  } catch {
+    return null;
+  }
+};
+
+/** Three courses to begin with, by the student's year. */
+function YearGuide({ onNavigate }: { onNavigate: (route: AiRoute) => void }) {
+  const [year, setYear] = useState(savedYear);
+  const open = YEARS.find((entry) => entry.id === year);
+  return (
+    <section
+      aria-labelledby="year-title"
+      className="dash-rise min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h2 id="year-title" className="text-[1.0625rem] font-semibold">
+          Not sure where to start? Pick your year.
+        </h2>
+        <div role="group" aria-label="Your year" className="flex min-w-0 flex-wrap gap-2">
+          {YEARS.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              aria-pressed={entry.id === year}
+              onClick={() => {
+                setYear(entry.id);
+                try {
+                  localStorage.setItem(YEAR_KEY, entry.id);
+                } catch {
+                  // Kept for this visit only.
+                }
+              }}
+              className="h-9 rounded-full border border-line-strong bg-canvas px-4 text-[0.875rem] font-medium transition-colors hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas"
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {open && (
+        <div key={open.id} className="ai-rise mt-4 border-t border-line pt-4">
+          <p className="text-[0.9375rem] text-pretty text-muted">{open.line}</p>
+          <ol className="mt-3 grid min-w-0 gap-2 md:grid-cols-3">
+            {open.courses.map((id, at) => (
+              <li key={id} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ tab: "learn", course: id })}
+                  className="group flex w-full min-w-0 items-center gap-3 rounded-xl border border-line bg-canvas p-3 text-left transition-colors hover:border-ink"
+                >
+                  <Monogram id={id} size="sm" />
+                  <span className="min-w-0 text-[0.9375rem] leading-snug font-medium break-words">
+                    {at + 1}. {AI_COURSES_INFO[id].title}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Every course of the track at its level, easiest first, as the full stack track lists its own. */
+function Levels({
   state,
   track,
   view,
@@ -88,82 +173,41 @@ function Stages({
 }: {
   state: AiTrackState;
   track: AiTrackId;
-  /** `stage-ml` opens that stage. */
+  /** `level-advanced` scrolls to that level. */
   view: string | undefined;
   done: Done;
   onNavigate: (route: AiRoute) => void;
 }) {
-  const stages = stagesForTrack(track);
   const inPlan = new Set(state.plan?.courses.map((c) => c.id) ?? []);
-  const next = nextUp(state);
-  const now = next && placeOf(next.id)?.course.id;
-  const current = stages.find((s) => s.courses.some((id) => id === now)) ?? stages[0];
-  const [picked, setPicked] = useState(view?.replace("stage-", ""));
-  const stage = stages.find((s) => s.id === picked) ?? current;
-  if (!stage) return null;
-
+  useEffect(() => {
+    if (!view?.startsWith("level-")) return;
+    const timer = setTimeout(() => document.getElementById(view)?.scrollIntoView(), 60);
+    return () => clearTimeout(timer);
+  }, [view]);
   return (
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
-      <nav aria-label="Stages" className="min-w-0 lg:sticky lg:top-20">
-        <ol className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:grid lg:gap-1 lg:overflow-visible">
-          {stages.map((entry, index) => {
-            const parts = entry.courses.flatMap((id) => {
-              const course = courseById(id);
-              return course ? [courseProgress(course, done)] : [];
-            });
-            const total = parts.reduce((sum, p) => sum + p.total, 0);
-            const share = total ? parts.reduce((sum, p) => sum + p.finished, 0) / total : 0;
-            const on = entry.id === stage.id;
-            return (
-              <li key={entry.id} className="shrink-0 lg:min-w-0">
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    setPicked(entry.id);
-                    try {
-                      const to = searchFor({ tab: "learn", view: `stage-${entry.id}` });
-                      window.history.replaceState(null, "", to);
-                    } catch {
-                      // Some embedded views refuse history changes; the stage still opens.
-                    }
-                  }}
-                  className="flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-line-strong px-3 text-left whitespace-nowrap text-muted transition-colors hover:text-ink aria-pressed:border-ink aria-pressed:bg-surface aria-pressed:text-ink lg:h-auto lg:border-transparent lg:py-2.5 lg:whitespace-normal lg:hover:bg-surface lg:aria-pressed:border-line-strong"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`grid size-6 shrink-0 place-items-center rounded-full font-mono text-[0.75rem] font-semibold lg:size-8 lg:text-[0.8125rem] ${on ? "bg-signal text-on-signal" : "bg-surface text-ink"}`}
-                  >
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[0.875rem] leading-snug font-semibold lg:text-[0.9375rem]">
-                      {entry.title}
-                    </span>
-                    <span className="mt-0.5 hidden text-[0.8125rem] text-muted lg:block">
-                      {entry.id === current?.id
-                        ? "You're here"
-                        : `${entry.courses.length} ${entry.courses.length === 1 ? "course" : "courses"}`}
-                    </span>
-                    {share > 0 && (
-                      <span className="mt-1.5 hidden lg:block">
-                        <Bar share={share} label={`${entry.title}: progress`} />
-                      </span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-      <section key={stage.id} aria-label={stage.title} className="grid min-w-0 gap-5">
-        <div className="min-w-0">
-          <h2 className="text-[1.375rem] font-semibold tracking-[-0.01em]">{stage.title}</h2>
-          <p className="mt-1 text-[0.9375rem] text-muted">{stage.lead}</p>
-        </div>
-        <CourseGrid ids={stage.courses} done={done} inPlan={inPlan} onNavigate={onNavigate} />
-      </section>
+    <div className="grid min-w-0 gap-10">
+      <YearGuide onNavigate={onNavigate} />
+      {levelsForTrack(track).map((stage) => (
+        <section
+          key={stage.id}
+          id={`level-${stage.id}`}
+          aria-labelledby={`${stage.id}-title`}
+          className="min-w-0 scroll-mt-28"
+        >
+          <div className="dash-rise mb-5">
+            <h2
+              id={`${stage.id}-title`}
+              className="text-[1.375rem] font-semibold tracking-[-0.01em]"
+            >
+              {stage.title}
+            </h2>
+            <p className="mt-1 max-w-[72ch] text-[0.9375rem] text-pretty text-muted">
+              {stage.lead}
+            </p>
+          </div>
+          <CourseGrid ids={stage.courses} done={done} inPlan={inPlan} onNavigate={onNavigate} />
+        </section>
+      ))}
     </div>
   );
 }
@@ -180,7 +224,7 @@ function CourseGrid({
   onNavigate: (route: AiRoute) => void;
 }) {
   return (
-    <ul className="grid min-w-0 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {ids.map((id, i) => {
         const course = courseById(id);
         if (!course) return null;

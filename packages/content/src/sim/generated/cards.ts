@@ -4,6 +4,108 @@ import type { SimCard } from "@witness/shared";
 
 export const SIM_CARDS: SimCard[] = [
   {
+    "id": "sim-agent-support-desk",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "The Support Agent That Handles Money",
+    "company": "BazaarKart",
+    "hook": "Build an agent that answers, refunds and says no, over 260 real-looking orders.",
+    "skills": [
+      "agent loop",
+      "tools",
+      "guardrails",
+      "prompt injection"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-cheapest-settings",
+    "role": "ai_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "The Cheapest Settings You Can Trust",
+    "company": "Suchna",
+    "hook": "Run every task with every model setting, judge the answers, and ship the cheapest that holds.",
+    "skills": [
+      "evaluation",
+      "LLM settings",
+      "structured output",
+      "retries"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-window",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Agent That Forgot the Order Number",
+    "company": "Tentwala",
+    "hook": "Long chats overflow the model's window. Keep what matters, drop the rest, and never lose the question.",
+    "skills": [
+      "context window",
+      "tokens",
+      "memory",
+      "summaries"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-shopping",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "A Shopping Assistant That Never Makes Things Up",
+    "company": "Chowk Bazaar",
+    "hook": "Turn “black shoes under 2,000” into three products that exist, are in stock and fit the budget.",
+    "skills": [
+      "structured output",
+      "search",
+      "ranking",
+      "grounding"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-cited-answers",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Every Answer Needs a Source",
+    "company": "Nalanda College Desk",
+    "hook": "90 rules for five programmes. Find the right one, quote it, and admit when there's none.",
+    "skills": [
+      "RAG",
+      "retrieval",
+      "citations",
+      "refusing"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-judge-the-judge",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 50,
+    "title": "Can You Trust the AI Judge?",
+    "company": "Paisa Mitra",
+    "hook": "An AI marks 50,000 answers a day. Compare it with people on 360, and find what it likes too much.",
+    "skills": [
+      "LLM as a judge",
+      "Cohen's kappa",
+      "bias",
+      "evaluation"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
     "id": "sim-help-desk-answers",
     "role": "ai_engineer",
     "difficulty": "easy",
@@ -17,7 +119,8 @@ export const SIM_CARDS: SimCard[] = [
       "grounding",
       "saying no"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-searches",
@@ -33,7 +136,8 @@ export const SIM_CARDS: SimCard[] = [
       "rank fusion",
       "evaluation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-claim-reader",
@@ -49,7 +153,8 @@ export const SIM_CARDS: SimCard[] = [
       "retries",
       "cost control"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-refund-agent",
@@ -65,7 +170,8 @@ export const SIM_CARDS: SimCard[] = [
       "human approval",
       "step limits"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-safe-tool-box",
@@ -81,7 +187,8 @@ export const SIM_CARDS: SimCard[] = [
       "helpful errors",
       "permissions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-trip-planner",
@@ -97,7 +204,8 @@ export const SIM_CARDS: SimCard[] = [
       "checking a plan",
       "replanning"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-to-call",
@@ -113,7 +221,8 @@ export const SIM_CARDS: SimCard[] = [
       "cost",
       "calibration"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-honest-folds",
@@ -129,7 +238,8 @@ export const SIM_CARDS: SimCard[] = [
       "data leakage",
       "groups"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-pipeline-that-survives",
@@ -145,7 +255,8 @@ export const SIM_CARDS: SimCard[] = [
       "saving a model",
       "graceful failure"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-drift-alarm",
@@ -161,7 +272,8 @@ export const SIM_CARDS: SimCard[] = [
       "alerting",
       "monitoring"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-canary-pilot",
@@ -177,7 +289,8 @@ export const SIM_CARDS: SimCard[] = [
       "stable splitting",
       "guardrails"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-model-registry",
@@ -193,7 +306,8 @@ export const SIM_CARDS: SimCard[] = [
       "lineage",
       "audit"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-stuck-training",
@@ -209,7 +323,8 @@ export const SIM_CARDS: SimCard[] = [
       "early stopping",
       "numpy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-window-shopping",
@@ -225,7 +340,8 @@ export const SIM_CARDS: SimCard[] = [
       "parameter counts",
       "vectorised numpy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-blame-by-hand",
@@ -241,7 +357,8 @@ export const SIM_CARDS: SimCard[] = [
       "topological order",
       "gradient checking"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-next-word",
@@ -257,7 +374,8 @@ export const SIM_CARDS: SimCard[] = [
       "top-p",
       "decoding"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-fair-tokens",
@@ -273,7 +391,8 @@ export const SIM_CARDS: SimCard[] = [
       "round trips",
       "fairness"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-serve-it-faster",
@@ -289,7 +408,8 @@ export const SIM_CARDS: SimCard[] = [
       "causal masks",
       "memory planning"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-was-it-luck",
@@ -305,7 +425,8 @@ export const SIM_CARDS: SimCard[] = [
       "sample size",
       "plain answers"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-festival-forecast",
@@ -321,7 +442,8 @@ export const SIM_CARDS: SimCard[] = [
       "baselines",
       "asymmetric cost"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-did-it-cause-it",
@@ -337,7 +459,8 @@ export const SIM_CARDS: SimCard[] = [
       "Simpson's paradox",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-exam-for-a-bot",
@@ -353,7 +476,8 @@ export const SIM_CARDS: SimCard[] = [
       "regressions",
       "prompt testing"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-hidden-orders",
@@ -369,7 +493,8 @@ export const SIM_CARDS: SimCard[] = [
       "red teaming",
       "output checks"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-judge-the-judge",
@@ -385,7 +510,8 @@ export const SIM_CARDS: SimCard[] = [
       "position bias",
       "calibration"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-why-orders-fell",
@@ -401,7 +527,8 @@ export const SIM_CARDS: SimCard[] = [
       "mix effects",
       "clear reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-stays",
@@ -417,7 +544,8 @@ export const SIM_CARDS: SimCard[] = [
       "dates",
       "honest denominators"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-funnel-in-sql",
@@ -433,7 +561,8 @@ export const SIM_CARDS: SimCard[] = [
       "funnels",
       "data quality"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-messy-marksheets",
@@ -449,7 +578,8 @@ export const SIM_CARDS: SimCard[] = [
       "deduplication",
       "quality reports"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-run-it-twice",
@@ -465,7 +595,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL upserts",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-late-events",
@@ -481,7 +612,8 @@ export const SIM_CARDS: SimCard[] = [
       "watermarks",
       "deduplication"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-lucky-seed",
@@ -497,7 +629,8 @@ export const SIM_CARDS: SimCard[] = [
       "paired comparisons",
       "honest tables"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-what-did-the-work",
@@ -513,7 +646,8 @@ export const SIM_CARDS: SimCard[] = [
       "Shapley values",
       "experiment design"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-honest-confidence",
@@ -529,7 +663,8 @@ export const SIM_CARDS: SimCard[] = [
       "selective prediction",
       "numerical care"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-should-this-be-ai",
@@ -545,7 +680,8 @@ export const SIM_CARDS: SimCard[] = [
       "cost and risk",
       "clear writing"
     ],
-    "code": false
+    "code": false,
+    "agent": false
   },
   {
     "id": "sim-did-the-copilot-help",
@@ -561,7 +697,8 @@ export const SIM_CARDS: SimCard[] = [
       "experiments",
       "reading data"
     ],
-    "code": false
+    "code": false,
+    "agent": false
   },
   {
     "id": "sim-launch-without-regret",
@@ -577,7 +714,8 @@ export const SIM_CARDS: SimCard[] = [
       "safety in health",
       "deciding under pressure"
     ],
-    "code": false
+    "code": false,
+    "agent": false
   },
   {
     "id": "sim-cut-sabzi",
@@ -593,7 +731,8 @@ export const SIM_CARDS: SimCard[] = [
       "sources",
       "RAG"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-arogya",
@@ -609,7 +748,8 @@ export const SIM_CARDS: SimCard[] = [
       "sources",
       "RAG"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-kheti",
@@ -625,7 +765,8 @@ export const SIM_CARDS: SimCard[] = [
       "sources",
       "RAG"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-pathshala",
@@ -641,7 +782,8 @@ export const SIM_CARDS: SimCard[] = [
       "sources",
       "RAG"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-surya",
@@ -657,7 +799,8 @@ export const SIM_CARDS: SimCard[] = [
       "sources",
       "RAG"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-hostel",
@@ -673,7 +816,8 @@ export const SIM_CARDS: SimCard[] = [
       "sources",
       "RAG"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-bharosa",
@@ -689,7 +833,8 @@ export const SIM_CARDS: SimCard[] = [
       "sources",
       "RAG"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cache-track",
@@ -705,7 +850,8 @@ export const SIM_CARDS: SimCard[] = [
       "freshness",
       "privacy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cache-chitra",
@@ -721,7 +867,8 @@ export const SIM_CARDS: SimCard[] = [
       "freshness",
       "privacy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cache-pedal",
@@ -737,7 +884,8 @@ export const SIM_CARDS: SimCard[] = [
       "freshness",
       "privacy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cache-kaam",
@@ -753,7 +901,8 @@ export const SIM_CARDS: SimCard[] = [
       "freshness",
       "privacy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cache-jal",
@@ -769,7 +918,8 @@ export const SIM_CARDS: SimCard[] = [
       "freshness",
       "privacy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cache-kitab",
@@ -785,7 +935,8 @@ export const SIM_CARDS: SimCard[] = [
       "freshness",
       "privacy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cache-atithi",
@@ -801,7 +952,8 @@ export const SIM_CARDS: SimCard[] = [
       "freshness",
       "privacy"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-ask-first-dak",
@@ -817,7 +969,8 @@ export const SIM_CARDS: SimCard[] = [
       "limits",
       "audit log"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-ask-first-dhaaga",
@@ -833,7 +986,8 @@ export const SIM_CARDS: SimCard[] = [
       "limits",
       "audit log"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-ask-first-surtaal",
@@ -849,7 +1003,8 @@ export const SIM_CARDS: SimCard[] = [
       "limits",
       "audit log"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-ask-first-nutbolt",
@@ -865,7 +1020,8 @@ export const SIM_CARDS: SimCard[] = [
       "limits",
       "audit log"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-ask-first-dum",
@@ -881,7 +1037,8 @@ export const SIM_CARDS: SimCard[] = [
       "limits",
       "audit log"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-ask-first-dawai",
@@ -897,7 +1054,8 @@ export const SIM_CARDS: SimCard[] = [
       "limits",
       "audit log"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-ask-first-gullak",
@@ -913,7 +1071,8 @@ export const SIM_CARDS: SimCard[] = [
       "limits",
       "audit log"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-remember-khabar",
@@ -929,7 +1088,8 @@ export const SIM_CARDS: SimCard[] = [
       "token budget",
       "tool pairs"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-remember-yatri",
@@ -945,7 +1105,8 @@ export const SIM_CARDS: SimCard[] = [
       "token budget",
       "tool pairs"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-remember-tiffin",
@@ -961,7 +1122,8 @@ export const SIM_CARDS: SimCard[] = [
       "token budget",
       "tool pairs"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-remember-patang",
@@ -977,7 +1139,8 @@ export const SIM_CARDS: SimCard[] = [
       "token budget",
       "tool pairs"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-remember-saathi",
@@ -993,7 +1156,8 @@ export const SIM_CARDS: SimCard[] = [
       "token budget",
       "tool pairs"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-remember-bijli",
@@ -1009,7 +1173,8 @@ export const SIM_CARDS: SimCard[] = [
       "token budget",
       "tool pairs"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-remember-fasal",
@@ -1025,7 +1190,8 @@ export const SIM_CARDS: SimCard[] = [
       "token budget",
       "tool pairs"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-past-only-kheti",
@@ -1041,7 +1207,8 @@ export const SIM_CARDS: SimCard[] = [
       "time",
       "pandas-free Python"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-past-only-hostel",
@@ -1057,7 +1224,8 @@ export const SIM_CARDS: SimCard[] = [
       "time",
       "pandas-free Python"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-past-only-pedal",
@@ -1073,7 +1241,8 @@ export const SIM_CARDS: SimCard[] = [
       "time",
       "pandas-free Python"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-past-only-atithi",
@@ -1089,7 +1258,8 @@ export const SIM_CARDS: SimCard[] = [
       "time",
       "pandas-free Python"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-past-only-dawai",
@@ -1105,7 +1275,8 @@ export const SIM_CARDS: SimCard[] = [
       "time",
       "pandas-free Python"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-past-only-yatri",
@@ -1121,7 +1292,8 @@ export const SIM_CARDS: SimCard[] = [
       "time",
       "pandas-free Python"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-past-only-saathi",
@@ -1137,7 +1309,8 @@ export const SIM_CARDS: SimCard[] = [
       "time",
       "pandas-free Python"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-off-sabzi",
@@ -1153,7 +1326,8 @@ export const SIM_CARDS: SimCard[] = [
       "precision and recall",
       "capacity"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-off-track",
@@ -1169,7 +1343,8 @@ export const SIM_CARDS: SimCard[] = [
       "precision and recall",
       "capacity"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-off-surya",
@@ -1185,7 +1360,8 @@ export const SIM_CARDS: SimCard[] = [
       "precision and recall",
       "capacity"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-off-kaam",
@@ -1201,7 +1377,8 @@ export const SIM_CARDS: SimCard[] = [
       "precision and recall",
       "capacity"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-off-dhaaga",
@@ -1217,7 +1394,8 @@ export const SIM_CARDS: SimCard[] = [
       "precision and recall",
       "capacity"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-off-gullak",
@@ -1233,7 +1411,8 @@ export const SIM_CARDS: SimCard[] = [
       "precision and recall",
       "capacity"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-cut-off-tiffin",
@@ -1249,7 +1428,8 @@ export const SIM_CARDS: SimCard[] = [
       "precision and recall",
       "capacity"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-plan-b-arogya",
@@ -1265,7 +1445,8 @@ export const SIM_CARDS: SimCard[] = [
       "fallbacks",
       "reliability"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-plan-b-chitra",
@@ -1281,7 +1462,8 @@ export const SIM_CARDS: SimCard[] = [
       "fallbacks",
       "reliability"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-plan-b-jal",
@@ -1297,7 +1479,8 @@ export const SIM_CARDS: SimCard[] = [
       "fallbacks",
       "reliability"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-plan-b-dak",
@@ -1313,7 +1496,8 @@ export const SIM_CARDS: SimCard[] = [
       "fallbacks",
       "reliability"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-plan-b-surtaal",
@@ -1329,7 +1513,8 @@ export const SIM_CARDS: SimCard[] = [
       "fallbacks",
       "reliability"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-plan-b-khabar",
@@ -1345,7 +1530,8 @@ export const SIM_CARDS: SimCard[] = [
       "fallbacks",
       "reliability"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-plan-b-bijli",
@@ -1361,7 +1547,8 @@ export const SIM_CARDS: SimCard[] = [
       "fallbacks",
       "reliability"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-same-numbers-pathshala",
@@ -1377,7 +1564,8 @@ export const SIM_CARDS: SimCard[] = [
       "data checks",
       "root cause"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-same-numbers-bharosa",
@@ -1393,7 +1581,8 @@ export const SIM_CARDS: SimCard[] = [
       "data checks",
       "root cause"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-same-numbers-kitab",
@@ -1409,7 +1598,8 @@ export const SIM_CARDS: SimCard[] = [
       "data checks",
       "root cause"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-same-numbers-nutbolt",
@@ -1425,7 +1615,8 @@ export const SIM_CARDS: SimCard[] = [
       "data checks",
       "root cause"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-same-numbers-dum",
@@ -1441,7 +1632,8 @@ export const SIM_CARDS: SimCard[] = [
       "data checks",
       "root cause"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-same-numbers-patang",
@@ -1457,7 +1649,8 @@ export const SIM_CARDS: SimCard[] = [
       "data checks",
       "root cause"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-same-numbers-fasal",
@@ -1473,7 +1666,8 @@ export const SIM_CARDS: SimCard[] = [
       "data checks",
       "root cause"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-padding-sabzi",
@@ -1489,7 +1683,8 @@ export const SIM_CARDS: SimCard[] = [
       "bucketing",
       "throughput"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-padding-hostel",
@@ -1505,7 +1700,8 @@ export const SIM_CARDS: SimCard[] = [
       "bucketing",
       "throughput"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-padding-kaam",
@@ -1521,7 +1717,8 @@ export const SIM_CARDS: SimCard[] = [
       "bucketing",
       "throughput"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-padding-atithi",
@@ -1537,7 +1734,8 @@ export const SIM_CARDS: SimCard[] = [
       "bucketing",
       "throughput"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-padding-dhaaga",
@@ -1553,7 +1751,8 @@ export const SIM_CARDS: SimCard[] = [
       "bucketing",
       "throughput"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-padding-gullak",
@@ -1569,7 +1768,8 @@ export const SIM_CARDS: SimCard[] = [
       "bucketing",
       "throughput"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-padding-saathi",
@@ -1585,7 +1785,8 @@ export const SIM_CARDS: SimCard[] = [
       "bucketing",
       "throughput"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-keep-best-arogya",
@@ -1601,7 +1802,8 @@ export const SIM_CARDS: SimCard[] = [
       "learning rate",
       "overfitting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-keep-best-kheti",
@@ -1617,7 +1819,8 @@ export const SIM_CARDS: SimCard[] = [
       "learning rate",
       "overfitting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-keep-best-surya",
@@ -1633,7 +1836,8 @@ export const SIM_CARDS: SimCard[] = [
       "learning rate",
       "overfitting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-keep-best-pedal",
@@ -1649,7 +1853,8 @@ export const SIM_CARDS: SimCard[] = [
       "learning rate",
       "overfitting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-keep-best-kitab",
@@ -1665,7 +1870,8 @@ export const SIM_CARDS: SimCard[] = [
       "learning rate",
       "overfitting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-keep-best-dawai",
@@ -1681,7 +1887,8 @@ export const SIM_CARDS: SimCard[] = [
       "learning rate",
       "overfitting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-keep-best-fasal",
@@ -1697,7 +1904,8 @@ export const SIM_CARDS: SimCard[] = [
       "learning rate",
       "overfitting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-only-answers-track",
@@ -1713,7 +1921,8 @@ export const SIM_CARDS: SimCard[] = [
       "loss masking",
       "truncation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-only-answers-pathshala",
@@ -1729,7 +1938,8 @@ export const SIM_CARDS: SimCard[] = [
       "loss masking",
       "truncation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-only-answers-chitra",
@@ -1745,7 +1955,8 @@ export const SIM_CARDS: SimCard[] = [
       "loss masking",
       "truncation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-only-answers-jal",
@@ -1761,7 +1972,8 @@ export const SIM_CARDS: SimCard[] = [
       "loss masking",
       "truncation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-only-answers-surtaal",
@@ -1777,7 +1989,8 @@ export const SIM_CARDS: SimCard[] = [
       "loss masking",
       "truncation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-only-answers-khabar",
@@ -1793,7 +2006,8 @@ export const SIM_CARDS: SimCard[] = [
       "loss masking",
       "truncation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-only-answers-patang",
@@ -1809,7 +2023,8 @@ export const SIM_CARDS: SimCard[] = [
       "loss masking",
       "truncation"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-full-card-bharosa",
@@ -1825,7 +2040,8 @@ export const SIM_CARDS: SimCard[] = [
       "scheduling",
       "latency"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-full-card-nutbolt",
@@ -1841,7 +2057,8 @@ export const SIM_CARDS: SimCard[] = [
       "scheduling",
       "latency"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-full-card-dak",
@@ -1857,7 +2074,8 @@ export const SIM_CARDS: SimCard[] = [
       "scheduling",
       "latency"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-full-card-dum",
@@ -1873,7 +2091,8 @@ export const SIM_CARDS: SimCard[] = [
       "scheduling",
       "latency"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-full-card-tiffin",
@@ -1889,7 +2108,8 @@ export const SIM_CARDS: SimCard[] = [
       "scheduling",
       "latency"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-full-card-yatri",
@@ -1905,7 +2125,8 @@ export const SIM_CARDS: SimCard[] = [
       "scheduling",
       "latency"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-full-card-bijli",
@@ -1921,7 +2142,8 @@ export const SIM_CARDS: SimCard[] = [
       "scheduling",
       "latency"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-answered-sabzi",
@@ -1937,7 +2159,8 @@ export const SIM_CARDS: SimCard[] = [
       "uncertainty",
       "surveys"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-answered-pathshala",
@@ -1953,7 +2176,8 @@ export const SIM_CARDS: SimCard[] = [
       "uncertainty",
       "surveys"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-answered-chitra",
@@ -1969,7 +2193,8 @@ export const SIM_CARDS: SimCard[] = [
       "uncertainty",
       "surveys"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-answered-dhaaga",
@@ -1985,7 +2210,8 @@ export const SIM_CARDS: SimCard[] = [
       "uncertainty",
       "surveys"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-answered-dum",
@@ -2001,7 +2227,8 @@ export const SIM_CARDS: SimCard[] = [
       "uncertainty",
       "surveys"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-answered-yatri",
@@ -2017,7 +2244,8 @@ export const SIM_CARDS: SimCard[] = [
       "uncertainty",
       "surveys"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-answered-bijli",
@@ -2033,7 +2261,8 @@ export const SIM_CARDS: SimCard[] = [
       "uncertainty",
       "surveys"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-right-price-arogya",
@@ -2049,7 +2278,8 @@ export const SIM_CARDS: SimCard[] = [
       "elasticity",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-right-price-hostel",
@@ -2065,7 +2295,8 @@ export const SIM_CARDS: SimCard[] = [
       "elasticity",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-right-price-pedal",
@@ -2081,7 +2312,8 @@ export const SIM_CARDS: SimCard[] = [
       "elasticity",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-right-price-kitab",
@@ -2097,7 +2329,8 @@ export const SIM_CARDS: SimCard[] = [
       "elasticity",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-right-price-atithi",
@@ -2113,7 +2346,8 @@ export const SIM_CARDS: SimCard[] = [
       "elasticity",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-right-price-surtaal",
@@ -2129,7 +2363,8 @@ export const SIM_CARDS: SimCard[] = [
       "elasticity",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-right-price-tiffin",
@@ -2145,7 +2380,8 @@ export const SIM_CARDS: SimCard[] = [
       "elasticity",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-worse-kheti",
@@ -2161,7 +2397,8 @@ export const SIM_CARDS: SimCard[] = [
       "release gates",
       "statistics"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-worse-track",
@@ -2177,7 +2414,8 @@ export const SIM_CARDS: SimCard[] = [
       "release gates",
       "statistics"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-worse-surya",
@@ -2193,7 +2431,8 @@ export const SIM_CARDS: SimCard[] = [
       "release gates",
       "statistics"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-worse-jal",
@@ -2209,7 +2448,8 @@ export const SIM_CARDS: SimCard[] = [
       "release gates",
       "statistics"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-worse-dak",
@@ -2225,7 +2465,8 @@ export const SIM_CARDS: SimCard[] = [
       "release gates",
       "statistics"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-worse-gullak",
@@ -2241,7 +2482,8 @@ export const SIM_CARDS: SimCard[] = [
       "release gates",
       "statistics"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-worse-patang",
@@ -2257,7 +2499,8 @@ export const SIM_CARDS: SimCard[] = [
       "release gates",
       "statistics"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-secrets-sabzi",
@@ -2273,7 +2516,8 @@ export const SIM_CARDS: SimCard[] = [
       "false alarms",
       "red teaming"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-secrets-hostel",
@@ -2289,7 +2533,8 @@ export const SIM_CARDS: SimCard[] = [
       "false alarms",
       "red teaming"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-secrets-bharosa",
@@ -2305,7 +2550,8 @@ export const SIM_CARDS: SimCard[] = [
       "false alarms",
       "red teaming"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-secrets-kitab",
@@ -2321,7 +2567,8 @@ export const SIM_CARDS: SimCard[] = [
       "false alarms",
       "red teaming"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-secrets-dawai",
@@ -2337,7 +2584,8 @@ export const SIM_CARDS: SimCard[] = [
       "false alarms",
       "red teaming"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-secrets-khabar",
@@ -2353,7 +2601,8 @@ export const SIM_CARDS: SimCard[] = [
       "false alarms",
       "red teaming"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-no-secrets-saathi",
@@ -2369,7 +2618,8 @@ export const SIM_CARDS: SimCard[] = [
       "false alarms",
       "red teaming"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-books-arogya",
@@ -2385,7 +2635,8 @@ export const SIM_CARDS: SimCard[] = [
       "matching",
       "reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-books-track",
@@ -2401,7 +2652,8 @@ export const SIM_CARDS: SimCard[] = [
       "matching",
       "reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-books-hostel",
@@ -2417,7 +2669,8 @@ export const SIM_CARDS: SimCard[] = [
       "matching",
       "reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-books-pedal",
@@ -2433,7 +2686,8 @@ export const SIM_CARDS: SimCard[] = [
       "matching",
       "reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-books-dhaaga",
@@ -2449,7 +2703,8 @@ export const SIM_CARDS: SimCard[] = [
       "matching",
       "reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-books-dawai",
@@ -2465,7 +2720,8 @@ export const SIM_CARDS: SimCard[] = [
       "matching",
       "reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-two-books-saathi",
@@ -2481,7 +2737,8 @@ export const SIM_CARDS: SimCard[] = [
       "matching",
       "reporting"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-vital-few-kheti",
@@ -2497,7 +2754,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL thinking",
       "storytelling"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-vital-few-pathshala",
@@ -2513,7 +2771,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL thinking",
       "storytelling"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-vital-few-surya",
@@ -2529,7 +2788,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL thinking",
       "storytelling"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-vital-few-kaam",
@@ -2545,7 +2805,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL thinking",
       "storytelling"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-vital-few-jal",
@@ -2561,7 +2822,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL thinking",
       "storytelling"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-vital-few-nutbolt",
@@ -2577,7 +2839,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL thinking",
       "storytelling"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-vital-few-patang",
@@ -2593,7 +2856,8 @@ export const SIM_CARDS: SimCard[] = [
       "SQL thinking",
       "storytelling"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-at-the-gate-sabzi",
@@ -2609,7 +2873,8 @@ export const SIM_CARDS: SimCard[] = [
       "quarantine",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-at-the-gate-chitra",
@@ -2625,7 +2890,8 @@ export const SIM_CARDS: SimCard[] = [
       "quarantine",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-at-the-gate-bharosa",
@@ -2641,7 +2907,8 @@ export const SIM_CARDS: SimCard[] = [
       "quarantine",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-at-the-gate-atithi",
@@ -2657,7 +2924,8 @@ export const SIM_CARDS: SimCard[] = [
       "quarantine",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-at-the-gate-dum",
@@ -2673,7 +2941,8 @@ export const SIM_CARDS: SimCard[] = [
       "quarantine",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-at-the-gate-gullak",
@@ -2689,7 +2958,8 @@ export const SIM_CARDS: SimCard[] = [
       "quarantine",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-at-the-gate-fasal",
@@ -2705,7 +2975,8 @@ export const SIM_CARDS: SimCard[] = [
       "quarantine",
       "schema changes"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-as-it-was-arogya",
@@ -2721,7 +2992,8 @@ export const SIM_CARDS: SimCard[] = [
       "idempotence",
       "joins in time"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-as-it-was-pedal",
@@ -2737,7 +3009,8 @@ export const SIM_CARDS: SimCard[] = [
       "idempotence",
       "joins in time"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-as-it-was-kitab",
@@ -2753,7 +3026,8 @@ export const SIM_CARDS: SimCard[] = [
       "idempotence",
       "joins in time"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-as-it-was-dak",
@@ -2769,7 +3043,8 @@ export const SIM_CARDS: SimCard[] = [
       "idempotence",
       "joins in time"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-as-it-was-surtaal",
@@ -2785,7 +3060,8 @@ export const SIM_CARDS: SimCard[] = [
       "idempotence",
       "joins in time"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-as-it-was-yatri",
@@ -2801,7 +3077,8 @@ export const SIM_CARDS: SimCard[] = [
       "idempotence",
       "joins in time"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-as-it-was-bijli",
@@ -2817,7 +3094,8 @@ export const SIM_CARDS: SimCard[] = [
       "idempotence",
       "joins in time"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-seen-before-kheti",
@@ -2833,7 +3111,8 @@ export const SIM_CARDS: SimCard[] = [
       "evaluation",
       "reproducibility"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-seen-before-hostel",
@@ -2849,7 +3128,8 @@ export const SIM_CARDS: SimCard[] = [
       "evaluation",
       "reproducibility"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-seen-before-jal",
@@ -2865,7 +3145,8 @@ export const SIM_CARDS: SimCard[] = [
       "evaluation",
       "reproducibility"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-seen-before-nutbolt",
@@ -2881,7 +3162,8 @@ export const SIM_CARDS: SimCard[] = [
       "evaluation",
       "reproducibility"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-seen-before-dawai",
@@ -2897,7 +3179,8 @@ export const SIM_CARDS: SimCard[] = [
       "evaluation",
       "reproducibility"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-seen-before-tiffin",
@@ -2913,7 +3196,8 @@ export const SIM_CARDS: SimCard[] = [
       "evaluation",
       "reproducibility"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-seen-before-patang",
@@ -2929,7 +3213,8 @@ export const SIM_CARDS: SimCard[] = [
       "evaluation",
       "reproducibility"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-first-ten-sabzi",
@@ -2945,7 +3230,8 @@ export const SIM_CARDS: SimCard[] = [
       "nDCG",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-first-ten-track",
@@ -2961,7 +3247,8 @@ export const SIM_CARDS: SimCard[] = [
       "nDCG",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-first-ten-pathshala",
@@ -2977,7 +3264,8 @@ export const SIM_CARDS: SimCard[] = [
       "nDCG",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-first-ten-chitra",
@@ -2993,7 +3281,8 @@ export const SIM_CARDS: SimCard[] = [
       "nDCG",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-first-ten-kaam",
@@ -3009,7 +3298,8 @@ export const SIM_CARDS: SimCard[] = [
       "nDCG",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-first-ten-khabar",
@@ -3025,7 +3315,8 @@ export const SIM_CARDS: SimCard[] = [
       "nDCG",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-first-ten-saathi",
@@ -3041,7 +3332,8 @@ export const SIM_CARDS: SimCard[] = [
       "nDCG",
       "bootstrap"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-worth-it-surya",
@@ -3057,7 +3349,8 @@ export const SIM_CARDS: SimCard[] = [
       "scenarios",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-worth-it-bharosa",
@@ -3073,7 +3366,8 @@ export const SIM_CARDS: SimCard[] = [
       "scenarios",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-worth-it-atithi",
@@ -3089,7 +3383,8 @@ export const SIM_CARDS: SimCard[] = [
       "scenarios",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-worth-it-dhaaga",
@@ -3105,7 +3400,8 @@ export const SIM_CARDS: SimCard[] = [
       "scenarios",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-worth-it-dum",
@@ -3121,7 +3417,8 @@ export const SIM_CARDS: SimCard[] = [
       "scenarios",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-worth-it-gullak",
@@ -3137,7 +3434,8 @@ export const SIM_CARDS: SimCard[] = [
       "scenarios",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-worth-it-bijli",
@@ -3153,7 +3451,8 @@ export const SIM_CARDS: SimCard[] = [
       "scenarios",
       "decisions"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-checks-arogya",
@@ -3169,7 +3468,8 @@ export const SIM_CARDS: SimCard[] = [
       "risk",
       "service levels"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-checks-kheti",
@@ -3185,7 +3485,8 @@ export const SIM_CARDS: SimCard[] = [
       "risk",
       "service levels"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-checks-pedal",
@@ -3201,7 +3502,8 @@ export const SIM_CARDS: SimCard[] = [
       "risk",
       "service levels"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-checks-kitab",
@@ -3217,7 +3519,8 @@ export const SIM_CARDS: SimCard[] = [
       "risk",
       "service levels"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-checks-dak",
@@ -3233,7 +3536,8 @@ export const SIM_CARDS: SimCard[] = [
       "risk",
       "service levels"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-checks-yatri",
@@ -3249,7 +3553,8 @@ export const SIM_CARDS: SimCard[] = [
       "risk",
       "service levels"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   },
   {
     "id": "sim-who-checks-fasal",
@@ -3265,6 +3570,7 @@ export const SIM_CARDS: SimCard[] = [
       "risk",
       "service levels"
     ],
-    "code": true
+    "code": true,
+    "agent": false
   }
 ];

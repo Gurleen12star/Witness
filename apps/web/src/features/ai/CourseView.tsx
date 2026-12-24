@@ -1,12 +1,18 @@
-import { AI_COURSES_INFO, type AiCourseId, type Course } from "@witness/shared";
-import { useId, useState, type CSSProperties } from "react";
-import { Bar, Ring } from "@/features/dashboard/parts";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { Monogram } from "./cards";
-import { courseById, searchFor, type AiRoute } from "./model";
-import { ModuleSteps, PartIcon } from "./ModuleSteps";
-import { Arrow, ViewHead } from "./parts";
-import { moduleProgress, partsOf, type Done, type ModuleOf } from "./steps";
+import { AI_COURSES_INFO, depthOf, type AiCourseId, type Course } from "@witness/shared";
+import { ALONGSIDE, LAB_CARDS, SIM_CARDS } from "@witness/content";
+import { useEffect } from "react";
+import { DifficultyLabel, Panel, Pill, Ring } from "@/features/dashboard/parts";
+import { courseById, lessonsById, plainClick, searchFor, tasksById, type AiRoute } from "./model";
+import { Arrow, DoneMark } from "./parts";
+import {
+  isDone,
+  moduleProgress,
+  partOf,
+  partsOf,
+  type Done,
+  type ModuleOf,
+  type Step,
+} from "./steps";
 import { StepLink } from "./StepLink";
 import { primaryButton } from "./styles";
 
@@ -16,7 +22,7 @@ export function BackTo({ label, onBack }: { label: string; onBack: () => void })
     <button
       type="button"
       onClick={onBack}
-      className="group inline-flex items-center gap-1.5 text-[0.875rem] font-medium hover:text-ink"
+      className="group inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted hover:text-ink"
     >
       <svg
         aria-hidden="true"
@@ -35,9 +41,15 @@ export function BackTo({ label, onBack }: { label: string; onBack: () => void })
   );
 }
 
+const LEVEL_NAMES = {
+  foundation: { title: "Beginner", lead: "Start here: every idea from zero, in easy words." },
+  intermediate: { title: "Intermediate", lead: "How it's done at work, with real tools and data." },
+  advanced: { title: "Advanced", lead: "The maths, the hard cases and what research does now." },
+} as const;
+
 /**
- * One course. Its modules stand on the left by level, and the chosen one opens beside them; on a
- * phone it opens in place. A module is always theory, lab, questions and tasks, in that order.
+ * One course, laid out like every course on Witness: where you are at the top, then its levels,
+ * and in each level its modules with everything to read, build, answer and solve.
  */
 export function CourseView({
   course,
@@ -48,237 +60,246 @@ export function CourseView({
 }: {
   course: Course;
   id: AiCourseId;
-  /** `m3` opens module 3. */
+  /** `m3` scrolls to module 3. */
   view: string | undefined;
   done: Done;
   onNavigate: (route: AiRoute) => void;
 }) {
-  const wide = useMediaQuery("(min-width: 1024px)");
   const info = AI_COURSES_INFO[id];
-  const needs = info.needs;
   const modules = course.levels.flatMap((level) => level.modules);
   const ready = modules.filter((module) => module.ready);
-  const progress = new Map(ready.map((module) => [module.id, moduleProgress(module, done)]));
-  const finished = [...progress.values()].reduce((sum, p) => sum + p.finished, 0);
-  const total = [...progress.values()].reduce((sum, p) => sum + p.total, 0);
-  const here = ready.find((module) => progress.get(module.id)?.next);
-  const next = here && progress.get(here.id)?.next;
-  const asked = view?.startsWith("m")
-    ? ready.find((module) => module.number === Number(view.slice(1)))
-    : undefined;
-  const [picked, setPicked] = useState<string | null>((asked ?? here ?? ready[0])?.id ?? null);
-  const open = ready.find((module) => module.id === picked);
+  const progress = ready.map((module) => moduleProgress(module, done));
+  const finished = progress.reduce((sum, p) => sum + p.finished, 0);
+  const total = progress.reduce((sum, p) => sum + p.total, 0);
+  const next = progress.find((p) => p.next)?.next;
+  const lessons = ready.reduce((sum, module) => sum + module.lessonIds.length, 0);
+  const tasks = ready.reduce((sum, module) => sum + module.taskIds.length, 0);
 
-  const pick = (module: ModuleOf | null) => {
-    setPicked(module?.id ?? null);
-    try {
-      // The address follows without a new entry, so Back still leaves the course.
-      const to = module ? { view: `m${module.number}` } : {};
-      window.history.replaceState(null, "", searchFor({ tab: "learn", course: id, ...to }));
-    } catch {
-      // Some embedded views refuse history changes; the module still opens.
-    }
-  };
+  useEffect(() => {
+    if (!view || !/^m\d+$/.test(view)) return;
+    // After the page's own jump to its heading.
+    const timer = setTimeout(
+      () => document.getElementById(view)?.scrollIntoView({ block: "start" }),
+      60,
+    );
+    return () => clearTimeout(timer);
+  }, [view]);
 
   return (
-    <div className="grid min-w-0 gap-7">
-      <ViewHead
-        eyebrow={<BackTo label="All courses" onBack={() => onNavigate({ tab: "learn" })} />}
-        title={course.title}
-        lead={info.blurb}
-        action={
-          <div className="flex items-center gap-4">
-            <Monogram id={id} size="lg" />
-            <Ring share={total ? finished / total : 0} size={84} label={course.title} />
-          </div>
-        }
-      />
-      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
-        {next && (
-          <StepLink step={next} onNavigate={onNavigate} className={`group ${primaryButton}`}>
-            {finished > 0 ? "Continue the course" : "Start the course"}
-            <Arrow />
-          </StepLink>
-        )}
-        <p className="text-[0.875rem] text-muted tabular-nums">
-          {modules.length} modules, about {info.hours} hours. {finished} of {total} steps done.
-        </p>
-        {needs.length > 0 && (
-          <p className="flex min-w-0 flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
-            Builds on
-            {needs.map((need) => (
-              <button
-                key={need}
-                type="button"
-                onClick={() => onNavigate({ tab: "learn", course: need })}
-                className="rounded-full border border-line-strong px-2.5 py-1 font-medium text-ink transition-colors hover:border-ink"
-              >
-                {courseById(need)?.title ?? need}
-              </button>
-            ))}
-          </p>
-        )}
+    <div className="grid min-w-0 gap-8">
+      <div className="dash-rise">
+        <BackTo label="All courses" onBack={() => onNavigate({ tab: "learn" })} />
       </div>
-
-      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[21rem_minmax(0,1fr)] xl:gap-8">
-        <nav aria-label="Modules" className="grid min-w-0 gap-6">
-          {course.levels.map((level, at) => {
-            const inside = level.modules.filter((module) => module.ready);
-            const sum = inside.reduce((n, module) => n + (progress.get(module.id)?.share ?? 0), 0);
-            return (
-              <section key={level.id} aria-label={level.title} className="grid min-w-0 gap-2.5">
-                <div className="flex min-w-0 items-baseline justify-between gap-3 px-1">
-                  <h2 className="min-w-0 text-[0.9375rem] font-semibold break-words">
-                    {level.title}
-                  </h2>
-                  <span className="shrink-0 text-[0.8125rem] text-muted">
-                    Level {at + 1} of {course.levels.length}
-                  </span>
-                </div>
-                <Bar
-                  share={inside.length ? sum / inside.length : 0}
-                  label={`${level.title}: progress`}
-                />
-                <ol className="grid min-w-0 gap-1.5">
-                  {level.modules.map((module, index) => (
-                    <ModuleItem
-                      key={module.id}
-                      module={module}
-                      index={index}
-                      here={here?.id === module.id}
-                      open={picked === module.id}
-                      inPlace={!wide}
-                      done={done}
-                      onPick={() => pick(!wide && picked === module.id ? null : module)}
-                      onNavigate={onNavigate}
-                    />
-                  ))}
-                </ol>
-              </section>
-            );
-          })}
-        </nav>
-        {wide && open && (
-          <section
-            key={open.id}
-            aria-labelledby={`module-${open.id}`}
-            aria-live="polite"
-            className="module-pane sticky top-20 max-h-[calc(100dvh-6rem)] min-w-0 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-canvas p-6 xl:p-8"
-          >
-            <p className="text-[0.8125rem] text-muted">Module {open.number}</p>
-            <h2
-              id={`module-${open.id}`}
-              className="mt-0.5 text-[1.5rem] leading-tight font-semibold tracking-[-0.015em] break-words"
+      <Panel className="p-5 sm:p-7" delay={1} label={course.title}>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <Pill
+              tone={finished === total && total > 0 ? "success" : finished ? "signal" : "muted"}
             >
-              {open.title}
-            </h2>
-            <p className="mt-1.5 mb-5 max-w-[62ch] text-[0.9375rem] text-pretty text-muted">
-              {open.summary}
+              {finished === total && total > 0
+                ? "Finished"
+                : finished
+                  ? "In progress"
+                  : "Not started"}
+            </Pill>
+            <h1
+              tabIndex={-1}
+              data-view-heading
+              className="mt-3 text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance break-words outline-none sm:text-[2rem]"
+            >
+              {course.title}
+            </h1>
+            <p className="mt-2 max-w-[60ch] text-[0.9375rem] text-muted">{info.blurb}</p>
+            <p className="mt-3 text-[0.875rem] text-muted">
+              {modules.length} modules, {lessons} lessons and labs, {tasks} tasks, about{" "}
+              {info.hours} hours
             </p>
-            <ModuleSteps module={open} done={done} onNavigate={onNavigate} />
-          </section>
-        )}
-      </div>
+          </div>
+          <Ring share={total ? finished / total : 0} size={84} label={course.title} />
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+          {next && (
+            <StepLink step={next} onNavigate={onNavigate} className={`group ${primaryButton}`}>
+              {finished > 0 ? "Continue course" : "Start course"}
+              <Arrow />
+            </StepLink>
+          )}
+          {info.needs.length > 0 && (
+            <p className="flex min-w-0 flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
+              Take first:
+              {info.needs.map((need) => (
+                <button
+                  key={need}
+                  type="button"
+                  onClick={() => onNavigate({ tab: "learn", course: need })}
+                  className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+                >
+                  {courseById(need)?.title ?? need}
+                </button>
+              ))}
+            </p>
+          )}
+        </div>
+      </Panel>
+
+      {course.levels.map((level) => (
+        <section
+          key={level.id}
+          aria-labelledby={`level-${level.id}`}
+          className="grid min-w-0 gap-4"
+        >
+          <div className="dash-rise">
+            <h2 id={`level-${level.id}`} className="text-[1.25rem] font-semibold">
+              {LEVEL_NAMES[level.id].title}
+            </h2>
+            <p className="mt-0.5 text-[0.875rem] text-muted">{LEVEL_NAMES[level.id].lead}</p>
+          </div>
+          <ol className="grid min-w-0 gap-4">
+            {level.modules.map((module) => (
+              <li key={module.id} id={`m${module.number}`} className="min-w-0 scroll-mt-28">
+                <ModulePanel module={module} done={done} onNavigate={onNavigate} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
     </div>
   );
 }
 
-function ModuleItem({
+/** A module with all its steps as rows: what kind each is, how long it takes, and if it's done. */
+export function ModulePanel({
   module,
-  index,
-  here,
-  open,
-  inPlace,
   done,
-  onPick,
   onNavigate,
 }: {
   module: ModuleOf;
-  index: number;
-  here: boolean;
-  open: boolean;
-  /** On narrow screens the module opens under its own row. */
-  inPlace: boolean;
   done: Done;
-  onPick: () => void;
   onNavigate: (route: AiRoute) => void;
 }) {
-  const panel = useId();
   const progress = moduleProgress(module, done);
-  const all = module.ready && progress.total > 0 && progress.finished === progress.total;
+  const all = progress.total > 0 && progress.finished === progress.total;
   return (
-    <li
-      className="ai-rise min-w-0"
-      style={{ "--i": index } as CSSProperties}
-      data-open={open || undefined}
-    >
-      <button
-        type="button"
-        disabled={!module.ready}
-        aria-expanded={inPlace && module.ready ? open : undefined}
-        aria-controls={inPlace && module.ready ? panel : undefined}
-        aria-current={!inPlace && open ? "true" : undefined}
-        onClick={onPick}
-        className={`group flex w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
-          open
-            ? "border-ink/70 bg-surface"
-            : "border-line hover:border-line-strong hover:bg-surface disabled:hover:bg-transparent"
-        }`}
-      >
+    <Panel as="article" className="p-5" label={module.title}>
+      <div className="flex min-w-0 items-start gap-3 sm:gap-4">
         <span
           aria-hidden="true"
-          className={`grid size-8 shrink-0 place-items-center rounded-full border font-mono text-[0.8125rem] font-semibold tabular-nums ${
-            all
-              ? "border-success bg-success text-on-success"
-              : here
-                ? "border-signal bg-signal-soft text-ink"
-                : "border-line-strong text-muted"
-          }`}
+          className={`grid size-9 shrink-0 place-items-center rounded-lg font-mono text-[0.875rem] font-medium tabular-nums ${all ? "bg-success text-on-success" : "bg-surface"}`}
         >
           {module.number}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[0.9375rem] leading-snug font-medium break-words">
-            <span className="sr-only">Module {module.number}: </span>
-            {module.title}
-          </span>
-          <span className="mt-1 flex min-w-0 items-center gap-2.5 text-muted">
-            {partsOf(module, done).map((part) => (
-              <span
-                key={part.id}
-                title={`${part.title}: ${part.finished} of ${part.steps.length}`}
-                className={`module-part inline-flex items-center gap-1 font-mono text-[0.75rem] tabular-nums ${part.finished === part.steps.length ? "text-[var(--part)]" : ""}`}
-                data-part={part.id}
-              >
-                <PartIcon id={part.id} className="size-3.5" />
-                <span className="sr-only">{part.title}: </span>
-                {part.steps.length}
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <h3 className="min-w-0 text-[1.0625rem] leading-snug font-semibold break-words">
+              <span className="sr-only">Module {module.number}: </span>
+              {module.title}
+            </h3>
+            {module.ready ? (
+              <span className="shrink-0 font-mono text-[0.75rem] leading-6 text-muted tabular-nums">
+                {progress.finished}/{progress.total}
               </span>
-            ))}
-            {here && <span className="text-[0.75rem] font-medium text-signal">You're here</span>}
-          </span>
-        </span>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          className={`size-4 shrink-0 text-muted transition-transform duration-300 ${inPlace ? (open ? "rotate-180" : "") : "-rotate-90"}`}
-          fill="currentColor"
-        >
-          <path d="M5.5 8 10 12.5 14.5 8Z" />
-        </svg>
-      </button>
-      {inPlace && module.ready && (
-        <div id={panel} className="module-steps" data-open={open} inert={!open}>
-          <div className="min-h-0 overflow-hidden">
-            {open && (
-              <div className="px-1 pt-4 pb-5">
-                <p className="mb-4 text-[0.9375rem] text-pretty text-muted">{module.summary}</p>
-                <ModuleSteps module={module} done={done} onNavigate={onNavigate} />
-              </div>
+            ) : (
+              <Pill tone="muted">Coming soon</Pill>
             )}
           </div>
+          <p className="mt-1 text-[0.875rem] text-pretty text-muted">{module.summary}</p>
         </div>
+      </div>
+      {module.ready && (
+        <ul className="mt-4 divide-y divide-line border-t border-line">
+          {partsOf(module, done)
+            .flatMap((part) => part.steps)
+            .map((step) => (
+              <Row key={step.id} step={step} done={isDone(step, done)} onNavigate={onNavigate} />
+            ))}
+        </ul>
       )}
+      <Alongside id={module.id} onNavigate={onNavigate} />
+    </Panel>
+  );
+}
+
+const KINDS = { theory: "Lesson", lab: "Lab", questions: "Quiz", tasks: "Task" } as const;
+const DEPTHS = { start: "Easy start", core: "At work", deep: "Deep dive" } as const;
+
+function Row({
+  step,
+  done,
+  onNavigate,
+}: {
+  step: Step;
+  done: boolean;
+  onNavigate: (route: AiRoute) => void;
+}) {
+  const kind = partOf(step);
+  const task = step.kind === "task" ? tasksById.get(step.id) : undefined;
+  const lesson = step.kind === "lesson" ? lessonsById.get(step.id) : undefined;
+  const depth = depthOf(step.id);
+  return (
+    <li className="min-w-0">
+      <StepLink
+        step={step}
+        onNavigate={onNavigate}
+        className="group -mx-2 flex min-w-0 items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-surface"
+      >
+        <DoneMark done={done} label={done ? "Done" : "Not done yet"} />
+        <span className="min-w-0 flex-1 text-[0.9375rem] leading-snug break-words group-hover:underline group-hover:underline-offset-4">
+          {lesson?.title ?? task?.title ?? "Step"}
+        </span>
+        <span className="flex shrink-0 items-center gap-3 text-[0.8125rem] text-muted">
+          {task ? (
+            <DifficultyLabel difficulty={task.difficulty} />
+          ) : (
+            <span className="hidden tabular-nums sm:inline">{lesson?.minutes} min</span>
+          )}
+          <span
+            className={`w-[4.75rem] text-right ${kind === "lab" ? "font-medium text-signal" : ""}`}
+          >
+            {depth ? DEPTHS[depth] : KINDS[kind]}
+          </span>
+        </span>
+      </StepLink>
     </li>
+  );
+}
+
+/** Visualizations and rounds that go with a module. */
+function Alongside({ id, onNavigate }: { id: string; onNavigate: (route: AiRoute) => void }) {
+  const found = ALONGSIDE[id];
+  if (!found) return null;
+  const links = [
+    ...found.labs.flatMap((lab) => {
+      const card = LAB_CARDS.find((entry) => entry.id === lab);
+      return card
+        ? [{ kind: "See it move", title: card.title, to: { tab: "lab", lab } as AiRoute }]
+        : [];
+    }),
+    ...found.rounds.flatMap((round) => {
+      const card = SIM_CARDS.find((entry) => entry.id === round);
+      return card
+        ? [{ kind: "Repo round", title: card.title, to: { tab: "simulation", round } as AiRoute }]
+        : [];
+    }),
+  ];
+  if (!links.length) return null;
+  return (
+    <p className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-[0.8125rem] text-muted">
+      {links.map((link) => (
+        <span key={link.title} className="min-w-0 break-words">
+          {link.kind}:{" "}
+          <a
+            href={searchFor(link.to)}
+            onClick={(event) => {
+              if (!plainClick(event)) return;
+              event.preventDefault();
+              onNavigate(link.to);
+            }}
+            className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+          >
+            {link.title}
+          </a>
+        </span>
+      ))}
+    </p>
   );
 }

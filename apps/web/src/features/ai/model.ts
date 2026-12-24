@@ -8,7 +8,7 @@ import {
 } from "@witness/content";
 import {
   AI_COURSES_INFO,
-  AI_STAGES,
+  COURSE_LEVELS,
   isAiCourseId,
   isAiTrack,
   isSimRole,
@@ -143,7 +143,8 @@ export const lessonHref = (id: string) =>
   pageHref("learn", { from: "ai", query: `?lesson=${encodeURIComponent(id)}` });
 
 /** A lesson with something to write opens in the editor; reading opens here, with room to read. */
-export const opensInEditor = (id: string) => Boolean(lessonsById.get(id)?.practice);
+export const opensInEditor = (id: string) =>
+  id.endsWith("-lab") || Boolean(lessonsById.get(id)?.practice);
 
 /** Where a step of a course opens: a view of this page, or the workspace. */
 export function placeForStep(step: { kind: "lesson" | "task"; id: string }): {
@@ -309,9 +310,9 @@ export function doneSets(state: AiTrackState) {
 }
 
 /** The stages of a track that hold at least one of its courses, with those courses. */
-export function stagesForTrack(track: AiTrackId) {
+export function levelsForTrack(track: AiTrackId) {
   const mine = new Set(coursesForTrack(track).map((course) => course.id));
-  return AI_STAGES.map((stage) => ({
+  return COURSE_LEVELS.map((stage) => ({
     ...stage,
     courses: stage.courses.filter((id) => mine.has(id)),
   })).filter((stage) => stage.courses.length > 0);

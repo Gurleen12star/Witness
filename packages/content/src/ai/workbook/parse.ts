@@ -5,7 +5,7 @@ import {
   type Difficulty,
   type Lesson,
 } from "@witness/shared";
-import { lesson } from "../kit.js";
+import { h, lesson } from "../kit.js";
 import { minutesFor, parseNotes } from "../notes/parse.js";
 import { ask } from "../parts.js";
 
@@ -154,7 +154,21 @@ function readLesson(id: string, title: string, prefix: string, lines: string[]):
     block.type === "check" ? { ...block, id: block.id.replace(/^.*-q/, `${id}-q`) } : block,
   );
   const all = [...blocks, ...written];
-  return { ...lesson(id, title, 1, all), minutes: minutesFor(all) + written.length * 2 };
+  const minutes = minutesFor(all) + written.length * 2;
+  // A lab is worked through in the editor: its first program is the file, and the rest the brief.
+  const program = all.findIndex((block) => block.type === "tryit");
+  const first = all[program];
+  if (id.endsWith("-lab") && first?.type === "tryit")
+    return {
+      ...lesson(id, title, 1, [
+        h("The situation"),
+        ...all.slice(0, program),
+        ...(all.length > program + 1 ? [h("Work through it"), ...all.slice(program + 1)] : []),
+      ]),
+      minutes: Math.max(10, minutes * 3),
+      practice: { goal: first.prompt, files: { "main.py": first.code } },
+    };
+  return { ...lesson(id, title, 1, all), minutes };
 }
 
 export function parseWorkbook(course: AiCourseId, prefix: string, text: string): WorkModule[] {

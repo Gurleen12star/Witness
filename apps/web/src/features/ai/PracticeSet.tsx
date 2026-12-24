@@ -223,7 +223,7 @@ const statusOf = (entry: AiTaskProgress): Exclude<Status, "all"> =>
 const PAGE = 100;
 
 const COLUMNS =
-  "md:grid-cols-[1.75rem_minmax(0,1fr)_5rem_5.5rem_7.5rem_minmax(8rem,14rem)] md:items-center md:gap-4";
+  "md:grid-cols-[1.75rem_4.75rem_minmax(0,1fr)_5rem_5.5rem_7.5rem_minmax(8rem,13rem)] md:items-center md:gap-4";
 
 /** One practice set, on a page of its own: how far you are, and every problem in it. */
 export function PracticeSet({
@@ -247,7 +247,8 @@ export function PracticeSet({
     () => (id === "all" ? all : all.filter((problem) => problem.courseId === id)),
     [all, id],
   );
-  const title = id === "all" ? "All Problems" : (problems[0]?.course ?? "Practice");
+  const title =
+    id === "all" ? "All Problems" : isAiCourseId(id) ? AI_COURSES_INFO[id].title : "Practice";
   const summary = isAiCourseId(id)
     ? AI_COURSES_INFO[id].blurb
     : "Every problem of your track in one list.";
@@ -284,6 +285,7 @@ export function PracticeSet({
       (status === "all" || statusOf(entryOf(problem.id)) === status) &&
       (!q ||
         problem.title.toLowerCase().includes(q) ||
+        problem.code.toLowerCase().includes(q) ||
         problem.tags.some((tag) => tag.toLowerCase().includes(q)) ||
         entryOf(problem.id).note.toLowerCase().includes(q)),
   );
@@ -425,7 +427,7 @@ export function PracticeSet({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="Search titles, skills and your notes"
+              placeholder="Search a title, an ID or a skill"
               aria-label="Search problems"
               className="h-10 min-w-0 flex-1 basis-56 rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem] outline-none focus:border-ink"
             />
@@ -472,6 +474,7 @@ export function PracticeSet({
               className={`hidden border-b border-line bg-surface px-5 py-2.5 text-[0.75rem] font-medium text-muted md:grid ${COLUMNS}`}
             >
               <span />
+              <span>ID</span>
               <span>Problem</span>
               <span>Level</span>
               <span>Time</span>
@@ -497,6 +500,9 @@ export function PracticeSet({
                         }
                       />
                     </span>
+                    <span className="hidden font-mono text-[0.8125rem] text-muted tabular-nums md:block">
+                      {problem.code}
+                    </span>{" "}
                     <div className="min-w-0">
                       <a
                         href={taskHref(problem.id)}

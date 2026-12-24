@@ -42,6 +42,7 @@ export const TRACKS: Record<TrackId, { label: string; short: string; description
 /* ---------------------------------------------------------------------------- The courses */
 
 export const AI_COURSE_IDS = [
+  "ai_basics",
   "python_zero",
   "dev_tools",
   "python_ml",
@@ -88,6 +89,14 @@ export type AiCourseInfo = {
 };
 
 export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
+  ai_basics: {
+    title: "AI Fundamentals",
+    blurb:
+      "What AI, machine learning and generative AI really are, where they're used and where they fail. No code needed to start.",
+    hours: 12,
+    needs: [],
+    tracks: ["data_science", "ai_ml"],
+  },
   python_zero: {
     title: "Python From the First Line",
     blurb: "Never written code? Start here: what a program is, up to functions and small projects.",
@@ -300,12 +309,65 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
 };
 
 /** The stages a beginner goes through, zero to hired; every course sits in one. */
+/** The courses by how much a student needs to know first: what the Learn page shows. */
+export const COURSE_LEVELS = [
+  {
+    id: "beginner",
+    title: "Beginner",
+    lead: "You're new to this. Start here: what AI is, your first line of Python, and the maths and data skills everything else stands on.",
+    courses: [
+      "ai_basics",
+      "python_zero",
+      "dev_tools",
+      "python_ml",
+      "maths_ml",
+      "stats_ml",
+      "sql_ds",
+      "data_analysis",
+      "data_viz",
+    ],
+  },
+  {
+    id: "intermediate",
+    title: "Intermediate",
+    lead: "You can code and read a chart. Now build what companies hire for: models, language and image systems, agents, and the work of shipping them.",
+    courses: [
+      "ml",
+      "dl",
+      "nlp",
+      "cv",
+      "genai",
+      "agents",
+      "llm_eval",
+      "time_series",
+      "recsys",
+      "data_eng",
+      "mlops",
+      "ai_coding",
+      "ai_pm",
+    ],
+  },
+  {
+    id: "advanced",
+    title: "Advanced",
+    lead: "You've built models. Go down to how they work and up to how they scale: the ground research and senior interviews stand on.",
+    courses: ["llm_scratch", "rl", "ml_design", "ai_safety", "cloud_devops", "dl_ops"],
+  },
+] as const satisfies readonly {
+  id: string;
+  title: string;
+  lead: string;
+  courses: readonly AiCourseId[];
+}[];
+export type CourseLevelId = (typeof COURSE_LEVELS)[number]["id"];
+
+/** The same courses by subject: the shapes and colours of the roadmaps' maps. */
 export const AI_STAGES = [
   {
     id: "zero",
     title: "Start From Zero",
     lead: "Your first line of Python and a developer's tools.",
-    courses: ["python_zero", "dev_tools"],
+    courses: ["ai_basics", "python_zero", "dev_tools"],
   },
   {
     id: "foundations",

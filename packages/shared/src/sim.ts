@@ -141,10 +141,52 @@ export const BOARD_KINDS = [
   "check",
   "human",
   "note",
+  "shape",
 ] as const;
 export type BoardKind = (typeof BOARD_KINDS)[number];
-export type BoardNode = { id: string; kind: BoardKind; text: string; x: number; y: number };
-export type BoardEdge = { id: string; from: string; to: string; label?: string };
+/** How a box can be drawn, whatever it stands for. */
+export const BOARD_SHAPES = [
+  "card",
+  "rect",
+  "pill",
+  "diamond",
+  "circle",
+  "store",
+  "sticky",
+] as const;
+export type BoardShape = (typeof BOARD_SHAPES)[number];
+export const BOARD_COLOURS = [
+  "white",
+  "blue",
+  "green",
+  "yellow",
+  "orange",
+  "pink",
+  "purple",
+  "grey",
+] as const;
+export type BoardColour = (typeof BOARD_COLOURS)[number];
+export const BOARD_LINES = ["solid", "dashed", "dotted"] as const;
+export const BOARD_PATHS = ["curve", "straight", "step"] as const;
+export const BOARD_HEADS = ["end", "both", "none"] as const;
+export type BoardNode = {
+  id: string;
+  kind: BoardKind;
+  text: string;
+  x: number;
+  y: number;
+  shape?: BoardShape;
+  colour?: BoardColour;
+};
+export type BoardEdge = {
+  id: string;
+  from: string;
+  to: string;
+  label?: string;
+  line?: (typeof BOARD_LINES)[number];
+  path?: (typeof BOARD_PATHS)[number];
+  head?: (typeof BOARD_HEADS)[number];
+};
 export type Board = { nodes: BoardNode[]; edges: BoardEdge[] };
 export const EMPTY_BOARD: Board = { nodes: [], edges: [] };
 
@@ -207,7 +249,17 @@ export type ProposalSection = {
   model: string;
 };
 
+/** A round about an AI agent: the student talks to it and watches every step it takes. */
+export type AgentLab = {
+  /** What the agent is for, as its chat window says it. */
+  title: string;
+  /** Messages worth trying, with what to watch for. */
+  tries: { message: string; watch: string }[];
+};
+
 export type SimRound = {
+  /** Set for AI agent rounds: `play.py` runs the given agent and the student's. */
+  agent?: AgentLab;
   /** Also its task's id, when it has code: `sim-refund-agent`. */
   id: string;
   role: RoomRoleId;
@@ -250,7 +302,7 @@ export type SimRound = {
 export type SimCard = Pick<
   SimRound,
   "id" | "difficulty" | "minutes" | "title" | "company" | "hook" | "skills"
-> & { role: SimRoleId; code: boolean };
+> & { role: SimRoleId; code: boolean; agent: boolean };
 
 /* ------------------------------------------------------------------------- Whiteboard */
 
@@ -279,7 +331,10 @@ export function reviewBoard(board: Board, needs: readonly BoardNeed[]): BoardRev
     why: need.why,
     found: board.nodes.some(
       (node) =>
-        (need.kinds.length === 0 || need.kinds.includes(node.kind)) &&
+        // A plain shape can stand for anything its words say; without words it says nothing.
+        (need.kinds.length === 0 ||
+          need.kinds.includes(node.kind) ||
+          (node.kind === "shape" && need.any.length > 0)) &&
         (need.any.length === 0 ||
           need.any.some((phrase) => words(node.text).includes(words(phrase).trimEnd()))),
     ),

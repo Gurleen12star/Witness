@@ -1,4 +1,6 @@
 import type { SimCard, SimRoleId, SimRound, Task, TaskPrivate } from "@witness/shared";
+import { agentLabRounds } from "./agent-rounds.private.js";
+import { moreAgentLabRounds } from "./agent-rounds-more.private.js";
 import { agentRounds } from "./agents.private.js";
 import { moreAgentRounds } from "./agents-more.private.js";
 import { mlEngineerRounds } from "./ml-engineer.private.js";
@@ -25,6 +27,8 @@ import type { BuiltRound } from "./kit.js";
 
 /** Server only: every simulation with its hidden tests and solution. */
 export const SIM_BUILT: BuiltRound[] = [
+  ...agentLabRounds,
+  ...moreAgentLabRounds,
   ...aiEngineerRounds,
   ...agentRounds,
   ...moreAgentRounds,
@@ -72,6 +76,7 @@ export const cardOf = ({ round, task }: BuiltRound): SimCard => ({
   hook: round.hook,
   skills: round.skills,
   code: task !== null,
+  agent: Boolean(round.agent),
 });
 
 /** The public half of a role's rounds, as the website downloads it. */

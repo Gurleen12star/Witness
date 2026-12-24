@@ -4,12 +4,14 @@ import {
   markWritten,
   WRITTEN_MAX,
   type Defence,
+  type Files,
   type SimRound,
   type WrittenPoint,
 } from "@witness/shared";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { LessonBlocks } from "../workspace/blocks/LessonBlocks";
 import { RichText } from "../workspace/blocks/RichText";
+import { FullData, readTable } from "./FullData";
 import { WittyOrb } from "../workspace/coach/WittyOrb";
 import { primaryButton, quietButton } from "../ai/styles";
 import type { Session, Update } from "./session";
@@ -220,10 +222,15 @@ function ClientChat({ round, session, update }: ScreenProps) {
 
 /* ------------------------------------------------------------------------------- Data */
 
-export function DataScreen({ round }: ScreenProps) {
+export function DataScreen({ round, files }: ScreenProps & { files: Files }) {
   const { data } = round;
   const [open, setOpen] = useState(0);
   const file = data.files[open];
+  // The repo's own file, whole, where the round has one; else the lines the round shows of it.
+  const table = useMemo(() => {
+    const text = file && files[file.path as keyof Files];
+    return file && text ? readTable(file.path, text) : null;
+  }, [file, files]);
   return (
     <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
       <div className="min-w-0">
@@ -247,7 +254,9 @@ export function DataScreen({ round }: ScreenProps) {
             <p className="max-w-[70ch] text-[0.9375rem] leading-relaxed">
               <RichText text={file.about} />
             </p>
-            {typeof file.preview === "string" ? (
+            {table ? (
+              <FullData key={file.path} path={file.path} table={table} />
+            ) : typeof file.preview === "string" ? (
               <ScrollPre
                 label="Contents of the file"
                 className="mt-4 max-h-96 overflow-auto rounded-xl border border-line bg-surface p-4 text-[0.875rem] leading-relaxed [font-family:var(--font-code)]"

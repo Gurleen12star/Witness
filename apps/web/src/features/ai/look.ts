@@ -2,6 +2,7 @@ import type { AiCourseId } from "@witness/shared";
 
 /** Each course's colour and monogram, the way the full-stack practice shelf has them. */
 const LOOK: Record<AiCourseId, { colour: string; ink: "dark" | "light"; monogram: string }> = {
+  ai_basics: { colour: "#0284c7", ink: "light", monogram: "AI" },
   python_ml: { colour: "#3776ab", ink: "light", monogram: "Py" },
   maths_ml: { colour: "#7c3aed", ink: "light", monogram: "∑x" },
   stats_ml: { colour: "#0f766e", ink: "light", monogram: "σ²" },
@@ -38,3 +39,35 @@ export const lookOf = (id: string) =>
 export const colourOf = (id: string) => lookOf(id).colour;
 
 export type Look = { colour: string; ink: "dark" | "light"; monogram: string };
+
+/** The letters at the start of a set's IDs. */
+export const SET_CODES: Record<AiCourseId, string> = {
+  ai_basics: "AI",
+  python_zero: "PYZ",
+  dev_tools: "GIT",
+  python_ml: "PY",
+  maths_ml: "MTH",
+  stats_ml: "STA",
+  sql_ds: "SQL",
+  data_analysis: "PD",
+  data_viz: "VIZ",
+  ml: "ML",
+  dl: "DL",
+  nlp: "NLP",
+  cv: "CV",
+  genai: "GEN",
+  agents: "AGT",
+  llm_eval: "EVL",
+  time_series: "TS",
+  recsys: "REC",
+  rl: "RL",
+  data_eng: "ETL",
+  mlops: "OPS",
+  ai_coding: "COD",
+  ai_pm: "PM",
+  llm_scratch: "LLM",
+  ml_design: "SYS",
+  ai_safety: "SAF",
+  cloud_devops: "K8S",
+  dl_ops: "GPU",
+};

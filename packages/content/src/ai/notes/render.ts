@@ -1,6 +1,6 @@
 import { AI_COURSE_IDS, type AiCourseId } from "@witness/shared";
 import { AI_PREFIX } from "../prefix.js";
-import { parseNotes, type NotesModule } from "./parse.js";
+import { parseDeep, parseNotes, type NotesModule } from "./parse.js";
 
 /** Every course's notes. `read` gives a course's text file, or null when it has none. */
 export function readNotes(
@@ -9,6 +9,32 @@ export function readNotes(
   return AI_COURSE_IDS.flatMap((course): [AiCourseId, NotesModule[]][] => {
     const text = read(course);
     return text === null ? [] : [[course, parseNotes(text, AI_PREFIX[course])]];
+  });
+}
+
+/** The notes with each course's longer lessons added to their modules. */
+export function withDeep(
+  notes: [AiCourseId, NotesModule[]][],
+  read: (course: AiCourseId) => string | null,
+): [AiCourseId, NotesModule[]][] {
+  const all = new Map(notes);
+  for (const course of AI_COURSE_IDS) {
+    const text = read(course);
+    if (text === null) continue;
+    const modules = [...(all.get(course) ?? [])];
+    for (const { module, lesson } of parseDeep(text, AI_PREFIX[course])) {
+      const known = modules.find((entry) => entry.number === module);
+      if (known) known.lessons = [...known.lessons, lesson];
+      else modules.push({ number: module, tasks: [], lessons: [lesson] });
+    }
+    all.set(
+      course,
+      modules.sort((a, b) => a.number - b.number),
+    );
+  }
+  return AI_COURSE_IDS.flatMap((course): [AiCourseId, NotesModule[]][] => {
+    const modules = all.get(course);
+    return modules ? [[course, modules]] : [];
   });
 }
 

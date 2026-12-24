@@ -358,6 +358,48 @@ export const OUTLINES: Record<AiCourseId, Outline> = {
       ["RL for language models", "How feedback shapes LLM behaviour."],
     ],
   },
+  ai_basics: {
+    foundation: [
+      [
+        "What AI is, and what it isn't",
+        "AI, machine learning, deep learning and generative AI: four words people mix up.",
+      ],
+      [
+        "How a machine learns",
+        "Examples, features, labels, training and testing, without a line of maths.",
+      ],
+      [
+        "The kinds of problems AI solves",
+        "Predicting, sorting, grouping, finding the odd one out, and creating.",
+      ],
+    ],
+    intermediate: [
+      [
+        "Seeing, hearing and reading",
+        "Computer vision, speech and language: what each can do today.",
+      ],
+      ["Generative AI and prompts", "What a language model does, and how to ask it well."],
+      [
+        "AI services in the cloud",
+        "Ready-made AI on Azure, AWS and Google Cloud, and when to build your own.",
+      ],
+    ],
+    advanced: [
+      [
+        "Agents and copilots",
+        "AI that uses tools and acts, and where a person must stay in charge.",
+      ],
+      [
+        "Responsible AI",
+        "Fairness, safety, privacy, openness: what goes wrong and who answers for it.",
+      ],
+      ["An AI project from start to end", "From a problem worth solving to something people use."],
+      [
+        "Jobs and paths in AI",
+        "Who does what, and which road fits you from first year to placement.",
+      ],
+    ],
+  },
   python_zero: {
     foundation: [
       [

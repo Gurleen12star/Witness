@@ -18,12 +18,18 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import {
+  BOARD_COLOURS,
+  BOARD_HEADS,
+  BOARD_LINES,
+  BOARD_PATHS,
+  BOARD_SHAPES,
   reviewBoard,
   type Board,
   type BoardEdge,
   type BoardKind,
   type BoardNeed,
   type BoardNode,
+  type BoardShape,
 } from "@witness/shared";
 import {
   createContext,
@@ -62,8 +68,9 @@ const KINDS: Record<BoardKind, { label: string; icon: string }> = {
     icon: "M7 9.500V5a1.3 1.3 0 0 1 2.6 0v4-5.500a1.3 1.3 0 0 1 2.6 0V9v-4a1.3 1.3 0 0 1 2.6 0v7a5 5 0 0 1-5 5c-2.5 0-3.6-1.2-5-4l-1.3-2.600c-.8-1.6 1.3-2.5 2.2-1.200z",
   },
   note: { label: "Note", icon: "M4 4h12v9l-4 4H4zM12 17v-4h4" },
+  shape: { label: "Shape", icon: "M3 3h8v8H3zM13 9a4 4 0 1 1-4 4" },
 };
-const ORDER = Object.keys(KINDS) as BoardKind[];
+const ORDER = (Object.keys(KINDS) as BoardKind[]).filter((kind) => kind !== "shape");
 /** What each kind of box is for, in one line. */
 const MEANS: Record<BoardKind, string> = {
   user: "Who asks, or who gets the answer",
@@ -75,7 +82,32 @@ const MEANS: Record<BoardKind, string> = {
   check: "A rule that stops a wrong answer",
   human: "A person who approves or takes over",
   note: "A reminder for you",
+  shape: "Anything else",
 };
+const SHAPE_NAMES: Record<BoardShape, string> = {
+  card: "Card",
+  rect: "Rectangle",
+  pill: "Rounded",
+  diamond: "Decision",
+  circle: "Circle",
+  store: "Database",
+  sticky: "Sticky note",
+};
+const SHAPE_ICONS: Record<BoardShape, string> = {
+  card: "M3 5h14v10H3z",
+  rect: "M3 5h14v10H3z",
+  pill: "M7 5h6a5 5 0 0 1 0 10H7A5 5 0 0 1 7 5z",
+  diamond: "M10 3l7 7-7 7-7-7z",
+  circle: "M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z",
+  store:
+    "M4 5.500c0-1.200 2.700-2 6-2s6 .8 6 2v9c0 1.200-2.700 2-6 2s-6-.8-6-2zM4 5.500c0 1.200 2.700 2 6 2s6-.8 6-2",
+  sticky: "M4 4h12v8l-4 4H4zM12 16v-4h4",
+};
+const LINE_NAMES = { solid: "Solid", dashed: "Dashed", dotted: "Dotted" } as const;
+const PATH_NAMES = { curve: "Curved", straight: "Straight", step: "Elbow" } as const;
+const HEAD_NAMES = { end: "One way", both: "Both ways", none: "No arrow" } as const;
+const DASHES = { solid: "0", dashed: "9 6", dotted: "1.5 6" } as const;
+const PATH_TYPES = { curve: "default", straight: "straight", step: "smoothstep" } as const;
 const WEB_MEANS: Partial<Record<BoardKind, string>> = {
   app: "A page people see, or an address on the server",
   tool: "A function, or a request to the server",
@@ -129,13 +161,21 @@ const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) 
   const { node, readOnly, onText } = data;
   const labelOf = useLabels();
   return (
-    <div className="board-part" data-kind={node.kind} data-selected={selected || undefined}>
+    <div
+      className="board-part"
+      data-kind={node.kind}
+      data-shape={node.shape ?? "card"}
+      data-colour={node.colour}
+      data-selected={selected || undefined}
+    >
       <Handle type="source" position={Position.Top} id="t" isConnectable={!readOnly} />
       <Handle type="source" position={Position.Left} id="l" isConnectable={!readOnly} />
-      <p className="flex items-center gap-1.5 text-[0.75rem] font-medium opacity-80">
-        <KindIcon kind={node.kind} className="size-3.5" />
-        {labelOf(node.kind)}
-      </p>
+      {node.kind !== "shape" && (
+        <p className="flex items-center gap-1.5 text-[0.75rem] font-medium opacity-80">
+          <KindIcon kind={node.kind} className="size-3.5" />
+          {labelOf(node.kind)}
+        </p>
+      )}
       {readOnly ? (
         <p className="mt-0.5 text-[0.875rem] leading-tight font-semibold break-words">
           {node.text}
@@ -157,6 +197,7 @@ const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) 
   );
 });
 const nodeTypes = { part: PartView };
+const HEAD = { type: MarkerType.ArrowClosed, color: "var(--muted)" };
 
 const getServerTheme = () => "light" as const;
 
@@ -231,7 +272,16 @@ function Canvas({
           sourceHandle: across ? (forward ? "r" : "l") : forward ? "b" : "t",
           targetHandle: across ? (forward ? "l" : "r") : forward ? "t" : "b",
           ...(edge.label ? { label: edge.label } : {}),
-          markerEnd: { type: MarkerType.ArrowClosed, color: "var(--line-strong)" },
+          type: PATH_TYPES[edge.path ?? "curve"],
+          style: {
+            strokeDasharray: DASHES[edge.line ?? "solid"],
+            strokeWidth: 1.8,
+            strokeLinecap: "round" as const,
+          },
+          ...(edge.head === "none" ? {} : { markerEnd: HEAD }),
+          ...(edge.head === "both"
+            ? { markerStart: { ...HEAD, orient: "auto-start-reverse" } }
+            : {}),
           selected: selected.has(edge.id),
         };
       }),
@@ -284,7 +334,7 @@ function Canvas({
     const edge: BoardEdge = { id: `e${freshId()}`, from: source, to: target };
     onChange({ ...board, edges: [...board.edges, edge] });
   };
-  const add = (kind: BoardKind) => {
+  const add = (kind: BoardKind, shape?: BoardShape) => {
     const box = document.querySelector("[data-board]")?.getBoundingClientRect();
     const centre = box
       ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 })
@@ -301,6 +351,7 @@ function Canvas({
       kind,
       text: "",
       ...free,
+      ...(shape ? { shape, colour: shape === "sticky" ? "yellow" : "white" } : {}),
     };
     onChange({ ...board, nodes: [...board.nodes, node] });
     setSelected(new Set([node.id]));
@@ -333,6 +384,38 @@ function Canvas({
     });
     setSelected(new Set());
   };
+  const styleNodes = (change: Partial<BoardNode>) =>
+    onChange({
+      ...board,
+      nodes: board.nodes.map((node) => (selected.has(node.id) ? { ...node, ...change } : node)),
+    });
+  const styleEdges = (change: Partial<BoardEdge>) =>
+    onChange({
+      ...board,
+      edges: board.edges.map((edge) => (selected.has(edge.id) ? { ...edge, ...change } : edge)),
+    });
+  const copySelected = () => {
+    const ids = new Map<string, string>();
+    const copies = board.nodes
+      .filter((node) => selected.has(node.id))
+      .map((node) => {
+        const id = `n${freshId()}`;
+        ids.set(node.id, id);
+        return { ...node, id, x: node.x + 36, y: node.y + 36 };
+      });
+    const joined = board.edges
+      .filter((edge) => ids.has(edge.from) && ids.has(edge.to))
+      .map((edge) => ({
+        ...edge,
+        id: `e${freshId()}`,
+        from: ids.get(edge.from) ?? "",
+        to: ids.get(edge.to) ?? "",
+      }));
+    onChange({ nodes: [...board.nodes, ...copies], edges: [...board.edges, ...joined] });
+    setSelected(new Set(ids.values()));
+  };
+  const theNode = board.nodes.find((node) => selected.has(node.id));
+  const theEdge = theNode ? undefined : board.edges.find((edge) => selected.has(edge.id));
   const picked = [...selected].filter((id) => board.nodes.some((node) => node.id === id));
   const found = needs ? reviewBoard(board, needs) : null;
 
@@ -362,6 +445,11 @@ function Canvas({
                 }
               >
                 Join the two
+              </button>
+            )}
+            {picked.length > 0 && !example && (
+              <button type="button" className={quietButton} onClick={copySelected}>
+                Copy
               </button>
             )}
             {selected.size > 0 && !example && (
@@ -408,50 +496,147 @@ function Canvas({
             ))}
           </div>
         )}
-        <div
-          data-board=""
-          className="nokey-outside relative min-h-[24rem] min-w-0 overflow-hidden rounded-2xl border border-line"
-        >
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            {...(locked ? {} : { onNodesChange, onEdgesChange, onConnect: connect })}
-            connectionMode={ConnectionMode.Loose}
-            nodesConnectable={!locked}
-            deleteKeyCode={locked ? null : ["Backspace", "Delete"]}
-            multiSelectionKeyCode={["Meta", "Control", "Shift"]}
-            className={theme}
-            fitView
-            fitViewOptions={{ maxZoom: 1, padding: 0.18 }}
-            minZoom={0.3}
-            maxZoom={1.75}
-            aria-label="Whiteboard"
-          >
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} />
-            <Controls showInteractive={false} />
-          </ReactFlow>
-          {shown.nodes.length === 0 && (
-            <div className="pointer-events-none absolute inset-0 grid place-items-center overflow-y-auto p-6">
-              <div className="w-full max-w-[34rem] text-center">
-                <BoardDemo />
-                <p className="mt-4 text-[1.0625rem] font-semibold">Draw how the answer gets made</p>
-                <p className="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] text-pretty text-muted">
-                  Say it as a sentence first: who asks, what your code does, what it reads, and what
-                  checks the answer. Each of those is a box.
-                </p>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={sketch}
-                    className={`${primaryButton} pointer-events-auto mt-4`}
+        <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-2">
+          {!readOnly && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2">
+              {theEdge ? (
+                <>
+                  <Pick
+                    label="Line"
+                    names={LINE_NAMES}
+                    items={BOARD_LINES}
+                    value={theEdge.line ?? "solid"}
+                    onPick={(line) => styleEdges({ line })}
+                  />
+                  <Pick
+                    label="Path"
+                    names={PATH_NAMES}
+                    items={BOARD_PATHS}
+                    value={theEdge.path ?? "curve"}
+                    onPick={(path) => styleEdges({ path })}
+                  />
+                  <Pick
+                    label="Arrow"
+                    names={HEAD_NAMES}
+                    items={BOARD_HEADS}
+                    value={theEdge.head ?? "end"}
+                    onPick={(head) => styleEdges({ head })}
+                  />
+                  <label className="flex items-center gap-2 text-[0.8125rem] text-muted">
+                    Label
+                    <input
+                      value={theEdge.label ?? ""}
+                      maxLength={40}
+                      placeholder="yes, no, retry…"
+                      onChange={(event) => styleEdges({ label: event.currentTarget.value })}
+                      className="nokey h-8 w-32 rounded-md border border-line-strong bg-canvas px-2 text-ink"
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <div
+                    role="group"
+                    aria-label={theNode ? "Shape" : "Add a shape"}
+                    className="flex gap-1"
                   >
-                    Start me off with {web ? "four" : "three"} boxes
-                  </button>
-                )}
-              </div>
+                    {BOARD_SHAPES.filter((shape) => theNode || shape !== "card").map((shape) => (
+                      <button
+                        key={shape}
+                        type="button"
+                        title={theNode ? SHAPE_NAMES[shape] : `Add: ${SHAPE_NAMES[shape]}`}
+                        aria-label={SHAPE_NAMES[shape]}
+                        aria-pressed={theNode ? (theNode.shape ?? "card") === shape : undefined}
+                        disabled={example}
+                        onClick={() => (theNode ? styleNodes({ shape }) : add("shape", shape))}
+                        className="grid size-9 place-items-center rounded-lg border border-transparent text-ink transition-colors hover:border-line-strong hover:bg-canvas aria-pressed:border-ink aria-pressed:bg-canvas"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 20 20"
+                          className="size-5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinejoin="round"
+                        >
+                          <path d={SHAPE_ICONS[shape]} />
+                          {shape === "card" && <path d="M5.500 8h5" />}
+                        </svg>
+                      </button>
+                    ))}
+                  </div>
+                  {theNode && (
+                    <div role="group" aria-label="Colour" className="flex gap-1.5">
+                      {BOARD_COLOURS.map((colour) => (
+                        <button
+                          key={colour}
+                          type="button"
+                          aria-label={colour}
+                          aria-pressed={theNode.colour === colour}
+                          onClick={() => styleNodes({ colour })}
+                          data-colour={colour}
+                          className="board-swatch size-7 rounded-full border border-line-strong transition-transform hover:scale-110 aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface"
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {!theNode && (
+                    <p className="text-[0.8125rem] text-muted">
+                      Add a shape. Choose a box for its colour, or an arrow for its line.
+                    </p>
+                  )}
+                </>
+              )}
             </div>
           )}
+          <div
+            data-board=""
+            className="nokey-outside relative min-h-[24rem] min-w-0 overflow-hidden rounded-2xl border border-line"
+          >
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              {...(locked ? {} : { onNodesChange, onEdgesChange, onConnect: connect })}
+              connectionMode={ConnectionMode.Loose}
+              nodesConnectable={!locked}
+              deleteKeyCode={locked ? null : ["Backspace", "Delete"]}
+              multiSelectionKeyCode={["Meta", "Control", "Shift"]}
+              className={theme}
+              fitView
+              fitViewOptions={{ maxZoom: 1, padding: 0.18 }}
+              minZoom={0.3}
+              maxZoom={1.75}
+              aria-label="Whiteboard"
+            >
+              <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+            {shown.nodes.length === 0 && (
+              <div className="pointer-events-none absolute inset-0 grid place-items-center overflow-y-auto p-6">
+                <div className="w-full max-w-[34rem] text-center">
+                  <BoardDemo />
+                  <p className="mt-4 text-[1.0625rem] font-semibold">
+                    Draw how the answer gets made
+                  </p>
+                  <p className="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] text-pretty text-muted">
+                    Say it as a sentence first: who asks, what your code does, what it reads, and
+                    what checks the answer. Each of those is a box.
+                  </p>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={sketch}
+                      className={`${primaryButton} pointer-events-auto mt-4`}
+                    >
+                      Start me off with {web ? "four" : "three"} boxes
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
         {!readOnly && found && (
           <aside
@@ -538,6 +723,41 @@ function Canvas({
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+/** A small row of choices for the thing that's selected. */
+function Pick<T extends string>({
+  label,
+  items,
+  names,
+  value,
+  onPick,
+}: {
+  label: string;
+  items: readonly T[];
+  names: Record<T, string>;
+  value: T;
+  onPick: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex rounded-lg border border-line bg-canvas p-0.5"
+    >
+      {items.map((item) => (
+        <button
+          key={item}
+          type="button"
+          aria-pressed={item === value}
+          onClick={() => onPick(item)}
+          className="h-8 rounded-md px-2.5 text-[0.8125rem] text-muted transition-colors hover:text-ink aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-canvas"
+        >
+          {names[item]}
+        </button>
+      ))}
     </div>
   );
 }

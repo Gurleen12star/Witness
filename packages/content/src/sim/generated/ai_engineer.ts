@@ -5,6 +5,1582 @@ import type { PublicSim } from "../index.js";
 export const SIMS: PublicSim[] = [
  {
   "round": {
+   "id": "sim-agent-cheapest-settings",
+   "role": "ai_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "The Cheapest Settings You Can Trust",
+   "company": "Suchna",
+   "hook": "Run every task with every model setting, judge the answers, and ship the cheapest that holds.",
+   "skills": [
+    "evaluation",
+    "LLM settings",
+    "structured output",
+    "retries"
+   ],
+   "agent": {
+    "title": "One notice, one setting",
+    "tries": [
+     {
+      "message": "T01 careful",
+      "watch": "the finish reason and the marks. This one is the baseline."
+     },
+     {
+      "message": "T01 lively",
+      "watch": "a fact in the answer that isn't in the notice."
+     },
+     {
+      "message": "T07 tight",
+      "watch": "an answer that was cut off. It looks fine if you only read its start."
+     },
+     {
+      "message": "T11 careful",
+      "watch": "the rate limit. The same request works a moment later."
+     }
+    ]
+   },
+   "question": {
+    "story": [
+     "Suchna turns public notices into short texts for people who ask by phone: train times, water bills, health camps. It sends 3 lakh requests a day, all with the same model settings, which somebody chose in a hurry.",
+     "They're too expensive for easy notices and too careless for hard ones. You'll run 48 notices through each setting, have every answer judged, and recommend the cheapest setting that can be trusted, for each kind of work."
+    ],
+    "goals": [
+     "Try every task with every setting.",
+     "Judge each answer in a request of its own.",
+     "Choose by tokens, among answers that are good enough."
+    ],
+    "must": [
+     "A setting with a wrong value never reaches the model. Its rows say `invalid`.",
+     "The writing prompt has the notice, the job and the word limit, and never `must_include`: that's what the judge looks for.",
+     "A rate limit is tried again, up to three times in all. Then the row says `failed`, and the others go on.",
+     "An answer is accepted only if it's finished, not empty, within its word limit, has every fact (`facts` is 1), `clarity` of at least 0.7, and nothing invented.",
+     "Marks from the judge can be broken. Broken marks mean not accepted, never a crash.",
+     "`choose` takes the accepted row with the fewest tokens. When two are equal, the first one tried. With none, `None`."
+    ],
+    "nice": [
+     "Say in main.py how much each setting would cost a day."
+    ],
+    "theory": [
+     {
+      "type": "p",
+      "text": "A language model has a few **settings** besides the prompt. They change the answer and the bill, and there's no best value for all work, so teams measure."
+     },
+     {
+      "type": "table",
+      "head": [
+       "Setting",
+       "Low",
+       "High",
+       "Goes wrong when"
+      ],
+      "rows": [
+       [
+        "`temperature`",
+        "Nearly the same answer each time",
+        "More varied, more surprising",
+        "High: it makes things up. Good for slogans, bad for train times"
+       ],
+       [
+        "`max_tokens`",
+        "Cheap, short",
+        "Room for long answers",
+        "Too low: the answer stops in the middle, with `finish` = `length`"
+       ]
+      ]
+     },
+     {
+      "type": "p",
+      "text": "A **judge** is a second request that marks an answer against the source and the facts it must hold. Keep it apart from the writer: a writer who has seen the marking scheme writes for the marks."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Check the judge's marks like any other input. A judge is a model too: it can send words instead of numbers, or nothing."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What matters more, cost or quality",
+      "any": [
+       "cost",
+       "quality",
+       "priority",
+       "important"
+      ],
+      "answer": "First it has to be right. A wrong platform number means a missed train. Among right answers, take the cheapest."
+     },
+     {
+      "topic": "Invented facts",
+      "any": [
+       "invent",
+       "hallucin",
+       "made up",
+       "wrong fact"
+      ],
+      "answer": "Never acceptable, not even a harmless one. `invented` must be an empty list."
+     },
+     {
+      "topic": "What to do without a good setting",
+      "any": [
+       "none",
+       "no setting",
+       "unresolved",
+       "nothing works"
+      ],
+      "answer": "Say so. Those notices are read out by a person until we've found something better."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/tasks.json",
+      "about": "48 notices with the job to do. `must_include` is for the judge only.",
+      "columns": [
+       {
+        "name": "kind",
+        "means": "`answer`, `summary` or `extract`."
+       },
+       {
+        "name": "must_include",
+        "means": "Facts the answer needs. Don't show them to the writer."
+       },
+       {
+        "name": "word_limit",
+        "means": "More words than this can't be read out."
+       },
+       {
+        "name": "hard",
+        "means": "A hard notice: cheap settings often fail."
+       }
+      ],
+      "preview": []
+     },
+     {
+      "path": "data/settings.json",
+      "about": "The settings to try. Two of them are broken, as config files are.",
+      "preview": []
+     }
+    ],
+    "look": [
+     "The smallest word limits: some settings can't keep to them.",
+     "Settings with a value of the wrong type."
+    ],
+    "ignore": [
+     "The order of the notices.",
+     "`topic`, except for your own report."
+    ],
+    "traps": [
+     "`True` is a number in Python, so `isinstance(True, int)` is true.",
+     "A cut-off answer still has text. Look at `finish`."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "{\"name\": \"hot\", \"temperature\": 9, \"max_tokens\": 80}",
+      "output": "\"temperature must be from 0 to 2\"",
+      "why": "Found before a request is sent, so it costs nothing."
+     },
+     {
+      "input": "Two accepted rows with 61 and 48 tokens",
+      "output": "The setting with 48",
+      "why": "Both can be trusted, so the cheaper one wins."
+     }
+    ],
+    "bad": {
+     "output": "Take the setting with the best average mark",
+     "why": "An average hides the notices where it invents a platform. Decide for each task, and accept or refuse."
+    }
+   },
+   "playground": [],
+   "board": {
+    "needs": [
+     {
+      "label": "The notices",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "notice",
+       "task"
+      ],
+      "why": "What goes in."
+     },
+     {
+      "label": "The model that writes",
+      "kinds": [
+       "model"
+      ],
+      "any": [
+       "writ",
+       "answer",
+       "generat",
+       "model"
+      ],
+      "why": "One request for the answer."
+     },
+     {
+      "label": "A separate judge",
+      "kinds": [
+       "model",
+       "check"
+      ],
+      "any": [
+       "judge",
+       "mark",
+       "evaluat"
+      ],
+      "why": "The writer can't mark itself."
+     },
+     {
+      "label": "A check of the settings",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "setting",
+       "config",
+       "valid"
+      ],
+      "why": "A wrong setting should cost nothing."
+     },
+     {
+      "label": "The rule that accepts",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "accept",
+       "good enough",
+       "facts",
+       "pass"
+      ],
+      "why": "Somewhere it's decided what's good enough."
+     },
+     {
+      "label": "The choice",
+      "kinds": [
+       "app",
+       "data"
+      ],
+      "any": [
+       "choose",
+       "cheap",
+       "report",
+       "recommend"
+      ],
+      "why": "What the team gets in the end."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notices (tasks)",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Settings valid?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Model writes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Judge marks",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Accept: facts, limit",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "app",
+       "text": "Choose the cheapest",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "data",
+       "text": "Report for the team",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n04",
+       "to": "n10"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "judge",
+       "marks"
+      ],
+      "answer": "Two notices get broken marks: one has words instead of a number, one raises an error. Both must end as not accepted."
+     },
+     {
+      "any": [
+       "prompt",
+       "leak",
+       "must_include"
+      ],
+      "answer": "Build the prompt from `source`, `kind` and `word_limit`. If a test finds a fact from `must_include` that isn't in the notice, it was leaked."
+     }
+    ],
+    "plan": [
+     "Check settings before anything is sent.",
+     "Write a prompt without the marking scheme.",
+     "Ask with retries, then judge, then accept.",
+     "Run all pairs, choose, and look at the notices without a winner."
+    ],
+    "changes": [
+     {
+      "id": "check",
+      "title": "Check a setting",
+      "file": "lab.py",
+      "code": "        if not isinstance(setting.get(\"name\"), str) or not setting[\"name\"]:\n            return \"it has no name\"\n        heat, room = setting.get(\"temperature\"), setting.get(\"max_tokens\")\n        if isinstance(heat, bool) or not isinstance(heat, (int, float)) or not 0 <= heat <= 2:\n            return \"temperature must be from 0 to 2\"\n        if isinstance(room, bool) or not isinstance(room, int) or room < 1:\n            return \"max_tokens must be a whole number above 0\"\n        return None",
+      "replaces": [
+       "raise NotImplementedError(\"your turn: check a setting\")"
+      ],
+      "within": "problem_with",
+      "note": "Types and ranges, with a sentence for each."
+     },
+     {
+      "id": "ask",
+      "title": "Retry a rate limit",
+      "file": "lab.py",
+      "code": "        for _ in range(self.tries):\n            try:\n                return self.model.generate(prompt, setting)\n            except RateLimited:\n                continue\n        return None",
+      "replaces": [
+       "raise NotImplementedError(\"your turn: ask with patience\")"
+      ],
+      "within": "ask",
+      "note": "Up to three tries, then None."
+     },
+     {
+      "id": "average",
+      "title": "Accept by the average mark",
+      "file": "lab.py",
+      "code": "        marks = marks or {}\n        return (marks.get(\"facts\", 0) + marks.get(\"clarity\", 0)) / 2 >= 0.8",
+      "replaces": [
+       "raise NotImplementedError(\"your turn: accept or not\")"
+      ],
+      "within": "accept",
+      "note": "One number is easier to explain.",
+      "flaw": "An answer with a missing fact and perfect clarity passes, and so does an invented one. Each condition has to hold by itself."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why does the judge get a request of its own?",
+     "points": [
+      {
+       "label": "The writer would write for the marks or mark itself kindly",
+       "any": [
+        "itself",
+        "own work",
+        "kind",
+        "bias",
+        "marks",
+        "cheat"
+       ]
+      },
+      {
+       "label": "The writer mustn't see the facts it's checked on",
+       "any": [
+        "see",
+        "leak",
+        "scheme",
+        "facts",
+        "separate",
+        "apart"
+       ]
+      }
+     ],
+     "model": "In one request the writer marks its own work and is kind to itself. And it would see the facts it's checked on, so they'd leak into the answer. Apart, neither can happen."
+    },
+    {
+     "question": "For three notices no setting was accepted. What do you tell the team?",
+     "points": [
+      {
+       "label": "Leave them to a person for now",
+       "any": [
+        "person",
+        "human",
+        "read",
+        "manual",
+        "by hand"
+       ]
+      },
+      {
+       "label": "Find out why before lowering the bar",
+       "any": [
+        "why",
+        "look",
+        "reason",
+        "cause",
+        "not lower",
+        "investigate"
+       ]
+      }
+     ],
+     "model": "Those are read by a person for now. Then I look at why each failed, and I don't lower the bar only to fill the gaps."
+    }
+   ],
+   "write": [
+    "lab.py"
+   ]
+  },
+  "task": {
+   "id": "sim-agent-cheapest-settings",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "The Cheapest Settings You Can Trust",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "Suchna turns public notices into short texts for people who ask by phone: train times, water bills, health camps. It sends 3 lakh requests a day, all with the same model settings, which somebody chose in a hurry."
+    },
+    {
+     "type": "p",
+     "text": "They're too expensive for easy notices and too careless for hard ones. You'll run 48 notices through each setting, have every answer judged, and recommend the cheapest setting that can be trusted, for each kind of work."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A setting with a wrong value never reaches the model. Its rows say `invalid`.",
+      "The writing prompt has the notice, the job and the word limit, and never `must_include`: that's what the judge looks for.",
+      "A rate limit is tried again, up to three times in all. Then the row says `failed`, and the others go on.",
+      "An answer is accepted only if it's finished, not empty, within its word limit, has every fact (`facts` is 1), `clarity` of at least 0.7, and nothing invented.",
+      "Marks from the judge can be broken. Broken marks mean not accepted, never a crash.",
+      "`choose` takes the accepted row with the fewest tokens. When two are equal, the first one tried. With none, `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "{\"name\": \"hot\", \"temperature\": 9, \"max_tokens\": 80}",
+     "output": "\"temperature must be from 0 to 2\"",
+     "explanation": "Found before a request is sent, so it costs nothing."
+    },
+    {
+     "input": "Two accepted rows with 61 and 48 tokens",
+     "output": "The setting with 48",
+     "explanation": "Both can be trusted, so the cheaper one wins."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Runs the whole experiment and prints what to ship.\"\"\"\nimport json\nfrom collections import Counter\n\nfrom lab import SettingsLab\nfrom model import Judge, NoticeModel\n\ntasks = json.load(open(\"data/tasks.json\", encoding=\"utf-8\"))\nsettings = json.load(open(\"data/settings.json\", encoding=\"utf-8\"))\nlab = SettingsLab(NoticeModel(), Judge())\nrows = lab.run(tasks, settings)\nchosen = lab.choose(rows)\nprint(f\"{len(rows)} experiments, {sum(r['accepted'] for r in rows)} accepted, {sum(r['tokens'] for r in rows)} tokens\")\nfor name, count in Counter(chosen.values()).most_common():\n    print(f\"  {name or 'read out by a person'}: {count} notices\")\n",
+    "lab.py": "\"\"\"Finds, for each task, the cheapest model settings whose answers can be trusted.\"\"\"\nfrom llm import RateLimited\n\nNEEDED = {\"facts\": 1.0, \"clarity\": 0.7}\n\n\nclass SettingsLab:\n    def __init__(self, model, judge, tries=3):\n        self.model = model\n        self.judge = judge\n        self.tries = tries\n\n    def problem_with(self, setting):\n        \"\"\"What's wrong with a setting, or None. Checked before any request is sent.\"\"\"\n        raise NotImplementedError(\"your turn: check a setting\")\n\n    def prompt_for(self, task):\n        \"\"\"What the model is asked. It must not give away what the judge will look for.\"\"\"\n        raise NotImplementedError(\"your turn: the prompt\")\n\n    def ask(self, prompt, setting):\n        \"\"\"One reply. A rate limit is tried again, up to `tries` times; then None.\"\"\"\n        raise NotImplementedError(\"your turn: ask with patience\")\n\n    def accept(self, task, reply, marks):\n        \"\"\"Whether an answer may be used: complete, short enough, and good enough.\"\"\"\n        raise NotImplementedError(\"your turn: accept or not\")\n\n    def run(self, tasks, settings):\n        \"\"\"One row for each task and setting: task, setting, state, tokens, accepted.\"\"\"\n        raise NotImplementedError(\"your turn: every task with every setting\")\n\n    def choose(self, rows):\n        \"\"\"For each task the accepted setting with the fewest tokens, or None.\"\"\"\n        raise NotImplementedError(\"your turn: the cheapest that works\")\n",
+    "llm.py": "\"\"\"A stand-in for a hosted language model.\n\nIt has what a hosted one has: a reply in words or a request to use a tool, a token count for what\ngoes in and what comes out, and now and then a failure. It answers the same way every time, so your\ntests are fair and nothing costs money.\n\"\"\"\nimport json\nimport re\nfrom dataclasses import dataclass, field\n\n\nclass RateLimited(Exception):\n    \"\"\"Too many requests. The same call may work a moment later.\"\"\"\n\n\n@dataclass\nclass Reply:\n    text: str = \"\"\n    tool: str | None = None\n    args: dict = field(default_factory=dict)\n    tokens_in: int = 0\n    tokens_out: int = 0\n    finish: str = \"stop\"  # \"stop\", \"tool\", or \"length\" when it was cut off\n\n\ndef count_tokens(text):\n    \"\"\"Like a real tokenizer: long words are cut in pieces, and every sign counts.\"\"\"\n    return len(re.findall(r\"[A-Za-z]{1,6}|\\d{1,3}|[^\\sA-Za-z\\d]\", text))\n\n\ndef as_text(history):\n    return \"\\n\".join(f\"{m['role']}: {m['content']}\" for m in history)\n",
+    "model.py": "\"\"\"The writer and the judge. Both answer the same way every time.\"\"\"\nimport re\n\nfrom llm import RateLimited, Reply, count_tokens\n\n\nclass NoticeModel:\n    def __init__(self):\n        self.calls = []\n        self._asked = {}\n\n    def generate(self, prompt, setting):\n        self.calls.append((prompt, dict(setting)))\n        number = int(re.search(r\"Notice (\\d+)\", prompt).group(1))\n        limit = int((re.search(r\"at most (\\d+) words\", prompt) or [0, \"30\"])[1])\n        key = (number, setting[\"name\"])\n        self._asked[key] = self._asked.get(key, 0) + 1\n        # Some requests meet a busy server: once, or as often as you ask.\n        if number % 11 == 0 and self._asked[key] == 1 or number == 29 and setting[\"name\"] == \"careful\":\n            raise RateLimited(\"429: too many requests\")\n        topic, facts = re.search(r\"about (.+?): (.+?)\\.\", prompt).groups()\n        heat, room = setting[\"temperature\"], setting[\"max_tokens\"]\n        said = facts.split(\"; \")\n        if heat <= 0.1 and number % 5 == 0:\n            said = said[:1]  # so careful that it leaves things out\n        if heat >= 0.8:\n            said = [\"You'll love this\"] + said + [\"and there are snacks\"]\n        elif heat >= 0.5 and number % 3 == 0:\n            said = said + [\"parking is free\"]\n        text = f\"About {topic}: \" + \", \".join(said) + \".\"\n        if room >= 100:\n            text += \" Please check the notice again on the day, because times can change.\"\n        tokens = re.findall(r\"\\S+\\s*\", text)\n        cut = count_tokens(text) > room\n        if cut:\n            text = \"\".join(tokens[: max(1, int(len(tokens) * room / count_tokens(text)))]).strip()\n        return Reply(text=text, tokens_in=count_tokens(prompt), tokens_out=count_tokens(text), finish=\"length\" if cut else \"stop\")\n\n\nclass Judge:\n    def mark(self, task, answer):\n        \"\"\"Marks an answer: facts and clarity from 0 to 1, and a list of what was invented.\"\"\"\n        number = int(task[\"id\"][1:])\n        if number == 17:\n            return {\"facts\": \"all of them\", \"clarity\": 1, \"invented\": []}  # models do this\n        if number == 23:\n            raise ValueError(\"the judge sent text that isn't JSON\")\n        found = sum(fact in answer for fact in task[\"must_include\"])\n        extra = [t for t in (\"there are snacks\", \"parking is free\") if t in answer]\n        clarity = 0.6 if answer.count(\",\") > 4 else 0.9\n        return {\"facts\": found / len(task[\"must_include\"]), \"clarity\": clarity, \"invented\": extra}\n",
+    "play.py": "\"\"\"One task with one setting, step by step: \"T01 careful\".\"\"\"\nimport json\n\nfrom llm import RateLimited, count_tokens\nfrom model import Judge, NoticeModel\n\n\ndef play(whose, message):\n    tasks = {t[\"id\"]: t for t in json.load(open(\"data/tasks.json\", encoding=\"utf-8\"))}\n    settings = {s[\"name\"]: s for s in json.load(open(\"data/settings.json\", encoding=\"utf-8\"))}\n    words = message.split()\n    task = tasks.get(words[0].upper()) if words else None\n    setting = settings.get(words[1]) if len(words) > 1 else None\n    if not task or not setting:\n        return [{\"kind\": \"error\", \"title\": \"Name a task and a setting\", \"text\": \"Like T01 careful. Settings: \" + \", \".join(settings), \"bad\": True}]\n    steps = []\n    model = NoticeModel()\n    if whose == \"yours\":\n        from lab import SettingsLab\n        lab = SettingsLab(model, Judge())\n        problem = lab.problem_with(setting)\n        steps.append({\"kind\": \"check\", \"title\": \"Setting\", \"text\": problem or \"fine\", \"bad\": bool(problem)})\n        if problem:\n            return steps\n        prompt = lab.prompt_for(task)\n        reply = lab.ask(prompt, setting)\n    else:\n        prompt = f\"Do this: {task['kind']}. {task['source']} Say {', '.join(task['must_include'])}.\"\n        try:\n            reply = model.generate(prompt, setting)\n        except (RateLimited, KeyError, TypeError) as error:\n            return [{\"kind\": \"error\", \"title\": \"Gave up at the first problem\", \"text\": f\"{type(error).__name__}: {error}\", \"bad\": True}]\n    steps.append({\"kind\": \"model\", \"title\": \"Prompt\", \"text\": prompt, \"tokens\": count_tokens(prompt), \"ms\": 0})\n    if reply is None:\n        return steps + [{\"kind\": \"error\", \"title\": \"Still busy after three tries\", \"text\": \"The row says failed, and the others go on.\", \"bad\": True}]\n    steps.append({\"kind\": \"model\", \"title\": f\"Answer, finish = {reply.finish}\", \"text\": reply.text, \"tokens\": reply.tokens_out, \"ms\": 300 + 9 * reply.tokens_out, \"bad\": reply.finish != \"stop\"})\n    try:\n        marks = Judge().mark(task, reply.text)\n    except ValueError as error:\n        marks = str(error)\n    steps.append({\"kind\": \"check\", \"title\": \"The judge's marks\", \"text\": json.dumps(marks), \"ms\": 260, \"bad\": not isinstance(marks, dict) or bool(marks[\"invented\"])})\n    if whose == \"yours\":\n        good = lab.accept(task, reply, marks)\n        steps.append({\"kind\": \"answer\", \"title\": \"Accepted\" if good else \"Not accepted\", \"text\": \"\", \"bad\": not good})\n    return steps\n",
+    "data/tasks.json": "[\n  {\"id\":\"T01\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 1 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\"],\"word_limit\":40,\"hard\":true},\n  {\"id\":\"T02\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 2 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\",\"apply by 31 July\",\"renewed every year\"],\"word_limit\":40,\"hard\":false},\n  {\"id\":\"T03\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 3 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\"],\"word_limit\":40,\"hard\":true},\n  {\"id\":\"T04\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 4 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\",\"open 9 to 4\"],\"word_limit\":40,\"hard\":false},\n  {\"id\":\"T05\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 5 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\"],\"word_limit\":40,\"hard\":true},\n  {\"id\":\"T06\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 6 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\",\"valid for 30 days\",\"one photo needed\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T07\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 7 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\",\"platform 4\"],\"word_limit\":40,\"hard\":false},\n  {\"id\":\"T08\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 8 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\",\"apply by 31 July\"],\"word_limit\":40,\"hard\":true},\n  {\"id\":\"T09\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 9 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\",\"late fee of 50 rupees\",\"pay online or at the ward office\"],\"word_limit\":25,\"hard\":true},\n  {\"id\":\"T10\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 10 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\",\"open 9 to 4\",\"bring an ID card\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T11\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 11 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\",\"40 companies\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T12\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 12 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\",\"valid for 30 days\",\"one photo needed\"],\"word_limit\":18,\"hard\":true},\n  {\"id\":\"T13\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 13 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\",\"platform 4\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T14\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 14 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T15\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 15 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\",\"late fee of 50 rupees\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T16\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 16 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T17\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 17 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\",\"40 companies\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T18\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 18 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\",\"valid for 30 days\"],\"word_limit\":25,\"hard\":true},\n  {\"id\":\"T19\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 19 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\",\"platform 4\",\"runs daily except Sunday\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T20\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 20 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\",\"apply by 31 July\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T21\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 21 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\",\"late fee of 50 rupees\",\"pay online or at the ward office\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T22\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 22 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T23\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 23 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\",\"40 companies\",\"starts at 10 am\"],\"word_limit\":40,\"hard\":false},\n  {\"id\":\"T24\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 24 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\",\"valid for 30 days\",\"one photo needed\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T25\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 25 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\",\"platform 4\",\"runs daily except Sunday\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T26\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 26 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\",\"apply by 31 July\",\"renewed every year\"],\"word_limit\":40,\"hard\":true},\n  {\"id\":\"T27\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 27 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\",\"late fee of 50 rupees\",\"pay online or at the ward office\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T28\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 28 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\",\"open 9 to 4\",\"bring an ID card\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T29\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 29 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\",\"40 companies\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T30\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 30 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\"],\"word_limit\":25,\"hard\":true},\n  {\"id\":\"T31\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 31 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\",\"platform 4\",\"runs daily except Sunday\"],\"word_limit\":40,\"hard\":false},\n  {\"id\":\"T32\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 32 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\",\"apply by 31 July\",\"renewed every year\"],\"word_limit\":40,\"hard\":true},\n  {\"id\":\"T33\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 33 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T34\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 34 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T35\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 35 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\",\"40 companies\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T36\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 36 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\"],\"word_limit\":18,\"hard\":true},\n  {\"id\":\"T37\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 37 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\"],\"word_limit\":18,\"hard\":true},\n  {\"id\":\"T38\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 38 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\",\"apply by 31 July\",\"renewed every year\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T39\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 39 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\",\"late fee of 50 rupees\",\"pay online or at the ward office\"],\"word_limit\":40,\"hard\":false},\n  {\"id\":\"T40\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 40 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\",\"open 9 to 4\",\"bring an ID card\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T41\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 41 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\",\"40 companies\",\"starts at 10 am\"],\"word_limit\":25,\"hard\":true},\n  {\"id\":\"T42\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 42 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\",\"valid for 30 days\",\"one photo needed\"],\"word_limit\":40,\"hard\":true},\n  {\"id\":\"T43\",\"kind\":\"answer\",\"topic\":\"train times\",\"source\":\"Notice 43 about train times: leaves at 6:40; platform 4; runs daily except Sunday.\",\"must_include\":[\"leaves at 6:40\",\"platform 4\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T44\",\"kind\":\"summary\",\"topic\":\"a scholarship\",\"source\":\"Notice 44 about a scholarship: family income below 8 lakh; apply by 31 July; renewed every year.\",\"must_include\":[\"family income below 8 lakh\",\"apply by 31 July\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T45\",\"kind\":\"extract\",\"topic\":\"a water bill\",\"source\":\"Notice 45 about a water bill: due on the 15th; late fee of 50 rupees; pay online or at the ward office.\",\"must_include\":[\"due on the 15th\",\"late fee of 50 rupees\",\"pay online or at the ward office\"],\"word_limit\":25,\"hard\":false},\n  {\"id\":\"T46\",\"kind\":\"answer\",\"topic\":\"a vaccine camp\",\"source\":\"Notice 46 about a vaccine camp: free for all; open 9 to 4; bring an ID card.\",\"must_include\":[\"free for all\"],\"word_limit\":18,\"hard\":false},\n  {\"id\":\"T47\",\"kind\":\"summary\",\"topic\":\"a job fair\",\"source\":\"Notice 47 about a job fair: entry with a QR pass; 40 companies; starts at 10 am.\",\"must_include\":[\"entry with a QR pass\",\"40 companies\",\"starts at 10 am\"],\"word_limit\":40,\"hard\":false},\n  {\"id\":\"T48\",\"kind\":\"extract\",\"topic\":\"a bus pass\",\"source\":\"Notice 48 about a bus pass: students pay half; valid for 30 days; one photo needed.\",\"must_include\":[\"students pay half\",\"valid for 30 days\",\"one photo needed\"],\"word_limit\":40,\"hard\":false}\n]\n",
+    "data/settings.json": "[\n  {\"name\":\"careful\",\"temperature\":0,\"max_tokens\":60},\n  {\"name\":\"tight\",\"temperature\":0.2,\"max_tokens\":22},\n  {\"name\":\"steady\",\"temperature\":0.3,\"max_tokens\":60},\n  {\"name\":\"roomy\",\"temperature\":0.3,\"max_tokens\":160},\n  {\"name\":\"lively\",\"temperature\":0.9,\"max_tokens\":120},\n  {\"name\":\"typo\",\"temperature\":\"0.3\",\"max_tokens\":60},\n  {\"name\":\"empty\",\"temperature\":0.3,\"max_tokens\":0}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Finds a wrong setting before it costs anything",
+     "test": "from lab import SettingsLab\nfrom model import Judge, NoticeModel\nlab = SettingsLab(NoticeModel(), Judge())\nexpect_equal(lab.problem_with({\"name\": \"a\", \"temperature\": 0.3, \"max_tokens\": 50}), None)\nfor bad in ({\"name\": \"a\", \"temperature\": 3, \"max_tokens\": 50}, {\"name\": \"a\", \"temperature\": \"0.3\", \"max_tokens\": 50}, {\"name\": \"a\", \"temperature\": 1, \"max_tokens\": 0}):\n    check(lab.problem_with(bad), f\"{bad} should be refused\")"
+    },
+    {
+     "kind": "py",
+     "label": "Tries a rate limit again",
+     "test": "from lab import SettingsLab\nfrom model import Judge, NoticeModel\nimport json\ntask = json.load(open(\"data/tasks.json\", encoding=\"utf-8\"))[10]\nlab = SettingsLab(NoticeModel(), Judge())\nreply = lab.ask(lab.prompt_for(task), {\"name\": \"steady\", \"temperature\": 0.3, \"max_tokens\": 60})\ncheck(reply is not None and reply.text, \"the second try has an answer\")"
+    },
+    {
+     "kind": "py",
+     "label": "Chooses the cheapest accepted setting",
+     "test": "from lab import SettingsLab\nrows = [{\"task\": \"T1\", \"setting\": \"a\", \"tokens\": 61, \"accepted\": True}, {\"task\": \"T1\", \"setting\": \"b\", \"tokens\": 48, \"accepted\": True}, {\"task\": \"T1\", \"setting\": \"c\", \"tokens\": 20, \"accepted\": False}, {\"task\": \"T2\", \"setting\": \"a\", \"tokens\": 9, \"accepted\": False}]\nexpect_equal(SettingsLab(None, None).choose(rows), {\"T1\": \"b\", \"T2\": None})"
+    }
+   ],
+   "hints": [
+    "Write the small functions first. Each can be tried in the terminal without the others.",
+    "`accept` is a list of reasons to say no. Return False at the first one.",
+    "In `run`, make the row and add it before you do anything that can fail. Then every pair has its row."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "evaluation",
+    "LLM settings",
+    "structured output",
+    "retries"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-agent-window",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Agent That Forgot the Order Number",
+   "company": "Tentwala",
+   "hook": "Long chats overflow the model's window. Keep what matters, drop the rest, and never lose the question.",
+   "skills": [
+    "context window",
+    "tokens",
+    "memory",
+    "summaries"
+   ],
+   "agent": {
+    "title": "Tentwala's chat memory",
+    "tries": [
+     {
+      "message": "K101 with 400 tokens",
+      "watch": "how much of the chat is sent, and how much room is left for the reply."
+     },
+     {
+      "message": "K102 with 200 tokens",
+      "watch": "whether the order number survives. The customer pinned it."
+     },
+     {
+      "message": "K105 with 120 tokens",
+      "watch": "what the given version cuts off: it's the newest message."
+     }
+    ]
+   },
+   "question": {
+    "story": [
+     "Tentwala repairs tents by chat. A repair takes days, so a chat grows to forty messages. The model has a window: the instructions, the chat and its reply must fit in it together.",
+     "The first version sends the first messages and cuts when the window is full. So in long chats the model never sees the last question, and answers one from Monday."
+    ],
+    "goals": [
+     "Count tokens before you send.",
+     "Keep the newest turns and the pinned ones.",
+     "Sum up what's dropped."
+    ],
+    "must": [
+     "`cost(turns)` is the tokens of each text plus 3 for each turn.",
+     "The system turn, the chat and `reply_room` never cost more than `limit` together.",
+     "The last turn is always in, and so is every turn with `pinned`.",
+     "Of the others, take the newest without a gap, and keep 60 tokens for a summary.",
+     "If turns were dropped, a system turn `Earlier: …` from `summarise` stands before the chat, when it fits.",
+     "The order of turns stays. If even the pinned turns don't fit, raise `ValueError`."
+    ],
+    "nice": [
+     "Show the share of the window that's used."
+    ],
+    "theory": [
+     {
+      "type": "p",
+      "text": "Models read **tokens**: pieces of words. English has about four letters to a token; Hindi written in Devanagari has far fewer, so the same sentence costs more. A quick guess is good for a progress bar, and the exact count is what decides."
+     },
+     {
+      "type": "formula",
+      "text": "instructions + conversation + reply ≤ window",
+      "caption": "Input and output share one window."
+     },
+     {
+      "type": "table",
+      "head": [
+       "Way to make room",
+       "Keeps",
+       "Loses"
+      ],
+      "rows": [
+       [
+        "Cut the oldest",
+        "What was said last",
+        "The order number from the first message"
+       ],
+       [
+        "Sum up the oldest",
+        "The gist",
+        "Exact numbers, unless you pin them"
+       ],
+       [
+        "Pin facts",
+        "What must never go",
+        "Nothing, but it uses room"
+       ]
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "tip",
+      "text": "A larger window doesn't end the problem. More text costs more on every turn, and models overlook things in the middle of a long text."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What's pinned",
+      "any": [
+       "pinned",
+       "pin",
+       "important"
+      ],
+      "answer": "The app pins a message when it holds an order number, an address or a date. Those must never be dropped."
+     },
+     {
+      "topic": "Is the summary a must",
+      "any": [
+       "summary",
+       "summarise",
+       "sum up"
+      ],
+      "answer": "It's good to have. If there's no room left for it, leave it out, but never a pinned turn."
+     },
+     {
+      "topic": "Room for the reply",
+      "any": [
+       "reply",
+       "answer",
+       "output"
+      ],
+      "answer": "Replies need up to 40 tokens. If there's less, they stop in the middle of a word, and customers complain."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "28 chats with up to 44 turns each. Every turn has a role, a text and whether it's pinned.",
+      "preview": []
+     }
+    ],
+    "look": [
+     "Chats with several pinned turns.",
+     "How far back the oldest pinned turn is."
+    ],
+    "ignore": [
+     "The chats' ids."
+    ],
+    "traps": [
+     "Pinned turns can be the oldest: “the last ten” isn't enough.",
+     "The summary costs tokens too."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Three short turns in a large window",
+      "output": "The system turn and all three",
+      "why": "Nothing has to go, so nothing is summed up."
+     },
+     {
+      "input": "40 turns, turn 2 is pinned",
+      "output": "System, summary, turn 2, the newest turns",
+      "why": "The pinned one stays, in its place."
+     }
+    ],
+    "bad": {
+     "output": "The first turns until it's full",
+     "why": "The question is the last turn. It's the only one that must be there."
+    }
+   },
+   "playground": [],
+   "board": {
+    "needs": [
+     {
+      "label": "The conversation",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "Where the turns are kept."
+     },
+     {
+      "label": "Counting tokens",
+      "kinds": [
+       "app",
+       "check",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "token"
+      ],
+      "why": "You can't fit what you haven't measured."
+     },
+     {
+      "label": "The summary",
+      "kinds": [
+       "model",
+       "tool"
+      ],
+      "any": [
+       "summar",
+       "sum up"
+      ],
+      "why": "What happens to the turns that go."
+     },
+     {
+      "label": "Room for the reply",
+      "kinds": [
+       "check",
+       "app",
+       "note"
+      ],
+      "any": [
+       "reply",
+       "answer",
+       "room"
+      ],
+      "why": "Output shares the window."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Who gets the result."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "memory",
+       "text": "All turns",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count tokens",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Room for the reply?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Model answers",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "model",
+       "text": "Summary of old turns",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "note",
+       "text": "Pinned turns always stay",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "too long"
+      },
+      {
+       "id": "x1",
+       "from": "n10",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "pinned",
+       "keep"
+      ],
+      "answer": "Start with `keep = {last}` and add every index that's pinned. If those alone don't fit, that's an error to show, not to hide."
+     }
+    ],
+    "plan": [
+     "Count tokens with the borders.",
+     "Handle the two easy cases: all of it fits, nothing can fit.",
+     "Keep the question and pinned turns, then the newest.",
+     "Add a summary if it fits."
+    ],
+    "changes": [
+     {
+      "id": "count",
+      "title": "Count tokens",
+      "file": "window.py",
+      "code": "        return sum(count_tokens(turn[\"text\"]) + 3 for turn in turns)",
+      "replaces": [
+       "raise NotImplementedError(\"your turn: count\")"
+      ],
+      "within": "cost",
+      "note": "The text plus 3 for each turn."
+     },
+     {
+      "id": "last",
+      "title": "Keep the last ten turns",
+      "file": "window.py",
+      "code": "        system = {\"role\": \"system\", \"text\": SYSTEM}\n        return [system, *turns[-10:]]",
+      "replaces": [
+       "raise NotImplementedError(\"your turn: fit\")"
+      ],
+      "within": "fit",
+      "note": "Simple, and usually enough.",
+      "flaw": "Ten long turns can overflow, and a pinned order number from the first message is lost. Turns aren't a measure; tokens are."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not just use a model with a million tokens?",
+     "points": [
+      {
+       "label": "Every turn costs money and time again",
+       "any": [
+        "cost",
+        "expens",
+        "slow",
+        "money",
+        "time",
+        "latency"
+       ]
+      },
+      {
+       "label": "Models overlook things in long texts",
+       "any": [
+        "middle",
+        "overlook",
+        "lost",
+        "miss",
+        "focus",
+        "attention"
+       ]
+      }
+     ],
+     "model": "The whole chat is sent on every turn, so it costs more and gets slower each time. And models overlook facts in the middle of a long text. A small, chosen context is better."
+    },
+    {
+     "question": "Why is the order number pinned and not left to the summary?",
+     "points": [
+      {
+       "label": "Summaries lose or change exact details",
+       "any": [
+        "exact",
+        "lose",
+        "change",
+        "wrong",
+        "detail",
+        "number"
+       ]
+      },
+      {
+       "label": "A wrong number has consequences",
+       "any": [
+        "wrong order",
+        "customer",
+        "harm",
+        "consequence",
+        "mistake",
+        "wrong"
+       ]
+      }
+     ],
+     "model": "A summary keeps the gist and may lose or change exact details. A wrong order number means a wrong repair for a customer, so it's kept word for word."
+    }
+   ],
+   "write": [
+    "window.py"
+   ]
+  },
+  "task": {
+   "id": "sim-agent-window",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Agent That Forgot the Order Number",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "Tentwala repairs tents by chat. A repair takes days, so a chat grows to forty messages. The model has a window: the instructions, the chat and its reply must fit in it together."
+    },
+    {
+     "type": "p",
+     "text": "The first version sends the first messages and cuts when the window is full. So in long chats the model never sees the last question, and answers one from Monday."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`cost(turns)` is the tokens of each text plus 3 for each turn.",
+      "The system turn, the chat and `reply_room` never cost more than `limit` together.",
+      "The last turn is always in, and so is every turn with `pinned`.",
+      "Of the others, take the newest without a gap, and keep 60 tokens for a summary.",
+      "If turns were dropped, a system turn `Earlier: …` from `summarise` stands before the chat, when it fits.",
+      "The order of turns stays. If even the pinned turns don't fit, raise `ValueError`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Three short turns in a large window",
+     "output": "The system turn and all three",
+     "explanation": "Nothing has to go, so nothing is summed up."
+    },
+    {
+     "input": "40 turns, turn 2 is pinned",
+     "output": "System, summary, turn 2, the newest turns",
+     "explanation": "The pinned one stays, in its place."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Shows how each chat fits into a window of 300 tokens.\"\"\"\nimport json\n\nfrom summary import summarise\nfrom window import Window\n\nchats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\nwindow = Window(300, 40, summarise)\nfor chat in chats[:12]:\n    try:\n        sent = window.fit(chat[\"turns\"])\n        used = window.cost(sent) + 40\n        print(f\"{chat['id']}: {len(chat['turns']):2} turns, {len(sent):2} sent, {used / 300:.0%} of the window\")\n    except ValueError as error:\n        print(f\"{chat['id']}: {error}\")\n",
+    "window.py": "\"\"\"Fits a conversation into a model's window without losing what matters.\"\"\"\nfrom llm import count_tokens\n\nSYSTEM = \"You help customers of Tentwala with repairs. Be short and exact.\"\n\n\nclass Window:\n    def __init__(self, limit, reply_room, summarise):\n        self.limit = limit          # all tokens: what goes in and what comes out share it\n        self.reply_room = reply_room  # kept free for the answer\n        self.summarise = summarise    # a function: list of turns -> a short text\n\n    def cost(self, turns):\n        \"\"\"Tokens of a list of turns, 3 extra for each: its role and its borders.\"\"\"\n        raise NotImplementedError(\"your turn: count\")\n\n    def fit(self, turns):\n        \"\"\"What to send: a system turn, maybe a summary, then turns in their order.\"\"\"\n        raise NotImplementedError(\"your turn: fit\")\n",
+    "llm.py": "\"\"\"A stand-in for a hosted language model.\n\nIt has what a hosted one has: a reply in words or a request to use a tool, a token count for what\ngoes in and what comes out, and now and then a failure. It answers the same way every time, so your\ntests are fair and nothing costs money.\n\"\"\"\nimport json\nimport re\nfrom dataclasses import dataclass, field\n\n\nclass RateLimited(Exception):\n    \"\"\"Too many requests. The same call may work a moment later.\"\"\"\n\n\n@dataclass\nclass Reply:\n    text: str = \"\"\n    tool: str | None = None\n    args: dict = field(default_factory=dict)\n    tokens_in: int = 0\n    tokens_out: int = 0\n    finish: str = \"stop\"  # \"stop\", \"tool\", or \"length\" when it was cut off\n\n\ndef count_tokens(text):\n    \"\"\"Like a real tokenizer: long words are cut in pieces, and every sign counts.\"\"\"\n    return len(re.findall(r\"[A-Za-z]{1,6}|\\d{1,3}|[^\\sA-Za-z\\d]\", text))\n\n\ndef as_text(history):\n    return \"\\n\".join(f\"{m['role']}: {m['content']}\" for m in history)\n",
+    "summary.py": "\"\"\"Sums up turns in a few words, as a small model would.\"\"\"\n\n\ndef summarise(turns):\n    said = [turn[\"text\"].split(\".\")[0] for turn in turns if turn[\"role\"] == \"user\"]\n    return f\"{len(turns)} earlier messages, about: \" + \"; \".join(dict.fromkeys(said[:3]))[:90]\n",
+    "play.py": "\"\"\"One chat in a window of the size you name: \"K102 with 200 tokens\".\"\"\"\nimport json\nimport re\n\nfrom llm import count_tokens\nfrom summary import summarise\n\n\ndef play(whose, message):\n    chats = {c[\"id\"]: c for c in json.load(open(\"data/chats.json\", encoding=\"utf-8\"))}\n    found = re.search(r\"(K\\d+)\\D+(\\d+)\", message)\n    if not found or found.group(1) not in chats:\n        return [{\"kind\": \"error\", \"title\": \"Name a chat and a window\", \"text\": \"Like K102 with 200 tokens. Chats go from K101 to K128.\", \"bad\": True}]\n    turns, limit = chats[found.group(1)][\"turns\"], int(found.group(2))\n    steps = [{\"kind\": \"check\", \"title\": f\"{len(turns)} turns, {sum(count_tokens(t['text']) + 3 for t in turns)} tokens\", \"text\": f\"The window has {limit}, and 40 are kept for the reply.\"}]\n    if whose == \"given\":\n        sent, used = [], 16\n        for turn in turns:\n            if used + count_tokens(turn[\"text\"]) > limit:\n                break\n            sent.append(turn)\n            used += count_tokens(turn[\"text\"])\n    else:\n        from window import Window\n        try:\n            sent = Window(limit, 40, summarise).fit(turns)\n        except ValueError as error:\n            return steps + [{\"kind\": \"check\", \"title\": \"Refused\", \"text\": str(error)}]\n    for turn in sent:\n        steps.append({\"kind\": \"tool\" if turn[\"role\"] == \"system\" else \"model\", \"title\": turn[\"role\"] + (\", pinned\" if turn.get(\"pinned\") else \"\"), \"text\": turn[\"text\"], \"tokens\": count_tokens(turn[\"text\"]) + 3})\n    lost = [t for t in turns if t[\"pinned\"] and t not in sent]\n    if turns[-1] not in sent:\n        steps.append({\"kind\": \"error\", \"title\": \"The last question isn't in it\", \"text\": turns[-1][\"text\"], \"bad\": True})\n    elif lost:\n        steps.append({\"kind\": \"error\", \"title\": f\"{len(lost)} pinned turns are lost\", \"text\": lost[0][\"text\"], \"bad\": True})\n    else:\n        steps.append({\"kind\": \"answer\", \"title\": \"The question and every pinned turn are there\", \"text\": \"\"})\n    return steps\n",
+    "data/chats.json": "[\n  {\"id\":\"K101\",\"turns\":[{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471 I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? The poles are fine\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? Yes, I tried the seam glue\",\"pinned\":false}]},\n  {\"id\":\"K102\",\"turns\":[{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471 Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false}]},\n  {\"id\":\"K103\",\"turns\":[{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover? The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. Please don't call before ten\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. The order number is TX-4471\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false}]},\n  {\"id\":\"K104\",\"turns\":[{\"role\":\"user\",\"text\":\"I'm travelling on the 14th The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. My tent leaks when it rains\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner My address has changed to Baner\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? Please don't call before ten\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false}]},\n  {\"id\":\"K105\",\"turns\":[{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false}]},\n  {\"id\":\"K106\",\"turns\":[{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false}]},\n  {\"id\":\"K107\",\"turns\":[{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. Thank you, that helps\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false}]},\n  {\"id\":\"K108\",\"turns\":[{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup. I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false}]},\n  {\"id\":\"K109\",\"turns\":[{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false}]},\n  {\"id\":\"K110\",\"turns\":[{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false}]},\n  {\"id\":\"K111\",\"turns\":[{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. The poles are fine\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. Please don't call before ten\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup. Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false}]},\n  {\"id\":\"K112\",\"turns\":[{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. Thank you, that helps\",\"pinned\":false}]},\n  {\"id\":\"K113\",\"turns\":[{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false}]},\n  {\"id\":\"K114\",\"turns\":[{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. My tent leaks when it rains\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. The order number is TX-4471\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop Is there a charge for the pickup?\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue My tent leaks when it rains\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover? I bought it in June from the Pune shop\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop Yes, I tried the seam glue\",\"pinned\":false}]},\n  {\"id\":\"K115\",\"turns\":[{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471 My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false}]},\n  {\"id\":\"K116\",\"turns\":[{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false}]},\n  {\"id\":\"K117\",\"turns\":[{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains The poles are fine\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup. Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":true}]},\n  {\"id\":\"K118\",\"turns\":[{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th I bought it in June from the Pune shop\",\"pinned\":false}]},\n  {\"id\":\"K119\",\"turns\":[{\"role\":\"user\",\"text\":\"Is there a charge for the pickup? The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup? Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. My tent leaks when it rains\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false}]},\n  {\"id\":\"K120\",\"turns\":[{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? Thank you, that helps\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":true}]},\n  {\"id\":\"K121\",\"turns\":[{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. My tent leaks when it rains\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup? I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. I'm travelling on the 14th\",\"pinned\":false}]},\n  {\"id\":\"K122\",\"turns\":[{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner Thank you, that helps\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. The poles are fine\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup. Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471 My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false}]},\n  {\"id\":\"K123\",\"turns\":[{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover? My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. The poles are fine\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you. The order number is TX-4471\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false}]},\n  {\"id\":\"K124\",\"turns\":[{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover? I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup. I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo? My tent leaks when it rains\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. The poles are fine\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false}]},\n  {\"id\":\"K125\",\"turns\":[{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty. The order number is TX-4471\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days. My tent leaks when it rains\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Please don't call before ten I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false}]},\n  {\"id\":\"K126\",\"turns\":[{\"role\":\"user\",\"text\":\"Please don't call before ten\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue Yes, I tried the seam glue\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"A repair takes about five working days.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My tent leaks when it rains\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The poles are fine\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false}]},\n  {\"id\":\"K127\",\"turns\":[{\"role\":\"user\",\"text\":\"I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Thank you, that helps\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup?\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Thanks for telling me. Could you share a photo?\",\"pinned\":false},{\"role\":\"user\",\"text\":\"The order number is TX-4471\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Can you send a new rain cover? I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I'll check with the store and come back to you.\",\"pinned\":false}]},\n  {\"id\":\"K128\",\"turns\":[{\"role\":\"user\",\"text\":\"I'm travelling on the 14th\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"Noted. Let me look at the warranty.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Is there a charge for the pickup? My address has changed to Baner\",\"pinned\":true},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup. My address has changed to Baner\",\"pinned\":false},{\"role\":\"user\",\"text\":\"I'd rather have a repair than a refund\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop.\",\"pinned\":false},{\"role\":\"user\",\"text\":\"My address has changed to Baner I bought it in June from the Pune shop\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"I've written that down for the workshop. Thank you, that helps\",\"pinned\":false},{\"role\":\"user\",\"text\":\"Yes, I tried the seam glue My address has changed to Baner\",\"pinned\":false},{\"role\":\"assistant\",\"text\":\"There's no charge for the pickup.\",\"pinned\":false}]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Counts tokens and borders",
+     "test": "from window import Window\nexpect_equal(Window(99, 9, None).cost([{\"role\": \"user\", \"text\": \"Hello there\"}, {\"role\": \"user\", \"text\": \"ok\"}]), 9)"
+    },
+    {
+     "kind": "py",
+     "label": "Sends everything when it fits",
+     "test": "from window import Window\nturns = [{\"role\": \"user\", \"text\": \"Hi\"}, {\"role\": \"assistant\", \"text\": \"Hello\"}, {\"role\": \"user\", \"text\": \"Thanks\"}]\nexpect_equal(Window(500, 40, lambda t: \"x\").fit(turns)[1:], turns)"
+    },
+    {
+     "kind": "py",
+     "label": "Always keeps the question",
+     "test": "import json\nfrom summary import summarise\nfrom window import Window\nturns = max(json.load(open(\"data/chats.json\", encoding=\"utf-8\")), key=lambda c: len(c[\"turns\"]))[\"turns\"]\nexpect_equal(Window(420, 40, summarise).fit(turns)[-1], turns[-1])"
+    }
+   ],
+   "hints": [
+    "Work with positions, not with the turns themselves: a set of indices to keep makes order easy.",
+    "Put in the last turn and the pinned ones first. Only then see how many of the newest still fit.",
+    "Stop at the first turn that doesn't fit. If you go on, the chat gets holes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "tokens",
+    "memory",
+    "summaries"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-agent-cited-answers",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Every Answer Needs a Source",
+   "company": "Nalanda College Desk",
+   "hook": "90 rules for five programmes. Find the right one, quote it, and admit when there's none.",
+   "skills": [
+    "RAG",
+    "retrieval",
+    "citations",
+    "refusing"
+   ],
+   "agent": {
+    "title": "Nalanda rule desk",
+    "tries": [
+     {
+      "message": "B.Tech: how many books can I borrow?",
+      "watch": "the source. The given desk takes the first match from any programme."
+     },
+     {
+      "message": "MBA: what does a late book cost?",
+      "watch": "a number that isn't in the rule."
+     },
+     {
+      "message": "PhD: can I bring my dog?",
+      "watch": "whether it says that there's no rule."
+     }
+    ]
+   },
+   "question": {
+    "story": [
+     "Students of five programmes ask the same questions: books, exams, hostel. The rules look alike, but the numbers differ. The first desk told an MBA student the library rule for B.Tech, and she paid a fine.",
+     "Build one that searches the rules of the right programme, lets the model write one sentence, and checks that sentence against the rule before anyone sees it."
+    ],
+    "goals": [
+     "Search only where the answer can be.",
+     "Cite the rule.",
+     "Say “I can't find a rule” when there's none."
+    ],
+    "must": [
+     "`search` looks only at the asker's programme. A shared word counts more, the fewer rules have it: `ln((1 + N) ÷ (1 + rules with it)) + 0.1`.",
+     "Equal scores are ordered by rule id.",
+     "`supported` needs a citation like `[LIB-MBA-2]` of a rule that was given to the model, and every number in the answer must stand in that rule.",
+     "An answer that isn't supported is tried once more. Then the status is `unknown`.",
+     "A best score below `least` means `unknown`, without asking the model."
+    ],
+    "nice": [
+     "Show the rule's text beside the answer."
+    ],
+    "theory": [
+     {
+      "type": "define",
+      "term": "Retrieval-augmented generation (RAG)",
+      "formal": "A language model answers from passages that a search step has selected from a fixed collection, given to it with the question.",
+      "simple": "Open-book exam: first find the right page, then answer from it.",
+      "example": "Question → search 90 rules → the best 3 go into the prompt → one sentence with [LIB-MBA-2]."
+     },
+     {
+      "type": "p",
+      "text": "RAG fails in two places. The search brings the wrong passage, or the model writes something the passage doesn't say. Measure and check them apart, because the repairs are different."
+     },
+     {
+      "type": "table",
+      "head": [
+       "Failure",
+       "What you see",
+       "Repair"
+      ],
+      "rows": [
+       [
+        "Wrong passage",
+        "A correct quote of the wrong rule",
+        "Filter by programme, better search"
+       ],
+       [
+        "Unsupported answer",
+        "A number that stands nowhere",
+        "Check numbers and citation in code"
+       ],
+       [
+        "No passage exists",
+        "A confident guess",
+        "A least score, and permission to say no"
+       ]
+      ]
+     },
+     {
+      "type": "p",
+      "text": "The weight in `search` is the idea of **inverse document frequency**: “hostel” stands in few rules and says a lot; “student” stands in many and says little."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Wrong or no answer",
+      "any": [
+       "wrong",
+       "worse",
+       "unknown",
+       "no answer",
+       "don't know"
+      ],
+      "answer": "A wrong rule is much worse than none. When in doubt, send them to the office."
+     },
+     {
+      "topic": "Which programme",
+      "any": [
+       "programme",
+       "branch",
+       "b.tech",
+       "which student"
+      ],
+      "answer": "The login tells us the programme, so it's always right."
+     },
+     {
+      "topic": "Checking the words too",
+      "any": [
+       "words",
+       "meaning",
+       "numbers",
+       "only numbers"
+      ],
+      "answer": "Numbers and the citation are what we can check with certainty. People read samples for the rest."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rules.json",
+      "about": "90 rules: 18 for each of five programmes. They look alike and differ in their numbers.",
+      "columns": [
+       {
+        "name": "programme",
+        "means": "Whose rule it is. Filter by it first."
+       },
+       {
+        "name": "id",
+        "means": "What an answer cites."
+       }
+      ],
+      "preview": []
+     }
+    ],
+    "look": [
+     "The same rule for two programmes, side by side.",
+     "Words that stand in nearly every rule."
+    ],
+    "ignore": [
+     "`year`: all rules are in force."
+    ],
+    "traps": [
+     "Search without the programme finds a perfect match for the wrong student.",
+     "The model sometimes changes a number by one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ask(\"how many books can I borrow?\", \"MBA\")",
+      "output": "{\"status\": \"answered\", \"answer\": \"… [LIB-MBA-1]\", …}",
+      "why": "One rule, its number and where it stands."
+     },
+     {
+      "input": "ask(\"can I bring my dog?\", \"PhD\")",
+      "output": "{\"status\": \"unknown\", …}",
+      "why": "No rule has a word about it."
+     }
+    ],
+    "bad": {
+     "output": "You can borrow 5 books.",
+     "why": "Maybe right, maybe not: without a source nobody can check."
+    }
+   },
+   "playground": [],
+   "board": {
+    "needs": [
+     {
+      "label": "The question",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And whose question it is."
+     },
+     {
+      "label": "The rules",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "rule"
+      ],
+      "why": "The only place answers come from."
+     },
+     {
+      "label": "Search in the right programme",
+      "kinds": [
+       "tool",
+       "app"
+      ],
+      "any": [
+       "search",
+       "find",
+       "retriev"
+      ],
+      "why": "Before the model sees anything."
+     },
+     {
+      "label": "The model that writes",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One sentence from the rules it's given."
+     },
+     {
+      "label": "A check against the source",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "source",
+       "support",
+       "cit",
+       "number",
+       "check"
+      ],
+      "why": "Nobody sees an answer before this."
+     },
+     {
+      "label": "The way out",
+      "kinds": [
+       "human",
+       "app",
+       "check"
+      ],
+      "any": [
+       "office",
+       "unknown",
+       "don t know",
+       "no rule"
+      ],
+      "why": "An honest no."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Student's question",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "tool",
+       "text": "Search own programme",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Writes one sentence",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Supported by its source?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Answer with source",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "90 rules",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Office, when unknown",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      },
+      {
+       "id": "x1",
+       "from": "n03",
+       "to": "n11",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "score",
+       "weight",
+       "idf",
+       "log"
+      ],
+      "answer": "Add up, for each shared word, ln((1 + N) ÷ (1 + how many rules have the word)) + 0.1. Rare words weigh more."
+     }
+    ],
+    "plan": [
+     "Search inside the programme.",
+     "Check the answer against its source.",
+     "Join them, with two tries and an honest no.",
+     "Ask the same question for all five programmes."
+    ],
+    "changes": [
+     {
+      "id": "check",
+      "title": "Check the answer",
+      "file": "desk.py",
+      "code": "        cited = re.search(r\"\\[([^\\]]+)\\]\", answer)\n        rule = next((r for r in rules if cited and r[\"id\"] == cited.group(1)), None)\n        if rule is None:\n            return False\n        claim = answer.replace(cited.group(0), \"\")\n        return set(re.findall(r\"\\d+\", claim)) <= set(re.findall(r\"\\d+\", rule[\"text\"]))",
+      "replaces": [
+       "raise NotImplementedError(\"your turn: check the answer\")"
+      ],
+      "within": "supported",
+      "note": "The citation must be one it was given, and its numbers must stand there."
+     },
+     {
+      "id": "any",
+      "title": "Accept any citation",
+      "file": "desk.py",
+      "code": "        return bool(re.search(r\"\\[.+\\]\", answer))",
+      "replaces": [
+       "raise NotImplementedError(\"your turn: check the answer\")"
+      ],
+      "within": "supported",
+      "note": "If it cites something, it's grounded.",
+      "flaw": "A model can cite a rule that it never saw, or cite the right rule with a wrong number. A citation is a claim to check, not a proof."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The search finds the right rule, and the answer is still wrong. Where do you look?",
+     "points": [
+      {
+       "label": "The model changed or added something",
+       "any": [
+        "model",
+        "chang",
+        "added",
+        "hallucin",
+        "invent",
+        "misread"
+       ]
+      },
+      {
+       "label": "Compare the answer with the passage",
+       "any": [
+        "compare",
+        "check",
+        "number",
+        "support",
+        "source",
+        "passage"
+       ]
+      }
+     ],
+     "model": "Then the search is fine and the model misread or added something. I compare the answer with its source: the citation and every number have to stand in that passage."
+    },
+    {
+     "question": "How do you choose the least score?",
+     "points": [
+      {
+       "label": "With questions whose answers are known, some without a rule",
+       "any": [
+        "known",
+        "test",
+        "question",
+        "label",
+        "example",
+        "set"
+       ]
+      },
+      {
+       "label": "Weigh wrong answers against needless refusals",
+       "any": [
+        "wrong",
+        "refus",
+        "balance",
+        "trade",
+        "too high",
+        "too low"
+       ]
+      }
+     ],
+     "model": "With a test set of questions with known answers, some of them without any rule. A higher bar refuses more, a lower one lets wrong answers through, and here wrong ones are worse, so I weigh them more."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-agent-cited-answers",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Every Answer Needs a Source",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "Students of five programmes ask the same questions: books, exams, hostel. The rules look alike, but the numbers differ. The first desk told an MBA student the library rule for B.Tech, and she paid a fine."
+    },
+    {
+     "type": "p",
+     "text": "Build one that searches the rules of the right programme, lets the model write one sentence, and checks that sentence against the rule before anyone sees it."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`search` looks only at the asker's programme. A shared word counts more, the fewer rules have it: `ln((1 + N) ÷ (1 + rules with it)) + 0.1`.",
+      "Equal scores are ordered by rule id.",
+      "`supported` needs a citation like `[LIB-MBA-2]` of a rule that was given to the model, and every number in the answer must stand in that rule.",
+      "An answer that isn't supported is tried once more. Then the status is `unknown`.",
+      "A best score below `least` means `unknown`, without asking the model."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ask(\"how many books can I borrow?\", \"MBA\")",
+     "output": "{\"status\": \"answered\", \"answer\": \"… [LIB-MBA-1]\", …}",
+     "explanation": "One rule, its number and where it stands."
+    },
+    {
+     "input": "ask(\"can I bring my dog?\", \"PhD\")",
+     "output": "{\"status\": \"unknown\", …}",
+     "explanation": "No rule has a word about it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Asks a few questions.\"\"\"\nimport json\n\nfrom desk import RuleDesk\nfrom model import RuleModel\n\nrules = json.load(open(\"data/rules.json\", encoding=\"utf-8\"))\nfor programme, question in [(\"MBA\", \"how many books can I borrow at a time?\"), (\"B.Tech\", \"what does a late book cost a day?\"), (\"PhD\", \"can I bring my dog?\")]:\n    print(programme, \"|\", question, \"|\", RuleDesk(rules, RuleModel()).ask(question, programme)[\"answer\"])\n",
+    "desk.py": "\"\"\"Answers questions about the college's rules, and says where each answer stands.\"\"\"\nimport math\nimport re\n\nSTOP = set(\"a an and are at be can do for how i in is it many may my of on or the to what when who with\".split())\n\n\ndef words(text):\n    return [w for w in re.findall(r\"[a-z]+\", text.lower()) if w not in STOP]\n\n\nclass RuleDesk:\n    def __init__(self, rules, model, least=1.0):\n        self.rules = rules\n        self.model = model\n        self.least = least  # a best score below this means: we don't know\n\n    def search(self, question, programme, k=3):\n        \"\"\"The k best rules of this programme as (score, rule), best first.\"\"\"\n        raise NotImplementedError(\"your turn: search the rules\")\n\n    def supported(self, answer, rules):\n        \"\"\"True when the answer cites a rule it was given and every number in it stands there.\"\"\"\n        raise NotImplementedError(\"your turn: check the answer\")\n\n    def ask(self, question, programme):\n        \"\"\"{\"status\": \"answered\" | \"unknown\", \"answer\": …, \"source\": rule id or None}\"\"\"\n        raise NotImplementedError(\"your turn: answer or say you don't know\")\n",
+    "llm.py": "\"\"\"A stand-in for a hosted language model.\n\nIt has what a hosted one has: a reply in words or a request to use a tool, a token count for what\ngoes in and what comes out, and now and then a failure. It answers the same way every time, so your\ntests are fair and nothing costs money.\n\"\"\"\nimport json\nimport re\nfrom dataclasses import dataclass, field\n\n\nclass RateLimited(Exception):\n    \"\"\"Too many requests. The same call may work a moment later.\"\"\"\n\n\n@dataclass\nclass Reply:\n    text: str = \"\"\n    tool: str | None = None\n    args: dict = field(default_factory=dict)\n    tokens_in: int = 0\n    tokens_out: int = 0\n    finish: str = \"stop\"  # \"stop\", \"tool\", or \"length\" when it was cut off\n\n\ndef count_tokens(text):\n    \"\"\"Like a real tokenizer: long words are cut in pieces, and every sign counts.\"\"\"\n    return len(re.findall(r\"[A-Za-z]{1,6}|\\d{1,3}|[^\\sA-Za-z\\d]\", text))\n\n\ndef as_text(history):\n    return \"\\n\".join(f\"{m['role']}: {m['content']}\" for m in history)\n",
+    "model.py": "\"\"\"Writes one sentence from the rules it's given. Now and then it misreads a number.\"\"\"\nimport re\n\nfrom llm import Reply, count_tokens\n\n\nclass RuleModel:\n    def __init__(self):\n        self.calls = 0\n\n    def answer(self, question, rules):\n        self.calls += 1\n        rule = rules[0]\n        text = rule[\"text\"].split(\": \", 1)[-1]\n        if rule[\"id\"].endswith(\"-2\") and self.calls % 2 == 1:\n            text = re.sub(r\"\\d+\", lambda m: str(int(m.group()) + 1), text, count=1)\n        if \"warden\" in question.lower():\n            text += \" Ask Mr Rao in room 12.\"\n        text = f\"{text} [{rule['id']}]\"\n        seen = question + \"\".join(r[\"text\"] for r in rules)\n        return Reply(text=text, tokens_in=count_tokens(seen) + 50, tokens_out=count_tokens(text))\n",
+    "play.py": "\"\"\"One question to the desk: \"MBA: what does a late book cost?\".\"\"\"\nimport json\n\nfrom model import RuleModel\n\n\ndef play(whose, message):\n    rules = json.load(open(\"data/rules.json\", encoding=\"utf-8\"))\n    programme, _, question = message.partition(\":\")\n    programme, question = programme.strip(), question.strip()\n    model, steps = RuleModel(), []\n    if whose == \"given\":\n        asked = set(question.lower().split())\n        best = max(rules, key=lambda r: len(asked & set(r[\"text\"].lower().split())))\n        reply = model.answer(question, [best])\n        numbers = \"\".join(c if c.isdigit() else \" \" for c in reply.text.split(\" [\")[0]).split()\n        wrong = best[\"programme\"] != programme or any(n not in best[\"text\"] for n in numbers)\n        return [\n            {\"kind\": \"tool\", \"title\": \"search, all programmes\", \"text\": f\"{best['id']}: {best['text']}\", \"bad\": best[\"programme\"] != programme},\n            {\"kind\": \"answer\", \"title\": \"Sent without a check\", \"text\": reply.text, \"tokens\": reply.tokens_in + reply.tokens_out, \"ms\": 340, \"bad\": wrong},\n        ]\n    from desk import RuleDesk\n    desk = RuleDesk(rules, model)\n    for score, rule in desk.search(question, programme):\n        steps.append({\"kind\": \"tool\", \"title\": f\"{rule['id']}, score {score}\", \"text\": rule[\"text\"]})\n    result = desk.ask(question, programme)\n    steps.append({\"kind\": \"model\", \"title\": f\"Asked the model {model.calls} time(s)\", \"text\": \"\", \"ms\": 340 * model.calls})\n    steps.append({\"kind\": \"answer\", \"title\": result[\"status\"], \"text\": result[\"answer\"]})\n    return steps\n",
+    "data/rules.json": "[\n  {\"id\":\"HOS-BTech-1\",\"area\":\"hostel\",\"programme\":\"B.Tech\",\"year\":2025,\"text\":\"B.Tech: Gates close at 9 pm on weekdays.\"},\n  {\"id\":\"HOS-BTech-2\",\"area\":\"hostel\",\"programme\":\"B.Tech\",\"year\":2024,\"text\":\"B.Tech: A guest may stay 4 nights a term with the warden's leave.\"},\n  {\"id\":\"HOS-BTech-3\",\"area\":\"hostel\",\"programme\":\"B.Tech\",\"year\":2025,\"text\":\"B.Tech: The mess refunds 7 days of leave when told 2 days before.\"},\n  {\"id\":\"EXA-BTech-1\",\"area\":\"exams\",\"programme\":\"B.Tech\",\"year\":2026,\"text\":\"B.Tech: A student needs 5 percent attendance to sit the end-term exam.\"},\n  {\"id\":\"EXA-BTech-2\",\"area\":\"exams\",\"programme\":\"B.Tech\",\"year\":2024,\"text\":\"B.Tech: A re-evaluation costs 400 rupees for each paper.\"},\n  {\"id\":\"EXA-BTech-3\",\"area\":\"exams\",\"programme\":\"B.Tech\",\"year\":2026,\"text\":\"B.Tech: A missed quiz can be written again within 3 days with a medical note.\"},\n  {\"id\":\"LIB-BTech-1\",\"area\":\"library\",\"programme\":\"B.Tech\",\"year\":2026,\"text\":\"B.Tech: Undergraduates may borrow 5 books at a time.\"},\n  {\"id\":\"LIB-BTech-2\",\"area\":\"library\",\"programme\":\"B.Tech\",\"year\":2025,\"text\":\"B.Tech: A late book costs 8 rupees a day.\"},\n  {\"id\":\"LIB-BTech-3\",\"area\":\"library\",\"programme\":\"B.Tech\",\"year\":2026,\"text\":\"B.Tech: Reference books leave the reading room for 6 hours at most.\"},\n  {\"id\":\"FEE-BTech-1\",\"area\":\"fees\",\"programme\":\"B.Tech\",\"year\":2025,\"text\":\"B.Tech: The late fee is 800 rupees after the 10th.\"},\n  {\"id\":\"FEE-BTech-2\",\"area\":\"fees\",\"programme\":\"B.Tech\",\"year\":2025,\"text\":\"B.Tech: Tuition can be paid in 6 parts on request.\"},\n  {\"id\":\"FEE-BTech-3\",\"area\":\"fees\",\"programme\":\"B.Tech\",\"year\":2025,\"text\":\"B.Tech: A caution deposit comes back within 5 weeks of leaving.\"},\n  {\"id\":\"PLA-BTech-1\",\"area\":\"placements\",\"programme\":\"B.Tech\",\"year\":2024,\"text\":\"B.Tech: A student may take 6 offers at most.\"},\n  {\"id\":\"PLA-BTech-2\",\"area\":\"placements\",\"programme\":\"B.Tech\",\"year\":2026,\"text\":\"B.Tech: A CGPA of 8.0 is needed for core companies.\"},\n  {\"id\":\"PLA-BTech-3\",\"area\":\"placements\",\"programme\":\"B.Tech\",\"year\":2024,\"text\":\"B.Tech: Resumes close 8 days before a company visits.\"},\n  {\"id\":\"LAB-BTech-1\",\"area\":\"labs\",\"programme\":\"B.Tech\",\"year\":2024,\"text\":\"B.Tech: The AI lab is open until 5 pm.\"},\n  {\"id\":\"LAB-BTech-2\",\"area\":\"labs\",\"programme\":\"B.Tech\",\"year\":2025,\"text\":\"B.Tech: A GPU can be booked for 3 hours at once.\"},\n  {\"id\":\"LAB-BTech-3\",\"area\":\"labs\",\"programme\":\"B.Tech\",\"year\":2026,\"text\":\"B.Tech: Broken equipment must be reported within 8 hours.\"},\n  {\"id\":\"HOS-MTech-1\",\"area\":\"hostel\",\"programme\":\"M.Tech\",\"year\":2024,\"text\":\"M.Tech: Gates close at 9 pm on weekdays.\"},\n  {\"id\":\"HOS-MTech-2\",\"area\":\"hostel\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: A guest may stay 5 nights a term with the warden's leave.\"},\n  {\"id\":\"HOS-MTech-3\",\"area\":\"hostel\",\"programme\":\"M.Tech\",\"year\":2025,\"text\":\"M.Tech: The mess refunds 8 days of leave when told 2 days before.\"},\n  {\"id\":\"EXA-MTech-1\",\"area\":\"exams\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: A student needs 8 percent attendance to sit the end-term exam.\"},\n  {\"id\":\"EXA-MTech-2\",\"area\":\"exams\",\"programme\":\"M.Tech\",\"year\":2025,\"text\":\"M.Tech: A re-evaluation costs 400 rupees for each paper.\"},\n  {\"id\":\"EXA-MTech-3\",\"area\":\"exams\",\"programme\":\"M.Tech\",\"year\":2025,\"text\":\"M.Tech: A missed quiz can be written again within 9 days with a medical note.\"},\n  {\"id\":\"LIB-MTech-1\",\"area\":\"library\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: Undergraduates may borrow 6 books at a time.\"},\n  {\"id\":\"LIB-MTech-2\",\"area\":\"library\",\"programme\":\"M.Tech\",\"year\":2025,\"text\":\"M.Tech: A late book costs 3 rupees a day.\"},\n  {\"id\":\"LIB-MTech-3\",\"area\":\"library\",\"programme\":\"M.Tech\",\"year\":2025,\"text\":\"M.Tech: Reference books leave the reading room for 6 hours at most.\"},\n  {\"id\":\"FEE-MTech-1\",\"area\":\"fees\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: The late fee is 500 rupees after the 10th.\"},\n  {\"id\":\"FEE-MTech-2\",\"area\":\"fees\",\"programme\":\"M.Tech\",\"year\":2024,\"text\":\"M.Tech: Tuition can be paid in 5 parts on request.\"},\n  {\"id\":\"FEE-MTech-3\",\"area\":\"fees\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: A caution deposit comes back within 8 weeks of leaving.\"},\n  {\"id\":\"PLA-MTech-1\",\"area\":\"placements\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: A student may take 8 offers at most.\"},\n  {\"id\":\"PLA-MTech-2\",\"area\":\"placements\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: A CGPA of 6.0 is needed for core companies.\"},\n  {\"id\":\"PLA-MTech-3\",\"area\":\"placements\",\"programme\":\"M.Tech\",\"year\":2024,\"text\":\"M.Tech: Resumes close 3 days before a company visits.\"},\n  {\"id\":\"LAB-MTech-1\",\"area\":\"labs\",\"programme\":\"M.Tech\",\"year\":2025,\"text\":\"M.Tech: The AI lab is open until 9 pm.\"},\n  {\"id\":\"LAB-MTech-2\",\"area\":\"labs\",\"programme\":\"M.Tech\",\"year\":2025,\"text\":\"M.Tech: A GPU can be booked for 3 hours at once.\"},\n  {\"id\":\"LAB-MTech-3\",\"area\":\"labs\",\"programme\":\"M.Tech\",\"year\":2026,\"text\":\"M.Tech: Broken equipment must be reported within 4 hours.\"},\n  {\"id\":\"HOS-MBA-1\",\"area\":\"hostel\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: Gates close at 6 pm on weekdays.\"},\n  {\"id\":\"HOS-MBA-2\",\"area\":\"hostel\",\"programme\":\"MBA\",\"year\":2025,\"text\":\"MBA: A guest may stay 9 nights a term with the warden's leave.\"},\n  {\"id\":\"HOS-MBA-3\",\"area\":\"hostel\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: The mess refunds 3 days of leave when told 2 days before.\"},\n  {\"id\":\"EXA-MBA-1\",\"area\":\"exams\",\"programme\":\"MBA\",\"year\":2026,\"text\":\"MBA: A student needs 6 percent attendance to sit the end-term exam.\"},\n  {\"id\":\"EXA-MBA-2\",\"area\":\"exams\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: A re-evaluation costs 500 rupees for each paper.\"},\n  {\"id\":\"EXA-MBA-3\",\"area\":\"exams\",\"programme\":\"MBA\",\"year\":2025,\"text\":\"MBA: A missed quiz can be written again within 9 days with a medical note.\"},\n  {\"id\":\"LIB-MBA-1\",\"area\":\"library\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: Undergraduates may borrow 9 books at a time.\"},\n  {\"id\":\"LIB-MBA-2\",\"area\":\"library\",\"programme\":\"MBA\",\"year\":2025,\"text\":\"MBA: A late book costs 9 rupees a day.\"},\n  {\"id\":\"LIB-MBA-3\",\"area\":\"library\",\"programme\":\"MBA\",\"year\":2026,\"text\":\"MBA: Reference books leave the reading room for 8 hours at most.\"},\n  {\"id\":\"FEE-MBA-1\",\"area\":\"fees\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: The late fee is 300 rupees after the 10th.\"},\n  {\"id\":\"FEE-MBA-2\",\"area\":\"fees\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: Tuition can be paid in 3 parts on request.\"},\n  {\"id\":\"FEE-MBA-3\",\"area\":\"fees\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: A caution deposit comes back within 9 weeks of leaving.\"},\n  {\"id\":\"PLA-MBA-1\",\"area\":\"placements\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: A student may take 3 offers at most.\"},\n  {\"id\":\"PLA-MBA-2\",\"area\":\"placements\",\"programme\":\"MBA\",\"year\":2025,\"text\":\"MBA: A CGPA of 7.0 is needed for core companies.\"},\n  {\"id\":\"PLA-MBA-3\",\"area\":\"placements\",\"programme\":\"MBA\",\"year\":2025,\"text\":\"MBA: Resumes close 5 days before a company visits.\"},\n  {\"id\":\"LAB-MBA-1\",\"area\":\"labs\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: The AI lab is open until 7 pm.\"},\n  {\"id\":\"LAB-MBA-2\",\"area\":\"labs\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: A GPU can be booked for 6 hours at once.\"},\n  {\"id\":\"LAB-MBA-3\",\"area\":\"labs\",\"programme\":\"MBA\",\"year\":2024,\"text\":\"MBA: Broken equipment must be reported within 5 hours.\"},\n  {\"id\":\"HOS-MCA-1\",\"area\":\"hostel\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: Gates close at 4 pm on weekdays.\"},\n  {\"id\":\"HOS-MCA-2\",\"area\":\"hostel\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: A guest may stay 7 nights a term with the warden's leave.\"},\n  {\"id\":\"HOS-MCA-3\",\"area\":\"hostel\",\"programme\":\"MCA\",\"year\":2025,\"text\":\"MCA: The mess refunds 7 days of leave when told 2 days before.\"},\n  {\"id\":\"EXA-MCA-1\",\"area\":\"exams\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: A student needs 9 percent attendance to sit the end-term exam.\"},\n  {\"id\":\"EXA-MCA-2\",\"area\":\"exams\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: A re-evaluation costs 800 rupees for each paper.\"},\n  {\"id\":\"EXA-MCA-3\",\"area\":\"exams\",\"programme\":\"MCA\",\"year\":2025,\"text\":\"MCA: A missed quiz can be written again within 8 days with a medical note.\"},\n  {\"id\":\"LIB-MCA-1\",\"area\":\"library\",\"programme\":\"MCA\",\"year\":2025,\"text\":\"MCA: Undergraduates may borrow 9 books at a time.\"},\n  {\"id\":\"LIB-MCA-2\",\"area\":\"library\",\"programme\":\"MCA\",\"year\":2024,\"text\":\"MCA: A late book costs 3 rupees a day.\"},\n  {\"id\":\"LIB-MCA-3\",\"area\":\"library\",\"programme\":\"MCA\",\"year\":2024,\"text\":\"MCA: Reference books leave the reading room for 6 hours at most.\"},\n  {\"id\":\"FEE-MCA-1\",\"area\":\"fees\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: The late fee is 600 rupees after the 10th.\"},\n  {\"id\":\"FEE-MCA-2\",\"area\":\"fees\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: Tuition can be paid in 5 parts on request.\"},\n  {\"id\":\"FEE-MCA-3\",\"area\":\"fees\",\"programme\":\"MCA\",\"year\":2024,\"text\":\"MCA: A caution deposit comes back within 7 weeks of leaving.\"},\n  {\"id\":\"PLA-MCA-1\",\"area\":\"placements\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: A student may take 7 offers at most.\"},\n  {\"id\":\"PLA-MCA-2\",\"area\":\"placements\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: A CGPA of 4.0 is needed for core companies.\"},\n  {\"id\":\"PLA-MCA-3\",\"area\":\"placements\",\"programme\":\"MCA\",\"year\":2024,\"text\":\"MCA: Resumes close 6 days before a company visits.\"},\n  {\"id\":\"LAB-MCA-1\",\"area\":\"labs\",\"programme\":\"MCA\",\"year\":2025,\"text\":\"MCA: The AI lab is open until 7 pm.\"},\n  {\"id\":\"LAB-MCA-2\",\"area\":\"labs\",\"programme\":\"MCA\",\"year\":2024,\"text\":\"MCA: A GPU can be booked for 8 hours at once.\"},\n  {\"id\":\"LAB-MCA-3\",\"area\":\"labs\",\"programme\":\"MCA\",\"year\":2026,\"text\":\"MCA: Broken equipment must be reported within 8 hours.\"},\n  {\"id\":\"HOS-PhD-1\",\"area\":\"hostel\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: Gates close at 4 pm on weekdays.\"},\n  {\"id\":\"HOS-PhD-2\",\"area\":\"hostel\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: A guest may stay 9 nights a term with the warden's leave.\"},\n  {\"id\":\"HOS-PhD-3\",\"area\":\"hostel\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: The mess refunds 4 days of leave when told 2 days before.\"},\n  {\"id\":\"EXA-PhD-1\",\"area\":\"exams\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: A student needs 9 percent attendance to sit the end-term exam.\"},\n  {\"id\":\"EXA-PhD-2\",\"area\":\"exams\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: A re-evaluation costs 900 rupees for each paper.\"},\n  {\"id\":\"EXA-PhD-3\",\"area\":\"exams\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: A missed quiz can be written again within 3 days with a medical note.\"},\n  {\"id\":\"LIB-PhD-1\",\"area\":\"library\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: Undergraduates may borrow 9 books at a time.\"},\n  {\"id\":\"LIB-PhD-2\",\"area\":\"library\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: A late book costs 5 rupees a day.\"},\n  {\"id\":\"LIB-PhD-3\",\"area\":\"library\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: Reference books leave the reading room for 3 hours at most.\"},\n  {\"id\":\"FEE-PhD-1\",\"area\":\"fees\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: The late fee is 700 rupees after the 10th.\"},\n  {\"id\":\"FEE-PhD-2\",\"area\":\"fees\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: Tuition can be paid in 5 parts on request.\"},\n  {\"id\":\"FEE-PhD-3\",\"area\":\"fees\",\"programme\":\"PhD\",\"year\":2024,\"text\":\"PhD: A caution deposit comes back within 3 weeks of leaving.\"},\n  {\"id\":\"PLA-PhD-1\",\"area\":\"placements\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: A student may take 6 offers at most.\"},\n  {\"id\":\"PLA-PhD-2\",\"area\":\"placements\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: A CGPA of 8.0 is needed for core companies.\"},\n  {\"id\":\"PLA-PhD-3\",\"area\":\"placements\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: Resumes close 8 days before a company visits.\"},\n  {\"id\":\"LAB-PhD-1\",\"area\":\"labs\",\"programme\":\"PhD\",\"year\":2026,\"text\":\"PhD: The AI lab is open until 8 pm.\"},\n  {\"id\":\"LAB-PhD-2\",\"area\":\"labs\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: A GPU can be booked for 8 hours at once.\"},\n  {\"id\":\"LAB-PhD-3\",\"area\":\"labs\",\"programme\":\"PhD\",\"year\":2025,\"text\":\"PhD: Broken equipment must be reported within 3 hours.\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Searches only the asker's programme",
+     "test": "import json\nfrom desk import RuleDesk\nrules = json.load(open(\"data/rules.json\", encoding=\"utf-8\"))\nfound = RuleDesk(rules, None).search(\"how many books can I borrow at a time?\", \"MBA\")\nexpect_equal(len(found), 3)\ncheck(all(rule[\"programme\"] == \"MBA\" for _, rule in found), \"a rule of another programme\")\nexpect_equal(found[0][1][\"id\"], \"LIB-MBA-1\")"
+    },
+    {
+     "kind": "py",
+     "label": "Finds an answer without support",
+     "test": "from desk import RuleDesk\nrules = [{\"id\": \"LIB-X-1\", \"text\": \"X: 5 books at a time.\"}]\ndesk = RuleDesk([], None)\nexpect_equal(desk.supported(\"5 books at a time. [LIB-X-1]\", rules), True)\nexpect_equal(desk.supported(\"6 books at a time. [LIB-X-1]\", rules), False)\nexpect_equal(desk.supported(\"5 books at a time.\", rules), False)"
+    },
+    {
+     "kind": "py",
+     "label": "Says when there's no rule",
+     "test": "import json\nfrom desk import RuleDesk\nfrom model import RuleModel\nmodel = RuleModel()\ngot = RuleDesk(json.load(open(\"data/rules.json\", encoding=\"utf-8\")), model).ask(\"can I bring my dog?\", \"PhD\")\nexpect_equal((got[\"status\"], got[\"source\"], model.calls), (\"unknown\", None, 0))"
+    }
+   ],
+   "hints": [
+    "Filter by programme before you count anything: N is the number of that programme's rules.",
+    "In `supported`, cut the citation out of the answer first. Its number isn't a claim.",
+    "`ask` has three ways to end in unknown: nothing found, a low score, two unsupported answers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "RAG",
+    "retrieval",
+    "citations",
+    "refusing"
+   ]
+  }
+ },
+ {
+  "round": {
    "id": "sim-help-desk-answers",
    "role": "ai_engineer",
    "difficulty": "easy",

@@ -42,10 +42,13 @@ const FEW = 3;
 export function SimulationTab({
   state,
   role,
+  agents = false,
   onNavigate,
 }: {
   state: AiTrackState;
   role: SimRoleId | undefined;
+  /** The AI agent rounds instead of the repo rounds. */
+  agents?: boolean;
   onNavigate: (route: AiRoute) => void;
 }) {
   const [difficulty, setDifficulty] = useState<SimCard["difficulty"] | "all">("all");
@@ -58,6 +61,7 @@ export function SimulationTab({
       cards: SIM_CARDS.filter(
         (card) =>
           card.role === entry.id &&
+          !card.agent &&
           (difficulty === "all" || card.difficulty === difficulty) &&
           (!search ||
             [card.title, card.company, card.hook, ...card.skills]
@@ -78,14 +82,40 @@ export function SimulationTab({
     ),
   );
   const total = roles.reduce((sum, entry) => sum + entry.cards.length, 0);
+  const kinds = <Kinds agents={agents} onNavigate={onNavigate} />;
+  if (agents)
+    return (
+      <div className="grid min-w-0 gap-8">
+        <ViewHead
+          title="AI Agent Rounds"
+          lead="You're given a model, tools and a lot of data, and an hour or two to build an agent that finishes the job safely. More and more AI teams hire this way."
+        />
+        {kinds}
+        <AgentIntro />
+        <ul className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {SIM_CARDS.filter((card) => card.agent).map((card, i) => (
+            <li key={card.id} className="min-w-0">
+              <RoundCard
+                card={card}
+                index={i}
+                result={results[card.id]}
+                solved={Boolean(state.progress.tasks[card.id]?.solved)}
+                onNavigate={onNavigate}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
 
   return (
     <div className="grid min-w-0 gap-8">
       <ViewHead
-        title="Repo rounds"
+        title="Repo Rounds"
         lead="Interview rounds the way companies run them now: a real job to do, an AI beside you, and someone who asks why. Watch one below, then take your own."
       />
 
+      {!role && kinds}
       {!role && <Intro />}
 
       <section
@@ -262,6 +292,113 @@ export function SimulationTab({
         </section>
       ))}
     </div>
+  );
+}
+
+/** The two kinds of round: work in a company's code, or build an agent that does a job. */
+function Kinds({ agents, onNavigate }: { agents: boolean; onNavigate: (route: AiRoute) => void }) {
+  const kinds = [
+    {
+      on: !agents,
+      to: { tab: "simulation" } as const satisfies AiRoute,
+      title: "Repo round",
+      text: "A company's code with something missing or broken. Read it, fix it and prove it.",
+      count: SIM_CARDS.filter((card) => !card.agent).length,
+      icon: "M4 5h6l2 2h8v12H4zM9 11l-2 2 2 2M15 11l2 2-2 2",
+    },
+    {
+      on: agents,
+      to: { tab: "simulation", view: "agents" } as const satisfies AiRoute,
+      title: "AI agent round",
+      text: "A model, tools and data. Build the agent, talk to it live and defend its choices.",
+      count: SIM_CARDS.filter((card) => card.agent).length,
+      icon: "M12 3v3M6 8h12v10H6zM3 12v3M21 12v3M9.500 12.500h.01M14.500 12.500h.01M9.500 15.500h5",
+    },
+  ];
+  return (
+    <nav aria-label="Kinds of round" className="grid min-w-0 gap-4 md:grid-cols-2">
+      {kinds.map((kind) => (
+        <a
+          key={kind.title}
+          href={searchFor(kind.to)}
+          aria-current={kind.on ? "page" : undefined}
+          onClick={(event) => {
+            if (!plainClick(event)) return;
+            event.preventDefault();
+            onNavigate(kind.to);
+          }}
+          className="dash-lift flex min-w-0 items-start gap-4 rounded-2xl border border-line bg-canvas p-5 aria-[current=page]:border-signal aria-[current=page]:bg-signal-soft"
+        >
+          <span
+            aria-hidden="true"
+            className={`grid size-11 shrink-0 place-items-center rounded-xl ${kind.on ? "bg-signal text-on-signal" : "bg-surface"}`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={kind.icon} />
+            </svg>
+          </span>
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-baseline gap-x-3">
+              <span className="text-[1.0625rem] font-semibold">{kind.title}</span>
+              <span className="text-[0.8125rem] text-muted tabular-nums">{kind.count} rounds</span>
+            </span>
+            <span className="mt-1 block text-[0.9375rem] text-pretty text-muted">{kind.text}</span>
+          </span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+const AGENT_STEPS = [
+  { title: "Read the brief", text: "What it must do, and what it must never do." },
+  { title: "Explore the data", text: "Hundreds of rows, with the usual mess in them." },
+  { title: "Talk to an agent", text: "The given one runs live. Find out how it fails." },
+  { title: "Draw your design", text: "Model, tools, rules, and where a person steps in." },
+  { title: "Build it", text: "In the editor, with tests and an assistant beside you." },
+  { title: "Defend it", text: "Why this limit? What does it cost? What breaks first?" },
+];
+
+function AgentIntro() {
+  return (
+    <section
+      aria-labelledby="agent-intro"
+      className="dash-rise min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-7"
+    >
+      <h2 id="agent-intro" className="text-[1.25rem] font-semibold">
+        What happens in an agent round
+      </h2>
+      <ol className="mt-5 grid min-w-0 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        {AGENT_STEPS.map((step, i) => (
+          <li key={step.title} className="flex min-w-0 gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-7 shrink-0 place-items-center rounded-full bg-ink font-mono text-[0.8125rem] font-semibold text-canvas"
+            >
+              {i + 1}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[0.9375rem] font-semibold">{step.title}</span>
+              <span className="mt-0.5 block text-[0.875rem] text-pretty text-muted">
+                {step.text}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-5 border-t border-line pt-4 text-[0.875rem] text-pretty text-muted">
+        The model here is a stand-in that answers the same way every time, mistakes included, so
+        your marks are fair and nothing costs money. Its interface is the one a hosted model has.
+      </p>
+    </section>
   );
 }
 

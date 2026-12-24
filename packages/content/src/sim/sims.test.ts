@@ -89,7 +89,9 @@ describe("every simulation", () => {
         expect(round.data.ignore.length).toBeGreaterThanOrEqual(1);
         expect(round.data.traps.length).toBeGreaterThanOrEqual(1);
         expect(round.examples.items.length).toBeGreaterThanOrEqual(2);
-        expect(round.playground.length).toBeGreaterThanOrEqual(2);
+        // An agent round's playground is the agent itself, running.
+        if (round.agent) expect(round.agent.tries.length).toBeGreaterThanOrEqual(3);
+        else expect(round.playground.length).toBeGreaterThanOrEqual(2);
         expect(round.defend.length).toBeGreaterThanOrEqual(2);
       });
       it("marks its own model answers in full", () => {

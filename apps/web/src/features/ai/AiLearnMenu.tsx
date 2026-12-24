@@ -1,8 +1,8 @@
 import type { AiTrackState } from "@witness/content";
-import { TRACKS, type AiStageId, type AiTrackId } from "@witness/shared";
+import { TRACKS, type CourseLevelId, type AiTrackId } from "@witness/shared";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Monogram } from "./cards";
-import { courseById, courseProgress, doneSets, stagesForTrack, type AiRoute } from "./model";
+import { courseById, courseProgress, doneSets, levelsForTrack, type AiRoute } from "./model";
 import { Arrow } from "./parts";
 
 /**
@@ -24,8 +24,8 @@ export function AiLearnMenu({
   onClose: () => void;
   onNavigate: (route: AiRoute) => void;
 }) {
-  const stages = useMemo(() => stagesForTrack(track), [track]);
-  const [picked, setPicked] = useState<AiStageId>("foundations");
+  const stages = useMemo(() => levelsForTrack(track), [track]);
+  const [picked, setPicked] = useState<CourseLevelId>("beginner");
   const [left, setLeft] = useState<number | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const done = useMemo(() => doneSets(state), [state]);
@@ -81,8 +81,8 @@ export function AiLearnMenu({
     >
       <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
         <ul
-          className="grid grid-cols-2 border-b border-line p-2 md:block md:border-r md:border-b-0"
-          aria-label="Stages"
+          className="grid grid-cols-3 border-b border-line p-2 md:block md:border-r md:border-b-0"
+          aria-label="Levels"
         >
           {stages.map((entry) => (
             <li key={entry.id} className="min-w-0">

@@ -220,8 +220,28 @@ export type Block =
   | { type: "lab"; lab: LabId; goal: string; caption: string }
   /** A formula, set apart and read aloud as written. Plain text with Unicode maths symbols. */
   | { type: "formula"; text: string; caption?: string }
+  /** A table to compare or look things up: a header row, then rows of the same length. */
+  | { type: "table"; head: string[]; rows: string[][]; caption?: string }
+  /**
+   * A picture of how parts connect: a pipeline, a decision or a system. The website lays it out,
+   * across on a wide screen and down on a phone.
+   */
+  | { type: "diagram"; nodes: DiagramNode[]; edges: DiagramEdge[]; caption: string }
+  /** A term three ways: as a textbook has it, in easy words, and in an example. */
+  | { type: "define"; term: string; formal: string; simple: string; example?: string }
   /** A short sequence of named steps: how an algorithm or a workflow goes. */
   | { type: "steps"; items: { title: string; text: string }[] };
+
+export const DIAGRAM_SHAPES = ["box", "round", "choice", "store"] as const;
+export type DiagramNode = { id: string; text: string; shape: (typeof DIAGRAM_SHAPES)[number] };
+export type DiagramEdge = { from: string; to: string; label?: string };
+
+/** Who a lesson is written for: everybody, someone at work, or someone who reads papers. */
+export const LESSON_DEPTHS = ["start", "core", "deep"] as const;
+export type LessonDepth = (typeof LESSON_DEPTHS)[number];
+/** A lesson's depth, from its id: only the courses' longer lessons carry one. */
+export const depthOf = (lessonId: string): LessonDepth | undefined =>
+  LESSON_DEPTHS.find((depth) => lessonId.endsWith(`-${depth}`));
 
 /** The parts of an AI lesson, in the order it teaches. */
 export const SECTION_KINDS = [

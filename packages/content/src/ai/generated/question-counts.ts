@@ -2,6 +2,7 @@ import type { AiCourseId } from "@witness/shared";
 
 /** Written by `pnpm gen:ai`: don't edit. */
 export const QUESTION_COUNTS: Record<AiCourseId, number> = {
+  ai_basics: 0,
   python_zero: 96,
   dev_tools: 60,
   python_ml: 55,

@@ -442,7 +442,12 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
               }}
             />
           ) : route.tab === "simulation" ? (
-            <SimulationTab state={ai} role={route.role} onNavigate={navigate} />
+            <SimulationTab
+              state={ai}
+              role={route.role}
+              agents={route.view === "agents"}
+              onNavigate={navigate}
+            />
           ) : route.tab === "lab" ? (
             studio ? (
               <StudioView studio={studio} onNavigate={navigate} />

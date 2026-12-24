@@ -115,6 +115,9 @@ export function HiringTab({ desk, source, journey }: Props) {
   return <HiringIndex desk={desk} />;
 }
 
+/** Companies offered before a student searches or asks for more. */
+const SUGGESTED = 5;
+
 function HiringIndex({ desk }: { desk: HiringDesk }) {
   const searchId = useId();
   const [saved] = useState(() => loadSaved(desk.store));
@@ -122,6 +125,18 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const chosen = desk.journeys.find((entry) => entry.id === target);
+  const pickId = useId();
+  const [pick, setPick] = useState("");
+  const [allShown, setAllShown] = useState(false);
+  const pickWords = pick.trim().toLowerCase();
+  // The chosen company and the first few; the rest are a search or a click away.
+  const suggested = [...(chosen ? [chosen] : []), ...desk.journeys.filter((e) => e !== chosen)];
+  const offered = pickWords
+    ? suggested.filter((entry) => entry.company.toLowerCase().includes(pickWords))
+    : allShown
+      ? suggested
+      : suggested.slice(0, SUGGESTED);
+  const [listed, setListed] = useState(9);
   const words = query.trim().toLowerCase();
   const shown = desk.journeys.filter(
     (entry) =>
@@ -147,8 +162,22 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
           Pick the one you're aiming for: it stays at the top, with your progress through its
           rounds.
         </p>
-        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Companies">
-          {desk.journeys.map((entry) => {
+        <label htmlFor={pickId} className="sr-only">
+          Search for your company
+        </label>
+        <input
+          id={pickId}
+          type="search"
+          value={pick}
+          onChange={(event) => setPick(event.target.value)}
+          placeholder="Search for your company"
+          className="mt-4 h-11 w-full max-w-md rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem] outline-none focus:border-ink"
+        />
+        <ul
+          className="mt-4 flex flex-wrap gap-2"
+          aria-label={pickWords ? "Companies found" : "Suggested companies"}
+        >
+          {offered.map((entry) => {
             const on = entry.id === target;
             return (
               <li key={entry.id}>
@@ -172,6 +201,24 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
             );
           })}
         </ul>
+        {!pickWords && desk.journeys.length > SUGGESTED && (
+          <button
+            type="button"
+            aria-expanded={allShown}
+            onClick={() => setAllShown((on) => !on)}
+            className="mt-4 text-[0.875rem] font-medium text-signal underline-offset-4 hover:underline"
+          >
+            {allShown
+              ? "Show fewer"
+              : `Show ${desk.journeys.length - offered.length} more companies`}
+          </button>
+        )}
+        {offered.length === 0 && (
+          <p className="mt-3 text-[0.875rem] text-muted">
+            No company by that name yet. Pick a similar one: rounds of the same kind of company look
+            alike.
+          </p>
+        )}
       </section>
 
       {chosen && (
@@ -223,7 +270,7 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
           </p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {shown.map((entry, index) => (
+            {shown.slice(0, listed).map((entry, index) => (
               <li key={entry.id} className="min-w-0">
                 <JourneyCard
                   journey={entry}
@@ -235,6 +282,17 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
               </li>
             ))}
           </ul>
+        )}
+        {shown.length > listed && (
+          <p className="mt-5 text-center">
+            <button
+              type="button"
+              onClick={() => setListed((size) => size + 9)}
+              className="inline-flex h-10 items-center rounded-lg border border-line-strong px-5 text-[0.875rem] font-medium transition-colors hover:border-ink"
+            >
+              More journeys
+            </button>
+          </p>
         )}
       </div>
     </div>

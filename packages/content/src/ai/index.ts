@@ -82,8 +82,16 @@ function levelsOf(id: AiCourseId): Record<LevelId, ModuleSpec[]> {
     else
       levels.advanced.push([titleCase(card.title ?? ""), card.summary ?? "", lessons, card.tasks]);
   }
+  // A module goes from easy to hard: the start, the notes, work, the deep end, then lab and quiz.
+  for (const row of [...levels.foundation, ...levels.intermediate, ...levels.advanced])
+    if (row[2]) row[2] = [...row[2]].sort((a, b) => rank(a) - rank(b));
   return levels;
 }
+const ORDER = ["-start", "", "-core", "-deep", "-lab", "-check"];
+const rank = (id: string) => {
+  const at = ORDER.findIndex((end) => end && id.endsWith(end));
+  return at < 0 ? 1 : at;
+};
 
 export const AI_COURSES: Course[] = AI_COURSE_IDS.map((id) =>
   course(id, AI_PREFIX[id], AI_COURSES_INFO[id].title, AI_COURSES_INFO[id].blurb, levelsOf(id)),

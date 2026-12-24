@@ -871,3 +871,191 @@ button.bug-row:focus-visible {
 :where(:root[data-motion="off"]) :is(.cover-zoom, .studio-dot, .studio-centre, .studio-link) {
   transition: none;
 }
+
+/* ---------- Roadmap cards: each its own paper, colour and pattern ---------- */
+.road-paper {
+  --line-on: color-mix(in oklab, var(--road) 26%, transparent);
+  background-color: var(--road-paper);
+}
+.dark .road-paper {
+  background-color: var(--road-paper-dark);
+}
+.road-card[data-pattern="dots"] .road-paper {
+  background-image: radial-gradient(var(--line-on) 1.4px, transparent 1.6px);
+  background-size: 18px 18px;
+}
+.road-card[data-pattern="grid"] .road-paper {
+  background-image:
+    linear-gradient(var(--line-on) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-on) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+.road-card[data-pattern="waves"] .road-paper {
+  background-image: radial-gradient(
+    circle at 50% 120%,
+    transparent 17px,
+    var(--line-on) 18px 19px,
+    transparent 20px
+  );
+  background-size: 34px 17px;
+}
+.road-card[data-pattern="rays"] .road-paper {
+  background-image: repeating-linear-gradient(
+    115deg,
+    var(--line-on) 0 1.5px,
+    transparent 1.5px 22px
+  );
+}
+.road-card[data-pattern="steps"] .road-paper {
+  background-image: repeating-linear-gradient(0deg, var(--line-on) 0 1px, transparent 1px 16px);
+}
+.road-card[data-pattern="rings"] .road-paper {
+  background-image: repeating-radial-gradient(
+    circle at 100% 0%,
+    transparent 0 25px,
+    var(--line-on) 26px 27px
+  );
+}
+.road-card:hover {
+  border-color: var(--road);
+}
+
+/* ---------- Whiteboard shapes and colours ---------- */
+:is(.board-part, .board-swatch)[data-colour="white"] {
+  --paper: var(--canvas);
+}
+:is(.board-part, .board-swatch)[data-colour="blue"] {
+  --paper: #d6e8ff;
+  --part: #2563eb;
+}
+:is(.board-part, .board-swatch)[data-colour="green"] {
+  --paper: #d3f5dc;
+  --part: #15803d;
+}
+:is(.board-part, .board-swatch)[data-colour="yellow"] {
+  --paper: #fff0a8;
+  --part: #a16207;
+}
+:is(.board-part, .board-swatch)[data-colour="orange"] {
+  --paper: #ffe0c7;
+  --part: #c2410c;
+}
+:is(.board-part, .board-swatch)[data-colour="pink"] {
+  --paper: #ffdbe8;
+  --part: #be185d;
+}
+:is(.board-part, .board-swatch)[data-colour="purple"] {
+  --paper: #e7dcff;
+  --part: #7c3aed;
+}
+:is(.board-part, .board-swatch)[data-colour="grey"] {
+  --paper: #e4e4e2;
+  --part: #57534e;
+}
+.board-swatch {
+  background: var(--paper);
+}
+.board-part[data-colour] {
+  background: var(--paper);
+}
+/* Coloured paper keeps dark ink on it, on the dark page too. */
+.board-part[data-colour]:not([data-colour="white"]) {
+  color: #14110f;
+}
+.board-part[data-shape="rect"] {
+  border-radius: 0.2rem;
+}
+.board-part[data-shape="pill"] {
+  border-radius: 999px;
+  padding-inline: 1.4rem;
+  text-align: center;
+}
+.board-part[data-shape="sticky"] {
+  min-height: 92px;
+  border: 0;
+  border-radius: 0.15rem;
+  box-shadow: 0 6px 14px -6px rgb(0 0 0 / 0.35);
+}
+.board-part:is([data-shape="rect"], [data-shape="circle"], [data-shape="diamond"]) textarea,
+.board-part[data-shape="pill"] textarea {
+  text-align: center;
+}
+.board-part[data-shape="circle"] {
+  display: grid;
+  width: 132px;
+  min-height: 132px;
+  align-content: center;
+  padding: 1rem;
+  border-radius: 999px;
+  text-align: center;
+}
+.board-part[data-shape="store"] {
+  position: relative;
+  isolation: isolate;
+  min-height: 62px;
+  margin-block: 10px;
+  padding-top: 0.9rem;
+  border-block: 0;
+  border-radius: 0;
+}
+.board-part[data-shape="store"]::before,
+.board-part[data-shape="store"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: -1.5px;
+  height: 20px;
+  border: 1.5px solid var(--part);
+  border-radius: 50%;
+  background: var(--paper, var(--canvas));
+}
+.board-part[data-shape="store"]::before {
+  top: -10px;
+}
+.board-part[data-shape="store"]::after {
+  bottom: -10px;
+  z-index: -1;
+}
+.board-part[data-shape="diamond"] {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: 190px;
+  min-height: 118px;
+  align-content: center;
+  padding: 1.5rem 2.4rem;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+.board-part[data-shape="diamond"]::before,
+.board-part[data-shape="diamond"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--part);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.board-part[data-shape="diamond"]::after {
+  inset: 2px 3px;
+  z-index: -1;
+  background: var(--paper, var(--canvas));
+}
+.board-part[data-shape="diamond"][data-selected] {
+  box-shadow: none;
+  filter: drop-shadow(0 0 3px var(--part));
+}
+
+/* ---------- Agent playground: each step arrives as the agent takes it ---------- */
+.agent-step {
+  animation: ai-rise 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--at, 0) * 140ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-step {
+    animation: none;
+  }
+}
+:root[data-motion="off"] .agent-step {
+  animation: none;
+}

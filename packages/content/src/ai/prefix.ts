@@ -2,6 +2,7 @@ import type { AiCourseId } from "@witness/shared";
 
 /** Each course's id prefix: modules are `ai-py-1`, lessons `ai-py-1-l1`, tasks `ai-py-1-easy`. */
 export const AI_PREFIX: Record<AiCourseId, string> = {
+  ai_basics: "ai-bas",
   python_ml: "ai-py",
   maths_ml: "ai-mth",
   stats_ml: "ai-st",

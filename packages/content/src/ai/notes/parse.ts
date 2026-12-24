@@ -1,4 +1,12 @@
-import { LAB_IDS, type Block, type LabId, type Lesson } from "@witness/shared";
+import {
+  LAB_IDS,
+  type Block,
+  type DiagramEdge,
+  type DiagramNode,
+  type LabId,
+  type Lesson,
+  type LessonDepth,
+} from "@witness/shared";
 import { mixed } from "../drills/kit.js";
 import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } from "../kit.js";
 
@@ -15,6 +23,9 @@ import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } fr
  *   ~ lab-id | goal | caption
  *   ```run What to try          Python the student can change and run
  *   ```py caption               Python to read (or text, sql, bash…)
+ *   ```diagram Caption          boxes and arrows, a chain on each line: A -> (B) -> {C?} : yes
+ *   | a | b |                   a table: the first line is its header, “^ text” under it a caption
+ *   @ Term | formal | simple | example       a definition three ways
  *   ? Question                  then "* right", "- wrong" lines, and "= why"
  */
 export type NotesModule = {
@@ -40,6 +51,44 @@ export function minutesFor(blocks: Block[]): number {
   }
   return Math.max(3, Math.round(minutes + words / 130));
 }
+
+const SHAPES: [RegExp, DiagramNode["shape"]][] = [
+  [/^\((.+)\)$/, "round"],
+  [/^\{(.+)\}$/, "choice"],
+  [/^\[\[(.+)\]\]$/, "store"],
+];
+
+/** `(Start) -> Clean -> {Enough data?} : yes` becomes boxes and arrows; a box is named by its text. */
+export function parseDiagram(lines: string[], caption: string): Block {
+  const nodes = new Map<string, DiagramNode>();
+  const edges: DiagramEdge[] = [];
+  const box = (raw: string) => {
+    const found = SHAPES.find(([test]) => test.test(raw));
+    const text = found ? (found[0].exec(raw)?.[1] ?? raw) : raw;
+    const known = nodes.get(text);
+    if (!known) nodes.set(text, { id: text, text, shape: found?.[1] ?? "box" });
+    else if (found) known.shape = found[1];
+    return text;
+  };
+  for (const line of lines.map((entry) => entry.trim()).filter(Boolean)) {
+    const [chain = "", label] = line.split(/ : (?=[^>]*$)/);
+    const stops = chain.split(" -> ").map((entry) => box(entry.trim()));
+    stops.slice(1).forEach((to, at) => {
+      const last = at === stops.length - 2;
+      edges.push({ from: stops[at] ?? "", to, ...(label && last ? { label: label.trim() } : {}) });
+    });
+  }
+  if (nodes.size < 2 || !edges.length || !caption)
+    throw new Error(`a diagram needs a caption and two joined boxes: ${lines.join(" / ")}`);
+  return { type: "diagram", nodes: [...nodes.values()], edges, caption };
+}
+
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((entry) => entry.trim());
 
 const parts = (text: string) => text.split("|").map((part) => part.trim());
 
@@ -95,6 +144,7 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
       const text = `${code.join("\n")}\n`;
       if (language === "run") add(cell(text, note || fail("a runnable cell needs a prompt")));
       else if (language === "py") add(py(text, note || undefined));
+      else if (language === "diagram") add(parseDiagram(code, note));
       else
         add({
           type: "code",
@@ -111,6 +161,19 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
       const [which = "", goal = "", caption = ""] = parts(line.slice(2));
       if (!(LAB_IDS as readonly string[]).includes(which) || !caption) fail(`no lab “${which}”`);
       add(lab(which as LabId, goal, caption));
+    } else if (line.startsWith("| ")) {
+      const table: string[][] = [];
+      for (; (lines[i] ?? "").startsWith("|"); i++) table.push(cells(lines[i] ?? ""));
+      const caption = (lines[i] ?? "").startsWith("^ ") ? (lines[i++] ?? "").slice(2) : undefined;
+      i--;
+      const [head = [], ...rows] = table;
+      if (!rows.length || rows.some((row) => row.length !== head.length))
+        fail(`every row of a table needs ${head.length} cells`);
+      add({ type: "table", head, rows, ...(caption ? { caption } : {}) });
+    } else if (line.startsWith("@ ")) {
+      const [term = "", formal = "", simple = "", example] = parts(line.slice(2));
+      if (!simple) fail("a definition needs a term, a formal and a simple text");
+      add({ type: "define", term, formal, simple, ...(example ? { example } : {}) });
     } else if (line.startsWith("- ")) add(list(run(/^- /)));
     else if (/^\d+\. /.test(line)) add(list(run(/^\d+\. /), true));
     else if (line.startsWith(": "))
@@ -145,4 +208,45 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
   for (const module of modules)
     for (const entry of module.lessons) entry.minutes = minutesFor(entry.blocks);
   return modules;
+}
+
+/**
+ * The longer lessons: one file for each course in `packages/content/deep`, a lesson for beginners
+ * (`== start | Title`), one for people at work (`core`) and one for people who read papers
+ * (`deep`) under each module's `# number`. Inside, the notes' own marks.
+ */
+export type DeepLesson = { module: number; depth: LessonDepth; lesson: Lesson };
+export function parseDeep(text: string, prefix: string): DeepLesson[] {
+  const found: DeepLesson[] = [];
+  let module = 0;
+  let open: { depth: LessonDepth; title: string; lines: string[] } | null = null;
+  const close = () => {
+    if (!open) return;
+    const id = `${prefix}-${module}-${open.depth}`;
+    const [made] = parseNotes(`# 1\n## 1 | ${open.title}\n${open.lines.join("\n")}`, id);
+    const blocks = (made?.lessons[0]?.blocks ?? []).map((block) =>
+      block.type === "check" ? { ...block, id: block.id.replace(/^.*-q/, `${id}-q`) } : block,
+    );
+    found.push({
+      module,
+      depth: open.depth,
+      lesson: { ...lesson(id, open.title, 1, blocks), minutes: minutesFor(blocks) },
+    });
+    open = null;
+  };
+  let fenced = false;
+  for (const line of text.replace(/\r/g, "").split("\n")) {
+    if (line.startsWith("```")) fenced = !fenced;
+    const number = !fenced && /^# (\d+)$/.exec(line);
+    const start = !fenced && /^== (start|core|deep) \| (.+)$/.exec(line);
+    if (number) {
+      close();
+      module = Number(number[1]);
+    } else if (start) {
+      close();
+      open = { depth: start[1] as LessonDepth, title: start[2] ?? "", lines: [] };
+    } else open?.lines.push(line);
+  }
+  close();
+  return found;
 }

@@ -33,7 +33,8 @@ export function renderAiCards(): Record<string, string> {
     id,
     title,
     minutes,
-    ...(practice ? { practice } : {}),
+    // Only that there is something to write: the text comes with the lesson.
+    ...(practice ? { practice: { goal: "", files: {} } } : {}),
     blocks: [],
   });
   files["cards.ts"] =

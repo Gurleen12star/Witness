@@ -19,6 +19,7 @@ import { warmPython } from "../python/runtime";
 import { RichText } from "../workspace/blocks/RichText";
 import type { LearnSource } from "../workspace/source";
 import { primaryButton, quietButton } from "../ai/styles";
+import { AgentPlayground } from "./AgentPlayground";
 import { BoardEditor } from "./BoardEditor";
 import { Report } from "./Report";
 import { RoundArt } from "./RoundArt";
@@ -627,7 +628,12 @@ function Room({
                 <QuestionScreen round={round} session={session} update={update} />
               )}
               {session.screen === "data" && (
-                <DataScreen round={round} session={session} update={update} />
+                <DataScreen
+                  round={round}
+                  session={session}
+                  update={update}
+                  files={task?.starter ?? {}}
+                />
               )}
               {session.screen === "examples" && (
                 <ExamplesScreen round={round} session={session} update={update} />
@@ -635,6 +641,15 @@ function Room({
               {session.screen === "playground" &&
                 (web && task ? (
                   <AppPlayground round={round} task={task} session={session} update={update} />
+                ) : round.agent && task ? (
+                  <AgentPlayground
+                    lab={round.agent}
+                    round={round}
+                    task={task}
+                    session={session}
+                    update={update}
+                    source={source}
+                  />
                 ) : (
                   <PlaygroundScreen round={round} session={session} update={update} />
                 ))}

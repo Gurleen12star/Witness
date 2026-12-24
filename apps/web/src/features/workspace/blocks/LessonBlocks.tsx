@@ -14,6 +14,8 @@ import { LessonFigure } from "./Figures";
 import { Meaning, PartHeading, Videos } from "./LessonParts";
 import { RichText } from "./RichText";
 import { WrittenQuestion } from "./WrittenQuestion";
+import { Definition, LessonTable } from "./Explain";
+import { Diagram } from "./Diagram";
 import type { ServerRun } from "../../python/PyCell";
 
 // Only Git lessons have a terminal, and it brings its own Git: loaded when one appears.
@@ -215,6 +217,12 @@ export function LessonBlocks({
                 )}
               </figure>
             );
+          case "table":
+            return <LessonTable key={index} block={block} />;
+          case "diagram":
+            return <Diagram key={index} block={block} />;
+          case "define":
+            return <Definition key={index} block={block} />;
           case "steps":
             return (
               <ol key={index} className="grid min-w-0 gap-0">
