@@ -165,14 +165,14 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   nlp: {
     title: "Natural Language Processing",
     blurb: "From bag of words to transformers: embeddings, language models and how LLMs read.",
-    hours: 14,
+    hours: 22,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },
   cv: {
     title: "Computer Vision",
     blurb: "Images as numbers, convolutions, classifiers and detectors, trained on a free GPU.",
-    hours: 13,
+    hours: 22,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },

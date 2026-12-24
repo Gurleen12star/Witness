@@ -1,3 +1,681 @@
+# 1
+== Lab: A picture is a table of numbers
+You'll make a small picture, then change it with nothing but arithmetic.
+```run Turn the picture into its negative, then mirror it. One line each.
+import numpy as np
+
+rows = ["........", "..####..", ".#....#.", ".#.##.#.", ".#....#.", "..####..", "........"]
+face = np.array([[230 if c == "#" else 20 for c in r] for r in rows], dtype=np.uint8)
+def show(a):
+    print("\n".join("".join(" .:-=+*#"[int(v) * 7 // 255] for v in r) for r in a), "\n")
+show(face)
+print("shape", face.shape, "type", face.dtype, "from", face.min(), "to", face.max())
+print("brighter, wrong:", (face + np.uint8(60)).max(), " right:", np.clip(face.astype(int) + 60, 0, 255).max())
+show(face[1:6, 1:7])
+```
+1. Why did 230 + 60 become 34? What does `np.clip` with a larger type repair?
+2. What's `a[::2, ::2]`, and what gets lost?
+3. A colour picture has the shape (height, width, 3). What would you guess for a batch of 32?
+> Look at your pictures after every step. A wrong picture trains without an error message.
+== Questions
+? `picture[100, 40]` is the pixel at…
+* Row 100, column 40
+- x = 100, y = 40
+- The 140th place
+= Rows first, so y before x. A classic source of bugs.
+? 255 + 1 in uint8 gives…
+* 0
+- 256
+- 255
+= It wraps round. Calculate with larger types, then clip.
+? Why is grey not the plain average of red, green and blue?
+* Our eyes see green much brighter than blue
+- Blue is rarer
+- It is
+= Usual weights: 0.299, 0.587 and 0.114.
+?? What do you check first when you get a new set of pictures?
++ Look at some, with sizes and types | look, sizes, shape, type, range, open, random
++ Labels, doubles and odd ones | label, duplicate, broken, dark, count, balance, class
+= I look at fifty random ones with their labels. Then I count sizes, types and values, find broken and doubled files, and count the pictures of each class.
+# 2
+== Lab: Find the edge
+You'll blur, sharpen and find edges with 3 × 3 numbers, and see what noise does.
+```run Raise the noise to 40. Which order works: blur then edges, or edges then blur?
+import numpy as np
+
+rng = np.random.default_rng(0)
+picture = np.full((12, 24), 60.0)
+picture[:, 12:] = 180
+picture += rng.normal(0, 15, picture.shape)
+def filter_(a, f):
+    return np.array([[(a[y:y + 3, x:x + 3] * f).sum() for x in range(a.shape[1] - 2)] for y in range(a.shape[0] - 2)])
+blur = np.ones((3, 3)) / 9
+edge = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]])
+plain, calm = filter_(picture, edge), filter_(filter_(picture, blur), edge)
+for name, a in (("edges", plain), ("blurred first", calm)):
+    strength = np.abs(a).mean(0)
+    print(f"{name:14}", "".join(" .:-=+*#"[int(min(7, 7 * v / strength.max()))] for v in strength),
+          f" edge / noise = {strength.max() / np.median(strength):.1f}")
+```
+1. What do the numbers of a filter add up to if it must keep the brightness? And for an edge filter?
+2. Turn the filter to find horizontal edges.
+3. Compare the strongest pixel of 2 × 2 with their average. Which one keeps edges?
+> A network learns such filters itself. The first layer nearly always finds edges and colours.
+== Questions
+? A filter whose numbers add up to 0 gives what on a plain area?
+* 0
+- The brightness
+- 1
+= That's why edge filters are quiet where nothing changes.
+? What does a median filter do better than a blur?
+* It removes single wild pixels and keeps edges
+- It's faster
+- It works in colour
+= One wild value never becomes the middle one.
+? “Valid” convolution of a 32 × 32 picture with 5 × 5 gives…
+* 28 × 28
+- 32 × 32
+- 27 × 27
+= 32 − 5 + 1.
+?? How would you find the lines of a parking lot in a photo without a network?
++ Clean and find edges | blur, grey, edge, canny, threshold
++ Then find straight lines among them | line, hough, straight, angle, group
+= Turn it grey and blur it a little, find the edges, and look for straight lines among the edge points, for example with the Hough transform. Then keep lines with the right length and direction.
+# 3
+== Lab: A classifier with excuses
+You'll train on small digits and read the mistakes instead of the score.
+```run Train on 100 pictures only. Which pairs of digits get mixed up first?
+import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix
+
+digits = load_digits()
+X, y = digits.data / 16, digits.target
+model = LogisticRegression(max_iter=300).fit(X[:1000], y[:1000])
+said, chance = model.predict(X[1000:]), model.predict_proba(X[1000:]).max(1)
+right = y[1000:]
+print(f"{(said == right).mean():.1%} right")
+m = confusion_matrix(right, said)
+np.fill_diagonal(m, 0)
+for _ in range(3):
+    a, b = np.unravel_index(m.argmax(), m.shape)
+    print(f"{m[a, b]} times a {a} was read as {b}")
+    m[a, b] = 0
+worst = np.argmax(np.where(said != right, chance, 0))
+print(f"\nmost certain mistake: a {right[worst]}, read as {said[worst]} with {chance[worst]:.0%}")
+print("\n".join("".join(" .:-=+*#"[int(v * 7)] * 2 for v in r) for r in X[1000:][worst].reshape(8, 8)))
+```
+1. Would you have read that digit correctly?
+2. Move all test pictures one pixel to the right. What happens, and what does a CNN do about it?
+3. At which chance would you ask a person? How many would that be?
+> Look at the most certain mistakes first. They show wrong labels and strange pictures.
+== Questions
+? Which classes does a confusion matrix show as mixed up?
+* Large numbers off the diagonal
+- Large numbers on the diagonal
+- Empty rows
+= The row says what it was, the column what was said.
+? Your model tells wolves from huskies by the snow. How do you find out?
+* Look at which part of the picture it uses
+- More layers
+- A higher score
+= Heat maps such as Grad-CAM show it. Then collect other pictures.
+? A picture of a cat goes into a digit reader. What does it say?
+* Some digit, perhaps very surely
+- “Not a digit”
+- Nothing
+= It only knows its classes. Add a check, or a class for others.
+?? 97% on your test, 70% in the shop. What happened?
++ Shop pictures are different | different, light, camera, angle, background, blur
++ Test and training came from the same source | same source, same, similar, leak, split, collected
+= The test pictures probably came from the same camera and day as the training ones. In the shop the light, angle and background are different. Test with pictures from there, and train with some too.
+# 4
+== Lab: Borrow the eyes
+You'll use a ready feature extractor and train only the last step.
+```run Use 5 pictures of each class only. How much worse is each of the two?
+import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.decomposition import PCA
+from sklearn.linear_model import LogisticRegression
+
+X, y = load_digits(return_X_y=True)
+X = X / 16
+old = y < 5                                         # someone trained eyes on the digits 0 to 4
+eyes = PCA(20, random_state=0).fit(X[old])          # stands for a pretrained network
+new_X, new_y = X[~old], y[~old]                     # our task: the digits 5 to 9
+few = np.concatenate([np.flatnonzero(new_y == d)[:10] for d in range(5, 10)])
+rest = np.setdiff1d(np.arange(len(new_y)), few)
+for name, see in (("raw pixels", lambda a: a), ("borrowed eyes", eyes.transform)):
+    head = LogisticRegression(max_iter=500).fit(see(new_X[few]), new_y[few])
+    print(f"{name:14} {see(new_X[:1]).shape[1]:3} numbers for each picture, {head.score(see(new_X[rest]), new_y[rest]):.1%} right")
+```
+1. The eyes never saw a 7. Why are they useful all the same?
+2. When would borrowed eyes from photos be useless? Think of X-rays or sound.
+3. Which layers would you unfreeze first, and with which learning rate?
+> Freeze first, train the head, look at the result. Only then unfreeze.
+== Questions
+? What do the first layers of a picture network know?
+* Edges, colours and textures
+- Whole faces
+- The names of the classes
+= They're useful for nearly any picture.
+? You must prepare new pictures…
+* Exactly as those the network was trained on
+- As you like
+- In grey
+= Same size, same scale, same mean and spread.
+? You unfreeze everything with a large learning rate. What happens?
+* The learned filters are destroyed
+- It learns faster and better
+- Nothing
+= Use a rate about 100 times smaller for the old layers.
+?? You have 300 photos of leaf diseases. What's your plan?
++ A pretrained network with a new head | pretrained, transfer, head, freeze, imagenet
++ Augment, and test on other plants or fields | augment, flip, rotate, split, field, other
+= I'd take a network trained on a large set, freeze it and train a new head. Then I'd vary the photos with turns, crops and light, and keep whole fields apart for the test, so that it doesn't just recognise the place.
+@ easy tl-normalise | As the Network Expects It | transfer learning, preparation
+Write `prepare(pixels, mean, spread)`: `pixels` is a list of `[r, g, b]` from 0 to 255. Divide by 255, subtract the channel's mean and divide by its spread. Round to 3 digits.
+def prepare(pixels, mean, spread):
+    return [[round((v / 255 - m) / s, 3) + 0.0 for v, m, s in zip(p, mean, spread)] for p in pixels]
+> prepare([[255, 0, 128]], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]) :: From −1 to 1
+> prepare([[124, 116, 104]], [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]) :: An average photo is near 0
+--
+> prepare([], [0, 0, 0], [1, 1, 1])
+> prepare([[0, 0, 0], [51, 102, 204]], [0, 0.2, 0.4], [1, 0.5, 0.2])
+? Each channel has its own mean and spread. | First to 0…1, then subtract and divide.
+! Dividing by 255 twice: many libraries already do it when they load a picture.
+@ hard tl-rates | A Slower Rate for Older Layers | fine-tuning, learning rates
+Write `rates(layers, top, factor, freeze)`: `layers` are names from the input to the head. The head gets the rate `top`, each layer before it `factor` times the rate of the one after it. The first `freeze` layers get 0. Return a dictionary by name, with rates rounded to 8 digits. If `freeze` is as large as the number of layers, the head still learns.
+def rates(layers, top, factor, freeze):
+    n = len(layers)
+    out = {}
+    for i, name in enumerate(layers):
+        frozen = i < min(freeze, n - 1)
+        out[name] = 0 if frozen else round(top * factor ** (n - 1 - i), 8)
+    return out
+> rates(["a", "b", "head"], 0.01, 0.1, 1) :: One frozen, one slow, one fast
+> rates(["a", "head"], 0.5, 1, 9) :: The head always learns
+--
+> rates(["head"], 0.1, 0.5, 0)
+> rates(["x", "y", "z", "w", "head"], 0.002, 0.5, 2)
+? How many layers lie between this one and the head? | A power of the factor.
+! Counting from the input, so the oldest layers learn fastest.
+# 5
+== Lab: More pictures from one
+You'll turn, shift and hide, and find the change that ruins the label.
+```run Flip a “2” from left to right. Is it still a 2? Which changes are safe for digits?
+import numpy as np
+from sklearn.datasets import load_digits
+
+digit = load_digits().images[2] / 16
+rng = np.random.default_rng(1)
+def show(a):
+    return ["".join(" .:-=+*#"[int(np.clip(v, 0, 1) * 7)] * 2 for v in r) for r in a]
+def shift(a): return np.roll(a, rng.integers(-1, 2, 2), (0, 1))
+def light(a): return a * rng.uniform(0.6, 1.3)
+def noise(a): return a + rng.normal(0, 0.12, a.shape)
+def hide(a):
+    a = a.copy(); y, x = rng.integers(0, 6, 2); a[y:y + 3, x:x + 3] = 0; return a
+panels = [show(f(digit)) for f in (lambda a: a, shift, light, hide, np.fliplr)]
+print("   ".join(f"{n:16}" for n in ("original", "shift", "light", "hide", "flip")))
+for row in zip(*panels):
+    print("   ".join(row))
+```
+1. Which changes happen in the real world of your app? Only those are worth making.
+2. Why do we change only the training pictures?
+3. For finding objects, what must be flipped along with the picture?
+> Ask: “Would I still give it the same label?” If not, don't do it.
+== Questions
+? Turning a chest X-ray upside down is…
+* A change that never happens in reality
+- A great way to get data
+- Needed
+= It costs strength and teaches nothing useful.
+? Mixup makes a training example from…
+* Two pictures and their labels, blended
+- One picture, cut in half
+- Two models
+= With 70% cat and 30% dog, the label is 0.7 and 0.3.
+? Test-time augmentation means…
+* Averaging the answers for several versions of the test picture
+- Training on the test set
+- Testing faster
+= It helps a little and costs several times as much.
+?? Your classifier fails at night. What do you try?
++ Real night pictures | night, real, collect, dark
++ Darker and noisier versions in training | darker, brightness, noise, augment, contrast
+= Best are real pictures taken at night, even a few hundred. Besides, I'd make training pictures darker, noisier and less colourful, and test on real night pictures only.
+@ medium au-boxes | Flip the Boxes Too | augmentation, boxes
+A picture has a width and a height; boxes are `[x1, y1, x2, y2]`. Write `change(boxes, width, height, flip, crop)`: mirror left and right if `flip` is True, then cut to `crop = [x1, y1, x2, y2]`: boxes are cut at its edges and measured from its corner. Drop a box if less than half of its area is left. Return the list of boxes.
+def change(boxes, width, height, flip, crop):
+    out = []
+    a, b, c, d = crop
+    for x1, y1, x2, y2 in boxes:
+        if flip:
+            x1, x2 = width - x2, width - x1
+        area = (x2 - x1) * (y2 - y1)
+        n = [max(x1, a), max(y1, b), min(x2, c), min(y2, d)]
+        left = max(0, n[2] - n[0]) * max(0, n[3] - n[1])
+        if left * 2 >= area:
+            out.append([n[0] - a, n[1] - b, n[2] - a, n[3] - b])
+    return out
+> change([[0, 0, 10, 10]], 100, 50, True, [0, 0, 100, 50]) :: Mirrored
+> change([[0, 0, 10, 10], [40, 40, 60, 60]], 100, 100, False, [5, 0, 50, 50]) :: Half is left of one, a quarter of the other
+--
+> change([], 10, 10, True, [0, 0, 5, 5])
+> change([[10, 10, 30, 20], [70, 5, 90, 45]], 100, 50, True, [5, 5, 80, 40])
+? After mirroring, the old right side is the new left one. | Cut first, then measure from the crop's corner.
+! Mirroring `x1` and `x2` without swapping them, which gives boxes with negative width.
+@ hard au-mixup | Blend and Cut | augmentation, mixing
+Write `cutmix(a, b, box, la, lb, classes)`: `a` and `b` are pictures as lists of rows. Paste the part of `b` inside `box = [y1, x1, y2, x2]` (the ends not included, cut at the picture's edges) into a copy of `a`. The label is a list of `classes` shares: class `lb` gets the share of pasted pixels, `la` the rest; equal classes add up. Return `[picture, label]`, shares rounded to 4 digits.
+def cutmix(a, b, box, la, lb, classes):
+    h, w = len(a), len(a[0])
+    y1, x1, y2, x2 = max(0, box[0]), max(0, box[1]), min(h, box[2]), min(w, box[3])
+    out = [row[:] for row in a]
+    for y in range(y1, y2):
+        for x in range(x1, x2):
+            out[y][x] = b[y][x]
+    share = max(0, y2 - y1) * max(0, x2 - x1) / (h * w)
+    label = [0.0] * classes
+    label[la] += 1 - share
+    label[lb] += share
+    return [out, [round(v, 4) for v in label]]
+> cutmix([[1, 1], [1, 1]], [[2, 2], [2, 2]], [0, 0, 1, 2], 0, 1, 2) :: Half and half
+> cutmix([[1, 1], [1, 1]], [[2, 2], [2, 2]], [1, 1, 9, 9], 0, 2, 3) :: The box sticks out
+--
+> cutmix([[5]], [[6]], [3, 3, 4, 4], 1, 0, 2)
+> cutmix([[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [0, 0, 0]], [-1, 1, 1, 3], 1, 1, 2)
+? Cut the box to the picture first; then the share is right. | Copy the rows, so that `a` stays as it was.
+! Working out the share from the box as given, though part of it lies outside.
+# 6
+== Lab: Boxes that overlap
+A detector gives ten boxes for one dog. You'll score them and keep one.
+```run Two dogs stand close together. Lower the limit to 0.2. What happens to the second dog?
+def iou(a, b):
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return w * h / (area(a) + area(b) - w * h)
+
+found = [("dog", 0.92, (10, 10, 60, 60)), ("dog", 0.85, (14, 12, 64, 62)), ("dog", 0.80, (45, 12, 95, 60)), ("cat", 0.60, (12, 11, 58, 61))]
+limit, kept = 0.5, []
+for name, sure, box in sorted(found, key=lambda f: -f[1]):
+    rival = next((k for k in kept if k[0] == name and iou(k[2], box) > limit), None)
+    print(f"{name} {sure:.2f} {'dropped, it overlaps with ' + str(rival[1]) if rival else 'kept'}")
+    if not rival:
+        kept.append((name, sure, box))
+```
+1. Draw the four boxes on paper. Which two are the same dog?
+2. Why is the cat's box not dropped, though it lies on the dog?
+3. Work out one IoU by hand.
+> IoU above 0.5 looks good to people, 0.75 is strict. Say which one you mean.
+== Questions
+? Two boxes are exactly the same. Their IoU is…
+* 1
+- 0
+- 0.5
+= Overlap divided by the whole area covered.
+? One-stage detectors such as YOLO are popular for video because…
+* They look once and answer quickly
+- They're more exact with tiny things
+- They need no training
+= Two-stage detectors first propose places, then look closer.
+? mAP is the mean over classes of…
+* The area under the precision-recall curve
+- The accuracy
+- The IoU
+= Often also averaged over IoU limits from 0.5 to 0.95.
+?? Your detector misses small things. What can you do?
++ Larger pictures or cut them into tiles | larger, resolution, tile, crop, zoom
++ More small examples and features from early layers | small examples, pyramid, early, more, augment
+= Give it larger pictures, or cut a large one into tiles, because a thing of 8 pixels vanishes after a few layers. Then add more examples of small things, and use a network that also looks at early, finer layers.
+@ easy dt-convert | Three Ways to Write a Box | detection, boxes
+Write `corners(box, width, height)`: a box given as `[centre x, centre y, width, height]`, all as shares of the picture. Return `[x1, y1, x2, y2]` in whole pixels (rounded), cut to the picture.
+def corners(box, width, height):
+    x, y, w, h = box
+    fit = lambda v, most: min(most, max(0, round(v * most)))
+    return [fit(x - w / 2, width), fit(y - h / 2, height), fit(x + w / 2, width), fit(y + h / 2, height)]
+> corners([0.5, 0.5, 0.2, 0.4], 100, 200) :: In the middle
+> corners([0.05, 0.5, 0.3, 0.1], 100, 100) :: Sticks out on the left
+--
+> corners([0.5, 0.5, 1, 1], 640, 480)
+> corners([0.97, 0.03, 0.1, 0.1], 200, 200)
+? Half the width to each side of the centre. | Round, then keep it between 0 and the size.
+! Mixing up formats: a box of [x, y, w, h] read as two corners gives nonsense without an error.
+# 7
+== Lab: Paint every pixel
+Segmentation gives a label to each pixel. You'll see why the usual score is useless when most of it is background.
+```run Make the model shift its mask by two pixels. Which score notices, and which hardly?
+import numpy as np
+
+yy, xx = np.mgrid[:40, :60]
+truth = (yy - 20) ** 2 + (xx - 30) ** 2 < 36
+guesses = {
+    "nothing at all": np.zeros_like(truth),
+    "a bit small": (yy - 20) ** 2 + (xx - 30) ** 2 < 20,
+    "shifted": np.roll(truth, 3, 1),
+}
+for name, g in guesses.items():
+    both = (g & truth).sum()
+    print(f"{name:15} pixels right {np.mean(g == truth):.1%}   IoU {both / (g | truth).sum():.2f}   Dice {2 * both / (g.sum() + truth.sum()):.2f}")
+```
+1. How can “nothing at all” have 95% of the pixels right?
+2. Work out Dice from IoU: 2·IoU / (1 + IoU). Check it.
+3. A doctor wants no missed tumour pixel. Which mistake would you make more expensive?
+> Report IoU or Dice for each class. An average hides the class that fails.
+== Questions
+? What tells instance segmentation from semantic segmentation?
+* It keeps two people apart
+- It uses colour
+- It's older
+= Semantic only says “person” for both.
+? What are U-Net's side connections for?
+* To bring back fine edges lost while shrinking
+- To save memory
+- To make it faster
+= Shrinking finds what it is, the connections remember where.
+? A model that marks ready-made masks from a click, such as SAM, gives you…
+* Outlines, but not names
+- Names, but no outlines
+- Boxes only
+= It speeds up labelling a lot.
+?? Labelling pixels takes an hour for each picture. How do you save time?
++ Let a model propose, and people correct | propose, pre-label, correct, model, assist, sam
++ Label the most useful ones | uncertain, useful, active, choose, difficult, weak, boxes
+= Let a model draw first masks that people only correct. Choose pictures on which the present model is least sure, instead of random ones. For parts of the task, boxes or clicks may be enough.
+@ medium sg-iou-classes | IoU for Each Class | segmentation, evaluation
+Write `class_iou(truth, guess, classes)`: two grids of class numbers. Return a list with the IoU of each class, rounded to 3 digits, with `-1` for a class that occurs in neither, and as the last item the mean over the classes that do occur.
+def class_iou(truth, guess, classes):
+    pairs = [(t, g) for a, b in zip(truth, guess) for t, g in zip(a, b)]
+    out = []
+    for c in range(classes):
+        both = sum(t == c == g for t, g in pairs)
+        any_ = sum(c in (t, g) for t, g in pairs)
+        out.append(round(both / any_, 3) if any_ else -1)
+    real = [v for v in out if v != -1]
+    return out + [round(sum(real) / len(real), 3)]
+> class_iou([[0, 0], [1, 1]], [[0, 1], [1, 1]], 3) :: Class 2 never occurs
+> class_iou([[0]], [[1]], 2) :: Completely wrong
+--
+> class_iou([[2, 2, 0]], [[2, 2, 0]], 3)
+> class_iou([[0, 1, 2], [0, 1, 2], [0, 0, 0]], [[0, 1, 1], [0, 2, 2], [0, 0, 1]], 4)
+? Put both grids into one list of pairs. | Any: the pixel has the class in the truth or in the guess.
+! Counting classes that don't occur as 0, which drags the mean down for nothing.
+@ hard sg-soft-dice | A Loss for Tiny Things | segmentation, loss
+Write `soft_dice(chances, truth, eps)`: both are lists of lists with one row for each class. The Dice of a class is `(2·Σ p·t + eps) / (Σ p² + Σ t² + eps)`. The loss is 1 minus the mean over the classes, rounded to 4 digits.
+def soft_dice(chances, truth, eps):
+    total = 0
+    for p, t in zip(chances, truth):
+        both = sum(a * b for a, b in zip(p, t))
+        total += (2 * both + eps) / (sum(a * a for a in p) + sum(b * b for b in t) + eps)
+    return round(1 - total / len(chances), 4) + 0.0
+~ soft_dice([[0.9, 0.1, 0.0]], [[1, 0, 0]], 0) :: Nearly right
+~ soft_dice([[1, 0], [0, 1]], [[0, 1], [1, 0]], 0.1) :: Exactly the other way
+--
+~ soft_dice([[0, 0, 0]], [[0, 0, 0]], 1)
+~ soft_dice([[0.5, 0.5, 0.5, 0.5], [0.2, 0, 1, 0.3]], [[1, 0, 0, 1], [0, 0, 1, 0]], 0.001)
+? No rounding of the chances: a loss needs smooth values. | `eps` saves you when a class is empty.
+! Turning chances into 0 and 1 first: then there's no slope to learn from.
+# 8
+== Lab: A picture as a sentence
+A vision transformer cuts a picture into tiles and reads them like words. You'll count.
+```run Use tiles of 8 instead of 16. What happens to the number of tokens and to the work?
+import numpy as np
+
+side, tile, width = 224, 16, 768
+n = (side // tile) ** 2
+print(f"{n} tiles, each with {tile * tile * 3} numbers, turned into vectors of {width}")
+print(f"attention compares {n + 1} x {n + 1} = {(n + 1) ** 2:,} pairs in each head")
+
+small = np.arange(36).reshape(6, 6)
+tiles = small.reshape(2, 3, 2, 3).transpose(0, 2, 1, 3).reshape(4, 9)
+print(small, "\n", tiles)
+
+words = {"a dog in the snow": [0.9, 0.1], "a bowl of rice": [0.1, 0.95]}
+picture = np.array([0.85, 0.2])
+for text, v in words.items():
+    v = np.array(v)
+    print(f"{text:18} {v @ picture / np.linalg.norm(v) / np.linalg.norm(picture):.2f}")
+```
+1. Which tile holds the numbers 21, 22 and 23?
+2. The network doesn't know which tiles are neighbours. What must be added?
+3. The last part sorts pictures without training a classifier. How would you use it for “ripe” and “unripe”?
+> With little data a CNN usually wins: it already knows that neighbours belong together.
+== Questions
+? CLIP was trained on…
+* Pictures with their captions
+- Labelled classes
+- Videos
+= Matching pairs must be close, others far apart.
+? Zero-shot classification means…
+* Classes are described by text, without training examples
+- No accuracy
+- No network
+= Write “a photo of a …” for each class and take the closest.
+? What does a ViT need more of than a CNN when trained from nothing?
+* Data
+- Colours
+- Labels in English
+= It has to learn by itself what a CNN has built in.
+?? How would you build a search for photos by a sentence?
++ Vectors for all photos beforehand | vector, embed, clip, beforehand, index, store
++ A vector for the sentence, then nearest ones | sentence, text, nearest, similar, cosine, search
+= Turn all photos into vectors once with a model like CLIP and store them in a vector index. When somebody types a sentence, turn it into a vector with the same model and show the nearest photos.
+@ medium vt-sincos | Where Is This Tile? | transformers, positions
+Write `place(row, column, size)`: a vector of `size` numbers (divisible by 4). The first half describes the row, the second the column. Half `h = size // 2`: for `k` from 0 to `h // 2 - 1` with `f = 1 / 100 ** (k / (h // 2))`: first all `sin(p · f)`, then all `cos(p · f)`. Round to 4 digits.
+import math
+
+def place(row, column, size):
+    q = size // 4
+    out = []
+    for p in (row, column):
+        fs = [1 / 100 ** (k / q) for k in range(q)]
+        out += [math.sin(p * f) for f in fs] + [math.cos(p * f) for f in fs]
+    return [round(v, 4) + 0.0 for v in out]
+~ place(0, 0, 4) :: The corner
+~ place(1, 0, 8) :: One row down
+--
+~ place(3, 5, 4)
+~ place(2, 7, 12)
+? Write it for one number, then use it for row and column. | Slow waves tell far places apart, quick ones near places.
+! Numbering the tiles 0, 1, 2… only: then the tile below looks far away.
+@ hard vt-contrastive | Match Pictures and Texts | clip, contrastive loss
+Write `clip_loss(pictures, texts, scale)`: row `i` of both belongs together. Make every vector length 1, take `scale · picture · text` for all pairs, and average the cross-entropy over the rows (each picture chooses its text) and over the columns (each text its picture); then take the mean of both. Round to 4 digits.
+import math
+
+def clip_loss(pictures, texts, scale):
+    def unit(v):
+        n = math.sqrt(sum(x * x for x in v))
+        return [x / n for x in v]
+    P, T = [unit(v) for v in pictures], [unit(v) for v in texts]
+    S = [[scale * sum(a * b for a, b in zip(p, t)) for t in T] for p in P]
+    def loss(rows):
+        total = 0
+        for i, r in enumerate(rows):
+            top = max(r)
+            total += top + math.log(sum(math.exp(v - top) for v in r)) - r[i]
+        return total / len(rows)
+    return round((loss(S) + loss([list(c) for c in zip(*S)])) / 2, 4) + 0.0
+~ clip_loss([[1, 0], [0, 1]], [[2, 0], [0, 3]], 10) :: Everyone finds their own
+~ clip_loss([[1, 0], [0, 1]], [[0, 1], [1, 0]], 2) :: Exactly mixed up
+--
+~ clip_loss([[1, 1]], [[-1, 0]], 5)
+~ clip_loss([[1, 0], [1, 1], [0, 1]], [[1, 0.2], [0.5, 1], [-1, 1]], 3)
+? One table of scores serves both directions: rows and columns. | The right answer of row `i` stands on the diagonal.
+! Forgetting to bring vectors to length 1, so that long ones win everything.
+# 9
+== Lab: From a scan to a table
+OCR gives words with places. You'll put them back into lines and find the total.
+```run The scan is tilted: add 0.08 · x to every y. Which rule breaks, and how can you repair it?
+words = [("Total", 40, 201), ("Tea", 40, 100), ("2", 210, 103), ("80.00", 300, 99), ("Rusk", 41, 140),
+         ("1", 211, 139), ("35.50", 298, 142), ("115.50", 296, 203)]
+lines = []
+for word, x, y in sorted(words, key=lambda w: w[2]):
+    if lines and abs(lines[-1][0] - y) < 12:
+        lines[-1][1].append((x, word))
+    else:
+        lines.append([y, [(x, word)]])
+table = [[w for _, w in sorted(items)] for _, items in lines]
+for row in table:
+    print(row)
+prices = [float(r[-1]) for r in table if r[0] != "Total"]
+total = float(next(r[-1] for r in table if r[0] == "Total"))
+print("adds up:", abs(sum(prices) - total) < 0.005)
+```
+1. What does the last line protect you from?
+2. OCR read “8O.00” with the letter O. Which check finds it?
+3. When would you give the picture straight to a model that reads the whole page?
+> Documents contain their own checks: sums, dates in order, check digits. Use them.
+== Questions
+? What's the usual measure for OCR?
+* Character error rate
+- IoU
+- Accuracy of pages
+= Changes needed, divided by the number of characters.
+? Before OCR on a phone photo you should…
+* Straighten it and even out the light
+- Make it smaller
+- Add noise
+= Good input helps more than a better engine.
+? A model returns the fields of an invoice as JSON. What's missing?
+* A check against the page and the sums
+- Nothing
+- More fields
+= Models can invent a number that looks right.
+?? How do you decide which invoices a person must look at?
++ Low certainty or a failed check | certain, confidence, low, check, sum, fail
++ Large amounts or something new, plus a random sample | amount, large, new, supplier, random, sample
+= Those where the model is unsure or a check fails, such as a sum that doesn't add up. Also large amounts and new suppliers, and a small random sample of the others, to notice when quality drops.
+@ easy dc-cer | How Many Letters Are Wrong? | ocr, evaluation
+Write `cer(read, right)`: the smallest number of added, removed or replaced characters that turn `read` into `right`, divided by the length of `right`, rounded to 4 digits.
+def cer(read, right):
+    row = list(range(len(right) + 1))
+    for i, a in enumerate(read, 1):
+        new = [i]
+        for j, b in enumerate(right, 1):
+            new.append(min(row[j] + 1, new[-1] + 1, row[j - 1] + (a != b)))
+        row = new
+    return round(row[-1] / len(right), 4)
+> cer("8O.00", "80.00") :: One letter in place of a digit
+> cer("Total", "Total") :: Perfect
+--
+> cer("", "abc")
+> cer("Invoce  No", "Invoice No")
+? It's the edit distance, divided at the end. | One row of the table is enough.
+! Comparing letter by letter: one missing letter then makes all others wrong.
+@ hard dc-key-values | Read a Form | documents, layout
+OCR gives words as `(text, x, y)`. Write `read_form(words, names, line)`: `names` are field names, single words such as `"Date:"`. A field's value is made of the words to its right on the same line (y differs by less than `line`), from left to right, up to the next field name. If there are none, take the words of the nearest line below (y at least `line` larger) whose x is at least the name's x and before the x of the next field name on the name's own line; words of that line only. Return a dictionary in the order of `names`; a missing name or value gives `""`.
+def read_form(words, names, line):
+    out = {}
+    for name in names:
+        hit = next((w for w in words if w[0] == name), None)
+        if not hit:
+            out[name] = ""
+            continue
+        _, x, y = hit
+        stop = min((a for t, a, b in words if t in names and a > x and abs(b - y) < line), default=float("inf"))
+        inside = [w for w in words if w[0] not in names]
+        value = [w for w in inside if abs(w[2] - y) < line and x < w[1] < stop]
+        if not value:
+            below = [w for w in inside if w[2] - y >= line and x <= w[1] < stop]
+            if below:
+                top = min(w[2] for w in below)
+                value = [w for w in below if w[2] - top < line]
+        out[name] = " ".join(w[0] for w in sorted(value, key=lambda w: w[1]))
+    return out
+> read_form([("Name:", 0, 0), ("Asha", 50, 1), ("Rao", 80, 0), ("Date:", 120, 0), ("4/5", 160, 2)], ["Name:", "Date:"], 5) :: Two fields on one line
+> read_form([("Total", 0, 0), ("115.50", 5, 20)], ["Total", "Tax"], 5) :: The value stands below
+--
+> read_form([], ["A"], 5)
+> read_form([("A", 0, 0), ("B", 50, 0), ("1", 2, 10), ("2", 52, 11), ("9", 3, 30)], ["B", "A"], 5)
+? Find where the next field name on the line begins: that's the border. | Look to the right first, and below only if nothing's there.
+! Joining all words of the line, so the date ends up in the name.
+# 10
+== Lab: Follow the ball
+Frame by frame, a tracker decides who's who. You'll write the matching step.
+```run Let two balls cross. When do they swap names, and what could prevent it?
+frames = [
+    [(10, 10), (80, 40)], [(16, 12), (74, 40)], [(23, 13), (69, 41)], [(62, 41)], [(37, 17), (55, 42), (5, 90)],
+]
+tracks, new_id = {}, 1
+for t, spots in enumerate(frames):
+    free = list(spots)
+    for name, track in sorted(tracks.items()):
+        px, py = track["at"]
+        best = min(free, key=lambda s: (s[0] - px) ** 2 + (s[1] - py) ** 2, default=None)
+        if best and (best[0] - px) ** 2 + (best[1] - py) ** 2 < 25**2:
+            track.update(at=best, lost=0); free.remove(best)
+        else:
+            track["lost"] += 1
+    tracks = {n: tr for n, tr in tracks.items() if tr["lost"] < 3}
+    for s in free:
+        tracks[new_id] = {"at": s, "lost": 0}; new_id += 1
+    print(t, {n: tr["at"] if not tr["lost"] else "hidden" for n, tr in tracks.items()})
+```
+1. In frame 3 one ball is hidden. Why is it called the same afterwards?
+2. Predict the next place from the last two. Would that help with crossing?
+3. When is a track finished? What happens if you wait too long?
+> For counting people, one name for each person matters more than exact boxes.
+== Questions
+? What does optical flow give you?
+* How far each point moved between two frames
+- The names of things
+- The speed of the camera only
+= Useful for motion without knowing what moves.
+? A camera sends 30 pictures a second, your model needs 100 ms. What do you do?
+* Look at every third frame and follow in between
+- Drop the camera
+- Wait
+= Tracking between two looks is cheap.
+? The model works in the lab and fails at the gate. First suspect?
+* The pictures there look different
+- The internet
+- The number of layers
+= Light, rain, angle, dirt on the lens.
+?? A shop wants to recognise customers' faces. What do you raise before writing code?
++ Law and consent | law, consent, permission, privacy, dpdp, legal
++ Less risky ways to reach the goal | alternative, count, anonymous, instead, need, goal, card
+= That faces are personal data, so people must be informed and agree, and the law sets limits. It also works worse for some groups. And I'd ask what they really want: counting visitors needs no faces, and regulars can use a card.
+@ easy vd-moved | Did Anything Move? | video, difference
+Write `moved(before, now, limit)`: two grey pictures as lists of rows. Return `[share of pixels that changed by more than limit, rounded to 3 digits, box of those pixels as [y1, x1, y2, x2]]` with the last row and column included, or `[0.0, []]`.
+def moved(before, now, limit):
+    spots = [(y, x) for y, (a, b) in enumerate(zip(before, now)) for x, (p, q) in enumerate(zip(a, b)) if abs(p - q) > limit]
+    if not spots:
+        return [0.0, []]
+    ys, xs = zip(*spots)
+    return [round(len(spots) / (len(now) * len(now[0])), 3), [min(ys), min(xs), max(ys), max(xs)]]
+> moved([[0, 0, 0], [0, 0, 0]], [[0, 90, 0], [0, 0, 90]], 20) :: Two pixels
+> moved([[5, 5]], [[9, 1]], 10) :: Only noise
+--
+> moved([[0]], [[255]], 254)
+> moved([[10, 10, 10, 10]] * 3, [[10, 10, 10, 10], [10, 60, 10, 10], [10, 70, 80, 10]], 40)
+? Collect the places that changed. | The box goes from the smallest to the largest row and column.
+! A limit of 0: then the noise of the camera moves all the time.
+@ hard vd-count-line | Count Who Goes In | tracking, counting
+Write `crossings(tracks, line)`: each track is a list of `(x, y)` places over time. A person goes in when they pass from above the line (`y < line`) to below it (`y >= line`), and out the other way. People who hesitate at the door mustn't be counted twice: a crossing counts only if the person then stays on that side for at least 2 places in a row (the first place on the new side counts). Return `[in, out]`.
+def crossings(tracks, line):
+    came = went = 0
+    for track in tracks:
+        sides = [y >= line for _, y in track]
+        if not sides:
+            continue
+        now = sides[0]
+        for i in range(1, len(sides) - 1):
+            if sides[i] != now and sides[i + 1] == sides[i]:
+                now = sides[i]
+                came += now
+                went += not now
+    return [came, went]
+> crossings([[(0, 1), (0, 4), (0, 6), (0, 9)], [(0, 9), (0, 2), (0, 1)]], 5) :: One in, one out
+> crossings([[(0, 4), (0, 5), (0, 4), (0, 5), (0, 4)]], 5) :: Somebody hesitates
+--
+> crossings([], 5)
+> crossings([[(0, 1), (0, 9)], [(3, 0), (3, 7), (3, 8), (3, 1), (3, 2), (3, 9)]], 5)
+? First turn the places into sides: above or below. | Change the side only when the next place agrees.
+! Counting every change of side, so one hesitating person fills the shop.
 # 11
 == Lab: Straighten and count
 A scanned form is grey, noisy and slightly dark on one side. You'll clean it step by step and count its ticks.

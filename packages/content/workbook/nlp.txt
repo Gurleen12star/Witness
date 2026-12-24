@@ -1,3 +1,666 @@
+# 1
+== Lab: Cut a sentence three ways
+Letters, words or pieces: every cut has a price. You'll compare them on real messages.
+```run Add “ticket cancellation refundable”. Which of the three cuts needs the fewest new entries?
+import re
+from collections import Counter
+
+texts = ["Can't cancel my ticket!!", "Cancelled tickets: refund?", "ticket cancel ho gaya kya"]
+def words(t):
+    return re.findall(r"[a-z]+(?:'[a-z]+)?|[^\sa-z]", t.lower())
+def pieces(t):
+    known = ["cancel", "ticket", "led", "s", "refund", "can't", "my", "ho", "gaya", "kya"]
+    out = []
+    for w in words(t):
+        while w:
+            hit = max((k for k in known if w.startswith(k)), key=len, default=w[0])
+            out.append(hit)
+            w = w[len(hit):]
+    return out
+for name, cut in (("letters", list), ("words", words), ("pieces", pieces)):
+    all_ = [x for t in texts for x in cut(t.lower())]
+    print(f"{name:8} {len(all_):3} tokens, {len(set(all_)):2} different")
+print(pieces(texts[1]))
+```
+1. For which cut are “cancel” and “cancelled” related?
+2. What does each cut do with a spelling mistake such as “tikcet”?
+3. Which marks would you throw away for a search, and which for reading a mood?
+> Modern models use pieces: few enough to learn, and no word is ever unknown.
+== Questions
+? What does a bag of words forget?
+* The order
+- The counts
+- Rare words
+= “Not good, bad” and “not bad, good” look the same.
+? Which is a bigram?
+* “New Delhi”
+- “Delhi”
+- “The capital New Delhi”
+= Two tokens in a row. They bring back a little of the order.
+? Why make everything lower case, and when not?
+* It joins “Train” and “train”; keep case to find names
+- Computers prefer it
+- Always do it
+= “US” and “us” aren't the same.
+?? Your word list has 90,000 entries for 5,000 messages. What do you do?
++ Drop rare or very common ones | rare, common, minimum, drop, once, limit
++ Join forms or use pieces | stem, lemma, lower, piece, subword, join
+= Most entries occur once and teach nothing, so I'd keep words that occur in at least a few messages, and drop those in nearly all. Then lower case and base forms join variants, or pieces of words replace the list.
+# 2
+== Lab: A search engine in fifteen lines
+You'll rank pages by TF-IDF, then find a question it can't answer.
+```run Search for “money back”. Nothing fits, although one page is right. What's missing?
+import math
+from collections import Counter
+
+pages = {
+    "refunds": "refund refund within seven days of the cancellation",
+    "tickets": "book tickets and cancel tickets in the app",
+    "food": "order food to the seat in the train",
+}
+bags = {name: Counter(text.split()) for name, text in pages.items()}
+def idf(word):
+    n = sum(word in bag for bag in bags.values())
+    return math.log((1 + len(bags)) / (1 + n)) + 1
+def score(question, bag):
+    return sum(bag[w] / sum(bag.values()) * idf(w) for w in question.split())
+for question in ("refund days", "the tickets", "money back"):
+    ranked = sorted(bags, key=lambda n: -score(question, bags[n]))
+    print(f"{question:12}", [(n, round(score(question, bags[n]), 3)) for n in ranked])
+print("idf of 'the':", round(idf("the"), 2), " of 'refund':", round(idf("refund"), 2))
+```
+1. Why does “the” count for less than “refund”?
+2. Write a page that contains “refund” fifty times. What happens, and how does BM25 prevent it?
+3. How would you make “money back” find the refunds page?
+> Words are exact, meanings are flexible. Good search uses both.
+== Questions
+? A word that occurs in every document has an idf that's…
+* The lowest there is
+- The highest
+- Negative infinity
+= It can't tell documents apart.
+? What's an inverted index?
+* A list from each word to the documents that contain it
+- A backwards text
+- A sorted list of documents
+= So a search only looks at documents that have a word.
+? BM25 lets the tenth occurrence of a word count…
+* Hardly more than the ninth
+- Ten times as much
+- Less than nothing
+= Its effect levels off, controlled by k1.
+?? How do you know that a new ranking is better?
++ Questions with known right pages | questions, labelled, right, known, judged, test
++ A measure that rewards the top | top, first, mrr, ndcg, recall at, precision at, click
+= Take real questions for which people have marked the right pages, and compare both rankings with a number that rewards the right page near the top, such as MRR or recall in the first five. Then a test with real users.
+# 3
+== Lab: Meaning as a direction
+You'll build word vectors from nothing but company: who stands next to whom.
+```run Put “tea” and “coffee” into one sentence only once. Are they still close?
+import numpy as np
+
+text = """i drink tea every morning . i drink coffee every morning . she drinks hot tea . he drinks hot coffee .
+the train leaves every morning . the bus leaves every hour . i take the train . i take the bus""".split()
+words = sorted(set(text))
+at = {w: i for i, w in enumerate(words)}
+together = np.zeros((len(words), len(words)))
+for i, w in enumerate(text):
+    for j in range(max(0, i - 2), min(len(text), i + 3)):
+        if i != j:
+            together[at[w], at[text[j]]] += 1
+p = together / together.sum()
+expected = p.sum(1, keepdims=True) * p.sum(0, keepdims=True)
+ppmi = np.maximum(0, np.log2(np.where(p > 0, p / expected, 1)))
+U, S, _ = np.linalg.svd(ppmi)
+vectors = U[:, :6] * S[:6]
+vectors /= np.linalg.norm(vectors, axis=1, keepdims=True) + 1e-9
+for w in ("tea", "train"):
+    near = np.argsort(-vectors @ vectors[at[w]])[1:4]
+    print(w, "->", [words[i] for i in near])
+```
+1. “Tea” and “coffee” never stand together. Why are they close all the same?
+2. Would “good” and “bad” be close as well? Why's that a problem?
+3. What would the vectors learn from texts in which nurses are always “she”?
+> Vectors learn how words are used, with all our habits in them.
+== Questions
+? What does word2vec's skip-gram learn to do?
+* Guess the neighbours of a word
+- Translate
+- Count letters
+= The vectors are what's left when it has learned that.
+? “Bank” has one vector in word2vec. What's the trouble?
+* River bank and money bank share it
+- It's too long
+- It can't be compared
+= Transformers give each occurrence its own vector.
+? How does fastText handle a word it never saw?
+* From the pieces of letters inside it
+- It gives an error
+- It uses zeros
+= Useful for spelling mistakes and languages with many endings.
+?? king − man + woman ≈ queen. What should you be careful about?
++ It doesn't always work, and near words are left out | not always, exclude, input, remove, trick, sometimes
++ It shows prejudice too | bias, prejudice, doctor, nurse, gender, stereotype
+= The search leaves out the three words you put in, otherwise the answer is often “king” again, and many other examples fail. And the same directions also hold prejudices, such as doctor − man + woman ≈ nurse.
+# 4
+== Lab: Guess what comes next
+You'll build a language model from counts and let it write.
+```run Look at three words instead of two. Does the text get better, or just more copied?
+import math, random
+from collections import Counter, defaultdict
+
+text = ("the train is late today . the train is full today . the bus is late again . "
+        "the train to kochi is late again . we wait for the train .").split()
+after = defaultdict(Counter)
+for a, b in zip(text, text[1:]):
+    after[a][b] += 1
+def chance(a, b, k=0.1):
+    return (after[a][b] + k) / (sum(after[a].values()) + k * len(set(text)))
+random.seed(3)
+word, out = "the", ["the"]
+while word != "." and len(out) < 12:
+    options = after[word]
+    word = random.choices(list(options), options.values())[0]
+    out.append(word)
+print(" ".join(out))
+for sentence in ("the train is late", "late the is train"):
+    w = sentence.split()
+    bits = -sum(math.log2(chance(a, b)) for a, b in zip(w, w[1:])) / (len(w) - 1)
+    print(f"{sentence:20} perplexity {2**bits:.1f}")
+```
+1. What does a perplexity of 5 mean in words?
+2. Set k = 0. What happens for a pair that never occurred?
+3. How many possible pairs are there with 50,000 words? What does that say about counting?
+> A neural model does the same job: it gives chances for the next word. It only shares what it learned between similar words.
+== Questions
+? Two models have perplexities of 20 and 60 on the same text. Which is better?
+* The one with 20
+- The one with 60
+- They can't be compared
+= It hesitates among fewer words on average.
+? What does backing off do?
+* If three words were never seen, look at two
+- Start again
+- Delete the word
+= Shorter pieces have been seen more often.
+? Why can't you compare perplexities of models with different tokenizers?
+* They count other units
+- They're secret
+- You can
+= Per letter or per byte would be fair.
+?? A model has a low perplexity and writes boring text. How can that be?
++ It predicts the usual | usual, common, average, likely, safe, probable
++ Good text isn't always the most likely | interesting, surprise, human, creative, different, not the same
+= Perplexity rewards predicting what usually comes next. A good text surprises now and then. So being good at guessing isn't the same as writing something worth reading.
+@ hard lm-kn | Smoothing With a Discount | language models, smoothing
+Write `next_chance(text, a, b, d)` for a list of words. With `c(a, b)` the count of the pair and `c(a)` the number of pairs that begin with `a`: `max(c(a,b) - d, 0) / c(a) + d · kinds(a) / c(a) · before(b)`, where `kinds(a)` is the number of different words after `a`, and `before(b)` the number of different words before `b` divided by the number of different pairs. If `a` never begins a pair, return `before(b)`. Round to 4 digits.
+def next_chance(text, a, b, d):
+    pairs = list(zip(text, text[1:]))
+    kinds = set(pairs)
+    before = sum(y == b for _, y in kinds) / len(kinds)
+    n = sum(x == a for x, _ in pairs)
+    if not n:
+        return round(before, 4)
+    spread = d * sum(x == a for x, _ in kinds) / n
+    return round(max(pairs.count((a, b)) - d, 0) / n + spread * before, 4)
+~ next_chance("a b a b a c".split(), "a", "b", 0.5) :: Seen twice
+~ next_chance("a b a b a c".split(), "a", "a", 0.5) :: Never seen, but not impossible
+--
+~ next_chance("a b a b a c".split(), "c", "b", 0.5)
+~ next_chance("x y z x y x".split(), "y", "x", 0.75)
+? What's taken from the seen pairs is given to the others. | `before(b)` asks: after how many different words does `b` come?
+! Giving all unseen words the same chance: “Kong” is frequent, but only after “Hong”.
+# 5
+== Lab: A label for each word
+You'll mark names in a sentence and learn why each word's label depends on its neighbours.
+```run Add “Dr. Asha Rao flew to New Delhi.” Which word gets the wrong label, and which rule would help?
+def tag(sentence):
+    places, titles, tags = {"Kochi", "Pune", "Delhi"}, {"Dr.", "Mr.", "Mrs."}, []
+    words = sentence.rstrip(".").split()
+    for i, w in enumerate(words):
+        before = words[i - 1] if i else ""
+        last = tags[-1] if tags else "O"
+        if w in places:
+            tags.append("B-LOC")
+        elif before in titles:
+            tags.append("B-PER")
+        elif w[0].isupper() and i and last in ("B-PER", "I-PER"):
+            tags.append("I-PER")
+        else:
+            tags.append("O")
+    return list(zip(words, tags))
+for s in ("Mrs. Meera Nair lives in Kochi.", "He met Dr. Khan in Pune."):
+    print(tag(s))
+```
+1. What do B, I and O stand for? Why do we need both B and I?
+2. Write a sentence in which two names stand directly beside each other.
+3. Which wrong orders can never occur, such as O followed by I-PER? A CRF learns that.
+> Mark a hundred sentences yourself before you train. You'll find out what your labels really mean.
+== Questions
+? “I-LOC” directly after “O” is…
+* Not allowed: a name begins with B
+- Fine
+- A place
+= Models with a CRF layer never write it.
+? A linear classifier on TF-IDF for topics is…
+* A strong first try
+- Out of date and useless
+- Slow
+= It's quick, needs little data, and shows which words count.
+? Labels: 95% “other”, 5% “complaint”. Which number do you show?
+* Precision and recall for complaints
+- Accuracy
+- The loss
+= A model that never finds one has 95% accuracy.
+?? How would you find out why a text classifier makes a mistake?
++ Look at the words that weighed most | words, weight, most, feature, highlight
++ Read mistakes in groups and check the labels | read, group, pattern, label wrong, confus, examples
+= I'd look at which words pushed the answer in the wrong direction. Then I'd read fifty mistakes, sort them into kinds, and check whether the labels themselves are right. Often a few kinds explain most of them.
+@ hard sl-viterbi | The Best Row of Labels | sequence labelling, viterbi
+Write `viterbi(scores, moves)`: `scores` has for each word a dictionary from label to score, `moves[(a, b)]` is the score for label `b` after `a`; pairs that aren't listed are forbidden. Return the row of labels with the largest sum. The first word may have any label. A tie goes to the row that comes first in the alphabet, label by label from the end.
+def viterbi(scores, moves):
+    best = {l: (s, [l]) for l, s in scores[0].items()}
+    for word in scores[1:]:
+        now = {}
+        for b, s in word.items():
+            for a in sorted(best):
+                if (a, b) in moves:
+                    total = best[a][0] + moves[(a, b)] + s
+                    if b not in now or total > now[b][0]:
+                        now[b] = (total, best[a][1] + [b])
+        best = now
+    return best[max(sorted(best), key=lambda l: best[l][0])][1]
+> viterbi([{"B": 1, "O": 2}, {"I": 3, "O": 1}], {("B", "I"): 0, ("O", "O"): 0, ("B", "O"): 0, ("O", "B"): 0}) :: A better start isn't always part of the best row
+> viterbi([{"X": 1, "Y": 2}], {}) :: One word
+--
+> viterbi([{"B": 0, "O": 1}, {"B": 2, "I": 2, "O": 0}, {"I": 5, "O": 1}], {("B", "I"): 1, ("I", "I"): 1, ("O", "O"): 0, ("O", "B"): 0, ("B", "O"): 0, ("I", "O"): 0})
+> viterbi([{"a": 1, "b": 1}, {"a": 1, "b": 1}], {("a", "b"): 0, ("b", "a"): 0})
+? For each label keep only the best row that ends in it. | Forbidden moves are simply skipped.
+! Taking the best label for each word alone, which can give a row that isn't allowed.
+# 6
+== Lab: What fine-tuning needs
+Before you train for an hour, check three things on paper: length, steps and the head.
+```run Your texts are twice as long. What do you change: the length, the batch, or the model?
+import math
+
+texts, longest, median = 12_000, 900, 60            # tokens
+length, batch, epochs = 128, 32, 3
+steps = math.ceil(texts * 0.9 / batch) * epochs
+warmup = int(0.1 * steps)
+print(f"{steps} steps, the first {warmup} warm up")
+memory = lambda length, batch: 0.45 + batch * length * 768 * 12 * 12 * 4 / 1e9
+for l, b in ((128, 32), (256, 32), (512, 32), (512, 8)):
+    print(f"length {l:3}, batch {b:2}: about {memory(l, b):5.1f} GB")
+print("cut off with 128 tokens: only texts longer than that, median is", median)
+```
+1. Which texts lose something at 128 tokens? How could you check if the end matters?
+2. Why's the learning rate for fine-tuning about 100 times smaller than for training anew?
+3. The new head is random, the body isn't. What could go wrong in the first steps?
+> Always train the plain linear classifier too. If BERT wins by 1%, ask whether it's worth the cost.
+== Questions
+? Which model reads in both directions?
+* BERT
+- GPT
+- Neither
+= GPT may only see what came before, because it writes.
+? What does `[CLS]` do in BERT?
+* Its vector stands for the whole text
+- It ends the text
+- It marks a gap
+= The classifier's head sits on it.
+? Masked language modelling means…
+* Guessing hidden words from both sides
+- Hiding the labels
+- Deleting stop words
+= That's how BERT learned from plain text.
+?? When is a small BERT better than a large chat model for a classification?
++ Many texts, low cost, fast | many, cost, cheap, fast, latency, volume
++ Labelled examples are there and data must stay inside | label, examples, privacy, own, inside, stable, same
+= When thousands of texts a minute must be sorted cheaply and quickly, there are some hundred labelled examples, and data mustn't leave the house. It also gives the same answer each time.
+@ medium tf-first-piece | Labels for the First Piece | tokenizers, labels
+A tokenizer cuts words into pieces, but labels belong to words. `word_ids` gives for each piece the number of its word, or `-1` for special tokens. Write `align(word_ids, labels)`: the word's label for its first piece, and `-100` (“ignore”) for further pieces and special tokens.
+def align(word_ids, labels):
+    out, last = [], -1
+    for w in word_ids:
+        out.append(labels[w] if w != -1 and w != last else -100)
+        last = w
+    return out
+> align([-1, 0, 0, 1, -1], [3, 7]) :: The first word has two pieces
+> align([0, 1, 2], [1, 0, 1]) :: Nothing was cut
+--
+> align([-1, -1], [])
+> align([-1, 0, 1, 1, 1, 2, -1, -1], [5, 6, 0])
+? Compare each piece's word with the one just before. | Special tokens never get a label.
+! Giving every piece the label: long words then count several times.
+@ hard tf-mask-tokens | Hide Words Like BERT | pretraining, masks
+Write `hide(tokens, dice, names, share)`: `dice` holds two numbers between 0 and 1 for each token. If the first is below `share` and the token isn't special (in square brackets), it's chosen: the second decides: below 0.8 it becomes `[MASK]`; below 0.9 it's replaced by `names[place % len(names)]`; otherwise it stays. Return `[new tokens, targets]`, where the target is the old token if chosen and `""` otherwise.
+def hide(tokens, dice, names, share):
+    out, targets = [], []
+    for i, (t, (a, b)) in enumerate(zip(tokens, dice)):
+        chosen = a < share and not (t.startswith("[") and t.endswith("]"))
+        targets.append(t if chosen else "")
+        if chosen and b < 0.8:
+            t = "[MASK]"
+        elif chosen and b < 0.9:
+            t = names[i % len(names)]
+        out.append(t)
+    return [out, targets]
+> hide(["[CLS]", "the", "bus"], [(0.0, 0.1), (0.1, 0.5), (0.9, 0.5)], ["cat"], 0.15) :: One word is hidden
+> hide(["a", "b"], [(0.1, 0.85), (0.1, 0.95)], ["x", "y"], 0.15) :: Replaced, and chosen but left
+--
+> hide([], [], ["q"], 0.5)
+> hide(["[SEP]", "x", "[MASKED", "y"], [(0, 0), (0, 0.79), (0, 0.8), (0.2, 0)], ["n0", "n1", "n2"], 0.2)
+? Decide first whether it's chosen, then what happens to it. | The target is the old word, also when nothing changed.
+! Hiding always: in real use there's no [MASK], so the model must also check visible words.
+# 7
+== Lab: How little can you train?
+LoRA leaves the large matrix alone and learns two thin ones. You'll count what that saves.
+```run Which rank gets the error below 5%? How many numbers does it need compared with the full matrix?
+import numpy as np
+
+rng = np.random.default_rng(0)
+d = 64
+wanted = sum(5 / (k + 1) * np.outer(rng.normal(0, 1, d), rng.normal(0, 1, d)) for k in range(6))   # the change we need
+U, S, V = np.linalg.svd(wanted)
+for r in (1, 2, 4, 8):
+    A, B = U[:, :r] * S[:r], V[:r]
+    left = np.linalg.norm(wanted - A @ B) / np.linalg.norm(wanted)
+    print(f"rank {r}: {2 * d * r:5} numbers of {d * d}, {left:5.0%} of the change is missing")
+```
+1. The change was made of six simple parts. What happens at rank 6?
+2. Two customers need two styles. What do you keep once, and what twice?
+3. When is a small rank not enough?
+> Try a good prompt with examples first. Fine-tune when that's not enough, or too long and too expensive.
+== Questions
+? What's catastrophic forgetting?
+* New training wipes out old skills
+- A crash
+- A lost file
+= Small rates, few steps, frozen layers or LoRA hold against it.
+? You have 200 labelled texts. What do you do?
+* Take a pretrained model and train a little
+- Train a network anew
+- Nothing works with 200
+= The language is already learned. Only your task is new.
+? Instruction tuning teaches a model to…
+* Do what a request asks instead of continuing it
+- Read faster
+- Know more facts
+= Before it, “Write a poem” may be answered with “Write a story”.
+?? Why does pretraining on plain text help with your task at all?
++ It learned language and facts from huge amounts | language, grammar, meaning, facts, huge, lots
++ So few examples are enough | few, less, small, transfer, reuse, already
+= To guess missing words, a model must pick up grammar, meanings and many facts. Your task uses all that, so your few examples only have to teach what's special about it.
+@ easy ft-freeze | What Is Really Trained? | fine-tuning, parameters
+Write `trained(layers, last, head)`: `layers` lists the number of weights in each layer of the body. Only the `last` layers of it and the new head are trained. Return `[trained weights, percent of all, rounded to 1 digit]`.
+def trained(layers, last, head):
+    free = sum(layers[len(layers) - last:]) + head
+    return [free, round(100 * free / (sum(layers) + head), 1)]
+> trained([100, 100, 100], 1, 10) :: The last layer and the head
+> trained([100, 100], 0, 10) :: The head alone
+--
+> trained([5, 10, 20, 40], 4, 1)
+> trained([1000, 3000], 1, 0)
+? Take the last ones from the end of the list. | `layers[-0:]` is the whole list: be careful with 0.
+! Writing `layers[-last:]`, which trains everything when `last` is 0.
+@ hard ft-lora-forward | A Layer With LoRA | lora, matrices
+Write `forward(W, A, B, alpha, x)`: `x · W + alpha / r · (x · A) · B`, where `W` is n × m, `A` is n × r and `B` is r × m, all lists of lists, and `x` is a list of n numbers. Return a list of m numbers, rounded to 4 digits. If `r` is 0 (`B` is empty), only the first part counts.
+def forward(W, A, B, alpha, x):
+    def times(v, M):
+        return [sum(a * row[j] for a, row in zip(v, M)) for j in range(len(M[0]))]
+    out = times(x, W)
+    if B:
+        extra = times(times(x, A), B)
+        out = [o + alpha / len(B) * e for o, e in zip(out, extra)]
+    return [round(o, 4) + 0.0 for o in out]
+> forward([[1, 0], [0, 1]], [[1], [0]], [[0, 5]], 1, [2, 3]) :: A small change on top
+> forward([[1, 0], [0, 1]], [[1], [1]], [[0, 0]], 8, [2, 3]) :: At the start B is zero: nothing changes
+--
+> forward([[1, 2, 3]], [[]], [], 4, [2])
+> forward([[1, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]], [[1, 0], [0, 2]], 4, [1, -1, 0.5])
+? A row times a matrix gives one number for each column. | Work from left to right, so you never build the large product `A · B`.
+! Multiplying `A` and `B` first: right, but it throws the saving away.
+# 8
+== Lab: One word, seven spellings
+Hinglish has no dictionary. You'll bring spellings together with a simple key.
+```run Add “kyun”, “kyu”, “q”. Does the key join them? And does it join words that don't belong together?
+import re, unicodedata
+
+def key(word):
+    w = word.lower()
+    for a, b in (("ph", "f"), ("w", "v"), ("z", "j"), ("ee", "i"), ("oo", "u"), ("aa", "a")):
+        w = w.replace(a, b)
+    w = re.sub(r"(.)\1+", r"\1", w)
+    return w[0] + re.sub(r"[aeiouhy]", "", w[1:])
+groups = {}
+for w in ["nahi", "nahin", "nahee", "nhi", "bahut", "bohot", "bhot", "acha", "accha", "achha"]:
+    groups.setdefault(key(w), []).append(w)
+print(groups)
+a, b = "क़लम", unicodedata.normalize("NFC", "क\u093cलम")
+print(a == b, len(a), len(b), [unicodedata.name(c)[-14:] for c in b])
+```
+1. Which pairs should have been joined and weren't?
+2. Two texts look the same on the screen and differ in the computer. Which function repairs that?
+3. Tokenizers made for English cut Hindi into many pieces. What does that cost?
+> Test on messages from your own users. Clean textbook Hindi isn't what people type.
+== Questions
+? Code-mixing means…
+* Two languages in one sentence
+- Mixing programming languages
+- Bad grammar
+= “Meeting kal hai kya?” is perfectly normal for its speakers.
+? What do Indian scripts such as Devanagari share?
+* Vowel signs that attach to consonants
+- Twenty-six letters
+- Writing from right to left
+= So one letter on the screen may be several characters in memory.
+? A model does well on Hindi news and badly on chats. Why?
+* Chats have other words, spelling and script
+- Hindi is hard
+- News is shorter
+= Collect examples from where it'll be used.
+?? You build a help bot for Tamil Nadu with little Tamil data. What do you do?
++ Use a model made for many languages | multilingual, indic, transfer, translate, pretrained
++ Collect and test real local messages | collect, real, local, test, speakers, own
+= I'd begin with a model that already knows Indian languages, and add translated examples if needed. Then I'd collect real messages, in Tamil script and in Latin letters, have speakers label a few hundred, and test on those.
+@ easy in-script | Which Script Is It? | unicode, indian languages
+Write `scripts(text)`: a dictionary from script to the number of its characters: `"latin"` for a–z and A–Z, `"devanagari"` for U+0900–U+097F, `"tamil"` for U+0B80–U+0BFF, `"other"` for all others except spaces. Leave out scripts with 0; sort by name.
+def scripts(text):
+    out = {}
+    for c in text:
+        if c.isspace():
+            continue
+        n = ord(c)
+        if c.isascii() and c.isalpha():
+            name = "latin"
+        elif 0x0900 <= n <= 0x097F:
+            name = "devanagari"
+        elif 0x0B80 <= n <= 0x0BFF:
+            name = "tamil"
+        else:
+            name = "other"
+        out[name] = out.get(name, 0) + 1
+    return dict(sorted(out.items()))
+> scripts("kal नहीं") :: Two scripts in one message
+> scripts("  ") :: Only spaces
+--
+> scripts("நான் ok!")
+> scripts("₹5 दो")
+? `ord` gives the number of a character. | Vowel signs count as characters of their own.
+! Counting what you see on the screen: one visible letter may be three characters.
+@ hard in-weighted-edit | Mistakes That Cost Less | edit distance, spelling
+Write `distance(a, b, cheap)`: the smallest cost to turn `a` into `b`. Adding or removing a letter costs 1, but only 0.5 if it's a vowel (`aeiou`) or `h`. Replacing costs 1, or 0.25 if the pair is in `cheap` in either order, such as `("v", "w")`. Return a number.
+def distance(a, b, cheap):
+    one = lambda c: 0.5 if c in "aeiouh" else 1
+    row = [0]
+    for c in b:
+        row.append(row[-1] + one(c))
+    for x in a:
+        new = [row[0] + one(x)]
+        for j, y in enumerate(b, 1):
+            swap = 0 if x == y else 0.25 if (x, y) in cheap or (y, x) in cheap else 1
+            new.append(min(row[j] + one(x), new[-1] + one(y), row[j - 1] + swap))
+        row = new
+    return row[-1]
+> distance("nahi", "nhi", []) :: A missing vowel is cheap
+> distance("vada", "wada", [("w", "v")]) :: Two letters for one sound
+--
+> distance("", "kab", [])
+> distance("bahut", "bohot", [("a", "o"), ("u", "o")])
+> distance("chai", "roti", [])
+? Keep one row of the usual table and build the next from it. | Three ways lead to each cell; take the cheapest.
+! Counting every change the same, so “nahi” and “nhi” are as far apart as “nahi” and “nazi”.
+# 9
+== Lab: A mark that can be fooled
+You'll score summaries by common words, then write a bad one with a high mark.
+```run Write a summary that's wrong but scores above 0.8. Which measure would notice?
+from collections import Counter
+
+truth = "the train to kochi was cancelled because of heavy rain"
+answers = {
+    "good": "heavy rain cancelled the kochi train",
+    "wrong": "the train to kochi was not cancelled because of heavy rain",
+    "other words": "due to a storm the service to kochi did not run",
+}
+def rouge(a, b, n):
+    grams = lambda t: Counter(tuple(t[i:i + n]) for i in range(len(t) - n + 1))
+    x, y = grams(a.split()), grams(b.split())
+    hit = sum((x & y).values())
+    p, r = hit / max(1, sum(x.values())), hit / max(1, sum(y.values()))
+    return 0 if not hit else 2 * p * r / (p + r)
+for name, a in answers.items():
+    print(f"{name:12} single words {rouge(a, truth, 1):.2f}, pairs {rouge(a, truth, 2):.2f}")
+```
+1. Which of the three would you print in a newspaper? What did the marks say?
+2. What does the number reward: meaning, or the same words?
+3. Write three questions whose answers must be the same for truth and summary.
+> A mark is a thermometer. It tells you something changed, not what's wrong.
+== Questions
+? BLEU is used mostly for…
+* Translation
+- Speech
+- Search
+= It counts common pieces of 1 to 4 words, and punishes texts that are too short.
+? Why more than one right translation in a test set?
+* There are many good ways to say something
+- To make it longer
+- For the grammar
+= One reference punishes good answers with other words.
+? A test set has only polite, correct sentences. What will you miss?
+* How it does with real messages
+- Nothing
+- The speed
+= Add typing mistakes, slang, very short and very long ones.
+?? How do you test a system that answers questions from documents?
++ Is the answer right and is it in the document | right, correct, supported, source, document, faithful
++ Also questions without an answer | no answer, unanswerable, not in, say no, refuse
+= With real questions and checked answers: is it right, and is it supported by the document? A part of the questions must have no answer in the documents, to see if it says so.
+@ hard ev-bleu | Write BLEU | evaluation, translation
+Write `bleu(answer, references, most)` for lists of words: for n from 1 to `most`, the share of the answer's n-grams that occur in a reference, where each n-gram counts at most as often as in the reference that has it most often. Take the geometric mean of these shares (0 if any is 0) and multiply by `exp(1 - r/c)` if the answer's length `c` is smaller than `r`, the length of the closest reference (with a tie the shorter). Round to 4 digits.
+import math
+from collections import Counter
+
+def bleu(answer, references, most):
+    grams = lambda t, n: Counter(tuple(t[i:i + n]) for i in range(len(t) - n + 1))
+    total = 0
+    for n in range(1, most + 1):
+        mine = grams(answer, n)
+        limit = Counter()
+        for ref in references:
+            limit |= grams(ref, n)
+        hit = sum((mine & limit).values())
+        if not hit:
+            return 0.0
+        total += math.log(hit / sum(mine.values()))
+    c = len(answer)
+    r = min((len(ref) for ref in references), key=lambda l: (abs(l - c), l))
+    return round(math.exp(total / most) * (math.exp(1 - r / c) if c < r else 1), 4)
+> bleu("the the the".split(), ["the cat".split()], 1) :: Repeating doesn't help
+> bleu("the cat sat".split(), ["the cat sat".split()], 2) :: Perfect
+--
+> bleu("the cat".split(), ["the cat sat down".split()], 2)
+> bleu("a b c d".split(), ["x y".split(), "a b d c".split()], 2)
+> bleu("a b".split(), ["b a".split()], 2)
+? `Counter & Counter` takes the smaller count, `|` the larger. | The logarithm turns the geometric mean into a sum.
+! Counting each common word without a limit, so “the the the” gets full marks.
+# 10
+== Lab: Words and meaning together
+Word search finds “E-4071”, meaning search finds “money back”. You'll join both lists.
+```run Give a weight of 3 to the word search. Which question gets better, and which worse?
+lists = {
+    "error E-4071": {"words": ["p7", "p2", "p9"], "meaning": ["p3", "p9", "p1"], "right": "p7"},
+    "get my money back": {"words": ["p8", "p1", "p5"], "meaning": ["p4", "p1", "p6"], "right": "p4"},
+    "late train refund": {"words": ["p4", "p5", "p1"], "meaning": ["p4", "p6", "p5"], "right": "p4"},
+}
+def fuse(a, b, weight=1, k=10):
+    score = {}
+    for w, ranked in ((weight, a), (1, b)):
+        for place, page in enumerate(ranked, 1):
+            score[page] = score.get(page, 0) + w / (k + place)
+    return sorted(score, key=lambda p: (-score[p], p))
+for q, l in lists.items():
+    out = fuse(l["words"], l["meaning"])
+    print(f"{q:18} words {l['words'].index(l['right']) + 1 if l['right'] in l['words'] else '-'}, "
+          f"meaning {l['meaning'].index(l['right']) + 1 if l['right'] in l['meaning'] else '-'}, both {out.index(l['right']) + 1}  {out[:3]}")
+```
+1. Why join places and not scores?
+2. What could a reranker do with these five pages that neither list can?
+3. Which questions of your own app need exact words?
+> Cheap and broad first, careful and slow for the best fifty.
+== Questions
+? A bi-encoder is fast because…
+* Documents are turned into vectors beforehand
+- It has no weights
+- It reads only titles
+= A cross-encoder must read question and document together, each time.
+? Dense search often misses…
+* Product numbers and rare names
+- Synonyms
+- Long questions
+= To the model, E-4071 and E-4072 look nearly the same.
+? A reranker looks at the top 50. The right page is at place 80. What helps?
+* A better first search, or more candidates
+- A better reranker
+- A shorter question
+= It can't lift what it never sees.
+?? Users say the search is bad. How do you begin?
++ Collect real questions and their right pages | collect, questions, logs, real, right pages
++ See at which step the right page is lost | step, lost, first, stage, recall, where
+= I'd take a hundred real questions from the logs, mark the right pages, and see where each one gets lost: is it missing in the index, not found by the first search, or found and then ranked too low? Each has another cure.
+@ easy se-mrr | How Far Down Is the Right One? | search, evaluation
+Write `mrr(ranked, right)`: for each question a ranked list of ids and one right id. Return the average of `1 / place` (0 if it's missing), rounded to 4 digits.
+def mrr(ranked, right):
+    return round(sum(1 / (r.index(x) + 1) if x in r else 0 for r, x in zip(ranked, right)) / len(right), 4)
+> mrr([["a", "b"], ["c", "d"]], ["b", "c"]) :: Second and first place
+> mrr([["a"]], ["z"]) :: Not found
+--
+> mrr([["a", "b", "c", "d"]] * 3, ["d", "a", "x"])
+> mrr([[], ["q"]], ["q", "q"])
+? The place counts from 1. | A missing one adds 0, but counts in the average.
+! Leaving out questions without a hit: the mark then looks far too good.
+@ hard se-bm25 | Rank With BM25 | search, bm25
+Write `bm25(question, docs, k1, b)`: all are lists of words. For each document add, for each word of the question, `idf · f · (k1 + 1) / (f + k1 · (1 - b + b · length / average length))`, where `f` is the word's count in the document and `idf = ln(1 + (N - n + 0.5) / (n + 0.5))`, with `n` the number of documents that contain it. Return the places of the documents, best first, without those that score 0; ties by place.
+import math
+
+def bm25(question, docs, k1, b):
+    N = len(docs)
+    usual = sum(map(len, docs)) / N
+    scores = []
+    for d in docs:
+        s = 0
+        for w in question:
+            f, n = d.count(w), sum(w in e for e in docs)
+            idf = math.log(1 + (N - n + 0.5) / (n + 0.5))
+            s += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * len(d) / usual))
+        scores.append(s)
+    return sorted((i for i in range(N) if scores[i] > 0), key=lambda i: (-round(scores[i], 9), i))
+> bm25(["refund"], [["refund", "days"], ["train"], ["refund", "a", "b", "c", "d"]], 1.5, 0.75) :: The short one is more about it
+> bm25(["boat"], [["refund"], ["train"]], 1.5, 0.75) :: Nothing fits
+--
+> bm25(["a", "b"], [["a", "a", "a", "a"], ["a", "b"], ["b", "c", "c"]], 1.2, 0.5)
+> bm25(["x", "x"], [["y"], ["x"], ["x"]], 2, 1)
+? Work out the idf of each word once if you like. | Long documents are held back by `b`, repeats by `k1`.
+! Dividing by the length alone, which punishes long good pages too much.
 # 11
 == Lab: Find what matters in a complaint
 Rules find numbers and dates, and a small list finds places. You'll join them, and see where they trip.
