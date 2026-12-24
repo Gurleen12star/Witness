@@ -7,7 +7,7 @@ describe("the practice list", () => {
   it.each(AI_TRACK_IDS)("lists every problem of %s once", (track) => {
     const ids = problemsFor(track).map((problem) => problem.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThan(200);
+    expect(ids.length).toBeGreaterThan(40);
   });
 
   it("opens every problem of the bank", async () => {

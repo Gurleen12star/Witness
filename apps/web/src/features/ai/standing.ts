@@ -1,4 +1,4 @@
-import { outlineOf, type AiTrackState, type Workspace } from "@witness/content";
+import { aiOutlineOf, type AiTrackState, type Workspace } from "@witness/content";
 import type { AiTrackId } from "@witness/shared";
 import type { ProblemList, Report } from "@/features/dashboard/model";
 import { coursesForTrack, placeOf } from "./model";
@@ -26,7 +26,7 @@ export function standingOf(state: AiTrackState, track: AiTrackId) {
   const planned = (state.plan?.courses ?? []).flatMap(
     ({ id }) => all.find((course) => course.id === id) ?? [],
   );
-  const courses = (planned.length ? planned : all).map(outlineOf);
+  const courses = (planned.length ? planned : all).map(aiOutlineOf);
   const sets = all
     .filter((course) => problems.some((problem) => problem.courseId === course.id))
     .map((course) => ({ id: course.id, name: course.title }));

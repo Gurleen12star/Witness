@@ -1,8 +1,9 @@
 import type { Attendance, Catalog, PracticeList, ProfileView, Workspace } from "@witness/content";
 import type { CustomRoadmap, Stack } from "@witness/shared";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, startTransition, Suspense, useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
+import { useIntentLoading } from "@/lib/intent";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import {
@@ -38,26 +39,16 @@ const ProfileTab = lazy(() =>
   import("./ProfileTab").then((module) => ({ default: module.ProfileTab })),
 );
 
-/**
- * Fetches every tab's code once the page is idle, so switching tabs never waits on the network
- * or shows a loading state. The browser keeps the modules; lazy() then resolves at once.
- */
-function preloadTabs() {
-  const load = () => {
-    void import("./LearnTab");
-    void import("./RoadmapsTab");
-    void import("./PracticeTab");
-    void import("./RepoTab");
-    void import("./FullStackHiring");
-    void import("./ProgressTab");
-    void import("./ProfileTab");
-  };
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(load, { timeout: 3000 });
-  } else {
-    setTimeout(load, 1500);
-  }
-}
+/** Each tab's code, loaded when the student points at a link to it. */
+const LOADERS = {
+  learn: () => import("./LearnTab"),
+  roadmaps: () => import("./RoadmapsTab"),
+  practice: () => import("./PracticeTab"),
+  repo: () => import("./RepoTab"),
+  hiring: () => import("./FullStackHiring"),
+  progress: () => import("./ProgressTab"),
+  profile: () => import("./ProfileTab"),
+};
 
 /** Everything the dashboard shows, loaded together when it opens. */
 export type DashboardData = {
@@ -98,9 +89,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
   const [state, setState] = useState<State>({ name: "loading" });
   const [attempt, setAttempt] = useState(0);
   const ready = state.name === "ready";
-  useEffect(() => {
-    if (ready) preloadTabs();
-  }, [ready]);
+  useIntentLoading(LOADERS, ready);
   const [route, setRoute] = useState<Route>(() =>
     typeof window === "undefined"
       ? { tab: "home", course: null, practiceCourse: null }
@@ -139,7 +128,8 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
   const navigate = useCallback((next: Route) => {
     // The new tab's heading takes focus once drawn, so screen readers announce where they are.
     headingFocus.pending = true;
-    setRoute(next);
+    // The old tab stays on the screen until the new one's code is there: no flash of nothing.
+    startTransition(() => setRoute(next));
     try {
       window.history.pushState(null, "", searchFor(next));
     } catch {

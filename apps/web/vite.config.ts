@@ -121,6 +121,17 @@ export default defineConfig({
         dashboard: page("./dashboard/index.html"),
         ai: page("./ai/index.html"),
       },
+      output: {
+        // The table of which file holds which AI course is a few lines used by many pages. Left to
+        // itself the bundler files it with the text of every full stack course, and a quiz then
+        // downloads them all.
+        codeSplitting: {
+          groups: [
+            { name: "loader", test: /vite\/preload-helper|rolldown\/runtime/, priority: 2 },
+            { name: "ai-text-map", test: /content\/dist\/ai\/(notes|generated)\/load\.js$/ },
+          ],
+        },
+      },
     },
   },
 });

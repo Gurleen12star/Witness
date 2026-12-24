@@ -1,8 +1,7 @@
 import {
   AI_COURSES,
-  getLesson,
   nextStep,
-  outlineOf,
+  aiOutlineOf,
   type CourseOutline,
   type Workspace,
 } from "@witness/content";
@@ -16,7 +15,7 @@ import type { View } from "./progress";
  * lessons opened where there's room to read.
  */
 let outlines: CourseOutline[] | null = null;
-const aiOutlines = () => (outlines ??= AI_COURSES.map(outlineOf));
+const aiOutlines = () => (outlines ??= AI_COURSES.map(aiOutlineOf));
 
 /** The workspace with the AI courses in its map, when that's what the student opened. */
 export function forView(data: Workspace, view: View | null): Workspace {
@@ -34,7 +33,7 @@ const holds = (course: CourseOutline, id: string | undefined) =>
 
 /** Where a reading lesson opens instead of here, or null when it belongs in the workspace. */
 export function readingHref(view: View): string | null {
-  if (view.kind !== "lesson" || !isAiId(view.id) || getLesson(view.id)?.practice) return null;
+  if (view.kind !== "lesson" || !isAiId(view.id) || /-lab$/.test(view.id)) return null;
   return pageHref("ai", {
     from: "learn",
     query: `?tab=learn&lesson=${encodeURIComponent(view.id)}`,

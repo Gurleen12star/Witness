@@ -14,6 +14,7 @@ import {
 } from "@witness/shared";
 import {
   lazy,
+  startTransition,
   Suspense,
   useCallback,
   useEffect,
@@ -24,6 +25,7 @@ import {
 } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
+import { useIntentLoading } from "@/lib/intent";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import { LearnError, sourceFor, type LearnSource } from "@/features/workspace/source";
@@ -63,25 +65,17 @@ const ProgressTab = lazy(() => import("./ProgressTab").then((m) => ({ default: m
 const ProfileTab = lazy(() => import("./ProfileTab").then((m) => ({ default: m.ProfileTab })));
 const HiringTab = lazy(() => import("./HiringTab").then((m) => ({ default: m.HiringTab })));
 
-/** Fetches every view's code once the page is idle, so switching never waits on the network. */
-function preload() {
-  const load = () => {
-    void import("./LearnTab");
-    void import("./LessonView");
-    void import("./CourseView");
-    void import("./LabTab");
-    void import("./LabModuleView");
-    void import("../sim/SimulationTab");
-    void import("./PracticeTab");
-    void import("./RoadmapsTab");
-    void import("./HiringTab");
-    void import("./ProjectView");
-    void import("../labs/Lab");
-  };
-  if (typeof window.requestIdleCallback === "function")
-    window.requestIdleCallback(load, { timeout: 3000 });
-  else setTimeout(load, 1500);
-}
+/** Each tab's code, loaded when the student points at a link to it. */
+const LOADERS = {
+  learn: () => Promise.all([import("./LearnTab"), import("./CourseView"), import("./LessonView")]),
+  lab: () => import("./LabTab"),
+  simulation: () => import("../sim/SimulationTab"),
+  practice: () => import("./PracticeTab"),
+  roadmaps: () => import("./RoadmapsTab"),
+  hiring: () => import("./HiringTab"),
+  progress: () => import("./ProgressTab"),
+  profile: () => import("./ProfileTab"),
+};
 
 type State =
   | { name: "loading" }
@@ -148,9 +142,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   }, [config, attempt]);
 
   const ready = state.name === "ready";
-  useEffect(() => {
-    if (ready) preload();
-  }, [ready]);
+  useIntentLoading(LOADERS, ready);
 
   useEffect(() => {
     const onPop = () => setRoute(routeFromSearch(window.location.search));
@@ -159,7 +151,8 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   }, []);
 
   const navigate = useCallback((next: AiRoute) => {
-    setRoute(next);
+    // The old view stays on the screen until the new one's code is there: no flash of nothing.
+    startTransition(() => setRoute(next));
     try {
       window.history.pushState(null, "", searchFor(next));
     } catch {

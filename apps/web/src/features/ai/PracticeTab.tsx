@@ -5,13 +5,11 @@ import {
   type AiTrackId,
   type ProjectSummary,
 } from "@witness/shared";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import type { LearnSource } from "@/features/workspace/source";
 import { ShelfCard } from "./cards";
-import { DrillsView } from "./DrillsView";
 import { coursesForTrack, plainClick, searchFor, type AiRoute } from "./model";
-import { PapersView } from "./PapersView";
 import { ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
 import { LEVELS, timeText } from "./levels";
@@ -20,6 +18,9 @@ import { problemsFor, questionsIn } from "./problems";
 import { answeredIn, loadQuestions } from "./questions-store";
 import { ProjectCards } from "./ProjectView";
 import { quietButton } from "./styles";
+
+const DrillsView = lazy(() => import("./DrillsView").then((m) => ({ default: m.DrillsView })));
+const PapersView = lazy(() => import("./PapersView").then((m) => ({ default: m.PapersView })));
 
 const PARTS = [
   { view: undefined, label: "Problems" },
@@ -58,13 +59,19 @@ export function PracticeTab({
         view={view}
         onNavigate={rest.onNavigate}
       />
-      {view === "drills" ? (
-        <DrillsView drill={route.drill} onNavigate={rest.onNavigate} />
-      ) : view === "papers" ? (
-        <PapersView open={route.paper} onNavigate={rest.onNavigate} />
-      ) : (
-        <Sets {...rest} />
-      )}
+      <Suspense
+        fallback={
+          <div className="min-h-96 animate-pulse rounded-2xl bg-surface" aria-hidden="true" />
+        }
+      >
+        {view === "drills" ? (
+          <DrillsView drill={route.drill} onNavigate={rest.onNavigate} />
+        ) : view === "papers" ? (
+          <PapersView open={route.paper} onNavigate={rest.onNavigate} />
+        ) : (
+          <Sets {...rest} />
+        )}
+      </Suspense>
     </div>
   );
 }

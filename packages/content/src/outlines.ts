@@ -1,17 +1,8 @@
-import type {
-  Course,
-  CourseId,
-  CourseLevel,
-  LevelId,
-  Module,
-  Stack,
-  TestDefinition,
-} from "@witness/shared";
+import type { Course, CourseId, LevelId, Stack } from "@witness/shared";
 import { SERVER_LANGS } from "./server/kit.js";
 import { serverWritten } from "./server/written.js";
 
 import { course, finalFromLevels, type ModuleSpec } from "./course-kit.js";
-import { AI_COURSES } from "./ai/generated/cards.js";
 
 export { finalFromLevels };
 
@@ -525,12 +516,9 @@ export const COURSES: Course[] = [
   ),
 ];
 
-/** Every course: the full stack track's, then the data and AI tracks'. */
-export const ALL_COURSES: Course[] = [...COURSES, ...AI_COURSES];
-
-const byId = new Map(ALL_COURSES.map((entry) => [entry.id, entry]));
-
-export const getCourse = (id: string): Course | undefined => byId.get(id as CourseId);
+/** A course of the full stack track. For a course of any track, see `getCourse`. */
+export const stackTrackCourse = (id: string): Course | undefined =>
+  COURSES.find((entry) => entry.id === id);
 
 /** The courses a student takes, in order: the web basics (with Git after HTML), then their stack. */
 export const coursePath = (stack: Stack): CourseId[] => [
@@ -542,29 +530,3 @@ export const coursePath = (stack: Stack): CourseId[] => [
   stack.backend,
   stack.database,
 ];
-
-/** Where a module sits: its course and level. */
-export function findModule(
-  moduleId: string,
-): { course: Course; level: CourseLevel; module: Module } | undefined {
-  for (const entry of ALL_COURSES) {
-    for (const level of entry.levels) {
-      const module = level.modules.find((item) => item.id === moduleId);
-      if (module) return { course: entry, level, module };
-    }
-  }
-  return undefined;
-}
-
-/** A test and where it sits: a level's test, or a course's final test (level null). */
-export function findTest(
-  testId: string,
-): { course: Course; level: CourseLevel | null; test: TestDefinition } | undefined {
-  for (const entry of ALL_COURSES) {
-    if (entry.finalTest.id === testId) return { course: entry, level: null, test: entry.finalTest };
-    for (const level of entry.levels) {
-      if (level.test.id === testId) return { course: entry, level, test: level.test };
-    }
-  }
-  return undefined;
-}

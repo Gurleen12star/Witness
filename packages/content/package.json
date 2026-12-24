@@ -17,6 +17,10 @@
       "types": "./dist/practice/index.d.ts",
       "default": "./dist/practice/index.js"
     },
+    "./practice/list": {
+      "types": "./dist/practice/list.d.ts",
+      "default": "./dist/practice/list.js"
+    },
     "./practice/private": {
       "types": "./dist/practice/private.d.ts",
       "default": "./dist/practice/private.js"
@@ -63,6 +67,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "gen:ai": "tsx scripts/gen-ai-tasks.ts",
+    "gen:titles": "tsx scripts/gen-titles.ts",
     "gen:sims": "tsx scripts/gen-sims.ts"
   },
   "dependencies": {

@@ -1,9 +1,9 @@
 import {
-  ALL_COURSES,
   analyseSyllabus,
-  AI_COURSES,
+  findStackTest,
+  stackOutlineOf,
+  stackTrackCourse,
   type AiTrackState,
-  findTest,
   placementOutcome,
   placementsFor,
   summariseTest,
@@ -13,16 +13,8 @@ import {
   type TestSession,
   type TestState,
   coursePath,
-  getLesson as lessonById,
-  offlineCoach,
   setupFromPlan,
-  findModule,
-  getCourse,
-  getLesson,
-  openLesson,
-  getTask,
   nextStep,
-  outlineOf,
   toPublicTask,
   type Draft,
   type Setup,
@@ -33,11 +25,7 @@ import {
   dayOf,
   isCourseId,
   isLabModuleId,
-  analyseAiSyllabus,
-  isAiModuleId,
   isModuleId,
-  REPO_MODULE,
-  repoRoundOfTask,
   type PracticeStatus,
   type ProfileView,
   NOTE_LIMIT,
@@ -94,11 +82,8 @@ import {
   rememberDemoStack,
 } from "@/features/auth/demo";
 import { execPython } from "../python/exec";
-import { loadBankTask } from "@witness/content/bank";
 import type * as PracticeBank from "@witness/content/practice";
-import { loadRoom } from "@witness/content/rooms";
-import { loadSim } from "@witness/content/sims";
-import { judgeStatic } from "./run/compose";
+import type { judgeStatic } from "./run/compose";
 import {
   LearnError,
   WALKTHROUGH_AFTER,
@@ -113,6 +98,13 @@ import {
  * include this file (see `sourceFor`).
  */
 const PROGRESS_KEY = "witness-demo-progress";
+
+/*
+ * The courses' text, the AI courses and the grading are each downloaded when first needed: a page
+ * that shows neither a lesson nor a task opens without them.
+ */
+const courseText = () => import("./course-text");
+const aiCourses = () => import("./ai-courses");
 
 /** What the browser noted while the student worked, per task (and per test session). */
 const INTEGRITY_KEY = "witness-demo-integrity";
@@ -346,7 +338,8 @@ const ENROLLED_KEY = "witness-demo-enrolled";
 const MY_ROADMAP_KEY = "witness-demo-my-roadmap";
 const roadmapKey = (track: RoadmapTrack) =>
   track === "ai" ? `${MY_ROADMAP_KEY}-ai` : MY_ROADMAP_KEY;
-const teaches = (track: RoadmapTrack) => (track === "ai" ? isAiModuleId : isModuleId);
+const teaches = async (track: RoadmapTrack) =>
+  track === "ai" ? (await aiCourses()).isAiModuleId : isModuleId;
 const ACTIVITY_KEY = "witness-demo-activity";
 const PROFILE_KEY = "witness-demo-profile";
 const JOINED_KEY = "witness-demo-joined";
@@ -446,9 +439,12 @@ const loadPracticeBank = () => (practiceBank ??= import("@witness/content/practi
 async function openTask(id: string): Promise<Task | undefined> {
   if (id.startsWith("p-")) return (await loadPracticeBank()).getPracticeTask(id);
   // A simulation's round is downloaded with its role, only when one is opened.
-  if (id.startsWith("sim-")) return (await loadSim(id))?.task ?? undefined;
-  if (id.startsWith("pb-")) return loadBankTask(id);
-  if (id.startsWith("fs-")) return (await loadRoom(id))?.task ?? undefined;
+  if (id.startsWith("sim-"))
+    return (await (await import("@witness/content/sims")).loadSim(id))?.task ?? undefined;
+  if (id.startsWith("pb-")) return (await import("@witness/content/bank")).loadBankTask(id);
+  if (id.startsWith("fs-"))
+    return (await (await import("@witness/content/rooms")).loadRoom(id))?.task ?? undefined;
+  const { findModule, getTask, REPO_MODULE } = await courseText();
   const task = getTask(id);
   if (task?.moduleId === REPO_MODULE) return task;
   const place = task ? findModule(task.moduleId) : undefined;
@@ -460,13 +456,6 @@ async function openTask(id: string): Promise<Task | undefined> {
 const AI_KEY = "witness-ai-track";
 type SavedAi = { answers: AiDraft; completedAt: string | null };
 
-const AI_LESSON_IDS = new Set(
-  AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules.flatMap((m) => m.lessonIds))),
-);
-const AI_TASK_IDS = new Set(
-  AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules.flatMap((m) => m.taskIds))),
-);
-
 function loadAi(): SavedAi {
   const saved = readJson<SavedAi>(AI_KEY, { answers: {}, completedAt: null }, (value) => {
     return typeof value === "object" && value !== null && "answers" in value;
@@ -475,7 +464,8 @@ function loadAi(): SavedAi {
   return { answers: draft.ok ? draft.draft : {}, completedAt: saved.completedAt ?? null };
 }
 
-function aiState(): AiTrackState {
+async function aiState(): Promise<AiTrackState> {
+  const { AI_LESSON_IDS, AI_TASK_IDS } = await aiCourses();
   const saved = loadAi();
   const complete = saved.completedAt ? readAiAnswers(saved.answers) : null;
   const progress = load();
@@ -527,25 +517,27 @@ const NO_SERVER =
 export function localSource(): LearnSource {
   return {
     local: true,
-    workspace() {
+    async workspace() {
+      // A placement test left running past its time is submitted before its state is shown.
+      for (const test of placementsFor(webLevel())) await settleExpired(test.id);
       const saved = load();
       const ids = [...new Set<string>([...coursePath(stack()), ...loadEnrolled()])];
       const courses = ids.flatMap((id) => {
-        const course = getCourse(id);
-        return course ? [outlineOf(course)] : [];
+        const course = stackTrackCourse(id);
+        return course ? [stackOutlineOf(course)] : [];
       });
       const tasks: Workspace["progress"]["tasks"] = {};
       for (const [id, entry] of Object.entries(saved.tasks))
         tasks[id] = { points: entry.points, solved: entry.solved };
       const progress = { lessons: [...saved.lessons].sort(), tasks, skipped: skippedModules() };
-      return Promise.resolve({
+      return {
         stack: stack(),
         courses,
         progress,
         placements: placementViews(),
         setup: setup(),
         next: nextStep(courses, progress, setup()),
-      });
+      };
     },
     declinePlacement(courseId) {
       if (!placementsFor(webLevel()).some((test) => test.courseId === courseId))
@@ -558,7 +550,8 @@ export function localSource(): LearnSource {
       storePlacements(saved);
       return Promise.resolve();
     },
-    lesson(id) {
+    async lesson(id) {
+      const { ALL_COURSES, getLesson, openLesson } = await courseText();
       const lesson = getLesson(id);
       // Any course's written lesson opens, as on the server; the plan only decides what's suggested.
       const ready =
@@ -568,9 +561,8 @@ export function localSource(): LearnSource {
             level.modules.some((module) => module.ready && module.lessonIds.includes(id)),
           ),
         );
-      return ready
-        ? openLesson(id).then((full) => full ?? lesson)
-        : Promise.reject(notFound("lesson"));
+      if (!ready) throw notFound("lesson");
+      return (await openLesson(id)) ?? lesson;
     },
     async task(id) {
       const task = await openTask(id);
@@ -755,7 +747,7 @@ export function localSource(): LearnSource {
     },
     ai: {
       state() {
-        return Promise.resolve(aiState());
+        return aiState();
       },
       saveAnswers(draft) {
         const read = readAiDraft(draft);
@@ -767,11 +759,11 @@ export function localSource(): LearnSource {
         const read = readAiAnswers(answers);
         if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
         writeJson(AI_KEY, { answers: read.answers, completedAt: new Date().toISOString() });
-        return Promise.resolve(aiState());
+        return aiState();
       },
       reset() {
         writeJson(AI_KEY, { answers: {}, completedAt: null });
-        return Promise.resolve(aiState());
+        return aiState();
       },
       projects() {
         const saved = loadProjects();
@@ -836,7 +828,7 @@ export function localSource(): LearnSource {
         const current = stack();
         const path = coursePath(current);
         return Promise.resolve({
-          courses: COURSES.map(outlineOf),
+          courses: COURSES.map(stackOutlineOf),
           path,
           enrolled: loadEnrolled().filter(isCourseId),
           bundles: bundlesFor(current),
@@ -852,12 +844,12 @@ export function localSource(): LearnSource {
         return Promise.resolve(enrolled);
       },
       async practice() {
-        const { PRACTICE } = await loadPracticeBank();
+        const { PRACTICE_LIST } = await import("@witness/content/practice/list");
         const saved = load();
         const status: PracticeStatus = {};
         for (const [id, entry] of Object.entries(saved.tasks))
           if (id.startsWith("p-")) status[id] = { solved: entry.solved, points: entry.points };
-        return { problems: PRACTICE, status };
+        return { problems: PRACTICE_LIST, status };
       },
       profile() {
         return Promise.resolve(profileView());
@@ -869,23 +861,25 @@ export function localSource(): LearnSource {
         writeJson(PROFILE_KEY, { ...saved, ...changes });
         return Promise.resolve(profileView());
       },
-      myRoadmap(track = "web") {
+      async myRoadmap(track = "web") {
         const saved = readJson<unknown>(roadmapKey(track), null, () => true);
-        if (saved === null) return Promise.resolve(null);
-        const read = readCustomRoadmap(saved, teaches(track));
-        return Promise.resolve(read.ok ? read.roadmap : null);
+        if (saved === null) return null;
+        const read = readCustomRoadmap(saved, await teaches(track));
+        return read.ok ? read.roadmap : null;
       },
-      saveMyRoadmap(roadmap, track = "web") {
-        const read = readCustomRoadmap(roadmap, teaches(track));
-        if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
+      async saveMyRoadmap(roadmap, track = "web") {
+        const read = readCustomRoadmap(roadmap, await teaches(track));
+        if (!read.ok) throw new LearnError("failed", read.message);
         writeJson(roadmapKey(track), read.roadmap);
-        return Promise.resolve(read.roadmap);
+        return read.roadmap;
       },
-      customizeMyRoadmap({ text, title, prefs }, track = "web") {
+      async customizeMyRoadmap({ text, title, prefs }, track = "web") {
         // The same reading and rules the API uses; the preview has no language model.
         const name = title?.trim() || undefined;
         const reading =
-          track === "ai" ? analyseAiSyllabus(text, name) : analyseSyllabus(text, stack(), name);
+          track === "ai"
+            ? (await aiCourses()).analyseAiSyllabus(text, name)
+            : analyseSyllabus(text, stack(), name);
         if (reading.topics === 0 || reading.roadmap.steps.length === 0) {
           return Promise.reject(
             new LearnError(
@@ -903,7 +897,7 @@ export function localSource(): LearnSource {
           return Promise.reject(new LearnError("failed", "Some of your answers couldn't be read."));
         }
         const roadmap = customizeRoadmap(base, read, new Date());
-        const checked = readCustomRoadmap(roadmap, teaches(track));
+        const checked = readCustomRoadmap(roadmap, await teaches(track));
         if (!checked.ok) return Promise.reject(new LearnError("failed", checked.message));
         writeJson(roadmapKey(track), checked.roadmap);
         return Promise.resolve({ roadmap: checked.roadmap, polished: false });
@@ -955,8 +949,9 @@ export function localSource(): LearnSource {
           throw new LearnError("refused", "Finish the lessons before this test.");
         if (state.status === "waiting")
           throw new LearnError("refused", "You can retake this test a day after your last try.");
-        const found = findTest(testId);
+        const found = findStackTest(testId);
         if (!found) throw notFound("test");
+        const { getTask } = await courseText();
         // A company assessment draws on the practice bank, which loads only when it's needed.
         const bank = (
           await Promise.all(
@@ -1034,9 +1029,10 @@ export function localSource(): LearnSource {
       push: () => Promise.reject(new LearnError("refused", "GitHub needs a Witness account.")),
     },
     coach: {
-      ask(question) {
+      async ask(question) {
+        const { getLesson, getTask, offlineCoach, repoRoundOfTask } = await courseText();
         const task = getTask(question.refId);
-        const lesson = lessonById(question.refId);
+        const lesson = getLesson(question.refId);
         const entry = load().tasks[question.refId];
         // A test question is open to Witty only after its test, when it counts as submitted.
         const submitted =
@@ -1071,7 +1067,7 @@ export function localSource(): LearnSource {
           const notes = loadNotes();
           if (!notes.includes(reply.note)) storeNotes([...notes, reply.note].slice(-12));
         }
-        return Promise.resolve(reply);
+        return reply;
       },
       history(refId) {
         return Promise.resolve(loadCoach()[refId] ?? []);
@@ -1089,7 +1085,8 @@ export function localSource(): LearnSource {
       // The preview has no language model: Witty uses its built-in judgement.
       async watch(input) {
         const task = await openTask(input.refId).catch(() => undefined);
-        const lesson = lessonById(input.refId);
+        const { getLesson, REPO_MODULE } = await courseText();
+        const lesson = getLesson(input.refId);
         return watchCode({
           signal: input.signal,
           mode: lesson ? "lesson" : task?.moduleId === REPO_MODULE ? "repo" : "task",
@@ -1218,19 +1215,9 @@ function storeTests(tests: SavedTests) {
 const DAY = 24 * 60 * 60 * 1000;
 
 function testState(testId: string): TestState {
-  const found = findTest(testId);
+  const found = findStackTest(testId);
   if (!found) throw notFound("test");
-  const tests = loadTests();
   const now = Date.now();
-  // A test left running past its time is submitted as it was.
-  for (const session of tests.sessions) {
-    if (
-      session.testId === testId &&
-      !tests.results[session.id] &&
-      new Date(session.deadlineAt).getTime() + 30_000 < now
-    )
-      finishTest(session.id, true);
-  }
   const fresh = loadTests();
   const attempts = fresh.sessions
     .filter((session) => session.testId === testId && fresh.results[session.id])
@@ -1319,18 +1306,23 @@ async function submitTest(sessionId: string, auto: boolean): Promise<TestResult>
   const done = loadTests().results[sessionId];
   if (done) return done;
   noteActivity();
-  return finishTest(sessionId, auto, await gradeInBrowser(sessionId));
+  const [graded, { judgeStatic: judge }] = await Promise.all([
+    gradeInBrowser(sessionId),
+    import("./run/compose"),
+  ]);
+  return finishTest(sessionId, auto, graded, judge);
 }
 
 /** Grades a test in the preview: pages are read as the server would; hidden tests need the server. */
 function finishTest(
   sessionId: string,
   auto: boolean,
-  graded: Record<string, CheckResult[]> = {},
+  graded: Record<string, CheckResult[]>,
+  judge: typeof judgeStatic,
 ): TestResult {
   const tests = loadTests();
   const session = tests.sessions.find((entry) => entry.id === sessionId);
-  const found = session ? findTest(session.testId) : undefined;
+  const found = session ? findStackTest(session.testId) : undefined;
   if (!session || !found) throw notFound("test");
   const now = new Date().toISOString();
   const runs = loadRuns();
@@ -1341,7 +1333,7 @@ function finishTest(
       question.visibleChecks.map((check) =>
         RUNS_CODE.has(check.kind)
           ? { label: check.label, passed: false, got: "Needs the code to run" }
-          : judgeStatic(check, answer.files),
+          : judge(check, answer.files),
       );
     const max = TASK_POINTS[question.difficulty];
     const points = Math.round(

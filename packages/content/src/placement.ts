@@ -1,5 +1,5 @@
 import type { CourseId, TestDefinition, WebLevel } from "@witness/shared";
-import { getCourse } from "./outlines.js";
+import { stackTrackCourse } from "./outlines.js";
 
 /**
  * Placement tests: a student who already knows HTML, CSS or JavaScript proves it in a short test
@@ -25,7 +25,7 @@ const PLACEABLE = [
 ] as const;
 
 function build(courseId: CourseId, id: string, title: string): PlacementTest | null {
-  const course = getCourse(courseId);
+  const course = stackTrackCourse(courseId);
   const foundation = course?.levels.find((level) => level.id === "foundation");
   const modules = foundation?.modules.filter((module) => module.ready) ?? [];
   if (modules.length === 0) return null;

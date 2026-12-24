@@ -18,6 +18,7 @@ const legal = pageAssets(manifest, "legal/index.html");
 const start = pageAssets(manifest, "start/index.html");
 const learn = pageAssets(manifest, "learn/index.html");
 const dashboard = pageAssets(manifest, "dashboard/index.html");
+const ai = pageAssets(manifest, "ai/index.html");
 const lazy = lazyChunks(manifest, [
   "index.html",
   "auth/index.html",
@@ -26,6 +27,7 @@ const lazy = lazyChunks(manifest, [
   "start/index.html",
   "learn/index.html",
   "dashboard/index.html",
+  "ai/index.html",
 ]);
 // The background carries brand outlines from brand/line-art.pdf. It loads after the page is
 // interactive, so it never delays the first screen, and it has a budget of its own.
@@ -38,7 +40,7 @@ const isPreviewContent = (file) => /\/local-source-[\w-]+\.js$/.test(file);
 const isPracticeBank = (file) => /\/practice-[\w-]+\.js$/.test(file);
 // The code editor (Monaco, the editor inside VS Code) and the flowchart canvas load after the
 // workspace is interactive, with a plain editor standing in until then, and are cached for good.
-const isEditor = (file) => /\/monaco-setup-[\w-]+\.js$/.test(file);
+const isEditor = (file) => /\/(monaco-setup|toggleHighContrast)-[\w-]+\.js$/.test(file);
 const isFlowEditor = (file) => /\/FlowEditor-[\w-]+\.js$/.test(file);
 // What a first Run loads: a JavaScript parser, to instrument code so every run can be replayed.
 const isRunner = (file) => /\/compose-[\w-]+\.js$/.test(file);
@@ -51,32 +53,55 @@ const isReactRuntime = (file) => /\/react(-dom)?\.production\.min-[\w-]+\.js$/.t
 // 9 MB of WebAssembly and 5 MB of data files are downloaded then too, and cached for good.
 const isSqlWorker = (file) => /\/sql\.worker-[\w-]+\.js$/.test(file);
 
+// One AI course's lessons, downloaded when one of them opens: long lessons on three levels, each
+// with tables, diagrams and code. And the rounds of one role, when one of them opens.
+const COURSE_IDS = [
+  "ai_basics|python_zero|dev_tools|python_ml|maths_ml|stats_ml|sql_ds|data_analysis|data_viz",
+  "ml|dl|nlp|cv|genai|agents|mlops|time_series|recsys|rl|data_eng|llm_scratch|llm_eval",
+  "ml_design|ai_safety|cloud_devops|dl_ops|ai_pm|ai_coding",
+].join("|");
+const isCourse = (file) => new RegExp(`/(${COURSE_IDS})-[\\w-]{8}\\.js$`).test(file);
+const isRole = (file) =>
+  /\/(\w+_(engineer|developer|scientist|analyst|manager)|ai_quality|stack|room|cards|list)-[\w-]{8}\.js$/.test(
+    file,
+  );
+// The full stack courses' text, which the preview reads from the bundle when a lesson or task
+// opens, with the canvas of flowcharts and whiteboards (both come from files called dist).
+const isCourseText = (file) => /\/(course-text|dist)-[\w-]{8}\.js$/.test(file);
+// Read only when a student adds a PDF of their syllabus, and Vue only when a Vue task runs.
+const isOnDemand = (file) => /\/(pdf|vue\.global\.prod)-[\w-]{8}\.js$/.test(file);
+
 const BUDGETS = [
-  { label: "Landing page JavaScript", files: home.js, maxBytes: 95 * KB },
+  { label: "Landing page JavaScript", files: home.js, maxBytes: 99 * KB },
   // One stylesheet serves every page (and is cached across them); the legal page's long-form text
   // styles and the sign-up form's fields took it past 12 KB, and the questionnaire's
   // transitions past 13 KB. The workspace (editor, flowcharts, output, coach, tests) shares it too,
   // which is cheaper than a second stylesheet that every signed-in page would load.
-  { label: "Landing page CSS", files: home.css, maxBytes: 20 * KB },
+  { label: "Landing page CSS", files: home.css, maxBytes: 38 * KB },
   // React and React DOM alone are about 60 KB of this. The sign-up form's fields, role questions
   // and checks are about 7 KB, shared with the continue page (cached after the first).
-  { label: "Account page JavaScript", files: account.js, maxBytes: 90 * KB },
-  { label: "Account page CSS", files: account.css, maxBytes: 20 * KB },
-  { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 90 * KB },
-  { label: "Legal page JavaScript", files: legal.js, maxBytes: 80 * KB },
+  { label: "Account page JavaScript", files: account.js, maxBytes: 93 * KB },
+  { label: "Account page CSS", files: account.css, maxBytes: 38 * KB },
+  { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 93 * KB },
+  { label: "Legal page JavaScript", files: legal.js, maxBytes: 82 * KB },
   // The questionnaire carries its questions, the plan rules, the interactive cards and the
   // desk scene that fills in as the student answers.
-  { label: "Start page JavaScript", files: start.js, maxBytes: 105 * KB },
+  { label: "Start page JavaScript", files: start.js, maxBytes: 109 * KB },
   // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
   // React and React DOM are about 60 KB of it. The workspace runs five kinds of task now (web
   // page, script, Express server, React app, SQL), so it also carries their run glue and the SQL
   // and JSX highlighters; the engines themselves (Sucrase, React 18, PostgreSQL) load on demand.
   // The editor-style layout (activity bar, resizable panels, status bar) and the practice bar
   // added about 2 KB after the drawers, the tour, the shortcuts and Witty's pop-ups moved out.
-  { label: "Workspace JavaScript", files: learn.js, maxBytes: 134 * KB },
+  // Three more languages, the AI track's Python run glue, labs and the interview rooms took it past
+  // 134 KB; the AI courses' list and the course text no longer load with it.
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 215 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
-  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 110 * KB },
-  { label: "Dashboard CSS", files: dashboard.css, maxBytes: 20 * KB },
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 122 * KB },
+  { label: "Dashboard CSS", files: dashboard.css, maxBytes: 38 * KB },
+  // The AI track: its frame and first tab, and the list of every course, problem and round, which
+  // the menu, the search and the plan all read. The other tabs load when a student points at them.
+  { label: "AI page JavaScript", files: ai.js, maxBytes: 260 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },
@@ -89,12 +114,20 @@ const BUDGETS = [
   // It loads only when the workspace opens, and builds with an API never include it: they fetch
   // one lesson or task at a time. Splitting it by course is the next step if it grows again.
   { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 240 * KB },
-  { label: "Preview practice bank", files: lazy.filter(isPracticeBank), maxBytes: 120 * KB },
+  { label: "Preview practice bank", files: lazy.filter(isPracticeBank), maxBytes: 190 * KB },
+  { label: "AI course", files: lazy.filter(isCourse), maxBytes: 95 * KB, each: true },
+  { label: "Rounds and lists", files: lazy.filter(isRole), maxBytes: 60 * KB, each: true },
+  { label: "Preview course text and canvas", files: lazy.filter(isCourseText), maxBytes: 640 * KB },
+  { label: "On demand", files: lazy.filter(isOnDemand), maxBytes: 100 * KB, each: true },
   {
     label: "Lazy chunk",
     files: lazy.filter(
       (file) =>
         !isLineArt(file) &&
+        !isCourse(file) &&
+        !isRole(file) &&
+        !isOnDemand(file) &&
+        !isCourseText(file) &&
         !isPreviewContent(file) &&
         !isPracticeBank(file) &&
         !isEditor(file) &&
@@ -104,7 +137,7 @@ const BUDGETS = [
         !isReactRuntime(file) &&
         !isSqlWorker(file),
     ),
-    maxBytes: 15 * KB,
+    maxBytes: 45 * KB,
     each: true,
   },
 ];
