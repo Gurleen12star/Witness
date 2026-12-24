@@ -1,0 +1,551 @@
+# 1
+== start | How Does a Computer See a Sentence?
+You see “I love mangoes”. A computer sees letters, or rather numbers for letters. Before it can work with the sentence, someone must cut it up and count.
+
+@ Token | A unit of text produced by a tokenizer: a word, part of a word, or a character. | A piece of text. | “mangoes” → “mango” + “es”
+@ Corpus | A collection of texts used for study or training. | A big pile of text.
+@ Vocabulary | The set of all distinct tokens. | The list of all words it knows.
+
+```diagram From a sentence to numbers.
+(“I love mangoes!”) -> Clean it -> Cut into tokens -> Look up the numbers -> ([12, 857, 4021])
+```
+
+| Step | Before | After |
+| Lower case | Delhi is HOT | delhi is hot |
+| Cut | delhi is hot | delhi, is, hot |
+| Throw out filler words | delhi, is, hot | delhi, hot |
+
+! Careful with throwing out: from “not good” you'd be left with “good”.
+
+```run Count the words of a message of your own
+from collections import Counter
+text = "Good food, good people, not so good parking"
+words = text.lower().replace(",", "").split()
+print(Counter(words).most_common(3))
+```
+
+? Why not always remove small words like “not”?
+* They may turn the meaning round
+- They're too short
+- Computers need them for speed
+= “not good” and “good” are opposites.
+
+== deep | Zipf, Heaps and Subwords
+Sort words by frequency: the r-th comes about C/r times (**Zipf**). The number of different words grows without end: V(n) ≈ K·nᵝ with β ≈ 0.5 (**Heaps**). So whatever your vocabulary, new text brings new words. About half of all words in a corpus occur exactly once.
+
+```run Does a text made by chance follow Zipf, too? (A monkey at a typewriter)
+import random
+from collections import Counter
+random.seed(0)
+text = "".join(random.choice("abcd ") for _ in range(400_000))
+ranked = Counter(text.split()).most_common()
+for r in (1, 10, 100, 1000): print(f"rank {r:4}: {ranked[r - 1][1]:6} times, rank × times = {r * ranked[r - 1][1]}")
+```
+
+It does, roughly. So Zipf's law alone is no proof of language.
+
+| Unit | Vocabulary | Unknown words | Length |
+| Word | 10⁵–10⁶ | Many | Short |
+| Subword (BPE, Unigram) | 3·10⁴–2·10⁵ | None (bytes at worst) | Medium |
+| Byte | 256 | None | 4–5 times as long |
+
+**BPE** joins the most frequent pair, greedily. **Unigram** (SentencePiece) starts large and throws out pieces that cost the least likelihood; since it's a probability model, one can *sample* different splits as a regulariser.
+
+**Unfair costs**: a tokenizer trained mostly on English needs 3 to 10 times as many tokens for the same sentence in many Indian languages. That means higher price, slower answers and a shorter memory.
+
+# 2
+== start | The Rare Word Is the Clue
+You search for “the best biryani in Lucknow”. The word “the” is on every page and helps nobody. “biryani” is on few pages: that's a clue!
+
+@ TF | Term frequency: how often a term occurs in a document. | Often here?
+@ IDF | Inverse document frequency: the logarithm of the number of documents divided by the number that contain the term. | Rare elsewhere?
+@ TF-IDF | The product of both. | High if often here *and* rare elsewhere.
+
+### By hand: 1,000 pages
+| Word | On how many pages | IDF = ln(1000/n) | Twice on this page: score |
+| the | 1,000 | 0 | 0 |
+| best | 200 | 1.6 | 3.2 |
+| biryani | 10 | 4.6 | **9.2** |
+
+```diagram How a simple search engine works.
+(Your question) -> Cut into words -> Look up each in the index -> Add up the scores -> (The best 10 pages)
+[[Index: word → pages]] -> Look up each in the index
+```
+
+? A word is on every page. What's its IDF?
+* 0
+- 1
+- Very large
+= ln(1000/1000) = ln 1 = 0.
+
+== deep | BM25 and What It Assumes
+$ score = Σ IDF(t) · tf·(k₁ + 1) / ( tf + k₁(1 − b + b·len/avg_len) )
+
+- **Saturation**: the tenth mention adds little. As tf → ∞ the term tends to k₁ + 1.
+- **Length**: b = 0 ignores it, b = 1 corrects it fully. Usual: k₁ = 1.2 to 2, b = 0.75.
+- **IDF** follows from the probability ranking principle (Robertson and Spärck Jones): the log-odds that t occurs in relevant against irrelevant documents.
+
+```run Someone stuffs a page with the word. What do TF-IDF and BM25 make of it?
+import math
+N, n, avg = 1000, 10, 100
+idf = math.log(1 + (N - n + 0.5) / (n + 0.5))
+for tf, length in ((1, 100), (3, 100), (30, 100), (3, 1000)):
+    bm = idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / avg))
+    print(f"{tf:2} times in {length:4} words: tf-idf {tf * math.log(N / n):6.1f} | BM25 {bm:.2f}")
+```
+
+### Inverted index
+For each term a sorted list of documents, stored as *differences* and packed in few bits. Intersections skip whole blocks; WAND and BlockMax leave out documents that can't reach the top k any more. That's how a search in millions of texts takes milliseconds on one processor.
+
+**Learned sparse** search (SPLADE) lets a transformer choose weights *and additional words* in the same index. BM25 stays the baseline to beat: on new domains untrained vector search often loses against it (BEIR, 2021).
+
+Read further: Manning, Raghavan and Schütze, *Introduction to Information Retrieval* (free online).
+
+# 3
+== start | Words as Places on a Map
+On a map, Pune is close to Mumbai. Imagine a map of words: “tea” lies near “coffee”, “king” near “queen”, and “tractor” far from both. The place of a word is a list of numbers: its **embedding**.
+
+@ Embedding | A dense vector that represents an item so that geometric closeness reflects similarity. | The place of a word on a map of meanings.
+@ Distributional hypothesis | Words that occur in similar contexts tend to have similar meanings. | “Tell me your friends and I'll tell you who you are.”
+
+~ embeddings | Look at who lives next to whom | Nobody told the computer what the words mean.
+
+How does it learn? From gaps: “I drink a hot cup of ___”. *Tea* and *coffee* fit, *tractor* doesn't. Words that fit the same gaps move close together.
+
+| Sum | Lands near |
+| king − man + woman | queen |
+| Delhi − India + Japan | Tokyo |
+
+? Why are “good” and “bad” often close together?
+* They stand in the same places in sentences
+- They mean the same
+- It's a mistake in the program
+= “The film was good/bad.” Same gap, opposite meaning.
+
+== deep | Word2vec Factorises a Matrix
+Skip-gram with k negative samples maximises, for each pair (w, c):
+
+$ #(w,c)·ln σ(u_w·v_c) + k·#(w)·P(c)·ln σ(−u_w·v_c)
+
+Set the derivative to zero (for unlimited dimension) and you get u_w·v_c = PMI(w, c) − ln k (Levy and Goldberg, 2014). So word2vec is a weighted, *implicit* factorisation of the matrix of pointwise mutual information. GloVe does it explicitly.
+
+```run Meanings from a tiny corpus: count neighbours, take PPMI, cut with SVD
+import numpy as np
+text = """i drink hot tea . i drink hot coffee . you drink tea . you drink coffee . we drive a red car .
+you drive a red bus . we drive a car . i drive a bus . hot tea is good . hot coffee is good . a car is fast . a bus is fast .""".split()
+words = sorted(set(text) - {"."}); ix = {w: i for i, w in enumerate(words)}
+C = np.zeros((len(words),) * 2)
+for i, w in enumerate(text):
+    for j in range(max(0, i - 2), min(len(text), i + 3)):
+        if i != j and w != "." and text[j] != ".": C[ix[w], ix[text[j]]] += 1
+p = C / C.sum(); pmi = np.log(np.maximum(p, 1e-12) / (p.sum(1, keepdims=True) @ p.sum(0, keepdims=True)))
+U, s, _ = np.linalg.svd(np.maximum(pmi, 0)); E = U[:, :5] * s[:5]; E /= np.linalg.norm(E, axis=1, keepdims=True)
+for a, b in (("tea", "coffee"), ("car", "bus"), ("tea", "bus")): print(a, b, (E[ix[a]] @ E[ix[b]]).round(2))
+```
+
+**Analogies** work less well than advertised: the usual test forbids the input words as answers; without that rule “king − man + woman” is mostly *king*.
+
+**Bias**: embeddings mirror the texts, including who's a doctor and who's a nurse. Subtracting a “gender direction” hides it from the simple test, but neighbours still give it away (Gonen and Goldberg, 2019).
+
+**Static or contextual?** “bank” has one place here. In BERT each occurrence has its own. Sentence vectors: the mean of the last layer is anisotropic; train with a contrastive loss (SimCSE, E5).
+
+# 4
+== start | Guess the Next Word
+Your phone suggests the next word. “Good” → “morning”. It has seen what usually follows. **That's a language model.** The big ones do nothing else, only much, much better.
+
+@ Language model | A probability distribution over sequences of tokens. | A machine that says how likely each next word is.
+@ n-gram | A sequence of n consecutive tokens. | A pair (2), a triple (3) of words…
+
+### By hand
+Corpus: “I like tea. I like coffee. I drink tea.” What follows “I”? *like* twice, *drink* once.
+
+| After “I” | Count | Probability |
+| like | 2 | 2/3 |
+| drink | 1 | 1/3 |
+
+```run Give it more sentences. When does it begin to sound natural?
+import random
+from collections import defaultdict
+text = "i like tea . i like hot coffee . we drink hot tea . we like good coffee .".split()
+follow = defaultdict(list)
+for a, b in zip(text, text[1:]): follow[a].append(b)
+random.seed(5)
+word, out = "we", ["we"]
+while word != "." and len(out) < 10:
+    word = random.choice(follow[word]); out.append(word)
+print(" ".join(out))
+```
+
+? What does the model do with a pair of words it has never seen?
+* Gives it probability 0, so one needs a repair
+- Guesses it well
+- Looks it up
+= The repair is called smoothing.
+
+== deep | Smoothing, Perplexity and Its Limits
+$ perplexity = exp( −(1/N) Σ ln p(wᵢ ∣ before) ) | “between how many equally likely words does it hesitate?”
+
+**Kneser–Ney** counts for the shorter model not *how often* a word occurs but *after how many different words*: “Francisco” is frequent, but only after “San”, and so it isn't a good guess elsewhere.
+
+```run How much does one zero hurt? Compare the repairs
+import math
+from collections import Counter
+train = "the cat sat on the mat the dog sat on the rug".split(); test = "the cat sat on the rug the rug sat".split()
+uni, bi = Counter(train), Counter(zip(train, train[1:])); V = len(uni)
+def ppl(p): return math.exp(-sum(math.log(max(p(a, b), 1e-300)) for a, b in zip(test, test[1:])) / (len(test) - 1))
+print("no repair:    ", f"{ppl(lambda a, b: bi[a, b] / uni[a]):.3g}")
+print("add one:      ", round(ppl(lambda a, b: (bi[a, b] + 1) / (uni[a] + V)), 2))
+print("mix with words:", round(ppl(lambda a, b: 0.7 * bi[a, b] / uni[a] + 0.3 * uni[b] / len(train)), 2))
+```
+
+Perplexity can be compared only with the *same* tokenizer and test text: with larger tokens there are fewer of them, and each is harder. Bits per byte make it fair.
+
+**Why neural?** An n-gram table has Vⁿ cells, nearly all of them empty. Bengio et al. (2003) shared strength through embeddings: what's learnt about *cat* helps with *dog*. The RNN gave up the fixed window, attention the bottleneck.
+
+**Entropy of English**: Shannon let people guess (1951): 0.6 to 1.3 bits a letter. Large models come near it. Below the true entropy no model can go, except by having seen the test text.
+
+# 5
+== start | Putting Labels on Words
+“Virat Kohli plays in Bengaluru.” Who's a person, what's a place? Take a highlighter: yellow for people, blue for places. That's **sequence labelling**.
+
+@ Named entity recognition (NER) | Finding and classifying names in text. | Highlighting names.
+@ Text classification | Assigning one label to a whole text. | Sorting letters into trays.
+
+| Word | Label | |
+| Virat | B-PER | Beginning of a person |
+| Kohli | I-PER | Inside the same person |
+| plays | O | Nothing |
+| in | O | Nothing |
+| Bengaluru | B-LOC | Beginning of a place |
+
+Why B and I? In “I met Asha Ravi and Zoya” one must see where a name begins and ends.
+
+| Task | One label for |
+| Is this mail spam? | The text |
+| Which words are medicines? | Each word |
+| How does “but” link the halves? | A pair |
+
+? “Reserve Bank of India”: how many entities?
+* One, with B at the beginning and I for the rest
+- Four
+- None
+= It's one name.
+
+== deep | From HMM to CRF
+A tagger that decides word by word may answer O, I-PER: an inside without a beginning. A **conditional random field** scores whole sequences:
+
+$ p(y ∣ x) = exp( Σₜ emit(xₜ, yₜ) + trans(yₜ₋₁, yₜ) ) / Z(x)
+
+Z sums over Kᵀ sequences, but dynamic programming needs only O(T·K²). The best path comes from **Viterbi**. Maximum-entropy Markov models normalise at each step and suffer from *label bias*: states with few successors ignore the evidence. The CRF normalises globally.
+
+```run Viterbi: the forbidden step O → I is never chosen
+import numpy as np
+tags = ["O", "B", "I"]
+emit = np.array([[2.0, 1.8, 0.1], [0.5, 0.2, 2.5], [2.0, 0.1, 0.3]])       # three words
+trans = np.array([[0, 0, -1e9], [0, 0, 0.5], [0, 0, 0.5]])
+print("word by word:", [tags[i] for i in emit.argmax(1)])
+score, back = emit[0] + np.array([0, 0, -1e9]), []
+for t in range(1, 3):
+    all_ = score[:, None] + trans + emit[t]; back.append(all_.argmax(0)); score = all_.max(0)
+path = [int(score.argmax())]
+for b in reversed(back): path.append(int(b[path[-1]]))
+print("whole path:  ", [tags[i] for i in reversed(path)])
+```
+
+**With BERT**: words fall into pieces; label only the first and mask the rest in the loss. **Evaluate whole entities** (`seqeval`): with token accuracy, “all O” gets 85% and more.
+
+**Nested** names (“[Bank of [India]]”) need span models: score each pair (start, end). With few labels: an LLM as an annotator with checks against the text, then distil it into a small tagger that costs a thousandth.
+
+# 6
+== start | Every Word Looks at Every Other
+“The animal didn't cross the road because **it** was tired.” What's *it*? You look back: the animal. A **transformer** does that for each word: it looks at all others and decides who matters.
+
+@ Attention | A weighted average of values, with weights from the match of queries and keys. | Whom should I listen to, and how much?
+@ Transformer | A network architecture built from attention and feed-forward layers. | A stack of floors. On each, words talk, then think.
+
+~ attention | Pick a word and see where it looks | Thick line: much attention.
+
+```diagram One floor of the building. There are 12 to 100 of them.
+(Words with their positions) -> Attention: words talk -> Each word thinks alone -> (Better word meanings)
+```
+
+| Kind | Reads | Good at | Example |
+| Encoder | Left and right | Understanding | BERT |
+| Decoder | Only left | Writing | GPT |
+| Both | Reads all, then writes | Translating | T5 |
+
+? Why may a writing model look only to the left?
+* The words on the right don't exist yet
+- It's faster
+- English is read from the left
+= Otherwise it would copy, and not learn to guess.
+
+== deep | Encoder, Decoder and Position
+$ Attention(Q, K, V) = softmax(QKᵀ/√d_k)·V
+
+Without the root the variance of q·k is d_k, the softmax saturates and its gradient vanishes.
+
+| Position | How | Property |
+| Learned | A vector for each place | Fixed largest length |
+| Sinusoidal | sin and cos of many frequencies | No parameters |
+| RoPE | Turns q and k by m·θ | q·k depends only on the distance |
+| ALiBi | −slope·distance on the scores | Goes on beyond the training length |
+
+```run RoPE: move both words by 50 places. Does their match change?
+import numpy as np
+def turn(x, m):
+    d = len(x) // 2; a = m * 10000.0 ** (-np.arange(d) / d); c, s = np.cos(a), np.sin(a)
+    return np.r_[x[:d] * c - x[d:] * s, x[:d] * s + x[d:] * c]
+rng = np.random.default_rng(0); q, k = rng.normal(size=(2, 16))
+for shift in (0, 50): print(f"places {3 + shift} and {7 + shift}: {turn(q, 3 + shift) @ turn(k, 7 + shift):.6f}")
+print(f"places 3 and 9: {turn(q, 3) @ turn(k, 9):.6f}")
+```
+
+**Why decoders won**: each token gives a training signal (BERT: 15%), the KV cache makes generating cheap, and one format serves all tasks. For *embedding, search and tagging* at scale, encoders are still the cheaper choice (ModernBERT, 2024).
+
+**Expressive power**: with fixed precision a transformer without intermediate steps lies in TC⁰: some simple serial problems need a number of layers that grows with the input, unless it writes intermediate results. That's a formal reason for chain of thought.
+
+Read further: Jurafsky and Martin, *Speech and Language Processing*, 3rd ed. draft (free online).
+
+# 7
+== start | First Read Everything, Then Learn the Job
+A child first learns to speak, for years, from everybody. Then she becomes a nurse in three. A model likewise: **pretraining** on much text, then **fine-tuning** on a little of yours.
+
+@ Pretraining | Training on a large general corpus with a self-made task. | Reading the library.
+@ Fine-tuning | Continued training on a smaller data set for a particular task. | Learning the job.
+
+| | Pretraining | Fine-tuning |
+| Data | Trillions of words | Hundreds to thousands of examples |
+| Labels | None: hide a word and guess it | Yours |
+| Cost | Crores of rupees | A few hundred rupees |
+| Who | A few companies | You |
+
+```diagram What to try, in this order.
+(Your task) -> A good prompt -> {Good enough?}
+{Good enough?} -> (Done) : yes
+{Good enough?} -> Give it your documents (RAG) : knowledge is missing
+{Good enough?} -> Fine-tune : style or format is wrong
+```
+
+? The model doesn't know your company's new prices. Fine-tune?
+* No, give it the price list in the prompt
+- Yes
+- Pretrain anew
+= Prices change next week, and training is a poor way to store facts.
+
+== deep | Objectives, Forgetting and Low Rank
+| Objective | Loss on | Model |
+| Causal | Every next token | GPT |
+| Masked | 15% hidden | BERT |
+| Span corruption | Missing parts | T5 |
+| Replaced token | Real or fake, each token | ELECTRA |
+
+**Catastrophic forgetting**: SGD on a new task moves along directions that the old one needed. Help: small rates, rehearsal (mix in old data), LoRA (rank r limits the change), averaging the weights of before and after.
+
+**LoRA**: W + (α/r)BA, B = 0 at the start. Trains 2dr instead of d² numbers. It works since the *intrinsic dimension* of fine-tuning is low (Aghajanyan et al., 2020).
+
+```run How well does a rank-r change repair a matrix whose true change has rank 4 and some noise?
+import numpy as np
+rng = np.random.default_rng(0); d = 200
+change = rng.normal(size=(d, 4)) @ rng.normal(size=(4, d)) + 0.3 * rng.normal(size=(d, d))
+U, s, Vt = np.linalg.svd(change)
+for r in (1, 2, 4, 16, 200):
+    rest = np.sqrt((s[r:] ** 2).sum() / (s ** 2).sum())
+    print(f"rank {r:3}: {2 * d * r if r < d else d * d:6} numbers, {1 - rest ** 2:.1%} of the change")
+```
+
+**Chinchilla**: for a given budget of computing C ≈ 6ND, parameters and tokens should grow together, about 20 tokens for each parameter. If the model will *serve* many people, take a smaller one and train it longer.
+
+**Data beats tricks**: remove duplicates, filter for quality, check for test sets in the training text. A thousand very good examples can teach a format better than fifty thousand mixed ones (LIMA, 2023); they can't teach new knowledge.
+
+# 8
+== start | “Kal movie dekhne chalein?”
+That's Hindi in Latin letters with an English word in it. Millions write so every day. A model that has only seen school-book English stands there helplessly.
+
+@ Code-mixing | The use of two or more languages in one utterance. | Hinglish, Tanglish, Benglish.
+@ Transliteration | Writing the words of one language in the script of another. | “namaste” for नमस्ते
+
+| Difficulty | Example |
+| Many spellings | nahi, nahin, nhi, nai |
+| One word, two languages | “main” (Hindi: I; English: main) |
+| Several scripts | आप, aap |
+| Joined words | Tamil and Malayalam put much into *one* word |
+| Few texts | There's far less in Santali than in Hindi |
+
+> Test with what your users *really* write: with typing mistakes, short forms and emojis.
+
+? Your chatbot works well for Hindi in Devanagari. What about “mujhe refund chahiye”?
+* It must be tested on its own
+- It works, it's Hindi, too
+- It can't work
+= For the model it's different text.
+
+== deep | Tokens, Scripts and Transfer
+**Unicode.** One Hindi syllable may have several code points; क़ exists as one or as two. Normalise (NFC, and for Indian scripts more, as in the Indic NLP Library), and keep the zero-width joiners: they change the look and sometimes the meaning.
+
+```run What does the same sentence cost in bytes? Many tokenizers begin there
+import unicodedata
+for name, text in {"English": "I want a refund", "Hinglish": "mujhe refund chahiye", "Hindi": "मुझे रिफंड चाहिए", "Tamil": "எனக்கு பணம் திரும்ப வேண்டும்"}.items():
+    signs = sum(1 for c in text if not unicodedata.category(c).startswith("M"))
+    print(f"{name:8} {signs:2} base signs, {len(text):2} code points, {len(text.encode()):2} bytes")
+```
+
+**Measuring tokenizers**: fertility (tokens for each word) and *parity* (tokens against English for the same content, for example FLORES sentences).
+
+**Transfer across languages** works through shared structure, shared tokens (names, numbers) and mixed text. Rules of experience:
+- Adapt a multilingual model rather than start anew; extend the vocabulary and give new rows the mean of their old pieces.
+- Back-translation gives cheap parallel data: translate real target-language text back, train forwards.
+- Romanised text is a variety of its own: train on it, or transliterate first (IndicXlit).
+
+**Evaluation**: translated benchmarks test translated English. Use home-grown ones (IndicGLUE, MILU), and report the *worst* language, too, not only the mean. For languages with rich word forms chrF is better than BLEU.
+
+Open resources: AI4Bharat (IndicTrans2, IndicBERT, IndicVoices), Bhashini, Sangraha.
+
+# 9
+== start | Is the Translation Good? Says Who?
+“The food was great.” “The meal was excellent.” Both right, not one word in common but “the” and “was”. So counting equal words isn't enough. Judging language is hard, for people as well.
+
+| Task | Usual measure | It counts |
+| Spam or not | Precision, recall, F1 | Hits and false alarms |
+| Translation | BLEU, chrF | Equal pieces |
+| Summary | ROUGE | How much of the original pieces came back |
+| Free answers | People, or a model as judge | What a reader thinks |
+
+@ Precision | True positives divided by all predicted positives. | Of what I marked, how much was right?
+@ Recall | True positives divided by all actual positives. | Of what was there, how much did I find?
+
+### By hand
+There are 10 names in the text. The program marks 8, and 6 of them are right. Precision 6/8 = 75%, recall 6/10 = 60%, F1 = 2·0.75·0.6/1.35 = 67%.
+
+? A filter must never throw away a real mail. What matters most?
+* Precision
+- Recall
+- Speed
+= What it marks as spam must truly be spam.
+
+== deep | Agreement, Significance and Metric Validity
+**Agreement between people** is your ceiling. Correct it for chance:
+
+$ κ = (p_o − p_e) / (1 − p_e)
+
+κ depends on how frequent the classes are: 95% agreement on a rare class may give κ = 0.3. Krippendorff's α copes with gaps, many judges and ordered scales.
+
+**BLEU** = BP·exp(Σ¼ ln pₙ): geometric mean of n-gram precisions with a penalty for shortness; made for whole corpora, not for single sentences. Compare only with the same tokenisation (sacreBLEU). Learned measures (COMET, BLEURT) agree better with people, but inherit the taste of their training data.
+
+```run 95% agreement sounds great. What does kappa say?
+def kappa(both_yes, only_a, only_b, both_no):
+    n = both_yes + only_a + only_b + both_no
+    a, b = (both_yes + only_a) / n, (both_yes + only_b) / n
+    agree, chance = (both_yes + both_no) / n, a * b + (1 - a) * (1 - b)
+    return agree, (agree - chance) / (1 - chance)
+for name, cells in {"balanced": (475, 25, 25, 475), "rare class": (15, 25, 25, 935), "nearly none": (2, 25, 25, 948)}.items():
+    print(f"{name:12} agreement {kappa(*cells)[0]:.0%}, kappa {kappa(*cells)[1]:.2f}")
+```
+
+**Is A better than B?** Paired bootstrap or approximate randomisation over the test texts; with several data sets report each. A difference of 0.3 F1 between two runs is usually smaller than the spread between *seeds*.
+
+**Test what matters** (CheckList, Ribeiro et al., 2020): minimum functionality (“not good” → negative), invariance (another name changes nothing), direction (adding “terrible” mustn't make it better). Models with 95% accuracy often fail such simple tests in 20% of cases.
+
+**Contamination**: if the test set was in the training text, you measure memory.
+
+# 10
+== start | Search by Meaning, Not by Letters
+You search the help pages for “my money hasn't come back”. The page is called “Refund status”. Not one word in common! **Semantic search** finds it, for it compares *meanings*.
+
+@ Semantic search | Retrieval by similarity of embeddings instead of matching terms. | Looking for places near your question on the map of meanings.
+
+```diagram First once for all pages, then for each question.
+(All help pages) -> Cut into pieces -> Make embeddings -> [[Vector store]]
+(Your question) -> Make an embedding -> Look for the nearest -> (Refund status)
+[[Vector store]] -> Look for the nearest
+```
+
+| You type | By words | By meaning |
+| my money hasn't come back | Nothing | ✓ Refund status |
+| error E-4711 | ✓ exactly this page | Perhaps E-4712 as well |
+
+> Both have their strengths. Good products use **both** and mix the results: *hybrid search*.
+
+~ vector-search | Move the question and see which points it finds | Near means similar in meaning.
+
+? Someone looks for the invoice number INV-2026-118. Which search?
+* By words
+- By meaning
+- Neither
+= Numbers have no “meaning” that's near.
+
+== deep | Bi-encoders, Cross-encoders and Late Interaction
+| | Bi-encoder | Late interaction (ColBERT) | Cross-encoder |
+| Compares | Two finished vectors | Each token with each | Reads both together |
+| Prepare documents? | Yes | Yes, large index | No |
+| Quality | Good | Better | Best |
+| For | Millions | Millions to thousands | The best 50 to 100 |
+
+**Training** with InfoNCE: L = −ln( e^{q·d⁺/τ} / Σ e^{q·d/τ} ). The other documents of the batch are the negatives, so large batches help; **hard negatives** (found by BM25, but wrong) help more. Beware of false negatives: 30% and more of the “wrong” hits in MS MARCO are in truth right.
+
+**Limit of one vector** (Weller et al., 2025): for documents in d dimensions, some sets of top-k answers can't be produced by any query. It follows from the sign rank of the relevance matrix. Several vectors or words don't have this limit.
+
+```run Mix two rankings without comparing their scores: reciprocal rank fusion
+words = ["d7", "d2", "d9", "d1", "d4"]; meaning = ["d2", "d5", "d1", "d7", "d8"]
+def fuse(*lists, k=60):
+    score = {}
+    for l in lists:
+        for r, d in enumerate(l, 1): score[d] = score.get(d, 0) + 1 / (k + r)
+    return sorted(score, key=score.get, reverse=True)
+print(fuse(words, meaning)[:4])
+```
+
+RRF needs no training. With 100 or more judged questions, a learned weight is better.
+
+**Matryoshka** embeddings can be cut off: search with 256 dimensions, sort the best 200 again with 1,024. **Binary** codes (1 bit for each dimension) are 32 times smaller; with re-scoring they lose a few per cent.
+
+# 11
+== start | Ready-Made Tools for Text
+You needn't build everything yourself. Two well-known boxes of tools:
+
+| | NLTK | spaCy |
+| Made for | Learning and trying | Real products |
+| Like | A box with many single tools | A machine: text in, everything out |
+| Speed | Slow | Fast |
+
+```diagram What spaCy does with one call.
+(“Asha flew to Delhi.”) -> Cut into words -> Word kinds -> Who does what -> Names -> (doc)
+```
+
+| Word | Kind | Basic form | Name? |
+| Asha | proper noun | Asha | Person |
+| flew | verb | fly | – |
+| to | preposition | to | – |
+| Delhi | proper noun | Delhi | Place |
+
+@ Lemma | The dictionary form of a word. | “flew”, “flies” and “flying” belong to **fly**.
+@ Stemming | Cutting off endings by rules. | Quick and rough: “studies” → “studi”.
+
+? What does lemmatising need that stemming doesn't?
+* Knowledge of the language
+- More memory only
+- Nothing
+= Nobody gets from “better” to “good” by cutting.
+
+== deep | A Pipeline That Lasts in Production
+spaCy's `Doc` stores tokens as integers with their offsets in the *original text*; nothing is lost, and each annotation can be traced back. Do that in your own pipelines, too: cleaned text plus a map of positions.
+
+**Speed**: `nlp.pipe(texts, batch_size=…, n_process=…)`, and switch off what you don't need (`disable=["parser", "ner"]`).
+
+**Rules and models together**: the `Matcher` finds what's certain (order numbers, dosages), the model the rest. Rules can be explained and repaired in a minute.
+
+```run Rules with priorities: overlapping matches, the longest one wins
+import re
+RULES = [("ORDER", r"\bORD-\d{4,}\b"), ("AMOUNT", r"(?:₹|Rs\.?)\s?\d[\d,]*"), ("DATE", r"\b\d{1,2} (?:Jan|Feb|Dec)\b"), ("NUMBER", r"\b\d+\b")]
+def find(text):
+    spans = [(m.start(), m.end(), name) for name, p in RULES for m in re.finditer(p, text)]
+    kept, end = [], -1
+    for s, e, name in sorted(spans, key=lambda x: (x[0], -(x[1] - x[0]))):
+        if s >= end: kept.append((name, text[s:e])); end = e
+    return kept
+print(find("Refund ₹1,250 for ORD-88121 before 12 Dec, 2 items"))
+```
+
+**Weak supervision** (Snorkel): write many imperfect rules, estimate their accuracy from where they agree and disagree, without labels, and train a model on the result.
+
+**When spaCy, when an LLM?** 10 million texts a day with fixed labels: a small model on processors for a few hundred rupees. Changing questions about few texts: an LLM. A common way: LLM labels, people check a sample, a small model does the daily work.

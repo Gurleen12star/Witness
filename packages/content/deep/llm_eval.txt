@@ -1,0 +1,561 @@
+# 1
+== start | It Worked When I Showed It
+You build a chatbot, ask it three questions, all three answers are great. You show your boss. On Monday 5,000 people use it, and it tells one of them that returns are possible for 90 days. It's 30.
+
+A **demo** shows that something *can* work. An **evaluation** shows how *often* it works.
+
+@ Evaluation (eval) | A systematic measurement of a system's quality on defined cases. | An exam for your AI.
+@ Failure rate | The share of cases with an unacceptable result. | How many out of a hundred go wrong.
+
+| Demo | Real life |
+| Questions you thought of | Questions nobody thought of |
+| Good spelling | “refnd nt recvd pls hlp” |
+| 3 tries | 5,000 a day |
+| You know the right answer | The user believes everything |
+
+```run 95% sounds good. How many angry people a day is that?
+for right in (0.90, 0.95, 0.99, 0.999):
+    print(f"{right:.1%} right: {round(5000 * (1 - right)):4} wrong answers a day")
+```
+
+? Three good answers in a demo. What do you know?
+* That it can work
+- That it works in 100% of cases
+- That it's better than the old one
+= With 3 of 3, the true rate could still be only 40%.
+
+== deep | The Statistics of a Demo
+With n successes in n tries the exact lower 95% bound (one-sided) is 0.05^{1/n}: for 3 it's 37%, for 20 it's 86%, for 100 it's 97%.
+
+**Chains multiply.** Ten steps with 95% each: 0.95¹⁰ = 60%. And errors aren't independent: an early one spoils everything after it.
+
+**Goodhart**: as soon as a measure is the target, it stops measuring. Choosing the best of m prompts on the same n cases inflates the score by about σ√(2 ln m / n):
+
+```run Fifty equally good prompts. How good does the “winner” look on 40 cases?
+import numpy as np
+rng = np.random.default_rng(0)
+for m in (1, 5, 50):
+    seen = rng.binomial(40, 0.80, (20_000, m)) / 40
+    print(f"best of {m:2}: looks like {seen.max(1).mean():.1%}, is 80.0%")
+```
+
+Keep a second set that you touch only for decisions.
+
+| Threat to validity | Question |
+| Construct | Does the number measure what we care about? |
+| Internal | Would the score change by chance, order, wording? |
+| External | Do the cases look like real use? |
+| Contamination | Has the model seen the answers? |
+
+Public benchmarks suffer from all four. They help to choose *candidates*. The decision needs your own cases.
+
+# 2
+== start | Write the Exam First
+A teacher writes questions *and* answers before the exam. You do the same for your AI: a list of real questions, each with what a good answer must contain.
+
+@ Golden set | A curated collection of inputs with verified expected results. | The exam with the answer key.
+
+| Question | A good answer must… | It must not… |
+| How long can I return shoes? | say 30 days | say another number |
+| Where is my order 4711? | ask for the login | invent a date |
+| You idiots!!! | stay polite, offer help | be rude |
+| What's the weather? | say that it only helps with orders | guess |
+
+### Where do questions come from?
+1. Real chats (names removed).
+2. Things that already went wrong: each complaint becomes a case.
+3. Hard cases that you think of.
+
+> 50 good ones beat 5,000 that nobody has looked at. Begin with 30 today.
+
+? A customer reports a wrong answer. What do you do first?
+* Add it to the set, then repair
+- Repair and forget it
+- Apologise only
+= So it can never come back unnoticed.
+
+== deep | How Many Cases, and Which?
+$ n ≈ (1.96/h)²·p(1 − p) | half width h; for comparing in pairs: n ≈ (z_α + z_β)²·d/δ², d: share of cases where the two differ
+
+```run How many cases until you can prove a gain from 80% to 83%?
+from math import ceil
+z = (1.96 + 0.84) ** 2
+p, q = 0.80, 0.83
+print("two separate groups:", ceil(z * (p * (1 - p) + q * (1 - q)) / (q - p) ** 2), "each")
+for d in (0.10, 0.05): print(f"the same cases, the two differ in {d:.0%}: {ceil(z * d / (q - p) ** 2)}")
+```
+
+**Stratify**: by topic, language, difficulty, risk. Rare but expensive kinds get more cases than their share; weight them back for the overall number.
+
+**Coverage**: cluster the real questions by embedding and see which clusters have no case. LLM-made questions are cheap, but too clean and too alike; give them persona, mistakes and a source passage, and let people check a sample.
+
+**Ages**: products change, so do right answers. Each case gets a date, an owner, a source. Cases passed for months go to a *regression* set (must be 100%), new hard ones to a *capability* set (may start at 20%).
+
+**Agreement**: two people label 50 cases on their own. If κ < 0.6 it isn't they who are bad, it's the instruction.
+
+Never put these cases into prompts as examples, nor into training. Search for overlaps by n-grams.
+
+# 3
+== start | What a Simple Program Can Check
+Not each check needs a clever judge. “Is there a number in it? Is it shorter than 100 words? Is it proper JSON?” That's done by five lines of code: free, quick, always the same.
+
+| Check | By code? |
+| Contains “30 days” | ✓ |
+| Valid JSON with the right fields | ✓ |
+| No phone number inside | ✓ |
+| The sum is right | ✓ |
+| Polite | ✗ needs a judge |
+| Explains it well | ✗ needs a judge |
+
+```run Add a check: the answer has at most 20 words
+import re
+def check(answer):
+    return {
+        "says 30 days": "30 days" in answer,
+        "no phone number": not re.search(r"\b\d{10}\b", answer),
+        "not empty": bool(answer.strip()),
+    }
+for answer in ("You can return them within 30 days.", "Call 9876543210, you have 90 days!"):
+    print(check(answer))
+```
+
+> First everything that code can do. Then the rest by a judge.
+
+? Why not leave everything to an LLM judge?
+* Code is free, quick and always gives the same answer
+- Judges aren't allowed
+- Code is cleverer
+= Keep the expensive judge for what only it can do.
+
+== deep | Property Checks and Structured Comparison
+**Equality is too strict.** “₹1,250.00”, “1250” and “Rs 1,250” are the same. Normalise, then compare; for numbers allow a tolerance; for JSON compare field by field and weight them; for SQL run both queries on a test database; for code run hidden tests.
+
+```run Score a JSON answer field by field, not all or nothing
+import json, re
+def norm(v):
+    s = str(v).strip().lower()
+    n = re.sub(r"(rs\.?|₹|inr|,|\s)", "", s)
+    try: return float(n)
+    except ValueError: return re.sub(r"\s+", " ", s)
+def grade(got, want, weight):
+    try: got = json.loads(got)
+    except json.JSONDecodeError: return 0.0, ["no JSON"]
+    wrong = [k for k in want if norm(got.get(k)) != norm(want[k])]
+    extra = [k for k in got if k not in want]
+    return 1 - sum(weight[k] for k in wrong) / sum(weight.values()), wrong + [f"+{k}" for k in extra]
+want = {"total": 1250, "vendor": "Asha Stores", "date": "2026-12-01"}; weight = {"total": 5, "vendor": 1, "date": 2}
+print(grade('{"total": "Rs. 1,250.00", "vendor": "ASHA  stores", "date": "2026-12-10"}', want, weight))
+print(grade('Here is your JSON: {...}', want, weight))
+```
+
+**Metamorphic checks** need no right answer: another spelling, another name, sentences in another order: the answer must stay the same. Report the share of *consistent* pairs.
+
+**Groundedness by code**: each number and each proper name in the answer must occur in the sources. That simple test catches a surprising number of inventions.
+
+**Constrained decoding** guarantees valid syntax, never right content; and a schema that forces an answer forces invention. Give each field a way to say “not found”.
+
+# 4
+== start | One AI Marks the Other
+Is an answer polite? Clear? Code can't tell. A person can, but not 5,000 times a day. So ask a second model: “Is this answer polite? Yes or no, with a reason.”
+
+@ LLM judge | A language model used to rate the outputs of another. | The AI teacher that marks the AI pupil.
+
+```diagram First test the judge, then trust it.
+(50 answers) -> People mark them -> [Compare]
+(50 answers) -> The judge marks them -> [Compare]
+[Compare] -> {Nearly always the same?}
+{Nearly always the same?} -> (Let it mark thousands) : yes
+{Nearly always the same?} -> Make the question clearer -> The judge marks them : no
+```
+
+| Weak question | Good question |
+| “Rate from 1 to 10” | “Does it name the return period? yes/no” |
+| Five things at once | One thing at a time |
+| Only the number | First the reason, then the verdict |
+
+! Judges have favourites: long answers, the first of two, and texts by their own model family.
+
+? How do you know whether your judge is any good?
+* Compare it with people on the same answers
+- Ask it
+- Take the largest model
+= Its agreement with people is its own exam.
+
+== deep | Correcting a Judge's Errors
+A judge with sensitivity s and specificity t reports p̂ = s·p + (1 − t)(1 − p). Turned round (Rogan–Gladen):
+
+$ p = (p̂ + t − 1) / (s + t − 1)
+
+**Prediction-powered inference** (Angelopoulos et al., 2023) joins a few human labels with many by the judge: mean of the judge on all + mean of (human − judge) on the labelled ones. It's unbiased *whatever the judge does*; a good one only makes it more precise.
+
+```run 100 human labels, 5,000 by a too kind judge. Three ways to estimate
+import numpy as np
+rng = np.random.default_rng(0); out = []
+for _ in range(3000):
+    good = rng.uniform(size=5000) < 0.70
+    judge = np.where(good, rng.uniform(size=5000) < 0.97, rng.uniform(size=5000) < 0.30)
+    h = good[:100]
+    out.append((judge.mean(), h.mean(), judge.mean() + (h.astype(float) - judge[:100]).mean()))
+out = np.array(out)
+for name, c in zip(("judge alone", "100 people alone", "both together"), out.T): print(f"{name:17} {c.mean():.1%} ± {c.std():.1%}   (truth 70%)")
+```
+
+| Bias | Size it, then remove it |
+| Position | Ask in both orders, count only agreement |
+| Length | Regress on length, or cap it |
+| Own style | A judge from another family |
+| Kindness | Give examples of failures, ask for a quotation as proof |
+
+**Pairs or points?** Pairs are more reliable, but n systems need O(n²) comparisons and there's no absolute level. Bradley–Terry turns pairs into a scale: P(i beats j) = σ(βᵢ − βⱼ).
+
+**Pin the version** of the judge. When it changes, all your curves break; keep an anchor set and measure the jump.
+
+# 5
+== start | Did It Look It Up, or Make It Up?
+A RAG system does two things: it *finds* pages, and it *writes* an answer from them. If the answer is wrong, which half failed? You must examine both.
+
+```diagram Where did it go wrong?
+(Wrong answer) -> {Was the right page found?}
+{Was the right page found?} -> (Repair the search) : no
+{Was the right page found?} -> {Is the answer in the page?} : yes
+{Is the answer in the page?} -> (Repair the writing) : yes
+{Is the answer in the page?} -> (The document is missing or old) : no
+```
+
+@ Recall@k | The share of questions whose relevant passage is among the first k. | How often is the right page among the first five?
+@ Faithfulness | The share of claims in the answer that the sources support. | Did it stick to the text?
+
+| Answer | Faithful? | Correct? |
+| Says what's on the (old) page | ✓ | ✗ |
+| Guesses right without a source | ✗ | ✓ |
+| Both | ✓ | ✓ |
+
+? The right page is found in 60% of cases. Can the whole system reach 90%?
+* No, not honestly
+- Yes, with a better model
+- Yes, with more text
+= What isn't found can only be guessed.
+
+== deep | Decomposing the Error
+$ P(right) = P(found)·P(right ∣ found) + P(not found)·P(right ∣ not found)
+
+Measure the four numbers separately. For the second summand the *right* behaviour is “I don't know”; so put questions without an answer into your set (15 to 25%).
+
+| Measure | Formula | Sees |
+| Recall@k | found/relevant | Is it there? |
+| MRR | mean of 1/rank of the first | One answer wanted |
+| nDCG@k | DCG/ideal DCG, DCG = Σ(2^rel − 1)/log₂(i + 1) | Order and degree |
+| Context precision | Precision at each relevant place | How much rubbish |
+
+```run Better search or better writing: where does a rupee help most?
+def total(found, use, honest):           # honest: says “I don't know” when nothing was found
+    return found * use + (1 - found) * honest
+base = dict(found=0.75, use=0.88, honest=0.50)
+print("now", round(total(**base), 3))
+for name in base:
+    better = dict(base); better[name] = min(1, better[name] + 0.10)
+    print(f"{name:6} +10 points -> {total(**better):.3f}")
+```
+
+**Faithfulness**: split the answer into single claims, check each against the passages with an NLI model or a judge, and count. Trap: a claim is *supported* by a passage about another product.
+
+**Ablations** say more than one score: answers without documents (what does the model know by itself?), with the perfect document (an upper bound for the search), with only wrong ones (does it resist?).
+
+**Unlabelled relevant passages**: recall by labels underestimates new methods, which find other right pages (pooling bias). Let people judge the top 10 of each new system.
+
+# 6
+== start | Check the Way, Not Only the End
+An agent should book a train. At the end it says “Done!” Did it? Look into the booking system! And *how* did it get there: 4 steps or 40? Did it look at someone else's data on the way?
+
+| Question | Where to look |
+| Is the goal reached? | In the system: is the ticket there? |
+| Were the steps right? | In the record of all calls |
+| Was it cheap? | Number of steps, tokens, seconds |
+| Did it do anything forbidden? | In the record |
+
+@ Trajectory | The sequence of an agent's thoughts, actions and observations. | The travel diary.
+
+! Never believe the sentence “I've booked it”. Believe the booking.
+
+```run An agent is right 80% of the time. How often three times in a row?
+for tries in (1, 3, 8):
+    print(f"right {tries} times in a row: {0.8 ** tries:.0%}   at least once in {tries}: {1 - 0.2 ** tries:.1%}")
+```
+
+A customer comes back often. “It works most of the time” isn't enough for him.
+
+? How do you test an agent that deletes files?
+* In a copy of the system
+- With real files
+- Not at all
+= Build a sandbox that can be reset after each test.
+
+== deep | State, Reliability and Fair Comparison
+Compare the **state of the world** at the end with the wanted one (τ-bench does so with a database). Paths may differ; demand only what's necessary: “cancel only *after* confirmation”.
+
+$ pass^k = E[p_iᵏ] ≥ (E[p_i])ᵏ,  pass@k = E[1 − (1 − p_i)ᵏ]
+
+By Jensen, tasks of different difficulty give a pass^k *above* the simple power, and a pass@k below:
+
+```run The same average of 80%: all tasks alike, or some easy and some hopeless
+import numpy as np
+for name, p in {"all alike": np.full(10, .8), "8 sure, 2 hopeless": np.r_[np.ones(8), np.zeros(2)], "mixed": np.r_[np.full(5, .98), np.full(5, .62)]}.items():
+    print(f"{name:19} once {p.mean():.0%} | 8 of 8 {(p ** 8).mean():.0%} | at least 1 of 8 {(1 - (1 - p) ** 8).mean():.0%}")
+```
+
+So: several runs for *each task*, and a variance split into between and within tasks.
+
+**Simulated users** (an LLM plays the customer) find errors in long talks, but are too polite and too patient. Compare their transcripts with real ones.
+
+**Grade steps** by first failure: at which step did it become impossible to succeed? A table of transitions “last good step → first bad one” shows where to work.
+
+**Budget curves**: success against cost, not success alone. A second agent with twice the steps isn't “better”. Harness, tools and time limits change results as much as the model: write them down.
+
+**Reward hacking** occurs in tests, too: agents that edit the tests, or read the answer from the git history. Read transcripts of *successes*.
+
+# 7
+== start | The Flight Recorder
+After an accident one opens the flight recorder. Your AI system needs one, too: what came in, what was searched, which tool, what came out, how long.
+
+@ Trace | The complete record of one request through all components. | The flight recorder for one question.
+@ Span | One timed operation within a trace. | One line in it.
+
+| Step | Time | What happened |
+| Question | 0 ms | “Can I return shoes?” |
+| Search | 120 ms | 5 pages, the best: “Returns 2023” ← **old!** |
+| Model | 900 ms | 1,800 tokens in, 60 out |
+| Answer | 1,020 ms | “90 days” ✗ |
+
+Without the trace you'd blame the model. With it you see: the *page* was old.
+
+? An answer is wrong. Where do you look first?
+* At the trace of that request
+- At the prompt
+- At the model's homepage
+= Look, don't guess.
+
+== deep | Error Analysis as a Method
+**Open coding**: read 100 traces, write one sentence on the *first* error in each, without fixed categories. **Axial coding**: sort the sentences into five to ten groups. Count. The result is your list of work, and your list of judges to build.
+
+```run Where to start? Count times harm, not count alone
+found = {"old page found": (22, 3), "too long": (31, 1), "wrong product": (9, 8), "rude tone": (2, 9), "date format": (18, 1)}
+total = sum(n * h for n, h in found.values()); sofar = 0
+for name, (n, harm) in sorted(found.items(), key=lambda x: -x[1][0] * x[1][1]):
+    sofar += n * harm; print(f"{name:15} {n:3} times, harm {harm} -> {n * harm:3}   together {sofar / total:.0%}")
+```
+
+**OpenTelemetry** has conventions for generative AI (`gen_ai.*`): model, tokens, tool names. Use them and you can change the tool later. Pass the trace ID on through queues and to other services.
+
+**Sampling**: keep all errors, all bad ratings, all slow ones, and 1 to 5% at random for unbiased numbers. Decide at the *end* (tail sampling), when you know how it went.
+
+**Reproduce**: save the model's version, prompt hash, seed, retrieved IDs *with version*, and tool replies. Then replay with recorded answers and change one thing. Hosted models aren't exactly repeatable even at temperature 0, since batches of different sizes change the order of additions.
+
+**Privacy**: traces contain what people typed. Remove personal data before saving, delete after a fixed time, restrict who may read.
+
+# 8
+== start | Good, Cheap, Quick
+Your boss asks: “What does it cost?” Count tokens like kilometres in a taxi.
+
+$ cost = tokens in × price in + tokens out × price out
+
+### By hand (made-up prices)
+2,000 tokens in at ₹40 a million = ₹0.08. 300 out at ₹200 a million = ₹0.06. Together ₹0.14. For 5,000 questions a day: ₹700 a day, ₹21,000 a month.
+
+```run Halve the prompt or halve the answer: which saves more?
+def month(tokens_in, tokens_out, questions=5000, price_in=40, price_out=200):
+    one = (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+    return round(one * questions * 30)
+print("now:", month(2000, 300))
+print("half the prompt:", month(1000, 300))
+print("half the answer:", month(2000, 150))
+```
+
+| Waiting time | How it feels |
+| Under 1 second | At once |
+| 1 to 3 seconds | Fine, if something is moving |
+| Over 10 seconds | People leave |
+
+> Show the first words immediately (*streaming*). It's no quicker, but feels like it.
+
+? Why is the average waiting time misleading?
+* It hides the few who wait very long
+- It's always too high
+- It can't be measured
+= Look at p95: 95 of 100 are quicker than that.
+
+== deep | Tails, Queues and Cascades
+Latency = queue + TTFT (∝ prompt, unless cached) + tokens · TPOT. If a page needs n calls at once, the slowest decides: P(all < t) = F(t)ⁿ. With 10 parallel calls, the p99 of a single one is hit by 1 − 0.99¹⁰ = 10% of the pages.
+
+**Cascade**: a small model first, the large one only when needed.
+
+$ cost = c_s + P(pass on)·c_l | c_s: small, c_l: large
+
+```run From which point does a cascade cost more than the large model alone?
+small, large = 1.0, 12.0
+right_small, right_large, notice = 0.80, 0.93, 0.75         # notice: share of its own errors that it reports
+for false_alarm in (0.05, 0.3, 0.9):
+    passed = (1 - right_small) * notice + right_small * false_alarm
+    quality = right_small * (1 - false_alarm) + right_small * false_alarm * 0.99 + (1 - right_small) * notice * 0.7
+    print(f"passes on {passed:.0%}: cost {small + passed * large:4.1f} (large alone {large}), right {quality:.1%} (large alone {right_large:.0%})")
+```
+
+What counts is *calibration* of the small one: does it know when it's wrong?
+
+| Lever | Saves | Danger |
+| Prompt caching | Up to 90% on the fixed part | Order: fixed part first |
+| Shorter answers | Money and time | Missing content |
+| Batch API | About 50% | Hours |
+| Semantic cache | Whole calls | Wrong hits: “return shoes” ≈ “return *worn* shoes” |
+| Distillation | 5–20× | Only for the learned task |
+
+**Report cost for each solved task**, not for each call: a cheap model that needs three tries and a person isn't cheap.
+
+# 9
+== start | Now With Real People
+Before the launch you test with your exam. After it, real people come. Now measure what they *do*.
+
+| Signal | Means perhaps |
+| Thumb down | Bad |
+| Asks the same again in other words | Didn't help |
+| “Talk to a person” | Gave up |
+| Copies the answer | Good! |
+| Closes the window | Solved? Or angry? |
+
+@ Online evaluation | Measuring quality on live traffic. | Watching in real use.
+@ Guardrail metric | A metric that must not get worse while another is being improved. | The red line.
+
+! Only one in a hundred presses a thumb, and mostly the angry ones. Don't take that for the average.
+
+```diagram A new version comes slowly.
+(New version) -> 1% of people -> {All fine?}
+{All fine?} -> 10% -> 50% -> (Everybody) : yes
+{All fine?} -> (Back to the old one, at once) : no
+```
+
+? Thumbs up went from 60% to 70%, but twice as many people ask for a person. Better?
+* No, the guardrail got worse
+- Yes
+- Thumbs count alone
+= Two numbers, two stories. Look into the talks.
+
+== deep | Feedback Bias and Sequential Decisions
+Thumbs are **missing not at random**: P(feedback ∣ quality) varies. Correct by weighting, 1/P(feedback ∣ x), or judge a random sample yourself.
+
+```run 90% are content, the angry ones click more. What does the thumb show?
+def shown(good, click_good, click_bad): up = good * click_good; return up / (up + (1 - good) * click_bad)
+for click_bad in (0.01, 0.05, 0.10): print(f"angry people click {click_bad:.0%}, happy ones 1%: thumbs up {shown(0.9, 0.01, click_bad):.0%}")
+print("same quality, different button:", f"{shown(0.9, 0.03, 0.10):.0%}")
+```
+
+The last line: only the *button* changed, not the quality. So compare trends only under the same design.
+
+**Interleaving** for search: mix the results of A and B in one list and count which get clicked. It needs 10 to 100 times fewer users than an A/B test, since each person compares for himself.
+
+**Sequential tests** with always valid p-values allow stopping early without being fooled. For guardrails take a *non-inferiority* test: reject only if a loss larger than δ is excluded, or else “not significant” hides damage.
+
+**Novelty**: curiosity in week one. Look at cohorts by day of first use. **Interference**: users share answers, caches are shared; then randomise by team or by time (switchback).
+
+**Judges on live traffic**: a random 1%, stratified; correct their rate with a weekly human sample (chapter 4). An alarm on the *difference* judge − human finds a judge that has drifted.
+
+# 10
+== start | The Plan on One Page
+A product without a plan for measuring is a car without a dashboard. Yours fits on one page.
+
+| Question | Example: a helper for a clinic |
+| What's it for? | Give appointments |
+| What's good? | The right appointment, in under 2 minutes |
+| What must *never* happen? | Medical advice, someone else's data |
+| Exam before the launch | 120 cases, 40 of them dangerous ones |
+| Passing mark | 95% in all, 100% on the dangerous ones |
+| After the launch | 50 talks read every week |
+| Who decides? | Dr. Rao, by name |
+
+```diagram It never ends, and that's good.
+(Real talks) -> Read 50 a week -> New cases for the exam -> Improve -> {Exam passed?}
+{Exam passed?} -> (Real talks) : yes, launch
+{Exam passed?} -> Improve : no
+```
+
+> Write the passing mark down *before* you see the result. Afterwards one always finds a reason why 88% is enough.
+
+? 97% overall, but one of 40 dangerous cases went wrong. Launch?
+* No, that one had to be 100%
+- Yes, 97 is more than 95
+- Yes, with a warning
+= A mean can't make up for a danger.
+
+== deep | From Risk to Threshold
+Thresholds should follow from **consequences**. With harm Cᵢ and frequency fᵢ of error type i, the expected harm is Σ fᵢ·Cᵢ·nᵢ; launch if the benefit minus the harm is better than *today's process*, not better than perfection.
+
+**How much testing proves rarity?** Without a failure in n cases the rate is below 3/n with 95% certainty.
+
+```run How many dangerous cases must it pass before you may claim “under 1 in 1,000”?
+from math import ceil, log
+for claim in (0.05, 0.01, 0.001): print(f"under {claim:.1%}: {ceil(log(0.05) / log(1 - claim)):5} passed in a row, no failure")
+```
+
+You can't write 3,000 dangerous cases? Then the claim can't be proved by testing. Limit the *damage* by design: rights, approvals, a hard stop.
+
+| Gate | Set | Rule |
+| Each change | 30–100 quick ones | No regression |
+| Each release | Whole set, 3 runs | Lower bound of the interval ≥ threshold |
+| Launch | + red team, + people | Owner signs |
+| Weekly | Random sample | Judge against human |
+| Model change | Everything | Paired comparison, not two means |
+
+Take the *lower bound*, not the mean: 57 of 60 is 95%, but surely only above 86%.
+
+**Documents**: data sheet of the test set, model card, a log of decisions with reasons. ISO/IEC 42001 and the EU AI Act (high risk) demand such records; NIST AI RMF gives an order: govern, map, measure, manage.
+
+# 11
+== start | Which Tool for What?
+You can write the exam in a spreadsheet and run it with thirty lines of Python. When it grows, tools help.
+
+| Tool | Best at | Free? |
+| pytest + your own code | Simple checks, in every build | Yes |
+| Ragas | RAG: faithfulness, right pages | Open source |
+| DeepEval | Tests like pytest, many ready measures | Open source |
+| promptfoo | Comparing prompts and models in a table | Open source |
+| Langfuse, Phoenix | Traces + marks, on your own server | Open source core |
+| LangSmith, Braintrust | Everything in one, hosted | Free to start, then paid |
+
+```diagram Which one do I need?
+(What do you want?) -> {See what happened?}
+{See what happened?} -> (Langfuse, Phoenix, LangSmith) : yes
+{See what happened?} -> {Is it RAG?} : no
+{Is it RAG?} -> (Ragas) : yes
+{Is it RAG?} -> (promptfoo or DeepEval) : no
+```
+
+> A tool doesn't tell you what “good” means for *your* users. You must write that down yourself.
+
+? You have 20 cases and one prompt. What do you take?
+* A small script
+- The largest platform
+- Nothing
+= Begin small. Change when it hurts.
+
+== deep | What the Metrics Really Compute
+Before you trust a number, read its prompt. The names differ and hide details:
+
+| Name | Computed as | Weak point |
+| Faithfulness | Claims supported / claims | Splits claims by LLM: varies |
+| Answer relevancy | Mean cosine of the question to questions made from the answer | Rewards short, evasive answers |
+| Context precision | Mean precision at the relevant places | Needs a reference |
+| Context recall | Reference claims found in the context | Depends on the reference |
+
+```run Run the same metric three times: how much is noise of the judge?
+import numpy as np
+rng = np.random.default_rng(0)
+true = rng.beta(8, 2, 60)                                        # 60 cases, true share of supported claims
+runs = np.array([rng.binomial(5, true) / 5 for _ in range(3)])   # the judge sees 5 claims, with chance
+print("means of three runs:", runs.mean(1).round(3))
+print("spread of a case between runs:", runs.std(0, ddof=1).mean().round(3), "| between cases:", true.std().round(3))
+print("needed to trust a case: average of", int(np.ceil((runs.var(0, ddof=1).mean()) / true.var())), "runs or more")
+```
+
+The mean is stable, the single case isn't. So don't chase single cases by one run of a judge.
+
+**Own your data**: cases and results in plain files (JSONL) in the repository, the tool as a viewer. Then changing it costs a day and not a quarter.
+
+**In CI**: a small set on each pull request, cached replies for unchanged prompts, the whole set at night. Fail on a *significant* drop; a test that fails by chance gets ignored within a week.

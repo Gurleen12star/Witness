@@ -1,0 +1,596 @@
+# 1
+== start | A Photo Is a Table of Numbers
+Go very near to a screen: little dots. Each dot has a brightness from 0 (black) to 255 (white). So a photo is nothing but a large table.
+
+@ Pixel | The smallest element of a digital image. | One dot.
+@ Channel | One of the component planes of an image, such as red, green or blue. | One of three tables put on top of each other.
+
+| A tiny picture, 4 × 4 | | | |
+| 0 | 0 | 255 | 0 |
+| 0 | 255 | 255 | 0 |
+| 0 | 0 | 255 | 0 |
+| 0 | 255 | 255 | 255 |
+^ Do you see it? It's the digit 1.
+
+```run Turn the picture upside down, or mirror it with [:, ::-1]
+import numpy as np
+one = np.array([[0, 0, 255, 0], [0, 255, 255, 0], [0, 0, 255, 0], [0, 255, 255, 255]])
+show = lambda image: print("\n".join("".join("#" if p > 127 else "." for p in row) for row in image), "\n")
+show(one)
+show(255 - one)
+print("size:", one.shape, "| darkest and brightest:", one.min(), one.max())
+```
+
+A phone photo has 12 million dots × 3 colours = 36 million numbers. A model must find a cat in them.
+
+? How many numbers are in a colour picture of 100 × 100 dots?
+* 30,000
+- 10,000
+- 300
+= 100 × 100 × 3 colours.
+
+== deep | From Light to Numbers
+A pixel's value isn't proportional to the light. Sensors measure linearly behind a Bayer mosaic (half of the cells green); then come demosaicing, white balance, tone curve and **gamma** (sRGB ≈ x^{1/2.2}). So averages in sRGB are wrong:
+
+```run Make a picture smaller: average black and white. What brightness is right?
+import numpy as np
+to_light = lambda s: np.where(s <= 0.04045, s / 12.92, ((s + 0.055) / 1.055) ** 2.4)
+to_srgb = lambda l: np.where(l <= 0.0031308, l * 12.92, 1.055 * l ** (1 / 2.4) - 0.055)
+fine = np.array([0.0, 1.0])                                    # black and white side by side
+print("average of the numbers:", round(255 * fine.mean()))
+print("average of the light:  ", round(255 * float(to_srgb(to_light(fine).mean()))))
+```
+
+**Sampling theorem.** Structure finer than two pixels turns up as false patterns (aliasing). So blur *before* you shrink. Libraries differ: Pillow does it, `cv2.resize` with bilinear and `interpolate` without `antialias=True` don't. If training and use shrink differently, you lose accuracy without any error message.
+
+**Noise**: photons follow a Poisson distribution, so the signal-to-noise ratio grows like √light, plus read-out noise. In the dark noise wins; averaging k pictures helps by √k.
+
+**Colour spaces**: HSV for simple colour rules, Lab for perceived differences, YCbCr in JPEG (colour stored at half the resolution, since eyes see it less sharply).
+
+Orders to know by heart: NumPy and OpenCV (H, W, C), PyTorch (N, C, H, W); OpenCV reads **BGR**.
+
+# 2
+== start | A Small Window That Slides
+Put a magnifying glass on the upper left corner of a picture. Look, note one number, move on by one dot. That's what a **filter** does.
+
+@ Kernel (filter) | A small matrix of weights slid over an image. | The magnifying glass with nine numbers.
+@ Convolution | The operation of computing weighted sums at every position. | Slide, multiply, add, write down.
+
+| Filter | Its nine numbers | Effect |
+| Blur | All 1/9 | Mean of the neighbours |
+| Edges (left–right) | −1 0 1 in each row | Large where bright and dark meet |
+| Sharpen | 5 in the middle, −1 around | Stresses differences |
+
+~ convolution | Move the window and watch the sum | One number for each position.
+
+### By hand
+Under the edge filter (−1, 0, 1) lie the values (10, 10, 200): −10 + 0 + 200 = 190. A strong edge! Under (10, 10, 10): 0. Nothing there.
+
+In a neural network nobody writes down these numbers. The network **learns** which filters it needs.
+
+? A filter gives 0 everywhere on a blue wall. What kind is it?
+* One for edges
+- Blur
+- One that's broken
+= Where nothing changes there's no edge.
+
+== deep | Equivariance, Frequencies and Receptive Fields
+**Theorem.** A linear operator on signals that commutes with translations is a convolution. So weight sharing isn't a trick to save numbers; it's exactly what the symmetry asks for. Turning isn't covered: group-equivariant networks extend it.
+
+$ (f ∗ g)^ = f̂ · ĝ | convolution becomes multiplication: O(n log n) by FFT
+
+The Gaussian is **separable**: k × k becomes k + k multiplications. A Gaussian of variance σ² after another one gives σ₁² + σ₂². The box filter has side lobes in its spectrum, hence ugly stripes.
+
+$ out = ⌊(in + 2p − d(k − 1) − 1)/s⌋ + 1
+
+```run How much of the picture does one output see? Theory against what really counts
+import numpy as np
+def spread(layers, k=3):
+    g = np.ones(1)
+    for _ in range(layers): g = np.convolve(g, np.ones(k) / k)
+    x = np.arange(len(g)) - len(g) // 2
+    return len(g), 2 * 2 * np.sqrt((g * x * x).sum())
+for layers in (5, 20, 80):
+    full, real = spread(layers); print(f"{layers:2} layers: sees {full:3} pixels, 95% of the weight in {real:.0f}")
+```
+
+The theoretical field grows with the depth, the **effective** one only like its square root (Luo et al., 2016). That's a reason for large kernels (ConvNeXt, 7 × 7), dilation and attention.
+
+Strided layers break the equivariance: a shift by one pixel may change the answer. Blur before each reduction (Zhang, 2019).
+
+# 3
+== start | Cat or Dog?
+Show a child ten cats and it knows the eleventh. Nobody explains: “pointed ears, whiskers”. An image classifier learns from examples, too, only that it needs thousands.
+
+```diagram From dots to an answer.
+(Photo) -> Finds edges -> Finds shapes: ear, eye -> Finds parts: a head -> (“cat”: 92%)
+```
+
+@ Image classification | Assigning one label from a fixed set to an image. | Which tray does this photo belong in?
+@ Softmax | A function that turns scores into probabilities that add up to 1. | Points become percentages.
+
+| Class | Score | Percentage |
+| Cat | 4.0 | 87% |
+| Dog | 2.0 | 12% |
+| Cow | 0.0 | 2% |
+^ Rounded, and so the sum isn't exactly 100.
+
+! Show it an *aeroplane*: it'll still say cat, dog or cow. It knows nothing else, and it doesn't know that.
+
+? A model recognises huskies against wolves with 95%. All wolf photos had snow in them. What did it perhaps learn?
+* Snow
+- Wolves
+- Ears
+= It takes the easiest way that works on *your* photos.
+
+== deep | Architectures and Shortcuts
+| Year | Idea | Gain |
+| 2012 AlexNet | ReLU, dropout, GPUs | Error from 26% to 15% |
+| 2014 VGG | Only 3 × 3 | Two of them see 5 × 5, with fewer weights |
+| 2015 ResNet | x + F(x) | 152 layers |
+| 2017 MobileNet | Depthwise + 1 × 1 | About 8–9 times fewer operations |
+| 2019 EfficientNet | Depth, width, resolution together | |
+| 2020 ViT | Patches as tokens | Better with much data |
+| 2022 ConvNeXt | ResNet with ViT's recipe | As good as Swin |
+
+**Depthwise separable**: cost ratio 1/C + 1/k².
+
+```run Count it: the same layer in two ways
+def usual(c_in, c_out, k, side): return c_in * c_out * k * k * side * side
+def split(c_in, c_out, k, side): return (c_in * k * k + c_in * c_out) * side * side
+a, b = usual(128, 256, 3, 28), split(128, 256, 3, 28)
+print(f"usual {a / 1e6:.0f} million, split {b / 1e6:.0f} million: {a / b:.1f} times fewer")
+```
+
+Fewer operations aren't always faster: depthwise layers wait for memory. Measure on the target device.
+
+**Shortcut learning** (Geirhos et al., 2020): networks trained on ImageNet decide by *texture* rather than shape. A detector of pneumonia recognised the hospital by the letters on the X-ray (Zech et al., 2018). Tests: hide the object, keep only the background; another hospital; saliency with sanity checks.
+
+**Train–test gap in resolution**: random crops make objects look larger in training; test at a slightly higher resolution (FixRes).
+
+**Label noise**: about 6% of ImageNet's validation labels are wrong (Northcutt et al., 2021), enough to change the order of good models.
+
+# 4
+== start | Standing on Someone's Shoulders
+You can ride a bicycle and want to learn to ride a scooter. You don't start with balancing. A model that has seen a million photos knows edges, shapes, fur, wheels. For *your* task you change only the end.
+
+@ Transfer learning | Reusing a model trained on one task as the starting point for another. | Take what's been learnt, and teach only what's new.
+@ Freezing | Excluding parameters from training. | “Don't touch!”
+
+```diagram Keep the eyes, exchange the mouth.
+[Knows edges (frozen)] -> [Knows shapes (frozen)] -> [Knows parts (perhaps train)] -> [New end: 5 kinds of leaf disease]
+```
+
+| Your photos | What to do |
+| 50 to 500 | Train only the new end |
+| A few thousand | The last layers as well, with tiny steps |
+| A million, and very different (X-rays) | Everything |
+
+> Always prepare the pictures exactly as it was done for the old model: size, colours, order.
+
+? Why tiny steps for the old layers?
+* Large ones would destroy what they know
+- They're cheaper
+- They can't be changed
+= One forgets quicker than one learns.
+
+== deep | What Transfers, and How to Tune It
+Layers become more special with depth (Yosinski et al., 2014). **Linear probing** (only the head) measures how good the features are; **fine-tuning** changes them. Under a shift of the data full fine-tuning can be *worse*: the random head sends large, misleading gradients into good features. LP-FT: first the head, then everything (Kumar et al., 2022).
+
+| Trick | Why |
+| Smaller rate towards the front (×0.65–0.9 a layer) | General layers need less change |
+| Warm-up | The new head calms down |
+| BatchNorm in evaluation mode | Small batches spoil the statistics |
+| Weights averaged: (1 − α)·old + α·new | Gains on shifted data (WiSE-FT) |
+
+```run Linear probe or 5 nearest? Few examples, features of different quality
+import numpy as np
+rng = np.random.default_rng(0)
+def data(n, gap): y = rng.integers(0, 2, n); X = rng.normal(size=(n, 64)); X[:, :4] += gap * (2 * y[:, None] - 1); return X, y
+for gap in (0.3, 0.8):
+    X, y = data(40, gap); T, z = data(4000, gap)
+    w = np.linalg.solve(X.T @ X + 20 * np.eye(64), X.T @ (2 * y - 1))
+    near = np.argsort(((T[:, None] - X) ** 2).sum(-1), 1)[:, :5]
+    print(f"features with gap {gap}: probe {((T @ w > 0) == z).mean():.0%}, neighbours {((y[near].mean(1) > .5) == z).mean():.0%}")
+```
+
+**Which base?** CLIP/SigLIP for open labels in words; DINOv2/v3 for dense tasks and image search without labels; a model of your field (pathology, satellites) if there is one. Large models with frozen features and a linear head are today's strong baseline, and take minutes.
+
+**Negative transfer** exists: for data that's far away (radar, microscopy with other channels) compare with training from scratch.
+
+# 5
+== start | One Photo Becomes Fifty
+Turn a photo of a cat a little. Mirror it. Make it darker. It's still a cat! For the computer it's a new picture. So few photos become many.
+
+@ Data augmentation | Label-preserving random transformations of the training data. | Showing the same thing in many ways.
+
+| Change | Good for | Bad for |
+| Mirror left–right | Cats, cars | Text, road signs with arrows |
+| Upside down | Satellite pictures, cells | People, houses |
+| Brighter, darker | Nearly everything | Ripeness of fruit by colour |
+| Cut out a part | Objects | Tiny things in a corner |
+
+Rule: **would a person still give the same answer?** If not, leave it out.
+
+```run Which changes would make a "b" into another letter?
+import numpy as np
+b = np.array([[1, 0, 0], [1, 0, 0], [1, 1, 1], [1, 0, 1], [1, 1, 1]])
+show = lambda t, i: print(t, *("  " + "".join("#" if p else "." for p in r) for r in i), sep="\n")
+show("b", b); show("mirrored", b[:, ::-1]); show("upside down", b[::-1])
+```
+
+! Only for training. The test photos stay as they are.
+
+? You recognise digits. May you turn pictures by 180 degrees?
+* No, a 6 becomes a 9
+- Yes
+- Only on Mondays
+= The label would be wrong.
+
+== deep | Invariance, Mixing and Theory
+Augmenting minimises E_g[L(f(gx), y)]. If the data distribution is invariant under a group G, averaging over orbits lowers the variance of the estimate without bias (Chen, Dobriban and Lee, 2020). If it isn't, you buy bias.
+
+| Method | Does | Label |
+| RandAugment | N changes of strength M | The same |
+| Mixup | λx₁ + (1 − λ)x₂ | λy₁ + (1 − λ)y₂ |
+| CutMix | A rectangle from another picture | By area |
+| Random erasing | Hides a part | The same |
+
+```run Mixup on two half moons: is the border calmer?
+import numpy as np
+rng = np.random.default_rng(1)
+def moons(n, s=0.25):
+    t = rng.uniform(0, np.pi, n); y = rng.integers(0, 2, n)
+    X = np.c_[np.cos(t) * (1 - 2 * y) + y, np.sin(t) * (1 - 2 * y) + 0.5 * y]; return X + s * rng.normal(size=(n, 2)), y
+W0, b0 = 3 * rng.normal(size=(2, 200)), rng.uniform(-3, 3, 200); phi = lambda X: np.tanh(X @ W0 + b0)
+def fit(mix, X, y, steps=4000):
+    w = np.zeros(200)
+    for _ in range(steps):
+        lam = rng.beta(0.4, 0.4, (len(X), 1)) if mix else 1.0; j = rng.permutation(len(X))
+        F = phi(lam * X + (1 - lam) * X[j]); t = (lam * y[:, None] + (1 - lam) * y[j][:, None])[:, 0] if mix else y
+        w -= 0.05 * F.T @ (1 / (1 + np.exp(-F @ w)) - t) / len(X)
+    return w
+X, y = moons(40); T, z = moons(4000)
+for mix in (False, True):
+    p = 1 / (1 + np.exp(-phi(T) @ fit(mix, X, y))); q = np.clip(np.where(z == 1, p, 1 - p), 1e-6, 1)
+    print("mixup  " if mix else "without", f"accuracy {((p > .5) == z).mean():.1%}, log loss {-np.log(q).mean():.3f}")
+```
+
+**Test-time augmentation** averages over a few changed copies: some tenths of a per cent for several times the cost.
+
+**Contrastive learning**: the changes *define* what counts as the same. Without colour changes SimCLR learns only colour histograms; with them it becomes blind to colour. For flowers that's bad.
+
+**Synthetic data** from diffusion models helps rare classes; keep it apart, test only on real photos.
+
+# 6
+== start | What Is Where?
+A self-driving car isn't content with “there's a person in this picture”. *Where?* **Object detection** draws a box around each thing and writes a name on it.
+
+@ Bounding box | An axis-aligned rectangle around an object. | A frame.
+@ IoU | Intersection over union: overlap area divided by the area of both together. | How well do two frames match? 1: exactly. 0: not at all.
+
+### IoU by hand
+Two squares of 10 × 10, one moved by 5 to the right. Shared: 5 × 10 = 50. Together: 100 + 100 − 50 = 150. IoU = 50/150 = **0.33**. More than you'd think is needed: 0.5 is usually the minimum.
+
+```diagram How a detector works.
+(Photo) -> Network looks once -> Hundreds of frames with points -> Keep the best, drop doubles -> (3 cars, 1 person)
+```
+
+```run Move the second frame. At which distance does the IoU fall below 0.5?
+def iou(a, b):
+    w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    both = w * h
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return both / (area(a) + area(b) - both)
+for shift in (0, 2, 4, 5, 10): print(shift, round(iou((0, 0, 10, 10), (shift, 0, 10 + shift, 10)), 2))
+```
+
+? Two frames don't touch. IoU?
+* 0
+- 0.5
+- −1
+= Nothing in common.
+
+== deep | Losses, Assignment and mAP
+| Family | Idea | Example |
+| Two stages | Suggest regions, then classify | Faster R-CNN |
+| One stage, dense | Predict at each place | YOLO, RetinaNet, FCOS |
+| Set prediction | Queries matched one to one | DETR, RT-DETR |
+
+**Imbalance**: 100,000 places, ten objects. Focal loss −(1 − p)^γ ln p with γ = 2 weights an easy background (p = 0.99) by 10⁻⁴.
+
+**Hungarian matching** in DETR finds the cheapest one-to-one assignment; doubles are punished in training, so **no NMS** is needed.
+
+**Box losses**: L1 treats large and small boxes differently. IoU has gradient 0 without overlap; GIoU = IoU − (C − union)/C mends that, DIoU and CIoU add the distance of centres and the ratio of sides.
+
+```run Greedy NMS: two people close together. What does the threshold cost?
+import numpy as np
+box = np.array([[0, 0, 10, 20], [1, 0, 11, 20], [4, 0, 14, 20], [40, 0, 50, 20]], float); score = np.array([.9, .8, .85, .7])
+def iou(a, b):
+    wh = np.clip(np.minimum(a[2:], b[:, 2:]) - np.maximum(a[:2], b[:, :2]), 0, None); i = wh.prod(1)
+    return i / ((a[2:] - a[:2]).prod() + (b[:, 2:] - b[:, :2]).prod(1) - i)
+for limit in (0.3, 0.5, 0.95):
+    left, keep = list(np.argsort(-score)), []
+    while left: i = left.pop(0); keep.append(int(i)); left = [j for j in left if iou(box[i], box[[j]])[0] <= limit]
+    print(f"threshold {limit}: keeps {keep}")
+print("true people: 0, 2 and 3 (1 is a double of 0)")
+```
+
+**mAP@[.5:.95]**: mean over ten IoU thresholds and all classes of the area under the precision–recall curve. It hides much: look at AP for small objects, and take errors apart with TIDE (class, place, both, double, background, missed).
+
+**Small objects**: higher resolution, feature pyramids, tiles with overlap (SAHI). Labels a few pixels off already cost a lot there.
+
+# 7
+== start | Colouring In, Dot by Dot
+A frame around a river is useless, since a river isn't a rectangle. **Segmentation** colours each dot: blue for water, green for wood, grey for road.
+
+| Kind | Question | Two dogs side by side |
+| Semantic | What is this dot? | One area “dog” |
+| Instance | Which *single* thing? | Dog 1 and dog 2 |
+| Panoptic | Both, for everything | Dog 1, dog 2, grass, sky |
+
+@ Mask | An image of labels, one for each pixel. | A stencil.
+@ Dice coefficient | Twice the overlap divided by the sum of both areas. | How well do two stencils match?
+
+```diagram The U-Net: go down to understand, go up to draw precisely.
+(Photo) -> Smaller: what is it? -> Very small: the idea -> Larger: where is it? -> (Mask)
+Smaller: what is it? -> Larger: where is it? : hand over the details
+```
+
+Used for: tumours in scans, fields from space, the blurred background in a video call.
+
+? A tumour covers 1% of the dots. A model marks nothing at all. How many dots are right?
+* 99%
+- 1%
+- 50%
+= Hence one doesn't use accuracy here but Dice. Its Dice is 0.
+
+== deep | Losses, Borders and Promptable Models
+$ Dice = 2∣A∩B∣/(∣A∣ + ∣B∣),  IoU = Dice/(2 − Dice)
+
+Both put models in the same order for *one* picture, but not after averaging over many. **Soft Dice** isn't calibrated and has a noisy gradient for tiny objects; the usual mixture is Dice + cross-entropy. For thin things (vessels, roads) clDice compares the centre lines, for borders use the Hausdorff distance (95th percentile).
+
+```run The same Dice, very different use: a shifted mask against one with a lost lesion
+import numpy as np
+true = np.zeros((60, 60), bool); true[10:30, 10:30] = True; true[45:50, 45:50] = True      # one large, one small lesion
+shift = np.roll(true, 1, 0); lost = true.copy(); lost[45:50, 45:50] = False; lost[10:11, 10:30] = False
+dice = lambda a, b: 2 * (a & b).sum() / (a.sum() + b.sum())
+for name, m in (("moved by one pixel", shift), ("small lesion missing", lost)):
+    found = sum((m & region).any() for region in (np.pad(np.ones((20, 20), bool), ((10, 30), (10, 30))), np.pad(np.ones((5, 5), bool), ((45, 10), (45, 10)))))
+    print(f"{name:21} Dice {dice(true, m):.3f}, lesions found {found} of 2")
+```
+
+So count *found lesions*, too. The measure must follow the use (Metrics Reloaded, 2024).
+
+**Architectures**: FCN (2015) → U-Net with skips → DeepLab (dilated, ASPP) → Mask2Former (queries, one model for all three kinds). In medicine **nnU-Net** is hard to beat: a U-Net that configures itself from the data.
+
+**SAM** (2023) and its successors take points, frames or words as prompts. Great for *labelling*: click, correct, train a small model. For scans and microscopes it needs adapting.
+
+**Uncertain borders**: experts disagree by a Dice of 0.8 to 0.9 on many tasks. More than this can't be measured.
+
+# 8
+== start | A Picture Cut Into Puzzle Pieces
+A language model reads words. Can it read pictures, too? Yes: cut the photo into squares, like a puzzle. Each piece is a “word”.
+
+@ Vision transformer (ViT) | A transformer applied to a sequence of image patches. | A language model that reads puzzle pieces.
+@ Patch | A small square region of an image. | One piece, often 16 × 16 dots.
+
+224 × 224 dots with pieces of 16 × 16: 14 × 14 = **196 pieces**. A picture is worth 196 words.
+
+~ vit-patches | Change the size of the pieces | Smaller pieces: more detail, much more work.
+
+| | CNN | ViT |
+| Looks | First near, then farther | Everywhere at once |
+| Knows from the start | Neighbours matter | Nothing: must learn it |
+| Needs | Less data | More data |
+
+? Pieces of 8 × 8 in place of 16 × 16. How many more are there?
+* 4 times as many
+- Twice as many
+- 8 times as many
+= Twice as many across *and* down.
+
+== deep | Inductive Bias, Self-Supervision and Cost
+Attention over n patches costs O(n²): double the side of the picture and it's 16 times as much. Windows (Swin), global attention only in some layers, or merging similar tokens (ToMe) help.
+
+**Little built-in knowledge.** Without 10⁷ and more pictures a ViT needs strong augmentation, or a teacher (DeiT). With enough data it overtakes, as less is prescribed.
+
+| Self-supervised | Task | Strong at |
+| MAE | Hide 75%, paint it back | Fine-tuning |
+| DINO, DINOv2/v3 | Agree with a slowly moving teacher | Frozen features, segmentation |
+| CLIP, SigLIP | Match picture and text | Open words, search |
+
+**CLIP** learns with a softmax over the batch (n² pairs); SigLIP judges each pair on its own (sigmoid), and so smaller batches do.
+
+```run Zero-shot with made-up vectors: more prompts, less noise
+import numpy as np
+rng = np.random.default_rng(0); d, C = 64, 20
+norm = lambda x: x / np.linalg.norm(x, axis=-1, keepdims=True)
+idea = norm(rng.normal(size=(C, d))); y = rng.integers(0, C, 4000); image = norm(idea[y] + 0.25 * rng.normal(size=(4000, d)))
+for k in (1, 5, 50):
+    text = norm(norm(idea[:, None] + 0.25 * rng.normal(size=(C, k, d))).mean(1))         # “a photo of a …”, “a drawing of a …”
+    print(f"{k:2} prompts for each class: {((image @ text.T).argmax(1) == y).mean():.1%}")
+```
+
+**Limits of CLIP**: counting, left and right, “no dog in the picture”: it treats a sentence nearly like a bag of words. Vision-language models with a decoder do better, but still fail on simple geometry.
+
+**Registers** (Darcet et al., 2023): large ViTs misuse unimportant patches as scratch paper, visible as spots in attention maps. A few additional tokens remove that.
+
+# 9
+== start | From Paper to Data
+A shop has 5,000 paper bills. Someone must type them in, or a computer reads them. That's **OCR**.
+
+@ OCR | Optical character recognition: converting images of text into machine-readable text. | The computer reads aloud what's on the photo.
+
+```diagram A bill becomes a line in a table.
+(Photo of the bill) -> Straighten, more contrast -> Find the lines -> Read the letters -> Which number is the total? -> {Do the sums agree?}
+{Do the sums agree?} -> [[Accounts]] : yes
+{Do the sums agree?} -> (A person looks) : no
+```
+
+| Difficulty | Help |
+| Crooked photo | Turn it straight |
+| Shadow | Look at brightness region by region |
+| 0 or O, 1 or l | Rules: “here there must be a number” |
+| Tables | A model that knows layouts |
+
+! Reading is only half. “1,250” must be recognised as the *total*, not the tax.
+
+? The items add up to 940, OCR reads a total of 990. What do you do?
+* Give it to a person
+- Take 990
+- Take 940
+= One of them was misread, and the computer can't know which.
+
+== deep | CTC, Layout and Checking
+**CTC** trains reading without marking each letter's place: sum over all ways to spread the text over T columns, with a “blank”:
+
+$ p(y ∣ x) = Σ_{π: B(π) = y} Πₜ p(πₜ ∣ x) | B removes doubles, then blanks
+
+```run Greedy decoding: why is the blank needed in "too"?
+def collapse(path):
+    out = []; last = None
+    for c in path:
+        if c != last and c != "-": out.append(c)
+        last = c
+    return "".join(out)
+for path in ("tt-oo-oo", "ttoooo", "t-o--o-"): print(path, "->", collapse(path))
+def cer(a, b):
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, y in enumerate(b, 1): prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
+    return row[-1] / len(a)
+print(f"character error rate: {cer('Total 1,250.00', 'Tota1 1,250.0O'):.0%}")
+```
+
+| Way | Strength | Weakness |
+| Tesseract, PaddleOCR | Free, on your own computer | Layout, handwriting |
+| LayoutLMv3 | Words + places + picture | Needs labels |
+| Donut, vision LLMs | Straight to JSON | Invents plausible numbers |
+| Cloud services | Tables, forms | Price, data leaves the house |
+
+A character error rate of 1% means: of 100 numbers with 6 digits about six are wrong. So measure **fields**, not letters.
+
+**Checks worth more than a better model**: sums, tax numbers with check digits (GSTIN), dates in the past, supplier known. For vision LLMs ask for the *place* of each value, and compare with a second reader. What disagrees goes to a person.
+
+Devanagari: the head line joins letters, so segmenting letter by letter fails; line models with CTC or attention don't need it.
+
+# 10
+== start | A Video Is Many Photos
+25 pictures a second: a minute has 1,500. Do you look at each? Mostly not. Things move slowly, and neighbours are nearly equal.
+
+| Task | Question |
+| Tracking | Is this the same person as a moment ago? |
+| Recognising actions | Is she falling, or sitting down? |
+| Counting | How many cars crossed the line? |
+
+@ Tracking | Associating detections of the same object over time. | Everyone keeps his number.
+
+### How tracking works
+1. Find all people in picture 1. Numbers 1, 2, 3.
+2. Find them in picture 2.
+3. Which frame overlaps most with which old one? It gets the same number.
+4. Nobody near? A new number.
+
+> In the real world there are rain, night, dirt on the lens and a cow on the road. Test with *such* pictures before you promise anything.
+
+? A person walks behind a tree and comes out again. What's difficult?
+* To give her the same number again
+- To see her
+- To draw the tree
+= For a while there was nothing to compare.
+
+== deep | Motion, Budgets and Robustness
+**Tracking by detection**: a Kalman filter predicts, the Hungarian algorithm assigns by IoU and appearance. ByteTrack also uses the weak detections, which are often half-hidden people. Measures: MOTA rewards detection, IDF1 identity, HOTA both.
+
+```run Predict through a gap: with speed or without?
+import numpy as np
+rng = np.random.default_rng(0)
+F = np.array([[1, 1], [0, 1.0]]); H = np.array([[1, 0.0]]); Q = 0.01 * np.eye(2); R = 4.0
+x, P = np.zeros(2), 100 * np.eye(2); last = 0
+for t in range(1, 31):
+    x, P = F @ x, F @ P @ F.T + Q                               # predict
+    if t <= 20:                                                     # hidden behind a tree from 21 to 30
+        z = 3 * t + rng.normal(0, 2); last = z
+        K = P @ H.T / (H @ P @ H.T + R); x = x + (K * (z - H @ x)).ravel(); P = P - K @ H @ P
+print(f"true place 90 | Kalman {x[0]:.0f} ± {P[0, 0] ** .5:.0f} | last seen {last:.0f}")
+```
+
+**Video models**: two streams with optical flow → 3D convolution (I3D) → space-time attention (TimeSformer, VideoMAE). Many benchmarks can be solved from *one* picture; test with frames in the wrong order.
+
+**Budget at 30 pictures a second: 33 ms for everything.** Decode on the GPU, detect each third frame, track in between, bundle cameras, use INT8. Measure p99, not the mean, and drop old frames rather than let a queue grow.
+
+| Shift | Test |
+| Weather, blur, noise | ImageNet-C: mean corruption error |
+| New place, new camera | Hold out whole *places*, not pictures |
+| Unknown things | OOD score: energy, distance in feature space |
+
+**Split by video, never by picture**: neighbouring frames in training and test are nearly the same picture, and the result is a dream.
+
+Before you count people or recognise faces: is it allowed (DPDP Act), is it needed, could counting without storing do?
+
+# 11
+== start | OpenCV: The Swiss Army Knife
+**OpenCV** is a free box of tools for pictures. Not everything needs a neural network! Counting coins on a table, straightening a sheet of paper, finding a red ball: a few lines.
+
+```diagram Counting coins without any AI.
+(Photo) -> Grey -> Blur a little -> Black and white by a threshold -> Find the outlines -> (7 coins)
+```
+
+| Function | Does |
+| `cv2.imread` | Reads a file. **Colours in the order blue, green, red!** |
+| `cv2.cvtColor` | Changes the colour system |
+| `cv2.GaussianBlur` | Blurs, against noise |
+| `cv2.threshold` | Makes black and white |
+| `cv2.findContours` | Finds outlines |
+
+```run Counting with nothing but NumPy: how many islands of 1s are there?
+import numpy as np
+image = np.array([[1, 1, 0, 0, 1], [1, 0, 0, 0, 1], [0, 0, 1, 0, 0], [0, 1, 1, 0, 0]])
+seen, coins = set(), 0
+def walk(r, c):
+    if 0 <= r < 4 and 0 <= c < 5 and image[r, c] and (r, c) not in seen:
+        seen.add((r, c))
+        for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0)): walk(r + dr, c + dc)
+for r in range(4):
+    for c in range(5):
+        if image[r, c] and (r, c) not in seen: walk(r, c); coins += 1
+print(coins, "islands")
+```
+
+? People in your photo look blue. What did you forget?
+* To turn BGR into RGB
+- The light
+- To save
+= The order of the colours was wrong.
+
+== deep | Geometry and When Classical Wins
+**Pinhole camera**: s·x = K[R ∣ t]X. Calibration (Zhang, 2000) finds K and the lens distortion from a chessboard in 10 to 20 positions. A flat scene seen from two places is linked by a **homography** H with 8 degrees of freedom: four points are enough, and a sheet of paper becomes straight.
+
+**RANSAC** for data with many wrong matches: take the smallest set, fit, count who agrees, repeat.
+
+$ N = ln(1 − p) / ln(1 − wˢ) | p: wanted certainty, w: share of good points, s: points for one fit
+
+```run Half of the points are nonsense. Least squares against RANSAC
+import numpy as np, math
+rng = np.random.default_rng(0)
+x = rng.uniform(0, 10, 200); y = 2 * x + 1 + rng.normal(0, .1, 200); bad = rng.uniform(size=200) < .5; y[bad] = rng.uniform(0, 60, bad.sum())
+print("least squares:", np.polyfit(x, y, 1).round(2))
+tries = math.ceil(math.log(1 - .999) / math.log(1 - .5 ** 2)); best = np.zeros(200, bool)
+for _ in range(tries):
+    i, j = rng.choice(200, 2, False); m = (y[j] - y[i]) / (x[j] - x[i]); good = abs(y - m * x - (y[i] - m * x[i])) < .3
+    if good.sum() > best.sum(): best = good
+print("RANSAC:", np.polyfit(x[best], y[best], 1).round(2), "after", tries, "tries (truth 2 and 1)")
+```
+
+| Classical wins when | Learned wins when |
+| Camera and light are fixed | Light, angle, background vary |
+| Exact measuring is wanted | The object can't be described by rules |
+| There are ten pictures | There are thousands |
+| It must run on a tiny chip | A GPU is there |
+
+Often both: a network finds the sheet, geometry straightens it, OCR reads. **Otsu's** threshold maximises the variance between the two classes; with uneven light use adaptive thresholds or CLAHE.
+
+Read further: Szeliski, *Computer Vision: Algorithms and Applications* (free online); Hartley and Zisserman, *Multiple View Geometry*.

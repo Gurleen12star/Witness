@@ -1,0 +1,532 @@
+# 1
+== start | Talk to a Table
+A database is a cupboard with tables. **SQL** is the language to ask it. It reads almost like English.
+
+```sql “Give me name and price of all products under 500 rupees, cheapest first”
+SELECT name, price
+FROM products
+WHERE price < 500
+ORDER BY price
+LIMIT 10;
+```
+
+| Word | Means |
+| `SELECT` | Which columns? |
+| `FROM` | From which table? |
+| `WHERE` | Which rows? |
+| `ORDER BY` | In which order? `DESC`: largest first |
+| `LIMIT` | How many at most? |
+
+@ Query | A request for data written in a query language. | A question to the database.
+@ NULL | A marker for a missing value. | “We don't know.” Not zero, not empty.
+
+```run Ask for all products over 100, the most expensive first
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE products(name TEXT, price INT, city TEXT);
+INSERT INTO products VALUES ('Tea', 40, 'Pune'), ('Lamp', 450, NULL), ('Chair', 1900, 'Delhi'), ('Pen', 10, 'Pune');""")
+print(db.execute("SELECT name, price FROM products WHERE price < 500 ORDER BY price").fetchall())
+```
+
+? You want all rows without a city. What do you write?
+* `WHERE city IS NULL`
+- `WHERE city = NULL`
+- `WHERE city = ''`
+= “= NULL” is never true: nobody knows whether two unknowns are equal.
+
+== deep | Relational Algebra and Three-Valued Logic
+Logical order: FROM → WHERE → GROUP BY → HAVING → window functions → SELECT → DISTINCT → ORDER BY → LIMIT. That's why an alias from SELECT isn't known in WHERE.
+
+A relation is a *set*; SQL works with **multisets** (doubles stay). Selection σ, projection π, join ⋈, union and difference make up relational algebra; it's as strong as first-order queries (Codd). Recursion (transitive closure) isn't in it, hence `WITH RECURSIVE`.
+
+**NULL** brings a third truth value: x = NULL is UNKNOWN, and WHERE keeps only TRUE.
+
+```run The classic trap: NOT IN with one NULL inside
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE customers(id); INSERT INTO customers VALUES (1), (2), (3);
+CREATE TABLE orders(customer); INSERT INTO orders VALUES (1), (NULL);""")
+q = lambda s: db.execute(s).fetchall()
+print("NOT IN:    ", q("SELECT id FROM customers WHERE id NOT IN (SELECT customer FROM orders)"))
+print("NOT EXISTS:", q("SELECT id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer = c.id)"))
+print("sizes that aren't 5:", q("WITH t(x) AS (VALUES (5), (6), (NULL)) SELECT x FROM t WHERE x <> 5"))
+```
+
+`IS DISTINCT FROM` compares NULLs the way one expects. Deep paging with `OFFSET 100000` reads all rows before; use a *keyset*: `WHERE (price, id) > (450, 17)`.
+
+# 2
+== start | One Row for Each Group
+“How much did we sell in each city?” You sort the bills into piles, one for each city, and add up every pile. That's `GROUP BY`.
+
+| Bills | | → | Result | |
+| Pune | 100 | | Pune | 150 |
+| Delhi | 200 | | Delhi | 200 |
+| Pune | 50 | | | |
+
+```sql The piles, and then only the large ones
+SELECT city, COUNT(*) AS bills, SUM(amount) AS total
+FROM sales
+GROUP BY city
+HAVING SUM(amount) > 180;
+```
+
+@ Aggregate function | A function that computes one value from many rows. | COUNT, SUM, AVG, MIN, MAX: many in, one out.
+
+| `WHERE` | `HAVING` |
+| Before the piles: which *bills*? | After the piles: which *cities*? |
+
+```run Which city has the highest average? Use AVG(amount)
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE sales(city TEXT, amount INT);
+INSERT INTO sales VALUES ('Pune', 100), ('Delhi', 200), ('Pune', 50), ('Agra', 90);""")
+for row in db.execute("SELECT city, COUNT(*), SUM(amount) FROM sales GROUP BY city ORDER BY 3 DESC"): print(row)
+```
+
+? Only cities with more than 100 bills. Where does the condition go?
+* HAVING COUNT(*) > 100
+- WHERE COUNT(*) > 100
+- ORDER BY
+= The number exists only after the piles have been made.
+
+== deep | Aggregates That Lie
+| Expression | NULL | |
+| `COUNT(*)` | Counts rows | |
+| `COUNT(x)` | Leaves out NULL | |
+| `AVG(x)` | Divides by the *known* ones | Not the same as SUM(x)/COUNT(*) |
+| `SUM(x)` of no rows | NULL, not 0 | `COALESCE(SUM(x), 0)` |
+
+**A mean of means is wrong** if groups differ in size. Store SUM and COUNT and divide at the end. Aggregates that can be built from parts are *distributive* (sum, max) or *algebraic* (mean, variance); median and COUNT(DISTINCT) are *holistic* and need all data, or sketches (HyperLogLog, t-digest).
+
+```run Average order for the country: from shop means, or from sums?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE orders(shop, amount); INSERT INTO orders VALUES ('big', 100), ('big', 100), ('big', 100), ('big', 100), ('small', 900), ('small', NULL);""")
+one = lambda s: db.execute(s).fetchone()[0]
+print("mean of the shops' means:", one("SELECT AVG(m) FROM (SELECT AVG(amount) m FROM orders GROUP BY shop)"))
+print("mean of all orders:      ", one("SELECT AVG(amount) FROM orders"))
+print("NULL counted as 0:       ", round(one("SELECT 1.0 * SUM(amount) / COUNT(*) FROM orders"), 1))
+print("big orders in one pass:  ", one("SELECT SUM(CASE WHEN amount > 500 THEN 1 ELSE 0 END) FROM orders"))
+```
+
+**Conditional aggregation** (or `FILTER (WHERE …)`) answers ten questions in one pass. `GROUPING SETS`, `ROLLUP` and `CUBE` deliver subtotals in one query. `HAVING` without `GROUP BY` treats the whole table as one group.
+
+# 3
+== start | Two Lists, One Answer
+In one list there are customers, in the other their orders. Who ordered what? Put them next to each other, using the number they share.
+
+| Customers | | | Orders | |
+| 1 | Asha | | 1 | Lamp |
+| 2 | Ravi | | 1 | Chair |
+| 3 | Zoya | | 2 | Tea |
+
+| Join | Result | Zoya? |
+| `JOIN` (inner) | Only those with a partner | Missing |
+| `LEFT JOIN` | All from the left list | There, with NULL |
+
+@ Primary key | A column that uniquely identifies each row. | The roll number.
+@ Foreign key | A column that refers to a primary key elsewhere. | The roll number, noted on another sheet.
+
+```run Find the customers without any order: add WHERE o.item IS NULL
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE customers(id, name); INSERT INTO customers VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Zoya');
+CREATE TABLE orders(customer, item); INSERT INTO orders VALUES (1, 'Lamp'), (1, 'Chair'), (2, 'Tea');""")
+for row in db.execute("SELECT c.name, o.item FROM customers c LEFT JOIN orders o ON o.customer = c.id"): print(row)
+```
+
+? How many rows does Asha give in this result?
+* 2, one for each order
+- 1
+- 0
+= A join multiplies: each order finds its customer.
+
+== deep | Fan-out and Join Algorithms
+**The most expensive bug in reports**: joining two “many” tables to one. A customer with 2 orders and 3 payments gives 6 rows; SUM(orders) is three times too large.
+
+```run Two tables hang on the customer. Which total is right?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE orders(c, amount); INSERT INTO orders VALUES (1, 100), (1, 200);
+CREATE TABLE payments(c, paid); INSERT INTO payments VALUES (1, 50), (1, 100), (1, 150);""")
+print("join, then sum:", db.execute("SELECT SUM(amount), SUM(paid) FROM orders o JOIN payments p ON p.c = o.c").fetchone())
+print("sum, then join:", db.execute("""SELECT o.a, p.b FROM (SELECT c, SUM(amount) a FROM orders GROUP BY c) o
+JOIN (SELECT c, SUM(paid) b FROM payments GROUP BY c) p ON p.c = o.c""").fetchone())
+```
+
+Rule: before each join say the *grain* of both sides aloud, and check that the key is unique on one side.
+
+**LEFT JOIN made useless**: a condition on the right table in WHERE throws out the NULL rows. It belongs into ON.
+
+| Algorithm | Cost | When |
+| Nested loop | O(n·m), with index O(n log m) | One small side |
+| Hash join | O(n + m) | Equality, one side fits into memory |
+| Merge join | O(n log n + m log m), or linear if sorted | Large, sorted |
+
+The best order of k joins is NP-hard; planners use dynamic programming up to about 12 tables, then heuristics. **Worst-case optimal joins**: for the triangle R(a,b) ⋈ S(b,c) ⋈ T(a,c) any sequence of pairwise joins can take N², while the result has at most N^{1.5} rows (AGM bound). As-of joins (“the last price *before* the sale”) are a kind of their own.
+
+# 4
+== start | A Question Inside a Question
+“Who earns more than the average?” That's two questions: first, what *is* the average? Then, who's above it?
+
+```sql The inner question is answered first
+SELECT name, salary
+FROM staff
+WHERE salary > (SELECT AVG(salary) FROM staff);
+```
+
+When it gets long, give the steps names. That's a **CTE**, written with `WITH`:
+
+```sql Reads from top to bottom like a recipe
+WITH totals AS (
+  SELECT city, SUM(amount) AS total FROM sales GROUP BY city
+)
+SELECT city FROM totals WHERE total > 1000;
+```
+
+@ Subquery | A query nested in another query. | A question inside a question.
+@ CTE | Common table expression: a named, temporary result within one query. | An intermediate step with a name.
+
+```run Change the question: who earns less than half of the best paid?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE staff(name, salary); INSERT INTO staff VALUES ('Asha', 90), ('Ravi', 40), ('Zoya', 60), ('Dev', 50);")
+print(db.execute("SELECT AVG(salary) FROM staff").fetchone())
+print(db.execute("SELECT name, salary FROM staff WHERE salary > (SELECT AVG(salary) FROM staff)").fetchall())
+```
+
+? What's the main advantage of a CTE?
+* One can read it step by step
+- It's always faster
+- It saves data for good
+= People read queries, too.
+
+== deep | Correlation, Recursion and Decorrelation
+A **correlated** subquery refers to the outer row; run naively it's executed once for each row. Good planners *decorrelate* it into a join with a grouping (Neumann and Kemper, 2015: always possible).
+
+**Recursion** computes a fixed point: start set, then repeat with the *new* rows until none come.
+
+```run Who's under whom? And why does UNION (not UNION ALL) save you from a circle?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE staff(name, boss); INSERT INTO staff VALUES ('Rao', NULL), ('Asha', 'Rao'), ('Ravi', 'Rao'), ('Zoya', 'Asha'), ('Dev', 'Zoya');
+CREATE TABLE flight(a, b); INSERT INTO flight VALUES ('Pune', 'Delhi'), ('Delhi', 'Agra'), ('Agra', 'Pune');""")
+for row in db.execute("""WITH RECURSIVE t(name, depth, path) AS (
+  SELECT name, 0, name FROM staff WHERE boss IS NULL
+  UNION ALL SELECT s.name, depth + 1, path || ' > ' || s.name FROM staff s JOIN t ON s.boss = t.name)
+SELECT depth, path FROM t ORDER BY path"""): print(row)
+print(db.execute("WITH RECURSIVE r(x) AS (SELECT 'Pune' UNION SELECT b FROM flight JOIN r ON a = x) SELECT group_concat(x) FROM r").fetchone())
+```
+
+**Optimisation fence**: PostgreSQL before 12 always computed CTEs separately; now they're merged if used once. `MATERIALIZED` forces it: useful for an expensive step used several times.
+
+`EXISTS` stops at the first hit and is indifferent to NULL; a semi-join never multiplies rows, unlike JOIN + DISTINCT. `LATERAL` lets a subquery in FROM use earlier columns: “the three latest orders of *each* customer”.
+
+# 5
+== start | Look at Your Neighbours
+`GROUP BY` presses many rows into one. Sometimes you want to *keep* every row and only note something beside it: the rank, the total so far, the value of yesterday.
+
+| Day | Sales | Total so far | Yesterday |
+| Mon | 10 | 10 | – |
+| Tue | 30 | 40 | 10 |
+| Wed | 20 | 60 | 30 |
+
+```sql “Total so far” and “yesterday”
+SELECT day, sales,
+       SUM(sales) OVER (ORDER BY day) AS so_far,
+       LAG(sales) OVER (ORDER BY day) AS yesterday
+FROM days;
+```
+
+@ Window function | A function computed over a set of rows related to the current row, without collapsing them. | Looking out of the window at the neighbours.
+
+| Part | Means |
+| `OVER (…)` | “Look at these neighbours” |
+| `PARTITION BY city` | “…but only in the same city” |
+| `ORDER BY day` | “…in this order” |
+
+```run Rank within each city: add PARTITION BY city
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE s(city, name, sold); INSERT INTO s VALUES ('Pune', 'Asha', 9), ('Pune', 'Ravi', 5), ('Agra', 'Zoya', 7);")
+for row in db.execute("SELECT city, name, RANK() OVER (ORDER BY sold DESC) FROM s"): print(row)
+```
+
+? What does a window function do with the number of rows?
+* Nothing, they all stay
+- It makes one of them
+- It doubles them
+= That's the difference from GROUP BY.
+
+== deep | Frames, Ties and Islands
+The default frame with ORDER BY is `RANGE UNBOUNDED PRECEDING … CURRENT ROW`, and RANGE includes **all ties**. For running totals write `ROWS`.
+
+| Values 90, 90, 80 | ROW_NUMBER | RANK | DENSE_RANK |
+| | 1, 2, 3 | 1, 1, 3 | 1, 1, 2 |
+
+`LAST_VALUE` usually returns the current row (because of the frame). ROW_NUMBER without a unique order gives different results from run to run.
+
+### Gaps and islands
+Rows in a streak share the value *day − row number*:
+
+```run The longest streak of days with practice
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE p(who, day INT); INSERT INTO p VALUES ('Asha',1),('Asha',2),('Asha',3),('Asha',7),('Asha',8),('Ravi',2),('Ravi',4);")
+for row in db.execute("""WITH marked AS (SELECT who, day, day - ROW_NUMBER() OVER (PARTITION BY who ORDER BY day) AS island FROM p)
+SELECT who, MIN(day), MAX(day), COUNT(*) AS streak FROM marked GROUP BY who, island ORDER BY streak DESC, who"""): print(row)
+```
+
+**Sessions** by a gap in time: mark a new beginning with `CASE WHEN t − LAG(t) > 1800 THEN 1 ELSE 0 END`, then a running SUM gives the session's number.
+
+Cost: one sort for each distinct window; windows with the same PARTITION/ORDER share it, and an index in that order saves it. Moving SUM and AVG take O(n) by adding and subtracting; for floats, errors pile up. MIN/MAX need a monotone deque or a segment tree.
+
+# 6
+== start | In Which Month Did They Come?
+“How many of the people who came in January are still here in March?” To answer, sort people by the month of their *first* visit. Such a group is a **cohort**: like a school year.
+
+| Joined in | Month 0 | Month 1 | Month 2 |
+| January (100) | 100% | 40% | 30% |
+| February (200) | 100% | 45% | 38% |
+| March (150) | 100% | 52% | ? |
+
+Read across: how many stay? Read down: is it getting better? Here yes: 40 → 45 → 52.
+
+@ Cohort | A group that shares a start event within a period. | A school year.
+@ Retention | The share of a cohort that is active again later. | Who came back?
+
+| Useful pieces | |
+| `DATE_TRUNC('month', day)` | Any day → first of its month |
+| `day + INTERVAL '7 days'` | A week later |
+| `MIN(day)` for each person | First visit |
+
+? 1,000 new users came each month, and visits rise. Is the product getting better?
+* Not necessarily; look at the cohorts
+- Yes
+- No
+= Perhaps only more newcomers arrive, while the old ones leave.
+
+== deep | Time Is Hard
+- **Half-open intervals**: `t >= '2026-01-01' AND t < '2026-02-01'`. With BETWEEN on timestamps you lose the last day or count a moment twice.
+- `WHERE DATE(t) = …` blocks an index on t; write a range.
+- Store `timestamptz`; the day depends on the zone: `DATE_TRUNC('day', t AT TIME ZONE 'Asia/Kolkata')`.
+- **Days without rows are missing**, not 0: join to a calendar (`generate_series`).
+
+```run A cohort table in one query. Month 2 of the last cohort isn't 0 but unknown!
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE v(who, m INT); INSERT INTO v VALUES ('a',1),('a',2),('a',3),('b',1),('b',3),('c',1),('d',2),('d',3),('e',2),('f',3);""")
+rows = db.execute("""WITH first AS (SELECT who, MIN(m) AS start FROM v GROUP BY who),
+size AS (SELECT start, COUNT(*) AS n FROM first GROUP BY start)
+SELECT f.start, v.m - f.start AS age, ROUND(100.0 * COUNT(DISTINCT v.who) / s.n) FROM v JOIN first f USING (who) JOIN size s ON s.start = f.start
+GROUP BY 1, 2 ORDER BY 1, 2""").fetchall()
+for start in (1, 2, 3):
+    got = {age: pct for s, age, pct in rows if s == start}
+    print("month", start, [got.get(age, 0) if start + age <= 3 else "?" for age in range(3)])
+```
+
+**Censoring**: young cohorts haven't lived long enough. The Kaplan–Meier estimate S(t) = Π(1 − dᵢ/nᵢ) uses them correctly as far as they go.
+
+**Definitions of retention**: on exactly day 7, in week 1, or on day 7 *or later* (rolling). The third can still grow afterwards. Write it down.
+
+**Late data**: events arrive hours later. Keep event time *and* arrival time, and recompute the last days each time.
+
+# 7
+== start | Where Do They Drop Out?
+A shop online: 1,000 look at a product, 300 put it into the basket, 100 pay. Where do you lose most? That's a **funnel**.
+
+| Step | People | From the step before |
+| Looked | 1,000 | – |
+| Basket | 300 | 30% |
+| Address | 250 | 83% |
+| Paid | 100 | **40%** ← look here! |
+
+@ Funnel | An ordered sequence of steps with the number of users who reach each. | A strainer in several floors.
+@ Conversion rate | The share that takes the next step. | How many go on?
+
+```run Repair the last step so that 60% go on. How many pay?
+steps = {"looked": 1000, "basket": 300, "address": 250, "paid": 100}
+before = None
+for name, people in steps.items():
+    print(f"{name:8}{people:5}", "" if before is None else f"{people / before:.0%}", "#" * (people // 25))
+    before = people
+```
+
+? From address to payment only 40% go on. What do you do first?
+* Look at what happens there: errors, missing ways to pay
+- Buy more advertising
+- Make the product cheaper
+= More people into a bucket with a hole doesn't help.
+
+== deep | Order, Windows and Metric Design
+A real funnel asks for *order* and a *time limit*: basket after looking, within 7 days. Joining each step to all events before it multiplies rows; go with minimal times:
+
+```run Ravi paid before he looked (a bug in tracking). Does your funnel notice?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE e(who, what, t INT); INSERT INTO e VALUES
+('Asha','look',1),('Asha','basket',2),('Asha','pay',4), ('Ravi','pay',1),('Ravi','look',5),('Zoya','look',1),('Zoya','basket',30),('Dev','look',2);""")
+print("without order:", db.execute("SELECT COUNT(DISTINCT CASE WHEN what='look' THEN who END), COUNT(DISTINCT CASE WHEN what='basket' THEN who END), COUNT(DISTINCT CASE WHEN what='pay' THEN who END) FROM e").fetchone())
+print("in order, 7 days:", db.execute("""WITH a AS (SELECT who, MIN(t) t FROM e WHERE what='look' GROUP BY who),
+b AS (SELECT a.who, MIN(e.t) t, a.t t0 FROM a JOIN e ON e.who=a.who AND what='basket' AND e.t>a.t AND e.t<=a.t+7 GROUP BY a.who, a.t),
+c AS (SELECT b.who FROM b JOIN e ON e.who=b.who AND what='pay' AND e.t>b.t AND e.t<=b.t0+7 GROUP BY b.who)
+SELECT (SELECT COUNT(*) FROM a), (SELECT COUNT(*) FROM b), (SELECT COUNT(*) FROM c)""").fetchone())
+```
+
+**Ratios need care.** Clicks/views for each user isn't clicks/views in total. In an A/B test the unit of randomisation is the *user*; for a ratio of sums use the delta method:
+
+$ Var(X̄/Ȳ) ≈ (1/n)·( Var(X) − 2R·Cov(X, Y) + R²·Var(Y) )/Ȳ²,  R = X̄/Ȳ
+
+**Good metric**: sensitive, hard to fool, understandable, linked to the long-term goal. DAU/MAU mixes growth with loyalty. Define each number *once* (a semantic layer), or two departments will bring two truths.
+
+# 8
+== start | Why Is This Query So Slow?
+Look for “Zoya” in a phone book: quick, since it's sorted by name. Look for the number 98765…: you must read the entire book. A database has the same trouble. The sorted phone book is called an **index**.
+
+@ Index | A data structure that speeds up finding rows by certain columns. | The register at the back of a textbook.
+@ Full scan | Reading all rows of a table. | Leafing through the whole book.
+
+| Rows | Reading all | With an index (steps) |
+| 1,000 | 1,000 | 10 |
+| 1,000,000 | 1,000,000 | 20 |
+| 1,000,000,000 | 1,000,000,000 | 30 |
+
+```run Take away the index. What does the plan say then?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE people(id, name, city)")
+db.executemany("INSERT INTO people VALUES (?, ?, ?)", ((i, f"name{i}", "Pune") for i in range(1000)))
+print(db.execute("EXPLAIN QUERY PLAN SELECT * FROM people WHERE name = 'name7'").fetchone()[3])
+db.execute("CREATE INDEX by_name ON people(name)")
+print(db.execute("EXPLAIN QUERY PLAN SELECT * FROM people WHERE name = 'name7'").fetchone()[3])
+```
+
+! An index costs something: each new row must be entered there as well. Don't put one on every column.
+
+? Why not simply index everything?
+* Writing gets slower, and it takes space
+- It isn't allowed
+- Queries get wrong
+= Index what you search by often.
+
+== deep | B-Trees, Plans and Statistics
+A **B⁺-tree** with a fan-out of some hundreds has 3 to 4 levels for a billion rows. It serves equality, ranges and order.
+
+**Several columns** (a, b, c): usable for a, for (a, b), for (a, range of b), not for b alone. First the columns with equality, then the range.
+
+| Blocks the index | Better |
+| `LOWER(name) = 'asha'` | Index on the expression |
+| `name LIKE '%asha'` | Trigram index |
+| `amount * 2 > 100` | `amount > 50` |
+| Text compared with a number | The same type |
+
+**A scan can be better**: random reads cost more. If more than about 5 to 10% of the rows match, the planner reads everything. *Covering* indexes hold all needed columns and save the way to the table.
+
+```run Order of the columns: which queries can use (city, age)?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE p(city, age, name)"); db.execute("CREATE INDEX i ON p(city, age)")
+for where in ("city = 'Pune'", "city = 'Pune' AND age > 30", "age > 30", "city > 'P' AND age = 30"):
+    print(f"{where:28}", db.execute(f"EXPLAIN QUERY PLAN SELECT * FROM p WHERE {where}").fetchone()[3])
+```
+
+**Reading `EXPLAIN ANALYZE`**: compare *estimated* with *actual* rows; a factor of 100 is the reason for a bad plan. Cause: columns that depend on each other (city and pin code), which the planner treats as independent. Remedy: extended statistics.
+
+**Column stores** (BigQuery, DuckDB) have other rules: no B-trees, but partitions, sorting and min/max per block; you pay for the columns read. `SELECT *` is expensive there, and `LIMIT` doesn't help.
+
+# 9
+== start | The Same Thing in Two Languages
+You can sum up in SQL, and in Python with pandas. Same thinking, other words:
+
+| You want | SQL | pandas |
+| Some columns | `SELECT name, price` | `df[["name", "price"]]` |
+| Some rows | `WHERE price > 100` | `df[df.price > 100]` |
+| Sort | `ORDER BY price DESC` | `df.sort_values("price", ascending=False)` |
+| Group | `GROUP BY city` | `df.groupby("city")` |
+| Join | `LEFT JOIN` | `df.merge(b, how="left")` |
+| First 10 | `LIMIT 10` | `df.head(10)` |
+
+> Rule of thumb: let the *database* filter and sum up, and fetch only the small result. Then draw and try things in Python.
+
+```diagram Who does what?
+[[50 million rows]] -> SQL: filter and group -> 200 rows -> pandas: look, draw, model -> (Answer)
+```
+
+? You need the sum for each city from 50 million rows. What's clever?
+* Group in the database and fetch 30 rows
+- Load all rows into pandas
+- Add up by hand
+= Carry the result home, not the warehouse.
+
+== deep | Where the Two Differ
+| | SQL | pandas |
+| NULL in a join key | Never matches | **Matches NaN with NaN** |
+| NULL in GROUP BY | A group of its own | Dropped, unless `dropna=False` |
+| Order | None without ORDER BY | Kept |
+| Integer with gaps | NULL | Becomes float (or `Int64`) |
+| 5/2 | 2 in PostgreSQL and SQLite | 2.5 |
+
+```run The same join, two results
+import sqlite3, pandas as pd
+a = pd.DataFrame({"k": [1, None], "x": ["a", "b"]}); b = pd.DataFrame({"k": [1, None], "y": ["c", "d"]})
+db = sqlite3.connect(":memory:"); a.to_sql("a", db, index=False); b.to_sql("b", db, index=False)
+print("SQL rows:   ", len(pd.read_sql("SELECT * FROM a JOIN b ON a.k = b.k", db)))
+print("pandas rows:", len(a.merge(b, on="k")))
+print("groups:", len(pd.read_sql("SELECT k, COUNT(*) FROM a GROUP BY k", db)), "against", len(a.groupby("k").size()))
+```
+
+`merge(…, validate="one_to_many")` stops at a broken key; `indicator=True` shows who found no partner. SQL has no such alarm: check with a count.
+
+**Never build SQL from text of users**: `execute("… WHERE name = ?", (name,))`. Table names can't be parameters; take them from a fixed list.
+
+**DuckDB** runs SQL directly on data frames and Parquet files, with several cores, larger than memory: often the end of the question “SQL or pandas?”.
+
+# 10
+== start | How Should the Tables Look?
+You write bills. Do you note the customer's address on *every* bill? Then he moves, and 40 bills are wrong. Better: note it *once*, and refer to it by a number.
+
+```diagram Three tables, each thing in one place.
+[Customers: id, name, address] -> [Orders: id, customer_id, day] : one has many
+[Orders: id, customer_id, day] -> [Lines: order_id, product_id, amount] : one has many
+[Products: id, name, price] -> [Lines: order_id, product_id, amount]
+```
+
+@ Normalisation | Organising tables so that each fact is stored once. | Everything has one place.
+@ Schema | The structure of tables, columns and their relations. | The building plan.
+
+| Kind | One | Many | Where does the number go? |
+| Customer – orders | Customer | Orders | Into the orders |
+| Pupils – courses | many | many | Into a third table |
+
+! The price at the moment of the sale *does* belong on the bill. It's a fact of that day, and must not change when prices rise.
+
+? A pupil takes many courses, a course has many pupils. How many tables?
+* Three
+- One
+- Two
+= Pupils, courses, and who takes what.
+
+== deep | Normal Forms, Stars and History
+**BCNF**: for each non-trivial dependency X → Y, X is a superkey. “Each fact depends on the key, the whole key, and nothing but the key.” Decomposition into 3NF is always possible without loss and with dependencies kept; into BCNF sometimes not.
+
+**For analysis** the star is better: a **fact** table in the middle (narrow, long, one row for each event) and **dimensions** around it (wide, descriptive). First decide the *grain*: “one row = one line of a bill”.
+
+| Slowly changing dimension | Does | Question it can answer |
+| Type 1 | Overwrites | How is it today? |
+| Type 2 | New row with valid_from, valid_to | How was it *then*? |
+
+```run Asha moved in March. To which city does the February order belong?
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE customer(id, city, valid_from, valid_to);
+INSERT INTO customer VALUES (1, 'Pune', '2026-01-01', '2026-03-01'), (1, 'Delhi', '2026-03-01', '9999-12-31');
+CREATE TABLE orders(customer, day, amount); INSERT INTO orders VALUES (1, '2026-02-10', 100), (1, '2026-04-02', 300);""")
+print("today's city:", db.execute("SELECT city, SUM(amount) FROM orders JOIN customer c ON c.id = customer AND valid_to = '9999-12-31' GROUP BY 1").fetchall())
+print("city of the day:", db.execute("SELECT city, SUM(amount) FROM orders JOIN customer c ON c.id = customer AND day >= valid_from AND day < valid_to GROUP BY 1").fetchall())
+```
+
+For machine learning the second is the only right one: features as they were *at that moment*, or the future leaks in.
+
+**Constraints** are cheap tests: NOT NULL, UNIQUE, CHECK, foreign keys; exclusion constraints forbid overlapping periods. **Transactions**: at READ COMMITTED two people can sell the last item (lost update, write skew); use `SELECT … FOR UPDATE` or SERIALIZABLE with a retry.
+
+Read further: Kleppmann, *Designing Data-Intensive Applications*; Kimball and Ross, *The Data Warehouse Toolkit*.

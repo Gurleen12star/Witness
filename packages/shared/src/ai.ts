@@ -138,7 +138,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   sql_ds: {
     title: "SQL for Data",
     blurb: "Questions asked of real tables: joins, grouping, window functions and cohorts.",
-    hours: 21,
+    hours: 22,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
@@ -174,14 +174,14 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   nlp: {
     title: "Natural Language Processing",
     blurb: "From bag of words to transformers: embeddings, language models and how LLMs read.",
-    hours: 23,
+    hours: 25,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },
   cv: {
     title: "Computer Vision",
     blurb: "Images as numbers, convolutions, classifiers and detectors, trained on a free GPU.",
-    hours: 23,
+    hours: 24,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },
@@ -251,7 +251,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   llm_eval: {
     title: "LLM Evaluation and Monitoring",
     blurb: "Prove an AI feature works: test sets, judges you can trust, tracing, cost and latency.",
-    hours: 22,
+    hours: 24,
     needs: ["genai"],
     tracks: ["ai_ml"],
     elective: true,
