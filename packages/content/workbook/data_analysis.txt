@@ -1,3 +1,666 @@
+# 1
+== Lab: A class in one array
+Rows are students, columns are subjects. You'll answer everything by choosing the right axis.
+```run Give 5 extra marks in maths only (column 0), but never more than 100.
+import numpy as np
+
+marks = np.array([[62, 71, 80], [91, 55, 78], [48, 66, 90], [77, 77, 77]])
+print("shape", marks.shape)
+print("each student:", marks.mean(axis=1).round(1))
+print("each subject:", marks.mean(axis=0).round(1))
+print("best student in each subject:", marks.argmax(axis=0))
+centred = marks - marks.mean(axis=0)
+print(centred.round(1))
+```
+1. Say aloud what `axis=0` makes disappear.
+2. Subtract each student's own average instead. Why does `marks - marks.mean(axis=1)` fail, and what does `keepdims=True` repair?
+3. Find the students with every mark above 60 in one line.
+> When a shape surprises you, print it before and after the line. Most bugs with arrays are shape bugs.
+== Questions
+? Shapes (4, 3) and (3,): what does adding them do?
+* It adds the three numbers to every row
+- It fails
+- It adds them to every column
+= The last dimensions agree, so the small one is repeated for each row.
+? What's the shape of `a[:, 0]` if `a` is (4, 3)?
+* (4,)
+- (4, 1)
+- (1, 3)
+= One index removes a dimension. `a[:, [0]]` keeps it.
+? `np.array([1, 2, "3"])` holds…
+* Text
+- Whole numbers
+- A mixture
+= An array has one type. Everything becomes text, and sums no longer work.
+?? Explain broadcasting to someone who only knows loops.
++ The smaller array is repeated to fit | repeat, stretch, copy, fit, smaller, match
++ No loop has to be written, and nothing is really copied | loop, no, without, memory, fast
+= If the shapes fit, NumPy acts as if the smaller array were repeated along the missing direction. You write one operation instead of a loop, and it runs fast because nothing is really copied.
+# 2
+== Lab: Four orders and a missing price
+You'll fill a gap in two ways and see how much the answer depends on it.
+```run Fill the missing price with the median of the same city instead. How does Pune's total change?
+import numpy as np
+import pandas as pd
+
+orders = pd.DataFrame({
+    "city": ["Pune", "Kochi", "Pune", "Kochi", "Pune"],
+    "price": [100.0, 40.0, np.nan, 60.0, 900.0],
+    "count": [2, 5, 1, 3, 1],
+})
+print(orders.isna().sum().to_dict())
+for name, fill in (("zero", 0), ("mean", orders["price"].mean()), ("median", orders["price"].median())):
+    filled = orders.assign(price=orders["price"].fillna(fill))
+    filled["total"] = filled["price"] * filled["count"]
+    print(f"{name:7}", filled.groupby("city")["total"].sum().round(1).to_dict())
+```
+1. Why is the mean a bad choice here? Look at the largest price.
+2. Leave the gap as it is. What does `sum` do with NaN?
+3. Add a column `price_was_missing`. What could it be good for later?
+> Filling a gap is a claim about the world. Write down which one you made.
+== Questions
+? What's the difference between `df["a"]` and `df[["a"]]`?
+* A Series, and a DataFrame with one column
+- Nothing
+- The second is a copy of the table
+= The double brackets hold a list of column names.
+? `df[df.age > 30 & df.city == "Pune"]` fails. Why?
+* `&` binds tighter than the comparisons: brackets are missing
+- Pandas has no `&`
+- City must be first
+= Write `(df.age > 30) & (df.city == "Pune")`.
+? `loc` or `iloc`: which one takes labels?
+* `loc`
+- `iloc`
+- Both
+= `iloc` counts places from 0.
+?? Pandas warns about “a copy of a slice”. What does it want to tell you?
++ You may be changing a copy and not the table | copy, original, not changed, slice, view
++ Use loc or copy() | loc, copy(), one step, explicit
+= That you selected some rows and then wrote into the result, and the original may not change. Use `df.loc[rows, column] = value` to change the table, or `.copy()` if you want a separate one.
+# 3
+== Lab: Meet a new file
+Ten minutes with a new data set, in the order that saves you hours.
+```run Three things are wrong with this table. Find all of them before you calculate anything.
+import io
+import pandas as pd
+
+text = """id,joined,fee,city
+1,2026-01-05,1200,Kochi
+2,05/02/2026,950,Pune
+2,05/02/2026,950,Pune
+3,2026-03-11,"1,100",kochi
+"""
+df = pd.read_csv(io.StringIO(text))
+print(df.dtypes.to_dict())
+print(df.nunique().to_dict(), "of", len(df), "rows")
+print("doubled rows:", df.duplicated().sum())
+print(df["city"].str.strip().str.title().value_counts().to_dict())
+print(pd.to_datetime(df["joined"], errors="coerce").isna().sum(), "dates can't be read in the first form")
+```
+1. Why is `fee` not a number? Repair it.
+2. Is 05/02/2026 the 5th of February or the 2nd of May? How could you find out from the data?
+3. Write the checks as `assert` lines, so that next month's file must pass them too.
+> Look at the first rows, the last rows, and ten random ones. Trouble likes the end of a file.
+== Questions
+? What does `errors="coerce"` do in `pd.to_datetime`?
+* What can't be read becomes a missing date
+- It stops at the first mistake
+- It guesses
+= Then count the missing ones: that's the number of values you didn't understand.
+? You have 1,000 rows and 998 different ids. What do you check?
+* Whether the doubled ones are repeats or two different records
+- Nothing, 0.2% is little
+- The file size
+= A full repeat can go; two versions of one record need a rule.
+? A numeric column has the type `object`. What does that usually mean?
+* Some values are text
+- The numbers are large
+- It has no gaps
+= Look at the values that `pd.to_numeric(…, errors="coerce")` turns into NaN.
+?? What do you write down about a data set before you use it?
++ What one row is, and where it comes from | row, one row, source, comes from, who, collected
++ What's missing, odd or changed | missing, odd, changed, cleaned, dropped, limits, period
+= What one row stands for, where and when the data came from and who collected it. Then what's missing or strange, and every change I made, with the number of rows it touched.
+# 4
+== Lab: The same city, five times
+One messy column makes five groups out of two. You'll clean it with a rule, not by hand.
+```run Add “Bangalore” and “Bengaluru”. Which rule can't join them, and what do you need instead?
+import pandas as pd
+
+raw = pd.Series(["Kochi", " kochi", "KOCHI ", "Cochin", "Pune", "pune.", None])
+clean = (raw.str.strip().str.lower().str.replace(r"[^a-z ]", "", regex=True))
+print(raw.value_counts(dropna=False).to_dict())
+print(clean.value_counts(dropna=False).to_dict())
+same = {"cochin": "kochi"}
+print(clean.replace(same).fillna("unknown").value_counts().to_dict())
+```
+1. In which order do the steps run, and where does the order matter?
+2. Where would you keep the list `same`, so that others can add to it?
+3. Count the values that your rules changed. Why is that number useful?
+> Never repair the original file. Keep it, and write a script that makes the clean one again.
+== Questions
+? A salary of 4,50,00,000 stands among values near 45,000. What do you do first?
+* Find out how it came about
+- Delete it
+- Replace it with the mean
+= It may be a typing error, another unit, or the owner. Each needs a different answer.
+? Data is missing more often for people with a high income. What's wrong with dropping those rows?
+* The rest is no longer like the whole
+- Nothing
+- The table gets too small
+= What's missing isn't random, so the averages shift.
+? What does winsorising do?
+* It pulls extreme values back to a limit
+- It deletes them
+- It takes logarithms
+= For example, everything above the 99th percentile is set to it.
+?? How do you decide between dropping rows, filling gaps and leaving them?
++ How many, and why they're missing | why, how many, share, reason, random
++ What comes afterwards, a model or a report | model, report, use, need, tree, afterwards
+= I ask how much is missing and why. A few gaps by chance can be dropped or filled with a median. If the gap itself says something, I keep a mark for it. And some models take gaps as they are, while a report should simply say how many there were.
+@ medium pd-canonical | One Name for Each City | cleaning, text
+Write `canonical(names, same)`: make each name lower case, remove everything but letters and spaces, turn several spaces into one, and strip. Then replace it using the dictionary `same`, again and again until nothing changes (`same` has no circles). Empty names become `"unknown"`. Return the list.
+def canonical(names, same):
+    out = []
+    for name in names:
+        text = "".join(c for c in (name or "").lower() if c.isalpha() or c == " ")
+        text = " ".join(text.split())
+        while text in same:
+            text = same[text]
+        out.append(text or "unknown")
+    return out
+> canonical([" Cochin!", "KOCHI", None], {"cochin": "kochi"}) :: Two spellings and a gap
+> canonical(["New  Delhi", "N. Delhi"], {"n delhi": "new delhi"}) :: Spaces and a short form
+--
+> canonical(["a", "b"], {"a": "b", "b": "c"})
+> canonical(["??", ""], {})
+> canonical(["Navi-Mumbai", "Mumbai (West)"], {"mumbai west": "mumbai"})
+? `" ".join(text.split())` repairs all spaces. | Use `while`, because a replaced name may have another name.
+! Replacing first and cleaning afterwards, so “Cochin!” is never found.
+@ hard pd-fuzzy-dupes | Two Rows, One Person | duplicates, text
+Write `groups(names, limit)`: two names belong together if the share of their common pairs of neighbouring letters is at least `limit`. For the sets A and B of pairs (lower case, spaces removed) the share is `2·|A∩B| / (|A| + |B|)`. If a goes with b and b with c, all three form a group. Return groups with at least two names, each sorted, the groups sorted too.
+def groups(names, limit):
+    def pairs(name):
+        text = name.lower().replace(" ", "")
+        return {text[i:i + 2] for i in range(len(text) - 1)}
+    sets = [pairs(n) for n in names]
+    left, out = set(range(len(names))), []
+    while left:
+        todo, group = [left.pop()], []
+        while todo:
+            i = todo.pop()
+            group.append(names[i])
+            near = [j for j in left if sets[i] | sets[j] and
+                    2 * len(sets[i] & sets[j]) / (len(sets[i]) + len(sets[j])) >= limit]
+            left -= set(near)
+            todo += near
+        if len(group) > 1:
+            out.append(sorted(group))
+    return sorted(out)
+> groups(["Asha Rao", "Asha Raoo", "Ravi"], 0.8) :: One letter too many
+> groups(["Meera", "Zoya"], 0.5) :: Nobody is alike
+--
+> groups(["Anil Kumar", "Anil Kumaar", "Anill Kumaar", "Sunil Kumar"], 0.85)
+> groups(["ab", "ab", "cd"], 1.0)
+> groups([], 0.5)
+? Write the pairs of one name first. | Collect a group by following links until nobody new comes.
+! Joining only direct pairs, so one person ends up in two groups.
+# 5
+== Lab: From long to wide and back
+The same numbers in two shapes. Each one makes a different question easy.
+```run Which shape would you give to a line chart with one line for each city? And to an Excel reader?
+import pandas as pd
+
+long = pd.DataFrame({
+    "city": ["Pune", "Pune", "Kochi", "Kochi", "Kochi"],
+    "month": ["Jan", "Feb", "Jan", "Feb", "Feb"],
+    "sales": [10, 12, 7, 5, 4],
+})
+wide = long.pivot_table(index="city", columns="month", values="sales", aggfunc="sum", fill_value=0)
+print(wide, "\n")
+print(wide.reset_index().melt(id_vars="city", value_name="sales"), "\n")
+long["share"] = long["sales"] / long.groupby("city")["sales"].transform("sum")
+print(long.round(2))
+```
+1. Going to wide and back, we lost a row. Which one, and is anything else lost?
+2. What's the difference between `agg` and `transform`?
+3. Use `aggfunc="mean"`. Which cell changes?
+> Tidy data has one row for each observation and one column for each variable. Keep it like that and reshape at the end.
+== Questions
+? What does `transform("mean")` return?
+* One value for each row of the original table
+- One row for each group
+- A new table with fewer columns
+= That's why you can put it straight beside the original values.
+? A merge gives more rows than the left table had. Why?
+* Keys occur more than once on the right
+- Pandas added gaps
+- The left table was sorted
+= `validate="one_to_one"` or `"many_to_one"` stops you before it happens.
+? Which one shows where a merged row came from?
+* `indicator=True`
+- `how="source"`
+- `sort=True`
+= The column `_merge` then says left_only, right_only or both.
+?? You merge customers with orders and the total sales go up. What happened?
++ Some rows were doubled | double, twice, duplicate, repeated, multiply
++ Check the keys and the number of rows | unique, key, validate, count, rows, len
+= A key wasn't unique in one table, so its rows were repeated and their amounts counted again. Check `is_unique`, use `validate=`, and compare the total and the number of rows before and after.
+@ easy pd-share | Each One's Part of the Group | groupby, transform
+Write `parts(rows)`: `rows` is a list of `(group, value)`. Return for every row, in order, its share of its group's total, rounded to 3 digits. A group with a total of 0 gives 0.0.
+def parts(rows):
+    total = {}
+    for g, v in rows:
+        total[g] = total.get(g, 0) + v
+    return [round(v / total[g], 3) if total[g] else 0.0 for g, v in rows]
+> parts([("a", 1), ("a", 3), ("b", 5)]) :: Two groups
+> parts([("a", 0)]) :: Nothing to share
+--
+> parts([])
+> parts([("x", 2), ("y", 1), ("x", 2), ("y", 2), ("x", 4)])
+? Work out the totals first, then go through the rows again. | Watch out for a total of 0.
+! Returning one number for each group instead of one for each row.
+@ hard pd-asof | The Price at That Moment | joins, time
+Write `asof(trades, prices)`: `trades` is a list of `(time, item)`, `prices` a list of `(time, item, price)`, both in any order. For each trade return the latest price of that item at or before its time, or `-1` if there's none. If two prices have the same time, the later one in the list counts.
+from bisect import bisect_right
+
+def asof(trades, prices):
+    by = {}
+    for t, item, p in sorted(prices, key=lambda r: r[0]):
+        times, values = by.setdefault(item, ([], []))
+        times.append(t)
+        values.append(p)
+    out = []
+    for t, item in trades:
+        times, values = by.get(item, ([], []))
+        i = bisect_right(times, t)
+        out.append(values[i - 1] if i else -1)
+    return out
+> asof([(5, "tea"), (1, "tea")], [(3, "tea", 40), (6, "tea", 45)]) :: One trade came before any price
+> asof([(3, "tea")], [(3, "tea", 40), (3, "tea", 41)]) :: The same moment twice
+--
+> asof([(9, "ink")], [(1, "tea", 40)])
+> asof([(10, "a"), (4, "b"), (7, "a")], [(8, "a", 3), (2, "a", 1), (4, "b", 9), (6, "a", 2)])
+? Sort the prices of each item by time. | `bisect_right` says how many of them are not later than the trade.
+! Taking the closest price, which may come from the future.
+# 6
+== Lab: One finding, one sentence
+You'll look at sales by day and weather, and write the sentence a manager can use.
+```run Split by weekend as well. Does the finding still hold in both halves?
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(9)
+n = 200
+df = pd.DataFrame({"rain": rng.random(n) < 0.3, "weekend": rng.random(n) < 2 / 7})
+df["cups"] = (90 + 25 * df["weekend"] + 18 * df["rain"] + rng.normal(0, 10, n)).round()
+print(df["cups"].describe().round(1).to_dict())
+print(df.groupby("rain")["cups"].agg(["count", "mean", "std"]).round(1))
+print(df.corr().round(2)["cups"].to_dict())
+```
+1. Write the finding with its size: “On rainy days we sell about … more cups.”
+2. How sure are you? Use the standard error of the difference.
+3. What would you suggest the owner does tomorrow, if it rains?
+> A finding without a size is gossip. A finding without a “so what” is trivia.
+== Questions
+? What do you look at before any chart of two columns?
+* Each column alone: its range, its gaps, its shape
+- The correlation of everything
+- A model's accuracy
+= One impossible value can make a pattern that isn't there.
+? You looked at 60 pairs of columns and found one strong link. What now?
+* Check it on data you haven't looked at
+- Report it at once
+- Look at 60 more
+= With enough pairs, one always looks good by luck.
+? Which chart shows the spread of a number in five groups best?
+* Box plots or points side by side
+- A pie chart
+- One bar for each mean
+= Bars of means hide the spread.
+?? What belongs into a summary of an analysis for a busy manager?
++ The finding with its size, first | first, finding, size, number, how much, result
++ What to do and how sure you are | do, recommend, action, sure, uncertain, risk, next
+= The most important finding in one sentence with its size, then what I'd suggest doing, then how sure I am and what could be wrong. The method goes to the end.
+@ medium pd-robust-z | Odd Values That Can't Hide | outliers, median
+A single huge value makes the standard deviation huge too, and so hides itself. Write `odd(values, limit)`: the places of values where `0.6745 · |x - median| / MAD` is above `limit`. MAD is the median of the distances from the median. If MAD is 0, return the places of all values that aren't the median.
+def odd(values, limit):
+    def median(v):
+        v = sorted(v)
+        m = len(v) // 2
+        return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2
+    middle = median(values)
+    gaps = [abs(x - middle) for x in values]
+    mad = median(gaps)
+    if mad == 0:
+        return [i for i, g in enumerate(gaps) if g]
+    return [i for i, g in enumerate(gaps) if 0.6745 * g / mad > limit]
+> odd([10, 11, 9, 10, 12, 500], 3.5) :: One is far away
+> odd([5, 5, 5, 5, 9], 3.5) :: More than half are equal
+--
+> odd([1, 2, 3, 4], 3.5)
+> odd([100, 102, 98, 101, 60, 99, 140, 100], 3.5)
+? Write a small function for the median and use it twice. | The distances from the median have a median of their own.
+! Using the mean and the standard deviation, which the odd value itself has moved.
+@ hard pd-mutual-info | Any Link at All | dependence, information
+Correlation sees only straight lines. Write `shared_bits(a, b)` for two lists of categories: the sum over all pairs that occur of `p(x,y) · log2(p(x,y) / (p(x)·p(y)))`, rounded to 4 digits.
+import math
+
+def shared_bits(a, b):
+    n, pairs = len(a), {}
+    for x, y in zip(a, b):
+        pairs[(x, y)] = pairs.get((x, y), 0) + 1
+    out = 0
+    for (x, y), k in sorted(pairs.items(), key=str):
+        out += k / n * math.log2(k * n / (a.count(x) * b.count(y)))
+    return abs(round(out, 4))
+~ shared_bits(["r", "r", "s", "s"], [1, 1, 0, 0]) :: One tells you the other completely
+~ shared_bits(["r", "r", "s", "s"], [1, 0, 1, 0]) :: It tells you nothing
+--
+~ shared_bits(["a", "b", "c", "a"], [1, 1, 2, 1])
+~ shared_bits([-1, 0, 1, -1, 0, 1], [1, 0, 1, 1, 0, 1])
+? Count the pairs, then the single values. | With counts, `p(x,y) / (p(x)p(y))` is `k·n / (count x · count y)`.
+! Leaving out the weight `p(x, y)` in front of the logarithm.
+# 7
+== Lab: A column that tells the model
+Raw dates and texts say little to a model. You'll turn them into columns that do.
+```run Hour 23 and hour 0 are neighbours. Look at their distance in both versions.
+import numpy as np
+import pandas as pd
+
+trips = pd.DataFrame({"start": pd.to_datetime(["2026-06-05 23:10", "2026-06-06 00:20", "2026-06-08 12:00"]),
+                      "km": [4.0, 5.5, 12.0], "fare": [90, 140, 260]})
+trips["hour"] = trips["start"].dt.hour
+trips["weekend"] = trips["start"].dt.dayofweek >= 5
+trips["per_km"] = (trips["fare"] / trips["km"]).round(1)
+angle = 2 * np.pi * trips["hour"] / 24
+trips["hour_x"], trips["hour_y"] = np.cos(angle).round(2), np.sin(angle).round(2)
+print(trips.drop(columns="start"))
+```
+1. Which of these columns wouldn't you have for a trip that hasn't started? What follows for a model of the fare?
+2. Make a column for “rush hour”. Which knowledge did you put in?
+3. What should happen with a city that never appeared in training?
+> Ask of every column: would I know this at the moment of the prediction?
+== Questions
+? You compute the mean of a column for filling gaps. On which rows?
+* On the training rows only
+- On all rows
+- On the test rows
+= Otherwise the test already whispers to the training.
+? A column holds 40,000 different postcodes. What's a poor idea?
+* One column for each of them
+- Grouping rare ones
+- The distance to the centre
+= You get a huge, nearly empty table. Group them, or use something that postcodes stand for.
+? What does target encoding need, so that it doesn't cheat?
+* Averages from other rows than the one being encoded
+- More memory
+- Integers
+= Otherwise each row carries a piece of its own answer.
+?? Give two new columns for predicting whether a customer will leave, and say why they'd help.
++ Something about recent change or absence | days since, last, recent, change, fewer, drop, absence
++ Something about trouble or value | complaint, late, support, payment, failed, discount, price
+= The days since the last visit compared with the usual gap, because a longer silence than normal is an early sign. And the number of complaints or late deliveries in the last month, because trouble drives people away.
+@ easy pd-cyclic | Midnight Is Next to Eleven | features, time
+Write `clock_distance(a, b)`: the distance in hours between two times of day, given as `"HH:MM"`, going the short way round the clock. Return a number rounded to 2 digits.
+def clock_distance(a, b):
+    minutes = lambda t: int(t[:2]) * 60 + int(t[3:])
+    gap = abs(minutes(a) - minutes(b))
+    return round(min(gap, 1440 - gap) / 60, 2)
+> clock_distance("23:30", "00:30") :: One hour, not 23
+> clock_distance("09:00", "17:15") :: The ordinary way
+--
+> clock_distance("06:00", "18:00")
+> clock_distance("12:20", "12:20")
+? Turn both into minutes since midnight. | The other way round takes 24 hours minus the gap.
+! Subtracting the hours only, which puts 23 and 0 as far apart as possible.
+@ hard pd-target-encode | Averages That Don't Cheat | features, leakage
+Write `encode(keys, y, folds, weight)`: replace each key by an average of `y` that doesn't use its own fold. Row `i` belongs to fold `i % folds`. For a row take the rows of all other folds with the same key: `(sum + weight · m) / (count + weight)`, where `m` is the mean of `y` over all rows of the other folds. Round to 4 digits.
+def encode(keys, y, folds, weight):
+    out = []
+    for i, key in enumerate(keys):
+        others = [j for j in range(len(keys)) if j % folds != i % folds]
+        m = sum(y[j] for j in others) / len(others)
+        same = [y[j] for j in others if keys[j] == key]
+        out.append(round((sum(same) + weight * m) / (len(same) + weight), 4))
+    return out
+> encode(["a", "a", "b", "b"], [1, 0, 1, 1], 2, 1) :: Each row only sees the other fold
+> encode(["a", "b"], [1, 0], 2, 5) :: The key never occurs elsewhere
+--
+> encode(["a"] * 6, [1, 0, 1, 1, 0, 1], 3, 0.5)
+> encode(["x", "y", "x", "x", "y"], [10, 20, 30, 40, 50], 2, 2)
+? For every row, first collect the rows of the other folds. | A key that's new there gets just the general mean.
+! Using all rows, so that a rare key gives away its own answer.
+# 8
+== Lab: Yesterday, on time
+You'll build columns from the past without looking into the future by accident.
+```run Remove `.shift(1)` and compare. Why would that be cheating?
+import pandas as pd
+
+days = pd.date_range("2026-06-01", periods=10, freq="D")
+sales = pd.Series([10, 12, 9, 15, 30, 33, 8, 11, 13, 10], index=days, name="cups").to_frame()
+sales["yesterday"] = sales["cups"].shift(1)
+sales["last_week"] = sales["cups"].shift(7)
+sales["mean_3"] = sales["cups"].shift(1).rolling(3).mean().round(1)
+sales["weekday"] = sales.index.day_name().str[:3]
+print(sales)
+print(sales["cups"].resample("W").sum())
+```
+1. Why do the first rows have gaps? What would you do with them?
+2. The last week in `resample` looks weak. Is it?
+3. Remove June 4 from the data. What does `shift(1)` return for June 5 then, and how do you protect yourself?
+> `shift` counts rows, not days. Make sure every day is there before you use it.
+== Questions
+? What does `tz_convert("Asia/Kolkata")` change?
+* How the moment is shown, not the moment
+- The moment itself
+- Only the date
+= `tz_localize` is the one that says which zone a naive time was meant in.
+? Which split is right for data over time?
+* Train on the past, test on what came after
+- Random rows
+- Every second day
+= Otherwise the model learns from the days around the ones it's tested on.
+? A rolling mean over 7 days, not shifted, used to predict today. What's wrong?
+* Today's value is inside it
+- 7 is too few
+- Nothing
+= Shift first, then roll.
+?? Two systems store “10:00”. Why can't you compare them yet?
++ They may be in different zones | zone, utc, timezone, country, local
++ The clocks or their meaning may differ | clock, meaning, event, arrival, start, end, summer time
+= You must know in which time zone each one writes, and what the time stands for: when it happened, or when it was recorded. Bring both to UTC first.
+@ medium pd-regular | Fill the Missing Days | time series, resampling
+Write `daily(rows)`: `rows` is a list of `("2026-06-04", value)` in any order, maybe with a day twice. Return `[day, value]` for each day from the first to the last: values of the same day are added, and a missing day takes the value of the day before.
+from datetime import date, timedelta
+
+def daily(rows):
+    total = {}
+    for day, v in rows:
+        total[day] = total.get(day, 0) + v
+    if not total:
+        return []
+    out, now = [], date.fromisoformat(min(total))
+    while str(now) <= max(total):
+        out.append([str(now), total.get(str(now), out[-1][1] if out else 0)])
+        now += timedelta(days=1)
+    return out
+> daily([("2026-06-04", 5), ("2026-06-01", 3)]) :: Two days between them
+> daily([("2026-06-01", 1), ("2026-06-01", 2)]) :: The same day twice
+--
+> daily([])
+> daily([("2026-03-01", 7), ("2026-02-27", 2), ("2026-02-27", 2)])
+? Add up each day first. | Walk from the first to the last day and remember the last value.
+! Using yesterday's filled value in a sum: decide first if a gap means “nothing sold” or “not reported”.
+@ hard pd-session-overlap | How Many at Once? | time, events
+`visits` is a list of `(start, end)` in minutes, `end` not included. Write `busiest(visits)`: `[most at once, start, end]` of the first stretch of time in which that many people were there. Return `[0, 0, 0]` for no visits. Visits with no length don't count.
+def busiest(visits):
+    events = []
+    for a, b in visits:
+        if b > a:
+            events += [(a, 1), (b, -1)]
+    now, best = 0, [0, 0, 0]
+    points = sorted({t for t, _ in events})
+    for t, after in zip(points, points[1:]):
+        now += sum(d for s, d in events if s == t)
+        if now > best[0]:
+            best = [now, t, after]
+        elif now == best[0] and best[2] == t:
+            best[2] = after
+    return best
+> busiest([(0, 10), (5, 15), (12, 20)]) :: Two people at once, twice
+> busiest([(0, 5), (5, 9)]) :: One leaves as the other comes
+--
+> busiest([])
+> busiest([(1, 4), (2, 6), (3, 5), (4, 8)])
+> busiest([(3, 3), (0, 2)])
+? Only starts and ends change the number of people. | At the same minute, count those who leave together with those who come.
+! Counting someone who leaves at 5 together with someone who comes at 5.
+# 9
+== Lab: The same table, a tenth of the memory
+Types decide how much room a table takes. You'll shrink one without losing anything.
+```run Try int8 for `km`. What goes wrong, and how would you notice?
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(0)
+n = 200_000
+df = pd.DataFrame({"city": rng.choice(["Pune", "Kochi", "Surat"], n), "km": rng.integers(0, 400, n),
+                   "fare": rng.uniform(40, 900, n).round(1), "card": rng.random(n) < 0.5})
+def size(d):
+    return d.memory_usage(deep=True).sum() / 1e6
+
+small = df.astype({"city": "category", "km": "int16", "fare": "float32"})
+print(f"{size(df):.1f} MB -> {size(small):.1f} MB")
+print(df.groupby("city")["fare"].mean().round(2).to_dict())
+print(small.groupby("city", observed=True)["fare"].mean().round(2).to_dict())
+```
+1. Which column gave the most, and why?
+2. When does `category` not help?
+3. Read a large CSV with `usecols` and `dtype` straight away. Why is that better than shrinking later?
+> First leave out what you don't need, then choose smaller types, then read in pieces. In this order.
+== Questions
+? What's the slowest way to go through a table?
+* `iterrows`
+- A vector operation
+- `groupby().agg("sum")`
+= It builds a new Series for every single row.
+? A file is 12 GB, your memory 8 GB, and you need a sum for each city. What works?
+* Reading in chunks and adding up the sums
+- `read_csv` and patience
+- Deleting the last rows
+= Sums and counts can be added from piece to piece; a median can't.
+? What does int8 hold?
+* −128 to 127
+- 0 to 1000
+- 8 digits
+= 300 becomes 44 without a warning in many cases.
+?? Your notebook is slow. How do you find out where?
++ Measure before changing | measure, time, profile, %timeit, where
++ Test on a part, then change the slowest step | sample, part, small, slowest, one thing
+= Measure each step with a timer or a profiler on a part of the data. Then change only the slowest one, and measure again.
+@ easy pd-small-type | The Smallest Type That Fits | memory, types
+Write `smallest(values)`: the smallest of `"int8"`, `"int16"`, `"int32"`, `"int64"` that holds all whole numbers in the list. `intN` goes from −2^(N−1) to 2^(N−1)−1.
+def smallest(values):
+    for bits in (8, 16, 32):
+        if all(-(2 ** (bits - 1)) <= v < 2 ** (bits - 1) for v in values):
+            return f"int{bits}"
+    return "int64"
+> smallest([0, 100, 127]) :: Just fits
+> smallest([128]) :: One too many
+--
+> smallest([-129, 5])
+> smallest([-(2**31), 2**31 - 1])
+> smallest([2**31])
+? Try from the smallest to the largest. | The negative side reaches one further than the positive.
+! Forgetting negative numbers and their own limit.
+@ medium pd-topk-chunks | The Ten Largest, One Piece at a Time | streaming, heaps
+A file comes in chunks. Write `top(chunks, k)`: the `k` largest `[value, id]` over all chunks, largest first; for equal values the smaller id first. Never keep more than `k` rows and one chunk in memory. Rows are `(id, value)`.
+def top(chunks, k):
+    best = []
+    for chunk in chunks:
+        best = sorted(best + [[v, i] for i, v in chunk], key=lambda r: (-r[0], r[1]))[:k]
+    return best
+> top([[("a", 5), ("b", 9)], [("c", 7)]], 2) :: The best come from both pieces
+> top([[("b", 1), ("a", 1)]], 1) :: Equal values
+--
+> top([], 3)
+> top([[("a", 1)], [], [("b", 3), ("c", 3), ("d", -1)]], 3)
+? The best of what you've seen is enough: nothing else can win any more. | Sort what you kept together with the new chunk, and cut.
+! Collecting everything first, which is what the memory can't do.
+# 10
+== Lab: Two people, one answer?
+Two people label the same twenty messages. You'll measure how well the instructions work.
+```run Read the three messages on which they differ. Write one more line of instructions that would settle them.
+messages = ["refund please", "it's late again", "thanks!", "where is it?", "I want my money", "great service"]
+asha = ["refund", "delay", "praise", "delay", "refund", "praise"]
+ravi = ["refund", "delay", "praise", "question", "complaint", "praise"]
+same = sum(a == b for a, b in zip(asha, ravi))
+print(f"agreement: {same} of {len(messages)}")
+for text, a, b in zip(messages, asha, ravi):
+    if a != b:
+        print(f"  {text!r}: {a} or {b}?")
+people = {"train": ["u1", "u2", "u3"], "test": ["u3", "u4"]}
+print("in both parts:", set(people["train"]) & set(people["test"]))
+```
+1. Is a disagreement a mistake by one of them, or a hole in the instructions?
+2. Person u3 wrote messages in both parts. Why does that make the test too easy?
+3. Decide how to split: by message, by person, or by time. Which one is like real use?
+> A model can't be better than the labels it's measured with. Spend an hour on the instructions before a week on the model.
+== Questions
+? 2% of your rows are fraud. How do you split into training and test?
+* So that both parts keep 2%
+- With all fraud in training
+- By the order in the file
+= That's a stratified split.
+? The same photo is in training twice and in the test once. What happens?
+* The test result looks too good
+- Nothing
+- Training fails
+= Remove doubles before you split.
+? What belongs into a data sheet?
+* Who collected it, how, for what, and what's not in it
+- Only the number of columns
+- The best model's score
+= The next person needs to know when *not* to use it.
+?? Why is a random split wrong for data from a hospital's patients?
++ One patient has several rows | patient, several, same person, rows, visits
++ The model recognises the person, not the illness | recognise, memorise, leak, know, group, too good
+= A patient has many rows. If some are in training and some in the test, the model can recognise the person. In real use it meets new patients, so whole patients must go to one side.
+@ easy pd-majority | Three Votes for Each Row | labels, voting
+Write `settle(votes)`: a list of label lists. For each row return the label that more than half chose, or `"ask"` if there's none.
+def settle(votes):
+    out = []
+    for row in votes:
+        best = max(row, key=row.count)
+        out.append(best if row.count(best) * 2 > len(row) else "ask")
+    return out
+> settle([["a", "a", "b"], ["a", "b", "c"]]) :: Clear, and not clear
+> settle([["a", "b"]]) :: Half isn't more than half
+--
+> settle([["x"], ["y", "y", "y", "z"], ["p", "p", "q", "q"]])
+> settle([])
+? `max(row, key=row.count)` gives the most frequent. | More than half: twice the count is larger than the length.
+! Taking the most frequent even in a tie, so the first name wins by its place.
+@ medium pd-group-split | Whole People on One Side | splits, leakage
+Write `group_split(people, share)`: `people` holds the person of each row. Put whole persons into the test until it has at least `share` of the rows. Take persons in the order of their number of rows, fewest first, then by name. Return the sorted places of the test rows.
+def group_split(people, share):
+    order = sorted(set(people), key=lambda p: (people.count(p), p))
+    test, need = set(), share * len(people)
+    for p in order:
+        if sum(q in test for q in people) >= need - 1e-9:
+            break
+        test.add(p)
+    return [i for i, p in enumerate(people) if p in test]
+> group_split(["a", "a", "a", "b"], 0.25) :: b alone is enough
+> group_split(["a", "a", "b", "b"], 0.25) :: A whole person, even if it's more than asked
+--
+> group_split(["c", "b", "a", "c", "b", "c"], 0.4)
+> group_split(["x"], 0.5)
+> group_split(["a", "b"], 0)
+? Count the rows of each person first. | Check before adding whether the test is already large enough.
+! Splitting rows at random, so one person stands on both sides.
 # 11
 == Lab: Read less
 You'll plan a query like Polars does, and see how much never has to be read.

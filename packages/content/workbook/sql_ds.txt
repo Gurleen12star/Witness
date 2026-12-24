@@ -264,7 +264,7 @@ def running(rows):
 > running([("b", 3, 1), ("a", 9, 2), ("b", 1, 4), ("a", 10, 2), ("b", 2, -5)])
 ? Sort first: by shop, then by day. | Start again when a new shop begins.
 ! Letting the total run on into the next shop.
-@ hard sq-islands | Days in a Row | windows, streaks
+@ hard sq-islands | The Longest Streak of Each User | windows, streaks
 `days` is a list of `(user, day)` with whole numbers, maybe with repeats. Write `streaks(days)`: for each user the longest run of days in a row as `[user, first day, length]`; with a tie the earlier one. Sort by user. In SQL people use `day - ROW_NUMBER()`, which stays the same inside a run.
 def streaks(days):
     by = {}

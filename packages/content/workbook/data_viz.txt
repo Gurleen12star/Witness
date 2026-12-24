@@ -1,3 +1,680 @@
+# 1
+== Lab: One table, four questions
+The same six numbers, and each question wants another chart. You'll choose and defend.
+```run Draw the answer to question 3: how much of all sales does each city make?
+import matplotlib.pyplot as plt
+
+sales = {"Pune": [40, 46, 51], "Kochi": [62, 58, 49]}
+months = ["Apr", "May", "Jun"]
+fig, (left, right) = plt.subplots(1, 2, figsize=(8, 3))
+for city, values in sales.items():
+    left.plot(months, values, marker="o", label=city)
+left.set_title("1. How do they change?"); left.legend(frameon=False)
+right.barh(list(sales), [sum(v) for v in sales.values()], color="#c2410c")
+right.set_title("2. Which one sold more?")
+plt.tight_layout(); plt.show()
+```
+1. Swap the two charts: use bars for the change and lines for the comparison. What gets harder to see?
+2. Why does a bar have to begin at zero, and a line not?
+3. When is a table of these six numbers the best “chart”?
+> Write the question as the title of your sketch. If the chart doesn't answer it, change the chart.
+== Questions
+? Which chart fits “how are 5,000 delivery times spread”?
+* A histogram
+- A line chart
+- A pie
+= It shows how many fall into each range.
+? A pie with nine slices: what's a better choice?
+* Sorted horizontal bars
+- A larger pie
+- A 3D pie
+= Lengths are easier to compare than angles.
+? Two series in different units on one chart with two axes. What's the danger?
+* The scales decide if they seem to move together
+- It needs more ink
+- Nothing
+= Use two charts below each other with the same time axis.
+?? How do you choose between a chart and a table?
++ A chart shows a pattern | pattern, trend, shape, compare, see
++ A table gives exact values | exact, look up, value, precise, few
+= A chart when the reader should see a pattern, a trend or a difference. A table when someone needs exact values or looks up a single one, or if there are only a handful of numbers.
+# 2
+== Lab: From default to finished
+Matplotlib's first picture is a draft. You'll make it say something.
+```run Replace the legend by names at the ends of the lines. What gets easier for the reader?
+import matplotlib.pyplot as plt
+
+months = list(range(1, 9))
+ours, others = [12, 14, 13, 17, 21, 24, 23, 28], [15, 15, 16, 16, 17, 17, 18, 18]
+fig, ax = plt.subplots(figsize=(7, 3.4))
+ax.plot(months, others, color="#9ca3af", label="other shops")
+ax.plot(months, ours, color="#c2410c", linewidth=2.4, label="our shop")
+ax.annotate("home delivery starts", xy=(4, 17), xytext=(1.2, 25), arrowprops={"arrowstyle": "->"})
+ax.set_title("Orders doubled after we began to deliver", loc="left", weight="bold")
+ax.set_xlabel("month"); ax.set_ylabel("orders a day"); ax.set_ylim(0)
+ax.spines[["top", "right"]].set_visible(False)
+ax.legend(frameon=False); plt.show()
+```
+1. Cover the title. Does the picture still say the same? What does the title add?
+2. Remove everything you can without losing information. Where do you stop?
+3. Save it with `fig.savefig("orders.png", dpi=200)`. Why 200?
+> Colour one thing. Everything else can be grey.
+== Questions
+? What's the difference between a Figure and an Axes?
+* The figure is the page, an Axes is one chart on it
+- They're the same
+- An Axes is only the x-axis
+= One figure can hold many Axes.
+? Why prefer `fig, ax = plt.subplots()` over `plt.plot`?
+* You say which chart you mean
+- It draws faster
+- `plt.plot` was removed
+= With several charts, `plt.` always means the current one, and that's easy to lose.
+? Labels on the x-axis overlap. What's the best first try?
+* Make it a horizontal bar chart
+- A smaller font
+- Leave out half of them
+= Long names have room on the left, and nobody has to turn their head.
+?? What makes a good title for a chart?
++ It says the finding | finding, message, what, result, says, conclusion
++ The axes and units say the rest | axis, unit, label, period, subtitle
+= A sentence with the finding, such as “Orders doubled after we began to deliver”. What was measured, in which units and when stands on the axes or in a small line below.
+# 3
+== Lab: The width of a bin
+A histogram can hide or invent a pattern. You'll find the width that tells the truth.
+```run Draw the same data as points of one line (a strip). Do you still see the two groups?
+import matplotlib.pyplot as plt
+import numpy as np
+
+rng = np.random.default_rng(1)
+waits = np.r_[rng.normal(12, 2.5, 180), rng.normal(27, 3, 120)]
+fig, axes = plt.subplots(1, 3, figsize=(9, 2.7), sharex=True)
+for ax, width in zip(axes, (20, 3, 0.4)):
+    ax.hist(waits, bins=np.arange(0, 41, width), color="#1d4ed8")
+    ax.set_title(f"bins of {width} minutes", fontsize=10)
+plt.tight_layout(); plt.show()
+print("mean", waits.mean().round(1), "- how many customers waited about that long?", (abs(waits - waits.mean()) < 1).sum())
+```
+1. What does the mean say about this shop, and what does the middle chart say?
+2. Which two kinds of customers might these be?
+3. Try 5 widths between 1 and 6. Where does the picture stay the same?
+> Always try at least three widths. If the story depends on one of them, it isn't a story.
+== Questions
+? What does a scatter plot show that a correlation doesn't?
+* Shape, groups and odd points
+- The exact slope
+- The cause
+= Very different pictures can have the same correlation.
+? 100,000 points make a black blob. What helps?
+* Transparency, or counting points in hexagons
+- Larger points
+- A pie chart
+= Then dark means many.
+? In a box plot, the line inside the box is…
+* The median
+- The mean
+- The most frequent value
+= The box holds the middle half of the values.
+?? You see a fitted line through a cloud of points. What do you check before believing it?
++ Whether a line fits the shape | curve, shape, straight, residual, bend
++ Whether a few points or groups make it | outlier, few, group, far, single, influence
+= Whether the points really follow a straight line and not a curve, whether the line hangs on a few far points, and whether two groups together make a slope that neither has alone.
+# 4
+== Lab: Twelve lines, one view
+Twelve cities in one chart is spaghetti. You'll give each its own small one.
+```run Highlight only the city that fell. Which design makes your sentence clearer?
+import matplotlib.pyplot as plt
+import numpy as np
+
+rng = np.random.default_rng(6)
+names = [f"City {c}" for c in "ABCDEFGHIJKL"]
+data = {n: 50 + np.cumsum(rng.normal(0.6, 2.5, 24)) for n in names}
+data["City H"] = 60 - np.linspace(0, 25, 24) + rng.normal(0, 1.5, 24)
+fig, axes = plt.subplots(3, 4, figsize=(8, 4.6), sharex=True, sharey=True)
+for ax, name in zip(axes.flat, names):
+    for other in data.values():
+        ax.plot(other, color="#e5e7eb", linewidth=0.7)
+    ax.plot(data[name], color="#c2410c", linewidth=1.8)
+    ax.set_title(name, fontsize=9); ax.spines[["top", "right"]].set_visible(False)
+plt.tight_layout(); plt.show()
+```
+1. Set `sharey=False`. What can't you compare any more?
+2. Why are the other cities drawn in light grey?
+3. Order the small charts by the change over the time and not by name. What do you see at once?
+> Colour has three jobs: telling groups apart, showing low to high, and pointing at one thing. Never two at once.
+== Questions
+? Which palette fits temperatures from below to above normal?
+* Two colours that meet at a neutral middle
+- A rainbow
+- Ten different hues
+= The middle has a meaning, so it needs a colour of its own.
+? About 1 man in 12 sees colours differently. What do you do?
+* Never let colour be the only sign
+- Use only red and green
+- Nothing, it's rare
+= Add labels, shapes or line styles, and check the contrast.
+? What are small multiples?
+* The same chart, repeated for each group with the same scales
+- Charts with few points
+- A zoom
+= The eye compares positions without learning a new chart each time.
+?? Why is a rainbow a poor scale for low to high?
++ It has no natural order | order, sequence, which is more, higher
++ Its brightness jumps and makes edges | brightness, bright, edge, jump, yellow, false
+= People don't agree whether yellow is more than green. And its brightness goes up and down, so you see borders where the data has none. One colour from light to dark has an order everyone reads.
+@ medium vz-contrast | Can You Read It? | colour, accessibility
+Write `contrast(a, b)` for two colours such as `"#1a2b3c"`: turn each channel into `c = v/255`, then `c/12.92` if `c <= 0.03928`, else `((c + 0.055)/1.055) ** 2.4`. The brightness is `0.2126·R + 0.7152·G + 0.0722·B`, and the contrast `(lighter + 0.05) / (darker + 0.05)`. Round to 2 digits.
+def contrast(a, b):
+    def bright(colour):
+        parts = []
+        for i in (1, 3, 5):
+            c = int(colour[i:i + 2], 16) / 255
+            parts.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    dark, light = sorted((bright(a), bright(b)))
+    return round((light + 0.05) / (dark + 0.05), 2)
+> contrast("#000000", "#ffffff") :: The most there is
+> contrast("#777777", "#ffffff") :: Just below the usual limit of 4.5
+--
+> contrast("#c2410c", "#fff7ed")
+> contrast("#123456", "#123456")
+? `int("ff", 16)` reads two letters of a colour. | Sort the two brightnesses, so the order of the colours doesn't matter.
+! Comparing the plain numbers: the eye sees green much brighter than blue.
+@ hard vz-label-place | Labels That Don't Collide | labels, layout
+Labels at the ends of lines overlap when the lines end close together. Write `spread(ends, gap)`: move the wanted heights so that neighbours are at least `gap` apart, with the smallest sum of squared moves. Method: work in sorted order with blocks; a block sits at the mean of `wanted - k·gap` of its members (k is the place inside the block); join a block with the one before while they'd overlap. Return the new heights in the order of `ends`, rounded to 2 digits.
+def spread(ends, gap):
+    order = sorted(range(len(ends)), key=lambda i: ends[i])
+    blocks = []
+    for i in order:
+        blocks.append([[i], ends[i]])
+        while len(blocks) > 1 and blocks[-2][1] + len(blocks[-2][0]) * gap > blocks[-1][1] + 1e-12:
+            last = blocks.pop()[0]
+            members = blocks[-1][0] + last
+            place = sum(ends[m] - k * gap for k, m in enumerate(members)) / len(members)
+            blocks[-1] = [members, place]
+    out = [0.0] * len(ends)
+    for members, place in blocks:
+        for k, m in enumerate(members):
+            out[m] = round(place + k * gap, 2)
+    return out
+> spread([10, 10], 4) :: Both give way equally
+> spread([1, 20, 9], 4) :: Nothing to repair
+--
+> spread([5, 6, 7], 3)
+> spread([0, 1, 10, 10.5, 30], 2)
+> spread([8], 5)
+? Start each label where it wants to be, as a block of one. | After joining, the new block may overlap the one before it: check again.
+! Pushing every label upwards only, so the last one ends far from its line.
+# 5
+== Lab: A dashboard in three questions
+Before any chart: who looks at it, how often, and what do they do then?
+```run The numbers jump each day. Which one deserves an alarm, and at what value?
+import statistics as st
+
+week = {"orders": [410, 395, 402, 388, 420, 610, 590], "late %": [4, 5, 4, 6, 5, 9, 14], "visitors": [9100, 8800, 9000, 8700, 9300, 14000, 13800]}
+for name, values in week.items():
+    today, before = values[-1], values[:-1]
+    usual = st.median(before)
+    change = (today - usual) / usual
+    arrow = "▲" if change > 0.1 else "▼" if change < -0.1 else "■"
+    print(f"{name:9} {today:7}  {arrow} {change:+.0%} against the usual {usual:g}")
+```
+1. Which of these numbers is good when it rises? Say so in the picture, not only by an arrow.
+2. Today is Sunday. With which day would you compare?
+3. Strike one number. What would nobody miss?
+> If nobody does anything different after looking at a number, take it off the page.
+== Questions
+? Where does the most important number go?
+* Top left, and larger than the rest
+- In the middle of the page
+- At the end
+= People begin there in languages read from left to right.
+? A dashboard has 24 charts. What's the likely problem?
+* It has no question
+- It has too few colours
+- The screen is too small
+= Everyone's wish was added. Ask what each chart decides.
+? What must stand on every dashboard?
+* When the data was last updated
+- The name of the tool
+- A logo on each chart
+= An old number that looks fresh is worse than none.
+?? People stopped looking at your dashboard. What do you do?
++ Ask or watch how they decide now | ask, watch, talk, users, how they, need
++ Cut it down to what changes a decision | remove, fewer, cut, decision, simplify, one
+= I'd ask a few of them which decision they made last week and what they looked at for it. Then I'd remove everything that didn't help, and put the number they need where they already are, such as in the morning message.
+@ medium vz-humanise | Numbers People Can Read | formatting, numbers
+Write `indian(n)`: format a number of rupees the Indian way: from 1 crore (10,000,000) as `"₹2.4 Cr"`, from 1 lakh (100,000) as `"₹3.5 L"`, each with one digit after the point, but without `.0`. Smaller ones get commas: `"₹12,340"`. Negative numbers get a `-` in front. Round first, and move up a unit if rounding reaches it.
+def indian(n):
+    sign, n = "-" if n < 0 else "", abs(n)
+    for size, name in ((10_000_000, "Cr"), (100_000, "L")):
+        value = round(n / size, 1)
+        if value >= 1 and n >= size or value >= 100 and name == "L":
+            if name == "L" and value >= 100:
+                return f"{sign}₹1 Cr"
+            return f"{sign}₹{value:g} {name}"
+    return f"{sign}₹{round(n):,}"
+> indian(350000) :: Three and a half lakh
+> indian(12340) :: Below one lakh
+--
+> indian(24_000_000)
+> indian(-1_00_000)
+> indian(99_99_999)
+> indian(0)
+? Try the largest unit first. | `f"{value:g}"` drops a useless `.0`.
+! Printing “₹100 L”, which nobody says.
+@ hard vz-alert | An Alarm People Trust | dashboards, alerts
+Write `alarms(values, back, times, calm)`: at each place `i >= back`, take the median of the `back` values before it, and the median of their distances from that median (at least 1). Sound an alarm if the value is more than `times` of that distance away, and there was no alarm in the last `calm` places. Return the places of the alarms.
+def alarms(values, back, times, calm):
+    def median(v):
+        v = sorted(v)
+        m = len(v) // 2
+        return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2
+    out = []
+    for i in range(back, len(values)):
+        before = values[i - back:i]
+        middle = median(before)
+        usual = max(1, median([abs(v - middle) for v in before]))
+        if abs(values[i] - middle) > times * usual and (not out or i - out[-1] > calm):
+            out.append(i)
+    return out
+> alarms([10, 11, 9, 10, 30, 10], 3, 4, 0) :: One jump
+> alarms([10, 10, 10, 30, 31, 32], 3, 4, 2) :: It lasts, but rings once
+--
+> alarms([5, 5], 3, 1, 0)
+> alarms([20, 22, 18, 21, 40, 41, 39, 40, 20, 19], 4, 5, 1)
+? Compare with what was usual just before, not with all days. | Remember the last alarm to stay quiet for a while.
+! Using mean and standard deviation, which yesterday's jump has already moved.
+# 6
+== Lab: The same data, two stories
+You'll draw an honest and a dishonest chart from three numbers, and learn to spot the second.
+```run Make a third version that's honest and still shows the small change clearly.
+import matplotlib.pyplot as plt
+
+years, share = ["2024", "2025", "2026"], [68.1, 68.9, 70.2]
+fig, (a, b) = plt.subplots(1, 2, figsize=(7.5, 3))
+a.bar(years, share, color="#c2410c"); a.set_ylim(67.5, 70.5); a.set_title("Success explodes!")
+b.bar(years, share, color="#c2410c"); b.set_ylim(0, 100); b.set_title("Pass rate in percent")
+plt.tight_layout(); plt.show()
+print(f"in truth: +{share[-1] - share[0]:.1f} points in two years")
+```
+1. By which factor does the third bar look taller than the first, on the left?
+2. Name three other tricks: think of areas, chosen time spans and missing years.
+3. Find a chart in today's news and check its axis.
+> Bars show their length, so they start at zero. Lines and points show position, so they don't have to.
+== Questions
+? A circle's radius is doubled to show “twice as much”. What does the reader see?
+* Four times as much
+- Twice as much
+- Half
+= The area grows with the square.
+? “Accidents rose by 100%.” What do you ask?
+* From how many to how many
+- In which colour
+- Nothing
+= From 1 to 2 is also 100%.
+? A line chart leaves out the two weeks without data and joins the ends. What's wrong?
+* It claims values nobody measured
+- Nothing
+- The line is too long
+= Show a gap or a dashed line.
+?? How do you say “I don't know” in a chart?
++ Show a range or band | range, interval, band, error, uncertainty
++ Say what's missing or how many were asked | missing, n, how many, note, sample, source
+= Draw the range around the value, not only the value. Write how many cases it rests on, and mark gaps and guesses so they can't be taken for measurements.
+@ easy vz-axis-factor | How Much Taller Does It Look? | honest charts, axes
+A bar chart's axis begins at `start`. Write `looks_like(a, b, start)`: `[true ratio, seen ratio]` of `b` to `a`, rounded to 2 digits.
+def looks_like(a, b, start):
+    return [round(b / a, 2), round((b - start) / (a - start), 2)]
+> looks_like(68, 70, 67) :: A small rise looks threefold
+> looks_like(50, 75, 0) :: An honest axis
+--
+> looks_like(100, 90, 80)
+> looks_like(20, 20, 10)
+? The drawn length is the value minus the start of the axis. | With a start of 0 the two are equal.
+! Comparing the differences and not the ratios.
+@ hard vz-cherry | The Start That Suits You | honest charts, trends
+Whoever chooses the first year chooses the message. Write `best_start(values, least)`: for every start that leaves at least `least` values, work out the change in percent from that value to the last. Return `[start of the largest rise, start of the largest fall]`, the places in the list. With a tie the earlier start. If no start gives a rise (or a fall), use `-1`.
+def best_start(values, least):
+    last = values[-1]
+    changes = [(last - v) / v for v in values[: len(values) - least + 1]]
+    up, down = max(changes), min(changes)
+    return [changes.index(up) if up > 0 else -1, changes.index(down) if down < 0 else -1]
+> best_start([50, 80, 40, 60], 2) :: Two honest-looking headlines from one series
+> best_start([10, 20, 30], 2) :: It only rises
+--
+> best_start([30, 20, 10], 3)
+> best_start([7, 7, 7], 1)
+> best_start([100, 90, 120, 60, 95, 80, 85], 3)
+? Work out the change for each allowed start. | `least` values must remain, counting the last one.
+! Forgetting that the change is relative to the start value.
+# 7
+== Lab: Cut until it speaks
+A chart for a meeting has one sentence. You'll take away everything that isn't part of it.
+```run Write the title for the version you'd show to a director. No more than ten words.
+import matplotlib.pyplot as plt
+
+causes = {"address wrong": 31, "nobody home": 118, "damaged": 22, "driver late": 40, "refused": 15}
+total = sum(causes.values())
+fig, ax = plt.subplots(figsize=(7, 2.9))
+names = sorted(causes, key=causes.get)
+colours = ["#c2410c" if n == "nobody home" else "#d1d5db" for n in names]
+ax.barh(names, [causes[n] for n in names], color=colours)
+for i, n in enumerate(names):
+    ax.text(causes[n] + 2, i, f"{causes[n] / total:.0%}", va="center")
+ax.set_xticks([]); ax.spines[["top", "right", "bottom"]].set_visible(False)
+ax.set_title("Why parcels came back in June"); plt.show()
+```
+1. What should the director do after seeing this? Put that into the title.
+2. For the drivers' meeting, which bar would you highlight?
+3. Someone asks for the numbers of May. Do you add them to the chart or keep them ready?
+> One slide, one chart, one sentence. If you say “and also”, make another slide.
+== Questions
+? What does the audience need first?
+* Why this matters to them
+- How you cleaned the data
+- The name of the method
+= Then the finding, then the proof.
+? Your chart needs three minutes of explanation. What do you do?
+* Split it, or build it up step by step
+- Speak faster
+- Add a legend
+= Show the axes first, then the grey background, then the one line that matters.
+? Which order tells a story?
+* What was, what changed, what we should do
+- All charts in the order you made them
+- The most complicated first
+= People follow a change more easily than a list.
+?? How would you show the same finding to an engineer and to a director?
++ Engineer: details and how you know | detail, method, data, how, technical, exact
++ Director: effect and decision | decision, money, effect, cost, action, recommend
+= The director gets the effect in rupees, the decision needed and the risk, in one chart. The engineer gets the same finding with the method, the spread, the odd cases and the data to check it.
+@ easy vz-top-rest | Five Bars and the Rest | storytelling, grouping
+Write `top_rest(counts, k)`: a dictionary from name to count. Return `[name, count]` for the `k` largest (ties by name), then `["Other", sum]` for the rest, but only if there's more than one left. A single one keeps its own name.
+def top_rest(counts, k):
+    order = sorted(counts.items(), key=lambda c: (-c[1], c[0]))
+    if len(order) - k <= 1:
+        return [list(c) for c in order]
+    return [list(c) for c in order[:k]] + [["Other", sum(n for _, n in order[k:])]]
+> top_rest({"a": 9, "b": 5, "c": 2, "d": 1}, 2) :: Two are joined
+> top_rest({"a": 9, "b": 5, "c": 2}, 2) :: One left keeps its name
+--
+> top_rest({}, 3)
+> top_rest({"x": 1, "y": 1, "z": 1, "w": 1, "v": 7}, 1)
+? Sort by count, largest first. | “Other” for a single thing hides a name for nothing.
+! Sorting “Other” in among the bars: it always goes last.
+@ hard vz-simplify | Keep the Shape, Drop the Points | simplification, lines
+Write `simplify(points, limit)` (the Douglas–Peucker method): keep the first and the last point. Find the point farthest from the straight line between them. If it's farther than `limit`, keep it and do the same on both sides; otherwise drop all between. Return the kept points. With equal distances take the first.
+def simplify(points, limit):
+    if len(points) < 3:
+        return points
+    (ax, ay), (bx, by) = points[0], points[-1]
+    length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+    def far(p):
+        if length == 0:
+            return ((p[0] - ax) ** 2 + (p[1] - ay) ** 2) ** 0.5
+        return abs((bx - ax) * (ay - p[1]) - (ax - p[0]) * (by - ay)) / length
+    gaps = [far(p) for p in points[1:-1]]
+    at = gaps.index(max(gaps)) + 1
+    if gaps[at - 1] <= limit:
+        return [points[0], points[-1]]
+    return simplify(points[: at + 1], limit)[:-1] + simplify(points[at:], limit)
+> simplify([(0, 0), (1, 0.1), (2, 0)], 0.5) :: Nearly straight
+> simplify([(0, 0), (1, 5), (2, 0)], 0.5) :: The peak must stay
+--
+> simplify([(0, 0), (1, 1), (2, 2), (3, 0), (4, 0.2), (5, 0)], 0.5)
+> simplify([(1, 1), (4, 4), (1, 1)], 1)
+> simplify([(0, 0)], 1)
+? The distance from a line comes from a cross product divided by the length. | Work on both halves, and don't repeat the point in the middle.
+! Keeping every tenth point, which cuts off the peaks.
+# 8
+== Lab: What happens on hover?
+You'll write the logic behind a good tooltip: find the nearest point, and say it in words.
+```run Move the pointer to x = 6.6. Should the tooltip show the 6th or the 7th point? What if a value is missing?
+days = [1, 2, 3, 4, 5, 6, 7]
+cups = [80, 84, None, 95, 90, 131, 122]
+
+def tooltip(x):
+    known = [(d, c) for d, c in zip(days, cups) if c is not None]
+    day, value = min(known, key=lambda p: abs(p[0] - x))
+    before = [c for d, c in known if d < day]
+    change = f", {value - before[-1]:+d} against the day before" if before else ""
+    return f"Day {day}: {value} cups{change}"
+
+for x in (0.2, 3.1, 6.6):
+    print(x, "->", tooltip(x))
+```
+1. The text says “the day before”, but day 3 is missing. Repair the wording for day 4.
+2. How does someone who uses only a keyboard get the same information?
+3. What would you show on a phone, where there's no hover?
+> Everything important must be visible without touching anything.
+== Questions
+? Which interaction helps most often?
+* Filtering to one's own shop or region
+- Turning a 3D chart
+- Changing the colours
+= People look for themselves first.
+? A chart has 300,000 points and is slow. What's right?
+* Send totals, and load details when someone zooms in
+- Ask people to wait
+- Draw it in 3D
+= A screen is only about 2,000 pixels wide.
+? How should a filter show that it's on?
+* Clearly, with an easy way to remove it
+- Not at all
+- By a sound
+= Many wrong conclusions come from a forgotten filter.
+?? How do you make an interactive chart usable for someone who can't see it?
++ A text or table with the same content | text, table, description, alt, summary
++ Keyboard and labels | keyboard, focus, label, screen reader, tab
+= Give the main finding as text and the data as a real table. Make every control reachable by keyboard, with a name that a screen reader can speak.
+@ easy vz-nearest | Which Point Is Meant? | interaction, search
+Write `nearest(points, x, y, reach)`: the place in the list of the point closest to `(x, y)`, if it's at most `reach` away, otherwise `-1`. With a tie, the later one, because it's drawn on top.
+def nearest(points, x, y, reach):
+    best, at = reach * reach, -1
+    for i, (a, b) in enumerate(points):
+        d = (a - x) ** 2 + (b - y) ** 2
+        if d <= best:
+            best, at = d, i
+    return at
+> nearest([(0, 0), (10, 0)], 8, 1, 5) :: The second is close enough
+> nearest([(0, 0)], 50, 50, 5) :: Nothing near
+--
+> nearest([(1, 1), (1, 1)], 1, 1, 0)
+> nearest([(3, 4), (5, 0), (0, 5), (4, 4)], 0, 0, 5)
+? Compare squared distances: no root is needed. | `<=` lets a later point with the same distance win.
+! Forgetting the reach, so a tooltip shows up anywhere on the page.
+@ hard vz-lttb | Fewer Points, Same Picture | downsampling, performance
+Write `thin(points, keep)` (largest triangle, three buckets): keep the first and the last point. Divide the others into `keep - 2` buckets: bucket `b` holds the places from `int(b·n/m) + 1` to `int((b+1)·n/m)`, with `n` the number of points between and `m = keep - 2`. From each bucket take the point that makes the largest triangle with the point chosen before and the average of the next bucket (the last point after the last bucket). With a tie, the first. If there are at most `keep` points, return them all.
+def thin(points, keep):
+    n, m = len(points) - 2, keep - 2
+    if len(points) <= keep:
+        return points
+    bucket = lambda b: points[int(b * n / m) + 1: int((b + 1) * n / m) + 1]
+    out = [points[0]]
+    for b in range(m):
+        after = bucket(b + 1) if b + 1 < m else [points[-1]]
+        cx = sum(p[0] for p in after) / len(after)
+        cy = sum(p[1] for p in after) / len(after)
+        ax, ay = out[-1]
+        area = lambda p: abs((ax - cx) * (p[1] - ay) - (ax - p[0]) * (cy - ay))
+        out.append(max(bucket(b), key=area))
+    return out + [points[-1]]
+> thin([(0, 0), (1, 1), (2, 9), (3, 1), (4, 0)], 3) :: The peak survives
+> thin([(0, 0), (1, 1)], 5) :: Already few enough
+--
+> thin([(i, (i * 7) % 5) for i in range(12)], 5)
+> thin([(0, 5), (1, 5), (2, 5), (3, 0), (4, 5), (5, 5), (6, 5), (7, 10), (8, 5)], 4)
+? Work from left to right: each choice depends on the one before. | The average of the next bucket stands for what comes.
+! Taking the average of each bucket, which flattens every peak.
+# 9
+== Lab: Draw the doubt
+A forecast without a range looks certain. You'll add one, and find out how honest it is.
+```run The band is too narrow. Widen it until about 9 in 10 real values lie inside.
+import matplotlib.pyplot as plt
+import numpy as np
+
+rng = np.random.default_rng(12)
+past = np.cumsum(rng.normal(0.5, 3, 40)) + 100
+real = past[-1] + np.cumsum(rng.normal(0.5, 3, 15))
+ahead = np.arange(1, 16)
+guess = past[-1] + 0.5 * ahead
+half = 1.0 * 3 * np.ones(15)                    # same width for tomorrow and for day 15?
+plt.figure(figsize=(7.5, 3))
+plt.plot(range(40), past, color="#374151")
+plt.fill_between(39 + ahead, guess - half, guess + half, color="#fdba74", alpha=0.6)
+plt.plot(39 + ahead, guess, color="#c2410c"); plt.plot(39 + ahead, real, "o", ms=3, color="#1d4ed8")
+plt.title("Forecast with its range"); plt.show()
+print(f"inside: {np.mean(abs(real - guess) <= half):.0%}")
+```
+1. Should the band be equally wide for tomorrow and for day 15? Try `np.sqrt(ahead)`.
+2. Write under the chart what the band promises, in words anyone understands.
+3. Why is “9 out of 10 days” better than “90% confidence” for most readers?
+> People trust you more, not less, if you show how sure you are, as long as you keep the promise.
+== Questions
+? What does an error bar mean?
+* That depends: the caption has to say it
+- Always the standard deviation
+- The largest mistake
+= It may be a standard deviation, a standard error or an interval. They differ a lot.
+? A 70% chance of rain, and it stays dry. Was the forecast wrong?
+* You can't tell from one day
+- Yes
+- No, 70% means dry
+= Look at all days with 70%: it should have rained on about 7 of 10.
+? Which one do people understand best?
+* 3 out of 100 people
+- A probability of 0.03
+- Odds of 32 to 1
+= Whole people are easier to picture.
+?? Two error bars overlap a little. May you say there's no difference?
++ No, overlap isn't a test | no, not, still, can be, overlap
++ Look at the interval of the difference | difference, interval of the difference, test, directly
+= No. Two intervals can overlap slightly and the difference still be clear. Work out the interval of the difference itself, and see if it contains zero.
+@ easy vz-icons | Seven Out of a Hundred People | uncertainty, communication
+Write `people(share, rows, columns)`: draw `rows` lines of `columns` signs: `●` for the share that's affected, `○` for the rest, filled from the top left. Round the number of `●` to the nearest whole person, but show at least one if the share isn't 0, and never all if it isn't 1.
+def people(share, rows, columns):
+    n = rows * columns
+    k = round(share * n)
+    if share > 0:
+        k = max(1, k)
+    if share < 1:
+        k = min(n - 1, k)
+    signs = "●" * k + "○" * (n - k)
+    return [signs[i * columns:(i + 1) * columns] for i in range(rows)]
+> people(0.3, 2, 5) :: Three of ten
+> people(0.001, 1, 10) :: Rare, but not never
+--
+> people(0, 1, 4)
+> people(0.999, 2, 3)
+> people(1, 1, 3)
+? Make one long row of signs, then cut it into lines. | Take care of the ends: rare isn't never.
+! Rounding 0.4 people down to nobody, which says “no risk”.
+@ hard vz-calibration | Does 70% Mean 70%? | calibration, uncertainty
+Write `calibration(chances, happened, bins)`: put each forecast into one of `bins` equal ranges from 0 to 1 (1.0 belongs to the last). For each range that isn't empty return `[mean forecast, share that happened, how many]`, and add as the last item the expected calibration error: the average gap between the two, weighted by how many. Round all to 3 digits.
+def calibration(chances, happened, bins):
+    groups = {}
+    for p, y in zip(chances, happened):
+        groups.setdefault(min(int(p * bins), bins - 1), []).append((p, y))
+    out, error = [], 0
+    for b in sorted(groups):
+        g = groups[b]
+        p, y = sum(v[0] for v in g) / len(g), sum(v[1] for v in g) / len(g)
+        out.append([round(p, 3), round(y, 3), len(g)])
+        error += len(g) / len(chances) * abs(p - y)
+    return out + [round(error, 3)]
+> calibration([0.9, 0.8, 0.2, 0.1], [1, 0, 0, 0], 2) :: Too sure at the top
+> calibration([1.0, 0.0], [1, 0], 5) :: Perfect
+--
+> calibration([0.55, 0.65, 0.6, 0.7], [1, 1, 0, 1], 10)
+> calibration([0.5], [0], 1)
+? `int(p * bins)` gives the range, except for 1.0. | Weigh each range by its number of forecasts.
+! Reporting a range with two forecasts as if it were as solid as one with two hundred.
+# 10
+== Lab: The clinic
+A patient comes in: a chart with six illnesses. You'll treat them one at a time.
+```run Treat them in this order: question, chart type, order, axis, colour, words. Which step helped most?
+import matplotlib.pyplot as plt
+
+visits = {"Mon": 210, "Tue": 205, "Wed": 220, "Thu": 215, "Fri": 260, "Sat": 340, "Sun": 310}
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.bar(visits.keys(), visits.values(), color=["red", "orange", "yellow", "green", "blue", "indigo", "violet"])
+ax.set_ylim(200, 350)
+ax.grid(True, linewidth=2)
+ax.set_title("DATA OF VISITS (CHART 1)")
+plt.show()
+```
+1. List the six illnesses before you touch the code.
+2. Should the days be sorted by size here? Why not?
+3. Show both versions to someone for three seconds each. What do they remember?
+> Test your chart on a person. Nothing else tells you what it says.
+== Questions
+? The first thing to ask about a sick chart is…
+* What should the reader learn from it?
+- Which library drew it?
+- Is it colourful enough?
+= Without a question there's no better or worse.
+? Which of these can almost always go?
+* Heavy grid lines and frames
+- Units
+- The title
+= They're louder than the data.
+? A legend with eight entries. What's better?
+* Names beside the lines, or small charts
+- A second legend
+- Smaller type
+= Nobody can keep eight colours in mind.
+?? What do you check in the last minute before sending a chart?
++ Numbers and labels are right | number, label, unit, correct, spelling, check, source
++ It works in grey, small, or for others | grey, print, small, phone, contrast, someone else
+= That the numbers match the source and the units and names are right. Then that it can still be read on a phone and in grey, and that the title says what I want people to remember.
+@ medium vz-ticks | Round Numbers That Cover the Data | axes, ticks
+Write `ticks(low, high, most)`: choose the smallest step from 1, 2, 5 times a power of ten for which the ticks from the multiple at or below `low` to the multiple at or above `high` are at most `most`. Return the list of ticks. The steps can be below 1; round each tick to 6 digits. `high` is larger than `low`.
+import math
+
+def ticks(low, high, most):
+    power = math.floor(math.log10((high - low) / most)) - 1
+    while True:
+        for m in (1, 2, 5):
+            step = m * 10.0**power
+            a, b = math.floor(low / step + 1e-9), math.ceil(high / step - 1e-9)
+            if b - a + 1 <= most:
+                return [round(i * step, 6) + 0.0 for i in range(a, b + 1)]
+        power += 1
+~ ticks(0, 97, 6) :: Steps of 20
+~ ticks(3.2, 4.1, 5) :: Steps below 1
+--
+~ ticks(-7, 12, 5)
+~ ticks(1000, 1900, 10)
+~ ticks(0, 1, 11)
+? Go through 1, 2, 5, 10, 20, 50… starting small enough. | Count how many multiples you need to cover both ends.
+! Dividing the range into equal parts, which gives ticks such as 16.17.
+@ hard vz-critic | A Chart Critic in Code | chart review, rules
+Write `critique(chart)`: a dictionary with `kind`, `starts_at`, `slices` or `colours` or `series` (numbers, may be missing), `title` and `unit`. Return a sorted list of these findings: `"axis"` for a bar chart that doesn't start at 0; `"pie"` for a pie with more than 5 slices; `"colours"` if there are more colours than series and more than one colour; `"title"` if the title is empty or has fewer than 3 words; `"unit"` if the unit is missing or empty, except for pies; `"lines"` for a line chart with more than 6 series.
+def critique(chart):
+    kind, series = chart["kind"], chart.get("series", 1)
+    out = []
+    if kind == "bar" and chart.get("starts_at", 0) != 0:
+        out.append("axis")
+    if kind == "pie" and chart.get("slices", 0) > 5:
+        out.append("pie")
+    if chart.get("colours", 1) > max(1, series):
+        out.append("colours")
+    if len(chart.get("title", "").split()) < 3:
+        out.append("title")
+    if kind != "pie" and not chart.get("unit"):
+        out.append("unit")
+    if kind == "line" and series > 6:
+        out.append("lines")
+    return sorted(out)
+> critique({"kind": "bar", "starts_at": 200, "colours": 7, "title": "VISITS", "unit": ""}) :: The patient from the lab
+> critique({"kind": "line", "series": 2, "colours": 2, "title": "Orders doubled since April", "unit": "orders"}) :: Healthy
+--
+> critique({"kind": "pie", "slices": 9, "colours": 9, "series": 9, "title": "Where the money goes"})
+> critique({"kind": "line", "series": 12, "colours": 3, "unit": "°C"})
+> critique({"kind": "bar", "title": "a b c", "unit": "kg", "colours": 1})
+? One rule after the other; each adds a word or nothing. | `get` with a second value handles what's missing.
+! Letting the first finding end the check.
 # 11
 == Lab: What a bar hides
 A bar with a mean looks convincing. You'll draw the points under it and decide which chart tells the truth.

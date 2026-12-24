@@ -456,6 +456,137 @@
    "path([(2, 5), (1, -9), (0.5, 0)])": "[3.5, -4, 5.32]"
   }
  },
+ "pd-asof": {
+  "code": "from bisect import bisect_right\n\ndef asof(trades, prices):\n    by = {}\n    for t, item, p in sorted(prices, key=lambda r: r[0]):\n        times, values = by.setdefault(item, ([], []))\n        times.append(t)\n        values.append(p)\n    out = []\n    for t, item in trades:\n        times, values = by.get(item, ([], []))\n        i = bisect_right(times, t)\n        out.append(values[i - 1] if i else -1)\n    return out\n",
+  "answers": {
+   "asof([(5, \"tea\"), (1, \"tea\")], [(3, \"tea\", 40), (6, \"tea\", 45)])": "[40, -1]",
+   "asof([(3, \"tea\")], [(3, \"tea\", 40), (3, \"tea\", 41)])": "[41]",
+   "asof([(9, \"ink\")], [(1, \"tea\", 40)])": "[-1]",
+   "asof([(10, \"a\"), (4, \"b\"), (7, \"a\")], [(8, \"a\", 3), (2, \"a\", 1), (4, \"b\", 9), (6, \"a\", 2)])": "[3, 9, 2]"
+  }
+ },
+ "pd-canonical": {
+  "code": "def canonical(names, same):\n    out = []\n    for name in names:\n        text = \"\".join(c for c in (name or \"\").lower() if c.isalpha() or c == \" \")\n        text = \" \".join(text.split())\n        while text in same:\n            text = same[text]\n        out.append(text or \"unknown\")\n    return out\n",
+  "answers": {
+   "canonical([\" Cochin!\", \"KOCHI\", None], {\"cochin\": \"kochi\"})": "['kochi', 'kochi', 'unknown']",
+   "canonical([\"New  Delhi\", \"N. Delhi\"], {\"n delhi\": \"new delhi\"})": "['new delhi', 'new delhi']",
+   "canonical([\"a\", \"b\"], {\"a\": \"b\", \"b\": \"c\"})": "['c', 'c']",
+   "canonical([\"??\", \"\"], {})": "['unknown', 'unknown']",
+   "canonical([\"Navi-Mumbai\", \"Mumbai (West)\"], {\"mumbai west\": \"mumbai\"})": "['navimumbai', 'mumbai']"
+  }
+ },
+ "pd-cyclic": {
+  "code": "def clock_distance(a, b):\n    minutes = lambda t: int(t[:2]) * 60 + int(t[3:])\n    gap = abs(minutes(a) - minutes(b))\n    return round(min(gap, 1440 - gap) / 60, 2)\n",
+  "answers": {
+   "clock_distance(\"23:30\", \"00:30\")": "1.0",
+   "clock_distance(\"09:00\", \"17:15\")": "8.25",
+   "clock_distance(\"06:00\", \"18:00\")": "12.0",
+   "clock_distance(\"12:20\", \"12:20\")": "0.0"
+  }
+ },
+ "pd-fuzzy-dupes": {
+  "code": "def groups(names, limit):\n    def pairs(name):\n        text = name.lower().replace(\" \", \"\")\n        return {text[i:i + 2] for i in range(len(text) - 1)}\n    sets = [pairs(n) for n in names]\n    left, out = set(range(len(names))), []\n    while left:\n        todo, group = [left.pop()], []\n        while todo:\n            i = todo.pop()\n            group.append(names[i])\n            near = [j for j in left if sets[i] | sets[j] and\n                    2 * len(sets[i] & sets[j]) / (len(sets[i]) + len(sets[j])) >= limit]\n            left -= set(near)\n            todo += near\n        if len(group) > 1:\n            out.append(sorted(group))\n    return sorted(out)\n",
+  "answers": {
+   "groups([\"Asha Rao\", \"Asha Raoo\", \"Ravi\"], 0.8)": "[['Asha Rao', 'Asha Raoo']]",
+   "groups([\"Meera\", \"Zoya\"], 0.5)": "[]",
+   "groups([\"Anil Kumar\", \"Anil Kumaar\", \"Anill Kumaar\", \"Sunil Kumar\"], 0.85)": "[['Anil Kumaar', 'Anil Kumar', 'Anill Kumaar']]",
+   "groups([\"ab\", \"ab\", \"cd\"], 1.0)": "[['ab', 'ab']]",
+   "groups([], 0.5)": "[]"
+  }
+ },
+ "pd-group-split": {
+  "code": "def group_split(people, share):\n    order = sorted(set(people), key=lambda p: (people.count(p), p))\n    test, need = set(), share * len(people)\n    for p in order:\n        if sum(q in test for q in people) >= need - 1e-9:\n            break\n        test.add(p)\n    return [i for i, p in enumerate(people) if p in test]\n",
+  "answers": {
+   "group_split([\"a\", \"a\", \"a\", \"b\"], 0.25)": "[3]",
+   "group_split([\"a\", \"a\", \"b\", \"b\"], 0.25)": "[0, 1]",
+   "group_split([\"c\", \"b\", \"a\", \"c\", \"b\", \"c\"], 0.4)": "[1, 2, 4]",
+   "group_split([\"x\"], 0.5)": "[0]",
+   "group_split([\"a\", \"b\"], 0)": "[]"
+  }
+ },
+ "pd-majority": {
+  "code": "def settle(votes):\n    out = []\n    for row in votes:\n        best = max(row, key=row.count)\n        out.append(best if row.count(best) * 2 > len(row) else \"ask\")\n    return out\n",
+  "answers": {
+   "settle([[\"a\", \"a\", \"b\"], [\"a\", \"b\", \"c\"]])": "['a', 'ask']",
+   "settle([[\"a\", \"b\"]])": "['ask']",
+   "settle([[\"x\"], [\"y\", \"y\", \"y\", \"z\"], [\"p\", \"p\", \"q\", \"q\"]])": "['x', 'y', 'ask']",
+   "settle([])": "[]"
+  }
+ },
+ "pd-mutual-info": {
+  "code": "import math\n\ndef shared_bits(a, b):\n    n, pairs = len(a), {}\n    for x, y in zip(a, b):\n        pairs[(x, y)] = pairs.get((x, y), 0) + 1\n    out = 0\n    for (x, y), k in sorted(pairs.items(), key=str):\n        out += k / n * math.log2(k * n / (a.count(x) * b.count(y)))\n    return abs(round(out, 4))\n",
+  "answers": {
+   "shared_bits([\"r\", \"r\", \"s\", \"s\"], [1, 1, 0, 0])": "1.0",
+   "shared_bits([\"r\", \"r\", \"s\", \"s\"], [1, 0, 1, 0])": "0.0",
+   "shared_bits([\"a\", \"b\", \"c\", \"a\"], [1, 1, 2, 1])": "0.8113",
+   "shared_bits([-1, 0, 1, -1, 0, 1], [1, 0, 1, 1, 0, 1])": "0.9183"
+  }
+ },
+ "pd-regular": {
+  "code": "from datetime import date, timedelta\n\ndef daily(rows):\n    total = {}\n    for day, v in rows:\n        total[day] = total.get(day, 0) + v\n    if not total:\n        return []\n    out, now = [], date.fromisoformat(min(total))\n    while str(now) <= max(total):\n        out.append([str(now), total.get(str(now), out[-1][1] if out else 0)])\n        now += timedelta(days=1)\n    return out\n",
+  "answers": {
+   "daily([(\"2026-06-04\", 5), (\"2026-06-01\", 3)])": "[['2026-06-01', 3], ['2026-06-02', 3], ['2026-06-03', 3], ['2026-06-04', 5]]",
+   "daily([(\"2026-06-01\", 1), (\"2026-06-01\", 2)])": "[['2026-06-01', 3]]",
+   "daily([])": "[]",
+   "daily([(\"2026-03-01\", 7), (\"2026-02-27\", 2), (\"2026-02-27\", 2)])": "[['2026-02-27', 4], ['2026-02-28', 4], ['2026-03-01', 7]]"
+  }
+ },
+ "pd-robust-z": {
+  "code": "def odd(values, limit):\n    def median(v):\n        v = sorted(v)\n        m = len(v) // 2\n        return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2\n    middle = median(values)\n    gaps = [abs(x - middle) for x in values]\n    mad = median(gaps)\n    if mad == 0:\n        return [i for i, g in enumerate(gaps) if g]\n    return [i for i, g in enumerate(gaps) if 0.6745 * g / mad > limit]\n",
+  "answers": {
+   "odd([10, 11, 9, 10, 12, 500], 3.5)": "[5]",
+   "odd([5, 5, 5, 5, 9], 3.5)": "[4]",
+   "odd([1, 2, 3, 4], 3.5)": "[]",
+   "odd([100, 102, 98, 101, 60, 99, 140, 100], 3.5)": "[4, 6]"
+  }
+ },
+ "pd-session-overlap": {
+  "code": "def busiest(visits):\n    events = []\n    for a, b in visits:\n        if b > a:\n            events += [(a, 1), (b, -1)]\n    now, best = 0, [0, 0, 0]\n    points = sorted({t for t, _ in events})\n    for t, after in zip(points, points[1:]):\n        now += sum(d for s, d in events if s == t)\n        if now > best[0]:\n            best = [now, t, after]\n        elif now == best[0] and best[2] == t:\n            best[2] = after\n    return best\n",
+  "answers": {
+   "busiest([(0, 10), (5, 15), (12, 20)])": "[2, 5, 10]",
+   "busiest([(0, 5), (5, 9)])": "[1, 0, 9]",
+   "busiest([])": "[0, 0, 0]",
+   "busiest([(1, 4), (2, 6), (3, 5), (4, 8)])": "[3, 3, 5]",
+   "busiest([(3, 3), (0, 2)])": "[1, 0, 2]"
+  }
+ },
+ "pd-share": {
+  "code": "def parts(rows):\n    total = {}\n    for g, v in rows:\n        total[g] = total.get(g, 0) + v\n    return [round(v / total[g], 3) if total[g] else 0.0 for g, v in rows]\n",
+  "answers": {
+   "parts([(\"a\", 1), (\"a\", 3), (\"b\", 5)])": "[0.25, 0.75, 1.0]",
+   "parts([(\"a\", 0)])": "[0.0]",
+   "parts([])": "[]",
+   "parts([(\"x\", 2), (\"y\", 1), (\"x\", 2), (\"y\", 2), (\"x\", 4)])": "[0.25, 0.333, 0.25, 0.667, 0.5]"
+  }
+ },
+ "pd-small-type": {
+  "code": "def smallest(values):\n    for bits in (8, 16, 32):\n        if all(-(2 ** (bits - 1)) <= v < 2 ** (bits - 1) for v in values):\n            return f\"int{bits}\"\n    return \"int64\"\n",
+  "answers": {
+   "smallest([0, 100, 127])": "'int8'",
+   "smallest([128])": "'int16'",
+   "smallest([-129, 5])": "'int16'",
+   "smallest([-(2**31), 2**31 - 1])": "'int32'",
+   "smallest([2**31])": "'int64'"
+  }
+ },
+ "pd-target-encode": {
+  "code": "def encode(keys, y, folds, weight):\n    out = []\n    for i, key in enumerate(keys):\n        others = [j for j in range(len(keys)) if j % folds != i % folds]\n        m = sum(y[j] for j in others) / len(others)\n        same = [y[j] for j in others if keys[j] == key]\n        out.append(round((sum(same) + weight * m) / (len(same) + weight), 4))\n    return out\n",
+  "answers": {
+   "encode([\"a\", \"a\", \"b\", \"b\"], [1, 0, 1, 1], 2, 1)": "[0.25, 1.0, 0.75, 1.0]",
+   "encode([\"a\", \"b\"], [1, 0], 2, 5)": "[0.0, 1.0]",
+   "encode([\"a\"] * 6, [1, 0, 1, 1, 0, 1], 3, 0.5)": "[0.5, 1.0, 0.5, 0.5, 1.0, 0.5]",
+   "encode([\"x\", \"y\", \"x\", \"x\", \"y\"], [10, 20, 30, 40, 50], 2, 2)": "[33.3333, 36.6667, 33.3333, 25.0, 26.6667]"
+  }
+ },
+ "pd-topk-chunks": {
+  "code": "def top(chunks, k):\n    best = []\n    for chunk in chunks:\n        best = sorted(best + [[v, i] for i, v in chunk], key=lambda r: (-r[0], r[1]))[:k]\n    return best\n",
+  "answers": {
+   "top([[(\"a\", 5), (\"b\", 9)], [(\"c\", 7)]], 2)": "[[9, 'b'], [7, 'c']]",
+   "top([[(\"b\", 1), (\"a\", 1)]], 1)": "[[1, 'a']]",
+   "top([], 3)": "[]",
+   "top([[(\"a\", 1)], [], [(\"b\", 3), (\"c\", 3), (\"d\", -1)]], 3)": "[[3, 'b'], [3, 'c'], [1, 'a']]"
+  }
+ },
  "pe-first-bad": {
   "code": "def first_bad(rows):\n    for number, (name, age) in enumerate(rows, 1):\n        if not name.strip():\n            return f\"row {number}: name is empty\"\n        if not 0 <= age <= 120:\n            return f\"row {number}: age {age} is not between 0 and 120\"\n    return \"ok\"\n",
   "answers": {
@@ -1580,6 +1711,111 @@
    "recall_at([[1, 2, 3, 4]], [[4]], 4)": "1.0"
   }
  },
+ "vz-alert": {
+  "code": "def alarms(values, back, times, calm):\n    def median(v):\n        v = sorted(v)\n        m = len(v) // 2\n        return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2\n    out = []\n    for i in range(back, len(values)):\n        before = values[i - back:i]\n        middle = median(before)\n        usual = max(1, median([abs(v - middle) for v in before]))\n        if abs(values[i] - middle) > times * usual and (not out or i - out[-1] > calm):\n            out.append(i)\n    return out\n",
+  "answers": {
+   "alarms([10, 11, 9, 10, 30, 10], 3, 4, 0)": "[4]",
+   "alarms([10, 10, 10, 30, 31, 32], 3, 4, 2)": "[3]",
+   "alarms([5, 5], 3, 1, 0)": "[]",
+   "alarms([20, 22, 18, 21, 40, 41, 39, 40, 20, 19], 4, 5, 1)": "[4, 8]"
+  }
+ },
+ "vz-axis-factor": {
+  "code": "def looks_like(a, b, start):\n    return [round(b / a, 2), round((b - start) / (a - start), 2)]\n",
+  "answers": {
+   "looks_like(68, 70, 67)": "[1.03, 3.0]",
+   "looks_like(50, 75, 0)": "[1.5, 1.5]",
+   "looks_like(100, 90, 80)": "[0.9, 0.5]",
+   "looks_like(20, 20, 10)": "[1.0, 1.0]"
+  }
+ },
+ "vz-calibration": {
+  "code": "def calibration(chances, happened, bins):\n    groups = {}\n    for p, y in zip(chances, happened):\n        groups.setdefault(min(int(p * bins), bins - 1), []).append((p, y))\n    out, error = [], 0\n    for b in sorted(groups):\n        g = groups[b]\n        p, y = sum(v[0] for v in g) / len(g), sum(v[1] for v in g) / len(g)\n        out.append([round(p, 3), round(y, 3), len(g)])\n        error += len(g) / len(chances) * abs(p - y)\n    return out + [round(error, 3)]\n",
+  "answers": {
+   "calibration([0.9, 0.8, 0.2, 0.1], [1, 0, 0, 0], 2)": "[[0.15, 0.0, 2], [0.85, 0.5, 2], 0.25]",
+   "calibration([1.0, 0.0], [1, 0], 5)": "[[0.0, 0.0, 1], [1.0, 1.0, 1], 0.0]",
+   "calibration([0.55, 0.65, 0.6, 0.7], [1, 1, 0, 1], 10)": "[[0.55, 1.0, 1], [0.625, 0.5, 2], [0.7, 1.0, 1], 0.25]",
+   "calibration([0.5], [0], 1)": "[[0.5, 0.0, 1], 0.5]"
+  }
+ },
+ "vz-cherry": {
+  "code": "def best_start(values, least):\n    last = values[-1]\n    changes = [(last - v) / v for v in values[: len(values) - least + 1]]\n    up, down = max(changes), min(changes)\n    return [changes.index(up) if up > 0 else -1, changes.index(down) if down < 0 else -1]\n",
+  "answers": {
+   "best_start([50, 80, 40, 60], 2)": "[2, 1]",
+   "best_start([10, 20, 30], 2)": "[0, -1]",
+   "best_start([30, 20, 10], 3)": "[-1, 0]",
+   "best_start([7, 7, 7], 1)": "[-1, -1]",
+   "best_start([100, 90, 120, 60, 95, 80, 85], 3)": "[3, 2]"
+  }
+ },
+ "vz-contrast": {
+  "code": "def contrast(a, b):\n    def bright(colour):\n        parts = []\n        for i in (1, 3, 5):\n            c = int(colour[i:i + 2], 16) / 255\n            parts.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)\n        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]\n    dark, light = sorted((bright(a), bright(b)))\n    return round((light + 0.05) / (dark + 0.05), 2)\n",
+  "answers": {
+   "contrast(\"#000000\", \"#ffffff\")": "21.0",
+   "contrast(\"#777777\", \"#ffffff\")": "4.48",
+   "contrast(\"#c2410c\", \"#fff7ed\")": "4.88",
+   "contrast(\"#123456\", \"#123456\")": "1.0"
+  }
+ },
+ "vz-critic": {
+  "code": "def critique(chart):\n    kind, series = chart[\"kind\"], chart.get(\"series\", 1)\n    out = []\n    if kind == \"bar\" and chart.get(\"starts_at\", 0) != 0:\n        out.append(\"axis\")\n    if kind == \"pie\" and chart.get(\"slices\", 0) > 5:\n        out.append(\"pie\")\n    if chart.get(\"colours\", 1) > max(1, series):\n        out.append(\"colours\")\n    if len(chart.get(\"title\", \"\").split()) < 3:\n        out.append(\"title\")\n    if kind != \"pie\" and not chart.get(\"unit\"):\n        out.append(\"unit\")\n    if kind == \"line\" and series > 6:\n        out.append(\"lines\")\n    return sorted(out)\n",
+  "answers": {
+   "critique({\"kind\": \"bar\", \"starts_at\": 200, \"colours\": 7, \"title\": \"VISITS\", \"unit\": \"\"})": "['axis', 'colours', 'title', 'unit']",
+   "critique({\"kind\": \"line\", \"series\": 2, \"colours\": 2, \"title\": \"Orders doubled since April\", \"unit\": \"orders\"})": "[]",
+   "critique({\"kind\": \"pie\", \"slices\": 9, \"colours\": 9, \"series\": 9, \"title\": \"Where the money goes\"})": "['pie']",
+   "critique({\"kind\": \"line\", \"series\": 12, \"colours\": 3, \"unit\": \"°C\"})": "['lines', 'title']",
+   "critique({\"kind\": \"bar\", \"title\": \"a b c\", \"unit\": \"kg\", \"colours\": 1})": "[]"
+  }
+ },
+ "vz-humanise": {
+  "code": "def indian(n):\n    sign, n = \"-\" if n < 0 else \"\", abs(n)\n    for size, name in ((10_000_000, \"Cr\"), (100_000, \"L\")):\n        value = round(n / size, 1)\n        if value >= 1 and n >= size or value >= 100 and name == \"L\":\n            if name == \"L\" and value >= 100:\n                return f\"{sign}₹1 Cr\"\n            return f\"{sign}₹{value:g} {name}\"\n    return f\"{sign}₹{round(n):,}\"\n",
+  "answers": {
+   "indian(350000)": "'₹3.5 L'",
+   "indian(12340)": "'₹12,340'",
+   "indian(24_000_000)": "'₹2.4 Cr'",
+   "indian(-1_00_000)": "'-₹1 L'",
+   "indian(99_99_999)": "'₹1 Cr'",
+   "indian(0)": "'₹0'"
+  }
+ },
+ "vz-icons": {
+  "code": "def people(share, rows, columns):\n    n = rows * columns\n    k = round(share * n)\n    if share > 0:\n        k = max(1, k)\n    if share < 1:\n        k = min(n - 1, k)\n    signs = \"●\" * k + \"○\" * (n - k)\n    return [signs[i * columns:(i + 1) * columns] for i in range(rows)]\n",
+  "answers": {
+   "people(0.3, 2, 5)": "['●●●○○', '○○○○○']",
+   "people(0.001, 1, 10)": "['●○○○○○○○○○']",
+   "people(0, 1, 4)": "['○○○○']",
+   "people(0.999, 2, 3)": "['●●●', '●●○']",
+   "people(1, 1, 3)": "['●●●']"
+  }
+ },
+ "vz-label-place": {
+  "code": "def spread(ends, gap):\n    order = sorted(range(len(ends)), key=lambda i: ends[i])\n    blocks = []\n    for i in order:\n        blocks.append([[i], ends[i]])\n        while len(blocks) > 1 and blocks[-2][1] + len(blocks[-2][0]) * gap > blocks[-1][1] + 1e-12:\n            last = blocks.pop()[0]\n            members = blocks[-1][0] + last\n            place = sum(ends[m] - k * gap for k, m in enumerate(members)) / len(members)\n            blocks[-1] = [members, place]\n    out = [0.0] * len(ends)\n    for members, place in blocks:\n        for k, m in enumerate(members):\n            out[m] = round(place + k * gap, 2)\n    return out\n",
+  "answers": {
+   "spread([10, 10], 4)": "[8.0, 12.0]",
+   "spread([1, 20, 9], 4)": "[1, 20, 9]",
+   "spread([5, 6, 7], 3)": "[3.0, 6.0, 9.0]",
+   "spread([0, 1, 10, 10.5, 30], 2)": "[-0.5, 1.5, 9.25, 11.25, 30]",
+   "spread([8], 5)": "[8]"
+  }
+ },
+ "vz-lttb": {
+  "code": "def thin(points, keep):\n    n, m = len(points) - 2, keep - 2\n    if len(points) <= keep:\n        return points\n    bucket = lambda b: points[int(b * n / m) + 1: int((b + 1) * n / m) + 1]\n    out = [points[0]]\n    for b in range(m):\n        after = bucket(b + 1) if b + 1 < m else [points[-1]]\n        cx = sum(p[0] for p in after) / len(after)\n        cy = sum(p[1] for p in after) / len(after)\n        ax, ay = out[-1]\n        area = lambda p: abs((ax - cx) * (p[1] - ay) - (ax - p[0]) * (cy - ay))\n        out.append(max(bucket(b), key=area))\n    return out + [points[-1]]\n",
+  "answers": {
+   "thin([(0, 0), (1, 1), (2, 9), (3, 1), (4, 0)], 3)": "[(0, 0), (2, 9), (4, 0)]",
+   "thin([(0, 0), (1, 1)], 5)": "[(0, 0), (1, 1)]",
+   "thin([(i, (i * 7) % 5) for i in range(12)], 5)": "[(0, 0), (2, 4), (5, 0), (7, 4), (11, 2)]",
+   "thin([(0, 5), (1, 5), (2, 5), (3, 0), (4, 5), (5, 5), (6, 5), (7, 10), (8, 5)], 4)": "[(0, 5), (3, 0), (7, 10), (8, 5)]"
+  }
+ },
+ "vz-nearest": {
+  "code": "def nearest(points, x, y, reach):\n    best, at = reach * reach, -1\n    for i, (a, b) in enumerate(points):\n        d = (a - x) ** 2 + (b - y) ** 2\n        if d <= best:\n            best, at = d, i\n    return at\n",
+  "answers": {
+   "nearest([(0, 0), (10, 0)], 8, 1, 5)": "1",
+   "nearest([(0, 0)], 50, 50, 5)": "-1",
+   "nearest([(1, 1), (1, 1)], 1, 1, 0)": "1",
+   "nearest([(3, 4), (5, 0), (0, 5), (4, 4)], 0, 0, 5)": "2"
+  }
+ },
  "vz-runs": {
   "code": "import numpy as np\n\ndef runs(values):\n    a = np.array(values)\n    if len(a) == 0:\n        return []\n    starts = np.r_[0, np.flatnonzero(a[1:] != a[:-1]) + 1]\n    lengths = np.diff(np.r_[starts, len(a)])\n    return [[v, n] for v, n in zip(a[starts].tolist(), lengths.tolist())]\n",
   "answers": {
@@ -1588,6 +1824,35 @@
    "runs([])": "[]",
    "runs([1, 2, 3])": "[[1, 1], [2, 1], [3, 1]]",
    "runs([0, 0, 0, 0, 5, 5, 0])": "[[0, 4], [5, 2], [0, 1]]"
+  }
+ },
+ "vz-simplify": {
+  "code": "def simplify(points, limit):\n    if len(points) < 3:\n        return points\n    (ax, ay), (bx, by) = points[0], points[-1]\n    length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5\n    def far(p):\n        if length == 0:\n            return ((p[0] - ax) ** 2 + (p[1] - ay) ** 2) ** 0.5\n        return abs((bx - ax) * (ay - p[1]) - (ax - p[0]) * (by - ay)) / length\n    gaps = [far(p) for p in points[1:-1]]\n    at = gaps.index(max(gaps)) + 1\n    if gaps[at - 1] <= limit:\n        return [points[0], points[-1]]\n    return simplify(points[: at + 1], limit)[:-1] + simplify(points[at:], limit)\n",
+  "answers": {
+   "simplify([(0, 0), (1, 0.1), (2, 0)], 0.5)": "[(0, 0), (2, 0)]",
+   "simplify([(0, 0), (1, 5), (2, 0)], 0.5)": "[(0, 0), (1, 5), (2, 0)]",
+   "simplify([(0, 0), (1, 1), (2, 2), (3, 0), (4, 0.2), (5, 0)], 0.5)": "[(0, 0), (2, 2), (3, 0), (5, 0)]",
+   "simplify([(1, 1), (4, 4), (1, 1)], 1)": "[(1, 1), (4, 4), (1, 1)]",
+   "simplify([(0, 0)], 1)": "[(0, 0)]"
+  }
+ },
+ "vz-ticks": {
+  "code": "import math\n\ndef ticks(low, high, most):\n    power = math.floor(math.log10((high - low) / most)) - 1\n    while True:\n        for m in (1, 2, 5):\n            step = m * 10.0**power\n            a, b = math.floor(low / step + 1e-9), math.ceil(high / step - 1e-9)\n            if b - a + 1 <= most:\n                return [round(i * step, 6) + 0.0 for i in range(a, b + 1)]\n        power += 1\n",
+  "answers": {
+   "ticks(0, 97, 6)": "[0.0, 20.0, 40.0, 60.0, 80.0, 100.0]",
+   "ticks(3.2, 4.1, 5)": "[3.0, 3.5, 4.0, 4.5]",
+   "ticks(-7, 12, 5)": "[-10.0, 0.0, 10.0, 20.0]",
+   "ticks(1000, 1900, 10)": "[1000.0, 1100.0, 1200.0, 1300.0, 1400.0, 1500.0, 1600.0, 1700.0, 1800.0, 1900.0]",
+   "ticks(0, 1, 11)": "[0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]"
+  }
+ },
+ "vz-top-rest": {
+  "code": "def top_rest(counts, k):\n    order = sorted(counts.items(), key=lambda c: (-c[1], c[0]))\n    if len(order) - k <= 1:\n        return [list(c) for c in order]\n    return [list(c) for c in order[:k]] + [[\"Other\", sum(n for _, n in order[k:])]]\n",
+  "answers": {
+   "top_rest({\"a\": 9, \"b\": 5, \"c\": 2, \"d\": 1}, 2)": "[['a', 9], ['b', 5], ['Other', 3]]",
+   "top_rest({\"a\": 9, \"b\": 5, \"c\": 2}, 2)": "[['a', 9], ['b', 5], ['c', 2]]",
+   "top_rest({}, 3)": "[]",
+   "top_rest({\"x\": 1, \"y\": 1, \"z\": 1, \"w\": 1, \"v\": 7}, 1)": "[['v', 7], ['Other', 4]]"
   }
  },
  "vz-where": {
