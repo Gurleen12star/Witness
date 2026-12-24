@@ -487,3 +487,136 @@ To try things at home: Ollama or llama.cpp, also without a GPU. To serve people:
 - 80 GB
 - 8 GB
 = Any word may need any expert, so all have to be there.
+
+# 12 | Hugging Face: From Hub to Prediction | Find, judge, run and share open models.
+## 12 | The hub, the card and three lines of code
+**Hugging Face** is to models what GitHub is to code: over a million models and data sets, most free. Its `transformers` library runs nearly all of them the same way.
+
+```py A classifier in three lines (needs `pip install transformers torch`)
+from transformers import pipeline
+
+judge = pipeline("sentiment-analysis", model="distilbert/distilbert-base-uncased-finetuned-sst-2-english")
+print(judge("The bus came late again, but the driver was kind."))
+```
+
+A `pipeline` hides three steps, and when something goes wrong it's nearly always in one of them:
+
+1. The **tokenizer** cuts text into ids. It must be the one the model was trained with.
+2. The **model** turns ids into scores, called logits.
+3. A last step turns scores into something you can read.
+
+```run Change the scores so that the model is unsure. What would you show a user then?
+import numpy as np
+
+words = {"the": 1, "bus": 2, "came": 3, "late": 4, "kind": 5}
+text = "the bus came late"
+ids = [words.get(w, 0) for w in text.split()]              # 1. tokenizer
+logits = np.array([2.1, -1.3])                             # 2. model
+share = np.exp(logits) / np.exp(logits).sum()              # 3. readable
+print(ids)
+print({"label": ["NEGATIVE", "POSITIVE"][share.argmax()], "score": round(float(share.max()), 3)})
+```
+
+Before you use a model, read its **card**: what it was trained on, in which languages, what it's bad at, and its **licence**. “Free to download” is not “free to sell”.
+
+? You load a model with another model's tokenizer. What happens?
+* It runs and answers nonsense
+- It raises an error every time
+- It's only slower
+= The ids are valid numbers, but they stand for other words. Nothing warns you.
+
+## 12 | Choosing one, and fitting it in memory
+Sort by downloads and you get what's popular, not what's good for you. Go in this order:
+
+1. The **task**: classification, embeddings, chat, speech, images.
+2. The **language**. A model that never saw Tamil won't surprise you.
+3. The **size**. Weights need about 2 bytes for each parameter in half precision, half a byte at 4 bits, and some room on top.
+4. **Your own twenty examples.** Run the last three candidates on them. That beats any leaderboard.
+
+```run Which of these fit on a laptop with 8 GB, and at how many bits?
+for name, billions in [("tiny", 0.5), ("small", 3), ("medium", 8), ("large", 70)]:
+    line = [f"{bits} bits: {billions * bits / 8 * 1.2:5.1f} GB" for bits in (16, 8, 4)]
+    print(f"{name:7} {billions:4}B  " + "   ".join(line))
+```
+
+Fine-tuning follows the same path with `datasets` for the data, `Trainer` for the loop and `peft` for LoRA, which you know from module 5. Share the result with `push_to_hub`, with an honest card.
+
+> **Spaces** host a small demo of your model for free. A link that a recruiter can click is worth more than a screenshot.
+
+? A model has 8 billion parameters. About how much memory do its weights need at 4 bits?
+* About 4 GB
+- About 32 GB
+- About 8 MB
+= Half a byte for each of 8 billion numbers is 4 GB, plus room for the text it's working on.
+
+# 13 | Vector Databases: FAISS, Chroma, pgvector | Where a million vectors live, and how the right ten are found in milliseconds.
+## 13 | From a loop to an index
+Comparing a question with every vector is exact, and fine up to about a hundred thousand of them. Beyond that you trade a little accuracy for a lot of speed with an **approximate** index.
+
+- **Flat**: compares with all. Always right. Start here.
+- **IVF**: first groups the vectors, then searches only the nearest groups. `nprobe` says how many.
+- **HNSW**: a map of neighbours; you walk from point to point towards the question. Fast, and hungry for memory.
+
+```run Raise `probe` until recall is 1. How much of the work are you doing by then?
+import numpy as np
+from sklearn.cluster import KMeans
+
+rng = np.random.default_rng(0)
+centres = rng.normal(0, 1, (30, 16))
+base = centres[rng.integers(0, 30, 6000)] + rng.normal(0, 0.6, (6000, 16))
+questions = base[:100] + rng.normal(0, 0.2, (100, 16))
+groups = KMeans(30, n_init=1, random_state=0).fit(base)
+true = [set(np.argsort(((base - q) ** 2).sum(1))[:10]) for q in questions]
+for probe in (1, 2, 4, 8):
+    hit = looked = 0
+    for q, right in zip(questions, true):
+        near = np.argsort(((groups.cluster_centers_ - q) ** 2).sum(1))[:probe]
+        mine = np.flatnonzero(np.isin(groups.labels_, near))
+        found = mine[np.argsort(((base[mine] - q) ** 2).sum(1))[:10]]
+        hit += len(right & set(found))
+        looked += len(mine)
+    print(f"probe {probe}: recall {hit / 1000:.0%}, looked at {looked / 100 / 6000:.0%} of the vectors")
+```
+
+**Recall** is the share of the truly nearest that the index found. Measure it on your own data before you trust a default.
+
+? Your index answers in 2 ms with 70% recall. What does that mean?
+* Three of the ten truly nearest are missing on average
+- 70% of answers are correct
+- It searched 70% of the data
+= The search is fast because it skipped places where some neighbours were.
+
+## 12 | Which one should you use?
+- **FAISS** is a library, not a server. Your program holds the index. Ideal for experiments and for data that rarely changes.
+- **Chroma** keeps text, vectors and labels together with very little set-up. Ideal for a first RAG app.
+- **pgvector** adds a vector column to PostgreSQL. If your data already lives there, nothing new has to be run or backed up.
+- **Hosted services** such as Pinecone take the running off you, for a monthly bill.
+
+```py The same search three ways
+import faiss                                    # 1. a library
+index = faiss.IndexFlatIP(384)                  # inner product: normalise vectors first
+index.add(vectors)
+scores, ids = index.search(question, 5)
+
+import chromadb                                 # 2. a small database
+notes = chromadb.PersistentClient("db").get_or_create_collection("notes")
+notes.add(ids=["a1"], documents=["The gate closes at 9:30."], metadatas=[{"year": 2026}])
+notes.query(query_texts=["When does the gate close?"], n_results=5, where={"year": 2026})
+```
+
+```sql The third: PostgreSQL with pgvector
+SELECT id, body FROM notes
+WHERE year = 2026
+ORDER BY embedding <=> $1   -- cosine distance
+LIMIT 5;
+```
+
+1. **Filter by labels** (year, department, who may see it) in the search itself. Filtering afterwards can leave you with nothing.
+2. **Keep the text beside the vector**, and the name of the embedding model. Change the model and every vector must be made again.
+3. **Access rights belong here.** If a student mustn't read a page, the search mustn't return it.
+
+? You switch to a better embedding model. What must you do?
+* Make every stored vector again
+- Nothing, vectors are vectors
+- Only add new documents
+= Two models place the same sentence in different spaces. Distances between them mean nothing.

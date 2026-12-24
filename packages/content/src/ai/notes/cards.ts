@@ -42,6 +42,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":8,"tasks":["pb-bootstrap","pb-median"],"lessons":[["ai-st-8-l1","Pull Yourself Up",5],["ai-st-8-l2","Resampling for Models",5]]},
     {"number":9,"tasks":["pb-bayes-update"],"lessons":[["ai-st-9-l1","Start with What You Know",8],["ai-st-9-l2","Decide with a Posterior",5]]},
     {"number":10,"title":"Causes Without an Experiment","summary":"What to do when you can't let chance decide.","tasks":["pb-diff-in-diff"],"lessons":[["ai-st-10-l1","Before and After Isn't Enough",5],["ai-st-10-l2","Draw Who Causes What",5]]},
+    {"number":11,"title":"statsmodels: Regression You Can Explain","summary":"Coefficients, their uncertainty, and the checks behind them.","tasks":["pb-sm-interval","pb-sm-vif","pb-sm-logit-step"],"lessons":[["ai-st-11-l1","Predicting or Explaining?",5],["ai-st-11-l2","Before You Believe It",5],["ai-st-11-lab","The Report, Line by Line",4],["ai-st-11-check","Check Yourself",6]]},
   ],
   sql_ds: [
     {"number":4,"tasks":["pb-dedupe-latest"],"lessons":[["ai-sql-4-l1","A Question Inside a Question",5],["ai-sql-4-l2","CTEs: Give Each Step a Name",5]]},
@@ -60,6 +61,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":8,"tasks":["pb-moving-average"],"lessons":[["ai-da-8-l1","Time Is a Column with Rules",5],["ai-da-8-l2","What Did We Know Then?",8]]},
     {"number":9,"tasks":["pb-external-sort"],"lessons":[["ai-da-9-l1","When the File Is Too Big",5],["ai-da-9-l2","Quick Pandas",5]]},
     {"number":10,"title":"Making Data Sets You Can Trust","summary":"Labels, samples and leaks: what happens before any model.","tasks":["pb-stratified"],"lessons":[["ai-da-10-l1","Who Writes the Answers?",5],["ai-da-10-l2","The Same Person on Both Sides",5]]},
+    {"number":11,"title":"Polars and DuckDB","summary":"Faster than pandas on one computer, with ideas worth knowing.","tasks":["pb-pl-project","pb-pl-skip","pb-pl-group-stream"],"lessons":[["ai-da-11-l1","When Pandas Gets Slow",5],["ai-da-11-l2","Parquet, and Choosing",5],["ai-da-11-lab","Read Less",3],["ai-da-11-check","Check Yourself",6]]},
   ],
   data_viz: [
     {"number":4,"tasks":["pb-histogram"],"lessons":[["ai-viz-4-l1","Many Small Charts Beat One Crowded One",5],["ai-viz-4-l2","Colour Has Three Jobs",5]]},
@@ -69,6 +71,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":8,"tasks":["pb-thin-line"],"lessons":[["ai-viz-8-l1","When a Chart Should Move",5],["ai-viz-8-l2","Fast and Open to All",5]]},
     {"number":9,"tasks":["pb-doubt-band"],"lessons":[["ai-viz-9-l1","Draw the Doubt",5],["ai-viz-9-l2","Chances People Understand",5]]},
     {"number":10,"title":"A Chart Clinic","summary":"Bad charts on the table: what's wrong, and how to repair them.","tasks":["pb-lie-factor"],"lessons":[["ai-viz-10-l1","Seven Charts to Repair",5],["ai-viz-10-l2","Before You Press Send",5]]},
+    {"number":11,"title":"Seaborn and Plotly","summary":"Good statistical charts in one line, and charts people can explore.","tasks":["pb-sn-hue","pb-sn-box","pb-sn-hexbin"],"lessons":[["ai-viz-11-l1","Seaborn: Ask by Column Name",5],["ai-viz-11-l2","Plotly: When the Reader Should Ask",5],["ai-viz-11-lab","What a Bar Hides",4],["ai-viz-11-check","Check Yourself",6]]},
   ],
   ml: [
     {"number":4,"tasks":["pb-confusion","pb-f1","pb-auc"],"lessons":[["ai-ml-4-l1","Accuracy Isn't Enough",8],["ai-ml-4-l2","Judging a Ranking",5],["ai-ml-4-l3","Worked Through: Choosing a Threshold with Money",8]]},
@@ -81,6 +84,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":11,"tasks":["pb-permutation-importance"],"lessons":[["ai-ml-11-l1","Which Columns Does It Lean On?",5],["ai-ml-11-l2","Why Did It Say No to Me?",5],["ai-ml-11-l3","Worked Through: Explaining One “No”",8]]},
     {"number":12,"title":"Probabilities and Naive Bayes","summary":"Models that count: quick, small and still useful.","tasks":["pb-bell-bayes"],"lessons":[["ai-ml-12-l1","Counting Words",5],["ai-ml-12-l2","Models That Can Say How Likely the Data Is",5],["ai-ml-12-l3","Worked Through: One Message, Word by Word",8]]},
     {"number":13,"title":"From Problem to Plan","summary":"Turning a wish into a model somebody uses.","tasks":["pb-mae-rmse","pb-r2","pb-baseline"],"lessons":[["ai-ml-13-l1","What Exactly Do We Predict?",5],["ai-ml-13-l2","The Smallest Thing That Works",5],["ai-ml-13-l3","Worked Through: The Page Before the Code",8]]},
+    {"number":14,"title":"XGBoost, LightGBM and Tuning With Optuna","summary":"The models that win on tables, and how to set them without guessing.","tasks":["pb-xg-best-round","pb-xg-bins","pb-xg-split-gain"],"lessons":[["ai-ml-14-l1","Three Libraries, One Idea",5],["ai-ml-14-l2","Tuning Without Trying Everything",5],["ai-ml-14-lab","Small Steps, Many Trees",4],["ai-ml-14-check","Check Yourself",6]]},
   ],
   dl: [
     {"number":4,"tasks":["pb-cosine-schedule","pb-momentum","pb-adam"],"lessons":[["ai-dl-4-l1","The Learning Rate Decides Nearly Everything",8],["ai-dl-4-l2","A Good Start, and Batches",5],["ai-dl-4-l3","Worked Through: Three Ways Down the Same Valley",7]]},
@@ -93,6 +97,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":11,"tasks":["pb-count-params","pb-grad-accumulate"],"lessons":[["ai-dl-11-l1","Where Do the Time and Memory Go?",5],["ai-dl-11-l2","Small Models That Know a Lot",5],["ai-dl-11-l3","Worked Through: From 32 Bits to 8",7]]},
     {"number":12,"title":"Debugging a Network","summary":"What to check, and in which order, when it doesn't learn.","tasks":["pb-gradient-check"],"lessons":[["ai-dl-12-l1","It Runs, and Learns Nothing",5],["ai-dl-12-l2","Read the Curves",8],["ai-dl-12-l3","Worked Through: Catching Three Bugs with Three Checks",7]]},
     {"number":13,"title":"Graphs and Embeddings","summary":"Networks for people, molecules and things that are linked.","tasks":["pb-relu-net-grad","pb-backprop-neuron"],"lessons":[["ai-dl-13-l1","A Place for Everything",5],["ai-dl-13-l2","When Links Are the Data",5],["ai-dl-13-l3","Worked Through: Whom Do Your Links Give Away?",8]]},
+    {"number":14,"title":"Keras and TensorFlow","summary":"The other large framework: the same ideas in fewer lines.","tasks":["pb-kr-params","pb-kr-early-stop","pb-kr-conv-shape"],"lessons":[["ai-dl-14-l1","The Same Network, Another Accent",5],["ai-dl-14-l2","Where the Two Differ, and Going to a Phone",5],["ai-dl-14-lab","Rebuild `summary()`",4],["ai-dl-14-check","Check Yourself",5]]},
   ],
   nlp: [
     {"number":4,"tasks":["pb-bigram-model","pb-ngrams"],"lessons":[["ai-nlp-4-l1","Guess the Next Word",5],["ai-nlp-4-l2","How Good Is a Guess?",8]]},
@@ -102,6 +107,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":8,"tasks":["pb-edit-distance"],"lessons":[["ai-nlp-8-l1","India's Languages",5],["ai-nlp-8-l2","Hinglish and Friends",5]]},
     {"number":9,"tasks":["pb-bleu-precision","pb-exact-match"],"lessons":[["ai-nlp-9-l1","Marking Texts",5],["ai-nlp-9-l2","A Test Set That Finds Something",5]]},
     {"number":10,"title":"Search That Understands","summary":"Finding the right text among millions: words, meaning and both together.","tasks":["pb-tfidf","pb-fuse-ranks"],"lessons":[["ai-nlp-10-l1","Words or Meaning?",5],["ai-nlp-10-l2","Quick First, Careful Second",8]]},
+    {"number":11,"title":"spaCy and NLTK","summary":"Fast, classic tools for names, sentences and grammar.","tasks":["pb-nl-sentences","pb-nl-overlap","pb-nl-entity-f1"],"lessons":[["ai-nlp-11-l1","When You Don't Need a Large Model",5],["ai-nlp-11-l2","Rules and Models Together",5],["ai-nlp-11-lab","Find What Matters in a Complaint",4],["ai-nlp-11-check","Check Yourself",6]]},
   ],
   cv: [
     {"number":4,"tasks":["pb-conv-params"],"lessons":[["ai-cv-4-l1","Borrow the Eyes, Train the Head",5],["ai-cv-4-l2","How Far to Let Go",5]]},
@@ -111,6 +117,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":8,"tasks":["pb-patches"],"lessons":[["ai-cv-8-l1","Pictures as Sentences",8],["ai-cv-8-l2","Pictures and Words in One Space",5]]},
     {"number":9,"tasks":["pb-json-answer"],"lessons":[["ai-cv-9-l1","Reading Paper",5],["ai-cv-9-l2","One Model That Reads the Page",5]]},
     {"number":10,"title":"Video and the Real World","summary":"Moving pictures, cameras in the field, and models that have to run there.","tasks":["pb-convolve"],"lessons":[["ai-cv-10-l1","Pictures in a Row",5],["ai-cv-10-l2","Out of the Lab",5]]},
+    {"number":11,"title":"OpenCV in Practice","summary":"Reading, cleaning and measuring pictures before any network sees them.","tasks":["pb-cv-bgr","pb-cv-otsu","pb-cv-components"],"lessons":[["ai-cv-11-l1","The Everyday Tools",5],["ai-cv-11-l2","From Pixels to Things",5],["ai-cv-11-lab","Straighten and Count",4],["ai-cv-11-check","Check Yourself",6]]},
   ],
   genai: [
     {"number":4,"tasks":["pb-chunk-overlap","pb-vector-search","pb-cite-check"],"lessons":[["ai-gen-4-l1","Let It Look Things Up",8],["ai-gen-4-l2","When the Answer Is Wrong",8]]},
@@ -121,6 +128,8 @@ export const NOTE_CARDS: NoteCards = {
     {"number":9,"tasks":["pb-token-cost","pb-kv-memory"],"lessons":[["ai-gen-9-l1","What Happens While It Writes",8],["ai-gen-9-l2","Cheaper and Faster",8]]},
     {"number":10,"title":"Prompts as Code","summary":"Versions, tests and reviews for the text that runs your product.","tasks":["pb-fit-budget","pb-temperature"],"lessons":[["ai-gen-10-l1","A Prompt Is Part of the Program",5],["ai-gen-10-l2","Changing a Prompt Without Fear",5]]},
     {"number":11,"title":"Open Models of Your Own","summary":"Choosing, running and paying for a model that lives on your machines.","tasks":["pb-top-p"],"lessons":[["ai-gen-11-l1","Rent or Run?",5],["ai-gen-11-l2","Which One Fits on My Card?",11]]},
+    {"number":12,"title":"Hugging Face: From Hub to Prediction","summary":"Find, judge, run and share open models.","tasks":["pb-hf-softmax-label","pb-hf-fit-bits","pb-hf-window"],"lessons":[["ai-gen-12-l1","The Hub, the Card and Three Lines of Code",5],["ai-gen-12-l2","Choosing One, and Fitting It in Memory",5],["ai-gen-12-lab","Read a Model Like a Label",4],["ai-gen-12-check","Check Yourself",6]]},
+    {"number":13,"title":"Vector Databases: FAISS, Chroma, pgvector","summary":"Where a million vectors live, and how the right ten are found in milliseconds.","tasks":["pb-vdb-filter","pb-vdb-recall","pb-vdb-ivf"],"lessons":[["ai-gen-13-l1","From a Loop to an Index",5],["ai-gen-13-l2","Which One Should You Use?",3],["ai-gen-13-lab","Build an Index, Then Measure It",4],["ai-gen-13-check","Check Yourself",6]]},
   ],
   agents: [
     {"number":5,"tasks":["pb-agent-loop","pb-loop-guard"],"lessons":[["ai-agt-5-l1","Think, Act, Look",8],["ai-agt-5-l2","Agent or Plain Program?",5]]},
@@ -131,6 +140,9 @@ export const NOTE_CARDS: NoteCards = {
     {"number":10,"tasks":["pb-retry-wait"],"lessons":[["ai-agt-10-l1","What Did It Do Last Night?",5],["ai-agt-10-l2","Numbers on the Wall",5]]},
     {"number":11,"title":"Agents That Write Code","summary":"How coding assistants work, and how to get good work out of them.","tasks":["pb-apply-edit"],"lessons":[["ai-agt-11-l1","Inside a Coding Agent",5],["ai-agt-11-l2","Working with It",5]]},
     {"number":12,"title":"Shipping an Agent","summary":"From a demo to something people rely on.","tasks":["pb-earn-trust"],"lessons":[["ai-agt-12-l1","Small First, and in a Safe Order",5],["ai-agt-12-l2","For the Person on the Other Side",5]]},
+    {"number":13,"title":"LangChain in Practice","summary":"Models, tools, prompts and memory with the most used agent library.","tasks":["pb-ag-tool-card","pb-ag-bad-calls","pb-ag-trim-history"],"lessons":[["ai-agt-13-l1","What LangChain Gives You",6],["ai-agt-13-l2","Memory, Retrieval, and When Not to Use It",3],["ai-agt-13-lab","Let the Docstring Do the Work",4],["ai-agt-13-check","Check Yourself",5]]},
+    {"number":14,"title":"LangGraph: Agents as Graphs","summary":"State, nodes and edges for agents that must branch, wait and resume.","tasks":["pb-lg-reducer","pb-lg-reachable","pb-lg-resume"],"lessons":[["ai-agt-14-l1","A Graph with a Memory",5],["ai-agt-14-l2","Loops, Approvals and Waking Up Again",3],["ai-agt-14-lab","Draw the Graph, Then Run It",4],["ai-agt-14-check","Check Yourself",6]]},
+    {"number":15,"title":"MCP: Write Your Own Server","summary":"One server, and every assistant that speaks MCP can use your tools.","tasks":["pb-mcp-list","pb-mcp-match","pb-mcp-guard"],"lessons":[["ai-agt-15-l1","Why a Protocol",5],["ai-agt-15-l2","Two Ways to Connect, and Staying Safe",5],["ai-agt-15-lab","A Server That Says No Properly",4],["ai-agt-15-check","Check Yourself",5]]},
   ],
   mlops: [
     {"number":4,"tasks":["pb-batch-queue"],"lessons":[["ai-ops-4-l1","A Model Behind an Address",5],["ai-ops-4-l2","When Many Ask at Once",8]]},
@@ -142,6 +154,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":10,"tasks":["pb-suspect-change"],"lessons":[["ai-ops-10-l1","It's Broken. What Now?",5],["ai-ops-10-l2","Learning From It",8]]},
     {"number":11,"title":"Features for Training and for Serving","summary":"The same numbers in the notebook and at three in the morning.","tasks":["pb-feature-as-of"],"lessons":[["ai-ops-11-l1","Two Kitchens, One Recipe",8],["ai-ops-11-l2","Fresh Enough?",5]]},
     {"number":12,"title":"Planning and Paying for Machine Learning","summary":"What it costs, who does what, and when to stop.","tasks":["pb-percentile"],"lessons":[["ai-ops-12-l1","What Does This Model Cost?",5],["ai-ops-12-l2","When to Stop",5]]},
+    {"number":13,"title":"MLflow, DVC and Streamlit","summary":"Three small tools that turn a notebook into work others can use.","tasks":["pb-mf-compare","pb-mf-best-fair","pb-mf-cache"],"lessons":[["ai-ops-13-l1","Which Run Was That?",5],["ai-ops-13-l2","A Demo by This Evening",5],["ai-ops-13-lab","Your Own Run Log",4],["ai-ops-13-check","Check Yourself",6]]},
   ],
   time_series: [
     {"number":1,"tasks":[],"lessons":[]},
@@ -207,6 +220,7 @@ export const NOTE_CARDS: NoteCards = {
     {"number":8,"tasks":["pb-best-buys"],"lessons":[["ai-eval-8-l1","A Budget for Time",5],["ai-eval-8-l2","What Does a Good Answer Cost?",5]]},
     {"number":9,"tasks":["pb-paired-win"],"lessons":[["ai-eval-9-l1","Real People, Real Answers",5],["ai-eval-9-l2","Which One Is Really Better?",5]]},
     {"number":10,"title":"An Evaluation Plan for a Product","summary":"From the first ten questions to a routine the whole team trusts.","tasks":["pb-ship-or-not"],"lessons":[["ai-eval-10-l1","Three Speeds",5],["ai-eval-10-l2","Numbers the Team Believes",5]]},
+    {"number":11,"title":"Evaluation Tools: Ragas, LangSmith and Friends","summary":"What the ready-made tools measure, and what they can't know.","tasks":["pb-rag-precision","pb-rag-agreement","pb-rag-bootstrap"],"lessons":[["ai-eval-11-l1","What the Numbers Mean",5],["ai-eval-11-l2","Using Them Without Fooling Yourself",3],["ai-eval-11-lab","Four Scores for One Answer",4],["ai-eval-11-check","Check Yourself",5]]},
   ],
   ml_design: [
     {"number":2,"tasks":["pb-cost-threshold"],"lessons":[["ai-dsn-2-l1","From a Wish to a Question",5],["ai-dsn-2-l2","Two Kinds of Numbers",5]]},

@@ -1,0 +1,94 @@
+# 11
+== Lab: The report, line by line
+You'll make the four most important lines of a regression report yourself, then see what a missing column does.
+```run Add `season` to the columns. What happens to the coefficient of discount, and why?
+import numpy as np
+
+rng = np.random.default_rng(8)
+n = 120
+season = rng.integers(0, 2, n)                               # 1 means festival weeks
+discount = (rng.random(n) < 0.2 + 0.6 * season).astype(float)  # mostly given in festival weeks
+sales = 100 + 5 * discount + 30 * season + rng.normal(0, 12, n)
+
+def report(names, *columns):
+    X = np.column_stack([np.ones(n), *columns])
+    b = np.linalg.solve(X.T @ X, X.T @ sales)
+    left = sales - X @ b
+    error = np.sqrt(np.diag(np.linalg.inv(X.T @ X)) * (left @ left) / (n - X.shape[1]))
+    r2 = 1 - (left @ left) / ((sales - sales.mean()) ** 2).sum()
+    for name, value, e in zip(["constant", *names], b, error):
+        print(f"{name:10}{value:7.1f}   from {value - 1.96 * e:6.1f} to {value + 1.96 * e:6.1f}")
+    print(f"R squared {r2:.2f}\n")
+
+report(["discount"], discount)
+```
+1. The true effect of a discount is 5. What does the first report claim?
+2. Run it with `report(["discount", "season"], discount, season)`. Is 5 inside the range now?
+3. Explain to a shop owner in two sentences why the first number was wrong.
+> A narrow range isn't a right one. It only says how much the number would jump with another sample of the same kind.
+== Questions
+? What does a standard error tell you?
+* How much the coefficient would vary with other samples
+- How wrong your data is
+- The average residual
+= About two of them on each side make the 95% interval.
+? The residuals form a funnel that gets wider. What do you do?
+* Use robust standard errors, or model the logarithm
+- Delete the wide part
+- Nothing, R² is high
+= The coefficients are still fine on average, but the plain errors are too confident.
+? A model has R² = 0.98 and two columns that are nearly equal. What can't you trust?
+* The coefficients of those two columns
+- The predictions on similar data
+- The number of rows
+= Together they predict well. Which of them does the work can't be told.
+?? Your manager asks if the discount “is significant”. How do you answer usefully?
++ Say how large the effect is, with its range | range, interval, size, how large, between, uncertainty
++ Say what else could explain it | season, other, confound, cause, experiment, missing
+= Give the size with its range, such as “between 2 and 8 more sales a week”, and whether that pays for the discount. Then name what else could be behind it, and suggest a small experiment if it matters.
+@ easy sm-interval | From Error to Range | regression, intervals
+Write `ranges(coefs, errors)`: for each coefficient return `[low, high]`, 1.96 standard errors on each side, rounded to 2 digits.
+def ranges(coefs, errors):
+    return [[round(c - 1.96 * e, 2), round(c + 1.96 * e, 2)] for c, e in zip(coefs, errors)]
+> ranges([15], [9]) :: Zero is inside
+> ranges([15], [2]) :: Now it's clear
+--
+> ranges([-2, 0], [0.5, 1])
+> ranges([], [])
+? Go through both lists together. | Subtract for the lower end, add for the upper.
+! Using one standard error, which covers only about two cases in three.
+@ medium sm-vif | Columns That Say the Same | regression, collinearity
+For two columns, the variance inflation factor is `1 / (1 - r²)`, where `r` is their correlation. Write `vif(a, b)`, rounded to 3 digits. Return `-1` if the columns move together perfectly (`1 - r²` below 1e-9).
+def vif(a, b):
+    n = len(a)
+    ma, mb = sum(a) / n, sum(b) / n
+    top = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    r2 = top**2 / (sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b))
+    return -1 if 1 - r2 < 1e-9 else round(1 / (1 - r2), 3)
+> vif([1, 2, 3, 4], [2, 1, 4, 3]) :: Somewhat alike
+> vif([1, 2, 3], [2, 4, 6]) :: One is twice the other
+--
+> vif([1, 2, 3, 4], [1, -1, -1, 1])
+> vif([1, 2, 3, 4, 5], [1, 2, 3, 4, 6])
+? Work out the correlation first; only its square matters. | Check for a perfect match before you divide.
+! Dividing by zero when one column is a copy of the other.
+@ hard sm-logit-step | A Newton Step for Yes or No | logit, newton
+Write `newton_step(x, y, a, b)` for the model `p = 1 / (1 + e^-(a + b·x))` with one column. Newton's method adds `H⁻¹ g`, where `g = [Σ(y-p), Σ(y-p)x]` and `H = [[Σw, Σwx], [Σwx, Σwx²]]` with `w = p(1-p)`. Return the new `[a, b]`, rounded to 4 digits.
+import math
+
+def newton_step(x, y, a, b):
+    p = [1 / (1 + math.exp(-(a + b * v))) for v in x]
+    w = [q * (1 - q) for q in p]
+    g0 = sum(t - q for t, q in zip(y, p))
+    g1 = sum((t - q) * v for t, q, v in zip(y, p, x))
+    h00, h01 = sum(w), sum(s * v for s, v in zip(w, x))
+    h11 = sum(s * v * v for s, v in zip(w, x))
+    det = h00 * h11 - h01**2
+    return [round(a + (h11 * g0 - h01 * g1) / det, 4), round(b + (h00 * g1 - h01 * g0) / det, 4)]
+~ newton_step([-1, 1], [0, 1], 0, 0) :: The first step from zero
+~ newton_step([0, 1, 2, 3], [0, 0, 1, 1], 0, 0) :: Four students, passed or not
+--
+~ newton_step([0, 1, 2, 3], [0, 1, 0, 1], 0.5, -0.2)
+~ newton_step([1, 2, 4], [1, 1, 0], 0, 0)
+? With `a = b = 0`, every `p` is a half and every `w` a quarter: check that by hand. | The inverse of a 2 × 2 matrix swaps the diagonal, negates the rest and divides by the determinant.
+! Forgetting that the step is added: the gradient here already points uphill.

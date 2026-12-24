@@ -440,3 +440,78 @@ A camera without internet needs a small network: 8 bits, exported to ONNX, Tenso
 - A deeper network
 - Lower the threshold everywhere
 = It can't know what it has never seen.
+
+# 11 | OpenCV in Practice | Reading, cleaning and measuring pictures before any network sees them.
+## 13 | The everyday tools
+**OpenCV** has done the plain work of computer vision since 2000: open a camera, resize, find edges, correct a tilted page. Many problems end there, without a network.
+
+```py The first ten lines of most projects (needs `pip install opencv-python`)
+import cv2
+
+picture = cv2.imread("bill.jpg")                          # blue, green, red: not RGB!
+grey = cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY)
+calm = cv2.GaussianBlur(grey, (5, 5), 0)                   # noise away first
+_, page = cv2.threshold(calm, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+edges = cv2.Canny(calm, 60, 160)
+cv2.imwrite("clean.png", page)
+```
+
+! `imread` gives blue first. Show it with Matplotlib without converting and every face turns blue. It also returns `None`, without an error, when the file isn't there.
+
+**Otsu's method** picks the threshold by itself: the one that makes both sides as even as possible. You can write it:
+
+```run Make the paper darker (170 instead of 210). Does the threshold follow?
+import numpy as np
+
+rng = np.random.default_rng(0)
+ink = rng.normal(60, 12, 3000)
+paper = rng.normal(210, 15, 9000)
+values = np.clip(np.r_[ink, paper], 0, 255)
+
+def between(t):
+    low, high = values[values < t], values[values >= t]
+    if len(low) == 0 or len(high) == 0:
+        return 0
+    return len(low) * len(high) * (low.mean() - high.mean()) ** 2
+
+best = max(range(1, 255), key=between)
+print("threshold", best, "- ink found:", round((values < best).mean(), 3))
+```
+
+? A face in your plot looks blue. What happened?
+* OpenCV reads blue first and Matplotlib expects red first
+- The camera is broken
+- The picture is too large
+= Convert with `COLOR_BGR2RGB` before showing it.
+
+## 12 | From pixels to things
+After a clean black-and-white picture, you can count and measure:
+
+1. **Morphology**: *erode* removes specks, *dilate* closes small holes. Together they clean a scan.
+2. **Contours**: the outline of every white shape, with its area, box and centre.
+3. **Perspective**: four corners of a page photographed at an angle become a straight rectangle.
+4. **Video**: subtract the usual background and only what moves is left.
+
+```run Set the smallest size to 1. How many “coins” do you count now?
+import numpy as np
+from scipy import ndimage
+
+rng = np.random.default_rng(3)
+table = np.zeros((60, 100), bool)
+yy, xx = np.mgrid[:60, :100]
+for y, x, r in [(15, 20, 8), (40, 30, 10), (25, 65, 9), (45, 82, 7)]:
+    table |= (yy - y) ** 2 + (xx - x) ** 2 < r * r
+table |= rng.random(table.shape) > 0.995            # dust
+shapes, n = ndimage.label(table)
+sizes = ndimage.sum(table, shapes, range(1, n + 1))
+print(n, "shapes,", (sizes > 40).sum(), "coins")
+print("their sizes:", sizes[sizes > 40].astype(int))
+```
+
+Classic tools are exact and quick when you control the light and the camera: a factory belt, a scanner, a fixed gate. In a street at night, with a thousand kinds of things, train a network, and use OpenCV to prepare its input.
+
+? A factory camera checks if a bottle cap is there. Same light, same place, all day. What do you try first?
+* A threshold and an area check
+- A vision transformer
+- An object detector trained on street scenes
+= Nothing varies but the cap. Two lines will do, and you can explain them to the factory.

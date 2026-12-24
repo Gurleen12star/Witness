@@ -536,3 +536,58 @@ print(worth_a_word(0.71, 0.80, 400))
 - We're getting worse
 - Celebrate
 = If you cheer at noise, nobody will believe you when it matters.
+
+# 11 | Evaluation Tools: Ragas, LangSmith and Friends | What the ready-made tools measure, and what they can't know.
+## 12 | What the numbers mean
+You can build everything in this course yourself. Tools save you the plumbing: storing runs, showing traces, repeating a test on every change. Two names you'll meet in job adverts:
+
+- **Ragas** scores RAG answers. Some scores use a language model as the judge.
+- **LangSmith** (from the makers of LangChain) records every step of a run and compares versions on a data set. Langfuse and Arize Phoenix are open alternatives.
+
+The usual RAG scores split the blame between search and writing:
+
+1. **Context recall**: did the search bring what was needed?
+2. **Context precision**: how much of what it brought was useful?
+3. **Faithfulness**: is every claim in the answer supported by the pages?
+4. **Answer relevance**: does it answer what was asked?
+
+```run The answer claims a third thing no page says. Watch faithfulness, then fix the answer.
+needed = {"p2", "p5"}
+found = ["p2", "p7", "p5", "p9"]
+claims = {"closes at 9:30": "p2", "wardens can allow late entry": "p5"}     # claim: page that says it
+print("context recall   ", len(needed & set(found)) / len(needed))
+print("context precision", len(needed & set(found)) / len(found))
+print("faithfulness     ", sum(page in found for page in claims.values()) / len(claims))
+```
+
+? Recall is 0.4 and faithfulness is 0.95. What do you fix?
+* The search: chunks, embeddings, filters
+- The prompt
+- The model's temperature
+= The writing is honest about what it got. It simply didn't get the right pages.
+
+## 11 | Using them without fooling yourself
+```py A comparison on your own data set (LangSmith)
+from langsmith import Client
+
+client = Client()
+client.evaluate(
+    answer_question,                    # your app, as a function
+    data="hostel-questions-v3",         # fixed questions with right answers
+    evaluators=[quotes_a_page],         # your own checks, plain Python
+    experiment_prefix="new-chunking",
+)
+```
+
+- **Your data set matters more than the tool.** Fifty real questions with checked answers beat a thousand invented ones.
+- **Plain checks first**: is there a source, is the number right, is it valid JSON? They're free and never change their mind.
+- **Test the judge.** Take thirty answers a person has marked, and see how often the judge agrees.
+- **Freeze the version** of the judging model and its prompt, or last month's score can't be compared.
+
+! Traces hold what users typed. Hide names, numbers and health details before they leave your server, and delete old traces.
+
+? The judge gives your new version 4.6 and the old one 4.5. What now?
+* Look at the cases where they differ, and at how much the score varies by itself
+- Ship it
+- Reject it
+= A tenth of a point can be noise. Ten changed answers, read by a person, tell you more.

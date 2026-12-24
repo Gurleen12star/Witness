@@ -432,3 +432,75 @@ Draw charts with code, and keep the code beside the picture. In a month somebody
 - 41.000%
 - 0.41000
 = Digits promise precision. With 100 answers, whole percents are already generous.
+
+# 11 | Seaborn and Plotly | Good statistical charts in one line, and charts people can explore.
+## 12 | Seaborn: ask by column name
+Matplotlib draws what you tell it. **seaborn** takes a table and the names of its columns, and does the grouping, the colours and the legend.
+
+```py One line each (needs `pip install seaborn`)
+import seaborn as sns
+
+sns.set_theme(style="whitegrid")
+sns.histplot(data=trips, x="minutes", hue="city", element="step")
+sns.boxplot(data=trips, x="weekday", y="minutes")
+sns.relplot(data=trips, x="distance", y="minutes", hue="rain", col="city")     # one panel for each city
+sns.heatmap(trips.corr(numeric_only=True), annot=True, center=0, cmap="vlag")
+```
+
+- `hue` is colour, `col` and `row` make small multiples, `style` changes the marker.
+- By default `barplot` shows a **mean** with a line for its uncertainty. Say so in the title: many readers take it for a count.
+
+What it does for you behind `hue` and `col` is this loop:
+
+```run Add the third city. What would you have to change with plain Matplotlib, and what with seaborn?
+import matplotlib.pyplot as plt
+import numpy as np
+
+rng = np.random.default_rng(1)
+cities = {"Kochi": (18, 5), "Pune": (31, 9)}
+fig, axes = plt.subplots(1, len(cities), figsize=(7, 2.6), sharex=True, sharey=True)
+for ax, (city, (mean, spread)) in zip(axes, cities.items()):
+    ax.hist(rng.normal(mean, spread, 400), bins=np.arange(0, 65, 5), color="#c2410c", edgecolor="white")
+    ax.set_title(f"{city}: {mean} minutes on average", fontsize=10)
+    ax.set_xlabel("minutes")
+plt.tight_layout()
+plt.show()
+```
+
+? A seaborn barplot shows bars at 31 and 18 with thin lines on top. What are the lines?
+* How uncertain each mean is
+- The largest and smallest trip
+- The target
+= They're confidence intervals. If two of them overlap a lot, be careful with “longer”.
+
+## 12 | Plotly: when the reader should ask
+Some charts are answers, others are tools. With **Plotly** the reader can point, zoom and switch lines off.
+
+```py An explorable chart in one call (needs `pip install plotly`)
+import plotly.express as px
+
+fig = px.scatter(shops, x="price", y="sales", color="city", size="staff",
+                 hover_name="shop", trendline="ols", title="Cheaper shops sell more, except in Pune")
+fig.update_layout(template="plotly_white")
+fig.write_html("shops.html")            # one file anyone can open
+```
+
+1. **In a report or a slide**: a still picture that says one thing. Nobody can hover over paper.
+2. **For colleagues who explore**: Plotly, with useful hover text and few buttons.
+3. **For a daily habit**: a dashboard with Streamlit or Dash, or Power BI and Tableau where the company has them.
+
+> Never hide the main point behind a hover. Whoever only looks for three seconds should still get it.
+
+```run Which two numbers would you put in the hover text, and which in the title?
+shops = [("Edappally", 42, 310), ("Kothrud", 55, 160), ("Aluva", 38, 335), ("Baner", 40, 150)]
+for name, price, sales in sorted(shops, key=lambda s: -s[2]):
+    print(f"{name:10} ₹{price}  {'█' * (sales // 20)} {sales}")
+```
+
+! An interactive chart with a million points freezes the browser. Sample it, or count the points in small squares first.
+
+? Your chart goes into a printed annual report. What do you choose?
+* A still chart with its message in the title
+- An interactive chart
+- A dashboard link
+= Paper can't answer questions, so the chart has to.

@@ -1,5 +1,29 @@
+import { ROWS as stats_ml } from "./stats_ml.private.js";
+import { ROWS as data_analysis } from "./data_analysis.private.js";
+import { ROWS as data_viz } from "./data_viz.private.js";
+import { ROWS as ml } from "./ml.private.js";
+import { ROWS as dl } from "./dl.private.js";
+import { ROWS as nlp } from "./nlp.private.js";
+import { ROWS as cv } from "./cv.private.js";
+import { ROWS as genai } from "./genai.private.js";
+import { ROWS as agents } from "./agents.private.js";
+import { ROWS as mlops } from "./mlops.private.js";
 import { ROWS as time_series } from "./time_series.private.js";
+import { ROWS as llm_eval } from "./llm_eval.private.js";
 import type { WorkRow } from "../build.js";
 
 /** Written by `pnpm gen:ai` from packages/content/workbook: don't edit. */
-export const WORK_ROWS: WorkRow[] = [...time_series];
+export const WORK_ROWS: WorkRow[] = [
+  ...stats_ml,
+  ...data_analysis,
+  ...data_viz,
+  ...ml,
+  ...dl,
+  ...nlp,
+  ...cv,
+  ...genai,
+  ...agents,
+  ...mlops,
+  ...time_series,
+  ...llm_eval,
+];

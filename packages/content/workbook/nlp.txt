@@ -1,0 +1,97 @@
+# 11
+== Lab: Find what matters in a complaint
+Rules find numbers and dates, and a small list finds places. You'll join them, and see where they trip.
+```run The last message breaks two rules. Repair them without breaking the others.
+import re
+
+messages = [
+    "Train 12623 to Chennai on 4 May was 3 hours late. PNR 4471902233.",
+    "Refund of ₹1,240 for PNR 9020114567 hasn't come. Paid on 11 April.",
+    "I was charged Rs. 900 twice on 2nd June near Kochi!",
+]
+rules = {
+    "PNR": r"\bPNR (\d{10})\b",
+    "MONEY": r"₹\s?([\d,]+)",
+    "DATE": r"\b(\d{1,2} (?:April|May|June))\b",
+}
+places = {"Chennai", "Kochi", "Pune"}
+for text in messages:
+    found = {label: re.findall(rule, text) for label, rule in rules.items()}
+    found["PLACE"] = [w for w in re.findall(r"\w+", text) if w in places]
+    print({k: v for k, v in found.items() if v})
+```
+1. Make MONEY accept `₹` and `Rs.`, and DATE accept `2nd June`.
+2. Write a sentence in which “May” isn't a month. Does your rule fall for it?
+3. Count: how many of the ten things worth finding do you find now? That's recall. How many finds are wrong?
+> Keep the messages that broke a rule in a file, and run all of them again after each change.
+== Questions
+? What's the difference between stemming and lemmatising?
+* Stemming cuts endings by rule, lemmatising finds the real base form
+- They're two names for the same thing
+- Lemmatising is faster
+= A stemmer may turn “studies” into “studi”; a lemmatiser gives “study”.
+? What does spaCy's `doc.ents` hold?
+* The names, dates, amounts and places it found
+- All the words
+- The grammar errors
+= Each one has its text and a label, such as `GPE` for a place.
+? A pipeline for English meets “kal ka train cancel ho gaya kya”. What do you expect?
+* Poor results: it never saw text like this
+- Perfect results, letters are letters
+- An error message
+= Mixed language needs a model that was trained on it, or your own examples.
+?? When would you choose spaCy with rules over a large language model?
++ Many texts, and cost or speed matters | million, cost, cheap, fast, speed, volume
++ The things to find have a fixed shape or must be found the same way each time | pattern, fixed, exact, same, rule, repeat
+= For large amounts of text and things with a clear shape, such as booking numbers. It's fast and cheap, runs on your own machine and gives the same answer every time. A large model helps when the wording is free and the volume small.
+@ easy nl-sentences | Not Every Full Stop Is an End | sentences, rules
+Write `sentences(text, short)`: split the text after `.`, `!` or `?` when a space follows, but not after a word in the set `short`, such as `Dr.`. Keep the marks.
+def sentences(text, short):
+    out, now = [], []
+    for word in text.split():
+        now.append(word)
+        if word[-1] in ".!?" and word not in short:
+            out.append(" ".join(now))
+            now = []
+    return out + [" ".join(now)] if now else out
+> sentences("Dr. Rao came. He left!", {"Dr."}) :: Two sentences
+> sentences("It cost 3.5 lakh. Really?", set()) :: A full stop inside a number
+--
+> sentences("No end here", set())
+> sentences("Mr. A met Mrs. B. They spoke.", {"Mr.", "Mrs."})
+? Go word by word and look at the last letter. | What's left over at the end is a sentence too.
+! Cutting at every full stop, which splits “3.5” and “Dr. Rao”.
+@ medium nl-overlap | Two Finds in the Same Place | entities, spans
+Rules and a model both mark parts of a text as `(start, end, label)`, and the parts may overlap. Write `keep_longest(spans)`: prefer longer ones, then those that start earlier, and drop any that overlaps one already kept. Return the kept ones by start. `end` isn't part of the span.
+def keep_longest(spans):
+    kept = []
+    for span in sorted(spans, key=lambda s: (s[0] - s[1], s[0])):
+        if all(span[1] <= k[0] or span[0] >= k[1] for k in kept):
+            kept.append(span)
+    return sorted(kept)
+> keep_longest([(0, 5, "DATE"), (2, 3, "NUM")]) :: The number is part of the date
+> keep_longest([(0, 2, "A"), (2, 4, "B")]) :: Side by side is fine
+--
+> keep_longest([(0, 3, "A"), (2, 5, "B"), (5, 6, "C")])
+> keep_longest([(4, 9, "X"), (0, 5, "Y"), (8, 10, "Z")])
+> keep_longest([])
+? Sort by length first, the longest at the front. | Two spans don't overlap when one ends before the other starts.
+! Using `<` where `<=` is right, and dropping neighbours that only touch.
+@ hard nl-entity-f1 | Score a Name Finder | entities, evaluation
+Write `entity_scores(found, right)`, both lists of `(start, end, label)`. A find counts only if start, end and label are all right. Return a dictionary: for each label that occurs in either list, `[precision, recall]` rounded to 3 digits, with 0.0 where there's nothing to divide by.
+def entity_scores(found, right):
+    out = {}
+    for label in sorted({s[2] for s in found + right}):
+        f = {s for s in found if s[2] == label}
+        r = {s for s in right if s[2] == label}
+        hit = len(f & r)
+        out[label] = [round(hit / len(f), 3) if f else 0.0, round(hit / len(r), 3) if r else 0.0]
+    return out
+> entity_scores([(0, 4, "PER"), (9, 12, "LOC")], [(0, 4, "PER"), (8, 12, "LOC")]) :: Off by one letter is wrong
+> entity_scores([(0, 4, "PER"), (5, 7, "PER")], [(0, 4, "PER")]) :: One too many
+--
+> entity_scores([], [(0, 1, "ORG")])
+> entity_scores([(0, 4, "ORG")], [(0, 4, "PER"), (6, 9, "PER")])
+> entity_scores([(1, 2, "A"), (3, 4, "A"), (5, 6, "B")], [(1, 2, "A"), (3, 4, "A"), (7, 8, "A"), (5, 6, "B")])
+? Work out one label at a time, with sets. | A wrong label hurts twice: a false find for one, a miss for the other.
+! Counting a find as half right because it touches the true one.

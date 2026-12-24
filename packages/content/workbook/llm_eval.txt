@@ -1,0 +1,82 @@
+# 11
+== Lab: Four scores for one answer
+You'll score three RAG answers by hand-written rules, and learn to read the four numbers together.
+```run Which case has a search problem, which one a writing problem, and which one both?
+cases = {
+    "fees": {"needed": {"p1", "p2"}, "found": ["p1", "p2", "p8"], "claims": ["p1", "p2"], "asked": True},
+    "exam": {"needed": {"p4", "p5"}, "found": ["p4", "p9", "p8"], "claims": ["p4"], "asked": True},
+    "hostel": {"needed": {"p7"}, "found": ["p3", "p9"], "claims": ["p3", None], "asked": False},
+}
+print(f"{'':8}recall  precision  faithful  on topic")
+for name, c in cases.items():
+    hit = len(c["needed"] & set(c["found"]))
+    recall, precision = hit / len(c["needed"]), hit / len(c["found"])
+    faithful = sum(p in c["found"] for p in c["claims"]) / len(c["claims"])
+    print(f"{name:8}{recall:6.0%}{precision:10.0%}{faithful:10.0%}{'yes' if c['asked'] else 'no':>8}")
+```
+1. For each case write one sentence: what would you repair first?
+2. Add a case with perfect search and an invented claim. Which number shows it?
+3. A teammate wants one overall score. Average the four, and explain what gets lost.
+> Low recall is a job for the search. Low faithfulness with good recall is a job for the prompt or the model.
+== Questions
+? What does a trace show you?
+* Every step of one run: what went in, what came out, how long it took
+- The average score of all runs
+- The weights of the model
+= Scores tell you that something is wrong; a trace tells you where.
+? Which check should run first, because it's free and exact?
+* Is the answer valid JSON with the fields you need?
+- A model that judges the tone
+- A panel of users
+= Use rules for everything a rule can decide, and judges only for the rest.
+? A new model version judges your answers now. What about last month's scores?
+* Score the old answers again with the new judge before comparing
+- They can be compared as they are
+- Delete them
+= The ruler changed. Measure both things with the same one.
+?? How do you find out if a model is a good judge for your task?
++ Compare it with people on the same answers | human, people, person, agree, agreement, labelled
++ Look at where they differ and fix the instructions | differ, disagree, examples, prompt, rubric, cases
+= Let one or two people mark thirty to fifty answers, let the judge mark the same ones, and measure how often they agree. Read the ones where they don't: usually the instructions leave something open.
+@ easy rag-precision | How Much of It Was Useful? | rag, evaluation
+Write `context_scores(needed, found)`, two lists of page ids. Return `[recall, precision]`, each rounded to 3 digits. An empty list of found pages has precision 0.
+def context_scores(needed, found):
+    hit = len(set(needed) & set(found))
+    return [round(hit / len(set(needed)), 3), round(hit / len(set(found)), 3) if found else 0.0]
+> context_scores(["a", "b"], ["a", "c", "d"]) :: Half of what was needed, a third of what came
+> context_scores(["a"], []) :: Nothing was found
+--
+> context_scores(["a", "b", "c"], ["c", "b", "a"])
+> context_scores(["a", "b", "c"], ["a", "a", "x"])
+? Recall divides by what was needed, precision by what was found. | Use sets, so that a page that came twice counts once.
+! Swapping the two: a search that returns everything has perfect recall and awful precision.
+@ medium rag-agreement | Does the Judge Agree With People? | evaluation, kappa
+Two people, or a person and a model, marked the same answers. Write `kappa(a, b)`: agreement beyond chance, `(p - e) / (1 - e)`, where `p` is the share of equal marks and `e` the share expected if both marked at random with their own frequencies. Round to 3 digits.
+def kappa(a, b):
+    n = len(a)
+    p = sum(x == y for x, y in zip(a, b)) / n
+    e = sum(a.count(mark) * b.count(mark) for mark in set(a) | set(b)) / n**2
+    return round((p - e) / (1 - e), 3)
+> kappa(["ok", "ok", "bad", "bad"], ["ok", "ok", "bad", "ok"]) :: Three of four agree
+> kappa(["ok", "bad"], ["bad", "ok"]) :: Worse than guessing
+--
+> kappa([1, 1, 2, 3], [1, 1, 2, 3])
+> kappa([1, 1, 1, 1, 1, 1, 1, 0], [1, 1, 1, 1, 1, 1, 0, 1])
+? Count how often each mark is used by both sides. | Expected agreement: for each mark, multiply the two shares, then add up.
+! Reporting 75% agreement when nearly everything is “ok”: chance alone gets you there.
+@ hard rag-bootstrap | Is the New Version Really Better? | evaluation, bootstrap
+Write `win_share(old, new, picks)`. `old` and `new` are the scores of the same questions. Each item of `picks` is a list of question indices, drawn with repeats. For each, compare the average difference `new - old` over those questions with 0. Return the share of picks in which the new version is better, rounded to 3 digits; a difference of exactly 0 counts as half.
+def win_share(old, new, picks):
+    wins = 0
+    for pick in picks:
+        gain = sum(new[i] - old[i] for i in pick)
+        wins += 1 if gain > 0 else 0.5 if gain == 0 else 0
+    return round(wins / len(picks), 3)
+> win_share([1, 1, 0], [1, 0, 1], [[0, 1, 2], [2, 2, 0], [1, 1, 2]]) :: Equal, better, worse
+> win_share([0, 0], [1, 1], [[0, 1], [1, 1]]) :: Better on every question
+--
+> win_share([3, 4, 5, 2], [4, 4, 3, 3], [[0, 1, 2, 3], [0, 0, 3, 1], [2, 2, 1, 0], [3, 3, 3, 3]])
+> win_share([1, 2], [1, 2], [[0, 1], [0, 0]])
+> win_share([2, 2, 2], [3, 1, 2], [[0, 0, 1], [1, 1, 0], [2, 2, 2], [0, 2, 2]])
+? Work with differences for each question: the questions are the same for both. | The average has the same sign as the sum.
+! Comparing two separate averages, which throws away that the questions were the same.

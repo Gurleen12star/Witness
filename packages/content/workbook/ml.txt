@@ -1,0 +1,94 @@
+# 14
+== Lab: Small steps, many trees
+You'll watch boosting overshoot, and choose the number of trees the way early stopping does.
+```run Set the depth to 6. Where's the best number of trees now, and what does the gap tell you?
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.metrics import log_loss
+from sklearn.model_selection import train_test_split
+
+X, y = make_classification(1200, 12, n_informative=5, flip_y=0.12, random_state=4)
+A, B, a, b = train_test_split(X, y, random_state=1)
+model = GradientBoostingClassifier(n_estimators=250, learning_rate=0.15, max_depth=3, random_state=0)
+model.fit(A, a)
+train = [log_loss(a, p) for p in model.staged_predict_proba(A)]
+valid = [log_loss(b, p) for p in model.staged_predict_proba(B)]
+best = int(np.argmin(valid)) + 1
+for n in (10, 40, 100, 250):
+    print(f"{n:4} trees: training {train[n - 1]:.3f}, validation {valid[n - 1]:.3f}")
+print("best after", best, "trees:", round(valid[best - 1], 3))
+```
+1. Which of the two losses never goes up, and why can't you use it to choose?
+2. Halve the learning rate. About how many trees do you need now?
+3. Add `subsample=0.7`. Does the validation loss change by more than you'd call luck?
+> Report the validation loss at the best number of trees, then check once on a test set you haven't used.
+== Questions
+? Your table has 5 million rows. Why is LightGBM much faster than an exact search for splits?
+* It sorts values into a few hundred bins and only looks at their borders
+- It uses only the first rows
+- It skips the validation
+= 255 borders for each column instead of up to 5 million values.
+? What does `colsample_bytree=0.8` do?
+* Each tree may use a random 80% of the columns
+- 20% of the columns are deleted for good
+- It stops at 80% accuracy
+= Trees become less alike, and one strong column can't take over everywhere.
+? Which of these does random search do better than a grid?
+* It tries more different values of the setting that matters
+- It always finds the best settings
+- It needs no validation data
+= In a grid of 4 × 4, sixteen models try only four learning rates.
+?? You have one afternoon and a table with 50,000 rows. How do you go about it?
++ A simple baseline first | baseline, simple, logistic, first, default
++ Boosting with early stopping, a few settings, checked by cross-validation | early stopping, cross, validation, boosting, xgboost, lightgbm, tune
+= Start with a logistic regression to have a number. Then a boosted model with early stopping and default settings, then a short random search over depth, rate and leaf size with cross-validation. Spend the rest of the time on better columns.
+@ easy xg-best-round | Where to Stop Adding Trees | boosting, early stopping
+Write `best_round(valid)`: the number of trees with the lowest validation loss, counting from 1. If several are equally low, take the fewest trees.
+def best_round(valid):
+    return valid.index(min(valid)) + 1
+> best_round([0.6, 0.5, 0.45, 0.47]) :: It rises after three trees
+> best_round([0.4, 0.3, 0.3]) :: A tie goes to fewer trees
+--
+> best_round([0.7])
+> best_round([5, 4, 3, 2, 1, 2, 1])
+? Find the smallest value, then where it is. | `index` gives the first place, and it counts from 0.
+! Returning the place in the list, which is one tree too few.
+@ medium xg-bins | Values Into Bins | boosting, histograms
+Write `bin_counts(values, borders)`. `borders` are sorted. A value belongs to bin `i` when exactly `i` borders are smaller than it, so there's one bin more than there are borders. Return how many values each bin holds.
+def bin_counts(values, borders):
+    counts = [0] * (len(borders) + 1)
+    for v in values:
+        counts[sum(b < v for b in borders)] += 1
+    return counts
+> bin_counts([1, 5, 9], [4, 8]) :: One in each
+> bin_counts([4, 8], [4, 8]) :: A value on a border goes to the left
+--
+> bin_counts([], [1])
+> bin_counts([3, 3, 7, 10, -2, 6.5], [0, 3, 6])
+? Count the borders below the value: that's its bin. | Make the list of zeros one longer than the borders.
+! Putting a value that equals a border into the right bin.
+@ hard xg-split-gain | How Good Is This Split? | boosting, regularisation
+XGBoost scores a leaf with `G² / (H + lam)`, where `G` and `H` are the sums of the gradients and second derivatives of its rows. Write `best_split(x, g, h, lam, gamma)`: sort the rows by `x` and try every border between two different neighbours. The gain is `½ (left + right - whole) - gamma`. Return `[threshold, gain]` with the threshold halfway between the two neighbours and the gain rounded to 4 digits, or `[]` if no split has a gain above 0. With a tie, take the smaller threshold.
+def best_split(x, g, h, lam, gamma):
+    rows = sorted(zip(x, g, h))
+    G, H = sum(g), sum(h)
+    score = lambda a, b: a * a / (b + lam)
+    best, gl, hl = [], 0, 0
+    for i in range(len(rows) - 1):
+        gl += rows[i][1]
+        hl += rows[i][2]
+        if rows[i][0] == rows[i + 1][0]:
+            continue
+        gain = (score(gl, hl) + score(G - gl, H - hl) - score(G, H)) / 2 - gamma
+        if gain > 1e-9 and (not best or gain > best[1] + 1e-9):
+            best = [(rows[i][0] + rows[i + 1][0]) / 2, gain]
+    return [best[0], round(best[1], 4)] if best else []
+> best_split([1, 2, 3, 4], [-1, -1, 1, 1], [1, 1, 1, 1], 1, 0) :: A clean split in the middle
+> best_split([1, 2, 3, 4], [-1, -1, 1, 1], [1, 1, 1, 1], 1, 5) :: Too expensive with this gamma
+--
+> best_split([3, 1, 2], [2, -1, -1], [1, 1, 1], 0, 0.5)
+> best_split([1, 1, 5], [1, -1, 4], [1, 1, 1], 1, 0)
+> best_split([2, 2], [1, -1], [1, 1], 1, 0)
+? Keep running sums on the left; the right side is the whole minus the left. | You can't cut between two rows with the same `x`.
+! Splitting between equal values, which no threshold can do.

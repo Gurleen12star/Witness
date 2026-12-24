@@ -425,3 +425,70 @@ Split by what will be **new** in real life: new patients, new shops, later days.
 - By page
 - Not at all
 = Otherwise it's tested on hands it has already seen.
+
+# 11 | Polars and DuckDB | Faster than pandas on one computer, with ideas worth knowing.
+## 12 | When pandas gets slow
+pandas uses one core, copies often, and wants several times your file's size in memory. Before you rent a cluster, try two tools that run on the same laptop:
+
+- **Polars**: a table library that uses all cores and plans the whole job before it starts.
+- **DuckDB**: a database in one file that reads CSV, Parquet and even your DataFrames with SQL.
+
+```py The same question three ways
+import pandas as pd
+trips = pd.read_csv("trips.csv")
+trips[trips.km > 2].groupby("city")["fare"].mean()
+
+import polars as pl
+(pl.scan_csv("trips.csv")                       # lazy: nothing is read yet
+   .filter(pl.col("km") > 2)
+   .group_by("city").agg(pl.col("fare").mean())
+   .collect())                                  # now, and only the three columns it needs
+
+import duckdb
+duckdb.sql("SELECT city, avg(fare) FROM 'trips.csv' WHERE km > 2 GROUP BY city").df()
+```
+
+The trick is **laziness**. If the whole plan is known, whole columns and rows never have to be read:
+
+```run Select two columns more. How does the amount that's read change?
+columns = {"city": 8, "km": 8, "fare": 8, "driver": 40, "notes": 200}      # bytes for each row
+rows = 5_000_000
+needed = ["city", "km", "fare"]
+eager = sum(columns.values()) * rows / 1e9
+lazy = sum(columns[c] for c in needed) * rows / 1e9
+print(f"eager reads {eager:.2f} GB, lazy reads {lazy:.2f} GB")
+print(f"with 30% of rows left after the filter: {lazy * 0.3:.2f} GB are kept")
+```
+
+? Why can Polars skip columns that pandas reads?
+* It sees the whole plan before it opens the file
+- It guesses which ones matter
+- It compresses them
+= With `scan_csv` nothing happens until `collect`, so it knows what the question needs.
+
+## 11 | Parquet, and choosing
+A CSV is text: every number is read letter by letter, and to get one column you read them all. **Parquet** stores each column on its own, compressed, with its type and its smallest and largest values. A reader can skip whole blocks.
+
+```run Sort the days first. How many blocks can be skipped then?
+import random
+
+random.seed(3)
+days = [random.randint(1, 365) for _ in range(10_000)]
+blocks = [days[i:i + 1000] for i in range(0, 10_000, 1000)]
+wanted = 200
+opened = sum(min(b) <= wanted <= max(b) for b in blocks)
+print(f"to find day {wanted}, {opened} of {len(blocks)} blocks must be opened")
+```
+
+1. **pandas**: up to a few million rows, and everywhere that plotting and scikit-learn follow.
+2. **Polars**: larger files, long pipelines, when you'd rather write Python.
+3. **DuckDB**: when the question is SQL, or joins several files.
+4. **Spark**: when it truly doesn't fit on one machine. That's rarer than people think.
+
+> Parquet is the best single habit here: save once, read ten times faster, and dates stay dates.
+
+? A 20 GB CSV must be summed by month, once, on a laptop with 16 GB. What do you try first?
+* DuckDB or a lazy Polars query on the file
+- A Spark cluster
+- pandas with more swap space
+= Both read in pieces and keep only the sums.

@@ -421,3 +421,73 @@ Choosing whom you look at has made a link out of nothing. The same happens when 
 - Good students interview badly
 - Interviews are useless
 = Hiring is a collision of both. Among the rejected are those who were weak in both, and you never see them.
+
+# 11 | statsmodels: Regression You Can Explain | Coefficients, their uncertainty, and the checks behind them.
+## 13 | Predicting or explaining?
+scikit-learn asks “how good is the prediction?”. **statsmodels** asks “how sure are we about this coefficient?”. When someone wants to know *whether* a discount works, you need the second.
+
+```py A regression with its whole report (needs `pip install statsmodels`)
+import statsmodels.formula.api as smf
+
+model = smf.ols("sales ~ price + discount + C(city)", data=shops).fit()
+print(model.summary())
+```
+
+The report looks frightening. Four things matter first: the **coefficient**, its **standard error**, the **confidence interval**, and **R²**. You can work them out yourself:
+
+```run Use 400 shops instead of 40. What happens to the standard errors?
+import numpy as np
+
+rng = np.random.default_rng(5)
+n = 40
+price, discount = rng.uniform(20, 60, n), rng.integers(0, 2, n)
+sales = 200 - 2.0 * price + 15 * discount + rng.normal(0, 18, n)
+X = np.c_[np.ones(n), price, discount]
+b = np.linalg.solve(X.T @ X, X.T @ sales)
+left = sales - X @ b
+spread = left @ left / (n - 3)                               # three numbers were estimated
+error = np.sqrt(np.diag(spread * np.linalg.inv(X.T @ X)))
+for name, value, e in zip(["constant", "price", "discount"], b, error):
+    print(f"{name:9} {value:7.1f}  give or take {1.96 * e:4.1f}")
+```
+
+“15 more sales, give or take 11” is an honest sentence. “The discount works” isn't, until you've seen the range.
+
+? The coefficient of discount is 15 with an interval from −3 to 33. What do you say?
+* It may help a lot or not at all: we need more data
+- The discount brings 15 sales
+- The discount does nothing
+= Zero is inside the range, and so is 30. The data can't tell yet.
+
+## 12 | Before you believe it
+A regression answers even when it shouldn't. Look at what's left over, the **residuals**:
+
+1. **A curve** in them: the relation isn't straight. Try a logarithm or a square.
+2. **A funnel**, wide at one end: the errors aren't equally large. Use robust standard errors: `fit(cov_type="HC3")`.
+3. **Neighbours in time that agree**: your data is less independent than it looks, and the errors are too small.
+4. **Columns that move together**: their coefficients swing wildly. The *VIF* measures it.
+
+```run Raise the link to 0.999. What happens to the two coefficients, and to their sum?
+import numpy as np
+
+rng = np.random.default_rng(0)
+for link in (0.0, 0.9, 0.99):
+    pairs = []
+    for _ in range(200):
+        a = rng.normal(0, 1, 60)
+        b = link * a + np.sqrt(1 - link**2) * rng.normal(0, 1, 60)
+        y = a + b + rng.normal(0, 1, 60)
+        pairs.append(np.linalg.lstsq(np.c_[a, b], y, rcond=None)[0])
+    pairs = np.array(pairs)
+    print(f"link {link:4}: each varies by {pairs[:, 0].std():.2f}, their sum by {pairs.sum(1).std():.2f}")
+```
+
+For yes-or-no outcomes use `logit`; its coefficients are changes in log odds. For counts, `poisson`. The report and the questions stay the same.
+
+! A coefficient is a cause only if nothing important is missing. Cities with more umbrellas have more rain, and umbrellas don't make it.
+
+? Two columns are nearly the same. Which statement is safe?
+* Their combined effect is clear, their separate effects aren't
+- Both coefficients are exact
+- The predictions are useless
+= The data can't tell who did the work, but it knows how much was done.

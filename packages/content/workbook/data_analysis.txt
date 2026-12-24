@@ -1,0 +1,88 @@
+# 11
+== Lab: Read less
+You'll plan a query like Polars does, and see how much never has to be read.
+```run The filter is on `city`. Sort the rows by city before cutting them into blocks. What changes?
+import random
+
+random.seed(2)
+cities = ["Aluva", "Kochi", "Pune", "Surat"]
+rows = [{"city": random.choice(cities), "km": random.randint(1, 30), "fare": random.randint(40, 700), "note": "x" * 50} for _ in range(4000)]
+sizes = {"city": 6, "km": 4, "fare": 4, "note": 50}
+blocks = [rows[i:i + 500] for i in range(0, len(rows), 500)]
+
+def cost(columns, wanted):
+    read = 0
+    for block in blocks:
+        low, high = min(r["city"] for r in block), max(r["city"] for r in block)
+        if low <= wanted <= high:                       # the block's note says it may be inside
+            read += len(block) * sum(sizes[c] for c in columns)
+    return read
+
+print("everything:       ", len(rows) * sum(sizes.values()), "bytes")
+print("two columns:      ", cost(["city", "fare"], "Pune"), "bytes")
+print("fares in Pune:    ", sum(r["fare"] for r in rows if r["city"] == "Pune"))
+```
+1. How much did leaving out `note` save? That's *projection pushdown*.
+2. After sorting, how many of the eight blocks are read? That's *predicate pushdown*.
+3. Which column would you sort by if people mostly ask for one month?
+> In real life: save as Parquet, sorted by the column people filter by most.
+== Questions
+? What does `scan_csv` return?
+* A plan; the file hasn't been read yet
+- The whole table
+- The number of rows
+= `collect()` runs the plan, after leaving out what isn't needed.
+? You know SQL well and have twelve Parquet files. What's the shortest way to an answer?
+* DuckDB: `SELECT … FROM 'sales/*.parquet'`
+- Load all twelve into pandas and join them
+- Set up a database server
+= DuckDB reads the files where they are, with no server and no import.
+? Why can a Parquet reader skip blocks?
+* Each block stores its smallest and largest value for every column
+- It reads only the first block
+- The file is short
+= If the wanted day lies outside, there's nothing to find inside.
+?? Your pandas script takes 20 minutes. What do you try before a cluster?
++ Read fewer columns and rows, or use better types | columns, types, category, parquet, filter, fewer
++ Try Polars or DuckDB on the same machine | polars, duckdb, lazy, cores, parallel
+= Look at what it reads: leave out columns, use Parquet and small types, and replace loops. Then try the slow part in Polars or DuckDB, which use all cores. A cluster comes after that, if the data truly doesn't fit.
+@ easy pl-project | Only the Columns It Needs | polars, columns
+Write `project(rows, columns)`: `rows` is a list of dictionaries. Return new dictionaries with only these columns, in the order of `columns`. A column that's missing in a row gets the value `0`.
+def project(rows, columns):
+    return [{c: row.get(c, 0) for c in columns} for row in rows]
+> project([{"a": 1, "b": 2, "c": 3}], ["c", "a"]) :: Two of three
+> project([{"a": 1}], ["a", "z"]) :: One isn't there
+--
+> project([], ["a"])
+> project([{"x": 5, "y": 6}, {"y": 7}], ["y", "x"])
+? One dictionary for each row, one entry for each column. | `get` takes a second value for what's missing.
+! Changing the rows you were given.
+@ medium pl-skip | Which Blocks Must Be Opened? | parquet, statistics
+Every block of a file has a note with its smallest and largest value. Write `must_open(notes, low, high)`: return the indices of the blocks that could hold a value from `low` to `high`, both included.
+def must_open(notes, low, high):
+    return [i for i, (small, large) in enumerate(notes) if small <= high and large >= low]
+> must_open([(1, 10), (11, 20), (21, 30)], 12, 15) :: One block is enough
+> must_open([(1, 30), (5, 25)], 12, 15) :: Unsorted data: open everything
+--
+> must_open([(1, 10), (11, 20), (21, 30)], 10, 21)
+> must_open([(1, 2)], 5, 9)
+> must_open([(4, 4), (6, 6)], 5, 5)
+? When do two ranges have something in common? | Each one starts before the other ends.
+! Opening only blocks that hold the whole range, and missing those that hold a part.
+@ hard pl-group-stream | Totals Without the Whole File | streaming, groupby
+A file comes in chunks of `(key, value)` rows and doesn't fit in memory. Write `stream_means(chunks)`: go through the chunks once, keep only what's needed, and return a list of `[key, mean, rows]` sorted by the number of rows, most first, then by key. Round the mean to 3 digits.
+def stream_means(chunks):
+    seen = {}
+    for chunk in chunks:
+        for key, value in chunk:
+            total, n = seen.get(key, (0, 0))
+            seen[key] = (total + value, n + 1)
+    return [[k, round(t / n, 3), n] for k, (t, n) in sorted(seen.items(), key=lambda e: (-e[1][1], e[0]))]
+> stream_means([[("a", 1), ("b", 5)], [("a", 4)]]) :: “a” is in both chunks
+> stream_means([[("a", 1)], [], [("a", 2), ("a", 2)]]) :: One chunk is empty
+--
+> stream_means([])
+> stream_means([[("b", 1), ("a", 1)], [("c", 2), ("c", 3)]])
+> stream_means([[("x", 10)] * 3, [("x", 0)]])
+? A mean can be built from a sum and a count. | Keep both for each key, and divide at the very end.
+! Averaging the averages of the chunks: a small chunk then counts as much as a large one.

@@ -1,0 +1,97 @@
+# 13
+== Lab: Your own run log
+You'll record runs the way MLflow does, and answer questions about them a week later.
+```run Two runs have the same settings and different scores. Print what differs between them.
+import hashlib, json
+
+def fingerprint(thing):
+    return hashlib.sha256(json.dumps(thing, sort_keys=True).encode()).hexdigest()[:8]
+
+log = []
+def record(settings, data, score):
+    log.append({"run": len(log) + 1, "data": fingerprint(data), **settings, "f1": score})
+
+may = [[21, 0], [34, 1], [29, 0]]
+june = may + [[31, 1]]
+record({"depth": 3, "rate": 0.10}, may, 0.61)
+record({"depth": 5, "rate": 0.10}, may, 0.66)
+record({"depth": 5, "rate": 0.05}, may, 0.68)
+record({"depth": 5, "rate": 0.05}, june, 0.63)
+
+for run in log:
+    print(run)
+best = max(log, key=lambda r: r["f1"])
+print("best:", best["run"])
+```
+1. Write `differ(a, b)`: the keys in which two runs differ, without `run` and `f1`.
+2. Is run 3 better than run 4? What do you have to know before you can say so?
+3. Add the code version: the first 7 letters of a git commit. When does it help?
+> Compare scores only between runs with the same data fingerprint. Otherwise you're comparing exams, not students.
+== Questions
+? What does DVC put into git?
+* A small text file with the fingerprint of the data
+- The data itself
+- The trained model's weights
+= The large files go to storage, and the fingerprint says which version belongs to this commit.
+? Which of these belongs in a run log?
+* The settings, the scores, and which data and code were used
+- Only the best score
+- The names of your customers
+= With all four you can repeat the run. With one of them missing you can't.
+? A Streamlit counter always shows 1 after a click. Why?
+* The script starts again each time, and the variable is set back
+- Buttons can't count
+- The page is cached
+= Keep it in `st.session_state`, which survives from run to run.
+?? Your demo impressed everyone, and they want to use it on Monday. What do you say?
++ A demo lacks things a product needs | login, security, load, test, monitor, error, limits, backup
++ Offer a next step with a small scope | small, few, pilot, trial, step, first, limited, plan
+= That it shows the idea works, and what it doesn't have yet: logins, checks on inputs, monitoring and somebody who answers when it breaks. Offer a trial with five people and a list of what must be ready before more join.
+@ easy mf-compare | What Changed Between Two Runs? | mlflow, runs
+Write `differ(a, b)`: two dictionaries of settings. Return a dictionary with every key that differs, as `[value in a, value in b]`, with `"-"` where a key is missing. Sort the keys.
+def differ(a, b):
+    return {k: [a.get(k, "-"), b.get(k, "-")] for k in sorted({*a, *b}) if a.get(k, "-") != b.get(k, "-")}
+> differ({"depth": 3, "rate": 0.1}, {"depth": 5, "rate": 0.1}) :: One setting changed
+> differ({"depth": 3}, {"depth": 3, "drop": 0.2}) :: One is new
+--
+> differ({}, {})
+> differ({"b": 1, "a": 2}, {"a": 3, "c": 4})
+? Collect the keys of both first. | `get(k, "-")` covers the missing ones.
+! Looking only at the keys of the first run.
+@ medium mf-best-fair | The Best Run, Fairly | mlflow, comparison
+Write `best_by_data(runs)`. Each run is `(id, data, score)`. Scores may only be compared between runs on the same data. Return a dictionary from each data version to the id of its best run; with a tie, the run that comes first in the list.
+def best_by_data(runs):
+    best = {}
+    for run, data, score in runs:
+        if data not in best or score > best[data][1]:
+            best[data] = (run, score)
+    return {data: run for data, (run, _) in best.items()}
+> best_by_data([(1, "may", 0.61), (2, "may", 0.66), (3, "june", 0.63)]) :: Two versions of the data
+> best_by_data([(1, "may", 0.6), (2, "may", 0.6)]) :: A tie
+--
+> best_by_data([])
+> best_by_data([(4, "a", -2), (5, "b", 1), (6, "a", -1), (7, "a", -3)])
+? Keep one best run for each version of the data. | Replace it only when a score is really larger.
+! Starting with a best score of 0, which fails when all scores are negative.
+@ hard mf-cache | Load It Once | streamlit, caching
+Streamlit runs the script again at every click. Write `loads(clicks, keep)`: `clicks` is the list of model names that each run asks for. The cache holds `keep` models, and when it's full it drops the one that was used longest ago. Return how many times a model had to be loaded.
+def loads(clicks, keep):
+    cache, count = [], 0
+    for name in clicks:
+        if name in cache:
+            cache.remove(name)
+        else:
+            count += 1
+            if len(cache) >= keep and cache:
+                cache.pop(0)
+        if keep:
+            cache.append(name)
+    return count
+> loads(["a", "a", "a"], 1) :: Loaded once
+> loads(["a", "b", "a", "b"], 1) :: No room for both
+--
+> loads(["a", "b", "a", "b"], 2)
+> loads(["a", "b", "a", "c", "a", "b"], 2)
+> loads(["a", "a"], 0)
+? Keep the cache as a list, the longest unused at the front. | Using a model moves it to the back.
+! Dropping the one that was loaded first, even if it was used a moment ago.

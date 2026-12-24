@@ -402,3 +402,72 @@ Take 100 real questions and note for each which page answers it. It's an afterno
 - Put it on top
 - Ask the user
 = It only sorts what it's given.
+
+# 11 | spaCy and NLTK | Fast, classic tools for names, sentences and grammar.
+## 12 | When you don't need a large model
+To find dates in a million invoices, split sentences or pull out names, a small pipeline is a thousand times cheaper than an LLM, and it answers the same every time.
+
+- **NLTK** is for learning: many classic algorithms and word lists, one function each.
+- **spaCy** is for work: one fast pipeline that gives you everything about a text at once.
+
+```py One pass, many answers (needs `pip install spacy` and `python -m spacy download en_core_web_sm`)
+import spacy
+
+nlp = spacy.load("en_core_web_sm")
+doc = nlp("Asha paid ₹1,240 to Indian Railways on 4 May in Kochi.")
+print([(e.text, e.label_) for e in doc.ents])           # names, money, dates, places
+print([(t.text, t.pos_, t.lemma_) for t in doc][:4])    # word, kind of word, base form
+```
+
+A lot can be done with rules. Here's a small one you can run:
+
+```run Add a rule for phone numbers such as 98470 12345.
+import re
+
+text = "Asha paid ₹1,240 on 4 May 2026. Call her at asha@college.edu before 11 May."
+rules = {
+    "MONEY": r"₹\s?[\d,]+",
+    "DATE": r"\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*(?: \d{4})?",
+    "EMAIL": r"[\w.]+@[\w.]+\w",
+}
+for label, rule in rules.items():
+    print(f"{label:6}", re.findall(rule, text))
+```
+
+? You need every email address in 2 million documents. What do you use?
+* A regular expression
+- A large language model
+- A named-entity model
+= The shape is fixed, so a rule is exact, instant and free.
+
+## 12 | Rules and models together
+Statistical models find “Asha” without being told; rules find “PNR 4471” because you know its shape. Real systems use both. In spaCy an `EntityRuler` adds your patterns to the pipeline.
+
+```py Your own patterns in front of the model
+ruler = nlp.add_pipe("entity_ruler", before="ner")
+ruler.add_patterns([{"label": "PNR", "pattern": [{"LOWER": "pnr"}, {"IS_DIGIT": True}]}])
+```
+
+Steps you'll meet again and again:
+
+1. **Sentences** first. A full stop isn't always an end: think of “Dr. Rao” and “₹3.5 lakh”.
+2. **Base forms**: *paid*, *pays* and *paying* become *pay*. **Stemming** cuts endings by rule and is rough; **lemmatising** looks the word up.
+3. **Stop words** such as *the*: remove them for counting, never before a transformer, which needs them.
+
+```run Make it handle “3.5 lakh” and “Prof.” too.
+import re
+
+text = "Dr. Rao met Asha. They spoke for an hour. It cost ₹900."
+naive = text.split(". ")
+better = re.split(r"(?<!Dr)(?<!Mr)(?<!Mrs)\. (?=[A-Z])", text)
+print(len(naive), naive)
+print(len(better), better)
+```
+
+! These pipelines are made for one language each. Mixed Hindi and English breaks most of them, so test on your own messages first.
+
+? Why keep stop words when you use a transformer?
+* “Not” and “to” change the meaning, and the model was trained with them
+- Transformers can't skip words
+- It makes the text shorter
+= “Not good” without *not* says the opposite.

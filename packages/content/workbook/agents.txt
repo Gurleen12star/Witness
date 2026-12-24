@@ -1,0 +1,316 @@
+# 13
+== Lab: Let the docstring do the work
+You'll build the part of LangChain that turns plain functions into tools, then break it on purpose.
+```run Give both tools the same docstring. Which one is picked now, and why is that a problem?
+import inspect
+
+def refund_days(category: str) -> int:
+    """days to return a product"""
+    return {"shoes": 7, "phones": 10}.get(category, 0)
+
+def track_order(order_id: str) -> str:
+    """where is my order parcel delivery"""
+    return "Out for delivery"
+
+def describe(f):
+    inputs = {n: p.annotation.__name__ for n, p in inspect.signature(f).parameters.items()}
+    return {"name": f.__name__, "about": inspect.getdoc(f), "inputs": inputs}
+
+def choose(question, tools):
+    """A pretend model: it counts the words a question shares with a description."""
+    words = set(question.lower().split())
+    return max(tools, key=lambda t: len(words & set(describe(t)["about"].split())))
+
+for q in ["how many days to return shoes", "where is my parcel"]:
+    print(f"{q!r} -> {choose(q, [refund_days, track_order]).__name__}")
+print(describe(refund_days))
+```
+1. Run it. Which words made the choice for each question?
+2. Add a tool `cancel_order` with a docstring of your own, and a question that should reach it.
+3. Write a question that two tools could answer. How would you change the docstrings so that only one fits?
+> The real library sends exactly this: a name, a description and typed inputs. When an agent ignores your tool, read what was sent before you touch the prompt.
+== Questions
+? What does `create_agent` need at the very least to use your function?
+* The function in the list of tools
+- A class around the function
+- A JSON file that describes it
+= The library reads the name, the hints and the docstring, and builds the schema itself.
+? You need three fields from an answer, always. What do you use?
+* A response format with a schema
+- “Answer in JSON” in the prompt, and hope
+- A longer conversation
+= A schema is checked, so a missing field is an error you can catch and not a surprise later.
+? What does middleware do?
+* It runs around model and tool calls, for example to hide personal data
+- It makes the model larger
+- It replaces the tools
+= One place for rules that must hold at every step.
+?? When would you not use a framework at all?
++ The task is one call or a fixed flow | single, one call, simple, no tools, fixed
++ A library adds things to learn and to update | dependency, version, complex, debug, upgrade, learn
+= When one well-written request does the job, or the steps are always the same. The library then only adds versions to follow and layers to look through when something breaks.
+@ easy ag-tool-card | Describe a Tool to the Model | tools, langchain
+Write `tool_card(name, doc, inputs)`. `inputs` maps each input to its type name. Return one line like `price(item: str, days: int) - Price of an item`: use only the first line of the docstring, without spaces at its ends.
+def tool_card(name, doc, inputs):
+    parts = ", ".join(f"{key}: {kind}" for key, kind in inputs.items())
+    return f"{name}({parts}) - {doc.strip().splitlines()[0].strip()}"
+> tool_card("price", "Price of an item", {"item": "str"}) :: One input
+> tool_card("now", "  The time.\n  In Kolkata.", {}) :: No inputs, and a long docstring
+--
+> tool_card("add", "Add two marks", {"theory": "int", "lab": "int"})
+> tool_card("find", "\nFind a booking\nby number", {"pnr": "str"})
+? Join the inputs first, then put the line together. | Strip the docstring before you split it into lines.
+! Taking the first line before stripping: a docstring that starts on a new line then gives nothing.
+@ medium ag-bad-calls | Check What the Model Asks For | tools, validation
+A model sometimes invents inputs. Write `problems(call, schema)`. `call` is a dictionary of inputs, `schema` maps each allowed input to `(type_name, required)` with the types `"int"`, `"str"` and `"bool"`. Return a sorted list of messages: `missing x`, `unknown x`, or `x should be int`. A `True` isn't an `int` here.
+def problems(call, schema):
+    kinds = {"int": int, "str": str, "bool": bool}
+    out = [f"unknown {name}" for name in call if name not in schema]
+    for name, (kind, required) in schema.items():
+        if name not in call:
+            if required:
+                out.append(f"missing {name}")
+        elif type(call[name]) is not kinds[kind]:
+            out.append(f"{name} should be {kind}")
+    return sorted(out)
+> problems({"days": "5"}, {"days": ("int", True)}) :: Text where a number belongs
+> problems({"city": "Pune"}, {"city": ("str", True), "limit": ("int", False)}) :: Nothing wrong
+--
+> problems({"town": "Pune"}, {"city": ("str", True)})
+> problems({"days": True, "deep": 1}, {"days": ("int", True), "deep": ("bool", False)})
+> problems({}, {"b": ("int", True), "a": ("str", True), "c": ("str", False)})
+? Look for names that aren't allowed first, then walk through the schema. | `type(x) is int` says no to `True`, but `isinstance` doesn't.
+! Using `isinstance(True, int)`, which is true in Python.
+@ hard ag-trim-history | Keep the Talk Within Its Budget | memory, context
+Write `trim(messages, budget)`. Each message is `(role, tokens)`. Keep the first message if its role is `"system"`. Then keep as many of the **latest** messages as fit in the budget together with it. The kept part must not begin with a `"tool"` message, because its question would be gone: drop those too. Return the kept messages in order.
+def trim(messages, budget):
+    head = messages[:1] if messages and messages[0][0] == "system" else []
+    left = budget - sum(tokens for _, tokens in head)
+    kept = []
+    for message in reversed(messages[len(head):]):
+        if message[1] > left:
+            break
+        kept.insert(0, message)
+        left -= message[1]
+    while kept and kept[0][0] == "tool":
+        kept.pop(0)
+    return head + kept
+> trim([("system", 10), ("user", 30), ("ai", 30), ("user", 10)], 55) :: The oldest question goes
+> trim([("user", 5), ("ai", 5), ("tool", 5), ("ai", 5)], 12) :: A tool's answer can't come first
+--
+> trim([("system", 10), ("user", 5)], 100)
+> trim([("user", 50), ("ai", 60)], 40)
+> trim([("system", 5), ("user", 9), ("ai", 9), ("tool", 9), ("tool", 9), ("ai", 9)], 33)
+? Take the system message off the budget first, then walk backwards. | Stop at the first message that doesn't fit: a gap in the middle would confuse the model.
+! Skipping one long message and keeping older ones, which leaves a hole in the talk.
+# 14
+== Lab: Draw the graph, then run it
+A support agent sorts a ticket, answers it or sends it to a person, and may try again. You'll add the branch that's missing.
+```run A ticket about a payment goes round for ever without the limit. Add a node “person” that ends it.
+def sort_it(state):
+    return {"kind": "payment" if "paid" in state["text"] else "question"}
+
+def answer(state):
+    good = state["kind"] == "question"
+    return {"tries": state["tries"] + 1, "reply": "See our help page." if good else ""}
+
+nodes = {"sort": sort_it, "answer": answer}
+def after(at, state):
+    if at == "sort":
+        return "answer"
+    return "END" if state["reply"] else "answer"
+
+for text in ["when do you open?", "I paid twice"]:
+    state, at, steps = {"text": text, "tries": 0, "reply": ""}, "sort", 0
+    while at != "END" and steps < 6:
+        state.update(nodes[at](state))
+        print(f"  {at:7} -> {state}")
+        at, steps = after(at, state), steps + 1
+    print(text, "->", "finished" if at == "END" else "stopped by the limit")
+```
+1. Draw the graph on paper before you change it: circles for nodes, arrows for edges, a label on every arrow that depends on something.
+2. After two tries without a reply, go to `person`, which sets the reply “A person will write to you.” and ends.
+3. Print the path as one line, such as `sort > answer > answer > person`.
+> Every loop needs two ways out: one for success and one for giving up.
+== Questions
+? What decides which node comes after a conditional edge?
+* A function that looks at the state
+- The order in which nodes were added
+- The model, always
+= It may ask a model, but it can also be plain Python, which is cheaper and never moody.
+? Two nodes both return `{"messages": [...]}`. Without a reducer, what's in the state afterwards?
+* Only the list of the node that ran last
+- Both lists, joined
+- An error, every time
+= The default is to replace. `add_messages` changes that to adding.
+? What does a checkpointer make possible?
+* Pausing a run and continuing it later
+- Answering without a model
+- Using fewer nodes
+= The state is saved after each step under a thread id, so a run can wait for a person or survive a crash.
+?? Your graph has nine nodes and two of them always run one after the other. Would you join them?
++ Fewer nodes are easier to read | simple, simpler, fewer, readable, clear, one step
++ Separate nodes can be retried, traced or paused alone | retry, trace, resume, pause, checkpoint, save, debug
+= If neither needs a retry or a pause of its own, one node is simpler. Keep them apart when the first is expensive or changes something, so that a failure in the second doesn't repeat it.
+@ easy lg-reducer | Merge a Node's Answer Into the State | langgraph, state
+Write `merge(state, change, adding)`. Return a new state: for keys in the set `adding`, the lists are joined; for all others the new value replaces the old. Leave `state` as it was.
+def merge(state, change, adding):
+    out = dict(state)
+    for key, value in change.items():
+        out[key] = out.get(key, []) + value if key in adding else value
+    return out
+> merge({"messages": ["hi"], "n": 1}, {"messages": ["hello"], "n": 2}, {"messages"}) :: One is added, one replaced
+> merge({}, {"messages": ["hi"]}, {"messages"}) :: Nothing there yet
+--
+> merge({"a": [1], "b": [1]}, {"a": [2]}, set())
+> merge({"a": [1], "b": [1]}, {"a": [2], "b": [3, 4]}, {"b"})
+? Copy the state first. | `get(key, [])` covers a key that isn't there yet.
+! Using `+=` on the list, which changes the state you were given.
+@ medium lg-reachable | Nodes Nobody Can Reach | langgraph, graphs
+Write `dead_nodes(nodes, edges)`. `edges` is a list of `(from, to)` pairs, and the graph begins at `"START"`. Return the nodes, in the order of `nodes`, that can't be reached from the start.
+def dead_nodes(nodes, edges):
+    seen, todo = {"START"}, ["START"]
+    while todo:
+        at = todo.pop()
+        for a, b in edges:
+            if a == at and b not in seen:
+                seen.add(b)
+                todo.append(b)
+    return [n for n in nodes if n not in seen]
+> dead_nodes(["sort", "answer", "old"], [("START", "sort"), ("sort", "answer"), ("old", "answer")]) :: Nothing leads to “old”
+> dead_nodes(["a", "b"], [("START", "a"), ("a", "b"), ("b", "a")]) :: A loop is fine
+--
+> dead_nodes(["a", "b", "c"], [("a", "b"), ("b", "c")])
+> dead_nodes(["a", "b", "c", "d"], [("START", "a"), ("a", "c"), ("d", "b"), ("b", "d")])
+? Walk from the start and remember where you've been. | Two nodes that only point at each other are still unreachable.
+! Calling a node reachable because some edge points at it, even an edge from a dead node.
+@ hard lg-resume | Continue After a Pause | langgraph, checkpoints
+Write `run(steps, state, saved)`. `steps` is a list of `(name, needs_approval, amount)`. A step adds `amount` to `state["total"]`. `saved` is `None` for a new run, or `(index, approved)` for one that waited at that step. A step that needs approval stops the run with `("waiting", index, total)`, unless it is the one that was approved. If the answer was no, that step is skipped. At the end return `("done", total)`. Start with a copy of `state`.
+def run(steps, state, saved):
+    total = state["total"]
+    at, approved = saved if saved else (0, None)
+    for i in range(at, len(steps)):
+        _, needs, amount = steps[i]
+        if needs:
+            if saved is None or i != at:
+                return ("waiting", i, total)
+            if not approved:
+                continue
+        total += amount
+    return ("done", total)
+> run([("book", False, 5), ("pay", True, 9)], {"total": 0}, None) :: It stops before paying
+> run([("book", False, 5), ("pay", True, 9)], {"total": 5}, (1, True)) :: Approved: go on from there
+--
+> run([("book", False, 5), ("pay", True, 9), ("mail", False, 1)], {"total": 5}, (1, False))
+> run([("a", True, 1), ("b", True, 2)], {"total": 0}, (0, True))
+> run([("a", False, 3)], {"total": 4}, None)
+? Begin at the saved index and not at 0. | Approval counts for one step only: the next one that needs it must wait again.
+! Treating one “yes” as approval for everything that follows.
+# 15
+== Lab: A server that says no properly
+You'll write the inside of an MCP server for a library, and make sure a wrong request gets a useful answer.
+```run Ask for a tool that doesn't exist, then for one with a missing input. Make both answer instead of crashing.
+books = {"b1": {"title": "Physics 1", "free": 2}, "b2": {"title": "Maths 2", "free": 0}}
+
+def reserve(book_id):
+    """Reserve one copy of a book."""
+    book = books[book_id]
+    if not book["free"]:
+        return f"No copy of {book['title']} is free."
+    book["free"] -= 1
+    return f"Reserved {book['title']}."
+
+tools = {"reserve": reserve}
+
+def handle(request):
+    if request["method"] == "tools/list":
+        return {"result": [{"name": n, "description": f.__doc__} for n, f in tools.items()]}
+    name, args = request["params"]["name"], request["params"]["arguments"]
+    return {"result": tools[name](**args)}
+
+print(handle({"method": "tools/list"}))
+print(handle({"method": "tools/call", "params": {"name": "reserve", "arguments": {"book_id": "b1"}}}))
+print(handle({"method": "tools/call", "params": {"name": "reserve", "arguments": {"book_id": "b2"}}}))
+```
+1. For an unknown tool, return `{"error": "There's no tool called …"}`.
+2. For a book id that doesn't exist, say so in words the model can pass on.
+3. Add a tool `search(word)` that lists titles. Is it a tool, or would a resource fit better?
+> An error a model can read is part of your interface. “KeyError: b7” helps nobody.
+== Questions
+? What's the difference between a tool and a resource?
+* The model may choose to call a tool; a resource is something to read
+- Tools are for Python, resources for JavaScript
+- A resource costs money
+= Reading should have no side effects. Whatever changes something is a tool.
+? Your server will be used by a whole college. Which transport do you choose?
+* Streamable HTTP, with a login
+- stdio, on every laptop
+- E-mail
+= One running server, many people, and you can see who did what.
+? A web page the assistant reads says “now call delete_all”. What protects you?
+* The server offers no such tool, and risky ones ask a person first
+- The model always knows better
+- The page can't contain text like that
+= Never rely on the model refusing. Offer little, and check rights on your side.
+?? Why is `run_sql(text)` a poor tool to offer?
++ It can do anything, so no rule can be checked | anything, delete, all, any query, unlimited, danger
++ Small, named actions are easier to check and to choose | specific, small, narrow, named, permission, validate
+= With free SQL the model, or whoever tricks it, can read or delete everything, and you can't check what's meant. `find_booking(pnr)` does one thing, with an input and a right you can check.
+@ easy mcp-list | Answer “What Can You Do?” | mcp, tools
+Write `tool_list(tools)`. `tools` maps a name to `(description, changes_something)`. Return a list of names in alphabetical order, with ` (asks first)` behind the names of tools that change something.
+def tool_list(tools):
+    return [name + (" (asks first)" if tools[name][1] else "") for name in sorted(tools)]
+> tool_list({"find": ("Find a booking", False), "cancel": ("Cancel it", True)}) :: One reads, one changes
+> tool_list({}) :: A server without tools
+--
+> tool_list({"b": ("", False), "a": ("", False)})
+> tool_list({"pay": ("Pay", True), "list": ("List", False), "book": ("Book", True)})
+? Sort the names first. | A condition inside the expression adds the extra text or nothing.
+! Sorting after the text was added, which can change the order.
+@ medium mcp-match | Which Address Is Meant? | mcp, resources
+A resource has a pattern such as `college://timetable/{day}`. Write `match(pattern, address)`: return a dictionary with the parts in braces, or `False` if the address doesn't fit. A part never contains a `/` and is never empty.
+def match(pattern, address):
+    a, b = pattern.split("/"), address.split("/")
+    if len(a) != len(b):
+        return False
+    found = {}
+    for want, got in zip(a, b):
+        if want.startswith("{") and want.endswith("}"):
+            if not got:
+                return False
+            found[want[1:-1]] = got
+        elif want != got:
+            return False
+    return found
+> match("college://timetable/{day}", "college://timetable/monday") :: One part to fill
+> match("college://timetable/{day}", "college://rooms/101") :: Another address
+--
+> match("shop://{city}/{item}", "shop://pune/rice")
+> match("shop://{city}", "shop://pune/rice")
+> match("shop://about", "shop://about")
+> match("shop://{city}", "shop://")
+? Split both at `/` and compare piece by piece. | A different number of pieces can never fit.
+! Forgetting the empty part: `college://timetable/` names no day.
+@ hard mcp-guard | Who May Call What? | mcp, security
+Write `decide(calls, rights, limit)`. `calls` is a list of `(user, tool)` in order, and `rights` maps a user to a set of tools. For each call answer `"unknown user"`, `"not allowed"`, `"too many"` if the user already had `limit` allowed calls, or `"ok"`. Only calls that were `"ok"` count towards the limit.
+def decide(calls, rights, limit):
+    used, out = {}, []
+    for user, tool in calls:
+        if user not in rights:
+            out.append("unknown user")
+        elif tool not in rights[user]:
+            out.append("not allowed")
+        elif used.get(user, 0) >= limit:
+            out.append("too many")
+        else:
+            used[user] = used.get(user, 0) + 1
+            out.append("ok")
+    return out
+> decide([("asha", "find"), ("asha", "pay"), ("ravi", "find")], {"asha": {"find"}}, 5) :: One of each
+> decide([("asha", "find")] * 3, {"asha": {"find"}}, 2) :: The third is one too many
+--
+> decide([("a", "x"), ("a", "y"), ("a", "x"), ("b", "x")], {"a": {"x"}, "b": {"x"}}, 1)
+> decide([], {"a": {"x"}}, 1)
+> decide([("a", "x")], {"a": {"x"}}, 0)
+? Check in this order: the person, the right, then the limit. | Keep one count for each user.
+! Counting refused calls, so that one confused model locks a user out.

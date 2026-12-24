@@ -510,3 +510,300 @@ Then measure what counts for them: was it solved, did they have to come back wit
 - Nothing
 - The name of the bot
 = Giving up looks exactly like being finished.
+
+# 13 | LangChain in Practice | Models, tools, prompts and memory with the most used agent library.
+## 12 | What LangChain gives you
+You wrote an agent loop by hand in module 5. **LangChain** is that loop, tested by many people, with ready connections to models, databases and tools. You still decide what the agent may do; you stop writing the plumbing.
+
+Since version 1.0 there's one main door: `create_agent`. A plain Python function becomes a tool, and its docstring tells the model when to use it.
+
+```py The smallest useful agent (needs `pip install langchain` and a model key, so read it here)
+from langchain.agents import create_agent
+
+
+def refund_days(category: str) -> int:
+    """Days within which a product of this category can be returned."""
+    return {"shoes": 7, "phones": 10}.get(category, 0)
+
+
+agent = create_agent(
+    model="openai:<a model you have access to>",
+    tools=[refund_days],
+    system_prompt="Answer from the tools only. If they don't say, say you don't know.",
+)
+answer = agent.invoke({"messages": [{"role": "user", "content": "Can I return shoes after 5 days?"}]})
+print(answer["messages"][-1].content)
+```
+
+What happens inside is the loop you know. Here it is without the library, with a pretend model, so you can run it:
+
+```run Add a tool `price(item)` and teach the pretend model to ask for it.
+def refund_days(category):
+    """Days within which a product of this category can be returned."""
+    return {"shoes": 7, "phones": 10}.get(category, 0)
+
+tools = {f.__name__: f for f in [refund_days]}
+
+def model(messages):                       # stands in for the real one
+    last = messages[-1]
+    if last["role"] == "user":
+        return {"tool": "refund_days", "args": {"category": "shoes"}}
+    return {"text": f"Yes: shoes can come back within {last['content']} days."}
+
+messages = [{"role": "user", "content": "Can I return shoes after 5 days?"}]
+while True:
+    reply = model(messages)
+    print("model:", reply)
+    if "text" in reply:
+        break
+    result = tools[reply["tool"]](**reply["args"])
+    print("tool: ", result)
+    messages.append({"role": "tool", "content": result})
+```
+
+- **Model**: a name such as `provider:model`, so you can swap it in one place.
+- **Tools**: functions with type hints and a clear docstring.
+- **Middleware**: small pieces that run around every model call: hide personal data, shorten a long history, ask a person before a risky tool.
+- **response_format**: a schema, when you need fields and not prose.
+
+? What tells the model when to use your tool?
+* The function's name, type hints and docstring
+- The order of the list
+- The system prompt only
+= The library sends all three to the model. A vague docstring is the most common reason a tool is ignored.
+
+## 12 | Memory, retrieval, and when not to use it
+An agent forgets everything between two calls unless you give it a **checkpointer** and a `thread_id`, one for each conversation.
+
+```py One conversation, remembered
+from langgraph.checkpoint.memory import InMemorySaver
+
+agent = create_agent(model=model, tools=tools, checkpointer=InMemorySaver())
+this_chat = {"configurable": {"thread_id": "student-42"}}
+agent.invoke({"messages": [{"role": "user", "content": "I'm Asha."}]}, this_chat)
+agent.invoke({"messages": [{"role": "user", "content": "What's my name?"}]}, this_chat)
+```
+
+`InMemorySaver` is for trying things out: it's gone when the program ends. In production the same line takes a database.
+
+For retrieval you split documents, turn the pieces into vectors, keep them in a store, and give the agent a **search tool** over it. LangChain has a class for every step, and module 3 showed you what each one does inside.
+
+! Learn the loop first. When something goes wrong inside a library you don't understand, you can only change words in the prompt and hope.
+
+1. Use it when you want many connections, streaming, tracing and approvals without building them.
+2. Skip it for one model call. A single request with a good prompt needs no framework.
+3. Pin the version. This library moves fast; most code on blogs is for an older one. If an import fails, look in the migration guide before you guess.
+
+? Two students talk to the same agent and see each other's answers. What's the likely cause?
+* Both use the same thread id
+- The model is too small
+- The checkpointer is in memory
+= The thread id is the conversation. Give each user and chat its own.
+
+# 14 | LangGraph: Agents as Graphs | State, nodes and edges for agents that must branch, wait and resume.
+## 13 | A graph with a memory
+A free loop is hard to control: refunds need approval, a failed search should be tried again, a long job must survive a restart. **LangGraph** lets you draw the flow and keeps the state for you. LangChain's `create_agent` is itself built on it.
+
+Three things make a graph:
+
+- **State**: a dictionary with known fields that every step reads.
+- **Nodes**: functions. Each takes the state and returns only what it changed.
+- **Edges**: what comes next. A *conditional* edge asks a function.
+
+```py A support flow (needs `pip install langgraph`)
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+
+
+class Ticket(TypedDict):
+    text: str
+    kind: str
+    reply: str
+
+
+def sort_it(state):
+    return {"kind": "refund" if "refund" in state["text"] else "question"}
+
+def refund(state):
+    return {"reply": "A person will check your refund."}
+
+def answer(state):
+    return {"reply": "Here's what our help page says."}
+
+
+graph = StateGraph(Ticket)
+graph.add_node("sort", sort_it)
+graph.add_node("refund", refund)
+graph.add_node("answer", answer)
+graph.add_edge(START, "sort")
+graph.add_conditional_edges("sort", lambda s: "refund" if s["kind"] == "refund" else "answer")
+graph.add_edge("refund", END)
+graph.add_edge("answer", END)
+app = graph.compile()
+print(app.invoke({"text": "I want a refund"})["reply"])
+```
+
+The engine behind it is small. Here's one you can run:
+
+```run Add a node "angry" for texts with an exclamation mark, before the sorting.
+def run(nodes, edges, start, state):
+    at = start
+    while at != "END":
+        change = nodes[at](state)
+        state = {**state, **change}
+        print(f"{at:8} changed {change}")
+        after = edges[at]
+        at = after(state) if callable(after) else after
+    return state
+
+nodes = {
+    "sort": lambda s: {"kind": "refund" if "refund" in s["text"] else "question"},
+    "refund": lambda s: {"reply": "A person will check your refund."},
+    "answer": lambda s: {"reply": "Here's what our help page says."},
+}
+edges = {"sort": lambda s: "refund" if s["kind"] == "refund" else "answer", "refund": "END", "answer": "END"}
+print(run(nodes, edges, "sort", {"text": "I want a refund"})["reply"])
+```
+
+? What should a node return?
+* Only the fields it changed
+- The whole state, copied
+- The name of the next node
+= The graph merges the change into the state. Edges decide where to go.
+
+## 12 | Loops, approvals and waking up again
+Two nodes that point at each other make a loop: model, tools, model, tools. A list such as `messages` needs a **reducer**, a rule for merging: add to the list, don't replace it.
+
+```py Messages are added, not replaced
+from typing import Annotated, TypedDict
+from langgraph.graph.message import add_messages
+
+class Chat(TypedDict):
+    messages: Annotated[list, add_messages]
+```
+
+With a **checkpointer** the state is saved after every step. That gives you three things for free: a conversation that goes on tomorrow, a job that continues after a crash, and a pause in the middle:
+
+```py Stop and ask a person
+from langgraph.types import Command, interrupt
+
+def refund(state):
+    ok = interrupt({"question": "Refund ₹1,240?"})      # the run stops here and is saved
+    return {"reply": "Refunded." if ok else "Not refunded."}
+
+app = graph.compile(checkpointer=saver)
+app.invoke({"text": "I want a refund"}, chat)            # returns, waiting
+app.invoke(Command(resume=True), chat)                   # minutes or days later
+```
+
+! When a node resumes, it runs again **from its first line**. Anything above `interrupt` happens twice. So never send the email or charge the card before it.
+
+1. Give every loop a limit. LangGraph stops a run that takes too many steps; set that number yourself.
+2. Keep nodes small: one decision or one action, so a trace reads like a story.
+3. If your flow has no branch, no loop and no waiting, plain functions are clearer than a graph.
+
+? A node sends an email and then calls `interrupt`. What happens after approval?
+* The email is sent a second time
+- Nothing, the graph is finished
+- The graph starts from the beginning
+= The node runs again from its first line. Put the pause first, and the email in the next node.
+
+# 15 | MCP: Write Your Own Server | One server, and every assistant that speaks MCP can use your tools.
+## 12 | Why a protocol
+Ten assistants and ten tools would need a hundred connections. With the **Model Context Protocol** each side is written once: a **server** offers things, a **host** such as a chat app or an editor uses them.
+
+A server can offer three kinds:
+
+- **Tools**: actions the model may choose, such as `find_booking`.
+- **Resources**: things to read, each with an address, such as `college://timetable/monday`.
+- **Prompts**: ready-made requests a person can pick from a menu.
+
+```py A server for a college timetable (needs `pip install "mcp[cli]"`, version 2)
+from mcp.server import MCPServer
+
+mcp = MCPServer("College")
+TIMETABLE = {"monday": ["Maths", "Lab"], "tuesday": ["Physics"]}
+
+
+@mcp.tool()
+def free_day(subject: str) -> list[str]:
+    """Days on which a subject is not taught."""
+    return [day for day, subjects in TIMETABLE.items() if subject not in subjects]
+
+
+@mcp.resource("college://timetable/{day}")
+def timetable(day: str) -> str:
+    """The subjects of one day."""
+    return ", ".join(TIMETABLE[day])
+
+
+if __name__ == "__main__":
+    mcp.run()
+```
+
+> Older articles write `from mcp.server.fastmcp import FastMCP`. That was version 1 of the library. In version 2 the class is `MCPServer`.
+
+Under the decorators there are plain messages. This is the heart of it:
+
+```run Call a tool that doesn't exist. Then make the server say so instead of crashing.
+import inspect, json
+
+tools = {}
+def tool(f):
+    hints = {name: p.annotation.__name__ for name, p in inspect.signature(f).parameters.items()}
+    tools[f.__name__] = {"run": f, "about": f.__doc__, "inputs": hints}
+    return f
+
+@tool
+def add_marks(theory: int, lab: int) -> int:
+    """Total marks of a student."""
+    return theory + lab
+
+def handle(request):
+    if request["method"] == "tools/list":
+        return [{"name": n, "description": t["about"], "inputs": t["inputs"]} for n, t in tools.items()]
+    call = request["params"]
+    return tools[call["name"]]["run"](**call["arguments"])
+
+print(json.dumps(handle({"method": "tools/list"}), indent=2))
+print(handle({"method": "tools/call", "params": {"name": "add_marks", "arguments": {"theory": 61, "lab": 27}}}))
+```
+
+? Where does a host learn which inputs a tool takes?
+* From a schema the library builds out of your type hints
+- From your README
+- By trying values
+= That's why hints matter: no hint, no useful schema, and the model guesses.
+
+## 12 | Two ways to connect, and staying safe
+**stdio**: the host starts your server as a program on the same computer and talks through its input and output. Good for personal tools. **Streamable HTTP**: your server runs on the network, and many people use it. Then it needs a login, limits and logs like any web service.
+
+! With stdio, never `print` for debugging: the output *is* the conversation. Write to the error stream or a log file.
+
+What you offer, a model may call at any moment, sometimes because a web page told it to. So:
+
+1. **Offer little.** `cancel_booking(pnr)` is safe to reason about; `run_sql(text)` isn't.
+2. **Check inputs yourself.** The schema checks the type, not whether this PNR belongs to this person.
+3. **Say no in words.** Return “No booking with that number for this user”, so the model can explain it.
+4. **Read is not write.** Mark and separate the tools that change something, and let the host ask first.
+5. **Test it like code**: a list of calls and what must come back, run on every change.
+
+```run Which of these requests should never reach the database? Extend the rule.
+owner = {"4471": "asha", "9020": "ravi"}
+
+def cancel_booking(user, pnr):
+    if pnr not in owner:
+        return "There's no booking with that number."
+    if owner[pnr] != user:
+        return "There's no booking with that number for you."
+    return f"Booking {pnr} is cancelled."
+
+for user, pnr in [("asha", "4471"), ("asha", "9020"), ("asha", "' or 1=1")]:
+    print(f"{user} {pnr!r}: {cancel_booking(user, pnr)}")
+```
+
+? Your server works in the terminal, but the host reports broken messages. What do you look for first?
+* A `print` left in the code
+- A missing resource
+- The model's temperature
+= Over stdio every printed line is read as a message.

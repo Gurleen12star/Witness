@@ -1,0 +1,188 @@
+# 12
+== Lab: Read a model like a label
+Before you download 5 GB, you can tell most of what matters from the card and a little arithmetic.
+```run Your laptop has 16 GB and the texts are in Hindi. Which one would you try first?
+models = [
+    {"name": "alpha-7b", "billions": 7, "languages": {"en"}, "licence": "free", "window": 8_000},
+    {"name": "bharat-8b", "billions": 8, "languages": {"en", "hi", "ta"}, "licence": "free", "window": 32_000},
+    {"name": "titan-70b", "billions": 70, "languages": {"en", "hi"}, "licence": "free", "window": 128_000},
+    {"name": "study-3b", "billions": 3, "languages": {"en", "hi"}, "licence": "research only", "window": 8_000},
+]
+memory, language = 16, "hi"
+for m in models:
+    for bits in (16, 8, 4):
+        need = m["billions"] * bits / 8 * 1.2
+        if need <= memory:
+            fits = f"{bits} bits, {need:.1f} GB"
+            break
+    else:
+        fits = "doesn't fit"
+    ok = language in m["languages"] and m["licence"] == "free" and "doesn't" not in fits
+    print(f"{m['name']:10} {fits:18} {'keep' if ok else 'no'}")
+```
+1. Say for each “no” what the reason was.
+2. Your app will be sold. Which line of the card decides that, and what if it's missing?
+3. Write down five of your own sentences you'd test the winner with. Include one with mixed Hindi and English.
+> A model card without a licence means “all rights reserved”, not “free”.
+== Questions
+? What are logits?
+* The model's raw scores, before they're turned into shares
+- The words of the prompt
+- The log file of the training
+= Softmax makes them positive and lets them add up to 1.
+? A model has 12,000 likes and no text on its card. What do you do?
+* Look for one that says what it was trained on and how it was tested
+- Use it: so many people can't be wrong
+- Ask the model itself
+= Likes say it was noticed. They don't say it works for your task.
+? You fine-tuned a model with LoRA. What do you share on the hub?
+* The small adapter, with the name of the base model
+- Only a screenshot
+- The training data of your users
+= The adapter is a few megabytes, and others can put it on the same base.
+?? How would you compare three open models for sorting customer messages?
++ The same real examples for all | same, own, examples, test set, real, labelled
++ Also cost, speed and size, not only the score | speed, latency, cost, memory, size, licence
+= Label about a hundred real messages, run all three on them, and compare the mistakes as well as the score. Then look at memory, time for each message and the licence: the best score may be no use on your machine.
+@ easy hf-softmax-label | From Scores to a Label | hugging face, softmax
+Write `read_out(logits, labels)`: turn the scores into shares with softmax and return `[label, share]` for the largest, with the share rounded to 3 digits.
+import math
+
+def read_out(logits, labels):
+    top = max(logits)
+    powers = [math.exp(z - top) for z in logits]
+    best = powers.index(max(powers))
+    return [labels[best], round(powers[best] / sum(powers), 3)]
+> read_out([2.0, 0.0], ["bad", "good"]) :: A clear answer
+> read_out([1.0, 1.0, 1.5], ["a", "b", "c"]) :: Not so sure
+--
+> read_out([1000.0, 999.0], ["x", "y"])
+> read_out([-3.0], ["only"])
+? Softmax: each `e^z` divided by the sum of all of them. | Subtract the largest score first, or `exp` gets too large.
+! Raising e to 1000, which is more than a float can hold.
+@ medium hf-fit-bits | How Far Must You Shrink It? | quantisation, memory
+Write `best_bits(billions, gigabytes, room)`: the largest number of bits out of 32, 16, 8 and 4 at which the weights fit. Weights take `billions * bits / 8` GB, and `room` is the share added on top for everything else (0.2 means 20% more). Return 0 if even 4 bits is too much.
+def best_bits(billions, gigabytes, room):
+    for bits in (32, 16, 8, 4):
+        if billions * bits / 8 * (1 + room) <= gigabytes:
+            return bits
+    return 0
+> best_bits(8, 16, 0.2) :: 8 billion parameters on 16 GB
+> best_bits(70, 24, 0.2) :: Too large at any size
+--
+> best_bits(3, 16, 0.2)
+> best_bits(7, 24, 0.2)
+> best_bits(8, 4, 0)
+? Try the largest number of bits first. | Return as soon as one fits.
+! Forgetting the room for the text it's working on, so the model loads and then crashes.
+@ hard hf-window | Long Text, Short Window | tokenizers, chunks
+A classifier reads at most `size` tokens. Write `classify_long(tokens, size, overlap, score)`: cut the tokens into windows of `size` that overlap by `overlap`, stop with the window that reaches the end, and return the average of `score(window)` weighted by window length, rounded to 4 digits.
+def classify_long(tokens, size, overlap, score):
+    windows, start = [], 0
+    while True:
+        windows.append(tokens[start:start + size])
+        if start + size >= len(tokens):
+            break
+        start += size - overlap
+    total = sum(len(w) for w in windows)
+    return round(sum(score(w) * len(w) for w in windows) / total, 4)
+> classify_long([1, 1, 0, 0], 4, 1, lambda w: sum(w) / len(w)) :: It fits in one window
+> classify_long([1, 1, 1, 0, 0, 0, 0], 4, 1, lambda w: sum(w) / len(w)) :: Two windows
+--
+> classify_long([1, 0, 1, 1, 0, 0, 1, 1, 1], 4, 2, lambda w: sum(w) / len(w))
+> classify_long([5, 5, 5, 1], 3, 0, max)
+> classify_long([2], 3, 1, sum)
+? The next window starts `size - overlap` further on. | Stop when a window reaches the last token, or you'd add one that's only repeats.
+! Giving a window of one token the same say as a full one.
+# 13
+== Lab: Build an index, then measure it
+You'll group vectors the way IVF does, and see what the speed costs.
+```run Set the number of groups to 5, then to 80. What happens to recall and to the work?
+import numpy as np
+from sklearn.cluster import KMeans
+
+rng = np.random.default_rng(7)
+base = rng.normal(0, 1, (25, 24))[rng.integers(0, 25, 4000)] + rng.normal(0, 0.7, (4000, 24))
+asked = base[:60] + rng.normal(0, 0.3, (60, 24))
+groups = KMeans(20, n_init=1, random_state=0).fit(base)
+
+def nearest(q, among):
+    return set(among[np.argsort(((base[among] - q) ** 2).sum(1))[:10]])
+
+everything = np.arange(len(base))
+for probe in (1, 3, 6):
+    recall = work = 0
+    for q in asked:
+        close = np.argsort(((groups.cluster_centers_ - q) ** 2).sum(1))[:probe]
+        mine = np.flatnonzero(np.isin(groups.labels_, close))
+        recall += len(nearest(q, mine) & nearest(q, everything)) / 10
+        work += len(mine) / len(base)
+    print(f"look in {probe} groups: recall {recall / 60:.0%} for {work / 60:.0%} of the work")
+```
+1. Find the smallest amount of work that still gives 95% recall.
+2. Make the question vectors noisier (0.3 to 1.0). Does the index need more groups to look in?
+3. Which recall would you accept for a film search, and which for a search in medicine leaflets?
+> A search that misses the right page can't be repaired by a better prompt.
+== Questions
+? You have 8,000 vectors. Which index do you choose?
+* A flat one: compare with all of them
+- HNSW with careful settings
+- A hosted service with three machines
+= 8,000 comparisons take a millisecond or two, and the answer is always right.
+? Why must vectors be normalised before an inner product stands for cosine?
+* Otherwise long vectors win because they're long
+- FAISS refuses others
+- It makes them smaller to store
+= With length 1 for all, the product is exactly the cosine of the angle.
+? A search returns pages of another department. What went wrong?
+* The search wasn't limited to what the user may read
+- The embedding is too small
+- Recall is too high
+= Rights belong inside the query. A prompt that says “don't mention it” protects nothing.
+?? Your data is already in PostgreSQL, 200,000 pages. Would you add a separate vector database?
++ pgvector keeps it in one place | pgvector, same database, one place, already, postgres
++ A separate one is for size, speed or features you've measured the need for | millions, scale, speed, measure, larger, latency
+= Not at first. pgvector handles that size, the rows and their rights stay together, and there's nothing new to back up. Move when you've measured that it's too slow or the data has grown many times.
+@ easy vdb-filter | Filter, Then Rank | vector search, filters
+Write `search(items, year, k)`. Each item is `(id, score, year)`. Return the ids of the `k` best scores among items of that year, best first; with equal scores, the smaller id first.
+def search(items, year, k):
+    fitting = [i for i in items if i[2] == year]
+    return [i[0] for i in sorted(fitting, key=lambda i: (-i[1], i[0]))[:k]]
+> search([("a", 0.9, 2025), ("b", 0.8, 2026), ("c", 0.7, 2026)], 2026, 2) :: The best one is from another year
+> search([("b", 0.5, 1), ("a", 0.5, 1)], 1, 2) :: Equal scores
+--
+> search([("a", 0.9, 2025)], 2026, 3)
+> search([("d", 0.1, 1), ("c", 0.4, 1), ("b", 0.3, 1), ("a", 0.2, 1)], 1, 3)
+? Keep the year's items before you take the best ones. | A key of `(-score, id)` sorts both ways at once.
+! Taking the best `k` first and filtering afterwards, which can leave nothing.
+@ medium vdb-recall | How Many of the True Ten? | recall, evaluation
+Write `recall_at(found, true, k)`. Both are lists with one list of ids for each question, best first. Return the average share of the first `k` true ids that are among the first `k` found, rounded to 4 digits.
+def recall_at(found, true, k):
+    shares = [len(set(f[:k]) & set(t[:k])) / len(t[:k]) for f, t in zip(found, true)]
+    return round(sum(shares) / len(shares), 4)
+> recall_at([[1, 2, 9]], [[1, 2, 3]], 3) :: Two of three
+> recall_at([[1], [5]], [[1], [6]], 1) :: One question right, one wrong
+--
+> recall_at([[3, 2, 1]], [[1, 2, 3]], 2)
+> recall_at([[1, 2], [3, 4], [5, 6]], [[2, 1], [4, 9], [8, 7]], 2)
+> recall_at([[1, 2, 3, 4]], [[4]], 4)
+? Order doesn't matter inside the first `k`, so sets are enough. | Average over the questions at the end.
+! Dividing by `k` when fewer than `k` true ids exist.
+@ hard vdb-ivf | Write a Small IVF Index | vector search, ivf
+Write `ivf_search(vectors, centres, q, probe, k)`. Put every vector into the group of its nearest centre (the first one, if two are equally near). Then look only into the `probe` groups whose centres are nearest to `q`, and return the indices of the `k` nearest vectors there, nearest first. Distances are squared Euclidean, and ties go to the smaller index.
+def ivf_search(vectors, centres, q, probe, k):
+    far = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b))
+    order = lambda points, to: sorted(range(len(points)), key=lambda i: (far(points[i], to), i))
+    groups = {}
+    for i, v in enumerate(vectors):
+        groups.setdefault(order(centres, v)[0], []).append(i)
+    near = [i for c in order(centres, q)[:probe] for i in groups.get(c, [])]
+    return sorted(near, key=lambda i: (far(vectors[i], q), i))[:k]
+> ivf_search([[0, 0], [1, 0], [9, 9], [8, 9]], [[0, 0], [9, 9]], [2, 0], 1, 2) :: Only the first group is searched
+> ivf_search([[0], [4], [6], [10]], [[0], [10]], [5.5], 1, 2) :: The neighbour at 4 is missed
+--
+> ivf_search([[0], [4], [6], [10]], [[0], [10]], [5.5], 2, 2)
+> ivf_search([[1], [2], [3]], [[0], [100], [2]], [100], 1, 2)
+> ivf_search([[0, 1], [5, 5], [5, 6], [0, 0], [9, 0]], [[0, 0], [5, 5], [9, 0]], [6, 3], 2, 3)
+? Do the grouping first: each vector goes to exactly one centre. | A group can be empty, so use `get` with an empty list.
+! Comparing the question with all vectors and calling it an index.

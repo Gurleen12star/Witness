@@ -1,0 +1,111 @@
+# 14
+== Lab: Rebuild `summary()`
+Keras prints every layer with its output shape and weights. You'll compute the same table, and find a mistake in a network with it.
+```run One layer holds nearly all the weights. Add a second pooling before it. How many weights are left?
+layers = [
+    ("conv", 32, 3),      # filters, kernel size
+    ("pool", 2),
+    ("conv", 64, 3),
+    ("flatten",),
+    ("dense", 128),
+    ("dense", 10),
+]
+shape, total = (64, 64, 3), 0
+print(f"{'layer':10}{'output':>16}{'weights':>12}")
+for layer in layers:
+    weights = 0
+    if layer[0] == "conv":
+        h, w, c = shape
+        weights = (layer[2] ** 2 * c + 1) * layer[1]
+        shape = (h - layer[2] + 1, w - layer[2] + 1, layer[1])
+    elif layer[0] == "pool":
+        shape = (shape[0] // layer[1], shape[1] // layer[1], shape[2])
+    elif layer[0] == "flatten":
+        shape = (shape[0] * shape[1] * shape[2],)
+    else:
+        weights = (shape[0] + 1) * layer[1]
+        shape = (layer[1],)
+    total += weights
+    print(f"{layer[0]:10}{str(shape):>16}{weights:12,}")
+print(f"{'all':10}{total:28,}")
+```
+1. Check one convolution by hand: kernel × kernel × channels in, plus one bias, for each filter.
+2. Replace `flatten` with global average pooling: the shape becomes just `(channels,)`. What does the total do?
+3. Change the input to 128 × 128. Which layers change their weights, and which don't?
+> Read the table before you train. A layer with 90% of the weights is either wrong or your next problem.
+== Questions
+? What does `compile` do in Keras?
+* It sets the loss, the optimizer and the metrics
+- It trains the model
+- It turns Python into C
+= Training starts with `fit`.
+? A picture comes as (3, 224, 224) from PyTorch code. What does a Keras model expect by default?
+* (224, 224, 3)
+- (3, 224, 224)
+- (224, 3, 224)
+= Channels come last in Keras. The wrong order often runs without an error and learns nothing.
+? The last layer has no activation. What must the loss know?
+* `from_logits=True`
+- `training=True`
+- Nothing, it finds out
+= Otherwise it takes raw scores for shares and the learning goes wrong quietly.
+?? A company uses TensorFlow and you know PyTorch. What do you say in the interview?
++ The ideas are the same | same, ideas, concepts, layers, loss, transfer
++ Name a few real differences you'd watch for | channels, compile, fit, logits, shape, training, loop
+= That tensors, layers, losses and optimizers are the same, so you'd be useful soon, and which differences you'd look out for: channels last, `compile` and `fit` in place of a loop, losses that want to know about logits.
+@ easy kr-params | Count the Weights | keras, layers
+Write `count_params(inputs, units)`: the number of weights of a stack of dense layers, where `units` lists the size of each layer. Every unit has a bias.
+def count_params(inputs, units):
+    total = 0
+    for size in units:
+        total += (inputs + 1) * size
+        inputs = size
+    return total
+> count_params(20, [64, 1]) :: One hidden layer
+> count_params(4, [3]) :: One layer only
+--
+> count_params(784, [128, 64, 10])
+> count_params(1, [1, 1, 1])
+? A layer has inputs × units weights, and one bias for each unit. | The output of one layer is the input of the next.
+! Counting one bias for each layer instead of one for each unit.
+@ medium kr-early-stop | Write Early Stopping | keras, callbacks
+Write `early_stop(losses, patience)`. `losses` are the validation losses epoch by epoch. Training stops after `patience` epochs in a row without a new best. Return `[epochs_run, best_epoch]`, counting epochs from 1.
+def early_stop(losses, patience):
+    best, best_at = float("inf"), 0
+    for epoch, loss in enumerate(losses, 1):
+        if loss < best:
+            best, best_at = loss, epoch
+        elif epoch - best_at >= patience:
+            return [epoch, best_at]
+    return [len(losses), best_at]
+> early_stop([0.9, 0.7, 0.8, 0.75, 0.6], 2) :: It stops before the better epoch
+> early_stop([0.9, 0.7, 0.8, 0.75, 0.6], 3) :: More patience finds it
+--
+> early_stop([0.5, 0.5, 0.5], 1)
+> early_stop([3, 2, 1], 1)
+> early_stop([1, 2, 3, 4, 5], 3)
+? Remember the best loss and the epoch it came from. | How long ago was the best one? That's `epoch - best_at`.
+! Counting an equal loss as progress, so a flat line never stops.
+@ hard kr-conv-shape | Shapes Through a Network | keras, convolution
+Write `shapes(size, layers)` for square pictures. A layer is `(kind, kernel, stride, padding)` with the kind `"conv"` or `"pool"`. With padding `"same"` the new size is `ceil(size / stride)`; with `"valid"` it is `floor((size - kernel) / stride) + 1`. Return the size after each layer, and stop with a `0` as soon as a kernel no longer fits a `"valid"` layer.
+import math
+
+def shapes(size, layers):
+    out = []
+    for _, kernel, stride, padding in layers:
+        if padding == "same":
+            size = math.ceil(size / stride)
+        elif kernel > size:
+            return out + [0]
+        else:
+            size = (size - kernel) // stride + 1
+        out.append(size)
+    return out
+> shapes(28, [("conv", 3, 1, "valid"), ("pool", 2, 2, "valid")]) :: Two layers of a digit reader
+> shapes(7, [("conv", 3, 2, "same")]) :: Same padding still shrinks with a stride
+--
+> shapes(5, [("conv", 3, 1, "valid"), ("conv", 5, 1, "valid"), ("conv", 1, 1, "valid")])
+> shapes(224, [("conv", 7, 2, "same"), ("pool", 3, 2, "same"), ("conv", 3, 1, "valid"), ("pool", 2, 2, "valid")])
+> shapes(3, [])
+? Treat the two kinds of padding apart. | Only “valid” can run out of picture.
+! Believing that “same” always keeps the size: that's true only with a stride of 1.

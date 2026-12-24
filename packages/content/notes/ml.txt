@@ -1209,3 +1209,92 @@ Look at what isn't on it: no name of a model. It comes last, when everything els
 - Stay at the middle
 - Follow last week
 = The share is “too few” over both costs. As the first grows, so does the share.
+
+# 14 | XGBoost, LightGBM and Tuning With Optuna | The models that win on tables, and how to set them without guessing.
+## 13 | Three libraries, one idea
+On tables with rows and columns, gradient boosting still beats most networks. scikit-learn's own version is fine up to a hundred thousand rows. Beyond that:
+
+- **XGBoost**: careful, everywhere, with strong regularisation.
+- **LightGBM**: grows the leaf that helps most and puts values into bins. Very fast on large data.
+- **CatBoost**: handles text categories by itself, with good defaults.
+
+```py XGBoost with early stopping (needs `pip install xgboost`)
+from xgboost import XGBClassifier
+
+model = XGBClassifier(
+    n_estimators=5000,            # more than needed: early stopping picks the number
+    learning_rate=0.03,
+    max_depth=5,
+    subsample=0.8,                # each tree sees 80% of the rows
+    colsample_bytree=0.8,         # and 80% of the columns
+    early_stopping_rounds=100,
+)
+model.fit(X_train, y_train, eval_set=[(X_valid, y_valid)], verbose=False)
+print(model.best_iteration)
+```
+
+The most useful dial is the pair *learning rate* and *number of trees*. Smaller steps need more trees and usually end a little better:
+
+```run Try 0.5 and 0.02. Which one overshoots, and which one isn't finished?
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.metrics import log_loss
+from sklearn.model_selection import train_test_split
+
+X, y = make_classification(1500, 15, n_informative=6, flip_y=0.1, random_state=2)
+A, B, a, b = train_test_split(X, y, random_state=0)
+for rate in (0.3, 0.1, 0.05):
+    model = GradientBoostingClassifier(n_estimators=200, learning_rate=rate, random_state=0).fit(A, a)
+    losses = [log_loss(b, p) for p in model.staged_predict_proba(B)]
+    print(f"rate {rate}: best after {np.argmin(losses) + 1:3} trees, loss {min(losses):.3f}")
+```
+
+? Validation loss is lowest after 340 of 5,000 trees. What do you ship?
+* The first 340 trees
+- All 5,000
+- A model trained again with 5,000 and a higher rate
+= Early stopping found where the rest only memorises.
+
+## 12 | Tuning without trying everything
+A grid over six settings with five values each is 15,625 models. **Optuna** looks at what worked so far and tries near it; hopeless runs are stopped early.
+
+```py Forty tries, well spent (needs `pip install optuna`)
+import optuna
+
+def score(trial):
+    model = XGBClassifier(
+        max_depth=trial.suggest_int("max_depth", 3, 9),
+        learning_rate=trial.suggest_float("learning_rate", 0.01, 0.3, log=True),
+        min_child_weight=trial.suggest_int("min_child_weight", 1, 20),
+    )
+    return cross_val_score(model, X, y, cv=5, scoring="roc_auc").mean()
+
+study = optuna.create_study(direction="maximize")
+study.optimize(score, n_trials=40)
+```
+
+Even plain random search beats a grid, because it tries many values of the one setting that matters:
+
+```run Only the first setting matters here. Compare the best value each way finds.
+import numpy as np
+
+rng = np.random.default_rng(1)
+score = lambda matters, useless: -(matters - 0.37) ** 2
+grid = [(a, b) for a in np.linspace(0, 1, 4) for b in np.linspace(0, 1, 4)]
+random = rng.random((16, 2))
+print("grid,   16 tries:", round(max(score(*p) for p in grid), 5))
+print("random, 16 tries:", round(max(score(*p) for p in random), 5))
+```
+
+1. Tune with cross-validation, and keep a test set nobody has touched for the end.
+2. Learning rates live on a **log scale**: 0.01 to 0.1 is as large a step as 0.1 to 1.
+3. After the first good settings, better columns help more than another hundred trials.
+
+! Two hundred trials on one small validation set will find settings that fit its accidents.
+
+? Why search the learning rate on a log scale?
+* Its effect depends on ratios: 0.01 to 0.02 matters as much as 0.1 to 0.2
+- Optuna needs it
+- It makes training faster
+= On a plain scale, nine tries in ten would land above 0.03.

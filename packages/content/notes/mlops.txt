@@ -595,3 +595,95 @@ for name, calls_a_day, owner, days_since_training in models:
 - Train it again
 - Delete it at once
 = An unwatched model will give wrong answers one day, and nobody will know why.
+
+# 13 | MLflow, DVC and Streamlit | Three small tools that turn a notebook into work others can use.
+## 13 | Which run was that?
+“The good model was from Tuesday, I think.” **MLflow** writes down every run: settings, scores, files and the code version. **DVC** does for large data what git does for code.
+
+```py Every run, recorded (needs `pip install mlflow`)
+import mlflow
+
+mlflow.set_experiment("fruit-spoilage")
+with mlflow.start_run():
+    mlflow.log_params({"depth": 5, "rate": 0.05})
+    model.fit(X_train, y_train)
+    mlflow.log_metric("f1", f1_score(y_valid, model.predict(X_valid)))
+    mlflow.sklearn.log_model(model, name="model")
+```
+
+```bash The data's version, beside the code's
+dvc init
+dvc add data/deliveries.csv      # git keeps a small text file, the data goes to storage
+git add data/deliveries.csv.dvc .gitignore
+git commit -m "deliveries up to June"
+dvc push
+```
+
+What both rely on is a **fingerprint**: the same content always gives the same short text.
+
+```run Change one digit in the data. What happens to the fingerprint, and what would you do about it?
+import hashlib, json
+
+def fingerprint(thing):
+    return hashlib.sha256(json.dumps(thing, sort_keys=True).encode()).hexdigest()[:10]
+
+data = [[21, 3, 0], [34, 5, 1], [29, 4, 0]]
+runs = []
+for depth in (3, 5):
+    settings = {"depth": depth, "rate": 0.05}
+    runs.append({"id": fingerprint([settings, data]), "data": fingerprint(data), **settings, "f1": 0.60 + depth / 100})
+for run in runs:
+    print(run)
+```
+
+? You have the code and the settings but can't repeat last month's score. What's missing?
+* The exact data it was trained on
+- A faster computer
+- The model's name
+= Rows were added or corrected since. That's what DVC, or a dated copy, is for.
+
+## 12 | A demo by this evening
+A model that lives in a notebook convinces nobody. **Streamlit** turns a script into a web page; **Gradio** wraps one function with inputs and outputs. Neither needs any HTML.
+
+```py app.py: run it with `streamlit run app.py`
+import joblib
+import streamlit as st
+
+@st.cache_resource                       # load once, not at every click
+def load():
+    return joblib.load("model.joblib")
+
+st.title("Will this delivery spoil?")
+hours = st.slider("Hours on the road", 1, 24, 6)
+heat = st.number_input("Temperature in °C", 10, 50, 31)
+risk = load().predict_proba([[hours, heat]])[0, 1]
+st.metric("Risk", f"{risk:.0%}")
+if risk > 0.4:
+    st.warning("Send a cooled van.")
+```
+
+Streamlit runs the **whole script again** at every click. That explains most surprises: a slow page (nothing cached) and variables that forget (use `st.session_state`).
+
+```run Move `load()` outside the loop. That's what caching does.
+import time
+
+def load():
+    time.sleep(0.05)
+    return lambda hours, heat: min(1, hours * heat / 600)
+
+started = time.perf_counter()
+for hours in (4, 9, 15):                  # three clicks, three full runs
+    model = load()
+    print(f"{hours:2} hours: risk {model(hours, 31):.0%}")
+print("slow" if time.perf_counter() - started > 0.12 else "quick")
+```
+
+1. Put it online for free on Hugging Face Spaces or Streamlit's own cloud.
+2. Show three examples that work and one it gets wrong. That's more convincing than a perfect one.
+3. It's a demo, not a product: no logins, no load tests, no secrets in the code.
+
+? Your Streamlit page takes 20 seconds after every click. What's the usual cause?
+* The model is loaded again on every run
+- The slider has too many steps
+- The browser is old
+= The script starts from the top each time. Cache what doesn't change.
