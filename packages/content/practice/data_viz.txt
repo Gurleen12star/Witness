@@ -98,3 +98,121 @@ def readable(text, paper):
 > readable("#949494", "#FFFFFF")
 ? `int("ff", 16)` reads two signs as a number. | It doesn't matter which one is the text.
 ! Judging by your own eyes on a bright screen.
+# 2
+@ easy vz2-scale | From Number to Pixel | scales, drawing
+Write `to_pixels(values, low, high, height)`: turn numbers into y-pixels, rounded to whole ones. `low` lies at the bottom (`height`), `high` at the top (0). Numbers outside are drawn at the edge.
+def to_pixels(values, low, high, height):
+    cut = lambda v: min(max(v, low), high)
+    return [round(height - (cut(v) - low) / (high - low) * height) for v in values]
+> to_pixels([0, 50, 100], 0, 100, 200) :: Upside down, as on every screen
+> to_pixels([150, -5], 0, 100, 200) :: Outside
+--
+> to_pixels([], 0, 1, 10)
+> to_pixels([3, 4], 2, 6, 100)
+? On a screen y grows downwards. | Cut first, then compute.
+! Forgetting to turn it over: the chart stands on its head.
+@ medium vz2-log-ticks | Ticks for Growth | scales, logarithms
+Write `log_ticks(low, high)`: the numbers 1, 2 and 5 times a power of ten that lie from `low` to `high` (both above 0). If there are more than 8, only the powers of ten. Give whole numbers as whole numbers, others rounded to 6 places.
+def log_ticks(low, high):
+    import math
+    out = []
+    for e in range(math.floor(math.log10(low)) - 1, math.ceil(math.log10(high)) + 2):
+        for m in (1, 2, 5):
+            t = round(m * 10.0**e, 6)
+            if low <= t <= high:
+                out.append((int(t) if t == int(t) else t, m))
+    return [t for t, m in out if len(out) <= 8 or m == 1]
+> log_ticks(1, 100) :: Seven
+> log_ticks(1, 1000000) :: Too many, so only the tens
+--
+> log_ticks(0.05, 2)
+> log_ticks(3, 4)
+? On a log axis equal steps mean equal factors. | Collect first, then thin out.
+! Ticks at 0, 25, 50, 75: at the lower end nothing would be marked.
+# 3
+@ medium vz2-ecdf | How Many Are Below? | distributions
+Write `curve(values)`: the empirical distribution as `[value, share of values at or below it]` for each different value, ascending, shares rounded to 3 places.
+def curve(values):
+    v, n = sorted(values), len(values)
+    out = {}
+    for i, x in enumerate(v, 1):
+        out[x] = round(i / n, 3)
+    return [[x, s] for x, s in out.items()]
+> curve([3, 1, 3, 9]) :: 3 comes twice
+> curve([]) :: Nothing
+--
+> curve([5])
+> curve([1, 1, 1, 2])
+? Sort, then count along. | For equal values the last count holds.
+! Giving equal values different heights.
+# 4
+@ hard vz2-contrast-pair | Two Colours That Everybody Can Tell Apart | colour, accessibility
+Write `clear(colours, least)`: colours are texts such as `"#ff8800"`. For each pair work out the contrast (WCAG): c = value/255; c ≤ 0.04045 → c/12.92, otherwise ((c + 0.055)/1.055)^2.4; L = 0.2126 r + 0.7152 g + 0.0722 b; contrast = (lighter + 0.05)/(darker + 0.05). Return the pairs of positions `[i, j]` whose contrast is below `least`.
+def clear(colours, least):
+    def light(c):
+        parts = [int(c[k : k + 2], 16) / 255 for k in (1, 3, 5)]
+        r, g, b = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    ls = [light(c) for c in colours]
+    def contrast(a, b):
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    return [[i, j] for i in range(len(ls)) for j in range(i + 1, len(ls)) if contrast(ls[i], ls[j]) < least]
+> clear(["#000000", "#ffffff", "#777777"], 4.5) :: Grey on white isn't enough
+> clear(["#123456"], 3) :: No pair
+--
+> clear(["#ff0000", "#00ff00", "#0000ff"], 2)
+> clear(["#ffffff", "#fefefe"], 1.1)
+? Eyes see green much more brightly than blue. | Work out the brightness of each colour once, then compare pairs.
+! Comparing the plain mean of red, green and blue.
+# 5
+@ medium vz2-control | Noise or News? | dashboards, control charts
+Write `news(values)`: centre = median; spread = mean of the absolute steps between neighbours ÷ 1.128. Return the positions with a distance to the centre of more than 3 spreads. With fewer than 5 values return an empty list.
+def news(values):
+    n = len(values)
+    if n < 5:
+        return []
+    v = sorted(values)
+    centre = (v[(n - 1) // 2] + v[n // 2]) / 2
+    spread = sum(abs(b - a) for a, b in zip(values, values[1:])) / (n - 1) / 1.128
+    return [i for i, x in enumerate(values) if abs(x - centre) > 3 * spread]
+> news([100, 102, 99, 101, 100, 98, 101, 60, 100, 101, 99, 102]) :: One day is different
+> news([1, 100]) :: Too few to say
+--
+> news([5, 5, 5, 5, 5, 9])
+> news([10, 12, 11, 13, 12, 14, 13])
+? Steps between neighbours show the usual noise. | The median isn't moved by the odd value.
+! Ringing at every change of 10%.
+# 6
+@ medium vz2-index | Two Scales Made Fair | honest charts
+Write `together(series)`: `series` is a dictionary from name to a list of numbers. So that they can share one axis, turn each into an index: first value that isn't 0 = 100, others in proportion, rounded to 1 place; values before it become `None`. A series of only zeros is left out.
+def together(series):
+    out = {}
+    for name, v in series.items():
+        start = next((i for i, x in enumerate(v) if x), None)
+        if start is not None:
+            out[name] = [None] * start + [round(100 * x / v[start], 1) for x in v[start:]]
+    return out
+> together({"users": [200, 300], "rupees": [50000, 55000]}) :: Users grow faster
+> together({"new": [0, 0, 4, 6]}) :: Began later
+--
+> together({"none": [0, 0]})
+> together({"a": [8, 0, 4]})
+? Both begin at 100, and then the lines may be compared. | Look for the first value that isn't 0.
+! Two axes with scales that one has chosen oneself: any two lines can be made to agree.
+# 9
+@ medium vz2-dots | Twenty Dots for a Forecast | uncertainty
+Write `dots(samples, n)`: show a forecast by `n` dots, each worth the same chance. Dot i (from 0) is the value at position floor((i + 0.5)·len/n) of the sorted samples. Return `[value, number of dots]` for each different value, ascending.
+def dots(samples, n):
+    v = sorted(samples)
+    out = {}
+    for i in range(n):
+        x = v[int((i + 0.5) * len(v) / n)]
+        out[x] = out.get(x, 0) + 1
+    return [[x, c] for x, c in out.items()]
+> dots([5, 6, 6, 7, 7, 7, 8, 9, 10, 15], 5) :: Five dots
+> dots([4], 20) :: Quite sure
+--
+> dots(list(range(100)), 4)
+> dots([1, 1, 1, 9], 8)
+? Each dot stands for the middle of its share. | People count dots better than they read curves.
+! Drawing random samples: two pictures of the same forecast would differ.

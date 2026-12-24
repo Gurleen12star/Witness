@@ -209,3 +209,86 @@ def is_spam(spam, normal, mail):
 > is_spam(["a b"], ["a b"], "a a a b")
 ? Add logarithms; the chance is 1 / (1 + e^(difference)). | The +1 keeps an unseen word from ruining everything.
 ! Multiplying hundreds of small numbers: the computer rounds the product to 0.
+# 1
+@ medium mz2-leak | Which Columns Know the Answer? | leakage
+Write `suspicious(columns, target, limit)`: `columns` is a dictionary from name to a list of numbers, `target` a list of 0 and 1. A column is suspicious if a single border separates the classes with at least `limit` accuracy (either side may be 1). Return the names, sorted.
+def suspicious(columns, target, limit):
+    n, ones = len(target), sum(target)
+    def best(v):
+        top, left_ones = max(ones, n - ones), 0
+        rows = sorted(zip(v, target))
+        for i, (x, y) in enumerate(rows, 1):
+            left_ones += y
+            if i == n or rows[i][0] != x:
+                right = (i - left_ones) + (ones - left_ones)
+                top = max(top, right, n - right)
+        return top / n
+    return sorted(c for c, v in columns.items() if best(v) >= limit)
+> suspicious({"age": [20, 40, 30, 50], "reminders": [0, 0, 3, 2]}, [0, 0, 1, 1], 1) :: Reminders come after the fact
+> suspicious({"x": [1, 1]}, [0, 1], 0.9) :: Equal values can't be separated
+--
+> suspicious({"down": [9, 8, 1, 2]}, [0, 0, 1, 1], 1)
+> suspicious({"a": [1, 2, 3, 4], "b": [1, 3, 2, 4]}, [0, 0, 1, 1], 0.75)
+? Sort by the column and walk along, counting ones on the left. | Only cut where the value changes.
+! Being happy about a column that predicts perfectly.
+# 6
+@ hard mz2-svm | One Pass of a Linear SVM | svm, gradient descent
+Write `svm(X, y, lam, rate, rounds)`: y holds −1 and 1; begin with zero weights and no bias term. In each round go through the examples in order: shrink w by the factor (1 − rate·lam); if y·(w·x), measured *before* shrinking, is below 1, add rate·y·x. Return the weights rounded to 3 places.
+def svm(X, y, lam, rate, rounds):
+    w = [0.0] * len(X[0])
+    for _ in range(rounds):
+        for x, t in zip(X, y):
+            close = t * sum(a * b for a, b in zip(w, x)) < 1
+            w = [a * (1 - rate * lam) + (rate * t * b if close else 0) for a, b in zip(w, x)]
+    return [round(a, 3) + 0.0 for a in w]
+> svm([[2, 0], [-2, 0]], [1, -1], 0.1, 0.1, 5) :: Only the first number counts
+> svm([[1, 1]], [1], 0, 1, 3) :: One step is enough
+--
+> svm([[1, 0], [0, 1]], [1, -1], 0.5, 0.2, 10)
+> svm([[3, 1], [-1, -2], [2, 2], [-3, 0]], [1, -1, 1, -1], 0.01, 0.05, 20)
+? Examples far on the right side don't pull at all. | Shrink for every example, push only for the close ones.
+! Pushing for all examples: that's another loss.
+# 8
+@ medium mz2-silhouette | Do the Groups Make Sense? | clustering
+Write `silhouette(points, group)`: for each point a = mean distance to the others of its group, b = smallest mean distance to another group, s = (b − a)/max(a, b). A point alone in its group has s = 0. Return the mean of s, rounded to 3 places. There are at least two groups.
+def silhouette(points, group):
+    import math
+    def s(i):
+        to = {}
+        for j, p in enumerate(points):
+            if j != i:
+                to.setdefault(group[j], []).append(math.dist(points[i], p))
+        if group[i] not in to:
+            return 0.0
+        a = sum(to[group[i]]) / len(to[group[i]])
+        b = min(sum(d) / len(d) for g, d in to.items() if g != group[i])
+        return (b - a) / max(a, b) if max(a, b) else 0.0
+    return round(sum(map(s, range(len(points)))) / len(points), 3)
+> silhouette([[0, 0], [0, 1], [9, 9], [9, 8]], [0, 0, 1, 1]) :: Clear groups
+> silhouette([[0], [5], [1], [6]], [0, 0, 1, 1]) :: Grouped wrongly
+--
+> silhouette([[0], [1], [10]], ["a", "a", "b"])
+> silhouette([[1], [1], [1], [1]], [0, 0, 1, 1])
+? Collect distances by group for one point. | Near 1: well placed. Below 0: in the wrong group.
+! Counting the distance to itself in the mean.
+# 10
+@ medium mz2-brier | Do the Chances Keep Their Promise? | calibration
+Write `promise(p, y, bins)`: put the predictions into `bins` equal boxes from 0 to 1 (1.0 goes into the last). For each box that isn't empty: `[mean prediction, share of ones, number]`, the first two rounded to 2 places. Also return the expected calibration error (gaps weighted by the numbers) rounded to 3 places.
+def promise(p, y, bins):
+    box = {}
+    for a, b in zip(p, y):
+        box.setdefault(min(int(a * bins), bins - 1), []).append((a, b))
+    rows, gap = [], 0.0
+    for k in sorted(box):
+        n = len(box[k])
+        mean, share = sum(a for a, _ in box[k]) / n, sum(b for _, b in box[k]) / n
+        gap += abs(mean - share) * n / len(p)
+        rows.append([round(mean, 2), round(share, 2), n])
+    return [rows, round(gap, 3)]
+> promise([0.9, 0.9, 0.8, 0.1], [1, 0, 1, 0], 2) :: Two boxes
+> promise([1.0], [1], 10) :: The last box
+--
+> promise([], [], 5)
+> promise([0.2, 0.25, 0.7, 0.75, 0.95], [0, 1, 1, 0, 1], 4)
+? `int(p * bins)` is the box. | Compare what was promised with what happened.
+! Judging by accuracy: a model may choose rightly and still promise too much.

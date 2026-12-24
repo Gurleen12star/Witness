@@ -193,3 +193,116 @@ def diagnose(train, valid, classes):
 > diagnose([5.0, float("inf"), 1.0], [1, 1, 1], 3)
 ? ln(classes) is the loss of pure guessing. | The order matters: a broken loss makes all other questions pointless.
 ! Comparing the last validation loss with the first one. It may have been far lower in between.
+# 1
+@ easy dz2-params-conv | How Many Knobs? | counting
+Write `knobs(layers)`: layers are `["dense", in, out]`, `["conv", in, out, k]` or `["norm", n]`. Dense and conv layers have weights plus one bias for each output, a norm has 2 for each channel. Return the total.
+def knobs(layers):
+    total = 0
+    for kind, *n in layers:
+        if kind == "dense":
+            total += n[0] * n[1] + n[1]
+        elif kind == "conv":
+            total += n[0] * n[1] * n[2] ** 2 + n[1]
+        else:
+            total += 2 * n[0]
+    return total
+> knobs([["conv", 3, 16, 3], ["norm", 16], ["dense", 16, 10]]) :: A small network
+> knobs([]) :: Nothing
+--
+> knobs([["dense", 784, 100], ["dense", 100, 10]])
+> knobs([["conv", 64, 64, 1]])
+? A filter looks at *all* input channels. | The size of the picture doesn't matter for a conv layer.
+! Forgetting the input channels of a filter.
+# 3
+@ medium dz2-dead | Which Neurons Are Asleep? | relu, debugging
+Write `asleep(X, W, b)`: X are examples, `W[j]` the weights of neuron j, `b[j]` its bias. A ReLU neuron is asleep if max(0, w·x + b) is 0 for every example. Return their numbers.
+def asleep(X, W, b):
+    fires = lambda w, c: any(sum(a * v for a, v in zip(w, x)) + c > 0 for x in X)
+    return [j for j, (w, c) in enumerate(zip(W, b)) if not fires(w, c)]
+> asleep([[1, 2], [2, 1]], [[1, 0], [-1, -1]], [0, 0]) :: The second never fires
+> asleep([[1]], [[1]], [-1]) :: Exactly 0 is asleep, too
+--
+> asleep([], [[1]], [5])
+> asleep([[-1], [1]], [[2], [-2], [0]], [0, 0, -3])
+? One example that wakes it is enough. | An asleep neuron gets no gradient and never wakes up.
+! Looking at one example only.
+# 4
+@ medium dz2-init | A Good Start for the Weights | initialisation
+Write `signal(layers, gain)`: the numbers going in have variance 1. Layer sizes are `[n0, n1, …]`; weights from n_i to n_{i+1} have variance gain/n_i. ReLU halves the mean square of what goes on. Return the mean square before the ReLU of each layer, rounded to 3 places.
+def signal(layers, gain):
+    out, square = [], 1.0
+    for _ in layers[:-1]:
+        before = gain * square
+        out.append(round(before, 3))
+        square = before / 2
+    return out
+> signal([100, 200, 50, 10], 2) :: He's start keeps it level
+> signal([100, 100, 100, 100], 1) :: It fades
+--
+> signal([10], 2)
+> signal([5, 5, 5, 5, 5], 3)
+? Summing n numbers of variance gain/n gives gain. | The size of the layers cancels out, and that's the point.
+! Starting with variance 1: in a wide layer the numbers explode.
+# 7
+@ hard dz2-bn-train | Batch Norm That Remembers | normalisation, classes
+Write the class `Norm(size, keep)`. `train(batch)` subtracts each column's mean and divides by √(variance + 1e-5), with the variance ÷ n; then it updates its memory: new = keep·old + (1 − keep)·of the batch, starting with means 0 and variances 1. `test(batch)` uses only the memory. Return rows rounded to 3 places.
+class Norm:
+    def __init__(self, size, keep):
+        # TODO: the memory starts with mean 0 and variance 1 for each column
+        self.keep, self.mean, self.var = keep, [0.0] * size, [1.0] * size
+
+    def _scale(self, batch, mean, var):
+        return [[round((x - m) / (v + 1e-5) ** 0.5, 3) + 0.0 for x, m, v in zip(row, mean, var)] for row in batch]
+
+    def train(self, batch):
+        # TODO: mean and variance of this batch, then the memory
+        n, cols = len(batch), list(zip(*batch))
+        mean = [sum(c) / n for c in cols]
+        var = [sum((x - m) ** 2 for x in c) / n for c, m in zip(cols, mean)]
+        mix = lambda old, new: [self.keep * a + (1 - self.keep) * b for a, b in zip(old, new)]
+        self.mean, self.var = mix(self.mean, mean), mix(self.var, var)
+        return self._scale(batch, mean, var)
+
+    def test(self, batch):
+        # TODO: only the memory, whatever is in the batch
+        return self._scale(batch, self.mean, self.var)
+> Norm(1, 0.9).train([[1], [3]]) :: Mean 2, spread 1
+> [(n.train([[10], [30]]), n.test([[20]])) for n in [Norm(1, 0.5)]] :: The memory has only half learnt
+--
+> Norm(2, 0.9).test([[1, 2]])
+> [(n.train([[1, 0], [3, 0]]), n.train([[5, 1], [7, 1]]), n.test([[4, 1]])) for n in [Norm(2, 0.0)]]
+? Two ways to compute the same formula: with this batch's numbers, or with the memory. | Update the memory only in `train`.
+! Using the batch's own mean in `test`: the answer for one photo would depend on its neighbours.
+# 9
+@ medium dz2-pos | A Pattern for Every Place | transformers, positions
+Write `pattern(place, size)`: for i = 0, 2, 4, … entry i is sin(place / 10000^(i/size)) and entry i + 1 the cosine of the same. Round to 3 places; `size` is even.
+def pattern(place, size):
+    import math
+    out = []
+    for i in range(0, size, 2):
+        a = place / 10000 ** (i / size)
+        out += [round(math.sin(a), 3) + 0.0, round(math.cos(a), 3) + 0.0]
+    return out
+> pattern(0, 4) :: The first place
+> pattern(1, 4) :: The next one
+--
+> pattern(50, 6)
+> pattern(3, 2)
+? Quick waves first, slow ones at the end, like the hands of a clock. | Two entries share one angle.
+! Using i + 1 in the exponent for the cosine.
+# 11
+@ medium dz2-label-warm | Rate for This Step | learning rate
+Write `rate(step, warm, total, top, low)`: for the first `warm` steps rise in a straight line, step s (from 0) having top·(s + 1)/warm. After that fall along half a cosine from top (at step `warm`) to `low` (at step `total`), and stay there. Round to 6 places.
+def rate(step, warm, total, top, low):
+    import math
+    if step < warm:
+        return round(top * (step + 1) / warm, 6)
+    share = min(1.0, (step - warm) / max(1, total - warm))
+    return round(low + (top - low) * (1 + math.cos(math.pi * share)) / 2, 6)
+> [rate(s, 4, 12, 1.0, 0.0) for s in (0, 3, 4, 8, 12)] :: Up and down
+> rate(99, 0, 10, 0.1, 0.01) :: Long past the end
+--
+> rate(0, 1, 1, 0.5, 0.1)
+> [rate(s, 2, 6, 0.2, 0.02) for s in range(7)]
+? Two formulas, one border. | Halfway along the cosine is the middle between top and low.
+! Rate 0 in the very first step: it would be wasted.

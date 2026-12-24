@@ -142,3 +142,104 @@ def used(index, equal, range_):
 > used([], ["a"], "b")
 ? Think of a phone book: by surname, then by first name. | After a range the rest is no longer in order.
 ! Believing that the order of the conditions in WHERE matters. The order in the *index* does.
+# 3
+@ medium sq2-antijoin | Shops Without a Sale on Sunday | joins, nulls, sql
+Write `quiet(shops, sales)`: `shops` is a list of names (some may be `None`), `sales` a list of `[shop, day]`. With SQL return the names of shops without any sale on `"Sun"`, sorted. Shops without a name are left out, and a sale without a shop mustn't change the result.
+import sqlite3
+
+def quiet(shops, sales):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE shops (name TEXT)")
+    db.execute("CREATE TABLE sales (shop TEXT, day TEXT)")
+    db.executemany("INSERT INTO shops VALUES (?)", [(s,) for s in shops])
+    db.executemany("INSERT INTO sales VALUES (?, ?)", sales)
+    sql = """SELECT name FROM shops s WHERE name IS NOT NULL AND NOT EXISTS
+        (SELECT 1 FROM sales WHERE shop = s.name AND day = 'Sun') ORDER BY name"""
+    return [r[0] for r in db.execute(sql)]
+> quiet(["Agra", "Pune", None], [["Pune", "Sun"], ["Agra", "Mon"]]) :: Agra was quiet
+> quiet(["Agra"], [[None, "Sun"]]) :: The trap with NOT IN
+--
+> quiet([], [])
+> quiet(["b", "a"], [])
+? `NOT EXISTS` asks: is there no such row? | `NOT IN` with a NULL inside is never true.
+! `WHERE name NOT IN (SELECT shop …)`: one missing name makes the result empty.
+# 4
+@ hard sq2-recursive | All Parts of a Bicycle | recursion, sql
+`parts` is a list of `[whole, part, number]`. Write `needed(parts, whole)` with `WITH RECURSIVE`: how many of each *smallest* part (one that has no parts itself) go into one `whole`? Return `[part, number]`, sorted by name.
+import sqlite3
+
+def needed(parts, whole):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE p (whole TEXT, part TEXT, n INT)")
+    db.executemany("INSERT INTO p VALUES (?, ?, ?)", parts)
+    sql = """WITH RECURSIVE t(part, n) AS (
+        SELECT part, n FROM p WHERE whole = ?
+        UNION ALL SELECT p.part, t.n * p.n FROM t JOIN p ON p.whole = t.part)
+        SELECT part, SUM(n) FROM t WHERE part NOT IN (SELECT whole FROM p) GROUP BY part ORDER BY part"""
+    return [list(r) for r in db.execute(sql, (whole,))]
+> needed([["bike", "wheel", 2], ["wheel", "spoke", 32], ["bike", "bell", 1]], "bike") :: 64 spokes
+> needed([], "bike") :: Nothing known
+--
+> needed([["a", "b", 2], ["a", "c", 3], ["b", "d", 5], ["c", "d", 1]], "a")
+> needed([["a", "b", 1]], "b")
+? Start with the direct parts, then replace each by its own parts. | Multiply the numbers on the way down.
+! `UNION` in place of `UNION ALL`: equal rows on two ways would be counted once.
+# 5
+@ medium sq2-moving | The Mean of Three Days | window functions, sql
+`rows` is a list of `[day, sales]` with days as numbers. Write `smooth(rows)`: for each day the mean of it and the two rows before it (fewer at the beginning), rounded to 1 place, sorted by day. Use a window with `ROWS`.
+import sqlite3
+
+def smooth(rows):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE s (day INT, sales REAL)")
+    db.executemany("INSERT INTO s VALUES (?, ?)", rows)
+    sql = """SELECT day, ROUND(AVG(sales) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1)
+        FROM s ORDER BY day"""
+    return [list(r) for r in db.execute(sql)]
+> smooth([[1, 10], [2, 20], [3, 60], [4, 10]]) :: From the third on it's three
+> smooth([]) :: No days
+--
+> smooth([[3, 1], [1, 2], [2, 6]])
+> smooth([[1, 5]])
+? `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`. | At the edge the window is just smaller.
+! Leaving out the frame: then it's the mean of everything so far.
+# 8
+@ medium sq2-prefix | Can the Index Help? | performance, indexes
+An index covers `columns` in this order. A query has `equal`, a list of columns compared with `=`, and `ranges`, a list of columns with `<` or `>`. Write `useful(columns, equal, ranges)`: how many leading columns can the search use? Go from the left: an equality goes on, a range is used and ends it, anything else ends it.
+def useful(columns, equal, ranges):
+    used = 0
+    for c in columns:
+        if c in equal:
+            used += 1
+            continue
+        if c in ranges:
+            used += 1
+        break
+    return used
+> useful(["city", "age", "name"], ["city"], ["age"]) :: Both help
+> useful(["city", "age"], ["age"], []) :: Like looking for first names in a phone book
+--
+> useful(["a", "b", "c"], ["b", "c"], ["a"])
+> useful(["a", "b"], ["a", "b"], [])
+> useful([], ["a"], [])
+? A phone book is sorted by surname, then by first name. | After a range the rest isn't sorted any more.
+! Thinking that the order of the conditions in the query matters. It's the order in the index.
+# 6
+@ medium sq2-mom | Growth, Also Over Gaps | dates, sql
+`rows` is a list of `[month as "2026-03", sales]`; months may be missing. Write `growth(rows)`: `[month, change in per cent on the calendar month before]`, rounded to a whole number, only for months whose previous month is there and isn't 0. Sort by month.
+import sqlite3
+
+def growth(rows):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE s (m TEXT, v REAL)")
+    db.executemany("INSERT INTO s VALUES (?, ?)", rows)
+    sql = """SELECT a.m, CAST(ROUND(100.0 * (a.v - b.v) / b.v) AS INT) FROM s a
+        JOIN s b ON b.m = strftime('%Y-%m', a.m || '-01', '-1 month') WHERE b.v <> 0 ORDER BY a.m"""
+    return [list(r) for r in db.execute(sql)]
+> growth([["2026-01", 100], ["2026-02", 150], ["2026-04", 300]]) :: March is missing
+> growth([["2025-12", 50], ["2026-01", 40]]) :: Over New Year
+--
+> growth([])
+> growth([["2026-05", 0], ["2026-06", 10], ["2026-07", 5]])
+? Join the table with itself, one month apart. | `strftime` with `'-1 month'` knows the calendar.
+! `LAG`: it takes the row before, even if that's three months ago.

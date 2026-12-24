@@ -1219,6 +1219,78 @@
    "ink([[128]], 128)": "[[[0]], 0.0]"
   }
  },
+ "da2-drift-table": {
+  "code": "def changed(old, new, limit):\n    mean = lambda v: sum(v) / len(v)\n    def far(name):\n        m = mean(old[name])\n        spread = (sum((x - m) ** 2 for x in old[name]) / len(old[name])) ** 0.5\n        return abs(mean(new[name]) - m) > limit * spread\n    out = sorted(n for n in old if n in new and far(n))\n    return out + sorted([\"+\" + n for n in new if n not in old] + [\"-\" + n for n in old if n not in new], key=lambda s: s[1:])\n",
+  "answers": {
+   "changed({\"age\": [20, 30], \"fee\": [5, 5]}, {\"age\": [22, 30], \"fee\": [5, 6]}, 1)": "['fee']",
+   "changed({\"a\": [1]}, {\"b\": [1]}, 1)": "['-a', '+b']",
+   "changed({}, {}, 1)": "[]",
+   "changed({\"x\": [0, 10], \"y\": [1, 3]}, {\"x\": [20, 20], \"y\": [2, 2], \"z\": [0]}, 2)": "['x', '+z']"
+  }
+ },
+ "da2-hash": {
+  "code": "def hashed(words, size):\n    row = [0] * size\n    for w in words:\n        h = sum(i * ord(c) for i, c in enumerate(w, 1))\n        row[h % size] += 1 if h // size % 2 == 0 else -1\n    return row\n",
+  "answers": {
+   "hashed([\"pune\", \"agra\"], 8)": "[-1, -1, 0, 0, 0, 0, 0, 0]",
+   "hashed([], 4)": "[0, 0, 0, 0]",
+   "hashed([\"a\", \"a\"], 3)": "[0, 2, 0]",
+   "hashed([\"delhi\", \"kochi\", \"delhi\", \"surat\"], 5)": "[0, 0, -3, 0, -1]"
+  }
+ },
+ "da2-mask": {
+  "code": "import numpy as np\n\ndef repair(table, low, high):\n    a = np.array(table, dtype=float)\n    good = (a >= low) & (a <= high)\n    for c in range(a.shape[1]):\n        ok = good[:, c]\n        a[~ok, c] = np.median(a[ok, c]) if ok.any() else -1\n    return a.tolist()\n",
+  "answers": {
+   "repair([[19, 1], [200, 2], [21, 3]], 0, 120)": "[[19.0, 1.0], [20.0, 2.0], [21.0, 3.0]]",
+   "repair([[999], [500]], 0, 120)": "[[-1.0], [-1.0]]",
+   "repair([[1, 2], [3, 4]], 0, 10)": "[[1.0, 2.0], [3.0, 4.0]]",
+   "repair([[5, 50], [6, -1], [100, 70], [8, 60]], 0, 80)": "[[5.0, 50.0], [6.0, 60.0], [6.0, 70.0], [8.0, 60.0]]"
+  }
+ },
+ "da2-minmax": {
+  "code": "import numpy as np\n\ndef squeeze(values):\n    v = np.array(values, dtype=float)\n    gap = v.max() - v.min() if v.size else 0\n    return (np.round((v - v.min()) / gap, 3) if gap else np.zeros(v.size)).tolist()\n",
+  "answers": {
+   "squeeze([10, 20, 15])": "[0.0, 1.0, 0.5]",
+   "squeeze([7, 7])": "[0.0, 0.0]",
+   "squeeze([])": "[]",
+   "squeeze([-5, 0, 5, 15])": "[0.0, 0.25, 0.5, 1.0]"
+  }
+ },
+ "da2-sessions-daypart": {
+  "code": "def rush(stamps):\n    from datetime import datetime\n    times = [datetime.strptime(s, \"%Y-%m-%d %H:%M\") for s in stamps]\n    if not times:\n        return [-1, 0.0]\n    hours = [t.hour for t in times]\n    top = min(set(hours), key=lambda h: (-hours.count(h), h))\n    return [top, round(sum(t.weekday() >= 5 for t in times) / len(times), 2)]\n",
+  "answers": {
+   "rush([\"2026-12-25 18:40\", \"2026-12-26 18:05\", \"2026-12-26 09:00\"])": "[18, 0.67]",
+   "rush([])": "[-1, 0.0]",
+   "rush([\"2026-12-27 00:10\", \"2026-12-27 23:59\"])": "[0, 1.0]",
+   "rush([\"2026-12-21 07:00\"] * 3)": "[7, 0.0]"
+  }
+ },
+ "da2-top-share": {
+  "code": "import pandas as pd\n\ndef best(rows, n):\n    df = pd.DataFrame(rows, columns=[\"city\", \"shop\", \"sales\"])\n    df = df.sort_values([\"city\", \"sales\", \"shop\"], ascending=[True, False, True])\n    return df.groupby(\"city\").head(n)[[\"city\", \"shop\"]].values.tolist()\n",
+  "answers": {
+   "best([[\"Pune\", \"a\", 5], [\"Agra\", \"b\", 9], [\"Pune\", \"c\", 7], [\"Pune\", \"d\", 1]], 2)": "[['Agra', 'b'], ['Pune', 'c'], ['Pune', 'a']]",
+   "best([[\"Agra\", \"z\", 3], [\"Agra\", \"y\", 3]], 1)": "[['Agra', 'y']]",
+   "best([], 2)": "[]",
+   "best([[\"b\", \"1\", 1], [\"a\", \"2\", 2]], 5)": "[['a', '2'], ['b', '1']]"
+  }
+ },
+ "da2-unpivot": {
+  "code": "def longer(header, rows, keep):\n    return [row[:keep] + [name, value] for row in rows for name, value in zip(header[keep:], row[keep:]) if value is not None]\n",
+  "answers": {
+   "longer([\"city\", \"Jan\", \"Feb\"], [[\"Pune\", 10, 12], [\"Agra\", None, 7]], 1)": "[['Pune', 'Jan', 10], ['Pune', 'Feb', 12], ['Agra', 'Feb', 7]]",
+   "longer([\"city\"], [[\"Pune\"]], 1)": "[]",
+   "longer([\"a\", \"b\"], [], 1)": "[]",
+   "longer([\"c\", \"y\", \"q1\", \"q2\"], [[\"x\", 2026, 0, 5]], 2)": "[['x', 2026, 'q1', 0], ['x', 2026, 'q2', 5]]"
+  }
+ },
+ "da2-winsor": {
+  "code": "def same(a, b):\n    def clean(p):\n        name = \" \".join(p[0].lower().replace(\".\", \" \").split())\n        digits = \"\".join(c for c in p[1] if c.isdigit())[-10:]\n        return name, digits, p[2].strip().lower()\n    (n1, p1, m1), (n2, p2, m2) = clean(a), clean(b)\n    contact = bool(p1 and p1 == p2) or bool(m1 and m1 == m2)\n    return contact and n1[:1] == n2[:1]\n",
+  "answers": {
+   "same([\"Asha Rao\", \"+91 98765 43210\", \"\"], [\"A. Rao\", \"9876543210\", \"a@x.example\"])": "True",
+   "same([\"Asha Rao\", \"\", \"\"], [\"Asha Rao\", \"\", \"\"])": "False",
+   "same([\"Asha\", \"9876543210\", \"\"], [\"Ravi\", \"9876543210\", \"\"])": "False",
+   "same([\"asha  rao\", \"\", \"A@x.example \"], [\"Asha Rao\", \"1\", \"a@X.example\"])": "True"
+  }
+ },
  "db-curve": {
   "code": "import math\n\ndef verdict(train, valid):\n    if not all(math.isfinite(v) for v in train + valid):\n        return \"exploded\"\n    if train[-1] > 0.95 * train[0]:\n        return \"not learning\"\n    best = valid.index(min(valid))\n    if best < len(valid) - 3 and valid[-1] >= 1.05 * valid[best]:\n        return f\"stop at {best + 1}\"\n    if len(train) > 1 and train[-1] < 0.98 * train[-2]:\n        return \"train longer\"\n    return \"done\"\n",
   "answers": {
@@ -1691,6 +1763,60 @@
    "sweeps(10, 0.99, 1)": "231",
    "sweeps(0.5, 0.9, 1)": "1",
    "sweeps(100, 0.9, 0.001)": "111"
+  }
+ },
+ "dz2-bn-train": {
+  "code": "class Norm:\n    def __init__(self, size, keep):\n        # TODO: the memory starts with mean 0 and variance 1 for each column\n        self.keep, self.mean, self.var = keep, [0.0] * size, [1.0] * size\n\n    def _scale(self, batch, mean, var):\n        return [[round((x - m) / (v + 1e-5) ** 0.5, 3) + 0.0 for x, m, v in zip(row, mean, var)] for row in batch]\n\n    def train(self, batch):\n        # TODO: mean and variance of this batch, then the memory\n        n, cols = len(batch), list(zip(*batch))\n        mean = [sum(c) / n for c in cols]\n        var = [sum((x - m) ** 2 for x in c) / n for c, m in zip(cols, mean)]\n        mix = lambda old, new: [self.keep * a + (1 - self.keep) * b for a, b in zip(old, new)]\n        self.mean, self.var = mix(self.mean, mean), mix(self.var, var)\n        return self._scale(batch, mean, var)\n\n    def test(self, batch):\n        # TODO: only the memory, whatever is in the batch\n        return self._scale(batch, self.mean, self.var)\n",
+  "answers": {
+   "Norm(1, 0.9).train([[1], [3]])": "[[-1.0], [1.0]]",
+   "[(n.train([[10], [30]]), n.test([[20]])) for n in [Norm(1, 0.5)]]": "[([[-1.0], [1.0]], [[1.407]])]",
+   "Norm(2, 0.9).test([[1, 2]])": "[[1.0, 2.0]]",
+   "[(n.train([[1, 0], [3, 0]]), n.train([[5, 1], [7, 1]]), n.test([[4, 1]])) for n in [Norm(2, 0.0)]]": "[([[-1.0, 0.0], [1.0, 0.0]], [[-1.0, 0.0], [1.0, 0.0]], [[-2.0, 0.0]])]"
+  }
+ },
+ "dz2-dead": {
+  "code": "def asleep(X, W, b):\n    fires = lambda w, c: any(sum(a * v for a, v in zip(w, x)) + c > 0 for x in X)\n    return [j for j, (w, c) in enumerate(zip(W, b)) if not fires(w, c)]\n",
+  "answers": {
+   "asleep([[1, 2], [2, 1]], [[1, 0], [-1, -1]], [0, 0])": "[1]",
+   "asleep([[1]], [[1]], [-1])": "[0]",
+   "asleep([], [[1]], [5])": "[0]",
+   "asleep([[-1], [1]], [[2], [-2], [0]], [0, 0, -3])": "[2]"
+  }
+ },
+ "dz2-init": {
+  "code": "def signal(layers, gain):\n    out, square = [], 1.0\n    for _ in layers[:-1]:\n        before = gain * square\n        out.append(round(before, 3))\n        square = before / 2\n    return out\n",
+  "answers": {
+   "signal([100, 200, 50, 10], 2)": "[2.0, 2.0, 2.0]",
+   "signal([100, 100, 100, 100], 1)": "[1.0, 0.5, 0.25]",
+   "signal([10], 2)": "[]",
+   "signal([5, 5, 5, 5, 5], 3)": "[3.0, 4.5, 6.75, 10.125]"
+  }
+ },
+ "dz2-label-warm": {
+  "code": "def rate(step, warm, total, top, low):\n    import math\n    if step < warm:\n        return round(top * (step + 1) / warm, 6)\n    share = min(1.0, (step - warm) / max(1, total - warm))\n    return round(low + (top - low) * (1 + math.cos(math.pi * share)) / 2, 6)\n",
+  "answers": {
+   "[rate(s, 4, 12, 1.0, 0.0) for s in (0, 3, 4, 8, 12)]": "[0.25, 1.0, 1.0, 0.5, 0.0]",
+   "rate(99, 0, 10, 0.1, 0.01)": "0.01",
+   "rate(0, 1, 1, 0.5, 0.1)": "0.5",
+   "[rate(s, 2, 6, 0.2, 0.02) for s in range(7)]": "[0.1, 0.2, 0.2, 0.17364, 0.11, 0.04636, 0.02]"
+  }
+ },
+ "dz2-params-conv": {
+  "code": "def knobs(layers):\n    total = 0\n    for kind, *n in layers:\n        if kind == \"dense\":\n            total += n[0] * n[1] + n[1]\n        elif kind == \"conv\":\n            total += n[0] * n[1] * n[2] ** 2 + n[1]\n        else:\n            total += 2 * n[0]\n    return total\n",
+  "answers": {
+   "knobs([[\"conv\", 3, 16, 3], [\"norm\", 16], [\"dense\", 16, 10]])": "650",
+   "knobs([])": "0",
+   "knobs([[\"dense\", 784, 100], [\"dense\", 100, 10]])": "79510",
+   "knobs([[\"conv\", 64, 64, 1]])": "4160"
+  }
+ },
+ "dz2-pos": {
+  "code": "def pattern(place, size):\n    import math\n    out = []\n    for i in range(0, size, 2):\n        a = place / 10000 ** (i / size)\n        out += [round(math.sin(a), 3) + 0.0, round(math.cos(a), 3) + 0.0]\n    return out\n",
+  "answers": {
+   "pattern(0, 4)": "[0.0, 1.0, 0.0, 1.0]",
+   "pattern(1, 4)": "[0.841, 0.54, 0.01, 1.0]",
+   "pattern(50, 6)": "[-0.262, 0.965, 0.732, -0.682, 0.108, 0.994]",
+   "pattern(3, 2)": "[0.141, -0.99]"
   }
  },
  "ea-diff-trace": {
@@ -3757,6 +3883,42 @@
    "unit([0, 0])": "[0, 0]",
    "unit([-2])": "[-1.0]",
    "unit([1, 1, 1, 1])": "[0.5, 0.5, 0.5, 0.5]"
+  }
+ },
+ "mz2-brier": {
+  "code": "def promise(p, y, bins):\n    box = {}\n    for a, b in zip(p, y):\n        box.setdefault(min(int(a * bins), bins - 1), []).append((a, b))\n    rows, gap = [], 0.0\n    for k in sorted(box):\n        n = len(box[k])\n        mean, share = sum(a for a, _ in box[k]) / n, sum(b for _, b in box[k]) / n\n        gap += abs(mean - share) * n / len(p)\n        rows.append([round(mean, 2), round(share, 2), n])\n    return [rows, round(gap, 3)]\n",
+  "answers": {
+   "promise([0.9, 0.9, 0.8, 0.1], [1, 0, 1, 0], 2)": "[[[0.1, 0.0, 1], [0.87, 0.67, 3]], 0.175]",
+   "promise([1.0], [1], 10)": "[[[1.0, 1.0, 1]], 0.0]",
+   "promise([], [], 5)": "[[], 0.0]",
+   "promise([0.2, 0.25, 0.7, 0.75, 0.95], [0, 1, 1, 0, 1], 4)": "[[[0.2, 0.0, 1], [0.25, 1.0, 1], [0.7, 1.0, 1], [0.85, 0.5, 2]], 0.39]"
+  }
+ },
+ "mz2-leak": {
+  "code": "def suspicious(columns, target, limit):\n    n, ones = len(target), sum(target)\n    def best(v):\n        top, left_ones = max(ones, n - ones), 0\n        rows = sorted(zip(v, target))\n        for i, (x, y) in enumerate(rows, 1):\n            left_ones += y\n            if i == n or rows[i][0] != x:\n                right = (i - left_ones) + (ones - left_ones)\n                top = max(top, right, n - right)\n        return top / n\n    return sorted(c for c, v in columns.items() if best(v) >= limit)\n",
+  "answers": {
+   "suspicious({\"age\": [20, 40, 30, 50], \"reminders\": [0, 0, 3, 2]}, [0, 0, 1, 1], 1)": "['reminders']",
+   "suspicious({\"x\": [1, 1]}, [0, 1], 0.9)": "[]",
+   "suspicious({\"down\": [9, 8, 1, 2]}, [0, 0, 1, 1], 1)": "['down']",
+   "suspicious({\"a\": [1, 2, 3, 4], \"b\": [1, 3, 2, 4]}, [0, 0, 1, 1], 0.75)": "['a', 'b']"
+  }
+ },
+ "mz2-silhouette": {
+  "code": "def silhouette(points, group):\n    import math\n    def s(i):\n        to = {}\n        for j, p in enumerate(points):\n            if j != i:\n                to.setdefault(group[j], []).append(math.dist(points[i], p))\n        if group[i] not in to:\n            return 0.0\n        a = sum(to[group[i]]) / len(to[group[i]])\n        b = min(sum(d) / len(d) for g, d in to.items() if g != group[i])\n        return (b - a) / max(a, b) if max(a, b) else 0.0\n    return round(sum(map(s, range(len(points)))) / len(points), 3)\n",
+  "answers": {
+   "silhouette([[0, 0], [0, 1], [9, 9], [9, 8]], [0, 0, 1, 1])": "0.917",
+   "silhouette([[0], [5], [1], [6]], [0, 0, 1, 1])": "-0.4",
+   "silhouette([[0], [1], [10]], [\"a\", \"a\", \"b\"])": "0.596",
+   "silhouette([[1], [1], [1], [1]], [0, 0, 1, 1])": "0.0"
+  }
+ },
+ "mz2-svm": {
+  "code": "def svm(X, y, lam, rate, rounds):\n    w = [0.0] * len(X[0])\n    for _ in range(rounds):\n        for x, t in zip(X, y):\n            close = t * sum(a * b for a, b in zip(w, x)) < 1\n            w = [a * (1 - rate * lam) + (rate * t * b if close else 0) for a, b in zip(w, x)]\n    return [round(a, 3) + 0.0 for a in w]\n",
+  "answers": {
+   "svm([[2, 0], [-2, 0]], [1, -1], 0.1, 0.1, 5)": "[0.554, 0.0]",
+   "svm([[1, 1]], [1], 0, 1, 3)": "[1.0, 1.0]",
+   "svm([[1, 0], [0, 1]], [1, -1], 0.5, 0.2, 10)": "[0.832, -0.925]",
+   "svm([[3, 1], [-1, -2], [2, 2], [-3, 0]], [1, -1, 1, -1], 0.01, 0.05, 20)": "[0.481, 0.337]"
   }
  },
  "nb-hidden-state": {
@@ -5887,6 +6049,52 @@
    "broken([(3, \"q\"), (3, \"q\"), (2, \"q\"), (1, \"z\")], [\"z\"])": "{'double': [3], 'orphans': [2, 3]}"
   }
  },
+ "sq2-antijoin": {
+  "code": "import sqlite3\n\ndef quiet(shops, sales):\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE shops (name TEXT)\")\n    db.execute(\"CREATE TABLE sales (shop TEXT, day TEXT)\")\n    db.executemany(\"INSERT INTO shops VALUES (?)\", [(s,) for s in shops])\n    db.executemany(\"INSERT INTO sales VALUES (?, ?)\", sales)\n    sql = \"\"\"SELECT name FROM shops s WHERE name IS NOT NULL AND NOT EXISTS\n        (SELECT 1 FROM sales WHERE shop = s.name AND day = 'Sun') ORDER BY name\"\"\"\n    return [r[0] for r in db.execute(sql)]\n",
+  "answers": {
+   "quiet([\"Agra\", \"Pune\", None], [[\"Pune\", \"Sun\"], [\"Agra\", \"Mon\"]])": "['Agra']",
+   "quiet([\"Agra\"], [[None, \"Sun\"]])": "['Agra']",
+   "quiet([], [])": "[]",
+   "quiet([\"b\", \"a\"], [])": "['a', 'b']"
+  }
+ },
+ "sq2-mom": {
+  "code": "import sqlite3\n\ndef growth(rows):\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE s (m TEXT, v REAL)\")\n    db.executemany(\"INSERT INTO s VALUES (?, ?)\", rows)\n    sql = \"\"\"SELECT a.m, CAST(ROUND(100.0 * (a.v - b.v) / b.v) AS INT) FROM s a\n        JOIN s b ON b.m = strftime('%Y-%m', a.m || '-01', '-1 month') WHERE b.v <> 0 ORDER BY a.m\"\"\"\n    return [list(r) for r in db.execute(sql)]\n",
+  "answers": {
+   "growth([[\"2026-01\", 100], [\"2026-02\", 150], [\"2026-04\", 300]])": "[['2026-02', 50]]",
+   "growth([[\"2025-12\", 50], [\"2026-01\", 40]])": "[['2026-01', -20]]",
+   "growth([])": "[]",
+   "growth([[\"2026-05\", 0], [\"2026-06\", 10], [\"2026-07\", 5]])": "[['2026-07', -50]]"
+  }
+ },
+ "sq2-moving": {
+  "code": "import sqlite3\n\ndef smooth(rows):\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE s (day INT, sales REAL)\")\n    db.executemany(\"INSERT INTO s VALUES (?, ?)\", rows)\n    sql = \"\"\"SELECT day, ROUND(AVG(sales) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1)\n        FROM s ORDER BY day\"\"\"\n    return [list(r) for r in db.execute(sql)]\n",
+  "answers": {
+   "smooth([[1, 10], [2, 20], [3, 60], [4, 10]])": "[[1, 10.0], [2, 15.0], [3, 30.0], [4, 30.0]]",
+   "smooth([])": "[]",
+   "smooth([[3, 1], [1, 2], [2, 6]])": "[[1, 2.0], [2, 4.0], [3, 3.0]]",
+   "smooth([[1, 5]])": "[[1, 5.0]]"
+  }
+ },
+ "sq2-prefix": {
+  "code": "def useful(columns, equal, ranges):\n    used = 0\n    for c in columns:\n        if c in equal:\n            used += 1\n            continue\n        if c in ranges:\n            used += 1\n        break\n    return used\n",
+  "answers": {
+   "useful([\"city\", \"age\", \"name\"], [\"city\"], [\"age\"])": "2",
+   "useful([\"city\", \"age\"], [\"age\"], [])": "0",
+   "useful([\"a\", \"b\", \"c\"], [\"b\", \"c\"], [\"a\"])": "1",
+   "useful([\"a\", \"b\"], [\"a\", \"b\"], [])": "2",
+   "useful([], [\"a\"], [])": "0"
+  }
+ },
+ "sq2-recursive": {
+  "code": "import sqlite3\n\ndef needed(parts, whole):\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE p (whole TEXT, part TEXT, n INT)\")\n    db.executemany(\"INSERT INTO p VALUES (?, ?, ?)\", parts)\n    sql = \"\"\"WITH RECURSIVE t(part, n) AS (\n        SELECT part, n FROM p WHERE whole = ?\n        UNION ALL SELECT p.part, t.n * p.n FROM t JOIN p ON p.whole = t.part)\n        SELECT part, SUM(n) FROM t WHERE part NOT IN (SELECT whole FROM p) GROUP BY part ORDER BY part\"\"\"\n    return [list(r) for r in db.execute(sql, (whole,))]\n",
+  "answers": {
+   "needed([[\"bike\", \"wheel\", 2], [\"wheel\", \"spoke\", 32], [\"bike\", \"bell\", 1]], \"bike\")": "[['bell', 1], ['spoke', 64]]",
+   "needed([], \"bike\")": "[]",
+   "needed([[\"a\", \"b\", 2], [\"a\", \"c\", 3], [\"b\", \"d\", 5], [\"c\", \"d\", 1]], \"a\")": "[['d', 13]]",
+   "needed([[\"a\", \"b\", 1]], \"b\")": "[]"
+  }
+ },
  "st-merge": {
   "code": "def merge(sources, k):\n    out = []\n    for place in range(max(map(len, sources), default=0)):\n        for s in sources:\n            if place < len(s) and s[place] not in out and len(out) < k:\n                out.append(s[place])\n    return out\n",
   "answers": {
@@ -7315,6 +7523,69 @@
    "bill([19.99], [10])": "[179.91]",
    "bill([1, 2, 3], [1, 1, 1])": "[1.0, 2.0, 3.0]",
    "bill([12.5, 80, 7], [5, 0, 6])": "[56.25, 0.0, 37.8]"
+  }
+ },
+ "vz2-contrast-pair": {
+  "code": "def clear(colours, least):\n    def light(c):\n        parts = [int(c[k : k + 2], 16) / 255 for k in (1, 3, 5)]\n        r, g, b = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]\n        return 0.2126 * r + 0.7152 * g + 0.0722 * b\n    ls = [light(c) for c in colours]\n    def contrast(a, b):\n        return (max(a, b) + 0.05) / (min(a, b) + 0.05)\n    return [[i, j] for i in range(len(ls)) for j in range(i + 1, len(ls)) if contrast(ls[i], ls[j]) < least]\n",
+  "answers": {
+   "clear([\"#000000\", \"#ffffff\", \"#777777\"], 4.5)": "[[1, 2]]",
+   "clear([\"#123456\"], 3)": "[]",
+   "clear([\"#ff0000\", \"#00ff00\", \"#0000ff\"], 2)": "[]",
+   "clear([\"#ffffff\", \"#fefefe\"], 1.1)": "[[0, 1]]"
+  }
+ },
+ "vz2-control": {
+  "code": "def news(values):\n    n = len(values)\n    if n < 5:\n        return []\n    v = sorted(values)\n    centre = (v[(n - 1) // 2] + v[n // 2]) / 2\n    spread = sum(abs(b - a) for a, b in zip(values, values[1:])) / (n - 1) / 1.128\n    return [i for i, x in enumerate(values) if abs(x - centre) > 3 * spread]\n",
+  "answers": {
+   "news([100, 102, 99, 101, 100, 98, 101, 60, 100, 101, 99, 102])": "[7]",
+   "news([1, 100])": "[]",
+   "news([5, 5, 5, 5, 5, 9])": "[5]",
+   "news([10, 12, 11, 13, 12, 14, 13])": "[]"
+  }
+ },
+ "vz2-dots": {
+  "code": "def dots(samples, n):\n    v = sorted(samples)\n    out = {}\n    for i in range(n):\n        x = v[int((i + 0.5) * len(v) / n)]\n        out[x] = out.get(x, 0) + 1\n    return [[x, c] for x, c in out.items()]\n",
+  "answers": {
+   "dots([5, 6, 6, 7, 7, 7, 8, 9, 10, 15], 5)": "[[6, 1], [7, 2], [9, 1], [15, 1]]",
+   "dots([4], 20)": "[[4, 20]]",
+   "dots(list(range(100)), 4)": "[[12, 1], [37, 1], [62, 1], [87, 1]]",
+   "dots([1, 1, 1, 9], 8)": "[[1, 6], [9, 2]]"
+  }
+ },
+ "vz2-ecdf": {
+  "code": "def curve(values):\n    v, n = sorted(values), len(values)\n    out = {}\n    for i, x in enumerate(v, 1):\n        out[x] = round(i / n, 3)\n    return [[x, s] for x, s in out.items()]\n",
+  "answers": {
+   "curve([3, 1, 3, 9])": "[[1, 0.25], [3, 0.75], [9, 1.0]]",
+   "curve([])": "[]",
+   "curve([5])": "[[5, 1.0]]",
+   "curve([1, 1, 1, 2])": "[[1, 0.75], [2, 1.0]]"
+  }
+ },
+ "vz2-index": {
+  "code": "def together(series):\n    out = {}\n    for name, v in series.items():\n        start = next((i for i, x in enumerate(v) if x), None)\n        if start is not None:\n            out[name] = [None] * start + [round(100 * x / v[start], 1) for x in v[start:]]\n    return out\n",
+  "answers": {
+   "together({\"users\": [200, 300], \"rupees\": [50000, 55000]})": "{'users': [100.0, 150.0], 'rupees': [100.0, 110.0]}",
+   "together({\"new\": [0, 0, 4, 6]})": "{'new': [None, None, 100.0, 150.0]}",
+   "together({\"none\": [0, 0]})": "{}",
+   "together({\"a\": [8, 0, 4]})": "{'a': [100.0, 0.0, 50.0]}"
+  }
+ },
+ "vz2-log-ticks": {
+  "code": "def log_ticks(low, high):\n    import math\n    out = []\n    for e in range(math.floor(math.log10(low)) - 1, math.ceil(math.log10(high)) + 2):\n        for m in (1, 2, 5):\n            t = round(m * 10.0**e, 6)\n            if low <= t <= high:\n                out.append((int(t) if t == int(t) else t, m))\n    return [t for t, m in out if len(out) <= 8 or m == 1]\n",
+  "answers": {
+   "log_ticks(1, 100)": "[1, 2, 5, 10, 20, 50, 100]",
+   "log_ticks(1, 1000000)": "[1, 10, 100, 1000, 10000, 100000, 1000000]",
+   "log_ticks(0.05, 2)": "[0.05, 0.1, 0.2, 0.5, 1, 2]",
+   "log_ticks(3, 4)": "[]"
+  }
+ },
+ "vz2-scale": {
+  "code": "def to_pixels(values, low, high, height):\n    cut = lambda v: min(max(v, low), high)\n    return [round(height - (cut(v) - low) / (high - low) * height) for v in values]\n",
+  "answers": {
+   "to_pixels([0, 50, 100], 0, 100, 200)": "[200, 100, 0]",
+   "to_pixels([150, -5], 0, 100, 200)": "[0, 200]",
+   "to_pixels([], 0, 1, 10)": "[]",
+   "to_pixels([3, 4], 2, 6, 100)": "[75, 50]"
   }
  },
  "wd-licence": {
