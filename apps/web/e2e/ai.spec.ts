@@ -165,7 +165,7 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
   await page.getByRole("button", { name: "Go to my dashboard" }).click();
 
   await expect(
-    page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+    page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)|Up late/ }),
   ).toBeVisible();
   await expect(page.getByText(/Continue in Natural Language Processing/i)).toBeVisible();
   expect(problems).toEqual([]);
@@ -548,7 +548,7 @@ test("Witness can choose the roadmap from companies, level and timeline", async 
   await expect(page.getByText("Flipkart")).toBeVisible();
   await page.getByRole("button", { name: "Go to my dashboard" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+    page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)|Up late/ }),
   ).toBeVisible();
 });
 

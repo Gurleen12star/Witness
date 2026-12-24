@@ -2,7 +2,7 @@ import type { AiCourseId } from "@witness/shared";
 
 /** Each course's colour and monogram, the way the full-stack practice shelf has them. */
 const LOOK: Record<AiCourseId, { colour: string; ink: "dark" | "light"; monogram: string }> = {
-  ai_basics: { colour: "#0284c7", ink: "light", monogram: "AI" },
+  ai_basics: { colour: "#0369a1", ink: "light", monogram: "AI" },
   python_ml: { colour: "#3776ab", ink: "light", monogram: "Py" },
   maths_ml: { colour: "#7c3aed", ink: "light", monogram: "∑x" },
   stats_ml: { colour: "#0f766e", ink: "light", monogram: "σ²" },

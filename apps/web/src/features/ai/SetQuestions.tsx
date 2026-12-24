@@ -15,7 +15,8 @@ export const ROUND = 10;
 
 type Asked = CourseQuestion & { code: string };
 type Notes = Record<string, QuestionNote>;
-type Round = { title: string; questions: Asked[] };
+/** `anew`: always from the first question, whatever was answered before. */
+type Round = { title: string; questions: Asked[]; anew?: boolean };
 
 /** A set's questions as short quizzes: pick a round, answer it, see your score and what to revise. */
 export function SetQuestions({
@@ -76,6 +77,7 @@ export function SetQuestions({
         key={playing.title}
         course={id}
         round={playing}
+        notes={notes}
         onNote={onNote}
         onNavigate={onNavigate}
         onClose={() => setPlaying(null)}
@@ -122,7 +124,11 @@ function Rounds({
             type="button"
             className={quietButton}
             onClick={() =>
-              onPlay({ title: "What you missed", questions: missed.slice(0, ROUND * 2) })
+              onPlay({
+                title: "What you missed",
+                questions: missed.slice(0, ROUND * 2),
+                anew: true,
+              })
             }
           >
             Repeat {missed.length} you missed
@@ -219,20 +225,30 @@ function Rounds({
 function Quiz({
   course,
   round,
+  notes,
   onNote,
   onNavigate,
   onClose,
 }: {
   course: AiCourseId;
   round: Round;
+  notes: Notes;
   onNote: (question: string, right: boolean) => void;
   onNavigate: (route: AiRoute) => void;
   onClose: () => void;
 }) {
-  const [at, setAt] = useState(0);
+  // A quiz that was left goes on at its first open question, with what was answered before. One
+  // that's finished, or made of what was missed, begins anew.
+  const [before] = useState(() => {
+    const answered = round.questions.filter((q) => notes[q.id]?.done);
+    return round.anew || answered.length === round.questions.length ? [] : answered;
+  });
+  const [at, setAt] = useState(() => round.questions.findIndex((q) => !before.includes(q)));
   /** By question: right at the first try, or not; missing while it's open. */
-  const [marks, setMarks] = useState<Record<string, boolean>>({});
-  const [solved, setSolved] = useState<ReadonlySet<string>>(new Set());
+  const [marks, setMarks] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(before.map((q) => [q.id, !notes[q.id]?.misses])),
+  );
+  const [solved, setSolved] = useState<ReadonlySet<string>>(() => new Set(before.map((q) => q.id)));
   const [run, setRun] = useState(0);
   const top = useRef<HTMLElement>(null);
   const now = round.questions[at];

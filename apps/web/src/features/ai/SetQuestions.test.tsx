@@ -61,6 +61,21 @@ describe("a set's quizzes", () => {
     expect(screen.getByRole("button", { name: "Repeat 1 you missed" })).toBeVisible();
   });
 
+  it("go on at the first open question, and count what was answered before", async () => {
+    noteQuestion("sql_ds", all[0]?.id ?? "", true);
+    noteQuestion("sql_ds", all[1]?.id ?? "", false);
+    noteQuestion("sql_ds", all[1]?.id ?? "", true);
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Go on with Quiz 1/ }));
+    expect(screen.getByRole("region", { name: "Quiz 1, question 3 of 10" })).toBeVisible();
+    for (let i = 2; i < 9; i++) click(/^(Skip|Next)/);
+    click(/^See my score/);
+    expect(screen.getByText("1 of 10 at the first try")).toBeInTheDocument();
+    click("All quizzes");
+    click("Repeat 1 you missed");
+    expect(screen.getByRole("region", { name: "What you missed, question 1 of 1" })).toBeVisible();
+  });
+
   it("start over when the student says so twice", async () => {
     noteQuestion("sql_ds", all[0]?.id ?? "", true);
     render(<Harness />);
