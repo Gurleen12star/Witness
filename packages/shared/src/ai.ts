@@ -225,7 +225,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   rl: {
     title: "Reinforcement Learning",
     blurb: "Agents that learn by trying: bandits, value functions and policy gradients.",
-    hours: 21,
+    hours: 22,
     needs: ["dl"],
     tracks: ["ai_ml"],
     elective: true,
@@ -243,7 +243,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "LLMs From Scratch",
     blurb:
       "Build a small language model yourself: tokenizer, attention, training, sampling, tuning.",
-    hours: 24,
+    hours: 25,
     needs: ["nlp"],
     tracks: ["ai_ml"],
     elective: true,

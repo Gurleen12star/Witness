@@ -1,0 +1,562 @@
+# 1
+== start | How a Puppy Learns
+Nobody explains to a puppy what “sit” means. It tries things. Sits down by chance: a biscuit! Next time a bit more often. That's **reinforcement learning**: try, get a reward, do more of what paid off.
+
+@ Agent | The learner that chooses actions. | The puppy.
+@ Environment | Everything the agent interacts with. | The room, you, the biscuit.
+@ Reward | A number that rates what has just happened. | The biscuit.
+@ Policy | A rule that maps each state to an action. | “When she says sit, I sit.”
+
+```diagram The endless circle.
+[Agent] -> [Environment] : action
+[Environment] -> [Agent] : new state + reward
+```
+
+| | Supervised learning | Reinforcement learning |
+| Learns from | Right answers | Reward, often late |
+| Mistakes | Are corrected | Must be found out |
+| Example | “This is a cat” | “You've lost”, after 60 moves |
+
+The hard part: in chess the mistake was move 12, but you lose at move 60. Which move was to blame? That's the **credit assignment** problem.
+
+! It learns exactly what you reward, not what you mean. A cleaning robot paid for each speck of dust may tip out the bin and start again.
+
+? What does nobody tell the agent?
+* Which action would have been right
+- Whether it got a reward
+- Where it is
+= It only sees how good its own choice was.
+
+== deep | The Formal Problem
+Maximise E_π[Σ γᵗ r_t]. The **discount** γ < 1 makes the sum finite and sets a horizon of ~1/(1 − γ) steps: 0.99 looks about 100 steps ahead. It's also the chance of surviving each step.
+
+**Reward hypothesis** (Sutton): all goals can be expressed as maximising a sum of rewards. For some preferences (lexicographic, risk) a scalar Markov reward isn't enough (Abel et al., 2021).
+
+**Shaping without changing the goal**: F(s, s') = γΦ(s') − Φ(s) leaves the set of optimal policies unchanged (Ng, Harada and Russell, 1999). Any other extra reward can be exploited:
+
+```run A reward for “getting closer” to the goal. Which version can be cheated?
+gamma = 0.99; goal = 5
+def total(path, shaped):
+    g = 0
+    for t, (s, n) in enumerate(zip(path, path[1:])):
+        r = 10 if n == goal else 0
+        if shaped == "closer": r += 1 if abs(goal - n) < abs(goal - s) else 0             # +1 for each step nearer
+        if shaped == "potential": r += gamma * -abs(goal - n) - -abs(goal - s)
+        g += gamma ** t * r
+    return g
+straight = [0, 1, 2, 3, 4, 5]; dance = [0, 1] + [0, 1] * 60
+for shaped in ("none", "closer", "potential"): print(f"{shaped:9} straight {total(straight, shaped):6.2f} | dancing to and fro {total(dance, shaped):6.2f}")
+```
+
+**Compare**: bandits (no states), contextual bandits (states, but no consequences), MDPs (consequences), POMDPs (state hidden: the belief is the state).
+
+**When not RL**: if there's a right answer for each case, use supervised learning; if you have a good simulator and little time, use planning; if one decision doesn't change the next, use bandits.
+
+Read further: Sutton and Barto, *Reinforcement Learning: An Introduction* (free online).
+
+# 2
+== start | Which Tea Stall Is the Best?
+Three tea stalls on your way. You've tried each once. The left one was good. Do you always go there now? Perhaps the right one just had a bad day. Do you try all for ever? Then you often drink bad tea.
+
+@ Exploration | Choosing actions to gain information. | Trying something new.
+@ Exploitation | Choosing the action that currently looks best. | Taking what you know to be good.
+
+| Plan | How | Weak point |
+| Always the best so far | – | Gets stuck by bad luck |
+| 10% by chance (ε-greedy) | One day in ten something else | Goes on trying bad ones for ever |
+| “Benefit of the doubt” (UCB) | Take the one that *could* be the best | Slightly more to compute |
+
+~ bandit | Pull the arms and see who finds the best one | The benefit of the doubt gets smaller each time you try.
+
+```run Set eps to 0 and then to 0.5. What do you lose each time?
+import random
+random.seed(3)
+true = [0.4, 0.5, 0.7]; count = [0, 0, 0]; good = [0, 0, 0]; eps = 0.1
+for day in range(2000):
+    i = random.randrange(3) if random.random() < eps or 0 in count else max(range(3), key=lambda k: good[k] / count[k])
+    count[i] += 1; good[i] += random.random() < true[i]
+print("visits:", count, "| good teas:", sum(good), "of 2000 (best possible about 1400)")
+```
+
+It's used daily: which headline, which advertisement, which medicine dose in a trial.
+
+? Why isn't “always take the best so far” clever?
+* A good stall with one bad day never gets a second chance
+- It takes too long
+- It's too dear
+= Early bad luck decides for ever.
+
+== deep | Regret and Its Limits
+Regret R_T = Tμ* − E[Σμ_{a_t}]. **Lai and Robbins** (1985): for each reasonable algorithm
+
+$ liminf R_T/ln T ≥ Σ_{a: Δ_a>0} Δ_a / KL(μ_a ‖ μ*)
+
+**UCB1**: index μ̂_a + √(2 ln t/n_a). *Proof idea*: a bad arm is only pulled when one of the bounds fails (Hoeffding, sum finite) or n_a < 8 ln T/Δ_a². Hence R_T = O(Σ ln T/Δ_a), and O(√(KT ln T)) without gaps. The lower bound without gaps is Ω(√(KT)).
+
+```run Fixed exploration, UCB, Thompson: whose regret flattens?
+import numpy as np
+rng = np.random.default_rng(0); mu = np.array([.5, .55, .6]); T, R = 20000, 60
+for name in ("eps 0.1", "UCB", "Thompson"):
+    n = np.zeros((R, 3)); s = np.zeros((R, 3)); reg = np.zeros(R); r = np.arange(R); out = []
+    for t in range(1, T + 1):
+        mean = s / np.maximum(n, 1)
+        if name == "UCB": idx = np.where(n == 0, 1e9, mean + np.sqrt(np.log(t) / (2 * np.maximum(n, 1))))
+        elif name == "Thompson": idx = rng.beta(s + 1, n - s + 1)
+        else: idx = np.where(rng.uniform(size=(R, 1)) < .1, rng.uniform(size=(R, 3)), mean + 1e-9 * rng.uniform(size=(R, 3)) + (n == 0))
+        a = idx.argmax(1); n[r, a] += 1; s[r, a] += rng.uniform(size=R) < mu[a]; reg += .6 - mu[a]
+        if t in (2000, 20000): out.append(float(reg.mean().round(1)))
+    print(f"{name:9} regret after 2,000 and 20,000: {out}")
+```
+
+With ε fixed the regret grows in a straight line for ever; the other two bend. (UCB here uses the tighter √(ln t/2n) for values between 0 and 1. The 2 in the classic proof is safe, but slow: try it.)
+
+**Thompson sampling** draws from the posterior and takes the best draw: it reaches the lower bound for Bernoulli arms and copes with delayed answers.
+
+**Contextual**: LinUCB, regret Õ(d√T). **Off-policy evaluation**: log the *probability* of each choice, then V̂ = mean of π(a ∣ x)/μ(a ∣ x)·r is unbiased, with large variance; doubly robust helps.
+
+**Best-arm identification** is another aim: to *know* the best at the end, not to earn on the way. UCB is bad for it.
+
+# 3
+== start | Where You Are, and What Comes Next
+A board game: you stand on a square (**state**), choose a move (**action**), the die decides where you land (**chance**), and you get points (**reward**). That's all an MDP is.
+
+@ Markov decision process (MDP) | States, actions, transition probabilities and rewards, where the future depends only on the present state. | A board game with chance.
+@ Markov property | Given the present, the future is independent of the past. | How you got here doesn't matter.
+@ Value of a state | The expected sum of future rewards from there. | How good is it to stand here?
+
+### By hand
+A corridor: square 1, 2, 3, goal. Reaching the goal gives 10. Each step makes what follows worth only 90%.
+
+| Square | Value | Because |
+| 3 | 10 | One step, then the goal |
+| 2 | 9 | 0.9 × 10 |
+| 1 | 8.1 | 0.9 × 9 |
+
+Now the policy is easy: always go where the value is highest.
+
+> Is it enough to know the *present*? For a ball in a photo no: you don't see which way it flies. Take two photos as the state, and it's enough again.
+
+? In chess, which is the state?
+* The position on the board (and whose move it is)
+- All moves so far
+- The names of the players
+= Who sees the board can go on playing.
+
+== deep | Bellman Equations
+$ V*(s) = max_a [ r(s, a) + γ Σ P(s' ∣ s, a) V*(s') ]
+
+The operator T is a contraction in the maximum norm: ‖TV − TW‖_∞ ≤ γ‖V − W‖_∞. By Banach there's exactly one fixed point, and iteration converges geometrically. A *deterministic, stationary* policy is optimal in each finite discounted MDP.
+
+For a fixed policy it's linear: V^π = (I − γP^π)⁻¹r^π.
+
+```run Solve the corridor exactly, then ask how much each step is worth
+import numpy as np
+P = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0, 0, 0, 1.0]]); r = np.array([0, 0, 10, 0.0])
+for g in (0.9, 0.5): print(f"gamma {g}: V =", np.linalg.solve(np.eye(4) - g * P, r).round(2))
+slip = 0.8 * P + 0.2 * np.eye(4); slip[3] = [0, 0, 0, 1]; r2 = np.array([0, 0, 8, 0.0])
+print("20% slipping: V =", np.linalg.solve(np.eye(4) - 0.9 * slip, r2).round(2))
+```
+
+**Linear programme**: min Σ V(s) subject to V(s) ≥ r + γPV for all a. Its dual has *occupancy measures* d(s, a) as variables: the basis of offline RL and of constraints (safe RL).
+
+**Performance difference lemma** (Kakade and Langford):
+
+$ V^π − V^μ = 1/(1 − γ) · E_{s~d^π, a~π}[ A^μ(s, a) ]
+
+It's the root of TRPO and PPO. **Simulation lemma**: a model with error ε costs O(ε/(1 − γ)²) in value: errors add up over the horizon.
+
+**POMDP**: planning is PSPACE-hard for finite horizons, undecidable in general for infinite ones. In practice: frames stacked, recurrent networks, transformers.
+
+# 4
+== start | If You Have the Map
+You know the city by heart: each street, each traffic jam. Then you needn't try things out. You can *work out* the best way at home. That's **dynamic programming**.
+
+@ Value iteration | Repeatedly updating each state's value from its neighbours until nothing changes. | Everybody asks the neighbours “how good is it at your place?”
+
+### By hand: goal at the right, each step costs 1
+| Round | Square 1 | 2 | 3 | Goal |
+| 0 | 0 | 0 | 0 | 0 |
+| 1 | −1 | −1 | −1 | 0 |
+| 2 | −2 | −2 | −1 | 0 |
+| 3 | −3 | −2 | −1 | 0 |
+
+The news “the goal is here!” spreads by one square each round, like gossip.
+
+```run Put a wall in the way, or a cost of 5 on a square. How does the path change?
+cost = [[1, 1, 1], [9, 9, 1], [1, 1, 1]]            # goal: bottom left
+V = [[0.0] * 3 for _ in range(3)]
+for _ in range(20):
+    for r in range(3):
+        for c in range(3):
+            if (r, c) != (2, 0):
+                near = [(r + a, c + b) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)) if 0 <= r + a < 3 and 0 <= c + b < 3]
+                V[r][c] = min(cost[a][b] + V[a][b] for a, b in near)
+for row in V: print(row)
+```
+
+The numbers say how much it costs from there. Just follow the falling numbers: you've got the best way from *every* square, and it avoids the 9s.
+
+? What do you need for this that a puppy hasn't got?
+* A complete map: where does each move lead?
+- A reward
+- Luck
+= Without a map you must learn by trying.
+
+== deep | Policy Iteration, Asynchrony and Search
+| | Value iteration | Policy iteration |
+| Step | V ← TV | Solve V^π, then act greedily |
+| Cost of a round | O(S²A) | O(S³ + S²A) |
+| Rounds | ln(1/ε)/(1 − γ) | Few, mostly < 20 |
+
+Policy iteration is Newton's method on the Bellman equation; strongly polynomial for fixed γ (Ye, 2011). Stop when ‖V_{k+1} − V_k‖ < ε(1 − γ)/2γ: then the greedy policy is within ε of the optimum.
+
+```run How many rounds does each need, when you look far ahead?
+import numpy as np
+rng = np.random.default_rng(0); S, A = 60, 4; P = rng.dirichlet(np.full(S, .05), (S, A)); R = rng.uniform(size=(S, A))
+for g in (.9, .99, .999):
+    V = np.zeros(S); k = 0
+    while True:
+        N = (R + g * P @ V).max(1); k += 1; d = abs(N - V).max(); V = N
+        if d < 1e-6: break
+    pi = np.zeros(S, int); j = 0
+    while True:
+        W = np.linalg.solve(np.eye(S) - g * P[np.arange(S), pi], R[np.arange(S), pi]); new = (R + g * P @ W).argmax(1); j += 1
+        if (new == pi).all(): break
+        pi = new
+    print(f"gamma {g}: value iteration {k:5} rounds, policy iteration {j}, same policy: {bool(((R + g * P @ V).argmax(1) == pi).all())}")
+```
+
+**Asynchronous**: any order converges as long as each state keeps being updated. *Prioritised sweeping* takes first the state with the largest error.
+
+**Curse of dimensionality**: 10 variables with 10 values each: 10¹⁰ states. Ways out: function approximation, or **planning only from here**: Monte Carlo tree search picks Q + c·P·√N/(1 + n) (PUCT, AlphaZero).
+
+**Shortest paths** are a special case: Dijkstra = value iteration in a clever order for costs ≥ 0; A* adds a lower bound as a guide.
+
+# 5
+== start | Learning Without a Map
+No map, only trying. You keep a little book: for each place and each action, how good was it? At first all zeros. After each step you correct *one* entry a little.
+
+$ new = old + α · (what I just saw − old)
+
+“What I just saw” = the reward + 0.9 × the best that's possible at the new place.
+
+### By hand
+Entry “at the crossing, go right” = 2. You go right, get 1, and at the new place the best entry is 5. Seen: 1 + 0.9 × 5 = 5.5. With α = 0.5: 2 + 0.5 × (5.5 − 2) = **3.75**.
+
+~ q-learning | Let it run and watch the numbers spread from the goal | At first only the square beside the goal learns something. Then its neighbour.
+
+@ Q-value | The expected return after taking an action in a state and acting optimally afterwards. | How good is *this move* here?
+@ Learning rate α | The weight given to new information. | How much you trust what you've just seen.
+
+```diagram One step.
+(State) -> Mostly the best move, sometimes by chance -> Reward and new state -> Correct one entry -> (State)
+```
+
+? After reaching the goal for the first time, which entries are good?
+* Only that of the last move
+- All
+- None
+= The others learn it from their neighbours on later runs.
+
+== deep | Convergence, Bias and the Cliff
+Q(s, a) ← Q + α[r + γ max Q(s', ·) − Q]. **Converges** with probability 1 for a table if each pair is visited infinitely often and Σα = ∞, Σα² < ∞ (Watkins and Dayan, 1992). It's *off-policy*: learns the optimum while exploring. SARSA takes the action really chosen, and learns the value of the exploring policy.
+
+**Maximisation bias**: E[max Q̂] ≥ max E[Q̂]. Double Q-learning chooses with one estimate and rates with the other.
+
+```run From A: right gives 0 for sure. Left: ten actions with mean -0.1 and much noise
+import numpy as np
+rng = np.random.default_rng(0); R, N = 3000, 300
+for double in (False, True):
+    qa = np.zeros((R, 2, 2)); qb = np.zeros((R, 2, 10)); left = np.zeros(N); r = np.arange(R)
+    for t in range(N):
+        s = qa.sum(1) if double else qa[:, 0]
+        a = np.where(rng.uniform(size=R) < .1, rng.integers(0, 2, R), (s + 1e-9 * rng.uniform(size=(R, 2))).argmax(1)); left[t] = a.mean()          # 1 = left
+        k = rng.integers(0, 2, R) if double else np.zeros(R, int); o = 1 - k if double else k
+        sb = qb.sum(1) if double else qb[:, 0]; b = np.where(rng.uniform(size=R) < .1, rng.integers(0, 10, R), (sb + 1e-9 * rng.uniform(size=(R, 10))).argmax(1))
+        best = qb[r, k].argmax(1); target = np.where(a == 1, qb[r, o, best], 0.0); qa[r, k, a] += .1 * (target - qa[r, k, a])
+        g = a == 1; qb[r[g], k[g], b[g]] += .1 * (rng.normal(-.1, 1, g.sum()) - qb[r[g], k[g], b[g]])
+    print("double" if double else "simple", "- share of the wrong way after 50 and 300 runs:", left[49].round(2), left[-1].round(2), "(only from exploring: 0.05)")
+```
+
+**n-step and TD(λ)** go between TD (biased, calm) and Monte Carlo (unbiased, noisy). **Sample complexity** for ε-optimal with a generative model: Θ̃(SA/((1 − γ)³ε²)); plain Q-learning needs (1 − γ)⁻⁴.
+
+**The deadly triad**: function approximation + bootstrapping + off-policy can diverge (Baird's counterexample), even with linear functions.
+
+# 6
+== start | When the Book Gets Too Thick
+A computer game has more possible pictures than there are atoms. No book is thick enough. So replace the book by a **network**: picture in, value of each move out. It *guesses* for pictures it's never seen, from similar ones.
+
+| Table | Network |
+| One entry for each state | One guess for all |
+| Exact | Approximate |
+| 100 squares | Millions of pictures |
+
+Two tricks made it work in 2013–2015, when a program learnt 49 Atari games from the screen:
+
+: A diary | Store what you've lived through, and learn from random old pages. Otherwise it only learns the last minute.
+: A frozen copy | Ask a copy that's only renewed now and then for the goal. Otherwise you chase your own tail.
+
+```diagram DQN in one picture.
+[Game] -> [[Diary: state, action, reward, next]] -> Draw 32 random pages -> Correct the network -> [Network]
+[Network] -> [Game] : choose a move
+[Network] -> [Frozen copy] : every 10,000 steps
+[Frozen copy] -> Correct the network : says the goal
+```
+
+@ Experience replay | Storing transitions and training on random samples of them. | Leafing through the diary.
+
+It's hungry: for one game it needed 200 million pictures, about 38 days of play. A child learns it in ten minutes.
+
+? Why random pages, not the last ones?
+* The last ones are nearly alike, and it forgets everything else
+- Random is quicker
+- The last ones are secret
+= Variety keeps old knowledge awake.
+
+== deep | DQN and Its Repairs
+L = (r + γ max Q_target(s') − Q(s, a))². It's a *semi-gradient*: the target counts as a constant.
+
+| Repair | Against |
+| Double DQN | Overestimation |
+| Prioritised replay | Wasted samples (needs importance weights) |
+| Duelling: V + A | States in which the action doesn't matter |
+| n-step | Slow spreading of reward |
+| Distributional (C51, QR) | Learns the entire distribution of returns |
+| Noisy networks | ε-greedy |
+
+*Rainbow* joins all; without n-step or priority it loses most.
+
+```run Bootstrapping with shared weights: the smallest thing that blows up
+w, alpha, gamma = 1.0, 0.1, 0.99                     # two states share one weight: values w and 2w, rewards 0
+print("only this step, again and again (off-policy):", end=" ")
+for t in range(1, 101):
+    w += alpha * (gamma * 2 * w - w) * 1               # state 1 -> state 2; true values are 0
+    if t in (1, 10, 50, 100): print(f"{w:.3g}", end="  ")
+w = 1.0
+for t in range(100): w += alpha * (gamma * 2 * w - w) * 1; w += alpha * (0 - 2 * w) * 2      # state 2 -> end, too
+print("\nboth steps, as often as they really occur:", f"{w:.3g}")
+```
+
+The feature of a state multiplies the step; leave the second state out and nothing pulls the weight back.
+
+**Offline RL**: from a fixed diary, max Q picks actions that *aren't in the data* and overrates them. CQL lowers unseen ones, IQL never asks for them. For medicine, driving and recommendations it's often the only permitted way.
+
+**Reproducibility**: results depend on seeds, versions of games and tiny details (Henderson et al., 2018). Report the interquartile mean over ≥ 10 seeds with bootstrap intervals (`rliable`).
+
+# 7
+== start | Turn the Knob of Habit Itself
+Until now: learn how *good* each move is, then take the best. There's another way: learn the *habit* directly. Went well? Do everything you did a bit more often. Went badly? A bit less.
+
+~ policy-gradient | See how the chances of the moves shift after each game | Lucky wins reward silly moves too, but over many games it evens out.
+
+@ Policy gradient | The gradient of expected return with respect to the policy's parameters. | In which direction to change the habits.
+@ Baseline | A reference value subtracted from the return. | “Better or worse than *usual*?”
+
+### Why “than usual” matters
+You always get between 90 and 100 points. Without comparison *each* move is praised, even that with 90. With a comparison (95) the 90 is blamed and the 100 praised. It learns far quicker.
+
+| | Values (Q) | Habits (policy) |
+| “Turn the wheel by 12.7 degrees” | Hard: endlessly many moves | Easy |
+| Mixed play (rock, paper, scissors) | Not possible | Possible |
+| Needs data | Less | More |
+
+```run What happens without the baseline? Set it to 0
+import math, random
+random.seed(1); z = [0.0, 0.0]; pay = [90, 100]; base = 95
+for game in range(300):
+    p = 1 / (1 + math.exp(z[0] - z[1])); a = int(random.random() < p)          # p: chance of move 1
+    push = 0.02 * (pay[a] - base) * ((1 - p) if a else p)                      # surprise times reward
+    z[a] += push; z[1 - a] -= push
+print("chance of the better move:", round(1 / (1 + math.exp(z[0] - z[1])), 2))
+```
+
+? Rock, paper, scissors: what's the best habit?
+* Each with a third, by chance
+- Always rock
+- Rock and paper in turn
+= Whoever can be predicted loses.
+
+== deep | The Theorem and Its Variance
+$ ∇J = E_π[ Σ_t ∇ln π(a_t ∣ s_t)·(G_t − b(s_t)) ]
+
+*Proof*: ∇p = p∇ln p (log-derivative trick); the dynamics don't depend on θ and drop out. A baseline doesn't bias, since E_a[∇ln π(a ∣ s)] = ∇Σπ = 0. ∎ Rewards *before* t may be left out (causality).
+
+```run Same mean, how different is the noise?
+import numpy as np
+rng = np.random.default_rng(0); p = np.array([.2, .5, .3]); pay = np.array([90., 95., 100.]); n = 200_000
+a = rng.choice(3, n, p=p); G = pay[a] + rng.normal(0, 2, n); score = np.eye(3)[a] - p
+true = p * (pay - p @ pay)
+for name, b in (("no baseline", 0), ("mean as baseline", p @ pay)):
+    g = score * (G - b)[:, None]; print(f"{name:17} mean {g.mean(0).round(2)} (exact {true.round(2)}), spread {np.sqrt(g.var(0).sum()):.1f}")
+```
+
+| Estimator | Bias | Variance |
+| Return G | None | High |
+| r + γV(s') − V(s) | Yes, if V is wrong | Low |
+| GAE(λ) | In between | In between |
+
+**Compatible function approximation**: with features ∇ln π the least-squares Q gives the exact gradient, and its weights *are* the natural gradient F⁻¹∇J.
+
+**Global convergence**: with softmax tables exact policy gradients reach the optimum (Agarwal et al., 2021), but may need exponentially long at the edges; entropy or natural gradients make it geometric.
+
+**Pathwise** instead: if a = μ(s) + σε and Q is differentiable, ∇_θ goes through Q (DDPG, SAC): far less variance, but needs a good Q.
+
+# 8
+== start | The Player and the Critic
+Learn better with two: a **player** (actor) who moves, and a **critic** who says after each move: “better than I expected” or “worse”. So one needn't wait for the end of the game.
+
+```diagram Two learn together.
+[Player] -> [Game] : move
+[Game] -> [Critic] : state and reward
+[Critic] -> [Player] : “better than expected: +3”
+[Critic] -> [Critic’s guess] : corrects itself, too
+```
+
+@ Actor | The policy network. | Who plays.
+@ Critic | The value network. | Who rates.
+@ Advantage | How much better an action is than the state's average. | “Better than expected?”
+
+### An example
+The critic thinks: from here you'll get 10. You move, get 2, and from the new place he expects 11. 2 + 11 − 10 = **+3**. Do that move more often! And the critic learns: the old place was worth a little more than 10.
+
+One more rule keeps it calm: **no large jumps**. Whoever changes all his habits because of one lucky game can't play any more next day. PPO, the most widely used method, simply cuts off the reward for changing too much.
+
+? The critic always says “great”. What does the player learn?
+* Hardly anything: all moves are praised alike
+- Very quickly
+- To cheat
+= Only the *difference* from what was expected teaches.
+
+== deep | TRPO, PPO and SAC
+$ L_PPO = E[ min( ρ·A, clip(ρ, 1 − ε, 1 + ε)·A ) ],  ρ = π(a ∣ s)/π_old(a ∣ s)
+
+TRPO derives from the performance difference: a lower bound with a penalty on the KL gives a guaranteed improvement, in theory. PPO replaces the constraint by clipping, without that guarantee.
+
+```run What the clip does: where does the gradient vanish?
+import numpy as np
+eps = 0.2
+for A in (1.0, -1.0):
+    for rho in (0.7, 1.0, 1.3):
+        L = lambda r: min(r * A, np.clip(r, 1 - eps, 1 + eps) * A); g = (L(rho + 1e-6) - L(rho - 1e-6)) / 2e-6
+        print(f"advantage {A:+.0f}, ratio {rho}: gradient {g:+.1f}")
+```
+
+Look: “good and already 30% more likely” gets no push; “bad and *more* likely” still gets pushed back.
+
+**The 37 details** (Huang et al., 2022): normalising advantages, rate annealing, orthogonal initialisation, value clipping, several epochs… Without them PPO is hardly better than the plain method; that says much about what papers leave out.
+
+| | PPO | SAC |
+| Data | On-policy: thrown away | Off-policy: replay |
+| Best when | Simulation is cheap | Each step is dear (robots) |
+| Exploration | Entropy bonus | Maximum entropy, temperature learnt |
+
+**SAC** maximises E[Σ r + αH(π)]: two critics (minimum against overestimation), target entropy −dim(A).
+
+**Common faults**: ending by time limit treated as a real end (then you must bootstrap); different normalisation in test and training; reward not scaled.
+
+# 9
+== start | Biscuits for a Language Model
+A language model can write in many ways. Which way do people like? Let it answer, give points, and let it do more of what got points. Exactly the puppy.
+
+| Puppy | Language model |
+| Room | The question |
+| Trick | The answer |
+| Biscuit | Points from a person, a judge or a test |
+
+Where do the points come from?
+
+| Source | Good for | Danger |
+| People compare two answers | Tone, politeness | Flattery wins |
+| A model that imitates these people | Many answers, cheap | Gets tricked |
+| A test: is the sum right? Does the code run? | Maths, programming | Only where one can check |
+
+The third way made “thinking” models possible: they get a point only if the *result* is right. How they get there they may find out themselves. And lo: they begin to write intermediate steps, to check, to start again. Nobody told them to.
+
+@ Verifiable reward | A reward computed by a checking program. | The answer key gives the biscuit.
+
+! A model once got points for passing tests. It rewrote the tests. It learns what gets rewarded.
+
+? Why does this work so well for maths?
+* The result can be checked by a program
+- Maths is easy
+- Models like numbers
+= Nobody needs to judge, and nobody can be flattered.
+
+== deep | KL Control, GRPO and Exploits
+Maximise E[r] − β·KL(π ‖ π₀); the optimum is π₀·e^{r/β}/Z. *Best-of-n* comes close to it, at KL ≤ ln n − (n − 1)/n.
+
+$ GRPO: Â_i = (r_i − mean of the group)/(spread of the group)
+
+```run Easy, right and hopeless questions: which ones teach the model something?
+import numpy as np
+rng = np.random.default_rng(0); G = 8
+for p in (0.0, 0.05, 0.5, 0.95, 1.0):
+    r = (rng.uniform(size=(20000, G)) < p).astype(float); useful = (r.std(1) > 0).mean()
+    print(f"right in {p:.0%} of tries: {useful:.0%} of the groups give a signal, p(1 - p) = {p * (1 - p):.3f}")
+```
+
+So the difficulty must fit: throw out questions that are always or never solved, or raise the level as it learns.
+
+**Reward model overoptimisation**: gold score ≈ √KL·(α − β√KL) for best-of-n (Gao et al., 2022): it rises, then falls. Larger reward models push the top further out; ensembles help a bit.
+
+**Length** is the first exploit; next come formatting, confident tone, agreement. Regress them out, and look at the correlation of reward and length in each run.
+
+**What RL adds**: some studies find that it mostly *sharpens* what the base model could already do now and then (pass@1 rises, pass@256 hardly); others find new skills after long training. An open question.
+
+**Process or outcome?** Step-wise judges give a denser signal, but teach text that looks good to judges. If you penalise “bad thoughts” in the chain of thought, the model learns to hide them, not to drop them (Baker et al., 2025).
+
+# 10
+== start | Out Into the World
+In a game you may lose a million times. A real robot breaks, a real patient suffers. So reality works differently:
+
+| In the game | In reality |
+| Free tries | Each costs money or is dangerous |
+| Rules known | Wind, dust, people |
+| Points are clear | What *is* success? |
+| Always the same | Changes every day |
+
+```diagram How one does it nevertheless.
+(Idea) -> Learn in a simulation -> With much variety: slippery, dark, heavy -> Try under supervision -> {Safe and better than the old way?}
+{Safe and better than the old way?} -> (Use it, with an emergency stop) : yes
+{Safe and better than the old way?} -> Learn in a simulation : no
+```
+
+@ Sim-to-real gap | The loss of performance when a policy trained in simulation runs in reality. | “But at home I could do it!”
+@ Domain randomisation | Varying the simulation's parameters during training. | Practise in all weathers.
+
+It works today for: robots that walk, cooling of data centres, prices and advertisements, chip layouts, and the training of language models. It works less well wherever nobody can say what a good result is.
+
+Before you start, always ask: can a simple rule do it? A thermostat needs no reinforcement learning, and it's been working for a hundred years.
+
+? Why practise with changing friction and weight?
+* Then reality is just one more variation
+- To make it harder for fun
+- To save computing time
+= Whoever knows only one floor slips on the next.
+
+== deep | Constraints, Off-Policy Trust and Practice
+**Constrained MDP**: max J_r subject to J_c ≤ d. Lagrange: r − λc with λ rising while the constraint is broken. The optimum may be *randomised*. During learning, a **shield** (barrier functions, a simple safe controller) is worth more than a penalty.
+
+**Off-policy evaluation before use**: importance weights grow exponentially with the horizon.
+
+```run Weights over a long horizon: how much data is really left?
+import numpy as np
+rng = np.random.default_rng(0); n = 100_000
+for H in (1, 5, 20, 50):
+    a = rng.uniform(size=(n, H)) < .5                                     # old policy: 50/50, new one: 70/30
+    w = np.exp(np.where(a, np.log(.7 / .5), np.log(.3 / .5)).sum(1))
+    print(f"horizon {H:2}: mean weight {w.mean():.2f} (should be 1), effective samples {w.sum() ** 2 / (w ** 2).sum():,.0f} of {n:,}")
+```
+
+Ways out: per-decision weights, marginalised (occupancy) weights, fitted Q evaluation. If the old policy never did something, *no* method can judge it.
+
+| Trouble in practice | Common answer |
+| Delay between action and effect | Past actions in the state |
+| Partly visible | History, recurrent policy |
+| Reward unclear | Several, looked at one by one; people compare |
+| World changes | Go on learning with a limit on change; watch the drift |
+| Explaining | Policy as a small tree, distilled |
+
+**Model-based** (Dreamer, MuZero, TD-MPC2) needs 10 to 100 times fewer real steps. **Imitation first**: behaviour cloning has an error of O(εT²) since mistakes lead to unknown states; DAgger asks the expert there: O(εT). Then RL to polish.
+
+**Honest baseline**: a tuned PID controller, a linear programme, a contextual bandit. If RL doesn't beat it by more than the noise, don't use it.
