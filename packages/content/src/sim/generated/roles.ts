@@ -17,3 +17,16 @@ export const SIM_ROLE_FILES: Record<SimRoleId, () => Promise<PublicSim[]>> = {
   research_engineer: () => import("./research_engineer.js").then((file) => file.SIMS),
   ai_product_manager: () => import("./ai_product_manager.js").then((file) => file.SIMS),
 };
+
+export const SIM_OWN_FILES: Record<string, () => Promise<PublicSim>> = {
+  "sim-agent-support-desk": () => import("./sim-agent-support-desk.js").then((file) => file.SIM),
+  "sim-agent-cheapest-settings": () => import("./sim-agent-cheapest-settings.js").then((file) => file.SIM),
+  "sim-agent-window": () => import("./sim-agent-window.js").then((file) => file.SIM),
+  "sim-agent-shopping": () => import("./sim-agent-shopping.js").then((file) => file.SIM),
+  "sim-agent-cited-answers": () => import("./sim-agent-cited-answers.js").then((file) => file.SIM),
+  "sim-agent-judge-the-judge": () => import("./sim-agent-judge-the-judge.js").then((file) => file.SIM),
+  "sim-agent-mailroom": () => import("./sim-agent-mailroom.js").then((file) => file.SIM),
+  "sim-agent-router": () => import("./sim-agent-router.js").then((file) => file.SIM),
+  "sim-agent-clinic-line": () => import("./sim-agent-clinic-line.js").then((file) => file.SIM),
+  "sim-agent-supervisor": () => import("./sim-agent-supervisor.js").then((file) => file.SIM),
+};

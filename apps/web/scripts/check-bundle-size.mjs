@@ -62,7 +62,7 @@ const COURSE_IDS = [
 ].join("|");
 const isCourse = (file) => new RegExp(`/(${COURSE_IDS})-[\\w-]{8}\\.js$`).test(file);
 const isRole = (file) =>
-  /\/(\w+_(engineer|developer|scientist|analyst|manager)|ai_quality|stack|room|cards|list)-[\w-]{8}\.js$/.test(
+  /\/(\w+_(engineer|developer|scientist|analyst|manager)|ai_quality|sim-agent-[a-z-]+|stack|room|cards|list)-[\w-]{8}\.js$/.test(
     file,
   );
 // The full stack courses' text, which the preview reads from the bundle when a lesson or task
@@ -101,7 +101,8 @@ const BUDGETS = [
   { label: "Dashboard CSS", files: dashboard.css, maxBytes: 38 * KB },
   // The AI track: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
-  { label: "AI page JavaScript", files: ai.js, maxBytes: 260 * KB },
+  // The titles of 550 long lessons and 150 more practice problems took it past 260 KB.
+  { label: "AI page JavaScript", files: ai.js, maxBytes: 274 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },

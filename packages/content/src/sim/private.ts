@@ -84,8 +84,12 @@ export const cardOf = ({ round, task }: BuiltRound): SimCard => ({
 });
 
 /** The public half of a role's rounds, as the website downloads it. */
+const open = ({ round, task }: BuiltRound) => ({ round, task });
+/** A role's rounds without their secrets. AI agent rounds aren't among them: see `publicSim`. */
 export const publicRole = (role: SimRoleId) =>
-  SIM_BUILT.filter((built) => built.round.role === role).map(({ round, task }) => ({
-    round,
-    task,
-  }));
+  SIM_BUILT.filter(({ round }) => round.role === role && !round.agent).map(open);
+export const publicSim = (id: string) => {
+  const built = byId.get(id);
+  if (!built) throw new Error(`No round called ${id}`);
+  return open(built);
+};
