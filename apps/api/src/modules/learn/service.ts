@@ -13,6 +13,7 @@ import {
   setupFromPlan,
   toPublicTask,
   type Workspace,
+  NOTE_LIMIT,
 } from "@witness/content";
 import { getPracticeTask } from "@witness/content/practice";
 import { getSimTask } from "@witness/content/sims/private";
@@ -284,6 +285,20 @@ export async function saveTaskDraft(db: Db, userId: string, taskId: string, inpu
       .where("task_id", "=", taskId)
       .execute();
   });
+}
+
+const noteBody = z.object({ note: z.string().trim().max(NOTE_LIMIT) });
+
+/** Keeps the student's own note on a task; an empty one removes it. */
+export async function saveTaskNote(db: Db, userId: string, taskId: string, input: unknown) {
+  moduleTaskFor(taskId);
+  await requireLearner(db, userId);
+  const { note } = noteBody.parse(input);
+  await db
+    .insertInto("task_progress")
+    .values({ user_id: userId, task_id: taskId, note })
+    .onConflict((oc) => oc.columns(["user_id", "task_id"]).doUpdateSet({ note }))
+    .execute();
 }
 
 const checkResult = z.object({

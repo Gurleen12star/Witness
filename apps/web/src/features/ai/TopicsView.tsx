@@ -1,67 +1,42 @@
 import { pageHref } from "@/config/site";
 import {
   AGENT_ROUND_TEST,
-  COMPANY_KINDS,
-  COMPANY_SHEETS,
   INTERVIEW_TOPICS,
-  companyById,
-  roundsFor,
   topicById,
-  type CompanyKind,
-  type CompanySheet,
   type InterviewTopic,
   type InterviewTopicId,
 } from "@witness/content";
 import { useEffect, useState } from "react";
 import { courseById, type AiRoute } from "./model";
-import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Tag, ViewHead } from "./parts";
-import { card, primaryButton, quietButton } from "./styles";
+import { primaryButton, quietButton } from "./styles";
 
 const HONEST =
-  "These sheets are built from public job descriptions and the usual shape of interviews for each kind of employer. The questions are Witness's own, not leaked ones. Hiring changes every season, so check the company's careers page too.";
+  "Every question here is Witness's own, written for the skill, and none is a company's real question.";
 
-/** Company sheets and topic sheets for data and AI interviews. */
-export function InterviewTab({
-  company,
+/** The questions of a topic, or every topic there is. */
+export function TopicsView({
   topic,
-  mine,
   onNavigate,
 }: {
-  company: string | undefined;
   topic: InterviewTopicId | undefined;
-  /** Companies the student named in the questionnaire. */
-  mine: readonly string[];
   onNavigate: (route: AiRoute) => void;
 }) {
-  const sheet = company ? companyById(company) : undefined;
   const open = topic ? topicById(topic) : undefined;
-  if (sheet) return <CompanyView sheet={sheet} onNavigate={onNavigate} />;
-  if (open) return <TopicView topic={open} onNavigate={onNavigate} />;
-  return <Overview mine={mine} onNavigate={onNavigate} />;
+  return open ? (
+    <TopicView topic={open} onNavigate={onNavigate} />
+  ) : (
+    <Overview onNavigate={onNavigate} />
+  );
 }
 
-function Overview({
-  mine,
-  onNavigate,
-}: {
-  mine: readonly string[];
-  onNavigate: (route: AiRoute) => void;
-}) {
-  const [kind, setKind] = useState<CompanyKind | "all">("all");
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const shown = COMPANY_SHEETS.filter(
-    (c) =>
-      (kind === "all" || c.kind === kind) &&
-      (!q || c.name.toLowerCase().includes(q) || c.roles.some((r) => r.toLowerCase().includes(q))),
-  ).sort((a, b) => Number(mine.includes(b.id)) - Number(mine.includes(a.id)));
+function Overview({ onNavigate }: { onNavigate: (route: AiRoute) => void }) {
   return (
     <div className="grid min-w-0 gap-8">
       <ViewHead
-        title="Interview prep"
-        lead={`${COMPANY_SHEETS.length} company sheets and ${INTERVIEW_TOPICS.length} topic sheets with questions written for each skill.`}
+        title="Questions by Topic"
+        lead={`${INTERVIEW_TOPICS.length} topics with the questions interviewers build on. Read them, or take a timed mock of one topic.`}
       />
       <section
         aria-labelledby="agent-round-h"
@@ -104,165 +79,6 @@ function Overview({
           ))}
         </ul>
       </section>
-      <section aria-labelledby="companies-h" className="grid min-w-0 gap-3">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <HoverHeading id="companies-h" className="text-[1.125rem] font-semibold">
-            By company
-          </HoverHeading>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-            placeholder="Search companies or roles"
-            aria-label="Search companies"
-            className="h-9 w-full min-w-0 rounded-lg border border-line-strong bg-canvas px-3 text-[0.875rem] sm:w-64"
-          />
-        </div>
-        <div
-          className="flex min-w-0 flex-wrap gap-1.5"
-          role="radiogroup"
-          aria-label="Kind of company"
-        >
-          {(["all", ...Object.keys(COMPANY_KINDS)] as (CompanyKind | "all")[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={kind === k}
-              onClick={() => setKind(k)}
-              className={`h-8 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors ${kind === k ? "border-ink bg-ink text-canvas" : "border-line-strong hover:border-ink"}`}
-            >
-              {k === "all" ? "All" : COMPANY_KINDS[k].label}
-            </button>
-          ))}
-        </div>
-        <ul
-          key={kind}
-          className="glow-grid grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-        >
-          {shown.map((c, i) => (
-            <GlowCard
-              as="li"
-              key={c.id}
-              style={{ "--i": Math.min(i, 12) } as React.CSSProperties}
-              className={`ai-rise min-w-0 rounded-2xl border bg-canvas ${mine.includes(c.id) ? "border-signal/45" : "border-line hover:border-line-strong"}`}
-            >
-              <button
-                type="button"
-                onClick={() => onNavigate({ tab: "hiring", company: c.id })}
-                className="grid h-full w-full gap-2 rounded-2xl p-4 text-left sm:p-5"
-              >
-                <span className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="min-w-0 font-semibold" data-title-bounds>
-                    <GlowTitle text={c.name} />
-                  </span>
-                  {mine.includes(c.id) && <Tag tone="signal">Yours</Tag>}
-                </span>
-                <span className="text-[0.75rem] text-muted">{COMPANY_KINDS[c.kind].label}</span>
-                <span className="line-clamp-2 text-[0.8125rem] text-muted">
-                  {c.roles.join(", ")}
-                </span>
-              </button>
-            </GlowCard>
-          ))}
-          {!shown.length && (
-            <li className="text-[0.875rem] text-muted">No company matches. Try another name.</li>
-          )}
-        </ul>
-      </section>
-      <p className="text-[0.78rem] text-muted">{HONEST}</p>
-    </div>
-  );
-}
-
-function CompanyView({
-  sheet,
-  onNavigate,
-}: {
-  sheet: CompanySheet;
-  onNavigate: (route: AiRoute) => void;
-}) {
-  const rounds = roundsFor(sheet.kind);
-  return (
-    <div className="grid min-w-0 gap-8">
-      <ViewHead
-        eyebrow={
-          <button
-            type="button"
-            className="font-medium hover:text-ink"
-            onClick={() => onNavigate({ tab: "hiring" })}
-          >
-            ← Interview prep
-          </button>
-        }
-        title={sheet.name}
-        lead={COMPANY_KINDS[sheet.kind].blurb}
-      />
-      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="grid min-w-0 content-start gap-6">
-          <section aria-label="Roles" className="grid gap-2">
-            <h2 className="text-[1.0625rem] font-semibold">Roles they hire for</h2>
-            <div className="flex flex-wrap gap-1.5">
-              {sheet.roles.map((r) => (
-                <Tag key={r}>{r}</Tag>
-              ))}
-            </div>
-          </section>
-          <section aria-label="Where ML shows up" className="grid gap-2">
-            <h2 className="text-[1.0625rem] font-semibold">Where ML shows up in their products</h2>
-            <ul className="grid gap-1.5">
-              {sheet.where.map((w) => (
-                <li key={w} className="rounded-lg bg-surface px-3 py-2 text-[0.875rem]">
-                  {w}
-                </li>
-              ))}
-            </ul>
-            <p className="text-[0.78rem] text-muted">
-              Good case-round practice: pick one and design the model end to end.
-            </p>
-          </section>
-          <section aria-label="Typical rounds" className="grid gap-2">
-            <h2 className="text-[1.0625rem] font-semibold">Typical rounds</h2>
-            <ol className="grid gap-2">
-              {rounds.map((round, i) => (
-                <li key={round.name} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-3">
-                  <span className="grid size-7 place-items-center rounded-full border border-line-strong font-mono text-[0.72rem] font-semibold">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-semibold">{round.name}</p>
-                    <p className="text-[0.8125rem] text-muted">{round.what}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </div>
-        <section aria-label="Topics" className="grid min-w-0 content-start gap-3">
-          <h2 className="text-[1.0625rem] font-semibold">What to prepare</h2>
-          {sheet.topics.map((id) => {
-            const t = topicById(id);
-            return t ? (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onNavigate({ tab: "hiring", topic: id })}
-                className={`${card} flex items-center justify-between gap-3 text-left`}
-              >
-                <span className="min-w-0">
-                  <span className="block font-semibold">{t.title}</span>
-                  <span className="block truncate text-[0.8125rem] text-muted">
-                    {t.questions[0]?.q}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[0.75rem] text-muted tabular-nums">
-                  {t.questions.length} questions
-                </span>
-              </button>
-            ) : null;
-          })}
-        </section>
-      </div>
       <p className="text-[0.78rem] text-muted">{HONEST}</p>
     </div>
   );

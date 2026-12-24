@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_ENDPOINT?: string;
   /** "true" in preview builds: with no VITE_AUTH_ENDPOINT, sign-in goes on as a pretend student. */
   readonly VITE_DEMO?: string;
+  /** "true" for a host that serves no raw data files; see src/lib/data-file.ts. */
+  readonly VITE_TEXT_ASSETS?: string;
   /** The Azure OpenAI resource's origin, for Witty's voice over WebRTC. Optional. */
   readonly VITE_REALTIME_ORIGIN?: string;
   /** URL that accepts beacon POSTs of Core Web Vitals from real visitors. Optional. */

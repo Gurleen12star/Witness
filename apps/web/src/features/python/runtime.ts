@@ -8,15 +8,20 @@ import {
   type PyAnswer,
   type PyCheck,
 } from "@witness/shared";
+import { fetchData } from "@/lib/data-file";
 
 /**
  * Python in the browser. Pyodide runs in a sandboxed frame of its own (`/python/`), with no access
- * to Witness's cookies or storage, inside a worker there. The first run downloads Python and the
- * packages the code imports, about 10 to 40 MB, which the browser keeps for next time.
+ * to Witness's cookies or storage and no network, inside a worker there. It asks for Python's
+ * files by name, and this module fetches them from Witness's own site and hands them over: 12 MB
+ * for Python, and the packages the code imports. The browser keeps them for next time.
  */
 
 /** Where the sandboxed Python page lives, relative to the app's pages. */
 export const PYTHON_SRC = "../python/index.html";
+
+/** The folder `scripts/get-python.mjs` fills; its version must match the one there. */
+export const PYODIDE_DIR = "../python/pyodide-0.29.5/";
 
 export type PyStatus = "idle" | "loading" | "packages" | "running";
 
@@ -35,12 +40,14 @@ type Message = {
   source?: unknown;
   type?: unknown;
   id?: unknown;
+  name?: unknown;
   status?: unknown;
   stdout?: unknown;
   error?: unknown;
 };
 
-const listeners = new Set<(status: PyStatus) => void>();
+const listeners = new Set<(status: PyStatus, megabytes: number) => void>();
+let megabytes = 0;
 let frame: HTMLIFrameElement | null = null;
 let loaded: Promise<void> | null = null;
 let nextId = 1;
@@ -49,20 +56,42 @@ const pending = new Map<number, (message: Message) => void>();
 
 function setStatus(next: PyStatus) {
   status = next;
-  for (const listen of listeners) listen(next);
+  for (const listen of listeners) listen(next, megabytes);
 }
 
 /** Follows what Python is doing, for a "Setting up Python…" line. Returns the way to stop. */
-export function onPyStatus(listen: (status: PyStatus) => void): () => void {
+export function onPyStatus(listen: (status: PyStatus, megabytes: number) => void): () => void {
   listeners.add(listen);
-  listen(status);
+  listen(status, megabytes);
   return () => listeners.delete(listen);
+}
+
+/** Fetches one of Python's files and hands it to the sandbox, which can fetch nothing itself. */
+async function handOver(name: string) {
+  const to = frame?.contentWindow;
+  if (!to) return;
+  try {
+    // A name, never a path: the sandbox runs students' code, and may only have Python's files.
+    if (!/^\w[\w.+-]*$/.test(name)) throw new Error(`Not a file of Python's: ${name}`);
+    // `scripts/get-python.mjs` keeps archives under another ending, which every host serves.
+    const file = /\.(zip|whl)$/.test(name) ? `${name}.data` : name;
+    const { buffer } = await fetchData(new URL(PYODIDE_DIR + file, document.baseURI));
+    megabytes += buffer.byteLength / 1_048_576;
+    setStatus(status);
+    to.postMessage({ type: "file", name, bytes: buffer }, "*", [buffer]);
+  } catch {
+    to.postMessage({ type: "file", name }, "*");
+  }
 }
 
 function receive(event: MessageEvent) {
   if (!frame || event.source !== frame.contentWindow) return;
   const data = event.data as Message | null;
   if (!data || typeof data !== "object" || data.source !== "witness-python") return;
+  if (data.type === "need" && typeof data.name === "string") {
+    void handOver(data.name);
+    return;
+  }
   if (data.type === "status" && typeof data.id === "number") {
     if (data.status === "packages" || data.status === "running") setStatus(data.status);
     return;
@@ -154,7 +183,7 @@ const unavailable = (checks: readonly PyCheck[], why: string): PyRun => ({
 export async function runPython(
   files: Files,
   checks: readonly PyCheck[],
-  options: { limitMs?: number; figures?: boolean } = {},
+  options: { limitMs?: number; figures?: boolean; entry?: string } = {},
 ): Promise<PyRun> {
   try {
     await ensureFrame();
@@ -173,7 +202,7 @@ export async function runPython(
         type: "run",
         id,
         files: text,
-        job: pyJob(checks, options.figures ?? true),
+        job: pyJob(checks, options.figures ?? true, options.entry),
         harness: PY_HARNESS,
         limitMs: options.limitMs ?? 30_000,
       },
@@ -192,8 +221,11 @@ export async function runPython(
   }
   if (message.type === "failed") {
     const why = typeof message.error === "string" ? message.error : "Python stopped.";
-    // Couldn't fetch Python: no network, or a network that blocks the CDN.
-    if (/importScripts|NetworkError|Failed to fetch|load/i.test(why) && !/Traceback/.test(why))
+    // Couldn't fetch one of Python's files: no network, or it was cut off.
+    if (
+      /importScripts|NetworkError|Failed to fetch|Could not load/i.test(why) &&
+      !/Traceback/.test(why)
+    )
       return unavailable(checks, "Python could not be downloaded here.");
     return { ...unavailable(checks, why), unavailable: false };
   }

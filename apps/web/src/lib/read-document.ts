@@ -1,3 +1,4 @@
+import { dataAsText, fetchData } from "./data-file";
 import { MAX_SYLLABUS_LENGTH } from "@witness/shared";
 
 /** The most a syllabus file may weigh: a long PDF is a few hundred KB of text. */
@@ -103,7 +104,10 @@ async function readImage(file: File, onProgress?: (share: number) => void): Prom
   const base = new URL(`${import.meta.env.BASE_URL}ocr/`, window.location.href).href;
   let worker: Awaited<ReturnType<typeof createWorker>> | null = null;
   try {
-    worker = await createWorker("eng", 1, {
+    const language = dataAsText
+      ? [{ code: "eng", data: await fetchData(`${base}eng.traineddata.gz`) }]
+      : "eng";
+    worker = await createWorker(language, 1, {
       workerPath: `${base}worker.min.js`,
       corePath: base,
       langPath: base,

@@ -1,4 +1,9 @@
-import { COMPANY_SHEETS, type AiTrackState } from "@witness/content";
+import {
+  COMPANY_SHEETS,
+  type AiTrackState,
+  type Attendance,
+  type ProfileView,
+} from "@witness/content";
 import {
   AI_COMPUTE,
   AI_DEADLINES,
@@ -9,28 +14,36 @@ import {
   AI_ROLES,
   AI_STARTS,
   TRACKS,
+  type AiTrackId,
 } from "@witness/shared";
 import { useState } from "react";
-import { HoverHeading } from "@/components/effects/HoverHeading";
-import { pageHref } from "@/config/site";
+import { ProfilePage } from "@/features/dashboard/ProfilePage";
 import { Panel } from "@/features/dashboard/parts";
 import type { LearnSource } from "@/features/workspace/source";
 import type { AiRoute } from "./model";
-import { ViewHead } from "./parts";
+import { standingOf } from "./standing";
 import { primaryButton, quietButton } from "./styles";
 
 const labelOf = (list: readonly { id: string; label: string }[], id: string | undefined) =>
   list.find((item) => item.id === id)?.label ?? "Not set";
 
-/** The student's AI-track settings: their answers, a way to change them, and the account link. */
+/** The Profile tab of the AI and data tracks: the dashboard's own page, with this track's plan. */
 export function ProfileTab({
   state,
+  track,
   source,
+  profile,
+  attendance,
+  onProfile,
   onNavigate,
   onReset,
 }: {
   state: AiTrackState;
+  track: AiTrackId;
   source: LearnSource;
+  profile: ProfileView;
+  attendance: Attendance;
+  onProfile: (next: ProfileView) => void;
   onNavigate: (route: AiRoute) => void;
   onReset: (next: AiTrackState) => void;
 }) {
@@ -54,16 +67,15 @@ export function ProfileTab({
     ["Framework", labelOf(AI_FRAMEWORKS, a.framework)],
   ];
   return (
-    <div className="grid min-w-0 gap-6">
-      <ViewHead
-        title="Profile"
-        lead="Your answers shape your roadmap. Change them any time; your progress stays."
-      />
-      <div className="grid min-w-0 gap-5 lg:grid-cols-12">
-        <Panel className="p-5 sm:p-6 lg:col-span-8" delay={1} label="Your plan settings">
-          <HoverHeading className="mb-4 text-[1.125rem] font-semibold">
-            Your plan settings
-          </HoverHeading>
+    <ProfilePage
+      profile={profile}
+      attendance={attendance}
+      report={standingOf(state, track).report}
+      onSave={async (changes) => onProfile(await source.dashboard.saveProfile(changes))}
+      onProgress={() => onNavigate({ tab: "progress" })}
+      plan={
+        <Panel className="p-5 sm:p-6" delay={2} label="Your plan">
+          <h2 className="mb-4 text-[1.0625rem] font-semibold">Your plan</h2>
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             {rows.map(([k, v]) => (
               <div key={k} className="min-w-0 border-b border-line pb-2">
@@ -82,49 +94,32 @@ export function ProfileTab({
             </button>
           </div>
         </Panel>
-        <div className="grid min-w-0 content-start gap-5 lg:col-span-4">
-          <Panel className="grid gap-3 p-5" delay={2} label="Account">
-            <HoverHeading className="text-[1.125rem] font-semibold">Account</HoverHeading>
-            <p className="text-[0.875rem] text-muted">
-              Your name, email, password and college are shared by every track.
-            </p>
-            <a
-              href={pageHref("dashboard", { from: "ai", query: "?tab=profile" })}
-              className={`${quietButton} w-fit`}
+      }
+    >
+      <Panel className="grid gap-3 p-5 sm:p-6" delay={5} label="Start over">
+        <h2 className="text-[1.0625rem] font-semibold">Start over</h2>
+        <p className="text-[0.875rem] text-muted">
+          Clears your answers and roadmap. Solved problems stay solved.
+        </p>
+        {confirm ? (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={primaryButton}
+              onClick={() => void source.ai.reset().then(onReset)}
             >
-              Open account settings
-            </a>
-          </Panel>
-          <Panel className="grid gap-3 p-5" delay={3} label="Start over">
-            <HoverHeading className="text-[1.125rem] font-semibold">Start over</HoverHeading>
-            <p className="text-[0.875rem] text-muted">
-              Clears your answers and roadmap. Solved problems stay solved.
-            </p>
-            {confirm ? (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={primaryButton}
-                  onClick={() => void source.ai.reset().then(onReset)}
-                >
-                  Yes, start over
-                </button>
-                <button type="button" className={quietButton} onClick={() => setConfirm(false)}>
-                  Keep my roadmap
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className={`${quietButton} w-fit`}
-                onClick={() => setConfirm(true)}
-              >
-                Start over
-              </button>
-            )}
-          </Panel>
-        </div>
-      </div>
-    </div>
+              Yes, start over
+            </button>
+            <button type="button" className={quietButton} onClick={() => setConfirm(false)}>
+              Keep my roadmap
+            </button>
+          </div>
+        ) : (
+          <button type="button" className={`${quietButton} w-fit`} onClick={() => setConfirm(true)}>
+            Start over
+          </button>
+        )}
+      </Panel>
+    </ProfilePage>
   );
 }

@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
-import type { DashboardData } from "./DashboardPage";
-import { practiceTally, reportOf } from "./model";
+import type { Report } from "./model";
 
 type Badge = {
   id: string;
@@ -12,11 +11,16 @@ type Badge = {
   icon: string;
 };
 
+type Done = {
+  report: Report;
+  /** Hard practice problems solved. */
+  hard: number;
+  /** The longest run of days in a row. */
+  longest: number;
+};
+
 /** The badges, worked out from what the student has done. Nothing is stored for them. */
-function badgesFor(data: DashboardData): Badge[] {
-  const report = reportOf(data.workspace.progress);
-  const tally = practiceTally(data.practice);
-  const longest = data.attendance.longest;
+function badgesFor({ report, hard, longest }: Done): Badge[] {
   return [
     {
       id: "first-lesson",
@@ -54,7 +58,7 @@ function badgesFor(data: DashboardData): Badge[] {
       id: "hard-one",
       title: "Hard hitter",
       how: "Solve a hard practice problem",
-      have: tally.hard.solved,
+      have: hard,
       need: 1,
       icon: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z",
     },
@@ -89,8 +93,8 @@ function badgesFor(data: DashboardData): Badge[] {
  * Badges for what the student has done. Earned ones shine in the brand orange; the rest show
  * how far there is to go. Each says in words whether it's earned, so colour isn't the only cue.
  */
-export function Achievements({ data }: { data: DashboardData }) {
-  const badges = badgesFor(data);
+export function Achievements(done: Done) {
+  const badges = badgesFor(done);
   const earned = badges.filter((badge) => badge.have >= badge.need).length;
   return (
     <div>
@@ -102,19 +106,19 @@ export function Achievements({ data }: { data: DashboardData }) {
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {badges.map((badge, index) => {
-          const done = badge.have >= badge.need;
+          const earnedIt = badge.have >= badge.need;
           const share = Math.min(1, badge.have / badge.need);
           return (
             <li
               key={badge.id}
-              className={`fx-pop fx-card min-w-0 rounded-xl border p-3.5 ${done ? "border-signal/40 bg-signal-soft" : "border-line bg-surface"}`}
+              className={`fx-pop fx-card min-w-0 rounded-xl border p-3.5 ${earnedIt ? "border-signal/40 bg-signal-soft" : "border-line bg-surface"}`}
               style={{ "--i": index } as CSSProperties}
             >
               <span
                 aria-hidden="true"
-                className={`grid size-11 place-items-center rounded-full ${done ? "badge-shine text-white" : "bg-surface-strong text-muted"}`}
+                className={`grid size-11 place-items-center rounded-full ${earnedIt ? "badge-shine text-white" : "bg-surface-strong text-muted"}`}
                 style={
-                  done
+                  earnedIt
                     ? { background: "linear-gradient(135deg, var(--signal), #f59e0b)" }
                     : undefined
                 }
@@ -134,13 +138,13 @@ export function Achievements({ data }: { data: DashboardData }) {
               <p className="mt-2.5 truncate text-[0.875rem] font-semibold">{badge.title}</p>
               <p className="text-[0.75rem] text-muted">{badge.how}</p>
               <p
-                className={`mt-1.5 text-[0.75rem] font-medium ${done ? "text-signal" : "text-muted"}`}
+                className={`mt-1.5 text-[0.75rem] font-medium ${earnedIt ? "text-signal" : "text-muted"}`}
               >
-                {done
+                {earnedIt
                   ? "Earned"
                   : `${Math.min(badge.have, badge.need).toLocaleString("en-IN")} / ${badge.need.toLocaleString("en-IN")}`}
               </p>
-              {!done && (
+              {!earnedIt && (
                 <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-strong">
                   <div
                     className="fx-grow-x h-full rounded-full bg-signal"

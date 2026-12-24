@@ -1,4 +1,10 @@
-import { attendanceFrom, dayOf, type AiTrackState, type Attendance } from "@witness/content";
+import {
+  attendanceFrom,
+  dayOf,
+  type AiTrackState,
+  type Attendance,
+  type ProfileView,
+} from "@witness/content";
 import { isAiTrack, readAiAnswers, type AiDraft, type AiTrackId } from "@witness/shared";
 import {
   lazy,
@@ -76,6 +82,8 @@ type State =
       source: LearnSource;
       ai: AiTrackState;
       attendance: Attendance;
+      /** Null when it didn't load; every other view works without it. */
+      profile: ProfileView | null;
       student: string;
     }
   | { name: "stopped"; error: LearnError };
@@ -110,7 +118,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
           source.dashboard.attendance().catch(() => attendanceFrom([], dayOf(new Date()))),
           source.dashboard.profile().catch(() => null),
         ]);
-        return { source, ai, attendance, student: profile?.name ?? "" };
+        return { source, ai, attendance, profile, student: profile?.name ?? "" };
       })
       .then((loaded) => live && setState({ name: "ready", ...loaded }))
       .catch((error: unknown) => {
@@ -150,7 +158,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   }, []);
 
   // A new view's heading takes focus, so screen readers announce where they are.
-  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.project ?? ""}-${route.role ?? ""}-${route.round ?? ""}-${route.mode ?? ""}-${route.lab ?? ""}-${route.view ?? ""}-${route.drill ?? ""}-${route.paper ?? ""}-${route.setup ? 1 : 0}`;
+  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.project ?? ""}-${route.role ?? ""}-${route.round ?? ""}-${route.mode ?? ""}-${route.lab ?? ""}-${route.set ?? ""}-${route.view ?? ""}-${route.drill ?? ""}-${route.paper ?? ""}-${route.setup ? 1 : 0}`;
   // An old link to a problem opens it where problems live now.
   const oldTask = ready && route.task ? route.task : null;
   useEffect(() => {
@@ -229,7 +237,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
     );
   }
 
-  const { source, ai, attendance, student } = state;
+  const { source, ai, attendance, profile, student } = state;
   const setAi = (next: AiTrackState) => setState({ ...state, ai: next });
   const track: AiTrackId = view ?? ai.plan?.track ?? ai.answers.track ?? "ai_ml";
 
@@ -294,7 +302,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   }
 
   // A simulation is a room of its own: the whole screen, with nothing around it.
-  if (route.round)
+  if (route.round && route.tab !== "hiring")
     return (
       <Suspense
         fallback={
@@ -370,9 +378,37 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
               onNavigate={navigate}
             />
           ) : route.tab === "progress" ? (
-            <ProgressTab state={ai} source={source} onNavigate={navigate} />
+            <ProgressTab
+              state={ai}
+              track={track}
+              source={source}
+              attendance={attendance}
+              onNavigate={navigate}
+            />
           ) : route.tab === "profile" ? (
-            <ProfileTab state={ai} source={source} onNavigate={navigate} onReset={setAi} />
+            profile ? (
+              <ProfileTab
+                state={ai}
+                track={track}
+                source={source}
+                profile={profile}
+                attendance={attendance}
+                onProfile={(next) => setState({ ...state, profile: next, student: next.name })}
+                onNavigate={navigate}
+                onReset={setAi}
+              />
+            ) : (
+              <p role="alert" className="rounded-2xl border border-line p-6 text-[0.9375rem]">
+                Your profile didn't load.{" "}
+                <button
+                  type="button"
+                  className="font-medium text-signal underline-offset-4 hover:underline"
+                  onClick={() => setAttempt((n) => n + 1)}
+                >
+                  Try again
+                </button>
+              </p>
+            )
           ) : route.tab === "roadmaps" ? (
             <RoadmapsTab
               state={ai}
@@ -402,7 +438,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
               <LabTab state={ai} onNavigate={navigate} />
             )
           ) : (
-            <HiringTab state={ai} route={route} onNavigate={navigate} />
+            <HiringTab state={ai} source={source} route={route} onNavigate={navigate} />
           )}
         </Suspense>
       </div>

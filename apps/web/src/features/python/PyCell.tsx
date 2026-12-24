@@ -19,7 +19,7 @@ export type ServerRun = (files: Files) => Promise<ExecResult>;
 
 const STATUS: Record<PyStatus, string> = {
   idle: "",
-  loading: "Getting Python ready. The first run downloads it once.",
+  loading: "Getting Python ready. Only the first run has to download it.",
   packages: "Loading NumPy, pandas and matplotlib…",
   running: "Running…",
 };
@@ -50,7 +50,7 @@ export function PyCell({
     const local = await runPython(files, [], { limitMs: 20_000, figures: true });
     if (!local.unavailable) {
       setOutput({
-        printed: local.printed,
+        printed: local.printed.length || !local.error ? local.printed : [local.error],
         figures: local.figures,
         error: Boolean(local.error),
         ms: local.ms,
@@ -76,7 +76,15 @@ export function PyCell({
         });
       }
     } else {
-      setOutput({ printed: local.printed, figures: [], error: true, ms: null, where: "browser" });
+      setOutput({
+        printed: [
+          local.error ?? "Python could not start here. Check your connection and try again.",
+        ],
+        figures: [],
+        error: true,
+        ms: null,
+        where: "browser",
+      });
     }
     setBusy(false);
   }

@@ -341,9 +341,25 @@ export type AiTrackState = {
     lessons: string[];
     /** Lab modules finished, by id. */
     labs: string[];
-    tasks: Record<string, { points: number; solved: boolean }>;
+    tasks: Record<string, AiTaskProgress>;
   };
 };
+
+/** What a student has done on one problem, for lists and charts. */
+export type AiTaskProgress = {
+  points: number;
+  solved: boolean;
+  /** When it was first solved. */
+  solvedAt: string | null;
+  /** Submissions so far, the one that solved it included. */
+  tries: number;
+  seconds: number;
+  /** The student's own note. */
+  note: string;
+};
+
+/** The longest note a student can keep on a problem. */
+export const NOTE_LIMIT = 500;
 
 /** What running a server-side task (Python, Java, Go, C#, MySQL) gives back for the Run button. */
 export type ExecResult = {

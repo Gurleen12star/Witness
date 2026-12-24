@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { PGlite } from "@electric-sql/pglite";
 import { answerSqlCheck, type Check, type SqlOutcome } from "@witness/shared";
+import { serveDataFiles } from "../../../lib/data-file";
 
 /**
  * PostgreSQL for SQL tasks, in the browser: real PostgreSQL compiled to WebAssembly, in a worker
@@ -14,6 +15,7 @@ export type FromWorker =
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (message: FromWorker) => scope.postMessage(message);
 
+serveDataFiles(scope);
 const database = PGlite.create();
 void database.then(() => post({ type: "ready" }));
 

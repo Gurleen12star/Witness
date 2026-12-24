@@ -187,6 +187,8 @@ export interface TaskProgressTable {
   seconds_spent: Defaulted<number>;
   /** The editor's files and flowchart, saved as the student types. */
   draft: TaskDraft | null;
+  /** The student's own note, for the practice list. */
+  note: Defaulted<string>;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
 }

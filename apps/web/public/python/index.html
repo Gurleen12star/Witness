@@ -7,13 +7,14 @@
       Runs students' Python, apart from Witness. Witness frames this page with
       sandbox="allow-scripts" (no allow-same-origin), so it has an origin of its own: Python here
       can't read Witness's cookies or storage, or call the API as the student. Pyodide (CPython
-      compiled to WebAssembly, with numpy, pandas, scikit-learn and matplotlib) loads from its
-      official CDN and runs in a worker, so a long training loop never freezes the page, and a run
-      that overruns is stopped by ending the worker.
+      compiled to WebAssembly, with numpy, pandas, scikit-learn and matplotlib) comes from
+      Witness's own files and runs in a worker, so a long training loop never freezes the page, and a
+      run that overruns is stopped by ending the worker. This page and the worker may fetch nothing:
+      they ask Witness for each of Python's files by name, and Witness hands it over.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src blob:; connect-src https://cdn.jsdelivr.net; img-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob: data:; img-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     />
     <title>Python</title>
   </head>
@@ -21,7 +22,6 @@
     <script>
       (function () {
         "use strict";
-        var PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
         var worker = null;
         var ready = false;
         var busy = null;
@@ -55,18 +55,52 @@
         ].join("\n");
 
         var WORKER = [
-          "var PYODIDE = " + JSON.stringify(PYODIDE) + ";",
+          // Not a real address: every request for a file under it goes to Witness, by name.
+          "var HOME = 'https://python.invalid/';",
           "var FRESH = " + JSON.stringify(FRESH) + ";",
           "var pyodide = null; var out = [];",
+          "var asked = {}; var given = {}; var scripts = {}; var missing = '';",
+          "function need(name) {",
+          "  if (!asked[name]) asked[name] = new Promise(function (resolve, reject) {",
+          "    given[name] = { resolve: resolve, reject: reject };",
+          "    self.postMessage({ type: 'need', name: name });",
+          "  });",
+          "  return asked[name];",
+          "}",
+          "self.fetch = function (address) {",
+          "  var name = String((address && address.url) || address).split('?')[0].split('/').pop();",
+          "  return need(name).then(function (bytes) {",
+          "    var type = /\\.wasm$/.test(name) ? 'application/wasm' : 'application/octet-stream';",
+          "    return new Response(bytes.slice(0), { headers: { 'Content-Type': type } });",
+          "  });",
+          "};",
+          "var load = self.importScripts.bind(self);",
+          "self.importScripts = function (address) {",
+          "  load(scripts[String(address).split('/').pop()] || address);",
+          "};",
+          "async function script(name) {",
+          "  var bytes = await need(name);",
+          "  scripts[name] = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));",
+          "}",
           "async function boot() {",
-          "  importScripts(PYODIDE + 'pyodide.js');",
-          "  pyodide = await loadPyodide({ indexURL: PYODIDE });",
+          "  await Promise.all([script('pyodide.js'), script('pyodide.asm.js')]);",
+          "  importScripts('pyodide.js');",
+          "  pyodide = await loadPyodide({ indexURL: HOME });",
+          // Pyodide only logs it when its library is missing, and then nothing runs.
+          "  if (missing) throw new Error('Could not load ' + missing);",
           "  pyodide.setStdout({ batched: function (s) { out.push(s + '\\n'); } });",
           "  pyodide.setStderr({ batched: function () {} });",
           "}",
           "var booting = null;",
           "self.onmessage = async function (event) {",
           "  var data = event.data || {};",
+          "  if (data.type === 'file') {",
+          "    var waiting = given[data.name];",
+          "    if (!waiting) return;",
+          "    if (data.bytes) waiting.resolve(data.bytes);",
+          "    else { delete asked[data.name]; missing = data.name; waiting.reject(new Error('Could not load ' + data.name)); }",
+          "    return;",
+          "  }",
           "  try {",
           "    if (!booting) { booting = boot(); }",
           "    if (data.type === 'warm') { await booting; self.postMessage({ type: 'ready' }); return; }",
@@ -108,6 +142,10 @@
           ready = false;
           worker.onmessage = function (event) {
             var data = event.data || {};
+            if (data.type === "need") {
+              send({ type: "need", name: String(data.name) });
+              return;
+            }
             if (data.type === "ready") {
               ready = true;
               send({ type: "ready" });
@@ -148,6 +186,10 @@
           if (event.source !== window.parent) return;
           var data = event.data;
           if (!data || typeof data !== "object") return;
+          if (data.type === "file") {
+            if (worker) worker.postMessage(data, data.bytes ? [data.bytes] : []);
+            return;
+          }
           if (data.type === "warm") {
             start();
             worker.postMessage({ type: "warm" });

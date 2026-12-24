@@ -29,7 +29,7 @@ const roomIdOf = (round: string) => (/^(?:fs|r)-/.test(round) ? round : `r-${rou
 const loadRoom = (id: string) => import("@witness/content/rooms").then((m) => m.loadRoom(id));
 const RepoTab = lazy(() => import("./RepoTab").then((module) => ({ default: module.RepoTab })));
 const HiringTab = lazy(() =>
-  import("@/features/hiring/HiringTab").then((module) => ({ default: module.HiringTab })),
+  import("./FullStackHiring").then((module) => ({ default: module.FullStackHiring })),
 );
 const ProgressTab = lazy(() =>
   import("./ProgressTab").then((module) => ({ default: module.ProgressTab })),
@@ -48,7 +48,7 @@ function preloadTabs() {
     void import("./RoadmapsTab");
     void import("./PracticeTab");
     void import("./RepoTab");
-    void import("@/features/hiring/HiringTab");
+    void import("./FullStackHiring");
     void import("./ProgressTab");
     void import("./ProfileTab");
   };

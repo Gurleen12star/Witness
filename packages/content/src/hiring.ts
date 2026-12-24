@@ -25,6 +25,8 @@ export type HiringRound = {
   /** What happens in it, in a line. */
   what: string;
   minutes: number;
+  /** Questions of this round; without them, the usual ones for its kind. */
+  prompts?: string[];
 };
 
 export type HiringSkill = {

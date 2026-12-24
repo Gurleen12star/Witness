@@ -1,20 +1,24 @@
 import type { AiTrackState } from "@witness/content";
-import type { Difficulty } from "@witness/shared";
+import {
+  AI_COURSES_INFO,
+  isAiCourseId,
+  type AiTrackId,
+  type ProjectSummary,
+} from "@witness/shared";
 import { useEffect, useMemo, useState } from "react";
-import type { ProjectSummary } from "@witness/shared";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import type { LearnSource } from "@/features/workspace/source";
-import { ProjectCards } from "./ProjectView";
 import { ShelfCard } from "./cards";
-import { AI_COURSES_INFO, isAiCourseId } from "@witness/shared";
-import { coursesForTrack, placeOf, taskHref, type AiRoute } from "./model";
-import { problemsFor } from "./problems";
 import { DrillsView } from "./DrillsView";
+import { coursesForTrack, plainClick, searchFor, type AiRoute } from "./model";
 import { PapersView } from "./PapersView";
+import { ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
-import { DoneMark, ViewHead } from "./parts";
-import { DIFFICULTY_TONE } from "./styles";
-import type { AiTrackId } from "@witness/shared";
+import { LEVELS, timeText } from "./levels";
+import { LevelRings, PracticeSet } from "./PracticeSet";
+import { problemsFor } from "./problems";
+import { ProjectCards } from "./ProjectView";
+import { quietButton } from "./styles";
 
 const PARTS = [
   { view: undefined, label: "Problems" },
@@ -34,6 +38,8 @@ export function PracticeTab({
   onNavigate: (route: AiRoute) => void;
 }) {
   const view = PARTS.find((part) => part.view === route.view)?.view;
+  const set = route.set === "all" || isAiCourseId(route.set) ? route.set : undefined;
+  if (!view && set) return <PracticeSet key={set} id={set} {...rest} />;
   return (
     <div className="grid min-w-0 gap-8">
       <PartsNav
@@ -48,14 +54,14 @@ export function PracticeTab({
       ) : view === "papers" ? (
         <PapersView open={route.paper} onNavigate={rest.onNavigate} />
       ) : (
-        <Problems {...rest} />
+        <Sets {...rest} />
       )}
     </div>
   );
 }
 
-/** Problems by stack, LeetCode style: filter, search, see what's solved. */
-function Problems({
+/** The shelf: how far you are over everything, a card for each set, and projects. */
+function Sets({
   state,
   track,
   source,
@@ -77,47 +83,91 @@ function Problems({
       live = false;
     };
   }, [source]);
-  const [stack, setStack] = useState<string>("all");
-  const [level, setLevel] = useState<Difficulty | "all">("all");
-  const [status, setStatus] = useState<"all" | "todo" | "solved">("all");
-  const [query, setQuery] = useState("");
-  const solved = useMemo(
+  const progress = state.progress.tasks;
+  const problems = useMemo(() => problemsFor(track), [track]);
+  const sets = useMemo(
     () =>
-      new Set(
-        Object.entries(state.progress.tasks)
-          .filter(([, t]) => t.solved)
-          .map(([id]) => id),
-      ),
-    [state.progress],
+      coursesForTrack(track).flatMap((course) => {
+        const own = problems.filter((problem) => problem.courseId === course.id);
+        return own.length ? [{ course, own }] : [];
+      }),
+    [track, problems],
   );
-  const rows = useMemo(() => problemsFor(track), [track]);
-  const stacks = useMemo(
-    () => coursesForTrack(track).filter((course) => rows.some((r) => r.courseId === course.id)),
-    [track, rows],
-  );
-  const q = query.trim().toLowerCase();
-  const shown = rows.filter(
-    (r) =>
-      (stack === "all" || r.courseId === stack) &&
-      (level === "all" || r.difficulty === level) &&
-      (status === "all" || (status === "solved") === solved.has(r.id)) &&
-      (!q || r.title.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q))),
-  );
-  const solvedCount = rows.filter((r) => solved.has(r.id)).length;
+  const solved = problems.filter((problem) => progress[problem.id]?.solved).length;
+  const seconds = problems.reduce((sum, p) => sum + (progress[p.id]?.seconds ?? 0), 0);
+  const open = (set: string) => ({ tab: "practice", set }) as const satisfies AiRoute;
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="grid min-w-0 gap-8">
       <ViewHead
         title="Practice"
-        lead={`${rows.length} problems you solve in real Python, graded on hidden tests. ${solvedCount} solved so far.`}
+        lead="Pick a set, solve problems in real Python, and get graded on hidden tests."
       />
-      <section aria-labelledby="projects-h" className="grid min-w-0 gap-3">
-        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-          <HoverHeading id="projects-h" className="text-[1.125rem] font-semibold">
-            Projects on real data
+      <section
+        aria-label="Your progress"
+        className="dash-rise grid min-w-0 gap-6 rounded-2xl border border-line p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+      >
+        <div className="min-w-0">
+          <p className="font-mono text-[2.5rem] leading-none font-semibold tabular-nums">
+            {solved}
+            <span className="text-[1.125rem] font-normal text-muted"> of {problems.length}</span>
+          </p>
+          <p className="mt-2 text-[0.9375rem] text-muted">
+            problems solved{seconds > 0 && ` in ${timeText(seconds)}`}
+          </p>
+          <a
+            href={searchFor(open("all"))}
+            onClick={(event) => {
+              if (!plainClick(event)) return;
+              event.preventDefault();
+              onNavigate(open("all"));
+            }}
+            className={`${quietButton} mt-4`}
+          >
+            See every problem in one list
+          </a>
+        </div>
+        <LevelRings problems={problems} progress={progress} />
+      </section>
+      <section aria-labelledby="ai-problems" className="grid min-w-0 gap-5">
+        <HoverHeading
+          id="ai-problems"
+          className="scroll-mt-28 text-[1.25rem] font-semibold tracking-[-0.01em]"
+        >
+          Practice Sets
+        </HoverHeading>
+        <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {sets.map(({ course, own }, index) => {
+            const done = own.filter((problem) => progress[problem.id]?.solved).length;
+            const levels = LEVELS.map(
+              (level) => `${own.filter((problem) => problem.difficulty === level).length} ${level}`,
+            );
+            return (
+              <li key={course.id} className="min-w-0">
+                <ShelfCard
+                  id={course.id}
+                  title={course.title}
+                  summary={isAiCourseId(course.id) ? AI_COURSES_INFO[course.id].blurb : ""}
+                  index={index}
+                  left={`${own.length} problems`}
+                  right={`${done}/${own.length} solved`}
+                  meta={levels.join(", ")}
+                  share={done / own.length}
+                  href={searchFor(open(course.id))}
+                  onOpen={() => onNavigate(open(course.id))}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section aria-labelledby="projects-h" className="grid min-w-0 gap-4">
+        <div className="min-w-0">
+          <HoverHeading id="projects-h" className="text-[1.25rem] font-semibold">
+            Projects on Real Data
           </HoverHeading>
-          <span className="text-[0.8125rem] text-muted">
-            Train anywhere, even on a free GPU. Upload predictions.
-          </span>
+          <p className="mt-1 text-[0.875rem] text-muted">
+            Train anywhere, even on a free GPU, and upload your predictions.
+          </p>
         </div>
         {projects ? (
           <ProjectCards projects={projects} onNavigate={onNavigate} />
@@ -125,165 +175,6 @@ function Problems({
           <div className="h-36 animate-pulse rounded-2xl bg-surface" />
         )}
       </section>
-      <HoverHeading
-        id="ai-problems"
-        className="scroll-mt-28 text-[1.25rem] font-semibold tracking-[-0.01em]"
-      >
-        Practice by stack
-      </HoverHeading>
-      <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {stacks.map((course, index) => {
-          const own = rows.filter((r) => r.courseId === course.id);
-          const solvedHere = own.filter((r) => solved.has(r.id)).length;
-          const levels = [...new Set(own.map((r) => r.difficulty))];
-          return (
-            <li key={course.id} className="min-w-0">
-              <ShelfCard
-                id={course.id}
-                title={course.title}
-                summary={isAiCourseId(course.id) ? AI_COURSES_INFO[course.id].blurb : ""}
-                index={index}
-                pill={stack === course.id ? { label: "Showing below", tone: "signal" } : undefined}
-                left={`${own.length} problems`}
-                right={`${solvedHere}/${own.length} solved`}
-                meta={levels.map((l) => l[0]?.toUpperCase() + l.slice(1)).join(", ")}
-                share={own.length ? solvedHere / own.length : 0}
-                onOpen={() => {
-                  setStack(course.id);
-                  document
-                    .getElementById("ai-problem-list")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-              />
-            </li>
-          );
-        })}
-      </ul>
-      <div
-        id="ai-problem-list"
-        className="flex min-w-0 scroll-mt-28 flex-wrap gap-1.5"
-        role="radiogroup"
-        aria-label="Stack"
-      >
-        {[
-          { id: "all", title: "All stacks" },
-          ...stacks.map((c) => ({ id: c.id, title: c.title })),
-        ].map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="radio"
-            aria-checked={stack === s.id}
-            onClick={() => setStack(s.id)}
-            className={`h-8 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors ${stack === s.id ? "border-ink bg-ink text-canvas" : "border-line-strong hover:border-ink"}`}
-          >
-            {s.title}
-          </button>
-        ))}
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
-          placeholder="Search problems or skills"
-          aria-label="Search problems"
-          className="h-9 min-w-0 flex-1 rounded-lg border border-line-strong bg-canvas px-3 text-[0.875rem] sm:max-w-xs"
-        />
-        <select
-          aria-label="Difficulty"
-          value={level}
-          onChange={(e) => setLevel(e.currentTarget.value as Difficulty | "all")}
-          className="h-9 rounded-lg border border-line-strong bg-canvas px-2 text-[0.875rem]"
-        >
-          <option value="all">Any difficulty</option>
-          <option value="easy">Easy</option>
-          <option value="medium">Medium</option>
-          <option value="hard">Hard</option>
-        </select>
-        <select
-          aria-label="Status"
-          value={status}
-          onChange={(e) => setStatus(e.currentTarget.value as "all" | "todo" | "solved")}
-          className="h-9 rounded-lg border border-line-strong bg-canvas px-2 text-[0.875rem]"
-        >
-          <option value="all">Any status</option>
-          <option value="todo">Not solved</option>
-          <option value="solved">Solved</option>
-        </select>
-      </div>
-      <div className="min-w-0 overflow-hidden rounded-2xl border border-line">
-        <table className="w-full table-fixed text-left text-[0.875rem]">
-          <caption className="sr-only">Practice problems</caption>
-          <thead className="bg-surface text-[0.75rem] text-muted">
-            <tr>
-              <th scope="col" className="w-12 px-3 py-2 font-medium">
-                <span className="sr-only">Status</span>
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Problem
-              </th>
-              <th scope="col" className="hidden w-48 px-3 py-2 font-medium md:table-cell">
-                Stack
-              </th>
-              <th scope="col" className="w-24 px-3 py-2 font-medium">
-                Level
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => {
-              const place = placeOf(r.id);
-              return (
-                <tr key={r.id} className="border-t border-line transition-colors hover:bg-surface">
-                  <td className="px-3 py-2.5">
-                    <DoneMark
-                      done={solved.has(r.id)}
-                      label={solved.has(r.id) ? "Solved" : "Not solved"}
-                    />
-                  </td>
-                  <td className="min-w-0 px-3 py-2.5">
-                    <a
-                      href={taskHref(r.id)}
-                      className="block truncate font-medium hover:text-signal"
-                    >
-                      {r.title}
-                    </a>
-                    <span className="block truncate text-[0.75rem] text-muted md:hidden">
-                      {r.course}
-                    </span>
-                    {place && (
-                      <span className="hidden truncate text-[0.75rem] text-muted md:block">
-                        Module {place.module.number}: {place.module.title}
-                      </span>
-                    )}
-                    {!place && r.tags.length > 0 && (
-                      <span className="hidden truncate text-[0.75rem] text-muted capitalize md:block">
-                        {r.tags.join(", ")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="hidden truncate px-3 py-2.5 text-muted md:table-cell">
-                    {r.course}
-                  </td>
-                  <td
-                    className={`px-3 py-2.5 font-medium capitalize ${DIFFICULTY_TONE[r.difficulty]}`}
-                  >
-                    {r.difficulty}
-                  </td>
-                </tr>
-              );
-            })}
-            {!shown.length && (
-              <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-muted">
-                  No problems match. Clear a filter to see more.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }

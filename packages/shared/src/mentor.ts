@@ -116,6 +116,8 @@ export function watchCode(input: WatchInput): WatchReply {
   }
 
   const error = run?.errors[0];
+  // Nothing is wrong with the code: it needs a server, and this page has none.
+  if (error?.text.includes("Sign in to Witness")) return quiet("on-track");
   if (error) {
     return say(
       "mistake",

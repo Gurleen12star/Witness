@@ -1,4 +1,5 @@
-import { ShelfCard, type Look } from "@/features/ai/cards";
+import { ShelfCard } from "@/features/ai/cards";
+import type { Look } from "@/features/ai/look";
 import { PRACTICE_META } from "./practice-meta";
 import { areaOf, type Bundle, type CourseArea, type CourseOutline } from "@witness/content";
 import type { CourseId } from "@witness/shared";

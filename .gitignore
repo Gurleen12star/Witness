@@ -36,3 +36,6 @@ __pycache__/
 .venv/
 !.env.example
 !.env.development
+
+# Python for the browser: apps/web/scripts/get-python.mjs downloads it
+apps/web/public/python/pyodide-*/

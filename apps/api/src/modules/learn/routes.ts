@@ -14,6 +14,7 @@ import {
   readWorkspace,
   recordRun,
   saveTaskDraft,
+  saveTaskNote,
 } from "./service.js";
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
@@ -93,6 +94,13 @@ export function learnRoutes(app: FastifyInstance) {
       return reply.status(204).send();
     },
   );
+
+  app.put("/tasks/:id/note", { preHandler: authenticate }, async (request, reply) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    await saveTaskNote(deps.db, user.id, params.parse(request.params).id, request.body);
+    return reply.status(204).send();
+  });
 
   /** Runs a server-side task's visible tests for the Run button. Nothing is scored or saved. */
   app.post(

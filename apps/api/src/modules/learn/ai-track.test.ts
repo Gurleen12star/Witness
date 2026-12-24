@@ -131,6 +131,31 @@ describe("the AI tracks", () => {
     expect(progress.lessons).toEqual([]);
   });
 
+  it("keeps a note on a problem, with its tries, time and the day it was solved", async () => {
+    const c = client(h);
+    await signUpAndVerify(h, c, { email: "note@college.edu" });
+    await c.post("/learn/ai/complete", answers);
+    const id = "pb-running-total";
+    const saved = await c.put(`/learn/tasks/${id}/note`, { note: "  Keep the sum  " });
+    expect(saved.statusCode).toBe(204);
+    const task = async () => (await c.get("/learn/ai")).json().progress.tasks[id];
+    expect(await task()).toMatchObject({ note: "Keep the sum", solved: false, tries: 0 });
+
+    const secret = getSimPrivate(id);
+    const starter = getSimTask(id)?.starter;
+    if (!secret || !starter) throw new Error("the sample problem is missing");
+    await c.post(`/learn/tasks/${id}/submit`, { files: starter, flowchart: null });
+    await c.post(`/learn/tasks/${id}/submit`, { files: secret.solution, flowchart: null });
+    const done = await task();
+    expect(done).toMatchObject({ note: "Keep the sum", solved: true, tries: 2 });
+    expect(Date.parse(done.solvedAt)).not.toBeNaN();
+
+    expect((await c.put(`/learn/tasks/${id}/note`, { note: "x".repeat(501) })).statusCode).toBe(
+      400,
+    );
+    expect((await c.put("/learn/tasks/pb-nothing/note", { note: "x" })).statusCode).toBe(404);
+  });
+
   it("grades a simulation on the server, with the given files as they were given", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "sim@college.edu" });

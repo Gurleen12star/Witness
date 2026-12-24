@@ -315,7 +315,17 @@ export function CodeArea({
           setResult(outcome);
           setReplayed(outcome);
           setMinimised(false);
-          setTab(language === "mysql" ? "result" : checks.length ? "tests" : "console");
+          // When nothing could run, the reason is in the console, not among the tests.
+          const stopped = done.problems.length > 0 && done.results.length === 0;
+          setTab(
+            stopped
+              ? "console"
+              : language === "mysql"
+                ? "result"
+                : checks.length
+                  ? "tests"
+                  : "console",
+          );
           onRan?.(outcome);
           if (refId) {
             source

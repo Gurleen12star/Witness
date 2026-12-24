@@ -181,6 +181,7 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=roadmaps", "roadmaps"],
     ["?tab=roadmaps&roadmap=goal-gate", "the GATE roadmap"],
     ["?tab=practice", "practice"],
+    ["?tab=practice&set=ml", "a practice set"],
     ["?tab=learn&lesson=ai-mth-8-l1", "a full lesson"],
     ["?tab=learn&lesson=ai-zero-1-check", "a module's questions"],
     ["?tab=learn&course=llm_scratch", "a course with companions"],
@@ -195,10 +196,12 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=simulation&round=sim-next-word", "a round's lobby"],
     ["?tab=lab", "the lab"],
     ["?tab=lab&lab=lab-gradient-descent", "a lab module"],
-    ["?tab=hiring", "role paths"],
+    ["?tab=hiring", "companies"],
+    ["?tab=hiring&view=roles", "role paths"],
+    ["?tab=hiring&round=ai-flipkart", "a company's journey"],
     ["?tab=hiring&role=ml_engineer", "a role path"],
     ["?tab=hiring&view=check", "the company check"],
-    ["?tab=hiring&view=companies", "companies"],
+    ["?tab=hiring&view=topics", "questions by topic"],
     ["?tab=interview&company=flipkart", "a company sheet"],
     ["?tab=interview&topic=llm", "a topic sheet"],
     ["?tab=practice&project=patterns", "a project"],
@@ -282,26 +285,38 @@ test("a paper on one subject can be taken and handed in", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "0 of 11 Right" })).toBeVisible();
 });
 
-test("practice filters by stack, level and search", async ({ page }) => {
+test("a practice set opens on its own page, filters, and keeps a note", async ({ page }) => {
   await withPlan(page);
   await page.goto("ai/?tab=practice");
-  const rows = page.locator("tbody tr");
-  await expect(rows.first()).toBeVisible();
+  await page.getByRole("link", { name: /^Natural Language Processing/ }).click();
+  await expect(page).toHaveURL(/set=nlp/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Natural Language Processing");
+  const rows = page.locator("[data-problem-list] > li");
   const all = await rows.count();
-  expect(all).toBeGreaterThan(20);
-  await page.getByRole("radio", { name: "Natural Language Processing" }).click();
-  await expect(rows).toHaveCount(20);
-  await page.getByLabel("Difficulty").selectOption("hard");
-  await expect(rows).toHaveCount(3);
+  expect(all).toBeGreaterThan(10);
+  await page.getByRole("button", { name: "Hard", exact: true }).click();
+  expect(await rows.count()).toBeLessThan(all);
+  await page.getByRole("button", { name: "All levels" }).click();
   await page.getByLabel("Search problems").fill("analog");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(/Analogies by Vector Arithmetic/i);
+  await rows
+    .first()
+    .getByRole("button", { name: /^Add a note/ })
+    .click();
+  await page.keyboard.type("Subtract, then add");
+  await page.keyboard.press("Enter");
+  await expect(rows.first()).toContainText("Subtract, then add");
+  await page.reload();
+  await page.getByLabel("Search problems").fill("subtract, then");
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("link", { name: "All practice sets" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Practice");
 });
 
-test("interview sheets run a timed mock", async ({ page }) => {
+test("a topic's questions run as a timed mock", async ({ page }) => {
   await withPlan(page);
-  await page.goto("ai/?tab=hiring&view=companies");
-  await expect(page.getByRole("button", { name: /Flipkart/ })).toContainText("Yours");
+  await page.goto("ai/?tab=hiring&view=topics");
   await page.getByRole("button", { name: /^Statistics and experiments/ }).click();
   await page.getByRole("button", { name: "Mock interview" }).click();
   await expect(page.getByText("Question 1 of")).toBeVisible();
@@ -467,4 +482,34 @@ test("Witness can choose the roadmap from companies, level and timeline", async 
   await expect(
     page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
   ).toBeVisible();
+});
+
+test("Python runs in the page: a lesson's program with scikit-learn, and a graded task", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    const { hostname, protocol } = new URL(request.url());
+    if (protocol.startsWith("http") && hostname !== "localhost" && hostname !== "127.0.0.1")
+      outside.push(request.url());
+  });
+  await withPlan(page);
+  await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
+  await page.goto("ai/?tab=learn&lesson=ai-ml-8-l3");
+  await page.getByRole("button", { name: "Run", exact: true }).first().click();
+  await expect(page.getByText("3 groups, silhouette 0.78")).toBeVisible({ timeout: 120_000 });
+  await page.goto("learn/?task=ai-zero-1-easy");
+  await page
+    .locator(".monaco-editor textarea, .monaco-editor .native-edit-context")
+    .first()
+    .focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(
+    'print("Namaste, world!")\nprint("I can code.")\nprint("Day 1 of many")\n',
+  );
+  await page.getByRole("button", { name: /^Run/ }).first().click();
+  await expect(page.getByText("Ran cleanly")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("2/2").first()).toBeVisible();
+  expect(outside, "nothing comes from another site").toEqual([]);
 });

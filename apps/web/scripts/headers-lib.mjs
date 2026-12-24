@@ -76,16 +76,15 @@ export function buildRunnerCsp() {
 
 /**
  * The Python page (/python/) runs students' Python in Pyodide. It's framed only by Witness,
- * sandboxed with an origin of its own, and may load only Pyodide and its packages from the
- * official CDN. WebAssembly needs 'wasm-unsafe-eval', Pyodide's loader needs 'unsafe-eval', and
+ * sandboxed with an origin of its own, and may fetch nothing: Witness hands it Python's files. WebAssembly needs 'wasm-unsafe-eval', Pyodide's loader needs 'unsafe-eval', and
  * the worker it runs in is made from a blob.
  */
 export function buildPythonCsp() {
   return [
     "default-src 'none'",
-    "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net",
+    "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
     "worker-src blob:",
-    "connect-src https://cdn.jsdelivr.net",
+    "connect-src blob: data:",
     "img-src data: blob:",
     "style-src 'unsafe-inline'",
     "form-action 'none'",
@@ -130,6 +129,9 @@ export function buildHeadersFile(
     "/python/*",
     "  ! Content-Security-Policy",
     `  Content-Security-Policy: ${pythonCsp}`,
+    "",
+    "/python/pyodide-*",
+    `  Cache-Control: ${IMMUTABLE}`,
   );
   return `${lines.join("\n")}\n`;
 }
@@ -147,8 +149,15 @@ export function buildAzureConfig(
         { route: "/assets/*", headers: { "Cache-Control": IMMUTABLE } },
         // A route's headers replace the global ones of the same name.
         { route: "/runner/*", headers: { "Content-Security-Policy": runnerCsp } },
+        // The version is in the folder's name. First, because Azure uses the first route that fits.
+        {
+          route: "/python/pyodide-*",
+          headers: { "Content-Security-Policy": pythonCsp, "Cache-Control": IMMUTABLE },
+        },
         { route: "/python/*", headers: { "Content-Security-Policy": pythonCsp } },
       ],
+      // PostgreSQL's files and Python's packages: a file type Azure doesn't know.
+      mimeTypes: { ".data": "application/octet-stream" },
       responseOverrides: { 404: { rewrite: "/404.html" } },
     },
     null,

@@ -29,8 +29,8 @@ export const AI_TABS = [
   { id: "learn", label: "Learn" },
   { id: "practice", label: "Practice" },
   { id: "roadmaps", label: "Roadmaps" },
-  { id: "simulation", label: "Simulation" },
-  { id: "lab", label: "Lab" },
+  { id: "simulation", label: "Repo Rounds" },
+  { id: "lab", label: "Visualization" },
   { id: "hiring", label: "Hiring" },
   { id: "progress", label: "Progress" },
   { id: "profile", label: "Profile" },
@@ -59,6 +59,8 @@ export type AiRoute = {
   mode?: SimMode | undefined;
   /** An open Lab module. */
   lab?: string | undefined;
+  /** An open practice set: a course's problems, or `all`. */
+  set?: string | undefined;
   /** The part of Hiring or Practice that's open. */
   view?: string | undefined;
   /** An open drill, or a paper such as `placement-7`. */
@@ -92,6 +94,7 @@ export function routeFromSearch(search: string): AiRoute {
     round: pick("round"),
     mode: params.get("mode") === "timed" ? "timed" : undefined,
     lab: pick("lab"),
+    set: pick("set"),
     view: pick("view"),
     drill: pick("drill"),
     paper: pick("paper"),
@@ -114,6 +117,7 @@ export function searchFor(route: AiRoute): string {
     "round",
     "mode",
     "lab",
+    "set",
     "view",
     "drill",
     "paper",

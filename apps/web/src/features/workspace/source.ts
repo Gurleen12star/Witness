@@ -58,6 +58,8 @@ export interface LearnSource {
   task(id: string): Promise<{ task: PublicTask; progress: TaskProgress }>;
   completeLesson(id: string): Promise<void>;
   saveDraft(taskId: string, draft: Draft): Promise<void>;
+  /** Keeps the student's own note on a task; an empty one removes it. */
+  saveNote(taskId: string, note: string): Promise<void>;
   /** Keeps a run for replay. */
   recordRun(run: RunRecord): Promise<{ id: string; createdAt: string }>;
   runs(refId: string): Promise<RunSummary[]>;
@@ -379,6 +381,12 @@ export function remoteSource(config: AuthConfig): LearnSource {
       await call(config, `learn/tasks/${encodeURIComponent(taskId)}/draft`, {
         method: "PUT",
         body: JSON.stringify(draft),
+      });
+    },
+    saveNote: async (taskId, note) => {
+      await call(config, `learn/tasks/${encodeURIComponent(taskId)}/note`, {
+        method: "PUT",
+        body: JSON.stringify({ note }),
       });
     },
     recordRun: async (run) =>

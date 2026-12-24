@@ -1,14 +1,10 @@
 import {
-  getHiring,
-  HIRING,
   ROUND_PROMPTS,
   type HiringJourney,
   type HiringRound,
   type HiringRoundKind,
 } from "@witness/content";
 import { useId, useState, type CSSProperties } from "react";
-import type { DashboardData } from "@/features/dashboard/DashboardPage";
-import { taskHref, testHref, type Route } from "@/features/dashboard/model";
 import { TabHeading, Words } from "@/features/dashboard/parts";
 import { CompanyMark } from "@/components/ui/CompanyMark";
 import { practisedBy } from "./skills";
@@ -18,12 +14,28 @@ import { InterviewRoom } from "./InterviewRoom";
 import { projectQuestions, type InterviewKind, type InterviewReport } from "@witness/shared";
 import { readZip, ZipError } from "./zip";
 
-type Props = {
-  data: DashboardData;
-  source: LearnSource;
-  journey: string | null;
-  onNavigate: (route: Route) => void;
+/**
+ * What a track brings to the Hiring tab: its companies, and where its courses, problems, tests and
+ * repo rounds open. Everything else, the page and the interviews, is the same for every track.
+ */
+export type HiringDesk = {
+  journeys: readonly HiringJourney[];
+  lead: string;
+  /** What to type in the search box, as an example. */
+  example: string;
+  /** Where scores and the chosen company are kept in this browser. */
+  store: string;
+  target: string;
+  /** The company to begin with, until the student chooses one. */
+  suggested?: string;
+  problem: (id: string) => { title: string; solved: boolean; href: string };
+  testHref: (testId: string) => string;
+  onOpen: (journey: string | null) => void;
+  onLearn: (course: string) => void;
+  onRepo: () => void;
 };
+
+type Props = { desk: HiringDesk; source: LearnSource; journey: string | null };
 
 const KIND_LABEL: Record<HiringJourney["kind"], string> = {
   product: "Product company",
@@ -43,34 +55,28 @@ const ROUND_ICON: Record<HiringRoundKind, string> = {
   hr: "HR",
 };
 
-const STORE = "witness-hiring";
 type Saved = Record<string, Record<string, { score: number; at: string }>>;
 
-function loadSaved(): Saved {
+function loadSaved(store: string): Saved {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(STORE) ?? "{}");
+    const value: unknown = JSON.parse(localStorage.getItem(store) ?? "{}");
     return value && typeof value === "object" ? (value as Saved) : {};
   } catch {
     return {};
   }
 }
 
-function saveScore(journey: string, key: string, score: number) {
+function saveScore(store: string, journey: string, key: string, score: number) {
   try {
-    const all = loadSaved();
+    const all = loadSaved(store);
     const best = Math.max(score, all[journey]?.[key]?.score ?? 0);
     all[journey] = { ...all[journey], [key]: { score: best, at: new Date().toISOString() } };
-    localStorage.setItem(STORE, JSON.stringify(all));
+    localStorage.setItem(store, JSON.stringify(all));
   } catch {
     // Without storage the report still shows; it just isn't kept.
   }
 }
 
-const open = (onNavigate: Props["onNavigate"], round: string | null) =>
-  onNavigate({ tab: "hiring", course: null, practiceCourse: null, round });
-
-/** The Hiring tab: a company's whole process, round by round, practised and then tested. */
-const TARGET = "witness-hiring-target";
 type Filter = "all" | HiringJourney["kind"];
 const FILTERS = [
   { id: "all", label: "All" },
@@ -79,19 +85,20 @@ const FILTERS = [
   { id: "startup", label: "Startup" },
 ] as const;
 
-function loadTarget(): string | null {
+function loadTarget(desk: HiringDesk): string | null {
   try {
-    const id = window.localStorage.getItem(TARGET);
-    return id && getHiring(id) ? id : null;
+    const id = window.localStorage.getItem(desk.target);
+    // An empty text means "none, on purpose"; nothing at all means "hasn't chosen yet".
+    if (id === null) return desk.suggested ?? null;
+    return desk.journeys.some((entry) => entry.id === id) ? id : null;
   } catch {
     return null;
   }
 }
 
-function saveTarget(id: string | null) {
+function saveTarget(desk: HiringDesk, id: string | null) {
   try {
-    if (id) window.localStorage.setItem(TARGET, id);
-    else window.localStorage.removeItem(TARGET);
+    window.localStorage.setItem(desk.target, id ?? "");
   } catch {
     // Storage may be off; the choice lasts for this visit.
   }
@@ -101,36 +108,33 @@ function saveTarget(id: string | null) {
 const practisedOf = (journey: HiringJourney, saved: Saved) =>
   Object.keys(saved[journey.id] ?? {}).length;
 
-export function HiringTab({ data, source, journey, onNavigate }: Props) {
-  const found = journey ? getHiring(journey) : undefined;
-  if (found)
-    return <JourneyPage data={data} source={source} journey={found} onNavigate={onNavigate} />;
-  return <HiringIndex onNavigate={onNavigate} />;
+/** The Hiring tab: a company's whole process, round by round, practised and then tested. */
+export function HiringTab({ desk, source, journey }: Props) {
+  const found = desk.journeys.find((entry) => entry.id === journey);
+  if (found) return <JourneyPage key={found.id} desk={desk} source={source} journey={found} />;
+  return <HiringIndex desk={desk} />;
 }
 
-function HiringIndex({ onNavigate }: { onNavigate: Props["onNavigate"] }) {
+function HiringIndex({ desk }: { desk: HiringDesk }) {
   const searchId = useId();
-  const [saved] = useState(loadSaved);
-  const [target, setTarget] = useState<string | null>(loadTarget);
+  const [saved] = useState(() => loadSaved(desk.store));
+  const [target, setTarget] = useState<string | null>(() => loadTarget(desk));
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const chosen = target ? getHiring(target) : undefined;
+  const chosen = desk.journeys.find((entry) => entry.id === target);
   const words = query.trim().toLowerCase();
-  const shown = HIRING.filter(
+  const shown = desk.journeys.filter(
     (entry) =>
       (filter === "all" || entry.kind === filter) &&
       (!words || `${entry.company} ${entry.role}`.toLowerCase().includes(words)),
   );
   function choose(id: string | null) {
     setTarget(id);
-    saveTarget(id);
+    saveTarget(desk, id);
   }
   return (
     <div className="space-y-8">
-      <TabHeading
-        title="Hiring journeys"
-        lead="Pick a company and role, and go through its process the way candidates describe it: the skills it wants, a timed online assessment, interviews with Witty as the interviewer, your project questioned in depth, and HR."
-      />
+      <TabHeading title="Hiring journeys" lead={desk.lead} />
 
       <section
         aria-labelledby="pick-title"
@@ -144,7 +148,7 @@ function HiringIndex({ onNavigate }: { onNavigate: Props["onNavigate"] }) {
           rounds.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="Companies">
-          {HIRING.map((entry) => {
+          {desk.journeys.map((entry) => {
             const on = entry.id === target;
             return (
               <li key={entry.id}>
@@ -174,7 +178,7 @@ function HiringIndex({ onNavigate }: { onNavigate: Props["onNavigate"] }) {
         <TargetCard
           journey={chosen}
           practised={practisedOf(chosen, saved)}
-          onOpen={() => open(onNavigate, chosen.id)}
+          onOpen={() => desk.onOpen(chosen.id)}
           onClear={() => choose(null)}
         />
       )}
@@ -189,7 +193,7 @@ function HiringIndex({ onNavigate }: { onNavigate: Props["onNavigate"] }) {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="For example: Amazon, UI engineer"
+            placeholder={`For example: ${desk.example}`}
             className="mt-1.5 h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-[0.875rem]"
           />
         </div>
@@ -226,7 +230,7 @@ function HiringIndex({ onNavigate }: { onNavigate: Props["onNavigate"] }) {
                   index={index}
                   practised={practisedOf(entry, saved)}
                   target={entry.id === target}
-                  onOpen={() => open(onNavigate, entry.id)}
+                  onOpen={() => desk.onOpen(entry.id)}
                 />
               </li>
             ))}
@@ -476,27 +480,25 @@ type Room = {
 };
 
 function JourneyPage({
-  data,
+  desk,
   source,
   journey,
-  onNavigate,
 }: {
-  data: DashboardData;
+  desk: HiringDesk;
   source: LearnSource;
   journey: HiringJourney;
-  onNavigate: Props["onNavigate"];
 }) {
   const ids = useId();
   const [room, setRoom] = useState<Room | null>(null);
-  const [saved, setSaved] = useState(() => loadSaved()[journey.id] ?? {});
+  const [saved, setSaved] = useState(() => loadSaved(desk.store)[journey.id] ?? {});
   const [project, setProject] = useState<{ name: string; questions: string[] } | null>(null);
   const [projectProblem, setProjectProblem] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
-  const solvedOa = journey.oa.practice.filter((id) => data.practice.status[id]?.solved).length;
+  const solvedOa = journey.oa.practice.filter((id) => desk.problem(id).solved).length;
 
   const report = (key: string) => (result: InterviewReport) => {
-    saveScore(journey.id, key, result.overall);
-    setSaved(loadSaved()[journey.id] ?? {});
+    saveScore(desk.store, journey.id, key, result.overall);
+    setSaved(loadSaved(desk.store)[journey.id] ?? {});
   };
 
   async function upload(file: File) {
@@ -537,11 +539,12 @@ function JourneyPage({
 
   const startRoom = (round: HiringRound, at: number, mode: Room["mode"]) => {
     const kind = round.kind as Exclude<HiringRoundKind, "oa" | "repo" | "project">;
+    const prompts = round.prompts ?? ROUND_PROMPTS[kind];
     setRoom({
       key: `${at}-${round.kind}`,
       title: round.title,
       kind,
-      prompts: mode === "practice" ? ROUND_PROMPTS[kind].slice(0, 3) : ROUND_PROMPTS[kind],
+      prompts: mode === "practice" ? prompts.slice(0, 3) : prompts,
       mode,
       minutes: round.minutes,
     });
@@ -551,7 +554,7 @@ function JourneyPage({
     <div className="space-y-8">
       <button
         type="button"
-        onClick={() => open(onNavigate, null)}
+        onClick={() => desk.onOpen(null)}
         className="group inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted hover:text-ink"
       >
         <span aria-hidden="true" className="transition-transform group-hover:-translate-x-0.5">
@@ -624,13 +627,7 @@ function JourneyPage({
               {skill.course && (
                 <button
                   type="button"
-                  onClick={() =>
-                    onNavigate({
-                      tab: "learn",
-                      course: skill.course as Route["course"],
-                      practiceCourse: null,
-                    })
-                  }
+                  onClick={() => skill.course && desk.onLearn(skill.course)}
                   className="mt-1.5 text-[0.8125rem] font-medium text-signal underline-offset-2 hover:underline"
                 >
                   Learn it
@@ -680,7 +677,7 @@ function JourneyPage({
                     {round.kind === "oa" ? (
                       <>
                         <a
-                          href={testHref(journey.oa.testId)}
+                          href={desk.testHref(journey.oa.testId)}
                           className="inline-flex h-9 items-center rounded-lg bg-signal px-3 text-[0.8125rem] font-semibold text-on-signal"
                         >
                           Take the timed assessment
@@ -690,34 +687,27 @@ function JourneyPage({
                             Practise first ({solvedOa}/{journey.oa.practice.length})
                           </summary>
                           <ul className="mt-2 grid gap-1 text-[0.8125rem]">
-                            {journey.oa.practice.map((id) => (
-                              <li key={id}>
-                                <a
-                                  href={taskHref(id)}
-                                  className="text-ink underline-offset-2 hover:underline"
-                                >
-                                  {data.practice.problems.find((problem) => problem.id === id)
-                                    ?.title ?? id}
-                                </a>
-                                {data.practice.status[id]?.solved && (
-                                  <span className="ml-1.5 text-success">solved</span>
-                                )}
-                              </li>
-                            ))}
+                            {journey.oa.practice.map((id) => {
+                              const { title, solved, href } = desk.problem(id);
+                              return (
+                                <li key={id}>
+                                  <a
+                                    href={href}
+                                    className="text-ink underline-offset-2 hover:underline"
+                                  >
+                                    {title}
+                                  </a>
+                                  {solved && <span className="ml-1.5 text-success">solved</span>}
+                                </li>
+                              );
+                            })}
                           </ul>
                         </details>
                       </>
                     ) : round.kind === "repo" ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          onNavigate({
-                            tab: "repo",
-                            course: null,
-                            practiceCourse: null,
-                            round: null,
-                          })
-                        }
+                        onClick={desk.onRepo}
                         className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3 text-[0.8125rem] font-semibold hover:border-ink"
                       >
                         Open the repo rounds

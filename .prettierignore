@@ -8,3 +8,4 @@ packages/content/src/sim/generated
 packages/content/src/ai/generated
 packages/content/src/ai/tasks.generated.ts
 packages/content/notes
+apps/webfs

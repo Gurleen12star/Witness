@@ -200,7 +200,13 @@ export function filterPractice(list: PracticeList, filter: PracticeFilter): Prac
 }
 
 /** Solved and total by difficulty, for the summary. */
-export function practiceTally(list: PracticeList, problems = list.problems) {
+/** A list of problems, whichever track's, and what the student has done on each. */
+export type ProblemList = {
+  problems: readonly { id: string; courseId: string; difficulty: Difficulty }[];
+  status: Readonly<Record<string, { solved: boolean } | undefined>>;
+};
+
+export function practiceTally(list: ProblemList, problems = list.problems) {
   const tally = {
     easy: { solved: 0, total: 0 },
     medium: { solved: 0, total: 0 },

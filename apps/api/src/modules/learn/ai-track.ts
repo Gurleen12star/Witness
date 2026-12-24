@@ -48,7 +48,14 @@ export async function readAiTrack(db: Db, userId: string): Promise<AiTrackState>
     db.selectFrom("lesson_progress").select("lesson_id").where("user_id", "=", userId).execute(),
     db
       .selectFrom("task_progress")
-      .select(["task_id", "best_points", "solved_at"])
+      .select([
+        "task_id",
+        "best_points",
+        "solved_at",
+        "failed_submissions",
+        "seconds_spent",
+        "note",
+      ])
       .where("user_id", "=", userId)
       .execute(),
   ]);
@@ -59,7 +66,14 @@ export async function readAiTrack(db: Db, userId: string): Promise<AiTrackState>
   const tasks: AiTrackState["progress"]["tasks"] = {};
   for (const task of taskRows) {
     if (!AI_TASK_IDS.has(task.task_id) && !isAiPractice(task.task_id)) continue;
-    tasks[task.task_id] = { points: task.best_points, solved: task.solved_at !== null };
+    tasks[task.task_id] = {
+      points: task.best_points,
+      solved: task.solved_at !== null,
+      solvedAt: task.solved_at?.toISOString() ?? null,
+      tries: task.failed_submissions + (task.solved_at ? 1 : 0),
+      seconds: task.seconds_spent,
+      note: task.note,
+    };
   }
   return {
     available: profile?.role === "college_student",

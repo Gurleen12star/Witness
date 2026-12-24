@@ -1,31 +1,40 @@
 import type { AiTrackState } from "@witness/content";
-import { SIM_ROLES, type SimRoleId } from "@witness/shared";
+import { AI_HIRING } from "@witness/content/journeys";
+import { isAiCourseId, SIM_ROLES, type SimRoleId } from "@witness/shared";
+import type { LearnSource } from "@/features/workspace/source";
 import { useState, type CSSProperties } from "react";
 import { Ring } from "@/features/dashboard/parts";
 import { RoleScene } from "../sim/RoleScene";
 import { simResults } from "../sim/scores";
 import { CompanyCheckView } from "./CompanyCheckView";
 import { loadNotes, saveNotes, type HiringNotes } from "./hiring-store";
-import { InterviewTab } from "./InterviewTab";
-import { plainClick, searchFor, type AiRoute } from "./model";
+import { HiringTab as Journeys, type HiringDesk } from "../hiring/HiringTab";
+import { plainClick, searchFor, taskHref, tasksById, type AiRoute } from "./model";
 import { Arrow, ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
 import { PLAN_ROLE, readyFor } from "./ready";
 import { RolePathView } from "./RolePathView";
+import { TopicsView } from "./TopicsView";
 
 const PARTS = [
-  { view: undefined, label: "Role paths" },
-  { view: "check", label: "Company check" },
-  { view: "companies", label: "Companies and topics" },
+  { view: undefined, label: "Companies" },
+  { view: "roles", label: "Role paths" },
+  { view: "topics", label: "Questions by topic" },
+  { view: "check", label: "Check a job advert" },
 ] as const;
 
-/** Everything about getting hired: twelve role paths, a check for one advert, and the sheets. */
+/**
+ * Getting hired for a data or AI role: the same company journeys as the full stack track, plus the
+ * twelve role paths, questions by topic, and a check of one job advert.
+ */
 export function HiringTab({
   state,
+  source,
   route,
   onNavigate,
 }: {
   state: AiTrackState;
+  source: LearnSource;
   route: AiRoute;
   onNavigate: (route: AiRoute) => void;
 }) {
@@ -35,6 +44,24 @@ export function HiringTab({
     saveNotes(next);
   };
   const mine = PLAN_ROLE[state.answers.role ?? ""];
+  const first = state.answers.companies?.[0];
+  const desk: HiringDesk = {
+    journeys: AI_HIRING,
+    lead: "Pick a company and go through its process for an AI or data role: the skills it wants, a timed assessment, a repo round, interviews with Witty, and your project questioned in depth.",
+    example: "Google, ML engineer",
+    store: "witness-ai-journeys",
+    target: "witness-ai-journey-target",
+    ...(first ? { suggested: `ai-${first}` } : {}),
+    problem: (id) => ({
+      title: tasksById.get(id)?.title ?? id,
+      solved: Boolean(state.progress.tasks[id]?.solved),
+      href: taskHref(id),
+    }),
+    testHref: (paper) => searchFor({ tab: "practice", view: "papers", paper }),
+    onOpen: (journey) => onNavigate({ tab: "hiring", ...(journey ? { round: journey } : {}) }),
+    onLearn: (course) => onNavigate({ tab: "learn", ...(isAiCourseId(course) ? { course } : {}) }),
+    onRepo: () => onNavigate({ tab: "simulation", ...(mine ? { role: mine } : {}) }),
+  };
   if (route.role)
     return (
       <RolePathView
@@ -46,15 +73,10 @@ export function HiringTab({
         onNavigate={onNavigate}
       />
     );
-  if (route.company || route.topic)
-    return (
-      <InterviewTab
-        company={route.company}
-        topic={route.topic}
-        mine={state.answers.companies ?? []}
-        onNavigate={onNavigate}
-      />
-    );
+  // A link from before, to a company's sheet, opens its journey.
+  const journey = route.round ?? (route.company ? `ai-${route.company}` : null);
+  if (journey) return <Journeys desk={desk} source={source} journey={journey} />;
+  if (route.topic) return <TopicsView topic={route.topic} onNavigate={onNavigate} />;
   const view = PARTS.find((part) => part.view === route.view)?.view;
   return (
     <div className="grid min-w-0 gap-8">
@@ -67,15 +89,12 @@ export function HiringTab({
       />
       {view === "check" ? (
         <CompanyCheckView notes={notes} onNotes={keep} fallback={mine} onNavigate={onNavigate} />
-      ) : view === "companies" ? (
-        <InterviewTab
-          company={undefined}
-          topic={undefined}
-          mine={state.answers.companies ?? []}
-          onNavigate={onNavigate}
-        />
-      ) : (
+      ) : view === "topics" ? (
+        <TopicsView topic={undefined} onNavigate={onNavigate} />
+      ) : view === "roles" ? (
         <Paths state={state} notes={notes} mine={mine} onNavigate={onNavigate} />
+      ) : (
+        <Journeys desk={desk} source={source} journey={null} />
       )}
     </div>
   );
@@ -97,7 +116,7 @@ function Paths({
   return (
     <div className="grid min-w-0 gap-8">
       <ViewHead
-        title="Hiring"
+        title="Role Paths"
         lead="Choose a role and see what the days are really like, what to learn in which order, the rounds to expect, and how ready you are. Only timed rounds and finished work count."
       />
       <ul className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">

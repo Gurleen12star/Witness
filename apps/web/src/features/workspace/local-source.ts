@@ -38,6 +38,7 @@ import {
   repoRoundOfTask,
   type PracticeStatus,
   type ProfileView,
+  NOTE_LIMIT,
 } from "@witness/content";
 import {
   PROJECTS,
@@ -90,6 +91,7 @@ import {
   readDemoStudent,
   rememberDemoStack,
 } from "@/features/auth/demo";
+import { execPython } from "../python/exec";
 import { loadBankTask } from "@witness/content/bank";
 import type * as PracticeBank from "@witness/content/practice";
 import { loadRoom } from "@witness/content/rooms";
@@ -148,7 +150,15 @@ type Saved = {
   lessons: string[];
   tasks: Record<
     string,
-    { points: number; solved: boolean; hintsUsed: number; failed: number; seconds?: number }
+    {
+      points: number;
+      solved: boolean;
+      hintsUsed: number;
+      failed: number;
+      seconds?: number;
+      solvedAt?: string;
+      note?: string;
+    }
   >;
   drafts: Record<string, Draft>;
 };
@@ -466,7 +476,14 @@ function aiState(): AiTrackState {
   const tasks: AiTrackState["progress"]["tasks"] = {};
   for (const [id, entry] of Object.entries(progress.tasks)) {
     if (AI_TASK_IDS.has(id) || /^(aip|sim|pb)-/.test(id))
-      tasks[id] = { points: entry.points, solved: entry.solved };
+      tasks[id] = {
+        points: entry.points,
+        solved: entry.solved,
+        solvedAt: entry.solved ? (entry.solvedAt ?? null) : null,
+        tries: entry.failed + (entry.solved ? 1 : 0),
+        seconds: entry.seconds ?? 0,
+        note: entry.note ?? "",
+      };
   }
   return {
     available: true,
@@ -499,7 +516,7 @@ function previewProject(id: string): { spec: ProjectSpec; data: ProjectData } {
 }
 
 const NO_SERVER =
-  "Python, Java, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
+  "Java, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
 
 export function localSource(): LearnSource {
   return {
@@ -569,6 +586,13 @@ export function localSource(): LearnSource {
         },
       };
     },
+    saveNote(taskId, note) {
+      const saved = load();
+      const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
+      saved.tasks[taskId] = { ...entry, note: note.trim().slice(0, NOTE_LIMIT) };
+      store(saved);
+      return Promise.resolve();
+    },
     completeLesson(id) {
       const saved = load();
       if (!saved.lessons.includes(id)) saved.lessons.push(id);
@@ -576,11 +600,13 @@ export function localSource(): LearnSource {
       noteActivity();
       return Promise.resolve();
     },
-    exec() {
-      return Promise.reject(new Error(NO_SERVER));
+    async exec(taskId, draft) {
+      const task = await openTask(taskId);
+      if (task?.language !== "python") throw new Error(NO_SERVER);
+      return execPython(draft.files, task.visibleChecks);
     },
-    snippet() {
-      return Promise.reject(new Error(NO_SERVER));
+    snippet(language, files) {
+      return language === "python" ? execPython(files, []) : Promise.reject(new Error(NO_SERVER));
     },
     recordRun(run) {
       const runs = loadRuns();
@@ -665,9 +691,11 @@ export function localSource(): LearnSource {
       const saved = load();
       const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
       // No server here: the visible tests the browser ran are the grade. Hidden tests need the API.
-      const results = browserResults.map((result) =>
-        result.hidden ? hideDetails(result) : result,
-      );
+      const graded =
+        task.language === "python"
+          ? (await execPython(draft.files, task.visibleChecks)).results
+          : browserResults;
+      const results = graded.map((result) => (result.hidden ? hideDetails(result) : result));
       const passed = results.length > 0 && results.every((result) => result.passed);
       const chart = draft.flowchart;
       const problems =
@@ -683,6 +711,7 @@ export function localSource(): LearnSource {
         failedSubmissions: entry.failed,
       });
       if (!passed && !entry.solved) entry.failed += 1;
+      if (passed && !entry.solved) entry.solvedAt = new Date().toISOString();
       entry.solved ||= passed;
       entry.seconds = nextSeconds(entry.seconds ?? 0, draft.seconds);
       entry.points = Math.max(entry.points, score.points);
