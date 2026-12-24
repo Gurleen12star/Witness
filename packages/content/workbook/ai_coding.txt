@@ -533,8 +533,8 @@ for epoch in range(1, 6):
 + Overfit a few rows, change one thing at a time | overfit, few, small, one thing, one change, check
 = First I look at a batch as it enters the model, with its labels. Then I check the first loss against chance and try to learn ten rows by heart. If that fails, I read the loop: zeroing, forward, loss, backward, step, train and eval mode. I change one thing at a time and say what I expect.
 @ easy fx-order | The Five Lines in the Right Order | training, debugging
-Write `check(lines)`: the calls of one training step, in order, out of `"zero"`, `"forward"`, `"loss"`, `"backward"`, `"step"`. Return a sorted list of problems: `"missing X"`; `"step before backward"`; `"zero between backward and step"`; `"loss before forward"`; `"backward before loss"`. Only the first occurrence of each counts.
-def check(lines):
+Write `step_problems(lines)`: the calls of one training step, in order, out of `"zero"`, `"forward"`, `"loss"`, `"backward"`, `"step"`. Return a sorted list of problems: `"missing X"`; `"step before backward"`; `"zero between backward and step"`; `"loss before forward"`; `"backward before loss"`. Only the first occurrence of each counts.
+def step_problems(lines):
     at = {}
     for i, l in enumerate(lines):
         at.setdefault(l, i)
@@ -549,12 +549,12 @@ def check(lines):
     if before("backward", "loss"):
         out.append("backward before loss")
     return sorted(out)
-> check(["forward", "loss", "backward", "zero", "step"]) :: The slopes are thrown away just before they're used
-> check(["zero", "forward", "loss", "backward", "step"]) :: As it should be
+> step_problems(["forward", "loss", "backward", "zero", "step"]) :: The slopes are thrown away just before they're used
+> step_problems(["zero", "forward", "loss", "backward", "step"]) :: As it should be
 --
-> check([])
-> check(["step", "forward", "backward", "loss"])
-> check(["forward", "loss", "backward", "step", "zero"])
+> step_problems([])
+> step_problems(["step", "forward", "backward", "loss"])
+> step_problems(["forward", "loss", "backward", "step", "zero"])
 ? Remember the first place of each. | Zeroing may stand at the start or at the very end.
 ! Believing that no error message means no error.
 @ hard fx-diagnose | What's Wrong With This Run? | training, diagnosis

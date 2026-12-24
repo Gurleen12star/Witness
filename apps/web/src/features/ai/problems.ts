@@ -1,5 +1,5 @@
-import type { AiTrackId, Difficulty } from "@witness/shared";
-import { AI_COURSES } from "@witness/content";
+import { isAiCourseId, type AiTrackId, type Difficulty } from "@witness/shared";
+import { AI_COURSES, QUESTION_COUNTS } from "@witness/content";
 import { BANK_CARDS } from "@witness/content/bank";
 import { coursesForTrack, tasksById } from "./model";
 
@@ -38,3 +38,6 @@ export function problemsFor(track: AiTrackId): Problem[] {
     ];
   });
 }
+
+/** How many questions a set has besides its problems; every set's text is loaded on its own. */
+export const questionsIn = (set: string): number => (isAiCourseId(set) ? QUESTION_COUNTS[set] : 0);

@@ -1,0 +1,32 @@
+import type { AiCourseId } from "@witness/shared";
+
+/** Written by `pnpm gen:ai`: don't edit. */
+export const QUESTION_COUNTS: Record<AiCourseId, number> = {
+  python_zero: 96,
+  dev_tools: 60,
+  python_ml: 55,
+  maths_ml: 62,
+  stats_ml: 61,
+  sql_ds: 55,
+  data_analysis: 61,
+  data_viz: 61,
+  ml: 99,
+  dl: 99,
+  nlp: 63,
+  cv: 61,
+  genai: 74,
+  agents: 83,
+  mlops: 74,
+  time_series: 61,
+  recsys: 60,
+  rl: 60,
+  data_eng: 60,
+  llm_scratch: 66,
+  llm_eval: 66,
+  ml_design: 60,
+  ai_safety: 60,
+  cloud_devops: 60,
+  dl_ops: 60,
+  ai_pm: 60,
+  ai_coding: 60,
+};

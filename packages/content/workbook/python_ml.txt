@@ -722,3 +722,76 @@ def missing(files, start, end):
 > missing(["sales-2027-01-01.csv"], "2026-12-31", "2027-01-01")
 ? `date.fromisoformat` reads such a text. | Go forward one day at a time with `timedelta(days=1)`.
 ! Counting up the day as a number, which goes wrong at the end of a month.
+@ easy ps-business-days | How Many Working Days? | dates
+Write `working_days(start, end, off)`: count the days from `start` to `end` (both included, as `"2026-06-04"`) that aren't Saturday, Sunday or in the list `off`.
+from datetime import date, timedelta
+
+def working_days(start, end, off):
+    day, last, n = date.fromisoformat(start), date.fromisoformat(end), 0
+    while day <= last:
+        n += day.weekday() < 5 and str(day) not in off
+        day += timedelta(days=1)
+    return n
+> working_days("2026-06-01", "2026-06-07", []) :: A week
+> working_days("2026-06-01", "2026-06-07", ["2026-06-04", "2026-06-06"]) :: A holiday on a Saturday changes nothing
+--
+> working_days("2026-06-06", "2026-06-07", [])
+> working_days("2026-12-28", "2027-01-08", ["2027-01-01"])
+? `weekday()` is 5 for Saturday and 6 for Sunday. | Go from day to day.
+! Subtracting all holidays, also those on a weekend.
+@ medium ps-log-summary | What Went Wrong Last Night? | logs, parsing
+A log line looks like `2026-06-04 02:11:09 ERROR loader: file missing`. Write `summary(text)`: a dictionary from each part (the word before the colon) with at least one `ERROR` to `[number of errors, time of the first one]`, most errors first, then by name. Skip lines that don't have this form.
+import re
+
+def summary(text):
+    out = {}
+    for line in text.split("\n"):
+        m = re.match(r"\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d) (\w+) ([\w-]+): ", line)
+        if m and m[2] == "ERROR":
+            out.setdefault(m[3], [0, m[1]])[0] += 1
+    return dict(sorted(out.items(), key=lambda e: (-e[1][0], e[0])))
+> summary("2026-06-04 02:11:09 ERROR loader: file missing\n2026-06-04 02:11:10 INFO loader: retry\nTraceback\n2026-06-04 02:12:00 ERROR loader: gave up") :: Two errors in one part
+> summary("all is well") :: No line of this form
+--
+> summary("")
+> summary("2026-06-04 03:00:00 ERROR z-job: a\n2026-06-04 03:00:01 ERROR api: b\n2026-06-04 03:00:02 WARN api: c\n2026-06-04 03:00:03 ERROR z-job: d")
+? A regular expression with three groups reads the time, the level and the part. | The first time stays, the number grows.
+! Splitting at every colon: the time contains colons too.
+@ hard ps-schedule | The Next Five Runs | dates, schedules
+Write `next_runs(now, minute, hours, weekdays, n)`: a job runs at `minute` past each hour in `hours` on the given `weekdays` (0 is Monday). `now` is like `"2026-06-04 09:30"`. Return the next `n` times strictly after `now`, in the same form.
+from datetime import datetime, timedelta
+
+def next_runs(now, minute, hours, weekdays, n):
+    t = datetime.strptime(now, "%Y-%m-%d %H:%M")
+    day, out = t.replace(hour=0, minute=0), []
+    while len(out) < n:
+        if day.weekday() in weekdays:
+            for h in sorted(set(hours)):
+                run = day.replace(hour=h, minute=minute)
+                if run > t and len(out) < n:
+                    out.append(run.strftime("%Y-%m-%d %H:%M"))
+        day += timedelta(days=1)
+    return out
+> next_runs("2026-06-05 09:30", 0, [9, 18], [0, 1, 2, 3, 4], 3) :: Over a weekend
+> next_runs("2026-06-05 18:00", 0, [18], [4], 1) :: This very minute doesn't count
+--
+> next_runs("2026-12-31 23:59", 5, [0], [0, 1, 2, 3, 4, 5, 6], 2)
+> next_runs("2026-02-27 12:00", 15, [6, 6, 1], [6, 5], 4)
+? Go day by day and through the hours of each day. | `timedelta` knows how long the months are.
+! Adding 24 hours to the last run and landing on a Sunday.
+@ medium ps-pipeline | Chain Small Functions | functions, composition
+Write `chain(value, steps)`: `steps` is a list of functions or `(function, extra arguments…)` tuples. Pass the value through them from left to right: `f(value)` or `f(value, *extra)`. If a step returns `None`, stop and return `"stopped at step N"`, counting from 1.
+def chain(value, steps):
+    for i, step in enumerate(steps, 1):
+        f, *extra = step if isinstance(step, tuple) else (step,)
+        value = f(value, *extra)
+        if value is None:
+            return f"stopped at step {i}"
+    return value
+> chain(" 7,5 ", [str.strip, (str.replace, ",", "."), float]) :: Three small steps
+> chain([3, 1], [list.sort, len]) :: `sort` returns None
+--
+> chain(5, [])
+> chain("a-b-c", [(str.split, "-"), len, (pow, 2), str])
+? Give both kinds of steps the same form first. | Each result is the next input.
+! Writing `f(g(h(x)))` by hand for every new order.

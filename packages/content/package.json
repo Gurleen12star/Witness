@@ -48,6 +48,10 @@
     "./drills": {
       "types": "./dist/ai/drills/index.d.ts",
       "default": "./dist/ai/drills/index.js"
+    },
+    "./questions": {
+      "types": "./dist/ai/questions.d.ts",
+      "default": "./dist/ai/questions.js"
     }
   },
   "files": [

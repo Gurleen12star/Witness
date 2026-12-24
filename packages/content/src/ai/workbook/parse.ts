@@ -1,4 +1,10 @@
-import type { AiCourseId, Block, Difficulty, Lesson } from "@witness/shared";
+import {
+  PY_HELPER_NAMES,
+  type AiCourseId,
+  type Block,
+  type Difficulty,
+  type Lesson,
+} from "@witness/shared";
 import { lesson } from "../kit.js";
 import { minutesFor, parseNotes } from "../notes/parse.js";
 import { ask } from "../parts.js";
@@ -100,6 +106,10 @@ function readProblem(course: AiCourseId, module: number, lines: string[], at: nu
     !code.some((line) => line.startsWith("def ") || line.startsWith("class "))
   )
     fail(`${slug}: needs a statement and a solution`);
+  // The checks run with these names of their own, so the student's function would never be called.
+  const taken = code.map((line) => /^(?:def|class) (\w+)/.exec(line)?.[1] ?? "");
+  for (const name of taken)
+    if (PY_HELPER_NAMES.includes(name)) fail(`${slug}: the checks have a “${name}” of their own`);
   if (!shown.length || hidden.length < 2) fail(`${slug}: needs one call shown and two hidden`);
   if (hints.length !== 2 || !mistake) fail(`${slug}: needs two hints and a mistake`);
   return {

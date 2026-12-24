@@ -3196,7 +3196,13 @@ body.is-resizing iframe {
   }
 }
 .how-text {
-  animation: fade-in 300ms ease-out both;
+  animation: how-text 300ms ease-out;
+}
+/* It slides without fading, so it can be read from its first moment. */
+@keyframes how-text {
+  from {
+    transform: translateY(-4px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   :where(:root:not([data-motion="on"])) {

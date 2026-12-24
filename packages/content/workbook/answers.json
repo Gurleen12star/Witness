@@ -111,12 +111,12 @@
   }
  },
  "at-heads": {
-  "code": "def split(rows, heads):\n    w = len(rows[0]) // heads\n    return [[r[h * w:(h + 1) * w] for r in rows] for h in range(heads)]\n\ndef join(tables):\n    return [[v for t in tables for v in t[i]] for i in range(len(tables[0]))]\n\ndef check(rows, heads):\n    tables = split(rows, heads)\n    return [tables, join(tables) == rows]\n",
+  "code": "def split(rows, heads):\n    w = len(rows[0]) // heads\n    return [[r[h * w:(h + 1) * w] for r in rows] for h in range(heads)]\n\ndef join(tables):\n    return [[v for t in tables for v in t[i]] for i in range(len(tables[0]))]\n\ndef there_and_back(rows, heads):\n    tables = split(rows, heads)\n    return [tables, join(tables) == rows]\n",
   "answers": {
-   "check([[1, 2, 3, 4], [5, 6, 7, 8]], 2)": "[[[[1, 2], [5, 6]], [[3, 4], [7, 8]]], True]",
-   "check([[1, 2]], 1)": "[[[[1, 2]]], True]",
-   "check([[1, 2, 3], [4, 5, 6]], 3)": "[[[[1], [4]], [[2], [5]], [[3], [6]]], True]",
-   "check([[1, 2, 3, 4, 5, 6]] * 2, 2)": "[[[[1, 2, 3], [1, 2, 3]], [[4, 5, 6], [4, 5, 6]]], True]"
+   "there_and_back([[1, 2, 3, 4], [5, 6, 7, 8]], 2)": "[[[[1, 2], [5, 6]], [[3, 4], [7, 8]]], True]",
+   "there_and_back([[1, 2]], 1)": "[[[[1, 2]]], True]",
+   "there_and_back([[1, 2, 3], [4, 5, 6]], 3)": "[[[[1], [4]], [[2], [5]], [[3], [6]]], True]",
+   "there_and_back([[1, 2, 3, 4, 5, 6]] * 2, 2)": "[[[[1, 2, 3], [1, 2, 3]], [[4, 5, 6], [4, 5, 6]]], True]"
   }
  },
  "at-kv": {
@@ -1083,13 +1083,13 @@
   }
  },
  "fx-order": {
-  "code": "def check(lines):\n    at = {}\n    for i, l in enumerate(lines):\n        at.setdefault(l, i)\n    out = [f\"missing {n}\" for n in (\"zero\", \"forward\", \"loss\", \"backward\", \"step\") if n not in at]\n    before = lambda a, b: a in at and b in at and at[a] < at[b]\n    if before(\"step\", \"backward\"):\n        out.append(\"step before backward\")\n    if before(\"backward\", \"zero\") and before(\"zero\", \"step\"):\n        out.append(\"zero between backward and step\")\n    if before(\"loss\", \"forward\"):\n        out.append(\"loss before forward\")\n    if before(\"backward\", \"loss\"):\n        out.append(\"backward before loss\")\n    return sorted(out)\n",
+  "code": "def step_problems(lines):\n    at = {}\n    for i, l in enumerate(lines):\n        at.setdefault(l, i)\n    out = [f\"missing {n}\" for n in (\"zero\", \"forward\", \"loss\", \"backward\", \"step\") if n not in at]\n    before = lambda a, b: a in at and b in at and at[a] < at[b]\n    if before(\"step\", \"backward\"):\n        out.append(\"step before backward\")\n    if before(\"backward\", \"zero\") and before(\"zero\", \"step\"):\n        out.append(\"zero between backward and step\")\n    if before(\"loss\", \"forward\"):\n        out.append(\"loss before forward\")\n    if before(\"backward\", \"loss\"):\n        out.append(\"backward before loss\")\n    return sorted(out)\n",
   "answers": {
-   "check([\"forward\", \"loss\", \"backward\", \"zero\", \"step\"])": "['zero between backward and step']",
-   "check([\"zero\", \"forward\", \"loss\", \"backward\", \"step\"])": "[]",
-   "check([])": "['missing backward', 'missing forward', 'missing loss', 'missing step', 'missing zero']",
-   "check([\"step\", \"forward\", \"backward\", \"loss\"])": "['backward before loss', 'missing zero', 'step before backward']",
-   "check([\"forward\", \"loss\", \"backward\", \"step\", \"zero\"])": "[]"
+   "step_problems([\"forward\", \"loss\", \"backward\", \"zero\", \"step\"])": "['zero between backward and step']",
+   "step_problems([\"zero\", \"forward\", \"loss\", \"backward\", \"step\"])": "[]",
+   "step_problems([])": "['missing backward', 'missing forward', 'missing loss', 'missing step', 'missing zero']",
+   "step_problems([\"step\", \"forward\", \"backward\", \"loss\"])": "['backward before loss', 'missing zero', 'step before backward']",
+   "step_problems([\"forward\", \"loss\", \"backward\", \"step\", \"zero\"])": "[]"
   }
  },
  "gd-rights": {
@@ -1250,12 +1250,12 @@
   }
  },
  "ha-tokens": {
-  "code": "def check(approvals, calls, life):\n    known = {i: [action, args, minute, uses] for i, action, args, minute, uses in approvals}\n    out = []\n    for minute, i, action, args in calls:\n        if i not in known:\n            out.append(\"unknown\")\n            continue\n        a = known[i]\n        differ = sorted(k for k in {*a[1], *args} if k not in a[1] or k not in args or a[1][k] != args[k])\n        if action != a[0]:\n            out.append(\"other action\")\n        elif differ:\n            out.append(\"changed: \" + \", \".join(differ))\n        elif minute - a[2] >= life:\n            out.append(\"expired\")\n        elif a[3] < 1:\n            out.append(\"used up\")\n        else:\n            a[3] -= 1\n            out.append(\"ok\")\n    return out\n",
+  "code": "def approve(approvals, calls, life):\n    known = {i: [action, args, minute, uses] for i, action, args, minute, uses in approvals}\n    out = []\n    for minute, i, action, args in calls:\n        if i not in known:\n            out.append(\"unknown\")\n            continue\n        a = known[i]\n        differ = sorted(k for k in {*a[1], *args} if k not in a[1] or k not in args or a[1][k] != args[k])\n        if action != a[0]:\n            out.append(\"other action\")\n        elif differ:\n            out.append(\"changed: \" + \", \".join(differ))\n        elif minute - a[2] >= life:\n            out.append(\"expired\")\n        elif a[3] < 1:\n            out.append(\"used up\")\n        else:\n            a[3] -= 1\n            out.append(\"ok\")\n    return out\n",
   "answers": {
-   "check([(1, \"pay\", {\"to\": \"asha\", \"amount\": 500}, 0, 1)], [(2, 1, \"pay\", {\"to\": \"asha\", \"amount\": 700}), (3, 1, \"pay\", {\"to\": \"asha\", \"amount\": 500}), (4, 1, \"pay\", {\"to\": \"asha\", \"amount\": 500})], 10)": "['changed: amount', 'ok', 'used up']",
-   "check([(1, \"pay\", {}, 0, 1)], [(10, 1, \"pay\", {}), (1, 9, \"pay\", {})], 10)": "['expired', 'unknown']",
-   "check([], [], 5)": "[]",
-   "check([(7, \"del\", {\"id\": 3}, 5, 2)], [(6, 7, \"del\", {\"id\": 3, \"all\": True}), (6, 7, \"add\", {\"id\": 3}), (6, 7, \"del\", {\"id\": 3}), (7, 7, \"del\", {\"id\": 3}), (8, 7, \"del\", {\"id\": 3})], 100)": "['changed: all', 'other action', 'ok', 'ok', 'used up']"
+   "approve([(1, \"pay\", {\"to\": \"asha\", \"amount\": 500}, 0, 1)], [(2, 1, \"pay\", {\"to\": \"asha\", \"amount\": 700}), (3, 1, \"pay\", {\"to\": \"asha\", \"amount\": 500}), (4, 1, \"pay\", {\"to\": \"asha\", \"amount\": 500})], 10)": "['changed: amount', 'ok', 'used up']",
+   "approve([(1, \"pay\", {}, 0, 1)], [(10, 1, \"pay\", {}), (1, 9, \"pay\", {})], 10)": "['expired', 'unknown']",
+   "approve([], [], 5)": "[]",
+   "approve([(7, \"del\", {\"id\": 3}, 5, 2)], [(6, 7, \"del\", {\"id\": 3, \"all\": True}), (6, 7, \"add\", {\"id\": 3}), (6, 7, \"del\", {\"id\": 3}), (7, 7, \"del\", {\"id\": 3}), (8, 7, \"del\", {\"id\": 3})], 100)": "['changed: all', 'other action', 'ok', 'ok', 'used up']"
   }
  },
  "hf-fit-bits": {
@@ -1872,13 +1872,13 @@
   }
  },
  "mt-gradcheck": {
-  "code": "def check(f, grad, point, h):\n    formula, wrong = grad(point), []\n    for i in range(len(point)):\n        up, down = list(point), list(point)\n        up[i] += h\n        down[i] -= h\n        measured = (f(up) - f(down)) / (2 * h)\n        size = max(abs(measured), abs(formula[i]))\n        if size > 1e-6 and abs(measured - formula[i]) > 0.01 * size:\n            wrong.append(i)\n    return wrong\n",
+  "code": "def check_gradient(f, grad, point, h):\n    formula, wrong = grad(point), []\n    for i in range(len(point)):\n        up, down = list(point), list(point)\n        up[i] += h\n        down[i] -= h\n        measured = (f(up) - f(down)) / (2 * h)\n        size = max(abs(measured), abs(formula[i]))\n        if size > 1e-6 and abs(measured - formula[i]) > 0.01 * size:\n            wrong.append(i)\n    return wrong\n",
   "answers": {
-   "check(lambda p: p[0] ** 2 + 3 * p[1], lambda p: [2 * p[0], 3], [2.0, 1.0], 1e-4)": "[]",
-   "check(lambda p: p[0] * p[1], lambda p: [p[0], p[1]], [2.0, 5.0], 1e-4)": "[0, 1]",
-   "check(lambda p: p[0] ** 3, lambda p: [3 * p[0]], [1.0], 1e-4)": "[]",
-   "check(lambda p: p[0] ** 3, lambda p: [3 * p[0]], [2.0], 1e-4)": "[0]",
-   "check(lambda p: 5.0, lambda p: [0, 0, 0.5], [1.0, 2.0, 3.0], 1e-4)": "[2]"
+   "check_gradient(lambda p: p[0] ** 2 + 3 * p[1], lambda p: [2 * p[0], 3], [2.0, 1.0], 1e-4)": "[]",
+   "check_gradient(lambda p: p[0] * p[1], lambda p: [p[0], p[1]], [2.0, 5.0], 1e-4)": "[0, 1]",
+   "check_gradient(lambda p: p[0] ** 3, lambda p: [3 * p[0]], [1.0], 1e-4)": "[]",
+   "check_gradient(lambda p: p[0] ** 3, lambda p: [3 * p[0]], [2.0], 1e-4)": "[0]",
+   "check_gradient(lambda p: 5.0, lambda p: [0, 0, 0.5], [1.0, 2.0, 3.0], 1e-4)": "[2]"
   }
  },
  "mt-info-gain": {
@@ -2651,6 +2651,15 @@
    "plan([], 1, 1, 1, 1)": "[[], 0]"
   }
  },
+ "ps-business-days": {
+  "code": "from datetime import date, timedelta\n\ndef working_days(start, end, off):\n    day, last, n = date.fromisoformat(start), date.fromisoformat(end), 0\n    while day <= last:\n        n += day.weekday() < 5 and str(day) not in off\n        day += timedelta(days=1)\n    return n\n",
+  "answers": {
+   "working_days(\"2026-06-01\", \"2026-06-07\", [])": "5",
+   "working_days(\"2026-06-01\", \"2026-06-07\", [\"2026-06-04\", \"2026-06-06\"])": "4",
+   "working_days(\"2026-06-06\", \"2026-06-07\", [])": "0",
+   "working_days(\"2026-12-28\", \"2027-01-08\", [\"2027-01-01\"])": "9"
+  }
+ },
  "ps-late": {
   "code": "from datetime import date, timedelta\n\ndef missing(files, start, end):\n    have, out = set(files), []\n    day = date.fromisoformat(start)\n    while day <= date.fromisoformat(end):\n        if f\"sales-{day}.csv\" not in have:\n            out.append(str(day))\n        day += timedelta(days=1)\n    return out\n",
   "answers": {
@@ -2660,6 +2669,15 @@
    "missing([\"sales-2027-01-01.csv\"], \"2026-12-31\", \"2027-01-01\")": "['2026-12-31']"
   }
  },
+ "ps-log-summary": {
+  "code": "import re\n\ndef summary(text):\n    out = {}\n    for line in text.split(\"\\n\"):\n        m = re.match(r\"\\d{4}-\\d\\d-\\d\\d (\\d\\d:\\d\\d:\\d\\d) (\\w+) ([\\w-]+): \", line)\n        if m and m[2] == \"ERROR\":\n            out.setdefault(m[3], [0, m[1]])[0] += 1\n    return dict(sorted(out.items(), key=lambda e: (-e[1][0], e[0])))\n",
+  "answers": {
+   "summary(\"2026-06-04 02:11:09 ERROR loader: file missing\\n2026-06-04 02:11:10 INFO loader: retry\\nTraceback\\n2026-06-04 02:12:00 ERROR loader: gave up\")": "{'loader': [2, '02:11:09']}",
+   "summary(\"all is well\")": "{}",
+   "summary(\"\")": "{}",
+   "summary(\"2026-06-04 03:00:00 ERROR z-job: a\\n2026-06-04 03:00:01 ERROR api: b\\n2026-06-04 03:00:02 WARN api: c\\n2026-06-04 03:00:03 ERROR z-job: d\")": "{'z-job': [2, '03:00:00'], 'api': [1, '03:00:01']}"
+  }
+ },
  "ps-overlap": {
   "code": "def met(stays):\n    nights = {}\n    for guest, room, a, b in stays:\n        nights.setdefault(guest, set()).update((room, n) for n in range(a, b))\n    names, out = sorted(nights), []\n    for i, a in enumerate(names):\n        for b in names[i + 1:]:\n            both = len(nights[a] & nights[b])\n            if both:\n                out.append([a, b, both])\n    return sorted(out, key=lambda r: (-r[2], r[0], r[1]))\n",
   "answers": {
@@ -2667,6 +2685,24 @@
    "met([(\"a\", 1, 1, 3), (\"b\", 1, 3, 5)])": "[]",
    "met([])": "[]",
    "met([(\"x\", 1, 0, 4), (\"x\", 1, 2, 6), (\"y\", 1, 3, 5), (\"y\", 2, 3, 5), (\"z\", 2, 4, 9), (\"x\", 2, 4, 5)])": "[['x', 'y', 3], ['x', 'z', 1], ['y', 'z', 1]]"
+  }
+ },
+ "ps-pipeline": {
+  "code": "def chain(value, steps):\n    for i, step in enumerate(steps, 1):\n        f, *extra = step if isinstance(step, tuple) else (step,)\n        value = f(value, *extra)\n        if value is None:\n            return f\"stopped at step {i}\"\n    return value\n",
+  "answers": {
+   "chain(\" 7,5 \", [str.strip, (str.replace, \",\", \".\"), float])": "7.5",
+   "chain([3, 1], [list.sort, len])": "'stopped at step 1'",
+   "chain(5, [])": "5",
+   "chain(\"a-b-c\", [(str.split, \"-\"), len, (pow, 2), str])": "'9'"
+  }
+ },
+ "ps-schedule": {
+  "code": "from datetime import datetime, timedelta\n\ndef next_runs(now, minute, hours, weekdays, n):\n    t = datetime.strptime(now, \"%Y-%m-%d %H:%M\")\n    day, out = t.replace(hour=0, minute=0), []\n    while len(out) < n:\n        if day.weekday() in weekdays:\n            for h in sorted(set(hours)):\n                run = day.replace(hour=h, minute=minute)\n                if run > t and len(out) < n:\n                    out.append(run.strftime(\"%Y-%m-%d %H:%M\"))\n        day += timedelta(days=1)\n    return out\n",
+  "answers": {
+   "next_runs(\"2026-06-05 09:30\", 0, [9, 18], [0, 1, 2, 3, 4], 3)": "['2026-06-05 18:00', '2026-06-08 09:00', '2026-06-08 18:00']",
+   "next_runs(\"2026-06-05 18:00\", 0, [18], [4], 1)": "['2026-06-12 18:00']",
+   "next_runs(\"2026-12-31 23:59\", 5, [0], [0, 1, 2, 3, 4, 5, 6], 2)": "['2027-01-01 00:05', '2027-01-02 00:05']",
+   "next_runs(\"2026-02-27 12:00\", 15, [6, 6, 1], [6, 5], 4)": "['2026-02-28 01:15', '2026-02-28 06:15', '2026-03-01 01:15', '2026-03-01 06:15']"
   }
  },
  "ps-second": {
@@ -3322,6 +3358,33 @@
    "above([(7, \"x\", 1), (3, \"y\", 9), (5, \"x\", 3), (9, \"y\", 10), (2, \"x\", 2)])": "[5, 9]"
   }
  },
+ "sq-coalesce": {
+  "code": "def first_known(rows, columns, default):\n    return [next((r[c] for c in columns if r.get(c) not in (None, \"\")), default) for r in rows]\n",
+  "answers": {
+   "first_known([{\"mobile\": None, \"home\": \"080-22\"}, {\"mobile\": \"98470\"}], [\"mobile\", \"home\"], \"none\")": "['080-22', '98470']",
+   "first_known([{}], [\"a\"], \"?\")": "['?']",
+   "first_known([], [\"a\"], 0)": "[]",
+   "first_known([{\"x\": 0, \"y\": 5}, {\"x\": \"\", \"y\": 7}], [\"x\", \"y\"], -1)": "[0, 7]"
+  }
+ },
+ "sq-dedupe-carts": {
+  "code": "def real(orders):\n    last, out = {}, []\n    for i, customer, amount, second in orders:\n        key = (customer, amount)\n        if key in last and second - last[key] <= 10:\n            continue\n        last[key] = second\n        out.append(i)\n    return out\n",
+  "answers": {
+   "real([(1, \"a\", 50, 0), (2, \"a\", 50, 3), (3, \"a\", 50, 60)])": "[1, 3]",
+   "real([(1, \"a\", 50, 0), (2, \"b\", 50, 1)])": "[1, 2]",
+   "real([])": "[]",
+   "real([(1, \"a\", 5, 0), (2, \"a\", 5, 8), (3, \"a\", 5, 16), (4, \"a\", 6, 17), (5, \"a\", 5, 27)])": "[1, 3, 4, 5]"
+  }
+ },
+ "sq-event-diff": {
+  "code": "def changes(before, after):\n    out = []\n    for p in sorted({*before, *after}):\n        a, b = before.get(p), after.get(p)\n        if a is None:\n            out.append(f\"+ {p} {b}\")\n        elif b is None:\n            out.append(f\"- {p}\")\n        elif a != b:\n            out.append(f\"{p} {a} -> {b} ({(b / a - 1) * 100:+.1f}%)\")\n    return out\n",
+  "answers": {
+   "changes({\"tea\": 40, \"ink\": 90}, {\"tea\": 45, \"pen\": 10})": "['- ink', '+ pen 10', 'tea 40 -> 45 (+12.5%)']",
+   "changes({\"tea\": 40}, {\"tea\": 40})": "[]",
+   "changes({}, {})": "[]",
+   "changes({\"b\": 3, \"a\": 200, \"c\": 1}, {\"a\": 150, \"b\": 4})": "['a 200 -> 150 (-25.0%)', 'b 3 -> 4 (+33.3%)', '- c']"
+  }
+ },
  "sq-funnel": {
   "code": "def funnel(counts):\n    out = []\n    for before, now in zip(counts, counts[1:]):\n        out.append([round(now / before, 3) if before else 0.0, round(now / counts[0], 3) if counts[0] else 0.0])\n    return out\n",
   "answers": {
@@ -3339,6 +3402,15 @@
    "reached([], [\"visit\", \"paid\"], 5)": "[0, 0]",
    "reached([(\"a\", \"v\", 1), (\"a\", \"c\", 0), (\"a\", \"c\", 5), (\"a\", \"p\", 4), (\"a\", \"p\", 9), (\"b\", \"v\", 2), (\"b\", \"c\", 13)], [\"v\", \"c\", \"p\"], 10)": "[2, 1, 1]",
    "reached([(\"a\", \"v\", 1), (\"a\", \"c\", 1)], [\"v\", \"c\"], 10)": "[1, 0]"
+  }
+ },
+ "sq-gaps-fill": {
+  "code": "def report(sales, shops, days):\n    amount = {}\n    for d, s, a in sales:\n        amount[(d, s)] = amount.get((d, s), 0) + a\n    out = []\n    for i, d in enumerate(days):\n        window = days[max(0, i - 2): i + 1]\n        for s in sorted(shops):\n            now = amount.get((d, s), 0)\n            out.append([d, s, now, round(sum(amount.get((w, s), 0) for w in window) / len(window), 2)])\n    return out\n",
+  "answers": {
+   "report([(1, \"A\", 9), (3, \"A\", 3)], [\"A\"], [1, 2, 3])": "[[1, 'A', 9, 9.0], [2, 'A', 0, 4.5], [3, 'A', 3, 4.0]]",
+   "report([], [\"B\", \"A\"], [5])": "[[5, 'A', 0, 0.0], [5, 'B', 0, 0.0]]",
+   "report([(1, \"A\", 5)], [], [1])": "[]",
+   "report([(1, \"x\", 2), (1, \"x\", 4), (2, \"y\", 9), (4, \"x\", 3), (9, \"x\", 100)], [\"y\", \"x\"], [1, 2, 3, 4])": "[[1, 'x', 6, 6.0], [1, 'y', 0, 0.0], [2, 'x', 0, 3.0], [2, 'y', 9, 4.5], [3, 'x', 0, 2.0], [3, 'y', 0, 3.0], [4, 'x', 3, 1.0], [4, 'y', 0, 3.0]]"
   }
  },
  "sq-group-total": {
@@ -3431,6 +3503,15 @@
    "apply_change([], \"ink\", 90, 3)": "[['ink', 90, 3, None]]",
    "apply_change([[\"tea\", 40, 1, 5], [\"tea\", 42, 5, None], [\"ink\", 9, 2, None]], \"tea\", 44, 5)": "[['ink', 9, 2, None], ['tea', 40, 1, 5], ['tea', 44, 5, None]]",
    "apply_change([[\"b\", 1, 0, None], [\"a\", 1, 0, None]], \"b\", 2, 7)": "[['a', 1, 0, None], ['b', 1, 0, 7], ['b', 2, 7, None]]"
+  }
+ },
+ "sq-top-share": {
+  "code": "import math\n\ndef top_share(sales, percent):\n    total = {}\n    for c, a in sales:\n        total[c] = total.get(c, 0) + a\n    order = sorted(total.values(), reverse=True)\n    k = math.ceil(len(order) * percent / 100 - 1e-9)\n    return round(sum(order[:k]) / sum(order), 3) if order else 0.0\n",
+  "answers": {
+   "top_share([(\"a\", 80), (\"b\", 10), (\"c\", 5), (\"a\", 0), (\"d\", 5)], 25)": "0.8",
+   "top_share([], 20)": "0.0",
+   "top_share([(\"x\", 1), (\"y\", 1), (\"z\", 1)], 50)": "0.667",
+   "top_share([(\"p\", 7), (\"q\", 3), (\"p\", 5), (\"r\", 5), (\"s\", 20), (\"q\", 9)], 40)": "0.653"
   }
  },
  "sq-tree": {
@@ -4533,12 +4614,12 @@
   }
  },
  "wd-licence": {
-  "code": "def check(parts, rules, need):\n    bad, credit = [], []\n    for name, licence in parts:\n        allowed = rules.get(licence)\n        if allowed is None or not set(need) <= set(allowed):\n            bad.append(name)\n        elif \"no-credit\" not in allowed:\n            credit.append(name)\n    return [bad, credit]\n",
+  "code": "def licence_problems(parts, rules, need):\n    bad, credit = [], []\n    for name, licence in parts:\n        allowed = rules.get(licence)\n        if allowed is None or not set(need) <= set(allowed):\n            bad.append(name)\n        elif \"no-credit\" not in allowed:\n            credit.append(name)\n    return [bad, credit]\n",
   "answers": {
-   "check([(\"photos\", \"CC BY-NC\"), (\"icons\", \"MIT\"), (\"texts\", \"?\")], {\"CC BY-NC\": [\"change\"], \"MIT\": [\"sell\", \"change\"]}, [\"sell\"])": "[['photos', 'texts'], ['icons']]",
-   "check([(\"a\", \"CC0\")], {\"CC0\": [\"sell\", \"change\", \"no-credit\"]}, [\"sell\", \"change\"])": "[[], []]",
-   "check([], {}, [\"sell\"])": "[[], []]",
-   "check([(\"x\", \"L\"), (\"y\", \"M\")], {\"L\": [\"change\"], \"M\": [\"sell\", \"no-credit\"]}, [\"change\"])": "[['y'], ['x']]"
+   "licence_problems([(\"photos\", \"CC BY-NC\"), (\"icons\", \"MIT\"), (\"texts\", \"?\")], {\"CC BY-NC\": [\"change\"], \"MIT\": [\"sell\", \"change\"]}, [\"sell\"])": "[['photos', 'texts'], ['icons']]",
+   "licence_problems([(\"a\", \"CC0\")], {\"CC0\": [\"sell\", \"change\", \"no-credit\"]}, [\"sell\", \"change\"])": "[[], []]",
+   "licence_problems([], {}, [\"sell\"])": "[[], []]",
+   "licence_problems([(\"x\", \"L\"), (\"y\", \"M\")], {\"L\": [\"change\"], \"M\": [\"sell\", \"no-credit\"]}, [\"change\"])": "[['y'], ['x']]"
   }
  },
  "wd-reach": {

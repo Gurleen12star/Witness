@@ -7,7 +7,9 @@ import { dayText, LEVEL_NAME, LEVEL_TONE, LEVELS, timeText } from "./levels";
 import { colourOf } from "./look";
 import { placeOf, searchFor, plainClick, taskHref, type AiRoute } from "./model";
 import { Arrow, DoneMark } from "./parts";
-import { problemsFor, type Problem } from "./problems";
+import { problemsFor, questionsIn, type Problem } from "./problems";
+import { answeredIn, clearQuestions, loadQuestions, noteQuestion } from "./questions-store";
+import { SetQuestions } from "./SetQuestions";
 import { primaryButton } from "./styles";
 
 const NONE: AiTaskProgress = {
@@ -25,9 +27,11 @@ export function LevelRing({
   solved,
   total,
   tone,
+  says = "solved",
   size = 92,
   delay = 0,
 }: {
+  says?: string;
   label: string;
   solved: number;
   total: number;
@@ -72,25 +76,29 @@ export function LevelRing({
       <figcaption className={`text-[0.8125rem] font-semibold ${tone}`}>
         {label}
         <span className="sr-only">
-          : {solved} of {total} solved
+          : {solved} of {total} {says}
         </span>
       </figcaption>
     </figure>
   );
 }
 
-/** Three circles, one for each level. */
+/** A circle for each level, and one for the questions where there are some. */
 export function LevelRings({
   problems,
   progress,
+  questions,
   size,
 }: {
+  questions?: { done: number; total: number } | undefined;
   problems: readonly Problem[];
   progress: AiTrackState["progress"]["tasks"];
   size?: number;
 }) {
   return (
-    <div className="flex flex-wrap gap-5 sm:gap-7">
+    <div
+      className={`grid justify-items-center gap-5 sm:flex sm:flex-wrap sm:gap-7 ${questions?.total ? "grid-cols-2" : "grid-cols-3"}`}
+    >
       {LEVELS.map((level, i) => {
         const own = problems.filter((problem) => problem.difficulty === level);
         return (
@@ -105,6 +113,17 @@ export function LevelRings({
           />
         );
       })}
+      {questions && questions.total > 0 && (
+        <LevelRing
+          label="Questions"
+          says="answered"
+          solved={questions.done}
+          total={questions.total}
+          tone="text-[#0369a1] dark:text-[#38bdf8]"
+          delay={570}
+          {...(size ? { size } : {})}
+        />
+      )}
     </div>
   );
 }
@@ -206,12 +225,15 @@ const COLUMNS =
 /** One practice set, on a page of its own: how far you are, and every problem in it. */
 export function PracticeSet({
   id,
+  part,
   state,
   track,
   source,
   onNavigate,
 }: {
   id: string;
+  /** The part of the set that's open: its problems in code, or its questions. */
+  part: "problems" | "questions";
   state: AiTrackState;
   track: AiTrackId;
   source: LearnSource;
@@ -235,6 +257,15 @@ export function PracticeSet({
   const [level, setLevel] = useState<Difficulty | "all">("all");
   const [status, setStatus] = useState<Status>("all");
   const [query, setQuery] = useState("");
+
+  const [answers, setAnswers] = useState(loadQuestions);
+  const total = questionsIn(id);
+  const answered = answeredIn(answers, id, total);
+  const open = total ? part : "problems";
+  const parts = [
+    { id: "problems", label: "Code problems", count: problems.length },
+    { id: "questions", label: "Questions", count: total },
+  ] as const;
 
   const solved = problems.filter((problem) => entryOf(problem.id).solved);
   const seconds = problems.reduce((sum, problem) => sum + entryOf(problem.id).seconds, 0);
@@ -303,6 +334,7 @@ export function PracticeSet({
             <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-[0.8125rem]">
               {[
                 { name: "Solved", value: `${solved.length} of ${problems.length}` },
+                ...(total ? [{ name: "Answered", value: `${answered} of ${total}` }] : []),
                 { name: "Time spent", value: seconds ? timeText(seconds) : "None yet" },
                 { name: "Last solved", value: latest ? dayText(latest) : "None yet" },
               ].map((fact) => (
@@ -327,159 +359,211 @@ export function PracticeSet({
               </p>
             )}
           </div>
-          <LevelRings problems={problems} progress={state.progress.tasks} />
-        </div>
-      </section>
-
-      <section aria-label="Problems" className="dash-rise grid min-w-0 gap-4 [--dash-delay:120ms]">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            placeholder="Search titles, skills and your notes"
-            aria-label="Search problems"
-            className="h-10 min-w-0 flex-1 basis-56 rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem] outline-none focus:border-ink"
+          <LevelRings
+            problems={problems}
+            progress={state.progress.tasks}
+            questions={{ done: answered, total }}
           />
-          <div role="group" aria-label="Level" className="flex gap-1 rounded-lg bg-surface p-1">
-            {(["all", ...LEVELS] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={level === value}
-                onClick={() => setLevel(value)}
-                className={`h-8 rounded-md px-3 text-[0.8125rem] font-medium transition-colors ${
-                  level === value ? "bg-canvas text-ink shadow-sm" : "text-muted hover:text-ink"
-                }`}
-              >
-                {value === "all" ? "All levels" : LEVEL_NAME[value]}
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-[0.8125rem] text-muted">
-            Status
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.currentTarget.value as Status)}
-              className="h-10 rounded-lg border border-line-strong bg-canvas px-2 text-[0.875rem] text-ink"
-            >
-              {STATUS.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <p aria-live="polite" className="text-[0.8125rem] text-muted">
-          {shown.length === problems.length
-            ? `${problems.length} problems`
-            : `${shown.length} of ${problems.length} problems`}
-        </p>
-
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-line">
-          <div
-            aria-hidden="true"
-            className={`hidden border-b border-line bg-surface px-5 py-2.5 text-[0.75rem] font-medium text-muted md:grid ${COLUMNS}`}
-          >
-            <span />
-            <span>Problem</span>
-            <span>Level</span>
-            <span>Time</span>
-            <span>Submitted</span>
-            <span className="pl-1.5">Note</span>
-          </div>
-          <ul data-problem-list>
-            {shown.map((problem, i) => {
-              const entry = entryOf(problem.id);
-              const at = statusOf(entry);
-              const place = placeOf(problem.id);
-              return (
-                <li
-                  key={problem.id}
-                  className={`dash-row group relative grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-b border-line px-4 py-3.5 transition-colors last:border-b-0 hover:bg-surface sm:px-5 ${COLUMNS}`}
-                  style={{ "--dash-delay": `${Math.min(i, 16) * 18}ms` } as CSSProperties}
-                >
-                  <span className="mt-0.5 md:mt-0">
-                    <DoneMark
-                      done={entry.solved}
-                      label={at === "solved" ? "Solved" : at === "tried" ? "Tried" : "Not started"}
-                    />
-                  </span>
-                  <div className="min-w-0">
-                    <a
-                      href={taskHref(problem.id)}
-                      className="text-[0.9375rem] font-medium break-words after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4"
-                    >
-                      {problem.title}
-                    </a>
-                    <p className="mt-0.5 truncate text-[0.75rem] text-muted">
-                      {id === "all"
-                        ? problem.course
-                        : place
-                          ? `Module ${place.module.number}: ${place.module.title}`
-                          : problem.tags.join(", ")}
-                    </p>
-                  </div>
-                  <p
-                    className={`col-start-2 text-[0.8125rem] font-medium md:col-start-auto ${LEVEL_TONE[problem.difficulty]}`}
-                  >
-                    {LEVEL_NAME[problem.difficulty]}
-                    {/* On a phone the time and date follow on the same line. */}
-                    <span className="font-normal text-muted md:hidden">
-                      {entry.seconds > 0 && `, ${timeText(entry.seconds)}`}
-                      {entry.solvedAt && `, solved ${dayText(entry.solvedAt)}`}
-                    </span>
-                  </p>
-                  <p className="hidden text-[0.8125rem] text-muted tabular-nums md:block">
-                    {entry.seconds > 0
-                      ? timeText(entry.seconds)
-                      : at === "todo"
-                        ? "Not started"
-                        : "Not timed"}
-                  </p>
-                  <p className="hidden text-[0.8125rem] text-muted tabular-nums md:block">
-                    {entry.solvedAt
-                      ? dayText(entry.solvedAt)
-                      : entry.solved
-                        ? "Solved"
-                        : entry.tries > 0
-                          ? `${entry.tries} ${entry.tries === 1 ? "try" : "tries"}`
-                          : "Not yet"}
-                  </p>
-                  <div className="col-start-2 min-w-0 md:col-start-auto">
-                    <Note
-                      title={problem.title}
-                      value={entry.note}
-                      onSave={async (note) => {
-                        await source.saveNote(problem.id, note);
-                        setNotes((current) => ({ ...current, [problem.id]: note }));
-                      }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          {!shown.length && (
-            <div className="px-5 py-12 text-center">
-              <p className="text-[0.9375rem] font-medium">No problems match.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setLevel("all");
-                  setStatus("all");
-                  setQuery("");
-                }}
-                className="mt-2 text-[0.875rem] font-medium text-signal underline-offset-4 hover:underline"
-              >
-                Show them all
-              </button>
-            </div>
-          )}
         </div>
       </section>
+
+      {total > 0 && (
+        <nav
+          aria-label="Parts of this set"
+          className="dash-rise grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-surface p-1 [--dash-delay:80ms] sm:w-fit"
+        >
+          {parts.map((entry) => {
+            const to: AiRoute = {
+              tab: "practice",
+              set: id,
+              ...(entry.id === "questions" ? { view: "questions" } : {}),
+            };
+            return (
+              <a
+                key={entry.id}
+                href={searchFor(to)}
+                aria-current={open === entry.id ? "page" : undefined}
+                onClick={(event) => {
+                  if (!plainClick(event)) return;
+                  event.preventDefault();
+                  onNavigate(to);
+                }}
+                className="flex min-h-10 min-w-0 flex-wrap items-center justify-center gap-x-2 rounded-lg px-3 py-1.5 text-center text-[0.875rem] font-medium text-muted transition-colors hover:text-ink aria-[current=page]:bg-canvas aria-[current=page]:text-ink aria-[current=page]:shadow-sm sm:px-5"
+              >
+                {entry.label}
+                <span className="font-mono text-[0.75rem] text-muted tabular-nums">
+                  {entry.count}
+                </span>
+              </a>
+            );
+          })}
+        </nav>
+      )}
+
+      {open === "questions" && isAiCourseId(id) ? (
+        <SetQuestions
+          id={id}
+          notes={answers[id] ?? {}}
+          onNote={(question, right) => setAnswers(noteQuestion(id, question, right))}
+          onClear={() => setAnswers(clearQuestions(id))}
+          onNavigate={onNavigate}
+        />
+      ) : (
+        <section
+          aria-label="Problems"
+          className="dash-rise grid min-w-0 gap-4 [--dash-delay:120ms]"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder="Search titles, skills and your notes"
+              aria-label="Search problems"
+              className="h-10 min-w-0 flex-1 basis-56 rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem] outline-none focus:border-ink"
+            />
+            <div role="group" aria-label="Level" className="flex gap-1 rounded-lg bg-surface p-1">
+              {(["all", ...LEVELS] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={level === value}
+                  onClick={() => setLevel(value)}
+                  className={`h-8 rounded-md px-3 text-[0.8125rem] font-medium transition-colors ${
+                    level === value ? "bg-canvas text-ink shadow-sm" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {value === "all" ? "All levels" : LEVEL_NAME[value]}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-[0.8125rem] text-muted">
+              Status
+              <select
+                value={status}
+                onChange={(event) => setStatus(event.currentTarget.value as Status)}
+                className="h-10 rounded-lg border border-line-strong bg-canvas px-2 text-[0.875rem] text-ink"
+              >
+                {STATUS.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <p aria-live="polite" className="text-[0.8125rem] text-muted">
+            {shown.length === problems.length
+              ? `${problems.length} problems`
+              : `${shown.length} of ${problems.length} problems`}
+          </p>
+
+          <div className="min-w-0 overflow-hidden rounded-2xl border border-line">
+            <div
+              aria-hidden="true"
+              className={`hidden border-b border-line bg-surface px-5 py-2.5 text-[0.75rem] font-medium text-muted md:grid ${COLUMNS}`}
+            >
+              <span />
+              <span>Problem</span>
+              <span>Level</span>
+              <span>Time</span>
+              <span>Submitted</span>
+              <span className="pl-1.5">Note</span>
+            </div>
+            <ul data-problem-list>
+              {shown.map((problem, i) => {
+                const entry = entryOf(problem.id);
+                const at = statusOf(entry);
+                const place = placeOf(problem.id);
+                return (
+                  <li
+                    key={problem.id}
+                    className={`dash-row group relative grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-b border-line px-4 py-3.5 transition-colors last:border-b-0 hover:bg-surface sm:px-5 ${COLUMNS}`}
+                    style={{ "--dash-delay": `${Math.min(i, 16) * 18}ms` } as CSSProperties}
+                  >
+                    <span className="mt-0.5 md:mt-0">
+                      <DoneMark
+                        done={entry.solved}
+                        label={
+                          at === "solved" ? "Solved" : at === "tried" ? "Tried" : "Not started"
+                        }
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <a
+                        href={taskHref(problem.id)}
+                        className="text-[0.9375rem] font-medium break-words after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4"
+                      >
+                        {problem.title}
+                      </a>
+                      <p className="mt-0.5 truncate text-[0.75rem] text-muted">
+                        {id === "all"
+                          ? problem.course
+                          : place
+                            ? `Module ${place.module.number}: ${place.module.title}`
+                            : problem.tags.join(", ")}
+                      </p>
+                    </div>
+                    <p
+                      className={`col-start-2 text-[0.8125rem] font-medium md:col-start-auto ${LEVEL_TONE[problem.difficulty]}`}
+                    >
+                      {LEVEL_NAME[problem.difficulty]}
+                      {/* On a phone the time and date follow on the same line. */}
+                      <span className="font-normal text-muted md:hidden">
+                        {entry.seconds > 0 && `, ${timeText(entry.seconds)}`}
+                        {entry.solvedAt && `, solved ${dayText(entry.solvedAt)}`}
+                      </span>
+                    </p>
+                    <p className="hidden text-[0.8125rem] text-muted tabular-nums md:block">
+                      {entry.seconds > 0
+                        ? timeText(entry.seconds)
+                        : at === "todo"
+                          ? "Not started"
+                          : "Not timed"}
+                    </p>
+                    <p className="hidden text-[0.8125rem] text-muted tabular-nums md:block">
+                      {entry.solvedAt
+                        ? dayText(entry.solvedAt)
+                        : entry.solved
+                          ? "Solved"
+                          : entry.tries > 0
+                            ? `${entry.tries} ${entry.tries === 1 ? "try" : "tries"}`
+                            : "Not yet"}
+                    </p>
+                    <div className="col-start-2 min-w-0 md:col-start-auto">
+                      <Note
+                        title={problem.title}
+                        value={entry.note}
+                        onSave={async (note) => {
+                          await source.saveNote(problem.id, note);
+                          setNotes((current) => ({ ...current, [problem.id]: note }));
+                        }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {!shown.length && (
+              <div className="px-5 py-12 text-center">
+                <p className="text-[0.9375rem] font-medium">No problems match.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLevel("all");
+                    setStatus("all");
+                    setQuery("");
+                  }}
+                  className="mt-2 text-[0.875rem] font-medium text-signal underline-offset-4 hover:underline"
+                >
+                  Show them all
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

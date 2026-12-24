@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PY_HARNESS,
+  PY_HELPER_NAMES,
   pyJob,
   readPyAnswer,
   type Check,
@@ -56,6 +57,21 @@ describe("the problem bank", () => {
     expect(titles.filter((title, i) => titles.indexOf(title) !== i)).toEqual([]);
   });
 
+  it("asks for no function that the checks have under the same name", () => {
+    const helpers = /helpers = \{([^}]+)\}/.exec(PY_HARNESS)?.[1] ?? "";
+    expect([...helpers.matchAll(/"(\w+)":/g)].map((hit) => hit[1])).toEqual(PY_HELPER_NAMES);
+    for (const { task } of BANK_BUILT)
+      for (const [, name = ""] of (task.starter["main.py"] ?? "").matchAll(
+        /^(?:def|class) (\w+)/gm,
+      ))
+        expect(PY_HELPER_NAMES, task.id).not.toContain(name);
+    for (const task of AI_TASKS)
+      for (const [, name = ""] of (task.starter["main.py"] ?? "").matchAll(
+        /^(?:def|class) (\w+)/gm,
+      ))
+        expect(PY_HELPER_NAMES, task.id).not.toContain(name);
+  });
+
   it("carries no solution or hidden check to the website", () => {
     const text = JSON.stringify(BANK_TASKS);
     for (const { task, secret } of BANK_BUILT) {
@@ -72,10 +88,12 @@ describe("the problem bank", () => {
 
 /**
  * Every workbook problem was solved by its own solution when its answers were worked out, so only a
- * sample of those goes through the real harness here; the hand-written ones all do.
+ * sample of those goes through the real harness here; the hand-written ones all do. BANK_ALL=1 runs
+ * every one.
  */
 const rows = new Set(WORK_ROWS.map((row) => `pb-${row.slug}`));
-const SAMPLED = BANK_BUILT.filter(({ task }, i) => !rows.has(task.id) || i % 23 === 0);
+const every = process.env["BANK_ALL"] ? 1 : 23;
+const SAMPLED = BANK_BUILT.filter(({ task }, i) => !rows.has(task.id) || i % every === 0);
 
 describe.each(SAMPLED.map((built) => [built.task.id, built] as const))("%s", (_, built) => {
   const { task, secret } = built;

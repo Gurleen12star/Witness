@@ -188,6 +188,7 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=roadmaps&roadmap=goal-gate", "the GATE roadmap"],
     ["?tab=practice", "practice"],
     ["?tab=practice&set=ml", "a practice set"],
+    ["?tab=practice&set=ml&view=questions", "a practice set's questions"],
     ["?tab=learn&lesson=ai-mth-8-l1", "a full lesson"],
     ["?tab=learn&lesson=ai-zero-1-check", "a module's questions"],
     ["?tab=learn&course=llm_scratch", "a course with companions"],
@@ -297,6 +298,26 @@ test("a paper on one subject can be taken and handed in", async ({ page }) => {
   await expect(page.getByText("0 of 11 answered")).toBeAttached();
   await page.getByRole("button", { name: "Hand in" }).first().click();
   await expect(page.getByRole("heading", { name: "0 of 11 Right" })).toBeVisible();
+});
+
+test("a practice set asks its questions one at a time and remembers them", async ({ page }) => {
+  await withPlan(page);
+  await page.goto("ai/?tab=practice&set=sql_ds");
+  await page.getByRole("link", { name: /^Questions/ }).click();
+  await expect(page).toHaveURL(/view=questions/);
+  await expect(page.getByRole("article", { name: /^Question 1 of \d+$/ })).toBeVisible();
+  // Whatever the right answer is, trying each option in turn finds it.
+  const options = page.getByRole("radio");
+  for (let i = 0; i < (await options.count()); i++) {
+    if (await options.nth(i).isDisabled()) break;
+    await options.nth(i).check();
+  }
+  await expect(page.getByText(/^1 of \d+ answered$/)).toBeVisible();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.getByRole("article", { name: /^Question 2 of \d+$/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^Question 1, right/ })).toBeVisible();
+  await expect(page.getByRole("article", { name: /^Question 2 of \d+$/ })).toBeVisible();
 });
 
 test("a practice set opens on its own page, filters, and keeps a note", async ({ page }) => {

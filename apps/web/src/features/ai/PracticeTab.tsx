@@ -16,7 +16,8 @@ import { ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
 import { LEVELS, timeText } from "./levels";
 import { LevelRings, PracticeSet } from "./PracticeSet";
-import { problemsFor } from "./problems";
+import { problemsFor, questionsIn } from "./problems";
+import { answeredIn, loadQuestions } from "./questions-store";
 import { ProjectCards } from "./ProjectView";
 import { quietButton } from "./styles";
 
@@ -39,7 +40,15 @@ export function PracticeTab({
 }) {
   const view = PARTS.find((part) => part.view === route.view)?.view;
   const set = route.set === "all" || isAiCourseId(route.set) ? route.set : undefined;
-  if (!view && set) return <PracticeSet key={set} id={set} {...rest} />;
+  if (!view && set)
+    return (
+      <PracticeSet
+        key={set}
+        id={set}
+        part={route.view === "questions" ? "questions" : "problems"}
+        {...rest}
+      />
+    );
   return (
     <div className="grid min-w-0 gap-8">
       <PartsNav
@@ -93,6 +102,17 @@ function Sets({
       }),
     [track, problems],
   );
+  const [answers] = useState(loadQuestions);
+  const questions = sets.reduce(
+    (sum, { course }) => {
+      const total = questionsIn(course.id);
+      return {
+        total: sum.total + total,
+        done: sum.done + answeredIn(answers, course.id, total),
+      };
+    },
+    { total: 0, done: 0 },
+  );
   const solved = problems.filter((problem) => progress[problem.id]?.solved).length;
   const seconds = problems.reduce((sum, p) => sum + (progress[p.id]?.seconds ?? 0), 0);
   const open = (set: string) => ({ tab: "practice", set }) as const satisfies AiRoute;
@@ -100,7 +120,7 @@ function Sets({
     <div className="grid min-w-0 gap-8">
       <ViewHead
         title="Practice"
-        lead="Pick a set, solve problems in real Python, and get graded on hidden tests."
+        lead="Each set has problems to solve in real Python, graded on hidden tests, and questions on the ideas behind them."
       />
       <section
         aria-label="Your progress"
@@ -112,7 +132,8 @@ function Sets({
             <span className="text-[1.125rem] font-normal text-muted"> of {problems.length}</span>
           </p>
           <p className="mt-2 text-[0.9375rem] text-muted">
-            problems solved{seconds > 0 && ` in ${timeText(seconds)}`}
+            problems solved{seconds > 0 && ` in ${timeText(seconds)}`}, {questions.done} of{" "}
+            {questions.total} questions answered
           </p>
           <a
             href={searchFor(open("all"))}
@@ -126,7 +147,7 @@ function Sets({
             See every problem in one list
           </a>
         </div>
-        <LevelRings problems={problems} progress={progress} />
+        <LevelRings problems={problems} progress={progress} questions={questions} />
       </section>
       <section aria-labelledby="ai-problems" className="grid min-w-0 gap-5">
         <HoverHeading
@@ -138,6 +159,9 @@ function Sets({
         <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {sets.map(({ course, own }, index) => {
             const done = own.filter((problem) => progress[problem.id]?.solved).length;
+            const asked = questionsIn(course.id);
+            const size = own.length + asked;
+            const finished = done + answeredIn(answers, course.id, asked);
             const levels = LEVELS.map(
               (level) => `${own.filter((problem) => problem.difficulty === level).length} ${level}`,
             );
@@ -148,10 +172,10 @@ function Sets({
                   title={course.title}
                   summary={isAiCourseId(course.id) ? AI_COURSES_INFO[course.id].blurb : ""}
                   index={index}
-                  left={`${own.length} problems`}
-                  right={`${done}/${own.length} solved`}
+                  left={`${own.length} problems, ${asked} questions`}
+                  right={`${finished}/${size}`}
                   meta={levels.join(", ")}
-                  share={done / own.length}
+                  share={finished / size}
                   href={searchFor(open(course.id))}
                   onOpen={() => onNavigate(open(course.id))}
                 />

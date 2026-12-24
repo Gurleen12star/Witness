@@ -86,3 +86,9 @@ for (const [path, text] of Object.entries(renderNotes(full)))
 const { renderAiCards } = await import("../src/ai/generated-render.js");
 for (const [path, text] of Object.entries(renderAiCards()))
   write(`../src/ai/generated/${path}`, text);
+
+// In a process of its own, so that it reads what was just written.
+const counted = spawnSync(process.execPath, [...process.execArgv, at("questions.mts")], {
+  stdio: "inherit",
+});
+if (counted.status !== 0) process.exit(counted.status ?? 1);

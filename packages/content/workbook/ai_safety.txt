@@ -374,8 +374,8 @@ def approver(amount, undo, tiers):
 ? Find the tier by amount first. | Then one step up if there's no way back.
 ! Looking at the amount only: deleting something costs nothing and is final.
 @ hard ha-tokens | A Yes That Can't Be Stretched | approval, security
-Approvals are `(id, action, arguments as a dictionary, minute given, uses)`. An approval is good for exactly this action with exactly these arguments, for `life` minutes (`minute - given < life`), and at most `uses` times. Write `check(approvals, calls, life)`: `calls` is a list of `(minute, approval id, action, arguments)` in order. For each return `"ok"`, or the first problem in this order: `"unknown"`, `"other action"`, `"changed: x, y"` (names of arguments that differ, are missing or added, sorted), `"expired"`, `"used up"`.
-def check(approvals, calls, life):
+Approvals are `(id, action, arguments as a dictionary, minute given, uses)`. An approval is good for exactly this action with exactly these arguments, for `life` minutes (`minute - given < life`), and at most `uses` times. Write `approve(approvals, calls, life)`: `calls` is a list of `(minute, approval id, action, arguments)` in order. For each return `"ok"`, or the first problem in this order: `"unknown"`, `"other action"`, `"changed: x, y"` (names of arguments that differ, are missing or added, sorted), `"expired"`, `"used up"`.
+def approve(approvals, calls, life):
     known = {i: [action, args, minute, uses] for i, action, args, minute, uses in approvals}
     out = []
     for minute, i, action, args in calls:
@@ -396,11 +396,11 @@ def check(approvals, calls, life):
             a[3] -= 1
             out.append("ok")
     return out
-> check([(1, "pay", {"to": "asha", "amount": 500}, 0, 1)], [(2, 1, "pay", {"to": "asha", "amount": 700}), (3, 1, "pay", {"to": "asha", "amount": 500}), (4, 1, "pay", {"to": "asha", "amount": 500})], 10) :: More money, then right, then once too often
-> check([(1, "pay", {}, 0, 1)], [(10, 1, "pay", {}), (1, 9, "pay", {})], 10) :: Too late, and unknown
+> approve([(1, "pay", {"to": "asha", "amount": 500}, 0, 1)], [(2, 1, "pay", {"to": "asha", "amount": 700}), (3, 1, "pay", {"to": "asha", "amount": 500}), (4, 1, "pay", {"to": "asha", "amount": 500})], 10) :: More money, then right, then once too often
+> approve([(1, "pay", {}, 0, 1)], [(10, 1, "pay", {}), (1, 9, "pay", {})], 10) :: Too late, and unknown
 --
-> check([], [], 5)
-> check([(7, "del", {"id": 3}, 5, 2)], [(6, 7, "del", {"id": 3, "all": True}), (6, 7, "add", {"id": 3}), (6, 7, "del", {"id": 3}), (7, 7, "del", {"id": 3}), (8, 7, "del", {"id": 3})], 100)
+> approve([], [], 5)
+> approve([(7, "del", {"id": 3}, 5, 2)], [(6, 7, "del", {"id": 3, "all": True}), (6, 7, "add", {"id": 3}), (6, 7, "del", {"id": 3}), (7, 7, "del", {"id": 3}), (8, 7, "del", {"id": 3})], 100)
 ? Only a call that's really “ok” uses up the approval. | Compare the arguments from both sides.
 ! Letting “yes” to one payment open the door to all payments.
 # 7
@@ -692,8 +692,8 @@ for n in (0, 1, 2):
 + A few cheap habits help most | small, cheap, early, habits, limits, test, start
 = Some of it does slow us down, and it should fit the risk. But winning back trust after harm takes far longer. A few habits cost little: ask who could be hurt, limit what the system may do, test the worst cases, and know how to switch it off.
 @ easy wd-licence | May I Build on This? | licences, rules
-`parts` is a list of `(name, licence)`. `rules` maps a licence to a set of words from `"sell"`, `"change"`, `"no-credit"`: what it allows; `"no-credit"` means that you needn't name the source. Write `check(parts, rules, need)`: `need` is a set of `"sell"` and `"change"`. Return `[names you can't use, names you must credit]`; unknown licences can't be used; both in the order of the list; credit only usable ones.
-def check(parts, rules, need):
+`parts` is a list of `(name, licence)`. `rules` maps a licence to a set of words from `"sell"`, `"change"`, `"no-credit"`: what it allows; `"no-credit"` means that you needn't name the source. Write `licence_problems(parts, rules, need)`: `need` is a set of `"sell"` and `"change"`. Return `[names you can't use, names you must credit]`; unknown licences can't be used; both in the order of the list; credit only usable ones.
+def licence_problems(parts, rules, need):
     bad, credit = [], []
     for name, licence in parts:
         allowed = rules.get(licence)
@@ -702,11 +702,11 @@ def check(parts, rules, need):
         elif "no-credit" not in allowed:
             credit.append(name)
     return [bad, credit]
-> check([("photos", "CC BY-NC"), ("icons", "MIT"), ("texts", "?")], {"CC BY-NC": ["change"], "MIT": ["sell", "change"]}, ["sell"]) :: Not for sale, and unknown
-> check([("a", "CC0")], {"CC0": ["sell", "change", "no-credit"]}, ["sell", "change"]) :: Free to use
+> licence_problems([("photos", "CC BY-NC"), ("icons", "MIT"), ("texts", "?")], {"CC BY-NC": ["change"], "MIT": ["sell", "change"]}, ["sell"]) :: Not for sale, and unknown
+> licence_problems([("a", "CC0")], {"CC0": ["sell", "change", "no-credit"]}, ["sell", "change"]) :: Free to use
 --
-> check([], {}, ["sell"])
-> check([("x", "L"), ("y", "M")], {"L": ["change"], "M": ["sell", "no-credit"]}, ["change"])
+> licence_problems([], {}, ["sell"])
+> licence_problems([("x", "L"), ("y", "M")], {"L": ["change"], "M": ["sell", "no-credit"]}, ["change"])
 ? No known licence means: all rights are reserved. | A set is smaller than or equal to another: `<=`.
 ! “It was on the internet” isn't a licence.
 @ hard wd-reach | Where Does It Fail? | inclusion, evaluation

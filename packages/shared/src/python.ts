@@ -21,6 +21,20 @@ export const PY_PRINT_LIMIT = 32_000;
 /** The most figures one run hands back, and their size. */
 export const PY_FIGURE_LIMIT = 4;
 
+/** What a check can use besides the student's own names: no problem may ask for one of these. */
+export const PY_HELPER_NAMES: readonly string[] = [
+  "check",
+  "close",
+  "expect_close",
+  "expect_equal",
+  "shape_of",
+  "shown",
+  "Fail",
+  "source",
+  "imports",
+  "printed",
+];
+
 export type PyCheck = Extract<Check, { kind: "py" }>;
 
 export type PyJob = {

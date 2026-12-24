@@ -47,7 +47,7 @@ print(p[0].round(2))
 + With one, the relation would be symmetric | symmetric, same, both ways, equal, verb, noun
 = Because a word asks for something else than what it offers. A verb may look for its subject, while the subject doesn't look for the verb in the same way. With a single matrix, “how much A cares for B” would equal “how much B cares for A”.
 @ medium at-heads | Split Into Heads and Back | attention, shapes
-Write `split(rows, heads)`: `rows` has T rows of width d. Return a list of `heads` tables with T rows of width `d // heads`. And `join(tables)` puts them back. Then `check(rows, heads)` returns `[the tables, True if joining gives the same rows]`.
+Write `split(rows, heads)`: `rows` has T rows of width d. Return a list of `heads` tables with T rows of width `d // heads`. And `join(tables)` puts them back. Then `there_and_back(rows, heads)` returns `[the tables, True if joining gives the same rows]`.
 def split(rows, heads):
     w = len(rows[0]) // heads
     return [[r[h * w:(h + 1) * w] for r in rows] for h in range(heads)]
@@ -55,14 +55,14 @@ def split(rows, heads):
 def join(tables):
     return [[v for t in tables for v in t[i]] for i in range(len(tables[0]))]
 
-def check(rows, heads):
+def there_and_back(rows, heads):
     tables = split(rows, heads)
     return [tables, join(tables) == rows]
-> check([[1, 2, 3, 4], [5, 6, 7, 8]], 2) :: Two heads of width two
-> check([[1, 2]], 1) :: One head changes nothing
+> there_and_back([[1, 2, 3, 4], [5, 6, 7, 8]], 2) :: Two heads of width two
+> there_and_back([[1, 2]], 1) :: One head changes nothing
 --
-> check([[1, 2, 3], [4, 5, 6]], 3)
-> check([[1, 2, 3, 4, 5, 6]] * 2, 2)
+> there_and_back([[1, 2, 3], [4, 5, 6]], 3)
+> there_and_back([[1, 2, 3, 4, 5, 6]] * 2, 2)
 ? Each head takes its own slice of every row. | Joining sets the slices side by side again.
 ! Reshaping (T, d) straight to (heads, T, w): that mixes words instead of splitting widths.
 @ hard at-single | Attention Without a Library | attention, softmax

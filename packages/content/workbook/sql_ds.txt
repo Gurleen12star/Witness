@@ -694,3 +694,90 @@ def apply_change(table, key, value, day):
 > apply_change([["b", 1, 0, None], ["a", 1, 0, None]], "b", 2, 7)
 ? Find the row of this key that's still open. | Copy the rows, so the caller's table stays as it was.
 ! Overwriting the value: then every old report changes when it's run again.
+@ easy sq-dedupe-carts | One Order per Basket | modelling, duplicates
+A button was clicked twice, so some orders exist twice. `orders` is a list of `(id, customer, amount, second)`. Write `real(orders)`: drop an order if the same customer had one with the same amount at most 10 seconds before it that was kept. Orders come in order of time. Return the ids that stay.
+def real(orders):
+    last, out = {}, []
+    for i, customer, amount, second in orders:
+        key = (customer, amount)
+        if key in last and second - last[key] <= 10:
+            continue
+        last[key] = second
+        out.append(i)
+    return out
+> real([(1, "a", 50, 0), (2, "a", 50, 3), (3, "a", 50, 60)]) :: A double click, and a real second order
+> real([(1, "a", 50, 0), (2, "b", 50, 1)]) :: Two customers
+--
+> real([])
+> real([(1, "a", 5, 0), (2, "a", 5, 8), (3, "a", 5, 16), (4, "a", 6, 17), (5, "a", 5, 27)])
+? Remember the last kept order for each customer and amount. | Compare with the kept one, not with the dropped one.
+! `SELECT DISTINCT customer, amount`: it also removes real second orders.
+@ medium sq-top-share | How Much Do the Best Bring? | windows, percentiles
+Write `top_share(sales, percent)`: `sales` is a list of `(customer, amount)`, several for each customer. Total them by customer, sort from large to small, and take the first `ceil(percent% of the customers)`. Return the share of all money they bring, rounded to 3 digits; 0.0 for no sales.
+import math
+
+def top_share(sales, percent):
+    total = {}
+    for c, a in sales:
+        total[c] = total.get(c, 0) + a
+    order = sorted(total.values(), reverse=True)
+    k = math.ceil(len(order) * percent / 100 - 1e-9)
+    return round(sum(order[:k]) / sum(order), 3) if order else 0.0
+> top_share([("a", 80), ("b", 10), ("c", 5), ("a", 0), ("d", 5)], 25) :: One of four brings most
+> top_share([], 20) :: Nobody bought anything
+--
+> top_share([("x", 1), ("y", 1), ("z", 1)], 50)
+> top_share([("p", 7), ("q", 3), ("p", 5), ("r", 5), ("s", 20), ("q", 9)], 40)
+? One total for each customer first. | In SQL: NTILE or a running sum over the sorted totals.
+! Taking the largest orders instead of the largest customers.
+@ hard sq-gaps-fill | A Row for Every Day and Shop | dates, reports
+Write `report(sales, shops, days)`: `sales` is a list of `(day, shop, amount)`. Return `[day, shop, amount that day, average of the last 3 days up to this one, rounded to 2 digits]` for each day in `days` (whole numbers in a row, sorted) and each shop, sorted by day, then shop. Days without sales count as 0; at the start take the days there are.
+def report(sales, shops, days):
+    amount = {}
+    for d, s, a in sales:
+        amount[(d, s)] = amount.get((d, s), 0) + a
+    out = []
+    for i, d in enumerate(days):
+        window = days[max(0, i - 2): i + 1]
+        for s in sorted(shops):
+            now = amount.get((d, s), 0)
+            out.append([d, s, now, round(sum(amount.get((w, s), 0) for w in window) / len(window), 2)])
+    return out
+> report([(1, "A", 9), (3, "A", 3)], ["A"], [1, 2, 3]) :: Day 2 had no sales, and still counts
+> report([], ["B", "A"], [5]) :: Nothing sold, two rows
+--
+> report([(1, "A", 5)], [], [1])
+> report([(1, "x", 2), (1, "x", 4), (2, "y", 9), (4, "x", 3), (9, "x", 100)], ["y", "x"], [1, 2, 3, 4])
+? First all pairs of day and shop, then the numbers. | In SQL: CROSS JOIN days and shops, then LEFT JOIN the sales.
+! Averaging over the last three *rows*: with missing days that's a longer time.
+@ medium sq-event-diff | What Changed Since Yesterday? | comparisons, sets
+Write `changes(before, after)`: two dictionaries from product to price. Return a list of texts sorted by product: `"+ tea 40"` for new ones, `"- ink"` for removed ones, `"tea 40 -> 45 (+12.5%)"` for changed prices (percent with one digit and sign). Unchanged ones are left out.
+def changes(before, after):
+    out = []
+    for p in sorted({*before, *after}):
+        a, b = before.get(p), after.get(p)
+        if a is None:
+            out.append(f"+ {p} {b}")
+        elif b is None:
+            out.append(f"- {p}")
+        elif a != b:
+            out.append(f"{p} {a} -> {b} ({(b / a - 1) * 100:+.1f}%)")
+    return out
+> changes({"tea": 40, "ink": 90}, {"tea": 45, "pen": 10}) :: One of each kind
+> changes({"tea": 40}, {"tea": 40}) :: Nothing to report
+--
+> changes({}, {})
+> changes({"b": 3, "a": 200, "c": 1}, {"a": 150, "b": 4})
+? Look at the products of both sides. | In SQL it's a FULL OUTER JOIN.
+! An inner join: new and removed products vanish.
+@ easy sq-coalesce | The First Value That's Known | nulls, sql
+Write `first_known(rows, columns, default)`: `rows` is a list of dictionaries. For each row return the value of the first of `columns` that is there and isn't `None` or an empty text, otherwise `default`.
+def first_known(rows, columns, default):
+    return [next((r[c] for c in columns if r.get(c) not in (None, "")), default) for r in rows]
+> first_known([{"mobile": None, "home": "080-22"}, {"mobile": "98470"}], ["mobile", "home"], "none") :: Like COALESCE
+> first_known([{}], ["a"], "?") :: Nothing known
+--
+> first_known([], ["a"], 0)
+> first_known([{"x": 0, "y": 5}, {"x": "", "y": 7}], ["x", "y"], -1)
+? `next(…, default)` gives the first hit. | A 0 is a known value.
+! Using `or`: then 0 counts as unknown.

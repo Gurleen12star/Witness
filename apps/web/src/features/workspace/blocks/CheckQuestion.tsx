@@ -8,12 +8,22 @@ type Props = {
   why: string;
   /** Called once the right answer is chosen. */
   onCorrect: () => void;
+  /** Called for every answer, right or wrong. */
+  onPick?: (right: boolean) => void;
   /** Already answered correctly on an earlier visit. */
   done?: boolean;
 };
 
 /** A quick check: pick an answer, see why it's right or wrong, try again until it's right. */
-export function CheckQuestion({ question, options, answer, why, onCorrect, done = false }: Props) {
+export function CheckQuestion({
+  question,
+  options,
+  answer,
+  why,
+  onCorrect,
+  onPick,
+  done = false,
+}: Props) {
   const name = useId();
   const [picked, setPicked] = useState<number | null>(done ? answer : null);
   const correct = picked === answer;
@@ -47,6 +57,7 @@ export function CheckQuestion({ question, options, answer, why, onCorrect, done 
                 disabled={correct}
                 onChange={() => {
                   setPicked(index);
+                  onPick?.(index === answer);
                   if (index === answer) onCorrect();
                 }}
               />
