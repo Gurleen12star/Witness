@@ -191,7 +191,14 @@ export function NetworkStudio() {
             Every square is the same board through one neuron&apos;s eyes. A thicker line is a
             larger weight; orange pushes up and blue pushes down.
           </p>
-          <div className="overflow-x-auto">
+          <div
+            role="group"
+            aria-label="The network, drawn"
+            className="overflow-x-auto"
+            // Wider than a phone, so the keyboard has to reach it to scroll.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            tabIndex={0}
+          >
             <Inside net={net} />
           </div>
         </section>

@@ -261,7 +261,14 @@ export function ClassifyStudio() {
             <p className="mt-0.5 mb-3 text-[0.8125rem] text-muted">
               Every point starts at the top and follows its answers down.
             </p>
-            <div className="overflow-x-auto">
+            <div
+              role="group"
+              aria-label="The tree, drawn"
+              className="overflow-x-auto"
+              // Wider than a phone, so the keyboard has to reach it to scroll.
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+              tabIndex={0}
+            >
               <TreeChart tree={tree} />
             </div>
           </section>

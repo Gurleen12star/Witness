@@ -10,7 +10,7 @@ import { Arrow, DoneMark } from "./parts";
 import { problemsFor, questionsIn, type Problem } from "./problems";
 import { answeredIn, clearQuestions, loadQuestions, noteQuestion } from "./questions-store";
 import { SetQuestions } from "./SetQuestions";
-import { primaryButton } from "./styles";
+import { primaryButton, quietButton } from "./styles";
 
 const NONE: AiTaskProgress = {
   points: 0,
@@ -219,6 +219,9 @@ const STATUS: { id: Status; label: string }[] = [
 const statusOf = (entry: AiTaskProgress): Exclude<Status, "all"> =>
   entry.solved ? "solved" : entry.tries > 0 || entry.seconds > 0 ? "tried" : "todo";
 
+/** Rows drawn at first, and with each “Show more”: a whole set fits, every problem doesn't. */
+const PAGE = 100;
+
 const COLUMNS =
   "md:grid-cols-[1.75rem_minmax(0,1fr)_5rem_5.5rem_7.5rem_minmax(8rem,14rem)] md:items-center md:gap-4";
 
@@ -284,6 +287,10 @@ export function PracticeSet({
         problem.tags.some((tag) => tag.toLowerCase().includes(q)) ||
         entryOf(problem.id).note.toLowerCase().includes(q)),
   );
+
+  // Every problem of a track is nearly a thousand rows: too many to draw at once on a phone.
+  const [room, setRoom] = useState(PAGE);
+  const rows = shown.slice(0, room);
 
   const back: AiRoute = { tab: "practice" };
   return (
@@ -472,7 +479,7 @@ export function PracticeSet({
               <span className="pl-1.5">Note</span>
             </div>
             <ul data-problem-list>
-              {shown.map((problem, i) => {
+              {rows.map((problem, i) => {
                 const entry = entryOf(problem.id);
                 const at = statusOf(entry);
                 const place = placeOf(problem.id);
@@ -545,6 +552,20 @@ export function PracticeSet({
                 );
               })}
             </ul>
+            {shown.length > rows.length && (
+              <div className="border-t border-line p-4 text-center">
+                <button
+                  type="button"
+                  className={quietButton}
+                  onClick={() => setRoom((size) => size + PAGE)}
+                >
+                  Show {Math.min(PAGE, shown.length - rows.length)} more
+                </button>
+                <p className="mt-2 text-[0.8125rem] text-muted tabular-nums">
+                  {rows.length} of {shown.length} shown
+                </p>
+              </div>
+            )}
             {!shown.length && (
               <div className="px-5 py-12 text-center">
                 <p className="text-[0.9375rem] font-medium">No problems match.</p>

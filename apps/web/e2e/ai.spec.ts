@@ -261,7 +261,10 @@ test("a lesson marks done and moves on", async ({ page }) => {
 test("a problem opens in the coding workspace, also from an old link", async ({ page }) => {
   await withPlan(page);
   await page.goto("ai/?tab=practice&set=all");
-  await expect(page.locator("[data-problem-list] li").first()).toBeVisible();
+  const rows = page.locator("[data-problem-list] > li");
+  await expect(rows).toHaveCount(100);
+  await page.getByRole("button", { name: "Show 100 more" }).click();
+  await expect(rows).toHaveCount(200);
   await page.getByLabel("Search problems").fill("softmax");
   await page.getByRole("link", { name: "Softmax With Temperature" }).click();
   await page.waitForURL(/\/learn\/\?task=ai-gen-1-easy/);
