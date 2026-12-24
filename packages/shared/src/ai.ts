@@ -250,7 +250,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ml_design: {
     title: "ML System Design",
     blurb: "Design feeds, fraud checks and search end to end, the way interviews ask for it.",
-    hours: 8,
+    hours: 19,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -258,7 +258,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ai_safety: {
     title: "AI Safety and Responsible AI",
     blurb: "Prompt injection, privacy, bias and guardrails: ship AI that people can trust.",
-    hours: 8,
+    hours: 19,
     needs: ["genai"],
     tracks: ["ai_ml"],
     elective: true,

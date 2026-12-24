@@ -19,6 +19,8 @@ import { ROWS as rl } from "./rl.private.js";
 import { ROWS as data_eng } from "./data_eng.private.js";
 import { ROWS as llm_scratch } from "./llm_scratch.private.js";
 import { ROWS as llm_eval } from "./llm_eval.private.js";
+import { ROWS as ml_design } from "./ml_design.private.js";
+import { ROWS as ai_safety } from "./ai_safety.private.js";
 import type { WorkRow } from "../build.js";
 
 /** Written by `pnpm gen:ai` from packages/content/workbook: don't edit. */
@@ -44,4 +46,6 @@ export const WORK_ROWS: WorkRow[] = [
   ...data_eng,
   ...llm_scratch,
   ...llm_eval,
+  ...ml_design,
+  ...ai_safety,
 ];

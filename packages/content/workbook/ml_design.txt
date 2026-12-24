@@ -1,0 +1,733 @@
+# 2
+== Lab: From a wish to a question
+“Reduce fake reviews.” You'll turn that into something with inputs, an answer and a cost.
+```run The team can check 500 reviews a day. Which threshold do you choose now?
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 20_000                                       # reviews a day
+fake = rng.random(n) < 0.04
+score = np.clip(rng.normal(0.25 + 0.4 * fake, 0.15), 0, 1)
+print(f"{'limit':>6}{'flagged':>9}{'fake among them':>17}{'fakes found':>13}{'cost a day':>12}")
+for t in (0.4, 0.5, 0.6, 0.7):
+    said = score >= t
+    right = (said & fake).sum()
+    cost = said.sum() * 4 + (fake & ~said).sum() * 30       # ₹4 to check one, ₹30 harm for each missed
+    print(f"{t:6}{said.sum():9}{right / said.sum():17.0%}{right / fake.sum():13.0%}{cost:12,}")
+```
+1. What happens to a flagged review? The answer decides which mistake is worse.
+2. Name one number for the business and one for the model. How are they connected?
+3. Where do the labels come from, and who's missing among them?
+> In the interview, spend five minutes here. A wrong question can't be saved by a good model.
+== Questions
+? “Predict which users will leave.” What's missing?
+* What we'd do about it, and when
+- The model
+- The number of layers
+= Without an action there's nothing to optimise.
+? A proxy label such as “clicked” is…
+* A stand-in that may drift away from what you want
+- The truth
+- Useless
+= Say what it misses, and add a second one.
+? Online metric and offline metric should…
+* Usually move together, which you must check
+- Be the same
+- Never be compared
+= If they don't, the offline one misleads you.
+?? The interviewer says: “Design YouTube search.” What are your first three questions?
++ Goal and users | goal, who, users, success, metric, why
++ Size, speed and limits | scale, how many, latency, languages, data, constraints, qps
+= What should get better: finding a known video or discovering new ones, and how do we measure it? Who searches, in which languages, and how many each second? And what's there already: data about clicks, a present system, limits for time and cost?
+@ easy dg-ratio | One Number, Two Parts | metrics, framing
+Write `parts(before, after)`: both are `(clicks, views)`. Return `[change of the rate in percent, change of clicks in percent, change of views in percent]`, rounded to 1 digit.
+def parts(before, after):
+    (c1, v1), (c2, v2) = before, after
+    change = lambda a, b: round((b / a - 1) * 100, 1) + 0.0
+    return [change(c1 / v1, c2 / v2), change(c1, c2), change(v1, v2)]
+> parts((100, 1000), (90, 750)) :: The rate rises, and there are fewer clicks
+> parts((10, 100), (20, 200)) :: Everything doubled
+--
+> parts((5, 50), (5, 50))
+> parts((300, 2000), (330, 3000))
+? Three numbers, each “after divided by before, minus one”. | A ratio can rise because its bottom falls.
+! Celebrating the rate alone.
+@ medium dg-capacity | What Fits Into the Day? | framing, capacity
+Reviewers can check `most` cases a day. Write `threshold(scores, most)`: the lowest threshold `t` out of the scores that occur such that at most `most` scores are at least `t`. Return `[t, number flagged]`, or `[-1, 0]` if even the highest score occurs too often.
+def threshold(scores, most):
+    best = [-1, 0]
+    for t in sorted(set(scores), reverse=True):
+        n = sum(s >= t for s in scores)
+        if n > most:
+            break
+        best = [t, n]
+    return best
+> threshold([0.9, 0.8, 0.8, 0.3], 3) :: Three can be checked
+> threshold([0.9, 0.9, 0.9], 2) :: Too many share the top
+--
+> threshold([], 5)
+> threshold([0.5, 0.4, 0.4, 0.4, 0.2], 3)
+? Try the thresholds from high to low. | Equal scores come in together or not at all.
+! Cutting through a group of equal scores by chance.
+# 3
+== Lab: Three speeds of features
+Some features can be a day old, some must be fresh. You'll decide with numbers, not taste.
+```run Make “logins in the last 5 minutes” a daily feature. What's it worth then?
+features = [  # name, how fast it changes (share wrong after an hour), value for the model, cost a day by speed
+    ("city", 0.0001, 0.01), ("orders in 30 days", 0.004, 0.03), ("clicks in this visit", 0.60, 0.05), ("logins in 5 minutes", 0.95, 0.08),
+]
+speeds = {"nightly": (12, 5), "hourly": (0.5, 40), "live": (0.003, 400)}         # average age in hours, ₹ a day
+for name, wrong, value in features:
+    best = None
+    for speed, (age, cost) in speeds.items():
+        useful = value * (1 - wrong) ** age
+        gain = useful * 10_000 - cost                 # one point of value is worth ₹100 a day
+        if best is None or gain > best[1]:
+            best = (speed, gain, useful / value)
+    print(f"{name:22} {best[0]:8} keeps {best[2]:4.0%} of its value, worth ₹{best[1]:5.0f} a day")
+```
+1. Why isn't everything live?
+2. A live feature is computed in two ways, for training and for use. What do you do about it?
+3. Labels arrive after two weeks. What does that mean for the newest data?
+> Say for each feature: where from, how fresh, and what if it's missing.
+== Questions
+? You log predictions with their features. What's the greatest use?
+* Later training on exactly what the model saw
+- Pretty charts
+- Backups
+= That avoids skew between training and use.
+? Negative examples are drawn at random from all products. The risk is…
+* They're too easy
+- They're too many
+- They're illegal
+= Add some that were shown and ignored.
+? Data grows by 1 TB a day. For a first model you use…
+* A good sample
+- Everything
+- One day only, whatever it is
+= Learning curves tell you when more doesn't help.
+?? How do you get labels for a new problem cheaply?
++ Use what people do anyway | behaviour, clicks, corrections, returns, logs, natural
++ Rules or models first, people for unsure ones | rules, weak, model, people, uncertain, active, sample
+= First I'd look for traces that are there already, such as returns, corrections or complaints. Then simple rules or a large model can label a lot roughly, and people check a sample and the cases where those disagree or are unsure.
+@ easy fe-ttl | What If It's Too Old? | features, freshness
+Write `read(store, key, now, most, default)`: `store` maps a key to `(value, time)`. Return the value if it's at most `most` old, otherwise `default`, together with why: `[value, "fresh" | "old" | "missing"]`.
+def read(store, key, now, most, default):
+    if key not in store:
+        return [default, "missing"]
+    value, time = store[key]
+    return [value, "fresh"] if now - time <= most else [default, "old"]
+> read({"asha": (7, 100)}, "asha", 105, 10, 0) :: Young enough
+> read({"asha": (7, 100)}, "ravi", 105, 10, 0) :: Never seen
+--
+> read({"asha": (7, 100)}, "asha", 111, 10, -1)
+> read({"a": (0, 5)}, "a", 15, 10, 9)
+? Is it there? Is it young enough? | Saying why makes it possible to count the cases.
+! Using an old value silently.
+@ hard fe-approx | Count Without Remembering Everyone | features, sketches
+Write `sketch(events, rows, width, asked)`: a count-min sketch. For each event add 1 in each of `rows` rows at column `crc32(f"{r}:{event}") % width`. The estimate for a key is the smallest of its counters. Return the estimates for the keys in `asked`.
+import zlib
+
+def sketch(events, rows, width, asked):
+    table = [[0] * width for _ in range(rows)]
+    place = lambda r, key: zlib.crc32(f"{r}:{key}".encode()) % width
+    for e in events:
+        for r in range(rows):
+            table[r][place(r, e)] += 1
+    return [min(table[r][place(r, key)] for r in range(rows)) for key in asked]
+> sketch(["a", "b", "a", "c"], 3, 50, ["a", "b", "z"]) :: Enough room: exact
+> sketch(["a", "b", "a", "c"], 1, 1, ["a", "z"]) :: Everybody in one box
+--
+> sketch([], 2, 5, ["q"])
+> sketch(list("mississippi"), 2, 3, ["s", "m", "x"])
+? Every row has its own way of placing keys. | Others can only make a counter too large, so take the smallest.
+! Taking the average of the counters.
+# 4
+== Lab: A feed in three stages
+20 million people, 5 million posts, 200 ms. You'll do the sums and find the stage that decides.
+```run The ranker gets a second goal: “will they regret it?”. How do you put it into the score?
+import numpy as np
+
+per_second = 20e6 * 8 / 86400 * 3
+print(f"at the peak {per_second:,.0f} feeds a second")
+for name, items, us in (("find", 5_000_000, 0.004), ("rank", 800, 60), ("arrange", 60, 100)):
+    print(f"  {name:8} {items:>9,} items -> {items * us / 1000:6.1f} ms, machines with 32 cores: {per_second * items * us / 1e6 / 32:8,.0f}")
+rng = np.random.default_rng(1)
+p = {k: rng.random(6).round(2) for k in ("click", "finish", "hide")}
+score = 1.0 * p["click"] + 3.0 * p["finish"] - 8.0 * p["hide"] * 0.3
+author = np.array([1, 1, 2, 1, 3, 2])
+order, last = [], None
+left = list(np.argsort(-score))
+while left:
+    i = next((j for j in left if author[j] != last), left[0])
+    order.append(int(i)); left.remove(i); last = author[i]
+print("order", order, "authors", author[order].tolist())
+```
+1. Which stage costs most, and what would you try there?
+2. Where do the weights 1, 3 and −8 come from? Who decides?
+3. A post is one minute old and has no clicks. How does it get into the feed?
+> Draw three boxes, write a number on every arrow, then talk about the hard one.
+== Questions
+? “Fan-out on write” means…
+* Putting a new post into every follower's list at once
+- Sorting on reading
+- Deleting posts
+= Bad for accounts with millions of followers: read those when needed.
+? A feed optimised for clicks only tends to…
+* Fill with sensational things
+- Get calmer
+- Become random
+= Add signs of satisfaction, not only of attention.
+? Two people with the same taste see the same feed for a week. You'd add…
+* Exploration
+- More servers
+- A dark theme
+= Otherwise you never learn what else they'd like.
+?? How do you find out if a new feed is better for people, not just stickier?
++ Look beyond time and clicks | survey, satisfaction, regret, hide, return, long-term, beyond
++ Long test with whole weeks and guard numbers | long, weeks, months, holdout, guard, diversity
+= I'd run the test for several weeks and keep a small group on the old feed for longer. Besides clicks I'd look at how many hide things or leave, how many come back after a month, and ask a random sample if the time was well spent.
+@ easy fd-peak | How Many at the Busiest Second? | design, estimates
+Write `qps(users, per_day, peak)`: requests a second at the peak, for `users` with `per_day` requests each and a peak of `peak` times the average. Round up to a whole number.
+import math
+
+def qps(users, per_day, peak):
+    return math.ceil(users * per_day / 86400 * peak - 1e-9)
+> qps(20_000_000, 8, 3) :: A large app
+> qps(1000, 1, 1) :: A small one
+--
+> qps(86_400, 1, 1)
+> qps(5_000_000, 0.5, 4)
+? A day has 86,400 seconds. | People don't come evenly.
+! Building for the average second.
+@ hard fd-merge-feeds | The Newest From All You Follow | feeds, heaps
+`posts` maps an account to a list of `(time, id)`, newest first. Write `feed(posts, follows, after, k)`: the ids of the `k` newest posts of the followed accounts that are older than `after` (`time < after`), newest first; with equal times the larger id first. Look at as few posts as possible: use a heap and return `[ids, number of posts taken from the lists]`. Take the first fitting post of each account at the start (skipped newer ones count as taken), and the next one of an account only after one of its posts was used, as long as more are needed.
+import heapq
+
+def feed(posts, follows, after, k):
+    heap, taken, at = [], 0, {}
+    def push(a):
+        nonlocal taken
+        while at[a] < len(posts.get(a, [])):
+            time, i = posts[a][at[a]]
+            at[a] += 1
+            taken += 1
+            if time < after:
+                heapq.heappush(heap, (-time, -i, a))
+                return
+    for a in follows:
+        at[a] = 0
+        push(a)
+    out = []
+    while heap and len(out) < k:
+        _, i, a = heapq.heappop(heap)
+        out.append(-i)
+        if len(out) < k:
+            push(a)
+    return [out, taken]
+> feed({"a": [(9, 1), (5, 2), (1, 3)], "b": [(8, 4), (7, 5)]}, ["a", "b"], 10, 3) :: Three posts from two people
+> feed({"a": [(9, 1), (5, 2)]}, ["a"], 9, 5) :: The next page: only older ones
+--
+> feed({}, ["x"], 5, 3)
+> feed({"a": [(3, 7), (3, 6)], "b": [(3, 9)], "c": [(4, 1)]}, ["a", "b"], 4, 2)
+? The heap holds at most one post of each account. | Python's heap gives the smallest: store negative numbers.
+! Collecting all posts of 2,000 accounts and sorting them for ten lines.
+# 5
+== Lab: Every rupee has two sides
+Block too much and customers leave; too little and money's gone. You'll put a price on both.
+```run Fraudsters learn and lower their amounts to ₹900. Which rule catches them now?
+import numpy as np
+
+rng = np.random.default_rng(2)
+n = 50_000
+fraud = rng.random(n) < 0.003
+amount = np.where(fraud, rng.gamma(3, 1500, n), rng.gamma(2, 400, n))
+risk = np.clip(rng.beta(1.2, 12, n) + fraud * rng.uniform(0, 0.7, n), 0, 1)
+def money(allow, ask, block):
+    lost = (amount * (fraud & allow)).sum() + 0.25 * (amount * (fraud & ask)).sum()
+    annoyed = (0.03 * amount * (~fraud & block)).sum() + 60 * (~fraud & block).sum() + 4 * ask.sum()
+    return lost, annoyed
+for name, low, high in (("let all through", 2, 2), ("one limit", 0.5, 0.5), ("ask in between", 0.3, 0.7)):
+    ask, block = (risk >= low) & (risk < high), risk >= high
+    lost, annoyed = money(risk < low, ask, block)
+    print(f"{name:16} lost ₹{lost:9,.0f}  annoyance ₹{annoyed:9,.0f}  together ₹{lost + annoyed:9,.0f}")
+```
+1. Why should the limit depend on the amount too?
+2. You never learn what became of blocked payments. How do you keep learning?
+3. You have 100 ms. Which checks run at once, which afterwards?
+> Fraud is a game with an opponent. Plan for the day after your model goes live.
+== Questions
+? 0.3% are fraud. Your report shows…
+* Precision and recall, and money saved
+- Accuracy
+- The number of layers
+= 99.7% accuracy is what doing nothing gives.
+? Labels for fraud arrive after weeks, when customers complain. So…
+* The latest weeks look too clean
+- Labels are perfect
+- You don't need labels
+= Train on data old enough to be complete.
+? Many accounts, one phone. Best seen by…
+* Features over links between accounts
+- A single row
+- The name
+= Counts such as “accounts on this device in 7 days”.
+?? A customer's payment was wrongly blocked. What should the system do?
++ A quick way to prove it's them | verify, otp, confirm, quick, unblock, step
++ Learn from it and explain | learn, label, feedback, explain, reason, apologise, person
+= Offer a quick way at once, such as a confirmation in the app, so that the payment goes through. Say why it was stopped in plain words, and let a person be reached. And keep the case as a label, so that the model makes this mistake less often.
+@ easy fr-expected | When Is It Worth Asking? | fraud, decisions
+Write `action(chance, amount, annoy, ask)`: let through costs `chance · amount`; ask costs `ask + 0.2 · chance · amount`; block costs `(1 - chance) · annoy`. Return `"allow"`, `"ask"` or `"block"` with the lowest cost; ties in this order.
+def action(chance, amount, annoy, ask):
+    costs = {"allow": chance * amount, "ask": ask + 0.2 * chance * amount, "block": (1 - chance) * annoy}
+    return min(costs, key=costs.get)
+> action(0.02, 50_000, 300, 5) :: Little risk, much money
+> action(0.02, 200, 300, 5) :: The same risk for a small amount
+--
+> action(0.9, 5000, 300, 5)
+> action(0, 1000, 300, 0)
+? Three costs, take the smallest. | The amount matters as much as the chance.
+! One threshold for ₹50 and for ₹50,000.
+@ hard fr-velocity | Too Much in Too Short a Time | fraud, streaming
+`payments` is a list of `(second, card, shop, amount)` in order of time. For each payment, look at the same card's payments in the last `window` seconds before it (`time > now - window`), including ones that were flagged. Write `flags(payments, window, count, total, shops)`: flag the payment if, together with itself, there are more than `count` payments, or a sum above `total`, or more than `shops` different shops. Return for each payment the reasons as text, joined by `"+"` in the order `count`, `sum`, `shops`, or `"ok"`.
+from collections import defaultdict, deque
+
+def flags(payments, window, count, total, shops):
+    kept, out = defaultdict(deque), []
+    for now, card, shop, amount in payments:
+        q = kept[card]
+        while q and q[0][0] <= now - window:
+            q.popleft()
+        q.append((now, shop, amount))
+        why = []
+        if len(q) > count:
+            why.append("count")
+        if sum(a for _, _, a in q) > total:
+            why.append("sum")
+        if len({s for _, s, _ in q}) > shops:
+            why.append("shops")
+        out.append("+".join(why) or "ok")
+    return out
+> flags([(0, "c", "A", 100), (5, "c", "B", 100), (8, "c", "C", 900)], 60, 5, 1000, 2) :: The third is too much in two ways
+> flags([(0, "c", "A", 600), (60, "c", "A", 600)], 60, 5, 1000, 2) :: The first is just too old
+--
+> flags([], 10, 1, 1, 1)
+> flags([(1, "x", "A", 1), (2, "y", "A", 1), (3, "x", "A", 1), (4, "x", "A", 1), (20, "x", "B", 1)], 10, 2, 100, 1)
+? Keep a queue for each card and throw out what's too old. | Add the present payment before you check.
+! Going through all payments again for each new one.
+# 6
+== Lab: Understand, find, order
+“red shoes under 2000” isn't four words. You'll take the question apart before you search.
+```run Search for “chepa red shoos”. Which step must be repaired, and how?
+import re
+
+items = [("Red running shoes", "shoes", "red", 1800), ("Red sandals", "sandals", "red", 900), ("Blue running shoes", "shoes", "blue", 1500),
+         ("Red leather shoes", "shoes", "red", 3400), ("Shoe polish red", "care", "red", 120)]
+def understand(q):
+    out = {"kind": None, "colour": None, "most": None, "words": []}
+    m = re.search(r"(?:under|below|<)\s*₹?(\d+)", q)
+    if m:
+        out["most"] = int(m[1]); q = q.replace(m[0], "")
+    for w in q.lower().split():
+        if w.rstrip("s") in ("shoe", "sandal"): out["kind"] = w.rstrip("s") + "s"
+        elif w in ("red", "blue"): out["colour"] = w
+        else: out["words"].append(w)
+    return out
+def search(q):
+    u = understand(q)
+    found = [i for i in items if (not u["kind"] or i[1] == u["kind"]) and (not u["colour"] or i[2] == u["colour"]) and (not u["most"] or i[3] <= u["most"])]
+    return u, sorted(found, key=lambda i: -sum(w in i[0].lower() for w in u["words"]))
+for q in ("red shoes under 2000", "running shoes"):
+    print(q, "->", *search(q), sep="\n   ")
+```
+1. Why doesn't the shoe polish come up, though it has both words?
+2. No results: what do you show? Which filter do you loosen first?
+3. How would clicks teach you what “shoos” means?
+> Half of the quality of a shop's search lies in understanding the question.
+== Questions
+? In a shop, “relevant” also means…
+* In stock, deliverable and at a fair price
+- New
+- Expensive
+= So ranking uses more than text.
+? The first stage of search for 50 million products uses…
+* An inverted index and maybe vectors
+- A large model on each item
+- Sorting by price
+= It must cut millions down to hundreds in milliseconds.
+? Rare questions make up a large part of the traffic. For them you need…
+* Methods that don't depend on past clicks
+- More clicks
+- To ignore them
+= Text and vectors work for what nobody asked before.
+?? How do you evaluate a change to the search before it goes live?
++ Questions with marked results | judged, marked, labelled, ndcg, questions, relevance
++ Separate frequent and rare ones, then a small live test | frequent, rare, segments, a/b, interleave, live
+= With a set of real questions, frequent and rare ones, where people marked how well products fit, and a measure like nDCG at 10. I'd look at the questions that changed most by eye, and then run a small live test or interleave both rankings.
+@ medium sd-did-you-mean | Did You Mean …? | search, spelling
+Write `suggest(word, counts, most)`: `counts` maps known words to how often they're searched. If the word is known, return it. Otherwise take the known words with an edit distance of at most `most`; choose the smallest distance, then the larger count, then the alphabet. Return `""` if there's none.
+def suggest(word, counts, most):
+    if word in counts:
+        return word
+    def far(a, b):
+        row = list(range(len(b) + 1))
+        for i, x in enumerate(a, 1):
+            new = [i]
+            for j, y in enumerate(b, 1):
+                new.append(min(row[j] + 1, new[-1] + 1, row[j - 1] + (x != y)))
+            row = new
+        return row[-1]
+    near = [(far(word, w), -n, w) for w, n in counts.items()]
+    near = [x for x in near if x[0] <= most]
+    return min(near)[2] if near else ""
+> suggest("shoos", {"shoes": 900, "shops": 50, "shirt": 300}, 2) :: Two are one letter away
+> suggest("xyz", {"shoes": 900}, 2) :: Nothing's close
+--
+> suggest("shops", {"shoes": 900, "shops": 1}, 2)
+> suggest("bal", {"ball": 5, "bat": 5, "bag": 9, "balloon": 99}, 1)
+? Put distance, count and word into a tuple. | A negative count puts frequent words first.
+! Correcting a word that's known only because another one is more popular.
+@ hard sd-autocomplete | Finish My Sentence | search, tries
+Write `complete(log, prefix, k, now, half)`: `log` is a list of `(query, day)`. Each search counts `0.5 ** ((now - day) / half)`. Return the `k` queries that begin with `prefix` (any case; queries are made lower case with single spaces) with the largest sums, ties by text. If fewer than `k` begin with it, fill up with queries in which some other word begins with the prefix, by the same rule.
+def complete(log, prefix, k, now, half):
+    score = {}
+    for q, day in log:
+        q = " ".join(q.lower().split())
+        score[q] = score.get(q, 0) + 0.5 ** ((now - day) / half)
+    p = " ".join(prefix.lower().split())
+    order = sorted(score, key=lambda q: (-round(score[q], 9), q))
+    first = [q for q in order if q.startswith(p)]
+    second = [q for q in order if not q.startswith(p) and any(w.startswith(p) for w in q.split())]
+    return (first + second)[:k]
+> complete([("Red shoes", 9), ("red shirt", 1), ("red shirt", 1), ("blue red bag", 9)], "re", 3, 10, 2) :: Fresh beats frequent, then the word in the middle
+> complete([("tea", 1)], "x", 3, 1, 1) :: Nothing begins like that
+--
+> complete([], "a", 5, 0, 1)
+> complete([("a b", 5), ("A  B", 5), ("ab", 5), ("c ab", 5), ("c b", 5)], "a", 3, 5, 10)
+? Bring all queries to one form first. | Two lists in the same order, one after the other.
+! Going through the whole log at every key press: in real life the sums are prepared.
+# 7
+== Lab: An assistant over two million pages
+Do the sums for index, tokens and money, and find the part that costs most.
+```run Send only 3 pieces instead of 8. What do you save, and what do you risk?
+import math
+
+pages, words, asked_a_day = 2_000_000, 400, 60_000
+pieces = pages * math.ceil(words / 250)
+vector_gb = pieces * 768 * 4 / 1e9
+print(f"{pieces:,} pieces, vectors {vector_gb:.0f} GB (with 1 byte for each number {vector_gb / 4:.0f} GB)")
+print(f"first filling at 2,000 pieces a second: {pieces / 2000 / 3600:.1f} hours")
+k, size, prompt, answer = 8, 350, 600, 250
+price_in, price_out = 40, 160                          # ₹ for a million tokens
+def day(k): return asked_a_day * ((prompt + k * size) * price_in + answer * price_out) / 1e6
+print(f"answers: ₹{day(k):,.0f} a day, ₹{day(k) / asked_a_day:.3f} each")
+for part, ms in (("rights", 20), ("vector", 30), ("search", 60), ("rerank", 150), ("first word", 700)):
+    print(f"  {part:10} {ms:4} ms {'#' * (ms // 20)}")
+```
+1. A page changes. How long until the assistant knows? What decides that?
+2. Where exactly do you check that this person may read the page?
+3. 30% of questions are the same twenty. What do you do?
+> In the interview, name the riskiest part and how you'd test it first.
+== Questions
+? Rights should be applied…
+* As a filter inside the search
+- In the prompt
+- After the answer
+= What isn't found can't leak.
+? For the question “What did we decide in May?” you need…
+* Dates as fields to filter by
+- A larger model
+- More pieces
+= Meaning alone doesn't know May.
+? The best first version for an interview answer is…
+* Plain RAG with good evaluation
+- Six agents
+- Fine-tuning on all pages
+= Then say what the numbers would make you change.
+?? What would you monitor in such an assistant?
++ Found pages, support, refusals | recall, found, supported, citations, refuse, i don't know
++ Feedback, cost, time, freshness | feedback, cost, latency, thumbs, stale, index, age
+= How often it finds nothing or says “I don't know”, how many claims are supported by the cited pages in a daily sample, and what users do next. Besides cost and time for each answer, and how old the index is.
+@ medium ra-budget | How Many Pieces Fit? | rag, planning
+Write `most_pieces(money, asked, prompt, size, answer, price_in, price_out, window)`: `money` is the budget for a day. Return the largest whole number of pieces for which the daily cost `asked · ((prompt + k·size)·price_in + answer·price_out) / 1e6` stays within the budget and `prompt + k·size + answer` within the window; `-1` if not even 0 pieces fit.
+def most_pieces(money, asked, prompt, size, answer, price_in, price_out, window):
+    k = -1
+    while True:
+        n = k + 1
+        cost = asked * ((prompt + n * size) * price_in + answer * price_out) / 1e6
+        if cost > money + 1e-9 or prompt + n * size + answer > window:
+            return k
+        k = n
+> most_pieces(8000, 60_000, 600, 350, 250, 40, 160, 128_000) :: Money decides
+> most_pieces(1e9, 10, 600, 350, 250, 40, 160, 4000) :: The window decides
+--
+> most_pieces(1, 60_000, 600, 350, 250, 40, 160, 8000)
+> most_pieces(500, 1000, 100, 500, 100, 10, 100, 50_000)
+? Try one more until it no longer fits. | Two limits: whichever is reached first.
+! Forgetting that the answer needs room in the window too.
+@ hard ra-access | Only What You May Read | rag, permissions
+Pages have rights: `pages` maps an id to a list of groups; an empty list means nobody but admins. `members` maps a group to a list of users or other groups (written `"@name"`; there may be circles). Write `visible(pages, members, user, ranked, k)`: the first `k` ids of `ranked` that the user may read. Members of the group `"admins"` may read everything; `"@all"` as a right means everybody. Rights are written like `"@staff"`; a right without `@` is a single user.
+def visible(pages, members, user, ranked, k):
+    groups, changed = set(), True
+    while changed:
+        changed = False
+        for g, inside in members.items():
+            if g not in groups and any(m == user or m[:1] == "@" and m[1:] in groups for m in inside):
+                groups.add(g)
+                changed = True
+    def may(page):
+        if "admins" in groups:
+            return True
+        return any(r in ("@all", user) or r[:1] == "@" and r[1:] in groups for r in pages.get(page, []))
+    return [p for p in ranked if may(p)][:k]
+> visible({"p1": ["@staff"], "p2": ["@all"], "p3": ["asha"]}, {"staff": ["ravi"]}, "asha", ["p1", "p2", "p3"], 5) :: Not one of the staff
+> visible({"p1": ["@college"]}, {"staff": ["ravi"], "college": ["@staff", "asha"]}, "ravi", ["p1"], 5) :: Through another group
+--
+> visible({"p1": []}, {"admins": ["zoya"]}, "zoya", ["p1", "p9"], 5)
+> visible({"a": ["@x"], "b": ["@y"], "c": []}, {"x": ["@y"], "y": ["@x", "dev"]}, "dev", ["c", "b", "a"], 1)
+? First find all groups of the user, also through other groups. | Repeat until nothing new is found: that copes with circles.
+! Cutting to the first `k` before checking the rights.
+# 8
+== Lab: Sums aloud
+“Can we serve this to 50 million people?” You'll estimate it in five lines, and then break a part.
+```run The cache fails. How many machines do you need now, and what should happen until they're there?
+import math
+
+users, per_user, peak = 50e6, 6, 4
+ms, cores, busy, hit = 25, 16, 0.6, 0.55
+a_second = users * per_user / 86400 * peak
+to_model = a_second * (1 - hit)
+machines = math.ceil(to_model * ms / 1000 / (cores * busy))
+print(f"{a_second:,.0f} requests a second at the peak, {to_model:,.0f} reach the model, {machines} machines")
+print("in three places, each able to lose one third:", math.ceil(machines / 2) * 3)
+size = users * 200 * 4 / 1e9
+print(f"200 numbers for each user: {size:.0f} GB in memory")
+parts = {"network": 0.9999, "features": 0.999, "model": 0.999, "cache": 0.995}
+all_ = math.prod(parts.values())
+print(f"all parts needed: {all_:.4f}, that's {30 * 24 * 60 * (1 - all_):.0f} minutes a month without service")
+```
+1. Which part would you make unnecessary with a fallback? How many minutes does it save?
+2. Round boldly: do the first line in your head. 50 million × 6 ≈ 300 million a day ≈ …
+3. A request waits for four features. What's done if one takes 500 ms?
+> Say your assumptions aloud, round, and check the result against something you know.
+== Questions
+? A “circuit breaker”…
+* Stops calling a failing service for a while
+- Cuts power
+- Breaks tests
+= So it can recover, and you answer without it quickly.
+? Load is balanced best for models with uneven work by sending to…
+* The machine with the fewest open requests
+- The next in turn
+- The nearest by name
+= A long request then doesn't hold up a queue.
+? 99.9% available means about how long without service in a month?
+* 43 minutes
+- 4 minutes
+- 7 hours
+= 30 days have 43,200 minutes.
+?? The model service is down. What does the product show?
++ Something useful without it | fallback, popular, cached, rule, last, default, simple
++ Quickly, and the team is told | fast, timeout, quickly, alarm, alert, log
+= After a short time limit it shows something simpler: the last stored result, a popular list or a rule. The user hardly notices, the page stays quick, and an alarm rings, because a silent fallback for a week is also a failure.
+@ easy sc-availability | Parts in a Row, Parts Side by Side | reliability, estimates
+Write `available(groups)`: each group is a list of availabilities of parts that can stand in for each other; all groups are needed. A group works if at least one of its parts does. Return the availability of the whole, rounded to 6 digits.
+def available(groups):
+    out = 1
+    for parts in groups:
+        down = 1
+        for p in parts:
+            down *= 1 - p
+        out *= 1 - down
+    return round(out, 6)
+> available([[0.99], [0.99]]) :: Two parts, both needed
+> available([[0.99, 0.99], [0.99]]) :: One has a double
+--
+> available([])
+> available([[0.9, 0.8, 0.5], [0.999], [0.95, 0.95]])
+? A group fails only if all of its parts fail. | Then multiply the groups.
+! Adding up availabilities.
+@ hard sc-hash-ring | A Machine Is Added | scaling, consistent hashing
+Write `moves(keys, nodes, new, points)`: a ring with places `crc32(f"{node}#{i}")` for `i` from 0 to `points - 1`. A key belongs to the node at the first place at or after `crc32(key)`, going round to the first place at the end. Return `[owner of each key before, how many keys change their owner when `new` is added, True if all of these went to `new`]`.
+import zlib
+from bisect import bisect_left
+
+def moves(keys, nodes, new, points):
+    def owners(nodes):
+        ring = sorted((zlib.crc32(f"{n}#{i}".encode()), n) for n in nodes for i in range(points))
+        places = [p for p, _ in ring]
+        return [ring[bisect_left(places, zlib.crc32(k.encode())) % len(ring)][1] for k in keys]
+    before, after = owners(nodes), owners([*nodes, new])
+    changed = [a for b, a in zip(before, after) if a != b]
+    return [before, len(changed), all(a == new for a in changed)]
+> moves(["asha", "ravi", "zoya", "dev"], ["m1", "m2"], "m3", 20) :: Most stay where they are
+> moves(["x"], ["only"], "second", 1) :: One key
+--
+> moves([str(i) for i in range(30)], ["a", "b", "c"], "d", 50)
+> moves([], ["a"], "b", 3)
+? Sort the places once, then search with `bisect`. | `% len(ring)` closes the ring.
+! `hash(key) % number of machines`: one more machine then moves nearly everything.
+# 9
+== Lab: Defend it, or give way
+Three designs, five wishes. You'll weigh them and see when the winner changes.
+```run Change one weight so that B wins. Is that weight plausible? That's what the interviewer will ask.
+wishes = {"quality": 5, "speed": 3, "cost": 3, "simple": 4, "explainable": 2}
+designs = {
+    "A: one large model": {"quality": 9, "speed": 3, "cost": 2, "simple": 8, "explainable": 3},
+    "B: small model and rules": {"quality": 7, "speed": 9, "cost": 8, "simple": 6, "explainable": 7},
+    "C: simple baseline": {"quality": 5, "speed": 10, "cost": 10, "simple": 10, "explainable": 10},
+}
+def total(d, w): return sum(w[k] * d[k] for k in w)
+for name, d in sorted(designs.items(), key=lambda x: -total(x[1], wishes)):
+    print(f"{total(d, wishes):4} {name}")
+for k in wishes:
+    for new in range(0, 21):
+        w = {**wishes, k: new}
+        best = max(designs, key=lambda n: total(designs[n], w))
+        if best != max(designs, key=lambda n: total(designs[n], wishes)):
+            print(f"with {k} = {new} instead of {wishes[k]}, {best} wins")
+            break
+```
+1. A table like this doesn't decide. What's it good for?
+2. “Why not simply use the largest model?” Answer in three sentences.
+3. The interviewer gives you a new fact and your design no longer fits. What do you say?
+> “I'd choose X because of Y. If Z were true, I'd choose W.” That sentence shows more than any diagram.
+== Questions
+? “It depends” is a good answer if…
+* You say on what, and then decide
+- You stop there
+- You say it often
+= Interviewers want to see a decision with a reason.
+? Build or buy? The strongest reason to build is…
+* It's what makes your product special
+- Pride
+- It's always cheaper
+= For the rest, buying saves time.
+? A trade-off you should always name for deep models is…
+* Better results for more cost, time and less insight
+- Colour
+- None
+= Then say which side matters here.
+?? The interviewer insists your choice is wrong. How do you react?
++ Listen and ask for the reason | listen, ask, why, understand, reason, concern
++ Change with a good argument, or stay with yours calmly | change, adapt, argument, stay, evidence, test, calm
+= I'd ask what they're worried about, because they may know something I've missed. If the argument is good, I change the design and say why. If not, I explain my reason once more, calmly, and suggest how we could test which one is right.
+@ easy to-breakpoint | From Which Size On? | trade-offs, cost
+Two designs cost `fixed + per_request · n` a month. Write `cheaper_from(a, b)`, both as `(fixed, per_request)`: the smallest whole number of requests at which `b` is strictly cheaper than `a`; 0 if it is from the start, `-1` if never.
+import math
+
+def cheaper_from(a, b):
+    (fa, pa), (fb, pb) = a, b
+    if fb < fa:
+        return 0
+    if pb >= pa:
+        return -1
+    return math.floor((fb - fa) / (pa - pb) + 1e-9) + 1
+> cheaper_from((0, 0.5), (10_000, 0.1)) :: Renting first, owning later
+> cheaper_from((100, 1), (200, 1)) :: Never
+--
+> cheaper_from((500, 0.2), (100, 9))
+> cheaper_from((0, 2), (7, 1))
+? Where are both equal? One more than that. | Look at the special cases first.
+! Comparing only at today's number of users.
+@ hard to-robust | The Choice You'd Regret Least | trade-offs, uncertainty
+You don't know which future comes. `value[design][future]` is what a design brings. Write `least_regret(value)`: the regret in a future is the best value there minus your design's value. Return `[design with the smallest largest regret, that regret, design with the best average]`, ties by name.
+def least_regret(value):
+    futures = list(next(iter(value.values())))
+    best = {f: max(v[f] for v in value.values()) for f in futures}
+    regret = {d: max(best[f] - v[f] for f in futures) for d, v in value.items()}
+    average = {d: sum(v.values()) / len(futures) for d, v in value.items()}
+    a = min(regret, key=lambda d: (regret[d], d))
+    b = min(average, key=lambda d: (-average[d], d))
+    return [a, regret[a], b]
+> least_regret({"big": {"boom": 100, "quiet": -40}, "small": {"boom": 40, "quiet": 20}, "middle": {"boom": 70, "quiet": 0}}) :: The middle one never hurts much
+> least_regret({"only": {"x": 5}}) :: No choice
+--
+> least_regret({"a": {"p": 10, "q": 0}, "b": {"p": 0, "q": 10}, "c": {"p": 4, "q": 4}})
+> least_regret({"z": {"p": 1, "q": 1}, "y": {"p": 1, "q": 1}})
+? First the best value in each future. | Then each design's worst distance from it.
+! Planning only for the future you like best.
+# 10
+== Lab: Arrival times, from start to finish
+“When will my food be here?” You'll go through a whole design with numbers that can be checked.
+```run Promise the median instead of the 80% time. How many customers are disappointed?
+import numpy as np
+
+rng = np.random.default_rng(4)
+n = 6000
+km, rain, rush = rng.gamma(2, 1.6, n), rng.random(n) < 0.2, rng.random(n) < 0.35
+kitchen = rng.gamma(6, 2.2, n) * (1 + 0.5 * rush)
+minutes = kitchen + 5 + km * (3.2 + 1.4 * rain) + rng.gamma(2, 2, n)
+X = np.c_[np.ones(n), km, km * rain, rush]
+train, test = slice(0, 4500), slice(4500, n)
+simple = np.full(1500, np.median(minutes[train]))
+w = np.linalg.lstsq(X[train], minutes[train], rcond=None)[0]
+model = X[test] @ w
+late = np.quantile(minutes[train] - X[train] @ w, 0.8)
+for name, said in (("always the median", simple), ("model", model), ("model + room for 80%", model + late)):
+    gap = minutes[test] - said
+    print(f"{name:21} off by {np.abs(gap).mean():4.1f} min, later than promised {np.mean(gap > 0):.0%}, more than 10 min late {np.mean(gap > 10):.0%}")
+```
+1. Which mistake annoys people more: too early or too late? Put that into the loss.
+2. The rider is on the way now. Which new information do you use?
+3. Tell the whole design in two minutes: question, data, model, serving, watching.
+> Finish the whole circle first, then go deep where you're asked to.
+== Questions
+? For a spam filter, the first thing to settle is…
+* What happens to a mail marked wrongly
+- The number of layers
+- The colour of the folder
+= The cost of a lost good mail sets the threshold.
+? A support agent should hand over when…
+* It's unsure, asked to, or the matter is delicate
+- Never
+- After one message
+= With a summary for the person who takes over.
+? In the last five minutes of the round you…
+* Sum up, name weak points and next steps
+- Begin a new topic
+- Draw more boxes
+= Naming your own weak points shows judgment.
+?? Tell in a few sentences how you'd design a spam filter for a mail service with 100 million users.
++ Goal and cost of mistakes, features and labels | cost, false, lost mail, labels, reports, features, sender
++ Stages, watching and an enemy who adapts | stage, rules, model, monitor, adapt, retrain, threshold
+= Losing a good mail is far worse than one spam, so I'd set a strict threshold and let people report both kinds. First quick checks of the sender, then a light text model, and a heavier one for doubtful mails. Labels come from reports and traps. Since spammers adapt, I'd watch the reports daily and retrain often.
+@ easy ds-quantile | How Much Room to Leave? | eta, quantiles
+Write `room(errors, share)`: `errors` are real minus predicted minutes. Return the smallest value in the list such that at least `share` of all errors are at most this large.
+import math
+
+def room(errors, share):
+    order = sorted(errors)
+    return order[max(0, math.ceil(share * len(order) - 1e-9) - 1)]
+> room([-3, -1, 0, 2, 9], 0.8) :: Four of five are covered
+> room([-3, -1, 0, 2, 9], 0.5) :: The middle
+--
+> room([4], 0.1)
+> room([5, 1, 1, 7, 3, 3, 2, 10, 0, -4], 0.9)
+? Sort, then count from below. | Adding this to the prediction makes the promise hold for that share.
+! Adding the average error: then nearly half are still late.
+@ hard ds-triage | Who Handles This Mail? | support, optimisation
+Mails arrive with `(minute, urgent, chance)`: the chance that the machine answers rightly. A mail with a chance of at least `sure` is answered by the machine. The others go to one person, who needs `take` minutes for each and always takes an urgent one first, then the one waiting longest. Write `triage(mails, sure, take)`: return `[number answered by the machine, expected wrong answers rounded to 3 digits, longest wait of an urgent mail for the person, longest wait of any mail]` (0 if none). Mails come in order of time; the wait ends when the person begins.
+def triage(mails, sure, take):
+    machine = [m for m in mails if m[2] >= sure]
+    people = [(t, u) for t, u, c in mails if c < sure]
+    wrong = sum(1 - c for _, _, c in machine)
+    now, i, queue, waits = 0, 0, [], []
+    while i < len(people) or queue:
+        if not queue:
+            now = max(now, people[i][0])
+        while i < len(people) and people[i][0] <= now:
+            queue.append((not people[i][1], people[i][0], i))
+            i += 1
+        best = min(queue)
+        queue.remove(best)
+        waits.append((not best[0], now - best[1]))
+        now += take
+    return [len(machine), round(wrong, 3), max((w for u, w in waits if u), default=0), max((w for _, w in waits), default=0)]
+> triage([(0, False, 0.2), (1, False, 0.3), (2, True, 0.4), (3, False, 0.95)], 0.9, 10) :: The urgent one jumps the queue
+> triage([(0, False, 0.99)], 0.9, 5) :: Nothing left for people
+--
+> triage([], 0.5, 1)
+> triage([(0, False, 0.6), (0, False, 0.1), (3, True, 0.2), (4, True, 0.3), (30, False, 0)], 0.6, 7)
+? Go from one free moment of the person to the next. | Put everyone who has arrived by then into the queue.
+! Interrupting a mail that's being answered: the person finishes first.
