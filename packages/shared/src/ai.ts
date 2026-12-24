@@ -129,7 +129,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   sql_ds: {
     title: "SQL for Data",
     blurb: "Questions asked of real tables: joins, grouping, window functions and cohorts.",
-    hours: 11,
+    hours: 19,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },

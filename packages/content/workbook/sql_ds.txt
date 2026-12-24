@@ -1,0 +1,696 @@
+# 1
+== Lab: Where did the rows go?
+Three filters look alike and return different rows. You'll find out what NULL does.
+```run Add a fourth query that returns everyone who isn't from Kochi, also those whose city we don't know.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE people(name TEXT, city TEXT);
+INSERT INTO people VALUES ('Asha','Kochi'),('Ravi',NULL),('Meera','Pune'),('Zoya','kochi ');
+""")
+for where in ("city = 'Kochi'", "city <> 'Kochi'", "city IS NULL"):
+    rows = [r[0] for r in db.execute(f"SELECT name FROM people WHERE {where}")]
+    print(f"{where:18} {rows}")
+```
+1. Why is Ravi in neither of the first two answers?
+2. Zoya is from Kochi too. Repair the first filter with `lower` and `trim`.
+3. What does `SELECT COUNT(*), COUNT(city)` return here? Guess first.
+> When two counts that should add up don't, look for NULL.
+== Questions
+? What's `NULL = NULL` in SQL?
+* NULL, which counts as not true
+- True
+- An error
+= Unknown compared with unknown is unknown. Use `IS NULL`.
+? In which order does a database think about a query?
+* FROM, WHERE, SELECT, ORDER BY, LIMIT
+- SELECT, FROM, WHERE, ORDER BY
+- From the last line to the first
+= That's why a new name made in SELECT often can't be used in WHERE.
+? `LIMIT 5` without `ORDER BY` returns…
+* Any five rows, maybe others next time
+- The first five that were added
+- The five largest
+= A table has no order of its own.
+?? A colleague builds a query by gluing in what the user typed. What's wrong, and what's right?
++ The user can change the query | injection, change, attack, delete, drop
++ Pass values as parameters | parameter, placeholder, ?, bind, separate
+= Someone can type a piece of SQL and read or delete everything. Pass the values separately with placeholders, as in `execute("… WHERE city = ?", (city,))`, so they can never become code.
+# 2
+== Lab: One row for each city
+You'll group orders and see which numbers survive a filter before and after grouping.
+```run Move `amount >= 100` from WHERE to HAVING as `MIN(amount) >= 100`. Why does the answer change?
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE orders(city TEXT, amount INT);
+INSERT INTO orders VALUES ('Pune',90),('Pune',400),('Kochi',150),('Kochi',160),('Kochi',20),('Surat',700);
+""")
+for row in db.execute("""
+SELECT city, COUNT(*) AS orders, SUM(amount) AS total, ROUND(AVG(amount), 1) AS average
+FROM orders
+WHERE amount >= 100
+GROUP BY city
+HAVING COUNT(*) >= 1
+ORDER BY total DESC
+"""):
+    print(row)
+```
+1. Say in words what WHERE and HAVING each throw away.
+2. Add the share of all sales for each city. (Hint: a sub-query for the total.)
+3. Select a column that's neither grouped nor inside a function. What does SQLite do, and what would PostgreSQL say?
+> Before trusting a total, count the rows that went into it.
+== Questions
+? Which one filters groups?
+* HAVING
+- WHERE
+- ORDER BY
+= WHERE works on rows before they're grouped.
+? `COUNT(DISTINCT customer)` counts…
+* Each customer once
+- All orders
+- Customers without a name
+= NULLs aren't counted.
+? The average of 10, NULL and 20 in SQL is…
+* 15
+- 10
+- NULL
+= Aggregates skip NULL. If a gap means zero, say `COALESCE(x, 0)`.
+?? The averages of two cities are 100 and 200. Is the average of both 150?
++ Only if both have the same number of rows | same, equal, number, count, rows, only if
++ Otherwise weigh them | weight, weighted, sum, divide, total
+= Only with the same number of orders. Otherwise divide the sum of all amounts by the number of all orders.
+# 3
+== Lab: The join that doubled the money
+Orders have items and payments. One innocent join makes the total wrong.
+```run Repair it: total the items and the payments apart, then join the two results.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE items(order_id INT, price INT);
+CREATE TABLE payments(order_id INT, paid INT);
+INSERT INTO items VALUES (1,100),(1,50),(2,80);
+INSERT INTO payments VALUES (1,75),(1,75),(2,80);
+""")
+print("true total of items:", db.execute("SELECT SUM(price) FROM items").fetchone()[0])
+print("after the join:     ", db.execute("""
+SELECT SUM(price) FROM items JOIN payments USING (order_id)
+""").fetchone()[0])
+for row in db.execute("SELECT * FROM items JOIN payments USING (order_id)"):
+    print(row)
+```
+1. Order 1 has two items and two payments. How many rows does it give after the join?
+2. Why does `SELECT DISTINCT` not repair the total?
+3. Add an order 3 without a payment. Which join keeps it?
+> Before each join, ask: how many rows can one row meet on the other side?
+== Questions
+? You need all customers, also those without orders. Which join?
+* `customers LEFT JOIN orders`
+- `customers JOIN orders`
+- `orders LEFT JOIN customers`
+= LEFT keeps every row of the left table and fills the rest with NULL.
+? `LEFT JOIN orders o … WHERE o.status = 'paid'`: what's the trap?
+* Customers without orders disappear again
+- It returns too many rows
+- Nothing
+= Their status is NULL. Put the condition into the ON part.
+? How do you find customers who never ordered?
+* LEFT JOIN and keep rows where the order is NULL
+- An inner join
+- COUNT(*) = 1
+= `NOT EXISTS` does the same and is just as clear.
+?? After a join your table has more rows than before. How do you find out why?
++ Look for keys that come more than once | duplicate, twice, key, repeated, count, group
++ Compare the number of rows before and after | rows, before, after, compare, check
+= Count the rows before and after, then look for keys that occur more than once in the table you joined: `GROUP BY key HAVING COUNT(*) > 1`. Either the key isn't unique, or you have to total that table first.
+# 4
+== Lab: Steps with names
+A long query is a list of small ones. You'll build one with WITH, step by step.
+```run Add a step that keeps the best product of each city only.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE sales(city TEXT, product TEXT, amount INT);
+INSERT INTO sales VALUES ('Pune','tea',60),('Pune','rusk',90),('Pune','tea',50),('Kochi','tea',30),('Kochi','ink',70);
+""")
+query = """
+WITH totals AS (
+  SELECT city, product, SUM(amount) AS total FROM sales GROUP BY city, product
+), cities AS (
+  SELECT city, SUM(total) AS whole FROM totals GROUP BY city
+)
+SELECT t.city, product, total, ROUND(100.0 * total / whole) AS percent
+FROM totals t JOIN cities USING (city)
+ORDER BY city, total DESC
+"""
+for row in db.execute(query):
+    print(row)
+```
+1. Run only the first step by selecting from `totals`. That's how you find mistakes.
+2. Why `100.0` and not `100`?
+3. Write the same with sub-queries inside each other. Which one would you rather read in a year?
+> Name each step after what a row is: “one row for each city and product”.
+== Questions
+? What's a correlated sub-query?
+* One that uses a value from the row outside
+- One that returns two columns
+- One with a mistake
+= In principle it runs again for every row outside.
+? What does `EXISTS (…)` return?
+* True if the inner query finds any row
+- The number of rows
+- The first row
+= It can stop at the first hit.
+? `x NOT IN (1, 2, NULL)` for x = 3 is…
+* Unknown, so the row is dropped
+- True
+- False
+= x might be equal to the unknown value. Use NOT EXISTS, or remove the NULLs.
+?? When does a CTE help, and when is it only decoration?
++ It names a step or is used twice | name, step, readable, twice, reuse, again
++ For one tiny step a direct query is clearer | simple, short, one, small, unnecessary
+= It helps when a query has several steps, or one result is needed twice, because each step can be read and run alone. For a single small filter it only makes the query longer.
+@ easy sq-above-avg | Above Their Own Average | subqueries, sql
+`orders` is a list of `(id, customer, amount)`. Write `above(orders)`: the ids of orders that are larger than the average of the same customer, in the order given. You may use `sqlite3` or plain Python.
+def above(orders):
+    amounts = {}
+    for _, customer, amount in orders:
+        amounts.setdefault(customer, []).append(amount)
+    return [i for i, c, a in orders if a > sum(amounts[c]) / len(amounts[c])]
+> above([(1, "a", 100), (2, "a", 500), (3, "b", 250)]) :: A single order is never above itself
+> above([(1, "a", 5), (2, "a", 5)]) :: Equal isn't larger
+--
+> above([])
+> above([(7, "x", 1), (3, "y", 9), (5, "x", 3), (9, "y", 10), (2, "x", 2)])
+? One group for each customer first. | Then go through the orders again and compare.
+! Comparing with the average of all customers.
+@ hard sq-tree | Everyone Under a Manager | recursion, sql
+`people` is a list of `(id, manager)`, where the manager is 0 at the top. Write `team(people, boss)`: `[id, level]` for everyone below `boss`, directly or not. Direct reports have level 1. Sort by level, then id. In SQL this is a recursive CTE.
+def team(people, boss):
+    out, now, level = [], [boss], 1
+    while now:
+        now = [i for i, m in people if m in now]
+        out += [[i, level] for i in sorted(now)]
+        level += 1
+    return out
+> team([(1, 0), (2, 1), (3, 1), (4, 3)], 1) :: Four reports to three
+> team([(1, 0), (2, 1)], 2) :: Nobody below
+--
+> team([(5, 0), (4, 5), (3, 4), (2, 3), (1, 2)], 5)
+> team([(1, 0), (9, 1), (8, 1), (7, 9), (6, 8), (5, 0)], 1)
+? Find the next level from the present one, until it's empty. | `WITH RECURSIVE` works the same way: start, then add what hangs on it.
+! Looking only one level deep.
+# 5
+== Lab: Every row keeps its place
+GROUP BY folds rows together. A window looks at the group and keeps every row.
+```run Add the difference to the day before with LAG. What does the first row show?
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE sales(shop TEXT, day INT, amount INT);
+INSERT INTO sales VALUES ('A',1,10),('A',2,30),('A',3,20),('B',1,50),('B',2,40);
+""")
+for row in db.execute("""
+SELECT shop, day, amount,
+       SUM(amount) OVER (PARTITION BY shop ORDER BY day)            AS so_far,
+       SUM(amount) OVER (PARTITION BY shop)                         AS whole,
+       RANK()      OVER (PARTITION BY shop ORDER BY amount DESC)    AS place
+FROM sales ORDER BY shop, day
+"""):
+    print(row)
+```
+1. Why are `so_far` and `whole` different, though both are sums over the shop?
+2. Keep only the best day of each shop. Why can't you write that in WHERE directly?
+3. Compute a three-day average with `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`.
+> Read OVER aloud: “over the rows of the same shop, in the order of the days”.
+== Questions
+? Scores 90, 90, 80. What does RANK give?
+* 1, 1, 3
+- 1, 1, 2
+- 1, 2, 3
+= DENSE_RANK gives 1, 1, 2 and ROW_NUMBER 1, 2, 3.
+? What does LAG(x) return in the first row of a partition?
+* NULL
+- 0
+- The last value
+= There's no row before. `LAG(x, 1, 0)` gives 0 instead.
+? You want the newest order of each customer. What's the usual way?
+* ROW_NUMBER by date descending, then keep 1
+- MAX(date) and SELECT *
+- LIMIT 1
+= The row number needs a step of its own, because WHERE runs before windows.
+?? What's the difference between GROUP BY and a window?
++ GROUP BY gives one row for each group | one row, folds, collapse, fewer
++ A window keeps all rows and adds a value | keep, every row, all rows, adds, detail
+= GROUP BY folds each group into one row, so the details are gone. A window calculates over the same group, but leaves every row in place and writes the result beside it.
+@ easy sq-running | A Total That Grows | windows, sql
+`rows` is a list of `(shop, day, amount)` in any order. Write `running(rows)`: `[shop, day, total so far]` for each row, where the total covers the same shop up to that day. Sort by shop, then day. No shop has the same day twice.
+def running(rows):
+    out, total, last = [], 0, object()
+    for shop, day, amount in sorted(rows):
+        total = total + amount if shop == last else amount
+        last = shop
+        out.append([shop, day, total])
+    return out
+> running([("a", 2, 5), ("a", 1, 10), ("b", 1, 7)]) :: The days come in the wrong order
+> running([("a", 1, 3)]) :: One row
+--
+> running([])
+> running([("b", 3, 1), ("a", 9, 2), ("b", 1, 4), ("a", 10, 2), ("b", 2, -5)])
+? Sort first: by shop, then by day. | Start again when a new shop begins.
+! Letting the total run on into the next shop.
+@ hard sq-islands | Days in a Row | windows, streaks
+`days` is a list of `(user, day)` with whole numbers, maybe with repeats. Write `streaks(days)`: for each user the longest run of days in a row as `[user, first day, length]`; with a tie the earlier one. Sort by user. In SQL people use `day - ROW_NUMBER()`, which stays the same inside a run.
+def streaks(days):
+    by = {}
+    for user, day in days:
+        by.setdefault(user, set()).add(day)
+    out = []
+    for user in sorted(by):
+        best = (0, 0)
+        for day in sorted(by[user]):
+            if day - 1 not in by[user]:
+                n = 1
+                while day + n in by[user]:
+                    n += 1
+                if n > best[1]:
+                    best = (day, n)
+        out.append([user, *best])
+    return out
+> streaks([("a", 1), ("a", 2), ("a", 4)]) :: Two days in a row
+> streaks([("a", 5), ("a", 5)]) :: The same day twice is one day
+--
+> streaks([("b", 3), ("a", 7), ("b", 4), ("a", 9), ("b", 5)])
+> streaks([("u", 1), ("u", 2), ("u", 8), ("u", 9), ("u", 20)])
+? A run starts at a day whose day before is missing. | Walk forward from each start and count.
+! Counting days instead of days in a row.
+# 6
+== Lab: Do they come back?
+You'll put customers into the month they first came, and follow each group.
+```run Turn the counts into percent of month 0. Which cohort comes back more?
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE visits(customer TEXT, month INT);
+INSERT INTO visits VALUES ('a',1),('a',2),('a',3),('b',1),('c',1),('c',3),('d',2),('d',3),('e',2),('f',2),('f',3);
+""")
+for row in db.execute("""
+WITH first AS (SELECT customer, MIN(month) AS start FROM visits GROUP BY customer)
+SELECT start, month - start AS later, COUNT(DISTINCT v.customer) AS people
+FROM visits v JOIN first USING (customer)
+GROUP BY start, later ORDER BY start, later
+"""):
+    print("came in month %d, %d later: %d people" % row)
+```
+1. Draw it as a triangle: rows are cohorts, columns months later. Which corner must be empty?
+2. Why is it wrong to compare “all customers” this month with last month?
+3. What happens to cohorts if a customer has two accounts?
+> Compare groups of the same age. A young cohort always looks better than an old one if you only look at today.
+== Questions
+? An order at 23:30 in India: on which day is it stored in UTC?
+* The same day, at 18:00
+- The next day
+- It can't be stored
+= UTC is 5½ hours behind. Orders before 5:30 in the morning fall on the day before.
+? What's a cohort?
+* People who started in the same period
+- The best customers
+- A random sample
+= Then you follow what each group does later.
+? `WHERE day BETWEEN '2026-06-01' AND '2026-06-30'` on a column with times loses…
+* Nearly all of June 30
+- Nothing
+- June 1
+= '2026-06-30' means midnight. Use `>= '2026-06-01' AND < '2026-07-01'`.
+?? Your report shows fewer sales today than yesterday, at 11 in the morning. What do you tell people?
++ Today isn't finished | finished, complete, partial, half, still, not over
++ Compare the same hours, or leave today out | same, hours, time, until, exclude, leave
+= The day isn't over, so the numbers can't be compared. Compare until the same hour of yesterday or of the same weekday, or show only complete days.
+@ easy sq-month | Orders per Month | dates, grouping
+`days` holds dates such as `"2026-06-04"`. Write `per_month(days)`: `[month, count]` for each month from the first to the last, also those with no order, such as `["2026-05", 0]`.
+def per_month(days):
+    count = {}
+    for d in days:
+        count[d[:7]] = count.get(d[:7], 0) + 1
+    if not count:
+        return []
+    year, month = map(int, min(count).split("-"))
+    out = []
+    while f"{year}-{month:02}" <= max(count):
+        key = f"{year}-{month:02}"
+        out.append([key, count.get(key, 0)])
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return out
+> per_month(["2026-04-30", "2026-06-01", "2026-06-02"]) :: May is empty, but belongs there
+> per_month([]) :: No orders at all
+--
+> per_month(["2027-01-01", "2026-11-15"])
+> per_month(["2026-02-28", "2026-02-01"])
+? The first seven letters are the month. | Walk from the first month to the last and take care at December.
+! Leaving out months without orders, so a chart joins April and June.
+@ medium sq-retention | A Retention Table | cohorts, sql
+`visits` is a list of `(customer, month)` with whole numbers. Write `retention(visits, wide)`: a dictionary from each start month to a list of `wide` shares: which part of that cohort came again 0, 1, 2… months later, rounded to 2 digits. Sort the keys.
+def retention(visits, wide):
+    start = {}
+    for c, m in visits:
+        start[c] = min(m, start.get(c, m))
+    seen = {}
+    for c, m in visits:
+        seen.setdefault((start[c], m - start[c]), set()).add(c)
+    return {
+        s: [round(len(seen.get((s, k), ())) / len(seen[(s, 0)]), 2) for k in range(wide)]
+        for s in sorted(set(start.values()))
+    }
+> retention([("a", 1), ("a", 2), ("b", 1), ("c", 2)], 2) :: One of two came back
+> retention([("a", 1), ("a", 1), ("a", 3)], 3) :: Two visits in a month count once
+--
+> retention([], 2)
+> retention([("x", 5), ("y", 4), ("x", 4), ("z", 5), ("z", 6), ("y", 6)], 3)
+? First find each customer's first month. | Use sets, so that a customer counts once in a month.
+! Dividing by all customers instead of the size of the cohort.
+# 7
+== Lab: Where do they stop?
+A shop has four steps to a purchase. You'll find the step worth repairing.
+```run Look at phones and laptops apart. Is it the same step for both?
+steps = ["visit", "cart", "address", "paid"]
+people = {
+    "phone": {"visit": 8000, "cart": 1600, "address": 1200, "paid": 420},
+    "laptop": {"visit": 3000, "cart": 700, "address": 610, "paid": 540},
+}
+total = {s: sum(p[s] for p in people.values()) for s in steps}
+print(f"{'step':8}{'people':>8}{'of the step before':>20}{'of all':>8}")
+for i, s in enumerate(steps):
+    before = total[steps[i - 1]] if i else total[s]
+    print(f"{s:8}{total[s]:8}{total[s] / before:20.0%}{total[s] / total['visit']:8.0%}")
+```
+1. Which step loses the largest share? And which one loses the most people?
+2. If phones paid as often as laptops after the address, how many more sales would that be?
+3. Must the steps happen in this order, and within how long? Write the rule down.
+> A funnel is an agreement: who counts, in which order, and within which time.
+== Questions
+? What does DAU / MAU tell you?
+* On what part of the days a monthly user is active
+- How many new users came
+- The revenue for each user
+= 0.5 means every second day on average.
+? Buyers ÷ visitors rises, but the number of buyers falls. How?
+* Visitors fell even more
+- That's impossible
+- The prices rose
+= Always show the parts of a ratio too.
+? Which metric is easiest to raise without helping anyone?
+* The number of registered accounts
+- Users who came back in week 4
+- Orders that weren't returned
+= It can only grow, and says nothing about use.
+?? Your boss wants one number for “engagement”. What do you do?
++ Ask which decision it's for | decision, why, question, use, goal, what for
++ Define it exactly and watch a second one | define, definition, second, guard, counter, exactly
+= Ask what would be decided with it. Then define it so exactly that two people get the same number, and put a second one beside it that would show if somebody improves the first at the users' expense.
+@ easy sq-funnel | Shares From Step to Step | funnels, metrics
+Write `funnel(counts)`: the number of people at each step. Return for each step after the first `[share of the step before, share of the first step]`, rounded to 3 digits. After a step with 0 people, all shares are 0.0.
+def funnel(counts):
+    out = []
+    for before, now in zip(counts, counts[1:]):
+        out.append([round(now / before, 3) if before else 0.0, round(now / counts[0], 3) if counts[0] else 0.0])
+    return out
+> funnel([1000, 400, 100]) :: Two steps
+> funnel([50, 0, 0]) :: Nobody got further
+--
+> funnel([7])
+> funnel([300, 299, 100, 1])
+? Neighbours come with `zip(counts, counts[1:])`. | Check for zero before you divide.
+! Reporting only the share of the first step, which hides which step is weak.
+@ hard sq-funnel-order | In This Order, Within a Day | funnels, events
+`events` is a list of `(user, step, hour)` in any order. Write `reached(events, steps, limit)`: how many users reached each step, in this order in time, within `limit` hours of their **first** event of the first step. For every later step take the earliest event that is after the step before it (a later hour).
+def reached(events, steps, limit):
+    by = {}
+    for user, step, hour in events:
+        by.setdefault(user, []).append((hour, step))
+    out = [0] * len(steps)
+    for seen in by.values():
+        now = start = None
+        for i, wanted in enumerate(steps):
+            hours = [h for h, s in seen if s == wanted and (now is None or h > now)]
+            if not hours or (start is not None and min(hours) > start + limit):
+                break
+            now = min(hours)
+            start = now if start is None else start
+            out[i] += 1
+    return out
+> reached([("a", "visit", 1), ("a", "cart", 2), ("b", "cart", 1), ("b", "visit", 3)], ["visit", "cart"], 24) :: b put things in the cart before the visit
+> reached([("a", "visit", 1), ("a", "paid", 50)], ["visit", "paid"], 24) :: Too late
+--
+> reached([], ["visit", "paid"], 5)
+> reached([("a", "v", 1), ("a", "c", 0), ("a", "c", 5), ("a", "p", 4), ("a", "p", 9), ("b", "v", 2), ("b", "c", 13)], ["v", "c", "p"], 10)
+> reached([("a", "v", 1), ("a", "c", 1)], ["v", "c"], 10)
+? Work through one user at a time, step by step. | The clock starts at the first event of the first step and never starts again.
+! Only asking whether the user has all events, in whatever order.
+# 8
+== Lab: Ask the database how
+EXPLAIN shows what the database plans to do. You'll make it stop reading everything.
+```run Filter by `lower(city)` instead. Does the index still help? What could you do?
+import sqlite3, time
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders(id INTEGER PRIMARY KEY, city TEXT, day INT, amount INT)")
+db.executemany("INSERT INTO orders(city, day, amount) VALUES (?,?,?)",
+               ((f"city{i % 500}", i % 365, i % 900) for i in range(200_000)))
+query = "SELECT SUM(amount) FROM orders WHERE city = 'city77' AND day > 300"
+
+def look(title):
+    start = time.perf_counter()
+    answer = db.execute(query).fetchone()[0]
+    plan = db.execute("EXPLAIN QUERY PLAN " + query).fetchall()[0][-1]
+    print(f"{title:14} {answer}  {(time.perf_counter() - start) * 1000:6.2f} ms  {plan}")
+
+look("no index")
+db.execute("CREATE INDEX by_city_day ON orders(city, day)")
+look("with an index")
+```
+1. What do SCAN and SEARCH mean?
+2. Make the index `(day, city)` instead. Why is it less useful for this query?
+3. What does an index cost? Time inserting 200,000 rows with and without it.
+> Measure first. An index nobody uses only makes writing slower.
+== Questions
+? Which index serves `WHERE city = ? AND day > ?` best?
+* (city, day)
+- (day, city)
+- One on amount
+= The column with `=` first, then the range.
+? Why can `WHERE year(day) = 2026` be slow?
+* The function hides the column, so its index can't be used
+- Years are large numbers
+- It returns too much
+= Write it as a range: from January 1 to before January 1 of the next year.
+? What's wrong with `SELECT *` in a program?
+* It reads and sends columns nobody needs, and breaks when they change
+- It's a syntax error
+- It ignores WHERE
+= In a table stored by columns the difference is enormous.
+?? A page that lists 50 orders sends 51 queries. What's happening, and what's the repair?
++ One query for the list, then one for each order | one for each, loop, n+1, every order, again
++ Fetch them together | join, in, together, one query, batch
+= The program asks for the list and then once more for every order in a loop. Fetch the details with a join, or with a single query using `IN` and all the ids.
+@ easy sq-pages | How Many Pages Are Read? | performance, storage
+A table has `rows` rows of `size` bytes, stored in pages of 8,192 bytes; a row isn't split over two pages. Write `pages(rows, size, wanted)`: `[pages read by a full scan, pages read through an index]`. Through an index, each of the `wanted` rows costs one page, plus 3 for the index itself, but never more than the full scan plus 3.
+import math
+
+def pages(rows, size, wanted):
+    full = math.ceil(rows / (8192 // size))
+    return [full, min(full, wanted) + 3]
+> pages(1_000_000, 100, 20) :: Twenty rows of a million
+> pages(1000, 100, 900) :: Most rows are wanted: the index doesn't help
+--
+> pages(1, 8000, 1)
+> pages(5000, 3000, 0)
+? How many whole rows fit on one page? | Round the number of pages up.
+! Using decimals for the rows on a page: a row never lies across two.
+@ hard sq-join-order | The Cheapest Order of Joins | performance, joins
+Three or more tables are joined one after the other. Write `best_order(sizes, keep)`: `sizes` maps a table to its rows and `keep` maps a pair of names, written in alphabetical order such as `"a-b"`, to the share of row pairs that match (1 if it isn't listed). Joining a result of `r` rows with a new table of `s` rows gives `r · s · product of the shares with every table already joined`. The cost of an order is the sum of the sizes of all results after each join. Return the order with the lowest cost, as a list; with a tie, the one that comes first in the alphabet.
+from itertools import permutations
+
+def best_order(sizes, keep):
+    best = None
+    for order in permutations(sorted(sizes)):
+        rows, cost = sizes[order[0]], 0
+        for i, t in enumerate(order[1:], 1):
+            rows *= sizes[t]
+            for u in order[:i]:
+                rows *= keep.get("-".join(sorted((t, u))), 1)
+            cost += rows
+        if best is None or cost < best[0] - 1e-9:
+            best = (cost, list(order))
+    return best[1]
+> best_order({"a": 1000, "b": 1000, "c": 10}, {"a-b": 0.001, "b-c": 0.001}) :: Start with the small one
+> best_order({"x": 10, "y": 10}, {}) :: Both ways cost the same
+--
+> best_order({"p": 100, "q": 50, "r": 200}, {"p-q": 0.5, "q-r": 0.001, "p-r": 0.01})
+> best_order({"a": 5, "b": 500, "c": 500, "d": 5}, {"a-b": 0.01, "b-c": 0.002, "c-d": 0.01})
+? With few tables you can try every order. | Keep the number of rows so far; multiply for each table already joined.
+! Counting only the last result: a huge result in the middle is what makes a query slow.
+# 9
+== Lab: Two languages, one answer
+You'll answer one question in SQL and in pandas, and compare the results row by row.
+```run Add a filter for amounts above 60 to both versions. Where does it go in each?
+import sqlite3
+import pandas as pd
+
+orders = pd.DataFrame({"city": ["Pune", "Kochi", "Pune", None], "amount": [100, 50, 300, 80]})
+db = sqlite3.connect(":memory:")
+orders.to_sql("orders", db, index=False)
+
+in_sql = pd.read_sql("SELECT city, SUM(amount) AS total, COUNT(*) AS n FROM orders GROUP BY city ORDER BY city", db)
+in_pandas = orders.groupby("city", as_index=False).agg(total=("amount", "sum"), n=("amount", "count"))
+print(in_sql, "\n")
+print(in_pandas)
+```
+1. One version has a row more. Which one, and which option of `groupby` repairs it?
+2. Translate `HAVING total > 90` to pandas.
+3. The table has 200 million rows. Which of the two would you use for the sum, and what would you do in the other?
+> Let the database make the data small, then let pandas do what SQL can't.
+== Questions
+? What's `WHERE amount > 100` in pandas?
+* `df[df["amount"] > 100]`
+- `df.having("amount > 100")`
+- `df.drop(100)`
+= Or `df.query("amount > 100")`.
+? What's `LEFT JOIN` in pandas?
+* `a.merge(b, on="id", how="left")`
+- `a.concat(b)`
+- `a.left(b)`
+= Add `validate="many_to_one"` to be warned about doubled keys.
+? `groupby` treats missing keys how, by default?
+* It leaves them out
+- It makes a group for them
+- It stops with an error
+= `dropna=False` keeps them, as SQL does.
+?? When should a calculation stay in the database?
++ When it makes much data small | large, many, reduce, small, filter, sum, group
++ When you'd have to move it all otherwise | move, transfer, network, memory, copy
+= Filtering, joining and totals over many rows belong there, because then only the small result travels. Charts, models and odd steps are easier in Python.
+@ easy sq-group-total | GROUP BY, by Hand | grouping, pandas
+Write `totals(rows, least)`: `rows` is a list of `(city, amount)`. Return `[city, total, count]` for each city with a total of at least `least`, largest total first, then by name. A city can be `None`; show it as `"unknown"`.
+def totals(rows, least):
+    out = {}
+    for city, amount in rows:
+        key = city or "unknown"
+        t, n = out.get(key, (0, 0))
+        out[key] = (t + amount, n + 1)
+    found = [[c, t, n] for c, (t, n) in out.items() if t >= least]
+    return sorted(found, key=lambda r: (-r[1], r[0]))
+> totals([("Pune", 100), (None, 80), ("Pune", 300)], 50) :: The unknown one counts too
+> totals([("a", 10), ("b", 5)], 7) :: One is too small
+--
+> totals([], 0)
+> totals([("z", 5), ("a", 5), ("m", 2), ("m", 3), ("k", -1)], 0)
+? Keep a total and a count for each city. | `least` acts like HAVING: check it after adding up.
+! Dropping rows without a city, so the total doesn't match the cash desk.
+@ hard sq-left-join | Write a LEFT JOIN | joins, sql
+Write `left_join(left, right, key)`: two lists of dictionaries. Every left row is joined with each right row that has the same value under `key`, in order. A left row without a partner appears once, with `None` in the right table's other columns. A key of `None` never matches. If a column other than the key exists in both, the right one gets `_right` added to its name.
+def left_join(left, right, key):
+    columns = []
+    for row in right:
+        columns += [c for c in row if c != key and c not in columns]
+    taken = {c for row in left for c in row}
+    name = lambda c: c + "_right" if c in taken else c
+    out = []
+    for row in left:
+        partners = [r for r in right if row[key] is not None and r[key] == row[key]] or [{}]
+        for r in partners:
+            out.append({**row, **{name(c): r.get(c) for c in columns}})
+    return out
+> left_join([{"id": 1, "n": "a"}, {"id": 2, "n": "b"}], [{"id": 1, "city": "Pune"}], "id") :: One has no partner
+> left_join([{"id": 1, "n": "a"}], [{"id": 1, "n": "x"}, {"id": 1, "n": "y"}], "id") :: Two partners, and the same column name
+--
+> left_join([{"id": None}], [{"id": None, "c": 1}], "id")
+> left_join([], [{"id": 1}], "id")
+> left_join([{"k": 1, "v": 5}, {"k": 1, "v": 6}], [{"k": 1, "w": 7}, {"k": 2, "w": 8}, {"k": 1}], "k")
+? Collect the names of the right table's columns first. | No partner? Pretend there's one empty partner.
+! Letting two unknown keys match each other.
+# 10
+== Lab: One fact, one place
+A wide table repeats everything. You'll see what breaks when a customer moves.
+```run Split it into three tables. Then change the city once, and check every order.
+rows = [
+    {"order": 1, "customer": "Asha", "city": "Kochi", "product": "tea", "price": 40},
+    {"order": 2, "customer": "Asha", "city": "Kochi", "product": "ink", "price": 90},
+    {"order": 3, "customer": "Ravi", "city": "Pune", "product": "tea", "price": 40},
+]
+rows[0]["city"] = "Mysuru"                      # Asha moves, and someone changes one row
+for name in {r["customer"] for r in rows}:
+    cities = {r["city"] for r in rows if r["customer"] == name}
+    print(name, "lives in", cities, "<- contradiction" if len(cities) > 1 else "")
+
+facts = {}
+for r in rows:
+    facts.setdefault(r["product"], set()).add(r["price"])
+print(facts)
+```
+1. Which columns depend only on the customer, which only on the product?
+2. The price of tea rises. Should old orders show the new one? What does that say about where the price belongs?
+3. Draw the three tables with their keys and arrows.
+> Store each fact once. If you repeat it on purpose for speed, know which copy is the true one.
+== Questions
+? What does a foreign key guarantee?
+* That the row it points to exists
+- That values are unique
+- That queries are fast
+= You can't have an order for a customer who isn't there.
+? What's a star schema?
+* One large table of events, with small tables that describe them
+- A table without keys
+- A backup
+= Sales in the middle; shops, products and days around it.
+? “What was the price that day?” What do you need?
+* Rows with a start and an end of validity
+- A backup from every day
+- Only the present price
+= Such a table is called a slowly changing dimension of type 2.
+?? When is it right to break the rule “each fact once”?
++ When reading must be fast or simple | fast, speed, read, report, analytics, join
++ When old values must stay | old, history, then, that day, past, frozen
+= In tables for reports, where avoiding joins makes reading fast, as long as they're built anew from one true source. And when a value must stay as it was, such as the price at the time of the order.
+@ easy sq-violations | Orders Without a Customer | modelling, keys
+Write `broken(orders, customers)`: `orders` is a list of `(id, customer)`, `customers` a list of ids. Return `{"double": […], "orphans": […]}`: ids of orders that occur more than once, and ids of orders whose customer doesn't exist. Both sorted, each id once.
+def broken(orders, customers):
+    ids, known = [o[0] for o in orders], set(customers)
+    return {
+        "double": sorted({i for i in ids if ids.count(i) > 1}),
+        "orphans": sorted({i for i, c in orders if c not in known}),
+    }
+> broken([(1, "a"), (2, "x"), (1, "a")], ["a"]) :: One of each
+> broken([(1, "a")], ["a", "b"]) :: All is well
+--
+> broken([], [])
+> broken([(3, "q"), (3, "q"), (2, "q"), (1, "z")], ["z"])
+? A set holds the known customers. | A set also removes repeated ids from the answer.
+! Finding orphans with an inner join, which drops exactly the rows you look for.
+@ hard sq-scd2 | Keep the History | modelling, history
+Write `apply_change(table, key, value, day)`: `table` is a list of `[key, value, from, to]` rows, where `to` is `None` for the present one and `[from, to)` is when it held. Record that `value` holds from `day` on. If it's the same as the present value, change nothing. If the present row began on the same day, only replace its value. Otherwise close it at `day` and add a new row. A new key gets its first row. Return a new table sorted by key and `from`.
+def apply_change(table, key, value, day):
+    out = [list(row) for row in table]
+    now = next((r for r in out if r[0] == key and r[3] is None), None)
+    if now is None:
+        out.append([key, value, day, None])
+    elif now[1] != value:
+        if now[2] == day:
+            now[1] = value
+        else:
+            now[3] = day
+            out.append([key, value, day, None])
+    return sorted(out, key=lambda r: (r[0], r[2]))
+> apply_change([["tea", 40, 1, None]], "tea", 45, 10) :: The old price is kept with its end
+> apply_change([["tea", 40, 1, None]], "tea", 40, 10) :: Nothing changed
+--
+> apply_change([], "ink", 90, 3)
+> apply_change([["tea", 40, 1, 5], ["tea", 42, 5, None], ["ink", 9, 2, None]], "tea", 44, 5)
+> apply_change([["b", 1, 0, None], ["a", 1, 0, None]], "b", 2, 7)
+? Find the row of this key that's still open. | Copy the rows, so the caller's table stays as it was.
+! Overwriting the value: then every old report changes when it's run again.

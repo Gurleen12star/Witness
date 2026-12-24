@@ -796,6 +796,135 @@
    "by_hue([{\"k\": \"x\", \"v\": 1}, {\"k\": \"x\", \"v\": 1}, {\"k\": \"y\", \"v\": 0}], \"k\", \"v\")": "{'x': [1, 1], 'y': [0]}"
   }
  },
+ "sq-above-avg": {
+  "code": "def above(orders):\n    amounts = {}\n    for _, customer, amount in orders:\n        amounts.setdefault(customer, []).append(amount)\n    return [i for i, c, a in orders if a > sum(amounts[c]) / len(amounts[c])]\n",
+  "answers": {
+   "above([(1, \"a\", 100), (2, \"a\", 500), (3, \"b\", 250)])": "[2]",
+   "above([(1, \"a\", 5), (2, \"a\", 5)])": "[]",
+   "above([])": "[]",
+   "above([(7, \"x\", 1), (3, \"y\", 9), (5, \"x\", 3), (9, \"y\", 10), (2, \"x\", 2)])": "[5, 9]"
+  }
+ },
+ "sq-funnel": {
+  "code": "def funnel(counts):\n    out = []\n    for before, now in zip(counts, counts[1:]):\n        out.append([round(now / before, 3) if before else 0.0, round(now / counts[0], 3) if counts[0] else 0.0])\n    return out\n",
+  "answers": {
+   "funnel([1000, 400, 100])": "[[0.4, 0.4], [0.25, 0.1]]",
+   "funnel([50, 0, 0])": "[[0.0, 0.0], [0.0, 0.0]]",
+   "funnel([7])": "[]",
+   "funnel([300, 299, 100, 1])": "[[0.997, 0.997], [0.334, 0.333], [0.01, 0.003]]"
+  }
+ },
+ "sq-funnel-order": {
+  "code": "def reached(events, steps, limit):\n    by = {}\n    for user, step, hour in events:\n        by.setdefault(user, []).append((hour, step))\n    out = [0] * len(steps)\n    for seen in by.values():\n        now = start = None\n        for i, wanted in enumerate(steps):\n            hours = [h for h, s in seen if s == wanted and (now is None or h > now)]\n            if not hours or (start is not None and min(hours) > start + limit):\n                break\n            now = min(hours)\n            start = now if start is None else start\n            out[i] += 1\n    return out\n",
+  "answers": {
+   "reached([(\"a\", \"visit\", 1), (\"a\", \"cart\", 2), (\"b\", \"cart\", 1), (\"b\", \"visit\", 3)], [\"visit\", \"cart\"], 24)": "[2, 1]",
+   "reached([(\"a\", \"visit\", 1), (\"a\", \"paid\", 50)], [\"visit\", \"paid\"], 24)": "[1, 0]",
+   "reached([], [\"visit\", \"paid\"], 5)": "[0, 0]",
+   "reached([(\"a\", \"v\", 1), (\"a\", \"c\", 0), (\"a\", \"c\", 5), (\"a\", \"p\", 4), (\"a\", \"p\", 9), (\"b\", \"v\", 2), (\"b\", \"c\", 13)], [\"v\", \"c\", \"p\"], 10)": "[2, 1, 1]",
+   "reached([(\"a\", \"v\", 1), (\"a\", \"c\", 1)], [\"v\", \"c\"], 10)": "[1, 0]"
+  }
+ },
+ "sq-group-total": {
+  "code": "def totals(rows, least):\n    out = {}\n    for city, amount in rows:\n        key = city or \"unknown\"\n        t, n = out.get(key, (0, 0))\n        out[key] = (t + amount, n + 1)\n    found = [[c, t, n] for c, (t, n) in out.items() if t >= least]\n    return sorted(found, key=lambda r: (-r[1], r[0]))\n",
+  "answers": {
+   "totals([(\"Pune\", 100), (None, 80), (\"Pune\", 300)], 50)": "[['Pune', 400, 2], ['unknown', 80, 1]]",
+   "totals([(\"a\", 10), (\"b\", 5)], 7)": "[['a', 10, 1]]",
+   "totals([], 0)": "[]",
+   "totals([(\"z\", 5), (\"a\", 5), (\"m\", 2), (\"m\", 3), (\"k\", -1)], 0)": "[['a', 5, 1], ['m', 5, 2], ['z', 5, 1]]"
+  }
+ },
+ "sq-islands": {
+  "code": "def streaks(days):\n    by = {}\n    for user, day in days:\n        by.setdefault(user, set()).add(day)\n    out = []\n    for user in sorted(by):\n        best = (0, 0)\n        for day in sorted(by[user]):\n            if day - 1 not in by[user]:\n                n = 1\n                while day + n in by[user]:\n                    n += 1\n                if n > best[1]:\n                    best = (day, n)\n        out.append([user, *best])\n    return out\n",
+  "answers": {
+   "streaks([(\"a\", 1), (\"a\", 2), (\"a\", 4)])": "[['a', 1, 2]]",
+   "streaks([(\"a\", 5), (\"a\", 5)])": "[['a', 5, 1]]",
+   "streaks([(\"b\", 3), (\"a\", 7), (\"b\", 4), (\"a\", 9), (\"b\", 5)])": "[['a', 7, 1], ['b', 3, 3]]",
+   "streaks([(\"u\", 1), (\"u\", 2), (\"u\", 8), (\"u\", 9), (\"u\", 20)])": "[['u', 1, 2]]"
+  }
+ },
+ "sq-join-order": {
+  "code": "from itertools import permutations\n\ndef best_order(sizes, keep):\n    best = None\n    for order in permutations(sorted(sizes)):\n        rows, cost = sizes[order[0]], 0\n        for i, t in enumerate(order[1:], 1):\n            rows *= sizes[t]\n            for u in order[:i]:\n                rows *= keep.get(\"-\".join(sorted((t, u))), 1)\n            cost += rows\n        if best is None or cost < best[0] - 1e-9:\n            best = (cost, list(order))\n    return best[1]\n",
+  "answers": {
+   "best_order({\"a\": 1000, \"b\": 1000, \"c\": 10}, {\"a-b\": 0.001, \"b-c\": 0.001})": "['b', 'c', 'a']",
+   "best_order({\"x\": 10, \"y\": 10}, {})": "['x', 'y']",
+   "best_order({\"p\": 100, \"q\": 50, \"r\": 200}, {\"p-q\": 0.5, \"q-r\": 0.001, \"p-r\": 0.01})": "['q', 'r', 'p']",
+   "best_order({\"a\": 5, \"b\": 500, \"c\": 500, \"d\": 5}, {\"a-b\": 0.01, \"b-c\": 0.002, \"c-d\": 0.01})": "['a', 'b', 'c', 'd']"
+  }
+ },
+ "sq-left-join": {
+  "code": "def left_join(left, right, key):\n    columns = []\n    for row in right:\n        columns += [c for c in row if c != key and c not in columns]\n    taken = {c for row in left for c in row}\n    name = lambda c: c + \"_right\" if c in taken else c\n    out = []\n    for row in left:\n        partners = [r for r in right if row[key] is not None and r[key] == row[key]] or [{}]\n        for r in partners:\n            out.append({**row, **{name(c): r.get(c) for c in columns}})\n    return out\n",
+  "answers": {
+   "left_join([{\"id\": 1, \"n\": \"a\"}, {\"id\": 2, \"n\": \"b\"}], [{\"id\": 1, \"city\": \"Pune\"}], \"id\")": "[{'id': 1, 'n': 'a', 'city': 'Pune'}, {'id': 2, 'n': 'b', 'city': None}]",
+   "left_join([{\"id\": 1, \"n\": \"a\"}], [{\"id\": 1, \"n\": \"x\"}, {\"id\": 1, \"n\": \"y\"}], \"id\")": "[{'id': 1, 'n': 'a', 'n_right': 'x'}, {'id': 1, 'n': 'a', 'n_right': 'y'}]",
+   "left_join([{\"id\": None}], [{\"id\": None, \"c\": 1}], \"id\")": "[{'id': None, 'c': None}]",
+   "left_join([], [{\"id\": 1}], \"id\")": "[]",
+   "left_join([{\"k\": 1, \"v\": 5}, {\"k\": 1, \"v\": 6}], [{\"k\": 1, \"w\": 7}, {\"k\": 2, \"w\": 8}, {\"k\": 1}], \"k\")": "[{'k': 1, 'v': 5, 'w': 7}, {'k': 1, 'v': 5, 'w': None}, {'k': 1, 'v': 6, 'w': 7}, {'k': 1, 'v': 6, 'w': None}]"
+  }
+ },
+ "sq-month": {
+  "code": "def per_month(days):\n    count = {}\n    for d in days:\n        count[d[:7]] = count.get(d[:7], 0) + 1\n    if not count:\n        return []\n    year, month = map(int, min(count).split(\"-\"))\n    out = []\n    while f\"{year}-{month:02}\" <= max(count):\n        key = f\"{year}-{month:02}\"\n        out.append([key, count.get(key, 0)])\n        year, month = (year + 1, 1) if month == 12 else (year, month + 1)\n    return out\n",
+  "answers": {
+   "per_month([\"2026-04-30\", \"2026-06-01\", \"2026-06-02\"])": "[['2026-04', 1], ['2026-05', 0], ['2026-06', 2]]",
+   "per_month([])": "[]",
+   "per_month([\"2027-01-01\", \"2026-11-15\"])": "[['2026-11', 1], ['2026-12', 0], ['2027-01', 1]]",
+   "per_month([\"2026-02-28\", \"2026-02-01\"])": "[['2026-02', 2]]"
+  }
+ },
+ "sq-pages": {
+  "code": "import math\n\ndef pages(rows, size, wanted):\n    full = math.ceil(rows / (8192 // size))\n    return [full, min(full, wanted) + 3]\n",
+  "answers": {
+   "pages(1_000_000, 100, 20)": "[12346, 23]",
+   "pages(1000, 100, 900)": "[13, 16]",
+   "pages(1, 8000, 1)": "[1, 4]",
+   "pages(5000, 3000, 0)": "[2500, 3]"
+  }
+ },
+ "sq-retention": {
+  "code": "def retention(visits, wide):\n    start = {}\n    for c, m in visits:\n        start[c] = min(m, start.get(c, m))\n    seen = {}\n    for c, m in visits:\n        seen.setdefault((start[c], m - start[c]), set()).add(c)\n    return {\n        s: [round(len(seen.get((s, k), ())) / len(seen[(s, 0)]), 2) for k in range(wide)]\n        for s in sorted(set(start.values()))\n    }\n",
+  "answers": {
+   "retention([(\"a\", 1), (\"a\", 2), (\"b\", 1), (\"c\", 2)], 2)": "{1: [1.0, 0.5], 2: [1.0, 0.0]}",
+   "retention([(\"a\", 1), (\"a\", 1), (\"a\", 3)], 3)": "{1: [1.0, 0.0, 1.0]}",
+   "retention([], 2)": "{}",
+   "retention([(\"x\", 5), (\"y\", 4), (\"x\", 4), (\"z\", 5), (\"z\", 6), (\"y\", 6)], 3)": "{4: [1.0, 0.5, 0.5], 5: [1.0, 1.0, 0.0]}"
+  }
+ },
+ "sq-running": {
+  "code": "def running(rows):\n    out, total, last = [], 0, object()\n    for shop, day, amount in sorted(rows):\n        total = total + amount if shop == last else amount\n        last = shop\n        out.append([shop, day, total])\n    return out\n",
+  "answers": {
+   "running([(\"a\", 2, 5), (\"a\", 1, 10), (\"b\", 1, 7)])": "[['a', 1, 10], ['a', 2, 15], ['b', 1, 7]]",
+   "running([(\"a\", 1, 3)])": "[['a', 1, 3]]",
+   "running([])": "[]",
+   "running([(\"b\", 3, 1), (\"a\", 9, 2), (\"b\", 1, 4), (\"a\", 10, 2), (\"b\", 2, -5)])": "[['a', 9, 2], ['a', 10, 4], ['b', 1, 4], ['b', 2, -1], ['b', 3, 0]]"
+  }
+ },
+ "sq-scd2": {
+  "code": "def apply_change(table, key, value, day):\n    out = [list(row) for row in table]\n    now = next((r for r in out if r[0] == key and r[3] is None), None)\n    if now is None:\n        out.append([key, value, day, None])\n    elif now[1] != value:\n        if now[2] == day:\n            now[1] = value\n        else:\n            now[3] = day\n            out.append([key, value, day, None])\n    return sorted(out, key=lambda r: (r[0], r[2]))\n",
+  "answers": {
+   "apply_change([[\"tea\", 40, 1, None]], \"tea\", 45, 10)": "[['tea', 40, 1, 10], ['tea', 45, 10, None]]",
+   "apply_change([[\"tea\", 40, 1, None]], \"tea\", 40, 10)": "[['tea', 40, 1, None]]",
+   "apply_change([], \"ink\", 90, 3)": "[['ink', 90, 3, None]]",
+   "apply_change([[\"tea\", 40, 1, 5], [\"tea\", 42, 5, None], [\"ink\", 9, 2, None]], \"tea\", 44, 5)": "[['ink', 9, 2, None], ['tea', 40, 1, 5], ['tea', 44, 5, None]]",
+   "apply_change([[\"b\", 1, 0, None], [\"a\", 1, 0, None]], \"b\", 2, 7)": "[['a', 1, 0, None], ['b', 1, 0, 7], ['b', 2, 7, None]]"
+  }
+ },
+ "sq-tree": {
+  "code": "def team(people, boss):\n    out, now, level = [], [boss], 1\n    while now:\n        now = [i for i, m in people if m in now]\n        out += [[i, level] for i in sorted(now)]\n        level += 1\n    return out\n",
+  "answers": {
+   "team([(1, 0), (2, 1), (3, 1), (4, 3)], 1)": "[[2, 1], [3, 1], [4, 2]]",
+   "team([(1, 0), (2, 1)], 2)": "[]",
+   "team([(5, 0), (4, 5), (3, 4), (2, 3), (1, 2)], 5)": "[[4, 1], [3, 2], [2, 3], [1, 4]]",
+   "team([(1, 0), (9, 1), (8, 1), (7, 9), (6, 8), (5, 0)], 1)": "[[8, 1], [9, 1], [6, 2], [7, 2]]"
+  }
+ },
+ "sq-violations": {
+  "code": "def broken(orders, customers):\n    ids, known = [o[0] for o in orders], set(customers)\n    return {\n        \"double\": sorted({i for i in ids if ids.count(i) > 1}),\n        \"orphans\": sorted({i for i, c in orders if c not in known}),\n    }\n",
+  "answers": {
+   "broken([(1, \"a\"), (2, \"x\"), (1, \"a\")], [\"a\"])": "{'double': [1], 'orphans': [2]}",
+   "broken([(1, \"a\")], [\"a\", \"b\"])": "{'double': [], 'orphans': []}",
+   "broken([], [])": "{'double': [], 'orphans': []}",
+   "broken([(3, \"q\"), (3, \"q\"), (2, \"q\"), (1, \"z\")], [\"z\"])": "{'double': [3], 'orphans': [2, 3]}"
+  }
+ },
  "sv-status": {
   "code": "def status(found, allowed, valid):\n    if not valid:\n        return 400\n    if not allowed:\n        return 403\n    return 200 if found else 404\n",
   "answers": {

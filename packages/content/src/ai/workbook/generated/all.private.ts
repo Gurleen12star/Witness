@@ -3,6 +3,7 @@ import { ROWS as dev_tools } from "./dev_tools.private.js";
 import { ROWS as python_ml } from "./python_ml.private.js";
 import { ROWS as maths_ml } from "./maths_ml.private.js";
 import { ROWS as stats_ml } from "./stats_ml.private.js";
+import { ROWS as sql_ds } from "./sql_ds.private.js";
 import { ROWS as data_analysis } from "./data_analysis.private.js";
 import { ROWS as data_viz } from "./data_viz.private.js";
 import { ROWS as ml } from "./ml.private.js";
@@ -23,6 +24,7 @@ export const WORK_ROWS: WorkRow[] = [
   ...python_ml,
   ...maths_ml,
   ...stats_ml,
+  ...sql_ds,
   ...data_analysis,
   ...data_viz,
   ...ml,
