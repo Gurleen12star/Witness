@@ -1,3 +1,829 @@
+# 1
+== Lab: A neuron you can hold
+Two inputs, two weights, one bias. You'll make a neuron decide, by hand.
+```run Find weights and a bias for AND. Then try XOR for two minutes. Why won't it work?
+import numpy as np
+
+inputs = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+weights, bias = np.array([1.0, 1.0]), -0.5
+tables = {"OR": [0, 1, 1, 1], "AND": [0, 0, 0, 1], "XOR": [0, 1, 1, 0]}
+fires = (inputs @ weights + bias > 0).astype(int)
+for x, sum_, f in zip(inputs, inputs @ weights + bias, fires):
+    print(x, f"sum {sum_:+.1f} ->", f)
+for name, wanted in tables.items():
+    print(f"{name}: {'yes' if (fires == wanted).all() else 'no'}")
+```
+1. What does the bias do? Say it without the word “bias”.
+2. Draw the four points of XOR and try to separate the ones from the zeros with one line.
+3. Two neurons and a third behind them can do it. Which two questions would the first two ask?
+> One neuron is one straight line. Everything curved comes from putting many together.
+== Questions
+? Why does a network need a bend (an activation) between its layers?
+* Without it, many layers are worth no more than one
+- To make numbers positive
+- To save memory
+= Straight after straight is still straight.
+? Why is ReLU so popular?
+* It's cheap, and its slope doesn't fade for positive values
+- It's between 0 and 1
+- It's smooth everywhere
+= A sigmoid's slope is at most 0.25, which shrinks gradients layer by layer.
+? A “dead” ReLU neuron…
+* Gives 0 for every input and no longer learns
+- Always gives 1
+- Was deleted
+= Its slope is 0 too, so nothing pulls it back.
+?? What does a perceptron change when it makes a mistake?
++ It moves its weights towards or away from that input | move, add, subtract, towards, away, shift
++ If it's right, nothing changes | right, correct, nothing, no change, only
+= If it should have fired and didn't, it adds the input to its weights; if it fired wrongly, it takes the input away. When the answer is right, nothing changes.
+# 2
+== Lab: Layer by layer
+You'll send a small batch through two layers and keep an eye on the shapes.
+```run Change the hidden layer to 5 units. Which shapes change, and which stay?
+import numpy as np
+
+rng = np.random.default_rng(1)
+X = rng.normal(0, 1, (4, 3))                    # 4 rows, 3 columns
+W1, b1 = rng.normal(0, 0.5, (3, 6)), np.zeros(6)
+W2, b2 = rng.normal(0, 0.5, (6, 2)), np.zeros(2)
+hidden = np.maximum(0, X @ W1 + b1)
+scores = hidden @ W2 + b2
+shares = np.exp(scores - scores.max(1, keepdims=True))
+shares /= shares.sum(1, keepdims=True)
+right = np.array([0, 1, 1, 0])
+loss = -np.log(shares[np.arange(4), right])
+for name, a in (("X", X), ("hidden", hidden), ("scores", scores), ("shares", shares)):
+    print(f"{name:7} {a.shape}")
+print(shares.round(2), "\nloss for each row", loss.round(2), "mean", loss.mean().round(3))
+```
+1. An untrained model with 2 classes should have a loss near ln 2 ≈ 0.69. Does it?
+2. Count the weights. Then do it for a picture of 224 × 224 × 3 and 1,000 units.
+3. Remove `- scores.max(...)` and multiply the scores by 1,000. What happens?
+> Check the loss before the first step. If it isn't near ln(number of classes), something's already wrong.
+== Questions
+? What does cross-entropy look at?
+* Only the share given to the right class
+- All shares equally
+- The largest share
+= The loss is −ln of that share.
+? With 10 classes, what loss does pure guessing have?
+* About 2.3
+- About 0.1
+- 10
+= ln 10 ≈ 2.303.
+? Why start with small random weights and not with zeros?
+* With zeros all units of a layer would stay the same
+- Zeros are slow
+- Random is more exact
+= Same start, same gradient, same unit for ever.
+?? Why use a deep network and not one very wide layer?
++ Layers build on each other: simple parts, then larger ones | build, parts, edges, shapes, reuse, combine
++ It needs fewer weights for the same task | fewer, weights, parameters, smaller, efficient
+= Early layers find simple parts such as edges, later ones combine them. Because the parts are used again, a deep network often needs far fewer weights than one huge layer that must learn every case apart.
+# 3
+== Lab: Follow the blame
+A tiny network, one row, one step backwards. You'll check every number.
+```run Take one step with rate 0.1 on both weights. Did the loss fall as much as the gradient promised?
+x, y = 2.0, 1.0
+w1, w2 = 0.5, -1.0
+h = w1 * x                      # 1.0
+a = max(0.0, h)                 # 1.0
+out = w2 * a                    # -1.0
+loss = (out - y) ** 2           # 4.0
+d_out = 2 * (out - y)
+d_w2 = d_out * a
+d_a = d_out * w2
+d_h = d_a * (1.0 if h > 0 else 0.0)
+d_w1 = d_h * x
+print(f"loss {loss}, slopes: w1 {d_w1:+}, w2 {d_w2:+}")
+
+def f(w1, w2):
+    return (w2 * max(0.0, w1 * x) - y) ** 2
+e = 1e-6
+print("measured:       w1", round((f(w1 + e, w2) - f(w1 - e, w2)) / 2e-6, 4), " w2", round((f(w1, w2 + e) - f(w1, w2 - e)) / 2e-6, 4))
+```
+1. Set `w1 = -0.5`. Why is every slope behind the ReLU 0?
+2. Write the chain for `d_w1` as a product of four numbers.
+3. Which numbers of the way forward do you need on the way back? That's why training takes more memory than using.
+> Backprop is bookkeeping: each step hands back “how much did you matter?”.
+== Questions
+? How long does the way back take compared with the way forward?
+* About as long, for all weights together
+- As many times longer as there are weights
+- It takes no time
+= That's the miracle of backprop.
+? A value is used in two places. What happens to its slope?
+* The two parts are added
+- The larger one counts
+- They're multiplied
+= Both ways lead to the loss.
+? Your formula and the measured slope differ by 0.00001%. What now?
+* That's fine: rounding
+- Find the bug
+- Use a smaller step
+= With numbers of 64 bits, a relative gap below about 1e-6 is good.
+?? Why do gradients vanish in deep networks, and what helps?
++ Many small slopes are multiplied | multiply, product, small, less than 1, shrink
++ ReLU, skip connections, normalisation, good starts | relu, skip, residual, normal, initial
+= On the way back the slopes of all layers are multiplied. If most are below 1, almost nothing reaches the first layers. ReLU, skip connections, normalisation and a good start keep the product near 1.
+# 4
+== Lab: Three ways down
+Plain steps, momentum and Adam on a narrow valley. You'll find out who gets there and why.
+```run Give plain steps a rate of 0.11. What happens in the steep direction?
+import numpy as np
+
+def slope(p):
+    return np.array([1.0 * p[0], 20.0 * p[1]])        # flat one way, steep the other
+
+def race(kind, rate, steps=60):
+    p, m, v = np.array([10.0, 1.0]), np.zeros(2), np.zeros(2)
+    for t in range(1, steps + 1):
+        g = slope(p)
+        if kind == "plain":
+            p = p - rate * g
+        elif kind == "momentum":
+            m = 0.9 * m + g
+            p = p - rate * m
+        else:
+            m, v = 0.9 * m + 0.1 * g, 0.999 * v + 0.001 * g**2
+            p = p - rate * (m / (1 - 0.9**t)) / (np.sqrt(v / (1 - 0.999**t)) + 1e-8)
+    return p
+
+for kind, rate in (("plain", 0.05), ("momentum", 0.02), ("adam", 0.3)):
+    print(f"{kind:9} rate {rate}: ends at {race(kind, rate).round(3)}")
+```
+1. What limits the rate of the plain steps: the flat or the steep direction?
+2. Why can Adam use the same rate for both?
+3. Let each run 10 steps only. Who leads now?
+> If you change one setting only, change the learning rate.
+== Questions
+? What's a warm-up?
+* The rate grows from small in the first steps
+- The computer heats up
+- Training on easy examples
+= Early gradients are wild, and Adam's averages aren't ready yet.
+? You double the batch size. What do people usually do with the rate?
+* Raise it as well
+- Halve it
+- Set it to 0
+= A larger batch gives a calmer gradient, so larger steps are safe, up to a point.
+? The loss turns into `nan` after 200 steps. First suspect?
+* A rate that's too high, or a division by zero
+- Too few epochs
+- The wrong metric
+= Lower the rate, cut large gradients, and look for logarithms of 0.
+?? How do you find a good learning rate quickly?
++ Raise it from tiny to large and watch the loss | raise, increase, range, from small, watch
++ Take one a bit below where it blows up | below, before, explode, diverge, steepest, ten times
+= Begin very small and raise the rate at every step while noting the loss. It falls fastest in some range and then explodes. Take a value a few times smaller than the one where it begins to rise.
+@ easy tw-epochs | Steps, Epochs, Batches | training, batches
+Write `steps(rows, batch, epochs, drop)`: how many times the weights are updated. A last batch that isn't full counts, unless `drop` is True.
+import math
+
+def steps(rows, batch, epochs, drop):
+    each = rows // batch if drop else math.ceil(rows / batch)
+    return each * epochs
+> steps(1000, 128, 3, False) :: Eight batches in each epoch
+> steps(1000, 128, 3, True) :: The small one is dropped
+--
+> steps(64, 64, 10, True)
+> steps(5, 8, 2, True)
+? One update for each batch. | Round up if the small one counts, down if not.
+! Dividing the rows of all epochs at once: each epoch has its own small last batch.
+# 5
+== Lab: Five lines, one bug each
+Every training has the same five lines. You'll write them without a library, then break them.
+```run Remove the line that sets the slope back to zero. Describe what happens to `w`.
+import numpy as np
+
+rng = np.random.default_rng(0)
+x = rng.normal(0, 1, 200)
+y = 3 * x + rng.normal(0, 0.1, 200)
+
+class Weight:
+    def __init__(self, value):
+        self.value, self.slope = value, 0.0
+
+w, rate = Weight(0.0), 0.1
+for step in range(1, 26):
+    w.slope = 0.0                                  # optimizer.zero_grad()
+    guess = w.value * x                            # model(x)
+    loss = ((guess - y) ** 2).mean()               # loss_fn(guess, y)
+    w.slope += (2 * (guess - y) * x).mean()        # loss.backward() ADDS
+    w.value -= rate * w.slope                      # optimizer.step()
+    if step in (1, 2, 5, 25):
+        print(f"step {step:2}: loss {loss:7.4f}  w {w.value:.3f}")
+```
+1. Swap the last two lines of the loop. Does it still learn?
+2. When is it useful that slopes are added and not replaced?
+3. In real PyTorch you'd use `model.eval()` and `torch.no_grad()` for checking. What does each do?
+> Learn the five lines by heart. When something's wrong, read them aloud first.
+== Questions
+? `model.eval()` changes…
+* How dropout and batch normalisation behave
+- The weights
+- Whether slopes are computed
+= For slopes there's `torch.no_grad()`.
+? Why `loss.item()` and not `loss` when you keep a list of losses?
+* The tensor would keep the whole graph in memory
+- `item` is faster to type
+- Lists can't hold tensors
+= The memory grows step by step until it's full.
+? “Expected all tensors to be on the same device.” What's missing?
+* `.to(device)` for the data or the model
+- More memory
+- A new graphics card
+= One of them is still in the ordinary memory.
+?? What does `requires_grad=True` start?
++ PyTorch remembers what's done with the tensor | remember, record, graph, track, history
++ So that backward can work out the slopes | backward, slope, gradient, chain
+= From then on PyTorch records every operation on that tensor in a graph. When you call `backward()`, it walks that graph from the end to the start and works out the slopes.
+@ medium pt-broadcast | Which Shape Comes Out? | tensors, shapes
+Write `result_shape(a, b)`, two shapes as lists. Compare from the right: two sizes fit if they're equal or one of them is 1; a missing size counts as 1. Return the shape of the result, or `[-1]` if they don't fit.
+def result_shape(a, b):
+    n = max(len(a), len(b))
+    a, b = [1] * (n - len(a)) + a, [1] * (n - len(b)) + b
+    out = []
+    for x, y in zip(a, b):
+        if x != y and 1 not in (x, y):
+            return [-1]
+        out.append(y if x == 1 else x)
+    return out
+> result_shape([32, 10], [10]) :: The same ten numbers for each row
+> result_shape([32, 10], [32]) :: A classic mistake
+--
+> result_shape([32, 1], [10])
+> result_shape([8, 1, 6, 1], [7, 1, 5])
+> result_shape([], [3, 0])
+? Fill the shorter shape with 1s on the left. | Then compare place by place.
+! Subtracting shapes [32] and [32, 1]: that gives 32 × 32 and no error.
+# 6
+== Lab: Switch off half
+You'll see what dropout does during training, and what must be different afterwards.
+```run Remove the division by `keep`. What happens to the average, and why does it matter later?
+import numpy as np
+
+rng = np.random.default_rng(3)
+values = np.full(8, 2.0)
+keep = 0.5
+for step in range(3):
+    mask = rng.random(8) < keep
+    print("training:", (values * mask / keep))
+print("using:   ", values)
+many = [(values * (rng.random(8) < keep) / keep).mean() for _ in range(5000)]
+print("average over many steps:", np.mean(many).round(3))
+```
+1. Why are the others doubled while half are off?
+2. You forgot to switch dropout off for the test. What do you notice when you predict the same row twice?
+3. Name two other ways to hold a network back that need no extra code in the network.
+> First make the network able to overfit. Then hold it back. In this order you know that it can learn.
+== Questions
+? What does weight decay do in each step?
+* It pulls every weight a little towards 0
+- It deletes weights
+- It lowers the rate
+= Large weights then need a reason to stay.
+? Batch normalisation with a batch of 1…
+* Doesn't work in training
+- Works best
+- Is the same as dropout
+= There's no spread in one row. Layer normalisation doesn't have this problem.
+? What's the cheapest regulariser?
+* Stopping at the right moment
+- A larger network
+- A new data set
+= You only have to watch the validation loss.
+?? Training accuracy is 99%, validation 80%. Which three things do you try, in which order?
++ More or varied data | data, augment, more, examples, vary
++ Then holding back | dropout, decay, smaller, early, regular
+= First more data or varied copies of it, because that helps most. Then early stopping, dropout and weight decay. Then a smaller network or a pretrained one.
+@ hard rg-label-smooth | Not Too Sure of Yourself | regularisation, loss
+Write `smooth_loss(scores, right, e)`: the target gives `1 - e` to the right class and spreads `e` equally over **all** classes. Return the mean cross-entropy over the rows, `-Σ target · ln(softmax)`, rounded to 4 digits.
+import math
+
+def smooth_loss(scores, right, e):
+    total = 0
+    for row, r in zip(scores, right):
+        top = max(row)
+        whole = math.log(sum(math.exp(s - top) for s in row)) + top
+        logs = [s - whole for s in row]
+        total -= (1 - e) * logs[r] + e * sum(logs) / len(logs)
+    return round(total / len(scores), 4)
+~ smooth_loss([[10.0, 0.0]], [0], 0.0) :: Right and very sure
+~ smooth_loss([[10.0, 0.0]], [0], 0.1) :: Now being so sure costs something
+--
+~ smooth_loss([[0.0, 0.0, 0.0]], [2], 0.3)
+~ smooth_loss([[1.0, 2.0], [500.0, 0.0]], [1, 1], 0.2)
+? The logarithm of softmax: score minus the logarithm of the sum of all powers. | Take out the largest score first, so nothing overflows.
+! Giving `e` only to the wrong classes: then the right one gets less than the task says.
+# 7
+== Lab: Slide, share, shrink
+One small window goes over the whole picture. You'll see why that saves so many weights.
+```run Turn the filter by 90° (`f.T`). Which edges does it find now?
+import numpy as np
+
+picture = np.zeros((8, 8))
+picture[2:6, 3:7] = 1
+f = np.array([[1, 0, -1], [2, 0, -2], [1, 0, -1]])
+out = np.array([[(picture[y:y + 3, x:x + 3] * f).sum() for x in range(6)] for y in range(6)])
+print("picture"); print("\n".join("".join("#" if v else "." for v in row) for row in picture))
+print("what the filter answers"); print(out.astype(int))
+pooled = np.abs(out).reshape(3, 2, 3, 2).max((1, 3))
+print("after pooling", pooled.astype(int).tolist())
+print("weights here: 9. A dense layer from 64 to 36 numbers would need", 64 * 36 + 36)
+```
+1. Move the square by one pixel. How do `out` and the pooled values change?
+2. Why does a cat in the corner count as the same cat as one in the middle?
+3. How large is the piece of the picture that one pooled value “sees”?
+> The network learns the numbers of the filter by itself. You only choose how many filters and how large.
+== Questions
+? A 5 × 5 filter over 3 channels, with bias: how many weights for each filter?
+* 76
+- 25
+- 75
+= 5 × 5 × 3 + 1.
+? What do skip connections make possible?
+* Very deep networks that still learn
+- Fewer pictures
+- Colour
+= The slope has a direct way back.
+? Two 3 × 3 layers see as much as one…
+* 5 × 5 layer
+- 6 × 6 layer
+- 9 × 9 layer
+= With fewer weights and one more bend.
+?? Why not use dense layers for photographs?
++ Far too many weights | many, weights, parameters, millions, large
++ They forget that neighbours belong together and things move | neighbour, position, shift, move, place, local
+= Each unit would need a weight for every pixel, which gives millions. And it would have to learn a cat anew for each place in the picture, because it doesn't know that neighbouring pixels belong together.
+@ easy cn-output | How Large Is the Output? | convolution, shapes
+Write `out_size(n, kernel, stride, pad)`: the side of the output for a square picture of side `n`: `floor((n + 2·pad - kernel) / stride) + 1`. Return 0 if the kernel doesn't fit.
+def out_size(n, kernel, stride, pad):
+    room = n + 2 * pad - kernel
+    return room // stride + 1 if room >= 0 else 0
+> out_size(224, 7, 2, 3) :: The first layer of a well-known network
+> out_size(5, 7, 1, 0) :: It doesn't fit
+--
+> out_size(28, 3, 1, 1)
+> out_size(10, 2, 3, 0)
+? How far can the window slide? | Rounding down drops a last step that would stick out.
+! Counting the steps and forgetting the first position.
+@ medium cn-receptive | What Does One Value See? | convolution, receptive field
+Write `sees(layers)`: `layers` is a list of `[kernel, stride]`. Return the side of the piece of the input that one value after the last layer depends on. It begins with 1; each layer adds `(kernel - 1) · step`, where `step` is the product of the strides of all layers before it.
+def sees(layers):
+    size, step = 1, 1
+    for kernel, stride in layers:
+        size += (kernel - 1) * step
+        step *= stride
+    return size
+> sees([[3, 1], [3, 1]]) :: Two small filters see five pixels
+> sees([[3, 2], [3, 1]]) :: A stride makes later layers see more
+--
+> sees([])
+> sees([[7, 2], [3, 2], [3, 1], [3, 1], [1, 1]])
+? Go from the input to the output. | The stride of a layer only matters for the layers after it.
+! Multiplying by the layer's own stride already.
+# 8
+== Lab: A memory that fades
+A simple RNN mixes each new input into its memory. You'll measure how long a word survives.
+```run Set `keep` to 1.05. What happens to the memory now, and which name does that problem have?
+import numpy as np
+
+def run(sequence, keep=0.8, take=1.0):
+    memory, seen = 0.0, []
+    for x in sequence:
+        memory = np.tanh(keep * memory + take * x)
+        seen.append(memory)
+    return np.array(seen)
+
+one = [1.0] + [0.0] * 14
+print("how much of the first word is left?")
+for step, value in enumerate(run(one), 1):
+    if step in (1, 2, 3, 5, 10, 15):
+        print(f"after {step:2}: {value:.3f} {'#' * int(40 * value)}")
+change = (run([1.001] + [0.0] * 14)[-1] - run(one)[-1]) / 0.001
+print("slope from the end back to the first word:", round(change, 5))
+```
+1. What does a slope near zero mean for learning from the first word?
+2. An LSTM has a “forget” door. Which value should it have for a word that matters later?
+3. Why can't you compute step 10 before step 9? What does that mean for a GPU?
+> The transformer solved both: it looks back directly, and works on all places at once.
+== Questions
+? What does an LSTM's cell have that a simple RNN lacks?
+* A memory that's changed by adding, with doors
+- More layers
+- Attention
+= Adding keeps slopes alive.
+? Teacher forcing means…
+* In training the next input is the right word, not the model's own
+- A strict loss
+- A person corrects the model
+= In use it gets its own words, so mistakes can grow.
+? Why pad sentences in a batch?
+* A tensor needs rows of equal length
+- For the grammar
+- To add data
+= A mask tells the model to ignore the padding.
+?? An encoder squeezes a sentence of 60 words into one vector. What's the problem, and what came next?
++ One vector can't hold everything | bottleneck, one vector, too little, lose, forget, long
++ Attention looks at all words again | attention, look back, all, every, weights
+= Everything has to fit into one vector of fixed size, so long sentences lose detail. Attention lets the decoder look back at all words of the input for each word it writes, and weigh them.
+@ hard sq-lstm-step | One Step of an LSTM | lstm, gates
+Write `lstm(xs, w)` for single numbers. Memory `c` and output `h` begin at 0. For each `x`: with `s` the sigmoid, forget `f = s(w["f"][0]·x + w["f"][1]·h + w["f"][2])`, in the same way input `i` and output `o`; candidate `g = tanh(w["g"][0]·x + w["g"][1]·h + w["g"][2])`. Then `c = f·c + i·g` and `h = o·tanh(c)`. Return `[c, h]` after the last `x`, rounded to 4 digits.
+import math
+
+def lstm(xs, w):
+    s = lambda z: 1 / (1 + math.exp(-z))
+    c = h = 0.0
+    for x in xs:
+        f, i, o, g = (w[k][0] * x + w[k][1] * h + w[k][2] for k in "fiog")
+        c = s(f) * c + s(i) * math.tanh(g)
+        h = s(o) * math.tanh(c)
+    return [round(c, 4) + 0.0, round(h, 4) + 0.0]
+~ lstm([1.0], {"f": [0, 0, 0], "i": [0, 0, 10], "o": [0, 0, 10], "g": [1, 0, 0]}) :: The doors are wide open
+~ lstm([1.0, 0, 0, 0], {"f": [0, 0, 10], "i": [20, 0, -10], "o": [0, 0, 0], "g": [2, 0, 0]}) :: It remembers the first value
+--
+~ lstm([], {"f": [0, 0, 0], "i": [0, 0, 0], "o": [0, 0, 0], "g": [0, 0, 0]})
+~ lstm([0.5, -1, 2], {"f": [0.1, 0.2, 1], "i": [0.3, -0.1, 0], "o": [0.5, 0.5, 0], "g": [1, 1, -0.2]})
+? All four parts use the old `h`: work them out before you change it. | The new memory is what you keep plus what you let in.
+! Updating `h` between the doors.
+# 9
+== Lab: Who looks at whom?
+Three words, three questions, three answers. You'll read an attention table.
+```run Add the mask that hides later words. Which rows change?
+import numpy as np
+
+words = ["the", "cat", "sleeps"]
+Q = np.array([[1.0, 0.0], [0.0, 2.0], [0.5, 2.0]])      # what each word asks for
+K = np.array([[1.0, 0.0], [0.0, 1.5], [1.0, 1.0]])      # what each word offers
+V = np.array([[1.0, 0.0], [0.0, 5.0], [3.0, 3.0]])      # what it passes on
+scores = Q @ K.T / np.sqrt(2)
+# scores[np.triu_indices(3, 1)] = -np.inf               # the mask
+shares = np.exp(scores - scores.max(1, keepdims=True))
+shares /= shares.sum(1, keepdims=True)
+print(f"{'':8}" + "".join(f"{w:>8}" for w in words))
+for w, row in zip(words, shares):
+    print(f"{w:8}" + "".join(f"{v:8.2f}" for v in row))
+print("what each word gets:\n", (shares @ V).round(2))
+```
+1. Which word does “sleeps” look at most? Follow the numbers.
+2. Why does every row add up to 1?
+3. Swap two words. Do the values change, or only their places? What must be added so that order matters?
+> Say it aloud: “My question, compared with everyone's key, decides how much of everyone's value I take.”
+== Questions
+? Why divide by √d?
+* Dot products grow with the size, and softmax would become too sharp
+- To save memory
+- So that shares add up to 1
+= Too sharp means slopes near zero.
+? A text gets twice as long. The attention table gets…
+* Four times as large
+- Twice as large
+- No larger
+= Each word looks at each other word.
+? What do several heads give you?
+* Different kinds of relations at the same time
+- Longer texts
+- More words
+= One may follow grammar, another one names.
+?? Why does a transformer need position information?
++ Attention itself doesn't know the order | order, doesn't know, bag, permut, same
++ “Dog bites man” and “man bites dog” would be equal | dog, meaning, different, sentence, sequence
+= Attention only compares contents, so shuffled words give the same result, only shuffled. Without added positions, “dog bites man” and “man bites dog” would look alike.
+@ easy at-mask | Hide the Future and the Padding | attention, masks
+Write `mask(lengths, size)`: for each text a `size` × `size` table with 1 where place `row` may look at place `column`: `column <= row` and both are real words (smaller than the text's length); otherwise 0.
+def mask(lengths, size):
+    n = range(size)
+    return [[[int(c <= r < length) for c in n] for r in n] for length in lengths]
+> mask([3], 3) :: Each word sees itself and what came before
+> mask([1, 2], 2) :: Shorter texts
+--
+> mask([0], 2)
+> mask([2, 4], 4)
+? `c <= r < length` says it all in one line. | If the row is a real word and the column isn't later, the column is real too.
+! Letting words look at the padding, which changes the result with the batch.
+@ medium at-kv | Only the New Row | attention, cache
+Write `next_output(keys, values, query)`: attention for one new word: `softmax(query · each key / √d)` with `d` the length of the query, then the weighted sum of the values. Round to 4 digits. That's all a cached model has to work out for each word.
+import math
+
+def next_output(keys, values, query):
+    scores = [sum(a * b for a, b in zip(query, k)) / math.sqrt(len(query)) for k in keys]
+    top = max(scores)
+    e = [math.exp(s - top) for s in scores]
+    return [round(sum(w * v[i] for w, v in zip(e, values)) / sum(e), 4) for i in range(len(values[0]))]
+~ next_output([[1, 0], [0, 1]], [[10], [20]], [0, 0]) :: No preference: the average
+~ next_output([[1, 0], [0, 1]], [[10], [20]], [0, 9]) :: Clearly the second
+--
+~ next_output([[1, 2, 3]], [[7, 8]], [1, 1, 1])
+~ next_output([[1, 0], [1, 0], [0, 1]], [[1, 0], [3, 0], [0, 5]], [2, 1])
+? One score for each key. | Values may have another length than keys.
+! Forgetting to divide by the root of the length.
+# 10
+== Lab: Noise in, picture out
+Diffusion learns to take noise away. You'll add the noise, and see when a picture is lost.
+```run Make beta grow from 0.0001 to 0.005. After how many steps is nothing left now?
+import numpy as np
+
+picture = ["..####..", ".#....#.", ".#.##.#.", ".#....#.", "..####.."]
+x = np.array([[1.0 if c == "#" else -1.0 for c in row] for row in picture])
+betas = np.linspace(0.0001, 0.05, 200)
+left = np.cumprod(1 - betas)
+rng = np.random.default_rng(0)
+for t in (0, 40, 90, 199):
+    noisy = np.sqrt(left[t]) * x + np.sqrt(1 - left[t]) * rng.normal(0, 1, x.shape)
+    print(f"\nstep {t}: picture {np.sqrt(left[t]):.2f}, noise {np.sqrt(1 - left[t]):.2f}")
+    print("\n".join("".join("#" if v > 0 else "." for v in row) for row in noisy))
+```
+1. Why can you jump to step 90 directly, without the 89 before it?
+2. What exactly does the network learn to predict?
+3. Where does new content come from, if the network only removes noise?
+> A GAN learns from a critic, a VAE from a narrow gate, diffusion from a thousand small repairs.
+== Questions
+? What does a VAE's middle layer hold?
+* A mean and a spread for each number
+- The picture
+- Class names
+= A point is drawn from it, so near points give similar pictures.
+? Mode collapse in a GAN means…
+* It makes only a few kinds of pictures
+- It stops
+- The critic wins at once
+= They fool the critic, so nothing pushes it to variety.
+? Guidance in text-to-image models trades…
+* Variety for closeness to the prompt
+- Speed for memory
+- Colour for size
+= Too much of it gives harsh, unnatural pictures.
+?? A shop wants to use generated photos of its food. What do you point out?
++ People may be misled | mislead, honest, real, false, look like, trust, law
++ Rights and labels | copyright, licence, label, rights, mark, say
+= That customers expect to get what they see, so invented food can mislead them and break advertising rules. Also who owns the picture, and that it should be labelled. For moods and backgrounds it's easier than for the dish itself.
+@ easy gm-mix | Mix Picture and Noise | diffusion, noise
+Write `noisy(x, noise, left)`: `√left · x + √(1 - left) · noise` for each value, rounded to 4 digits. `left` is the share of the picture that's left.
+def noisy(x, noise, left):
+    a, b = left**0.5, (1 - left) ** 0.5
+    return [round(a * p + b * n, 4) + 0.0 for p, n in zip(x, noise)]
+> noisy([1, -1], [0.5, 0.5], 1) :: No noise yet
+> noisy([1, -1], [2, 0], 0.64) :: Mostly picture
+--
+> noisy([3], [7], 0)
+> noisy([0.2, 0, -5], [1, -1, 0.1], 0.36)
+? Two factors, worked out once. | Their squares add up to 1, so the spread stays the same.
+! Using `left` and `1 - left` without the roots.
+@ hard gm-denoise-step | One Step Back | diffusion, sampling
+Write `step_back(x, guess, betas, t, noise)`, where `guess` is the predicted noise at step `t`. With `a = 1 - betas[t]` and `A` the product of `1 - beta` up to and including `t`: the new value is `(x - betas[t] / √(1 - A) · guess) / √a`, plus `√betas[t] · noise` if `t > 0`. `x`, `guess` and `noise` are lists. Round to 4 digits.
+def step_back(x, guess, betas, t, noise):
+    a, A = 1 - betas[t], 1
+    for b in betas[: t + 1]:
+        A *= 1 - b
+    out = []
+    for v, g, n in zip(x, guess, noise):
+        value = (v - betas[t] / (1 - A) ** 0.5 * g) / a**0.5
+        out.append(round(value + (betas[t] ** 0.5 * n if t else 0), 4) + 0.0)
+    return out
+~ step_back([1.0], [0.0], [0.1, 0.2], 0, [9.0]) :: The last step adds no noise
+~ step_back([1.0, 0.0], [0.5, -0.5], [0.1, 0.2], 1, [0.0, 1.0]) :: A little noise comes back
+--
+~ step_back([0.3], [1.2], [0.02, 0.04, 0.06], 2, [-0.7])
+~ step_back([2.0], [2.0], [0.5], 0, [0.0])
+? Work out `A` with a loop up to `t`. | At `t = 0` nothing random is added: that's the finished picture.
+! Leaving out the noise in the steps between: the pictures get blurred and alike.
+# 11
+== Lab: From 32 bits to 4
+You'll store weights with fewer bits and look at what's lost.
+```run Make one weight 8.0. What happens to all the others at 4 bits, and what could you do?
+import numpy as np
+
+rng = np.random.default_rng(0)
+weights = rng.normal(0, 0.1, 1000)
+for bits in (16, 8, 4, 2):
+    most = 2 ** (bits - 1) - 1
+    scale = np.abs(weights).max() / most
+    small = np.round(weights / scale).clip(-most, most)
+    back = small * scale
+    error = np.abs(back - weights).mean() / np.abs(weights).mean()
+    print(f"{bits:2} bits: {len(np.unique(small)):4} different values, off by {error:7.2%}, {bits / 32:.0%} of the size")
+```
+1. At how many bits would you stop, if 3% were acceptable?
+2. Use one scale for each group of 50 weights. What does that repair?
+3. Is a model with 2% wrong weights 2% worse? How would you find out?
+> Measure the task, not the weights. Run your own test set before and after.
+== Questions
+? Distillation means…
+* A small model learns from the answers of a large one
+- Deleting weights
+- Heating the GPU
+= The shares over all classes teach more than the label alone.
+? Which one makes a network smaller without changing its shape?
+* Fewer bits for each weight
+- Another optimizer
+- Dropout
+= Pruning whole channels does change the shape.
+? You remove 50% of single weights. Does it run twice as fast?
+* Not by itself: the hardware still multiplies zeros
+- Yes
+- It runs slower
+= Remove whole channels, or use hardware that skips zeros.
+?? A model must run on a cheap phone. What do you do, in which order?
++ Know the budget and choose a small design | budget, small, design, measure, memory, time
++ Then quantise, distil, prune and test on the phone | quant, distil, prune, test, phone
+= First find out how much memory and time there is, and take a network made for phones. Then train it with a large model as teacher, store it with 8 bits, and measure speed and quality on the phone itself, not on the laptop.
+@ easy ef-params | How Many Megabytes? | efficiency, memory
+Write `megabytes(params, bits)`: the size of the weights in MB (1 MB = 1,000,000 bytes), rounded to 1 digit.
+def megabytes(params, bits):
+    return round(params * bits / 8 / 1e6, 1)
+> megabytes(25_600_000, 32) :: A well-known picture network
+> megabytes(25_600_000, 8) :: A quarter
+--
+> megabytes(7_000_000_000, 4)
+> megabytes(100, 1)
+? Eight bits are one byte. | A million bytes are one megabyte here.
+! Forgetting to divide by 8.
+@ hard ef-quant-channels | A Scale for Each Row | quantisation, weights
+Write `quantise(rows, bits)`: for each row, `most = 2^(bits-1) - 1` and `scale = largest size in the row / most` (1.0 if all are 0). Each weight becomes `round(w / scale)`, with halves away from zero. Return `[whole numbers, scales rounded to 5 digits, largest error after going back, rounded to 5 digits]`.
+import math
+
+def quantise(rows, bits):
+    most, small, scales, worst = 2 ** (bits - 1) - 1, [], [], 0
+    for row in rows:
+        scale = max(abs(w) for w in row) / most or 1.0
+        q = [int(math.copysign(math.floor(abs(w) / scale + 0.5), w)) for w in row]
+        worst = max(worst, max(abs(a * scale - w) for a, w in zip(q, row)))
+        small.append(q)
+        scales.append(round(scale, 5))
+    return [small, scales, round(worst, 5)]
+> quantise([[0.7, -0.35, 0.1], [70, 7, -70]], 4) :: Small and large rows, each with its own scale
+> quantise([[0, 0]], 8) :: Nothing to scale
+--
+> quantise([[1.0, -1.0, 0.5, -0.5]], 2)
+> quantise([[0.02, -0.11, 0.254], [-3, 1, 2]], 8)
+? The largest weight of a row becomes the largest whole number. | Python's `round` sends halves to the even side, so use `floor(x + 0.5)` on the size.
+! One scale for everything: a single large row wipes out the small ones.
+# 12
+== Lab: It runs, and learns nothing
+The worst bugs give no error. You'll catch one with three cheap checks.
+```run There's one bug in `step`. Find it with the checks before you read the code.
+import numpy as np
+
+rng = np.random.default_rng(1)
+X = rng.normal(0, 1, (256, 5))
+y = (X[:, 0] + 0.5 * X[:, 1] > 0).astype(float)
+def predict(w, X):
+    return 1 / (1 + np.exp(-(X @ w)))
+def loss(w, X, y):
+    p = predict(w, X).clip(1e-9, 1 - 1e-9)
+    return -(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()
+def step(w, X, y, rate=0.5):
+    p = predict(w, X)
+    return w - rate * X.T @ (y - p) / len(y)
+
+w = np.zeros(5)
+print("1. loss at the start, should be 0.693:", loss(w, X, y).round(3))
+few_x, few_y, v = X[:4], y[:4], np.zeros(5)
+for _ in range(300):
+    v = step(v, few_x, few_y)
+print("2. four rows by heart, should be near 0:", loss(v, few_x, few_y).round(3))
+print("3. one small step, should fall:", loss(step(w, X, y, 0.01), X, y) < loss(w, X, y))
+```
+1. Which check told you where to look?
+2. Repair it and run all three again.
+3. Which check would find: labels shuffled against rows? A rate of 0? Softmax applied twice?
+> Learning four rows by heart takes ten seconds and catches half of all bugs.
+== Questions
+? The network can't even learn ten examples by heart. That means…
+* There's a bug, or it's far too small
+- It needs more data
+- It generalises well
+= Overfitting ten rows should always work.
+? Training loss is higher than validation loss. Is that strange?
+* Not with dropout or augmentation, which are on only in training
+- Always a bug
+- The validation set is empty
+= Training is made harder on purpose.
+? The loss goes down in steps like a staircase, always at the end of an epoch. Likely reason?
+* The data isn't shuffled, or repeats are learned
+- The rate is 0
+- The GPU is hot
+= Check that the order changes in each epoch.
+?? A colleague's network is stuck at the loss of guessing. What do you check?
++ Data and labels as the network sees them | data, label, input, look, print, picture
++ Learn a few examples by heart, and look at slopes and rate | few, overfit, by heart, gradient, slope, rate, zero
+= First I'd look at a batch exactly as it enters the network, with its labels. Then I'd try to learn ten examples by heart. If that fails, I'd look at the slopes: are they zero, not a number, or never used because the optimizer has other weights?
+@ easy db-start-loss | Is the First Loss Right? | debugging, loss
+Write `first_loss(classes, loss, slack)`: compare the first loss with `ln(classes)`. Return `"fine"` if it's within `slack` of it, `"too high"` or `"too low"`.
+import math
+
+def first_loss(classes, loss, slack):
+    gap = loss - math.log(classes)
+    return "fine" if abs(gap) <= slack else "too high" if gap > 0 else "too low"
+> first_loss(10, 2.31, 0.2) :: As it should be
+> first_loss(10, 9.8, 0.2) :: Very sure and wrong: the weights start too large
+--
+> first_loss(2, 0.1, 0.2)
+> first_loss(1000, 6.9, 0.05)
+? An untrained model gives every class the same share. | −ln(1/k) is ln k.
+! Shrugging at a first loss of 9.8: the first thousand steps then only repair the start.
+@ hard db-curve | Read the Curves for Me | debugging, curves
+Write `verdict(train, valid)`, two lists of losses by epoch. Check in this order: a value that isn't finite: `"exploded"`. The last training loss isn't at least 5% below the first: `"not learning"`. The best validation loss lies before the last 3 epochs and the last is at least 5% above the best: `"stop at N"`, with `N` the epoch of the best, counting from 1. The training loss fell by more than 2% from the epoch before the last to the last: `"train longer"`. Otherwise `"done"`.
+import math
+
+def verdict(train, valid):
+    if not all(math.isfinite(v) for v in train + valid):
+        return "exploded"
+    if train[-1] > 0.95 * train[0]:
+        return "not learning"
+    best = valid.index(min(valid))
+    if best < len(valid) - 3 and valid[-1] >= 1.05 * valid[best]:
+        return f"stop at {best + 1}"
+    if len(train) > 1 and train[-1] < 0.98 * train[-2]:
+        return "train longer"
+    return "done"
+> verdict([2, 1, 0.6, 0.4, 0.2, 0.1], [2, 1.2, 0.9, 1.0, 1.2, 1.5]) :: It began to memorise
+> verdict([2.3, 2.3, 2.29], [2.3, 2.3, 2.3]) :: Nothing happens
+--
+> verdict([2, 1.5, 1.1], [2, 1.6, 1.3])
+> verdict([2, 0.51, 0.505], [2, 0.6, 0.6])
+> verdict([2, float("inf")], [2, 3])
+? Go through the rules in the order given and return at the first that fits. | `math.isfinite` finds both inf and nan.
+! Looking for the best epoch before checking for nan: `min` gives nonsense then.
+# 13
+== Lab: Friends of friends
+In a graph, everyone's vector becomes a mix of their neighbours'. You'll watch news travel.
+```run Run 10 rounds. What do all the vectors look like then, and why is that bad?
+import numpy as np
+
+names = ["Asha", "Ravi", "Meera", "Zoya", "Dev"]
+links = [(0, 1), (1, 2), (2, 3), (3, 4)]
+A = np.eye(5)
+for a, b in links:
+    A[a, b] = A[b, a] = 1
+A = A / A.sum(1, keepdims=True)
+x = np.array([1.0, 0, 0, 0, 0])                    # only Asha knows the news
+for round_ in range(4):
+    print(round_, dict(zip(names, x.round(2))))
+    x = A @ x
+```
+1. After how many rounds has Dev heard something? What does that say about the number of layers?
+2. Why do we add everyone to their own neighbours (`np.eye`)?
+3. How would you predict who should be linked next?
+> A graph network asks: “what do my neighbours know?”, as often as it has layers.
+== Questions
+? What does an embedding table hold?
+* One learned vector for each thing
+- Pictures
+- The labels
+= Looking up row 17 is the same as multiplying by a one-hot vector, only faster.
+? Too many layers in a graph network cause…
+* All nodes to look alike
+- More accuracy
+- Fewer links
+= That's called over-smoothing.
+? Why can't you simply feed a graph's table of links to a dense network?
+* It depends on the numbering of the nodes and on their number
+- It's too small
+- It contains zeros
+= Another order of the same people would give another answer.
+?? Where would you use a graph network instead of a table model?
++ When links carry information | link, connection, relation, network, neighbour, friend
++ Examples such as fraud rings, molecules or roads | fraud, molecule, road, social, supply, account
+= When who is connected to whom says more than the columns do: accounts that share a phone in a fraud ring, atoms in a molecule, or roads that feed each other's traffic.
+@ easy gr-links | Who Has the Most Friends? | graphs, degrees
+Write `degrees(n, links)`: how many different others each of the nodes 0…n−1 is linked with. Links go both ways, may be listed twice, and a link to oneself doesn't count.
+def degrees(n, links):
+    near = [set() for _ in range(n)]
+    for a, b in links:
+        if a != b:
+            near[a].add(b)
+            near[b].add(a)
+    return [len(s) for s in near]
+> degrees(4, [(0, 1), (1, 2), (2, 1)]) :: One link is there twice, one node is alone
+> degrees(2, [(0, 0)]) :: Linked with oneself
+--
+> degrees(0, [])
+> degrees(5, [(4, 0), (4, 1), (4, 2), (3, 4), (0, 1)])
+? One set of neighbours for each node. | Sets forget repeats by themselves.
+! Counting links instead of different neighbours.
+@ hard gr-message-pass | One Layer of a Graph Network | graphs, message passing
+Write `layer(x, links, own, others)`: `x` has one vector for each node. The new vector of a node is ReLU of `own · its vector + others · the mean of its neighbours' vectors` (zeros if it has none); `own` and `others` are single numbers. Links go both ways and occur once. Return the new vectors and then their mean over all nodes, as `[vectors, mean]`, rounded to 4 digits.
+def layer(x, links, own, others):
+    n, d = len(x), len(x[0])
+    near = [[] for _ in x]
+    for a, b in links:
+        near[a].append(b)
+        near[b].append(a)
+    out = []
+    for i in range(n):
+        mean = [sum(x[j][k] for j in near[i]) / len(near[i]) if near[i] else 0 for k in range(d)]
+        out.append([round(max(0, own * x[i][k] + others * mean[k]), 4) for k in range(d)])
+    return [out, [round(sum(r[k] for r in out) / n, 4) for k in range(d)]]
+> layer([[1, 0], [0, 1], [0, 0]], [(0, 1), (1, 2)], 1, 1) :: The middle one hears both
+> layer([[2], [4]], [], 0.5, 9) :: Nobody to listen to
+--
+> layer([[1], [-3]], [(0, 1)], 1, 1)
+> layer([[1, 2], [3, 4], [5, 6], [7, 8]], [(0, 1), (0, 2), (0, 3)], 0.5, -0.1)
+? Collect the neighbours first. | Everybody uses the old vectors: write into a new list.
+! Changing vectors in place, so later nodes hear news from this same round.
 # 14
 == Lab: Rebuild `summary()`
 Keras prints every layer with its output shape and weights. You'll compute the same table, and find a mistake in a network with it.

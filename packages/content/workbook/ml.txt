@@ -139,12 +139,12 @@ n, share = 20_000, 0.05
 fraud = rng.random(n) < share
 score = rng.normal(0, 1, n) + 1.6 * fraud
 said = score > 2.2
-print("accuracy  ", accuracy_score(fraud, said).round(3), " doing nothing:", round(1 - fraud.mean(), 3))
-print("precision ", precision_score(fraud, said).round(3))
-print("recall    ", recall_score(fraud, said).round(3))
-print("F1        ", f1_score(fraud, said).round(3))
-print("ROC AUC   ", roc_auc_score(fraud, score).round(3))
-print("PR AUC    ", average_precision_score(fraud, score).round(3), " guessing:", round(fraud.mean(), 3))
+print("accuracy  ", round(accuracy_score(fraud, said), 3), " doing nothing:", round(1 - fraud.mean(), 3))
+print("precision ", round(precision_score(fraud, said), 3))
+print("recall    ", round(recall_score(fraud, said), 3))
+print("F1        ", round(f1_score(fraud, said), 3))
+print("ROC AUC   ", round(roc_auc_score(fraud, score), 3))
+print("PR AUC    ", round(average_precision_score(fraud, score), 3), " guessing:", round(fraud.mean(), 3))
 ```
 1. Which two numbers changed most when fraud became rarer? Why not the ROC AUC?
 2. An investigator can check 200 cases a day. Which number matters to her?

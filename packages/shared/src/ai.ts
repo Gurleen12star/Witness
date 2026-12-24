@@ -158,7 +158,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   dl: {
     title: "Deep Learning",
     blurb: "Neural networks and backprop in NumPy, then PyTorch: CNNs, sequences and attention.",
-    hours: 21,
+    hours: 31,
     needs: ["ml"],
     tracks: ["ai_ml"],
   },
