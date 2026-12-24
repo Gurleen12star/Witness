@@ -16,13 +16,14 @@ export function useBankSet(
   taskId: string | null,
   progress: Workspace["progress"],
 ): PracticeSet | null {
-  const [cards, setCards] = useState<BankCard[] | null>(null);
+  const [cards, setCards] = useState<{ bank: BankCard[]; placed: Set<string> } | null>(null);
   const wanted = taskId !== null;
   useEffect(() => {
     if (!wanted) return;
     let live = true;
-    import("@witness/content/bank").then(
-      ({ BANK_CARDS }) => live && setCards(BANK_CARDS),
+    Promise.all([import("@witness/content/bank"), import("./ai-courses")]).then(
+      ([{ BANK_CARDS }, { AI_TASK_IDS }]) =>
+        live && setCards({ bank: BANK_CARDS, placed: AI_TASK_IDS }),
       () => undefined,
     );
     return () => {
@@ -30,19 +31,27 @@ export function useBankSet(
     };
   }, [wanted]);
   return useMemo(() => {
-    const course = cards?.find((card) => card.id === taskId)?.course;
+    const course = cards?.bank.find((card) => card.id === taskId)?.course;
     if (!cards || !course) return null;
+    // A module's own tasks are one list, the practice problems another, as on their pages.
+    const task = cards.placed.has(taskId ?? "");
+    const own = cards.bank.filter(
+      (card) => card.course === course && cards.placed.has(card.id) === task,
+    );
     return {
       courseId: course,
       title: AI_COURSES_INFO[course].title,
       problems: LEVELS.flatMap(([level, section]) =>
-        cards
-          .filter((card) => card.course === course && card.difficulty === level)
+        own
+          .filter((card) => card.difficulty === level)
           .map(({ id, title, difficulty }) => ({ id, title, difficulty, section })),
       ),
       status: progress.tasks,
       sections: LEVELS.map(([, section]) => section),
-      href: pageHref("ai", { from: "learn", query: "?tab=practice" }),
+      href: pageHref("ai", {
+        from: "learn",
+        query: `?tab=${task ? "learn&course" : "practice&set"}=${course}`,
+      }),
     };
   }, [cards, taskId, progress.tasks]);
 }

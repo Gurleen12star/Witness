@@ -204,7 +204,8 @@ export function describeCheck(check: Check): TestCase {
  */
 export function listIn(text: string): JsonValue[] | null {
   const start = text.indexOf("[");
-  if (start === -1) return null;
+  // `items[0]` takes something out of a list: there's no list to draw. A program isn't data either.
+  if (start === -1 || /[\w)\]]/.test(text[start - 1] ?? "") || /\blambda\b/.test(text)) return null;
   let depth = 0;
   for (let index = start; index < text.length; index += 1) {
     const char = text[index];

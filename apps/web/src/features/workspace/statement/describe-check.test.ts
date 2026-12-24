@@ -72,4 +72,10 @@ describe("checks that aren't function calls", () => {
     expect(test.input).toBe('Type "Asha" in #name\nClick #add\nThe server answers');
     expect(test.expected).toBe("2 of li\nno #error");
   });
+
+  it("draws a list that's an input, never an index or part of a program", () => {
+    expect(listIn("first([3, 1, 4])")).toEqual([3, 1, 4]);
+    expect(listIn("run(h[-1])")).toBeNull();
+    expect(listIn("run(lambda x: [1, 2], 3)")).toBeNull();
+  });
 });
