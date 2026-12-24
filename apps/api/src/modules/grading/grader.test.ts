@@ -6,6 +6,7 @@ import { PRACTICE_PRIVATE } from "@witness/content/practice/private";
 import type { Check, JsonValue } from "@witness/shared";
 import { describe, expect, it } from "vitest";
 import { quickjsGrader } from "./grader.js";
+import { sqlWarm } from "./sql-runner.js";
 
 const call = (fn: string, args: JsonValue[], expected: JsonValue): Check => ({
   kind: "call",
@@ -484,6 +485,18 @@ describe("grading PostgreSQL tasks", () => {
     );
     expect(results[0]?.got).toMatch(/too long|too much memory/i);
     expect(Date.now() - started).toBeLessThan(15_000);
+  }, 30_000);
+
+  it("answers the first query after a quiet hour, though the waiting process has gone", async () => {
+    const one: Check[] = [{ kind: "sql", label: "one", rows: [[1]] }];
+    await quickjsGrader.grade(sql("select 1"), one, "sql");
+    const waiting = sqlWarm();
+    if (!waiting) throw new Error("no process was kept warm");
+    const gone = new Promise((resolve) => waiting.once("exit", resolve));
+    waiting.kill("SIGKILL");
+    await gone;
+    const results = await quickjsGrader.grade(sql("select 1"), one, "sql");
+    expect(results[0]).toMatchObject({ passed: true });
   }, 30_000);
 
   it("keeps one submission's tables away from the next", async () => {

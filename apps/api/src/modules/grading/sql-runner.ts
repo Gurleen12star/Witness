@@ -92,6 +92,13 @@ const prepare = () => {
   warm ??= spawn();
 };
 
+/** The process kept warm, if it's still alive: the system may have ended it while it waited. */
+function takeWarm(): Warm | null {
+  const taken = warm;
+  warm = null;
+  return taken && taken.child.exitCode === null && taken.child.signalCode === null ? taken : null;
+}
+
 let running = 0;
 const waiting: (() => void)[] = [];
 
@@ -128,8 +135,7 @@ export function runSql(files: Files, checks: readonly SqlCheck[]): Promise<SqlOu
 
 async function runOne(files: Files, checks: readonly SqlCheck[]): Promise<SqlOutcomeWire[]> {
   const outcomes: (SqlOutcomeWire | undefined)[] = checks.map(() => undefined);
-  const taken = warm ?? spawn();
-  warm = null;
+  const taken = takeWarm() ?? spawn();
   prepare(); // the next submission's PostgreSQL warms up while this one runs
   const { child } = taken;
 
@@ -199,6 +205,9 @@ async function runOne(files: Files, checks: readonly SqlCheck[]): Promise<SqlOut
   });
   return outcomes.map((outcome) => outcome ?? { ok: false, error: "No result" });
 }
+
+/** For tests: the process kept warm. */
+export const sqlWarm = (): ChildProcess | null => warm?.child ?? null;
 
 /** For tests and shutdown: ends the process kept warm. */
 export function stopSqlWarm() {

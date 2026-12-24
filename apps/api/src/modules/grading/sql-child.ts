@@ -14,16 +14,19 @@ export type SqlMessage =
   { type: "ready" } | { type: "outcome"; index: number; outcome: SqlOutcomeWire };
 export type SqlOutcomeWire = SqlOutcome;
 
+/** Longer than the parent ever waits for one job's checks. */
+const GUARD_MS = 5 * 60_000;
+
 async function main() {
   const pg = await PGlite.create();
   const send = (value: SqlMessage) => process.send?.(value);
   process.on("disconnect", () => process.exit(0));
-  // If the parent is gone or stuck, this process ends itself.
-  const guard = setTimeout(() => process.exit(1), 60_000);
-  guard.unref();
   send({ type: "ready" });
 
   process.once("message", (job: SqlJob) => {
+    // If the parent is stuck, this process ends itself. The time runs from the job, not from the
+    // start: a process may wait an hour for its first student.
+    setTimeout(() => process.exit(1), GUARD_MS).unref();
     void (async () => {
       let index = 0;
       for (const check of job.checks) {
