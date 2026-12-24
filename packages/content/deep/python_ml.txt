@@ -1,0 +1,574 @@
+# 1
+== start | One Line in Place of Five
+You know loops. People who work with data write many of them in one line, and it reads almost like English: *“the price of each item, if it's in stock.”*
+
+@ List comprehension | An expression that builds a list from an iterable, with an optional condition. | A loop that makes a list, in one line. | `[p * 2 for p in prices]`
+
+| The long way | The data way |
+| `new = []` then `for`, `if`, `append` | `[p for p in prices if p > 100]` |
+| Loop with a counter | `for i, name in enumerate(names)` |
+| Loop over two lists | `for name, mark in zip(names, marks)` |
+| Swap with a helper | `a, b = b, a` |
+
+```run Keep only the marks above 50, and give 5 bonus points to each
+names, marks = ["Asha", "Ravi", "Zoya"], [82, 45, 67]
+passed = [name for name, mark in zip(names, marks) if mark >= 50]
+print(passed)
+print({name: mark for name, mark in zip(names, marks)})
+print(max(zip(marks, names)))
+```
+
+> If it doesn't fit on one line, write the loop. Short isn't the aim; clear is.
+
+? `[x * x for x in range(4)]`?
+* [0, 1, 4, 9]
+- [1, 4, 9, 16]
+- [0, 1, 2, 3]
+= range(4) gives 0, 1, 2, 3.
+
+== deep | What Python Costs
+Every value in Python is an object with a type and a reference count: an `int` takes 28 bytes, and a list holds pointers to them. An addition looks up the type, checks, makes a new object: some 30–50 ns against 0.3 ns for the processor.
+
+```run The same million numbers: how much memory, how much time?
+import sys, numpy as np
+from timeit import timeit
+values = list(range(1_000_000)); array = np.arange(1_000_000)
+print("list :", (sys.getsizeof(values) + sum(map(sys.getsizeof, values))) // 1_000_000, "MB")
+print("array:", array.nbytes // 1_000_000, "MB")
+loop = timeit(lambda: sum(v * 2 for v in values), number=3); fast = timeit(lambda: (array * 2).sum(), number=3)
+print("the array is", "more than 10 times" if loop > 10 * fast else "a little", "faster")
+```
+
+**The GIL**: in the usual build only one thread runs Python bytecode at a time. NumPy releases it during large operations; waiting for the network releases it, too. So: threads or `asyncio` for waiting, processes for computing. A build without a GIL exists since 3.13 (PEP 703); check first whether your libraries support it.
+
+**Amdahl's law**: if a share s of the work can't be split, the speed-up is at most 1/s. With 10% serial work, a thousand cores give a factor of 10.
+
+# 2
+== start | A Function Others Can Rely On
+A good function is like a good shop: you know what to bring, you know what you get, and there are no surprises.
+
+@ Docstring | A string literal at the start of a function that documents it. | The label on the box.
+@ Side effect | A change outside the function's return value. | Something it does behind your back.
+
+| Surprise | Better |
+| It changes the list you gave it | Work on a copy |
+| It prints, and returns nothing | Return the result |
+| It needs a variable from somewhere | Take it as an argument |
+| It returns a number, or sometimes text | Always the same kind |
+
+```run What happened to my_marks? Repair the function
+def curve(marks):
+    """Add 5 points to every mark."""
+    for i in range(len(marks)):
+        marks[i] += 5
+    return marks
+
+my_marks = [60, 70]
+print(curve(my_marks))
+print(my_marks)
+```
+
+One line repairs it: `return [m + 5 for m in marks]`.
+
+? What's the best sign of a trustworthy function?
+* The same input always gives the same result, and nothing else changes
+- It's short
+- It prints much
+= Then you can test it in one line.
+
+== deep | Contracts, Properties and Leakage
+A function has a **contract**: preconditions (what the caller owes), postconditions (what it promises), invariants. In data work the most expensive broken contract is *fit on everything*:
+
+```run Where does the test set leak in? How much does it lie?
+import numpy as np
+rng = np.random.default_rng(0)
+X = rng.normal(size=(60, 5000)); y = rng.integers(0, 2, 60)          # pure noise
+def score(X, y, train, test, keep):
+    m1, m0 = X[train][y[train] == 1][:, keep].mean(0), X[train][y[train] == 0][:, keep].mean(0)
+    d = ((X[test][:, keep] - m0) ** 2).sum(1) - ((X[test][:, keep] - m1) ** 2).sum(1)
+    return ((d > 0) == y[test]).mean()
+best = lambda X, y: np.argsort(-np.abs(X[y == 1].mean(0) - X[y == 0].mean(0)))[:20]
+folds = np.arange(60) % 5; wrong, right = [], []
+for k in range(5):
+    train, test = np.where(folds != k)[0], np.where(folds == k)[0]
+    wrong.append(score(X, y, train, test, best(X, y)))                # chose with ALL rows
+    right.append(score(X, y, train, test, best(X[train], y[train])))
+print(f"choosing first: {np.mean(wrong):.0%} | choosing inside each fold: {np.mean(right):.0%} (truth 50%)")
+```
+
+This error, described in ESL section 7.10.2, has been found in dozens of published papers.
+
+**Metamorphic relations** test code for which you don't know the right answer: shuffling the rows must not change a mean; doubling all weights must not change a weighted average; adding a constant must not change a variance. For numerical work compare with a slow but obvious version.
+
+# 3
+== start | Which Container for What?
+A kitchen has jars, trays and boxes. You wouldn't keep soup in a basket. The same with data.
+
+| Your data | Container | Because |
+| Marks in order | `list` | Order, can grow |
+| One point (lat, long) | `tuple` | Always two, never changes |
+| Name → phone number | `dict` | Look up by name |
+| Who has already voted? | `set` | Quick “is it in?” |
+| Count things | `Counter` | Counts by itself |
+| Groups | `defaultdict(list)` | An empty list appears when needed |
+
+```run Which word comes most? Now find the two most frequent letters
+from collections import Counter, defaultdict
+words = "tea chai tea coffee chai tea".split()
+print(Counter(words).most_common(2))
+by_length = defaultdict(list)
+for word in set(words): by_length[len(word)].append(word)
+print({k: sorted(v) for k, v in sorted(by_length.items())})
+```
+
+A handy trick: `list(set(names))` throws out all doubles. But careful, a set forgets the order.
+
+? You must check a million times whether a name is on a list of 50,000. What do you use?
+* A set
+- A list
+- A tuple
+= A set finds it at once; a list looks through all.
+
+== deep | Choosing by Cost
+| Structure | Find | Insert | Smallest | Order |
+| `list` | O(n) | O(1) at the end | O(n) | Of insertion |
+| sorted list + `bisect` | O(log n) | O(n) | O(1) | Sorted |
+| `dict`, `set` | O(1) avg. | O(1) avg. | O(n) | Insertion for dict |
+| `heapq` | O(n) | O(log n) | O(1) | Partly |
+| `deque` | O(n) | O(1) both ends | O(n) | Of insertion |
+
+**Top k of a stream**: a heap of size k takes O(n log k) time and O(k) memory; sorting all takes O(n log n) and O(n).
+
+### When exact is too expensive
+```run Count different visitors with 1,024 small numbers instead of a big set
+import hashlib, math
+def distinct(items, b=10):
+    m = 1 << b; reg = [0] * m
+    for item in items:
+        h = int.from_bytes(hashlib.sha1(str(item).encode()).digest()[:8], "big")
+        j, rest = h & (m - 1), h >> b
+        reg[j] = max(reg[j], (64 - b) - rest.bit_length() + 1)
+    return 0.7213 / (1 + 1.079 / m) * m * m / sum(2.0 ** -r for r in reg)
+real = 200_000
+guess = distinct(i % real for i in range(300_000))
+print("real", real, "| HyperLogLog", round(guess), f"| error {abs(guess / real - 1):.1%}")
+```
+
+HyperLogLog's typical error is 1.04/√m: 3% with 1,024 registers. A **Bloom filter** answers “surely not” or “probably”, with 10 bits for each element at 1% false alarms. A **count-min sketch** counts frequent things and never too low.
+
+# 4
+== start | Tables in a Text File
+Open a CSV file in a text editor: it's only text, with commas. The first line tells the names.
+
+```text students.csv
+name,city,marks
+Asha,Pune,82
+Ravi,"Navi Mumbai, East",45
+```
+
+@ CSV | Comma-separated values: a text format for tables. | A table written as text.
+@ JSON | JavaScript Object Notation: a text format for nested data. | Lists and dictionaries written as text.
+
+See the quotes in the third line? The comma *inside* them belongs to the text. That's why you shouldn't just `split(",")`.
+
+```run Try line.split(",") in place of csv. What breaks for Ravi?
+import csv, io, json
+text = 'name,city,marks\nAsha,Pune,82\nRavi,"Navi Mumbai, East",45\n'
+rows = list(csv.DictReader(io.StringIO(text)))
+print(rows[1]["city"], "|", type(rows[1]["marks"]).__name__)
+print(json.dumps({"name": "Asha", "marks": [82, 90]}))
+```
+
+! Everything from a CSV is **text**. "82" + "5" is "825". Convert it first.
+
+| | CSV | JSON |
+| Good for | Flat tables, Excel | Nested things, web |
+| Knows numbers? | No | Yes |
+
+? A phone number 0987654321 comes out of a CSV as a number. What's lost?
+* The zero at the front
+- Nothing
+- The last digit
+= Read such columns as text.
+
+== deep | Formats for Large Data
+CSV has no types, no fixed encoding and no agreement on quoting (RFC 4180 came later). JSON has no dates and no integers beyond 2⁵³ in many readers; big IDs belong in strings.
+
+**Columnar** formats store each column in one piece:
+
+| | CSV | Parquet |
+| Types | None | In the file |
+| Read 2 of 100 columns | Read all | Read 2% |
+| Compression | Poor | Dictionary, run length, delta: often 5–10× |
+| Skip rows | No | By min/max of each row group |
+| Change one line | Easy | Write anew |
+
+```run Why columns compress better than rows
+import json, random, zlib
+random.seed(0)
+rows = [{"city": random.choice(["Pune", "Delhi", "Agra"]), "day": 20000 + i // 50, "amount": random.randint(1, 999)} for i in range(5000)]
+by_row = "\n".join(json.dumps(r) for r in rows).encode()
+columns = {k: [r[k] for r in rows] for k in rows[0]}
+delta = [columns["day"][0]] + [b - a for a, b in zip(columns["day"], columns["day"][1:])]
+by_column = json.dumps({**columns, "day": delta}).encode()
+print("rows:", len(by_row) // 1000, "KB, zipped", len(zlib.compress(by_row)) // 1000, "KB")
+print("columns:", len(by_column) // 1000, "KB, zipped", len(zlib.compress(by_column)) // 1000, "KB")
+```
+
+**Arrow** is the same idea in memory: libraries hand each other columns without copying.
+
+! Never open a pickle file from strangers: loading it can run any code. For model weights use `safetensors`.
+
+JSON Lines (one object per line) can be appended to and read in parallel: the usual format for training text.
+
+# 5
+== start | Plan for Things Going Wrong
+The file is missing. The user types “abc” instead of a number. The network is down. Good programs expect it.
+
+@ Exception | An event that interrupts the normal flow and can be handled. | Python shouts “I can't do this!”, and you may answer.
+@ Test | Code that checks other code against expected results. | A question to your program with a known answer.
+
+```run Type "abc" and "0" as amounts. Are you content with both answers?
+def split_bill(amount, people):
+    try:
+        return round(float(amount) / people, 2)
+    except ValueError:
+        return "Please type a number"
+    except ZeroDivisionError:
+        return "At least one person, please"
+
+print(split_bill("900", 4), split_bill("abc", 4), split_bill("900", 0))
+assert split_bill("100", 4) == 25
+```
+
+| Do | Don't |
+| Catch the error you expect | `except:` for everything: hides your own typing mistakes |
+| Tell what to do | “Error 17” |
+| Stop when you can't repair it | Go on with half the data |
+
+? Why is a bare `except:` with `pass` dangerous?
+* You'll never learn that something is broken
+- It's slow
+- It isn't allowed
+= The mistake is still there. Only the message is gone.
+
+== deep | What to Test in Numerical Code
+| Level | Question | Example |
+| Unit | Does the formula hold? | Softmax sums to 1 |
+| Property | For *all* inputs? | f(shuffled) = f |
+| Reference | Same as a trusted version? | Your AUC and scikit-learn's |
+| Behaviour | Can it learn at all? | Overfit one batch to loss 0 |
+| Data | Is the input what I think? | No negative ages |
+
+```run Property test by hand: which softmax survives, and for which inputs?
+import numpy as np
+def naive(z): e = np.exp(z); return e / e.sum()
+def safe(z): e = np.exp(z - z.max()); return e / e.sum()
+rng = np.random.default_rng(0)
+with np.errstate(all="ignore"):
+    for f in (naive, safe):
+        failed = None
+        for _ in range(2000):
+            z = rng.normal(size=4) * 10 ** rng.uniform(-2, 4)
+            if not np.isclose(f(z).sum(), 1): failed = z if failed is None or abs(z).max() < abs(failed).max() else failed
+        print(f.__name__, "fails, smallest found:" if failed is not None else "holds", "" if failed is None else failed.round())
+```
+
+**Flaky tests** with chance: fix the seed, or set the tolerance from the standard error, so that the false alarm rate is known (at 5 standard errors about 1 in 2 million).
+
+**Fail early** at the border (parse and check once), so that the inside may trust its data. A retry needs a limit, a growing pause and *jitter*, or all clients come back at the same moment.
+
+**Mutation testing** asks whether your tests notice: change `<` to `<=` and see whether one fails. Coverage only says that a line ran.
+
+# 6
+== start | Your Own Kind of Thing
+Python knows numbers and text. It doesn't know *students*. With a **class** you teach it.
+
+@ Class | A blueprint that bundles data and the functions that work on it. | A form with blanks.
+@ Object | A concrete instance of a class. | One form, filled in.
+@ Method | A function that belongs to a class. | Something a thing can do.
+
+```diagram One blueprint, many objects.
+[Class Student: name, marks, average()] -> (Asha: 82, 90)
+[Class Student: name, marks, average()] -> (Ravi: 45, 60)
+```
+
+```run Give the student a method best() that returns the highest mark
+from dataclasses import dataclass, field
+
+@dataclass
+class Student:
+    name: str
+    marks: list = field(default_factory=list)
+
+    def average(self):
+        return sum(self.marks) / len(self.marks)
+
+asha = Student("Asha", [82, 90])
+print(asha)
+print(asha.average())
+```
+
+`self` means “me”: *my* marks. `@dataclass` writes the boring parts for you.
+
+? When is a class worth it?
+* When data and actions belong together
+- Always
+- Never in data work
+= For a single calculation a function is enough.
+
+== deep | The scikit-learn Contract
+Why do hundreds of models fit into one pipeline? Because of a contract: `fit(X, y)` learns and returns `self`; `predict` or `transform` uses it; what was learnt ends with `_`; the constructor only stores settings.
+
+```run A transformer of your own that can't leak. Where is it learnt, where used?
+import numpy as np
+class ClipOutliers:
+    def __init__(self, share=0.05): self.share = share
+    def fit(self, X, y=None):
+        self.low_, self.high_ = np.quantile(X, [self.share, 1 - self.share], axis=0)
+        return self
+    def transform(self, X): return np.clip(X, self.low_, self.high_)
+class Chain:
+    def __init__(self, *steps): self.steps = steps
+    def fit(self, X):
+        for step in self.steps: X = step.fit(X).transform(X)
+        return self
+    def transform(self, X):
+        for step in self.steps: X = step.transform(X)
+        return X
+rng = np.random.default_rng(0)
+chain = Chain(ClipOutliers(0.1)).fit(rng.normal(size=(100, 2)))
+print(chain.transform(np.array([[9.0, -9.0], [0.1, 0.2]])).round(2))
+```
+
+**Composition over inheritance**: a pipeline *has* steps. Deep family trees make a change at the top break things at the bottom (Liskov's principle: a subclass must work wherever its parent does).
+
+Useful protocols: `__len__` and `__getitem__` make a PyTorch dataset; `__call__` makes an object behave like a function; `__enter__`/`__exit__` clean up. `__eq__` without `__hash__` makes objects unusable as keys. `frozen=True, slots=True` gives unchangeable, small objects: ideal for settings.
+
+# 7
+== start | One at a Time, Please
+A tap gives water when you turn it. It doesn't fill the house first. A **generator** gives values the same way: one when asked.
+
+@ Iterator | An object that returns its elements one by one. | A thing you can ask “next, please”.
+@ Generator | A function with `yield` that produces values lazily. | A tap for values.
+
+| | List | Generator |
+| Makes the values | All now | Each when asked |
+| Memory for ten million | Hundreds of MB | Almost nothing |
+| How often can you go through? | As often as you like | Once! |
+
+```run Ask for a fourth number. Why does it still know where it was?
+def countdown(n):
+    while n > 0:
+        yield n
+        n = n - 1
+
+tap = countdown(3)
+print(next(tap), next(tap))
+print(list(tap))
+print(list(tap))
+```
+
+The last line prints an empty list: the tap has run dry.
+
+? A log file has 50 GB and your computer 8 GB of memory. How do you read it?
+* Line by line
+- All at once
+- Impossible
+= `for line in file` is a generator already.
+
+== deep | Streaming Pipelines
+Generators chain like pipes: each holds one element, so memory stays constant whatever the length.
+
+```run Shuffle a stream that doesn't fit into memory. How good is it?
+import random
+def read(n): yield from range(n)
+def shuffle(stream, buffer):
+    held = []
+    for x in stream:
+        if len(held) < buffer: held.append(x); continue
+        i = random.randrange(buffer); yield held[i]; held[i] = x
+    random.shuffle(held); yield from held
+def batches(stream, size):
+    batch = []
+    for x in stream:
+        batch.append(x)
+        if len(batch) == size: yield batch; batch = []
+    if batch: yield batch
+random.seed(0)
+for buffer in (1, 100, 5000):
+    first = next(batches(shuffle(read(10_000), buffer), 1000))
+    print(f"buffer {buffer:4}: the first batch comes from 0 to {max(first)}")
+```
+
+With a small buffer, sorted data stays nearly sorted: shuffle whole files first, then within a buffer.
+
+**Reservoir sampling**: k random elements from a stream of unknown length. Keep the first k; put the i-th in a random place with probability k/i. By induction all have the same chance k/n.
+
+**Coroutines**: `async def` uses the same mechanism; at `await` a function gives control back. A thousand waiting requests need one thread. A single slow calculation between them blocks all: put it into `run_in_executor`.
+
+# 8
+== start | Code Is Read More Often Than Written
+In half a year *you* will be the stranger who reads your code. Be kind to that person.
+
+@ Type hint | An annotation that states the expected type of a value. | A label: “a number goes in here”. | `def area(width: float) -> float:`
+@ Linter | A tool that finds suspicious or untidy code without running it. | A spelling checker for code.
+
+| Hard to read | Easy |
+| `def f(a, b):` | `def discount(price, percent):` |
+| `x = 86400` | `SECONDS_PER_DAY = 86_400` |
+| One function with 200 lines | Six with a name each |
+| `# add 1 to i` | A comment that says *why* |
+
+```run Read the first function. What does it do? Then read the second
+def f(a, b): return [x for x in a if x[1] >= b]
+
+def students_above(results: list[tuple[str, int]], limit: int) -> list[tuple[str, int]]:
+    """All (name, marks) pairs that reach the limit."""
+    return [(name, marks) for name, marks in results if marks >= limit]
+
+print(students_above([("Asha", 82), ("Ravi", 45)], 50))
+```
+
+? Does Python stop you if you give text where the hint says `int`?
+* No, but tools like mypy warn you
+- Yes, always
+- Only on Fridays
+= Hints are for people and tools.
+
+== deep | Types That Carry Meaning
+Types are worth most when they make *wrong states impossible*:
+
+| Instead of | Better |
+| `dict` with unknown keys | `dataclass`, `TypedDict`, Pydantic |
+| `str` for a status | `Literal["draft", "sent"]` or `Enum` |
+| `float` for both rupees and dollars | `NewType("Rupees", int)` |
+| `Optional` everywhere | Two types, one for each state |
+
+**Parse, don't validate**: check once at the border and return a *richer type*. Inside, nobody needs to check again.
+
+**Variance**: `list[int]` isn't a `list[float]`: someone could append 0.5 to it. `Sequence[int]` is fine as `Sequence[float]`, since it's read-only. `Protocol` describes what an object can *do*, not what it inherits from.
+
+### Shapes are types, too
+```run Name the axes, and let the program check them
+import numpy as np
+def attention(q, k, v):
+    """q: batch seq_q dim, k and v: batch seq_k dim -> batch seq_q dim"""
+    b, n, d = q.shape
+    assert k.shape == v.shape and k.shape[0] == b and k.shape[2] == d, (q.shape, k.shape, v.shape)
+    s = np.einsum("bqd,bkd->bqk", q, k) / d ** 0.5
+    w = np.exp(s - s.max(-1, keepdims=True)); w /= w.sum(-1, keepdims=True)
+    return np.einsum("bqk,bkd->bqd", w, v)
+print(attention(np.ones((2, 5, 8)), np.ones((2, 7, 8)), np.ones((2, 7, 8))).shape)
+try: attention(np.ones((2, 5, 8)), np.ones((2, 7, 8)), np.ones((2, 8, 7)))
+except AssertionError as e: print("stopped:", e)
+```
+
+Most silent bugs in deep learning are wrong broadcasts. A shape check costs one line.
+
+# 9
+== start | The Whole Column at Once
+A teacher adds 5 points for 40 pupils. She could go from one to the next, or say to the class: “Everybody, add 5!” The second is **vectorised**.
+
+@ Vectorisation | Expressing a computation on whole arrays, without explicit loops. | One command for all.
+@ Broadcasting | Rules by which arrays of different shapes are combined. | The small one is repeated until it fits.
+
+```run Which students are above the average of the class?
+import numpy as np
+marks = np.array([82, 45, 67, 91])
+print(marks + 5)
+print(marks > 60)
+print(marks[marks > 60])
+print(marks.mean(), (marks - marks.mean()).round(1))
+```
+
+| Shape 1 | Shape 2 | Fits? |
+| (3, 4) | (4,) | Yes: one row for all |
+| (3, 4) | (3, 1) | Yes: one column for all |
+| (3, 4) | (3,) | **No** |
+
+How to check it yourself? Compare from the *right*: two sizes fit if they're equal or one of them is 1.
+
+? `marks[marks > 60]` returns…
+* only the marks above 60
+- True and False
+- an error
+= The True-False list works like a sieve.
+
+== deep | Memory, Strides and Stability
+An array is a block of memory with shape and **strides** (bytes to the next element on each axis). `a.T`, `a[::2]` and `reshape` only change the strides: views, no copy. Fancy indexing copies.
+
+**Cache.** Neighbours are read together (64 bytes). Go through a C-ordered matrix by rows; by columns it can be several times slower.
+
+### Pairwise distances: fast, small, stable
+```run Three ways. Which one goes wrong for points that lie far out but close together?
+import numpy as np
+rng = np.random.default_rng(0)
+base = rng.normal(size=(200, 3)).astype(np.float32)
+for far in (0, 1000):
+    A = base + np.float32(far)
+    direct = ((A[:, None] - A[None]) ** 2).sum(-1)                              # memory n·n·d
+    n2 = (A ** 2).sum(1); quick = n2[:, None] + n2[None] - 2 * A @ A.T            # memory n·n
+    centred = A - A.mean(0); n2 = (centred ** 2).sum(1)
+    better = n2[:, None] + n2[None] - 2 * centred @ centred.T
+    print(f"far out {far:4}: quick is off by {np.abs(quick - direct).max():.3g}, centred first by {np.abs(better - direct).max():.3g}")
+```
+
+‖a‖² + ‖b‖² − 2ab subtracts large, nearly equal numbers. Centre first, distances don't change.
+
+**Sums**: NumPy adds in pairs (error O(ε log n), a plain loop O(εn)). In float16 a running sum of ones stops at 2048. For log-probabilities use the log-sum-exp trick.
+
+**When there's no formula for the whole**: Numba compiles the loop, `scipy.sparse` leaves out zeros, and `einsum` says what you mean. First measure (`cProfile`, `line_profiler`), then change.
+
+# 10
+== start | Folders, Dates and a Diary
+Real programs run at night, on other computers, with nobody watching. Then three things matter: where files are, what time it is, and what happened.
+
+| Task | Tool |
+| A path that works on Windows and Linux | `Path("data") / "marks.csv"` |
+| All CSV files in a folder | `Path("data").glob("*.csv")` |
+| Which day is in 10 days? | `date + timedelta(days=10)` |
+| What happened last night? | `logging` |
+
+@ Log | A chronological record of events in a program. | The diary of your program.
+
+```run How many days until the exam? Put in your own date
+from datetime import date, timedelta
+from pathlib import Path
+exam = date(2027, 2, 6)
+start = date(2026, 12, 25)
+print((exam - start).days, "days, the exam is on a", exam.strftime("%A"))
+print(start + timedelta(weeks=2))
+print(Path("data") / "2026" / "marks.csv")
+```
+
+| Level | For |
+| INFO | “Read 1,200 rows” |
+| WARNING | “3 rows without a date, left out” |
+| ERROR | “File missing, I stop” |
+
+? Why logging and not `print`?
+* It has times and levels, and goes into a file
+- It's prettier
+- print is forbidden
+= At three in the morning nobody reads the screen.
+
+== deep | Time Zones, Idempotence and Structured Logs
+**Time.** Store UTC, show local time, and keep the zone's *name* (`Asia/Kolkata`), not only +05:30: rules change. For *future* appointments store local time plus zone. For durations use `time.monotonic()`; the wall clock can jump back.
+
+```run A day isn't always 24 hours. Where, and when?
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+for name in ("Asia/Kolkata", "Europe/Berlin"):
+    zone = ZoneInfo(name)
+    a = datetime(2026, 3, 29, tzinfo=zone); b = datetime(2026, 3, 30, tzinfo=zone)
+    print(name, "real length:", b.astimezone(timezone.utc) - a.astimezone(timezone.utc), "| b - a says", b - a)
+```
+
+Subtracting two times of the *same* zone ignores the change of clocks. Convert to UTC first.
+
+**Jobs that may run twice.** A night job will be repeated one day. Make it *idempotent*: replace a whole day's part instead of appending, write to a new name and rename, use a key for each run.
+
+**Structured logs**: one JSON object per line with run ID, step, row counts and duration. Then “all runs with fewer than half the usual rows” is one query. Never log passwords, tokens or personal data.
+
+**Settings**: code in the repository, settings in a file with types, secrets in the environment. Log the *resolved* settings, the git commit and the hash of the data at the start of each run. That's four lines, and they make a result reproducible.

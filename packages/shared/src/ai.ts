@@ -116,7 +116,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Python for Data and ML",
     blurb:
       "The Python you actually use in data work: clean functions, collections, files and classes.",
-    hours: 21,
+    hours: 23,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
@@ -131,7 +131,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   stats_ml: {
     title: "Probability and Statistics",
     blurb: "Distributions, sampling, estimation and testing, so you can tell a signal from noise.",
-    hours: 24,
+    hours: 26,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },

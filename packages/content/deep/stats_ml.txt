@@ -1,0 +1,614 @@
+# 1
+== start | One Number for a Whole Class
+Thirty students wrote a test. Nobody wants to hear thirty marks. “About 62, mostly between 50 and 75” is enough. **Describing data** means: say much with few numbers, without lying.
+
+@ Mean | The sum of all values divided by their number. | Share it out equally. | 2, 4, 9 → 5
+@ Median | The middle value after sorting. | The person in the middle of the row. | 2, 4, 9 → 4
+@ Standard deviation | The square root of the average squared distance to the mean. | How far a typical value is from the average.
+
+| Salaries in an office (thousands) | Mean | Median |
+| 30, 32, 35, 38, 40 | 35 | 35 |
+| 30, 32, 35, 38, **900** | 207 | 35 |
+
+One boss moved the mean to a number that nobody earns. The median didn't notice.
+
+```run Add one more normal salary, then one more boss. Which number jumps?
+import statistics as st
+salaries = [30, 32, 35, 38, 900]
+print("mean", st.mean(salaries), "| median", st.median(salaries))
+print("spread", round(st.pstdev(salaries)))
+```
+
+? Prices of houses in a city, with a few palaces. Which number describes a typical one?
+* The median
+- The mean
+- The largest
+= Palaces pull the mean up.
+
+== deep | Robustness, Moments and Paradoxes
+The mean minimises Σ(xᵢ − c)², the median Σ|xᵢ − c|. The **influence function** says how one point moves an estimate: unbounded for the mean, bounded for the median.
+
+| Estimator | Breakdown point | Efficiency under a normal distribution |
+| Mean | 0% | 100% |
+| Median | 50% | 64% (2/π) |
+| Mean without the outer 10% on each side | 10% | about 95% |
+| Huber, k = 1.345 | depends on the scale | 95% |
+
+*Efficiency 64%* means: the median needs 100 values where the mean needs 64.
+
+**Why n − 1?** E[Σ(xᵢ − x̄)²] = (n − 1)σ², since x̄ was fitted to the same data and took away one degree of freedom. The *standard deviation* with n − 1 is still biased (Jensen); the variance isn't.
+
+### Simpson's paradox
+```run Which treatment is better, in each group and in total? How can that be?
+A = {"small stones": (81, 87), "large stones": (192, 263)}
+B = {"small stones": (234, 270), "large stones": (55, 80)}
+for group in A:
+    print(f"{group}: A {A[group][0] / A[group][1]:.0%}, B {B[group][0] / B[group][1]:.0%}")
+total = lambda t: sum(a for a, _ in t.values()) / sum(b for _, b in t.values())
+print(f"all: A {total(A):.0%}, B {total(B):.0%}")
+```
+
+These are real numbers from a kidney-stone study (1986). Treatment A was given to the hard cases more often. Which table is right? Statistics alone can't tell; you need to know what *causes* what. Here the size of the stone came first, so compare within groups.
+
+# 2
+== start | How Sure Are You Now?
+The weather app says 30% rain. You see black clouds. Now you'd say 80%. You changed your mind because of evidence. **Bayes' rule** is the exact way to do it.
+
+@ Probability | A number from 0 to 1 that measures how likely an event is. | Of a hundred such days, on how many does it happen?
+@ Conditional probability | P(A given B): the probability of A in the cases where B holds. | How likely is it, *if you already know* something?
+
+### A test for a rare illness
+Of 10,000 people 100 are ill. The test finds 90% of them, and wrongly alarms 9% of the healthy.
+
+| | Test says ill | Test says healthy | All |
+| Ill | **90** | 10 | 100 |
+| Healthy | **891** | 9,009 | 9,900 |
+| All | 981 | 9,019 | 10,000 |
+
+Your test says ill. How likely is it? 90 of 981: only **9%**! There are so many healthy people that even a few wrong alarms outnumber the ill.
+
+~ bayes | Make the illness more frequent and watch the answer change | The share of ill people matters as much as the test.
+
+> Whenever percentages confuse you, imagine 10,000 people and count.
+
+? Why is the answer only 9%?
+* The illness is rare, so most alarms come from healthy people
+- The test is broken
+- 100 people is too few
+= The base rate decides.
+
+== deep | Axioms, Odds and Naive Bayes
+Kolmogorov: P ≥ 0, P(Ω) = 1, and countable additivity on a σ-algebra. Everything else follows. Independence is an *assumption*, not something you can read off a pair of numbers; pairwise independence doesn't give joint independence.
+
+**Bayes with odds** is easier for the head and for the computer:
+
+$ posterior odds = prior odds × likelihood ratio
+
+Test above: 1:99 × (0.90/0.09 = 10) = 10:99 ≈ 9%. A second, *independent* test: 100:99 ≈ 50%. In logs, evidence adds up: that's the same sum as in logistic regression.
+
+**Naive Bayes** assumes features independent given the class. Usually false, and yet its *decisions* are often right, because the order of the classes survives; its *probabilities* are too extreme, since the same evidence is counted several times.
+
+```run Count one word five times. What happens to the certainty?
+import math
+prior, ratio = 0.2, 3.0                    # “free” is 3 times as likely in spam
+for copies in (1, 2, 5, 10):
+    odds = prior / (1 - prior) * ratio ** copies
+    print(f"{copies:2} copies of the same clue: spam {odds / (1 + odds):.2%}")
+```
+
+**Borel's paradox**: conditioning on events with probability zero depends on the limiting process. Densities need care; say *how* you condition.
+
+Read further: Blitzstein and Hwang, *Introduction to Probability* (free online).
+
+# 3
+== start | Chance Has a Shape
+Throw one die often: each number comes up about equally. Throw two and add: 7 comes most, 2 and 12 rarely. That pattern is a **distribution**.
+
+@ Random variable | A function that assigns a number to each outcome of a chance experiment. | A number decided by chance.
+@ Distribution | The assignment of probabilities to the possible values. | Which numbers come how often.
+@ Expected value | The probability-weighted average of the values. | What you get on average in the long run.
+
+| Shape | Story | Example |
+| Bernoulli | Yes or no | Did she click? |
+| Binomial | How many yes out of n | Clicks from 100 visitors |
+| Poisson | How many in one hour | Calls at a help line |
+| Normal | Many small effects added up | Height |
+| Exponential | How long until the next one | Time to the next bus |
+
+```run Throw three dice instead of two. What does the shape look like now?
+import random
+random.seed(1)
+count = {}
+for _ in range(3600):
+    total = random.randint(1, 6) + random.randint(1, 6)
+    count[total] = count.get(total, 0) + 1
+for total in sorted(count): print(f"{total:2} {'#' * (count[total] // 15)}")
+```
+
+? A lottery ticket costs ₹10 and wins ₹5,000 with a chance of 1 in 1,000. Worth it on average?
+* No, it returns ₹5 on average
+- Yes
+- It returns ₹10
+= 5,000 × 1/1,000 = 5.
+
+== deep | Relations Between Distributions
+```diagram One family. Each arrow is a limit or a sum.
+[Bernoulli(p)] -> [Binomial(n, p)] : sum of n
+[Binomial(n, p)] -> [Poisson(λ)] : n → ∞, np = λ
+[Binomial(n, p)] -> [Normal] : n → ∞
+[Poisson(λ)] -> [Exponential(λ)] : time between events
+[Exponential(λ)] -> [Gamma(k, λ)] : sum of k
+[Normal] -> [Chi-squared] : sum of squares
+```
+
+**Exponential family**: p(x ∣ η) = h(x)·exp(ηᵀT(x) − A(η)). Then ∇A(η) = E[T], ∇²A = Cov(T), so the log-likelihood is concave, T is a sufficient statistic of fixed size, and conjugate priors exist. It includes all shapes above; the uniform distribution on [0, θ] isn't one.
+
+**Maximum entropy** gives the same family: among all distributions with a given mean and variance on ℝ the normal has the greatest entropy; with a given mean on [0, ∞) the exponential.
+
+**Total variance**: Var(X) = E[Var(X ∣ Y)] + Var(E[X ∣ Y]). Counts whose rate differs from person to person are *overdispersed*: variance > mean. Then the Poisson is too sure of itself; take the negative binomial.
+
+```run Rates that differ: is the variance still equal to the mean?
+import numpy as np
+rng = np.random.default_rng(0)
+same = rng.poisson(4, 200_000); mixed = rng.poisson(rng.gamma(2, 2, 200_000))
+print("one rate:   mean", same.mean().round(2), "variance", same.var().round(2))
+print("many rates: mean", mixed.mean().round(2), "variance", mixed.var().round(2), "(theory 4 + 8)")
+```
+
+**Heavy tails.** With P(X > x) ~ x^(−α): for α ≤ 2 there's no variance, for α ≤ 1 no mean. File sizes, incomes and losses come close to it. The average of such data tells you little.
+
+# 4
+== start | Why Asking a Few Is Enough
+Is the soup salty? You stir and taste one spoon, not the whole pot. **A sample** is a spoon. Stirring means: pick at random.
+
+@ Population | The complete set about which a statement is to be made. | The whole pot.
+@ Sample | A subset drawn from the population. | The spoon.
+@ Standard error | The standard deviation of an estimate over repeated samples. | How much your answer would differ if you'd asked others.
+
+| People asked | Typical error of a percentage |
+| 100 | ± 10 points |
+| 400 | ± 5 points |
+| 1,000 | ± 3 points |
+| 10,000 | ± 1 point |
+
+Four times as many people make the error *half* as large. That's why polls ask about 1,000: more costs much and helps little.
+
+~ central-limit | Take averages of more and more values | However odd the data look, the averages form a bell.
+
+? A website asks its own visitors who'll win the election. 200,000 answer. Good poll?
+* No, its visitors aren't a random sample
+- Yes, that's many people
+- Yes, if everyone is honest
+= The soup wasn't stirred.
+
+== deep | The CLT, Its Rate and Concentration
+**Lindeberg–Lévy.** For independent, identically distributed Xᵢ with variance σ² < ∞: √n(X̄ − μ) → N(0, σ²) in distribution. *Idea*: the characteristic function (1 − σ²t²/2n + o(1/n))ⁿ → e^(−σ²t²/2).
+
+**Berry–Esseen**: the largest error of the distribution function is ≤ 0.4748·ρ/(σ³√n) with ρ = E|X − μ|³. Skewed data needs a large n: for clicks at a rate of 0.1%, n = 30 is a joke.
+
+| Bound for P(∣X̄ − μ∣ ≥ t) | Needs | Value |
+| Chebyshev | Variance | σ²/(nt²) |
+| Hoeffding | Values in [a, b] | 2·exp(−2nt²/(b − a)²) |
+| Bernstein | Range and variance | 2·exp(−nt²/(2σ² + ⅔(b − a)t)) |
+
+Hoeffding holds for *every* n, not only in the limit: that's why learning theory uses it.
+
+```run How many samples until the coverage of the usual interval is really 95%?
+import numpy as np
+rng = np.random.default_rng(0)
+for p in (0.5, 0.01):
+    for n in (30, 1000, 10000):
+        hat = rng.binomial(n, p, 100_000) / n
+        half = 1.96 * np.sqrt(hat * (1 - hat) / n)
+        print(f"p = {p}, n = {n:5}: covers {(np.abs(hat - p) <= half).mean():.1%}")
+```
+
+**Dependence** breaks it. With a correlation ρ inside clusters of m, the variance grows by the design effect 1 + (m − 1)ρ: a thousand pupils from ten schools are worth far fewer than a thousand.
+
+**Big data, big bias** (Meng, 2018): error = data quality × data quantity × difficulty. A tiny link between answering and the answer makes millions of replies worth a few hundred random ones.
+
+# 5
+== start | “Between 58 and 66”
+You asked 1,000 people, 62% said yes. Is it exactly 62% in the whole country? Surely not. Honest people give a **range**.
+
+@ Estimate | A value computed from a sample to approximate an unknown quantity. | Your best guess.
+@ 95% confidence interval | A range produced by a method that contains the true value in 95% of repeated samples. | A net that catches the truth 95 times in 100.
+
+$ estimate ± 2 × standard error
+
+For 62% of 1,000: √(0.62 × 0.38/1000) = 1.5 points. So 62 ± 3: from 59% to 65%.
+
+~ confidence-interval | Draw 100 samples and count the intervals that miss | About five miss. You never know which.
+
+| You want | Then the range gets |
+| More certainty (99%) | Wider |
+| More data | Narrower |
+
+> A narrow range says your *sample* is large. It doesn't say that you asked the right people.
+
+? Shop A: 4.8 stars from 5 reviews. Shop B: 4.6 from 2,000. Which number do you trust more?
+* 4.6
+- 4.8
+- Both the same
+= Five opinions change quickly.
+
+== deep | Likelihood, Fisher Information and Coverage
+$ I(θ) = E[(∂ ln p/∂θ)²] = −E[∂² ln p/∂θ²],  Var(θ̂) ≥ 1/(n·I(θ))
+
+The Cramér–Rao bound holds for unbiased estimators. Maximum likelihood reaches it as n grows: √n(θ̂ − θ) → N(0, I(θ)⁻¹), under regularity (θ inside, support independent of θ). It's invariant: the MLE of g(θ) is g(θ̂).
+
+**If the model is wrong**, the MLE tends to the closest one by KL, and the right variance is the *sandwich* A⁻¹BA⁻¹. Compare the two: a large difference is a sign of misspecification.
+
+**What 95% doesn't mean.** Not “the truth is in here with 95% probability”: that's a Bayesian credible interval and needs a prior. The probability belongs to the method.
+
+### Better than ± 2
+For proportions Wilson's interval inverts the test and stays inside [0, 1]:
+
+```run Zero errors in 50 tries. What does each say about the error rate?
+import math
+def wald(k, n): p = k / n; h = 1.96 * math.sqrt(p * (1 - p) / n); return p - h, p + h
+def wilson(k, n, z=1.96):
+    p = k / n; d = 1 + z * z / n
+    m = (p + z * z / (2 * n)) / d; h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return m - h, m + h
+for k in (0, 2, 25):
+    print(f"{k:2} of 50: simple {wald(k, 50)[0]:6.1%} to {wald(k, 50)[1]:.1%} | Wilson {max(0, wilson(k, 50)[0]):.1%} to {wilson(k, 50)[1]:.1%}")
+print("rule of three for 0 of 50:", f"{3 / 50:.0%}")
+```
+
+**Rule of three**: no event in n tries means an upper 95% limit of about 3/n. A model with 0 mistakes in 50 tests may still be wrong in 6% of cases.
+
+**Stein's paradox**: for d ≥ 3 means, the plain averages are *inadmissible*; shrinking them all towards a common point has a smaller total error, always. That's the root of ridge and of hierarchical models.
+
+# 6
+== start | Was It Luck?
+A friend says he can tell two colas apart. He gets 8 of 10 right. Skill, or luck? Ask: **how often would pure guessing do as well?** Guessing gives 8 or more in about 5% of cases. Hmm, rather convincing, but no proof.
+
+@ Null hypothesis | The assumption that there's no effect, tested against the data. | “It was only luck.”
+@ p-value | The probability, if the null hypothesis were true, of a result at least as extreme as the one observed. | How often luck alone would look this good.
+@ A/B test | A randomised experiment that compares two versions. | Half the people get A, half get B, and you count.
+
+~ p-value | See which part of the curve is “at least as extreme” | A small area: hard to explain by luck.
+
+```diagram An A/B test in an app.
+(Visitors) -> Toss a coin for each
+Toss a coin for each -> Old button : heads
+Toss a coin for each -> New button : tails
+Old button -> [Compare how many buy]
+New button -> [Compare how many buy]
+```
+
+! p = 0.03 does *not* mean “the chance that it's luck is 3%”. It means: *if* it were luck, one would see this in 3% of cases.
+
+? You look at the result every hour and stop as soon as p < 0.05. What's wrong?
+* Luck gets many chances, so you'll often be fooled
+- Nothing
+- It takes too long
+= Decide the size before you start.
+
+== deep | Power, Many Tests and Peeking
+**Neyman–Pearson**: for two simple hypotheses, the likelihood-ratio test has the greatest power at a given level.
+
+$ n per group ≈ 2(z_{1−α/2} + z_{1−β})²σ²/δ² ≈ 16σ²/δ² | 5% level, 80% power
+
+Half the effect needs four times as many people. Tests with little power that come out “significant” *overstate* the effect (winner's curse, type M error).
+
+### Many tests
+With 20 true nulls the chance of at least one false alarm is 1 − 0.95²⁰ = 64%.
+
+| Method | Controls | How |
+| Bonferroni | Any false alarm | α/m |
+| Holm | The same, more power | Sorted, step by step |
+| Benjamini–Hochberg | Share of false discoveries | Largest k with p₍ₖ₎ ≤ kα/m |
+
+### Peeking
+```run How often are you fooled if you look 20 times? There's no real effect
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.normal(size=(4000, 2000)); n = np.arange(1, 2001)
+z = np.abs(x.cumsum(1) / np.sqrt(n))
+for looks in (1, 5, 20, 100):
+    at = np.linspace(2000 / looks, 2000, looks).astype(int) - 1
+    print(f"{looks:3} looks: false alarm {(z[:, at] > 1.96).any(1).mean():.0%}")
+```
+
+By the law of the iterated logarithm you'll *always* get there if you wait. Remedies: group-sequential bounds, or **e-values** and confidence sequences, valid at every time (Ville's inequality).
+
+**CUPED**: subtract θ·(X − E X), with X from before the test. The variance falls by the factor 1 − ρ². With ρ = 0.7 you need half the people.
+
+**Always check the split** (sample ratio mismatch): 50.6 to 49.4 with a million users isn't luck but a bug.
+
+Read further: Kohavi, Tang and Xu, *Trustworthy Online Controlled Experiments*.
+
+# 7
+== start | Ice Cream Doesn't Cause Sunburn
+On days with much ice cream there's much sunburn. Does ice cream burn the skin? No: the *sun* causes both.
+
+@ Correlation | A measure from −1 to 1 of the linear association of two variables. | Do they go up and down together?
+@ Causation | A relation in which changing one variable changes the other. | If I *do* this, that happens.
+@ Confounder | A variable that influences both. | The hidden third one: here the sun.
+
+```diagram The hidden third one.
+[Sun] -> [Ice cream]
+[Sun] -> [Sunburn]
+```
+
+~ correlation | Move the points and watch the number | It only sees straight lines. A perfect circle has correlation 0.
+
+| Seen | Perhaps in truth |
+| Children with big feet read better | They're older |
+| Where there are many fire engines there's much damage | Large fires cause both |
+| People who take vitamins live longer | They also have more money and time |
+
+> To find out what *causes* what, change it yourself, and let a coin decide for whom.
+
+? Pupils with private lessons have worse marks. Do lessons harm?
+* Not necessarily: weak pupils take them more often
+- Yes
+- No, they help for sure
+= The weakness came first.
+
+== deep | Regression Read Carefully
+OLS estimates E[Y ∣ X] as a linear function. β̂ⱼ is the effect of xⱼ *with the others held fixed*: by Frisch–Waugh–Lovell exactly the slope of the residuals of y on the residuals of xⱼ, each after a regression on the rest.
+
+**Omitted variable bias**: leave out z, and
+
+$ E[β̂₁] = β₁ + β_z · δ | δ: slope of z on x
+
+The sign follows from two signs: that's how one judges a claim without data.
+
+| Trouble | What happens | Help |
+| Unequal variance | Standard errors wrong | Robust (HC3) |
+| Clusters | Much too small | Cluster by group |
+| Noise in x | Slope towards 0 (attenuation) | Instruments, SIMEX |
+| Collinearity | Large errors, VIF = 1/(1 − R²ⱼ) | More data; not “leave out” |
+
+### Bad controls
+Not each additional variable helps. Controlling for a **collider** creates a link that isn't there:
+
+```run Talent and looks are independent. Now look only at the famous
+import numpy as np
+rng = np.random.default_rng(0)
+talent, looks = rng.normal(size=(2, 100_000))
+famous = talent + looks > 2
+print("everybody:", np.corrcoef(talent, looks)[0, 1].round(2))
+print("only the famous:", np.corrcoef(talent[famous], looks[famous])[0, 1].round(2))
+```
+
+Correlation 0 doesn't mean independent (x and x², symmetric around 0). Zero *distance correlation* or HSIC with a characteristic kernel does.
+
+**Regression to the mean**: E[Y ∣ X = x] lies ρ standard deviations out for each one of x. The worst get better on their own; a programme for them always seems to work.
+
+# 8
+== start | Ask Your Own Data Again and Again
+You have the waiting times of 40 patients; the median is about 15 minutes. How sure is that? You can't fetch 40 new patients a thousand times. But you can pretend: draw 40 **from your 40**, with putting back. Some appear twice, some not at all. Take the median. Again. Again.
+
+@ Bootstrap | Estimation of a statistic's variability by resampling with replacement from the observed data. | Let your data stand in for the world.
+
+```diagram The computer does the asking.
+[[Your 40 values]] -> Draw 40 with putting back -> Work out the median -> [[1,000 medians]]
+Work out the median -> Draw 40 with putting back : again
+[[1,000 medians]] -> (The middle 95% is your range)
+```
+
+```run Use max in place of the median. Why does it work badly?
+import random, statistics as st
+random.seed(2)
+waits = [random.expovariate(1 / 20) for _ in range(40)]
+medians = sorted(st.median(random.choices(waits, k=40)) for _ in range(1000))
+print("median:", round(st.median(waits), 1))
+print("95% range:", round(medians[25], 1), "to", round(medians[974], 1))
+```
+
+It works for medians, ratios, model scores: things for which nobody remembers a formula.
+
+? How many values do you draw each time from 40?
+* 40, with putting back
+- 40, without putting back
+- 20
+= Without putting back you'd get the same 40 each time.
+
+== deep | When the Bootstrap Works
+Idea (Efron, 1979): T(F̂) relates to T(F) as T(F̂*) to T(F̂). It's consistent for smooth functionals (Hadamard differentiable). It **fails** for the maximum, for the mean without a finite variance, at the border of the parameter space, and for the lasso.
+
+| Interval | Accuracy | Remark |
+| Percentile | O(n^(−1/2)) one-sided | Simple |
+| Basic | O(n^(−1/2)) | Turned round |
+| BCa | O(n⁻¹) | Corrects bias and skewness |
+| Studentised | O(n⁻¹) | Needs a standard error for each draw |
+
+An observation is missing in a draw with probability (1 − 1/n)ⁿ → 36.8%: the out-of-bag data of random forests.
+
+**Dependent data.** Rows from one patient belong together: draw *patients* (cluster bootstrap). For time series draw blocks of length ~n^{1/3}.
+
+**Permutation tests** are exact under exchangeability: shuffle the labels and see how often the difference is as large.
+
+```run Compare two models on the same 300 questions: paired or not?
+import numpy as np
+rng = np.random.default_rng(0)
+hard = rng.uniform(size=300)
+a = (rng.uniform(size=300) > hard * 0.6).astype(int)
+b = np.where(rng.uniform(size=300) < 0.12, 1, a)          # b repairs some of a's mistakes
+i = rng.integers(0, 300, (5000, 300)); j = rng.integers(0, 300, (5000, 300))
+show = lambda d: f"{np.quantile(d, .025):+.3f} to {np.quantile(d, .975):+.3f}"
+print("difference", round(b.mean() - a.mean(), 3))
+print("paired:  ", show(b[i].mean(1) - a[i].mean(1)))
+print("unpaired:", show(b[i].mean(1) - a[j].mean(1)))
+```
+
+Same data, a conclusion in one case and none in the other. When both models answer the same questions, always compare in pairs.
+
+# 9
+== start | Start With a Guess, Then Learn
+A new restaurant, one review, five stars. Is it the best in town? You know that most lie around 4. So you think: perhaps 4.2. After 200 reviews you believe the number. That's **Bayesian** thinking.
+
+@ Prior | The distribution of an unknown quantity before seeing the data. | What you believed before.
+@ Posterior | The distribution after taking the data into account. | What you believe now.
+
+$ what I believe now ∝ what I believed before × how well it explains what I saw
+
+| Reviews | Average | Honest guess (as if you'd had 10 reviews with 4.0 before) |
+| 1 | 5.0 | (10 × 4 + 1 × 5)/11 = 4.09 |
+| 20 | 4.8 | (40 + 96)/30 = 4.53 |
+| 500 | 4.8 | 4.78 |
+
+With little data the prior counts, with much data the data.
+
+```run Change the prior to 100 imaginary reviews. How stubborn is it now?
+def honest(average, n, believed=4.0, strength=10):
+    return (strength * believed + n * average) / (strength + n)
+for average, n in ((5.0, 1), (4.8, 20), (4.8, 500)):
+    print(n, "reviews of", average, "->", round(honest(average, n), 2))
+```
+
+? What happens to the influence of the prior when more data comes in?
+* It gets smaller
+- It gets larger
+- It stays
+= Data wins in the end.
+
+== deep | Conjugacy, MCMC and Hierarchies
+Beta(a, b) with k of n successes gives Beta(a + k, b + n − k). Without conjugacy the integral p(D) = ∫p(D ∣ θ)p(θ)dθ is the problem, not the idea.
+
+| Method | Idea | Trouble |
+| Laplace | A normal around the maximum | Skewed, several peaks |
+| Variational | Best member of a simple family | Too narrow (KL(q ‖ p)) |
+| Metropolis–Hastings | Accept with min(1, ratio) | Slow in high dimensions |
+| HMC/NUTS | Use the gradient, glide | Needs smooth parameters |
+
+The ratio in Metropolis needs no p(D). Detailed balance makes p the stationary distribution.
+
+**Always check**: R̂ < 1.01, effective sample size, no divergences, and *posterior predictive checks*: does data simulated from the model look like yours?
+
+### Partial pooling
+```run Ten schools, few pupils each. Which guess is nearer to the truth?
+import numpy as np
+rng = np.random.default_rng(3); err = np.zeros(3); R = 2000
+for _ in range(R):
+    true = rng.normal(60, 5, 10); mean = rng.normal(true, 8)        # noise 8, real spread 5
+    between = max(mean.var(ddof=1) - 64, 0); w = between / (between + 64)
+    for k, guess in enumerate((mean, np.full(10, mean.mean()), mean.mean() + w * (mean - mean.mean()))):
+        err[k] += ((guess - true) ** 2).mean() / R
+print("each alone, all the same, in between:", np.sqrt(err).round(2))
+```
+
+The third is a hierarchical model: how much the schools borrow from each other is learned as well.
+
+**Bernstein–von Mises**: under regularity the posterior tends to N(θ̂, I⁻¹/n), so both schools agree for large n. In infinite dimensions it can fail.
+
+**Decisions**: maximise expected utility, not probability. An A/B test then stops as soon as the expected loss is small enough.
+
+Read further: Gelman et al., *Bayesian Data Analysis* (free PDF from the authors); McElreath, *Statistical Rethinking*.
+
+# 10
+== start | What If You Can't Toss a Coin?
+Does smoking harm? One can't force people to smoke. Did the new metro line raise the rents? It can't be built twice. One must look for a **comparison** that's as fair as a coin.
+
+@ Counterfactual | What would have happened to the same unit without the treatment. | The road not taken. Nobody ever sees it.
+@ Natural experiment | A situation in which chance or an outside rule decided who was treated. | Life tossed the coin.
+
+| Idea | Example |
+| Before and after, against a neighbour | Rents near the metro and in a similar area without one |
+| Just above and below a line | Pupils with 79 and 80 marks: only one group got the scholarship |
+| Compare like with like | Smokers and non-smokers of the same age and income |
+
+### Difference in differences by hand
+| | Before | After | Change |
+| Near the metro | 20,000 | 26,000 | +6,000 |
+| Without a metro | 18,000 | 21,000 | +3,000 |
+| **Effect of the metro** | | | **+3,000** |
+
+Rents rose everywhere. Only what's *more* than elsewhere belongs to the metro.
+
+? What must be true for this to be fair?
+* Without the metro both areas would have changed alike
+- Both have the same rents
+- Both are equally large
+= They may differ in level, not in trend.
+
+== deep | Potential Outcomes and Graphs
+$ ATE = E[Y(1) − Y(0)],  observed: Y = T·Y(1) + (1 − T)·Y(0)
+
+Identification from observations needs: SUTVA, **unconfoundedness** (Y(0), Y(1)) ⊥ T ∣ X, and overlap 0 < e(X) < 1. The second can't be tested. State what would break it, and how strong it'd have to be (E-value, Rosenbaum bounds).
+
+| Estimator | Needs right |
+| Regression | E[Y ∣ T, X] |
+| Inverse weighting (IPW) | e(X) |
+| Doubly robust (AIPW) | *One* of the two |
+| Double machine learning | Products of errors small: o(n^(−1/2)), with cross-fitting |
+
+```run The naive difference is wrong. Does the doubly robust one repair it?
+import numpy as np
+rng = np.random.default_rng(0); n = 50_000
+x = rng.normal(size=n); e = 1 / (1 + np.exp(-1.2 * x))
+t = rng.uniform(size=n) < e; y = 2 * t + 3 * x + rng.normal(size=n)        # the truth is 2
+m1 = np.polyval(np.polyfit(x[t], y[t], 1), x); m0 = np.polyval(np.polyfit(x[~t], y[~t], 1), x)
+aipw = m1 - m0 + t * (y - m1) / e - ~t * (y - m0) / (1 - e)
+bad = np.full(n, t.mean())                                                  # a wrong propensity
+aipw_bad = m1 - m0 + t * (y - m1) / bad - ~t * (y - m0) / (1 - bad)
+print("naive", (y[t].mean() - y[~t].mean()).round(2), "| AIPW", aipw.mean().round(2), "| with a wrong e(x)", aipw_bad.mean().round(2))
+```
+
+**Pearl's back-door rule**: adjust for a set that blocks all paths into T and contains no descendants of T. Mediators and colliders stay out.
+
+**Instruments**: Z moves T, touches Y only through T. The Wald ratio gives the effect for *compliers* only (LATE). A weak instrument (F below about 10, better 100) is biased towards OLS.
+
+**Regression discontinuity**: a local effect at the threshold; test whether people sort themselves around it (McCrary).
+
+Read further: Hernán and Robins, *Causal Inference: What If* (free online); Cunningham, *The Mixtape* (free online).
+
+# 11
+== start | A Table That Explains Itself
+A machine learning library tells you *what* it predicts. A statistics library tells you *how sure* it is about each reason.
+
+```text What the summary of a regression looks like, for the rent of flats
+             coef    std err      t      P>|t|    [0.025   0.975]
+const      5200.0    1400.0     3.7      0.000    2450     7950
+size         28.0       2.1    13.3      0.000    23.9     32.1
+has_lift    900.0    1100.0     0.8      0.414   -1260     3060
+```
+
+| Column | Read it like this |
+| `coef` | One square foot more costs ₹28 more a month |
+| `std err` | How shaky that number is |
+| `P>∣t∣` | How often luck alone would do this |
+| `[0.025 0.975]` | Between 23.9 and 32.1, honestly |
+
+The lift: ₹900, but the range goes from −1,260 to 3,060. **It contains 0.** So we don't know whether a lift costs more at all.
+
+@ Coefficient | The estimated change in the outcome for one unit more of a variable, the others held fixed. | What one more is worth.
+
+? “Not significant” means…
+* We can't tell from this data
+- There's no effect
+- The model is wrong
+= No proof isn't proof of nothing.
+
+== deep | Generalised Linear Models and Diagnostics
+A GLM: Y from an exponential family, g(E[Y]) = Xβ. Fitted by iteratively reweighted least squares, that is Newton's method with the expected Hessian.
+
+| Outcome | Family | Link | exp(β) means |
+| Amount | Normal | Identity | – |
+| Yes/no | Binomial | Logit | Odds ratio |
+| Count | Poisson, negative binomial | Log | Rate ratio |
+| Positive, skewed | Gamma | Log | Factor on the mean |
+
+An odds ratio of 2 isn't “twice as likely”: from 50% you go to 67%. And odds ratios change when you add a variable that has *nothing* to do with the treatment (non-collapsibility). Report average marginal effects.
+
+```run Least squares from scratch, with standard errors that survive unequal noise
+import numpy as np
+rng = np.random.default_rng(0); inside = np.zeros(2)
+for _ in range(2000):
+    x = rng.uniform(0, 1, 200); X = np.c_[np.ones(200), x]
+    y = 1 + 2 * x + rng.normal(size=200) * 3 * x ** 2             # noise grows with x
+    XtX = np.linalg.inv(X.T @ X); b = XtX @ X.T @ y; r = y - X @ b
+    h = (X @ XtX * X).sum(1)
+    plain = XtX * (r @ r) / 198
+    robust = XtX @ (X.T * (r / (1 - h)) ** 2) @ X @ XtX             # HC3
+    for k, V in enumerate((plain, robust)): inside[k] += abs(b[1] - 2) < 1.96 * V[1, 1] ** .5
+print("the 95% interval covers the truth: plain", inside[0] / 2000, "| HC3", inside[1] / 2000)
+```
+
+**Look before you believe**: residuals against fitted values (shape? funnel?), QQ plot, leverage hᵢᵢ and Cook's distance. After choosing variables by p-value the remaining p-values mean nothing: use a second part of the data, or selective inference.
+
+Read further: ISLR, chapters 3 and 4 (free online); Agresti, *Foundations of Linear and Generalized Linear Models*.
