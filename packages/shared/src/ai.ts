@@ -179,14 +179,14 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   genai: {
     title: "Generative AI and LLMs",
     blurb: "Tokens, prompting, fine-tuning ideas, retrieval and how to judge what a model writes.",
-    hours: 17,
+    hours: 27,
     needs: ["nlp"],
     tracks: ["ai_ml"],
   },
   agents: {
     title: "AI Engineering and Agents",
     blurb: "Ship LLM apps: RAG, tool use, agent loops, evaluation, guardrails and cost.",
-    hours: 20,
+    hours: 30,
     needs: ["genai"],
     tracks: ["ai_ml"],
   },

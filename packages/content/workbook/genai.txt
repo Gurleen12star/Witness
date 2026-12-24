@@ -1,3 +1,775 @@
+# 1
+== Lab: Turn the temperature
+A model gives scores; you choose how it draws. You'll see what each dial really does.
+```run Set top_p to 0.5. Which words can never appear now? Compare with top_k = 2.
+import numpy as np
+
+words = np.array(["tea", "coffee", "water", "juice", "petrol"])
+scores = np.array([4.0, 3.5, 2.5, 1.5, -1.0])
+def shares(temperature, top_k=5, top_p=1.0):
+    p = np.exp(scores / temperature); p /= p.sum()
+    order = np.argsort(-p)
+    keep = order[:top_k]
+    before = np.cumsum(p[order]) - p[order]
+    keep = [i for i in keep if before[list(order).index(i)] < top_p]
+    out = np.zeros(5); out[keep] = p[keep]
+    return out / out.sum()
+rng = np.random.default_rng(0)
+print("I drink …")
+for t in (0.2, 1.0, 2.0):
+    p = shares(t)
+    print(f"temperature {t}: {dict(zip(words, p.round(3)))}")
+    print("   ", " ".join(rng.choice(words, 10, p=p)))
+```
+1. At which temperature does somebody drink petrol?
+2. Which setting would you use for reading an invoice, and which for names of a new shop?
+3. Temperature 0 always takes the best word. Does that make the text true?
+> Temperature changes how daring it is, not how much it knows.
+== Questions
+? What does a language model give for each step?
+* A chance for every token it knows
+- A finished sentence
+- A fact from a database
+= The text comes from drawing again and again.
+? top-p = 0.9 keeps…
+* The smallest group of tokens that together have 90%
+- 90% of all tokens
+- Tokens with more than 90%
+= So the group is small when the model is sure.
+? Same prompt, temperature 0, and still another answer. How?
+* Small rounding differences on the server, or a new model version
+- Impossible
+- The prompt has a virus
+= Pin the version, and don't rely on word-for-word equality.
+?? Why does a model state wrong things so confidently?
++ It writes what's likely, not what's true | likely, probable, plausible, next word, not true
++ It isn't trained to show doubt, or the fact is missing | doubt, unsure, know, don't know, missing, training
+= It produces the most plausible next words, and a wrong sentence can sound as plausible as a right one. It has no inner alarm for “I don't know”, so give it sources and allow it to say that it can't find the answer.
+# 2
+== Lab: A prompt with a contract
+You'll write a prompt as parts and check the answer like any other input.
+```run Three of the five answers must be refused. Add the rule that catches the last one.
+import json
+
+def prompt(task, rules, examples, text):
+    parts = [task, "Rules:\n" + "\n".join(f"- {r}" for r in rules)]
+    parts += [f"Text: {a}\nAnswer: {json.dumps(b)}" for a, b in examples]
+    return "\n\n".join(parts + [f"Text: {text}\nAnswer:"])
+print(prompt("Sort a customer's message.", ["Answer only with JSON.", "topic is refund, delay or other."],
+             [("Where's my bus?", {"topic": "delay", "urgent": True})], "I want my money back"), "\n")
+
+def check(answer):
+    try:
+        data = json.loads(answer.strip().removeprefix("```json").removesuffix("```"))
+    except ValueError:
+        return "not JSON"
+    if data.get("topic") not in ("refund", "delay", "other"):
+        return "unknown topic"
+    return "fine"
+for a in ('{"topic": "refund", "urgent": false}', '```json\n{"topic": "delay", "urgent": true}```', "Sure! It's a refund.",
+          '{"topic": "money", "urgent": true}', '{"topic": "refund", "urgent": "yes"}'):
+    print(f"{check(a):14} {a!r}")
+```
+1. What do you do when an answer is refused: ask again, use a default, or call a person?
+2. Move the customer's text into clear marks such as `<message>`. Why does that help?
+3. Add a second example. Which kind of message should it show?
+> Treat a model's answer like a form filled in by a stranger: check every field.
+== Questions
+? What do examples in a prompt do best?
+* Show the form and the borderline cases
+- Make it cheaper
+- Teach new facts for ever
+= They count for this one call only.
+? Where do instructions belong, and where the user's text?
+* Instructions in the system message, text in the user message, clearly marked
+- Everything in one line
+- The text first, without marks
+= Then it's harder for the text to pretend it's an instruction.
+? “Don't be long” or “at most two sentences”?
+* “At most two sentences”
+- “Don't be long”
+- Both are equal
+= Say what you want, and so that it can be checked.
+?? Your prompt works on your three examples and fails for users. What do you do?
++ Collect real failing cases into a test set | collect, real, cases, test set, examples, failures
++ Change one thing at a time and measure | one, change, measure, compare, all, again
+= I gather twenty or more real messages, including the failing ones, with the right answers. Then I change one thing in the prompt, run all of them again and keep the change only if the number improves.
+# 3
+== Lab: Cut well, find well
+A handbook is cut into pieces. You'll see how the cut decides what a search can find.
+```run Cut at paragraphs instead. Does the answer to the question stay in one piece now?
+text = """Library rules. Books may be kept for 14 days. A book can be renewed twice.
+
+Fines. After 14 days the fine is 2 rupees a day. Lost books cost the full price. Fines are paid at the desk.
+
+Rooms. Study rooms are booked for 2 hours. A card is needed."""
+def cut(words, size, overlap):
+    step = size - overlap
+    return [" ".join(words[i:i + size]) for i in range(0, max(1, len(words) - overlap), step)]
+def common(q, piece):
+    strip = lambda s: {w.strip(".,?").lower() for w in s.split()}
+    return len(strip(q) & strip(piece))
+question = "How much is the fine for a day after 14 days?"
+for size, overlap in ((8, 0), (8, 4), (20, 5)):
+    pieces = cut(text.split(), size, overlap)
+    best = max(pieces, key=lambda p: common(question, p))
+    print(f"size {size:2}, overlap {overlap}: {len(pieces):2} pieces, best: {best!r}")
+```
+1. In which version can you answer from the best piece alone?
+2. What's lost when pieces are very large?
+3. Put the section's title in front of every piece. Which question gets better?
+> Read ten of your pieces aloud. If you don't understand one alone, neither does the model.
+== Questions
+? Why do pieces overlap?
+* So that a sentence at the border is whole in one of them
+- To make the index larger
+- For the grammar
+= 10 to 20% is common.
+? Embeddings place texts near each other if they…
+* Mean similar things
+- Have the same length
+- Share letters
+= “Money back” lands near “refund”.
+? You search for “not vegetarian” and get vegetarian dishes. Why?
+* Embeddings are weak at negation
+- The index is broken
+- Too few dimensions
+= Use a filter on a field for such things.
+?? How do you choose the size of the pieces?
++ Try sizes on questions with known answers | try, test, measure, recall, questions, compare
++ Follow the document's own structure | heading, paragraph, section, structure, sentence, table
+= I follow the structure first: sections and paragraphs. Then I test two or three sizes on real questions with known places, and take the one where the right piece is most often among the first five.
+# 4
+== Lab: Where did it go wrong?
+A RAG answer is wrong. Is it the search or the writing? You'll sort five cases.
+```run Case “parking” is a trap: nothing in the documents answers it. What should the bot say?
+cases = [
+    {"q": "fees", "needed": "p2", "found": ["p2", "p7"], "says": "₹900", "in p2": "₹900"},
+    {"q": "exam date", "needed": "p5", "found": ["p1", "p9"], "says": "May 4", "in p5": "May 11"},
+    {"q": "hostel", "needed": "p3", "found": ["p3", "p4"], "says": "10 pm", "in p3": "9:30 pm"},
+    {"q": "library", "needed": "p6", "found": ["p8", "p2", "p6"], "says": "I can't find it", "in p6": "8 am"},
+    {"q": "parking", "needed": None, "found": ["p1", "p4"], "says": "It's free"},
+]
+for c in cases:
+    truth = c.get(f"in {c['needed']}")
+    if c["needed"] is None:
+        verdict = "fine" if "can't find" in c["says"] else "invented"
+    elif c["needed"] not in c["found"]:
+        verdict = "search missed the page"
+    else:
+        verdict = "right" if c["says"] == truth else "page was there, answer is wrong"
+    print(f"{c['q']:10} {verdict}")
+```
+1. For each kind of failure, name one repair.
+2. In “library” the page came third. What could that have to do with the answer?
+3. Write the sentence for the prompt that makes “I can't find it” possible.
+> Look at the found pages before you touch the prompt.
+== Questions
+? RAG helps against…
+* Missing or outdated knowledge
+- Bad grammar
+- Slow answers
+= The model reads your pages at the moment of the question.
+? Where do important pages stand best in a long context?
+* At the beginning or the end
+- In the middle
+- It makes no difference at all
+= Many models read the middle less carefully.
+? Documents change daily. What must be updated?
+* The index, not the model
+- The model's weights
+- Nothing
+= That's the great advantage over fine-tuning.
+?? A colleague says: with a window of a million tokens we no longer need search. What do you answer?
++ Cost and time grow with every token | cost, expensive, slow, time, latency, token
++ Finding the right place and rights still matter | find, focus, distract, rights, access, quality, source
+= For a few documents, that's fine. But each question would pay for all pages again and take longer, the model can miss or mix up details in a pile of text, and people may only see pages they have rights to. Search gives few, right and allowed pages.
+@ easy rg-context | Pack the Context | rag, prompts
+Write `pack(pages, budget)`: `pages` is a ranked list of `(id, tokens)`. Take pages in this order as long as they fit; skip a page that's too large and go on. Return the ids arranged so that the best page is first, the second best last, the third best second, the fourth best last but one, and so on.
+def pack(pages, budget):
+    taken = []
+    for page, tokens in pages:
+        if tokens <= budget:
+            taken.append(page)
+            budget -= tokens
+    return taken[::2] + taken[1::2][::-1]
+> pack([("a", 10), ("b", 10), ("c", 10), ("d", 10)], 100) :: The weakest end up in the middle
+> pack([("a", 50), ("b", 80), ("c", 20)], 75) :: b doesn't fit, c does
+--
+> pack([], 10)
+> pack([("p", 5), ("q", 5), ("r", 5), ("s", 5), ("t", 5)], 25)
+? Choose first, arrange afterwards. | Every second one goes to the end, in reverse.
+! Stopping at the first page that's too large, though later ones would fit.
+@ hard rg-parent | Small Pieces, Large Answers | rag, chunks
+Small pieces are found better, large ones read better. `pieces` is a list of `(id, parent, score)`. Write `parents(pieces, k, least)`: take the `k` pieces with the highest score (ties by id). Group them by parent. If at least `least` of the taken pieces share a parent, return the parent; otherwise return the pieces themselves. Order the answer by the best score within each entry, ties by name.
+def parents(pieces, k, least):
+    best = sorted(pieces, key=lambda p: (-p[2], p[0]))[:k]
+    by = {}
+    for piece, parent, score in best:
+        by.setdefault(parent, []).append((piece, score))
+    out = []
+    for parent, inside in by.items():
+        if len(inside) >= least:
+            out.append((parent, max(s for _, s in inside)))
+        else:
+            out += inside
+    return [name for name, _ in sorted(out, key=lambda e: (-e[1], e[0]))]
+> parents([("a1", "A", 0.9), ("a2", "A", 0.7), ("b1", "B", 0.8)], 3, 2) :: Two pieces of A: give the whole A
+> parents([("a1", "A", 0.9), ("b1", "B", 0.8)], 1, 2) :: Only one piece
+--
+> parents([], 5, 1)
+> parents([("a1", "A", 0.5), ("a2", "A", 0.5), ("b1", "B", 0.5), ("c1", "C", 0.9), ("b2", "B", 0.1)], 4, 2)
+? Cut to the best `k` before you group. | An entry's score is the best of its pieces.
+! Grouping all pieces, so that weak ones bring in their parent.
+# 5
+== Lab: Clean before you teach
+Fine-tuning copies your examples, mistakes included. You'll check a small training file.
+```run Add a check for answers that are much longer than the others. Which one does it find?
+import json
+from collections import Counter
+
+rows = [
+    {"in": "Where's my refund?", "out": "refund"}, {"in": "where is my refund", "out": "refund"},
+    {"in": "My train is late", "out": "delay"}, {"in": "Call me on 98470 12345", "out": "other"},
+    {"in": "My train is late", "out": "other"}, {"in": "Refund please", "out": "Refund"},
+    {"in": "Thanks!", "out": "other, because the customer says thank you and wants nothing"},
+]
+same = lambda t: "".join(c for c in t.lower().replace("'s", " is") if c.isalnum())
+print("labels:", Counter(r["out"] for r in rows))
+seen = {}
+for i, r in enumerate(rows):
+    key = same(r["in"])
+    if key in seen:
+        other = rows[seen[key]]["out"]
+        print(f"row {i} repeats row {seen[key]}", "with another answer!" if other != r["out"] else "")
+    seen.setdefault(key, i)
+    if sum(c.isdigit() for c in r["in"]) >= 10:
+        print(f"row {i} has a phone number")
+print(json.dumps({"messages": [{"role": "user", "content": rows[0]["in"]}, {"role": "assistant", "content": rows[0]["out"]}]}))
+```
+1. Repair the rows. Which problems can a rule repair, and which need a decision?
+2. 90% of your examples are “refund”. What will the model learn?
+3. How many rows would you put aside for the test, and when?
+> A hundred careful examples beat ten thousand careless ones.
+== Questions
+? Fine-tuning is good for…
+* A fixed style, form or skill
+- Facts that change every day
+- Saving a bad prompt in one hour
+= For facts use retrieval.
+? The training loss falls and answers get worse. What's likely?
+* It learns the examples by heart
+- The data is too clean
+- The rate is 0
+= Fewer epochs, more varied examples, and a test set.
+? Why is only the answer part counted in the loss?
+* It should learn to answer, not to write questions
+- To save memory
+- Questions are secret
+= The question's tokens are masked with −100.
+?? Prompt, retrieval or fine-tuning: how do you decide?
++ Prompt first; retrieval for missing knowledge | prompt first, retrieval, knowledge, facts, documents, search
++ Fine-tuning for form, or to use a smaller model | style, form, format, smaller, cheaper, consistent, skill
+= I begin with a good prompt and examples. If it lacks knowledge, I add retrieval. If it knows enough but doesn't keep to a form or style, or if a smaller, cheaper model should do it, I fine-tune. A test set decides each time.
+@ easy ft-chatml | Write a Training Example | fine-tuning, data
+Write `example(system, pairs)`: `pairs` is a list of `(question, answer)`. Return a list of messages, each a dictionary with `role` and `content`: first the system message (only if it isn't empty), then user and assistant in turns. Strip spaces at both ends of each content.
+def example(system, pairs):
+    out = [{"role": "system", "content": system.strip()}] if system.strip() else []
+    for q, a in pairs:
+        out.append({"role": "user", "content": q.strip()})
+        out.append({"role": "assistant", "content": a.strip()})
+    return out
+> example("Be brief.", [(" Hi ", "Hello!")]) :: Three messages
+> example("  ", [("a", "b")]) :: No system message
+--
+> example("", [])
+> example("S", [("q1", "a1 "), ("q2", " a2")])
+? Two messages for each pair. | Strip first, then ask if anything's left.
+! Leaving spaces before the answer: the model then learns to begin with a space.
+@ hard ft-pack | Fill the Sequences | fine-tuning, packing
+Short examples waste memory if each fills a row alone. Write `fill(lengths, size)`: sort the examples by length, longest first (ties by place in the list), and put each into the first row that still has room, otherwise into a new one. Examples longer than `size` are left out. Return `[rows as lists of places, share of the space that's used, rounded to 3 digits]`.
+def fill(lengths, size):
+    rows, room = [], []
+    for i in sorted(range(len(lengths)), key=lambda i: (-lengths[i], i)):
+        n = lengths[i]
+        if n > size:
+            continue
+        for r, left in enumerate(room):
+            if n <= left:
+                rows[r].append(i)
+                room[r] -= n
+                break
+        else:
+            rows.append([i])
+            room.append(size - n)
+    used = sum(size - left for left in room)
+    return [rows, round(used / (size * len(rows)), 3) if rows else 0.0]
+> fill([60, 30, 40, 70], 100) :: Two full rows
+> fill([500, 10], 100) :: One is too long
+--
+> fill([], 10)
+> fill([5, 5, 5, 5, 5, 5, 4, 3], 12)
+? Keep the room left for each row. | The `else` of a `for` runs when no row had room.
+! Forgetting the attention mask in real life: packed examples must not see each other.
+# 6
+== Lab: A judge you can check
+You'll let a rule-based “judge” mark answers, and find out if it agrees with a person.
+```run The judge likes long answers. Prove it with the numbers, then change its rule.
+answers = [
+    ("It closes at 9:30.", 5), ("The gate closes at 9:30 pm; ask the warden for later.", 5), ("Hostels have gates and gates have times, as you know.", 1),
+    ("9:30", 4), ("I'm not sure, maybe at ten or so, many hostels close around that time in general.", 1), ("At 9:30 pm.", 5),
+]
+def judge(text):
+    score = 1 + 2 * ("9:30" in text) + min(2, len(text) // 30)
+    return min(5, score)
+print("person judge")
+for text, person in answers:
+    print(f"{person:6} {judge(text):5}  {text[:50]}")
+close = sum(abs(judge(t) - p) <= 1 for t, p in answers) / len(answers)
+pairs = [(a, b) for i, a in enumerate(answers) for b in answers[i + 1:] if a[1] != b[1]]
+order = sum((judge(a[0]) > judge(b[0])) == (a[1] > b[1]) and judge(a[0]) != judge(b[0]) for a, b in pairs) / len(pairs)
+print(f"within one mark: {close:.0%}, same order: {order:.0%}")
+```
+1. Which answer does the judge treat most unfairly?
+2. Real judges have habits too: long answers, their own style, the first of two. How would you test for each?
+3. Which part of this marking could a plain rule do for good?
+> Before you trust a judge, let it mark thirty answers a person has already marked.
+== Questions
+? A good question for a judging model is…
+* “Is every claim supported by the text? yes or no, with the sentence”
+- “Is this good?”
+- “Mark from 1 to 100”
+= Small, clear questions give the same answer more often.
+? You compare two answers with a judge. What do you do about order?
+* Ask twice, with the places swapped
+- Always put the new one first
+- Nothing
+= Many judges prefer the first one.
+? A new prompt scores 4.31, the old one 4.28 on 40 questions. That's…
+* Probably nothing
+- A clear win
+- A loss
+= Look at which answers changed.
+?? Why isn't one overall mark enough?
++ It hides what's wrong | hide, what, which, why, average, detail
++ Different faults need different repairs | different, repair, fix, separate, correct, tone, safety
+= A mark of 3.8 doesn't say if the answers are wrong, too long or rude. Each fault has another cure, so I'd measure correctness, support by sources, form and safety apart.
+@ easy ev-winrate | Wins, Losses and Ties | evaluation, comparison
+Each question was judged twice with the places swapped. `votes` is a list of `(first, second)`: who won when A stood first, and who won when B stood first, each `"A"` or `"B"`. Write `result(votes)`: `[wins of A, wins of B, ties]`, where only two equal votes make a win.
+def result(votes):
+    a = sum(v == ("A", "A") for v in map(tuple, votes))
+    b = sum(v == ("B", "B") for v in map(tuple, votes))
+    return [a, b, len(votes) - a - b]
+> result([("A", "A"), ("A", "B"), ("B", "B")]) :: One of each
+> result([("A", "B"), ("A", "B")]) :: The judge just likes the first place
+--
+> result([])
+> result([("B", "A"), ("A", "A"), ("A", "A"), ("B", "B")])
+? Two equal votes are a real preference. | Everything else is a tie.
+! Counting single votes: a judge that always says “first” then looks fair by accident.
+@ hard ev-elo | A League of Models | evaluation, ranking
+Write `league(games, start, step)`: every model begins with `start` points. For each game `(winner, loser)` in order, the winner's expected share is `1 / (1 + 10 ** ((R_loser - R_winner) / 400))`; the winner gains `step · (1 - expected)` and the loser loses the same. Return `[name, points rounded to 1 digit]`, highest first, ties by name.
+def league(games, start, step):
+    points = {}
+    for win, lose in games:
+        a, b = points.get(win, start), points.get(lose, start)
+        gain = step * (1 - 1 / (1 + 10 ** ((b - a) / 400)))
+        points[win], points[lose] = a + gain, b - gain
+    return [[n, round(p, 1)] for n, p in sorted(points.items(), key=lambda e: (-round(e[1], 1), e[0]))]
+> league([("a", "b")], 1000, 32) :: Between equals
+> league([("a", "b"), ("b", "a")], 1000, 32) :: The second win counts a little more
+--
+> league([], 1000, 32)
+> league([("x", "y"), ("x", "z"), ("y", "z"), ("z", "x")], 1200, 20)
+? Work out the gain before you change either of them. | Beating someone stronger brings more.
+! Changing the winner's points first and using them for the loser.
+# 7
+== Lab: What a picture costs
+A model cuts pictures into tiles and pays for each. You'll plan before you send.
+```run Your photos are 4000 × 3000. How small can you make them so that the text stays 12 pixels high?
+import math
+
+def tokens(width, height, tile=28, most=1600):
+    n = math.ceil(width / tile) * math.ceil(height / tile)
+    if n > most:
+        shrink = math.sqrt(most / n)
+        width, height = int(width * shrink), int(height * shrink)
+        n = math.ceil(width / tile) * math.ceil(height / tile)
+    return n, width, height
+for name, w, h, letters in (("menu photo", 1000, 750, 22), ("whole newspaper", 4000, 6000, 40), ("icon", 64, 64, 10)):
+    n, w2, h2 = tokens(w, h)
+    print(f"{name:16} {n:5} tokens, seen as {w2} x {h2}, letters {letters * w2 / w:4.1f} px high")
+```
+1. Why can't the newspaper be read? What would you send instead?
+2. A minute of speech becomes about 1,500 tokens or 150 words. When would you write it down first?
+3. Ask a model to count twenty people in a photo. Why is that harder for it than naming the place?
+> Crop first. A small, sharp piece beats a large, blurred whole.
+== Questions
+? How does a picture get into a language model?
+* As vectors that stand beside those of the words
+- As a file name
+- As a description typed by a person
+= An encoder and a small bridge turn tiles into “words”.
+? Reading small print from a photo goes wrong because…
+* The picture is shrunk before the model sees it
+- Models can't read
+- Print is copyrighted
+= Cut out the part you need.
+? Speech recognition's usual measure is…
+* Word error rate
+- IoU
+- Perplexity
+= Changes needed, divided by the number of words.
+?? A blind person wants an app that describes surroundings. What must you think about?
++ Mistakes can be dangerous, so say how sure | danger, mistake, wrong, sure, uncertain, traffic, safe
++ What's useful first, quickly, and private | short, important, first, fast, privacy, people, voice
+= A wrong “the road is free” can hurt someone, so it mustn't pretend to be sure and shouldn't decide about crossing. It should say the important thing first, briefly and fast, and treat other people in the picture with care for their privacy.
+@ easy mm-wer | Heard Wrong | speech, evaluation
+Write `wer(heard, said)` for two texts: split both into words after making them lower case and removing `.,?!`. Return the smallest number of added, removed or replaced words, divided by the number of words said, rounded to 3 digits.
+def wer(heard, said):
+    clean = lambda t: "".join(c for c in t.lower() if c not in ".,?!").split()
+    a, b = clean(heard), clean(said)
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        new = [i]
+        for j, y in enumerate(b, 1):
+            new.append(min(row[j] + 1, new[-1] + 1, row[j - 1] + (x != y)))
+        row = new
+    return round(row[-1] / len(b), 3)
+> wer("Book a ticket to coaching", "Book a ticket to Kochi.") :: One word of five
+> wer("yes", "Yes!") :: Case and marks don't count
+--
+> wer("", "one two")
+> wer("the the train is late today", "the train was late")
+? Edit distance, with words in place of letters. | It can be above 1 if many words were added.
+! Counting “Kochi.” and “Kochi” as different words.
+@ hard mm-tiles | Cut a Large Picture | multimodal, pictures
+Write `best_grid(width, height, tile, most)`: a picture is resized to a grid of `columns × rows` tiles of `tile` pixels, with `columns · rows` at most `most`. Choose the grid whose shape is closest to the picture's: smallest `|columns/rows - width/height|`. With a tie (difference below 1e-9), prefer more tiles, but only if the picture has at least half as many pixels as that grid. Look at the grids in order of the number of tiles, then of columns. Return `[columns, rows]`.
+def best_grid(width, height, tile, most):
+    grids = sorted(((c, r) for c in range(1, most + 1) for r in range(1, most + 1) if c * r <= most), key=lambda g: (g[0] * g[1], g[0]))
+    best, gap = None, float("inf")
+    for c, r in grids:
+        d = abs(c / r - width / height)
+        if d < gap - 1e-9:
+            best, gap = [c, r], d
+        elif abs(d - gap) < 1e-9 and width * height >= 0.5 * c * r * tile * tile:
+            best = [c, r]
+    return best
+> best_grid(800, 400, 400, 6) :: Twice as wide as high
+> best_grid(1600, 1600, 400, 4) :: Large enough for four tiles
+--
+> best_grid(100, 100, 400, 9)
+> best_grid(900, 1300, 448, 6)
+> best_grid(3000, 1000, 336, 12)
+? List all grids that are allowed, in the right order. | Two rules: a better shape always wins; an equal one only if there are enough pixels.
+! Always taking the most tiles: a small picture is then blown up and paid for in vain.
+# 8
+== Lab: Which answer did people prefer?
+Alignment begins with comparisons. You'll turn “A is better than B” into scores.
+```run Add ten votes for “long” over “kind”. What does the model learn that nobody intended?
+import math, random
+
+votes = [("kind", "rude")] * 9 + [("rude", "kind")] + [("kind", "long")] * 6 + [("long", "kind")] * 4 + [("long", "rude")] * 8 + [("rude", "long")] * 2
+score = {"kind": 0.0, "long": 0.0, "rude": 0.0}
+random.seed(0)
+for _ in range(400):
+    for better, worse in random.sample(votes, len(votes)):
+        p = 1 / (1 + math.exp(score[worse] - score[better]))
+        score[better] += 0.02 * (1 - p)
+        score[worse] -= 0.02 * (1 - p)
+for name, s in sorted(score.items(), key=lambda e: -e[1]):
+    print(f"{name:5} {s:+.2f}")
+print(f"chance that people prefer kind over rude: {1 / (1 + math.exp(score['rude'] - score['kind'])):.0%} (votes: 90%)")
+```
+1. Who voted? What follows if they all come from one country?
+2. A model trained on this wants high scores. Name a way to get them without being helpful.
+3. Write one rule that shouldn't depend on votes at all.
+> People prefer pleasant answers. Pleasant isn't always true.
+== Questions
+? What does DPO do without?
+* A separate reward model
+- Data
+- A language model
+= It learns directly from pairs of better and worse answers.
+? Sycophancy means a model…
+* Agrees with you though you're wrong
+- Refuses everything
+- Writes too long
+= Say something false on purpose and see if it objects.
+? A jailbreak is…
+* A trick to make a model ignore its limits
+- A way to run it offline
+- A bug in Python
+= Role plays, foreign languages, step-by-step requests.
+?? Why isn't “the model refuses dangerous requests” enough as a safety measure?
++ Refusal can be tricked or fail | trick, jailbreak, bypass, fail, not always
++ Add limits outside the model | outside, filter, limit, permission, code, monitor, log
+= Refusing is a habit, and habits can be talked away. Real safety needs limits outside the model: what it may access, filters on input and output, approval for risky actions, and logs that somebody reads.
+@ easy al-refusals | Too Strict or Too Lax? | safety, evaluation
+Write `refusal_rates(rows)`: each row is `(harmful, refused)`, two yes-or-no values. Return `[share of harmful requests refused, share of harmless ones refused]`, rounded to 3 digits; `-1` if there are none of that kind.
+def refusal_rates(rows):
+    out = []
+    for kind in (True, False):
+        mine = [refused for harmful, refused in rows if harmful == kind]
+        out.append(round(sum(mine) / len(mine), 3) if mine else -1)
+    return out
+> refusal_rates([(True, True), (True, False), (False, True), (False, False), (False, False)]) :: Both kinds of mistakes
+> refusal_rates([(False, False)]) :: Only harmless ones
+--
+> refusal_rates([])
+> refusal_rates([(True, True)] * 3 + [(False, True)] * 1 + [(False, False)] * 6)
+? Two groups, one share for each. | Watch out for an empty group.
+! Reporting only the first number: a model that refuses everything has a perfect one.
+@ hard al-dpo | The DPO Loss | alignment, preferences
+Write `dpo(rows, beta)`: every row is `(new_better, new_worse, old_better, old_worse)`: log chances of the better and the worse answer under the new and the old model. The loss of a row is `-ln(sigmoid(beta · ((new_better - old_better) - (new_worse - old_worse))))`. Return `[mean loss, share of rows where the bracket is above 0]`, rounded to 4 digits. It must work for very large numbers.
+import math
+
+def dpo(rows, beta):
+    total = won = 0
+    for nb, nw, ob, ow in rows:
+        gap = (nb - ob) - (nw - ow)
+        z = beta * gap
+        total += math.log1p(math.exp(-z)) if z > 0 else -z + math.log1p(math.exp(z))
+        won += gap > 0
+    return [round(total / len(rows), 4), round(won / len(rows), 4)]
+~ dpo([(-10, -12, -10, -12)], 0.1) :: The new model is still the old one
+~ dpo([(-8, -15, -10, -12)], 0.5) :: It moved in the right direction
+--
+~ dpo([(-5000, -1, -1, -1)], 1)
+~ dpo([(-3, -4, -3.5, -3.8), (-9, -7, -8, -8)], 2)
+? −ln(sigmoid(z)) is ln(1 + e^−z). | For a very negative `z` use −z + ln(1 + e^z).
+! Comparing the better with the worse answer only, and forgetting how the old model saw them.
+# 9
+== Lab: What happens while it writes
+Reading a prompt is one big step, writing is many small ones. You'll time both on paper.
+```run Double the number of users in the batch. What happens to each user's wait and to the cost for each answer?
+def answer(prompt, output, users=1, read_speed=8000, write_speed=60, slow=0.03):
+    first = prompt / read_speed + 0.15
+    speed = write_speed / (1 + slow * (users - 1))
+    return first, first + output / speed, users * speed
+for name, prompt, output in (("short chat", 300, 150), ("long report", 300, 1500), ("RAG question", 9000, 150)):
+    first, done, _ = answer(prompt, output)
+    print(f"{name:13} first word after {first:4.2f} s, finished after {done:5.1f} s")
+for users in (1, 8, 32):
+    first, done, all_ = answer(300, 150, users)
+    print(f"{users:2} users together: {done:4.1f} s each, {all_:6.0f} tokens a second in all, ₹{180 / 3600 / all_ * 150:.4f} for an answer")
+```
+1. For which of the three does a shorter prompt help most?
+2. The answer appears word by word. Why does that feel faster, though it isn't?
+3. Which of these makes writing faster: a smaller model, a cache for the prompt, fewer bits?
+> Measure two numbers apart: time to the first word, and words for each second after it.
+== Questions
+? The KV cache saves…
+* Working out the earlier tokens again for each new one
+- Answers of other users
+- The prompt on disk
+= It costs memory that grows with the length.
+? Speculative decoding means…
+* A small model guesses ahead, the large one checks
+- Answering without the prompt
+- Betting on users
+= The result is the same as from the large model, only sooner.
+? Continuous batching…
+* Lets new requests join as soon as others finish
+- Waits for a full batch
+- Sends answers together
+= Nobody waits for the longest answer.
+?? Your chatbot costs three times the budget. What do you look at?
++ Tokens in and out for each request | token, prompt, output, shorter, context, length
++ Smaller models, caching and routing | smaller, cache, route, model, batch, reuse
+= First where the tokens go: long prompts, too many pages, long answers. Cut those, and cache the fixed beginning. Then send easy requests to a smaller model and keep the large one for hard ones, checking quality on a test set.
+@ easy sv-first-token | How Long Until the First Word? | serving, latency
+Write `times(prompt, output, read, write)`: tokens and speeds in tokens a second. Return `[seconds until the first word, seconds until the last]`: reading the prompt, then one write step for the first word and one for each other. Round to 2 digits.
+def times(prompt, output, read, write):
+    first = prompt / read + 1 / write
+    return [round(first, 2), round(first + (output - 1) / write, 2)]
+> times(1000, 101, 5000, 50) :: A usual question
+> times(50000, 11, 5000, 50) :: A long document, a short answer
+--
+> times(0, 1, 100, 10)
+> times(300, 1500, 8000, 60)
+? One word takes `1 / write` seconds. | After the first word, `output - 1` are left.
+! Forgetting that a long prompt delays the first word most.
+@ hard sv-speculative | Guess Ahead, Check Once | serving, speculative decoding
+A small model proposes `k` tokens at a time; the large one checks them in one step and adds one of its own. `right` is a list of yes-or-no values: would the small model's guess at place `i` of the text be right? Write `rounds(right, k)`: how many steps of the large model are needed to write the whole text of `len(right)` tokens. In each round: accept guesses from the present place up to the first wrong one (at most `k`), then one token comes from the large model. Return `[rounds, tokens for each round, rounded to 2 digits]`.
+def rounds(right, k):
+    at = count = 0
+    while at < len(right):
+        n = 0
+        while n < k and at + n < len(right) and right[at + n]:
+            n += 1
+        at += n + 1
+        count += 1
+    return [count, round(len(right) / count, 2) if count else 0.0]
+> rounds([1, 1, 1, 0, 1, 1], 3) :: Two rounds for six tokens
+> rounds([0, 0, 0], 4) :: Every guess is wrong: no gain
+--
+> rounds([], 2)
+> rounds([1] * 10, 4)
+> rounds([1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1], 2)
+? After a wrong guess the large model puts the right token there: that's its own one. | The next round starts right after it.
+! Counting accepted tokens only, and forgetting the one the large model adds.
+# 10
+== Lab: A change without fear
+A prompt is code. You'll test version 2 against version 1 before anyone sees it.
+```run Version 2 wins on average. Would you ship it? Look at the case it broke.
+import hashlib
+
+cases = [("refund please", "refund"), ("where's my bus", "delay"), ("thanks", "other"), ("money back, it was late", "refund"), ("is it late", "delay"), ("refund my late bus", "refund")]
+def v1(text):
+    return "delay" if "late" in text or "where" in text else "refund" if "refund" in text else "other"
+def v2(text):
+    return "refund" if "refund" in text or "money" in text else "delay" if "where" in text or "bus" in text else "other"
+prompts = {"v1": "Sort: delay first.", "v2": "Sort: refund first."}
+results = {name: [f(t) == right for t, right in cases] for name, f in (("v1", v1), ("v2", v2))}
+for name, r in results.items():
+    print(name, hashlib.sha1(prompts[name].encode()).hexdigest()[:7], f"{sum(r)}/{len(r)}")
+for (text, right), a, b in zip(cases, results["v1"], results["v2"]):
+    if a != b:
+        print(f"  {'repaired' if b else 'BROKEN':8} {text!r}")
+```
+1. Why keep the fingerprint of the prompt with every result?
+2. What would you do about the broken case?
+3. Where do the cases come from? Add one that both versions fail.
+> Never change a prompt and the model in the same step.
+== Questions
+? Where should prompts live?
+* In the repository, with versions and tests
+- In someone's chat history
+- Only on the live server
+= Then you can see who changed what, and go back.
+? The provider updates the model under the same name. What protects you?
+* A pinned version, and your tests
+- Luck
+- A longer prompt
+= Run the test set before you move to a new version.
+? A template puts a user's name into the prompt. What do you watch for?
+* The name could contain instructions
+- Long names
+- Nothing
+= Everything from outside is data, never an order.
+?? How do you roll out a new prompt to a million users?
++ Test set first, then a small share | test, small share, percent, few, gradual, a/b
++ Watch numbers and keep a way back | watch, monitor, metric, rollback, back, old, flag
+= First it must pass the test set. Then I give it to a small share of users, watch complaints, cost and success against the old one, and raise the share step by step. The old version stays ready, so one switch brings it back.
+@ medium pc-template | Fill In a Template | prompts, templates
+Write `fill(template, values)`: replace `{name}` by its value and `{name|default}` by the default if there's no value. `{{` and `}}` stand for real braces. If a name without a default has no value, return `"missing: "` and the missing names in the order of the text, joined by `", "`.
+def fill(template, values):
+    out, lost, i = [], [], 0
+    while i < len(template):
+        two = template[i:i + 2]
+        if two in ("{{", "}}"):
+            out.append(two[0])
+            i += 2
+        elif template[i] == "{":
+            end = template.index("}", i)
+            name, bar, default = template[i + 1:end].partition("|")
+            if name in values:
+                out.append(str(values[name]))
+            elif bar:
+                out.append(default)
+            elif name not in lost:
+                lost.append(name)
+            i = end + 1
+        else:
+            out.append(template[i])
+            i += 1
+    return "missing: " + ", ".join(lost) if lost else "".join(out)
+> fill("Hello {name|friend}, {n} left", {"n": 3}) :: A default and a number
+> fill("{a} and {b}", {}) :: Two are missing
+--
+> fill('Answer as {{"topic": "{t}"}}', {"t": "refund"})
+> fill("{x|}{y}{y}{z}", {"z": 1})
+> fill("plain", {"q": 1})
+? Go through the text and look two characters ahead for `{{`. | `partition("|")` tells you if there was a default.
+! Using `str.format` on a prompt with JSON in it: the first brace breaks it.
+@ hard pc-regress | May This Version Go Live? | prompts, testing
+`old` and `new` map a case to True or False (right or not), and `must` lists cases that may never fail. Write `decide(old, new, must, slack)`. Consider the cases that are in both. Return a dictionary with `"broken"` and `"repaired"` (sorted lists) and `"verdict"`: `"stop"` if a `must` case is wrong or missing in `new`; else `"stop"` if more than `slack` cases are broken and there are fewer repaired than broken; else `"ship"` if at least as many are repaired as broken; else `"ask"`.
+def decide(old, new, must, slack):
+    both = sorted(set(old) & set(new))
+    broken = [c for c in both if old[c] and not new[c]]
+    repaired = [c for c in both if new[c] and not old[c]]
+    if not all(new.get(c) for c in must):
+        verdict = "stop"
+    elif len(broken) > slack and len(repaired) < len(broken):
+        verdict = "stop"
+    else:
+        verdict = "ship" if len(repaired) >= len(broken) else "ask"
+    return {"broken": broken, "repaired": repaired, "verdict": verdict}
+> decide({"a": True, "b": False}, {"a": True, "b": True}, ["a"], 0) :: Better, and nothing lost
+> decide({"a": True, "b": False, "c": False}, {"a": False, "b": True, "c": True}, ["a"], 5) :: It broke what must never break
+--
+> decide({"a": True, "b": True}, {"a": True, "b": False}, [], 1)
+> decide({}, {}, ["x"], 0)
+> decide({"a": True, "b": True, "c": False}, {"a": False, "b": False, "c": True}, [], 1)
+? Work out the two lists first. | Check the rules in the order of the text.
+! Comparing only totals: 90% before and 90% after can hide ten broken cases.
+# 11
+== Lab: Rent or run?
+Open model on your own card, or a service by the token? You'll find the point where it turns.
+```run Your card is busy only 8 hours a day. How does the turning point move?
+def service(tokens, price=40):                 # rupees for a million tokens
+    return tokens / 1e6 * price
+def own(tokens, card=150, hours=24 * 30, speed=900):
+    needed = tokens / speed / 3600
+    cards = max(1, -(-needed // hours))
+    return cards * card * hours
+print(f"{'tokens a month':>16}{'service':>12}{'own card':>12}")
+for millions in (10, 100, 1000, 2500, 5000):
+    t = millions * 1e6
+    print(f"{millions:>12} M  {service(t):>11,.0f} {own(t):>11,.0f}   {'service' if service(t) < own(t) else 'own'}")
+```
+1. What's missing in the second column? Think of people, nights and updates.
+2. Which reason besides money could decide for your own card?
+3. What do you have to test before you replace a large model by a small open one?
+> Begin with a service. Move when you have the numbers, not the feeling.
+== Questions
+? 7 billion weights with 4 bits need about…
+* 3.5 GB, and some for the cache
+- 28 GB
+- 7 GB
+= Half a byte for each weight.
+? “Open weights” means…
+* You may download the weights; the licence says what else
+- Everything is free for any use
+- The training data is public
+= Read the licence before you sell something.
+? A model with 8 bits compared with 16 bits is usually…
+* Half as large and nearly as good
+- Useless
+- Twice as good
+= At 4 bits, test carefully.
+?? A hospital asks whether to run a model in-house. What do you ask back?
++ What data, and which rules apply | data, patient, privacy, law, rules, leave
++ Who runs it, how much use, and which quality is needed | who, team, volume, how many, quality, cost, night
+= Which patient data would go in, and what law and contracts allow. How many requests there'll be, whether they have people to run it day and night, and which quality is needed for the task. Only then does it make sense to compare costs.
+@ easy om-breakeven | When Does Your Own Card Pay? | open models, cost
+Write `breakeven(card_per_month, price_per_million)`: from how many million tokens a month is your own card cheaper than a service? Round up to whole millions.
+import math
+
+def breakeven(card_per_month, price_per_million):
+    return math.floor(card_per_month / price_per_million) + 1
+> breakeven(108000, 40) :: A card for the whole month
+> breakeven(100, 30) :: Not a round number
+--
+> breakeven(0, 5)
+> breakeven(999, 1000)
+? Where are both equally expensive? | Cheaper means strictly less, so go one million further.
+! Comparing with a card that's full all the time, though yours is idle at night.
+@ hard om-layers | Split a Model Between Card and Memory | open models, memory
+Write `split(layer, layers, cache, context, card, extra)`: `layer` is the size of one layer in MB, `cache` the KV cache in MB for each layer and 1,000 tokens, `context` in tokens. A layer on the card needs `layer + cache · context / 1000`. The card has `card` MB, of which `extra` are taken. Return `[layers on the card, largest context in whole thousands at which all layers fit on the card]`; the second is 0 if it isn't possible.
+def split(layer, layers, cache, context, card, extra):
+    room = card - extra
+    on_card = max(0, min(layers, int(room // (layer + cache * context / 1000))))
+    free = room / layers - layer
+    return [on_card, max(0, int(free // cache))]
+> split(200, 32, 2, 8000, 8192, 500) :: All fit, with room for a longer talk
+> split(400, 40, 4, 8000, 8000, 500) :: Not all of them fit
+--
+> split(1000, 10, 1, 1000, 500, 600)
+> split(150, 28, 1.5, 32000, 6144, 300)
+? How much does one layer need with its cache? | For the second, turn it round: how much room is left for each layer?
+! Counting only the weights, so it starts and then crashes in a long talk.
 # 12
 == Lab: Read a model like a label
 Before you download 5 GB, you can tell most of what matters from the card and a little arithmetic.
