@@ -204,12 +204,6 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           names[0] ??
           (isAiId(view.id) ? "main.py" : "index.html");
         setCursor({ file: first, line: 1 });
-        if (focusOnLoad.current) {
-          focusOnLoad.current = false;
-          requestAnimationFrame(() =>
-            document.querySelector<HTMLElement>("#lesson-title, #task-title")?.focus(),
-          );
-        }
       })
       .catch((error: unknown) => {
         if (live)
@@ -222,6 +216,15 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       live = false;
     };
   }, [source, view]);
+
+  // Once the new title is on the page, and not a frame too early, focus moves to it.
+  useEffect(() => {
+    if (!focusOnLoad.current) return;
+    const title = document.querySelector<HTMLElement>("#lesson-title, #task-title");
+    if (!title) return;
+    focusOnLoad.current = false;
+    title.focus();
+  }, [content]);
 
   const go = useCallback((next: View) => {
     focusOnLoad.current = true;
