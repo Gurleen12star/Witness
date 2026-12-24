@@ -215,6 +215,8 @@ export function CodeArea({
   const showFlow = panels ? panels.flow : ownFlow;
   const setShowFlow = (next: (value: boolean) => boolean) =>
     panels ? panels.onChange({ flow: next(panels.flow) }) : setOwnFlow(next);
+  /** The student opened a tab while the code ran: it stays open when the run is done. */
+  const choseTab = useRef(false);
   const lastRun = useRef(0);
   const followLink = useRef<(href: string) => void>(() => undefined);
   const runFinished = useRef(false);
@@ -260,6 +262,10 @@ export function CodeArea({
     async (target: Files, record: "run" | "submit" | false, page?: FilePath) => {
       setRunning(true);
       runFinished.current = false;
+      choseTab.current = false;
+      const showTab = (next: OutputTab) => {
+        if (!choseTab.current) setTab(next);
+      };
       const checks = record ? (task?.visibleChecks ?? []) : [];
       const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
@@ -317,7 +323,7 @@ export function CodeArea({
           setMinimised(false);
           // When nothing could run, the reason is in the console, not among the tests.
           const stopped = done.problems.length > 0 && done.results.length === 0;
-          setTab(
+          showTab(
             stopped
               ? "console"
               : language === "mysql"
@@ -362,7 +368,7 @@ export function CodeArea({
         if (record) {
           setReplayed(outcome);
           setMinimised(false);
-          setTab(
+          showTab(
             checks.length
               ? "tests"
               : framework
@@ -948,7 +954,10 @@ export function CodeArea({
         >
           <OutputDock
             tab={outputTabs.includes(tab) ? tab : (outputTabs[0] ?? "console")}
-            onTab={setTab}
+            onTab={(next) => {
+              choseTab.current = true;
+              setTab(next);
+            }}
             tabs={outputTabs}
             frameRef={frameRef}
             runnerSrc={runnerSrc}

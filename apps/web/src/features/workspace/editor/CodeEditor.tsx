@@ -359,6 +359,8 @@ function MonacoEditor({
     if (!model) return;
     api.setGhost(model, ghost ?? null);
     editor.current?.updateOptions({ inlineSuggest: { enabled: Boolean(ghost) } });
+    // Monaco starts this part a moment later; asking for it now lets the first line have a ghost.
+    if (ghost) editor.current?.getContribution("editor.contrib.inlineCompletionsController");
   }, [api, ghost, file]);
 
   // Our own card explains words after a rest, so Monaco's instant hover stays out of the way.
