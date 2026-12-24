@@ -132,3 +132,128 @@ def bits(labels):
 > bits(["a", "a", "a", "b"])
 ? Work out the share of each label. | Four equally likely ones need two yes-or-no questions.
 ! Using ln: the result is then in nats and not in bits.
+# 1
+@ easy mx2-unit | Make It One Long | vectors
+Write `unit(v)`: the vector with the same direction and length 1, each number rounded to 3 places. The zero vector stays as it is.
+def unit(v):
+    size = sum(x * x for x in v) ** 0.5
+    return [round(x / size, 3) for x in v] if size else v
+> unit([3, 4]) :: Length 5
+> unit([0, 0]) :: Has no direction
+--
+> unit([-2])
+> unit([1, 1, 1, 1])
+? Length by Pythagoras. | Look out before you divide.
+! Dividing by the sum of the numbers in place of the length.
+@ medium mx2-gram | Make Them Stand Upright | vectors, orthogonality
+Write `upright(vectors)`: go through them in order; from each one subtract its shadow on every kept direction, scale the rest to length 1 and keep it. Vectors whose rest is shorter than 1e-9 are dropped. Round to 3 places at the end.
+def upright(vectors):
+    kept = []
+    for v in vectors:
+        for q in kept:
+            s = sum(a * b for a, b in zip(v, q))
+            v = [a - s * b for a, b in zip(v, q)]
+        size = sum(a * a for a in v) ** 0.5
+        if size > 1e-9:
+            kept.append([a / size for a in v])
+    return [[round(a, 3) + 0.0 for a in q] for q in kept]
+> upright([[3, 0], [1, 2]]) :: Two directions
+> upright([[1, 1], [2, 2]]) :: The second says nothing new
+--
+> upright([[0, 0]])
+> upright([[1, 1, 0], [1, 0, 1], [0, 1, 1]])
+? The shadow on q is (v·q)·q, if q has length 1. | Subtract one after the other from the *current* rest.
+! Subtracting all shadows of the original vector: errors add up.
+# 3
+@ easy mx2-matmul | Multiply Two Tables | matrices
+Write `times(a, b)` without a library: the matrix product, or the text `"no fit"` if the shapes don't match.
+def times(a, b):
+    if len(a[0]) != len(b):
+        return "no fit"
+    return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]
+> times([[1, 2], [3, 4]], [[0, 1], [1, 0]]) :: Swaps the columns
+> times([[1, 2]], [[1, 2]]) :: Doesn't fit
+--
+> times([[1, 2, 3]], [[1], [2], [3]])
+> times([[1], [2]], [[3, 4]])
+? Row times column. | `zip(*b)` gives the columns of b.
+! Multiplying place by place.
+# 4
+@ hard mx2-solve | Solve the Equations | linear systems
+Write `solve(a, b)`: solve a·x = b by elimination, in each column taking the row with the largest number as pivot. Return x rounded to 3 places, or `"no single answer"` if a pivot is smaller than 1e-9.
+def solve(a, b):
+    m = [list(map(float, row)) + [float(v)] for row, v in zip(a, b)]
+    n = len(m)
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(m[r][c]))
+        if abs(m[p][c]) < 1e-9:
+            return "no single answer"
+        m[c], m[p] = m[p], m[c]
+        for r in range(n):
+            if r != c:
+                f = m[r][c] / m[c][c]
+                m[r] = [x - f * y for x, y in zip(m[r], m[c])]
+    return [round(m[i][n] / m[i][i], 3) + 0.0 for i in range(n)]
+> solve([[2, 1], [1, 1]], [50, 35]) :: Tea and samosa
+> solve([[1, 2], [2, 4]], [3, 6]) :: Said twice
+--
+> solve([[0, 1], [1, 0]], [2, 3])
+> solve([[2, 0, 0], [0, 4, 0], [0, 0, 5]], [1, 1, 1])
+? Write b as one more column. | Clear the column above and below the pivot.
+! Dividing by whatever stands on the diagonal: it may be 0.
+# 5
+@ medium mx2-bowl | Bowl, Dome or Saddle? | curvature, eigenvalues
+At a flat point the matrix `[[a, b], [b, c]]` of second derivatives tells the shape. Write `form(a, b, c)`: with d = a·c − b²: d > 0 is a `"bowl"` if a > 0, else a `"dome"`; d < 0 is a `"saddle"`; d = 0 is `"can't tell"`.
+def form(a, b, c):
+    d = a * c - b * b
+    if d == 0:
+        return "can't tell"
+    return "saddle" if d < 0 else "bowl" if a > 0 else "dome"
+> form(2, 0, 2) :: x² + y²
+> form(2, 0, -2) :: Up on one side, down on the other
+--
+> form(-1, 0, -3)
+> form(1, 1, 1)
+> form(1, 5, 1)
+? d is the product of the two eigenvalues. | Same signs: bowl or dome. Different ones: saddle.
+! Looking at a and c only: a large b turns a bowl into a saddle.
+# 7
+@ medium mx2-numgrad | Slopes by Nudging | gradients
+Write `gradient(f, x, h)`: for each number of x the slope (f(x + h) − f(x − h)) / 2h, moving only that number. Round to 4 places. `x` itself mustn't change.
+def gradient(f, x, h):
+    out = []
+    for i in range(len(x)):
+        up, down = list(x), list(x)
+        up[i] += h
+        down[i] -= h
+        out.append(round((f(up) - f(down)) / (2 * h), 4))
+    return out
+> gradient(lambda v: v[0] ** 2 + 3 * v[1], [2, 1], 1e-4) :: 4 and 3
+> gradient(lambda v: 7, [1, 2, 3], 0.1) :: Flat
+--
+> gradient(lambda v: v[0] * v[1] * v[2], [1, 2, 3], 1e-3)
+> gradient(lambda v: abs(v[0]), [0], 0.01)
+? Copy the list twice for each number. | Both sides are far more exact than one.
+! Changing x itself: the second slope is then taken at another place.
+# 10
+@ medium mx2-huffman | The Shortest Code | information, trees
+Write `code_length(counts)`: join the two smallest counts again and again (Huffman). Return `[bits for the whole text, average bits for each sign rounded to 3 places, entropy rounded to 3 places]`. With only one kind of sign each one takes 1 bit.
+def code_length(counts):
+    import heapq, math
+    n = sum(counts)
+    h = -sum(c / n * math.log2(c / n) for c in counts)
+    heap, bits = list(counts), 0
+    heapq.heapify(heap)
+    while len(heap) > 1:
+        pair = heapq.heappop(heap) + heapq.heappop(heap)
+        bits += pair
+        heapq.heappush(heap, pair)
+    bits = bits or n
+    return [bits, round(bits / n, 3), round(h, 3) + 0.0]
+> code_length([4, 2, 1, 1]) :: Exactly as short as entropy allows
+> code_length([5]) :: Only one sign
+--
+> code_length([1, 1, 1])
+> code_length([90, 5, 5])
+? Each joining costs the sum of both counts. | No code is shorter than the entropy on average.
+! Sorting only once at the start: the joined ones must be sorted in again.

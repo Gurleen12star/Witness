@@ -131,3 +131,128 @@ def believe(a, b, seen):
 > believe(5, 5, [False] * 10)
 ? `sum` counts True as 1. | a and b are like clicks and non-clicks you've already seen.
 ! Throwing the old belief away as soon as there's one new click.
+# 1
+@ easy sx2-mad | A Spread That Outliers Can't Move | robust statistics
+Write `mad(values)`: the median of the distances to the median, both medians taken as the mean of the middle two if the number is even. Round to 3 places.
+def mad(values):
+    def median(v):
+        v, n = sorted(v), len(v)
+        return (v[(n - 1) // 2] + v[n // 2]) / 2
+    m = median(values)
+    return round(median([abs(x - m) for x in values]), 3)
+> mad([1, 2, 3, 4, 1000]) :: The giant doesn't matter
+> mad([5, 5, 5]) :: No spread at all
+--
+> mad([1, 2])
+> mad([0, 10, 20, 30])
+? Write the median as a function and use it twice. | `(n - 1) // 2` and `n // 2` are the middle ones for both cases.
+! Forgetting to sort the distances.
+@ medium sx2-welford | Mean and Spread in One Pass | streams
+Write `running(values)`: go through the numbers once, keeping only count, mean and a sum of squares (Welford). Return `[mean, sample variance]`, rounded to 4 places; the variance of fewer than two values is 0.
+def running(values):
+    n, mean, s = 0, 0.0, 0.0
+    for x in values:
+        n += 1
+        d = x - mean
+        mean += d / n
+        s += d * (x - mean)
+    return [round(mean, 4), round(s / (n - 1), 4) if n > 1 else 0.0]
+> running([2, 4, 4, 4, 5, 5, 7, 9]) :: A textbook example
+> running([1e9 + 1, 1e9 + 2, 1e9 + 3]) :: Large numbers, small spread
+--
+> running([])
+> running([7])
+> running(range(100))
+? The new mean moves by d / n. | Multiply the distance before with the distance after.
+! Mean of squares minus square of the mean: with large numbers nothing is left.
+# 2
+@ medium sx2-monty | Three Doors, Exactly | probability
+A prize lies behind one of `n` doors. You choose one, the host opens `k` of the others without a prize, and you change to one of the closed ones left. Write `change(n, k)`: return `[chance if you stay, chance if you change]` as fractions in lowest terms, each as `[top, bottom]`. `k` is at most n − 2.
+def change(n, k):
+    from fractions import Fraction
+    stay = Fraction(1, n)
+    move = (1 - stay) / (n - 1 - k)
+    return [[f.numerator, f.denominator] for f in (stay, move)]
+> change(3, 1) :: The famous one
+> change(100, 98) :: Now it's obvious
+--
+> change(5, 0)
+> change(10, 3)
+? What you hold stays at 1/n, whatever the host does. | The rest is shared by the closed doors.
+! Saying “two doors left, so half and half”.
+# 4
+@ medium sx2-sample-size | How Many Must You Ask? | sampling
+Write `ask(margin, share, people)`: n = 1.96² · share·(1 − share)/margin², and for a small population n / (1 + (n − 1)/people). Round up at the end.
+def ask(margin, share, people):
+    import math
+    n = 1.96**2 * share * (1 - share) / margin**2
+    return math.ceil(n / (1 + (n - 1) / people) - 1e-9)
+> ask(0.03, 0.5, 10**9) :: A whole country
+> ask(0.03, 0.5, 2000) :: A college
+--
+> ask(0.05, 0.5, 10**9)
+> ask(0.1, 0.9, 50)
+? Half the margin needs four times as many. | Round up only once, at the end.
+! Believing that a larger country needs a larger sample.
+# 6
+@ hard sx2-permute | Shuffle to See If It's Luck | tests, permutation
+Write `luck(a, b)`: for small groups go through *every* way to divide all values into groups of these sizes (`itertools.combinations` on positions). Return the share of ways whose difference of the means is, without its sign, at least as large as the real one (minus 1e-12), rounded to 4 places.
+def luck(a, b):
+    from itertools import combinations
+    everything, n = a + b, len(a)
+    total = sum(everything)
+    def gap(s):
+        return abs(s / n - (total - s) / (len(everything) - n))
+    real = gap(sum(a))
+    sums = [sum(c) for c in combinations(everything, n)]
+    return round(sum(gap(s) >= real - 1e-12 for s in sums) / len(sums), 4)
+> luck([9, 10, 11], [1, 2, 3]) :: Hardly luck
+> luck([1, 5], [2, 4]) :: Nothing there
+--
+> luck([1], [1])
+> luck([3, 4, 5, 6], [1, 2, 3])
+? If the groups were the same, every division would be equally likely. | You only need the sum of one group; the other follows.
+! Counting only those with the same sign.
+@ medium sx2-bh | Many Tests at Once | multiple testing
+Write `discoveries(p, level)` (Benjamini–Hochberg): sort the p-values; find the largest k with p₍k₎ ≤ k·level/m. Return the positions (in the original list, ascending) of the k smallest.
+def discoveries(p, level):
+    order = sorted(range(len(p)), key=lambda i: p[i])
+    k = max((r for r, i in enumerate(order, 1) if p[i] <= r * level / len(p)), default=0)
+    return sorted(order[:k])
+> discoveries([0.01, 0.6, 0.02, 0.04], 0.05) :: Two survive
+> discoveries([0.5, 0.9], 0.05) :: None
+--
+> discoveries([], 0.05)
+> discoveries([0.03, 0.04, 0.045, 0.05], 0.05)
+? Compare each with its own limit, which grows with the rank. | The *largest* k counts, even if a smaller one failed.
+! Stopping at the first one above its limit.
+# 7
+@ medium sx2-simpson | Turned Upside Down | paradoxes
+`groups` holds `[wins A, tries A, wins B, tries B]` for each group. Write `flips(groups)`: True if one side has the higher share in *every* group, but the lower share in total.
+def flips(groups):
+    inside = [a / n - b / m for a, n, b, m in groups]
+    a, n, b, m = map(sum, zip(*groups))
+    total = a / n - b / m
+    return (min(inside) > 0 > total) or (max(inside) < 0 < total)
+> flips([[81, 87, 234, 270], [192, 263, 55, 80]]) :: The kidney stones
+> flips([[1, 2, 1, 4]]) :: Only one group
+--
+> flips([[1, 2, 1, 2], [3, 4, 1, 4]])
+> flips([[10, 100, 1, 20], [9, 10, 80, 100]])
+? Compare shares, never counts. | Add up wins and tries, then divide.
+! Averaging the shares of the groups for the total.
+# 8
+@ medium sx2-bootstrap-paired | Whose Model Is Better? | bootstrap
+`a` and `b` hold 1 (right) or 0 for the same questions. Write `gain(a, b, draws)`: each draw is a list of positions. For each one work out mean(b) − mean(a) over the same positions. Return `[real gain, smallest, largest]` of the draws, rounded to 3 places.
+def gain(a, b, draws):
+    d = [y - x for x, y in zip(a, b)]
+    mean = lambda at: sum(d[i] for i in at) / len(at)
+    got = [mean(at) for at in draws]
+    return [round(v, 3) for v in (mean(range(len(d))), min(got), max(got))]
+> gain([1, 0, 0, 1], [1, 1, 0, 1], [[0, 1, 2, 3], [1, 1, 0, 0], [0, 0, 3, 3]]) :: One question more
+> gain([1, 1], [1, 1], [[0, 0]]) :: No difference
+--
+> gain([1, 0], [0, 1], [[0, 0], [1, 1], [0, 1]])
+> gain([0, 0, 0], [1, 0, 1], [[2, 2, 2], [1, 1, 1]])
+? Take the difference for each question first. | Both models must be judged on the same draw.
+! Drawing separately for the two: the hard questions no longer cancel out.

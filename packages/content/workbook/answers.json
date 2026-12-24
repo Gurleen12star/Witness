@@ -47,6 +47,34 @@
    "weakest([[\"a\", 0.9], [\"b\", 0.8], [\"c\", 0.7], [\"d\", 0.8]])": "[0.403, 'c']"
   }
  },
+ "ab-chat-price": {
+  "code": "def paise(question, answer, price_in, price_out):\n    tokens = lambda text: -(-len(text) // 4)\n    return round((tokens(question) * price_in + tokens(answer) * price_out) / 1000, 3)\n",
+  "answers": {
+   "paise(\"a\" * 400, \"b\" * 400, 10, 40)": "5.0",
+   "paise(\"\", \"hi\", 10, 40)": "0.04",
+   "paise(\"\", \"\", 5, 5)": "0.0",
+   "paise(\"x\" * 5, \"y\" * 9, 100, 200)": "0.8"
+  }
+ },
+ "ab-confident": {
+  "code": "def decide(chances, sure):\n    order = sorted(chances.values(), reverse=True)\n    if not order or order[0] < sure or order[1:2] == order[:1]:\n        return \"ask a person\"\n    return max(chances, key=chances.get)\n",
+  "answers": {
+   "decide({\"cat\": 0.9, \"dog\": 0.1}, 0.8)": "'cat'",
+   "decide({\"cat\": 0.5, \"dog\": 0.5}, 0.4)": "'ask a person'",
+   "decide({}, 0.5)": "'ask a person'",
+   "decide({\"a\": 0.6, \"b\": 0.4}, 0.6)": "'a'",
+   "decide({\"a\": 0.59, \"b\": 0.41}, 0.6)": "'ask a person'"
+  }
+ },
+ "ab-cost-of-errors": {
+  "code": "def cheapest(cases, miss, alarm):\n    def cost(b):\n        return sum(miss if ill and s < b else alarm if not ill and s >= b else 0 for s, ill in cases)\n    borders = [round(i / 10, 1) for i in range(12)]\n    best = min(borders, key=cost)\n    return [best, cost(best)]\n",
+  "answers": {
+   "cheapest([[0.9, True], [0.4, True], [0.5, False]], 100, 1)": "[0.0, 1]",
+   "cheapest([[0.9, True], [0.4, True], [0.5, False]], 1, 100)": "[0.6, 1]",
+   "cheapest([], 5, 5)": "[0.0, 0]",
+   "cheapest([[0.2, False], [0.3, True]], 10, 10)": "[0.3, 0]"
+  }
+ },
  "ab-dataleft": {
   "code": "def minimise(records, needed, days):\n    kept, removed = [], 0\n    for r in records:\n        if r[\"age_days\"] > days:\n            continue\n        fields = [f for f in r[\"fields\"] if f in needed]\n        removed += len(r[\"fields\"]) - len(fields)\n        kept.append({\"id\": r[\"id\"], \"age_days\": r[\"age_days\"], \"fields\": fields})\n    return [kept, removed]\n",
   "answers": {
@@ -105,6 +133,15 @@
    "worst_group([[\"hi\", True], [\"hi\", False], [\"ta\", True], [\"ta\", False], [\"ta\", False], [\"en\", True]])": "['ta', 0.33]"
   }
  },
+ "ab-guess-rate": {
+  "code": "def beats_guessing(right, total, kinds):\n    if total == 0:\n        return [0.0, False]\n    share = right / total\n    return [round(share, 2), share > 1 / kinds]\n",
+  "answers": {
+   "beats_guessing(60, 100, 2)": "[0.6, True]",
+   "beats_guessing(20, 100, 4)": "[0.2, False]",
+   "beats_guessing(0, 0, 3)": "[0.0, False]",
+   "beats_guessing(25, 100, 4)": "[0.25, False]"
+  }
+ },
  "ab-inside": {
   "code": "def best_word(learns, deep, makes):\n    if not learns:\n        return \"rules\"\n    if deep and makes:\n        return \"generative AI\"\n    return \"deep learning\" if deep else \"machine learning\"\n",
   "answers": {
@@ -126,6 +163,15 @@
    "kind(\"\")": "'unclear'"
   }
  },
+ "ab-label-count": {
+  "code": "def lopsided(labels, limit):\n    top = min(set(labels), key=lambda l: (-labels.count(l), l))\n    share = labels.count(top) / len(labels)\n    return [top, round(share, 2), share > limit]\n",
+  "answers": {
+   "lopsided([\"cat\", \"cat\", \"dog\", \"cat\"], 0.7)": "['cat', 0.75, True]",
+   "lopsided([\"b\", \"a\"], 0.6)": "['a', 0.5, False]",
+   "lopsided([\"x\"], 0.99)": "['x', 1.0, True]",
+   "lopsided([\"no\"] * 98 + [\"yes\"] * 2, 0.98)": "['no', 0.98, False]"
+  }
+ },
  "ab-lastweek": {
   "code": "def easy_guess(sales):\n    if len(sales) >= 7:\n        return sales[-7]\n    return sales[-1] if sales else 0\n",
   "answers": {
@@ -142,6 +188,15 @@
    "usable([], 3)": "[]",
    "usable([[\"b\", 3], [\"a\", 3], [\"c\", 4]], 3)": "['a', 'b']",
    "usable([[\"x\", -5], [\"y\", 2]], 1)": "['x']"
+  }
+ },
+ "ab-learn-weights": {
+  "code": "def tune(data, steps):\n    w, step = [0.0, 0.0], 1.0\n    def bad(v):\n        return sum((v[0] * a + v[1] * b - y) ** 2 for a, b, y in data)\n    for _ in range(steps):\n        around = [[w[0] + step, w[1]], [w[0] - step, w[1]], [w[0], w[1] + step], [w[0], w[1] - step]]\n        best = min(around, key=bad)\n        if bad(best) < bad(w):\n            w = best\n        else:\n            step /= 2\n    return [round(v, 2) for v in w]\n",
+  "answers": {
+   "tune([[1, 0, 2], [0, 1, -3], [1, 1, -1]], 40)": "[2.0, -3.0]",
+   "tune([[1, 1, 5]], 0)": "[0.0, 0.0]",
+   "tune([[1, 2, 0.5], [2, 1, 1.75]], 80)": "[1.0, -0.25]",
+   "tune([[1, 0, 0]], 10)": "[0.0, 0.0]"
   }
  },
  "ab-loopstop": {
@@ -252,6 +307,16 @@
    "rule_score([[10, \"mango\"], [500, \"lemon\"]], 100)": "0.0"
   }
  },
+ "ab-rules-or-data": {
+  "code": "def learn(examples):\n    def wrong(b):\n        return sum((n >= b) != a for n, a in examples)\n    best = min(range(101), key=wrong)\n    return [best, wrong(best)]\n",
+  "answers": {
+   "learn([[30, False], [50, True], [80, True], [39, False]])": "[40, 0]",
+   "learn([[10, True], [20, False], [30, True]])": "[0, 1]",
+   "learn([])": "[0, 0]",
+   "learn([[5, False], [6, False]])": "[7, 0]",
+   "learn([[0, True], [100, True]])": "[0, 0]"
+  }
+ },
  "ab-split": {
   "code": "def split(items, share):\n    cut = int(len(items) * share)\n    return [items[:cut], items[cut:]]\n",
   "answers": {
@@ -290,6 +355,15 @@
    "tokens(\"abcd\")": "1",
    "tokens(\"abcde fgh\")": "3",
    "tokens(\"a\" * 401)": "101"
+  }
+ },
+ "ab2-split": {
+  "code": "def split(names, share):\n    exam = lambda n: sum(map(ord, n)) % 100 < share * 100\n    return [[n for n in names if not exam(n)], [n for n in names if exam(n)]]\n",
+  "answers": {
+   "split([\"asha\", \"ravi\", \"zoya\", \"asha\"], 0.3)": "[['ravi', 'zoya'], ['asha', 'asha']]",
+   "split([], 0.5)": "[[], []]",
+   "split([\"a\", \"b\", \"c\", \"d\", \"e\"], 0.0)": "[['a', 'b', 'c', 'd', 'e'], []]",
+   "split([\"a\", \"b\", \"c\"], 1.0)": "[[], ['a', 'b', 'c']]"
   }
  },
  "ac-entropy": {
@@ -1426,6 +1500,84 @@
    "newest([\"1.0.0\"], \"2.0.0\", \"3.0.0\")": "''",
    "newest([\"1.0.1\", \"1.0.0\"], \"1.0.0\", \"1.0.1\")": "'1.0.0'",
    "newest([\"0.9.12\", \"0.12.9\", \"0.10.1\"], \"0.9.0\", \"1.0.0\")": "'0.12.9'"
+  }
+ },
+ "dv2-bisect": {
+  "code": "def first_bad(n, works):\n    low, high, tried = 0, n, 0\n    while low < high:\n        middle = (low + high) // 2\n        tried += 1\n        if works(middle):\n            low = middle + 1\n        else:\n            high = middle\n    return [low, tried]\n",
+  "answers": {
+   "first_bad(1000, lambda i: i < 700)": "[700, 10]",
+   "first_bad(8, lambda i: True)": "[8, 3]",
+   "first_bad(0, lambda i: True)": "[0, 0]",
+   "first_bad(5, lambda i: False)": "[0, 3]",
+   "first_bad(100, lambda i: i < 99)": "[99, 7]"
+  }
+ },
+ "dv2-chmod": {
+  "code": "def rights(digits):\n    return \"\".join((letter if int(d) & bit else \"-\") for d in digits for letter, bit in ((\"r\", 4), (\"w\", 2), (\"x\", 1)))\n",
+  "answers": {
+   "rights(\"754\")": "'rwxr-xr--'",
+   "rights(\"000\")": "'---------'",
+   "rights(\"777\")": "'rwxrwxrwx'",
+   "rights(\"640\")": "'rw-r-----'"
+  }
+ },
+ "dv2-commit-words": {
+  "code": "def complaints(message):\n    if not message.strip():\n        return [\"empty\"]\n    lines, out = message.split(\"\\n\"), []\n    if len(lines[0]) > 50:\n        out.append(\"too long\")\n    if lines[0].rstrip().endswith(\".\"):\n        out.append(\"ends with a dot\")\n    if len(lines) > 1 and lines[1].strip():\n        out.append(\"no blank line\")\n    return out\n",
+  "answers": {
+   "complaints(\"Round up, as the bank does\")": "[]",
+   "complaints(\"Fix.\\nmore\")": "['ends with a dot', 'no blank line']",
+   "complaints(\"  \\n \")": "['empty']",
+   "complaints(\"a\" * 51 + \"\\n\\nWhy: because\")": "['too long']"
+  }
+ },
+ "dv2-etag": {
+  "code": "class Cache:\n    def __init__(self, get):\n        # TODO: remember get, and what has been fetched\n        self.get, self.kept = get, {}\n\n    def fetch(self, address):\n        # TODO: send the known tag, and use the kept text after a 304\n        text, tag = self.kept.get(address, (\"\", None))\n        status, fresh, new_tag = self.get(address, tag)\n        if status == 304:\n            return text\n        if status == 200:\n            self.kept[address] = (fresh, new_tag)\n        return fresh\n",
+  "answers": {
+   "[c.fetch(\"/a\") for c in [Cache(lambda a, t: [304, \"\", t] if t == \"v1\" else [200, \"tea\", \"v1\"])] for _ in range(2)]": "['tea', 'tea']",
+   "Cache(lambda a, t: [404, \"not here\", None]).fetch(\"/x\")": "'not here'",
+   "[c.fetch(a) for c in [Cache(lambda a, t: [304, \"\", t] if t else [200, a.upper(), \"t\"])] for a in (\"/a\", \"/b\", \"/a\")]": "['/A', '/B', '/A']",
+   "[c.fetch(\"/\") for c in [Cache((lambda s: lambda a, t: s.pop(0))([[200, \"old\", \"1\"], [500, \"oops\", None], [304, \"\", \"1\"]]))] for _ in range(3)]": "['old', 'oops', 'old']"
+  }
+ },
+ "dv2-glob": {
+  "code": "def matches(pattern, name):\n    if not pattern:\n        return not name\n    if pattern[0] == \"*\":\n        return matches(pattern[1:], name) or (bool(name) and matches(pattern, name[1:]))\n    return bool(name) and pattern[0] in (\"?\", name[0]) and matches(pattern[1:], name[1:])\n",
+  "answers": {
+   "matches(\"*.py\", \"main.py\")": "True",
+   "matches(\"a?c\", \"ac\")": "False",
+   "matches(\"*\", \"\")": "True",
+   "matches(\"data-*.csv\", \"data-.csv\")": "True",
+   "matches(\"*a*b\", \"xaxbx\")": "False",
+   "matches(\"a.b\", \"axb\")": "False"
+  }
+ },
+ "dv2-lcs-diff": {
+  "code": "def diff(old, new):\n    n, m = len(old), len(new)\n    best = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(n - 1, -1, -1):\n        for j in range(m - 1, -1, -1):\n            best[i][j] = best[i + 1][j + 1] + 1 if old[i] == new[j] else max(best[i + 1][j], best[i][j + 1])\n    out, i, j = [], 0, 0\n    while i < n or j < m:\n        if i < n and j < m and old[i] == new[j]:\n            out.append(\"  \" + old[i])\n            i, j = i + 1, j + 1\n        elif i < n and (j == m or best[i + 1][j] >= best[i][j + 1]):\n            out.append(\"- \" + old[i])\n            i += 1\n        else:\n            out.append(\"+ \" + new[j])\n            j += 1\n    return out\n",
+  "answers": {
+   "diff([\"a\", \"b\", \"c\"], [\"a\", \"x\", \"c\"])": "['  a', '- b', '+ x', '  c']",
+   "diff([], [\"a\"])": "['+ a']",
+   "diff([\"a\", \"b\"], [\"b\", \"a\"])": "['- a', '  b', '+ a']",
+   "diff([\"x\"], [\"x\"])": "['  x']",
+   "diff([\"a\", \"b\", \"c\", \"d\"], [\"b\", \"d\", \"e\"])": "['- a', '  b', '- c', '  d', '+ e']"
+  }
+ },
+ "dv2-semver": {
+  "code": "def newest(have, offered):\n    key = lambda v: tuple(map(int, v.split(\".\")))\n    fits = [v for v in offered if key(v)[0] == key(have)[0]]\n    return max([have, *fits], key=key)\n",
+  "answers": {
+   "newest(\"1.4.2\", [\"1.10.0\", \"2.0.0\", \"1.9.9\"])": "'1.10.0'",
+   "newest(\"3.0.0\", [\"2.9.9\"])": "'3.0.0'",
+   "newest(\"0.1.0\", [])": "'0.1.0'",
+   "newest(\"1.0.0\", [\"1.0.0\", \"1.0.1\"])": "'1.0.1'"
+  }
+ },
+ "dv2-status": {
+  "code": "def verdict(code):\n    if code == 429 or 500 <= code <= 599:\n        return \"try later\"\n    return {2: \"ok\", 3: \"look elsewhere\", 4: \"my mistake\"}.get(code // 100, \"strange\")\n",
+  "answers": {
+   "verdict(404)": "'my mistake'",
+   "verdict(429)": "'try later'",
+   "verdict(204)": "'ok'",
+   "verdict(600)": "'strange'",
+   "verdict(503)": "'try later'",
+   "verdict(301)": "'look elsewhere'"
   }
  },
  "dx-adam": {
@@ -3543,6 +3695,70 @@
    "folds(12, 3, 2, 2)": "[[3, 6, 7], [5, 8, 9], [7, 10, 11]]"
   }
  },
+ "mx2-bowl": {
+  "code": "def form(a, b, c):\n    d = a * c - b * b\n    if d == 0:\n        return \"can't tell\"\n    return \"saddle\" if d < 0 else \"bowl\" if a > 0 else \"dome\"\n",
+  "answers": {
+   "form(2, 0, 2)": "'bowl'",
+   "form(2, 0, -2)": "'saddle'",
+   "form(-1, 0, -3)": "'dome'",
+   "form(1, 1, 1)": "\"can't tell\"",
+   "form(1, 5, 1)": "'saddle'"
+  }
+ },
+ "mx2-gram": {
+  "code": "def upright(vectors):\n    kept = []\n    for v in vectors:\n        for q in kept:\n            s = sum(a * b for a, b in zip(v, q))\n            v = [a - s * b for a, b in zip(v, q)]\n        size = sum(a * a for a in v) ** 0.5\n        if size > 1e-9:\n            kept.append([a / size for a in v])\n    return [[round(a, 3) + 0.0 for a in q] for q in kept]\n",
+  "answers": {
+   "upright([[3, 0], [1, 2]])": "[[1.0, 0.0], [0.0, 1.0]]",
+   "upright([[1, 1], [2, 2]])": "[[0.707, 0.707]]",
+   "upright([[0, 0]])": "[]",
+   "upright([[1, 1, 0], [1, 0, 1], [0, 1, 1]])": "[[0.707, 0.707, 0.0], [0.408, -0.408, 0.816], [-0.577, 0.577, 0.577]]"
+  }
+ },
+ "mx2-huffman": {
+  "code": "def code_length(counts):\n    import heapq, math\n    n = sum(counts)\n    h = -sum(c / n * math.log2(c / n) for c in counts)\n    heap, bits = list(counts), 0\n    heapq.heapify(heap)\n    while len(heap) > 1:\n        pair = heapq.heappop(heap) + heapq.heappop(heap)\n        bits += pair\n        heapq.heappush(heap, pair)\n    bits = bits or n\n    return [bits, round(bits / n, 3), round(h, 3) + 0.0]\n",
+  "answers": {
+   "code_length([4, 2, 1, 1])": "[14, 1.75, 1.75]",
+   "code_length([5])": "[5, 1.0, 0.0]",
+   "code_length([1, 1, 1])": "[5, 1.667, 1.585]",
+   "code_length([90, 5, 5])": "[110, 1.1, 0.569]"
+  }
+ },
+ "mx2-matmul": {
+  "code": "def times(a, b):\n    if len(a[0]) != len(b):\n        return \"no fit\"\n    return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]\n",
+  "answers": {
+   "times([[1, 2], [3, 4]], [[0, 1], [1, 0]])": "[[2, 1], [4, 3]]",
+   "times([[1, 2]], [[1, 2]])": "'no fit'",
+   "times([[1, 2, 3]], [[1], [2], [3]])": "[[14]]",
+   "times([[1], [2]], [[3, 4]])": "[[3, 4], [6, 8]]"
+  }
+ },
+ "mx2-numgrad": {
+  "code": "def gradient(f, x, h):\n    out = []\n    for i in range(len(x)):\n        up, down = list(x), list(x)\n        up[i] += h\n        down[i] -= h\n        out.append(round((f(up) - f(down)) / (2 * h), 4))\n    return out\n",
+  "answers": {
+   "gradient(lambda v: v[0] ** 2 + 3 * v[1], [2, 1], 1e-4)": "[4.0, 3.0]",
+   "gradient(lambda v: 7, [1, 2, 3], 0.1)": "[0.0, 0.0, 0.0]",
+   "gradient(lambda v: v[0] * v[1] * v[2], [1, 2, 3], 1e-3)": "[6.0, 3.0, 2.0]",
+   "gradient(lambda v: abs(v[0]), [0], 0.01)": "[0.0]"
+  }
+ },
+ "mx2-solve": {
+  "code": "def solve(a, b):\n    m = [list(map(float, row)) + [float(v)] for row, v in zip(a, b)]\n    n = len(m)\n    for c in range(n):\n        p = max(range(c, n), key=lambda r: abs(m[r][c]))\n        if abs(m[p][c]) < 1e-9:\n            return \"no single answer\"\n        m[c], m[p] = m[p], m[c]\n        for r in range(n):\n            if r != c:\n                f = m[r][c] / m[c][c]\n                m[r] = [x - f * y for x, y in zip(m[r], m[c])]\n    return [round(m[i][n] / m[i][i], 3) + 0.0 for i in range(n)]\n",
+  "answers": {
+   "solve([[2, 1], [1, 1]], [50, 35])": "[15.0, 20.0]",
+   "solve([[1, 2], [2, 4]], [3, 6])": "'no single answer'",
+   "solve([[0, 1], [1, 0]], [2, 3])": "[3.0, 2.0]",
+   "solve([[2, 0, 0], [0, 4, 0], [0, 0, 5]], [1, 1, 1])": "[0.5, 0.25, 0.2]"
+  }
+ },
+ "mx2-unit": {
+  "code": "def unit(v):\n    size = sum(x * x for x in v) ** 0.5\n    return [round(x / size, 3) for x in v] if size else v\n",
+  "answers": {
+   "unit([3, 4])": "[0.6, 0.8]",
+   "unit([0, 0])": "[0, 0]",
+   "unit([-2])": "[-1.0]",
+   "unit([1, 1, 1, 1])": "[0.5, 0.5, 0.5, 0.5]"
+  }
+ },
  "nb-hidden-state": {
   "code": "def first_break(cells, ran):\n    by_name = {c[0]: c for c in cells}\n    def sources(order):\n        have, used = {}, {}\n        for name in order:\n            _, sets, reads = by_name[name]\n            for r in reads:\n                if r not in have:\n                    return name, {}\n                used[(name, r)] = have[r]\n            for s in sets:\n                have[s] = name\n        return \"\", used\n    bad, clean = sources([c[0] for c in cells])\n    if bad:\n        return bad\n    _, real = sources(ran)\n    return \"ok\" if all(clean.get(k) == v for k, v in real.items()) else \"wrong order\"\n",
   "answers": {
@@ -4717,6 +4933,82 @@
    "release({\"b\": 10, \"a\": 10, \"c\": 1}, 1.0, [0.3, 0.75, 0.01], 1)": "{'a': 9, 'b': 11}"
   }
  },
+ "py2-interval-merge": {
+  "code": "def join(spans):\n    out = []\n    for start, end in sorted(spans):\n        if out and start <= out[-1][1]:\n            out[-1][1] = max(out[-1][1], end)\n        else:\n            out.append([start, end])\n    return out\n",
+  "answers": {
+   "join([[5, 8], [1, 3], [2, 4]])": "[[1, 4], [5, 8]]",
+   "join([[1, 2], [2, 3]])": "[[1, 3]]",
+   "join([])": "[]",
+   "join([[1, 10], [2, 3], [11, 12]])": "[[1, 10], [11, 12]]"
+  }
+ },
+ "py2-safe-parse": {
+  "code": "def number(cell):\n    text = cell.replace(\",\", \"\").replace(\" \", \"\")\n    minus = text.startswith(\"(\") and text.endswith(\")\")\n    text = text.strip(\"()\") if minus else text\n    percent = text.endswith(\"%\")\n    try:\n        value = float(text.rstrip(\"%\"))\n    except ValueError:\n        return \"missing\"\n    return round((-value if minus else value) / (100 if percent else 1), 6)\n",
+  "answers": {
+   "number(\"1,24,500.50\")": "124500.5",
+   "number(\"(120)\")": "-120.0",
+   "number(\"12.5 %\")": "0.125",
+   "number(\"n/a\")": "'missing'",
+   "number(\"\")": "'missing'",
+   "number(\"(5%)\")": "-0.05"
+  }
+ },
+ "py2-strides": {
+  "code": "def place(shape, index, order):\n    if len(shape) != len(index) or any(not 0 <= i < s for i, s in zip(index, shape)):\n        return -1\n    at, pairs = 0, list(zip(index, shape))\n    for i, s in pairs if order == \"C\" else pairs[::-1]:\n        at = at * s + i\n    return at\n",
+  "answers": {
+   "place([2, 3], [1, 0], \"C\")": "3",
+   "place([2, 3], [1, 0], \"F\")": "1",
+   "place([2, 3, 4], [1, 2, 3], \"C\")": "23",
+   "place([2, 3, 4], [0, 1, 2], \"F\")": "14",
+   "place([2, 2], [2, 0], \"C\")": "-1"
+  }
+ },
+ "py2-windows": {
+  "code": "def windows(items, size, step):\n    from collections import deque\n    held, skip = deque(maxlen=size), 0\n    for item in items:\n        held.append(item)\n        if skip:\n            skip -= 1\n        if len(held) == size and not skip:\n            yield list(held)\n            skip = step\n",
+  "answers": {
+   "list(windows([1, 2, 3, 4, 5], 3, 2))": "[[1, 2, 3], [3, 4, 5]]",
+   "list(windows((n * n for n in range(4)), 2, 1))": "[[0, 1], [1, 4], [4, 9]]",
+   "list(windows([1, 2], 3, 1))": "[]",
+   "list(windows(range(10), 2, 4))": "[[0, 1], [4, 5], [8, 9]]",
+   "list(windows([], 1, 1))": "[]"
+  }
+ },
+ "pz2-anagrams": {
+  "code": "def families(words):\n    found = {}\n    for word in words:\n        found.setdefault(\"\".join(sorted(word)), []).append(word)\n    return sorted(group for group in found.values() if len(group) > 1)\n",
+  "answers": {
+   "families([\"tea\", \"eat\", \"milk\", \"ate\"])": "[['tea', 'eat', 'ate']]",
+   "families([\"a\", \"b\"])": "[]",
+   "families([])": "[]",
+   "families([\"on\", \"no\", \"dog\", \"god\", \"on\"])": "[['dog', 'god'], ['on', 'no', 'on']]"
+  }
+ },
+ "pz2-collatz": {
+  "code": "def steps(n):\n    count, high = 0, n\n    while n != 1:\n        n = n // 2 if n % 2 == 0 else 3 * n + 1\n        count += 1\n        high = max(high, n)\n    return [count, high]\n",
+  "answers": {
+   "steps(6)": "[8, 16]",
+   "steps(1)": "[0, 1]",
+   "steps(27)": "[111, 9232]",
+   "steps(16)": "[4, 16]"
+  }
+ },
+ "pz2-leap": {
+  "code": "def leap(year):\n    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n",
+  "answers": {
+   "leap(2024)": "True",
+   "leap(1900)": "False",
+   "leap(2000)": "True",
+   "leap(2027)": "False"
+  }
+ },
+ "pz2-rps": {
+  "code": "def winner(a, b):\n    beats = {\"rock\": \"scissors\", \"paper\": \"rock\", \"scissors\": \"paper\"}\n    if a == b:\n        return \"draw\"\n    return \"first\" if beats[a] == b else \"second\"\n",
+  "answers": {
+   "winner(\"rock\", \"scissors\")": "'first'",
+   "winner(\"rock\", \"paper\")": "'second'",
+   "winner(\"paper\", \"paper\")": "'draw'",
+   "winner(\"scissors\", \"paper\")": "'first'"
+  }
+ },
  "qd-groups": {
   "code": "import math\n\ndef error(row, bits, group):\n    most, total = 2 ** (bits - 1) - 1, 0\n    for i in range(0, len(row), group):\n        part = row[i:i + group]\n        scale = max(abs(v) for v in part) / most\n        for v in part:\n            if scale:\n                total += abs(math.copysign(math.floor(abs(v) / scale + 0.5), v) * scale - v)\n    return round(total / len(row), 5)\n",
   "answers": {
@@ -5743,6 +6035,79 @@
    "loops([], 3)": "0.0",
    "loops([1, 1, 1, 1], 1)": "0.75",
    "loops([1, 2, 3], 3)": "0.0"
+  }
+ },
+ "sx2-bh": {
+  "code": "def discoveries(p, level):\n    order = sorted(range(len(p)), key=lambda i: p[i])\n    k = max((r for r, i in enumerate(order, 1) if p[i] <= r * level / len(p)), default=0)\n    return sorted(order[:k])\n",
+  "answers": {
+   "discoveries([0.01, 0.6, 0.02, 0.04], 0.05)": "[0, 2]",
+   "discoveries([0.5, 0.9], 0.05)": "[]",
+   "discoveries([], 0.05)": "[]",
+   "discoveries([0.03, 0.04, 0.045, 0.05], 0.05)": "[0, 1, 2, 3]"
+  }
+ },
+ "sx2-bootstrap-paired": {
+  "code": "def gain(a, b, draws):\n    d = [y - x for x, y in zip(a, b)]\n    mean = lambda at: sum(d[i] for i in at) / len(at)\n    got = [mean(at) for at in draws]\n    return [round(v, 3) for v in (mean(range(len(d))), min(got), max(got))]\n",
+  "answers": {
+   "gain([1, 0, 0, 1], [1, 1, 0, 1], [[0, 1, 2, 3], [1, 1, 0, 0], [0, 0, 3, 3]])": "[0.25, 0.0, 0.5]",
+   "gain([1, 1], [1, 1], [[0, 0]])": "[0.0, 0.0, 0.0]",
+   "gain([1, 0], [0, 1], [[0, 0], [1, 1], [0, 1]])": "[0.0, -1.0, 1.0]",
+   "gain([0, 0, 0], [1, 0, 1], [[2, 2, 2], [1, 1, 1]])": "[0.667, 0.0, 1.0]"
+  }
+ },
+ "sx2-mad": {
+  "code": "def mad(values):\n    def median(v):\n        v, n = sorted(v), len(v)\n        return (v[(n - 1) // 2] + v[n // 2]) / 2\n    m = median(values)\n    return round(median([abs(x - m) for x in values]), 3)\n",
+  "answers": {
+   "mad([1, 2, 3, 4, 1000])": "1.0",
+   "mad([5, 5, 5])": "0.0",
+   "mad([1, 2])": "0.5",
+   "mad([0, 10, 20, 30])": "10.0"
+  }
+ },
+ "sx2-monty": {
+  "code": "def change(n, k):\n    from fractions import Fraction\n    stay = Fraction(1, n)\n    move = (1 - stay) / (n - 1 - k)\n    return [[f.numerator, f.denominator] for f in (stay, move)]\n",
+  "answers": {
+   "change(3, 1)": "[[1, 3], [2, 3]]",
+   "change(100, 98)": "[[1, 100], [99, 100]]",
+   "change(5, 0)": "[[1, 5], [1, 5]]",
+   "change(10, 3)": "[[1, 10], [3, 20]]"
+  }
+ },
+ "sx2-permute": {
+  "code": "def luck(a, b):\n    from itertools import combinations\n    everything, n = a + b, len(a)\n    total = sum(everything)\n    def gap(s):\n        return abs(s / n - (total - s) / (len(everything) - n))\n    real = gap(sum(a))\n    sums = [sum(c) for c in combinations(everything, n)]\n    return round(sum(gap(s) >= real - 1e-12 for s in sums) / len(sums), 4)\n",
+  "answers": {
+   "luck([9, 10, 11], [1, 2, 3])": "0.1",
+   "luck([1, 5], [2, 4])": "1.0",
+   "luck([1], [1])": "1.0",
+   "luck([3, 4, 5, 6], [1, 2, 3])": "0.0857"
+  }
+ },
+ "sx2-sample-size": {
+  "code": "def ask(margin, share, people):\n    import math\n    n = 1.96**2 * share * (1 - share) / margin**2\n    return math.ceil(n / (1 + (n - 1) / people) - 1e-9)\n",
+  "answers": {
+   "ask(0.03, 0.5, 10**9)": "1068",
+   "ask(0.03, 0.5, 2000)": "697",
+   "ask(0.05, 0.5, 10**9)": "385",
+   "ask(0.1, 0.9, 50)": "21"
+  }
+ },
+ "sx2-simpson": {
+  "code": "def flips(groups):\n    inside = [a / n - b / m for a, n, b, m in groups]\n    a, n, b, m = map(sum, zip(*groups))\n    total = a / n - b / m\n    return (min(inside) > 0 > total) or (max(inside) < 0 < total)\n",
+  "answers": {
+   "flips([[81, 87, 234, 270], [192, 263, 55, 80]])": "True",
+   "flips([[1, 2, 1, 4]])": "False",
+   "flips([[1, 2, 1, 2], [3, 4, 1, 4]])": "False",
+   "flips([[10, 100, 1, 20], [9, 10, 80, 100]])": "True"
+  }
+ },
+ "sx2-welford": {
+  "code": "def running(values):\n    n, mean, s = 0, 0.0, 0.0\n    for x in values:\n        n += 1\n        d = x - mean\n        mean += d / n\n        s += d * (x - mean)\n    return [round(mean, 4), round(s / (n - 1), 4) if n > 1 else 0.0]\n",
+  "answers": {
+   "running([2, 4, 4, 4, 5, 5, 7, 9])": "[5.0, 4.5714]",
+   "running([1e9 + 1, 1e9 + 2, 1e9 + 3])": "[1000000002.0, 1.0]",
+   "running([])": "[0.0, 0.0]",
+   "running([7])": "[7.0, 0.0]",
+   "running(range(100))": "[49.5, 841.6667]"
   }
  },
  "tb-count": {

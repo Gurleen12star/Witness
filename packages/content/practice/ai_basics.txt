@@ -111,3 +111,124 @@ def gap(applicants, border):
 > gap([["A", 1, False], ["B", 9, True], ["C", 9, True], ["C", 1, True]], 5)
 ? Only those who would pay back matter here. | Collect True and False by group, then take averages.
 ! Comparing how many of *all* people get a loan. That's another kind of fairness, with another answer.
+# 2
+@ easy ab-guess-rate | Better Than Guessing? | evaluation, first steps
+A model chooses between `kinds` answers. Write `beats_guessing(right, total, kinds)`: return `[share right rounded to 2 places, True if that's more than guessing would give]`. With no tries the answer is `[0.0, False]`.
+def beats_guessing(right, total, kinds):
+    if total == 0:
+        return [0.0, False]
+    share = right / total
+    return [round(share, 2), share > 1 / kinds]
+> beats_guessing(60, 100, 2) :: Better than a coin
+> beats_guessing(20, 100, 4) :: Worse than guessing
+--
+> beats_guessing(0, 0, 3)
+> beats_guessing(25, 100, 4)
+? Guessing among 4 kinds is right one time in 4. | Compare the exact share, not the rounded one.
+! Calling 50% good when there are only two answers.
+@ medium ab-rules-or-data | The Rule Hidden in the Examples | learning from examples
+Each example is `[number, answer]` with the answer `True` or `False`. The hidden rule is “number at least b”. Write `learn(examples)`: return the smallest whole number b from 0 to 100 that makes the fewest mistakes, and how many mistakes that is.
+def learn(examples):
+    def wrong(b):
+        return sum((n >= b) != a for n, a in examples)
+    best = min(range(101), key=wrong)
+    return [best, wrong(best)]
+> learn([[30, False], [50, True], [80, True], [39, False]]) :: A clean border
+> learn([[10, True], [20, False], [30, True]]) :: No border fits everything
+--
+> learn([])
+> learn([[5, False], [6, False]])
+> learn([[0, True], [100, True]])
+? Try every border and count mistakes. | `min` with a key keeps the first of equal ones.
+! Stopping at the first border without checking the others.
+# 4
+@ easy ab-label-count | Is One Answer Too Frequent? | data, balance
+Write `lopsided(labels, limit)`: return `[most frequent label, its share rounded to 2 places, True if the share is above limit]`. On a tie take the label that comes first in the alphabet. There's at least one label.
+def lopsided(labels, limit):
+    top = min(set(labels), key=lambda l: (-labels.count(l), l))
+    share = labels.count(top) / len(labels)
+    return [top, round(share, 2), share > limit]
+> lopsided(["cat", "cat", "dog", "cat"], 0.7) :: Too many cats
+> lopsided(["b", "a"], 0.6) :: A tie
+--
+> lopsided(["x"], 0.99)
+> lopsided(["no"] * 98 + ["yes"] * 2, 0.98)
+? Count each label once, not each entry. | Sort key: most frequent first, then the alphabet.
+! Being proud of 98% accuracy on data that's 98% “no”.
+@ medium ab2-split | Practice and Exam | testing, splits
+Write `split(names, share)`: a name goes into the exam part if the sum of its letters' codes (`ord`) modulo 100 is below `share` × 100. Return `[practice, exam]`, both in the old order. Doubles must land in the same part, and with this rule they do.
+def split(names, share):
+    exam = lambda n: sum(map(ord, n)) % 100 < share * 100
+    return [[n for n in names if not exam(n)], [n for n in names if exam(n)]]
+> split(["asha", "ravi", "zoya", "asha"], 0.3) :: Doubles stay together
+> split([], 0.5) :: Nobody
+--
+> split(["a", "b", "c", "d", "e"], 0.0)
+> split(["a", "b", "c"], 1.0)
+? The same name always gives the same number. | No chance is needed, so it's the same tomorrow.
+! Splitting at random each time you run it: exam questions leak into practice.
+# 6
+@ easy ab-confident | Answer, or Ask a Person? | decisions
+Write `decide(chances, sure)`: `chances` is a dictionary from answer to chance. Return the likeliest answer if its chance is at least `sure`, otherwise `"ask a person"`. On a tie at the top always ask.
+def decide(chances, sure):
+    order = sorted(chances.values(), reverse=True)
+    if not order or order[0] < sure or order[1:2] == order[:1]:
+        return "ask a person"
+    return max(chances, key=chances.get)
+> decide({"cat": 0.9, "dog": 0.1}, 0.8) :: Sure enough
+> decide({"cat": 0.5, "dog": 0.5}, 0.4) :: A tie
+--
+> decide({}, 0.5)
+> decide({"a": 0.6, "b": 0.4}, 0.6)
+> decide({"a": 0.59, "b": 0.41}, 0.6)
+? Look at the two highest chances. | `order[1:2]` is empty, not an error, if there's only one.
+! Answering always, also when the machine is only guessing.
+@ medium ab-cost-of-errors | Which Mistake Is Dearer? | decisions, costs
+Write `cheapest(cases, miss, alarm)`: each case is `[score, ill]`. Whoever has a score at or above a border gets called in. An ill person who isn't called costs `miss`, a healthy one who's called costs `alarm`. Try the borders 0.0, 0.1, … 1.1 and return `[border, cost]` with the lowest cost; on a tie the lower border.
+def cheapest(cases, miss, alarm):
+    def cost(b):
+        return sum(miss if ill and s < b else alarm if not ill and s >= b else 0 for s, ill in cases)
+    borders = [round(i / 10, 1) for i in range(12)]
+    best = min(borders, key=cost)
+    return [best, cost(best)]
+> cheapest([[0.9, True], [0.4, True], [0.5, False]], 100, 1) :: Rather one alarm too many
+> cheapest([[0.9, True], [0.4, True], [0.5, False]], 1, 100) :: Now the other way round
+--
+> cheapest([], 5, 5)
+> cheapest([[0.2, False], [0.3, True]], 10, 10)
+? Write the cost of one border as a function first. | The best border moves when the prices change, though the scores stay.
+! Always taking 0.5.
+# 8
+@ easy ab-chat-price | What Does a Chat Cost? | tokens, cost
+As a rule of thumb a token is 4 letters. Write `paise(question, answer, price_in, price_out)`: round tokens up for each text; prices are paise for 1,000 tokens. Return the cost rounded to 3 places.
+def paise(question, answer, price_in, price_out):
+    tokens = lambda text: -(-len(text) // 4)
+    return round((tokens(question) * price_in + tokens(answer) * price_out) / 1000, 3)
+> paise("a" * 400, "b" * 400, 10, 40) :: The answer is the dear part
+> paise("", "hi", 10, 40) :: Two letters are a token as well
+--
+> paise("", "", 5, 5)
+> paise("x" * 5, "y" * 9, 100, 200)
+? `-(-n // 4)` rounds up. | In and out have different prices.
+! Rounding down: short texts would be free.
+@ hard ab-learn-weights | Learn Two Weights by Trying | learning, optimisation
+Write `tune(data, steps)`: data are `[a, b, y]` and the guess is w1·a + w2·b. Start with both weights 0 and a step of 1.0. In each round try the four neighbours (w1 ± step, w2 ± step, one at a time, in the order w1+, w1−, w2+, w2−); move to the best one if it lowers the sum of squared mistakes, otherwise halve the step. Return the weights rounded to 2 places.
+def tune(data, steps):
+    w, step = [0.0, 0.0], 1.0
+    def bad(v):
+        return sum((v[0] * a + v[1] * b - y) ** 2 for a, b, y in data)
+    for _ in range(steps):
+        around = [[w[0] + step, w[1]], [w[0] - step, w[1]], [w[0], w[1] + step], [w[0], w[1] - step]]
+        best = min(around, key=bad)
+        if bad(best) < bad(w):
+            w = best
+        else:
+            step /= 2
+    return [round(v, 2) for v in w]
+> tune([[1, 0, 2], [0, 1, -3], [1, 1, -1]], 40) :: Finds 2 and -3
+> tune([[1, 1, 5]], 0) :: No steps, no learning
+--
+> tune([[1, 2, 0.5], [2, 1, 1.75]], 80)
+> tune([[1, 0, 0]], 10)
+? Write “how bad” as a function of the weights. | If no neighbour is better, look closer by.
+! Moving to a neighbour that isn't better.

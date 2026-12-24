@@ -174,7 +174,7 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
 const VIEWS = [
   ["", "home"],
   ["?tab=learn", "learn"],
-  ["?tab=learn&view=stage-llm", "a stage"],
+  ["?tab=learn&view=level-advanced", "a level"],
   ["?tab=learn&view=tools", "every language and tool"],
   ["?tab=learn&tool=langgraph", "a tool"],
   ["?tab=learn&course=nlp", "a course"],
@@ -190,6 +190,8 @@ const VIEWS = [
   ["?tab=learn&lesson=ai-zero-1-check", "a module's questions"],
   ["?tab=learn&course=llm_scratch", "a course with companions"],
   ["?tab=learn&lesson=ai-ml-6-l1", "a lesson of the notes"],
+  ["?tab=learn&lesson=ai-bas-1-start", "an easy start with a flowchart"],
+  ["?tab=learn&lesson=ai-dl-3-deep", "a deep dive with formulas"],
   ["?tab=lab&lab=lab-entropy", "a newer lab module"],
   ["?tab=practice&view=drills", "drills"],
   ["?tab=practice&view=drills&drill=graph-roc", "a graph drill"],
@@ -197,6 +199,7 @@ const VIEWS = [
   ["?tab=practice&view=drills&drill=hand-bayes", "a drill by hand"],
   ["?tab=practice&view=papers", "papers"],
   ["?tab=simulation", "repo rounds"],
+  ["?tab=simulation&round=sim-agent-mailroom", "an AI agent round's lobby"],
   ["?tab=lab&lab=studio-regression", "the regression studio"],
   ["?tab=lab&lab=studio-descent", "the 3D studio"],
   ["?tab=lab&lab=studio-classify", "the classifier studio"],
@@ -309,24 +312,27 @@ test("a paper on one subject can be taken and handed in", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "0 of 11 Right" })).toBeVisible();
 });
 
-test("a practice set asks its questions one at a time and remembers them", async ({ page }) => {
+test("a practice set's questions run as short quizzes that remember where you were", async ({
+  page,
+}) => {
   await withPlan(page);
   await page.goto("ai/?tab=practice&set=sql_ds");
   await page.getByRole("link", { name: /^Questions/ }).click();
   await expect(page).toHaveURL(/view=questions/);
-  await expect(page.getByRole("article", { name: /^Question 1 of \d+$/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Start Quiz 1/ }).click();
+  await expect(page.getByRole("region", { name: "Quiz 1, question 1 of 10" })).toBeVisible();
   // Whatever the right answer is, trying each option in turn finds it.
   const options = page.getByRole("radio");
   for (let i = 0; i < (await options.count()); i++) {
     if (await options.nth(i).isDisabled()) break;
     await options.nth(i).check();
   }
-  await expect(page.getByText(/^1 of \d+ answered$/)).toBeVisible();
-  await page.getByRole("button", { name: "Next question" }).click();
-  await expect(page.getByRole("article", { name: /^Question 2 of \d+$/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await expect(page.getByRole("region", { name: "Quiz 1, question 2 of 10" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: /^Question 1, right/ })).toBeVisible();
-  await expect(page.getByRole("article", { name: /^Question 2 of \d+$/ })).toBeVisible();
+  await expect(page.getByText(/^1 of \d+ answered$/)).toBeVisible();
+  await page.getByRole("button", { name: /^Go on with Quiz 1/ }).click();
+  await expect(page.getByRole("region", { name: "Quiz 1, question 2 of 10" })).toBeVisible();
 });
 
 test("a practice set opens on its own page, filters, and keeps a note", async ({ page }) => {
@@ -380,7 +386,7 @@ test("the track switch links the dashboard and the AI page both ways", async ({ 
   );
 });
 
-test("learning by tool: search, open one, and land on its module with all four parts", async ({
+test("learning by tool: search, open one, and land on its module with everything in it", async ({
   page,
 }) => {
   await withPlan(page);
@@ -391,15 +397,12 @@ test("learning by tool: search, open one, and land on its module with all four p
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("MCP");
   await page.getByRole("link", { name: /MCP: Write Your Own Server/ }).click();
   await expect(page).toHaveURL(/course=agents&view=m15/);
-  const phone = (page.viewportSize()?.width ?? 1280) < 1024;
-  const inside = phone
-    ? page.getByRole("navigation", { name: "Modules" })
-    : page.getByRole("region", { name: "MCP: Write Your Own Server" });
-  for (const part of ["Theory", "Lab", "Questions", "Tasks"])
-    await expect(inside.getByRole("heading", { level: 3, name: part })).toBeVisible();
-  // Another module opens in its place, and the address follows.
-  await page.getByRole("button", { name: /Module 14: LangGraph/ }).click();
-  await expect(page).toHaveURL(/view=m14/);
+  const module = page.getByRole("article", { name: "MCP: Write Your Own Server" });
+  await expect(module).toBeInViewport();
+  for (const step of [/Easy start/, /Deep dive/, /Lab/, /Quiz/, /Easy|Medium|Hard/])
+    await expect(module.getByRole("link", { name: step }).first()).toBeVisible();
+  await module.getByRole("link", { name: /Easy start/ }).click();
+  await expect(page).toHaveURL(/lesson=ai-agt-15-start/);
 });
 
 test("a drill marks a number, and a paper marks itself", async ({ page }) => {

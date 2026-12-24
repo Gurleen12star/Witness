@@ -174,3 +174,62 @@ def waiting(customers):
 > waiting([[0, 10], [0, 10], [0, 10]])
 ? Remember only when the counter gets free. | A customer starts at the later of two times: his arrival, or when it's free.
 ! Counting the time before the first customer as free time between customers.
+# 3
+@ easy pz2-leap | Is It a Leap Year? | conditions
+Write `leap(year)`: a year is a leap year if it can be divided by 4, but not by 100, unless by 400.
+def leap(year):
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+> leap(2024) :: An ordinary one
+> leap(1900) :: A century
+--
+> leap(2000)
+> leap(2027)
+? Three rules, and the last one beats the second. | Put the “or” in brackets.
+! Forgetting the rule about 400.
+# 4
+@ medium pz2-collatz | How Long Until One? | loops
+Write `steps(n)`: if n is even, halve it, otherwise take 3n + 1. Return `[steps until 1, the highest number on the way]`.
+def steps(n):
+    count, high = 0, n
+    while n != 1:
+        n = n // 2 if n % 2 == 0 else 3 * n + 1
+        count += 1
+        high = max(high, n)
+    return [count, high]
+> steps(6) :: Up and down
+> steps(1) :: There already
+--
+> steps(27)
+> steps(16)
+? You don't know how many rounds, so `while`. | Remember the highest number as you go.
+! Using `/`: it turns whole numbers into decimals.
+# 5
+@ easy pz2-rps | Rock, Paper, Scissors | conditions, strings
+Write `winner(a, b)`: both are `"rock"`, `"paper"` or `"scissors"`. Return `"first"`, `"second"` or `"draw"`.
+def winner(a, b):
+    beats = {"rock": "scissors", "paper": "rock", "scissors": "paper"}
+    if a == b:
+        return "draw"
+    return "first" if beats[a] == b else "second"
+> winner("rock", "scissors") :: Rock breaks scissors
+> winner("rock", "paper") :: Paper wraps rock
+--
+> winner("paper", "paper")
+> winner("scissors", "paper")
+? Write down who beats whom in a dictionary. | Deal with the draw first.
+! Nine `if`s: one of them will be wrong.
+# 7
+@ medium pz2-anagrams | Words With the Same Letters | dictionaries
+Write `families(words)`: put words together that consist of the same letters. Return the groups with two or more words, each in the old order, sorted by their first word.
+def families(words):
+    found = {}
+    for word in words:
+        found.setdefault("".join(sorted(word)), []).append(word)
+    return sorted(group for group in found.values() if len(group) > 1)
+> families(["tea", "eat", "milk", "ate"]) :: One family
+> families(["a", "b"]) :: None
+--
+> families([])
+> families(["on", "no", "dog", "god", "on"])
+? The sorted letters are the same for all members. | Use them as the key.
+! Comparing every word with every other one: slow, and easy to get wrong.

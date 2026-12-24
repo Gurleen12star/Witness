@@ -163,3 +163,82 @@ def top(scores, k):
 > top([1, 1, 1], 5)
 ? Sort the *indexes*, with the scores as the key. | Python's sort keeps the order of equals.
 ! Sorting the scores and searching for them again, which finds the same place twice.
+# 3
+@ medium py2-interval-merge | Join the Overlaps | intervals
+Write `join(spans)`: spans are `[start, end]`. Join those that overlap or touch, and return them sorted.
+def join(spans):
+    out = []
+    for start, end in sorted(spans):
+        if out and start <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], end)
+        else:
+            out.append([start, end])
+    return out
+> join([[5, 8], [1, 3], [2, 4]]) :: Two of them overlap
+> join([[1, 2], [2, 3]]) :: Touching counts
+--
+> join([])
+> join([[1, 10], [2, 3], [11, 12]])
+? Sort by the start. | Then only the last one in the result can overlap with the next.
+! Taking the end of the newer one: a short span inside a long one would cut it.
+# 5
+@ medium py2-safe-parse | Numbers From Messy Cells | errors, cleaning
+Write `number(cell)`: take a text and return a float. Commas and spaces are thrown out; `"(120)"` means −120; a `%` at the end divides by 100. If nothing sensible is left, return the text `"missing"`. Round to 6 places.
+def number(cell):
+    text = cell.replace(",", "").replace(" ", "")
+    minus = text.startswith("(") and text.endswith(")")
+    text = text.strip("()") if minus else text
+    percent = text.endswith("%")
+    try:
+        value = float(text.rstrip("%"))
+    except ValueError:
+        return "missing"
+    return round((-value if minus else value) / (100 if percent else 1), 6)
+> number("1,24,500.50") :: Indian commas
+> number("(120)") :: Bookkeepers write minus like this
+--
+> number("12.5 %")
+> number("n/a")
+> number("")
+> number("(5%)")
+? Clean first, then `float` inside `try`. | Remember what you took away.
+! Returning 0 for a gap: the mean would fall without anybody noticing.
+# 7
+@ medium py2-windows | Sliding Windows, Lazily | generators
+Write the generator `windows(items, size, step)`: give out lists of `size` neighbours, moving on by `step`. It must work on anything one can go through, also on a generator, and never keep more than needed. The last window is left out if it isn't full.
+def windows(items, size, step):
+    from collections import deque
+    held, skip = deque(maxlen=size), 0
+    for item in items:
+        held.append(item)
+        if skip:
+            skip -= 1
+        if len(held) == size and not skip:
+            yield list(held)
+            skip = step
+> list(windows([1, 2, 3, 4, 5], 3, 2)) :: Moving on by two
+> list(windows((n * n for n in range(4)), 2, 1)) :: From a generator
+--
+> list(windows([1, 2], 3, 1))
+> list(windows(range(10), 2, 4))
+> list(windows([], 1, 1))
+? `deque(maxlen=size)` throws out the oldest by itself. | Count down how many items must still come before the next window.
+! Making a list of everything first: a stream may have no end.
+# 9
+@ hard py2-strides | Where in Memory? | numpy, memory
+An array lies in memory as one long row. Write `place(shape, index, order)`: the position of the element `index` (a list, one number for each axis) in that row. With order `"C"` the last axis moves quickest, with `"F"` the first. An index outside the shape gives −1.
+def place(shape, index, order):
+    if len(shape) != len(index) or any(not 0 <= i < s for i, s in zip(index, shape)):
+        return -1
+    at, pairs = 0, list(zip(index, shape))
+    for i, s in pairs if order == "C" else pairs[::-1]:
+        at = at * s + i
+    return at
+> place([2, 3], [1, 0], "C") :: One whole row before it
+> place([2, 3], [1, 0], "F") :: Columns come first
+--
+> place([2, 3, 4], [1, 2, 3], "C")
+> place([2, 3, 4], [0, 1, 2], "F")
+> place([2, 2], [2, 0], "C")
+? Multiply what you have by the size of the axis, then add the index. | For "F" go through the axes backwards.
+! Mixing the two orders: that's a transposed picture.
