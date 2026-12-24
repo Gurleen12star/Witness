@@ -202,7 +202,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   mlops: {
     title: "MLOps and LLMOps",
     blurb: "Reproducible training, serving, CI/CD, monitoring and drift, on free real tools.",
-    hours: 27,
+    hours: 29,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
   },
@@ -259,7 +259,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ml_design: {
     title: "ML System Design",
     blurb: "Design feeds, fraud checks and search end to end, the way interviews ask for it.",
-    hours: 21,
+    hours: 22,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,

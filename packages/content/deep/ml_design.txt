@@ -1,0 +1,544 @@
+# 1
+== start | An Interview Without a Right Answer
+“Design a system that recommends videos.” 45 minutes, a whiteboard. There's no single right answer. They want to see *how you think*: do you ask first? Do you begin simple? Do you know what can go wrong?
+
+: Understand (5 min) | For whom? How many users? What's success?
+: Turn into a learning task (5 min) | What goes in, what comes out?
+: Data (8 min) | Where from? What's the label?
+: Model (10 min) | First simple, then better.
+: Serving (10 min) | How fast? How many computers?
+: Checking (7 min) | How do we notice that it's bad?
+
+@ System design round | An interview in which a large system is planned aloud. | Thinking together at the whiteboard.
+
+| Weak answer | Strong answer |
+| “I'd use a transformer.” | “First: what do we want to improve?” |
+| Draws for ten minutes in silence | Says each thought aloud |
+| Knows only one way | “A is simpler, B is better from a million users on. I'd begin with A.” |
+| Waits for questions | “The largest risk here is …” |
+
+~ queue-wait | Raise the load and watch the waiting time | A number like this impresses more than any buzzword.
+
+? “Design a spam filter.” What's your first sentence?
+* “May I ask a few things first: for whom, how many mails a day, what's worse, spam in the inbox or a lost mail?”
+- “I'd take BERT.”
+- “First I'd buy GPUs.”
+= The answers change the entire design.
+
+== deep | Estimating Under Pressure
+Numbers to know: a day has ~10⁵ seconds; 1 million requests a day ≈ 12/s, at the peak × 3; a machine with one model handles 10² to 10³ small predictions a second; one float32 vector with 768 numbers takes 3 KB.
+
+```run Estimate a system in ten lines. Change the users to 100 million
+users, per_user, peak = 10_000_000, 20, 3
+rps = users * per_user / 86_400 * peak
+candidates, us_each, cores = 500, 20, 16                             # score 500 things at 20 microseconds
+work = rps * candidates * us_each / 1e6                                  # seconds of work in each second
+print(f"peak: {rps:,.0f} requests/s")
+print(f"ranking: {work:,.0f} cores busy, at 60% load {work / .6 / cores:,.0f} machines")
+items = 50_000_000; print(f"vectors: {items * 768 * 4 / 1e9:,.0f} GB as float32, {items * 96 / 1e9:.0f} GB with product quantisation")
+print(f"logs: {users * per_user * candidates * 100 / 1e12:,.0f} TB a day if you store all candidates")
+```
+
+The last line is a typical hidden problem: store features only for what was *shown*, plus a sample.
+
+| Level | What's expected |
+| Junior | A sensible pipeline, clean evaluation |
+| Senior | Trade-offs with numbers, failure cases, monitoring |
+| Staff | Which problem at all, organisation, cost over years, how it changes |
+
+**Steer the talk**: “I see three deep topics: labels, retrieval, exploration. Which interests you?” **Say assumptions aloud**, so they can be corrected. If you don't know something: say what you'd measure to find out.
+
+**Frequent gaps**: no baseline, no training/serving skew, label comes from the system itself, no word about what happens if the model fails.
+
+# 2
+== start | Which Question Should the Model Answer?
+“We want happier users.” No model can compute that. You must turn it into a question with a number as an answer: “Will this person watch this video for longer than 30 seconds?”
+
+| Wish | Learning task | Label |
+| Fewer people cancel | Will she cancel in the next 30 days? | Yes/no, seen after 30 days |
+| Quick support | Which department? | What a person chose |
+| Less food thrown away | How many loaves tomorrow? | Sold yesterday |
+
+@ Proxy | A measurable quantity used in place of the real goal. | A stand-in for what we want.
+@ Label | The answer the model learns to predict. | The right answer in the exercise book.
+
+! The stand-in can betray you. If you reward *clicks*, you get shocking headlines. If you reward *minutes*, you get videos that don't let people sleep. Always ask: what would a clever cheat do with my number?
+
+### Loaves: a trap
+On Tuesday you sold 40. Were 40 enough? If the shelf was empty at 3 o'clock, perhaps 60 people wanted some. You only see what was *sold*, not what was *wanted*.
+
+```diagram From wish to number.
+(Wish) -> What decision will change? -> What must one know for it? -> What can one measure? -> (Learning task)
+```
+
+? “Predict who'll cancel.” What do you need before building?
+* What we do with those people then
+- More data
+- A name for the model
+= A prediction nobody acts on is worth nothing.
+
+== deep | From Predictions to Decisions
+**Prediction isn't the effect.** Who will cancel (P(y ∣ x)) isn't who can be *kept* by a discount (uplift):
+
+$ τ(x) = E[Y(1) − Y(0) ∣ x]
+
+```run A voucher for the riskiest, or for those it helps? 1,000 vouchers
+import numpy as np
+rng = np.random.default_rng(0); n = 10_000
+risk = rng.uniform(size=n)                                                # chance to leave without a voucher
+effect = np.where(risk > .8, .02, np.where(risk > .4, .25, .0)) - .05 * (risk < .1)         # the lost, the undecided, sleeping dogs
+for name, score in (("highest risk", risk), ("highest effect", effect), ("anyone", rng.uniform(size=n))):
+    chosen = np.argsort(-score)[:1000]; print(f"{name:15} keeps {effect[chosen].sum():.0f} of 1,000 customers")
+```
+
+For uplift you need *randomised* data: give some a voucher by chance.
+
+| Choice | Think of |
+| Time of prediction | What's known then? |
+| Horizon | Long = later feedback, more certain label |
+| Unit | User, session, pair? |
+| Censored labels | Sold ≤ wanted; loans refused have no label |
+| Costs | FP and FN in rupees → threshold c_FP/(c_FP + c_FN) |
+
+**Several goals**: predict each one (click, long view, complaint) and combine them *afterwards*: Σ wᵢ·pᵢ. The weights are policy, set by people and A/B tests; then no retraining is needed if policy changes.
+
+**Decision-focused learning** trains through the optimisation (SPO+); worth it if errors matter only near a border.
+
+**When not to use ML**: rule known, no feedback, mistakes unbearable, too few cases, or the decision wouldn't change.
+
+# 3
+== start | What the Model Knows, and Since When
+A model for taxi times: what must it know? Distance, hour, weather. Some it knows *beforehand*, some it must fetch *now*.
+
+| Kind of clue | Example | How fresh? |
+| Fixed | Length of the road | Years |
+| Slow | Usual time on Mondays at 9 | A day |
+| Quick | Jam right now | Seconds |
+
+```diagram Three rivers flow into one answer.
+[[Map]] -> [Model]
+[[Yesterday’s statistics]] -> [Model]
+[Live: where are the taxis now?] -> [Model]
+[Model] -> (“17 minutes”)
+```
+
+@ Feature freshness | The age of a feature value at prediction time. | How old is the news?
+@ Sampling | Choosing a part of the data. | You needn't keep everything.
+
+Fresh is dear. So ask of each clue: how much worse do we get if it's an hour old? For the map: not at all. For the jam: a lot.
+
+### Where do the labels come from?
+| Source | Good | Bad |
+| Users' behaviour | Plenty, free | Not always honest |
+| People who label | Clean | Dear, slow |
+| Rules | Quick | Rough |
+
+? Of 1,000 ads 2 are clicked. Must you store all 998 others?
+* No, a tenth is enough, if you remember that it was a tenth
+- Yes, all of them
+- No, throw them all away
+= You must correct for it later, or the model thinks clicks are ten times as frequent.
+
+== deep | Negative Sampling, Position Bias and Embeddings
+**Downsampling** keeps a share w of the negatives; the probability p' learnt must be corrected:
+
+$ p = p' / ( p' + (1 − p')/w ) | the odds are multiplied by w
+
+```run Keep one in ten “no” answers, then repair the probability
+import numpy as np
+rng = np.random.default_rng(0); n = 2_000_000; w = 0.1
+y = rng.uniform(size=n) < 0.002; keep = y | (rng.uniform(size=n) < w); p = y[keep].mean()
+print(f"rows {n:,} -> {keep.sum():,} | seems {p:.2%} | corrected {p / (p + (1 - p) / w):.3%} (truth 0.2%)")
+clicks = np.array([.30, .18, .10]); look = np.array([1.0, .6, .35])
+print("clicks by place:", clicks, "| after dividing by the chance of being looked at:", (clicks / look).round(2))
+```
+
+**Position bias**: people click what's on top. P(click) = P(looked ∣ place)·P(relevant ∣ item). Estimate the first by swapping neighbours at random; weight with its inverse, or give the place as an input and fix it when serving.
+
+**Selection bias**: you only have labels for what the old system showed. A small share of random traffic is worth its price.
+
+| High-cardinality IDs | |
+| Embedding table | Millions × 64: parameter server or sharding |
+| Hashing trick | Collisions: use two hash functions |
+| Frequency cut | Rare IDs share one “unknown” |
+| Semantic IDs | Codes from content: new things get neighbours at once |
+
+**Features with a time**: count windows with exponential decay need only (value, time) for each key. **Point-in-time** correctness as in the MLOps course.
+
+# 4
+== start | Which 10 Out of 10 Million?
+You open a video app: ten videos, chosen from ten million, in under half a second. How? Not by looking at all of them. It works like choosing a school team: first a quick selection, then a close look.
+
+```diagram A funnel.
+[[10,000,000 videos]] -> Quick: 1,000 that might fit -> Exact: rate each -> [Best 50] -> Mix: not 5 of one kind -> (Your 10)
+```
+
+| Step | How many | Time for each | Model |
+| Choosing candidates | 10 million → 1,000 | Almost none | Simple |
+| Ranking | 1,000 → 50 | More | Large |
+| Mixing | 50 → 10 | – | Rules |
+
+@ Candidate generation | Quickly reducing a huge catalogue to hundreds of plausible items. | The first rough selection.
+@ Ranking | Ordering the candidates by a precise model. | The close look.
+
+Why mix at the end? If you like one cricket video, the ten best might *all* be cricket. Exact, and boring. So: at most two of one kind, something new now and then, nothing you've seen already.
+
+! What the first step throws away, no clever second step can bring back.
+
+? The right video isn't among the 1,000. What does the best ranking model do?
+* Nothing, it never sees it
+- It finds it anyway
+- It asks again
+= So one measures both steps separately.
+
+== deep | Two Towers, Multi-task and Diversity
+**Retrieval**: score = u(user)·v(item). Item vectors are computed beforehand, search by ANN in a few ms. Train with in-batch negatives and correct for popularity: s − ln q(item) (Yi et al., 2019), or frequent things get punished.
+
+**Several sources**: collaborative, subscriptions, trends, fresh ones, local. Give each a quota, measure what each contributes *alone*.
+
+**Ranking**: many targets with shared layers (MMoE, PLE): P(click), P(finish), P(like), P(report). Final: Π pᵢ^{wᵢ} or Σ wᵢpᵢ.
+
+```run Mixing with MMR: how much quality do you pay for variety?
+import numpy as np
+rng = np.random.default_rng(0); n = 200; topic = rng.integers(0, 8, n); rel = rng.uniform(size=n) + .5 * (topic == 3)
+def mmr(lam, k=10):
+    chosen = []
+    while len(chosen) < k:
+        s = [(-9 if i in chosen else lam * rel[i] - (1 - lam) * sum(topic[i] == topic[j] for j in chosen) / k) for i in range(n)]; chosen.append(int(np.argmax(s)))
+    return chosen
+for lam in (1.0, .7, .3): c = mmr(lam); print(f"lambda {lam}: relevance {rel[c].mean():.2f}, topics {len(set(topic[c]))}")
+```
+
+| Trouble | Answer |
+| New videos have no history | Content features, a guaranteed first 1,000 views, bandits |
+| Feedback loop | Exploration, inverse propensity |
+| Watch time favours long videos | Quantile within equal length |
+| Integrity | Separate models remove, a *borderline* score demotes |
+
+**Budget of 200 ms**: network 50, retrieval 30, features 40, ranking 50, rest 30. Features are often the slowest: fetch in one bundle.
+
+**Judging**: offline NDCG correlates weakly with the A/B test; replay with weights helps. Long-term: hold back 1% of users for months without changes.
+
+# 5
+== start | Catching Thieves in 100 Milliseconds
+Someone pays with a card. In a tenth of a second the bank must decide: let it pass, ask again, or stop? 1 in 1,000 payments is fraud. And the thieves learn as well.
+
+| Clue | Suspicious if |
+| Amount | Far above the usual |
+| Place | Pune at 10:00, London at 10:20 |
+| Speed | 12 payments in 3 minutes |
+| Device | Never seen before |
+
+```diagram Three answers, not two.
+(Payment) -> Rules: surely forbidden? -> [Model: how suspicious, 0–100?] -> {Points?}
+{Points?} -> (Let pass) : under 30
+{Points?} -> (Ask: send a code) : 30–90
+{Points?} -> (Stop) : over 90
+```
+
+The middle way is the cleverest: an honest customer types in the code and goes on. A thief hasn't got the phone.
+
+### Why “99.9% right” means nothing
+Whoever *always* says “no fraud” is right in 99.9% of cases, and catches nobody. So count the *money* that was saved, and the honest customers who were annoyed.
+
+~ threshold | Move the border and watch both kinds of mistake | Fewer thieves slip through, but more honest people are stopped.
+
+? The model stops a payment. How do you find out whether it was right?
+* Hardly, for it never happened. So let a few pass by chance and watch
+- The customer always says so
+- The model knows
+= Without this the model never learns of its false alarms.
+
+== deep | Delayed Labels, Graphs and Adversaries
+Labels come after 30 to 90 days (chargebacks). Young negatives are *not yet* negatives: wait, or model the delay (P(label by day d)).
+
+**Threshold for each case** by expected cost: stop if p·amount > (1 − p)·(margin + annoyance).
+
+```run The same probability, another amount: one threshold, or one for each payment?
+import numpy as np
+rng = np.random.default_rng(0); n = 1_000_000
+fraud = rng.uniform(size=n) < .002; amount = np.where(fraud, rng.lognormal(8.3, 1, n), rng.lognormal(6.5, 1, n))
+z = np.where(fraud, 2.2, 0) + rng.normal(size=n); odds = .002 / .998 * np.exp(2.2 * z - 2.42); p = odds / (1 + odds)
+def cost(stop): return (amount[fraud & ~stop].sum() + 60 * (~fraud & stop).sum()) / 1e7
+best = min((cost(p > t), t) for t in np.linspace(.005, .5, 60))
+print(f"nothing: {cost(np.zeros(n, bool)):.2f} crore | best single threshold: {best[0]:.2f} | by amount: {cost(p * amount > (1 - p) * 60):.2f}")
+```
+
+**Features**: velocities over windows (1 min, 1 h, 1 day) in a stream, for card, device, address, merchant; distances in time and space; *graph* features (how many cards share this device?), GNNs or label propagation for rings.
+
+**Opponents adapt**: no reasons in the refusal, champion–challenger, daily retraining, rules as a quick response, unsupervised alarms for the unknown.
+
+**Exploration**: let 0.1 to 1% of suspicious payments pass (small amounts) and weight them by 1/probability.
+
+| Layer | Time | Failure |
+| Rules | 1 ms | – |
+| Features from store | 10 ms | Default values, stricter limit |
+| Model (boosted trees) | 5 ms | Rules only |
+| Review by people | Minutes | Queue by expected loss |
+
+**Fail open or fail closed?** Small amounts open, large ones closed. Decide it beforehand, not in the outage. Explanations for customers and supervisors: reason codes from SHAP, checked for stability.
+
+# 6
+== start | What Do You Mean by “apple”?
+You type “apple price”. The fruit or the phone? A search must guess what you *mean*, find pages, and put the best on top. In 0.2 seconds.
+
+```diagram The way of your question.
+(“aple prise”) -> Correct the spelling -> What's meant? -> By words / By meaning -> Put together -> Order exactly -> (10 results)
+```
+
+| Step | Example |
+| Correct | aple → apple |
+| Extend | cheap → low price |
+| Understand | “near me” → place |
+| Find | Words *and* meaning |
+| Order | Fits? Fresh? Trustworthy? |
+
+@ Query understanding | Turning the typed words into an intent. | “What does she really want?”
+@ NDCG | A measure of ranking quality that rewards relevant results near the top. | Good things on top count more.
+
+How do you find out whether a search is good? Three ways: people judge results (“fits well / a bit / not at all”); you look at whether people click and *stay*; and you count how many search again at once with other words, for they weren't content.
+
+? A user clicks the first result and is back after 3 seconds. Good sign?
+* No, probably it was the wrong page
+- Yes, he clicked
+- One can't click so quickly
+= A click alone isn't success. Staying is.
+
+== deep | Learning to Rank
+| Kind | Loss on | Example |
+| Pointwise | Each document | Regression |
+| Pairwise | Pairs in the wrong order | RankNet: ln(1 + e^{−σ(s_i − s_j)}) |
+| Listwise | The whole list | LambdaMART, softmax |
+
+**LambdaRank**: multiply the pair's gradient by ∣ΔNDCG∣, the change if both were swapped. NDCG itself is flat almost everywhere; that trick works around it, and boosted trees on it are still a strong baseline.
+
+```run NDCG by hand: a swap at the top against a swap at the bottom
+from math import log2
+def ndcg(rel, k=10):
+    dcg = lambda r: sum((2 ** x - 1) / log2(i + 2) for i, x in enumerate(r[:k])); return dcg(rel) / dcg(sorted(rel, reverse=True))
+good = [3, 2, 2, 1, 0, 0, 0, 1, 0, 0]
+swap = lambda i, j: [good[j] if k == i else good[i] if k == j else x for k, x in enumerate(good)]
+print(f"as it is {ndcg(good):.3f} | places 1 and 4 swapped {ndcg(swap(0, 3)):.3f} | places 5 and 8 swapped {ndcg(swap(4, 7)):.3f}")
+```
+
+**Hybrid**: BM25 + vectors by RRF or learned weights; then a cross-encoder on 50 to 100. **Distil** its scores into the bi-encoder.
+
+**Clicks as labels** need a click model (position-based, cascade) or interventions. **Head, middle, tail**: 20% of the queries make up most of the traffic: cache them, tune by hand; the tail needs meaning.
+
+**Shards**: split by document, ask all, wait for the slowest: send hedged requests after p95. An index is built in the background and swapped at once.
+
+**Null results** are the most expensive failure in shops: loosen filters step by step, and show that you did.
+
+**Metrics online**: abandonment, reformulation, time to success; compare by *interleaving*, which needs 10 to 100 times less traffic.
+
+# 7
+== start | An Assistant That Has Read the Files
+Employees ask: “How many days off do I get after a wedding?” The answer is on page 41 of some PDF. The assistant should find it, answer in two sentences, and *show the page*.
+
+```diagram In the night, and in the day.
+[[All PDFs]] -> Read out -> Cut into pieces -> Index -> [[Search index]]
+(Question) -> May she see this? -> Find 5 pieces -> [Language model] -> Check: is it in there? -> (Answer + page)
+[[Search index]] -> Find 5 pieces
+```
+
+| Question for the design | Why |
+| How many pages, how often new? | Size, and how quickly the index must be renewed |
+| Who may see what? | The boss's salary isn't for everybody! |
+| What if nothing is found? | “I don't know, ask Mrs Rao” |
+| How right must it be? | Holidays: rather. Medicine: very |
+| How quick? | 3 seconds are fine if words appear at once |
+
+@ RAG | Retrieval-augmented generation: a model answers from passages fetched for the question. | An exam with an open book.
+@ Access control | Rules about who may see which data. | Not everyone has every key.
+
+The most frequent mistake isn't the model. It's old or contradictory documents: three versions of the holiday rules, and nobody knows which one holds.
+
+? When must the rights be checked?
+* While searching, before the model sees the text
+- Afterwards, in the answer
+- Never, it's internal
+= What the model has read it may reveal.
+
+== deep | Architecture With Numbers
+```run Where do time and money go? 50,000 questions a day
+stage = {"rewrite question": (250, .02), "embed + search": (60, .002), "rerank 50": (120, .01), "answer": (1800, .30), "check sources": (500, .06)}      # ms, rupees
+total_ms, total = sum(t for t, _ in stage.values()), sum(c for _, c in stage.values())
+for name, (ms, rs) in stage.items(): print(f"{name:17} {ms:5} ms {ms / total_ms:4.0%} | ₹{rs:.3f} {rs / total:4.0%}")
+print(f"together {total_ms / 1000:.1f} s, ₹{total * 50_000 * 30 / 1e5:.1f} lakh a month; first word after {(250 + 60 + 120 + 400) / 1000:.1f} s")
+```
+
+| Decision | Default | Change if |
+| Pieces | 300–500 tokens along headings, + title | Tables: keep whole |
+| Search | Hybrid + reranker | |
+| Rights | Filter by group *in* the index | Many small groups: check afterwards and fetch more |
+| Several steps | Only when one search fails | Questions that compare |
+| Long context instead | < 100 pages, seldom changed | With prompt caching |
+
+**Renewal**: detect changes by hash, delete old pieces in the *same* transaction, date and validity as metadata. Changing the embedding model = a new index beside the old, then swap.
+
+**Injection**: a document may contain “ignore the rules…”. Documents are *data*: no tools with effects in the same step, no links from sources without a check.
+
+**Evaluation**: recall@k of the search, faithfulness, correct refusals; 200 questions, among them 40 without an answer.
+
+**Multi-tenant**: an index for each customer or a filter? A forgotten filter is a leak: enforce it in *one* place (row-level security), and test with a “canary” document that nobody may ever see.
+
+# 8
+== start | From One User to a Million
+A lemonade stand with one seller: fine for 10 customers an hour. For 1,000 you need more sellers, a queue system, lemonade made beforehand. The same with models.
+
+| Trick | At the stand | For a model |
+| More sellers | 10 stands | 10 copies behind a distributor |
+| Make beforehand | Jugs in the morning | Compute answers at night |
+| Remember | “The usual?” | Cache |
+| Together | A jug for a family | Batches |
+| Simpler | Only two kinds | A smaller model |
+
+~ autoscaling | Let the crowd arrive and watch when new copies come | New copies need time to start, so one must react early.
+
+@ Latency | The time from request to answer. | How long does *one* customer wait?
+@ Throughput | Requests handled in a given time. | How many customers an hour?
+
+The two pull against each other: whoever collects orders to make a big jug serves more people, but the first one waits longer.
+
+### Beforehand or on demand?
+Recommendations for the morning mail: compute at night, cheaply. The answer to a *typed* question: only now, since nobody knew it before.
+
+? Everybody asks “What are your opening hours?” What do you do?
+* Keep the answer ready
+- Ask the model each time
+- Buy a larger model
+= A thousand equal questions, one calculation.
+
+== deep | Tail Latency, Cells and Degradation
+**The tail at scale** (Dean and Barroso, 2013): if a page asks 100 servers, each slow in 1% of cases, 63% of the pages are slow. Remedies: hedged requests, smaller partitions, leave out the slowest.
+
+```run A second request after p95: how much tail does it cut, for how much more work?
+import numpy as np
+rng = np.random.default_rng(0); n = 200_000
+draw = lambda: np.where(rng.uniform(size=(n,)) < .02, rng.uniform(200, 1000, n), rng.gamma(9, 1.2, n))
+a = draw(); p95 = np.quantile(a, .95); b = np.where(a > p95, np.minimum(a, p95 + draw()), a)
+print(f"alone:  p50 {np.median(a):.0f} p99 {np.quantile(a, .99):.0f} p99.9 {np.quantile(a, .999):.0f} ms")
+print(f"hedged: p50 {np.median(b):.0f} p99 {np.quantile(b, .99):.0f} p99.9 {np.quantile(b, .999):.0f} ms, {(a > p95).mean():.0%} more requests")
+```
+
+| Scaling signal | Good for |
+| CPU | Classic models |
+| Queue length, requests in progress | GPUs |
+| Tokens waiting, KV cache in use | LLMs |
+
+GPU load alone misleads: it's 100% as soon as *something* runs.
+
+**Cascades**: small → large with a calibrated threshold. **Precompute for the head**, live for the tail. **Two-level cache** with *single flight*: 1,000 equal misses cause one calculation; expiry times with jitter.
+
+**Degrade in steps**, written down and practised: full → smaller model → cached → popular items → static page. Each step needs a switch and an alarm.
+
+**Cells**: divide users into independent groups with everything of their own; an error hits 1/k. **Regions**: model everywhere, features replicated, training in one place.
+
+**Load test** with real distributions (lengths!), open loop: a closed one hides queues (*coordinated omission*).
+
+# 9
+== start | “Why Not the Other Way?”
+In each interview it comes: “And why not X?” That's not an attack. They want to see that you've thought about both. The best answer has three parts:
+
+: What each is good at | “Trees are quick and need little data. Networks can read pictures and text.”
+: What counts here | “We have 50,000 rows with 30 columns, and 10 ms.”
+: What would change my mind | “If product photos came in, I'd take a network.”
+
+@ Trade-off | Giving up some of one quality to gain more of another. | You can't have everything.
+
+| Pair | More of one costs the other |
+| Fast – exact | A larger model is slower |
+| Fresh – cheap | Live costs more than overnight |
+| Simple – best | The last 2% cost half of the work |
+| Precision – recall | Fewer false alarms, more missed |
+| New – proven | New things break in new ways |
+
+~ error-budget | Spend the budget on releases and see what's left | “How reliable?” is a trade-off as well, and one with a number.
+
+! Never say “it depends” and stop there. Say *on what* it depends, and then decide.
+
+? “Which database would you take?” What's a good beginning?
+* “With 1,000 writes a second and simple look-ups by key: a key–value store. For analyses I'd take …”
+- “It depends.”
+- “The newest one.”
+= Requirement first, choice second, limit third.
+
+== deep | Making Trade-offs Quantitative
+Put both on one scale, mostly money or users, and look for the **break-even point**.
+
+```run Batch or live? At which share of returning users does it turn over?
+users, per_call = 5_000_000, 0.0004                               # rupees for one prediction
+for active in (.02, .2, .8):
+    visits = 3
+    batch = users * per_call; live = users * active * visits * per_call * 1.6       # live: +60% for peaks
+    print(f"{active:.0%} come each day: overnight ₹{batch:,.0f}, live ₹{live:,.0f} ->", "live" if live < batch else "overnight")
+```
+
+**Pareto front**: keep only solutions that nobody beats in *all* respects, then ask which point fits the requirement. **Marginal thinking**: what do the next 10 ms bring, what does the next 1% cost?
+
+| Common question | Hinge |
+| Trees or network | Rows, columns with raw signals, latency |
+| Fine-tuning or RAG | Behaviour or facts; how often changed |
+| One model or many | Shared signal against independent release |
+| Buy or build | Volume, uniqueness, exit costs |
+| Exact or approximate search | Below ~100,000 vectors exact is quick enough |
+| Consistency or availability | What happens with a stale value? |
+
+**Reversible or not?** One-way doors (data format, public API, choice of ID) deserve days; two-way doors an hour. Write an *architecture decision record*: context, options, decision, consequences, what would reopen it.
+
+**When they push**: check whether new information came. If yes, change your mind openly (“then I'd …”). If no, repeat the reason with the number. Both show strength; giving in without a reason doesn't.
+
+**Steelman**: name the best argument *against* your own design before they do.
+
+# 10
+== start | Three Plans From Beginning to End
+**1. Delivery time for food.** “In how many minutes is it there?”
+
+| | |
+| Goal | Right to within 5 minutes; rather too long than too short |
+| Learning task | Minutes from order to door |
+| Clues | Distance, kitchen busy?, rain, hour |
+| First version | Mean of the restaurant + distance ÷ speed |
+| Then | Boosted trees, for each part: cooking, waiting, riding |
+| Watch | Share of deliveries that came later than promised |
+
+**2. Harmful comments.** Rules for the clear cases, a model for the rest, people for the doubtful ones. Dear mistake: something terrible stays online. Second: harmless people are silenced. So everybody may object.
+
+**3. A photo search for a shop.** Photo → vector → similar products. First version: a finished model (CLIP) and a vector index, in one week. Only then your own training.
+
+```diagram All three have the same skeleton.
+(Question) -> [Quick first step] -> [Exact second step] -> [Rules at the end] -> (Answer)
+(Answer) -> [[What happened then?]] -> Learn anew -> [Exact second step]
+```
+
+Practise with a clock: 40 minutes, aloud, recorded. Listening to yourself is unpleasant, and nothing helps more.
+
+? What do all three first versions have in common?
+* They're simple and finished in days
+- They use the largest model
+- They need no data
+= Something that works is the best measure for something better.
+
+== deep | Worked Details That Win the Round
+**Delivery time.** Loss: too short is worse → quantile loss at τ = 0.7–0.8, plus an interval. The promise *changes behaviour*: a longer time lowers orders, so optimise promise and delay together. Batching two orders for one rider makes the parts depend on each other.
+
+```run Which number should you promise? Late costs 3 times as much as early
+import numpy as np
+rng = np.random.default_rng(0); t = 20 + rng.gamma(4, 3, 100_000)
+cost = lambda q: (3 * np.maximum(t - q, 0) + np.maximum(q - t, 0)).mean()
+for name, q in (("mean", t.mean()), ("median", np.median(t)), ("75% quantile", np.quantile(t, .75)), ("90% quantile", np.quantile(t, .9))): print(f"{name:13} {q:.0f} min, late in {(t > q).mean():.0%}, cost {cost(q):.2f}")
+```
+
+The best is the quantile 3/(3 + 1) = 75%: exactly the newsvendor formula.
+
+**Moderation.** Threshold by policy and by *reach*: view-weighted harm (prevalence), checked by a stratified random sample. Queue by expected harm × speed of spreading. Hash matching for what's known. Adversaries write “k1ll”: normalise, train on attacks. Protect the reviewers (blur, limits, support). Appeals are the best source of hard labels.
+
+**Photo search.** Detect and crop first. Training: contrastive with pairs *customer photo – product photo*; mined hard negatives (same shirt, other colour). Index 50 million × 512 → PQ + re-ranking with full vectors. Filter by stock *in* the search. Measure recall@10 for each category; long tail by text features.
+
+| Finish strongly in two minutes | |
+| 1 | “The largest risk is …, I'd test it by …” |
+| 2 | “In the first month I'd deliver …” |
+| 3 | “I'd notice failure by …” |
+| 4 | “With ten times the users … breaks first” |
+
+Read further: Huyen, *Designing Machine Learning Systems*; Google, *Rules of Machine Learning* (free online).

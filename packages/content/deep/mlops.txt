@@ -1,0 +1,749 @@
+# 1
+== start | Can You Cook the Same Dish Again?
+Yesterday your model reached 91%. Today you run the same program: 88%. What was different? Whoever doesn't note it down will never know. A cook who can't repeat the dish can't open a restaurant.
+
+@ Reproducibility | The ability to obtain the same result again from the same inputs. | Cooking the same dish twice.
+@ Experiment tracking | Recording the settings, data, code and results of every run. | A lab diary that writes itself.
+
+| To write down | Example |
+| Code | Commit `7c974f3` |
+| Data | `sales_v3`, with a fingerprint |
+| Settings | rate 0.01, depth 6 |
+| Chance | seed 42 |
+| Result | 91.2% |
+
+```diagram Every run leaves a card.
+[Code + data + settings + seed] -> Train -> [[Diary: one line for each run]]
+[[Diary: one line for each run]] -> (Compare: which was best, and why?)
+```
+
+```run Leave out the seed. Do you get the same numbers twice?
+import random
+def train(seed):
+    random.seed(seed)
+    return round(0.90 + random.gauss(0, 0.01), 3)
+print([train(42) for _ in range(3)])
+print([train(s) for s in (1, 2, 3, 4)])
+```
+
+The second line shows something important: the same recipe varies by one or two points *by chance alone*. So a gain of 0.5 points in a single run means nothing.
+
+? Model A: 91.2%, model B: 90.9%, one run each. Is A better?
+* One can't say yet
+- Yes
+- No, B is
+= Run both with five seeds and compare.
+
+== deep | Sources of Randomness and Honest Comparison
+| Source | Remedy |
+| Seeds of Python, NumPy, PyTorch, workers | Set all, save them |
+| Order of parallel additions on a GPU | `use_deterministic_algorithms`, slower |
+| Library versions, drivers | Lock file, image by digest |
+| Data that changed | Fingerprint, immutable snapshot |
+| Order of files in a folder | `sorted()` |
+
+**Bit-equal** or *statistically equal*? The first is dear and needed for finding bugs; for conclusions the second is enough: mean and spread over seeds.
+
+```run Tuned 50 times against 5 times: who's really better, if both are equal?
+import numpy as np
+rng = np.random.default_rng(0)
+a = rng.normal(.90, .01, (20000, 5)).max(1); b = rng.normal(.90, .01, (20000, 50)).max(1)
+print(f"best of 5: {a.mean():.3f}, best of 50: {b.mean():.3f}, b looks better in {(b > a).mean():.0%} of cases")
+```
+
+So compare with the *same* tuning budget, and give the expected maximum as a function of the number of trials (Dodge et al., 2019). The final number comes from a set that nobody has tuned on.
+
+**Tuning**: random beats grid when only a few settings matter (Bergstra and Bengio, 2012); Hyperband/ASHA stops the bad ones early; Bayesian methods pay when a run is expensive.
+
+**What to track beyond the loss**: gradient norms, rate, throughput, memory; examples of outputs; the environment. And a sentence *why* you made the run. In three months that's worth more than all curves.
+
+# 2
+== start | Undo for Data
+In a document you can go back to an older version. For your training data you need that as well: “Which photos were in when the model was still good?”
+
+Git is great for code, but bad for 50 GB of photos. So one stores the photos elsewhere, and Git only keeps a little slip: “the data with the fingerprint a3f9…”.
+
+@ Hash (fingerprint) | A short value computed from data that changes with any change of the data. | A fingerprint for files.
+@ Data version | An immutable snapshot of a data set with an identifier. | A photo of the data on that day.
+@ Model registry | A catalogue of trained models with version, origin and status. | The shelf with labels.
+
+```run Change a single letter. How much of the fingerprint stays?
+import hashlib
+mark = lambda text: hashlib.sha256(text.encode()).hexdigest()[:12]
+print(mark("name,marks\nAsha,82"))
+print(mark("name,marks\nAsha,83"))
+```
+
+```diagram Who belongs to whom?
+[Data v3: a3f9] -> [Model v7]
+[Code: commit 7c97] -> [Model v7]
+[Model v7] -> (In use since 3 May)
+[Model v7] -> [[Shelf: v5, v6, v7]]
+```
+
+If a customer complains about an answer from May, you can find out in a minute: which model, trained with which data, by which code. Without this chain you begin to guess.
+
+? A colleague overwrites `train.csv` with corrected values. What's bad about that?
+* Nobody can repeat the old results any more
+- Nothing, it's better now
+- The file gets larger
+= Write a *new* version, keep the old.
+
+== deep | Content Addressing, Lineage and Deletion
+**Content addressing** (Git, DVC, OCI images): the name *is* the hash. Equal content is stored once; damage is noticed; versions can be compared by a Merkle tree without reading all.
+
+| Tool | Level | Good for |
+| DVC, Git LFS | Files | Small teams, pictures |
+| lakeFS | A whole store, branches | Many files |
+| Delta, Iceberg, Hudi | Tables, transactions, time travel | Warehouses |
+
+```run A manifest for a folder: what changed between two versions?
+import hashlib
+def manifest(files): return {n: hashlib.sha256(c).hexdigest()[:8] for n, c in sorted(files.items())}
+def root(m): return hashlib.sha256("".join(k + v for k, v in m.items()).encode()).hexdigest()[:8]
+old = manifest({"1.jpg": b"cat", "2.jpg": b"dog", "3.jpg": b"cow"}); new = manifest({"1.jpg": b"cat", "2.jpg": b"dog!", "4.jpg": b"hen"})
+print("versions:", root(old), "->", root(new))
+print("added", new.keys() - old.keys(), "| gone", old.keys() - new.keys(), "| changed", {k for k in old.keys() & new.keys() if old[k] != new[k]})
+```
+
+**Lineage** answers two questions: *where does this number come from* (backwards), and *what's affected if this source was wrong* (forwards). OpenLineage collects it from the jobs.
+
+**Deletion against immutability**: someone demands that his data be erased (DPDP Act). So keep personal data outside the snapshots, refer by key, and delete the key or its encryption (crypto-shredding). What about models that learnt from it? Retrain on a schedule; exact unlearning by sharding (SISA) is possible, approximate methods are hard to prove.
+
+**Registry with states**: candidate → approved → in use → retired, each move with a name and a reason. A model without its data version and test report doesn't get in.
+
+# 3
+== start | “But It Works on My Computer!”
+Your model runs on your laptop. On the server: error. Another version of a library, a missing file, another way to prepare the data. So pack *everything* into one parcel.
+
+| Goes into the parcel | Why |
+| The model itself | – |
+| The preparation (scaling, order of columns) | Or it gets other numbers than in training |
+| A list of the libraries with exact versions | Or it behaves differently |
+| What goes in, what comes out | So that others can use it |
+| An example with its right answer | So that one can check at once |
+
+@ Artifact | A file produced by a build, such as a trained model. | The finished parcel.
+@ Pipeline | A chain of processing steps treated as one unit. | The whole kitchen, not only the pan.
+
+! The most frequent mistake: the preparation is written twice, once for training and once for use, and the two differ slightly. No error message, just worse answers. Use the *same* code for both.
+
+```diagram Everything travels together.
+(Raw values) -> [Parcel: prepare → model → translate the result] -> (Answer)
+```
+
+? In training the age was scaled with mean 40. On the server someone uses mean 35. What happens?
+* It runs, and the answers are quietly worse
+- An error message
+- Nothing
+= That's the dangerous kind of mistake.
+
+== deep | Formats, Contracts and Parity
+| Format | Contains | Safe? | Remark |
+| pickle, joblib | Python objects | **No**: runs code | Bound to versions |
+| safetensors | Only tensors | Yes | Loads by memory mapping |
+| ONNX | Graph + weights | Yes | Runs without Python |
+| `torch.export` | Graph with checked shapes | Mostly | For compilers |
+| GGUF | Weights + tokenizer | Yes | llama.cpp |
+
+**A signature** (names, types, shapes, ranges, order) is checked with *each* call. Unknown category, NaN, swapped columns: decide beforehand between refuse and default, and count it.
+
+```run A parity test: does the parcel say the same as training did?
+import json, math
+def prepare(row, cfg): return [(row[c] - m) / s for c, m, s in cfg["columns"]]
+def predict(row, cfg): return 1 / (1 + math.exp(-sum(w * x for w, x in zip(cfg["weights"], prepare(row, cfg)))))
+cfg = {"columns": [["age", 40.0, 12.0], ["income", 50.0, 20.0]], "weights": [0.7, -1.1]}
+golden = [({"age": 52, "income": 30}, predict({"age": 52, "income": 30}, cfg))]
+loaded = json.loads(json.dumps(cfg)); wrong = json.loads(json.dumps(cfg)); wrong["columns"].reverse()
+for name, c in (("parcel", loaded), ("columns swapped", wrong)):
+    worst = max(abs(predict(r, c) - y) for r, y in golden); print(f"{name:16} largest difference {worst:.2e}", "ok" if worst < 1e-6 else "STOP")
+```
+
+Put a few *golden* examples into the parcel; the server checks them at the start and refuses to run if they fail.
+
+**Dependencies**: lock with hashes (`uv lock`, `pip-tools`); separate training from serving (no notebook server in production). **Semantic versions** for models: major = input or meaning changes; minor = retrained; patch = packing only.
+
+**Tolerance**: float32, another processor, compiled kernels: differences of 1e−5 are normal. Compare decisions as well, not only numbers.
+
+# 4
+== start | A Counter Where One May Ask
+Your model sits in a parcel. How does an app get answers from it? You open a counter: the app sends a question over the web, the counter sends back an answer. That's an **API**, and with **FastAPI** you build one in ten lines.
+
+```text A complete little service
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+
+app = FastAPI()
+
+class Flat(BaseModel):
+    size: float = Field(gt=0, lt=10000)
+    rooms: int = Field(ge=1, le=20)
+
+@app.post("/price")
+def price(flat: Flat):
+    return {"lakh": round(0.08 * flat.size + 2 * flat.rooms, 1)}
+```
+
+| Who sends what | The counter answers |
+| `{"size": 900, "rooms": 2}` | 200 and `{"lakh": 76.0}` |
+| `{"size": -5, "rooms": 2}` | 422: “size must be greater than 0” |
+| Something breaks inside | 500 |
+
+@ Endpoint | An address of a service that performs one function. | One window at the counter.
+@ Validation | Checking input against rules before using it. | The doorman.
+
+The class `Flat` is the doorman: whatever doesn't fit never reaches the model. And you get a page with documentation for free, at `/docs`.
+
+? Where do you load the model?
+* Once, when the service starts
+- With each question
+- In the app
+= Loading takes seconds, answering milliseconds.
+
+== deep | Concurrency, Batching and Overload
+`async def` helps with waiting, not with computing: a 50 ms calculation inside blocks *everybody*. Use `def` (thread pool) or a queue with a worker.
+
+**Little's law**: L = λW. With 40 requests/s and 0.25 s each, 10 are inside at a time. **M/M/1**: W = S/(1 − ρ): at 90% load ten times the service time.
+
+```run Collect requests for a moment and compute them together. When is it worth it?
+import random
+def simulate(rate, limit, wait, n=40000, fixed=.020, each=.001):
+    random.seed(0); t, arrivals = 0, []
+    for _ in range(n): t += random.expovariate(rate); arrivals.append(t)
+    free, i, lat = 0, 0, []
+    while i < n:
+        start = max(free, arrivals[i] + (wait if limit > 1 else 0)); j = i
+        while j < n and j - i < limit and arrivals[j] <= start: j += 1
+        free = start + fixed + each * (j - i); lat += [free - a for a in arrivals[i:j]]; i = j
+    lat.sort(); return lat[n // 2] * 1000, lat[int(.99 * n)] * 1000
+for rate in (20, 45, 400):
+    one, many = simulate(rate, 1, 0), simulate(rate, 32, .005)
+    print(f"{rate:3}/s  single: p50 {one[0]:6.0f} p99 {one[1]:7.0f} ms | in batches: p50 {many[0]:3.0f} p99 {many[1]:3.0f} ms")
+```
+
+**Overload**: a queue without a limit turns a peak into a total failure: all answers come too late. So a limited queue, 429 with `Retry-After`, a *deadline* that's passed on, and throw away work nobody is waiting for any more.
+
+| Probe | Asks | If not |
+| Liveness | Is the process alive? | Restart |
+| Readiness | Model loaded, warm? | Send no traffic |
+
+**Shutdown**: on SIGTERM take nothing new, finish the rest. **Warm-up**: a first call before readiness, or the first customer pays for compiling. **Idempotency keys** for calls with an effect.
+
+# 5
+== start | A Lunchbox With Everything Inside
+Do you know the trouble: your friend can't open your file, because he has another version? A **container** is a lunchbox: the program *and* everything it needs. Whoever has Docker can open it, and it tastes the same everywhere.
+
+@ Image | A read-only template with a file system and start command. | The recipe with all ingredients, sealed.
+@ Container | A running instance of an image. | The meal on the table. As many as you like from one recipe.
+
+```text A Dockerfile, read from top to bottom
+FROM python:3.12-slim            # a small Linux with Python
+WORKDIR /app                     # our folder
+COPY requirements.txt .          # first only the list
+RUN pip install -r requirements.txt
+COPY . .                         # then our code
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0"]
+```
+
+```diagram From recipe to running program.
+(Dockerfile) -> docker build -> [Image] -> docker run -> (Container on your laptop)
+[Image] -> docker push -> [[Registry]] -> (Container on the server)
+```
+
+Why first the list and then the code? Docker remembers each line. If only your code changes, it takes the libraries from memory: 5 seconds in place of 5 minutes.
+
+? What's the difference to a virtual machine?
+* A container shares the kernel of the computer and starts in under a second
+- None
+- A container is larger
+= It packs no operating system kernel of its own.
+
+== deep | Namespaces, Layers and Small Images
+A container is a *process* with its own view: **namespaces** (pid, net, mnt, user) limit what it sees, **cgroups** what it may use. No second kernel, thus weaker isolation; for strangers' code gVisor or microVMs (Firecracker).
+
+**Layers** are diffs on an overlay file system; deleting a file in a later layer doesn't make the image smaller, and a secret once copied stays inside. For secrets: `RUN --mount=type=secret`.
+
+```run Why the order of the lines counts: minutes in a week of 50 builds
+steps = {"base": (30, 0.02), "libraries": (240, 0.05), "code": (3, 1.0), "model": (60, 0.04)}      # seconds, chance that it changed
+def week(order, builds=50):
+    total, p_same = 0, 1.0
+    for name in order: sec, change = steps[name]; p_same *= 1 - change; total += builds * sec * (1 - p_same)
+    return total / 60
+for order in (["base", "code", "libraries", "model"], ["base", "libraries", "code", "model"], ["base", "libraries", "model", "code"]): print(f"{week(order):4.0f} min", order)
+```
+
+| Smaller and safer | |
+| Several stages | Compiler stays behind |
+| `slim`, distroless | Fewer holes to patch |
+| `USER 1000`, read-only file system | Less power for an attacker |
+| Pin by digest `@sha256:…` | A tag can change |
+| `.dockerignore` | No data, no `.git` |
+
+**Weights**: into the image (one parcel, but 10 GB for each release), or loaded at start from a store with a hash check (small image, slower start). Large ones: volume or lazy loading.
+
+**Exit code 137**: killed by the memory limit (128 + 9). The number of cores that Python sees is often that of the *host*: set `OMP_NUM_THREADS`, or 64 threads fight for 2 cores.
+
+**GPU**: driver on the host, CUDA in the image; the versions must match.
+
+# 6
+== start | A Robot That Checks Every Change
+You change one line at 11 at night. Did something break? A robot tries it for you: on each change it runs all tests, and only if all are green may the change go in.
+
+@ CI (continuous integration) | Automatically building and testing every change. | The robot that checks.
+@ CD (continuous delivery) | Automatically bringing tested changes to users. | The robot that delivers.
+
+```diagram From your keyboard to the user.
+(You send a change) -> Do the tests pass? -> {Green?}
+{Green?} -> Build the parcel -> Is the model good enough? -> {Good?} : yes
+{Green?} -> (You get a message) : no
+{Good?} -> (First to 5% of the users) : yes
+{Good?} -> (You get a message) : no
+```
+
+~ ci-pipeline | Break one step and see what's held up | Quick checks first: they fail in seconds and not after an hour.
+
+With ordinary software one tests the *code*. With machine learning there's more:
+
+| Test | Example |
+| Code | Does the function round correctly? |
+| Data | No negative ages? No column missing? |
+| Model | At least as good as the old one? |
+| Fairness | As good for women as for men? |
+
+? Why does the 20-minute test come last?
+* So that quick tests catch most mistakes beforehand
+- It's the least important
+- Robots are tired by then
+= The earlier a mistake is found, the cheaper.
+
+== deep | Gates With Statistics
+“New ≥ old” on one test set blocks half of all equally good models, and lets bad ones through by luck. Test *non-inferiority*, paired:
+
+$ pass if lower bound of (new − old) > −δ
+
+```run A gate, 1,000 test cases: how often does each kind of model pass?
+import numpy as np
+rng = np.random.default_rng(0); n, R = 1000, 4000
+def gate(gain, rule):
+    old = rng.uniform(size=(R, n)) < .85; flip = rng.uniform(size=(R, n))
+    new = np.where(old, flip > .05, flip < (.0425 + gain) / .15)                      # the two differ in about 8% of cases
+    d = new.astype(float) - old; m, se = d.mean(1), d.std(1) / n ** .5
+    return (m >= 0).mean() if rule == "naive" else (m - 1.645 * se > -.02).mean()
+for gain in (-.04, -.02, 0, .01): print(f"true gain {gain:+.0%}: “not worse than old” passes {gate(gain, 'naive'):.0%} | with a margin of 2 points {gate(gain, 'margin'):.0%}")
+```
+
+The second rule passes good models and stops harmful ones; the margin δ is a decision for people, not for statistics.
+
+| Stage | Time | Contents |
+| Commit | < 2 min | Lint, types, unit tests |
+| Pull request | < 15 min | Train on 1% data: does the loss fall? |
+| Main | Hours | Full training, slices, latency, size |
+| Release | Days | Shadow, canary |
+
+**Slices**: check each group with its own bound; with 30 slices correct for many tests, or a red light always burns.
+
+**Continuous training** isn't “retrain each night”, but: trigger → data tests → training → gate → registry → canary. Protect it from feedback: a model that trains on its own decisions drifts.
+
+**Safety in CI**: actions pinned by commit, minimal rights, short-lived tokens by OIDC, no secrets for foreign pull requests. **ML Test Score** (Breck et al., 2017): 28 questions to grade yourself.
+
+# 7
+== start | A Model Ages
+You train a model on photos of today's phones. In three years they look different, and it gets worse, though *nobody changed anything*. The world has moved on.
+
+@ Data drift | A change in the distribution of inputs. | Other customers come.
+@ Concept drift | A change in the relation of inputs and outcome. | The same customers behave differently.
+
+| | Example |
+| Data drift | Suddenly many older users |
+| Concept drift | In the pandemic “buys flour” no longer means “bakes a cake” |
+| A bug | A sensor sends 0 since Tuesday |
+
+~ drift | Move the distribution and watch the alarm | Small shifts happen every day. When do you ring the bell?
+
+What do you watch? Four layers, from quick to slow:
+
+1. **Is it running?** Errors, speed.
+2. **Do the inputs look as usual?** Gaps, mean, new values.
+3. **Do the answers look as usual?** Suddenly 40% “fraud” instead of 2%?
+4. **Was it right?** Often one learns that only weeks later.
+
+The first three warn you while you're still waiting for the fourth.
+
+? Accuracy falls overnight from 90% to 60%. What do you suspect first?
+* A bug in the data, not a new world
+- The world has changed
+- The model is tired
+= The world changes slowly, software overnight.
+
+== deep | Tests for Drift, and Why Not to Trust Them
+P(x, y) = P(y ∣ x)P(x): covariate shift changes P(x), label shift P(y), concept drift P(y ∣ x). Without labels the third *can't be seen* in x.
+
+| Test | Remark |
+| KS, chi-squared | With a million rows *everything* is significant |
+| PSI | Rule of thumb 0.1 / 0.25; grows with few rows |
+| Wasserstein | In units of the variable |
+| Classifier old/new | Several columns together: AUC 0.5 = equal |
+
+```run Significant isn't important: a tiny shift, more and more rows
+import numpy as np
+from math import erfc, sqrt
+rng = np.random.default_rng(0)
+def psi(a, b, k=10):
+    cut = np.quantile(a, np.linspace(0, 1, k + 1)[1:-1]); p = np.bincount(np.searchsorted(cut, a), minlength=k) / len(a); q = np.bincount(np.searchsorted(cut, b), minlength=k) / len(b)
+    return ((p - q) * np.log(np.maximum(p, 1e-4) / np.maximum(q, 1e-4))).sum()
+for n in (200, 10_000, 1_000_000):
+    a, b = rng.normal(0, 1, n), rng.normal(.02, 1, n); z = (b.mean() - a.mean()) / sqrt(2 / n)
+    print(f"n = {n:9,}: p-value {erfc(abs(z) / sqrt(2)):.3f}, PSI {psi(a, b):.4f}")
+```
+
+At 1,000,000 rows the p-value cries “alarm”, PSI says “nothing”; at 200 rows PSI is larger from noise alone.
+
+**Estimating quality without labels** works under covariate shift: importance weights p_new/p_old, or average confidence with calibration (ATC, CBPE). Under concept drift it fails silently.
+
+**Label shift** can be repaired: solve C·w = μ̂ with the confusion matrix C (BBSE; Lipton et al., 2018).
+
+**Alarm design**: watch what leads to a decision; compare with the same weekday; two windows (fast and slow); each alarm has an owner and a page “what to do”. After ten false alarms nobody looks.
+
+**Labels by design**: approve 1% at random, so you learn what would have happened. Without that you never see the good customers whom you refused.
+
+# 8
+== start | Never Change All at Once
+A new model is ready. Give it to all 100,000 users at once? If it's bad, 100,000 are angry. Clever people go step by step.
+
+| Way | How | Like |
+| Shadow | It answers too, but nobody sees it | Trainee who only watches |
+| Canary | 1% of the users get it | Trainee with one easy customer |
+| A/B test | Half and half, then compare | Two teams compete |
+| Blue–green | Both stand ready, one switch | Spare engine |
+
+~ canary | Raise the share and see how many are affected by a bug | With 1% a bad model hurts few, and you notice it all the same.
+
+```diagram The careful way.
+(New model) -> Shadow: compare quietly -> 1% -> 10% -> 50% -> (100%)
+1% -> {Worse?}
+{Worse?} -> (Back at once) : yes
+```
+
+Before you begin, agree: *at which number* do we go back? Who may press the button? And try the way back once when all is calm. A spare tyre you've never tried is no spare tyre.
+
+@ Rollback | Returning to the previous version. | The way back.
+
+? What does the shadow *not* show you?
+* How users react to the new answers
+- Whether it's fast enough
+- Whether it crashes
+= Nobody saw them, so nobody reacted.
+
+== deep | Canary Mathematics
+How long must a canary run? To notice a rise of the error rate from p to p + δ with n requests in the canary (large control): n ≈ (z_α + z_β)²·p(1 − p)/δ².
+
+```run 1% of 100,000 requests a day: after how many hours do you notice?
+z = (1.645 + 0.84) ** 2
+for p, worse in ((.01, .02), (.01, .012), (.001, .002)):
+    n = z * p * (1 - p) / (worse - p) ** 2
+    print(f"errors {p:.1%} -> {worse:.1%}: {n:7,.0f} requests = {n / (100_000 * .01) * 24:6.1f} hours at 1%, {n / (100_000 * .1) * 24:5.1f} at 10%")
+```
+
+Small losses need a long time at 1%: raise the share as trust grows, and test sequentially (alpha spending), as you look all the time.
+
+**Assign by a hash of the user**, not by request: hash(user + name of the experiment) mod 100. So everyone keeps his version, and experiments don't overlap.
+
+| Trap | |
+| Cold start | The canary has empty caches: compare with a *fresh* old version |
+| Shared data base | Damage by the canary hits all |
+| Schema | Expand → migrate → contract, each step can be taken back |
+| Learning models | The new one is trained on data that the old one chose |
+
+**Interleaving** for rankings; **switchback** (hours in turn) where users influence each other, such as drivers and riders.
+
+**Stop automatically** on guardrails (errors, p99, complaints), go on by hand. Feature flags separate *delivering* from *switching on*; remove old flags, or nobody knows what's running.
+
+# 9
+== start | When the Model Belongs to Others
+Your chatbot uses a large model over the internet. You didn't train it and can't look inside. Then what do you have to look after?
+
+| Ordinary model | Chatbot with an LLM |
+| Weights | **Prompt**: treat it like code |
+| Training data | Documents for looking up |
+| Accuracy | Judges, samples, complaints |
+| Costs: computer | Costs: *each word* |
+| Changes when you change it | May change when the *supplier* does |
+
+```diagram What stands around the model.
+(Question) -> Check -> [[Seen before?]] -> Fetch documents -> [Large model] -> Check the answer -> (Answer)
+[Large model] -> [[Diary: words, costs, time]]
+```
+
+@ LLMOps | Practices for running applications built on large language models. | The daily care for a chatbot.
+@ Prompt version | A numbered, stored state of a prompt. | v12, with the reason for the change.
+
+A single word in the prompt can change hundreds of answers. So: no change without the exam (your list of 50 questions), and note who changed what and why.
+
+? The supplier replaces the model by a new version. What do you do?
+* Run your exam before you switch
+- Nothing, newer is better
+- Write a new prompt at once
+= “Better on average” may be worse for *you*.
+
+== deep | Gateways, Caches and Budgets
+A **gateway** in front of all models: keys, limits for each team, retries, fallback, logs, removal of personal data. Then a change of model is a setting.
+
+```run Retry or go elsewhere? What two suppliers do for availability and waiting
+import random
+random.seed(0); N = 100_000
+def call(p_fail): return (random.random() > p_fail, random.lognormvariate(0, .5) if random.random() > .02 else 12)      # 2% very slow
+for name in ("one supplier", "one retry, 5 s limit", "second supplier, 5 s limit"):
+    good, times = 0, []
+    for _ in range(N):
+        down = random.random() < .01                                     # bad minutes: supplier A is down altogether
+        ok, t = call(1 if down else .005)
+        if name != "one supplier" and (not ok or t > 5):
+            ok2, t2 = call(1 if down and "retry" in name else .005); ok, t = ok2, min(t, 5) + t2
+        good += ok; times.append(t)
+    times.sort(); print(f"{name:28} works {good / N:.2%}, p99 {times[int(.99 * N)]:.1f} s")
+```
+
+A retry doesn't help against an outage; another supplier does, but then the prompt must be tested on both.
+
+| Cache | Hits | Danger |
+| Exact | Same text | Old facts |
+| Semantic | Similar text | “with” and “without” are close together |
+| Prefix (at the supplier) | Same beginning | Order: fixed first, variable last |
+
+**Costs**: attribute tokens to feature, team and customer; alarm on cost for each solved task; hard daily limits, since a loop in an agent burns a month's budget in an hour.
+
+**Prompts as code**: in the repository, with tests, reviewed; template separate from data; changed by flag with canary. **Traces**: `gen_ai.*` in OpenTelemetry, personal data removed *before* storing.
+
+**Drift of the supplier**: a daily run of 30 fixed questions; an alarm if the share of passed ones leaves its band.
+
+# 10
+== start | Fire Drill for Software
+At school you practise what to do in a fire *before* it burns. Software teams do the same. For one day something will break, and it'll be at three in the morning.
+
+: Notice | An alarm rings, not an angry customer.
+: Stop the damage | Go back to the old version. Don't search for the cause yet!
+: Tell people | “We know about it, next news at 10:30.”
+: Find the cause | In peace, with the records.
+: Learn | What do we change so it never comes back?
+
+@ Incident | An unplanned event that harms users. | It burns.
+@ Runbook | Written steps for a known situation. | The plan on the wall: where's the exit?
+@ Postmortem | A blameless written analysis after an incident. | “What happened, and what do we learn?”
+
+The second step feels wrong: one *wants* to know why. But each minute that you search, users suffer. First put out the fire, then investigate.
+
+And nobody is blamed. If people fear punishment, they hide mistakes, and then the team never learns. Ask “how could the system allow this?”, not “who was it?”.
+
+? The new model gives nonsense since 14:00. First action?
+* Switch back to the old one
+- Read the code
+- Write an e-mail to the boss
+= Stop the damage first.
+
+== deep | Error Budgets and Failure Modes
+**SLO**: 99.9% good in 30 days = 43 minutes of failure allowed. This **error budget** decides: if it's spent, reliability comes before new functions.
+
+```run Alarm by burn rate: how much of the month's budget is gone when it rings?
+budget = 0.001
+for errors in (0.0005, 0.002, 0.0144, 0.10):
+    burn = errors / budget; hours = 720 / burn
+    print(f"{errors:.2%} errors: burns {burn:5.1f}× as fast, budget gone in {hours:6.1f} h ->", "wake someone" if burn > 14 else "ticket" if burn >= 1 else "all fine")
+```
+
+Two windows together (1 h and 5 min): quick to ring, quick to calm down.
+
+| Silent failures in ML | Shows up in |
+| A feature is constantly 0 | Share of default values |
+| Old model loaded | Version in each answer |
+| Units changed (km → m) | Quantiles of the inputs |
+| Feedback loop | Share of recommended things among clicks |
+| Training/serving skew | Same request replayed in both |
+
+**Metastable failures** (Bronson et al., 2021): a short peak starts retries, the retries keep the overload alive even after the peak. Way out: shed load, exponential pause with jitter, a retry budget (at most 10% extra).
+
+**Drills**: kill an instance, slow down a dependency, load yesterday's features, make the model return NaN. Announce it, limit the damage, take notes. Measure time to notice and time to recover.
+
+**A good postmortem**: timeline with sources, effect in numbers, several contributing causes (“five whys” finds only one chain), actions with owner and date. And check in a month whether they were done.
+
+# 11
+== start | The Same Clue in Kitchen and Restaurant
+In training the model learns with “number of orders in the last 7 days”. In real use, the app must work out the same number *now*, in milliseconds. If the two calculate even slightly differently, the model gets clues it doesn't know.
+
+| | Training | Real use |
+| Data | Years, in a warehouse | One customer, now |
+| Time allowed | Hours | 20 ms |
+| Danger | Looks into the future | Is out of date |
+
+@ Feature store | A system that computes, stores and serves features consistently for training and serving. | A shared larder: both kitchens take from the same shelf.
+@ Training–serving skew | A difference between features in training and in use. | The same name, another taste.
+
+```diagram Calculate once, use twice.
+[[Orders]] -> Calculate the feature once -> [[Archive: all days]] -> (Training)
+Calculate the feature once -> [[Quick store: only today]] -> (The app asks: 5 ms)
+```
+
+~ feature-store | Look up a value “as it was then” | Training needs the value of that day, not today's.
+
+Must everyone have such a system? No. For a small project it's enough to use *one function* for both, and to write down what the app has really used. From that diary you can train later, without any difference.
+
+? You train for 3 March with the value from 10 March. What's wrong?
+* That's a look into the future
+- Nothing, it's newer
+- It's too old
+= On 3 March nobody could know it.
+
+== deep | Point-in-Time Joins
+For each label at time t take the last value with `known_at ≤ t`: not the event time, but the time at which the value was *available*.
+
+```run A payment on day 5 only arrived in the system on day 8. What did we know on day 6?
+import pandas as pd
+facts = pd.DataFrame({"who": 1, "happened": [1, 5], "known_at": [1, 8], "paid": [100, 900]})
+labels = pd.DataFrame({"who": 1, "asked": [6, 9]})
+for key in ("happened", "known_at"):
+    j = pd.merge_asof(labels, facts.sort_values(key), left_on="asked", right_on=key, by="who"); print(f"by {key:9}", dict(zip(j.asked, j.paid)))
+```
+
+Joining by `happened` gives day 6 a value nobody had. This *late data leak* is found in many models that are great offline and poor online.
+
+| Freshness | Way | Cost |
+| Daily | Batch | Low |
+| Minutes | Stream | Medium |
+| Now | Computed in the request | Needs the same code in both worlds |
+
+**Two safe patterns**: (1) *log and train*: store the features exactly as served; no skew, but new features need weeks to collect. (2) *One definition* that's compiled for both batch and stream.
+
+**Test for skew**: replay yesterday's requests offline, compare value by value; alarm if more than 0.1% differ.
+
+**Windows** in the stream: sliding sums from buckets of a minute; late events; time to live. **Default** when the store doesn't answer: the same value as for “unknown” in training, and count how often.
+
+**Ownership**: a feature without an owner is a debt. Unused ones are deleted; importance and usage show which.
+
+# 12
+== start | What Does It Cost, and Is It Worth It?
+The idea is great. But a model costs money: once to build, and then *every month*. Most people forget the second.
+
+### By hand: a model that sorts complaints
+| | |
+| Building: 2 people, 2 months | ₹6,00,000 once |
+| Computer | ₹15,000 a month |
+| Care: 3 days a month | ₹15,000 a month |
+| **Saves**: 400 hours at ₹200 | ₹80,000 a month |
+
+Per month it leaves 80,000 − 30,000 = ₹50,000. The building cost is back after 6,00,000 ÷ 50,000 = **12 months**.
+
+And if it only saves half as much? Then 10,000 a month remain, and it takes five years. So test the largest assumption *first*, in a week, with a simple rule or by hand.
+
+@ Break-even point | The time at which savings equal the costs so far. | From here on you earn.
+@ Baseline | A simple solution to compare with. | What does it cost to do *nothing special*?
+
+```diagram In this order.
+(Problem) -> What does it cost today? -> A simple rule -> {Good enough?}
+{Good enough?} -> (Done!) : yes
+{Good enough?} -> A small model -> Measure for a month -> (Then decide on more) : no
+```
+
+? What do beginners forget most often in the bill?
+* Care after the launch
+- Electricity for the laptop
+- Paper
+= Data changes, things break, questions come.
+
+== deep | Total Cost, Risk and Technical Debt
+$ NPV = Σ_t (benefit_t − cost_t)/(1 + r)ᵗ − investment
+
+```run Not one number but a range: how likely is a loss after two years?
+import numpy as np
+rng = np.random.default_rng(0); n = 100_000
+build = rng.lognormal(np.log(6), .4, n); works = rng.uniform(size=n) < .6                     # in lakh; 6 of 10 projects reach users
+save = rng.triangular(.3, .8, 1.1, n); care = rng.lognormal(np.log(.3), .3, n)
+def value(stop_early):
+    v = np.where(works, 24 * (save - care) - build, -build)
+    return np.where(works, v, -1.5) - (stop_early & works) * 1.0 if stop_early else v              # a trial for 1 lakh shows failures early
+for name, s in (("build at once", False), ("small trial first", True)):
+    v = value(s); print(f"{name:18} mean {v.mean():+.1f} lakh, loss in {(v < 0).mean():.0%} of cases, worst tenth {np.quantile(v, .1):+.1f}")
+```
+
+The trial costs money and yet raises the mean: information has a price *and* a value.
+
+**Hidden technical debt** (Sculley et al., 2015): the model is a small box among many; *CACE*: changing anything changes everything. Glue code, undeclared consumers of your output, feedback loops. Plan 20 to 40% of the time for upkeep.
+
+| Buy when | Build when |
+| Others have the same problem | It's your advantage |
+| Quality can be measured | The data must not leave |
+| You could change supplier | The volume makes it cheaper |
+
+**Rent or own GPUs**: own pays from about 40 to 60% steady load; count electricity, staff, failure. Spot machines save 60 to 90% for work that can be interrupted.
+
+**Kill criteria** beforehand: “if after 8 weeks less than 20% are automated, we stop.” Sunk costs are the strongest argument for bad projects.
+
+# 13
+== start | Three Friends for Daily Work
+| Tool | Its job | In one sentence |
+| **MLflow** | Diary and shelf | Notes each run, keeps the models |
+| **DVC** | Undo for data | Git for large files |
+| **Streamlit** | A web page in 10 lines | Show your model to others |
+
+```text A run in MLflow
+import mlflow
+with mlflow.start_run():
+    mlflow.log_param("depth", 6)
+    mlflow.log_metric("accuracy", 0.912)
+```
+
+```text Data with DVC (in the terminal)
+dvc add data/photos          # makes a small slip
+git add data/photos.dvc      # Git only keeps the slip
+dvc push                     # the photos go to a store
+```
+
+```text An app with Streamlit
+import streamlit as st
+size = st.slider("Size of the flat", 20, 200, 60)
+st.write("Estimated price:", 0.9 * size, "lakh")
+```
+
+```diagram How they work together.
+[[Data in DVC]] -> Train -> [[Runs in MLflow]] -> Best model -> (App in Streamlit)
+```
+
+All three are free and run on your laptop. For your first project take only MLflow: five more lines, and you'll never again wonder which run was the good one.
+
+? Your model is finished, and your aunt wants to try it. Which one?
+* Streamlit
+- DVC
+- MLflow
+= She wants a page with a slider, not a diary.
+
+== deep | Pipelines as Graphs, and Their Limits
+**DVC pipelines** (`dvc.yaml`) describe stages with inputs, parameters and outputs. `dvc repro` runs only what has changed, like `make`, but by content rather than by time stamps:
+
+```run The heart of it in 15 lines. Which stages run after each change?
+import hashlib, json
+h = lambda x: hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest()[:8]
+stages = {"clean": (["raw"], ["drop"]), "train": (["clean"], ["depth"]), "report": (["train", "clean"], [])}
+cache, store = {}, {}
+def repro(raw, params):
+    out, ran = {"raw": h(raw)}, []
+    for name, (inputs, keys) in stages.items():
+        key = h([name, [out[i] for i in inputs], {k: params[k] for k in keys}])
+        if key not in cache: ran.append(name); cache[key] = h(["result of", name, key])
+        out[name] = cache[key]
+    return ran
+print("first time:   ", repro([1, 2], {"drop": 0, "depth": 6}))
+print("nothing new:  ", repro([1, 2], {"drop": 0, "depth": 6}))
+print("deeper tree:  ", repro([1, 2], {"drop": 0, "depth": 8}))
+print("and back again:", repro([1, 2], {"drop": 0, "depth": 6}))
+```
+
+The key contains *everything* that influences the result. What's missing in it (library version, seed, time) causes false hits.
+
+| | MLflow | Others |
+| Tracking | Free, on your own server | W&B, Neptune: nicer, hosted |
+| Registry | Aliases such as `@champion` | Cloud suites |
+| LLMs | Traces, prompts, judges | Langfuse, Phoenix |
+
+**Streamlit** runs the whole script at each click: `@st.cache_resource` for the model, `@st.cache_data` for data, `st.session_state` for memory. Good for up to some dozens of users; for more, a real front end with an API.
+
+**Moving up**: from a certain size you need an orchestrator (Airflow, Dagster, Prefect, Kubeflow). Take it when jobs depend on each other, fail and must be repeated; not before.
+
+! A tracking server without a login on the internet is an open door: models, data paths, and sometimes a way to run code.
