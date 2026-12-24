@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Axes, Canvas, Choice, Readout, Slider } from "./kit";
+import { Axes, Canvas, Choice, Dot, Readout, Slider } from "./kit";
 import { INK, at, clamp, fmt, plot, seeded, sigmoid } from "./math";
 import { Machine } from "./player";
 import { usePlayer } from "./use-player";
@@ -679,8 +679,13 @@ export function BatchNormLab() {
             const n = bins.get(bin) ?? 0;
             bins.set(bin, n + 1);
             return (
-              <circle
+              <Dot
                 key={i}
+                tale={{
+                  title: `One neuron's number, example ${i + 1}.`,
+                  values: `${fmt(at(raw, i))} at first, now ${fmt(v)}`,
+                  means: `It's ${fmt((at(raw, i) - m) / sd)} spreads from the batch's mean of ${fmt(m)}. After normalising, that distance is all that's left of it.`,
+                }}
                 cx={clamp(p.sx(bin), 6, 434)}
                 cy={184 - n * 8.6}
                 r={4}
@@ -1250,8 +1255,13 @@ export function QuantizationLab() {
           ))}
           <line x1={20} x2={420} y1={138} y2={138} stroke={INK.strong} />
           {weights.map((w, i) => (
-            <circle
+            <Dot
               key={i}
+              tale={{
+                title: `Weight ${i + 1}.`,
+                values: `${fmt(w, 4)} is stored as ${Math.round(w / step)} × ${fmt(step, 4)} = ${fmt(at(round, i), 4)}`,
+                means: `Rounding costs ${fmt(Math.abs(w - at(round, i)), 4)}. It can never be more than half a step, ${fmt(step / 2, 4)}.`,
+              }}
               cx={p.sx(moved ? at(round, i) : w)}
               cy={128 - ((i * 37) % 96)}
               r={4.5}

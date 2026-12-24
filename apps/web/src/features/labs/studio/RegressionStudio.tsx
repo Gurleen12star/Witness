@@ -3,6 +3,7 @@ import { fmt, INK } from "../math";
 import { Slider } from "../kit";
 import { Board, type Tool } from "./Board";
 import { errorsOf, fitCurve, fitLine, pointSet, type Point } from "./maths";
+import { pyLists, useShareCode } from "./share";
 import { Bench, Group, Numbers, Pick, Press, Tick, ToolPicker } from "./parts";
 
 const SETS = [
@@ -39,6 +40,33 @@ export function RegressionStudio() {
   const ownErrors = errorsOf(points, own);
   const live = mine ? ownErrors : errors;
 
+  useShareCode(
+    `import numpy as np
+
+# your points from the board
+${pyLists(points, ["x", "y"])}
+x, y = np.array(x, float), np.array(y, float)
+
+degree = ${mine ? 1 : degree}
+if len(x) <= degree:
+    raise SystemExit("Put a few more points on the board first.")
+
+if degree == 1:
+    w = ((x - x.mean()) * (y - y.mean())).sum() / ((x - x.mean()) ** 2).sum()
+    b = y.mean() - w * x.mean()          # the line goes through the middle of all points
+    guess = w * x + b
+    print(f"slope w = {w:.3f}, intercept b = {b:.3f}")
+else:
+    line = np.polynomial.Polynomial.fit(x, y, degree)
+    guess = line(x)
+
+miss = y - guess
+print(f"MSE = {np.mean(miss ** 2):.3f}, RMSE = {np.mean(miss ** 2) ** 0.5:.3f}")
+print(f"R squared = {1 - (miss ** 2).sum() / ((y - y.mean()) ** 2).sum():.3f}")
+print("largest miss at x =", x[np.abs(miss).argmax()])
+`,
+  );
+
   const load = (id: SetId) => {
     setSet(id);
     setPoints(id === "empty" ? [] : pointSet(id, 18));
@@ -59,6 +87,25 @@ export function RegressionStudio() {
           onChange={setPoints}
           tool={tool}
           colour={() => "#2563eb"}
+          tell={(point, i) => {
+            const guess = shown?.(point.x);
+            if (guess === undefined)
+              return {
+                title: `Point ${i + 1}.`,
+                values: `x = ${fmt(point.x)}, y = ${fmt(point.y)}`,
+                means: "One point fits any line. Add a second one.",
+              };
+            const miss = point.y - guess;
+            const f = mine ? { slope, intercept } : line;
+            return {
+              title: `Point ${i + 1}.`,
+              values:
+                degree === 1 && f
+                  ? `x = ${fmt(point.x)}, y = ${fmt(point.y)}. Guess ${fmt(f.slope)} · ${fmt(point.x)} + ${fmt(f.intercept)} = ${fmt(guess)}`
+                  : `x = ${fmt(point.x)}, y = ${fmt(point.y)}. Guess ${fmt(guess)}`,
+              means: `Residual ${fmt(miss)}: the line is ${miss > 0 ? "too low" : "too high"} here by ${fmt(Math.abs(miss))}. Squared, that's ${fmt(miss * miss)}, its part of the error${live?.sse ? `: ${Math.round((100 * miss * miss) / live.sse)}% of the total` : ""}.`,
+            };
+          }}
           label={`${points.length} points. ${line ? `Best line: y = ${fmt(line.slope)}x + ${fmt(line.intercept)}` : "Two points make a line."}`}
           under={(p) => (
             <g>

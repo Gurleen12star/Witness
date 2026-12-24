@@ -6,6 +6,7 @@ import { Board, type Tool } from "./Board";
 import { CLASS, css, split, splitStrip } from "./colour";
 import { LossLine } from "./LossLine";
 import { forward, makeNet, pointSet, scoreOf, trainOnce, type Net, type Point } from "./maths";
+import { pyLists, useShareCode } from "./share";
 import { Bench, Group, Numbers, Pick, Press, Strip, ToolPicker } from "./parts";
 
 const SETS = [
@@ -70,6 +71,36 @@ export function NetworkStudio() {
   const kinds = new Set(points.map((p) => p.label)).size;
   const score = scoreOf(points, ask);
 
+  useShareCode(
+    `import numpy as np
+
+# your points from the board: 0 is blue, 1 is orange
+${pyLists(points, ["x1", "x2"])}
+label = [${points.map((p) => p.label).join(", ")}]
+X = (np.column_stack([x1, x2]) - 5) / 5
+y = np.array(label, float)[:, None]
+
+rng = np.random.default_rng(${seed})
+sizes = [2] + [${width}] * ${layers} + [1]
+W = [rng.normal(0, 1 / np.sqrt(a), (a, b)) for a, b in zip(sizes, sizes[1:])]
+B = [np.zeros(b) for b in sizes[1:]]
+rate = ${rate}
+for round_ in range(3001):
+    h = [X]                                       # forwards
+    for w, b in zip(W[:-1], B[:-1]):
+        h.append(np.tanh(h[-1] @ w + b))
+    p = 1 / (1 + np.exp(-(h[-1] @ W[-1] + B[-1])))
+    blame = (p - y) / len(X)                      # backwards
+    for i in range(len(W) - 1, -1, -1):
+        dw, db = h[i].T @ blame, blame.sum(0)
+        blame = (blame @ W[i].T) * (1 - h[i] ** 2)
+        W[i] -= rate * 10 * dw; B[i] -= rate * 10 * db
+    if round_ % 1000 == 0:
+        loss = -np.mean(y * np.log(p + 1e-9) + (1 - y) * np.log(1 - p + 1e-9))
+        print(f"round {round_:4}: loss {loss:.3f}, right {((p > 0.5) == y).mean():.0%}")
+`,
+  );
+
   return (
     <Bench
       tools={
@@ -113,6 +144,15 @@ export function NetworkStudio() {
           tool={tool}
           pen={pen}
           colour={(point) => CLASS[point.label] ?? CLASS[0]}
+          tell={(point, i) => {
+            const out = Math.min(1 - 1e-6, Math.max(1e-6, ask(point.x, point.y)));
+            const loss = -Math.log(point.label ? out : 1 - out);
+            return {
+              title: `Point ${i + 1} is ${point.label ? "orange (1)" : "blue (0)"}.`,
+              values: `(${fmt(point.x)}, ${fmt(point.y)}), the network says ${fmt(out)}`,
+              means: `Above 0.5 means orange, so it's ${(out >= 0.5 ? 1 : 0) === point.label ? "right" : "wrong"}. Its loss is ${fmt(loss)}: ${loss < 0.1 ? "nearly nothing, so it hardly changes the weights any more." : loss > 0.69 ? "worse than a coin, so it pulls hard on the weights." : "better than a coin (0.69), and still pulling."}`,
+            };
+          }}
           label={`A network with ${layers} hidden layers after ${round} rounds of training.`}
           field={{ at: (x, y) => split(ask(x, y)), key: ask }}
         />

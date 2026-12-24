@@ -1,4 +1,16 @@
-import { useId, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type SVGProps,
+} from "react";
+import { createPortal } from "react-dom";
 import { INK, fmt, type Plot } from "./math";
 
 /** Light axes through zero (or along the edges), with a few ticks. */
@@ -101,6 +113,19 @@ export function Arrow({
   );
 }
 
+/** What a point says about itself: its values, then what they mean. */
+export type Tale = { title: string; values: string; means: string };
+type Teller = {
+  /** The point that's being read: the one under the pointer, else the one last chosen. */
+  told: string | null;
+  /** Where its words go. A point writes them itself, so they follow every slider. */
+  card: HTMLElement | null;
+  over: (id: string | null) => void;
+  keep: (id: string) => void;
+  join: () => () => void;
+};
+const TellerContext = createContext<Teller | null>(null);
+
 /** The drawing area: scales with its column, never wider than it. */
 export function Canvas({
   w = 360,
@@ -116,6 +141,20 @@ export function Canvas({
   /** Pointer position in viewBox coordinates, while pressed. */
   onPointer?: (x: number, y: number) => void;
 }) {
+  const [over, setOver] = useState<string | null>(null);
+  const [kept, setKept] = useState<string | null>(null);
+  const [card, setCard] = useState<HTMLElement | null>(null);
+  /** How many points of the drawing can speak. */
+  const [speakers, setSpeakers] = useState(0);
+  const join = useCallback(() => {
+    setSpeakers((n) => n + 1);
+    return () => setSpeakers((n) => n - 1);
+  }, []);
+  const told = over ?? kept;
+  const teller = useMemo<Teller>(
+    () => ({ told, card, over: setOver, keep: setKept, join }),
+    [told, card, join],
+  );
   const move = (event: React.PointerEvent<SVGSVGElement>) => {
     if (!onPointer) return;
     if (event.type === "pointermove" && event.buttons !== 1) return;
@@ -126,16 +165,115 @@ export function Canvas({
     );
   };
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${w} ${h}`}
-      className={`lab-canvas block h-auto w-full select-none ${onPointer ? "cursor-crosshair touch-none" : ""}`}
-      onPointerDown={move}
-      onPointerMove={move}
+    <TellerContext.Provider value={teller}>
+      <svg
+        role={speakers ? "group" : "img"}
+        aria-label={label}
+        viewBox={`0 0 ${w} ${h}`}
+        className={`lab-canvas block h-auto w-full select-none ${onPointer ? "cursor-crosshair touch-none" : ""}`}
+        onPointerDown={move}
+        onPointerMove={move}
+      >
+        {children}
+      </svg>
+      {speakers > 0 && (
+        <TaleBox ref={setCard}>
+          {told === null && (
+            <span className="text-muted">Point at or tap any point to read it.</span>
+          )}
+        </TaleBox>
+      )}
+    </TellerContext.Provider>
+  );
+}
+
+/** Where a point's words appear. It keeps its height, so nothing jumps. */
+function TaleBox({
+  ref,
+  children,
+}: {
+  ref?: (element: HTMLElement | null) => void;
+  children: ReactNode;
+}) {
+  return (
+    <p
+      ref={ref}
+      aria-live="polite"
+      className="mx-1 mt-1 mb-1 min-h-[4.25rem] rounded-lg bg-surface px-3 py-2 text-[0.8125rem] leading-relaxed"
     >
       {children}
-    </svg>
+    </p>
+  );
+}
+
+function TaleWords({ tale }: { tale: Tale }) {
+  return (
+    <>
+      <span className="font-semibold">{tale.title}</span>{" "}
+      <span className="font-mono text-[0.78rem] tabular-nums">{tale.values}</span>
+      <span className="block text-pretty text-muted">{tale.means}</span>
+    </>
+  );
+}
+
+/** What the chosen point of a studio says. */
+export function TaleCard({ tale, hint }: { tale: Tale | null; hint: string }) {
+  return (
+    <TaleBox>
+      {tale ? <TaleWords tale={tale} /> : <span className="text-muted">{hint}</span>}
+    </TaleBox>
+  );
+}
+
+/**
+ * A point that can be read: pointing at it, tapping it or reaching it with the keyboard says what
+ * it is. One Tab stop for them all; the arrow keys walk from point to point.
+ */
+export function Dot({
+  tale,
+  r,
+  ...circle
+}: Omit<SVGProps<SVGCircleElement>, "r"> & { r: number; tale: Tale }) {
+  const teller = useContext(TellerContext);
+  const id = useId();
+  const [first, setFirst] = useState(false);
+  const join = teller?.join;
+  useEffect(() => join?.(), [join]);
+  const place = useCallback((element: SVGCircleElement | null) => {
+    if (element) setFirst(element.ownerSVGElement?.querySelector("[data-dot]") === element);
+  }, []);
+  const walk = (event: KeyboardEvent<SVGCircleElement>) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const all = [
+      ...(event.currentTarget.ownerSVGElement?.querySelectorAll<SVGCircleElement>("[data-dot]") ??
+        []),
+    ];
+    all.at((all.indexOf(event.currentTarget) + by) % all.length)?.focus();
+  };
+  const told = teller?.told === id;
+  return (
+    <>
+      <circle
+        {...circle}
+        ref={place}
+        data-dot=""
+        r={r}
+        role="button"
+        tabIndex={first ? 0 : -1}
+        aria-label={`${tale.title} ${tale.values}`}
+        className={`lab-dot ${circle.className ?? ""}`}
+        data-told={told || undefined}
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerEnter={() => teller?.over(id)}
+        onPointerLeave={() => teller?.over(null)}
+        onClick={() => teller?.keep(id)}
+        onFocus={() => teller?.keep(id)}
+        onKeyDown={walk}
+      />
+      {told && teller?.card && createPortal(<TaleWords tale={tale} />, teller.card)}
+    </>
   );
 }
 

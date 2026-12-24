@@ -37,10 +37,13 @@ function projector(view: View, width: number, height: number): Project {
 export function Space({
   draw,
   label,
+  onTap,
   start = { turn: 0.7, tilt: 0.62, zoom: 1 },
 }: {
   draw: (context: CanvasRenderingContext2D, project: Project, view: View) => void;
   label: string;
+  /** A press that didn't turn the drawing, with the way from space to the canvas. */
+  onTap?: (x: number, y: number, project: Project) => void;
   start?: View;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -99,7 +102,14 @@ export function Space({
         className="block aspect-[10/7] w-full cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={down}
         onPointerMove={move}
-        onPointerUp={() => (drag.current = null)}
+        onPointerUp={(event) => {
+          const from = drag.current;
+          drag.current = null;
+          if (!onTap || !from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 5)
+            return;
+          const box = event.currentTarget.getBoundingClientRect();
+          onTap(event.clientX - box.left, event.clientY - box.top, projector(view, size.w, size.h));
+        }}
         onPointerCancel={() => (drag.current = null)}
         onKeyDown={(event) => {
           const by: Record<string, [number, number]> = {

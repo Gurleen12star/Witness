@@ -1,5 +1,5 @@
 import { LAB_IDS } from "@witness/shared";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { learnMerges } from "./bpe";
 import { Lab } from "./Lab";
@@ -74,6 +74,36 @@ describe("lab maths", () => {
   });
 });
 
+describe("a point of a drawing", () => {
+  it("says its values and their meaning, and keeps saying them while a slider moves", async () => {
+    render(<Lab lab="linear-fit" goal="Move the sliders." caption="What it shows." />);
+    const [first, second] = await screen.findAllByRole("button", { name: /^Point \d+\./ });
+    if (!first || !second) throw new Error("no points");
+    expect(screen.getByText("Point at or tap any point to read it.")).toBeInTheDocument();
+    fireEvent.click(first);
+    const before = screen.getByText(/^Residual /).textContent;
+    fireEvent.change(screen.getAllByRole("slider")[0] as HTMLElement, { target: { value: "1" } });
+    expect(screen.getByText(/^Residual /).textContent).not.toBe(before);
+  });
+
+  it("is reached with one Tab, then the arrow keys", async () => {
+    render(<Lab lab="linear-fit" goal="Move the sliders." caption="What it shows." />);
+    const points = await screen.findAllByRole("button", { name: /^Point \d+\./ });
+    expect(points.filter((point) => point.getAttribute("tabindex") === "0")).toHaveLength(1);
+    act(() => points[0]?.focus());
+    fireEvent.keyDown(points[0] as HTMLElement, { key: "ArrowRight" });
+    expect(points[1]).toHaveFocus();
+  });
+});
+
+/** Drawn: a drawing whose points can be read is a group of them, any other is a picture. */
+const drawn = () =>
+  waitFor(() =>
+    expect(
+      screen.queryAllByRole("img").length + screen.queryAllByRole("group").length,
+    ).toBeGreaterThan(0),
+  );
+
 describe("labs", () => {
   it("has a view for every lab content can name", () => {
     expect(Object.keys(LABS).sort()).toEqual([...LAB_IDS].sort());
@@ -84,7 +114,7 @@ describe("labs", () => {
     async (id) => {
       render(<Lab lab={id} goal="Move the sliders." caption="What it shows." />);
       expect(screen.getByRole("figure")).toBeInTheDocument();
-      expect((await screen.findAllByRole("img")).length).toBeGreaterThan(0);
+      await drawn();
       for (const slider of screen.queryAllByRole("slider")) {
         expect(slider).toHaveAccessibleName();
         const input = slider as HTMLInputElement;
@@ -99,7 +129,7 @@ describe("labs", () => {
 
   it.each(LAB_IDS)("%s can be stepped from start to end and back", async (id) => {
     render(<Lab lab={id} goal="Step it." caption="What it shows." />);
-    await screen.findAllByRole("img");
+    await drawn();
     const forward = screen.queryByRole("button", { name: /^Forward one/ });
     if (!forward) return; // The older labs answer their sliders instead of playing.
     for (let i = 0; i < 12 && !(forward as HTMLButtonElement).disabled; i++)
@@ -117,7 +147,7 @@ describe("labs", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       render(<Lab lab="agent-loop" goal="g" caption="c" />);
-      await screen.findAllByRole("img");
+      await drawn();
       const slider = screen.getByRole("slider", { name: /^Go to a/ }) as HTMLInputElement;
       act(() => void vi.advanceTimersByTime(5000));
       expect(slider.value).toBe("0");

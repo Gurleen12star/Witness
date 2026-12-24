@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Axes, Canvas, Choice, Readout, Slider } from "./kit";
+import { Axes, Canvas, Choice, Dot, Readout, Slider, type Tale } from "./kit";
 import { INK, at, clamp, fmt, plot, seeded } from "./math";
 import { Machine } from "./player";
 import { usePlayer } from "./use-player";
@@ -414,6 +414,16 @@ const correct = (boxes: readonly Box[]) =>
     return s + Math.max(ones, b.rows.length - ones);
   }, 0);
 
+const customer = (r: Row, i: number, boxes: readonly Box[]): Tale => {
+  const box = boxes.find((b) => b.rows.includes(r));
+  const leaves = box ? share(box) : 0;
+  return {
+    title: `Customer ${i + 1}: ${r.label ? "left" : "stayed"}.`,
+    values: `calls ${fmt(r.x, 1)}, months ${fmt(r.y, 1)}`,
+    means: `In its box ${Math.round(leaves * 100)}% left, so the tree says “${leaves > 0.5 ? "leaves" : "stays"}”${leaves > 0.5 === Boolean(r.label) ? ", and is right." : ", and is wrong here."}`,
+  };
+};
+
 /** A tree asks one yes-or-no question at a time, and each answer cuts the map in two. */
 export function TreeSplitLab() {
   const frames = useMemo(() => growTree(TREE_DATA, 12), []);
@@ -458,8 +468,9 @@ export function TreeSplitLab() {
           )}
           {TREE_DATA.map((r, i) =>
             r.label ? (
-              <circle
+              <Dot
                 key={i}
+                tale={customer(r, i, frame.boxes)}
                 cx={p.sx(r.x)}
                 cy={p.sy(r.y)}
                 r={4}
@@ -581,8 +592,13 @@ export function RandomForestLab() {
             />
           ))}
           {TREE_DATA.map((r, i) => (
-            <circle
+            <Dot
               key={i}
+              tale={{
+                title: `Customer ${i + 1}: ${r.label ? "left" : "stayed"}.`,
+                values: `calls ${fmt(r.x, 1)}, months ${fmt(r.y, 1)}`,
+                means: `${FOREST.slice(0, trees).reduce((s, t) => s + vote(t, r.x, r.y), 0)} of ${trees} trees say this customer leaves. The share of votes is the forest's probability.`,
+              }}
               cx={p.sx(r.x)}
               cy={p.sy(r.y)}
               r={3.25}
@@ -724,8 +740,13 @@ export function BoostingLab() {
             />
           )}
           {WAVE.map((d, i) => (
-            <circle
+            <Dot
               key={i}
+              tale={{
+                title: `Point ${i + 1}.`,
+                values: `x = ${fmt(d.x)}, truth ${fmt(d.y)}, guess ${fmt(at(guess, i))}`,
+                means: `Still missing: ${fmt(d.y - at(guess, i))}. This leftover is what the next small tree is trained on.`,
+              }}
               cx={p.sx(d.x)}
               cy={p.sy(d.y)}
               r={3.75}
@@ -867,7 +888,17 @@ export function SvmMarginLab() {
                   strokeWidth={1.75}
                 />
               )}
-              <circle
+              <Dot
+                tale={{
+                  title: touching.includes(d) ? "A support vector." : `Point ${i + 1}.`,
+                  values: `(${fmt(d.x, 1)}, ${fmt(d.y, 1)}), margin ${fmt(d.s * (m.w1 * d.x + m.w2 * d.y + m.b))}`,
+                  means:
+                    d.s * (m.w1 * d.x + m.w2 * d.y + m.b) < 0
+                      ? "Below 0: it stands on the wrong side of the line."
+                      : touching.includes(d)
+                        ? "At 1 or less: it touches the street or stands on it. Move it and the line moves."
+                        : "Above 1: it's clear of the street. You could remove it and nothing would change.",
+                }}
                 cx={p.sx(d.x)}
                 cy={p.sy(d.y)}
                 r={4.5}

@@ -1,18 +1,30 @@
-import { Suspense } from "react";
+import type { Files } from "@witness/shared";
+import { Suspense, useState } from "react";
+import type { LearnSource } from "@/features/workspace/source";
+import { ShareCode } from "../labs/studio/share";
+import { StudioNotes } from "../labs/studio/StudioNotes";
+import { StudioProgram } from "../labs/studio/StudioProgram";
 import { STUDIOS, type Studio } from "../labs/studio/registry";
 import type { AiRoute } from "./model";
 import { Cover } from "./Cover";
 import { ViewHead } from "./parts";
 
-/** One studio on its own page: what to do first, the studio, things to try, and where to learn it. */
+/**
+ * One studio on its own page: what to do first, the studio, things to try, the same in Python with
+ * the student's own points, and the theory on three levels.
+ */
 export function StudioView({
   studio,
+  source,
   onNavigate,
 }: {
   studio: Studio;
+  source: LearnSource;
   onNavigate: (route: AiRoute) => void;
 }) {
   const View = studio.view;
+  const [code, setCode] = useState("");
+  const run = source.local ? undefined : (files: Files) => source.snippet("python", files);
   const others = STUDIOS.filter((entry) => entry.id !== studio.id);
   return (
     <div className="grid min-w-0 gap-6">
@@ -35,7 +47,7 @@ export function StudioView({
               onClick={() => onNavigate({ tab: "lab", lab: `lab-${studio.module}` })}
               className="inline-flex h-10 items-center rounded-lg border border-line-strong px-4 text-[0.875rem] font-semibold transition-colors hover:border-ink"
             >
-              Theory, code and check
+              A guided module on this
             </button>
           )
         }
@@ -45,7 +57,9 @@ export function StudioView({
           <div aria-hidden="true" className="h-[30rem] animate-pulse rounded-2xl bg-surface" />
         }
       >
-        <View key={studio.id} />
+        <ShareCode.Provider value={setCode}>
+          <View key={studio.id} />
+        </ShareCode.Provider>
       </Suspense>
       <section
         aria-labelledby="studio-try"
@@ -62,6 +76,8 @@ export function StudioView({
           ))}
         </ol>
       </section>
+      {code && <StudioProgram code={code} server={run} />}
+      <StudioNotes id={studio.id} serverRun={run} />
       <section aria-labelledby="studio-more" className="min-w-0">
         <h2 id="studio-more" className="mb-3 text-[1.0625rem] font-semibold">
           Other studios

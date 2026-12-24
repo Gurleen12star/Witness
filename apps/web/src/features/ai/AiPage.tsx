@@ -443,7 +443,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
             />
           ) : route.tab === "lab" ? (
             studio ? (
-              <StudioView studio={studio} onNavigate={navigate} />
+              <StudioView key={studio.id} studio={studio} source={source} onNavigate={navigate} />
             ) : route.lab ? (
               <LabModuleView
                 key={route.lab}

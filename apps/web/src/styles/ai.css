@@ -832,12 +832,28 @@ button.bug-row:focus-visible {
 .cover-card:focus-visible .cover-zoom {
   transform: scale(1.07);
 }
+.lab-dot {
+  cursor: help;
+  stroke-linejoin: round;
+}
+.lab-dot:is(:hover, :focus-visible, [data-told]) {
+  stroke: var(--ink);
+  stroke-width: 2.5px;
+}
+.lab-dot:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
 .studio-dot {
   cursor: grab;
   transition: r 120ms ease;
 }
 .studio-dot:is(:hover, [data-held]) {
   r: 8.5px;
+}
+.studio-dot[data-told] {
+  stroke: var(--ink);
+  stroke-width: 3px;
 }
 .studio-axis {
   font-size: 11px;

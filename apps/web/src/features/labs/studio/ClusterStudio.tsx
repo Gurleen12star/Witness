@@ -15,6 +15,7 @@ import {
   type Point,
   type Spot,
 } from "./maths";
+import { pyLists, useShareCode } from "./share";
 import { Bench, Group, Numbers, Pick, Press, ToolPicker } from "./parts";
 
 const SETS = [
@@ -92,6 +93,26 @@ export function ClusterStudio() {
     return group < 0 ? "#8a8a88" : (GROUPS[group % GROUPS.length] ?? GROUPS[0]);
   };
 
+  useShareCode(
+    `import numpy as np
+from sklearn.cluster import DBSCAN, KMeans
+from sklearn.metrics import silhouette_score
+
+# your points from the board
+${pyLists(points, ["x", "y"])}
+X = np.column_stack([x, y])
+if len(X) < 8:
+    raise SystemExit("Put at least eight points on the board first.")
+
+for k in range(2, 7):
+    model = KMeans(k, n_init=10, random_state=0).fit(X)
+    print(f"k = {k}: inertia {model.inertia_:7.1f}, silhouette {silhouette_score(X, model.labels_):.2f}")
+
+groups = DBSCAN(eps=${reach}, min_samples=${crowd}).fit_predict(X)
+print("DBSCAN finds", len(set(groups) - {-1}), "groups and", (groups == -1).sum(), "lonely points")
+`,
+  );
+
   return (
     <Bench
       tools={
@@ -125,6 +146,35 @@ export function ClusterStudio() {
             onChange={setPoints}
             tool={tool}
             colour={(_, index) => colourAt(index)}
+            tell={(point, i) => {
+              const group = owner[i] ?? -1;
+              const values = `(${fmt(point.x)}, ${fmt(point.y)})`;
+              if (way === "dbscan") {
+                const near = points.filter(
+                  (other) => Math.hypot(other.x - point.x, other.y - point.y) <= reach,
+                ).length;
+                return {
+                  title:
+                    group < 0 ? `Point ${i + 1} is noise.` : `Point ${i + 1}, group ${group + 1}.`,
+                  values: `${values}, ${near} points within ${fmt(reach)}, itself included`,
+                  means:
+                    near >= crowd
+                      ? `At least ${crowd}: a core point. It pulls its neighbours into the group.`
+                      : group < 0
+                        ? `Fewer than ${crowd}, and no core point near: it belongs to nobody.`
+                        : `Fewer than ${crowd}, but near a core point: it's on the edge of the group.`,
+                };
+              }
+              const far = centres.map((c) => Math.hypot(point.x - c.x, point.y - c.y));
+              return {
+                title: group < 0 ? `Point ${i + 1}.` : `Point ${i + 1}, group ${group + 1}.`,
+                values: `${values}${far.length ? `; to the centres: ${far.map((d) => fmt(d)).join(", ")}` : ""}`,
+                means:
+                  group < 0
+                    ? "The centres are only just placed. Next, it joins the nearest."
+                    : `Centre ${group + 1} is the nearest. Its distance squared, ${fmt((far[group] ?? 0) ** 2)}, is what this point adds to the inertia.`,
+              };
+            }}
             label={`${points.length} points in ${new Set(owner.filter((g) => g >= 0)).size} groups.`}
             under={(p) => (
               <g pointerEvents="none">

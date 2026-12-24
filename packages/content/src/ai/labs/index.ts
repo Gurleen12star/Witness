@@ -3,6 +3,7 @@ import type { LabModule } from "./kit.js";
 
 export * from "./cards.js";
 export type { LabModule } from "./kit.js";
+export type { StudioLevel } from "./studio-notes.js";
 
 /** Each shelf's modules, downloaded when one of them opens. */
 const SHELF_FILES: Record<LabShelfId, () => Promise<LabModule[]>> = {
@@ -24,3 +25,7 @@ export async function loadLab(id: string): Promise<LabModule | undefined> {
   const own = (await SHELF_FILES[card.shelf]()).find((entry) => entry.id === id);
   return own ?? (await import("./curves.js")).curveLabs.find((entry) => entry.id === id);
 }
+
+/** A studio's theory: an easy start, how it's used at work, and the research level. */
+export const loadStudioNotes = async (id: string) =>
+  (await import("./studio-notes.js")).STUDIO_NOTES[id] ?? [];

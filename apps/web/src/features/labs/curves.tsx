@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- every export here is a lab. */
 import { useState, type ReactNode } from "react";
-import { Axes, Canvas, LabBody, Readout, Slider } from "./kit";
+import { Axes, Canvas, Dot, LabBody, Readout, Slider } from "./kit";
 import { INK, clamp, fmt, normalCdf, normalPdf, plot, seeded, sigmoid } from "./math";
 
 /**
@@ -139,7 +139,21 @@ function Lines({ spec, v }: { spec: Extract<Spec, { curves: unknown }>; v: Value
         />
       ))}
       {spec.dots?.(v).map(([x, y], i) => (
-        <circle key={i} cx={p.sx(x)} cy={p.sy(inside(y))} r="3.5" fill={INK.b} fillOpacity={0.75} />
+        <Dot
+          key={i}
+          tale={{
+            title: `Point ${i + 1}.`,
+            values: `${spec.axes[0]}: ${fmt(x)}, ${spec.axes[1]}: ${fmt(y)}`,
+            means: first
+              ? `The line “${first.name}” is at ${fmt(first.at(x))} here, so the gap is ${fmt(y - first.at(x))}.`
+              : "",
+          }}
+          cx={p.sx(x)}
+          cy={p.sy(inside(y))}
+          r={3.5}
+          fill={INK.b}
+          fillOpacity={0.75}
+        />
       ))}
       {dot && (
         <g>
@@ -151,10 +165,15 @@ function Lines({ spec, v }: { spec: Extract<Spec, { curves: unknown }>; v: Value
             stroke={INK.strong}
             strokeDasharray="3 3"
           />
-          <circle
+          <Dot
+            tale={{
+              title: "Where you are.",
+              values: `${spec.axes[0]}: ${fmt(dot[0])}, ${spec.axes[1]}: ${fmt(dot[1])}`,
+              means: "Move a slider and this point moves along the curve.",
+            }}
             cx={p.sx(clamp(dot[0], x0, x1))}
             cy={p.sy(inside(dot[1]))}
-            r="6"
+            r={6}
             fill={INK.a}
             stroke="var(--canvas)"
             strokeWidth="2"

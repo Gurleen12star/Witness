@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { TaleCard, type Tale } from "../kit";
 import { clamp, plot, type Plot } from "../math";
 import type { Rgb } from "./colour";
 import type { Point } from "./maths";
@@ -30,6 +31,7 @@ export function Board({
   under,
   over,
   field,
+  tell,
   label,
 }: {
   points: Point[];
@@ -43,10 +45,18 @@ export function Board({
   over?: (p: Plot) => ReactNode;
   /** Colours the paper itself: a value for every place. */
   field?: { at: (x: number, y: number) => Rgb; key: unknown } | undefined;
+  /** What a point says when it's pointed at, tapped or reached with the keyboard. */
+  tell: (point: Point, index: number) => Tale;
   label: string;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [held, setHeld] = useState<number | null>(null);
+  /** The point under the pointer, and the one last tapped or dragged. */
+  const [near, setNear] = useState<number | null>(null);
+  const [kept, setKept] = useState<number | null>(null);
+  const told = held ?? near ?? kept;
+  const toldAt = points.findIndex((point) => point.id === told);
+  const toldPoint = points[toldAt];
 
   const place = (event: PointerEvent) => {
     const box = svg.current?.getBoundingClientRect();
@@ -69,19 +79,21 @@ export function Board({
   const down = (event: PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
     const spot = place(event);
-    const near = nearest(spot);
+    const found = nearest(spot);
     if (tool === "erase") {
-      if (near !== null) onChange(points.filter((p) => p.id !== near));
+      if (found !== null) onChange(points.filter((p) => p.id !== found));
       return;
     }
-    if (near !== null) {
-      setHeld(near);
+    if (found !== null) {
+      setHeld(found);
+      setKept(found);
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
     if (tool === "add" && points.length < 160) {
       const id = Math.max(-1, ...points.map((p) => p.id)) + 1;
       onChange([...points, { id, ...spot, label: pen }]);
+      setKept(id);
     }
   };
   const move = (event: PointerEvent<SVGSVGElement>) => {
@@ -112,63 +124,73 @@ export function Board({
   };
 
   return (
-    <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
-      {field && <Field at={field.at} stamp={field.key} />}
-      <svg
-        ref={svg}
-        role="group"
-        aria-label={label}
-        viewBox={`0 0 ${W} ${H}`}
-        className={`absolute inset-0 size-full touch-none select-none ${tool === "add" ? "cursor-crosshair" : tool === "erase" ? "cursor-cell" : "cursor-grab"}`}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={() => setHeld(null)}
-        onPointerCancel={() => setHeld(null)}
-      >
-        <g aria-hidden="true" className="studio-axis" fill="var(--muted)">
-          {[0, 2, 4, 6, 8, 10].map((v) => (
-            <g key={v}>
-              {!field && (
-                <path
-                  d={`M${PLOT.sx(v)} ${PLOT.sy(0)}V${PLOT.sy(10)}M${PLOT.sx(0)} ${PLOT.sy(v)}H${PLOT.sx(10)}`}
-                  stroke="var(--line)"
-                />
-              )}
-              <text x={PLOT.sx(v)} y={H - 14} textAnchor="middle">
-                {v}
-              </text>
-              <text x={PAD - 9} y={PLOT.sy(v) + 4} textAnchor="end">
-                {v}
-              </text>
-            </g>
+    <div className="min-w-0">
+      <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
+        {field && <Field at={field.at} stamp={field.key} />}
+        <svg
+          ref={svg}
+          role="group"
+          aria-label={label}
+          viewBox={`0 0 ${W} ${H}`}
+          className={`absolute inset-0 size-full touch-none select-none ${tool === "add" ? "cursor-crosshair" : tool === "erase" ? "cursor-cell" : "cursor-grab"}`}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={() => setHeld(null)}
+          onPointerCancel={() => setHeld(null)}
+        >
+          <g aria-hidden="true" className="studio-axis" fill="var(--muted)">
+            {[0, 2, 4, 6, 8, 10].map((v) => (
+              <g key={v}>
+                {!field && (
+                  <path
+                    d={`M${PLOT.sx(v)} ${PLOT.sy(0)}V${PLOT.sy(10)}M${PLOT.sx(0)} ${PLOT.sy(v)}H${PLOT.sx(10)}`}
+                    stroke="var(--line)"
+                  />
+                )}
+                <text x={PLOT.sx(v)} y={H - 14} textAnchor="middle">
+                  {v}
+                </text>
+                <text x={PAD - 9} y={PLOT.sy(v) + 4} textAnchor="end">
+                  {v}
+                </text>
+              </g>
+            ))}
+            <path
+              d={`M${PLOT.sx(0)} ${PLOT.sy(10)}V${PLOT.sy(0)}H${PLOT.sx(10)}`}
+              stroke="var(--line-strong)"
+              strokeWidth="1.5"
+              fill="none"
+            />
+          </g>
+          {under?.(PLOT)}
+          {points.map((point, index) => (
+            <circle
+              key={point.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Point ${index + 1} at ${point.x}, ${point.y}. Arrow keys move it, Delete removes it.`}
+              onKeyDown={(event) => key(event, point)}
+              cx={PLOT.sx(point.x)}
+              cy={PLOT.sy(point.y)}
+              r="6.5"
+              onPointerEnter={() => setNear(point.id)}
+              onPointerLeave={() => setNear(null)}
+              onFocus={() => setKept(point.id)}
+              data-held={held === point.id || undefined}
+              data-told={told === point.id || undefined}
+              fill={colour(point, index)}
+              stroke="#ffffff"
+              strokeWidth="2"
+              className="studio-dot"
+            />
           ))}
-          <path
-            d={`M${PLOT.sx(0)} ${PLOT.sy(10)}V${PLOT.sy(0)}H${PLOT.sx(10)}`}
-            stroke="var(--line-strong)"
-            strokeWidth="1.5"
-            fill="none"
-          />
-        </g>
-        {under?.(PLOT)}
-        {points.map((point, index) => (
-          <circle
-            key={point.id}
-            role="button"
-            tabIndex={0}
-            aria-label={`Point ${index + 1} at ${point.x}, ${point.y}. Arrow keys move it, Delete removes it.`}
-            onKeyDown={(event) => key(event, point)}
-            cx={PLOT.sx(point.x)}
-            cy={PLOT.sy(point.y)}
-            r="6.5"
-            data-held={held === point.id || undefined}
-            fill={colour(point, index)}
-            stroke="#ffffff"
-            strokeWidth="2"
-            className="studio-dot"
-          />
-        ))}
-        {over?.(PLOT)}
-      </svg>
+          {over?.(PLOT)}
+        </svg>
+      </div>
+      <TaleCard
+        tale={toldPoint ? tell(toldPoint, toldAt) : null}
+        hint="Point at or tap any point to see its values and what they mean."
+      />
     </div>
   );
 }

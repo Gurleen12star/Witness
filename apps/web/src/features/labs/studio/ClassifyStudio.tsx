@@ -15,6 +15,7 @@ import {
   type Point,
   type TreeNode,
 } from "./maths";
+import { pyLists, useShareCode } from "./share";
 import { Bench, Group, Numbers, Pick, Press, Strip, Tick, ToolPicker } from "./parts";
 
 const SETS = [
@@ -73,6 +74,36 @@ export function ClassifyStudio() {
   }, [tree, model, points, k, curved]);
   const score = scoreOf(points, ask);
   const info = MODELS.find((entry) => entry.id === model);
+  const NAMES = ["blue", "orange"];
+  useShareCode(
+    `import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.tree import DecisionTreeClassifier
+
+# your points from the board: 0 is blue, 1 is orange
+${pyLists(points, ["x1", "x2"])}
+label = [${points.map((p) => p.label).join(", ")}]
+X, y = np.column_stack([x1, x2]), np.array(label)
+if len(set(label)) < 2 or np.bincount(y).min() < 5:
+    raise SystemExit("Put at least five points of each colour on the board first.")
+
+models = {
+    "nearest neighbours": KNeighborsClassifier(${Math.min(k, Math.max(1, points.length))}),
+    "logistic regression": make_pipeline(PolynomialFeatures(${curved ? 2 : 1}), LogisticRegression(max_iter=1000)),
+    "tree": DecisionTreeClassifier(max_depth=${depth}, random_state=0),
+    "naive Bayes": GaussianNB(),
+}
+for name, model in models.items():
+    seen = model.fit(X, y).score(X, y)
+    new = cross_val_score(model, X, y, cv=5).mean()
+    print(f"{name:20} on these points {seen:.0%}, on points held back {new:.0%}")
+`,
+  );
 
   return (
     <Bench
@@ -109,6 +140,18 @@ export function ClassifyStudio() {
           tool={tool}
           pen={pen}
           colour={(point) => CLASS[point.label] ?? CLASS[0]}
+          tell={(point, i) => {
+            const chance = kinds > 1 ? ask(point.x, point.y) : point.label;
+            const says = chance >= 0.5 ? 1 : 0;
+            return {
+              title: `Point ${i + 1} is ${NAMES[point.label]}.`,
+              values: `(${fmt(point.x)}, ${fmt(point.y)}), chance of orange ${Math.round(chance * 100)}%`,
+              means:
+                kinds < 2
+                  ? "With one colour only, there's nothing to divide yet."
+                  : `The model says ${NAMES[says]}, ${says === point.label ? "which is right" : "which is wrong: that's why it wears a ring"}. ${Math.abs(chance - 0.5) < 0.15 ? "It's close to the border, so the model isn't sure." : "It's well inside one side, so the model is sure."}`,
+            };
+          }}
           label={`${points.length} points of two kinds, divided by ${info?.label.toLowerCase()}.`}
           field={kinds > 1 ? { at: (x, y) => split(ask(x, y)), key: ask } : undefined}
           under={(p) =>

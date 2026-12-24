@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Arrow, Axes, Canvas, LabBody, Readout, Slider, labButton } from "./kit";
+import { Arrow, Axes, Canvas, Dot, LabBody, Readout, Slider, labButton } from "./kit";
 import { INK, fmt, mse, plot, polyAt, polyFit, seeded, sigmoid, at } from "./math";
 
 const truth = (x: number) => Math.sin(Math.PI * x) * 0.9;
@@ -61,8 +61,13 @@ export function BiasVarianceLab() {
               fill="none"
             />
             {NOISY.testX.map((x, i) => (
-              <circle
+              <Dot
                 key={`t${i}`}
+                tale={{
+                  title: "A test point: the model never saw it.",
+                  values: `x = ${fmt(x)}, truth ${fmt(at(NOISY.testY, i))}, guess ${fmt(polyAt(current.w, x))}`,
+                  means: `The miss is ${fmt(at(NOISY.testY, i) - polyAt(current.w, x))}. Squared and averaged over all green points, misses like this make the test error.`,
+                }}
                 cx={p.sx(x)}
                 cy={p.sy(at(NOISY.testY, i))}
                 r={2.5}
@@ -71,8 +76,13 @@ export function BiasVarianceLab() {
               />
             ))}
             {NOISY.trainX.map((x, i) => (
-              <circle
+              <Dot
                 key={i}
+                tale={{
+                  title: "A training point: the curve was fitted to it.",
+                  values: `x = ${fmt(x)}, truth ${fmt(at(NOISY.trainY, i))}, guess ${fmt(polyAt(current.w, x))}`,
+                  means: `The miss is ${fmt(at(NOISY.trainY, i) - polyAt(current.w, x))}. A high degree gets this near 0 for every blue point, noise included.`,
+                }}
                 cx={p.sx(x)}
                 cy={p.sy(at(NOISY.trainY, i))}
                 r={4}
@@ -203,8 +213,13 @@ export function LogisticLab() {
             fill="none"
           />
           {LOGI.map((d, i) => (
-            <circle
+            <Dot
               key={i}
+              tale={{
+                title: `Truth: ${d.y ? "yes (1)" : "no (0)"}.`,
+                values: `x = ${fmt(d.x)}, w·x + b = ${fmt(w * d.x + b)}, chance ${fmt(at(probs, i))}`,
+                means: `The model says ${at(probs, i) >= 0.5 ? "yes" : "no"}, and ${(at(probs, i) >= 0.5 ? 1 : 0) === d.y ? "is right" : "is wrong"}. Its loss here is ${fmt(-Math.log(Math.max(1e-9, d.y ? at(probs, i) : 1 - at(probs, i))))}: the surer and the more wrong, the larger.`,
+              }}
               cx={p.sx(d.x)}
               cy={p.sy(d.y)}
               r={4.5}
@@ -333,8 +348,15 @@ export function KnnLab() {
             ) : null;
           })}
           {TWO_CLASS.map((d, i) => (
-            <circle
+            <Dot
               key={i}
+              tale={{
+                title: d.label ? "An orange point." : "A blue point.",
+                values: `(${fmt(d.x)}, ${fmt(d.y)}), distance to the new point ${fmt(Math.hypot(d.x - query[0], d.y - query[1]))}`,
+                means: result.near.some((n) => n.index === i)
+                  ? `One of the ${k} nearest, so it has a vote: ${d.label ? "orange" : "blue"}.`
+                  : `Too far away: ${k} others are nearer, so it has no vote.`,
+              }}
               cx={p.sx(d.x)}
               cy={p.sy(d.y)}
               r={4}
@@ -465,8 +487,18 @@ export function KmeansLab() {
             />
           ))}
           {BLOBS.map((pt, i) => (
-            <circle
+            <Dot
               key={i}
+              tale={{
+                title: `Point ${i + 1}, in group ${(now.assign[i] ?? 0) + 1}.`,
+                values: now.centres
+                  .map(
+                    (c, j) => `to centre ${j + 1}: ${fmt(Math.hypot(pt[0] - c[0], pt[1] - c[1]))}`,
+                  )
+                  .join(", "),
+                means:
+                  "It belongs to the centre with the smallest distance. That distance, squared, is its share of the inertia.",
+              }}
               cx={p.sx(pt[0])}
               cy={p.sy(pt[1])}
               r={4}
@@ -604,7 +636,18 @@ export function PcaLab() {
                   stroke={INK.d}
                   strokeOpacity={0.25}
                 />
-                <circle cx={p.sx(x)} cy={p.sy(y)} r={3.5} fill={INK.b} fillOpacity={0.75} />
+                <Dot
+                  tale={{
+                    title: `Point ${i + 1}.`,
+                    values: `(${fmt(x)}, ${fmt(y)}) becomes ${fmt(t)}`,
+                    means: `Two numbers are pressed into one: how far along the line it lies. Lost is its distance from the line, ${fmt(Math.hypot(x - px, y - py))}.`,
+                  }}
+                  cx={p.sx(x)}
+                  cy={p.sy(y)}
+                  r={3.5}
+                  fill={INK.b}
+                  fillOpacity={0.75}
+                />
                 <circle cx={p.sx(px)} cy={p.sy(py)} r={2.25} fill={INK.a} />
               </g>
             );
@@ -701,8 +744,13 @@ export function RegularizationLab() {
               fill="none"
             />
             {NOISY.trainX.map((x, i) => (
-              <circle
+              <Dot
                 key={i}
+                tale={{
+                  title: `Training point ${i + 1}.`,
+                  values: `x = ${fmt(x)}, truth ${fmt(at(NOISY.trainY, i))}, guess ${fmt(polyAt(w, x))}`,
+                  means: `The miss is ${fmt(at(NOISY.trainY, i) - polyAt(w, x))}. A stronger penalty accepts larger misses here for calmer weights.`,
+                }}
                 cx={p.sx(x)}
                 cy={p.sy(at(NOISY.trainY, i))}
                 r={4}

@@ -1,5 +1,5 @@
-import { LAB_CARDS, LAB_SHELVES, labCard } from "@witness/content";
-import type { Files } from "@witness/shared";
+import { AI_COURSES, ALONGSIDE, LAB_CARDS, LAB_SHELVES, labCard } from "@witness/content";
+import { depthOf, type Files, type LabId } from "@witness/shared";
 import { loadLab, type LabModule } from "@witness/content/labs";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
@@ -8,7 +8,8 @@ import { WrittenQuestion } from "@/features/workspace/blocks/WrittenQuestion";
 import type { LearnSource } from "@/features/workspace/source";
 import { Lab } from "../labs/Lab";
 import { studioFor } from "../labs/studio/registry";
-import type { AiRoute } from "./model";
+import { StudioNotes } from "../labs/studio/StudioNotes";
+import { DEPTH_NAMES, lessonsById, plainClick, searchFor, type AiRoute } from "./model";
 import { Arrow } from "./parts";
 import { primaryButton, quietButton } from "./styles";
 
@@ -222,7 +223,10 @@ export function LabModuleView({
                 answered={answered}
                 onAnswered={answer}
                 onTry={() => undefined}
+                inlinePython
+                serverRun={run}
               />
+              <ReadAlso sim={card.sim} onNavigate={onNavigate} />
             </div>
           )}
 
@@ -235,6 +239,7 @@ export function LabModuleView({
               >
                 <p className="max-w-[72ch] text-[0.9375rem] text-muted">{studio.first}</p>
                 <studio.view />
+                <StudioNotes id={studio.id} serverRun={run} />
               </Suspense>
             ) : (
               simulation(lab.goal, "Stay here until you can say what each control does.")
@@ -369,6 +374,48 @@ export function LabModuleView({
         </section>
       )}
     </article>
+  );
+}
+
+/** The lessons that teach what this module shows, from an easy start to the research level. */
+function ReadAlso({ sim, onNavigate }: { sim: LabId; onNavigate: (route: AiRoute) => void }) {
+  const lessons = useMemo(() => {
+    const module = AI_COURSES.flatMap((course) => course.levels.flatMap((l) => l.modules)).find(
+      (entry) => ALONGSIDE[entry.id]?.labs.includes(`lab-${sim}`),
+    );
+    return (module?.lessonIds ?? [])
+      .filter((lesson) => !/-(lab|check)$/.test(lesson))
+      .flatMap((lesson) => lessonsById.get(lesson) ?? []);
+  }, [sim]);
+  if (!lessons.length) return null;
+  return (
+    <section aria-label="Read more on this" className="mt-8 border-t border-line pt-5">
+      <h3 className="text-[1rem] font-semibold">Read more on this, at your level</h3>
+      <ul className="mt-2 divide-y divide-line">
+        {lessons.map((lesson) => {
+          const depth = depthOf(lesson.id);
+          const to: AiRoute = { tab: "learn", lesson: lesson.id };
+          return (
+            <li key={lesson.id}>
+              <a
+                href={searchFor(to)}
+                onClick={(event) => {
+                  if (!plainClick(event)) return;
+                  event.preventDefault();
+                  onNavigate(to);
+                }}
+                className="flex min-w-0 items-baseline justify-between gap-4 py-2.5 text-[0.9375rem] hover:underline hover:underline-offset-4"
+              >
+                <span className="min-w-0 break-words">{lesson.title}</span>
+                <span className="shrink-0 text-[0.8125rem] text-muted">
+                  {depth ? DEPTH_NAMES[depth] : `${lesson.minutes} min`}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

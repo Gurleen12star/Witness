@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Axes, Canvas, LabBody, Readout, Slider, labButton } from "./kit";
+import { Axes, Canvas, Dot, LabBody, Readout, Slider, labButton } from "./kit";
 import { INK, fmt, normalCdf, normalPdf, plot, seeded, at } from "./math";
 
 /** A bell curve: move it, widen it, and see how much falls within k standard deviations. */
@@ -332,8 +332,13 @@ export function LinearFitLab() {
             strokeWidth={2.25}
           />
           {FIT_DATA.map(([x, y], i) => (
-            <circle
+            <Dot
               key={i}
+              tale={{
+                title: `Point ${i + 1}.`,
+                values: `x = ${fmt(x)}, truth y = ${fmt(y)}, guess ${fmt(w)}·${fmt(x)} + ${fmt(b)} = ${fmt(w * x + b)}`,
+                means: `Residual ${fmt(y - w * x - b)}: the line is ${y > w * x + b ? "too low" : "too high"} here. Squared, it adds ${fmt((y - w * x - b) ** 2)} to the error.`,
+              }}
               cx={p.sx(x)}
               cy={p.sy(y)}
               r={4}
@@ -449,7 +454,17 @@ export function ThresholdLab() {
                 strokeDasharray="3 3"
               />
               <path d={roc.path(rocPoints)} fill="none" stroke={INK.c} strokeWidth={2} />
-              <circle cx={roc.sx(fpr)} cy={roc.sy(tpr)} r={4.5} fill={INK.a} />
+              <Dot
+                tale={{
+                  title: "Your threshold.",
+                  values: `false positive rate ${fmt(fpr)}, recall ${fmt(tpr)}`,
+                  means: `Of the negatives, ${Math.round(fpr * 100)}% raise a false alarm; of the positives, ${Math.round(tpr * 100)}% are found. Top left would be perfect.`,
+                }}
+                cx={roc.sx(fpr)}
+                cy={roc.sy(tpr)}
+                r={4.5}
+                fill={INK.a}
+              />
             </Canvas>
             <p className="text-[0.78rem] text-muted">
               ROC curve: every threshold at once. The dot is yours. Blue scores are negatives,

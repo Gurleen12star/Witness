@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AI_PREFIX } from "../src/ai/prefix.js";
 import { readNotes, renderNotes, withDeep } from "../src/ai/notes/render.js";
+import { renderStudioNotes } from "../src/ai/labs/studio-render.js";
 import {
   problemsOf,
   readWorkbook,
@@ -87,6 +88,9 @@ const full = withWorkbook(withDeep(notes, read("deep")), book, (course, number) 
 );
 for (const [path, text] of Object.entries(renderNotes(full)))
   write(`../src/ai/notes/${path}`, text);
+
+const studios = existsSync(at("../studios.txt")) ? readFileSync(at("../studios.txt"), "utf8") : "";
+write("../src/ai/labs/studio-notes.ts", renderStudioNotes(studios));
 
 // Last, because it reads the files above.
 const { renderAiCards } = await import("../src/ai/generated-render.js");

@@ -6,6 +6,7 @@ import { usePlayer } from "../use-player";
 import { css, heat, heatStrip } from "./colour";
 import { LossLine } from "./LossLine";
 import { descend, gradientAt, SURFACES, type Optimiser, type Vec3 } from "./maths";
+import { useShareCode } from "./share";
 import { Bench, Group, Numbers, Pick, Strip } from "./parts";
 import { Space, type Project } from "./Space";
 
@@ -16,6 +17,16 @@ const OPTIMISERS: { id: Optimiser; label: string }[] = [
 ];
 const SPAN = 2.6;
 const CELLS = 44;
+
+/** The landscapes in Python. */
+const LANDSCAPES: Record<string, string> = {
+  bowl: "def loss(x, y):\n    return 0.5 * (x ** 2 + y ** 2)",
+  valley: "def loss(x, y):\n    return 0.12 * x ** 2 + 1.6 * y ** 2",
+  hills: `def loss(x, y):
+    dip = lambda depth, a, b, width: depth * np.exp(-((x - a) ** 2 + (y - b) ** 2) / width)
+    return 3 + 0.12 * (x ** 2 + y ** 2) - dip(3, 1.4, 1.1, 1) - dip(1.9, -1.5, -1.2, 0.8) + dip(1.7, -0.9, 1.5, 0.7)`,
+  saddle: "def loss(x, y):\n    return 4 + 0.45 * (x ** 2 - y ** 2)",
+};
 
 /** A loss as a landscape: drop the ball anywhere and watch it look for the lowest place. */
 export function DescentStudio() {
@@ -29,6 +40,23 @@ export function DescentStudio() {
     () => descend(surface, start, rate, optimiser),
     [surface, start, rate, optimiser],
   );
+  useShareCode(`import numpy as np
+
+${LANDSCAPES[surface.id] ?? LANDSCAPES["bowl"]}
+
+def slope(x, y, h=1e-4):
+    return np.array([loss(x + h, y) - loss(x - h, y), loss(x, y + h) - loss(x, y - h)]) / (2 * h)
+
+place = np.array([${Math.round(start[0] * 100) / 100}, ${Math.round(start[1] * 100) / 100}])     # where you dropped the ball
+rate = ${rate}
+speed = np.zeros(2)
+for step in range(61):
+    if step % 10 == 0:
+        print(f"step {step:2}: ({place[0]:6.2f}, {place[1]:6.2f})  loss {loss(*place):.3f}")
+    ${optimiser === "sgd" ? "place = place - rate * slope(*place)" : "speed = 0.88 * speed + slope(*place)      # it keeps rolling\n    place = place - rate * 0.5 * speed"}
+    if np.abs(place).max() > 50:
+        print("It flew off: the steps are too long."); break
+`);
   const player = usePlayer(path.length, 110);
   const { step } = player;
   const [x, y] = path[step] ?? start;

@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
+import { TaleCard, type Tale } from "../kit";
 import { Slider } from "../kit";
 import { at, clamp, fmt, seeded } from "../math";
 import { css, heat, heatStrip } from "./colour";
 import { covariance, eigen3, type Vec3 } from "./maths";
+import { useShareCode } from "./share";
 import { Bench, Group, Numbers, Press, Strip, Tick } from "./parts";
 import { Space, type Project } from "./Space";
 import { useInk } from "./theme";
@@ -121,14 +123,65 @@ export function PcaStudio() {
     [points, axes, mean, flat, keep, arrows, ink],
   );
 
+  /** The person last tapped. */
+  const [told, setTold] = useState<number | null>(null);
+  const person = told === null ? undefined : points[told];
+  const scores = person
+    ? axes.map((axis) =>
+        [0, 1, 2].reduce((sum, i) => sum + (at(person, i) - at(mean, i)) * at(axis.vector, i), 0),
+      )
+    : [];
+  const tale: Tale | null = person
+    ? {
+        title: `Person ${(told ?? 0) + 1}.`,
+        values: `height ${fmt(at(person, 0))}, weight ${fmt(at(person, 1))}, shoe size ${fmt(at(person, 2))}`,
+        means: `On component 1 that's ${fmt(at(scores, 0))}: ${at(scores, 0) * Math.sign(axes[0]?.vector[0] ?? 1) > 0 ? "larger" : "smaller"} than the average person overall. Keep only that number and you lose ${fmt(Math.hypot(at(scores, 1), at(scores, 2)))}, the distance to the orange line.`,
+      }
+    : null;
+  useShareCode(`import numpy as np
+
+# ${points.length} people, measured three ways that move together
+rng = np.random.default_rng(${seed})
+together = ${link}
+shared = rng.normal(size=${points.length})
+X = np.column_stack([together * shared + np.sqrt(1 - together ** 2) * rng.normal(size=${points.length})
+                     for _ in range(3)])
+
+X = X - X.mean(0)                              # 1. put the middle at zero
+U, s, directions = np.linalg.svd(X, full_matrices=False)
+share = s ** 2 / (s ** 2).sum()                # 2. how much each direction holds
+print("share of each component:", share.round(3))
+print("first direction:", directions[0].round(2), "(height, weight, shoe size)")
+
+one = X @ directions[0]                        # 3. three numbers become one
+back = np.outer(one, directions[0])            # and back again
+print(f"kept with one number: {1 - ((X - back) ** 2).sum() / (X ** 2).sum():.1%}")
+print("person 1:", X[0].round(2), "->", one[0].round(2), "->", back[0].round(2))
+`);
+
   return (
     <Bench
       stage={
-        <Space
-          draw={draw}
-          start={{ turn: 0.55, tilt: 0.42, zoom: 0.8, middle: 0.42 }}
-          label={`${points.length} people measured three ways. The first direction holds ${Math.round(((axes[0]?.value ?? 0) / total) * 100)} percent of the variation.`}
-        />
+        <>
+          <Space
+            draw={draw}
+            onTap={(x, y, project) => {
+              const near = points
+                .map((point, i) => {
+                  const on = project(point);
+                  return { i, far: Math.hypot(on.x - x, on.y - y) };
+                })
+                .sort((a, b) => a.far - b.far)[0];
+              setTold(near && near.far < 26 ? near.i : null);
+            }}
+            start={{ turn: 0.55, tilt: 0.42, zoom: 0.8, middle: 0.42 }}
+            label={`${points.length} people measured three ways. The first direction holds ${Math.round(((axes[0]?.value ?? 0) / total) * 100)} percent of the variation.`}
+          />
+          <TaleCard
+            tale={tale}
+            hint="Tap a point to meet that person and see what one number keeps of them."
+          />
+        </>
       }
       side={
         <>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { at, clamp, fmt } from "../math";
 import { css, heat, heatStrip } from "./colour";
+import { useShareCode } from "./share";
 import { Bench, Group, Pick, Press, Strip, Tick } from "./parts";
 
 const N = 28;
@@ -85,6 +86,40 @@ export function FilterStudio() {
     at(image, (spot.y + Math.floor(k / 3)) * N + spot.x + (k % 3)),
   );
   const sum = window3.reduce((total, value, k) => total + value * at(kernel, k), 0);
+
+  useShareCode(`import numpy as np
+import matplotlib.pyplot as plt
+
+# your picture: 0 is black, 9 is white
+rows = """
+${Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => Math.round(at(image, y * N + x) * 9)).join("")).join("\n")}
+""".split()
+picture = np.array([[int(dot) for dot in row] for row in rows]) / 9
+kernel = np.array([
+${[0, 1, 2]
+  .map(
+    (r) =>
+      `    [${kernel
+        .slice(r * 3, r * 3 + 3)
+        .map((v) => Math.round(v * 1000) / 1000)
+        .join(", ")}],`,
+  )
+  .join("\n")}
+])
+
+size = len(picture) - 2
+found = np.zeros((size, size))
+for i in range(size):
+    for j in range(size):
+        found[i, j] = (picture[i:i + 3, j:j + 3] * kernel).sum()    # one place of the window
+print("strongest place:", np.unravel_index(found.argmax(), found.shape), "value", found.max().round(2))
+print("one value by hand:", (picture[${spot.y}:${spot.y + 3}, ${spot.x}:${spot.x + 3}] * kernel).sum().round(2))
+
+fig, ax = plt.subplots(1, 2, figsize=(7, 3.4))
+ax[0].imshow(picture, cmap="gray"); ax[0].set_title("the picture")
+ax[1].imshow(${relu ? "np.maximum(0, found)" : "found"}, cmap="inferno"); ax[1].set_title("what the filter found")
+plt.show()
+`);
 
   const paint = (x: number, y: number) =>
     setImage((current) =>

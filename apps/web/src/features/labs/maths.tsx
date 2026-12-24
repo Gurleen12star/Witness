@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Arrow, Axes, Canvas, LabBody, Readout, Slider, labButton } from "./kit";
+import { Arrow, Axes, Canvas, Dot, LabBody, Readout, Slider, labButton } from "./kit";
 import { INK, fmt, plot } from "./math";
 
 /** Two vectors and their sum, drawn tip to tail. */
@@ -367,8 +367,13 @@ export function GradientDescentLab() {
           {path
             .filter((x) => Math.abs(x) <= 3.8)
             .map((x, i) => (
-              <circle
+              <Dot
                 key={i}
+                tale={{
+                  title: i === 0 ? "The start." : `After step ${i}.`,
+                  values: `x = ${fmt(x)}, loss ${fmt(loss(x))}, slope ${fmt(grad(x))}`,
+                  means: `The next step is −${fmt(rate)} × ${fmt(grad(x))} = ${fmt(-rate * grad(x))}. ${Math.abs(grad(x)) < 0.05 ? "The ground is almost flat, so it hardly moves." : `The slope is ${grad(x) > 0 ? "uphill to the right, so it goes left" : "downhill to the right, so it goes right"}.`}`,
+                }}
                 cx={p.sx(x)}
                 cy={p.sy(loss(x))}
                 r={i === 0 ? 5 : 3.5}
