@@ -1,0 +1,135 @@
+# 4
+@ easy wx-fill | Fill the Gaps | cleaning
+Write `fill(values)`: replace every `None` by the median of the known values. Return `[filled list, number of gaps]`. If nothing is known, leave the list as it is.
+from statistics import median
+
+def fill(values):
+    known = [v for v in values if v is not None]
+    gaps = len(values) - len(known)
+    if not known:
+        return [list(values), gaps]
+    m = median(known)
+    return [[m if v is None else v for v in values], gaps]
+> fill([1, None, 3, 100]) :: The median isn't moved by 100
+> fill([None, None]) :: Nothing to go by
+--
+> fill([])
+> fill([5, None, 6])
+? The median doesn't care how large the largest is. | Compare with `None`: a 0 isn't a gap.
+! Filling with the mean, which one wrong value of 100 has already spoilt.
+@ medium wx-dates | One Kind of Date | cleaning, dates
+Dates come as `2026-03-05`, `05/03/2026` or `5 Mar 2026` (day before month). Write `one_kind(texts)`: return `[dates as YYYY-MM-DD, texts that can't be read]`.
+from datetime import datetime
+
+def one_kind(texts):
+    good, bad = [], []
+    for t in texts:
+        for form in ("%Y-%m-%d", "%d/%m/%Y", "%d %b %Y"):
+            try:
+                good.append(datetime.strptime(t.strip(), form).strftime("%Y-%m-%d"))
+                break
+            except ValueError:
+                pass
+        else:
+            bad.append(t)
+    return [good, bad]
+> one_kind(["05/03/2026", "5 Mar 2026", "soon"]) :: Two of three
+> one_kind(["31/02/2026"]) :: There's no such day
+--
+> one_kind([])
+> one_kind([" 2026-12-01 ", "13/13/2026", "1 jan 2025"])
+? Try one form after the other. | A `for` may have an `else`: it runs if there was no `break`.
+! Letting a library guess: 05/03 is then May in one row and March in the next.
+# 5
+@ medium wx-pivot | A Table From a List | reshape
+`rows` is a list of `[row name, column name, value]`. Write `pivot(rows)`: return `[column names sorted, {row name: list of sums}]`, rows sorted, 0 where there's nothing.
+def pivot(rows):
+    cols, out = sorted({c for _, c, _ in rows}), {}
+    for r in sorted({r for r, _, _ in rows}):
+        out[r] = [sum(v for a, b, v in rows if a == r and b == c) for c in cols]
+    return [cols, out]
+> pivot([["Pune", "May", 3], ["Agra", "Jun", 5], ["Pune", "May", 4]]) :: Two values are added up
+> pivot([]) :: Empty
+--
+> pivot([["a", "x", 1], ["b", "y", 2]])
+> pivot([["z", "k", -1], ["z", "j", 1]])
+? Find the names of columns and rows first. | A sum over nothing is 0.
+! Keeping only the last value when a pair appears twice.
+@ hard wx-merge-check | A Join You Can Trust | merge, quality
+Write `join(left, right)`: both are lists of `[key, value]`. Return `[joined rows [key, left value, right value], keys only on the left, keys only on the right, True if a right key appears more than once]`. Joined rows keep the order of the left, then the right; the key lists are sorted, without doubles.
+def join(left, right):
+    a, b = {k for k, _ in left}, {k for k, _ in right}
+    rows = [[k, v, w] for k, v in left for q, w in right if k == q]
+    return [rows, sorted(a - b), sorted(b - a), len(b) < len(right)]
+> join([["c1", 10], ["c2", 20]], [["c1", "Pune"], ["c3", "Agra"]]) :: One fits, two are left over
+> join([["c1", 10]], [["c1", "x"], ["c1", "y"]]) :: The amount now counts twice!
+--
+> join([], [["a", 1]])
+> join([["b", 1], ["a", 2], ["b", 3]], [["b", 9]])
+? Sets tell you what's missing on either side. | A doubled key on the right makes rows multiply.
+! Joining and adding up without looking whether the number of rows has grown.
+# 6
+@ easy wx-profile | The First Look | exploring
+`rows` are dictionaries. Write `profile(rows)`: for each column, by alphabet, `[share of gaps rounded to 2 places, number of different values]`. A gap is a missing name or `None`, and it isn't a value.
+def profile(rows):
+    out = {}
+    for c in sorted({k for r in rows for k in r}):
+        known = [r[c] for r in rows if r.get(c) is not None]
+        out[c] = [round(1 - len(known) / len(rows), 2), len(set(known))]
+    return out
+> profile([{"city": "Pune", "age": 20}, {"city": "Pune", "age": None}, {"city": "Agra"}]) :: Age is mostly missing
+> profile([]) :: No rows
+--
+> profile([{"a": 0}, {"a": 0}])
+> profile([{"b": 1}, {"a": 2}])
+? Collect all column names first: not every row has all. | A column with one value only tells you nothing.
+! Looking at the first row's names only.
+# 7
+@ medium wx-target-safe | Encode Without Peeking | features, leakage
+Write `encode(cats, ys, folds)`: `folds[i]` is the fold of row i. Replace each category by the average of `ys` over the rows with that category in all *other* folds; if there are none, use the average of `ys` over all other folds. Round to 3 places.
+def encode(cats, ys, folds):
+    out = []
+    for c, f in zip(cats, folds):
+        rest = [(d, y) for d, y, g in zip(cats, ys, folds) if g != f]
+        same = [y for d, y in rest if d == c] or [y for _, y in rest]
+        out.append(round(sum(same) / len(same), 3))
+    return out
+> encode(["a", "a", "b", "b"], [1, 0, 1, 1], [0, 1, 0, 1]) :: Nobody sees his own answer
+> encode(["x", "y"], [1, 0], [0, 1]) :: Only the other row is left
+--
+> encode(["a", "a", "a"], [1, 0, 0], [0, 1, 2])
+> encode(["a", "b", "a", "c"], [4, 2, 0, 6], [0, 0, 1, 1])
+? A row's own fold is left out completely. | Think of categories that appear in one fold only.
+! Averaging over all rows: a category with one row then carries its own answer.
+# 8
+@ hard wx-rolling-time | The Last Seven Days, Really | time
+Events are `[day, amount]`, sorted by day, with days missing and doubled. Write `last_days(events, width)`: for each event the sum of the amounts in the `width` days that end with its day, *counting only events up to and including it* in the list. One pass is enough.
+def last_days(events, width):
+    out, start, total = [], 0, 0
+    for day, amount in events:
+        total += amount
+        while events[start][0] <= day - width:
+            total -= events[start][1]
+            start += 1
+        out.append(total)
+    return out
+> last_days([[1, 10], [2, 5], [9, 1]], 7) :: Day 9 sees only itself
+> last_days([[1, 1], [1, 2], [8, 4]], 7) :: Exactly seven days later
+--
+> last_days([], 3)
+> last_days([[1, 1], [2, 1], [3, 1], [4, 1]], 2)
+? Move the start forward while its day is too old. | The window counts days, not rows.
+! Taking the last seven *rows*, which may cover a month.
+@ easy wx-share | From Counts to Shares | group
+Write `shares(counts)`: turn `{name: count}` into `[name, percent]`, percent rounded to 1 place, largest first, then by name. If everything is 0, all percents are 0.0.
+def shares(counts):
+    total = sum(counts.values())
+    rows = [[n, round(100 * c / total, 1) if total else 0.0] for n, c in counts.items()]
+    return sorted(rows, key=lambda r: (-counts[r[0]], r[0]))
+> shares({"upi": 6, "cash": 3, "card": 3}) :: Half by UPI
+> shares({}) :: Nothing
+--
+> shares({"a": 0, "b": 0})
+> shares({"x": 1, "y": 2})
+? Divide each by the sum. | Rounded shares may add up to 99.9 or 100.1.
+! Dividing by zero for an empty day.

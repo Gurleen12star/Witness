@@ -1,0 +1,95 @@
+# 1
+@ easy gx-estimate | On the Back of an Envelope | estimation
+Write `size_up(users, per_day, bytes_, peak)`: return `[average requests per second, peak requests per second, GB stored in a year]`, rounded to 1 place: peak = average × `peak`, a day has 86,400 seconds, GB = 10⁹ bytes.
+def size_up(users, per_day, bytes_, peak):
+    a = users * per_day / 86400
+    return [round(a, 1), round(a * peak, 1), round(users * per_day * bytes_ * 365 / 1e9, 1)]
+> size_up(1_000_000, 20, 500, 5) :: A million users
+> size_up(0, 5, 100, 3) :: Before the launch
+--
+> size_up(86400, 1, 1000, 2)
+> size_up(50_000_000, 2, 2000, 4)
+? Requests a day first, then everything else follows. | Plan for the peak, pay for the average.
+! Planning for the average: at 9 in the evening it breaks down.
+# 4
+@ medium gx-funnel | From Millions to Ten | feeds, funnels
+Stages are `[name, items out, microseconds per item in]`, the first gets `items` in. Write `funnel(items, stages)`: return `[total milliseconds rounded to 2 places, name of the slowest stage]`. Each stage works on what comes in; ties go to the earlier one.
+def funnel(items, stages):
+    times, n = [], items
+    for name, out, micros in stages:
+        times.append((n * micros / 1000, name))
+        n = min(n, out)
+    return [round(sum(t for t, _ in times), 2), max(times, key=lambda t: t[0])[1]]
+> funnel(1_000_000, [["search", 500, 0.01], ["rank", 50, 40], ["order", 10, 100]]) :: Ranking 500 takes longest
+> funnel(10, [["rank", 10, 5]]) :: One stage
+--
+> funnel(1000, [["a", 5000, 1], ["b", 1, 1]])
+> funnel(0, [["a", 10, 9], ["b", 5, 9]])
+? What goes out of one stage goes into the next. | A slow model is fine where few items arrive.
+! Running the best model on all million items.
+# 5
+@ hard gx-features-live | Features Without a Look Into the Future | fraud, streaming features
+Payments are `[time, card, amount]`, sorted by time. Write `features(payments, window)`: for each payment `[number of earlier payments of this card within window seconds, their average amount rounded to 2 places or 0.0, 1 if the amount is more than 3 times that average (and there is one) else 0]`. “Within” means time − earlier time ≤ window.
+def features(payments, window):
+    seen, out = {}, []
+    for time, card, amount in payments:
+        old = [(t, a) for t, a in seen.get(card, []) if time - t <= window]
+        mean = sum(a for _, a in old) / len(old) if old else 0.0
+        out.append([len(old), round(mean, 2), int(bool(old) and amount > 3 * mean)])
+        seen[card] = [*old, (time, amount)]
+    return out
+> features([[0, "x", 100], [10, "x", 120], [20, "x", 900], [25, "y", 900]], 60) :: Suddenly 900
+> features([[0, "x", 10], [100, "x", 90]], 60) :: Too long ago
+--
+> features([], 5)
+> features([[0, "a", 1], [0, "a", 4], [5, "a", 2]], 5)
+? Work out the features first, and only then remember the payment. | Old payments can be dropped for good.
+! Including the payment itself in its average. Live, you'd do the same, and 900 would look less strange.
+# 6
+@ medium gx-cache-hit | How Much Does a Cache Help? | caching
+`calls` is a list of queries. A cache keeps the last `size` different queries used. Write `with_cache(calls, size, hit_ms, miss_ms)`: return `[share of hits rounded to 2 places, average milliseconds rounded to 2]`. A miss costs `miss_ms`, a hit `hit_ms`. No calls give `[0.0, 0.0]`.
+def with_cache(calls, size, hit_ms, miss_ms):
+    kept, hits = [], 0
+    for q in calls:
+        if q in kept:
+            hits += 1
+            kept.remove(q)
+        kept.append(q)
+        kept = kept[-size:] if size else []
+    n = len(calls)
+    return [round(hits / n, 2), round((hits * hit_ms + (n - hits) * miss_ms) / n, 2)] if n else [0.0, 0.0]
+> with_cache(["a", "b", "a", "c", "b", "a"], 2, 1, 100) :: Two places
+> with_cache(["a", "b", "a", "c", "b", "a"], 3, 1, 100) :: Three places
+--
+> with_cache([], 5, 1, 9)
+> with_cache(["x"] * 10, 1, 0, 50)
+> with_cache(["x", "x"], 0, 1, 10)
+? A used query moves to the end. | Watch `kept[-0:]`: that's the whole list.
+! Dropping the oldest instead of the one unused for longest.
+# 8
+@ hard gx-autoscale | When Do We Add a Machine? | scaling
+`load` holds requests per second for each minute. One machine handles `each`. Start with `least` machines. After each minute: want = ceil(load / (each · 0.7)), at least `least`. If want is *more* than now, have want from the next minute on. If it's less for `calm` minutes in a row, take away one machine and count anew. Write `scale(load, each, least, calm)`: return `[machines in each minute, minutes in which load was more than machines × each]`.
+from math import ceil
+
+def scale(load, each, least, calm):
+    now, quiet, used, over = least, 0, [], 0
+    for x in load:
+        used.append(now)
+        over += x > now * each
+        want = max(least, ceil(round(x / (each * 0.7), 9)))
+        if want > now:
+            now, quiet = want, 0
+        elif want < now:
+            quiet += 1
+            if quiet == calm:
+                now, quiet = now - 1, 0
+        else:
+            quiet = 0
+    return [used, over]
+> scale([50, 300, 300, 50, 50, 50, 50], 100, 1, 2) :: Up at once, down slowly
+> scale([10, 10], 100, 2, 1) :: Never fewer than two
+--
+> scale([], 10, 1, 1)
+> scale([140, 70, 140, 70, 140], 100, 1, 2)
+? Going up is urgent, going down isn't. | The first minute of a peak is always hard: that's what headroom is for.
+! Going down as fast as up: machines come and go with every little wave.

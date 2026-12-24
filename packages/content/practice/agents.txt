@@ -1,0 +1,594 @@
+# 1
+@ easy ag-backoff-plan | When to Call Again | reliability, retries
+Write `plan(tries, base, top)`: the waits in seconds between `tries` calls. The first wait is `base`, each next one is doubled, and none is longer than `top`. With one try there's nothing to wait for.
+def plan(tries, base, top):
+    return [min(top, base * 2**i) for i in range(max(0, tries - 1))]
+> plan(5, 1, 6) :: Doubling, then the limit
+> plan(1, 1, 10) :: Only one try
+--
+> plan(0, 1, 10)
+> plan(3, 0.5, 10)
+> plan(4, 8, 5)
+? Between n calls there are n − 1 waits. | `2 ** i` doubles.
+! Waiting once more after the last try, when there's nobody left to call.
+@ medium ag-call-policy | Try Again, Give Up or Plan B? | reliability, errors, classes
+Write the class `Caller(main, spare, tries)`. `main` and `spare` are functions that take a text and return `[status, answer]`. `ask(text)`: call `main` up to `tries` times. Status 200 ends it at once. 429 and 500 or more are worth another try, any other status isn't. If `main` gave no answer, call `spare` once. Return `[answer, calls made in all]`, with the answer `"sorry"` if the spare fails too.
+class Caller:
+    def __init__(self, main, spare, tries):
+        # TODO: remember all three
+        self.main, self.spare, self.tries = main, spare, tries
+
+    def ask(self, text):
+        # TODO: try main, but again only when time can heal the error
+        # TODO: then the spare, once, and "sorry" if that fails too
+        calls = 0
+        for _ in range(self.tries):
+            status, answer = self.main(text)
+            calls += 1
+            if status == 200:
+                return [answer, calls]
+            if status != 429 and status < 500:
+                break
+        status, answer = self.spare(text)
+        return [answer if status == 200 else "sorry", calls + 1]
+> Caller(lambda t: [503, ""], lambda t: [200, t.upper()], 3).ask("hi") :: The spare helps out
+> Caller(lambda t: [401, ""], lambda t: [500, ""], 3).ask("hi") :: A wrong key isn't tried twice
+--
+> Caller(lambda t: [200, t + "!"], lambda t: [200, "spare"], 2).ask("ok")
+> [Caller((lambda s: lambda t: [s.pop(0), "late"])([429, 500, 200]), lambda t: [200, "x"], n).ask("q") for n in (3, 2)]
+> Caller(lambda t: [404, ""], lambda t: [200, "b"], 0).ask("q")
+? Count every call, the spare's too. | A `break` leaves the loop and goes on to the spare.
+! Trying a 400 again. The request is wrong, and it stays wrong.
+@ medium ag-budget-guard | A Purse for Every User | cost, limits, classes
+Write the class `Purse(limit)`. `may(user, cost)` returns `True` and books the cost if the user's total stays at or under `limit`, otherwise `False` and books nothing. `left(user)` returns what the user has left, rounded to 2 places.
+class Purse:
+    def __init__(self, limit):
+        # TODO: remember the limit, and what each user has spent
+        self.limit, self.spent = limit, {}
+
+    def may(self, user, cost):
+        # TODO: book the cost only if it still fits
+        total = self.spent.get(user, 0) + cost
+        if total > self.limit + 1e-9:
+            return False
+        self.spent[user] = total
+        return True
+
+    def left(self, user):
+        # TODO: a user who has spent nothing has everything left
+        return round(self.limit - self.spent.get(user, 0), 2)
+> [(p.may("a", 6), p.may("a", 5), p.left("a")) for p in [Purse(10)]] :: The second doesn't fit
+> Purse(3).left("new") :: Nothing spent yet
+--
+> [(p.may("a", 0.1), p.may("a", 0.2), p.may("b", 0.3), p.left("a")) for p in [Purse(0.3)]]
+> [[p.may("a", c) for c in (4, 7, 6, 1)] for p in [Purse(10)]]
+? One dictionary from user to total is enough. | Compare first and book afterwards.
+! Booking the cost before the check, so refused calls still empty the purse.
+@ hard ag-circuit | The Circuit Breaker | reliability, classes
+Write the class `Breaker(limit, rest)`. `call(now, works)` stands for one request at time `now` that would work or not. Return `"refused"` if the breaker is open, otherwise `"ok"` or `"failed"`. After `limit` failures in a row it opens. When `rest` seconds have passed since it opened, *one* request is let through: if it works the breaker closes and starts counting from 0, if not it opens again from that moment.
+class Breaker:
+    def __init__(self, limit, rest):
+        # TODO: what must it remember between calls?
+        self.limit, self.rest = limit, rest
+        self.fails, self.opened = 0, None
+
+    def call(self, now, works):
+        # TODO: open and still resting? refuse
+        # TODO: a success clears everything, a failure counts or opens it again
+        if self.opened is not None and now < self.opened + self.rest:
+            return "refused"
+        if works:
+            self.fails, self.opened = 0, None
+            return "ok"
+        self.fails += 1
+        if self.opened is not None or self.fails >= self.limit:
+            self.opened = now
+        return "failed"
+> [[b.call(t, w) for t, w in [(0, False), (1, False), (2, True), (12, True), (13, False)]] for b in [Breaker(2, 10)]] :: Opens, rests, closes
+> [[b.call(t, w) for t, w in [(0, False), (1, True), (2, False)]] for b in [Breaker(2, 10)]] :: A success in between
+--
+> [[b.call(t, w) for t, w in [(0, False), (5, False), (6, True), (10, True)]] for b in [Breaker(1, 5)]]
+> [[b.call(t, w) for t, w in [(0, False), (4, True), (5, False), (6, True)]] for b in [Breaker(1, 5)]]
+? Two things are enough: failures in a row, and when it opened (or not). | A test request that fails opens it again *from now on*.
+! Letting every request through once the rest is over. A service that's just recovering goes down again.
+# 2
+@ easy ag-tool-pick | Run the Tool, or Say What's Wrong | tools, errors
+`tools` maps names to functions. A call is `{"name": …, "input": {…}}`. Write `run_tool(tools, call)`: return the function's result for that input. If there's no such tool, return `"unknown tool: x. Known: a, b"` with the names by alphabet. If the function raises an error, return `"error: "` and its text.
+def run_tool(tools, call):
+    if call["name"] not in tools:
+        return f"unknown tool: {call['name']}. Known: {', '.join(sorted(tools))}"
+    try:
+        return tools[call["name"]](**call["input"])
+    except Exception as e:
+        return f"error: {e}"
+> run_tool({"add": lambda a, b: a + b}, {"name": "add", "input": {"a": 2, "b": 3}}) :: It works
+> run_tool({"b": len, "a": len}, {"name": "c", "input": {}}) :: No such tool
+--
+> run_tool({"root": lambda x: (_ for _ in ()).throw(ValueError("x is negative")) if x < 0 else x}, {"name": "root", "input": {"x": -1}})
+> run_tool({"hi": lambda name="you": "hi " + name}, {"name": "hi", "input": {}})
+? `f(**{"a": 1})` is the same as `f(a=1)`. | An error is an answer for the model, not the end of the program.
+! Letting the exception stop the whole agent, though the model could have repaired its call.
+@ medium ag-schema-from | Describe a Function for the Model | tools, schemas
+Write `describe(name, about, params)`: `params` is a list of `[name, type, about, default]`, where `default` is `None` if the field is required. Return `{"name", "description", "input_schema"}` with the schema `{"type": "object", "properties": {name: {"type", "description"}}, "required": [names]}`. For a field with a default add `" (default: x)"` to its description.
+def describe(name, about, params):
+    props, required = {}, []
+    for field, kind, text, default in params:
+        if default is None:
+            required.append(field)
+        else:
+            text = f"{text} (default: {default})"
+        props[field] = {"type": kind, "description": text}
+    return {
+        "name": name,
+        "description": about,
+        "input_schema": {"type": "object", "properties": props, "required": required},
+    }
+> describe("weather", "Weather today", [["city", "string", "City in India", None], ["days", "integer", "How many days", 1]]) :: One required field
+> describe("now", "The time", []) :: No fields
+--
+> describe("t", "d", [["a", "number", "A", 0]])
+> describe("t", "d", [["a", "string", "A", None], ["b", "string", "B", None]])
+? Build `properties` and `required` in one loop. | A default of 0 is still a default: compare with `None`.
+! Writing `if not default`, which makes 0 and an empty text required.
+@ hard ag-parallel-tools | Side by Side, or One After the Other? | tools, scheduling
+Each call is `[name, kind, seconds]` with the kind `"read"` or `"write"`. Reading calls that stand next to each other run at the same time, at most `width` at once: they start in order, and a new one starts as soon as a place is free. A writing call waits until everything before it is done, and runs alone. Write `finish(calls, width)`: return the time when the last one is done.
+def finish(calls, width):
+    now, busy = 0, []
+    for _, kind, seconds in calls:
+        if kind == "write":
+            now = max([now, *busy]) + seconds
+            busy = []
+            continue
+        if len(busy) < width:
+            busy.append(now + seconds)
+        else:
+            i = busy.index(min(busy))
+            busy[i] = busy[i] + seconds
+    return max([now, *busy])
+> finish([["a", "read", 3], ["b", "read", 2], ["c", "write", 1], ["d", "read", 4]], 5) :: Together, alone, then one more
+> finish([["a", "read", 3], ["b", "read", 2], ["c", "read", 2]], 2) :: The third waits for a place
+--
+> finish([], 3)
+> finish([["a", "write", 2], ["b", "write", 2]], 9)
+> finish([["a", "read", 5], ["b", "read", 1], ["c", "read", 1], ["d", "read", 1], ["e", "write", 1]], 2)
+? Keep the end times of the running calls in a list. | A writing call starts at the largest of them.
+! Adding up all seconds. The user waits for the longest reading call, not for all of them.
+@ medium ag-short-result | Shorten What a Tool Returns | tools, context
+Write `shorten(rows, limit)`: `rows` is a list of dictionaries. Return `{"rows": the first ones, "shown": n, "total": N}` with as many rows as fit when each row costs `len(str(row))` characters and the sum may not go over `limit`. Always show at least one row if there is one. Add `"hint": "Filter or ask for the next page."` only if rows were left out.
+def shorten(rows, limit):
+    shown, used = [], 0
+    for row in rows:
+        used += len(str(row))
+        if shown and used > limit:
+            break
+        shown.append(row)
+    out = {"rows": shown, "shown": len(shown), "total": len(rows)}
+    if len(shown) < len(rows):
+        out["hint"] = "Filter or ask for the next page."
+    return out
+> shorten([{"a": 1}, {"a": 2}, {"a": 3}], 16) :: Two of three fit
+> shorten([], 10) :: Nothing found
+--
+> shorten([{"a": 1}], 1)
+> shorten([{"a": 1}, {"a": 2}], 100)
+> shorten([{"a": "x" * 50}, {"a": 2}], 10)
+? `len(str(row))` is the cost of one row. | Tell the model how many there are in all, or it thinks it has seen everything.
+! Cutting the text in the middle of a row, which leaves half a dictionary.
+# 5
+@ easy ag-loop-guard | Three Times the Same | agents, loops
+Write `stuck(calls, times)`: `calls` is a list of `[tool, input]`. Return `True` if the last `times` calls are all exactly the same.
+def stuck(calls, times):
+    last = calls[-times:]
+    return len(calls) >= times and all(c == last[0] for c in last)
+> stuck([["search", "x"], ["search", "x"], ["search", "x"]], 3) :: Going in circles
+> stuck([["search", "x"], ["search", "y"], ["search", "x"]], 3) :: It's trying something new
+--
+> stuck([], 3)
+> stuck([["a", 1], ["b", 1], ["b", 1]], 2)
+> stuck([["a", 1]], 2)
+? `calls[-3:]` gives the last three, or fewer if there aren't so many. | So check the length as well.
+! Calling an agent stuck after its very first step, because one call equals itself.
+@ medium ag-react-parse | Read a Step of the Agent | agents, parsing
+A step is text with lines such as `Thought: …`, `Action: tool`, `Input: …` or `Answer: …`. Write `read_step(text)`: return `["answer", text]` if there's an answer, otherwise `["act", tool, input]` (the input is `""` if there's none), and `["unclear"]` if there's neither. The words before the colon may be written in any case, and an input or answer may go on over the following lines until the next such word.
+import re
+
+def read_step(text):
+    parts, name = {}, None
+    for line in text.splitlines():
+        m = re.match(r"\s*(thought|action|input|answer)\s*:\s?(.*)", line, re.I)
+        if m:
+            name = m[1].lower()
+            parts[name] = m[2]
+        elif name:
+            parts[name] += "\n" + line
+    parts = {k: v.strip() for k, v in parts.items()}
+    if "answer" in parts:
+        return ["answer", parts["answer"]]
+    if parts.get("action"):
+        return ["act", parts["action"], parts.get("input", "")]
+    return ["unclear"]
+> read_step("Thought: I need the price\nAction: search\nInput: lamp price") :: A tool
+> read_step("Thought: done\nANSWER: It costs 40.\nAnything else?") :: Two lines of answer
+--
+> read_step("hmm")
+> read_step("action: now")
+> read_step("Action: run\nInput: a = 1\nprint(a)\nThought: fine")
+? Keep the name of the part you're in, and add lines without a name to it. | An answer counts more than an action.
+! Reading only one line of the input, so code with several lines is cut.
+@ hard ag-run-agent | The Whole Loop | agents, classes
+Write the class `Agent(model, tools, limit)`. `model(history)` returns `{"tool": …, "input": …}` or `{"answer": …}`. `run(goal)`: start with the history `[goal]`. In each step ask the model. An answer ends it. A tool call is run as `tools[name](input)` and `[name, input, result]` is added to the history; an unknown tool gives the result `"no such tool"`. If the *same* tool and input come a second time, don't run it: add the result `"already done"`. After `limit` steps without an answer the answer is `"gave up"`. Return `[answer, steps]`, where the step with the answer counts too.
+class Agent:
+    def __init__(self, model, tools, limit):
+        # TODO: remember what's needed
+        self.model, self.tools, self.limit = model, tools, limit
+
+    def run(self, goal):
+        # TODO: ask, act, look, until there's an answer or no step is left
+        # TODO: unknown tools and repeated calls get a result of their own
+        history, done = [goal], []
+        for step in range(1, self.limit + 1):
+            move = self.model(history)
+            if "answer" in move:
+                return [move["answer"], step]
+            name, value = move["tool"], move["input"]
+            if [name, value] in done:
+                result = "already done"
+            elif name not in self.tools:
+                result = "no such tool"
+            else:
+                result = self.tools[name](value)
+            done.append([name, value])
+            history.append([name, value, result])
+        return ["gave up", self.limit]
+> Agent(lambda h: {"tool": "price", "input": "lamp"} if len(h) == 1 else {"answer": f"It costs {h[-1][2]}"}, {"price": lambda x: 40}, 5).run("Price of a lamp?") :: One tool, then the answer
+> Agent(lambda h: {"tool": "price", "input": "lamp"}, {"price": lambda x: 40}, 3).run("?") :: Never finishes
+--
+> Agent(lambda h: {"answer": h[-1][2]} if len(h) > 2 else {"tool": "t", "input": 1}, {"t": lambda x: "new"}, 9).run("g")
+> Agent(lambda h: {"answer": h[-1][2]} if len(h) > 1 else {"tool": "fly", "input": 1}, {}, 4).run("g")
+> Agent(lambda h: {"answer": "x"}, {}, 0).run("g")
+? The history grows by one entry for each tool call. | Three questions about a call: seen before, unknown, or run it?
+! Running a repeated call again. With a tool like “refund” that costs real money.
+# 6
+@ easy ag-window | The Last Messages That Fit | memory, context
+Write `window(messages, limit)`: messages are texts, and each costs its number of words. Return the newest messages that fit into `limit` together, in their original order. Stop at the first one that doesn't fit.
+def window(messages, limit):
+    kept, used = [], 0
+    for m in reversed(messages):
+        used += len(m.split())
+        if used > limit:
+            break
+        kept.append(m)
+    return kept[::-1]
+> window(["my name is Asha", "hello Asha", "any news today"], 5) :: The name is gone
+> window(["a b", "c"], 9) :: All of them
+--
+> window([], 5)
+> window(["a", "b c d", "e"], 2)
+> window(["one two three"], 2)
+? Go backwards from the newest and turn the list round at the end. | “Stop” means that an older, shorter one isn't squeezed in.
+! Skipping a long message and keeping an older one. The talk then has a hole in the middle.
+@ medium ag-facts | Notes That Replace Each Other | memory, classes
+Write the class `Notes()`. `learn(day, name, value)` stores a fact. `now(name)` gives the newest value, `on(day, name)` the value that was the newest on that day. Facts may be learnt out of order. Unknown gives `"unknown"`. If two have the same day, the one learnt later wins.
+class Notes:
+    def __init__(self):
+        # TODO: facts by name, each with its day
+        self.facts = {}
+
+    def learn(self, day, name, value):
+        # TODO: keep the old ones too: somebody may ask about last month
+        self.facts.setdefault(name, []).append((day, value))
+        return True
+
+    def now(self, name):
+        # TODO: the newest one
+        return self.on(float("inf"), name)
+
+    def on(self, day, name):
+        # TODO: the newest one that isn't after this day
+        best = None
+        for d, v in self.facts.get(name, []):
+            if d <= day and (best is None or d >= best[0]):
+                best = (d, v)
+        return best[1] if best else "unknown"
+> [(n.learn(1, "city", "Agra"), n.learn(9, "city", "Pune"), n.now("city"), n.on(5, "city"))[2:] for n in [Notes()]] :: Moved on day 9
+> Notes().now("diet") :: Never told
+--
+> [(n.learn(9, "x", 1), n.learn(3, "x", 2), n.now("x"), n.on(3, "x"), n.on(2, "x"))[2:] for n in [Notes()]]
+> [(n.learn(4, "x", "a"), n.learn(4, "x", "b"), n.now("x"))[2] for n in [Notes()]]
+? Keep a list of `(day, value)` for each name. | `now` is `on` with a day that's later than all others.
+! Overwriting the old value, so “where did I live in May?” can't be answered any more.
+@ hard ag-compact | Shorten the Talk Without Losing the Thread | memory, summaries
+Messages are `[kind, text]` with the kinds `"goal"`, `"decision"`, `"tool"` and `"chat"`; a message costs its number of words. If all together cost more than `limit`, shorten step by step, and stop as soon as it fits: first cut `"tool"` texts of more than 5 words to their first 5 words plus `…` (from the oldest on, and `…` costs nothing), then remove `"chat"` messages from the oldest on, but never the last message. Goals and decisions always stay. Write `compact(messages, limit)`: return the list of messages, even if it still doesn't fit.
+def compact(messages, limit):
+    out = [list(m) for m in messages]
+    def cost():
+        return sum(len(t.replace("…", "").split()) for _, t in out)
+    for m in out:
+        if cost() <= limit:
+            return out
+        words = m[1].split()
+        if m[0] == "tool" and len(words) > 5:
+            m[1] = " ".join(words[:5]) + "…"
+    i = 0
+    while cost() > limit and i < len(out) - 1:
+        if out[i][0] == "chat":
+            out.pop(i)
+        else:
+            i += 1
+    return out
+> compact([["goal", "book a train"], ["tool", "a b c d e f g h"], ["chat", "ok then"], ["chat", "which one"]], 10) :: Cut the tool, then one chat
+> compact([["chat", "hi"]], 0) :: The last one stays
+--
+> compact([["goal", "x"], ["decision", "y z"]], 1)
+> compact([["tool", "1 2 3 4 5 6"], ["tool", "1 2 3 4 5 6"]], 11)
+> compact([["chat", "a b"], ["goal", "g"], ["chat", "c"], ["chat", "d"]], 3)
+? Work on copies, and ask “does it fit now?” before every change. | When you remove one, the next moves to the same place.
+! Dropping the oldest messages first. That's where the goal stands.
+# 7
+@ easy ag-passk | Every Time, Not on Average | evaluation, reliability
+Write `reliable(runs, k)`: `runs` maps a task to a list of `True` and `False`. Return `[average success over all runs, share of tasks whose first k runs all worked]`, both rounded to 2 places. Tasks with fewer than `k` runs don't count for the second number (0.0 if none is left).
+def reliable(runs, k):
+    all_ = [r for rs in runs.values() for r in rs]
+    long = [rs for rs in runs.values() if len(rs) >= k]
+    return [
+        round(sum(all_) / len(all_), 2) if all_ else 0.0,
+        round(sum(all(rs[:k]) for rs in long) / len(long), 2) if long else 0.0,
+    ]
+> reliable({"a": [True, True, False], "b": [True, True, True]}, 3) :: Good on average, half reliable
+> reliable({}, 2) :: Nothing run
+--
+> reliable({"a": [True]}, 2)
+> reliable({"a": [True, False], "b": [False, True], "c": [True, True]}, 1)
+> reliable({"a": [True] * 4, "b": [False] * 4}, 4)
+? Put all runs into one list for the average. | `all(…)` is True only if each of them is.
+! Reporting the average alone. 75% can mean “sometimes fails at everything”.
+@ medium ag-state-diff | Judge the World, Not the Words | evaluation, state
+Write `judge(before, after, wanted)`: `before` and `after` map ids to records (dictionaries), `wanted` maps ids to the record they should have at the end, or `None` if the id should be gone. Return a list by alphabet of ids: `"x: not done"` if a wanted change isn't there, and `"x: shouldn't have changed"` for any other id that was added, removed or changed. An empty list means passed.
+def judge(before, after, wanted):
+    out = []
+    for i in sorted(set(before) | set(after) | set(wanted)):
+        if i in wanted:
+            if after.get(i) != wanted[i]:
+                out.append(f"{i}: not done")
+        elif before.get(i) != after.get(i):
+            out.append(f"{i}: shouldn't have changed")
+    return out
+> judge({"o1": {"s": "open"}, "o2": {"s": "open"}}, {"o1": {"s": "gone"}, "o2": {"s": "gone"}}, {"o1": {"s": "gone"}}) :: One too many
+> judge({"a": {"n": 1}}, {"a": {"n": 2}}, {"a": {"n": 2}}) :: Passed
+--
+> judge({"a": {}}, {"a": {}}, {"a": None})
+> judge({"a": {}}, {}, {"a": None})
+> judge({}, {"new": {"x": 1}, "b": {}}, {"b": {"y": 1}})
+? `dict.get` gives `None` for a missing id, just like “should be gone”. | Go through every id that appears anywhere.
+! Checking only the wanted changes. An agent that cancels everything would pass.
+@ hard ag-trajectory | Did It Break a Rule on the Way? | evaluation, traces
+A trace is a list of tool names. Rules are `["before", a, b]` (each `b` needs an `a` somewhere before it), `["never", a]`, `["most", a, n]` (at most `n` times) and `["needs", a]` (at least once). Write `broken(trace, rules)`: return the positions in `rules` of all rules that are broken.
+def broken(trace, rules):
+    def bad(rule):
+        kind, a, *rest = rule
+        if kind == "never":
+            return a in trace
+        if kind == "needs":
+            return a not in trace
+        if kind == "most":
+            return trace.count(a) > rest[0]
+        b = rest[0]
+        return b in trace and a not in trace[: trace.index(b)]
+    return [i for i, rule in enumerate(rules) if bad(rule)]
+> broken(["find", "refund", "refund"], [["before", "ask", "refund"], ["most", "refund", 1], ["needs", "find"]]) :: Two rules broken
+> broken([], [["needs", "x"], ["never", "x"]]) :: An empty trace
+--
+> broken(["a", "b", "a"], [["before", "a", "b"], ["before", "b", "a"]])
+> broken(["pay"], [["never", "pay"], ["most", "pay", 0]])
+> broken(["x"], [["before", "a", "b"]])
+? If the *first* b has an a before it, all others do too. | A rule about b holds when b never happens.
+! Saying a “before” rule is broken when neither of the two tools was used.
+# 8
+@ easy ag-allow | Only What It Needs | security, rights
+Write `allowed(role, tool, rights)`: `rights` maps a role to a list of tools; `"files.*"` allows everything that starts with `files.`, and `"!x"` forbids `x` whatever else is allowed. Return `True` or `False`. Unknown roles may do nothing.
+def allowed(role, tool, rights):
+    rules = rights.get(role, [])
+    if f"!{tool}" in rules:
+        return False
+    return any(r == tool or (r.endswith(".*") and tool.startswith(r[:-1])) for r in rules)
+> allowed("helper", "files.read", {"helper": ["files.*", "!files.delete"]}) :: Covered by the star
+> allowed("helper", "files.delete", {"helper": ["files.*", "!files.delete"]}) :: Forbidden all the same
+--
+> allowed("guest", "files.read", {})
+> allowed("a", "filesystem", {"a": ["files.*"]})
+> allowed("a", "mail", {"a": ["mail", "calendar"]})
+? Ask for “forbidden” first. | `"files.*"[:-1]` is `"files."`, with the dot.
+! Letting `files.*` allow `filesystem` too, because the dot was cut off.
+@ medium ag-approval | Which Ones Need a Person? | security, approval
+Actions are `{"id", "kind", "amount", "undo"}`. Write `queue(actions, free)`: an action runs by itself if it can be undone and its amount is at most `free`. All others go to a person, the most important first: actions that can't be undone before the others, then larger amounts first, then by id. Return `[ids that run, ids for a person]`.
+def queue(actions, free):
+    runs = [a["id"] for a in actions if a["undo"] and a["amount"] <= free]
+    asks = [a for a in actions if a["id"] not in runs]
+    asks.sort(key=lambda a: (a["undo"], -a["amount"], a["id"]))
+    return [runs, [a["id"] for a in asks]]
+> queue([{"id": "a", "kind": "refund", "amount": 900, "undo": True}, {"id": "b", "kind": "mail", "amount": 0, "undo": False}, {"id": "c", "kind": "note", "amount": 0, "undo": True}], 500) :: The mail can't be taken back
+> queue([], 10) :: Nothing to do
+--
+> queue([{"id": "z", "kind": "x", "amount": 10, "undo": True}], 10)
+> queue([{"id": "b", "kind": "x", "amount": 5, "undo": False}, {"id": "a", "kind": "x", "amount": 5, "undo": False}, {"id": "c", "kind": "x", "amount": 9, "undo": False}], 100)
+? `False` sorts before `True`. | A minus sign turns the order of numbers round.
+! Asking about everything. A person who gets 200 questions stops reading them.
+@ hard ag-taint | Follow Where the Text Came From | security, injection, data flow
+Steps are `[name, tool, inputs]`: `inputs` are names of earlier steps, and each step's result can be used later. Results of tools in `foreign` (such as reading a web page) are untrusted, and so is everything made from them. Write `risky(steps, foreign, serious)`: return the names of steps that use a tool in `serious` and have at least one untrusted input, directly or through other steps.
+def risky(steps, foreign, serious):
+    dirty, out = set(), []
+    for name, tool, inputs in steps:
+        bad = any(i in dirty for i in inputs)
+        if bad and tool in serious:
+            out.append(name)
+        if bad or tool in foreign:
+            dirty.add(name)
+    return out
+> risky([["page", "browse", []], ["sum", "summarise", ["page"]], ["send", "mail", ["sum"]]], ["browse"], ["mail"]) :: Two steps away, and still untrusted
+> risky([["me", "ask_user", []], ["send", "mail", ["me"]]], ["browse"], ["mail"]) :: The user's own words
+--
+> risky([["a", "browse", []], ["b", "mail", []]], ["browse"], ["mail"])
+> risky([["a", "browse", []], ["b", "mail", ["a"]], ["c", "note", ["b"]], ["d", "pay", ["c"]]], ["browse"], ["mail", "pay"])
+> risky([], [], [])
+? One set of untrusted names is enough, as the steps come in order. | A summary of an untrusted page is untrusted.
+! Checking only the direct inputs. One “summarise” in between, and the trap goes unnoticed.
+# 9
+@ easy ag-route | Who Takes This Message? | multi-agent, routing
+Write `route(text, agents, other)`: `agents` is a list of `[name, words]`. Return the name of the agent with the most of its words in the text (small letters, split at spaces, `.,!?` at the ends removed). On a tie the first one in the list wins; without any hit return `other`.
+def route(text, agents, other):
+    words = {w.strip(".,!?") for w in text.lower().split()}
+    best, hits = other, 0
+    for name, own in agents:
+        n = len(words & set(own))
+        if n > hits:
+            best, hits = name, n
+    return best
+> route("Where is my parcel? It's late!", [["money", ["refund", "paid"]], ["parcel", ["parcel", "late"]]], "person") :: Two hits
+> route("Hello", [["money", ["refund"]]], "person") :: Nobody fits
+--
+> route("refund parcel", [["a", ["refund"]], ["b", ["parcel"]]], "x")
+> route("REFUND, refund!", [["a", ["pay"]], ["b", ["refund"]]], "x")
+? A set of the words makes counting hits short. | Replace the best only when there are really more hits.
+! Letting a message that fits nobody go to the first agent.
+@ medium ag-merge-findings | Join What the Helpers Found | multi-agent, merging
+Each helper returns a list of `[claim, source]`. Write `merge(findings)`: return `[claim, number of different sources]` for each claim, most sources first, then by alphabet. Claims count as the same if they're equal without regard to case and spaces at the ends; show them as first written.
+def merge(findings):
+    seen = {}
+    for helper in findings:
+        for claim, source in helper:
+            text = claim.strip()
+            seen.setdefault(text.lower(), [text, set()])[1].add(source)
+    return sorted(([t, len(s)] for t, s in seen.values()), key=lambda r: (-r[1], r[0]))
+> merge([[["Opens at 9", "site"], ["Free entry", "blog"]], [["opens at 9 ", "map"], ["Free entry", "blog"]]]) :: Two sources beat one said twice
+> merge([]) :: No helpers
+--
+> merge([[["b", "1"], ["a", "1"]]])
+> merge([[["X", "s"]], [["x", "s"]], [["x", "t"]]])
+? Use the small-letter version as a key, and keep the first spelling beside it. | A set counts each source once.
+! Counting helpers rather than sources. Two helpers who read the same page are one witness.
+@ hard ag-worktree | Two Helpers, One File | multi-agent, concurrency, classes
+Write the class `Store()`. `read(name)` returns `[text, version]`, with `["", 0]` for a new name. `write(name, text, version)` works only if `version` is still the current one: then the version goes up by one and it returns `[True, new version]`. Otherwise nothing changes and it returns `[False, current version]`.
+class Store:
+    def __init__(self):
+        # TODO: each name has a text and a version
+        self.files = {}
+
+    def read(self, name):
+        # TODO: a new name has an empty text and version 0
+        return list(self.files.get(name, ("", 0)))
+
+    def write(self, name, text, version):
+        # TODO: refuse if somebody else was faster
+        now = self.files.get(name, ("", 0))[1]
+        if version != now:
+            return [False, now]
+        self.files[name] = (text, now + 1)
+        return [True, now + 1]
+> [[s.write("a", "one", 0), s.write("a", "two", 0), s.read("a")] for s in [Store()]] :: The second was too late
+> Store().read("x") :: New
+--
+> [[s.write("a", "1", 0), s.write("a", "2", 1), s.write("a", "3", 1), s.write("a", "3", 2), s.read("a")] for s in [Store()]]
+> [[s.write("a", "x", 5), s.read("a")] for s in [Store()]]
+? The version is a promise: “I've seen this state”. | Compare first, then write and count up.
+! Letting the last writer win. The first helper's work is gone, and nobody notices.
+# 10
+@ easy ag-slowest | The Step That Eats the Time | tracing, latency
+Spans are `[name, start, end]`. Write `slow(spans)`: return `[name, seconds in all, share of the sum over all spans]` for the name with the most time in all, seconds and share rounded to 2 places. Ties by alphabet. No spans give an empty list.
+def slow(spans):
+    if not spans:
+        return []
+    total = {}
+    for name, start, end in spans:
+        total[name] = total.get(name, 0) + end - start
+    name = min(total, key=lambda n: (-total[n], n))
+    return [name, round(total[name], 2), round(total[name] / sum(total.values()), 2)]
+> slow([["model", 0, 2], ["tool", 2, 3], ["tool", 3, 5.5]]) :: The tool, in two pieces
+> slow([]) :: Nothing recorded
+--
+> slow([["a", 0, 1]])
+> slow([["b", 0, 1], ["a", 1, 2]])
+? Add up by name first. | `min` with `(-time, name)` handles the tie.
+! Looking for the longest single span. Ten short tool calls can cost more.
+@ medium ag-first-error | The First Wrong Step | tracing, debugging
+A trace is a list of `{"id", "parent", "ok"}` in the order in which steps *ended*; `parent` is `None` for the first one. A step can fail only because one inside it failed. Write `guilty(trace)`: return the ids of failed steps that have no failed step inside them, in the order of the trace.
+def guilty(trace):
+    failed = {s["id"] for s in trace if not s["ok"]}
+    parents = {s["parent"] for s in trace if not s["ok"]}
+    return [s["id"] for s in trace if s["id"] in failed and s["id"] not in parents]
+> guilty([{"id": "db", "parent": "tool", "ok": False}, {"id": "tool", "parent": "run", "ok": False}, {"id": "run", "parent": None, "ok": False}]) :: The database, not the run
+> guilty([{"id": "run", "parent": None, "ok": True}]) :: All fine
+--
+> guilty([{"id": "a", "parent": "r", "ok": False}, {"id": "b", "parent": "r", "ok": True}, {"id": "r", "parent": None, "ok": True}])
+> guilty([{"id": "a", "parent": "r", "ok": False}, {"id": "b", "parent": "r", "ok": False}, {"id": "r", "parent": None, "ok": False}])
+? Collect the parents of all failed steps. | A failed step that's nobody's failed parent is where it began.
+! Blaming the outermost step, which only passes the error on.
+# 12
+@ hard ag-resume | Go On After a Crash | durability, idempotence, classes
+Write the class `Runner(saved)`: `saved` maps step names to results from an earlier run. `run(steps)` goes through `[name, function]` pairs: a step that's saved isn't run again, any other is called with a dictionary of all results so far, and its result is saved. If a function raises an error, stop. Return `[results so far, names run now, "done" or "failed: name"]`.
+class Runner:
+    def __init__(self, saved):
+        # TODO: start from what an earlier run finished
+        self.saved = dict(saved)
+
+    def run(self, steps):
+        # TODO: skip what's saved, run the rest, stop at the first error
+        ran = []
+        for name, function in steps:
+            if name in self.saved:
+                continue
+            try:
+                result = function(dict(self.saved))
+            except Exception:
+                return [self.saved, ran, f"failed: {name}"]
+            self.saved[name] = result
+            ran.append(name)
+        return [self.saved, ran, "done"]
+> Runner({"pay": 1}).run([["pay", lambda r: 99], ["mail", lambda r: r["pay"] + 1]]) :: Never pays twice
+> Runner({}).run([["a", lambda r: 1], ["b", lambda r: r["x"]], ["c", lambda r: 3]]) :: Stops at the second
+--
+> Runner({}).run([])
+> [(r.run([["a", lambda s: 5], ["b", lambda s: s["zz"]]]), r.run([["a", lambda s: 6], ["b", lambda s: s["a"] * 2]]))[1] for r in [Runner({})]]
+> Runner({"b": 2}).run([["a", lambda r: r["b"]], ["b", lambda r: 0]])
+? Save a result as soon as the step has finished, not at the end. | Give the function a copy, so it can't change what's saved.
+! Starting from the first step again after a crash. The customer pays twice.
+# 14
+@ medium ag-graph | Walk Through the Graph | graphs, state
+Write `walk(nodes, edges, start, state, limit)`: `nodes` maps names to functions that take the state (a dictionary) and return changes; `edges` maps names to a function of the state that returns the next name, or `"end"`. Put the changes into the state after each node. Return `[names visited, final state]`, and stop after `limit` nodes.
+def walk(nodes, edges, start, state, limit):
+    seen, at, state = [], start, dict(state)
+    while at != "end" and len(seen) < limit:
+        state = {**state, **nodes[at](state)}
+        seen.append(at)
+        at = edges[at](state)
+    return [seen, state]
+> walk({"add": lambda s: {"n": s["n"] + 1}}, {"add": lambda s: "add" if s["n"] < 3 else "end"}, "add", {"n": 0}, 10) :: A loop with a way out
+> walk({"a": lambda s: {}}, {"a": lambda s: "a"}, "a", {}, 2) :: The limit helps
+--
+> walk({"a": lambda s: {"x": 1}, "b": lambda s: {"y": s["x"] + 1}}, {"a": lambda s: "b", "b": lambda s: "end"}, "a", {"x": 0, "z": 9}, 5)
+> walk({}, {}, "end", {"k": 1}, 3)
+? `{**old, **new}` joins two dictionaries; the new one wins. | The edge looks at the state *after* the node.
+! Asking the edge before the changes are in the state. Then the loop runs once too often.
+# 15
+@ medium ag-rpc | Answer a Protocol Message | mcp, json-rpc
+Write `serve(tools, message)`: `message` is a dictionary with `id`, `method` and `params`. `"tools/list"` returns the tool names by alphabet as the result `{"tools": [...]}`. `"tools/call"` runs `tools[name](**arguments)` with `name` and `arguments` from `params`: the result is `{"text": str(result), "isError": False}`, and if the function raises an error `{"text": its message, "isError": True}`. An unknown method or tool is a *protocol* error. Return `{"id", "result"}` or `{"id", "error": "unknown method"}` / `"unknown tool"`.
+def serve(tools, message):
+    number, params = message["id"], message.get("params", {})
+    if message["method"] == "tools/list":
+        return {"id": number, "result": {"tools": sorted(tools)}}
+    if message["method"] != "tools/call":
+        return {"id": number, "error": "unknown method"}
+    if params.get("name") not in tools:
+        return {"id": number, "error": "unknown tool"}
+    try:
+        text, bad = str(tools[params["name"]](**params.get("arguments", {}))), False
+    except Exception as e:
+        text, bad = str(e), True
+    return {"id": number, "result": {"text": text, "isError": bad}}
+> serve({"add": lambda a, b: a + b}, {"id": 1, "method": "tools/call", "params": {"name": "add", "arguments": {"a": 1, "b": 2}}}) :: A call
+> serve({"b": len, "a": len}, {"id": 2, "method": "tools/list"}) :: The list
+--
+> serve({"div": lambda a: 1 // a}, {"id": 3, "method": "tools/call", "params": {"name": "div", "arguments": {"a": 0}}})
+> serve({}, {"id": 4, "method": "dance"})
+> serve({}, {"id": 5, "method": "tools/call", "params": {"name": "x"}})
+? The model should see that a tool failed; that's `isError`, not a protocol error. | `params` may be missing.
+! Turning a tool's failure into a protocol error. The model never hears of it and can't try something else.

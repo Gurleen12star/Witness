@@ -24,6 +24,15 @@ export function readWorkbook(read: (course: AiCourseId) => string | null): Workb
 export const problemsOf = (book: Workbook): WorkProblem[] =>
   book.flatMap(([, modules]) => modules.flatMap((module) => module.problems));
 
+/** Two problems with one name would share their answers: stops with the name. */
+export function noTwins(problems: readonly WorkProblem[]): void {
+  const seen = new Set<string>();
+  for (const { slug } of problems) {
+    if (seen.has(slug)) throw new Error(`Two problems are called ${slug}: rename one`);
+    seen.add(slug);
+  }
+}
+
 /** The problems whose answers aren't worked out yet, or whose code has changed since. */
 export const unanswered = (book: Workbook, known: Answers): WorkProblem[] =>
   problemsOf(book).filter((problem) => {

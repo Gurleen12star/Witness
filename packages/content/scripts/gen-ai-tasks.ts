@@ -5,6 +5,7 @@ import { AI_PREFIX } from "../src/ai/prefix.js";
 import { readNotes, renderNotes, withDeep } from "../src/ai/notes/render.js";
 import { renderStudioNotes } from "../src/ai/labs/studio-render.js";
 import {
+  noTwins,
   problemsOf,
   readWorkbook,
   renderWorkbook,
@@ -42,6 +43,7 @@ const answersFile = "../workbook/answers.json";
 const known: Answers = existsSync(at(answersFile))
   ? (JSON.parse(readFileSync(at(answersFile), "utf8")) as Answers)
   : {};
+noTwins(problemsOf(bankBook));
 const todo = unanswered(bankBook, known);
 if (todo.length) {
   const done = spawnSync("python3", ["-I", at("answers.py")], {

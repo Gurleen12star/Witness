@@ -1,0 +1,131 @@
+# 1
+@ easy ix-run-name | One Name for One Experiment | experiments
+Write `run_name(settings)`: a name that's the same for the same settings, whatever their order: `key=value` joined by `_`, keys by alphabet, floats without zeros at the end (`0.10` → `0.1`, `1.0` → `1`), spaces replaced by `-`.
+def run_name(settings):
+    def show(v):
+        if isinstance(v, float) and v == int(v):
+            v = int(v)
+        return str(v).replace(" ", "-")
+    return "_".join(f"{k}={show(settings[k])}" for k in sorted(settings))
+> run_name({"lr": 0.10, "depth": 6}) :: By alphabet
+> run_name({"depth": 6, "lr": 0.1}) :: The same again
+--
+> run_name({})
+> run_name({"rate": 1.0, "data": "may sales", "on": True})
+? Sort the keys first. | Python writes 0.10 as 0.1 by itself; only whole floats need care.
+! Relying on the order in which somebody typed the settings.
+@ medium ix-best-run | The Best Run That's Allowed | experiments
+Runs are `{"id", "score", "ms", "seed"}`. Several runs with different seeds share an `id`. Write `choose(runs, limit)`: for each id take the *average* score and the *largest* time; leave out ids above `limit` milliseconds. Return `[id, average score rounded to 3 places, spread]` of the best one, with spread = largest − smallest score, rounded to 3 places; ties by id. If none is left, `[]`.
+def choose(runs, limit):
+    by = {}
+    for r in runs:
+        by.setdefault(r["id"], []).append(r)
+    ok = {i: [r["score"] for r in rs] for i, rs in by.items() if max(r["ms"] for r in rs) <= limit}
+    if not ok:
+        return []
+    best = min(ok, key=lambda i: (-round(sum(ok[i]) / len(ok[i]), 9), i))
+    s = ok[best]
+    return [best, round(sum(s) / len(s), 3), round(max(s) - min(s), 3)]
+> choose([{"id": "a", "score": 0.95, "ms": 10, "seed": 1}, {"id": "a", "score": 0.81, "ms": 12, "seed": 2}, {"id": "b", "score": 0.9, "ms": 20, "seed": 1}], 50) :: One lucky seed isn't enough
+> choose([{"id": "a", "score": 0.9, "ms": 99, "seed": 1}], 50) :: Too slow
+--
+> choose([], 10)
+> choose([{"id": "z", "score": 0.5, "ms": 1, "seed": 1}, {"id": "y", "score": 0.5, "ms": 1, "seed": 1}], 1)
+? Group by id, then judge the groups. | A small spread is worth something, too: report it.
+! Taking the single best run. With enough seeds any model has one good day.
+# 4
+@ medium ix-validate-request | Say Clearly What's Wrong | serving, validation
+Write `check_request(body, fields)`: `fields` maps names to `[low, high]` for numbers. Return `[status, answer]`: 200 with the values in the order of `fields`, or 422 with a dictionary of all mistakes: `"missing"`, `"not a number"` or `"must be between low and high"`. `True` isn't a number.
+def check_request(body, fields):
+    wrong = {}
+    for name, (low, high) in fields.items():
+        v = body.get(name)
+        if name not in body:
+            wrong[name] = "missing"
+        elif isinstance(v, bool) or not isinstance(v, (int, float)):
+            wrong[name] = "not a number"
+        elif not low <= v <= high:
+            wrong[name] = f"must be between {low} and {high}"
+    return [422, wrong] if wrong else [200, [body[n] for n in fields]]
+> check_request({"age": 200, "income": "high"}, {"age": [0, 120], "income": [0, 10**7], "rooms": [1, 9]}) :: Three mistakes at once
+> check_request({"rooms": 2, "age": 30}, {"age": [0, 120], "rooms": [1, 9]}) :: Fine, and in the right order
+--
+> check_request({}, {})
+> check_request({"x": True}, {"x": [0, 1]})
+? Collect all mistakes before you answer. | The model needs the values in *its* order, not in the order they were sent.
+! Passing the values on as they came: age lands in the place of rooms, without any error.
+# 7
+@ medium ix-psi | Has the Data Moved? | monitoring, drift
+Write `psi(old, new)` for two lists of counts in the same bins: with shares o and n (each at least 0.0001), the sum of (n − o)·ln(n/o). Return `[value rounded to 3 places, "fine" below 0.1, "watch" below 0.25, else "act"]`.
+from math import log
+
+def psi(old, new):
+    def shares(c):
+        return [max(x / sum(c), 1e-4) for x in c]
+    v = sum((n - o) * log(n / o) for o, n in zip(shares(old), shares(new)))
+    return [round(v, 3) + 0.0, "fine" if v < 0.1 else "watch" if v < 0.25 else "act"]
+> psi([50, 30, 20], [48, 31, 21]) :: The usual ups and downs
+> psi([50, 30, 20], [20, 30, 50]) :: Turned round
+--
+> psi([1, 1], [10, 10])
+> psi([100, 0], [50, 50])
+? Turn counts into shares first. | The smallest share keeps you from the logarithm of 0.
+! Comparing counts: twice as many users would look like a drift.
+@ easy ix-alert | When to Wake Somebody | monitoring
+Write `wake(errors, limit, times)`: `errors` holds the error rate for each minute. Return the first minute (from 0) at which the rate has been above `limit` for `times` minutes in a row, or -1.
+def wake(errors, limit, times):
+    row = 0
+    for minute, e in enumerate(errors):
+        row = row + 1 if e > limit else 0
+        if row == times:
+            return minute
+    return -1
+> wake([0.0, 0.2, 0.0, 0.2, 0.3, 0.2], 0.1, 3) :: One spike doesn't wake anybody
+> wake([0.0, 0.05], 0.1, 1) :: A quiet night
+--
+> wake([], 0.1, 2)
+> wake([0.5], 0.1, 1)
+? Count minutes in a row, and begin again at 0 when it's calm. | Return the minute at which the count is reached.
+! Counting all bad minutes of the day, not those in a row.
+# 8
+@ hard ix-canary | Five Percent First | deployment, hashing
+A user should always see the same version. Write `plan(users, percent, blocked)`: the number of a user is the sum of `ord(letter) * (place + 1)`, places from 0, taken modulo 100. Users with a number below `percent` get `"new"`, all others `"old"`; those in `blocked` always `"old"`. Return `[{user: version}, share of new ones rounded to 2 places]`.
+def plan(users, percent, blocked):
+    out = {}
+    for u in users:
+        n = sum(ord(c) * (i + 1) for i, c in enumerate(u)) % 100
+        out[u] = "new" if n < percent and u not in blocked else "old"
+    return [out, round(sum(v == "new" for v in out.values()) / len(out), 2) if out else 0.0]
+> plan(["asha", "ravi", "zoya", "dev"], 50, []) :: About half
+> plan(["asha", "ravi", "zoya", "dev"], 100, ["dev"]) :: All but one
+--
+> plan([], 5, [])
+> plan(["asha", "ravi"], 0, [])
+> plan(["a", "b", "ab", "ba"], 30, [])
+? The number depends on the name alone, so it's the same tomorrow. | Going from 5 to 25% keeps everybody who already had the new one.
+! Throwing dice for every request: the page changes with each click.
+@ hard ix-rollback | Which Version Was the Last Good One? | deployment
+`log` is a list of `[version, event]` in the order of time, with the events `"deploy"`, `"healthy"` and `"broken"`. Write `go_back(log)`: the version now running is the one deployed last. If the last thing known about it isn't `"broken"`, return `[it, "stay"]`. Otherwise return the most recently deployed *other* version whose last known state is `"healthy"`, as `[version, "roll back"]`, or `["", "call someone"]`.
+def go_back(log):
+    order, state = [], {}
+    for version, event in log:
+        if event == "deploy":
+            if version in order:
+                order.remove(version)
+            order.append(version)
+            state[version] = "new"
+        else:
+            state[version] = event
+    if state[order[-1]] != "broken":
+        return [order[-1], "stay"]
+    for v in reversed(order[:-1]):
+        if state[v] == "healthy":
+            return [v, "roll back"]
+    return ["", "call someone"]
+> go_back([["v1", "deploy"], ["v1", "healthy"], ["v2", "deploy"], ["v2", "broken"], ["v3", "deploy"], ["v3", "broken"]]) :: Past the broken v2
+> go_back([["v1", "deploy"], ["v1", "healthy"]]) :: All is well
+--
+> go_back([["v1", "deploy"], ["v1", "broken"]])
+> go_back([["v1", "deploy"], ["v1", "healthy"], ["v2", "deploy"], ["v2", "healthy"], ["v1", "deploy"], ["v1", "broken"]])
+? Keep the last known state of each version. | Deploying a version again moves it to the end.
+! Going back to the version just before, which was broken as well.

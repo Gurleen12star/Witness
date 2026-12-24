@@ -1,0 +1,144 @@
+# 1
+@ easy qx-top-rows | The Three Dearest | select, order by, sql
+`rows` is a list of `[name, price]`. Put them into an in-memory SQLite table and write `dearest(rows, n)` with one SELECT: the names of the `n` most expensive products, ties by name.
+import sqlite3
+
+def dearest(rows, n):
+    # TODO: db = sqlite3.connect(":memory:"), then CREATE TABLE and executemany
+    # TODO: one SELECT with ORDER BY and LIMIT
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE goods (name TEXT, price REAL)")
+    db.executemany("INSERT INTO goods VALUES (?, ?)", rows)
+    return [r[0] for r in db.execute("SELECT name FROM goods ORDER BY price DESC, name LIMIT ?", (n,))]
+> dearest([["pen", 10], ["lamp", 500], ["bag", 900]], 2) :: Two of three
+> dearest([["b", 5], ["a", 5]], 1) :: The same price
+--
+> dearest([], 3)
+> dearest([["x", 1.5], ["y", 1.25], ["z", 9]], 9)
+? `ORDER BY price DESC, name` sorts by both. | `executemany` puts in all rows at once.
+! Leaving out the second column of ORDER BY: rows with the same price then come in any order.
+# 2
+@ easy qx-having | Customers Who Come Back | group by, having, sql
+`orders` is a list of `[customer, amount]`. Write `regulars(orders, times)` with GROUP BY and HAVING: `[customer, number of orders, total]` for all with at least `times` orders, the largest total first, then by name.
+import sqlite3
+
+def regulars(orders, times):
+    # TODO: a table, then GROUP BY … HAVING COUNT(*) >= ?
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE o (customer TEXT, amount INT)")
+    db.executemany("INSERT INTO o VALUES (?, ?)", orders)
+    sql = """SELECT customer, COUNT(*), SUM(amount) FROM o GROUP BY customer
+             HAVING COUNT(*) >= ? ORDER BY SUM(amount) DESC, customer"""
+    return [list(r) for r in db.execute(sql, (times,))]
+> regulars([["asha", 100], ["dev", 900], ["asha", 50]], 2) :: Only Asha came twice
+> regulars([["a", 1]], 2) :: Nobody
+--
+> regulars([["b", 5], ["a", 5], ["b", 5], ["a", 5]], 1)
+> regulars([], 1)
+? WHERE looks at rows, HAVING at groups. | Everything you select is either grouped or added up.
+! Writing the condition on COUNT into WHERE. At that point there are no groups yet.
+# 3
+@ medium qx-no-match | Who Never Ordered? | joins, null, sql
+`customers` is a list of `[id, name]`, `orders` of `[customer id, amount]`. An order may have `None` as its customer. Write `never(customers, orders)`: the names, by alphabet, of customers without any order. Use NOT EXISTS or a LEFT JOIN.
+import sqlite3
+
+def never(customers, orders):
+    # TODO: two tables, then customers WHERE NOT EXISTS (…)
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE c (id INT, name TEXT)")
+    db.execute("CREATE TABLE o (cid INT, amount INT)")
+    db.executemany("INSERT INTO c VALUES (?, ?)", customers)
+    db.executemany("INSERT INTO o VALUES (?, ?)", orders)
+    sql = "SELECT name FROM c WHERE NOT EXISTS (SELECT 1 FROM o WHERE o.cid = c.id) ORDER BY name"
+    return [r[0] for r in db.execute(sql)]
+> never([[1, "Asha"], [2, "Dev"]], [[1, 50], [None, 20]]) :: One order has no customer
+> never([[1, "Asha"]], [[1, 5]]) :: All have ordered
+--
+> never([[1, "B"], [2, "A"]], [])
+> never([[1, "A"], [2, "B"], [3, "C"]], [[2, 1], [2, 1], [None, 1]])
+? NOT EXISTS asks for each customer: is there an order? | It doesn't mind a NULL among the orders.
+! `WHERE id NOT IN (SELECT cid …)`: with a single NULL in the list it returns *nothing*.
+# 4
+@ hard qx-second | The Second-Best of Each Group | windows, sql
+`rows` is a list of `[city, shop, sales]`. Write `second(rows)`: `[city, shop, sales]` of the shops with the second-highest *different* sales in each city, by city, then shop. Cities with one level only don't appear.
+import sqlite3
+
+def second(rows):
+    # TODO: DENSE_RANK() OVER (PARTITION BY city ORDER BY sales DESC)
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE s (city TEXT, shop TEXT, sales INT)")
+    db.executemany("INSERT INTO s VALUES (?, ?, ?)", rows)
+    sql = """SELECT city, shop, sales FROM (
+               SELECT *, DENSE_RANK() OVER (PARTITION BY city ORDER BY sales DESC) AS place FROM s)
+             WHERE place = 2 ORDER BY city, shop"""
+    return [list(r) for r in db.execute(sql)]
+> second([["Pune", "A", 90], ["Pune", "B", 90], ["Pune", "C", 70], ["Agra", "D", 5]]) :: Two share the first place
+> second([["Agra", "D", 5]]) :: No second
+--
+> second([["X", "b", 1], ["X", "a", 1], ["X", "c", 2]])
+> second([["X", "a", 3], ["X", "b", 2], ["X", "c", 1], ["Y", "d", 9], ["Y", "e", 8]])
+? The window ranks within each city. | Filter outside: a window can't stand in WHERE.
+! Using ROW_NUMBER, which calls the other shop with 90 “second”.
+# 5
+@ medium qx-gap-days | Days Since the Last Visit | windows, lag, sql
+`visits` is a list of `[user, day]` with whole numbers. Write `longest_break(visits)`: for each user with at least two different days `[user, longest number of days between two visits in a row]`, longest first, then by user. Use LAG.
+import sqlite3
+
+def longest_break(visits):
+    # TODO: day - LAG(day) OVER (PARTITION BY user ORDER BY day), then MAX for each user
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE v (user TEXT, day INT)")
+    db.executemany("INSERT INTO v VALUES (?, ?)", visits)
+    sql = """WITH g AS (SELECT user, day - LAG(day) OVER (PARTITION BY user ORDER BY day) AS gap
+                        FROM (SELECT DISTINCT user, day FROM v))
+             SELECT user, MAX(gap) FROM g WHERE gap IS NOT NULL GROUP BY user ORDER BY 2 DESC, 1"""
+    return [list(r) for r in db.execute(sql)]
+> longest_break([["a", 1], ["a", 9], ["a", 3], ["b", 5]]) :: Six days
+> longest_break([["b", 5], ["b", 5]]) :: One day only
+--
+> longest_break([["x", 1], ["x", 4], ["y", 1], ["y", 4]])
+> longest_break([])
+? LAG gives the row before, in the order you name. | The first row of each user has no gap: it's NULL.
+! Forgetting PARTITION BY, so the last visit of one user counts for the next.
+@ hard qx-streaks | The Longest Run of Days | windows, islands, sql
+`days` is a list of `[user, day]`, whole numbers, perhaps repeated. Write `streaks(days)`: `[user, longest number of days in a row]`, longest first, then by user. The trick: within a run, day minus ROW_NUMBER stays the same.
+import sqlite3
+
+def streaks(days):
+    # TODO: remove doubles, number the days of each user, group by day - number
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE d (user TEXT, day INT)")
+    db.executemany("INSERT INTO d VALUES (?, ?)", days)
+    sql = """WITH one AS (SELECT DISTINCT user, day FROM d),
+                  run AS (SELECT user, day - ROW_NUMBER() OVER (PARTITION BY user ORDER BY day) AS k FROM one),
+                  size AS (SELECT user, COUNT(*) AS n FROM run GROUP BY user, k)
+             SELECT user, MAX(n) FROM size GROUP BY user ORDER BY 2 DESC, 1"""
+    return [list(r) for r in db.execute(sql)]
+> streaks([["a", 1], ["a", 2], ["a", 2], ["a", 3], ["a", 7], ["b", 5]]) :: Three, and one twice
+> streaks([]) :: Nobody
+--
+> streaks([["a", 9], ["b", 1], ["b", 3], ["c", 4], ["c", 5]])
+> streaks([["z", 10], ["z", 11], ["z", 20], ["z", 21], ["z", 22]])
+? Write day, number and difference on paper for 1, 2, 3, 7. | Doubles must go first, or the numbers run ahead.
+! Leaving doubles in: 2 and 2 get two numbers, and the run breaks.
+# 8
+@ medium qx-index-use | Does the Index Help? | performance, sql
+A composite index has columns in an order, e.g. `["city", "date", "price"]`. A query has equality columns and at most one range column. Write `used(index, equal, range_)`: return the index columns that can be used to search: go from the left; a column in `equal` counts and you go on; the range column (or `None`) counts and ends it; any other column ends it at once.
+def used(index, equal, range_):
+    out = []
+    for column in index:
+        if column in equal:
+            out.append(column)
+            continue
+        if column == range_:
+            out.append(column)
+        break
+    return out
+> used(["city", "date", "price"], ["city", "price"], "date") :: Price comes too late
+> used(["city", "date"], ["date"], None) :: The first column is missing
+--
+> used(["a", "b", "c"], ["c", "a", "b"], None)
+> used(["a", "b"], [], "a")
+> used([], ["a"], "b")
+? Think of a phone book: by surname, then by first name. | After a range the rest is no longer in order.
+! Believing that the order of the conditions in WHERE matters. The order in the *index* does.

@@ -1,0 +1,100 @@
+# 2
+@ easy jx-fit | The Largest Batch That Fits | memory
+Write `fits(params, bytes_, batch, per_example, card)`: training needs weights, gradients and two numbers for Adam (each `params` × 4 bytes, the weights in `bytes_` bytes each) plus `batch` × `per_example` bytes for the activations. Return `[GB needed rounded to 2 places, largest batch that fits on the card (GB, 10⁹ bytes) or 0]`.
+def fits(params, bytes_, batch, per_example, card):
+    fixed = params * bytes_ + params * 12
+    need = fixed + batch * per_example
+    return [round(need / 1e9, 2), max(0, int((card * 1e9 - fixed) // per_example))]
+> fits(1_000_000_000, 2, 8, 500_000_000, 24) :: A model with a billion weights
+> fits(7_000_000_000, 2, 1, 1_000_000_000, 24) :: Too large
+--
+> fits(1_000_000, 4, 64, 1_000_000, 1)
+> fits(100_000_000, 4, 10, 200_000_000, 8)
+? The weights are the smallest part of it. | What's left over goes to the batch.
+! Counting the weights only and wondering about “out of memory”.
+# 3
+@ medium jx-scaler | The Loss Scaler | mixed precision, classes
+Small gradients become 0 in 16 bits, so the loss is multiplied by a scale. Write the class `Scaler(scale, grow)`. `step(overflow)`: on an overflow halve the scale (not below 1), and return `"skip"`; otherwise return `"step"`, and after `grow` good steps in a row double the scale. `now()` returns the scale.
+class Scaler:
+    def __init__(self, scale, grow):
+        # TODO: the scale, and good steps in a row
+        self.scale, self.grow, self.good = scale, grow, 0
+
+    def step(self, overflow):
+        # TODO: too large? halve it and skip; else count and perhaps double it
+        if overflow:
+            self.scale, self.good = max(1, self.scale / 2), 0
+            return "skip"
+        self.good += 1
+        if self.good == self.grow:
+            self.scale, self.good = self.scale * 2, 0
+        return "step"
+
+    def now(self):
+        # TODO: the scale
+        return self.scale
+> [([s.step(o) for o in (False, False, True)], s.now()) for s in [Scaler(8, 2)]] :: Up once, down once
+> Scaler(4, 3).now() :: As it began
+--
+> [([s.step(True) for _ in range(5)], s.now()) for s in [Scaler(4, 2)]]
+> [([s.step(o) for o in (False, True, False, False)], s.now()) for s in [Scaler(4, 2)]]
+? An overflow sets the count back. | The skipped step doesn't change the weights.
+! Doubling after `grow` good steps in all, not in a row.
+# 4
+@ medium jx-pipeline | Is the GPU Waiting? | data loading
+Reading and preparing a batch takes `load` ms, training `train` ms. With `workers` helpers a batch is ready every load/workers ms on average. Write `waits(load, train, workers)`: return `[share of the time the GPU works, rounded to 2 places, fewest workers with which it never waits]`. With 0 workers the same process does one after the other.
+from math import ceil
+
+def waits(load, train, workers):
+    step = load + train if workers == 0 else max(train, load / workers)
+    return [round(train / step, 2), max(1, ceil(round(load / train, 9)))]
+> waits(300, 100, 2) :: It waits a third of the time
+> waits(300, 100, 0) :: One after the other
+--
+> waits(50, 100, 1)
+> waits(100, 100, 8)
+? The slower of the two sets the pace. | More workers than needed only take memory.
+! Buying a faster GPU: it would wait even longer.
+# 5
+@ easy jx-scaling | Eight Cards, How Much Faster? | multi-gpu
+`times` maps a number of cards to the seconds for an epoch; 1 is always there. Write `speedup(times)`: return `[cards, how many times as fast rounded to 2 places, efficiency = that / cards rounded to 2 places]`, by number of cards.
+def speedup(times):
+    return [[n, round(times[1] / t, 2), round(times[1] / t / n, 2)] for n, t in sorted(times.items())]
+> speedup({1: 800, 4: 220, 8: 140}) :: Good with four, less so with eight
+> speedup({1: 10}) :: One card
+--
+> speedup({2: 50, 1: 100})
+> speedup({1: 100, 16: 100})
+? Compare with one card. | An efficiency of 0.5 means that half the money is wasted.
+! Speaking of “eight times as fast” because there are eight cards.
+# 6
+@ hard jx-checkpoint | How Often Do You Save? | checkpoints, failures
+Saving takes `save` minutes, a crash comes every `mtbf` minutes on average, starting again takes `restart`. If you save every T minutes, the share lost is about save/T + (T/2 + restart)/mtbf. Write `best_save(save, mtbf, restart, choices)`: return `[T from the choices with the least loss, that loss rounded to 4 places, √(2·save·mtbf) rounded to 1 place]`; the smaller T on a tie.
+from math import sqrt
+
+def best_save(save, mtbf, restart, choices):
+    def loss(t):
+        return save / t + (t / 2 + restart) / mtbf
+    t = min(choices, key=lambda c: (round(loss(c), 12), c))
+    return [t, round(loss(t), 4), round(sqrt(2 * save * mtbf), 1)]
+> best_save(2, 1440, 10, [10, 30, 60, 120, 480]) :: A crash each day
+> best_save(1, 100, 0, [5, 14, 50]) :: Crashes all the time
+--
+> best_save(5, 10000, 5, [60])
+> best_save(1, 2, 1, [2, 1])
+? Too often costs saving time, too seldom costs lost work. | The formula for the best T comes from setting the slope to 0.
+! Saving after every epoch, though an epoch takes nine hours.
+# 9
+@ hard jx-kv-plan | How Many Users Share the Card? | serving, memory
+Write `plan(card, weights, layers, heads, head, bytes_, tokens)`: `card` and `weights` are GB (10⁹ bytes); keep 10% of the card free. For each user the cache needs 2 · layers · heads · head · bytes_ · tokens bytes. Return `[MB per user rounded to 1 place (10⁶ bytes), number of users]`, 0 if the weights alone don't fit.
+def plan(card, weights, layers, heads, head, bytes_, tokens):
+    each = 2 * layers * heads * head * bytes_ * tokens
+    free = (card * 0.9 - weights) * 1e9
+    return [round(each / 1e6, 1), max(0, int(free // each))]
+> plan(24, 5, 32, 8, 128, 2, 8000) :: A small model in 4 bits
+> plan(24, 23, 32, 8, 128, 2, 8000) :: The weights fill it up
+--
+> plan(80, 16, 32, 32, 128, 2, 4000)
+> plan(80, 16, 32, 8, 128, 2, 4000)
+? Keys and values: that's the 2. | Fewer key-value heads is why newer models serve more people.
+! Forgetting the cache. The model loads, and falls over with the third user.

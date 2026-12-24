@@ -1,0 +1,133 @@
+# 1
+@ easy ox-path | Where Does the Path Lead? | terminal, paths
+Write `cd(now, to)`: `now` is a full path such as `/home/asha`. `to` may be full, or relative with `.` and `..`. Return the new full path, without a slash at the end (but `/` for the root). `..` at the root stays there.
+def cd(now, to):
+    parts = [] if to.startswith("/") else [p for p in now.split("/") if p]
+    for p in to.split("/"):
+        if p == "..":
+            parts = parts[:-1]
+        elif p and p != ".":
+            parts.append(p)
+    return "/" + "/".join(parts)
+> cd("/home/asha", "../dev/./code") :: Up, and down again
+> cd("/home/asha", "/tmp/") :: A full path
+--
+> cd("/", "../..")
+> cd("/a/b/c", "")
+> cd("/a", "b//c")
+? Keep a list of folder names and take the last one away for `..`. | A full path begins with an empty list.
+! Joining texts with a slash: `/home/asha/../dev` isn't finished yet.
+# 2
+@ medium ox-order | In Which Order Do We Install? | packages, dependencies
+`needs` maps each package to the packages it needs first. Write `order(needs)`: return an order in which everything comes after what it needs; whenever there's a choice, take the alphabetically first. If they need each other in a circle, return `["circle"]`.
+def order(needs):
+    left = {p: set(n) for p, n in needs.items()}
+    for n in list(left.values()):
+        for p in n:
+            left.setdefault(p, set())
+    out = []
+    while left:
+        ready = sorted(p for p, n in left.items() if not n - set(out))
+        if not ready:
+            return ["circle"]
+        out.append(ready[0])
+        del left[ready[0]]
+    return out
+> order({"pandas": ["numpy", "dateutil"], "dateutil": ["six"], "numpy": []}) :: six isn't listed itself
+> order({"a": ["b"], "b": ["a"]}) :: Each waits for the other
+--
+> order({})
+> order({"b": [], "a": [], "c": ["a"]})
+> order({"x": ["x"]})
+? Again and again: who has everything they need? | If nobody is ready and some are left, it's a circle.
+! Installing in the order of the list, and hoping.
+# 4
+@ medium ox-merge | Merge Three Versions | git, merging
+Write `merge(base, mine, theirs)` for dictionaries from file names to contents. For each file: if both sides are equal, take that; if only one side changed it from the base, take the change; otherwise it's a conflict. A missing file is `None`: deleting is a change, too. Return `[merged files, sorted list of conflicts]`; conflicts and deleted files aren't in the merged ones.
+def merge(base, mine, theirs):
+    out, trouble = {}, []
+    for f in sorted({*base, *mine, *theirs}):
+        b, m, t = base.get(f), mine.get(f), theirs.get(f)
+        if m == t or t == b:
+            new = m
+        elif m == b:
+            new = t
+        else:
+            trouble.append(f)
+            continue
+        if new is not None:
+            out[f] = new
+    return [out, trouble]
+> merge({"a": "1", "b": "1"}, {"a": "2", "b": "1"}, {"a": "1", "b": "3"}) :: Each changed another file
+> merge({"a": "1"}, {"a": "2"}, {"a": "3"}) :: Both changed the same one
+--
+> merge({"a": "1"}, {}, {"a": "1"})
+> merge({"a": "1"}, {}, {"a": "9"})
+> merge({}, {"n": "x"}, {"n": "x"})
+? Ask three questions in the right order: equal, only mine, only theirs. | `dict.get` gives `None` for a file that isn't there.
+! Comparing only mine with theirs. Without the base you can't tell who changed something.
+# 6
+@ easy ox-query | Read an Address | http
+Write `read_url(url)`: return `[path, {name: value}]` for something like `/books?q=python&page=2`. A `+` in a value means a space. Without a `?` the dictionary is empty; a name without `=` gets an empty text.
+def read_url(url):
+    path, _, rest = url.partition("?")
+    out = {}
+    for part in rest.split("&"):
+        if part:
+            name, _, value = part.partition("=")
+            out[name] = value.replace("+", " ")
+    return [path, out]
+> read_url("/books?q=hands+on&page=2") :: Two values
+> read_url("/books") :: None
+--
+> read_url("/s?new&x=")
+> read_url("/?a=b=c")
+? `partition` cuts at the first place only. | Skip empty parts between two `&`.
+! `split("=")` breaks values that contain an equals sign.
+# 7
+@ hard ox-pages | Fetch All the Pages | apis, retries
+`get` is a function: `get(page)` returns `[status, items, more]`, with `more` telling whether there's another page. Pages begin at 1. Write `fetch_all(get, tries, most)`: collect the items of all pages. A status of 429 or 500 and above is tried again, up to `tries` times for each page; any other status than 200, or no tries left, ends it. Read at most `most` pages. Return `[items, "all" or "stopped at page n" or "limit"]`.
+def fetch_all(get, tries, most):
+    items = []
+    for page in range(1, most + 1):
+        for _ in range(tries):
+            status, found, more = get(page)
+            if status == 200 or (status != 429 and status < 500):
+                break
+        if status != 200:
+            return [items, f"stopped at page {page}"]
+        items += found
+        if not more:
+            return [items, "all"]
+    return [items, "limit"]
+> fetch_all(lambda p: [200, [p, p * 10], p < 3], 2, 10) :: Three pages
+> fetch_all(lambda p: [200, [p], True], 2, 2) :: It never ends by itself
+--
+> fetch_all(lambda p: [200, [p], True] if p == 1 else [404, [], False], 3, 5)
+> fetch_all((lambda s: lambda p: s.pop(0))([[500, [], False], [200, ["a"], False]]), 2, 5)
+> fetch_all((lambda s: lambda p: s.pop(0))([[500, [], False], [500, [], False], [200, ["a"], False]]), 2, 5)
+? Two loops: one over pages, one over tries. | Keep what you have when something goes wrong.
+! Looping for ever because the server always says that there's more.
+# 8
+@ medium ox-parametrize | Test a Function Against a Table | testing
+Write `run_table(function, cases)`: each case is `[inputs as a list, expected]`. Return a list of texts, one for each case that fails: `"case 2: got 3, wanted 4"`, or `"case 2: raised ValueError"` if it raised an error. If `expected` is a text such as `"raises ValueError"`, that error counts as right.
+def run_table(function, cases):
+    out = []
+    for i, (inputs, wanted) in enumerate(cases, 1):
+        try:
+            got = function(*inputs)
+        except Exception as e:
+            name = type(e).__name__
+            if wanted != f"raises {name}":
+                out.append(f"case {i}: raised {name}")
+            continue
+        if got != wanted:
+            out.append(f"case {i}: got {got!r}, wanted {wanted!r}")
+    return out
+> run_table(lambda a, b: a // b, [[[6, 2], 3], [[1, 0], "raises ZeroDivisionError"], [[5, 2], 3]]) :: One is wrong
+> run_table(len, [[["abc"], 3]]) :: All fine
+--
+> run_table(int, [[["x"], 0], [["7"], 7]])
+> run_table(lambda x: x, [[[1], "raises ValueError"]])
+? `type(e).__name__` is the name of an error. | A test that expects an error fails if none comes.
+! Stopping at the first failing case.

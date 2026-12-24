@@ -1,0 +1,133 @@
+# 1
+@ easy tx-outliers | The Strange Ones | describing data
+Write `strange(values)`: with the quartiles q1 and q3 (as `numpy.percentile` gives them), return in order all values below q1 − 1.5·(q3 − q1) or above q3 + 1.5·(q3 − q1). An empty list gives an empty list.
+import numpy as np
+
+def strange(values):
+    if not values:
+        return []
+    q1, q3 = np.percentile(values, [25, 75])
+    w = 1.5 * (q3 - q1)
+    return [v for v in values if v < q1 - w or v > q3 + w]
+> strange([10, 12, 11, 13, 12, 95]) :: One stands out
+> strange([1, 2, 3]) :: Nothing strange
+--
+> strange([])
+> strange([-50, 5, 6, 5, 6, 5, 6, 60])
+? The box holds the middle half. | Strange isn't yet wrong: look before you delete.
+! Using mean and spread, which the strange value has already pulled along.
+# 2
+@ medium tx-bayes-chain | Two Tests in a Row | bayes
+An illness has the probability `prior`. A test finds it with probability `sens` and says “ill” to the healthy with probability `false_alarm`. Results are a list of `True` (says ill) and `False`, independent of each other. Write `after(prior, sens, false_alarm, results)`: the probability of being ill after each result, as a list rounded to 4 places.
+def after(prior, sens, false_alarm, results):
+    p, out = prior, []
+    for says_ill in results:
+        a = p * (sens if says_ill else 1 - sens)
+        b = (1 - p) * (false_alarm if says_ill else 1 - false_alarm)
+        p = a / (a + b)
+        out.append(round(p, 4))
+    return out
+> after(0.001, 0.99, 0.01, [True, True]) :: The second alarm means far more
+> after(0.5, 0.9, 0.1, [True, False]) :: They cancel out
+--
+> after(0.2, 0.8, 0.3, [])
+> after(0.3, 0.7, 0.2, [False, False, True])
+? What you believe after one test is what you begin with before the next. | A negative result counts, too.
+! Starting from the first probability each time.
+# 4
+@ medium tx-sample-size | How Many Do I Ask? | sampling
+For a share p with a margin of error m at 95%: n = 1.96²·p(1 − p)/m², rounded up. In a small population of N: n / (1 + (n − 1)/N), rounded up again from the *unrounded* n. Write `ask(p, m, N)`, where `N` is 0 for a very large population.
+from math import ceil
+
+def ask(p, m, N):
+    n = 1.96**2 * p * (1 - p) / m**2
+    if N:
+        n = n / (1 + (n - 1) / N)
+    return ceil(round(n, 6))
+> ask(0.5, 0.05, 0) :: The well-known 385
+> ask(0.5, 0.05, 500) :: A small college
+--
+> ask(0.1, 0.03, 0)
+> ask(0.5, 0.01, 2000)
+? Take p = 0.5 when you know nothing: that needs most people. | Halving the margin needs four times as many.
+! Believing that a country of a billion needs far more people than a city.
+# 6
+@ hard tx-permutation | Shuffle and See | hypothesis tests
+Write `p_value(a, b)`: go through *all* ways to split the joined numbers into groups of the sizes of `a` and `b`. Return the share of splits whose difference of means is at least as large in size as the real one (allow 1e-9), rounded to 4 places.
+from itertools import combinations
+
+def p_value(a, b):
+    all_, n, total = a + b, len(a), sum(a + b)
+    def gap(s):
+        return abs(s / n - (total - s) / len(b))
+    real = gap(sum(a))
+    gaps = [gap(sum(all_[i] for i in pick)) for pick in combinations(range(len(all_)), n)]
+    return round(sum(g >= real - 1e-9 for g in gaps) / len(gaps), 4)
+> p_value([1, 2, 3], [7, 8, 9]) :: Two of twenty splits
+> p_value([1, 2], [1, 2]) :: No difference at all
+--
+> p_value([5], [1, 2, 3, 4])
+> p_value([10, 12, 11, 13], [9, 10, 8, 11])
+? If the groups didn't matter, any split would be as good as the real one. | The real split is one of them, so the answer is never 0.
+! Looking at positive differences only, although you'd have been surprised by a negative one too.
+@ medium tx-ab | Did the New Button Win? | a/b testing
+Version A had `ca` clicks from `na` visitors, B `cb` from `nb`. Write `compare(ca, na, cb, nb)`: with d = pB − pA and the error e = 1.96·√(pA(1−pA)/na + pB(1−pB)/nb), return `[d, d − e, d + e, verdict]`, numbers rounded to 4 places, where the verdict is `"B"`, `"A"` or `"can't tell"`, depending on whether 0 lies in the interval.
+from math import sqrt
+
+def compare(ca, na, cb, nb):
+    a, b = ca / na, cb / nb
+    d, e = b - a, 1.96 * sqrt(a * (1 - a) / na + b * (1 - b) / nb)
+    verdict = "B" if d - e > 0 else "A" if d + e < 0 else "can't tell"
+    return [round(d, 4), round(d - e, 4), round(d + e, 4), verdict]
+> compare(100, 1000, 130, 1000) :: Just enough
+> compare(10, 100, 13, 100) :: The same shares, fewer visitors
+--
+> compare(50, 100, 20, 100)
+> compare(0, 10, 0, 10)
+? The interval tells more than a yes or no. | If 0 lies inside, both could be equally good.
+! Saying “B is 3% better” without the interval.
+# 7
+@ easy tx-corr | Do They Move Together? | correlation
+Write `together(x, y)`: Pearson's correlation, rounded to 3 places; 0.0 if one of them never changes.
+def together(x, y):
+    mx, my = sum(x) / len(x), sum(y) / len(y)
+    top = sum((a - mx) * (b - my) for a, b in zip(x, y))
+    low = (sum((a - mx) ** 2 for a in x) * sum((b - my) ** 2 for b in y)) ** 0.5
+    return round(top / low, 3) + 0.0 if low else 0.0
+> together([1, 2, 3], [2, 4, 7]) :: Nearly a line
+> together([-1, 0, 1], [1, 0, 1]) :: A clear relation, and still 0
+--
+> together([1, 1], [2, 3])
+> together([1, 2, 3, 4], [8, 6, 4, 2])
+? It only sees straight relations, as the second example shows. | Subtract the means first.
+! Reading a correlation as a cause.
+# 8
+@ hard tx-boot | How Sure Is the Median? | bootstrap
+To make it repeatable, the draws are given: `draws` is a list of index lists. Write `median_range(values, draws, share)`: for each draw take the median of the drawn values. Sort these medians, cut off (1 − share)/2 of them at each end (number rounded down), and return `[lowest, highest]` of what's left.
+from statistics import median
+
+def median_range(values, draws, share):
+    m = sorted(median(values[i] for i in d) for d in draws)
+    cut = int(round(len(m) * (1 - share) / 2, 9))
+    m = m[cut : len(m) - cut]
+    return [m[0], m[-1]]
+> median_range([1, 5, 9], [[0, 0, 1], [1, 1, 2], [2, 2, 2], [0, 1, 2]], 0.5) :: One goes at each end
+> median_range([4], [[0], [0]], 0.95) :: Only one value
+--
+> median_range([3, 8], [[0, 1], [0, 0], [1, 1], [0, 1], [1, 0]], 0.6)
+> median_range([1, 2, 3, 4], [[0, 1, 2, 3], [3, 3, 3, 3], [0, 0, 0, 0]], 1.0)
+? A draw may hold the same index several times. | The spread of the medians shows how sure you can be.
+! Drawing without putting back: every draw would then have the same median.
+# 9
+@ easy tx-beta | Learn From Every Click | bayesian inference
+You believe in a click rate as a Beta(a, b) distribution. Each click adds 1 to a, each non-click 1 to b. Write `believe(a, b, seen)` for a list of `True` and `False`: return `[a, b, a / (a + b) rounded to 3 places]`.
+def believe(a, b, seen):
+    a, b = a + sum(seen), b + len(seen) - sum(seen)
+    return [a, b, round(a / (a + b), 3)]
+> believe(1, 1, [True, False, False]) :: One in three
+> believe(2, 38, [True, True]) :: A strong belief moves slowly
+--
+> believe(1, 1, [])
+> believe(5, 5, [False] * 10)
+? `sum` counts True as 1. | a and b are like clicks and non-clicks you've already seen.
+! Throwing the old belief away as soon as there's one new click.

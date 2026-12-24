@@ -1,0 +1,103 @@
+# 2
+@ easy ex-popular | Popular Lately | popularity
+Views are `[day, item]`. Each view counts 0.5^(age / half), where age = today − day. Write `popular(views, today, half, k)`: the `k` items with the highest sum, as `[item, sum rounded to 3 places]`, ties by name.
+def popular(views, today, half, k):
+    points = {}
+    for day, item in views:
+        points[item] = points.get(item, 0) + 0.5 ** ((today - day) / half)
+    best = sorted(points, key=lambda i: (-round(points[i], 9), i))[:k]
+    return [[i, round(points[i], 3)] for i in best]
+> popular([[1, "old"], [1, "old"], [10, "new"]], 10, 3, 2) :: Two old views lose against a new one
+> popular([], 5, 1, 3) :: No views
+--
+> popular([[5, "b"], [5, "a"]], 5, 1, 1)
+> popular([[1, "x"], [4, "x"], [4, "y"]], 4, 3, 5)
+? After `half` days a view counts half. | The age is 0 for today.
+! Counting all views since the beginning: last year's hit stays on top for ever.
+# 3
+@ medium ex-item-item | What Goes With the Tea? | collaborative filtering
+Write `together(baskets, item)`: for every other item that shares a basket with `item`: (baskets with both) / √(baskets with one · baskets with the other). Return `[other, score rounded to 3 places]`, best first, ties by name. Items count once in each basket.
+def together(baskets, item):
+    sets = [set(b) for b in baskets]
+    def n(*items):
+        return sum(all(i in s for i in items) for s in sets)
+    rows = [[o, round(n(o, item) / (n(o) * n(item)) ** 0.5, 3)] for o in set().union(*sets) - {item} if n(o, item)]
+    return sorted(rows, key=lambda r: (-r[1], r[0]))
+> together([["tea", "milk"], ["tea", "milk", "bag"], ["bag"], ["bag", "pen"]], "tea") :: Bags go with everything
+> together([["a"]], "a") :: Always bought alone
+--
+> together([["a", "b"], ["a", "c"], ["a", "a", "b"]], "a")
+> together([["x", "y"]], "z")
+? Count baskets, not pieces. | The root brings down things that are in every basket.
+! Counting only how often both appear: the shopping bag wins everywhere.
+# 5
+@ medium ex-ndcg | Is the Best on Top? | ranking, metrics
+Write `ndcg(gains, k)`: `gains` are the values of the shown items in order. DCG = Σ gain / log₂(place + 1) over the first `k`, places from 1. Divide by the DCG of the best possible order; 0.0 if all gains are 0. Round to 3 places.
+from math import log2
+
+def ndcg(gains, k):
+    def dcg(g):
+        return sum(v / log2(i + 2) for i, v in enumerate(g[:k]))
+    best = dcg(sorted(gains, reverse=True))
+    return round(dcg(gains) / best, 3) if best else 0.0
+> ndcg([3, 0, 2], 3) :: Nearly the best order
+> ndcg([0, 0, 1], 2) :: The good one is too far down
+--
+> ndcg([1, 2, 3], 3)
+> ndcg([0, 0], 5)
+? Place 1 divides by log₂(2) = 1. | The best order uses *all* gains, also those beyond k.
+! Sorting only the first k for the best possible value.
+@ hard ex-diverse | Not Five Times the Same | re-ranking, diversity
+Items are `[name, score, kind]`, best first. Write `mix(items, k, most)`: choose `k` items from the top down with at most `most` of a kind *in any 5 places in a row*. Skipped items may still come later. If none fits, take the best one left. Return the names.
+def mix(items, k, most):
+    left, out = list(items), []
+    while left and len(out) < k:
+        near = [kind for _, kind in out[-4:]]
+        pick = next((i for i in left if near.count(i[2]) < most), left[0])
+        left.remove(pick)
+        out.append((pick[0], pick[2]))
+    return [n for n, _ in out]
+> mix([["a", 9, "cricket"], ["b", 8, "cricket"], ["c", 7, "cricket"], ["d", 6, "music"]], 4, 2) :: Music moves up
+> mix([["a", 1, "x"], ["b", 1, "x"]], 5, 1) :: There's nothing else
+--
+> mix([], 3, 1)
+> mix([["a", 9, "p"], ["b", 8, "p"], ["c", 7, "q"], ["d", 6, "r"], ["e", 5, "s"], ["f", 4, "t"], ["g", 3, "p"]], 7, 1)
+? Look at the last four chosen: with the new one that makes five. | Begin from the top of the leftovers for every place.
+! Throwing skipped items away for good.
+# 6
+@ easy ex-implicit | What Does a Click Say? | implicit feedback
+Events are `[item, kind]`. Points: `view` 1, `cart` 3, `buy` 10, `hide` −20. Write `taste(events)`: the sum for each item, only items above 0, best first, ties by name, as `[item, points]`.
+def taste(events):
+    worth, points = {"view": 1, "cart": 3, "buy": 10, "hide": -20}, {}
+    for item, kind in events:
+        points[item] = points.get(item, 0) + worth[kind]
+    return sorted(([i, p] for i, p in points.items() if p > 0), key=lambda r: (-r[1], r[0]))
+> taste([["pen", "view"], ["pen", "buy"], ["hat", "view"], ["hat", "hide"]]) :: The hat isn't wanted
+> taste([]) :: No events
+--
+> taste([["a", "view"], ["b", "view"], ["a", "cart"]])
+> taste([["z", "buy"], ["z", "buy"], ["z", "hide"]])
+? A dictionary holds the points. | Not clicking isn't the same as not liking.
+! Reading a view as a “like”.
+# 8
+@ hard ex-ucb | Try the Unknown, Too | bandits
+`stats` maps items to `[shows, clicks]`. Write `next_item(stats)`: an item never shown comes first (by name). Otherwise take the highest clicks/shows + √(2·ln(all shows)/shows), ties by name. Return `[item, that value rounded to 3 places]`, with the value −1 for one never shown.
+from math import log, sqrt
+
+def next_item(stats):
+    new = sorted(i for i, (n, _) in stats.items() if n == 0)
+    if new:
+        return [new[0], -1]
+    total = sum(n for n, _ in stats.values())
+    def value(i):
+        n, c = stats[i]
+        return c / n + sqrt(2 * log(total) / n)
+    best = min(stats, key=lambda i: (-round(value(i), 9), i))
+    return [best, round(value(best), 3)]
+> next_item({"a": [100, 10], "b": [5, 0]}) :: b had few chances
+> next_item({"a": [9, 9], "c": [0, 0], "b": [0, 0]}) :: Never shown
+--
+> next_item({"x": [1, 1]})
+> next_item({"a": [1000, 500], "b": [1000, 100]})
+? The second part is large for items shown rarely. | The more often shown, the less it needs that bonus.
+! Always showing the best so far. A good item with bad luck at the start is never seen again.

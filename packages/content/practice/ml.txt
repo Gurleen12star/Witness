@@ -1,0 +1,211 @@
+# 2
+@ easy mx-read-line | Read a Fitted Line | regression
+A line has slope `w` and intercept `b`. Write `read(w, b, x, y)`: return `[guess, residual, "too low" or "too high" or "exact"]`, where the word says what the *line* is. Round both numbers to 2 places first.
+def read(w, b, x, y):
+    guess = round(w * x + b, 2)
+    miss = round(y - guess, 2)
+    return [guess, miss, "exact" if miss == 0 else "too low" if miss > 0 else "too high"]
+> read(2, 1, 3, 9) :: The line says 7
+> read(0.5, 3, 4, 5) :: On the line
+--
+> read(-1, 10, 4, 3)
+> read(0, 2.5, 100, 2)
+? The residual is truth minus guess. | A positive residual means that the point lies above the line.
+! Taking guess minus truth, which turns every sign round.
+@ medium mx-leverage | The Point That Pulls Hardest | regression, influence
+For one feature the leverage of point i is 1/n + (xᵢ − x̄)² / Σ(x − x̄)². Write `strongest(xs)`: return `[index, leverage]` of the point with the largest leverage, rounded to 3 places (first on a tie). If all x are equal, every leverage is 1/n.
+def strongest(xs):
+    n, mean = len(xs), sum(xs) / len(xs)
+    spread = sum((x - mean) ** 2 for x in xs)
+    h = [1 / n + ((x - mean) ** 2 / spread if spread else 0) for x in xs]
+    i = max(range(n), key=lambda j: (round(h[j], 9), -j))
+    return [i, round(h[i], 3)]
+> strongest([1, 2, 3, 10]) :: The one far out
+> strongest([5, 5]) :: All alike
+--
+> strongest([0, 1])
+> strongest([-9, 0, 1, 2, 3])
+? Work out the mean and the spread once. | Leverages always add up to 2 for a line: a good check.
+! Looking at y. Leverage depends on x alone; y decides whether the pull does harm.
+# 3
+@ medium mx-odds | From Weights to Words | logistic regression, odds
+Write `effect(w, chance)`: a logistic model gives `chance` now. One unit more of a feature with weight `w` multiplies the odds by e^w. Return `[factor for the odds, new chance]`, both rounded to 3 places.
+from math import exp
+
+def effect(w, chance):
+    odds = chance / (1 - chance) * exp(w)
+    return [round(exp(w), 3), round(odds / (1 + odds), 3)]
+> effect(0.7, 0.5) :: Twice the odds isn't twice the chance
+> effect(0, 0.3) :: A weight of 0 changes nothing
+--
+> effect(0.7, 0.95)
+> effect(-1, 0.5)
+? Odds are chance divided by its opposite. | Back again: odds / (1 + odds).
+! Multiplying the chance itself by e^w. It can go over 1.
+# 4
+@ easy mx-fbeta | When Finding Matters More | evaluation
+F-beta is (1 + β²)·P·R / (β²·P + R). Write `f_beta(tp, fp, fn, beta)`, rounded to 3 places, and 0.0 if there are no true positives.
+def f_beta(tp, fp, fn, beta):
+    if tp == 0:
+        return 0.0
+    p, r = tp / (tp + fp), tp / (tp + fn)
+    return round((1 + beta**2) * p * r / (beta**2 * p + r), 3)
+> f_beta(8, 8, 2, 1) :: The usual F1
+> f_beta(8, 8, 2, 2) :: Recall counts more
+--
+> f_beta(0, 5, 5, 1)
+> f_beta(5, 0, 5, 0.5)
+? Work out precision and recall first. | β above 1 favours recall.
+! Dividing by zero when nothing was found.
+@ hard mx-auc | AUC Without a Library | evaluation, ranking
+AUC is the chance that a random positive scores higher than a random negative; an equal score counts half. Write `auc(labels, scores)`, rounded to 4 places, in O(n log n): sort and use ranks, where equal scores share the average rank. AUC = (sum of the positives' ranks − p(p+1)/2) / (p·n). Without both classes return 0.5.
+def auc(labels, scores):
+    p, n = sum(labels), len(labels) - sum(labels)
+    if not p or not n:
+        return 0.5
+    order = sorted(range(len(scores)), key=lambda i: scores[i])
+    ranks, i = [0.0] * len(scores), 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and scores[order[j + 1]] == scores[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            ranks[order[k]] = (i + j) / 2 + 1
+        i = j + 1
+    top = sum(r for r, y in zip(ranks, labels) if y)
+    return round((top - p * (p + 1) / 2) / (p * n), 4)
+> auc([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) :: One pair is the wrong way round
+> auc([1, 0], [0.5, 0.5]) :: A tie is worth half
+--
+> auc([1, 1], [0.2, 0.9])
+> auc([1, 0, 1, 0], [0.9, 0.9, 0.9, 0.1])
+> auc([0, 1, 0, 1, 1], [5, 4, 3, 2, 1])
+? The worst score gets rank 1. | Give all equal scores the average of the ranks they take up.
+! Comparing every positive with every negative: right, but far too slow for a million rows.
+# 5
+@ medium mx-soft-threshold | The Lasso's Little Formula | regularisation
+Write `lasso_step(z, lam)`: for each number return sign(z)·max(|z| − lam, 0), and count how many became exactly 0. Return `[list rounded to 3 places, count]`.
+def lasso_step(z, lam):
+    out = [round((1 if v > 0 else -1) * max(abs(v) - lam, 0), 3) + 0.0 for v in z]
+    return [out, sum(v == 0 for v in out)]
+> lasso_step([3.0, -0.2, -2.0], 0.5) :: The small one disappears
+> lasso_step([1.0], 0) :: No penalty
+--
+> lasso_step([0.5, -0.5], 0.5)
+> lasso_step([], 1)
+? Take lam away from the size, and give the sign back. | What's smaller than lam becomes 0.
+! Multiplying by a factor. That's what ridge does, and it never reaches 0.
+# 6
+@ easy mx-gini | How Mixed Is This Box? | trees
+Write `gini(labels)`: 1 minus the sum of the squared shares of each label, rounded to 3 places. An empty box is pure: 0.0.
+def gini(labels):
+    n = len(labels)
+    return round(1 - sum((labels.count(v) / n) ** 2 for v in set(labels)), 3) if n else 0.0
+> gini(["a", "a", "b", "b"]) :: Half and half
+> gini(["a", "a"]) :: Pure
+--
+> gini([])
+> gini([1, 2, 3])
+> gini([0, 0, 0, 1])
+? Work out the share of each label once. | `set(labels)` gives the different ones.
+! Summing over every item and not over every *kind*.
+@ hard mx-best-split | Find the Best Question | trees
+Write `split(xs, ys)` for labels 0 and 1: try every middle between two different neighbouring x values. Return `[cut, gain]`, where the gain is the Gini of all minus the weighted Gini of both sides, both rounded to 4 places. The smallest cut wins a tie (compare gains rounded to 9 places). If there's nothing to cut, return `[]`.
+def split(xs, ys):
+    def gini(ones, n):
+        return 2 * (ones / n) * (1 - ones / n) if n else 0.0
+    rows, n, total = sorted(zip(xs, ys)), len(xs), sum(ys)
+    best, left = None, 0
+    for i in range(1, n):
+        left += rows[i - 1][1]
+        if rows[i][0] == rows[i - 1][0]:
+            continue
+        gain = gini(total, n) - i / n * gini(left, i) - (n - i) / n * gini(total - left, n - i)
+        if best is None or round(gain, 9) > round(best[1], 9):
+            best = [(rows[i][0] + rows[i - 1][0]) / 2, gain]
+    return [round(best[0], 4), round(best[1], 4)] if best else []
+> split([1, 2, 8, 9], [0, 0, 1, 1]) :: A clean cut
+> split([3, 3], [0, 1]) :: Nothing to cut
+--
+> split([1, 2, 3, 4], [0, 1, 0, 1])
+> split([5, 1, 3], [1, 0, 0])
+> split([1, 1, 2], [0, 1, 1])
+? Sort once and move one row at a time from right to left side. | Keep only the number of ones on the left; the rest follows.
+! Cutting between two equal values. No question can tell them apart.
+# 8
+@ medium mx-silhouette | At Home, or on the Border? | clustering
+Write `silhouette(points, groups, i)` for points `[x, y]`: a is the average distance of point i to the others of its group, b the smallest average distance to another group. Return (b − a) / max(a, b), rounded to 3 places. If it's alone in its group, return 0.0. There are always at least two groups.
+from math import dist
+
+def silhouette(points, groups, i):
+    by = {}
+    for j, g in enumerate(groups):
+        if j != i:
+            by.setdefault(g, []).append(dist(points[i], points[j]))
+    if groups[i] not in by:
+        return 0.0
+    a = sum(by[groups[i]]) / len(by[groups[i]])
+    b = min(sum(v) / len(v) for g, v in by.items() if g != groups[i])
+    return round((b - a) / max(a, b), 3) if max(a, b) else 0.0
+> silhouette([[0, 0], [0, 1], [10, 0]], [0, 0, 1], 0) :: At home
+> silhouette([[0, 0], [9, 0], [10, 0]], [0, 0, 1], 1) :: In the wrong group
+--
+> silhouette([[0, 0], [5, 5]], [0, 1], 0)
+> silhouette([[0, 0], [2, 0], [1, 0], [3, 0]], ["a", "a", "b", "b"], 0)
+? Collect distances by group. | Leave the point itself out of its own average.
+! Counting the distance of a point to itself, which makes a too small.
+# 9
+@ hard mx-time-folds | Folds That Respect Time | validation
+Write `folds(n, k, size, gap)`: rows 0 … n−1 are in the order of time. Make `k` folds: each test part has `size` rows, the last one ends at row n−1, and the others lie directly before it. Training is everything before the test part minus `gap` rows. Return a list of `[last training row, first test row, last test row]`, earliest first. Leave out folds with no training row.
+def folds(n, k, size, gap):
+    out = []
+    for f in range(k):
+        first = n - size * (k - f)
+        last_train = first - gap - 1
+        if last_train >= 0:
+            out.append([last_train, first, first + size - 1])
+    return out
+> folds(10, 2, 2, 1) :: Two folds with a gap
+> folds(5, 3, 2, 0) :: The first has nothing to learn from
+--
+> folds(100, 1, 10, 5)
+> folds(6, 2, 3, 0)
+> folds(12, 3, 2, 2)
+? Count the test parts from the end. | The gap keeps answers that aren't known yet out of training.
+! Shuffling the rows first. Then the model learns from the future.
+# 10
+@ medium mx-cost-border | The Border Follows the Money | thresholds, cost
+Checking a case costs `check`, missing a bad one costs `loss`. Write `to_check(chances, check, loss)`: check every case whose expected loss, chance times `loss`, is at least `check`. Return `[border for the chance rounded to 4 places, indexes to check, expected money saved in all rounded to 2 places]`, where a checked case saves chance · loss − check.
+def to_check(chances, check, loss):
+    chosen = [i for i, p in enumerate(chances) if p * loss >= check - 1e-9]
+    saved = sum(chances[i] * loss - check for i in chosen)
+    return [round(check / loss, 4), chosen, round(saved, 2)]
+> to_check([0.001, 0.02, 0.4], 50, 5000) :: From one percent on
+> to_check([0.1], 100, 200) :: Not worth it
+--
+> to_check([], 1, 10)
+> to_check([0.5, 0.25], 25, 100)
+? The border is check divided by loss. | It has nothing to do with 0.5.
+! Checking only what's likelier than not.
+# 12
+@ hard mx-naive-bayes | Spam by Counting Words | naive bayes, text
+Write `is_spam(spam, normal, mail)`: `spam` and `normal` are lists of texts, words split at spaces. Use the share of mails as the prior, and for each word (count + 1) / (words in the class + size of the vocabulary), where the vocabulary is all different words of both classes. Words of the mail that aren't in it are ignored. Return the chance of spam, rounded to 3 places. Work with logarithms.
+from math import exp, log
+
+def is_spam(spam, normal, mail):
+    a, b = " ".join(spam).split(), " ".join(normal).split()
+    words, all_ = set(a) | set(b), len(spam) + len(normal)
+    def score(own, mails):
+        return log(mails / all_) + sum(
+            log((own.count(w) + 1) / (len(own) + len(words))) for w in mail.split() if w in words
+        )
+    d = score(b, len(normal)) - score(a, len(spam))
+    return round(1 / (1 + exp(d)), 3)
+> is_spam(["win money", "win now"], ["see you now"], "win money") :: Spam, it seems
+> is_spam(["a"], ["b"], "zebra") :: Only the prior is left
+--
+> is_spam(["x x x"], ["y"], "y")
+> is_spam(["buy", "buy", "buy"], ["meet"], "meet buy")
+> is_spam(["a b"], ["a b"], "a a a b")
+? Add logarithms; the chance is 1 / (1 + e^(difference)). | The +1 keeps an unseen word from ruining everything.
+! Multiplying hundreds of small numbers: the computer rounds the product to 0.

@@ -1,0 +1,100 @@
+# 1
+@ easy ux-pick | Which Chart? | choosing charts
+Write `chart(question, points)`: `"change over time"` gives `"line"`, `"compare"` gives `"bar"`, `"relation"` gives `"scatter"`, or `"heatmap"` above 5,000 points, `"spread"` gives `"histogram"`, or `"dots"` below 20 points. Anything else gives `"table"`.
+def chart(question, points):
+    if question == "relation":
+        return "heatmap" if points > 5000 else "scatter"
+    if question == "spread":
+        return "dots" if points < 20 else "histogram"
+    return {"change over time": "line", "compare": "bar"}.get(question, "table")
+> chart("relation", 100000) :: Too many dots
+> chart("spread", 8) :: Too few for bars
+--
+> chart("compare", 4)
+> chart("exact values", 6)
+> chart("relation", 5000)
+? The question decides, not the data. | Two of them also depend on how many points there are.
+! Drawing 100,000 dots on top of each other.
+# 2
+@ medium ux-legend | Names Beside the Lines | labels, layout
+Instead of a legend, each line gets its name at its right end. `ends` maps names to heights; names need a distance of at least `gap`. Write `label_heights(ends, gap)`: go from the lowest to the highest (ties by name); a label stays at its height if it can, otherwise it moves up to `gap` above the label below it. Return `{name: height}`.
+def label_heights(ends, gap):
+    out, last = {}, None
+    for name in sorted(ends, key=lambda n: (ends[n], n)):
+        y = ends[name] if last is None else max(ends[name], last + gap)
+        out[name] = last = y
+    return out
+> label_heights({"Pune": 10, "Agra": 11, "Kochi": 30}, 5) :: Two would overlap
+> label_heights({"a": 1}, 9) :: Alone
+--
+> label_heights({"b": 4, "a": 4, "c": 4}, 2)
+> label_heights({}, 3)
+? Sort by height and remember only the last label. | `max` decides between staying and moving up.
+! Moving every label by the same amount, even those with plenty of room.
+# 3
+@ medium ux-bins | How Many Bars? | histograms
+Write `bars(values, k)`: cut the range from smallest to largest into `k` equal parts and count. A value on a border belongs to the right part, the largest one to the last. If all values are equal, all are in the first part.
+def bars(values, k):
+    low, high = min(values), max(values)
+    out = [0] * k
+    for v in values:
+        out[min(k - 1, int((v - low) / (high - low) * k)) if high > low else 0] += 1
+    return out
+> bars([0, 1, 2, 3, 4], 2) :: 2 lies on the border
+> bars([7, 7, 7], 3) :: No range
+--
+> bars([0, 10], 5)
+> bars([1, 2, 2, 3, 9], 4)
+? The place in the range times k, rounded down, is the number of the bar. | The largest value would fall just outside.
+! Losing the largest value, or an error for index k.
+# 6
+@ easy ux-others | The Five Largest and the Rest | bars
+Write `top_bars(counts, n)`: return the `n` largest as `[name, count]`, largest first (ties by name), and last `["others", sum of the rest]` if anything is left over.
+def top_bars(counts, n):
+    rows = sorted(([k, v] for k, v in counts.items()), key=lambda r: (-r[1], r[0]))
+    rest = sum(v for _, v in rows[n:])
+    return rows[:n] + ([["others", rest]] if len(rows) > n else [])
+> top_bars({"a": 5, "b": 9, "c": 1, "d": 2}, 2) :: Two bars and the rest
+> top_bars({"a": 5}, 3) :: No rest
+--
+> top_bars({}, 2)
+> top_bars({"x": 1, "w": 1, "v": 1}, 1)
+? Sort once; the rest is everything after place n. | “Others” always stands last, however large it is.
+! Dropping the rest without a word. The bars then seem to be everything.
+# 9
+@ hard ux-band | A Band of Doubt | uncertainty
+`runs` is a list of equally long lists (several trainings). Write `band(runs)`: for each step `[mean, mean − 1.96·s/√n, mean + 1.96·s/√n]`, s the spread with n − 1, rounded to 3 places. With a single run the band has no width.
+from math import sqrt
+
+def band(runs):
+    n, out = len(runs), []
+    for step in zip(*runs):
+        m = sum(step) / n
+        e = 1.96 * sqrt(sum((v - m) ** 2 for v in step) / (n - 1) / n) if n > 1 else 0.0
+        out.append([round(m, 3), round(m - e, 3), round(m + e, 3)])
+    return out
+> band([[1.0, 2.0], [3.0, 2.0]]) :: Unsure at first, sure later
+> band([[5.0]]) :: One run
+--
+> band([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+> band([[0], [0], [0], [4]])
+? `zip(*runs)` turns runs into steps. | More runs make the band narrower.
+! Drawing one lucky run without saying so.
+@ hard ux-contrast | Can People Read It? | colour, accessibility
+Colours are `"#rrggbb"`. For each part c = value/255: if c ≤ 0.04045 then c/12.92, else ((c + 0.055)/1.055)^2.4. Brightness = 0.2126·R + 0.7152·G + 0.0722·B. Contrast = (lighter + 0.05)/(darker + 0.05). Write `readable(text, paper)`: return `[contrast rounded to 2 places, "fine" from 4.5, "large text only" from 3, else "no"]`.
+def readable(text, paper):
+    def light(colour):
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    a, b = sorted((light(text), light(paper)))
+    c = (b + 0.05) / (a + 0.05)
+    return [round(c, 2), "fine" if c >= 4.5 else "large text only" if c >= 3 else "no"]
+> readable("#000000", "#ffffff") :: As clear as can be
+> readable("#ffb347", "#ffffff") :: Light orange on white
+--
+> readable("#777777", "#ffffff")
+> readable("#ff0000", "#00ff00")
+> readable("#949494", "#FFFFFF")
+? `int("ff", 16)` reads two signs as a number. | It doesn't matter which one is the text.
+! Judging by your own eyes on a bright screen.

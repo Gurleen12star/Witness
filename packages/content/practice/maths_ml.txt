@@ -1,0 +1,134 @@
+# 1
+@ easy vx-between | Halfway, and Beyond | vectors
+Write `along(a, b, t)`: the point that lies the share `t` of the way from `a` to `b`: a + t·(b − a), each number rounded to 3 places.
+def along(a, b, t):
+    return [round(x + t * (y - x), 3) for x, y in zip(a, b)]
+> along([0, 0], [10, 4], 0.5) :: The middle
+> along([1, 2], [3, 3], 2) :: Twice as far
+--
+> along([5], [9], 0)
+> along([1, 1, 1], [0, 0, 0], 0.25)
+? First the way from a to b, then a part of it. | t may be larger than 1.
+! Taking a + t·b, which begins at the wrong place.
+# 2
+@ easy vx-project | The Shadow of a Vector | dot product
+Write `shadow(a, b)`: the projection of `a` onto the direction of `b`: (a·b / b·b)·b, each number rounded to 3 places. If b is all zeros, return zeros.
+def shadow(a, b):
+    n = sum(y * y for y in b)
+    k = sum(x * y for x, y in zip(a, b)) / n if n else 0
+    return [round(k * y, 3) + 0.0 for y in b]
+> shadow([3, 4], [1, 0]) :: Onto the ground
+> shadow([1, 1], [2, -2]) :: At a right angle: no shadow
+--
+> shadow([2, 0], [1, 1])
+> shadow([1, 2], [0, 0])
+? The dot product says how far a goes along b. | Dividing by b·b makes the length of b not matter.
+! Dividing by the length of b once only.
+@ medium vx-nearest-dir | The Most Similar Direction | cosine
+Write `most_alike(query, items)`: `items` maps names to vectors. Return `[name, cosine]` of the one with the highest cosine similarity, rounded to 3 places; ties by alphabet; a vector of zeros has similarity 0.
+from math import hypot
+
+def most_alike(query, items):
+    def cos(a, b):
+        n = hypot(*a) * hypot(*b)
+        return sum(x * y for x, y in zip(a, b)) / n if n else 0.0
+    name = min(items, key=lambda k: (-round(cos(query, items[k]), 9), k))
+    return [name, round(cos(query, items[name]), 3)]
+> most_alike([1, 1], {"far": [9, 8], "near": [1, 0]}) :: The direction counts, not the length
+> most_alike([1, 0], {"b": [2, 0], "a": [5, 0]}) :: A tie
+--
+> most_alike([0, 0], {"x": [1, 1]})
+> most_alike([1, 2, 3], {"p": [-1, -2, -3], "q": [3, 2, 1]})
+? Divide the dot product by both lengths. | Long vectors have no advantage.
+! Using the plain dot product: the longest vector would win.
+# 3
+@ medium vx-compose | One Move After the Other | matrices
+Moves in the plane are 2 × 2 matrices, given in the order in which they're carried out. Write `all_moves(moves, point)`: return `[the single matrix that does them all, the moved point]`, numbers rounded to 3 places. No moves means the identity.
+def all_moves(moves, point):
+    def times(a, b):
+        return [[sum(a[i][k] * b[k][j] for k in (0, 1)) for j in (0, 1)] for i in (0, 1)]
+    m = [[1, 0], [0, 1]]
+    for move in moves:
+        m = times(move, m)
+    return [
+        [[round(v, 3) for v in row] for row in m],
+        [round(r[0] * point[0] + r[1] * point[1], 3) for r in m],
+    ]
+> all_moves([[[0, -1], [1, 0]], [[2, 0], [0, 1]]], [1, 0]) :: Turn, then stretch
+> all_moves([[[2, 0], [0, 1]], [[0, -1], [1, 0]]], [1, 0]) :: Stretch, then turn
+--
+> all_moves([], [3, 4])
+> all_moves([[[1, 1], [0, 1]], [[1, 0], [1, 1]]], [1, 1])
+? The *later* move stands on the left. | The order matters, as the two examples show.
+! Multiplying in the order of reading.
+# 5
+@ hard vx-crowd | Where Does the Crowd Settle? | eigenvectors, markov chains
+`move[a][b]` is the share of people in place `a` who go to place `b` in an hour (each row adds up to 1). Write `settle(move, start, eps)`: move the crowd hour by hour until no place changes by more than `eps`, at most 1000 hours. Return `[shares rounded to 3 places, hours]`.
+def settle(move, start, eps):
+    now, n = list(start), len(start)
+    for hour in range(1, 1001):
+        new = [sum(now[a] * move[a][b] for a in range(n)) for b in range(n)]
+        done = max(abs(x - y) for x, y in zip(new, now)) <= eps
+        now = new
+        if done:
+            break
+    return [[round(x, 3) for x in now], hour]
+> settle([[0.9, 0.1], [0.5, 0.5]], [1.0, 0.0], 1e-6) :: Five of six end up in the first place
+> settle([[0, 1], [1, 0]], [1.0, 0.0], 1e-6) :: For ever to and fro
+--
+> settle([[1.0]], [1.0], 0.1)
+> settle([[0.5, 0.5, 0], [0.25, 0.5, 0.25], [0, 0.5, 0.5]], [0.0, 0.0, 1.0], 1e-7)
+? The new share of a place is everything that flows *into* it. | Where it settles is an eigenvector with eigenvalue 1.
+! Adding up the row instead of the column.
+# 7
+@ hard vx-grad-check | Is This Gradient Right? | gradients
+Write `check_grad(f, grad, x, eps)`: `f` takes a list and gives a number, `grad` gives a list. For each place compare `grad(x)[i]` with (f(x + eps·eᵢ) − f(x − eps·eᵢ)) / 2eps. Return the list of indexes that differ by more than 1e-3·max(1, |nudged value|).
+def check_grad(f, grad, x, eps):
+    g, bad = grad(x), []
+    for i in range(len(x)):
+        up, down = list(x), list(x)
+        up[i] += eps
+        down[i] -= eps
+        d = (f(up) - f(down)) / (2 * eps)
+        if abs(d - g[i]) > 1e-3 * max(1, abs(d)):
+            bad.append(i)
+    return bad
+> check_grad(lambda v: v[0] ** 2 + 3 * v[1], lambda v: [2 * v[0], 2], [1.0, 5.0], 1e-4) :: The second is wrong
+> check_grad(lambda v: v[0] * v[1], lambda v: [v[1], v[0]], [2.0, 3.0], 1e-4) :: All right
+--
+> check_grad(lambda v: 0.0, lambda v: [1.0, 0.0, -1.0], [0.0, 0.0, 0.0], 1e-3)
+> check_grad(lambda v: v[0] ** 3, lambda v: [3 * v[0] ** 2], [10.0], 1e-3)
+? Change one number at a time, and only in a copy. | Nudging to both sides is far more exact than to one.
+! Changing `x` itself and forgetting to change it back.
+# 8
+@ medium vx-newton | Jump to the Root | newton's method
+Write `root(f, slope, x, steps)`: repeat x = x − f(x)/slope(x) up to `steps` times. Stop early if |f(x)| < 1e-9. If the slope is 0, stop as well. Return `[x rounded to 5 places, number of jumps made]`.
+def root(f, slope, x, steps):
+    jumps = 0
+    while jumps < steps and abs(f(x)) >= 1e-9 and slope(x) != 0:
+        x -= f(x) / slope(x)
+        jumps += 1
+    return [round(x, 5), jumps]
+> root(lambda x: x * x - 2, lambda x: 2 * x, 1.0, 20) :: The root of 2
+> root(lambda x: x * x + 1, lambda x: 2 * x, 0.0, 9) :: Flat ground: it can't jump
+--
+> root(lambda x: x, lambda x: 1, 5.0, 3)
+> root(lambda x: x**3 - 8, lambda x: 3 * x * x, 3.0, 2)
+? Follow the slope down to where it hits zero. | Three questions before each jump.
+! Dividing by a slope of 0.
+# 10
+@ easy vx-entropy-split | Which Question Tells Most? | information
+Write `bits(labels)`: the entropy −Σ p·log₂(p) over the shares of the labels, rounded to 3 places. An empty list gives 0.0.
+from math import log2
+
+def bits(labels):
+    n = len(labels)
+    return round(-sum(labels.count(v) / n * log2(labels.count(v) / n) for v in set(labels)), 3) + 0.0 if n else 0.0
+> bits(["yes", "no"]) :: One bit: a coin
+> bits(["yes", "yes"]) :: No surprise
+--
+> bits([])
+> bits([1, 2, 3, 4])
+> bits(["a", "a", "a", "b"])
+? Work out the share of each label. | Four equally likely ones need two yes-or-no questions.
+! Using ln: the result is then in nats and not in bits.

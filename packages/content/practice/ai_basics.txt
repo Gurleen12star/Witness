@@ -1,0 +1,113 @@
+# 1
+@ easy bs-guess-game | How Many Guesses? | logic, search
+You think of a number from 1 to `n`, and a computer always asks for the middle: “is it larger?” Write `guesses(n)`: how many questions does it need at most, when each one halves the numbers left (rounded up)?
+def guesses(n):
+    asked = 0
+    while n > 1:
+        n = (n + 1) // 2
+        asked += 1
+    return asked
+> guesses(100) :: Seven for a hundred
+> guesses(1) :: Nothing to ask
+--
+> guesses(2)
+> guesses(1000)
+> guesses(1025)
+? Halve until one is left, and count. | `(n + 1) // 2` rounds up.
+! Stopping at 0 rather than at 1, which asks once too often.
+@ easy bs-ai-or-not | Rule or Learnt? | basics
+Each product is `[name, number of examples it learnt from]`. Write `learnt(products)`: return the names of those that learnt from at least one example, in alphabetical order.
+def learnt(products):
+    return sorted(name for name, examples in products if examples > 0)
+> learnt([["lift", 0], ["spam filter", 90000], ["camera", 5]]) :: The lift follows a rule
+> learnt([["clock", 0]]) :: None
+--
+> learnt([])
+> learnt([["b", 1], ["a", 1]])
+? Keep only those with more than 0. | `sorted` puts them in order.
+! Returning the numbers along with the names.
+# 2
+@ easy bs-majority | The Laziest Model | baselines
+Write `laziest(labels)`: the simplest “model” always says the most common label (ties by alphabet). Return `[that label, how often it's right in percent, rounded to a whole number]`.
+def laziest(labels):
+    best = min(set(labels), key=lambda v: (-labels.count(v), v))
+    return [best, round(100 * labels.count(best) / len(labels))]
+> laziest(["fine", "fine", "ill", "fine"]) :: Right without knowing anything
+> laziest(["b", "a"]) :: A tie
+--
+> laziest(["x"])
+> laziest(["no"] * 99 + ["yes"])
+? Count each label. | Every real model must beat this number.
+! Praising a model with 99% when the laziest one gets 99% as well.
+@ medium bs-nearest | Learn From the Nearest | learning, neighbours
+Known fruits are `[weight, sweetness, name]`. Write `name_it(known, weight, sweetness, k)`: take the `k` nearest by `|weight difference| / 100 + |sweetness difference|`, and return the most common name among them (ties: the name of the nearest one of those tied).
+def name_it(known, weight, sweetness, k):
+    near = sorted(known, key=lambda f: abs(f[0] - weight) / 100 + abs(f[1] - sweetness))[:k]
+    names = [f[2] for f in near]
+    return max(names, key=lambda n: (names.count(n), -names.index(n)))
+> name_it([[200, 8, "mango"], [220, 7, "mango"], [90, 1, "lemon"]], 180, 7, 1) :: The nearest decides
+> name_it([[200, 8, "mango"], [90, 1, "lemon"], [100, 2, "lemon"]], 100, 2, 3) :: Three vote
+--
+> name_it([[1, 1, "a"], [2, 1, "b"]], 2, 1, 2)
+> name_it([[100, 5, "x"]], 0, 0, 5)
+? Sort by the distance, and keep the first k. | Dividing the weight by 100 keeps it from drowning the sweetness.
+! Forgetting the units: a difference of 50 grams would count more than bitter against sweet.
+# 4
+@ medium bs-brighten | Make the Photo Brighter | images
+A picture is a list of rows with numbers from 0 to 255. Write `brighten(picture, by)`: add `by` to every number, but stay between 0 and 255. Return the new picture; the old one stays as it is.
+def brighten(picture, by):
+    return [[min(255, max(0, v + by)) for v in row] for row in picture]
+> brighten([[0, 100], [250, 30]], 20) :: One hits the top
+> brighten([[10]], -50) :: Not below black
+--
+> brighten([], 5)
+> brighten([[255, 0]], 0)
+? `min(255, max(0, x))` keeps x between the two. | Build new rows with a list comprehension.
+! Letting numbers go over 255: on many systems 260 turns into 4, a dark spot in a bright sky.
+@ hard bs-match-pattern | Find the Small Picture in the Large One | images, search
+Both pictures are lists of equal-length texts, such as `["..#", "###"]`. Write `find(big, small)`: return `[row, column]` of the first place (from the top, then from the left) where `small` appears exactly in `big`, or `[-1, -1]`.
+def find(big, small):
+    h, w = len(small), len(small[0])
+    for r in range(len(big) - h + 1):
+        for c in range(len(big[0]) - w + 1):
+            if all(big[r + i][c : c + w] == small[i] for i in range(h)):
+                return [r, c]
+    return [-1, -1]
+> find([".....", "..##.", "..#.."], ["##", "#."]) :: Row 1, column 2
+> find(["..", ".."], ["#"]) :: Not there
+--
+> find(["#"], ["#"])
+> find(["ab", "cd"], ["abc"])
+> find(["xxx", "xxx"], ["xx", "xx"])
+? Slide the small one over every place where it fits. | The last place is `len(big) - len(small)`.
+! Going too far to the right, so the last comparison looks past the edge.
+# 5
+@ medium bs-context | What the Model Still Sees | llm, context
+A chat has messages `[who, text]`, and a model sees only the last `limit` words of them all together. Write `seen(messages, limit)`: return the text it sees, that's the last `limit` words of all texts joined by spaces.
+def seen(messages, limit):
+    words = " ".join(text for _, text in messages).split()
+    return " ".join(words[len(words) - min(limit, len(words)) :])
+> seen([["me", "my name is Ravi"], ["bot", "hello Ravi"], ["me", "who am I"]], 4) :: The first message is gone
+> seen([["me", "hi"]], 10) :: Everything fits
+--
+> seen([], 3)
+> seen([["a", "x y"], ["b", "z"]], 0)
+? Make one long list of words first. | Watch the case `limit = 0`: `words[-0:]` is *everything*.
+! Writing `words[-limit:]`, which gives all words when the limit is 0.
+# 8
+@ hard bs-fair-line | One Border for All? | fairness, thresholds
+Applicants are `[group, score, would pay back]`. Everyone at or above a border gets a loan. Write `gap(applicants, border)`: for each group take the share of those who would pay back that get a loan. Return the largest share minus the smallest, rounded to 2 places. Groups with nobody who'd pay back don't count; with fewer than two groups the gap is 0.0.
+def gap(applicants, border):
+    good = {}
+    for group, score, pays in applicants:
+        if pays:
+            good.setdefault(group, []).append(score >= border)
+    shares = [sum(v) / len(v) for v in good.values()]
+    return round(max(shares) - min(shares), 2) if len(shares) > 1 else 0.0
+> gap([["A", 700, True], ["A", 650, True], ["B", 640, True], ["B", 610, True], ["B", 700, True]], 650) :: Good payers of B are turned away
+> gap([["A", 700, True]], 600) :: One group only
+--
+> gap([], 500)
+> gap([["A", 1, False], ["B", 9, True], ["C", 9, True], ["C", 1, True]], 5)
+? Only those who would pay back matter here. | Collect True and False by group, then take averages.
+! Comparing how many of *all* people get a loan. That's another kind of fairness, with another answer.

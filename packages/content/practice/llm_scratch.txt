@@ -1,0 +1,154 @@
+# 1
+@ easy sx-bigram-top | The Likeliest Next Letter | language models
+Write `likely(text, letter)`: return the letters that follow `letter` in the text, as `[next, share]`, most frequent first (ties by alphabet), shares rounded to 2 places.
+from collections import Counter
+
+def likely(text, letter):
+    after = Counter(b for a, b in zip(text, text[1:]) if a == letter)
+    n = sum(after.values())
+    return [[c, round(k / n, 2)] for c, k in sorted(after.items(), key=lambda t: (-t[1], t[0]))]
+> likely("banana band", "n") :: a, twice; d, once
+> likely("abc", "c") :: Nothing follows
+--
+> likely("", "a")
+> likely("aaaa", "a")
+> likely("xaxbxa", "x")
+? Look at neighbours in pairs. | A Counter does the counting.
+! Dividing by the length of the text instead of by the number of followers.
+# 3
+@ medium sx-merge-learn | Learn One Merge | tokenisers
+Words are lists of pieces with their counts: `[pieces, count]`. Write `learn(words)`: find the neighbouring pair with the highest total count (ties: the alphabetically smallest pair) and join it everywhere, from left to right. Return `[pair as a list, new words]`, or `[[], words]` if there's no pair.
+def learn(words):
+    pairs = {}
+    for parts, n in words:
+        for p in zip(parts, parts[1:]):
+            pairs[p] = pairs.get(p, 0) + n
+    if not pairs:
+        return [[], words]
+    a, b = min(pairs, key=lambda p: (-pairs[p], p))
+    out = []
+    for parts, n in words:
+        new, i = [], 0
+        while i < len(parts):
+            both = parts[i : i + 2] == [a, b]
+            new.append(a + b if both else parts[i])
+            i += 2 if both else 1
+        out.append([new, n])
+    return [[a, b], out]
+> learn([[["l", "o", "w"], 5], [["l", "o", "t"], 2], [["n", "e", "w"], 6]]) :: Seven against six
+> learn([[["a"], 3]]) :: Nothing to join
+--
+> learn([[["a", "a", "a"], 1]])
+> learn([[["x", "y"], 1], [["a", "b"], 1]])
+? Count each pair as often as its word appears. | Join with an index that jumps two places after a hit.
+! Counting each word once, however common it is.
+# 4
+@ medium sx-positions | Turn a Vector by Its Position | rotary embeddings
+Write `rotate(v, position)`: `v` has an even length d. The pair (v[2i], v[2i+1]) is turned by the angle position · 10000^(−2i/d): new x = x·cos − y·sin, new y = x·sin + y·cos. Return the new list.
+from math import cos, sin
+
+def rotate(v, position):
+    out = []
+    for i in range(0, len(v), 2):
+        a = position * 10000 ** (-i / len(v))
+        x, y = v[i], v[i + 1]
+        out += [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)]
+    return out
+~ rotate([1.0, 0.0], 1) :: One pair, one radian
+~ rotate([3.0, 4.0, 1.0, 1.0], 0) :: Position 0 changes nothing
+--
+~ rotate([1.0, 2.0, 3.0, 4.0], 5)
+~ rotate([0.0, 1.0], 3)
+? In the exponent stands 2i, which is just the index of the pair's first number. | Take both old values before you write new ones.
+! Using the new x to work out the new y.
+# 6
+@ easy sx-batches | Windows for Training | training data
+Write `windows(tokens, size, step)`: cut training pairs from a list. A pair is `[inputs, targets]` with `size` tokens each, the targets moved on by one. A new pair begins every `step` tokens, as long as it's complete.
+def windows(tokens, size, step):
+    return [
+        [tokens[i : i + size], tokens[i + 1 : i + size + 1]]
+        for i in range(0, len(tokens) - size, step)
+    ]
+> windows([1, 2, 3, 4, 5], 2, 2) :: Two pairs
+> windows([1, 2], 2, 1) :: One token short
+--
+> windows([1, 2, 3], 1, 1)
+> windows([], 3, 1)
+? The last target needs one token more than the inputs. | So the last start is `len(tokens) - size - 1`.
+! Forgetting to move the targets: the model learns to repeat its input.
+# 7
+@ hard sx-kv-cache | Attention With a Memory | kv cache, classes
+Write the class `Cached()`. `step(q, k, v)` gets one vector for each (lists of numbers) of the newest token. Store `k` and `v`, and return the attention of `q` over *all* keys so far: softmax of q·k/√d, times the values, as a list. `trim(n)` keeps only the newest `n` tokens and returns how many are left.
+from math import exp, sqrt
+
+class Cached:
+    def __init__(self):
+        # TODO: what must stay between two steps?
+        self.keys, self.values = [], []
+
+    def step(self, q, k, v):
+        # TODO: store first: the token may look at itself
+        self.keys.append(k)
+        self.values.append(v)
+        s = [sum(a * b for a, b in zip(q, key)) / sqrt(len(q)) for key in self.keys]
+        w = [exp(x - max(s)) for x in s]
+        return [sum(a * val[i] for a, val in zip(w, self.values)) / sum(w) for i in range(len(v))]
+
+    def trim(self, n):
+        # TODO: keep the newest n
+        self.keys, self.values = self.keys[len(self.keys) - n :] if n < len(self.keys) else self.keys, self.values[len(self.values) - n :] if n < len(self.values) else self.values
+        return len(self.keys)
+~ Cached().step([1.0, 0.0], [1.0, 0.0], [5.0, 7.0]) :: Alone: it sees only itself
+~ [c.step(*t) for c in [Cached()] for t in [([1.0], [0.0], [2.0]), ([1.0], [0.0], [4.0])]] :: Then the average of two
+--
+~ [(c.step([1.0], [1.0], [1.0]), c.step([1.0], [9.0], [3.0]), c.trim(1), c.step([0.0], [0.0], [5.0]))[3] for c in [Cached()]]
+~ [(c.step([2.0, 1.0], [1.0, 1.0], [1.0]), c.step([1.0, 1.0], [0.0, 3.0], [2.0]))[1] for c in [Cached()]]
+~ [(c.step([1.0], [1.0], [1.0])[0], c.trim(5), c.trim(0)) for c in [Cached()]]
+? The query isn't stored: nobody asks for it again. | Subtract the largest score before `exp`.
+! Working out the keys of all old tokens again. The whole point is that they don't change.
+# 8
+@ medium sx-lora | A Large Matrix, Changed a Little | lora
+Write `with_lora(W, A, B, alpha)`: W is n × m, B is n × r and A is r × m. Return `[W + (alpha / r)·B·A as rows, share of trained numbers in percent]`, where only A and B are trained, compared with the numbers in W; the share rounded to 2 places.
+import numpy as np
+
+def with_lora(W, A, B, alpha):
+    W, A, B = (np.array(x, float) for x in (W, A, B))
+    share = 100 * (A.size + B.size) / W.size
+    return [(W + alpha / len(A) * B @ A).round(4).tolist(), round(share, 2)]
+> with_lora([[1, 0], [0, 1]], [[1, 1]], [[0], [0]], 8) :: B begins at 0: nothing has changed
+> with_lora([[1, 0], [0, 1]], [[1, 2]], [[1], [0]], 2) :: Rank 1
+--
+> with_lora([[0] * 4] * 4, [[1, 0, 0, 0], [0, 1, 0, 0]], [[1, 0], [0, 1], [0, 0], [0, 0]], 4)
+> with_lora([[5]], [[2]], [[3]], 0)
+? r is the number of rows of A. | B times A has the same shape as W.
+! Adding A and B themselves, which don't have the right shape.
+# 9
+@ hard sx-dpo | Prefer the Better Answer | preference tuning
+For each pair you have four sums of log-probabilities: `[new good, new bad, old good, old bad]`. Write `dpo(pairs, beta)`: the margin is beta·((new good − old good) − (new bad − old bad)), the loss of a pair is −ln sigmoid(margin). Return `[average loss, share of pairs with a margin above 0]`. It must work for margins like −1000.
+from math import exp, log1p
+
+def dpo(pairs, beta):
+    def softplus(x):
+        return x + log1p(exp(-x)) if x > 0 else log1p(exp(x))
+    m = [beta * ((a - c) - (b - d)) for a, b, c, d in pairs]
+    return [sum(softplus(-x) for x in m) / len(m), sum(x > 0 for x in m) / len(m)]
+~ dpo([[-5.0, -9.0, -6.0, -8.0]], 0.5) :: It moved the right way
+~ dpo([[-5.0, -5.0, -5.0, -5.0]], 1.0) :: Nothing learnt yet: ln 2
+--
+~ dpo([[-2000.0, -10.0, -10.0, -10.0]], 1.0)
+~ dpo([[-1.0, -4.0, -2.0, -2.0], [-3.0, -1.0, -1.0, -1.0]], 0.1)
+? −ln sigmoid(x) is ln(1 + e^(−x)). | For large values take the big part out of the logarithm.
+! Computing the sigmoid first: it becomes 0, and its logarithm fails.
+@ easy sx-repeats | Is It Repeating Itself? | generation, quality
+Small models fall into loops. Write `loops(tokens, n)`: return the share of runs of `n` neighbouring tokens that already appeared earlier in the text, rounded to 2 places. A text shorter than `n` gives 0.0.
+def loops(tokens, n):
+    runs = [tuple(tokens[i : i + n]) for i in range(len(tokens) - n + 1)]
+    return round(1 - len(set(runs)) / len(runs), 2) if runs else 0.0
+> loops("the cat the cat the cat".split(), 2) :: In a circle
+> loops("a b c d".split(), 2) :: Every pair is new
+--
+> loops([], 3)
+> loops([1, 1, 1, 1], 1)
+> loops([1, 2, 3], 3)
+? List all runs, then ask how many different ones there are. | There are `len(tokens) - n + 1` runs.
+! Counting repeated single words. “the” comes back in every good text.

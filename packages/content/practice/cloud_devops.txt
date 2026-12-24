@@ -1,0 +1,114 @@
+# 1
+@ easy kx-log-count | Who Knocks Most Often? | linux, logs
+Lines look like `10.0.0.5 GET /home 200`. Write `knocks(lines, n)`: the `n` addresses with the most lines whose status is 400 or more, as `[address, number]`, most first, then by address. Skip lines that don't have four parts.
+def knocks(lines, n):
+    seen = {}
+    for line in lines:
+        p = line.split()
+        if len(p) == 4 and p[3].isdigit() and int(p[3]) >= 400:
+            seen[p[0]] = seen.get(p[0], 0) + 1
+    return sorted(([a, c] for a, c in seen.items()), key=lambda r: (-r[1], r[0]))[:n]
+> knocks(["1.1.1.1 GET /x 404", "1.1.1.1 GET /y 500", "2.2.2.2 GET / 200", "broken"], 5) :: One address with errors
+> knocks([], 3) :: An empty log
+--
+> knocks(["b GET / 400", "a GET / 400", "a GET / 399"], 1)
+> knocks(["a GET / abc"], 2)
+? `split()` cuts at spaces. | Real logs always hold a broken line.
+! Trusting that every line has four parts.
+# 2
+@ medium kx-layers | Which Layers Must Be Built Again? | docker, caching
+A Dockerfile is a list of `[command, files it copies]`. Write `rebuild(steps, changed)`: from the first step that copies a changed file on, *all* steps are built again. Return `[numbers of the steps built again, from 1]`. `"."` copies everything, so any change counts.
+def rebuild(steps, changed):
+    for i, (_, files) in enumerate(steps):
+        if changed and ("." in files or set(files) & set(changed)):
+            return list(range(i + 1, len(steps) + 1))
+    return []
+> rebuild([["FROM python", []], ["COPY", ["requirements.txt"]], ["RUN pip install", []], ["COPY", ["."]]], ["app.py"]) :: Packages stay
+> rebuild([["FROM python", []], ["COPY", ["."]], ["RUN pip install", []]], ["app.py"]) :: Everything is installed again
+--
+> rebuild([["COPY", ["."]]], [])
+> rebuild([], ["a"])
+> rebuild([["COPY", ["a"]], ["COPY", ["b"]]], ["c"])
+? Find the first step that's affected. | So copy first what changes seldom.
+! Rebuilding only the changed step: what comes after builds on it.
+# 4
+@ hard kx-schedule | Which Machine Takes the Pod? | kubernetes, scheduling
+Machines map names to `[free cpu, free memory]`. Pods are `[name, cpu, memory]`, placed one after the other. A pod goes to a machine with enough of both, the one where the *smaller* of the two shares left over (left / free before) is largest; ties by name. Write `place(machines, pods)`: return `{pod: machine or "pending"}`.
+def place(machines, pods):
+    free, out = {m: list(v) for m, v in machines.items()}, {}
+    for name, cpu, mem in pods:
+        fits = [m for m, (c, r) in free.items() if c >= cpu and r >= mem and c > 0 and r > 0]
+        if not fits:
+            out[name] = "pending"
+            continue
+        def room(m):
+            c, r = free[m]
+            return min((c - cpu) / c, (r - mem) / r)
+        best = min(fits, key=lambda m: (-round(room(m), 9), m))
+        free[best][0] -= cpu
+        free[best][1] -= mem
+        out[name] = best
+    return out
+> place({"n1": [4, 8], "n2": [2, 16]}, [["web", 1, 2], ["db", 2, 8], ["job", 2, 1]]) :: Each takes room from the next
+> place({"n1": [1, 1]}, [["big", 2, 1]]) :: It doesn't fit
+--
+> place({}, [["a", 1, 1]])
+> place({"b": [2, 2], "a": [2, 2]}, [["x", 1, 1], ["y", 1, 1], ["z", 1, 1]])
+? Take the pod's needs away from the machine at once. | The scarcer of the two decides.
+! Looking at CPU only: the machine runs out of memory and kills somebody.
+# 5
+@ medium kx-rolling | Change the Wheels While Driving | rollouts
+`n` old copies are replaced by new ones. In each round at most `surge` extra copies may be started, and at least `n − gone` must be running. A round: start new ones up to n + surge in all, wait till they run, then stop old ones as long as n − gone stay running. Write `rounds(n, surge, gone)`: return a list of `[old, new]` after each round until all are new; `[]` if surge and gone are both 0.
+def rounds(n, surge, gone):
+    if not surge and not gone:
+        return []
+    old, new, out = n, 0, []
+    while old or new < n:
+        new = min(n, n + surge - old)
+        old = max(0, min(old, n - gone - new))
+        out.append([old, new])
+    return out
+> rounds(4, 1, 0) :: One at a time
+> rounds(4, 0, 2) :: Without extra copies
+--
+> rounds(3, 0, 0)
+> rounds(2, 2, 0)
+> rounds(5, 2, 1)
+? Two sums hold: old + new ≤ n + surge, and running ≥ n − gone. | More surge is faster and costs more machines.
+! Stopping old copies before the new ones run.
+# 8
+@ hard kx-budget | How Much Trouble Is Allowed? | monitoring, error budgets
+With a goal such as 99.9, the budget is (100 − goal)% of all requests. `days` holds `[requests, errors]` for each day. Write `budget(days, goal, planned)`: `planned` is the number of requests expected in the whole month. Return `[share of the month's budget used, rounded to 2 places, first day (from 1) on which it was used up or 0]`.
+def budget(days, goal, planned):
+    allowed = planned * (100 - goal) / 100
+    used, empty = 0, 0
+    for day, (_, errors) in enumerate(days, 1):
+        used += errors
+        if not empty and used >= allowed - 1e-9:
+            empty = day
+    return [round(used / allowed, 2), empty]
+> budget([[1000, 1], [1000, 12], [1000, 0]], 99.9, 30000) :: Two fifths are gone
+> budget([[1000, 30]], 99.9, 30000) :: All in one day
+--
+> budget([], 99, 1000)
+> budget([[10, 5], [10, 5], [10, 1]], 90, 100)
+? The budget belongs to the month, not to the day. | As long as some is left, you may take risks.
+! Judging every day by itself: one bad hour is what a budget is for.
+# 9
+@ easy kx-bill | Read the Cloud Bill | cost
+Items are `[service, hours, rupees per hour, project]`; the project may be `""`. Write `bill(items)`: return `[{project: rupees}, share without a project]`, projects by alphabet with `"?"` for none, amounts rounded to 2 places, the share to 2 places (0.0 for an empty bill).
+def bill(items):
+    out = {}
+    for _, hours, price, project in items:
+        name = project or "?"
+        out[name] = out.get(name, 0) + hours * price
+    total = sum(out.values())
+    share = round(out.get("?", 0) / total, 2) if total else 0.0
+    return [{k: round(v, 2) for k, v in sorted(out.items())}, share]
+> bill([["gpu", 10, 150, "search"], ["vm", 720, 5, ""], ["disk", 720, 0.5, "search"]]) :: Whose machine is that?
+> bill([]) :: Nothing used
+--
+> bill([["a", 1, 1, "x"]])
+> bill([["a", 0, 9, "x"], ["b", 0, 9, ""]])
+? Add up by project. | What belongs to nobody is where the money hides.
+! Forgetting machines that run at night for nobody.

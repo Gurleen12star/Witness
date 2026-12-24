@@ -1,0 +1,114 @@
+# 2
+@ medium hx-upsert | Load It Twice, Get It Once | batch loading, idempotence
+`table` maps ids to `{"value", "at"}`. Rows are `{"id", "value", "at"}`. Write `load(table, rows)`: put a row in if its id is new or its `at` is *later* than what's stored. Return `[new table, number put in, number skipped]`, and don't change the old table. Loading the same rows again must put in 0.
+def load(table, rows):
+    out, done = dict(table), 0
+    for r in rows:
+        if r["id"] not in out or r["at"] > out[r["id"]]["at"]:
+            out[r["id"]] = {"value": r["value"], "at": r["at"]}
+            done += 1
+    return [out, done, len(rows) - done]
+> load({"a": {"value": 1, "at": 5}}, [{"id": "a", "value": 9, "at": 3}, {"id": "b", "value": 2, "at": 4}]) :: An old row comes late
+> [load(load({}, r)[0], r)[1:] for r in [[{"id": "x", "value": 1, "at": 1}]]] :: The second time nothing happens
+--
+> load({}, [])
+> load({}, [{"id": "a", "value": 1, "at": 1}, {"id": "a", "value": 2, "at": 2}, {"id": "a", "value": 3, "at": 2}])
+? Compare the times before you overwrite. | “Later” and not “later or equal” makes repeating harmless.
+! Adding rows without looking: a job that's run twice doubles the sales.
+@ easy hx-watermark | Only What's New | batch loading
+Write `since(rows, mark)`: rows are `[id, time]`. Return `[ids with a time after mark, in the order of time and then id, the new mark]`. The new mark is the largest time seen, or the old one if nothing is new.
+def since(rows, mark):
+    new = sorted((t, i) for i, t in rows if t > mark)
+    return [[i for _, i in new], new[-1][0] if new else mark]
+> since([["a", 5], ["b", 9], ["c", 7]], 5) :: Two are new
+> since([["a", 1]], 5) :: Nothing new
+--
+> since([], 0)
+> since([["b", 3], ["a", 3]], 2)
+? Pairs of (time, id) sort just as needed. | Keep the mark when nothing came.
+! Setting the mark to “now”: a row that arrives a second late is lost for ever.
+# 3
+@ hard hx-history | What Was True When? | data modelling, history
+A table keeps history as `[id, value, from, to]`, with `to` = `None` for the present. Write `change(table, id_, value, day)`: if the present value is the same, change nothing. Otherwise close the present row (`to` = day) and add a new one from `day`. Return the new table, sorted by id, then by from. An unknown id simply begins.
+def change(table, id_, value, day):
+    rows = [list(r) for r in table]
+    now = next((r for r in rows if r[0] == id_ and r[3] is None), None)
+    if now is None or now[1] != value:
+        if now:
+            now[3] = day
+        rows.append([id_, value, day, None])
+    return sorted(rows, key=lambda r: (r[0], r[2]))
+> change([["c1", "Agra", 1, None]], "c1", "Pune", 8) :: Moved on day 8
+> change([["c1", "Agra", 1, None]], "c1", "Agra", 8) :: Nothing new
+--
+> change([], "c1", "Goa", 3)
+> change([["a", "x", 1, 4], ["a", "y", 4, None], ["b", "z", 2, None]], "a", "x", 9)
+? At most one row for each id has no end. | Work on copies of the rows.
+! Overwriting the city: last year's sales then all happened in Pune.
+# 4
+@ medium hx-checks | Stop Bad Data at the Door | quality
+Write `checks(rows, rules)`: a rule is `[column, kind]` or `[column, kind, value]` with the kinds `"not empty"` (no `None`), `"unique"` (no known value twice), `"at least"` and `"one of"` (both ignore `None`). Return `{"column kind": number of bad rows}` for rules that are broken. For `"unique"` count the rows beyond the first of each value.
+def checks(rows, rules):
+    out = {}
+    for column, kind, *value in rules:
+        all_ = [r.get(column) for r in rows]
+        known = [v for v in all_ if v is not None]
+        bad = {
+            "not empty": lambda: len(all_) - len(known),
+            "unique": lambda: len(known) - len(set(known)),
+            "at least": lambda: sum(v < value[0] for v in known),
+            "one of": lambda: sum(v not in value[0] for v in known),
+        }[kind]()
+        if bad:
+            out[f"{column} {kind}"] = bad
+    return out
+> checks([{"id": 1, "price": 5}, {"id": 1, "price": -2}, {"id": None}], [["id", "not empty"], ["id", "unique"], ["price", "at least", 0]]) :: Three rules, all broken
+> checks([], [["id", "not empty"]]) :: No rows, no mistakes
+--
+> checks([{"s": "open"}, {"s": "opne"}, {}], [["s", "one of", ["open", "done"]]])
+> checks([{"a": 1}, {"a": 2}], [["a", "unique"], ["a", "at least", 1]])
+? Take out the column first, then the gaps. | Report how many, not just that something's wrong.
+! Letting gaps break “at least”: comparing `None` with a number stops the program.
+# 5
+@ hard hx-dag | How Long Does the Night Run? | orchestration
+Tasks are `{name: [minutes, [names it waits for]]}`. As many as you like run at once. Write `night(tasks)`: return `[total minutes, the longest chain of names from first to last]`; on a tie in the chain take the alphabetically first name. No tasks give `[0, []]`.
+def night(tasks):
+    done = {}
+    def end(name):
+        if name not in done:
+            minutes, before = tasks[name]
+            last = min(before, key=lambda b: (-end(b)[0], b), default=None)
+            t, chain = done[last] if last else (0, [])
+            done[name] = (t + minutes, [*chain, name])
+        return done[name]
+    if not tasks:
+        return [0, []]
+    best = min(tasks, key=lambda n: (-end(n)[0], n))
+    return list(end(best))
+> night({"load": [10, []], "clean": [5, ["load"]], "mail": [1, ["load"]], "report": [7, ["clean", "mail"]]}) :: The mail doesn't matter
+> night({}) :: Nothing to do
+--
+> night({"a": [3, []], "b": [3, []]})
+> night({"a": [1, []], "b": [5, []], "c": [1, ["a", "b"]], "d": [6, ["a"]]})
+? A task ends when the *last* one it waits for has ended, plus its own time. | Only this longest chain is worth making faster.
+! Adding up all minutes, though most tasks run side by side.
+# 8
+@ medium hx-late | When Do We Close the Window? | streaming
+Events are `[time it happened, value]` in the order in which they *arrive*. Windows are `size` long and begin at multiples of it. After each event the watermark is the largest time seen minus `patience`; a window [s, s + size) closes when the watermark reaches s + size. Write `stream(events, size, patience)`: return `[sums {start: sum} of all windows, number of events that came too late]`. Too late means that its window was closed *before* it arrived.
+def stream(events, size, patience):
+    sums, top, late = {}, None, 0
+    for time, value in events:
+        start = time // size * size
+        if top is not None and top - patience >= start + size:
+            late += 1
+            continue
+        sums[start] = sums.get(start, 0) + value
+        top = time if top is None else max(top, time)
+    return [sums, late]
+> stream([[1, 5], [12, 1], [8, 2], [17, 1], [3, 9]], 10, 5) :: One waits long enough, one doesn't
+> stream([], 10, 0) :: Quiet
+--
+> stream([[0, 1], [10, 1], [9, 1]], 10, 0)
+> stream([[5, 1], [4, 1], [25, 1], [14, 1]], 10, 100)
+? The clock is what the events say, not the clock on the wall. | More patience: fewer lost events, later answers.
+! Sorting events first. In a stream you never have them all.

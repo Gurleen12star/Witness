@@ -1,0 +1,111 @@
+# 1
+@ easy rx-return | What Is It Worth Now? | rewards, discounting
+Write `worth(rewards, gamma)`: for each step the sum of its reward and all later ones, each later step multiplied once more by `gamma`. Return the list, rounded to 3 places.
+def worth(rewards, gamma):
+    out, g = [], 0.0
+    for r in reversed(rewards):
+        g = r + gamma * g
+        out.append(round(g, 3))
+    return out[::-1]
+> worth([0, 0, 10], 0.9) :: A prize two steps away
+> worth([1, 2, 3], 0) :: Only today counts
+--
+> worth([], 0.5)
+> worth([1, 1, 1], 1.0)
+? Go from the end to the beginning. | Each value is today's reward plus gamma times tomorrow's value.
+! Working out every sum from scratch, which takes a million steps for a thousand rewards.
+# 2
+@ medium rx-epsilon | Mostly the Best, Sometimes Anything | bandits, classes
+Write the class `Greedy(arms, eps)`. `choose(chance, pick)`: `chance` and `pick` are random numbers from 0 to 1 that you're given. If `chance` is below `eps`, take arm `int(pick * arms)`, otherwise the arm with the highest average so far (the lowest number on a tie; an untried arm has average 0). `learn(arm, reward)` updates the average without storing all rewards, and returns it rounded to 3 places.
+class Greedy:
+    def __init__(self, arms, eps):
+        # TODO: a count and an average for each arm
+        self.eps, self.n, self.mean = eps, [0] * arms, [0.0] * arms
+
+    def choose(self, chance, pick):
+        # TODO: explore or exploit?
+        if chance < self.eps:
+            return int(pick * len(self.n))
+        return self.mean.index(max(self.mean))
+
+    def learn(self, arm, reward):
+        # TODO: new average = old + (reward - old) / count
+        self.n[arm] += 1
+        self.mean[arm] += (reward - self.mean[arm]) / self.n[arm]
+        return round(self.mean[arm], 3)
+> [(g.learn(1, 4), g.learn(1, 1), g.choose(0.5, 0.0), g.choose(0.05, 0.99)) for g in [Greedy(3, 0.1)]] :: Uses, then tries
+> Greedy(2, 0.0).choose(0.0, 0.9) :: Knows nothing yet
+--
+> [(g.learn(0, -1), g.choose(0.9, 0)) for g in [Greedy(2, 0.1)]]
+> [[g.learn(0, r) for r in (1, 2, 6)] for g in [Greedy(1, 0)]]
+? The formula for the average needs only the old average and the count. | “Below eps” means that eps = 0 never explores.
+! Dividing by the total number of rounds instead of by that arm's count.
+# 4
+@ hard rx-value-iter | Plan on a Small Map | dynamic programming
+A corridor has `n` fields; `rewards` maps field numbers to a reward you get on *entering* them, and those fields are ends. From any other field you go left or right; at the walls you stay. Write `plan(n, rewards, gamma, rounds)`: start with all values 0 and update *all fields at once* `rounds` times: value = best of (reward on entering, 0 if none, plus gamma · value of the field entered). Ends keep 0. Return `[values rounded to 3 places, a text with L, R or E for each field]`, with R on a tie.
+def plan(n, rewards, gamma, rounds):
+    v = [0.0] * n
+    def go(i, step):
+        j = min(n - 1, max(0, i + step))
+        return rewards.get(j, 0) + gamma * v[j]
+    for _ in range(rounds):
+        v = [0.0 if i in rewards else max(go(i, -1), go(i, 1)) for i in range(n)]
+    way = "".join("E" if i in rewards else "R" if go(i, 1) >= go(i, -1) else "L" for i in range(n))
+    return [[round(x, 3) for x in v], way]
+> plan(5, {0: 1, 4: 10}, 0.5, 20) :: A small prize near, a large one far
+> plan(5, {0: 1, 4: 10}, 0.1, 20) :: The impatient one takes the small prize
+--
+> plan(3, {}, 0.9, 5)
+> plan(4, {0: -5, 3: 1}, 1.0, 10)
+? Work out new values from the old ones only. | How much it cares about later decides which way it goes.
+! Changing values in place: right in the end as well, but not after the same number of rounds.
+# 5
+@ medium rx-q-step | One Step of Q-Learning | q-learning
+`q` maps `[state][action]` to values as nested dictionaries. Write `update(q, state, action, reward, next_, done, rate, gamma)`: new value = old + rate·(reward + gamma·max of the next state − old); if `done`, or the next state isn't known, the maximum is 0. Return `[new value rounded to 4 places, how surprised it was (target − old), rounded to 4]`. Don't change `q`.
+def update(q, state, action, reward, next_, done, rate, gamma):
+    old = q[state][action]
+    best = 0 if done or not q.get(next_) else max(q[next_].values())
+    surprise = reward + gamma * best - old
+    return [round(old + rate * surprise, 4), round(surprise, 4)]
+> update({"a": {"go": 1.0}, "b": {"go": 5.0, "stay": 2.0}}, "a", "go", 0, "b", False, 0.5, 0.9) :: Good news from next door
+> update({"a": {"go": 1.0}, "b": {"go": 5.0}}, "a", "go", 0, "b", True, 0.5, 0.9) :: The game is over
+--
+> update({"s": {"x": 0.0}}, "s", "x", -1, "new", False, 0.1, 0.9)
+> update({"s": {"x": 3.0}}, "s", "x", 3, "s", True, 1.0, 1.0)
+? First the target, then the surprise, then a part of the way. | After the end there's nothing to hope for.
+! Adding the next state's value although the game was over.
+# 7
+@ hard rx-reinforce | Do More of What Worked | policy gradients
+Two actions with preferences `h = [a, b]`; probabilities are the softmax. For each `[action, reward]` in turn: h[i] += rate·(reward − base)·((1 if i is the action else 0) − p[i]), with p from *before* the change; then the base moves: base += (reward − base)/count, counting from 1. The base begins at 0. Write `learn(h, tries, rate)`: return the final probabilities, rounded to 4 places.
+from math import exp
+
+def learn(h, tries, rate):
+    h, base = list(h), 0.0
+    def chances():
+        e = [exp(x - max(h)) for x in h]
+        return [x / sum(e) for x in e]
+    for n, (action, reward) in enumerate(tries, 1):
+        p = chances()
+        for i in (0, 1):
+            h[i] += rate * (reward - base) * ((i == action) - p[i])
+        base += (reward - base) / n
+    return [round(x, 4) for x in chances()]
+> learn([0, 0], [[0, 1], [1, 0], [0, 1]], 0.5) :: The first one pays
+> learn([0, 0], [], 0.5) :: Nothing learnt
+--
+> learn([0, 0], [[0, 5], [1, 5], [0, 5]], 0.1)
+> learn([2, 0], [[0, -1], [0, -1]], 1.0)
+? The base answers: better or worse than usual? | Work out p once before you change both.
+! Leaving out the base: with rewards that are always positive, whatever was tried first wins.
+# 9
+@ easy rx-kl-budget | How Far Has It Moved? | rl for language models
+Write `price(old, new, reward, beta)`: `old` and `new` are the log-probabilities of the tokens of *one* answer under both models. Return reward − beta·Σ(new − old), rounded to 3 places.
+def price(old, new, reward, beta):
+    return round(reward - beta * sum(n - o for o, n in zip(old, new)), 3)
+> price([-2.0, -3.0], [-1.0, -1.0], 5.0, 0.5) :: Three units away
+> price([-1.0], [-1.0], 2.0, 9.0) :: It hasn't moved
+--
+> price([], [], 1.0, 1.0)
+> price([-1.0, -1.0], [-4.0, -1.0], 0.0, 0.1)
+? The sum says how much likelier the new model finds its answer. | A large beta keeps it near the old one.
+! Leaving this out: the model finds odd texts that the reward loves and people hate.

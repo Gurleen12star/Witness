@@ -1,0 +1,165 @@
+# 1
+@ easy yx-batches | Slices of Equal Size | iteration
+Write `batches(items, size, drop)`: cut the list into pieces of `size`. If `drop` is `True`, leave out a last piece that's too short.
+def batches(items, size, drop):
+    out = [items[i : i + size] for i in range(0, len(items), size)]
+    if drop and out and len(out[-1]) < size:
+        out.pop()
+    return out
+> batches([1, 2, 3, 4, 5], 2, False) :: A short one at the end
+> batches([1, 2, 3, 4, 5], 2, True) :: Without it
+--
+> batches([], 3, True)
+> batches([1, 2, 3, 4], 2, True)
+> batches([1], 5, True)
+? `range` can take steps of `size`. | Slices past the end are simply shorter.
+! Dropping the last piece even when it's full.
+# 3
+@ medium yx-flatten | Settings in One Level | dictionaries, recursion
+Write `flat(settings)`: turn nested dictionaries into one with keys joined by dots: `{"model": {"depth": 3}}` gives `{"model.depth": 3}`. Empty dictionaries stay as values.
+def flat(settings):
+    out = {}
+    for key, value in settings.items():
+        if isinstance(value, dict) and value:
+            out.update({f"{key}.{k}": v for k, v in flat(value).items()})
+        else:
+            out[key] = value
+    return out
+> flat({"model": {"depth": 3, "opt": {"lr": 0.1}}, "seed": 1}) :: Three levels
+> flat({}) :: Nothing
+--
+> flat({"a": {}})
+> flat({"a": {"b": {"c": [1]}}, "d": None})
+? A function may call itself for the inner dictionaries. | Put your own key in front of each key that comes back.
+! Going only one level deep.
+@ medium yx-group | Group Rows Without pandas | collections
+Write `mean_by(rows, key, value)`: `rows` are dictionaries. Return the average of `value` for each `key`, rounded to 2 places, keys sorted. Rows where `value` is missing or `None` don't count; a key with none left doesn't appear.
+def mean_by(rows, key, value):
+    seen = {}
+    for r in rows:
+        if r.get(value) is not None:
+            seen.setdefault(r[key], []).append(r[value])
+    return {k: round(sum(v) / len(v), 2) for k, v in sorted(seen.items())}
+> mean_by([{"city": "Pune", "temp": 30}, {"city": "Agra", "temp": 40}, {"city": "Pune", "temp": 33}], "city", "temp") :: Two cities
+> mean_by([{"city": "Pune", "temp": None}], "city", "temp") :: Nothing measured
+--
+> mean_by([], "a", "b")
+> mean_by([{"k": 1, "v": 0}, {"k": 1}, {"k": 1, "v": 5}], "k", "v")
+? `setdefault` makes the list the first time. | A value of 0 counts: compare with `None`.
+! Writing `if r.get(value)`, which throws zeros away.
+# 5
+@ easy yx-safe-float | Numbers From Messy Text | errors
+Write `numbers(texts)`: turn every text into a float if possible. Return `[numbers, positions of the texts that failed]`. `"nan"` and `"inf"` count as failed.
+from math import isfinite
+
+def numbers(texts):
+    good, bad = [], []
+    for i, t in enumerate(texts):
+        try:
+            x = float(t)
+            if not isfinite(x):
+                raise ValueError
+            good.append(x)
+        except ValueError:
+            bad.append(i)
+    return [good, bad]
+> numbers(["3.5", "abc", " 7 ", "nan"]) :: Two of four
+> numbers([]) :: Nothing
+--
+> numbers(["1e3", "-0.5", ""])
+> numbers(["inf", "1,5"])
+? `float` raises a ValueError for text it can't read. | `float("nan")` works, so ask afterwards.
+! Catching every error with a bare `except`, which hides your own typing mistakes too.
+# 6
+@ hard yx-tracker | Best So Far | classes
+Write the class `Tracker(patience, larger)`: `larger` says whether larger scores are better. `add(score)` returns `"best"` if it beats all before it, otherwise `"stop"` if this is the `patience`-th score in a row without a new best, otherwise `"wait"`. `best()` returns `[score, number of the add call, from 1]`, or `[]` before the first.
+class Tracker:
+    def __init__(self, patience, larger):
+        # TODO: settings, the best so far, and two counters
+        self.patience, self.larger = patience, larger
+        self.top, self.calls, self.bad = [], 0, 0
+
+    def add(self, score):
+        # TODO: is it better? else count, and say when it's enough
+        self.calls += 1
+        if not self.top or (score > self.top[0] if self.larger else score < self.top[0]):
+            self.top, self.bad = [score, self.calls], 0
+            return "best"
+        self.bad += 1
+        return "stop" if self.bad >= self.patience else "wait"
+
+    def best(self):
+        # TODO: score and call number
+        return self.top
+> [[t.add(s) for s in (0.7, 0.8, 0.79, 0.8)] + t.best() for t in [Tracker(2, True)]] :: Equal isn't better
+> Tracker(1, False).best() :: Nothing yet
+--
+> [[t.add(s) for s in (5, 4, 4.5, 3)] + t.best() for t in [Tracker(2, False)]]
+> [[t.add(s) for s in (1, 2)] for t in [Tracker(1, False)]]
+? One comparison, turned round by `larger`. | A new best sets the counter back to 0.
+! Going on counting after a new best.
+# 7
+@ hard yx-peek | Look Ahead in a Stream | iterators, classes
+Write the class `Peek(items)`: `take()` returns the next item, `look()` the one after without using it up; both return `"end"` when there's nothing left. `take_while(test)` takes items as long as `test(item)` is true and returns them as a list; the first one that fails stays. `items` may be a generator, so go through it only once.
+class Peek:
+    def __init__(self, items):
+        # TODO: one iterator, and a place for an item you've already fetched
+        self.items, self.next_ = iter(items), []
+
+    def look(self):
+        # TODO: fetch it if you don't have it yet
+        if not self.next_:
+            self.next_ = [next(self.items, "end")]
+        return self.next_[0]
+
+    def take(self):
+        # TODO: the one you hold comes first
+        x = self.look()
+        if x != "end":
+            self.next_ = []
+        return x
+
+    def take_while(self, test):
+        # TODO: look first, take only if it fits
+        out = []
+        while self.look() != "end" and test(self.look()):
+            out.append(self.take())
+        return out
+> [(p.look(), p.take(), p.take(), p.look(), p.take()) for p in [Peek([1, 2])]] :: Looking uses nothing up
+> [(p.take_while(lambda x: x < 3), p.take()) for p in [Peek(i for i in range(6))]] :: The 3 is still there
+--
+> [(p.take(), p.look()) for p in [Peek([])]]
+> [(p.take_while(str.isdigit), p.take_while(str.isalpha), p.look()) for p in [Peek("12ab3")]]
+? Hold at most one item back. | `next(iterator, "end")` gives a default instead of an error.
+! Losing the item that ended `take_while`.
+# 9
+@ medium yx-broadcast | Do These Shapes Fit? | numpy, broadcasting
+Write `fit(a, b)` for two shapes as lists: compare from the right; two sizes fit if they're equal or one is 1; missing ones count as 1. Return the resulting shape, or `[-1]` if they don't fit.
+def fit(a, b):
+    n = max(len(a), len(b))
+    a, b = [1] * (n - len(a)) + list(a), [1] * (n - len(b)) + list(b)
+    out = []
+    for x, y in zip(a, b):
+        if x != y and 1 not in (x, y):
+            return [-1]
+        out.append(y if x == 1 else x)
+    return out
+> fit([3, 1], [4]) :: Becomes a table
+> fit([3], [4]) :: Doesn't fit
+--
+> fit([], [2, 2])
+> fit([5, 1, 7], [6, 1])
+> fit([2, 0], [1])
+? Fill the shorter one with 1s on the *left*. | Then go through both side by side.
+! Comparing from the left: [3, 4] and [4] do fit.
+@ easy yx-top-k | The Best k, With Their Places | numpy, sorting
+Write `top(scores, k)`: return the indexes of the `k` highest scores, best first; equal scores keep their order. If there are fewer than k, return all.
+def top(scores, k):
+    return sorted(range(len(scores)), key=lambda i: -scores[i])[:k]
+> top([0.1, 0.9, 0.4, 0.9], 3) :: Two are equal
+> top([], 2) :: None
+--
+> top([3, 2, 1], 1)
+> top([1, 1, 1], 5)
+? Sort the *indexes*, with the scores as the key. | Python's sort keeps the order of equals.
+! Sorting the scores and searching for them again, which finds the same place twice.

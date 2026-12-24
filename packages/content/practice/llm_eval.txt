@@ -1,0 +1,220 @@
+# 2
+@ easy ev-dedupe | Remove Test Cases That Say the Same | evaluation, data
+Write `unique_cases(cases)`: keep the first of all cases that are equal after making small letters, removing `.,!?` and joining several spaces into one. Return `[cases kept, number removed]`.
+def unique_cases(cases):
+    seen, kept = set(), []
+    for c in cases:
+        key = " ".join("".join(x for x in c.lower() if x not in ".,!?").split())
+        if key not in seen:
+            seen.add(key)
+            kept.append(c)
+    return [kept, len(cases) - len(kept)]
+> unique_cases(["Where is it?", "where  is it", "When?"]) :: One is the same
+> unique_cases([]) :: No cases
+--
+> unique_cases(["a", "b", "A!", "a."])
+> unique_cases(["  x ", "x"])
+? `" ".join(text.split())` removes extra spaces. | Compare the cleaned text, and keep the original.
+! Keeping the cleaned text instead of what the user really wrote.
+@ medium ev-strata | A Fair Sample of Real Questions | evaluation, sampling
+Logs are `[question, topic]`. Write `sample(logs, n)`: take questions in turns, one from each topic (topics by alphabet, questions in their order), until you have `n` or nothing is left. Return the questions.
+def sample(logs, n):
+    by = {}
+    for q, topic in logs:
+        by.setdefault(topic, []).append(q)
+    out, row = [], 0
+    while len(out) < min(n, len(logs)):
+        for topic in sorted(by):
+            if row < len(by[topic]) and len(out) < n:
+                out.append(by[topic][row])
+        row += 1
+    return out
+> sample([["q1", "refund"], ["q2", "refund"], ["q3", "refund"], ["q4", "login"]], 3) :: The rare topic is in it
+> sample([], 5) :: No logs
+--
+> sample([["a", "x"], ["b", "y"], ["c", "x"]], 9)
+> sample([["a", "x"], ["b", "x"]], 1)
+? Group first, then go round by round. | Stop when all logs are used, even if n is larger.
+! Taking the first n. Nine of ten would be about the same thing.
+# 3
+@ easy ev-exact | Right, Even if Written Differently | evaluation, matching
+Write `same(answer, wanted)`: `True` if both are the same number (commas, `%`, `₹` and spaces don't matter), or the same text without regard to case, `.` at the end and the words `a`, `an`, `the`.
+def same(answer, wanted):
+    def number(t):
+        try:
+            return float("".join(c for c in t if c not in ",%₹ "))
+        except ValueError:
+            return None
+    def text(t):
+        return [w for w in t.lower().strip().rstrip(".").split() if w not in ("a", "an", "the")]
+    a, b = number(answer), number(wanted)
+    if a is not None and b is not None:
+        return abs(a - b) < 1e-9
+    return text(answer) == text(wanted)
+> same("₹ 1,240.00", "1240") :: The same amount
+> same("The Ganga.", "ganga") :: The same river
+--
+> same("12", "twelve")
+> same("50%", "50")
+> same("an apple", "apples")
+> same("Pune", "Agra")
+? Try to read both as numbers first. | Only if both are numbers do you compare them as numbers.
+! Comparing the raw texts, so “1,240” is marked wrong against “1240”.
+@ medium ev-suite | A Test Suite in One Class | evaluation, classes
+Write the class `Suite()`. `add(name, question, test)`: `test` is a function that says `True` or `False` for an answer. `run(bot)`: ask the bot (a function) every question; an error in the bot or in a test counts as failed. Return `{"passed": n, "failed": [names in order]}`. `compare(old, new)`: run both and return `{"better": [names only new passes], "worse": [names only old passes]}`.
+class Suite:
+    def __init__(self):
+        # TODO: a list of cases
+        self.cases = []
+
+    def add(self, name, question, test):
+        # TODO: remember one case, and return the number of cases
+        self.cases.append((name, question, test))
+        return len(self.cases)
+
+    def run(self, bot):
+        # TODO: ask every question; an error is a failure, never the end
+        failed = []
+        for name, question, test in self.cases:
+            try:
+                good = bool(test(bot(question)))
+            except Exception:
+                good = False
+            if not good:
+                failed.append(name)
+        return {"passed": len(self.cases) - len(failed), "failed": failed}
+
+    def compare(self, old, new):
+        # TODO: which cases changed, and in which direction?
+        a, b = self.run(old)["failed"], self.run(new)["failed"]
+        return {"better": [n for n in a if n not in b], "worse": [n for n in b if n not in a]}
+> [(s.add("sum", "2+2", lambda a: "4" in a), s.add("short", "hi", lambda a: len(a) < 5), s.run(lambda q: "4 or so"))[2] for s in [Suite()]] :: One passes
+> [(s.add("x", "q", lambda a: a == "1"), s.compare(lambda q: "0", lambda q: "1"))[1] for s in [Suite()]] :: The new one is better
+--
+> Suite().run(lambda q: q)
+> [(s.add("boom", "q", lambda a: a / 0), s.add("ok", "q", lambda a: True), s.run(lambda q: 1))[2] for s in [Suite()]]
+> [(s.add("a", "a", lambda a: a == "a"), s.add("b", "b", lambda a: a == "a"), s.compare(lambda q: q, lambda q: "a"), s.compare(lambda q: "a", lambda q: q))[2:] for s in [Suite()]]
+? Put `try` around the bot *and* the test, for each case by itself. | `compare` can use `run` twice.
+! Letting one crash end the whole suite, so you learn nothing about the other cases.
+# 4
+@ medium ev-calibrate-judge | Repair a Judge's Number | evaluation, statistics
+On a sample marked by people, a judge says “good” to a share `s` of the really good answers and to a share `f` of the really bad ones. On all answers it says “good” to a share `q`. Then the true share is (q − f) / (s − f). Write `true_share(sample, q)`: `sample` is a list of `[people say good, judge says good]`. Return the share, kept between 0 and 1 and rounded to 3 places, or `-1.0` if it can't be worked out (no good or no bad ones in the sample, or `s` equal to `f`).
+def true_share(sample, q):
+    good = [j for p, j in sample if p]
+    bad = [j for p, j in sample if not p]
+    if not good or not bad:
+        return -1.0
+    s, f = sum(good) / len(good), sum(bad) / len(bad)
+    if abs(s - f) < 1e-12:
+        return -1.0
+    return round(min(1.0, max(0.0, (q - f) / (s - f))), 3)
+> true_share([[True, True]] * 9 + [[True, False]] + [[False, True]] * 2 + [[False, False]] * 8, 0.76) :: The judge is too kind
+> true_share([[True, True]], 0.9) :: No bad ones to learn from
+--
+> true_share([[True, True], [False, True]], 0.5)
+> true_share([[True, True], [True, True], [False, False]], 0.4)
+> true_share([[True, True], [True, False], [False, False]], 0.9)
+? Split the sample into really good and really bad ones. | If the judge says “good” to both equally often, it tells you nothing.
+! Reporting the judge's 76% as the truth.
+@ hard ev-duels | A Table From Duels | evaluation, ranking
+Models fight in duels `[winner, loser]`. All start with 1000 points. Before a duel the winner's chance is 1 / (1 + 10^((loser − winner)/400)). Afterwards the winner gets k · (1 − chance) and the loser loses the same. Write `table(duels, k)`: return `[name, points]`, points rounded to whole numbers, highest first, then by alphabet. Round only at the end.
+def table(duels, k):
+    points = {}
+    for w, l in duels:
+        a, b = points.setdefault(w, 1000.0), points.setdefault(l, 1000.0)
+        gain = k * (1 - 1 / (1 + 10 ** ((b - a) / 400)))
+        points[w], points[l] = a + gain, b - gain
+    return sorted(([n, round(p)] for n, p in points.items()), key=lambda r: (-r[1], r[0]))
+> table([["a", "b"], ["a", "b"], ["b", "c"]], 32) :: Three models
+> table([], 32) :: No duels
+--
+> table([["x", "y"], ["y", "x"]], 100)
+> table([["a", "b"]], 400)
+? Work out the chance with the points *before* the duel. | What one gets the other loses, so the sum stays the same.
+! Changing the winner's points first and using the new ones for the loser.
+# 5
+@ easy ev-recall-at | Was the Right Page Found? | rag, retrieval
+Write `recall_at(found, right, k)`: `found` is a list of ranked id lists, `right` a list of sets of right ids given as lists. For each question take the share of right ids among the first `k`, then the average, rounded to 3 places.
+def recall_at(found, right, k):
+    shares = [len(set(f[:k]) & set(r)) / len(r) for f, r in zip(found, right)]
+    return round(sum(shares) / len(shares), 3)
+> recall_at([["a", "b", "c"], ["x", "y", "z"]], [["b"], ["z", "q"]], 2) :: One found, one missed
+> recall_at([["a", "b"]], [["a", "b"]], 1) :: Half of them
+--
+> recall_at([["a"], ["b"]], [["a"], ["b"]], 5)
+> recall_at([["c", "b", "a"]], [["a", "b", "z"]], 3)
+? Work it out for one question first. | Sets make the overlap short.
+! Dividing by k instead of by the number of right ids. That's precision.
+@ hard ev-claims | Which Claims Have Support? | rag, faithfulness
+A claim is supported by a passage if at least `share` of its important words are in it. Important words have 4 letters or more, or are numbers (small letters, `.,!?` removed at the ends). Write `support(claims, passages, share)`: for each claim return the index of the first passage that supports it, or `-1`; and last the share of supported claims, rounded to 2 places: `[list, share]`. A claim without important words counts as supported by passage 0. No claims give a share of 1.0.
+def support(claims, passages, share):
+    def words(t):
+        clean = (w.strip(".,!?") for w in t.lower().split())
+        return {w for w in clean if len(w) >= 4 or w.isdigit()}
+    out = []
+    for claim in claims:
+        need, hit = words(claim), -1
+        for i, passage in enumerate(passages):
+            if not need or len(need & words(passage)) / len(need) >= share:
+                hit = i
+                break
+        out.append(hit)
+    good = sum(i >= 0 for i in out)
+    return [out, round(good / len(out), 2) if out else 1.0]
+> support(["The gate closes at 10.", "Cats are welcome"], ["Our gate closes at 10 sharp"], 0.8) :: The cats have no support
+> support([], ["x"], 0.5) :: Nothing claimed
+--
+> support(["Fees rise to 900"], ["Fees rise soon", "In May fees rise to 900"], 1.0)
+> support(["It is so"], ["anything"], 0.9)
+> support(["guests stay until eight"], ["guests leave", "guests stay late, until nine"], 0.75)
+? Make one function that turns a text into its important words. | Stop at the first passage that's good enough.
+! Joining all passages into one text. Words from three places can then “support” something nobody wrote.
+# 8
+@ easy ev-solved-cost | What Does a Solved Case Cost? | cost, metrics
+Write `per_solved(runs)`: runs are `[rupees, solved]`. Return the total cost divided by the number of solved ones, rounded to 2 places, or `-1.0` if none was solved.
+def per_solved(runs):
+    solved = sum(1 for _, ok in runs if ok)
+    return round(sum(c for c, _ in runs) / solved, 2) if solved else -1.0
+> per_solved([[1, True], [1, False], [4, True]]) :: The failed one costs money, too
+> per_solved([[5, False]]) :: Nothing solved
+--
+> per_solved([])
+> per_solved([[0.5, True]] * 3)
+? All costs go on top, only the solved ones below. | Think of the case with none solved first.
+! Leaving out the cost of the failures. The bill doesn't.
+@ medium ev-percentile | The Slow Ones | latency, statistics
+Write `percentile(times, p)`: sort the times and return the one at position `ceil(p / 100 * n)`, counting from 1 (at least 1). That's the nearest-rank method.
+from math import ceil
+
+def percentile(times, p):
+    rank = max(1, ceil(round(p / 100 * len(times), 9)))
+    return sorted(times)[rank - 1]
+> percentile([5, 1, 3, 2, 4], 50) :: The middle
+> percentile([1] * 95 + [9] * 5, 96) :: Among the slow ones
+--
+> percentile([7], 99)
+> percentile([1, 2, 3, 4], 25)
+> percentile(list(range(1, 101)), 95)
+? Position 1 is index 0. | Round a little before `ceil`, as 0.95 · 100 isn't exactly 95 for a computer.
+! Averaging the times. Nobody ever waited the average.
+# 9
+@ hard ev-guard-rollout | Go On, Wait or Go Back? | rollout, statistics
+The old version has `a` failures in `n` requests, the new one `b` in `m`. Work out both rates, the difference `d = b/m − a/n` and its error `e = √(r(1 − r)(1/n + 1/m))` with the common rate r = (a + b)/(n + m). Write `decide(a, n, b, m, worst)`: `"back"` if d − 1.96e > 0 (surely worse), `"go on"` if d + 1.96e < worst (surely not worse than allowed), otherwise `"wait"`. If e is 0, use d alone: `"go on"` if d < worst, else `"back"`.
+from math import sqrt
+
+def decide(a, n, b, m, worst):
+    d, r = b / m - a / n, (a + b) / (n + m)
+    e = 1.96 * sqrt(r * (1 - r) * (1 / n + 1 / m))
+    if e == 0:
+        return "go on" if d < worst else "back"
+    if d - e > 0:
+        return "back"
+    return "go on" if d + e < worst else "wait"
+> decide(100, 10000, 60, 2000, 0.01) :: Three times as many failures
+> decide(1, 100, 1, 50, 0.01) :: Too few to know
+--
+> decide(100, 10000, 100, 10000, 0.01)
+> decide(0, 10, 0, 10, 0.01)
+> decide(100, 10000, 115, 10000, 0.002)
+? Write down d and e first, then the three questions in order. | “Not surely worse” isn't yet “surely good”.
+! Going on because the difference isn't significant. With 50 requests nothing is.

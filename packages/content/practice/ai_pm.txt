@@ -1,0 +1,100 @@
+# 1
+@ easy lx-need-ai | Does This Need AI? | product
+A task is `{"rule_works", "data", "mistakes_ok"}` with True or False. Write `advise(task)`: if a simple rule works, `"write the rule"`; without data `"collect data first"`; if mistakes aren't acceptable `"AI suggests, a person decides"`; otherwise `"try AI"`. Check in this order; a missing entry counts as False.
+def advise(task):
+    if task.get("rule_works"):
+        return "write the rule"
+    if not task.get("data"):
+        return "collect data first"
+    return "try AI" if task.get("mistakes_ok") else "AI suggests, a person decides"
+> advise({"rule_works": False, "data": True, "mistakes_ok": False}) :: A doctor's tool
+> advise({"rule_works": True, "data": True, "mistakes_ok": True}) :: Too simple for AI
+--
+> advise({})
+> advise({"data": True, "mistakes_ok": True})
+? The first question is always whether it's needed at all. | `get` gives `None` for a missing entry, which counts as False.
+! Beginning with AI and looking for a problem afterwards.
+# 2
+@ medium lx-rice | What Do We Build First? | priorities
+Ideas are `[name, users reached, gain per user, how sure in percent, weeks]`. Write `first(ideas, weeks)`: score = users · gain · sure/100 / weeks. Go from the highest score down (ties by name) and take every idea that still fits into the `weeks` left. Return `[names taken, weeks left]`.
+def first(ideas, weeks):
+    def score(i):
+        return i[1] * i[2] * i[3] / 100 / i[4]
+    taken = []
+    for i in sorted(ideas, key=lambda i: (-score(i), i[0])):
+        if i[4] <= weeks:
+            taken.append(i[0])
+            weeks -= i[4]
+    return [taken, weeks]
+> first([["voice", 1000, 3, 50, 10], ["search", 5000, 1, 80, 4], ["emoji", 9000, 0.1, 90, 1]], 6) :: Voice has to wait
+> first([], 4) :: No ideas
+--
+> first([["b", 10, 1, 100, 2], ["a", 10, 1, 100, 2]], 3)
+> first([["x", 1, 1, 100, 9]], 5)
+? One number for each idea, then sort. | An idea that doesn't fit is skipped; a smaller one may still fit.
+! Leaving out how sure you are: every guess then counts as a fact.
+# 4
+@ easy lx-guardrail | Up Here, Down There | metrics
+`before` and `after` map metrics to values. `goal` names the one that should rise; `guards` maps others to the largest fall allowed, in percent. Write `launch(before, after, goal, guards)`: return `"go"` if the goal rose and no guard fell by more than allowed, `"no effect"` if the goal didn't rise, otherwise `"stop: a, b"` with the broken guards by alphabet. Guards come first.
+def launch(before, after, goal, guards):
+    bad = sorted(g for g, most in guards.items() if (before[g] - after[g]) / before[g] * 100 > most + 1e-9)
+    if bad:
+        return "stop: " + ", ".join(bad)
+    return "go" if after[goal] > before[goal] else "no effect"
+> launch({"clicks": 10, "trust": 80}, {"clicks": 15, "trust": 60}, "clicks", {"trust": 5}) :: More clicks, less trust
+> launch({"clicks": 10, "trust": 80}, {"clicks": 11, "trust": 79}, "clicks", {"trust": 5}) :: Fine
+--
+> launch({"c": 1, "t": 2}, {"c": 1, "t": 2}, "c", {"t": 0})
+> launch({"c": 1, "b": 10, "a": 10}, {"c": 0, "b": 1, "a": 1}, "c", {"b": 5, "a": 5})
+? Work out the fall in percent of the value before. | A guard may stop a launch even though the goal looks great.
+! Looking at the goal only.
+# 5
+@ medium lx-disagree | Where Do Our Raters Disagree? | evaluation
+`marks` maps an example to a list of marks 1 to 5 from several people. Write `unclear(marks, most)`: return the examples whose largest and smallest marks differ by more than `most`, as `[example, difference]`, largest first, then by name; and the share of examples on which *all* agree, rounded to 2 places: `[list, share]`. No examples give `[[], 0.0]`.
+def unclear(marks, most):
+    gaps = {e: max(m) - min(m) for e, m in marks.items()}
+    out = sorted(([e, g] for e, g in gaps.items() if g > most), key=lambda r: (-r[1], r[0]))
+    return [out, round(sum(g == 0 for g in gaps.values()) / len(gaps), 2) if gaps else 0.0]
+> unclear({"a": [5, 5], "b": [1, 5], "c": [3, 4]}, 1) :: What does “good” mean for b?
+> unclear({}, 1) :: Nothing marked
+--
+> unclear({"x": [2, 2, 2]}, 0)
+> unclear({"z": [1, 3], "y": [5, 3]}, 1)
+? The gap between the highest and the lowest mark is enough. | If people can't agree, no model can learn it.
+! Averaging 1 and 5 to 3, as if somebody had found it fair.
+# 6
+@ hard lx-route-models | The Cheap One First | cost, quality
+A cheap model costs `cheap` and solves an example if its difficulty is at most `reach`; a dear one costs `dear` and solves all. You see only a *guess* of the difficulty. Examples are `[guess, difficulty]`. With a border b, examples with guess ≤ b go to the cheap model, and if it fails, afterwards to the dear one as well. Write `best_border(examples, cheap, dear, reach)`: try each different guess and −1 as border; return `[border, total cost]` with the lowest cost, the smallest border on a tie.
+def best_border(examples, cheap, dear, reach):
+    def cost(b):
+        return sum((cheap + (0 if d <= reach else dear)) if g <= b else dear for g, d in examples)
+    b = min(sorted({-1, *(g for g, _ in examples)}), key=cost)
+    return [b, cost(b)]
+> best_border([[1, 1], [2, 2], [3, 9], [8, 9]], 1, 10, 5) :: Two are easy
+> best_border([[1, 9], [2, 9]], 1, 10, 5) :: The cheap one never helps
+--
+> best_border([], 1, 5, 3)
+> best_border([[5, 1], [5, 9], [6, 1]], 2, 10, 4)
+? Work out the cost for one border first. | A failure costs both models.
+! Counting only the price of the cheap calls, not what it costs when they fail.
+# 9
+@ hard lx-cohort-keep | Do They Stay? | launch, retention
+Uses are `[user, week]`. Write `stay(uses, weeks)`: a user begins in the week of the first use. Return for k = 0 … weeks−1 the share of users active k weeks after their beginning, *counting only users who could have reached that week* (beginning + k isn't later than the last week in the data), rounded to 2 places; 0.0 if there's nobody.
+def stay(uses, weeks):
+    if not uses:
+        return [0.0] * weeks
+    active, last = {}, max(w for _, w in uses)
+    for u, w in uses:
+        active.setdefault(u, set()).add(w)
+    out = []
+    for k in range(weeks):
+        could = [ws for ws in active.values() if min(ws) + k <= last]
+        out.append(round(sum(min(ws) + k in ws for ws in could) / len(could), 2) if could else 0.0)
+    return out
+> stay([["a", 1], ["a", 2], ["b", 1], ["c", 2]], 3) :: c hasn't had a second week yet
+> stay([], 2) :: Nobody
+--
+> stay([["a", 5]], 2)
+> stay([["a", 1], ["a", 3], ["b", 1], ["b", 2], ["b", 3], ["c", 3]], 3)
+? Find each user's first week and the last week of all. | New users can't have come back yet: don't blame the product for it.
+! Dividing by all users: a week with many newcomers looks like a disaster.

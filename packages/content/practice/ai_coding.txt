@@ -1,0 +1,314 @@
+# 1
+@ easy ic-first-twice | The First to Come Back | hashing, arrays
+Write `first_twice(items)`: return the first item, going from left to right, that has already been seen. Return `"none"` if there isn't one.
+def first_twice(items):
+    seen = set()
+    for x in items:
+        if x in seen:
+            return x
+        seen.add(x)
+    return "none"
+> first_twice([3, 1, 4, 1, 3]) :: 1 comes back first
+> first_twice([1, 2]) :: All different
+--
+> first_twice([])
+> first_twice(["a", "b", "b", "a"])
+? A set answers “seen before?” at once. | Return as soon as you find one.
+! Looking for the item with the earliest first place. 3 stands first, but 1 returns earlier.
+@ medium ic-window-sum | The Shortest Stretch | sliding window
+Write `shortest(numbers, goal)`: all numbers are positive. Return the length of the shortest run of neighbours whose sum is at least `goal`, or 0 if there is none. Aim for one pass.
+def shortest(numbers, goal):
+    best, left, total = 0, 0, 0
+    for right, x in enumerate(numbers):
+        total += x
+        while total >= goal:
+            size = right - left + 1
+            best = size if best == 0 else min(best, size)
+            total -= numbers[left]
+            left += 1
+    return best
+> shortest([2, 3, 1, 2, 4, 3], 7) :: 4 and 3
+> shortest([1, 1], 5) :: Never enough
+--
+> shortest([], 1)
+> shortest([9], 9)
+> shortest([1, 2, 3, 4, 5], 15)
+? Add on the right; while the sum is large enough, take away on the left. | Each number goes in once and out once.
+! Trying every start and every end. With 100,000 numbers that's five thousand million sums.
+@ hard ic-anagram-groups | Rows That Are Shuffles of Each Other | hashing, grouping
+Two rows of numbers belong together if one is a reordering of the other. Write `groups(rows)`: return lists of row indexes that belong together, larger groups first, then by their smallest index. Rows without a partner form a group of their own.
+def groups(rows):
+    by = {}
+    for i, r in enumerate(rows):
+        by.setdefault(tuple(sorted(r)), []).append(i)
+    return sorted(by.values(), key=lambda g: (-len(g), g[0]))
+> groups([[1, 2], [3], [2, 1], [3]]) :: Two pairs
+> groups([[1, 1, 2], [1, 2, 2]]) :: Not the same counts
+--
+> groups([])
+> groups([[], [0], [], []])
+> groups([[2, 3, 1], [9], [1, 2, 3], [3, 1, 2]])
+? What's equal for all shuffles of one row? | A sorted tuple can be a key of a dictionary.
+! Using a set as the key: [1, 1, 2] and [1, 2, 2] would look the same.
+# 2
+@ medium ic-log-parse | Read the Training Log | parsing, regular expressions
+Lines look like `epoch 3 step 120 loss=0.531 lr=1e-3`; other lines don't count. Write `best_epoch(log)`: return `[epoch, average loss]` for the epoch with the lowest average loss, rounded to 3 places (the earlier one on a tie), or `[]` if no line fits. A loss of `nan` makes the whole epoch unusable.
+import re
+
+def best_epoch(log):
+    losses = {}
+    for m in re.finditer(r"^epoch (\d+) step \d+ loss=(\S+)", log, re.M):
+        losses.setdefault(int(m[1]), []).append(float(m[2]))
+    good = {e: sum(v) / len(v) for e, v in losses.items() if all(x == x for x in v)}
+    if not good:
+        return []
+    e = min(good, key=lambda e: (good[e], e))
+    return [e, round(good[e], 3)]
+> best_epoch("epoch 1 step 1 loss=2.0\nepoch 1 step 2 loss=1.0\nsaving\nepoch 2 step 3 loss=0.9 lr=1e-3") :: Two epochs
+> best_epoch("hello") :: No log
+--
+> best_epoch("epoch 1 step 1 loss=nan\nepoch 2 step 2 loss=5")
+> best_epoch("epoch 1 step 1 loss=0.1\nepoch 1 step 2 loss=nan")
+> best_epoch("epoch 2 step 1 loss=1\nepoch 1 step 1 loss=1")
+? Collect the losses by epoch, then average. | `nan` is the only number that isn't equal to itself.
+! Letting one `nan` through: every comparison with it is False, and `min` gives nonsense.
+@ hard ic-expression | A Safe Calculator | parsing, stack
+Write `calc(text)`: whole numbers, `+ - * /`, brackets and spaces; `*` and `/` first, division as a decimal number. Don't use `eval`. Return the result rounded to 4 places, or `"error"` for division by zero or text that isn't a proper sum.
+import re
+
+def calc(text):
+    tokens = re.findall(r"\d+|\S", text)
+    at = 0
+    def peek():
+        return tokens[at] if at < len(tokens) else ""
+    def take():
+        nonlocal at
+        at += 1
+        return tokens[at - 1] if at <= len(tokens) else ""
+    def atom():
+        t = take()
+        if t.isdigit():
+            return float(t)
+        if t == "-":
+            return -atom()
+        if t == "(":
+            v = total()
+            if take() != ")":
+                raise ValueError
+            return v
+        raise ValueError
+    def product():
+        v = atom()
+        while peek() in ("*", "/"):
+            v = v * atom() if take() == "*" else v / atom()
+        return v
+    def total():
+        v = product()
+        while peek() in ("+", "-"):
+            v = v + product() if take() == "+" else v - product()
+        return v
+    try:
+        v = total()
+        return round(v, 4) if at == len(tokens) else "error"
+    except (ValueError, ZeroDivisionError):
+        return "error"
+> calc("2 + 3 * (4 - 1)") :: Brackets and order
+> calc("1 / 0") :: Not possible
+--
+> calc("8 - 3 - 2")
+> calc("2 * (3")
+> calc("-4 / 8 + 1")
+> calc("__import__")
+? Three small functions that call each other: sum, product, single thing. | After the last token nothing may be left.
+! Using `eval` on text from a model or a user. It runs anything.
+# 5
+@ medium ic-kmeans-step | One Round of k-Means | machine learning, numpy
+Write `round_(points, centres)` with lists of `[x, y]`. Send every point to its nearest centre (the lower number on a tie), then move each centre to the mean of its points; a centre without points stays. Return `[new centres rounded to 3 places, list of assignments]`.
+def round_(points, centres):
+    def far(a, b):
+        return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+    home = [min(range(len(centres)), key=lambda c: far(p, centres[c])) for p in points]
+    out = []
+    for c, old in enumerate(centres):
+        mine = [p for p, h in zip(points, home) if h == c]
+        out.append([round(sum(p[i] for p in mine) / len(mine), 3) for i in (0, 1)] if mine else list(old))
+    return [out, home]
+> round_([[0, 0], [0, 2], [10, 0]], [[1, 1], [9, 1]]) :: Two groups
+> round_([[1, 1]], [[1, 1], [5, 5]]) :: One centre gets nothing
+--
+> round_([[0, 0], [2, 0]], [[1, 0], [1, 0]])
+> round_([[1, 2], [3, 4], [5, 9]], [[0, 0]])
+? `min` over the centre numbers takes the first of equals. | Think of the empty group before you divide.
+! Dividing by zero for a centre that nobody chose.
+@ hard ic-logreg | Logistic Regression in Twenty Lines | machine learning, gradient descent
+Write `train(X, y, rate, steps)`: start with all weights and the bias at 0. In each step work out p = sigmoid(X·w + b) for all rows, then the average gradients of the log-loss, and change `w` and `b` once. Return the weights followed by the bias as one list.
+import numpy as np
+
+def train(X, y, rate, steps):
+    X, y = np.array(X, float), np.array(y, float)
+    w, b = np.zeros(X.shape[1]), 0.0
+    for _ in range(steps):
+        e = 1 / (1 + np.exp(-(X @ w + b))) - y
+        w, b = w - rate * X.T @ e / len(y), b - rate * e.mean()
+    return [*w.tolist(), float(b)]
+~ train([[1], [2], [3], [4]], [0, 0, 1, 1], 0.5, 1) :: One step
+~ train([[1, 0], [0, 1]], [1, 0], 1.0, 10) :: Two features
+--
+~ train([[2]], [1], 0.1, 3)
+~ train([[1, 1], [1, 1]], [1, 0], 0.3, 5)
+~ train([[1], [2], [3], [4]], [0, 0, 1, 1], 0.5, 200)
+? For log-loss with a sigmoid the error is simply p − y. | Change w and b with the same p, not one after the other with new ones.
+! Forgetting to divide by the number of rows, so the step depends on how much data you have.
+# 6
+@ medium ic-softmax-ce | Loss for a Whole Batch | deep learning, numerics
+Write `loss(scores, labels)`: `scores` is a list of rows with raw scores, `labels` the right class of each row. Return the average cross-entropy. It must also work for scores like 1000.
+import numpy as np
+
+def loss(scores, labels):
+    s = np.array(scores, float)
+    s = s - s.max(1, keepdims=True)
+    log_p = s - np.log(np.exp(s).sum(1, keepdims=True))
+    return float(-log_p[np.arange(len(labels)), labels].mean())
+~ loss([[2.0, 1.0, 0.0]], [0]) :: Quite sure and right
+~ loss([[0.0, 0.0], [0.0, 0.0]], [0, 1]) :: Pure guessing: ln 2
+--
+~ loss([[1000.0, 0.0]], [1])
+~ loss([[1.0, 2.0], [3.0, 0.0]], [0, 1])
+~ loss([[0.0, 700.0, 710.0]], [2])
+? Taking the largest score away changes nothing in the result. | Work with logarithms all the way; don't take the log of a probability that became 0.
+! `np.exp(1000)` is infinity, and infinity divided by infinity is `nan`.
+@ hard ic-layernorm | Normalise, and Pass the Blame Back | deep learning, backpropagation
+Write `norm(x, g)`: for a list `x` of numbers, y = (x − mean) / √(variance + 1e-5), with the variance divided by n. `g` is the gradient of the loss with respect to `y`. Return `[y, gradient with respect to x]` as two lists in one list.
+import numpy as np
+
+def norm(x, g):
+    x, g = np.array(x, float), np.array(g, float)
+    s = np.sqrt(x.var() + 1e-5)
+    y = (x - x.mean()) / s
+    dx = (g - g.mean() - y * (g * y).mean()) / s
+    return [y.tolist(), dx.tolist()]
+~ norm([1.0, 2.0, 3.0], [1.0, 0.0, 0.0]) :: Three numbers
+~ norm([0.0, 10.0], [1.0, 1.0]) :: The same blame for all: nothing remains
+--
+~ norm([2.0, 2.0, 2.0], [1.0, 2.0, 3.0])
+~ norm([1.0, -1.0, 4.0, 0.0], [0.5, -0.5, 1.0, 2.0])
+? Every y depends on *all* x, through the mean and the variance. | Check your result with a tiny nudge of one x.
+! Treating mean and variance as constants. Then the gradient is just g / s, and wrong.
+# 8
+@ medium ic-bpe-apply | Cut a Word With Learnt Merges | tokenisers
+`merges` is a list of pairs in the order they were learnt. Write `cut(word, merges)`: start with single letters. Again and again join the pair that was learnt *earliest* among all neighbouring pairs, everywhere from left to right, until no pair is in the list. Return the pieces.
+def cut(word, merges):
+    rank = {tuple(m): i for i, m in enumerate(merges)}
+    parts = list(word)
+    while True:
+        pairs = [(rank[p], p) for p in zip(parts, parts[1:]) if p in rank]
+        if not pairs:
+            return parts
+        _, (a, b) = min(pairs)
+        out, i = [], 0
+        while i < len(parts):
+            if parts[i : i + 2] == [a, b]:
+                out.append(a + b)
+                i += 2
+            else:
+                out.append(parts[i])
+                i += 1
+        parts = out
+> cut("lower", [["e", "r"], ["l", "o"], ["lo", "w"]]) :: low + er
+> cut("aaa", [["a", "a"]]) :: From left to right
+--
+> cut("xyz", [])
+> cut("abab", [["b", "a"], ["a", "b"]])
+> cut("", [["a", "b"]])
+? The order of learning decides, not the place in the word. | Rebuild the list of pieces for each join.
+! Going through the word once from the left and joining whatever is in the list.
+@ hard ic-beam | Search With a Few Good Paths | decoding, search
+`next_` is a function that takes a tuple of tokens and returns a dictionary from token to *log*-probability. Write `beam(next_, width, steps)`: start with the empty tuple. In each step extend every path that isn't finished (its last token isn't `"."`), keep finished ones as they are, and keep the `width` best by total log-probability (ties: smaller tuple first). Return the best path as a list after `steps` steps.
+def beam(next_, width, steps):
+    paths = [(0.0, ())]
+    for _ in range(steps):
+        wider = []
+        for score, path in paths:
+            if path and path[-1] == ".":
+                wider.append((score, path))
+                continue
+            wider += [(score + p, (*path, t)) for t, p in next_(path).items()]
+        paths = sorted(wider, key=lambda sp: (-round(sp[0], 9), sp[1]))[:width]
+    return list(paths[0][1])
+> beam(lambda p: {"a": -0.5, "b": -0.9} if not p else ({"x": -3.0, "y": -3.0} if p[0] == "a" else {"x": -0.1, "y": -5.0}), 2, 2) :: The second-best start wins
+> beam(lambda p: {"a": -0.5, "b": -0.9} if not p else ({"x": -3.0, "y": -3.0} if p[0] == "a" else {"x": -0.1, "y": -5.0}), 1, 2) :: Width 1 is greedy
+--
+> beam(lambda p: {".": -0.2, "go": -0.1}, 2, 3)
+> beam(lambda p: {"a": -1.0, "b": -1.0}, 3, 1)
+> beam(lambda p: {"a": 0.0}, 2, 0)
+? Logarithms of probabilities are added, and nearer to 0 is better. | A finished path takes a place in the list, too.
+! Dropping finished paths, so the best answer disappears because it was short.
+# 9
+@ hard ic-toolbox | A Tiny Agent Framework | machine coding, classes
+Write the class `Toolbox()`. `add(name, function, cost)` registers a tool. `call(name, value, budget)` runs it and returns `{"ok": True, "value": result, "left": budget − cost}`. If the tool is unknown, `{"ok": False, "why": "unknown", "left": budget}`; if the cost is more than the budget, `"why": "too expensive"` and nothing is spent; if the function raises an error, `"why": "failed"`, and the cost *is* spent. `usage()` returns how often each tool really ran, as `[name, times]`, most first, then by alphabet.
+class Toolbox:
+    def __init__(self):
+        # TODO: the tools, and a counter
+        self.tools, self.runs = {}, {}
+
+    def add(self, name, function, cost):
+        # TODO: remember the tool
+        self.tools[name] = (function, cost)
+        return self
+
+    def call(self, name, value, budget):
+        # TODO: unknown, too expensive, failed, or fine
+        if name not in self.tools:
+            return {"ok": False, "why": "unknown", "left": budget}
+        function, cost = self.tools[name]
+        if cost > budget:
+            return {"ok": False, "why": "too expensive", "left": budget}
+        self.runs[name] = self.runs.get(name, 0) + 1
+        try:
+            return {"ok": True, "value": function(value), "left": budget - cost}
+        except Exception:
+            return {"ok": False, "why": "failed", "left": budget - cost}
+
+    def usage(self):
+        # TODO: most used first
+        return sorted(([n, c] for n, c in self.runs.items()), key=lambda r: (-r[1], r[0]))
+> Toolbox().add("double", lambda x: x * 2, 3).call("double", 21, 10) :: It works
+> Toolbox().call("fly", 1, 5) :: Not there
+--
+> [(t.call("inv", 0, 5), t.call("inv", 2, 5), t.call("inv", 2, 1), t.usage()) for t in [Toolbox().add("inv", lambda x: 1 / x, 2)]]
+> [(t.call("b", 1, 9), t.call("a", 1, 9), t.call("b", 1, 9), t.usage())[3] for t in [Toolbox().add("a", str, 0).add("b", str, 0)]]
+> Toolbox().usage()
+? Go through the reasons in the order they're named. | Count a run when it starts: a failed one ran, too.
+! Taking the money before looking whether there's enough.
+@ hard ic-lru-ttl | A Cache That Forgets | machine coding, caching, classes
+Write the class `Cache(size, life)`. `put(now, key, value)` stores it; `get(now, key)` returns the value or `"miss"`. An entry is valid for less than `life` seconds after its last `put`. If there are more than `size` entries after a `put`, first drop all that are no longer valid, then the one that hasn't been used (put or got) for the longest time.
+class Cache:
+    def __init__(self, size, life):
+        # TODO: value, time of birth, and an order of use
+        self.size, self.life, self.data = size, life, {}
+
+    def put(self, now, key, value):
+        # TODO: store, then make room: the dead first, then the least used
+        self.data.pop(key, None)
+        self.data[key] = (value, now)
+        if len(self.data) > self.size:
+            self.data = {k: v for k, v in self.data.items() if now - v[1] < self.life}
+        if len(self.data) > self.size:
+            del self.data[next(iter(self.data))]
+        return True
+
+    def get(self, now, key):
+        # TODO: too old counts as a miss; a hit makes it the last one used
+        entry = self.data.get(key)
+        if entry is None or now - entry[1] >= self.life:
+            return "miss"
+        del self.data[key]
+        self.data[key] = entry
+        return entry[0]
+> [(c.put(0, "a", 1), c.put(1, "b", 2), c.get(2, "a"), c.put(3, "c", 3), c.get(4, "b"), c.get(4, "a"))[2:] for c in [Cache(2, 100)]] :: b wasn't used for the longest time
+> [(c.put(0, "a", 1), c.get(5, "a"), c.get(4, "a"))[1:] for c in [Cache(2, 5)]] :: Five seconds is too old
+--
+> [(c.put(0, "a", 1), c.put(9, "b", 2), c.put(10, "c", 3), c.get(11, "b"), c.get(11, "a"))[3:] for c in [Cache(2, 10)]]
+> [(c.put(0, "a", 1), c.put(3, "a", 7), c.get(6, "a"))[2] for c in [Cache(1, 5)]]
+? A Python dictionary keeps the order of insertion: take out and put in again. | Reading doesn't make an entry younger, only more recently used.
+! Dropping a valid entry while a dead one still takes a place.

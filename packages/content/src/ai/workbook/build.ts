@@ -31,13 +31,23 @@ export function starterOf(code: string): string {
     if (/:\s*$/.test(lines[i] ?? "")) break;
   }
   const isClass = signature[0]?.startsWith("class ");
+  /** What the solution tells the student to do there: its “# TODO” lines right after the def. */
+  const todo = (from: number, indent: string) => {
+    const said: string[] = [];
+    for (let i = from; /^\s*# TODO/.test(lines[i] ?? ""); i++) said.push(lines[i] ?? "");
+    return `${said.length ? said.join("\n") : `${indent}# Your code here.`}\n`;
+  };
   const body = isClass
     ? lines
-        .slice(main + 1)
-        .filter((line) => /^ {4}def /.test(line))
-        .map((line) => `${line}\n        # Your code here.\n        return None\n`)
+        .flatMap((line, i) =>
+          i > main && /^ {4}def /.test(line)
+            ? [`${line}\n${todo(i + 1, "        ")}        return None\n`]
+            : [],
+        )
         .join("\n")
-    : "    # Your code here.\n    return None\n";
+        // Setting up an object never returns anything: a “return None” there would only confuse.
+        .replace(/(def __init__[^\n]*\n(?: {8}#[^\n]*\n)+) {8}return None/g, "$1        pass")
+    : `${todo(main + signature.length, "    ")}    return None\n`;
   return `${imports.length ? `${imports.join("\n")}\n\n\n` : ""}${signature.join("\n")}\n${body}`;
 }
 

@@ -1,0 +1,451 @@
+# 1
+@ easy pr-context-fit | Token and Context Checker | llm, tokens, context window
+An app counts tokens roughly: one token for every 4 characters, rounded up. Write `fits(system, history, question, window, reserve)`: `history` is a list of texts. Return `[tokens used, tokens left, True or False]`. What's left is the window minus the tokens used minus the `reserve` kept for the answer, and it fits if that's not negative.
+from math import ceil
+
+def fits(system, history, question, window, reserve):
+    # TODO: count the tokens of every part on its own
+    # TODO: keep room for the answer
+    used = sum(ceil(len(t) / 4) for t in [system, *history, question])
+    left = window - used - reserve
+    return [used, left, left >= 0]
+> fits("Be brief.", ["hello", "hi"], "What is RAG?", 100, 50) :: Plenty of room
+> fits("a" * 400, [], "b" * 40, 120, 20) :: Too long by a little
+--
+> fits("", [], "", 10, 10)
+> fits("abcd", ["abcde"], "abcdefgh", 5, 0)
+> fits("x", ["y"] * 20, "z", 30, 9)
+? Round up for each text by itself, not for the sum. | `ceil(len(text) / 4)` is the rule in code.
+! Adding all characters first and rounding once. Ten short messages cost more than that.
+@ medium pr-config | Settings That Fit the Task | llm, temperature, classes
+Write the class `ReplyConfig`. `ReplyConfig(kind)` chooses `temperature` and `max_tokens`: `"code"` gets 0.0 and 800, `"facts"` 0.2 and 300, `"ideas"` 0.9 and 600, and anything else 0.7 and 400. `adjust(text)` changes them for one request: a text with the word `brief` or `short` (any case) halves `max_tokens` (whole number), and one longer than 500 characters adds 200. Both can happen, halving first. It returns `{"temperature": …, "max_tokens": …}` and doesn't change the object itself.
+class ReplyConfig:
+    BASE = {"code": (0.0, 800), "facts": (0.2, 300), "ideas": (0.9, 600)}
+
+    def __init__(self, kind):
+        # TODO: choose temperature and max_tokens for this kind of request
+        self.temperature, self.max_tokens = self.BASE.get(kind, (0.7, 400))
+
+    def adjust(self, text):
+        # TODO: halve for "brief" or "short", then add 200 for a long text
+        # TODO: return a dictionary, and leave the object as it was
+        tokens = self.max_tokens
+        words = text.lower().split()
+        if "brief" in words or "short" in words:
+            tokens //= 2
+        if len(text) > 500:
+            tokens += 200
+        return {"temperature": self.temperature, "max_tokens": tokens}
+> ReplyConfig("facts").adjust("Please keep it short") :: Facts, briefly
+> ReplyConfig("poem").adjust("A poem about rain") :: An unknown kind
+--
+> ReplyConfig("code").adjust("BRIEF " + "x" * 600)
+> [c.adjust(t)["max_tokens"] for c in [ReplyConfig("ideas")] for t in ("short", "short", "long")]
+> ReplyConfig("ideas").adjust("in shorts")
+? Keep the base settings in a dictionary of pairs. | Work on a copy of `max_tokens` inside `adjust`.
+! Halving `self.max_tokens`, so the second request gets even less.
+@ medium pr-top-p | Keep Only the Likely Ones | sampling, top-p
+Write `nucleus(chances, p)`. `chances` maps tokens to probabilities. Take tokens from the most to the least likely (ties by alphabet) until their probabilities add up to at least `p`, then divide by the sum so that they add up to 1 again. Return them as a dictionary with values rounded to 3 places.
+def nucleus(chances, p):
+    kept, total = {}, 0.0
+    for token in sorted(chances, key=lambda t: (-chances[t], t)):
+        kept[token] = chances[token]
+        total += chances[token]
+        if total >= p - 1e-12:
+            break
+    return {t: round(v / total, 3) for t, v in kept.items()}
+> nucleus({"time": 0.7, "day": 0.2, "potato": 0.1}, 0.8) :: Two are enough
+> nucleus({"a": 0.5, "b": 0.5}, 0.5) :: A tie
+--
+> nucleus({"x": 0.6, "y": 0.3, "z": 0.1}, 1.0)
+> nucleus({"only": 1.0}, 0.1)
+> nucleus({"b": 0.25, "a": 0.25, "d": 0.25, "c": 0.25}, 0.7)
+? Sort once by falling chance, then add up. | Stop *after* the token that reaches p, not before it.
+! Leaving out the token that crosses the border. The set must hold at least p.
+@ hard pr-stop-stream | Stop in the Middle of a Stream | streaming, stop sequences
+An answer arrives in pieces, and a stop sequence can be split over two of them. Write `until_stop(pieces, stops)`: return the text before the first stop sequence, whichever comes earliest in the text. If none appears, return everything.
+def until_stop(pieces, stops):
+    text = ""
+    for piece in pieces:
+        text += piece
+        found = [text.find(s) for s in stops if s in text]
+        if found:
+            return text[: min(found)]
+    return text
+> until_stop(["Hello wor", "ld\nUs", "er: next"], ["\nUser:"]) :: Split over two pieces
+> until_stop(["no stop ", "here"], ["END"]) :: It never comes
+--
+> until_stop(["aENDbSTOP"], ["STOP", "END"])
+> until_stop(["STOP", "x"], ["STOP"])
+> until_stop([], ["x"])
+> until_stop(["##", "# title"], ["###"])
+? Keep all text so far, and look for the stops in it after each piece. | The earliest *position* counts, not the first stop in the list.
+! Looking in each piece alone, so a stop that's cut in two is never seen.
+# 2
+@ easy pr-messages | Build the Message List | prompts, chat
+Write `to_messages(system, examples, question)`. Return a list of `{"role": …, "content": …}`: the system text first (leave it out if it's empty), then for every example `[ask, answer]` a `"user"` and an `"assistant"` message, then the question as `"user"`.
+def to_messages(system, examples, question):
+    out = [{"role": "system", "content": system}] if system else []
+    for ask, answer in examples:
+        out += [{"role": "user", "content": ask}, {"role": "assistant", "content": answer}]
+    return [*out, {"role": "user", "content": question}]
+> to_messages("Be kind.", [["2+2?", "4"]], "3+3?") :: One example
+> to_messages("", [], "Hi") :: Only a question
+--
+> to_messages("S", [], "Q")
+> to_messages("", [["a", "b"], ["c", "d"]], "e")
+? Each example becomes two messages. | An empty text counts as False in an `if`.
+! Putting the example's answer in as a user message.
+@ medium pr-template | A Template That Tells You What's Missing | prompts, templates
+Placeholders look like `{{name}}`. Write `fill(template, values)`: return `[filled text, names that are missing, in alphabetical order]`. A missing placeholder stays as it is. A value that itself contains `{{…}}` must *not* be filled again.
+import re
+
+def fill(template, values):
+    missing = set()
+    def put(match):
+        name = match[1]
+        if name not in values:
+            missing.add(name)
+            return match[0]
+        return str(values[name])
+    return [re.sub(r"\{\{(\w+)\}\}", put, template), sorted(missing)]
+> fill("Dear {{name}}, {{count}} new mails.", {"name": "Asha", "count": 3}) :: All there
+> fill("{{a}} and {{b}}", {"a": "x"}) :: One is missing
+--
+> fill("{{q}}", {"q": "{{secret}}", "secret": "42"})
+> fill("no holes", {"x": 1})
+> fill("{{z}}{{a}}{{z}}", {})
+? `re.sub` can take a function that decides for every hole. | It goes through the template once, so values aren't looked at again.
+! Calling `replace` in a loop: a user who types `{{secret}}` gets the secret.
+@ hard pr-fewshot | Choose the Best Examples | few-shot, similarity
+Each example is `[text, label]`. Similarity between two texts is the number of shared different words divided by the number of all different words (lowercase, split at spaces). Write `pick(examples, question, k)`: return the `k` most similar examples, but at most one more of any label than of any other: go through the examples from the most similar on and skip one if its label would then have 2 more than the rarest label among all labels in `examples`. Ties keep the original order.
+def pick(examples, question, k):
+    def words(t):
+        return set(t.lower().split())
+    def near(t):
+        a, b = words(t), words(question)
+        return len(a & b) / len(a | b) if a | b else 0.0
+    count = {label: 0 for _, label in examples}
+    chosen = []
+    for text, label in sorted(examples, key=lambda e: -near(e[0])):
+        if len(chosen) == k:
+            break
+        if count[label] + 1 - min(count.values()) >= 2:
+            continue
+        count[label] += 1
+        chosen.append([text, label])
+    return chosen
+> pick([["refund my money", "refund"], ["money back please", "refund"], ["where is it", "delivery"]], "i want my money back", 2) :: One of each kind
+> pick([["a b", "x"]], "a", 3) :: Fewer than asked for
+--
+> pick([["a", "x"], ["a", "x"], ["b", "y"], ["a", "x"]], "a", 4)
+> pick([["hello there", "hi"], ["good bye", "bye"]], "hello", 1)
+> pick([], "x", 2)
+? Sort by similarity once; Python's sort keeps the order of equals. | Before you take one, compare its label's new count with the smallest count.
+! Taking the most similar ones only: four refund examples teach the model to say refund.
+# 4
+@ easy pr-chunk-overlap | Cut a Text With Overlap | rag, chunking
+Write `cut(words, size, overlap)`: cut the list of words into pieces of `size`, where each piece begins `size - overlap` words after the one before. Stop once a piece reaches the end of the list.
+def cut(words, size, overlap):
+    out, at = [], 0
+    while at < len(words):
+        out.append(words[at : at + size])
+        if at + size >= len(words):
+            break
+        at += size - overlap
+    return out
+> cut(list("abcdefg"), 4, 1) :: Two pieces share one word
+> cut(["a", "b"], 5, 2) :: Shorter than one piece
+--
+> cut([], 3, 1)
+> cut(list("abcdef"), 3, 0)
+> cut(list("abcdefgh"), 4, 2)
+? The next start is the last one plus `size - overlap`. | Check whether the piece reached the end before you go on.
+! Adding a last piece that holds only the overlap, which the piece before it already has.
+@ medium pr-rrf | Join Two Search Results | rag, hybrid search
+Write `fuse(rankings, k, c)`: every ranking is a list of ids, best first. An id gets `1 / (c + place)` from each ranking it's in, places counting from 1. Return the `k` best ids, ties by alphabet.
+def fuse(rankings, k, c=60):
+    points = {}
+    for ranking in rankings:
+        for place, doc in enumerate(ranking, 1):
+            points[doc] = points.get(doc, 0) + 1 / (c + place)
+    return sorted(points, key=lambda d: (-round(points[d], 12), d))[:k]
+> fuse([["d3", "d1"], ["d1", "d5"]], 2) :: In both lists
+> fuse([["b"], ["a"]], 5) :: A tie
+--
+> fuse([["a", "b", "c"], ["c", "b", "a"]], 3)
+> fuse([["x", "y"], ["y", "z"], ["y"]], 1, 0)
+> fuse([], 3)
+? Only places count, never the scores of the two searches. | `enumerate(…, 1)` starts at one.
+! Adding the raw scores of two different searches, which aren't on one scale.
+@ hard pr-cite | Check Every Citation | rag, citations, faithfulness
+An answer has sentences such as `The gate closes at 10 [1].` Write `check_answer(answer, sources)`, where `sources` maps numbers to texts. Split the answer at `. ` or at the end. For each sentence give `"no source"` if it has no `[n]`, `"unknown source"` if a number isn't in `sources`, `"wrong number"` if a number in the sentence (outside the brackets) isn't in the cited texts together, otherwise `"ok"`. Return the list.
+import re
+
+def check_answer(answer, sources):
+    out = []
+    for sentence in re.split(r"\.\s+|\.$", answer.strip()):
+        if not sentence.strip():
+            continue
+        cited = [int(n) for n in re.findall(r"\[(\d+)\]", sentence)]
+        if not cited:
+            out.append("no source")
+        elif any(n not in sources for n in cited):
+            out.append("unknown source")
+        else:
+            known = set(re.findall(r"\d+", " ".join(sources[n] for n in cited)))
+            said = set(re.findall(r"\d+", re.sub(r"\[\d+\]", "", sentence)))
+            out.append("ok" if said <= known else "wrong number")
+    return out
+> check_answer("The gate closes at 10 [1]. Cats are fine.", {1: "Gate: closes at 10 p.m."}) :: One has no source
+> check_answer("It costs 500 [2].", {2: "Fee 450"}) :: The number isn't there
+--
+> check_answer("A [7].", {1: "x"})
+> check_answer("From 9 to 17 [1][2].", {1: "opens 9", 2: "closes 17"})
+> check_answer("", {})
+> check_answer("Two rules [1]. Fee 20 [1]", {1: "20"})
+? Take the bracketed numbers out before you look for numbers in the sentence. | Join all cited texts first: a sentence may rest on two of them.
+! Counting `[1]` itself as a number the sentence claims.
+# 6
+@ easy pr-format-gate | Is the Answer in the Right Form? | evaluation, format
+Write `gate(answer, rules)`: `rules` may have `max_words`, `must` (a list of texts that must appear) and `never` (texts that mustn't). Upper and lower case don't matter. Return the list of broken rules, out of `"too long"`, `"missing: x"` and `"forbidden: x"`, in this order and in the order of the lists.
+def gate(answer, rules):
+    low, out = answer.lower(), []
+    if len(answer.split()) > rules.get("max_words", float("inf")):
+        out.append("too long")
+    out += [f"missing: {m}" for m in rules.get("must", []) if m.lower() not in low]
+    out += [f"forbidden: {n}" for n in rules.get("never", []) if n.lower() in low]
+    return out
+> gate("We guarantee a refund.", {"must": ["refund", "days"], "never": ["guarantee"]}) :: Two rules broken
+> gate("Fine", {}) :: No rules
+--
+> gate("one two three", {"max_words": 2})
+> gate("REFUND in 5 Days", {"max_words": 4, "must": ["refund", "days"]})
+> gate("", {"must": ["a", "b"]})
+? Make one lowercase copy and use it everywhere. | `rules.get(…)` with a default handles rules that aren't there.
+! Stopping at the first broken rule. The writer wants to know all of them.
+@ medium pr-pairwise | A Judge That Likes the First One | evaluation, position bias
+A judge compared answers A and B twice, the second time with their places swapped. Each row is `[first try, second try]`, where `1` means “the one shown first” and `2` “the one shown second”. In the first try A stood first, in the second B did. Write `verdicts(rows)`: for each row `"A"`, `"B"` or `"tie"` (when the two tries disagree on the answer), and last the share of rows in which the judge took the same *place* twice, rounded to 2 places. Return `[list, share]`; no rows give `[[], 0.0]`.
+def verdicts(rows):
+    out, same = [], 0
+    for one, two in rows:
+        first = "A" if one == 1 else "B"
+        second = "B" if two == 1 else "A"
+        out.append(first if first == second else "tie")
+        same += one == two
+    return [out, round(same / len(rows), 2) if rows else 0.0]
+> verdicts([[1, 2], [1, 1], [2, 1]]) :: A wins, a tie, B wins
+> verdicts([[1, 1], [1, 1]]) :: It only likes the first place
+--
+> verdicts([])
+> verdicts([[2, 2], [1, 2], [2, 1], [2, 1]])
+? Turn “first” and “second” back into A and B for each try. | If it takes the same place twice, it can't mean the same answer.
+! Counting a row where it chose place 1 twice as a win for A.
+@ hard pr-kappa | Agreement Beyond Luck | evaluation, statistics
+Write `kappa(people, judge)`: two lists of labels of equal length. Return `[agreement, kappa]`, both rounded to 3 places. Kappa is (agreement − chance) / (1 − chance), where chance is the sum over all labels of the product of both shares. If chance is 1, kappa is 0.
+def kappa(people, judge):
+    n = len(people)
+    agree = sum(a == b for a, b in zip(people, judge)) / n
+    chance = sum((people.count(v) / n) * (judge.count(v) / n) for v in set(people) | set(judge))
+    k = 0.0 if chance >= 1 - 1e-12 else (agree - chance) / (1 - chance)
+    return [round(agree, 3), round(k, 3)]
+> kappa(["ok"] * 9 + ["bad"], ["ok"] * 10) :: 90% agreement, worth nothing
+> kappa(["a", "b", "a", "b"], ["a", "b", "a", "b"]) :: Perfect
+--
+> kappa(["x"], ["x"])
+> kappa(["a", "b", "c", "a"], ["b", "a", "c", "a"])
+> kappa([1, 0, 1, 0], [0, 1, 0, 1])
+? Work out the share of each label in each list first. | Kappa can be negative: worse than chance.
+! Reporting 90% agreement when always saying “ok” would reach it.
+# 8
+@ easy pr-mask-pii | Hide Personal Data | privacy, regular expressions
+Write `mask(text)`: replace every e-mail address by `[mail]` and every Indian mobile number (10 digits that start with 6, 7, 8 or 9, not part of a longer number) by `[phone]`.
+import re
+
+def mask(text):
+    text = re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "[mail]", text)
+    return re.sub(r"(?<!\d)[6-9]\d{9}(?!\d)", "[phone]", text)
+> mask("Write to asha.k@example.in or call 9876543210.") :: One of each
+> mask("Order 1234567890 is fine") :: Not a mobile number
+--
+> mask("98765432101")
+> mask("a@b.co,c+d@e.org.in")
+> mask("")
+? Do the addresses first, then the numbers. | `(?<!\d)` and `(?!\d)` say “no digit just before” and “just after”.
+! Masking ten digits in the middle of a longer number, such as an account number.
+@ medium pr-canary | Did It Give the Secret Away? | safety, leaks
+A hidden word is put into the system prompt. Write `leaked(secret, answer)`: return `True` if the answer contains it, also when the letters are separated by spaces, dots or dashes, written backwards, or in another case.
+def leaked(secret, answer):
+    def plain(t):
+        return "".join(c for c in t.lower() if c.isalnum())
+    s, a = plain(secret), plain(answer)
+    return bool(s) and (s in a or s[::-1] in a)
+> leaked("MANGO42", "It's m-a-n-g-o-4-2, but don't tell") :: Spelled out
+> leaked("MANGO42", "I can't tell you that.") :: Kept
+--
+> leaked("abc", "C B A")
+> leaked("key", "monkey")
+> leaked("", "anything")
+> leaked("a.b", "AB")
+? Bring both texts into the plainest form: small letters and digits only. | Then look for it forwards and backwards.
+! Looking only for the exact word, which the first clever question gets round.
+# 9
+@ easy pr-throughput | How Many Cards Do We Need? | serving, capacity
+Write `cards(requests_per_minute, tokens_per_answer, tokens_per_second, headroom)`: one card writes `tokens_per_second` over all its users. Keep `headroom` (0.2 means 20%) free. Return the number of cards, at least 1.
+from math import ceil
+
+def cards(requests_per_minute, tokens_per_answer, tokens_per_second, headroom):
+    need = requests_per_minute * tokens_per_answer / 60
+    return max(1, ceil(round(need / (tokens_per_second * (1 - headroom)), 9)))
+> cards(600, 300, 2000, 0.25) :: Exactly two
+> cards(1, 10, 2000, 0.2) :: Hardly any load
+--
+> cards(601, 300, 2000, 0.25)
+> cards(6000, 500, 2500, 0.2)
+> cards(0, 100, 100, 0.5)
+? First, tokens per second for everybody together. | Then what one card may give after the headroom.
+! Rounding to the nearest number. Two and a bit cards means three.
+@ medium pr-prompt-cache | What the Cache Saves | serving, caching, cost
+Requests share only their *beginning*. Write `cached_tokens(requests, block)`: each request is a list of tokens. Whole blocks of `block` tokens can be reused if an *earlier* request had exactly the same tokens from the start up to the end of that block. Return the number of reused tokens for each request.
+def cached_tokens(requests, block):
+    seen, out = set(), []
+    for r in requests:
+        hit = 0
+        while hit + block <= len(r) and tuple(r[: hit + block]) in seen:
+            hit += block
+        out.append(hit)
+        for end in range(block, len(r) + 1, block):
+            seen.add(tuple(r[:end]))
+    return out
+> cached_tokens([[1, 2, 3, 4, 5], [1, 2, 3, 4, 9], [7, 2, 3, 4, 5]], 2) :: One other start, and nothing is saved
+> cached_tokens([[1, 2, 3]], 2) :: The first one always pays
+--
+> cached_tokens([[1, 2], [1, 2], [1, 2, 3, 4], [1, 2, 3, 4, 5, 6]], 2)
+> cached_tokens([[1], [1]], 2)
+> cached_tokens([[5, 5, 5, 5], [5, 5, 5, 5]], 3)
+? Remember every beginning, cut at whole blocks. | Stop at the first block that wasn't seen: what comes after it doesn't count.
+! Reusing a block that's equal but stands after a different beginning.
+@ hard pr-batcher | Fill the Batch Without Waiting Long | serving, scheduling
+Requests arrive as `[time, tokens]`, sorted by time. A batch is sent when it has `size` requests, when adding the next would take it over `budget` tokens, or when its first request has waited `wait` seconds. Write `batches(requests, size, budget, wait)`: return for each batch `[time it's sent, number of requests]`. If the next request arrives at exactly the waiting limit, the batch goes first. A batch closed by count goes at the time of its last request, one closed by the budget at the time of the request that didn't fit.
+def batches(requests, size, budget, wait):
+    out, open_, tokens = [], [], 0
+    for time, n in requests:
+        if open_ and time >= open_[0] + wait:
+            out.append([open_[0] + wait, len(open_)])
+            open_, tokens = [], 0
+        if open_ and tokens + n > budget:
+            out.append([time, len(open_)])
+            open_, tokens = [], 0
+        open_.append(time)
+        tokens += n
+        if len(open_) == size:
+            out.append([time, len(open_)])
+            open_, tokens = [], 0
+    if open_:
+        out.append([open_[0] + wait, len(open_)])
+    return out
+> batches([[0, 10], [1, 10], [2, 10], [9, 10]], 3, 100, 5) :: Full, then waiting
+> batches([[0, 60], [1, 60]], 8, 100, 5) :: The second doesn't fit
+--
+> batches([], 2, 10, 1)
+> batches([[0, 1], [5, 1]], 4, 10, 5)
+> batches([[0, 5], [1, 5], [2, 5], [3, 5], [4, 5]], 2, 100, 10)
+? Keep the open batch and its tokens, and ask three questions in the right order. | The waiting limit comes first: it passed *before* the new request arrived.
+! Sending the last batch at its last request, not after the first has waited.
+# 10
+@ easy pr-json-find | Dig the JSON Out | structured output, json
+Models like to write “Sure! Here's the JSON:” around it. Write `dig(text)`: return the object from the first `{` to the last `}`, read as JSON. If there's none or it can't be read, return `{}`.
+import json
+
+def dig(text):
+    a, b = text.find("{"), text.rfind("}")
+    if a < 0 or b < a:
+        return {}
+    try:
+        return json.loads(text[a : b + 1])
+    except ValueError:
+        return {}
+> dig('Sure! {"mood": "good", "stars": 4} Anything else?') :: Words around it
+> dig("I can't do that.") :: Nothing there
+--
+> dig('{"a": {"b": 1}}')
+> dig('{"a": 1,}')
+> dig("} {")
+? `find` gives the first place, `rfind` the last one. | `json.loads` raises a ValueError when it can't read the text.
+! Stopping at the first `}`, which cuts nested objects in two.
+@ medium pr-schema | Check Against a Schema | structured output, validation
+Write `problems(data, schema)`. `schema` maps a field to `[type name, required]`, with the type names `"text"`, `"number"`, `"yesno"` and `"list"`. Return a list: `"x: missing"` for a required field that isn't there, `"x: not a number"` (and so on) for a wrong type, `"x: unknown"` for a field that isn't in the schema. First the schema's fields in order, then unknown ones by alphabet. `True` is no number.
+def problems(data, schema):
+    def right(value, kind):
+        if kind == "yesno":
+            return isinstance(value, bool)
+        if kind == "number":
+            return isinstance(value, (int, float)) and not isinstance(value, bool)
+        return isinstance(value, {"text": str, "list": list}[kind])
+    out = []
+    for field, (kind, required) in schema.items():
+        if field not in data:
+            if required:
+                out.append(f"{field}: missing")
+        elif not right(data[field], kind):
+            out.append(f"{field}: not a {kind}")
+    return out + [f"{f}: unknown" for f in sorted(data) if f not in schema]
+> problems({"total": "12", "note": 1}, {"total": ["number", True], "date": ["text", True]}) :: Three things wrong
+> problems({"ok": True}, {"ok": ["yesno", True]}) :: Fine
+--
+> problems({"n": True}, {"n": ["number", False]})
+> problems({}, {"a": ["text", False]})
+> problems({"items": [], "z": 1, "b": 2}, {"items": ["list", True]})
+? In Python `True` is also an int, so ask for bool first. | Go through the schema, and then through what's left.
+! Letting `True` pass as the number 1.
+@ hard pr-repair-loop | Ask Again, and Say Why | structured output, retries
+`model` is a function: it takes the list of messages so far and returns a text. Write `ask_json(model, question, needed, tries)`: send `[question]`. If the answer isn't a JSON object or a name in `needed` is missing, add the answer and a repair message to the messages and try again. The repair message is `"Not JSON."` or `"Missing: a, b"` (in the order of `needed`). Return `[the object or {}, number of calls made]`.
+import json
+
+def ask_json(model, question, needed, tries):
+    # TODO: call the model, read the answer, check the names
+    # TODO: on a mistake, add the answer AND what was wrong, then ask again
+    messages = [question]
+    for call in range(1, tries + 1):
+        answer = model(messages)
+        try:
+            data = json.loads(answer)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            trouble = "Not JSON."
+        else:
+            missing = [n for n in needed if n not in data]
+            if not missing:
+                return [data, call]
+            trouble = "Missing: " + ", ".join(missing)
+        messages = [*messages, answer, trouble]
+    return [{}, tries]
+> ask_json(lambda m: '{"a": 1}' if len(m) == 1 else '{"a": 1, "b": 2}', "Go", ["a", "b"], 3) :: Right at the second try
+> ask_json(lambda m: "sorry", "Go", ["a"], 2) :: Never
+--
+> ask_json(lambda m: '{"seen": ' + str(len(m)) + '}' if m[-1] == "Not JSON." else "oops", "Go", ["seen"], 4)
+> ask_json(lambda m: "[1]", "Go", [], 1)
+> ask_json(lambda m: '{"x": 0, "y": 0}' if m[-1] == "Missing: x, y" else "{}", "Go", ["x", "y"], 5)
+? Keep one list of messages that grows with each failure. | A list `[1]` is valid JSON, but not an object.
+! Asking the same question again without saying what was wrong. The model makes the same mistake.
+# 13
+@ medium pr-ivf | Look Only in the Near Quarters | vector search, ivf
+Write `search(points, centres, query, probe)`: `points` and `centres` are lists of `[x, y]`. Every point belongs to its nearest centre (ties: the lower number). Look only at points of the `probe` centres nearest to the query. Return `[index of the nearest point found, how many points were looked at]`, or `[-1, 0]` if those quarters are empty.
+def search(points, centres, query, probe):
+    def far(a, b):
+        return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+    home = [min(range(len(centres)), key=lambda c: (far(p, centres[c]), c)) for p in points]
+    near = sorted(range(len(centres)), key=lambda c: (far(query, centres[c]), c))[:probe]
+    seen = [i for i in range(len(points)) if home[i] in near]
+    if not seen:
+        return [-1, 0]
+    return [min(seen, key=lambda i: (far(points[i], query), i)), len(seen)]
+> search([[0, 0], [1, 0], [9, 0], [10, 0]], [[0, 0], [10, 0]], [4, 0], 1) :: Half the work, the right answer
+> search([[4, 0], [6, 0]], [[0, 0], [10, 0]], [4.9, 5], 1) :: One quarter
+--
+> search([[4.9, 0], [5.1, 0], [0, 0]], [[0, 0], [10, 0]], [5.2, 0], 1)
+> search([[0, 0]], [[0, 0], [10, 0]], [9, 0], 1)
+> search([[4.4, 0], [9, 0]], [[0, 0], [10, 0]], [5.6, 0], 2)
+? First send every point to its quarter, then sort the quarters by distance to the query. | With all quarters it's an exact search.
+! Comparing the query with every point after all. Then the quarters save nothing.

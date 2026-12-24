@@ -1,0 +1,195 @@
+# 2
+@ easy dx-params | Count the Parameters | networks
+`sizes` holds the number of neurons in each layer, inputs first. Write `count(sizes)`: all weights and one bias for each neuron after the inputs.
+def count(sizes):
+    return sum(a * b + b for a, b in zip(sizes, sizes[1:]))
+> count([4, 3, 2]) :: 15 and 8
+> count([784, 128, 10]) :: Digits
+--
+> count([5])
+> count([1, 1])
+? From a neurons to b neurons: a·b weights and b biases. | `zip(sizes, sizes[1:])` gives neighbours.
+! Forgetting the biases.
+@ medium dx-forward | Run a Small Network | forward pass
+Write `forward(x, layers)`: each layer is `[W, b]`, where `W[i][j]` goes from input i to neuron j. After every layer but the last use ReLU. Return the last values, rounded to 4 places.
+import numpy as np
+
+def forward(x, layers):
+    h = np.array(x, float)
+    for i, (W, b) in enumerate(layers):
+        h = h @ np.array(W, float) + np.array(b, float)
+        if i < len(layers) - 1:
+            h = np.maximum(0, h)
+    return [round(float(v), 4) + 0.0 for v in h]
+> forward([1, 2], [[[[1, -1], [1, -1]], [0, 0]], [[[2], [5]], [1]]]) :: One neuron stays silent
+> forward([3], [[[[2]], [1]]]) :: One layer: no ReLU
+--
+> forward([1, 1], [[[[-1], [-1]], [0]], [[[4]], [2]]])
+> forward([0.5, -0.5], [[[[1, 0], [0, 1]], [0, 0]], [[[1, 1], [1, 1]], [0, 0]]])
+? A row times a matrix: `x @ W`. | The last layer gives raw scores.
+! Using ReLU at the output too, so that it can never say anything negative.
+# 3
+@ hard dx-autograd | A Tiny Autograd | backpropagation, classes
+Write the class `Num(value)` with `+` and `*` between Nums, and `back()`: it sets `grad` for this Num to 1 and works out `grad` of all Nums it was made from. A Num used twice adds up both contributions. Then `slopes(f, values)` is given to you by the checks: they build Nums, call your operators and read `grad`.
+class Num:
+    def __init__(self, value, made_from=()):
+        # TODO: a value, a grad, and which Nums it came from with which slope
+        self.value, self.grad, self.made_from = value, 0.0, made_from
+
+    def __add__(self, other):
+        # TODO: both slopes are 1
+        return Num(self.value + other.value, ((self, 1.0), (other, 1.0)))
+
+    def __mul__(self, other):
+        # TODO: the slope for one is the value of the other
+        return Num(self.value * other.value, ((self, other.value), (other, self.value)))
+
+    def back(self):
+        # TODO: put the Nums in an order where users come before what they use
+        order, seen = [], set()
+        def visit(n):
+            if id(n) not in seen:
+                seen.add(id(n))
+                for child, _ in n.made_from:
+                    visit(child)
+                order.append(n)
+        visit(self)
+        self.grad = 1.0
+        for n in reversed(order):
+            for child, slope in n.made_from:
+                child.grad += n.grad * slope
+        return self
+> [((a * b + a).back().value, a.grad, b.grad) for a, b in [(Num(3), Num(5))]] :: a is used twice
+> [((a + a).back().value, a.grad) for a in [Num(2)]] :: The same Num on both sides
+--
+> [((a * a * a).back().value, a.grad) for a in [Num(2)]]
+> [(((a + b) * (a + b)).back().value, a.grad, b.grad) for a, b in [(Num(1), Num(2))]]
+> [(lambda m: ((m * m + m).back().value, a.grad, b.grad))(a * b) for a, b in [(Num(2), Num(3))]]
+? Remember for each result what it was made from, and the slope. | Go back only when *all* users of a Num have passed on their blame: topological order.
+! Setting `grad` instead of adding to it. A Num used twice then loses half its blame.
+# 4
+@ easy dx-warmup | Up, Then Down | learning rate
+Write `rate(step, peak, warm, total)`: from step 0 it rises in a straight line, `peak · (step + 1) / warm`, for the first `warm` steps; then it falls along a cosine from `peak` to 0 at step `total`. Round to 6 places.
+from math import cos, pi
+
+def rate(step, peak, warm, total):
+    if step < warm:
+        return round(peak * (step + 1) / warm, 6)
+    share = (step - warm) / (total - warm)
+    return round(peak * 0.5 * (1 + cos(pi * share)), 6)
+> rate(0, 0.1, 10, 110) :: The first small step
+> rate(60, 0.1, 10, 110) :: Halfway down
+--
+> rate(9, 0.1, 10, 110)
+> rate(110, 0.1, 10, 110)
+> rate(10, 1, 10, 20)
+? Two cases: warming up, or on the cosine. | (1 + cos(π·share)) / 2 runs from 1 to 0.
+! Starting at a rate of exactly 0: the first step would be wasted.
+@ medium dx-adam | One Step of Adam | optimisers
+Write `adam(w, g, m, v, t, rate)` for one weight, with β₁ = 0.9, β₂ = 0.999, ε = 1e-8, and `t` counting from 1. Return `[new w, new m, new v]`.
+def adam(w, g, m, v, t, rate):
+    m = 0.9 * m + 0.1 * g
+    v = 0.999 * v + 0.001 * g * g
+    step = (m / (1 - 0.9**t)) / ((v / (1 - 0.999**t)) ** 0.5 + 1e-8)
+    return [w - rate * step, m, v]
+~ adam(1.0, 0.5, 0.0, 0.0, 1, 0.1) :: The first step is as long as the rate
+~ adam(1.0, 500.0, 0.0, 0.0, 1, 0.1) :: However large the gradient is
+--
+~ adam(2.0, -1.0, 0.3, 0.2, 5, 0.01)
+~ adam(0.0, 0.0, 0.5, 0.1, 3, 0.1)
+? First the two running averages, then the correction, then the step. | At t = 1 the correction undoes the 0.1 and the 0.001.
+! Leaving the correction out, so the first steps are far too long or too short.
+# 7
+@ easy dx-conv-size | What Size Comes Out? | convolution
+Layers are `[kernel, stride, padding]`. Write `sizes(n, layers)`: return the size after each layer, ⌊(n + 2·padding − kernel) / stride⌋ + 1. Stop with a last entry of 0 if a kernel doesn't fit any more.
+def sizes(n, layers):
+    out = []
+    for k, s, p in layers:
+        if n + 2 * p < k:
+            return [*out, 0]
+        n = (n + 2 * p - k) // s + 1
+        out.append(n)
+    return out
+> sizes(224, [[7, 2, 3], [3, 2, 1]]) :: Like the start of a ResNet
+> sizes(4, [[5, 1, 0]]) :: Too large a window
+--
+> sizes(28, [[3, 1, 0], [2, 2, 0], [3, 1, 0]])
+> sizes(10, [])
+? Use the formula for one layer after the other. | `//` rounds down.
+! Rounding up: the window never hangs over the edge.
+@ hard dx-receptive | How Much Does One Neuron See? | convolution
+Layers are `[kernel, stride]`. Start with a field of 1 and a jump of 1. Each layer adds (kernel − 1)·jump to the field, then multiplies the jump by its stride. Write `field(layers, size)`: return `[field at the end, number of the first layer whose field covers size, or 0]`.
+def field(layers, size):
+    see, jump, first = 1, 1, 0
+    for i, (k, s) in enumerate(layers, 1):
+        see += (k - 1) * jump
+        jump *= s
+        if not first and see >= size:
+            first = i
+    return [see, first]
+> field([[3, 1], [3, 1], [3, 1]], 7) :: Three small ones see 7
+> field([[3, 2], [3, 2]], 50) :: Not enough
+--
+> field([], 1)
+> field([[7, 2], [3, 2], [3, 1]], 11)
+> field([[1, 1], [2, 2], [2, 2]], 2)
+? The stride of a layer counts only for those *after* it. | Remember the first layer that's large enough.
+! Multiplying the jump before adding, which counts the stride one layer too early.
+# 9
+@ medium dx-attention | Attention With a Mask | attention
+Write `attend(Q, K, V, causal)` with lists of rows: scores QKᵀ/√d, where d is the length of a key; with `causal` no row may look at later rows; softmax for each row; then times V. Return the result as a list of rows.
+import numpy as np
+
+def attend(Q, K, V, causal):
+    Q, K, V = (np.array(m, float) for m in (Q, K, V))
+    s = Q @ K.T / np.sqrt(K.shape[1])
+    if causal:
+        s[np.triu_indices(len(Q), 1, len(K))] = -np.inf
+    w = np.exp(s - s.max(1, keepdims=True))
+    return (w / w.sum(1, keepdims=True) @ V).tolist()
+~ attend([[1, 0], [0, 1]], [[1, 0], [0, 1]], [[10], [20]], False) :: Everyone sees all
+~ attend([[1, 0], [0, 1]], [[1, 0], [0, 1]], [[10], [20]], True) :: The first sees only itself
+--
+~ attend([[0]], [[5], [9]], [[1, 2], [3, 4]], False)
+~ attend([[1], [2], [3]], [[1], [1], [1]], [[3], [6], [9]], True)
+? Set forbidden scores to minus infinity before the softmax. | Softmax goes along each row.
+! Setting forbidden *weights* to 0 after the softmax: the rows no longer add up to 1.
+# 11
+@ medium dx-quantise | Store It in Whole Numbers | quantisation
+Write `squeeze(weights, bits)`: the scale is the largest absolute weight divided by 2^(bits−1) − 1. Every weight becomes round(weight / scale). Return `[whole numbers, scale, largest error after turning them back]`, scale and error rounded to 5 places. If all are 0, the scale is 1.0.
+def squeeze(weights, bits):
+    top = 2 ** (bits - 1) - 1
+    scale = max(map(abs, weights)) / top or 1.0
+    q = [round(w / scale) for w in weights]
+    return [q, round(scale, 5), round(max(abs(w - x * scale) for w, x in zip(weights, q)), 5)]
+> squeeze([0.5, -1.2, 0.9], 8) :: 255 steps are plenty
+> squeeze([0.5, -1.2, 0.9], 3) :: Only seven steps
+--
+> squeeze([0.0, 0.0], 8)
+> squeeze([1.0, 0.01], 4)
+? With 8 bits the numbers go from −127 to 127. | Multiply by the scale to turn them back.
+! One huge weight makes the scale so large that all the others become 0.
+# 12
+@ hard dx-loss-doctor | The Loss Doctor | debugging
+Write `diagnose(train, valid, classes)` for two lists of losses for each epoch. Check in this order and return the first that fits: `"nan"` if a training loss isn't a finite number; `"leak"` if the first training loss is under 20% of ln(classes); `"not learning"` if the last training loss is above 95% of the first; `"overfitting"` if the last validation loss is more than 10% above its lowest value; otherwise `"healthy"`.
+from math import isfinite, log
+
+def diagnose(train, valid, classes):
+    if not all(isfinite(x) for x in train):
+        return "nan"
+    if train[0] < 0.2 * log(classes):
+        return "leak"
+    if train[-1] > 0.95 * train[0]:
+        return "not learning"
+    if valid[-1] > 1.1 * min(valid):
+        return "overfitting"
+    return "healthy"
+> diagnose([2.3, 1.1, 0.3], [2.2, 1.3, 1.9], 10) :: It began to learn by heart
+> diagnose([0.05, 0.01], [0.05, 0.02], 10) :: Too good at the very start
+--
+> diagnose([2.3, float("nan")], [2.0, 1.0], 10)
+> diagnose([0.69, 0.69], [0.7, 0.7], 2)
+> diagnose([0.7, 0.4], [0.7, 0.45], 2)
+> diagnose([5.0, float("inf"), 1.0], [1, 1, 1], 3)
+? ln(classes) is the loss of pure guessing. | The order matters: a broken loss makes all other questions pointless.
+! Comparing the last validation loss with the first one. It may have been far lower in between.

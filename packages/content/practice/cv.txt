@@ -1,0 +1,153 @@
+# 1
+@ easy cx-crop | Cut Out the Middle | images
+Write `middle(picture, h, w)`: cut a piece of `h` rows and `w` columns out of the middle. If the rest is odd, the larger half stays at the bottom and on the right.
+def middle(picture, h, w):
+    top, left = (len(picture) - h) // 2, (len(picture[0]) - w) // 2
+    return [row[left : left + w] for row in picture[top : top + h]]
+> middle([[1, 2, 3], [4, 5, 6], [7, 8, 9]], 1, 1) :: The centre
+> middle([[1, 2, 3, 4]], 1, 1) :: An odd rest
+--
+> middle([[1, 2], [3, 4]], 2, 2)
+> middle([[1, 2, 3, 4, 5]] * 3, 1, 3)
+? How many rows are left over, and what's half of them? | Slice the rows first, then the columns.
+! Mixing up height and width.
+@ medium cx-resize | Make It Smaller | images
+Write `shrink(picture, k)`: turn every block of k × k numbers into its average (rounded to 1 place). Rows and columns that don't fill a whole block are dropped.
+def shrink(picture, k):
+    h, w = len(picture) // k, len(picture[0]) // k
+    return [
+        [
+            round(sum(picture[r * k + i][c * k + j] for i in range(k) for j in range(k)) / k**2, 1)
+            for c in range(w)
+        ]
+        for r in range(h)
+    ]
+> shrink([[0, 0, 10, 10], [0, 0, 10, 10]], 2) :: Two blocks
+> shrink([[1, 2, 3]], 1) :: Nothing changes
+--
+> shrink([[1, 2, 9], [3, 4, 9], [9, 9, 9]], 2)
+> shrink([[1]], 2)
+? Work out how many blocks fit. | Averages keep fine patterns from turning into strange stripes.
+! Taking every k-th dot. Thin lines vanish or flicker.
+# 2
+@ easy cx-threshold | Black or White | images
+Write `ink(picture, border)`: numbers below `border` are ink. Return `[a picture of 1 for ink and 0 for paper, share of ink rounded to 2 places]`.
+def ink(picture, border):
+    out = [[int(v < border) for v in row] for row in picture]
+    n = sum(map(len, out))
+    return [out, round(sum(map(sum, out)) / n, 2) if n else 0.0]
+> ink([[10, 200], [130, 128]], 128) :: One dot of ink
+> ink([], 100) :: No picture
+--
+> ink([[0, 0]], 1)
+> ink([[128]], 128)
+? Dark means small numbers. | `int(True)` is 1.
+! Turning it round: in many scanned pages ink is dark, so it's *below* the border.
+@ hard cx-otsu | Let the Picture Choose the Border | images, statistics
+Write `border(values)` for whole numbers 0 to 255: try each border t from 1 to 255, with values below t on one side. Take the t that maximises w₀·w₁·(m₀ − m₁)², with the shares w and means m of both sides. Return the smallest such t, or 0 if all values are equal.
+def border(values):
+    count = [0] * 256
+    for v in values:
+        count[v] += 1
+    n, total = len(values), sum(values)
+    best, at, low, low_sum = 0.0, 0, 0, 0
+    for t in range(1, 256):
+        low += count[t - 1]
+        low_sum += (t - 1) * count[t - 1]
+        if low == 0 or low == n:
+            continue
+        gap = low_sum / low - (total - low_sum) / (n - low)
+        score = low * (n - low) * gap * gap
+        if score > best * (1 + 1e-12):
+            best, at = score, t
+    return at
+> border([10, 12, 11, 200, 210]) :: Two heaps
+> border([7, 7]) :: Only one
+--
+> border([0, 255])
+> border([1, 2, 3, 100, 101, 102, 103])
+> border([50, 50, 60, 200])
+? Count how often each value appears; then move the border step by step. | Keep running sums, so no step has to look at all values.
+! Taking the average as the border. A page with little ink would come out black.
+# 6
+@ medium cx-iou-match | Which Boxes Were Found? | detection, evaluation
+Boxes are `[x1, y1, x2, y2]`. Predictions come with a score: `[score, box]`. Write `match(found, truth, border)`: go through the predictions from the highest score on; each takes the free true box with the largest overlap (intersection over union), if that is at least `border`. Return `[right, wrong, missed]`.
+def match(found, truth, border):
+    def iou(a, b):
+        w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+        h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+        area = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+        return w * h / (area(a) + area(b) - w * h)
+    free, right = list(truth), 0
+    for _, box in sorted(found, key=lambda f: -f[0]):
+        best = max(free, key=lambda t: iou(box, t), default=None)
+        if best is not None and iou(box, best) >= border:
+            free.remove(best)
+            right += 1
+    return [right, len(found) - right, len(free)]
+> match([[0.9, [0, 0, 10, 10]], [0.8, [1, 0, 10, 10]]], [[0, 0, 10, 10]], 0.5) :: The second is a double
+> match([], [[0, 0, 1, 1]], 0.5) :: All missed
+--
+> match([[0.5, [0, 0, 2, 2]]], [[1, 1, 3, 3]], 0.5)
+> match([[0.2, [0, 0, 4, 4]], [0.9, [5, 5, 9, 9]]], [[5, 5, 9, 9], [0, 0, 4, 5]], 0.5)
+> match([[0.9, [0, 0, 1, 1]]], [], 0.1)
+? Write the overlap as a small function of its own. | A true box can be found only once.
+! Counting two predictions on the same object as two right ones.
+@ hard cx-count-blobs | Count the Coins | segmentation, search
+A picture has 1 for “coin” and 0 for “table”. Dots belong together if they touch at a side. Write `coins(picture, least)`: return `[number of coins with at least least dots, size of the largest]`.
+def coins(picture, least):
+    left = {(r, c) for r, row in enumerate(picture) for c, v in enumerate(row) if v}
+    sizes = []
+    while left:
+        todo, size = [left.pop()], 0
+        while todo:
+            r, c = todo.pop()
+            size += 1
+            for n in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if n in left:
+                    left.remove(n)
+                    todo.append(n)
+        sizes.append(size)
+    return [sum(s >= least for s in sizes), max(sizes, default=0)]
+> coins([[1, 1, 0], [0, 0, 0], [0, 1, 1]], 1) :: Two coins
+> coins([[1, 0], [0, 1]], 1) :: Corners don't touch
+--
+> coins([[0]], 1)
+> coins([[1, 1, 1], [1, 0, 1], [1, 1, 1]], 9)
+> coins([[1, 0, 1, 1]], 2)
+? Take one dot, and go on to every neighbour that isn't visited yet. | Remove a dot as soon as you put it on the list.
+! Going into the same dot twice, or for ever.
+# 9
+@ medium cx-reading-order | Put the Words in Order | documents, ocr
+A reader gives `[text, x, y]` with the top left corner of each word, in no order. Write `lines(words, tall)`: words whose y differs from the *first* word of a line by less than `tall` belong to that line. Go from the top down, sort each line by x, and return the lines as texts.
+def lines(words, tall):
+    out = []
+    for text, x, y in sorted(words, key=lambda w: (w[2], w[1])):
+        if out and y - out[-1][0] < tall:
+            out[-1][1].append((x, text))
+        else:
+            out.append((y, [(x, text)]))
+    return [" ".join(t for _, t in sorted(row)) for _, row in out]
+> lines([["1,240", 80, 11], ["Total", 5, 10], ["Date", 5, 40]], 8) :: A little crooked
+> lines([], 5) :: An empty page
+--
+> lines([["b", 1, 5], ["a", 1, 0]], 5)
+> lines([["c", 9, 3], ["a", 1, 4], ["b", 5, 0]], 6)
+? Sort from top to bottom first. | Compare with the first word of the line, not with the last one added.
+! Sorting by y alone: a word that stands one dot higher jumps in front.
+@ easy cx-digits | Repair What the Reader Mixed Up | documents, ocr
+In an amount a reader mixes up letters and digits. Write `amount(text)`: replace `O` and `o` by 0, `l` and `I` by 1, `S` by 5, `B` by 8, remove commas and spaces, and return a number with 2 places, or `-1.0` if it still isn't one.
+def amount(text):
+    text = text.translate(str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "B": "8", ",": None, " ": None}))
+    try:
+        return round(float(text), 2)
+    except ValueError:
+        return -1.0
+> amount("7,1O0.5S") :: An O and an S
+> amount("Total") :: Not an amount
+--
+> amount("l2")
+> amount("")
+> amount("B B")
+? `str.maketrans` takes a dictionary of replacements. | `None` deletes a sign.
+! Doing this with *all* text: “Soil” would become “5o11”.
