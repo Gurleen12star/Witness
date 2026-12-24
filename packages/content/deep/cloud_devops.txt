@@ -1,0 +1,610 @@
+# 1
+== start | A Computer Without a Screen
+A server is a normal computer in a cool room somewhere. No screen, no mouse. You talk to it by typing: a line in, an answer out. Nearly all servers run **Linux**.
+
+| You want | You type |
+| Where am I? | `pwd` |
+| What's here? | `ls -l` |
+| Go into a folder | `cd logs` |
+| Look at the end of a file, live | `tail -f app.log` |
+| Look for a word | `grep "ERROR" app.log` |
+| What's running? | `htop` |
+| Is the disk full? | `df -h` |
+
+The best trick: with `|` you hand the result of one command to the next, like on a conveyor belt.
+
+```diagram “Which five errors occur most often?”
+[[app.log]] -> grep ERROR -> sort -> uniq -c -> sort -rn -> head -5 -> (The five most frequent)
+```
+
+@ Shell | A program that reads commands and runs them. | The one who listens to what you type.
+@ SSH | Secure shell: an encrypted connection to another computer. | A long, locked cable to the server.
+@ Permission | A rule about who may read, write or run a file. | `rwx`: read, write, execute.
+
+! `rm -rf` deletes without asking and without a bin. Read the line twice before you press Enter.
+
+? The program says “No space left on device”. What do you type first?
+* `df -h`
+- `htop`
+- `rm -rf /`
+= It shows which disk is full.
+
+== deep | Processes, Files and What Goes Wrong
+Everything is a file descriptor: files, pipes, sockets. A process forks, execs, and inherits stdin, stdout and stderr. **Exit code** 0 = fine; 128 + n = killed by signal n (137 = SIGKILL, often out of memory; 143 = SIGTERM).
+
+| Symptom | Look | Common cause |
+| Load high, CPU idle | `iostat -x`, state D | Disk or network storage |
+| “Too many open files” | `ls /proc/PID/fd` | Connections not closed |
+| Disk full, `du` finds nothing | `lsof +L1` | Deleted file still open |
+| Files left, no space | `df -i` | Inodes used up by tiny files |
+| Slow after hours | `free -h`, `vmstat 1` | Swapping |
+
+**USE method** (Gregg): for each resource utilisation, saturation, errors. Averages hide: 60% CPU may be one core at 100%.
+
+```run Read a log like a pro: errors by minute, and the slowest percentile
+import random, re
+from collections import Counter
+random.seed(0)
+log = [f"10:{m:02d}:{random.randrange(60):02d} {'ERROR' if m in (7, 8) and random.random() < .4 else 'INFO'} /ask {int(random.lognormvariate(5, .6))}ms" for m in range(15) for _ in range(200)]
+errors = Counter(l[:5] for l in log if " ERROR " in l); print("errors:", errors.most_common(3))
+ms = sorted(int(re.search(r"(\d+)ms", l)[1]) for l in log); print("median", ms[len(ms) // 2], "ms, p99", ms[int(.99 * len(ms))], "ms")
+```
+
+**Robust scripts**: `set -euo pipefail`, quote variables, `mktemp`, `trap … EXIT`, `flock` against running twice. **systemd** restarts, limits memory (`MemoryMax=`), collects logs.
+
+**SSH**: keys (ed25519), no passwords, no root; jump host; better still short-lived certificates or the cloud's session manager.
+
+# 2
+== start | A Recipe, Not a Cake
+Your friend wants your cake. Send the cake? It arrives broken. Send the *recipe with all ingredients*, sealed? He bakes exactly the same. That's a Docker **image**.
+
+@ Image | A sealed, read-only package of program, libraries and settings. | A baking mix.
+@ Container | A running instance of an image. | The cake.
+@ Registry | A store for images. | The shop with the baking mixes.
+
+```text A recipe (Dockerfile)
+FROM python:3.12-slim          # begin with this
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY app.py .
+CMD ["python", "app.py"]       # do this when starting
+```
+
+| Command | Does |
+| `docker build -t myapp:1 .` | Bakes the mix |
+| `docker run -p 8000:8000 myapp:1` | Starts it, opens a door |
+| `docker ps` | What's running? |
+| `docker logs name` | What does it say? |
+| `docker stop name` | Stop |
+
+### What does `-p 8000:8000` mean?
+A container is a closed house. `-p` cuts a door: whoever knocks at 8000 outside comes to 8000 inside. The most frequent beginner's mistake: the program inside only listens to itself (`127.0.0.1`). Tell it `0.0.0.0`, “listen to everybody”.
+
+! What a container writes is gone when it's removed. Data that should stay needs a *volume*.
+
+? Works on your laptop, not at your friend's. How does Docker help?
+* Both start the same package with the same versions
+- It makes his computer faster
+- It repairs the code
+= No “but it works on mine” any more.
+
+== deep | Layers, Reproducibility and Supply Chain
+An image = manifest + ordered layers (tar files) + config, all addressed by SHA-256 (OCI). Each instruction gives a layer; the cache key is instruction + parents + hashes of the copied files.
+
+```run Two stages: what stays in the final image?
+base, tools, wheels, code, cache = 75, 420, 380, 2, 260                          # MB
+print("one stage, all RUN lines apart:", base + tools + wheels + code + cache, "MB")
+print("cache deleted in a LATER line: ", base + tools + wheels + code + cache, "MB (the layer below still holds it)")
+print("two stages:                    ", base + wheels + code, "MB")
+```
+
+| Habit | Why |
+| `FROM python:3.12-slim@sha256:…` | Tags move |
+| Lock file with hashes | Same build tomorrow |
+| `--mount=type=cache` for pip | Fast without weight |
+| Non-root, read-only, drop capabilities | An attacker gets less |
+| `HEALTHCHECK` or probes | Hanging isn't running |
+| `exec` form of CMD | Signals reach your program, not a shell |
+
+**PID 1** must pass on signals and reap zombies: `--init` or tini. Otherwise `docker stop` waits 10 s and kills.
+
+**Supply chain**: generate an SBOM (Syft), scan (Trivy), sign (cosign), verify at deployment; provenance by SLSA. A scan finds *known* holes in packages, not mistakes in your code. Rebuild weekly: base images get patches.
+
+**Platforms**: `linux/amd64` against `arm64` (Mac): “exec format error”; build with `buildx --platform`.
+
+# 3
+== start | A Band, Not a Soloist
+A real app has several parts: a website, a program that answers, a database, a memory for quick things. Each gets a container of its own. But who starts them all, in the right order? A conductor: **Docker Compose**.
+
+```diagram Four containers play together.
+(Your browser) -> [Website :3000] -> [Program :8000] -> [[Database :5432]]
+[Program :8000] -> [[Quick memory :6379]]
+```
+
+```text compose.yaml, the score
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment: { DB_HOST: db }
+    depends_on: { db: { condition: service_healthy } }
+  db:
+    image: postgres:17
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD", "pg_isready"], interval: 5s }
+volumes: { data: {} }
+```
+
+One command, `docker compose up`, and everything plays. A new team member has the whole app running in five minutes, not two days.
+
+@ Service | A named part of an application with its configuration. | One musician.
+@ Volume | Storage that outlives the container. | The music sheets stay when the musician goes.
+
+### How do they find each other?
+By name! The program simply asks for `db`, and Docker knows where that is. `localhost` would be wrong: that's always *oneself*, inside one's own container.
+
+? The program can't find the database at `localhost`. Why?
+* In a container, localhost is the container itself
+- The database is off
+- The port is too large
+= Use the service's name: `db`.
+
+== deep | Networks, Start Order and When to Stop
+Compose makes a bridge network with a DNS server at 127.0.0.11. `depends_on` without a condition only waits for the *start*, not for readiness. Programs must survive a missing neighbour anyway: retry with pauses.
+
+```run Retry with pauses: all at the same moment, or with jitter?
+import random
+from collections import Counter
+random.seed(0)
+def storm(jitter, clients=1000, tries=6):
+    at = Counter()
+    for _ in range(clients):
+        t = 0.0
+        for k in range(tries): pause = min(30, .5 * 2 ** k); t += random.uniform(0, pause) if jitter else pause; at[round(t, 1)] += 1
+    return max(at.values())
+print("largest crowd within 0.1 s: without jitter", storm(False), "| with full jitter", storm(True))
+```
+
+| Several containers need | |
+| Limits (`mem_limit`, `cpus`) | One mustn't starve the others |
+| Log rotation | json-file grows without end by default |
+| Secrets as files | Environment variables show up in `docker inspect` |
+| Profiles | Test tools only when wanted |
+| One process for each container | Restart, logs and scaling separately |
+
+**Integration tests** with Testcontainers: a real database for each test run instead of a mock.
+
+**Backups**: a volume isn't one. `pg_dump` or WAL archiving, *and* a tested restore.
+
+**Compose is enough** for one machine, dozens of services and a short break at an update. You need more when: a machine may fail, load swings, updates without interruption, several teams. Between lie managed container services (Cloud Run, ECS): often the better step than Kubernetes of your own.
+
+# 4
+== start | The Harbour Master
+You've got 100 containers on 10 computers. One computer dies at night. Who starts its containers elsewhere? **Kubernetes** does: a harbour master who always looks after things.
+
+You don't tell him *how*, only *what you want*: “I want 3 copies.” He looks: are there 3? Only 2? Then he starts one. For ever.
+
+```diagram The endless loop.
+(You: “3 copies, please”) -> [Compare: wanted and real] -> {The same?}
+{The same?} -> [Compare: wanted and real] : yes, look again soon
+{The same?} -> Start or stop something -> [Compare: wanted and real] : no
+```
+
+| Word | In the harbour |
+| **Pod** | One container (or a few that belong together) |
+| **Node** | A ship on which they stand |
+| **Deployment** | The order: “3 of this kind” |
+| **Service** | A fixed address, whichever pod is behind it |
+| **Ingress** | The gate to the outside world |
+
+@ Desired state | The configuration that the system tries to maintain. | The wish list.
+
+! You mustn't get attached to a single pod. It comes and goes like a taxi. What should stay belongs into a database.
+
+Do you need it for your first project? No. It's a harbour for container ships; you've got a paddle boat. But nearly every larger company uses it, so you should know the words.
+
+? You want 3 copies, and one crashes. What happens?
+* Kubernetes starts a new one by itself
+- Nothing
+- All three stop
+= It only cares about the difference between wanted and real.
+
+== deep | Controllers, Requests and Probes
+API server + etcd (Raft) hold the state; controllers watch and reconcile *level-triggered* (compare states, not events), so lost messages do no harm. The scheduler filters nodes, then scores them.
+
+**Requests** count for scheduling, **limits** for the kernel: over the memory limit → OOMKilled; over the CPU limit → throttled in periods of 100 ms, visible as p99, not as an error.
+
+```run CPU throttling: why is a request slow though the average load is low?
+def finish(work_ms, limit, threads, period=100):
+    """work_ms: CPU time in total; limit: cores; a quota for each period of 100 ms"""
+    quota, t = limit * period, 0.0
+    while work_ms > 0:
+        can = min(work_ms, quota); spent = can / threads; work_ms -= can
+        t += spent if work_ms <= 0 else period
+    return t
+for limit, threads in ((8, 8), (2, 8), (2, 2)): print(f"limit {limit} cores, {threads} threads: 300 ms of CPU work take {finish(300, limit, threads):.0f} ms")
+```
+
+| Probe | If it fails | Mistake |
+| Startup | Wait | Missing with models that load for minutes |
+| Readiness | No traffic | Checks a shared database: *all* go out at once |
+| Liveness | Restart | Too strict: kills under load, and makes it worse |
+
+**GPUs**: whole devices through the device plugin; sharing by MIG (hard) or time slicing (soft); taints keep others away. **Priority and preemption** put serving before training; Kueue or Volcano for gangs (all or none).
+
+**Disruption budgets, spread across zones**, graceful end: preStop + `terminationGracePeriodSeconds` longer than the longest answer.
+
+**Debugging**: `kubectl describe` (events at the bottom!), `logs --previous`, `get events --sort-by`, `debug`. *Pending* = no place; *CrashLoopBackOff* = read the previous log; *ImagePullBackOff* = name or rights.
+
+# 5
+== start | More Hands When the Crowd Comes
+On Sunday evening ten times as many people use your app as on Monday morning. Ten servers all week? Dear. One? Breaks down on Sunday. So the number should *breathe*.
+
+~ autoscaling | Send a wave of visitors and watch the number of copies | It follows late, since new copies need time to start.
+
+$ copies = load now ÷ load that one copy can bear
+
+### By hand
+One copy manages 50 questions a second. 420 come. 420 ÷ 50 = 8.4, so 9. And a little reserve: 11.
+
+### Changing the wheels while driving
+How do you bring a new version in without closing? One after the other:
+
+```diagram Rolling update with three copies.
+[old old old] -> [old old old NEW] -> {NEW healthy?}
+{NEW healthy?} -> [old old NEW NEW] -> [NEW NEW NEW] : yes
+{NEW healthy?} -> [old old old ] : no, nothing happened
+```
+
+@ Autoscaling | Automatically adapting the number of instances to the load. | More tills open when the queue grows.
+@ Rolling update | Replacing instances step by step without interruption. | Changing the wheels one at a time.
+
+? Why not wait until all copies are fully loaded?
+* New ones need minutes to start, and until then people wait
+- It's cheaper
+- Computers don't like it
+= One must react before it hurts.
+
+== deep | Control Loops and Queueing
+HPA: replicas = ⌈current · metric/target⌉, every 15 s, with a stabilisation window of 5 minutes for going down. That's a proportional controller with delay; scaling on a signal that lags (CPU average over minutes) makes it swing.
+
+```run Same load curve, three rules. What do users feel, what do you pay?
+import math
+def run(target, start_delay, floor=2, each=50):
+    ready, coming, queue, lost_time, paid = floor, [], 0.0, 0.0, 0.0
+    for t in range(0, 3600, 5):
+        load = 100 + 900 / (1 + math.exp(-(t - 900) / 40)) - 900 / (1 + math.exp(-(t - 2700) / 40))
+        ready += sum(n for at, n in coming if at == t); coming = [(at, n) for at, n in coming if at > t]
+        queue = max(0, queue + (load - ready * each) * 5); lost_time = max(lost_time, queue / (ready * each)); paid += (ready + sum(n for _, n in coming)) * 5 / 3600
+        want = max(floor, math.ceil(load / each / target)); have = ready + sum(n for _, n in coming)
+        if want > have: coming.append((t + start_delay, want - have))
+        elif want < ready and not coming: ready = max(want, ready - 1)
+    return lost_time, paid
+for name, target, delay in (("90% full, start 180 s", .9, 180), ("60% full, start 180 s", .6, 180), ("90% full, start 20 s", .9, 20)):
+    w, p = run(target, delay); print(f"{name:22} longest wait {w:5.1f} s, {p:.1f} machine hours")
+```
+
+A quicker start is worth more than a reserve. For models: weights on a local disk, images already pulled, snapshots, or a pool of warm machines.
+
+| Signal | Use |
+| Requests in progress for each pod | Best for equal requests |
+| Queue length ÷ speed | Batch (KEDA, down to 0) |
+| Schedule | Known peaks (cricket final!) |
+
+**Safe rollouts**: `maxUnavailable: 0`, `maxSurge: 1`; canary with automatic analysis (Argo Rollouts, Flagger). **Old and new run side by side**: database changes must suit both (expand → contract).
+
+**Cascading failure**: one dies, the others get its load, die as well. Shed load before that point, and test how the system behaves at 200%.
+
+# 6
+== start | A Robot at the Door of Your Code
+Each time you send code to GitHub, a robot can do something: run the tests, build the parcel, deliver it. You write down once what he should do. The file lies in your project.
+
+```text .github/workflows/test.yml
+name: test
+on: [push, pull_request]        # when?
+jobs:
+  test:
+    runs-on: ubuntu-latest      # where?
+    steps:                      # what?
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: pytest
+```
+
+| Word | Means |
+| Workflow | The whole order |
+| Job | One robot at work |
+| Step | One thing he does |
+| Secret | A password he may use but nobody can see |
+
+```diagram What you see on GitHub.
+(Your pull request) -> [Robot: tests] -> {Green?}
+{Green?} -> (May be merged) : ✓
+{Green?} -> (Look at the log, repair) : ✗
+```
+
+! Never write a password into the file. Everybody can read it, for ever, even if you delete it later: Git remembers. Use *Secrets*, and if it happened, change the password at once.
+
+@ Workflow | An automated process defined in a file in the repository. | The robot's list of tasks.
+
+? The robot reports red, but “it works on my computer”. Who's right?
+* Mostly the robot: he starts with an empty computer
+- You
+- Nobody
+= Something is on your computer that isn't written down.
+
+== deep | Fast, Safe Pipelines
+**Speed**: cancel outdated runs (`concurrency` + `cancel-in-progress`), cache by the hash of the lock file, a matrix only where it pays, split tests by duration.
+
+```run Split tests over 4 robots: by number, or by time?
+import random
+random.seed(2); times = [random.lognormvariate(1.5, 1.1) for _ in range(120)]
+by_number = max(sum(times[i::4]) for i in range(4))
+robots = [0.0] * 4
+for t in sorted(times, reverse=True): i = robots.index(min(robots)); robots[i] += t
+print(f"alone {sum(times):.0f} s | by number {by_number:.0f} s | longest first {max(robots):.0f} s | ideal {sum(times) / 4:.0f} s")
+```
+
+“Longest first” (LPT) is at most 4/3 of the optimum.
+
+**Flaky tests**: with p = 1% each and 100 tests, 63% of the runs are red. Quarantine with an owner and a date, don't simply repeat.
+
+| Attack | Defence |
+| Foreign action gets hijacked (tj-actions, 2025) | Pin by full commit hash |
+| `pull_request_target` runs strangers' code with secrets | Don't check out the pull request there |
+| Text from an issue title in `run:` | Pass it as an environment variable, never insert it |
+| Long-lived cloud keys | OIDC: short tokens for repository + branch |
+| Too many rights | `permissions: contents: read` |
+
+**Delivery**: build *once*, move the same image (by digest) through test → staging → production; environments with approval. **GitOps**: the desired state lies in Git, Argo CD or Flux makes it real; undo = revert.
+
+**DORA**: frequency of deployment, lead time, failure rate, time to recover. Good teams are quick *and* stable: small changes are the cause of both.
+
+# 7
+== start | Building Plans in Place of Clicking
+You click together a server in a web page: 40 clicks. In half a year you need the same again. Which clicks were they? Better to *write down* what you want, as text. A tool builds it, and next year it builds exactly the same.
+
+```text A bucket for files, in Terraform
+resource "google_storage_bucket" "photos" {
+  name     = "witness-photos"
+  location = "ASIA-SOUTH1"        # Mumbai
+}
+```
+
+: `plan` | Shows what *would* change: + new, ~ altered, − deleted
+: Read it! | Is there a “−” in it that you didn't expect?
+: `apply` | Does it
+
+```diagram Text becomes reality.
+[Your text] -> [Compare] -> (Plan: +1 ~0 −0) -> {Fine?} -> [Cloud] : yes
+[[Memory: what exists?]] -> [Compare]
+```
+
+@ Infrastructure as code | Describing servers, networks and storage in versioned text files. | A building plan in place of a photo.
+@ Drift | A difference between the plan and reality. | Someone moved a wall without telling anyone.
+
+Because it's text, it can lie in Git: you see who changed what and why, a friend can read it over beforehand, and you can go back.
+
+! If the plan says it'll *destroy* the database and make a new one, stop. The new one is empty.
+
+? A colleague changes something by hand on the web page. What's bad about it?
+* The next run undoes it, or everybody is surprised
+- Nothing
+- The page breaks
+= Text and reality don't match any more.
+
+== deep | State, Graphs and Blast Radius
+Terraform/OpenTofu builds a DAG from references, compares config, state and reality, and works in parallel along the graph. The **state** is the weak spot: contains secrets in plain text, must be locked and versioned.
+
+```run Plan and apply in small: order, replacement and what falls with it
+want = {"network": {"range": "10.0/16"}, "db": {"size": 50, "zone": "b", "in": "network"}, "app": {"copies": 3, "in": "db"}}
+have = {"network": {"range": "10.0/16"}, "db": {"size": 20, "zone": "a", "in": "network"}, "old": {"copies": 1}}
+FORCE = {"db": {"zone"}}                                    # can't be changed in place
+order, seen = [], set()
+def visit(n):
+    if n in seen: return
+    seen.add(n); d = want[n].get("in"); visit(d) if d else None; order.append(n)
+for n in want: visit(n)
+for n in order:
+    if n not in have: print("+", n)
+    else:
+        diff = {k for k in want[n] if want[n][k] != have[n].get(k)}
+        if diff: print("-/+ REPLACE (data lost!)" if diff & FORCE.get(n, set()) else "~", n, sorted(diff))
+for n in have.keys() - want.keys(): print("-", n)
+```
+
+| Practice | |
+| `prevent_destroy`, deletion protection in the cloud | Two locks for data |
+| Small states (network / data / apps) | Limits the damage, quick plans |
+| Modules with versions | Not copied text |
+| Plan in the pull request, apply by the robot | Nobody has production keys on a laptop |
+| `moved`, `import` blocks | Rename without destroying |
+| Policy as code (OPA, Checkov) | “No public bucket” is tested |
+| Nightly plan | Finds drift |
+
+**Declarative or programmed?** HCL is limited on purpose; Pulumi and CDK use Python or TypeScript: powerful, easier to make too clever.
+
+**Immutable**: don't repair servers, replace them. **Secrets** out of the state: ephemeral values, references to a vault.
+
+# 8
+== start | Dials, Curves and a Bell
+A pilot flies by instruments. Without them he'd only notice trouble when it's too late. For servers two tools do it: **Prometheus** collects numbers every few seconds, **Grafana** draws curves from them.
+
+```diagram From number to bell.
+[Your program: /metrics] -> [Prometheus: collects every 15 s] -> [[Numbers over time]] -> [Grafana: curves]
+[[Numbers over time]] -> {Too high for 5 minutes?} -> (Your phone rings) : yes
+```
+
+### Four numbers are enough to begin with
+| Signal | Question |
+| Traffic | How many requests? |
+| Errors | How many fail? |
+| Waiting time | How long do they take? |
+| Fullness | How close to the limit? |
+
+@ Metric | A number measured over time. | The speedometer.
+@ Log | A record of single events. | The ship's diary.
+@ Trace | The way of one request through all parts. | Tracking of one parcel.
+
+! Ring only if a *person* must do something *now*. Whoever is woken by 20 needless alarms sleeps through the 21st, and that's the real one.
+
+? “CPU at 85%.” Ring at three in the morning?
+* No, only if users notice something
+- Yes, at once
+- Yes, twice
+= A busy computer isn't a sick one.
+
+== deep | Counters, Histograms and SLO Alerts
+**Counters** only grow; use `rate(x[5m])`, which copes with restarts. **Histograms** count in buckets: quantiles are interpolated *inside* a bucket, so the buckets decide on the error. Quantiles from several servers can't be averaged; buckets can be added.
+
+```run The average of p99s isn't the p99. And what do coarse buckets do?
+import numpy as np
+rng = np.random.default_rng(0)
+a, b = rng.lognormal(3, .3, 90_000), rng.lognormal(5.5, .5, 10_000); both = np.r_[a, b]
+q = lambda x: np.quantile(x, .99)
+print(f"p99 of A {q(a):.0f}, of B {q(b):.0f}, mean of both {(q(a) + q(b)) / 2:.0f}, true p99 {q(both):.0f} ms")
+def from_buckets(x, edges):
+    c = np.array([(x <= e).sum() for e in edges]); want = .99 * len(x); i = int(np.searchsorted(c, want)); lo = edges[i - 1] if i else 0; before = c[i - 1] if i else 0
+    return lo + (edges[i] - lo) * (want - before) / (c[i] - before)
+print("coarse buckets:", round(from_buckets(both, [50, 100, 500, 5000])), "| fine:", round(from_buckets(both, list(np.geomspace(5, 5000, 40)))))
+```
+
+(Native histograms have exponential buckets and spare you the choice.)
+
+**Cardinality**: each combination of labels is a series. `user_id` as a label × a million = the end of Prometheus. Such things belong into logs or traces, linked by exemplars.
+
+**Alarm on symptoms** by burn rate in several windows (see MLOps): 14.4× over 1 h *and* 5 min → ring; 1× over 3 days → ticket.
+
+| For AI services as well | |
+| TTFT, time for each token, tokens/s | |
+| Queue length, KV cache in use | |
+| GPU: SM activity, memory, temperature, Xid errors | |
+| Tokens and cost by customer | |
+| Quality from samples | |
+
+**Who watches the watcher?** A dead man's switch: an alarm that always fires, and someone outside rings if it *stops*.
+
+# 9
+== start | Renting Instead of Buying
+You need a strong computer for three hours. Buy one for ₹3 lakh? Or rent one for a few hundred rupees? The **cloud** rents by the second. Wonderful, if you switch it off again.
+
+| Kind | Like | You look after |
+| Virtual machine | An empty flat | Everything inside |
+| Managed container | A hotel room | Only your suitcase |
+| Function | A taxi | Nothing; you pay for each trip |
+| Finished model by API | A restaurant | Nothing, only the order |
+
+### The bill by hand
+A GPU for ₹250 an hour. You train for 3 hours: ₹750. You forget to switch it off, and it runs until the end of the month: 720 × 250 = **₹1,80,000**. Such mails really arrive.
+
+: Set a budget alarm | Before you do anything else!
+: Switch off | What isn't used costs as well
+: Look at the bill weekly | Not only at the end of the month
+
+@ Region | A geographic area with data centres. | Mumbai is nearer than Virginia, so quicker.
+@ Egress | Data leaving the cloud, usually charged. | Coming in is free, going out costs.
+
+> For learning, free offers are enough: Colab or Kaggle for GPUs, and free tiers for small services. A budget alarm all the same.
+
+? What do people forget most often?
+* To switch things off
+- To pay
+- To log in
+= A sleeping computer costs as much as a busy one.
+
+== deep | Pricing Models and Architecture for Cost
+| | Discount | Condition |
+| On demand | 0 | – |
+| Commitment, 1–3 years | 30–60% | You pay, used or not |
+| Spot | 60–90% | Taken away with 30–120 s notice |
+
+```run Commit how much? Load swings between day and night
+import numpy as np
+hours = np.arange(24 * 30); need = np.round(20 + 15 * np.sin((hours % 24 - 9) / 24 * 2 * np.pi) + np.random.default_rng(0).normal(0, 2, len(hours))).clip(0)
+def cost(c, demand=1.0, committed=.6): return (c * committed + np.maximum(need - c, 0) * demand).mean()
+best = min(range(0, 41), key=cost)
+print(f"no commitment {cost(0):.1f} | for the peak ({need.max():.0f}) {cost(need.max()):.1f} | best: {best} machines -> {cost(best):.1f}")
+print("share of hours with need above that:", (need > best).mean().round(2), "(theory: equals 0.6 / 1.0)")
+```
+
+The rule: commit up to the level that's needed in at least a share *price committed ÷ price on demand* of the hours.
+
+**Hidden items**: traffic between zones and to the internet, NAT gateways, logs, idle disks, snapshots, IP addresses.
+
+| Lever | Often saves |
+| Switch off tests at night | 65% of those machines |
+| Right size | 20–40% |
+| Storage classes + expiry | 50–80% of old data |
+| ARM processors | 20% |
+| Batch jobs on spot, with checkpoints | 60–80% |
+
+**Unit costs**: rupees for each customer or 1,000 answers, not the total: growth and waste look alike otherwise. Tag everything (team, product, environment); untagged = turned off.
+
+**Lock-in** isn't bad in itself: count the cost of moving × the chance that you'll have to. Containers, SQL and open formats keep it low.
+
+**Availability**: 99.99% for the zone pair isn't 99.99% for your app: serial parts multiply. **Data location**: check rules (RBI for payments, DPDP).
+
+# 10
+== start | Doors, Locks and Keys
+A house has a front door for guests, and a safe that isn't in the garden. A network is the same: a few things may be reached from outside, most not.
+
+```diagram Who may go where?
+(Internet) -> [Front door: 443] -> [Website] -> [Program] -> [[Database]]
+(Internet) -> [[Database]] : ✗ never directly
+```
+
+| Word | Means |
+| IP address | House number of a computer |
+| Port | Door number in the house: 443 = web, 22 = SSH |
+| DNS | Phone book: `witness.in` → house number |
+| Firewall | Doorman with a list |
+| HTTPS | A sealed envelope instead of a postcard |
+
+### Five rules that prevent most break-ins
+1. Only open the doors you need.
+2. Keys never into the code.
+3. Everybody gets only the rights he needs.
+4. Update regularly.
+5. Second factor for everything important.
+
+@ Least privilege | Granting only the rights needed for the task. | The cleaner has no key to the safe.
+@ Encryption | Transforming data so that only holders of a key can read it. | A letter in secret writing.
+
+! Bots try every new server within minutes. A database without a password on the internet isn't “not found yet”. It's found the same day.
+
+? An API key has landed in a public repository. What first?
+* Make the key invalid and get a new one
+- Delete the line
+- Hope
+= It's still in the history, and bots were quicker.
+
+== deep | Zero Trust, TLS and Thinking in Attack Paths
+**Zero trust**: being inside the network proves nothing. Each request carries an identity (mTLS, SPIFFE, signed tokens) and is checked each time. **TLS 1.3**: one round trip, forward secrecy through ephemeral Diffie–Hellman; certificates automated (ACME), as their lifetime shrinks step by step to 47 days by 2029.
+
+```run Which path leads from outside to the data? A search over the graph of rights
+from collections import deque
+can = {"internet": ["web"], "web": ["api", "logs"], "api": ["secrets", "db"], "logs": [], "ci robot": ["registry", "admin role"], "registry": ["web"], "admin role": ["db", "secrets"], "laptop": ["ci robot"], "secrets": ["admin role"], "db": []}
+def paths(start, goal):
+    todo, found = deque([[start]]), []
+    while todo:
+        p = todo.popleft()
+        if p[-1] == goal: found.append(" > ".join(p)); continue
+        todo += [p + [n] for n in can[p[-1]] if n not in p]
+    return found
+for start in ("internet", "laptop"): print(start, *paths(start, "db"), sep="\n  ")
+```
+
+Defence means: cut edges that many paths share.
+
+| Classic in the cloud | |
+| SSRF: your service fetches a URL given by a user → metadata service at 169.254.169.254 → keys | IMDSv2, egress list |
+| Public bucket | Block it for the whole account |
+| `*` in rights | Analyse real use, reduce |
+| Old keys | Short-lived tokens in place of keys |
+| Flat network | Segments, network policies: default *deny* |
+
+**AI services as well**: an agent with a browser is an SSRF machine; model servers (vLLM, Ollama, Jupyter, Ray) have *no login* by default; limit tokens against running up bills (“denial of wallet”).
+
+**Detect**: log all changes, alarm on new admin rights, unusual regions, traffic out. **Practise**: restore a backup, rotate a key, isolate a machine. **Backups** 3-2-1, one of them immutable: against ransomware.

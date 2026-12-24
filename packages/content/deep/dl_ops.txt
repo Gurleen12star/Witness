@@ -1,0 +1,562 @@
+# 1
+== start | A Thousand Small Hands
+A normal processor (CPU) is like a few professors: each can do anything, one thing after the other. A graphics card (**GPU**) is like a thousand pupils: each only adds and multiplies, but all *at the same time*. Neural networks consist of nothing but adding and multiplying. So the pupils win.
+
+| | CPU | GPU |
+| Workers | 8 to 64 clever ones | Thousands of simple ones |
+| Good at | Different things in turn | The same thing a million times |
+| Memory | Large, slower | Small, very fast |
+
+~ gpu-memory | Make the model larger and see when the card is full | Memory runs out sooner than computing power.
+
+### The kitchen
+The pupils cook quickly. But if the ingredients come late from the cellar, they stand around. It's the same here: often a GPU isn't slow, it's *waiting* for data.
+
+```diagram Where do things get stuck?
+[[Disk]] -> [CPU: prepare] -> [[Memory of the GPU]] -> [Computing units]
+[Computing units] -> [[Memory of the GPU]]
+```
+
+@ VRAM | The memory on the graphics card. | The pupils' worktop.
+@ Parallelism | Doing many calculations at the same time. | All at once, not one after another.
+
+? You compute ten numbers. Is the GPU quicker?
+* No, the way there takes longer than the work
+- Yes, always
+- Both are equal
+= A thousand pupils for ten sums: it isn't worth calling them together.
+
+== deep | Roofline, SIMT and Occupancy
+$ speed ≤ min( peak FLOP/s, bandwidth × intensity ) | intensity = FLOPs for each byte moved
+
+A card with 1,000 TFLOP/s and 3.3 TB/s needs ~300 FLOP/byte (in 16 bits) to be busy. A large matrix product of n × n has n/3 FLOPs a byte (2n³ over 3·2n² bytes); adding two vectors 1/6.
+
+```run Which steps are limited by memory, which by computing?
+peak, band = 1000e12, 3.35e12                                    # FLOP/s in 16 bits, byte/s
+def look(name, flops, bytes_): t = max(flops / peak, bytes_ / band); print(f"{name:32} {flops / bytes_:7.2f} FLOP/byte, {flops / t / peak:5.1%} of the peak")
+n = 4096; look("matrix product 4096", 2 * n ** 3, 3 * n * n * 2); look("matrix product 256", 2 * 256 ** 3, 3 * 256 ** 2 * 2)
+look("add two tensors", 1e9, 3 * 2 * 1e9); look("LLM writes 1 token, batch 1", 2 * 7e9, 2 * 7e9); look("LLM writes, batch 64", 64 * 2 * 7e9, 2 * 7e9)
+```
+
+That's why writing with a batch of 1 uses under 1% of the card, and why a batch of 64 costs hardly more time.
+
+**SIMT**: 32 threads go in step; a branch taken by half of them costs both ways. **Hierarchy**: registers → L1/shared → L2 → HBM → PCIe (~64 GB/s for Gen5 ×16) or NVLink (~900 GB/s).
+
+`nvidia-smi` shows the share of *time* in which something ran, not how much of the chip. 100% can mean 5% of the FLOPs. Better: DCGM (SM activity, tensor active), or measured FLOP/s ÷ peak (**MFU**: good training runs reach 40–60%).
+
+**Kernel launches** cost some µs each: many tiny operations → fuse them with `torch.compile`. PyTorch is asynchronous: for timing call `torch.cuda.synchronize()`.
+
+# 2
+== start | Does It Fit Into the Suitcase?
+“CUDA out of memory.” Everybody who trains models knows that sentence. So calculate *before* you pack.
+
+$ memory for the weights = number of weights × bytes for each
+
+| Kind of number | Bytes | 7 thousand million weights |
+| float32 | 4 | 28 GB |
+| float16, bf16 | 2 | 14 GB |
+| 8 bits | 1 | 7 GB |
+| 4 bits | ½ | 3.5 GB |
+
+Only *using* it takes a bit more. *Training* takes much more, for beside each weight lie its slope and two notes of the optimiser:
+
+| For each weight while training | Bytes (32 bits) |
+| Weight | 4 |
+| Slope | 4 |
+| Adam's two notes | 8 |
+| **Together** | **16** |
+
+So 7 thousand million weights need 112 GB, *before* a single example goes in.
+
+@ Activation | An intermediate result kept for the way back. | Notes on the worktop while you're cooking.
+
+```run How large a model fits on 24 GB for training, how large for use?
+card = 24e9
+print("training:", card / 16 / 1e9, "thousand million weights at most")
+print("use, 16 bits:", card / 2 / 1e9, "| use, 4 bits:", card / 0.5 / 1e9)
+```
+
+? The card is full. What do you try first?
+* A smaller batch
+- A new card
+- Fewer epochs
+= It halves the notes on the worktop at once.
+
+== deep | A Memory Budget to the Gigabyte
+Activations of a transformer for each block and token (fp16, with checkpoints of nothing) ≈ 30–40·d bytes; with flash attention no T² term.
+
+```run A budget for full training, LoRA and QLoRA of a 7B model
+def budget(name, N=7e9, L=32, d=4096, B=4, T=2048, weight=2, train=1.0, state=12, ckpt=False):
+    w, opt = N * weight, N * train * (state + 2)                                        # states + gradient
+    act = (L * B * T * d * 34) if not ckpt else (L * B * T * d * 2 + B * T * d * 34)          # keep only the inputs of the blocks
+    logits = B * T * 32000 * 4
+    print(f"{name:22} weights {w / 1e9:5.1f} + optimiser {opt / 1e9:5.1f} + activations {act / 1e9:5.1f} + logits {logits / 1e9:.1f} = {(w + opt + act + logits) / 1e9:6.1f} GB")
+budget("full, bf16 + fp32 copy"); budget("the same, checkpoints", ckpt=True)
+budget("LoRA", train=.003, ckpt=True); budget("QLoRA (4 bits)", weight=.55, train=.003, ckpt=True)
+```
+
+| Lever | Saves | Costs |
+| Gradient checkpointing | Most activations | ~30% time |
+| 8-bit Adam | 75% of the states | Hardly anything |
+| Accumulating | Activations ÷ k | Same work, smaller batches |
+| ZeRO/FSDP | States and weights ÷ GPUs | Communication |
+| Offloading | States to CPU memory | Waits for PCIe |
+
+**Fragmentation**: “reserved” ≫ “allocated”. `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, equal lengths. `torch.cuda.memory._record_memory_history()` + memory viz shows who holds what.
+
+**Classic leaks**: `losses.append(loss)` keeps the whole graph (use `.item()`), no `no_grad` in evaluation, exceptions in notebooks that hold tensors.
+
+The peak is usually at the *end of the forward pass* or in the first optimiser step: test with the longest batch right at the beginning.
+
+# 3
+== start | Fewer Digits, Twice as Fast
+Do you need “3.14159265” when 3.14 is enough? Networks are astonishingly insensitive to rounding. Half as many digits: half the memory, about twice the speed.
+
+@ Precision | The number of bits used to represent a number. | How many digits you write down.
+@ Mixed precision | Using low precision for most operations and high for sensitive ones. | Rounded for cooking, exact for the bill.
+
+| Type | Largest number | Digits | Trouble |
+| float32 | 10³⁸ | 7 | Large |
+| float16 | 65,504 | 3 | Runs over; tiny numbers become 0 |
+| bfloat16 | 10³⁸ | 2 | Coarse, but never runs over |
+
+```run What's left of a small step when digits are missing?
+import numpy as np
+big, small = np.float16(2048), np.float16(1)
+print("float16: 2048 + 1 =", big + small)
+print("float16: 1 + 0.0001 =", np.float16(1) + np.float16(0.0001))
+with np.errstate(over="ignore"): print("float16: 300 * 300 =", np.float16(300) * np.float16(300))
+```
+
+See? 2048 + 1 stays 2048. That's why the *weights* are kept in float32: thousands of tiny steps must add up. Only the hard work in between is done in short numbers.
+
+On a modern card take **bf16**. It's one line, and usually nothing else has to be changed.
+
+? Why isn't everything done in float16?
+* Tiny steps would be lost, and large numbers run over
+- It's slower
+- It isn't allowed
+= Adding up needs digits, multiplying doesn't.
+
+== deep | Formats, Loss Scaling and FP8
+A float: (−1)ˢ·2^{e − bias}·(1 + m/2^p). Unit roundoff u = 2^{−(p+1)}: fp32 6·10⁻⁸, fp16 5·10⁻⁴, bf16 4·10⁻³.
+
+**Loss scaling** for fp16: gradients under ~6·10⁻⁸ become 0. Multiply the loss by S (e.g. 2¹⁶), divide the gradients by S before the step; on inf skip and halve S. Clip *after* unscaling.
+
+```run A simulation of bf16: add a small step a thousand times
+import numpy as np
+def bf16(x): return (np.asarray(x, np.float32).view(np.uint32) + 0x8000 & 0xFFFF0000).astype(np.uint32).view(np.float32)
+w32, w16 = np.float32(1.0), np.float32(1.0)
+for _ in range(1000): w32 = np.float32(w32 + 1e-3); w16 = bf16(np.float32(w16 + 1e-3)).item(); w16 = np.float32(w16)
+print("1 + 1000 × 0.001 in fp32:", round(float(w32), 4), "| weight itself in bf16:", float(w16))
+rng = np.random.default_rng(0); keep = 0
+hits = [float(np.floor((1 + 1e-3) * 128 + rng.uniform()) / 128) for _ in range(20000)]; print("stochastic rounding, mean of one step:", round(np.mean(hits), 4))
+```
+
+The bf16 weight never moves: the spacing at 1 is 1/128. *Stochastic rounding* is right on average.
+
+| Keep in fp32 | Why |
+| Softmax, norms, loss | exp and sums |
+| Optimiser states, main copy of the weights | Tiny steps |
+| RoPE frequencies, long sums | Errors pile up |
+
+**FP8** (E4M3 for weights and activations, E5M2 for gradients) with a scale for each tensor: DeepSeek-V3 was trained this way. **FP4/NF4** for inference, on the newest cards also for training.
+
+**TF32** on Ampere and later: fp32 inputs with 10 bits of mantissa in products; `torch.set_float32_matmul_precision("high")` costs nothing and speeds up a lot.
+
+**NaN hunt**: `detect_anomaly`, hooks for the first module with a non-finite output, compare one step with fp32.
+
+# 4
+== start | The Cook Waits for the Vegetables
+Your card can work through 1,000 photos a second. But opening, cutting and turning photos is done by the CPU, and it manages 200. So the expensive card stands around 80% of the time.
+
+```diagram A conveyor belt. The slowest place decides.
+[[Disk]] -> [Open photo: 200/s] -> [Prepare: 400/s] -> [GPU: 1,000/s]
+```
+
+| Remedy | Like in the kitchen |
+| More helpers (`num_workers=8`) | More people cut vegetables |
+| Prepare in advance (`prefetch`) | The next bowl stands ready |
+| Many small files → a few large ones | One crate, not 1,000 bags |
+| Shrink photos *once* beforehand | Buy cut vegetables |
+
+```run How many helpers until the card no longer waits?
+gpu, one_helper = 1000, 130
+for helpers in (1, 4, 8, 12):
+    speed = min(gpu, helpers * one_helper)
+    print(f"{helpers:2} helpers: {speed:4} photos/s, the card works {speed / gpu:.0%} of the time")
+```
+
+### How do you notice it?
+Give the card *invented* data in place of photos. If training suddenly gets much faster, the vegetables were the problem and not the cook.
+
+@ Data loader | The component that reads, prepares and batches training data. | The kitchen helpers.
+
+? GPU load jumps between 0% and 100%. What's likely?
+* It's waiting for data again and again
+- It's broken
+- It's too hot
+= Work, wait, work, wait.
+
+== deep | Throughput Models and Sharded Streams
+Pipeline: throughput = min over the stages; latency = sum. Time per step ≈ max(data/workers, GPU) if prefetched, or data + GPU without.
+
+```run Random file by file, or shards in one go? The arithmetic of a disk
+size = 100e3                                             # bytes a photo
+for name, seek, band in (("hard disk", 8e-3, 200e6), ("SSD", 80e-6, 3e9), ("object store", 40e-3, 1e9)):
+    single = 1 / (seek + size / band); shard = 1 / (seek / 2000 + size / band)
+    print(f"{name:13} one by one {single:8,.0f}/s | shards of 2,000 {shard:8,.0f}/s | {min(64 * single, band / size):9,.0f}/s with 64 at a time")
+```
+
+| | |
+| Format | WebDataset (tar), MosaicML MDS, Parquet, memory-mapped tokens |
+| Shuffle | Order of the shards + buffer of 10⁴ |
+| Resuming | Save the position of the loader, or the data repeats |
+| Several GPUs | Each its own shards; equal numbers of batches, or it hangs |
+
+**Traps**: each worker inherits the *same* NumPy seed (all augment alike; use `worker_init_fn`); Python lists of a million objects are copied through reference counts in forked workers (use arrays); `persistent_workers=True` saves the restart in each epoch.
+
+**Pinned memory** + `non_blocking=True` copy while the GPU computes. **Decode on the GPU** (nvJPEG, DALI) if CPUs are few. For text: tokenise beforehand, `np.memmap` of uint16/32, random offsets: loading then costs next to nothing.
+
+**Pack** sequences instead of padding: with mixed lengths 30 to 50% of the work is often padding. Reset positions and mask between documents.
+
+# 5
+== start | Many Cards, One Model
+One card would need a year. With eight it could be done in a good month. But they must talk to each other, and that costs time.
+
+| Way | Like | When |
+| Each card has the *whole* model, different data | 8 cooks, the same recipe, other guests | The model fits on one card |
+| The model is *cut* | One cooks rice, another sauce | It doesn't fit |
+
+```diagram Data in parallel: one round.
+(1/8 of the data) -> [Card 1: slopes] -> {{Average}}
+(1/8 of the data ) -> [Card 2: slopes] -> {{Average}}
+{{Average}} -> (All make the *same* step)
+```
+
+After each step the cards agree on the mean. So they always have the same model, as if *one* giant card had seen all the data.
+
+@ Data parallelism | Each device processes a different part of the batch with a copy of the model. | Same recipe, different guests.
+@ Speed-up | Time on one device divided by the time on many. | How many times quicker?
+
+### Is 8 times as many 8 times as fast?
+Hardly ever. Each second of talking is missing for work. If they work 90% of the time and talk 10%, 8 cards are worth about 7.
+
+! Two mistakes that everybody makes once: all cards see the *same* data (forgotten sampler), or each writes the same file.
+
+? The model has 140 GB, a card 80 GB. What do you need?
+* Cut the model across several cards
+- More data
+- A smaller batch
+= Not even the weights fit on one.
+
+== deep | Collectives and the Parallelism Zoo
+Ring all-reduce: each card sends 2(p − 1)/p·M bytes, *independent of p*; latency grows with p. Trees are better for small messages.
+
+```run How long does each step talk? 7B model, 8 cards
+M = 7e9 * 2                                                   # gradients in bf16
+compute = 0.9                                                    # seconds for forward and backward
+for name, band in (("NVLink 900 GB/s", 450e9), ("InfiniBand 400 Gbit/s", 50e9), ("Ethernet 25 Gbit/s", 3e9)):
+    for p in (8,):
+        talk = 2 * (p - 1) / p * M / band; print(f"{name:22} talk {talk:5.2f} s, efficiency {compute / (compute + talk):.0%} without overlap, {compute / max(compute, talk):.0%} with full overlap")
+```
+
+| Kind | Cuts | Talks | Use |
+| DDP | Batch | Gradients once a step | Default |
+| FSDP/ZeRO-3 | Weights, states, gradients | Weights gathered layer by layer | Model > card |
+| Tensor | Matrices within a layer | Twice each layer: only NVLink | Within a node |
+| Pipeline | Layers in turn | Activations | Between nodes; bubbles (p − 1)/(m + p − 1) |
+| Sequence, ring attention | Length | KV blocks | Very long contexts |
+| Expert | MoE experts | All-to-all | MoE |
+
+Large runs use 3D: tensor in the node, pipeline between nodes, data outside.
+
+**Batch and rate**: with k times the batch, scale the rate (linear for SGD, ~√k for Adam) with warm-up; beyond the critical batch size (gradient noise scale) more data a step brings nothing.
+
+**Local SGD/DiLoCo**: talk only every few hundred steps: over slow links.
+
+**Hang without an error**: one rank skipped a collective (another branch, another number of batches). `TORCH_NCCL_DESYNC_DEBUG`, flight recorder, a timeout. A slow card slows down *all*: compare step times by rank.
+
+# 6
+== start | Save, Like in a Video Game
+You've played for three days, then the power fails. Whoever saved goes on; whoever didn't begins anew. Training that runs for days needs **checkpoints**.
+
+| Must be saved | Forgotten, this happens |
+| Weights | All lost |
+| Notes of the optimiser | A jump in the loss after resuming |
+| Number of the step, learning rate | The rate starts from the beginning |
+| Position in the data | It sees the same data twice |
+| Random state | Results can't be repeated |
+
+@ Checkpoint | A saved state from which training can continue. | A save point.
+
+### How often?
+Each minute: it does nothing but save. Once a day: you may lose a day. In between lies the best.
+
+```run Saving takes 2 minutes, a crash comes every 10 hours or so. How often to save?
+save, crash = 2, 600
+for every in (5, 20, 50, 120, 300):
+    lost = save / every + every / 2 / crash
+    print(f"every {every:3} minutes: {lost:.0%} of the time is lost")
+```
+
+! Test the loading *before* you need it. A save game that can't be opened isn't one. Stop the run after 10 minutes on purpose and let it go on: does the curve continue smoothly?
+
+? After resuming, the loss jumps up. What was probably missing?
+* The notes of the optimiser
+- The colour of the curve
+- The weights
+= Without them it would begin right from the start.
+
+== deep | Young–Daly and Failure at Scale
+$ τ_opt ≈ √(2·C·MTBF) | C: time to save
+
+With 16,000 GPUs of 50,000 h each, one fails every ~3 hours. Meta counted 419 unexpected interruptions in 54 days for Llama 3 405B on 16,384 GPUs.
+
+```run Optimal interval as the cluster grows, slow and fast saving
+from math import sqrt
+for gpus in (8, 1024, 16384):
+    mtbf = 50_000 / gpus * 60                                             # minutes
+    for save in (10, .5):
+        t = sqrt(2 * save * mtbf); print(f"{gpus:6} GPUs, failure every {mtbf / 60:7.1f} h, saving {save:4} min: every {t:6.0f} min, lost {save / t + t / 2 / mtbf:.1%}")
+```
+
+So saving fast matters more than failing less: **asynchronous** (copy to CPU memory, write in the background), in parallel by each rank, on local disks with a copy at a neighbour.
+
+**Atomic**: write to a temporary folder, hash, rename, then mark “latest”. Keep the last three and every 10,000th.
+
+**Reshard**: load on another number of cards: save with global shapes (`torch.distributed.checkpoint`), not by rank.
+
+| Failure | Sign | Answer |
+| Card falls off (Xid 79) | Hang | Health check, replace, restart |
+| Silent data corruption | Loss spikes, NaN on one rank | Compute a check twice, compare across ranks |
+| Straggler | All slow | Step time by rank |
+| Preemption | SIGTERM 30–120 s before | Save in the handler |
+
+**Goodput** = useful training time/total. Measure it, not only uptime. **Elastic** training (torchrun) goes on with fewer nodes.
+
+# 7
+== start | A Small Suitcase for a Large Model
+A trained model is often too large for a phone. Three ways to make it smaller:
+
+| Way | Like | Effect |
+| **Quantise** | Round prices to whole rupees | 4 times smaller, hardly worse |
+| **Distil** | A master teaches an apprentice | A small model that behaves like the large one |
+| **Prune** | Cut dead branches | Fewer connections |
+
+### Quantising by hand
+Weights from −1 to 1, only 5 steps allowed: −1, −0.5, 0, 0.5, 1. From 0.43 you make 0.5. Error: 0.07. With 256 steps (8 bits) the error is at most 0.004: nobody notices.
+
+~ quantization | Take away bits and watch the curve get coarse | Down to 8 bits you see nothing. At 3 it hurts.
+
+### Why does the apprentice learn better from the master than from the book?
+The book says: “cat”. The master says: “90% cat, 9% lynx, 1% dog, and certainly not a car”. In that there's much more knowledge: cats look like lynxes.
+
+@ Distillation | Training a small model to imitate a larger one's outputs. | Master and apprentice.
+@ Compression | Making a model smaller with little loss of quality. | Packing cleverly.
+
+? Your model gets 1% worse and 4 times smaller. A good deal?
+* On a phone usually yes. For a diagnosis: measure exactly *where* it got worse
+- Always
+- Never
+= The mean can hide that one group got 10% worse.
+
+== deep | Rounding as Optimisation
+Uniform: q = round(x/s) + z. MSE ≈ s²/12 inside the range, plus clipping outside. The best range balances both: with 4 bits one clips a normal at about 2.5σ.
+
+```run Clip or not? The best range for 4 bits
+import numpy as np
+x = np.random.default_rng(0).normal(size=200_000); x[:20] *= 12                      # a few outliers
+def mse(c, bits=4): n = 2 ** (bits - 1) - 1; s = c / n; return ((np.clip(np.round(x / s), -n, n) * s - x) ** 2).mean()
+grid = np.linspace(1, 40, 400); best = min(grid, key=mse)
+print(f"up to the maximum ({np.abs(x).max():.0f}): error {mse(np.abs(x).max()):.3f} | best clip {best:.1f}: {mse(best):.4f} | gain ×{mse(np.abs(x).max()) / mse(best):.0f}")
+```
+
+**GPTQ** minimises ‖WX − ŴX‖² for each row: after rounding one weight, the others are adjusted by −(error)·H⁻¹_{:,q}/H⁻¹_{qq} with H = XXᵀ (optimal brain surgeon, 1993!). **AWQ** scales channels with large activations. **SmoothQuant** moves difficulty from activations into weights. **QAT** with a straight-through estimator is best below 4 bits.
+
+**Activations** need calibration data that look like real use; long prompts and other languages break it.
+
+**Distillation**: T²·KL(p_T ‖ q_T) + (1 − α)·CE; for large T it's matching of logits. On-policy (GKD: the student writes, the teacher rates) avoids drifting off. For LLMs reverse KL is often better: the small one can't cover everything.
+
+**Pruning**: unstructured 90% zeros don't speed up dense hardware; structured (heads, layers, width) does, then re-train with distillation (Minitron). 2:4 sparsity is supported by cards.
+
+**Order**: distil → prune → quantise → compile. Measure latency on the *target device*, and quality on slices.
+
+# 8
+== start | From the Workshop to the Street
+In the workshop (PyTorch) you can change everything. On the street nobody needs the lift. So before use one “exports” the model: only what's needed for driving, put into a form that runs everywhere.
+
+```diagram One model, many places.
+[Model in PyTorch] -> Export -> [ONNX file] -> (Server)
+[ONNX file] -> (Phone)
+[ONNX file] -> (Browser)
+```
+
+@ Export | Converting a model into a form independent of the training framework. | Leave the workshop.
+@ ONNX | An open file format for neural networks. | A PDF for models: opens everywhere.
+@ Compiler (for models) | A program that turns the network into fast machine code. | Someone who sorts the route beforehand.
+
+| Step | Why |
+| Switch to test mode (`model.eval()`) | Otherwise dropout stays on: answers by chance! |
+| Export | A single file |
+| Compare: old and new, 100 examples | Do both say the same? |
+| Measure the time *there* | Your laptop isn't a phone |
+
+### A classic trap
+The model was exported with a photo of 224 × 224. Then someone sends 640 × 480: error. Say when exporting which sizes may vary.
+
+? You forgot `model.eval()`. How do you notice?
+* The same photo gives another answer each time
+- It doesn't start
+- It's slower
+= Dropout still switches off random parts.
+
+== deep | Graph Capture, Fusion and Verification
+**Tracing** records what happened with *one* example: `if x.sum() > 0` becomes a constant. `torch.export` captures symbolically with guards and dynamic dimensions and refuses the rest.
+
+```run Tracing in 15 lines: how the branch disappears
+class T:
+    log = []
+    def __init__(self, v, n): self.v, self.n = v, n
+    def op(self, s, v): T.log.append(f"t{len(T.log)} = {s}"); return T(v, f"t{len(T.log) - 1}")
+    def __mul__(self, k): return self.op(f"{self.n} * {k}", self.v * k)
+    def __neg__(self): return self.op(f"-{self.n}", -self.v)
+    def __gt__(self, k): return self.v > k                                    # an ordinary bool: the tracer sees nothing
+f = lambda x: x * 2 if x > 0 else -x
+f(T(3, "x")); print("recorded with 3:", T.log)
+print("real f(-5) =", f(-5), "| recorded program gives", -5 * 2)
+```
+
+**What compilers do**: fusion (conv + BN + ReLU; element-wise chains without memory in between), constant folding, layout, kernel choice, memory planning. TensorRT, OpenVINO, Core ML, ExecuTorch, `torch.compile` (guards → recompiles if shapes change; use buckets).
+
+| Compare | Accept |
+| Outputs on 1,000 real examples | ∣Δ∣ < 1e−4 (fp32), 1e−2 (fp16) |
+| Decisions | > 99.9% equal |
+| Extremes: empty, longest, NaN | Same behaviour |
+| Memory and first call | Within the budget |
+
+**Unsupported operator?** Rewrite with basic ones, custom kernel, or fall back to CPU (watch for copies to and fro). **Preparation belongs into the graph** (resize, normalise, tokenise), or each platform does it a little differently.
+
+**Edge**: heat after minutes: measure *sustained* speed. NPUs want static shapes and INT8. **Browser**: WebGPU via ONNX Runtime Web; the first download counts.
+
+# 9
+== start | A Bus, Not a Taxi
+A language model that serves one person at a time is a taxi with one passenger: comfortable, and far too dear. **vLLM** is a bus: people get on and off at each stop, and the bus never waits until it's empty.
+
+| | Taxi | Old bus | vLLM bus |
+| Passengers | 1 | 30, all wait for the last | 30, get on and off all the time |
+| Used | Badly | So-so | Well |
+
+~ batching | Send questions of different lengths and compare | With the clever bus, short questions don't wait for long ones.
+
+~ kv-cache | Watch the notebook grow with each word | Each conversation needs its own notebook, and they fill the card.
+
+The second trick: the notebook (KV cache) is stored in small *pages*, as a computer does with its memory. So no space is reserved for words that never come.
+
+```text Starting a server is one line
+vllm serve Qwen/Qwen3-8B --max-model-len 8192
+```
+
+It then talks like the well-known web services, so your program hardly needs changes: only another address.
+
+@ Continuous batching | Adding and removing sequences from the running batch at every step. | Getting on and off at each stop.
+@ Token throughput | Tokens generated per second for all users together. | How many people-kilometres does the bus manage?
+
+? Why do longer conversations limit the number of passengers?
+* Each needs more space for its notebook
+- They're impolite
+- They need another model
+= Memory is full before the computing power is.
+
+== deep | Paged Attention, Disaggregation and Tuning
+Concurrent sequences ≈ (VRAM·0.9 − weights)/(KV bytes for a token × mean length).
+
+```run How many conversations fit, and what do the usual levers bring?
+def fit(vram=80, params=8e9, bytes_w=2, layers=36, kv_heads=8, head=128, bytes_kv=2, length=4000):
+    per = 2 * layers * kv_heads * head * bytes_kv * length; free = vram * .9e9 - params * bytes_w
+    return int(free / per)
+print("as it is:", fit(), "| weights in 4 bits:", fit(bytes_w=.55), "| KV in 8 bits:", fit(bytes_kv=1), "| 32,000 tokens long:", fit(length=32000))
+```
+
+Look: for an 8B model on 80 GB, 4-bit weights bring little and an 8-bit cache doubles it.
+
+| Technique | Helps |
+| Prefix caching (radix tree) | TTFT with equal system prompts |
+| Chunked prefill | Long prompts don't stop the others' words |
+| Disaggregation | Prefill and decode on different cards: TTFT and TPOT separately tuned |
+| Speculative decoding | Latency at low load; at high load it *harms* |
+| Guided decoding | Valid JSON |
+| Multi-LoRA | 100 variants on one base |
+
+**Goodput** = requests a second that keep *both* goals (say TTFT < 500 ms, TPOT < 50 ms), not raw tokens. Plot it over load and choose the point before the bend.
+
+**Preemption**: if the cache is full, sequences are thrown out and recomputed: watch `num_preemptions`; then lower `max_num_seqs`.
+
+**Benchmark honestly**: open loop with Poisson arrivals, real lengths, warm-up, percentiles, cache on *and* off. **Alternatives**: SGLang, TensorRT-LLM, llama.cpp (laptops).
+
+**Cost** a million tokens = price an hour/(tokens/s × 3600) × 10⁶, at *your* load, not at full.
+
+# 10
+== start | A Training Run Like an Expedition
+Nobody climbs a high mountain without a plan. A large training run costs money by the hour. So:
+
+: Plan | What do we want to know? What does it cost at most?
+: Rehearse small | One card, 1% of the data, ten minutes.
+: Learn one batch by heart | Can it do that? If not: a bug.
+: Try out the rate | Three values, short.
+: Start and watch | The first hour especially.
+: Report | What did we find, also what did *not* work?
+
+### What does the curve tell you?
+| Curve | Means | Do |
+| Falls smoothly | All well | Coffee |
+| Jumps up and stays | Rate too large | Go back, make it smaller |
+| Flat from the start | Bug or rate too small | Look for a bug |
+| Training falls, test rises | Learns by heart | Stop, more data |
+| NaN | A number ran over | Precision, rate |
+
+@ Ablation | Removing one part to measure its contribution. | Leave out the salt and taste.
+
+```run What does the expedition cost? Change the hours
+gpus, hours, rupees = 8, 72, 250
+print(f"main run: ₹{gpus * hours * rupees:,}")
+print(f"with rehearsals and failures (×1.5): ₹{int(gpus * hours * rupees * 1.5):,}")
+```
+
+? Why first learn a *single* batch by heart?
+* If even that fails, there's a bug, and you've lost minutes, not days
+- It saves electricity
+- The model needs a rest afterwards
+= The cheapest test there is.
+
+== deep | Experimental Discipline and the Report
+**Plan by scaling law**: run small sizes (three to four), fit L(N, D), extrapolate, *then* spend. If the large run leaves the predicted band, stop.
+
+```run Fit on small runs, predict the big one, and give a range
+import numpy as np
+rng = np.random.default_rng(0); D = np.array([1, 2, 4, 8, 16.]); true = lambda d: 1.8 + 1.6 * d ** -.25
+def fit(y):
+    best = None
+    for c in np.linspace(0, 2.6, 261):
+        if (y > c).all():
+            b, a = np.polyfit(np.log(D), np.log(y - c), 1); r = ((c + np.exp(a) * D ** b - y) ** 2).sum()
+            if best is None or r < best[0]: best = (r, c, a, b)
+    return best[1] + np.exp(best[2]) * 256 ** best[3]
+guess = [fit(true(D) + rng.normal(0, .004, 5)) for _ in range(300)]
+print(f"loss at 256: predicted {np.median(guess):.2f}, 80% between {np.quantile(guess, .1):.2f} and {np.quantile(guess, .9):.2f}, truth {true(256):.2f}")
+```
+
+A noise of 0.004 in the small runs already opens the range: more seeds at small size are the cheapest insurance.
+
+| In the report | |
+| Question and answer in three sentences | |
+| Budget: GPU hours for the final run *and* for all attempts | |
+| Data: sources, filters, overlap with the tests | |
+| Setting: everything to repeat it, commit, versions | |
+| Results: mean ± spread over seeds, slices, baselines with equal tuning | |
+| Ablations: what brought how much | |
+| Failures and limits | |
+
+**Watch live**: loss by data source, gradient norm by layer, ratio update/weight (~10⁻³), dead units, throughput, share of time waiting. **Alarms** with an automatic stop on NaN, on a spike of over 3 standard deviations for 100 steps, on goodput < 80%.
+
+**One change at a time**, or a design with a plan (factorial) if parts interact. **Log book**: date, what, why, what was seen. The public log of OPT-175B shows how messy real runs are; reading it is worth an evening.
