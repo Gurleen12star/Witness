@@ -9,7 +9,11 @@
 
 import type { ApiMock, DomExpect, ScenarioStep, SentRequest } from "./runtime/scenario.js";
 import type { Flowchart } from "./flowchart.js";
-import type { AiCourseId } from "./ai.js";
+import type { DeskCourseId } from "./desk/index.js";
+import { ENGINE_FILE, ENGINE_LANGUAGES, type EngineLanguage } from "./engines/judge.js";
+import type { DaxModelId } from "./engines/models.js";
+import type { SolveCase, SolveFn } from "./solve.js";
+import type { ShellSetup } from "./engines/shell.js";
 
 export const LEVEL_IDS = ["foundation", "intermediate", "advanced"] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
@@ -24,7 +28,20 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
  */
 /** The languages a lesson shows code in. */
 export type CodeLanguage =
-  "html" | "css" | "javascript" | "jsx" | "sql" | "python" | "java" | "go" | "csharp" | "text";
+  | "html"
+  | "css"
+  | "javascript"
+  | "jsx"
+  | "sql"
+  | "python"
+  | "java"
+  | "go"
+  | "csharp"
+  | "cpp"
+  | "excel"
+  | "dax"
+  | "shell"
+  | "text";
 
 /** `mongo` is JavaScript with a `db` in front of it: an in-memory MongoDB, as in mongosh. */
 export type RunLanguage =
@@ -41,10 +58,12 @@ export type RunLanguage =
   | "java"
   | "go"
   | "csharp"
-  | "mysql";
+  | "cpp"
+  | "mysql"
+  | EngineLanguage;
 
 /** Languages that run on a Witness server, not in the browser: a compiler or interpreter for each. */
-export const NATIVE_LANGUAGES = ["python", "java", "go", "csharp"] as const;
+export const NATIVE_LANGUAGES = ["python", "java", "go", "csharp", "cpp"] as const;
 export type NativeLanguage = (typeof NATIVE_LANGUAGES)[number];
 export const isNativeLanguage = (language: string): language is NativeLanguage =>
   (NATIVE_LANGUAGES as readonly string[]).includes(language);
@@ -59,6 +78,9 @@ export function languageOfFiles(files: Files): RunLanguage {
   if (files[ENTRY_FILE.java] !== undefined) return "java";
   if (files[ENTRY_FILE.go] !== undefined) return "go";
   if (files[ENTRY_FILE.csharp] !== undefined) return "csharp";
+  if (files[ENTRY_FILE.cpp] !== undefined) return "cpp";
+  for (const language of ENGINE_LANGUAGES)
+    if (files[ENTRY_FILE[language]] !== undefined) return language;
   if (files[ENTRY_FILE.sql] !== undefined) return "sql";
   if (files[ENTRY_FILE.vue] !== undefined) return "vue";
   if (files[ENTRY_FILE.nextjs] !== undefined) return "nextjs";
@@ -91,6 +113,8 @@ export const ENTRY_FILE: Record<RunLanguage, FilePath> = {
   go: "main.go",
   csharp: "Program.cs",
   mysql: "mysql.sql",
+  cpp: "main.cpp",
+  ...ENGINE_FILE,
 };
 export type FileName = (typeof FILE_NAMES)[number];
 /**
@@ -108,7 +132,7 @@ const DIR = String.raw`(?:(?:[a-z0-9\[][a-z0-9_\[\]-]{0,31}|\[\.\.\.[a-z0-9_-]{1
 
 /** A name that starts lower-case (camelCase is fine) and ends in a known extension. */
 const FILE_PATH = new RegExp(
-  `^${DIR}[a-z0-9][A-Za-z0-9_.-]{0,47}\\.(?:html|css|js|jsx|ts|sql|py|go|txt|json|md|csv|yml|yaml|toml)$`,
+  `^${DIR}[a-z0-9][A-Za-z0-9_.-]{0,47}\\.(?:html|css|js|jsx|ts|sql|py|go|txt|json|md|csv|yml|yaml|toml|cpp|h|sh|xl|dax)$`,
 );
 /** A repository's README, the one capitalised name every codebase has. */
 const README_PATH = new RegExp(`^${DIR}README\\.md$`);
@@ -142,13 +166,27 @@ export const isFrameworkLanguage = (language: string): language is FrameworkLang
 /** The language a file is written in, from its extension. */
 export function languageOf(
   path: FilePath,
-): "html" | "css" | "javascript" | "sql" | "python" | "java" | "go" | "csharp" {
+):
+  | "html"
+  | "css"
+  | "javascript"
+  | "sql"
+  | "python"
+  | "java"
+  | "go"
+  | "csharp"
+  | "cpp"
+  | EngineLanguage {
   if (path.endsWith(".css")) return "css";
   if (path.endsWith(".sql")) return "sql";
   if (path.endsWith(".py")) return "python";
   if (path.endsWith(".java")) return "java";
   if (path.endsWith(".go")) return "go";
   if (path.endsWith(".cs")) return "csharp";
+  if (/\.(?:cpp|h)$/.test(path)) return "cpp";
+  if (path.endsWith(".xl")) return "excel";
+  if (path.endsWith(".dax")) return "dax";
+  if (path.endsWith(".sh")) return "shell";
   return /\.(?:js|jsx|ts|tsx)$/.test(path) ? "javascript" : "html";
 }
 
@@ -196,7 +234,14 @@ export type Block =
   /** A flowchart shown in the lesson, the program as a picture. */
   | { type: "flowchart"; chart: Flowchart; caption: string }
   /** A small runnable snippet in the lesson panel: edit it, run it, see the output there. */
-  | { type: "tryit"; language: RunLanguage; code: string; prompt: string }
+  | {
+      type: "tryit";
+      language: RunLanguage;
+      code: string;
+      prompt: string;
+      /** For a sheet or a terminal: the cells, or the files, it starts from. */
+      data?: string;
+    }
   /**
    * A terminal with Git, on a small project: the student types the commands. `goal` says what to
    * do; `done` lists what the repository must show for it to be done.
@@ -508,6 +553,29 @@ export type Check = (
       ordered?: boolean;
     }
   | { kind: "output"; label: string; expected: string[] }
+  /** A spreadsheet: the student's formulas on this data (a table from A1) must give these values. */
+  | { kind: "cells"; label: string; data: string; expected: Record<string, JsonValue> }
+  /** DAX: a report by these columns must show these rows, the total last. */
+  | {
+      kind: "dax";
+      label: string;
+      model: DaxModelId;
+      by: [string, string][];
+      measures: string[];
+      expected: JsonValue[][];
+    }
+  /**
+   * A terminal: after the script, what it printed (or what `after` prints), and what files and
+   * processes must be like. A fact that's null must be gone.
+   */
+  | {
+      kind: "shell";
+      label: string;
+      setup: ShellSetup;
+      after?: string;
+      stdout?: string;
+      facts?: Record<string, string | null>;
+    }
   /**
    * Python with the data stack: after the student's `main.py` runs, `test` runs in the same
    * namespace with the Witness helpers (`check`, `close`, `shape_of`, `imports`, `printed`,
@@ -556,6 +624,8 @@ export type Task = {
   project?: { files: FilePath[] };
   /** The skills a practice problem works on, such as "arrays" or "joins". */
   tags?: string[];
+  /** Set when the student chooses the language: its function, and the tests they may see. */
+  solve?: { fn: SolveFn; cases: SolveCase[] };
 };
 
 /** Server-only: the checks the student never sees, and the reference answer. */
@@ -564,6 +634,8 @@ export type TaskPrivate = {
   solution: Files;
   /** For the coach: mistakes students commonly make on this task. */
   commonMistakes: string[];
+  /** The hidden tests of a problem that may be solved in any language. */
+  hiddenCases?: SolveCase[];
 };
 
 /* -------------------------------------------------------------------- Modules and courses */
@@ -614,7 +686,7 @@ export type CourseId =
   | "postgresql"
   | "mysql"
   | "mongodb"
-  | AiCourseId;
+  | DeskCourseId;
 
 export type Course = {
   id: CourseId;

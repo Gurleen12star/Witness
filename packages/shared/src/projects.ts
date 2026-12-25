@@ -1,4 +1,4 @@
-import type { AiCourseId } from "./ai.js";
+import type { DeskCourseId } from "./desk/index.js";
 
 /**
  * Off-platform projects for the data and AI tracks. Each one is a dataset Witness generates: the
@@ -15,7 +15,7 @@ export type ProjectMetric = "accuracy" | "f1" | "rmse";
 export type ProjectSpec = {
   id: string;
   title: string;
-  course: AiCourseId;
+  course: DeskCourseId;
   summary: string;
   /** What the student builds, step by step, in plain words. */
   brief: string[];

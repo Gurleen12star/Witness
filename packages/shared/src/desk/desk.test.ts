@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  AI_COURSE_IDS,
-  AI_COURSES_INFO,
-  AI_ROLES,
-  buildAiPlan,
+  DESK_COURSE_IDS,
+  DESK_COURSES_INFO,
+  DESK_ROLES,
+  buildDeskPlan,
   orderCourses,
   prerequisitesOf,
-  readAiAnswers,
-  readAiDraft,
-  ROLE_COURSES,
-  type AiAnswers,
-} from "./ai.js";
+  readDeskAnswers,
+  readDeskDraft,
+  pathFor,
+  COURSE_LEVELS,
+  DESK_TRACK_IDS,
+  type DeskAnswers,
+} from "./index.js";
 
-const base: AiAnswers = {
+const base: DeskAnswers = {
   track: "ai_ml",
   goals: ["placement"],
   role: "ai_engineer",
@@ -27,12 +29,12 @@ const base: AiAnswers = {
 
 describe("the AI course map", () => {
   it("has no course that needs itself, directly or through others", () => {
-    for (const id of AI_COURSE_IDS) expect(prerequisitesOf(id)).not.toContain(id);
+    for (const id of DESK_COURSE_IDS) expect(prerequisitesOf(id)).not.toContain(id);
   });
 
   it("only points at courses that exist", () => {
-    for (const id of AI_COURSE_IDS)
-      for (const need of AI_COURSES_INFO[id].needs) expect(AI_COURSE_IDS).toContain(need);
+    for (const id of DESK_COURSE_IDS)
+      for (const need of DESK_COURSES_INFO[id].needs) expect(DESK_COURSE_IDS).toContain(need);
   });
 
   it("lists prerequisites deepest first", () => {
@@ -55,19 +57,52 @@ describe("the AI course map", () => {
       "data_analysis",
     ]);
     for (const id of order)
-      for (const need of AI_COURSES_INFO[id].needs)
+      for (const need of DESK_COURSES_INFO[id].needs)
         if (order.includes(need)) expect(order.indexOf(need)).toBeLessThan(order.indexOf(id));
   });
 
-  it("gives every role a path that names only real courses", () => {
-    for (const role of AI_ROLES)
-      for (const id of ROLE_COURSES[role.id]) expect(AI_COURSE_IDS).toContain(id);
+  it("gives every role a path of its own track's courses", () => {
+    for (const role of DESK_ROLES)
+      for (const track of role.tracks) {
+        const path = pathFor(track, role.id);
+        expect(path.length, `${track} ${role.id}`).toBeGreaterThan(3);
+        for (const id of path)
+          expect(DESK_COURSES_INFO[id].tracks, `${role.id} ${id}`).toContain(track);
+      }
+  });
+
+  it("puts every course of a track on exactly one of its shelves", () => {
+    for (const track of DESK_TRACK_IDS) {
+      const shelved = COURSE_LEVELS[track].flatMap((shelf) => [...shelf.courses]);
+      expect(new Set(shelved).size, track).toBe(shelved.length);
+      for (const id of shelved)
+        expect(DESK_COURSES_INFO[id].tracks, `${track} ${id}`).toContain(track);
+      for (const id of DESK_COURSE_IDS)
+        if (DESK_COURSES_INFO[id].tracks.includes(track))
+          expect(shelved, `${track} ${id}`).toContain(id);
+    }
+  });
+
+  it("makes a plan for every role of every track, each course after what it needs", () => {
+    for (const role of DESK_ROLES)
+      for (const track of role.tracks)
+        for (const level of ["new", "some", "strong"] as const) {
+          const plan = buildDeskPlan({ ...base, track, role: role.id, level, start: "witness" });
+          const ids = plan.courses.map((course) => course.id);
+          expect(ids.length).toBeGreaterThan(3);
+          ids.forEach((id, at) => {
+            for (const need of DESK_COURSES_INFO[id].needs)
+              expect(ids.indexOf(need), `${track} ${role.id}: ${need} before ${id}`).toBeLessThan(
+                at,
+              );
+          });
+        }
   });
 });
 
 describe("reading answers", () => {
   it("accepts a partial draft and keeps what was given", () => {
-    expect(readAiDraft({ track: "data_science", knows: ["python"] })).toEqual({
+    expect(readDeskDraft({ track: "data_science", knows: ["python"] })).toEqual({
       ok: true,
       draft: { track: "data_science", knows: ["python"] },
     });
@@ -84,25 +119,25 @@ describe("reading answers", () => {
     [{ custom: ["ml", "ml"] }, "custom"],
     [[], "track"],
   ])("refuses %j at %s", (input, field) => {
-    expect(readAiDraft(input)).toMatchObject({ ok: false, field });
+    expect(readDeskDraft(input)).toMatchObject({ ok: false, field });
   });
 
   it("asks for the course when starting from one", () => {
-    expect(readAiAnswers({ ...base, start: "course" })).toMatchObject({
+    expect(readDeskAnswers({ ...base, start: "course" })).toMatchObject({
       ok: false,
       field: "startCourse",
     });
   });
 
   it("asks for courses when building a custom track", () => {
-    expect(readAiAnswers({ ...base, start: "custom", custom: [] })).toMatchObject({
+    expect(readDeskAnswers({ ...base, start: "custom", custom: [] })).toMatchObject({
       ok: false,
       field: "custom",
     });
   });
 
   it("drops a start course that doesn't apply", () => {
-    const read = readAiAnswers({ ...base, startCourse: "nlp" });
+    const read = readDeskAnswers({ ...base, startCourse: "nlp" });
     expect(read.ok).toBe(true);
     expect(read.ok ? read.answers.startCourse : "unread").toBeUndefined();
   });
@@ -110,26 +145,26 @@ describe("reading answers", () => {
 
 describe("the plan", () => {
   it("follows the role's path, in order, from the beginning", () => {
-    const plan = buildAiPlan(base);
-    expect(plan.courses.map((course) => course.id)).toEqual(ROLE_COURSES.ai_engineer);
+    const plan = buildDeskPlan(base);
+    expect(plan.courses.map((course) => course.id)).toEqual(pathFor("ai_ml", "ai_engineer"));
     expect(plan.courses.every((course) => course.pace === "full")).toBe(true);
     expect(plan.startCourse).toBe("python_ml");
   });
 
   it("turns what the student knows into short checks, and starts after them", () => {
-    const plan = buildAiPlan({ ...base, start: "known", knows: ["python", "maths"] });
+    const plan = buildDeskPlan({ ...base, start: "known", knows: ["python", "maths"] });
     expect(plan.courses.find((c) => c.id === "python_ml")?.pace).toBe("check");
     expect(plan.courses.find((c) => c.id === "maths_ml")?.hours).toBe(1);
     expect(plan.startCourse).toBe("stats_ml");
   });
 
   it("ignores what they know when they asked to start from the beginning", () => {
-    const plan = buildAiPlan({ ...base, knows: ["python"] });
+    const plan = buildDeskPlan({ ...base, knows: ["python"] });
     expect(plan.courses[0]?.pace).toBe("full");
   });
 
   it("starts straight at a course, with refreshers for what it needs", () => {
-    const plan = buildAiPlan({
+    const plan = buildDeskPlan({
       ...base,
       start: "course",
       startCourse: "nlp",
@@ -144,7 +179,7 @@ describe("the plan", () => {
   });
 
   it("orders a custom track and adds what's missing, saying why", () => {
-    const plan = buildAiPlan({ ...base, start: "custom", custom: ["agents", "python_ml"] });
+    const plan = buildDeskPlan({ ...base, start: "custom", custom: ["agents", "python_ml"] });
     const ids = plan.courses.map((c) => c.id);
     expect(ids[0]).toBe("python_ml");
     expect(ids.at(-1)).toBe("agents");
@@ -152,7 +187,7 @@ describe("the plan", () => {
   });
 
   it("adds GATE's subjects for a GATE goal", () => {
-    const plan = buildAiPlan({
+    const plan = buildDeskPlan({
       ...base,
       role: "data_analyst",
       track: "data_science",
@@ -163,18 +198,18 @@ describe("the plan", () => {
   });
 
   it("says when the deadline is tight, and what would make it", () => {
-    const plan = buildAiPlan({ ...base, hours: "h3", deadline: "m1" });
+    const plan = buildDeskPlan({ ...base, hours: "h3", deadline: "m1" });
     expect(plan.pace).toEqual({ status: "tight", hoursNeeded: Math.ceil(plan.totalHours / 4) });
-    expect(buildAiPlan({ ...base, deadline: "none" }).pace).toEqual({ status: "no_deadline" });
+    expect(buildDeskPlan({ ...base, deadline: "none" }).pace).toEqual({ status: "no_deadline" });
   });
 
   it("keeps GPU tasks out of a laptop-only plan", () => {
-    expect(buildAiPlan({ ...base, compute: "laptop" }).gpuTasks).toBe(false);
-    expect(buildAiPlan(base).gpuTasks).toBe(true);
+    expect(buildDeskPlan({ ...base, compute: "laptop" }).gpuTasks).toBe(false);
+    expect(buildDeskPlan(base).gpuTasks).toBe(true);
   });
 
   it("is pure: the same answers give the same plan", () => {
-    expect(buildAiPlan(base)).toEqual(buildAiPlan({ ...base }));
+    expect(buildDeskPlan(base)).toEqual(buildDeskPlan({ ...base }));
   });
 });
 
@@ -193,7 +228,7 @@ describe("Let Witness choose", () => {
   };
 
   it("adds what the target companies lean on, and says why", () => {
-    const plan = buildAiPlan(base);
+    const plan = buildDeskPlan(base);
     const ids = plan.courses.map((c) => c.id);
     expect(ids).toContain("recsys");
     expect(ids).toContain("cv");
@@ -203,22 +238,22 @@ describe("Let Witness choose", () => {
   });
 
   it("turns what's known into checks and groundwork into refreshers for confident students", () => {
-    const plan = buildAiPlan({ ...base, level: "strong" });
+    const plan = buildDeskPlan({ ...base, level: "strong" });
     expect(plan.courses.find((c) => c.id === "python_ml")?.pace).toBe("check");
     expect(plan.courses.find((c) => c.id === "maths_ml")?.pace).toBe("refresher");
     expect(
-      buildAiPlan({ ...base, level: "new" }).courses.find((c) => c.id === "maths_ml")?.pace,
+      buildDeskPlan({ ...base, level: "new" }).courses.find((c) => c.id === "maths_ml")?.pace,
     ).toBe("full");
   });
 
   it("notes the framework on deep learning courses", () => {
-    const plan = buildAiPlan({ ...base, framework: "pytorch" });
+    const plan = buildDeskPlan({ ...base, framework: "pytorch" });
     expect(plan.courses.find((c) => c.id === "dl")?.reason).toMatch(/PyTorch/);
   });
 
   it("keeps level and framework through the draft reader", () => {
-    const read = readAiAnswers({ ...base, level: "some", framework: "tensorflow" });
+    const read = readDeskAnswers({ ...base, level: "some", framework: "tensorflow" });
     expect(read.ok && read.answers.level).toBe("some");
-    expect(readAiDraft({ level: "expert" }).ok).toBe(false);
+    expect(readDeskDraft({ level: "expert" }).ok).toBe(false);
   });
 });

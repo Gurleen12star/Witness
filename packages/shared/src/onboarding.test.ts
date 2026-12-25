@@ -1,3 +1,4 @@
+import { DESK_TRACK_IDS } from "./desk/tracks.js";
 import { describe, expect, it } from "vitest";
 import {
   BACKENDS,
@@ -63,13 +64,15 @@ describe("questionnaire options", () => {
     for (const option of lists.flat()) expect(option.description.length).toBeGreaterThan(5);
   });
 
-  it("opens only Start learning and Full stack for now", () => {
+  it("opens Start learning, and every track: full stack here, the others on their own pages", () => {
     expect(COLLEGE_INTENTS.filter((i) => !("soon" in i && i.soon)).map((i) => i.id)).toEqual([
       "learn",
     ]);
-    expect(LEARNING_TRACKS.filter((t) => !("soon" in t && t.soon)).map((t) => t.id)).toEqual([
-      "full_stack",
-    ]);
+    expect(LEARNING_TRACKS.flatMap((t) => ("desk" in t ? [t.desk] : []))).toEqual(
+      expect.arrayContaining([...DESK_TRACK_IDS]),
+    );
+    expect(LEARNING_TRACKS.filter((t) => !("desk" in t)).map((t) => t.id)).toEqual(["full_stack"]);
+    expect(readDraft({ intent: "learn", track: "dsa" }).ok).toBe(false);
   });
 });
 

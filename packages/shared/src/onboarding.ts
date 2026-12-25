@@ -1,3 +1,4 @@
+import type { DeskTrackId } from "./desk/tracks.js";
 import { isOption, labelOf, type Option } from "./profile.js";
 
 /**
@@ -14,6 +15,8 @@ export type Choice<Id extends string> = Option<Id> & {
   readonly description: string;
   /** Shown but not choosable until it's built. */
   readonly soon?: boolean;
+  /** A track with its own questionnaire and pages: choosing it goes there, so it's never saved here. */
+  readonly desk?: DeskTrackId;
 };
 
 /* ------------------------------------------------------------------------ Intent and track */
@@ -57,28 +60,35 @@ export const LEARNING_TRACKS = [
     description: "Front end and back end: HTML, CSS, JavaScript, React and a server.",
   },
   {
-    id: "data_analytics",
-    label: "Data analytics",
-    description: "SQL, Python and dashboards that answer real questions.",
-    soon: true,
-  },
-  {
     id: "ai_ml",
     label: "AI and machine learning",
-    description: "The Python and maths you need, and models you train yourself.",
-    soon: true,
+    description: "Maths to deep learning, LLMs, agents and MLOps, in real Python.",
+    desk: "ai_ml",
   },
   {
+    id: "data_analytics",
+    label: "Data science and analytics",
+    description: "Excel, SQL, Power BI, statistics and prediction, from your first formula.",
+    desk: "data_science",
+  },
+  {
+    id: "dsa",
+    label: "DSA for coding rounds",
+    description: "Every data structure and pattern, with sheets by role and by company.",
+    desk: "dsa",
+  },
+  {
+    // The id is older than the name: this track began as system design alone.
     id: "system_design",
-    label: "System design",
-    description: "How large apps are built: databases, caching and scale.",
-    soon: true,
+    label: "Fundamentals",
+    description: "Operating systems, OOP, networks, DBMS and system design.",
+    desk: "fundamentals",
   },
   {
     id: "hft",
     label: "High-frequency trading",
-    description: "Low-latency C++, markets and order books.",
-    soon: true,
+    description: "Markets, probability, quant research, C++ and low latency.",
+    desk: "hft",
   },
 ] as const satisfies readonly Choice<string>[];
 
@@ -327,7 +337,8 @@ const isArrayOf = <Id extends string>(
 ): value is Id[] => Array.isArray(value) && value.every((item) => isOption(options, item));
 
 const available = <Id extends string>(options: readonly Choice<Id>[], id: unknown): id is Id =>
-  isOption(options, id) && !options.find((option) => option.id === id)?.soon;
+  isOption(options, id) &&
+  !options.some((option) => option.id === id && (option.soon || option.desk));
 
 /**
  * Checks a draft as it's saved: every answer given must be a real option (and one that's open),

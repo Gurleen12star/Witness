@@ -1,6 +1,6 @@
 export * from "./legal.js";
 export * from "./onboarding.js";
-export * from "./ai.js";
+export * from "./desk/index.js";
 export * from "./profile.js";
 export * from "./rules.js";
 export * from "./curriculum.js";
@@ -34,3 +34,5 @@ export * from "./sim.js";
 export * from "./sim-change.js";
 export * from "./own-case.js";
 export * from "./full-stack.js";
+export * from "./engines/index.js";
+export * from "./solve.js";
