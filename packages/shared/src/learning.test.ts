@@ -183,7 +183,7 @@ describe("files from the browser", () => {
       "index.html": "<p>hi</p>",
       "script.js": "",
     });
-    expect(readFiles({ "evil.sh": "rm -rf" })).toBeNull();
+    expect(readFiles({ "evil.exe": "MZ" })).toBeNull();
     expect(readFiles({ "index.html": 42 })).toBeNull();
     expect(readFiles({ "index.html": "x".repeat(MAX_FILE_LENGTH + 1) })).toBeNull();
     expect(readFiles(["index.html"])).toBeNull();
