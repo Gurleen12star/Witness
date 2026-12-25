@@ -177,6 +177,23 @@ test("the profile saves its details and shows them", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Profile saved");
   await expect(page.getByText("COEP Technological University")).toBeVisible();
   await expect(page.getByRole("link", { name: "@asha-rao" })).toBeVisible();
+  // Skills and projects are written in place, and kept.
+  await page.getByLabel("Add a skill").fill("Python, SQL, python");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove Python" })).toBeVisible();
+  const projects = page.getByRole("region", { name: "Projects" });
+  await projects.getByRole("button", { name: "Add a project" }).click();
+  await projects.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(projects.getByRole("alert")).toContainText("is empty");
+  await projects.getByLabel("What it's called").fill("Mess planner");
+  await projects.getByLabel("Link").fill("github.com/asha-rao/mess");
+  await projects.getByRole("button", { name: "Save", exact: true }).click();
+  await page.reload();
+  await expect(projects.getByRole("heading", { name: "Mess planner" })).toBeVisible();
+  await expect(projects.getByRole("link", { name: /github.com\/asha-rao\/mess/ })).toBeVisible();
+  await projects.getByRole("button", { name: "Change Mess planner" }).click();
+  await projects.getByRole("button", { name: "Delete" }).click();
+  await expect(projects.getByRole("heading", { name: "Mess planner" })).toHaveCount(0);
 });
 
 for (const theme of ["light", "dark"] as const) {

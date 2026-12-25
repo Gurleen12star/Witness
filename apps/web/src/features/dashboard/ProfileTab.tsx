@@ -13,9 +13,10 @@ import { useId, useState, type FormEvent } from "react";
 import { deskHref } from "@/features/desk/desk-home";
 import { LearnError } from "@/features/workspace/source";
 import type { DashboardData } from "./DashboardPage";
-import { reportOf, type Route } from "./model";
+import { usePassedRounds } from "@/features/profile/passed-rounds";
+import { ProfilePage } from "@/features/profile/ProfilePage";
+import { courseState, reportOf, type Route } from "./model";
 import { Panel } from "./parts";
-import { ProfilePage } from "./ProfilePage";
 
 type Props = {
   data: DashboardData;
@@ -29,11 +30,28 @@ const label = <T extends string>(options: readonly { id: T; label: string }[], i
 
 /** The Profile tab of the full stack track. */
 export function ProfileTab({ data, onSave, onChangeStack, onNavigate }: Props) {
+  const { progress } = data.workspace;
+  const proven = data.catalog.courses
+    .map((course) => {
+      const { share, lessonsDone, tasksDone } = courseState(course, progress);
+      return { title: course.title, share, done: lessonsDone + tasksDone };
+    })
+    .filter((course) => course.done > 0)
+    .sort((a, b) => b.share - a.share);
+  const interviews = usePassedRounds("witness-hiring", () =>
+    import("@witness/content").then(({ HIRING }) => HIRING),
+  );
+  const hard = data.practice.problems.filter(
+    (problem) => problem.difficulty === "hard" && progress.tasks[problem.id]?.solved,
+  ).length;
   return (
     <ProfilePage
       profile={data.profile}
       attendance={data.attendance}
-      report={reportOf(data.workspace.progress)}
+      report={reportOf(progress)}
+      hard={hard}
+      proven={proven}
+      interviews={interviews}
       plan={<PlanPanel data={data} onChangeStack={onChangeStack} />}
       onSave={onSave}
       onProgress={() => onNavigate({ tab: "progress", course: null, practiceCourse: null })}

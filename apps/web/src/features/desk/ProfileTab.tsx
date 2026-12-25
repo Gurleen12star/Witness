@@ -17,17 +17,19 @@ import {
   type DeskTrackId,
 } from "@witness/shared";
 import { useState } from "react";
-import { ProfilePage } from "@/features/dashboard/ProfilePage";
 import { Panel } from "@/features/dashboard/parts";
+import { usePassedRounds } from "@/features/profile/passed-rounds";
+import { ProfilePage } from "@/features/profile/ProfilePage";
 import type { LearnSource } from "@/features/workspace/source";
-import type { DeskRoute } from "./model";
+import { courseProgress, coursesForTrack, type DeskRoute } from "./model";
+import { useProblems } from "./problems";
 import { standingOf } from "./standing";
 import { primaryButton, quietButton } from "./styles";
 
 const labelOf = (list: readonly { id: string; label: string }[], id: string | undefined) =>
   list.find((item) => item.id === id)?.label ?? "Not set";
 
-/** The Profile tab of the AI and data tracks: the dashboard's own page, with this track's plan. */
+/** The Profile tab of a desk: the page every track shares, with this track's plan. */
 export function ProfileTab({
   state,
   track,
@@ -49,6 +51,26 @@ export function ProfileTab({
 }) {
   const a = state.answers;
   const [confirm, setConfirm] = useState(false);
+  const solved = Object.entries(state.progress.tasks).filter(([, entry]) => entry.solved);
+  const done = {
+    lessons: new Set(state.progress.lessons),
+    tasks: new Set(solved.map(([id]) => id)),
+  };
+  const proven = coursesForTrack(track)
+    .map((course) => {
+      const { finished, share } = courseProgress(course, done);
+      return { title: course.title, share, done: finished };
+    })
+    .filter((course) => course.done > 0)
+    .sort((x, y) => y.share - x.share);
+  const interviews = usePassedRounds(
+    track === "ai_ml" ? "witness-ai-journeys" : `witness-${track}-journeys`,
+    () => import("@witness/content/journeys").then(({ hiringFor }) => hiringFor(track)),
+  );
+  const problems = useProblems(track);
+  const hard = (problems ?? []).filter(
+    (problem) => problem.difficulty === "hard" && done.tasks.has(problem.id),
+  ).length;
   const rows: [string, string][] = [
     ["Track", a.track ? TRACKS[a.track].label : "Not set"],
     ["Role", labelOf(DESK_ROLES, a.role)],
@@ -71,6 +93,9 @@ export function ProfileTab({
       profile={profile}
       attendance={attendance}
       report={standingOf(state, track, []).report}
+      hard={hard}
+      proven={proven}
+      interviews={interviews}
       onSave={async (changes) => onProfile(await source.dashboard.saveProfile(changes))}
       onProgress={() => onNavigate({ tab: "progress" })}
       plan={

@@ -51,8 +51,8 @@ function join(mine: Json, theirs: Json, name = ""): Json {
   return mine ?? theirs;
 }
 
-/** A drawing is one piece of work: joining two would put every box on it twice. */
-const WHOLE = /^witness-board-/;
+/** One piece of work each, such as a drawing: joining two would put every box on it twice. */
+const WHOLE = /^witness-(board-|portfolio$|netlab-free$)/;
 
 export function joinNotes(key: string, mine: string, theirs: string): string {
   if (WHOLE.test(key) || mine === theirs) return mine;
