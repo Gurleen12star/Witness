@@ -1,0 +1,362 @@
+order: 1 2 | 3 4 5 | 6 7
+
+# 1
+## 12 | How a Sheet Works, in Depth
+@ Spreadsheet | A spreadsheet is a program that arranges data in a grid of rows and columns whose cells hold numbers, texts or formulas. Formulas refer to other cells, and the program keeps a graph of these references, so that a change in one cell causes exactly the cells that depend on it to be calculated again. | Paper with squares that does its own sums. | Change the price in B2, and the total in D9 follows.
+```diagram What is calculated again when B2 changes
+B2: price -> D2: =B2*C2 -> D9: =SUM(D2:D8) -> E9: =D9*tax
+```
+```syntax text Every part of a formula
+=ROUND(SUM(D2:D8)*$F$1, 2)
+---
+= | here begins a formula, not a text
+ROUND( | a function, then its arguments in brackets
+SUM(D2:D8) | inner functions are worked out first
+$F$1 | a fixed cell: does not move when copied
+, 2 | arguments are separated by commas (in some countries semicolons)
+```
+| Order of work | Sign | Example |
+| 1 | Brackets | (2 + 3) * 4 = 20 |
+| 2 | − (sign), % | −2^2 = 4 in Excel! |
+| 3 | ^ | 2^3 = 8 |
+| 4 | * / | |
+| 5 | + − | |
+| 6 | & | "A" & 1 = "A1" |
+| 7 | = < > | true or false |
+| Error | Means | Usual reason |
+| `#DIV/0!` | Division by zero | An empty cell below |
+| `#N/A` | Not found | Lookup without a match |
+| `#REF!` | Reference is gone | A deleted row |
+| `#VALUE!` | Wrong type | Text instead of a number |
+| `#NAME?` | Unknown word | A typing error in the function |
+| `#####` | Column too narrow | Not an error |
+
+**A date is a number**: 1 is 1 January 1900; today is about 46,000. So dates can be subtracted. **A percentage** is a number as well: 18% = 0.18.
+
+? `=-3^2` in Excel gives?
+* 9
+- −9
+- 6
+- An error
+= The sign binds stronger than the power, unlike in mathematics. Write `=-(3^2)`.
+## 5 | Revision: Cells
+```recap
+- $ before the letter fixes the column, before the number the row. F4 changes it.
+- Dates and percentages are numbers.
+- Inputs, calculations and results in different places.
+```
+```exam
+2 | What is the difference between a relative and an absolute reference?
+A1 moves when copied, $A$1 does not. A$1 fixes only the row, $A1 only the column.
+
+5 | Build a multiplication table 1 to 10 with one formula.
+Row 1 and column A hold 1 to 10. In B2: `=$A2*B$1`, copied to K11. $A2: always column A, the row moves. B$1: always row 1, the column moves.
+
+10 | Compare a spreadsheet and a database.
+| Point | Spreadsheet | Database |
+| Rows | up to 1,048,576, slow above 100,000 | Billions |
+| Types | Each cell anything | Fixed for each column |
+| Several people | Conflicts | Transactions |
+| Formulas | Beside the data | Queries, separate |
+| Who changed what? | Hard | Logs, rights |
+| Learning | An hour | Weeks |
+| Best for | Trying out, small models, reports | The truth of a company |
+**Together**: data in the database, a sheet fetches them (Power Query) and shows them. Typical accident: a list kept in a file named “final_v7_new.xlsx”.
+```
+? Which cell reference stays in column C but moves down?
+* $C5
+- C$5
+- $C$5
+- C5
+= Only the column is fixed.
+
+# 2
+## 8 | Conditions in Depth
+```syntax text SUMIFS with all its parts
+=SUMIFS(D2:D99, B2:B99, "Delhi", D2:D99, ">="&F1)
+---
+D2:D99 | what is added comes first
+B2:B99, "Delhi" | first pair: range and condition
+D2:D99, ">="&F1 | second pair: the sign as text, joined with a cell
+```
+| Want | Write |
+| Between two dates | `">="&start` and `"<="&end`: two pairs |
+| Not empty | `"<>"` |
+| Begins with A | `"A*"` |
+| This or that | `SUMIFS(…)+SUMIFS(…)` |
+| Weighted mean | `SUMPRODUCT(B2:B9,C2:C9)/SUM(C2:C9)` |
+
+**Several steps**: `=IFS(A2>=90,"A",A2>=75,"B",TRUE,"C")`: the first true one counts, so begin with the strictest.
+**Catch errors with care**: `IFERROR(…,0)` hides every mistake, also your own. Prefer `IFNA`, or test the reason.
+
+? `=IFS(A2>=60,"B",A2>=90,"A")` for 95 gives?
+* B
+- A
+- #N/A
+- Both
+= The first condition is true already.
+## 4 | Revision: Conditions
+```recap
+- SUMIFS: sum range first, then pairs. All must be true.
+- Conditions from cells: ">="&F1.
+- Strictest first in IFS.
+```
+```exam
+5 | A bonus: 5% above 100,000, 3% above 50,000, else 0; but nothing with more than 3 complaints. Write the formula for sales in B2 and complaints in C2.
+`=IF(C2>3,0,IFS(B2>100000,5%,B2>50000,3%,TRUE,0)*B2)`. Better: limits and rates in a small table and an approximate lookup, so that nobody has to change formulas next year.
+
+10 | Explain SUMPRODUCT and show how it replaces COUNTIFS, SUMIFS and weighted means.
+SUMPRODUCT multiplies ranges place by place and adds. A condition gives TRUE or FALSE; multiplied they are 1 or 0.
+- Count: `=SUMPRODUCT((A2:A9="Delhi")*(B2:B9>100))`
+- Sum: `=SUMPRODUCT((A2:A9="Delhi")*C2:C9)`
+- Weighted mean: `=SUMPRODUCT(B2:B9,C2:C9)/SUM(C2:C9)`
+- Or: `((A="Delhi")+(A="Pune")>0)`.
+- Calculated conditions, which COUNTIFS cannot: `(MONTH(D2:D9)=3)`.
+Price: slower on whole columns; ranges must have the same size; texts in the sum range give #VALUE!.
+```
+? What does `COUNTIFS(A:A,"<>")` count?
+* Cells that are not empty
+- Empty cells
+- Zeros
+- Different values
+= “Not equal to nothing”.
+
+# 3
+## 8 | Lookups in Depth
+```compare VLOOKUP | INDEX and MATCH | XLOOKUP
+Looks to the left | No | Yes | Yes
+Column inserted | Breaks: the number is wrong | Fine | Fine
+Not found | #N/A | #N/A | Own text possible
+Last match | No | With tricks | Yes, search from the end
+Available | Everywhere | Everywhere | Since 2021 / 365
+same: Exact match must be asked for in the first two.
+```
+```syntax text XLOOKUP
+=XLOOKUP(A2, Prices[Code], Prices[Price], "not in list")
+---
+A2 | what is searched
+Prices[Code] | where
+Prices[Price] | what comes back
+"not in list" | if there is none
+```
+! `VLOOKUP(A2,F:G,2)` without the last argument searches **approximately** and needs sorted data. It then gives wrong prices without a warning. Always write FALSE.
+
+**Two keys**: join them: `=XLOOKUP(A2&"|"&B2, F2:F99&"|"&G2:G99, H2:H99)`. The bar between prevents that “1”+“12” equals “11”+“2”.
+
+? A code exists twice in the price list. What does a lookup return?
+* The first match
+- The last
+- The sum
+- An error
+= Check with COUNTIF whether keys are unique.
+## 4 | Revision: Lookups
+```recap
+- Exact match, always.
+- XLOOKUP or INDEX + MATCH.
+- Check: how many were not found?
+```
+```exam
+5 | “7” is in both lists, but the lookup says #N/A. Reasons and cures.
+One is a number, the other text: `VALUE()` or `&""`. Spaces at the end: `TRIM()`. Non-breaking spaces from web pages: `SUBSTITUTE(A2,CHAR(160),"")`. Different capitals do not matter. Test: `=A2=F7`, `=LEN(A2)`, `=ISNUMBER(A2)`.
+
+10 | Find the discount for quantity bands from 1, 10, 50, 100 and region North or South with one formula.
+Table: rows are the lower limits 1, 10, 50, 100 (sorted), columns North, South.
+`=INDEX(C3:D6, MATCH(qty,B3:B6,1), MATCH(region,C2:D2,0))`
+The first MATCH with 1 finds the largest limit that is not above qty (approximate, wanted here); the second is exact. For 63 and South: row 3, column 2.
+With XLOOKUP: `=XLOOKUP(qty,B3:B6,XLOOKUP(region,C2:D2,C3:D6),,-1)`: the inner one returns a whole column.
+**Test the borders**: 9, 10, 49, 50, 1000, 0 (→ #N/A: wanted!).
+```
+? Approximate match is the right choice for?
+* Tax bands
+- Customer numbers
+- Names
+- Never
+= The next lower limit counts.
+
+# 4
+## 8 | Text and Dates in Depth
+| Function | Example | Result |
+| TRIM | `TRIM("  a  b ")` | "a b" |
+| PROPER, UPPER, LOWER | `PROPER("asha rao")` | "Asha Rao" |
+| LEFT, RIGHT, MID | `MID("INV-2026-07",5,4)` | "2026" |
+| TEXTBEFORE, TEXTAFTER | `TEXTAFTER("a@b.in","@")` | "b.in" |
+| SUBSTITUTE | `SUBSTITUTE("1,200",",","")` | "1200" |
+| TEXT | `TEXT(A2,"yyyy-mm")` | "2026-07" |
+
+| Date question | Formula |
+| Last day of the month | `EOMONTH(A2,0)` |
+| Working days between | `NETWORKDAYS(A2,B2,holidays)` |
+| Age in years | `DATEDIF(A2,TODAY(),"y")` |
+| Monday of the week | `A2-WEEKDAY(A2,3)` |
+| Quarter | `ROUNDUP(MONTH(A2)/3,0)` |
+
+! 03/04/2026 is 3 April in India and 4 March in the USA. On import choose the format yourself, or write 2026-04-03.
+
+? `=EOMONTH(DATE(2026,1,31),1)` gives?
+* 28 February 2026
+- 3 March
+- 31 March
+- 31 January
+= The last day of the next month.
+## 4 | Revision: Text and Dates
+```recap
+- TRIM first, then split.
+- Dates as dates, shown with a format, not as text.
+- ISO format avoids confusion.
+```
+```exam
+5 | Split “Rao, Asha (Delhi)” into three columns.
+Surname: `=TEXTBEFORE(A2,",")`. First name: `=TRIM(TEXTBEFORE(TEXTAFTER(A2,","),"("))`. City: `=TEXTBEFORE(TEXTAFTER(A2,"("),")")`. Older versions: LEFT, MID and FIND.
+
+10 | A list of 5000 phone numbers has forms such as +91 98765-43210, 098765 43210, 9876543210. Bring them to one form and find wrong ones.
+1. Remove everything but digits: nested SUBSTITUTE for space, “-”, “(”, “)”, “+”; or `=TEXTJOIN("",TRUE,IFERROR(MID(A2,SEQUENCE(20),1)*1,""))`.
+2. Take the last ten: `=RIGHT(B2,10)`.
+3. Check: length of B2 is 10, 11 with 0, or 12 with 91; first digit 6 to 9: `=AND(LEN(C2)=10,VALUE(LEFT(C2))>=6)`.
+4. Doubles: `=COUNTIF(C:C,C2)>1`.
+5. Store as **text**: as numbers leading zeros are lost and 15 digits are the limit.
+6. Show: `="+91 "&LEFT(C2,5)&" "&RIGHT(C2,5)`.
+```
+? Why keep postcodes as text?
+* Leading zeros would vanish
+- They are long
+- To sort them
+- Excel demands it
+= And nobody adds them up.
+
+# 5
+## 8 | Pivot Tables in Depth
+```algorithm From question to pivot
+in: a flat table: one header row, one kind of thing in each row, no empty rows
+out: a summary
+read the question: “turnover **by** month **and** region”
+“by” words → rows and columns; the number → values; “only” words → filter
+choose sum, count or mean
+sort, show as share if wanted
+refresh after each change of the data
+time: seconds for 100,000 rows
+```
+| Show values as | Answers |
+| % of column total | Share of each region in a month |
+| % of row total | Spread over the months |
+| Difference from previous | Growth |
+| Running total | Year to date |
+
+**Traps**: count instead of sum when one cell holds text; mean of means; distinct count only with the data model; old values until refresh.
+
+? A pivot shows “count of amount” instead of the sum. Why?
+* A cell in the column is text or empty
+- Too many rows
+- A wrong filter
+- It is the default for numbers
+= Clean the column, then change to sum.
+## 4 | Revision: Pivots
+```recap
+- Rows and columns: groups. Values: numbers.
+- Refresh does not happen by itself.
+- Flat data first.
+```
+```exam
+5 | A calculated field “margin % = profit / turnover” in a pivot gives the right total, a column in the data averaged does not. Why?
+The calculated field divides the sums: Σprofit/Σturnover. The average of the rows weighs a sale of 10 like one of 10,000.
+
+10 | Plan a monthly report for 12 shops with Excel that needs five minutes of work.
+**Source**: files of the shops in one folder; Power Query reads the folder, joins, sets types, removes doubles. **Model**: tables Shops, Calendar, Products; relations. **Pivots** on the model: turnover by month and shop, top 10 products, share of plan. **Page**: 4 key numbers, one line chart, one bar chart, slicers for month and region. **Checks**: number of files = 12, sum equals the accounts, missing days. **Work each month**: copy files, “refresh all”, read the checks, write two sentences. **Protection**: formulas locked, inputs coloured, version in the file name, description on the first page.
+```
+? What are slicers?
+* Buttons that filter pivots
+- Diagonal cells
+- A chart type
+- Deleted rows
+= One slicer can control several pivots.
+
+# 6
+## 6 | Dynamic Arrays in Depth
+| Function | Gives |
+| `FILTER(table, condition, "none")` | Rows that fit |
+| `SORTBY(table, column, -1)` | Sorted, falling |
+| `UNIQUE(column)` | Each value once |
+| `SEQUENCE(5,3)` | A block of numbers |
+| `LET(x, …, formula)` | Names inside a formula |
+| `LAMBDA(x, …)` | Your own function |
+```syntax text Top five of a region with one formula
+=TAKE(SORTBY(FILTER(T, T[Region]=H1), FILTER(T[Sales], T[Region]=H1), -1), 5)
+---
+FILTER(T, T[Region]=H1) | only the rows of the region in H1
+SORTBY( | by sales, largest first
+TAKE( | the first five rows
+```
+`(A="x")*(B>5)` means **and**, `(A="x")+(B>5)` means **or**. `H2#` refers to the whole spilled block. `#SPILL!`: something stands in the way.
+
+? Why does `*` act as “and”?
+* 1·1 = 1, all others 0
+- Excel translates it
+- By chance
+- It does not
+= TRUE counts as 1.
+## 4 | Revision: Arrays
+```recap
+- One formula, many cells; nothing to copy.
+- * is and, + is or.
+- LET makes long formulas readable.
+```
+```exam
+5 | Write a formula that lists all customers with more than one order, sorted.
+`=LET(k,UNIQUE(T[Customer]),SORT(FILTER(k,COUNTIF(T[Customer],k)>1)))`.
+
+10 | Write a LAMBDA for the CAGR and explain names, reuse and tests.
+`=LAMBDA(start,end,years,IF(OR(start<=0,years<=0),NA(),(end/start)^(1/years)-1))`. In the Name Manager store it as `CAGR`, then `=CAGR(B2,F2,4)` works everywhere in the file. Tests: 100 → 200 in 10 years: 7.18%; 100 → 100: 0; start 0: #N/A. Advantages: one place to change, readable, no macros. Limits: only in this file, not in old versions.
+```
+? `H2#` means?
+* The whole spilled result that begins in H2
+- A comment
+- Column H
+- An error
+= It grows and shrinks with the result.
+
+# 7
+## 8 | Models, Goal Seek and Solver
+| Tool | Question |
+| Goal seek | Which price gives a profit of exactly 0? |
+| Data table | Profit for ten prices and five quantities |
+| Scenario manager | Best, normal, worst case |
+| Solver | The best mix under conditions |
+$ PMT = P·i / (1 − (1 + i)⁻ⁿ) | the constant monthly rate of a loan
+```worked A loan by hand
+given: 500,000 at 9% a year, 24 months
+find: The rate
+- i = 0.75% a month, (1.0075)⁻²⁴ | 0.8358
+- 500,000 · 0.0075 / 0.1642 | 22,842
+answer: 22,842 a month, 48,200 interest in all. `=PMT(9%/12,24,-500000)`.
+```
+$ NPV = Σ cash flow / (1 + r)ᵗ | worth doing if above 0
+! Excel's `NPV` puts the first value into year 1. Add today's payment outside: `=B2+NPV(r,C2:F2)`.
+
+**Break-even**: fixed costs / (price − variable costs). Rent 60,000, price 50, cost 20: 2000 pieces.
+
+? Price 80, variable cost 50, fixed costs 90,000. Break-even?
+* 3000 pieces
+- 1125
+- 1800
+- 692
+= 90,000 / 30.
+## 5 | Revision: Models
+```recap
+- Inputs apart and coloured, no numbers in formulas.
+- Checks that must be 0.
+- Goal seek for one unknown, Solver for many.
+```
+```exam
+5 | A machine costs 100,000 and brings 40,000 for 3 years. Is it worth it at 10%?
+NPV = −100,000 + 36,364 + 33,058 + 30,053 = **−525**: just not. IRR = 9.7%, below 10%. With a residual value of 5,000 it is worth it: that shows how sensitive the answer is.
+
+10 | Products A and B: profit 30 and 50; machine hours 1 and 2 (max 100); wood 3 and 2 (max 180). Find the best plan and describe the use of Solver.
+Conditions: a + 2b ≤ 100, 3a + 2b ≤ 180, a, b ≥ 0. Corners: (0,50): 2500; (60,0): 1800; (40,30): 1200 + 1500 = **2700**; (0,0). Best: 40 A, 30 B.
+**Solver**: target cell = profit, maximise; changing cells a and b; conditions as above, whole numbers; method Simplex LP.
+**Shadow prices**: one more machine hour: solve a + 2b = 101 → a = 39.5, b = 30.75: profit +22.5. So an extra hour is worth up to 22.5.
+```
+? One input is changed in small steps and the result observed. This is?
+* A sensitivity analysis
+- A pivot
+- Goal seek
+- Validation
+= It shows which assumption matters most.

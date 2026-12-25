@@ -707,7 +707,12 @@ No change in round 2: finished. Distances A 0, B 2, C 5, D 4.
 # 5 | Harder Graphs | Union-find in graphs, strongly connected parts, bridges, Euler and Hamilton ways, colouring and flows.
 tasks: ~gra-arrow-short ~gra-road-last ~gra-net-largest
 == start | One-Way Streets
-In a town with two-way streets you can always go back the way you came. With one-way streets you may drive somewhere and not find a way home. Planners want every place to be reachable from every other: the whole town should be **strongly connected**.
+In a town with two-way streets you can always go back the way you came. With one-way streets you may drive somewhere and not find a way home. Planners want every place to be reachable from every other: the whole town should be **strongly connected**. Many questions about such towns look alike and are very different in difficulty: some take a moment, others would keep every computer in the world busy.
+
+```diagram A town with one-way streets
+A -> B -> C -> D
+C -> A
+```
 
 ? A→B→C→A and C→D. Can you return from D?
 * No

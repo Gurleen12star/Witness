@@ -1,0 +1,587 @@
+order: 5 1 2 | 3 | 4
+
+# 5 | The Trading System From Zero | All parts from the exchange to the balance sheet, messages and states, and a small system you can run.
+tasks: ~book-cancel-left ~sy-checksum ~short-code
+== start | A Restaurant Again
+Guests shout orders (market data). The waiter writes them down (feed handler). The chef looks at the board with all open orders (order book), decides what to cook next (strategy), the head waiter checks whether there are enough plates (risk), and the food goes out (order gateway). At night somebody counts the money (post-trade). A trading system has the same stations, only everything happens in microseconds.
+
+```diagram The way of a price through the firm
+Exchange -> Feed handler -> Order book -> Strategy -> Risk checks -> Order gateway -> Exchange in
+Order gateway -> Positions and profit -> Reports and archive
+Strategy -> Positions and profit
+```
+? Which part decides **whether** to buy?
+* The strategy
+- The feed handler
+- The gateway
+- The archive
+= The others bring information or carry out.
+## 26 | Every Part, Every Message, Every State
+| Part | Input | Output | Speed |
+| Feed handler | Packets | Clean events | Nanoseconds |
+| Order book | Events | Best prices, depth | Nanoseconds |
+| Signal | Book, trades | A number: rise or fall? | under 1 µs |
+| Strategy | Signal, position | Wanted orders | under 1 µs |
+| Risk | Orders | Yes or no | 100 ns |
+| Gateway | Orders | Messages to the exchange | under 1 µs |
+| Position keeper | Fills | Lots, cash, profit | Milliseconds are enough |
+| Recorder | Everything | Files for replay | In the background |
+| Monitoring | Numbers | Screens, alarms | Seconds |
+
+```compare Hot path | Cold path
+Contains | Feed, book, signal, risk, gateway | Logs, reports, screens, configuration
+Goal | Small and even delay | Complete and correct
+Written in | C++, FPGA | Python, Java, C++
+Memory | All taken in the morning | As needed
+An error means | Wrong orders at once | Somebody repairs it in the evening
+same: Both see the same events with the same numbers.
+```
+### Messages about one order
+```sequence A normal order and its end
+Strategy -> Gateway : buy 100 at 50.00
+Gateway -> Exchange : New order, id 17
+Exchange --> Gateway : Accepted
+Exchange --> Gateway : Filled 40 at 50.00
+Gateway -> Exchange : Cancel 17
+Exchange --> Gateway : Cancelled, 60 left over
+Gateway --> Strategy : done: bought 40
+```
+```diagram The states of an order
+(New) -> Sent -> Working -> Partly filled -> (Filled)
+Sent -> (Rejected)
+Working -> (Filled)
+Working -> Cancel sent -> (Cancelled)
+Partly filled -> Cancel sent
+Cancel sent -> (Filled) : the fill was faster
+```
+```sim A small order book from messages
+==> python
+book = {}
+orders = {}
+messages = [("add", 1, 100, 5), ("add", 2, 101, 3), ("add", 3, 101, 4),
+            ("take", 2, 0, 3), ("cancel", 3, 0, 0)]
+for kind, number, price, size in messages:
+    if kind == "add":
+        orders[number] = [price, size]
+        book[price] = book.get(price, 0) + size
+    else:
+        price, open_size = orders[number]
+        gone = size if kind == "take" else open_size
+        book[price] -= gone
+        orders[number][1] -= gone
+        if book[price] == 0:
+            del book[price]
+    print(kind, number, "best bid", max(book))
+==> cpp
+#include <iostream>
+#include <map>
+#include <string>
+using namespace std;
+
+struct Order {
+    int price;
+    int size;
+};
+
+int main() {
+    map<int, int> book;
+    map<int, Order> orders;
+    orders[1] = {100, 5};
+    orders[2] = {101, 3};
+    orders[3] = {101, 4};
+    for (auto& entry : orders) book[entry.second.price] += entry.second.size;
+    cout << "best " << book.rbegin()->first << endl;
+
+    int gone[] = {2, 3};
+    for (int number : gone) {
+        Order& o = orders[number];
+        book[o.price] -= o.size;
+        o.size = 0;
+        if (book[o.price] == 0) book.erase(o.price);
+        cout << "best " << book.rbegin()->first << endl;
+    }
+}
+```
+### Position and profit
+$ profit = cash + lots · present price | marking to market
+```worked Follow three trades
+given: buy 10 at 100, buy 10 at 104, sell 5 at 107; price now 105
+find: Average price, realised and open profit
+- Average | (1000 + 1040) / 20 = 102
+- Realised | 5 · (107 − 102) = 25
+- Open | 15 · (105 − 102) = 45
+answer: 70 together. Check: cash = −1000 − 1040 + 535 = −1505; −1505 + 15 · 105 = 70 ✓.
+```
+### Replay: the same day again
+Record every packet and every timer event with its time. Feed them into the same program: it must make exactly the same decisions. For that the program may not ask the clock or chance by itself; time comes in as an event.
+```sim Deterministic: twice the same input, twice the same output
+==> python
+def run(events):
+    seed = 7
+    out = []
+    for price in events:
+        seed = (seed * 31 + price) % 1000
+        if seed % 3 == 0:
+            out.append(("buy", price))
+    return out
+
+day = [101, 103, 102, 106]
+first = run(day)
+second = run(day)
+print(first == second, first)
+```
+? The strategy asks the system clock directly. What breaks?
+* Replay gives other decisions than the real day
+- Nothing
+- The program does not compile
+- The exchange refuses orders
+= Time must be an input like all others.
+
+? An order is in the state “cancel sent”. Does it still count for the risk?
+* Yes, it can still be filled
+- No
+- Only half
+- Only after a minute
+= Until the exchange confirms the end.
+## 10 | Revision: The System
+```recap
+- Feed → book → signal → strategy → risk → gateway.
+- Hot path small and even, cold path complete.
+- Orders live until the exchange says otherwise.
+- Same events, same decisions: replay.
+```
+```exam
+2 | What does a feed handler do?
+Receives packets, checks sequence numbers, fills gaps from the second line, decodes the messages and passes on clean events.
+
+5 | Bought 50 at 20.0, sold 80 at 21.0, price now 20.5. Position, realised and open profit?
+50 closed: 50 · 1 = **50 realised**. Then short 30 at 21: open 30 · (21 − 20.5) = **15**. Position −30. Check: cash −1000 + 1680 = 680; 680 − 30 · 20.5 = 65 ✓.
+
+10 | Design the data model and the recovery of an order management system.
+**Order**: own id, exchange id, instrument, side, price, quantity, filled, state, times, strategy.
+**Index**: by own id (array, since we give out the numbers), by exchange id (hash map).
+**Rules**: states change only along the arrows of the diagram; filled ≤ quantity; every message has a number.
+
+**Writing down.** Before a message leaves, it goes into a log (memory-mapped file, written to disk by another thread).
+
+**Restart after a crash.** 1. Read the log: which orders did we send? 2. Connect; the session tells the expected sequence numbers, missing messages are sent again. 3. Ask the exchange for all open orders and compare. 4. Unknown ones: cancel. 5. Compare positions with the clearing house. 6. Only then trade again.
+
+**Safety net**: “cancel on disconnect”: the exchange cancels everything when the line breaks.
+```
+? Which log entry must be written before the order is sent?
+* The order itself
+- The profit
+- The weather
+- The fill
+= After a crash we must know what may be out there.
+== Lab: Build the Whole Thing Small
+```run Add a second order type “sell”. Then lower the limit to 3 and see what is refused.
+events = [("quote", 99, 101), ("quote", 100, 102), ("quote", 97, 99), ("quote", 98, 100), ("quote", 101, 103)]
+
+class Risk:
+    def __init__(self, limit):
+        self.limit, self.lots = limit, 0
+    def allows(self, change):
+        return abs(self.lots + change) <= self.limit
+
+class Strategy:
+    def __init__(self):
+        self.mean = None
+    def on_quote(self, bid, ask):
+        mid = (bid + ask) / 2
+        self.mean = mid if self.mean is None else 0.7 * self.mean + 0.3 * mid
+        return 2 if mid < self.mean - 1 else -2 if mid > self.mean + 1 else 0
+
+risk, strategy, cash = Risk(4), Strategy(), 0
+for kind, bid, ask in events:
+    wish = strategy.on_quote(bid, ask)
+    if wish and risk.allows(wish):
+        price = ask if wish > 0 else bid
+        cash -= wish * price
+        risk.lots += wish
+        print("trade", wish, "at", price)
+print("lots", risk.lots, "value", cash + risk.lots * 102)
+```
+? Which class would you test hardest?
+* Risk: it must be right even if the strategy is wrong
+- Strategy
+- The list of events
+- None
+= It is the last door.
+== Questions
+? Which part may be slow?
+* Reports
+- Book
+- Gateway
+- Risk check of an order
+= They lie on the cold path.
+
+? What is “drop copy”?
+* A second stream of all fills, for control
+- A lost packet
+- A cancelled order
+- A copy of the code
+= Risk and back office compare it with the firm's own numbers.
+
+? The book shows bid 101 and ask 100. This means?
+* A lost or wrong message
+- A good chance in every case
+- A holiday
+- A wide spread
+= A crossed book in one exchange cannot last: check the sequence numbers.
+
+? Realised profit changes when?
+* A position is reduced
+- The price moves
+- A position is opened
+- An order is sent
+= Until then profit is only on paper.
+
+? Why number your own orders in rising order?
+* An array can then be used instead of a map
+- The exchange wants names
+- To save paper
+- For beauty
+= orders[id − first]: one memory access.
+
+? On restart, the exchange knows an open order you do not. What do you do?
+* Cancel it
+- Ignore it
+- Copy it
+- Send it again
+= Nobody watches over it.
+
+# 1
+## 12 | Book Structures in Depth
+```compare map of levels | Sorted vector | Array by tick
+Best price | O(1) | O(1) at the end | Remember the place
+Change a level | O(log n) | O(log n) or a few steps from the top | O(1)
+New level | O(log n) + memory | O(k) moves | O(1)
+Memory | Nodes | Dense | The whole price range
+In the cache | Bad | Very good | Very good near the price
+same: All show depth from best to worst.
+```
+**Every order**: a table id → order (open addressing or array), and in each level a doubly linked list through the orders themselves (*intrusive list*): cancelling costs O(1), and the queue keeps its order.
+```sim Find the next non-empty level with bits
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    unsigned int levels = 0;
+    int ticks[] = {3, 9, 12};
+    for (int t : ticks) levels |= 1u << t;
+
+    int best = 31;
+    while (!(levels >> best & 1)) best--;
+    cout << best << endl;
+
+    levels &= ~(1u << 12);
+    best = 31;
+    while (!(levels >> best & 1)) best--;
+    cout << best << endl;
+}
+==> python
+levels = 0
+for tick in [3, 9, 12]:
+    levels |= 1 << tick
+print(levels.bit_length() - 1)
+levels &= ~(1 << 12)
+print(levels.bit_length() - 1)
+```
+In real code one instruction does the loop: `63 - __builtin_clzll(levels)`.
+
+? Cancelling an order in the middle of a level in O(1) needs?
+* A pointer to it and a doubly linked list
+- A sorted array
+- A heap
+- A queue only
+= Both neighbours are known.
+## 5 | Revision: Book Structures
+```recap
+- Orders by id, levels by price, queue inside a level.
+- Most changes happen near the best price.
+- Bits find the next level at once.
+```
+```exam
+5 | How do you test a fast book?
+Write a simple, slow one (sorted lists). Feed both with a million random and recorded messages, compare best prices, depth and queues after each one. The first difference shows the bug, and the messages before it can be shortened to a small test.
+
+10 | Implement a level with an intrusive list, and explain the fields.
+~~~cpp
+struct Level;
+struct Order {
+    uint64_t id; int32_t size;
+    Order *prev, *next;      // neighbours in the queue
+    Level* level;
+};
+struct Level {
+    int64_t price; int64_t total = 0;
+    Order *first = nullptr, *last = nullptr;
+    void append(Order* o) {
+        o->level = this; o->prev = last; o->next = nullptr;
+        if (last) last->next = o; else first = o;
+        last = o; total += o->size;
+    }
+    void remove(Order* o) {
+        if (o->prev) o->prev->next = o->next; else first = o->next;
+        if (o->next) o->next->prev = o->prev; else last = o->prev;
+        total -= o->size;
+    }
+};
+~~~
+The links lie **in** the order: no extra node, no allocation, one cache miss less. Orders come from a pool. `append` keeps time priority. All operations are O(1). `total` is kept up to date, so depth can be read without walking.
+```
+? `total` in a level is kept so that?
+* Depth is read without walking the queue
+- Prices are sorted
+- Orders are found by id
+- Memory is freed
+= One number is changed with each message.
+
+# 2
+## 10 | Feeds in Depth
+```sequence A gap is closed
+Line A -> Handler : 101, 102, 104
+Line B -> Handler : 101, 102, 103, 104
+Handler -> Handler : 103 from line B: complete
+Handler -> Book : 101, 102, 103, 104
+```
+| Case | What to do |
+| Number smaller than expected | Already seen: ignore |
+| Exactly expected | Use |
+| Larger | Gap: store, wait for line B some 100 µs |
+| Still missing | Ask for retransmission or take the snapshot |
+```sim Two lines, one clean stream
+==> python
+arrivals = [101, 101, 102, 104, 103, 104, 105]
+expected = 101
+waiting = set()
+out = []
+for number in arrivals:
+    if number < expected:
+        continue
+    waiting.add(number)
+    while expected in waiting:
+        waiting.remove(expected)
+        out.append(expected)
+        expected += 1
+print(out, "waiting", sorted(waiting))
+==> cpp
+#include <iostream>
+#include <set>
+using namespace std;
+
+int main() {
+    int arrivals[] = {101, 101, 102, 104, 103, 104, 105};
+    int expected = 101;
+    set<int> waiting;
+    for (int number : arrivals) {
+        if (number < expected) continue;
+        waiting.insert(number);
+        while (waiting.count(expected)) {
+            waiting.erase(expected);
+            cout << expected << " ";
+            expected++;
+        }
+    }
+    cout << endl;
+}
+```
+**Snapshot**: a full picture of the book with the number of the last message in it. Store live messages, load the picture, throw away all up to its number, apply the rest.
+
+**Binary formats**: fixed places instead of text. Reading a price is one load and perhaps a turn of the bytes, not a search for commas.
+$ JSON: about 1 µs a message; binary: about 10 ns | a factor of 100
+
+? The snapshot says “up to 5000”. You have stored 4990 to 5020. What do you apply?
+* 5001 to 5020
+- All
+- 4990 to 5000
+- None
+= The rest is contained in the picture.
+## 5 | Revision: Feeds
+```recap
+- Expected number, stored later ones, two lines.
+- Snapshot + stored messages after it.
+- Never trade on a book with a gap.
+```
+```exam
+5 | Compare incremental and snapshot feeds.
+Incremental: each change as a small message, quick, but one lost message spoils the book. Snapshot: the full state now and then, large and late, but complete. Both together: live from the first, repair and start with the second.
+
+10 | Write the reading of a binary message in C++ and explain the pitfalls.
+~~~cpp
+#pragma pack(push, 1)
+struct AddOrder {
+    char type; uint64_t id; char side; uint32_t size; int64_t price;
+};
+#pragma pack(pop)
+AddOrder m;
+std::memcpy(&m, buffer, sizeof m);
+int64_t price = __builtin_bswap64(m.price);
+~~~
+**Pitfalls.** 1. Padding: without `pack` the fields stand elsewhere. 2. Byte order: network big endian, x86 little endian. 3. `reinterpret_cast` of the buffer: undefined behaviour for alignment and aliasing; `memcpy` compiles to the same single load. 4. Length: check that the packet is long enough before reading. 5. New versions add fields at the end: use the length field to find the next message. 6. Fuzzing: feed random bytes; the program must never crash.
+```
+? Both lines miss message 77. First action?
+* Mark the book as not trustworthy and recover
+- Go on trading
+- Guess it
+- Wait until evening
+= Quotes from a wrong book cost money.
+
+# 3
+## 10 | Gateways and Protocols in Depth
+```syntax text A FIX message (| stands for the separator)
+35=D ; 49=FIRM ; 56=NSE ; 34=215 ; 11=A17 ; 55=INFY ; 54=1 ; 38=100 ; 44=1500.50 ; 10=128
+---
+35=D | the kind: D is a new order
+34=215 | the sequence number of the session
+11=A17 | our own order id
+54=1 | side: 1 buy, 2 sell
+38=100 | quantity
+10=128 | checksum over all bytes, modulo 256
+```
+```compare FIX (text) | Binary protocol of the exchange
+Size | 150 to 300 bytes | 40 to 80 bytes
+Reading | Search for tags | Fixed places
+For people | Readable | Not readable
+Use | Brokers, many partners | The fast way to one exchange
+same: Sessions, sequence numbers, heartbeats.
+```
+```algorithm A safe cancel
+in: an order in the state Working
+out: its final state
+state ← Cancel sent; keep the open quantity in the risk
+wait for the answer
+  “cancelled”: free the open quantity
+  “filled”: book the trade; the cancel came too late
+  “too late”: the fill is on its way: wait
+no answer for 500 ms: alarm, ask for the status
+time: a round trip, 50 to 500 µs
+```
+? The cancel is answered with “unknown order”, and just before a fill arrived. What is true?
+* The order was filled completely
+- The exchange is broken
+- The cancel worked
+- Send the order again
+= There was nothing left to cancel.
+## 5 | Revision: Gateways
+```recap
+- Every message has a number; gaps are asked for.
+- Own id and exchange id for each order.
+- Assume the worst until confirmed.
+```
+```exam
+5 | Calculate the FIX checksum of the bytes with codes 56, 61, 70, 1.
+56 + 61 + 70 + 1 = 188; 188 mod 256 = **188**, written as three digits. It finds transmission errors, not manipulation.
+
+10 | How do you avoid sending an order twice after a broken connection?
+**Problem.** We sent order 17, the line broke, no answer. Did it arrive?
+
+**Wrong**: send it again with a new id: perhaps two orders.
+
+**Right.** 1. The order has a unique own id; exchanges refuse the same id twice. 2. After reconnecting both sides exchange the next expected sequence numbers. If the exchange expects 215 and we have sent up to 217, then 215 to 217 did not arrive. 3. Do **not** send old orders again blindly: the price is old. FIX allows a “gap fill” that says: forget these. 4. Ask for the status of all open orders. 5. Only when the picture is complete does the strategy decide anew.
+
+**In addition**: cancel on disconnect at the exchange, and a limit for the sum of all open orders including the unknown ones.
+```
+? Heartbeats are good for?
+* Noticing a dead connection within seconds
+- Speeding up orders
+- Encrypting
+- Measuring profit
+= Silence would otherwise look like a quiet market.
+
+# 4
+## 12 | Risk, Release and the Whole Design in Depth
+| Check for each order | Protects from |
+| Quantity below maximum | Two zeros too many |
+| Price near the market (e.g. 5%) | Typing errors |
+| Position incl. open orders below limit | Too much of one thing |
+| Orders in a second | Endless loops |
+| Loss of the day | A strategy that has gone mad |
+| Same order twice? | Double sending |
+| Instrument allowed? | Wrong symbol |
+```sim Five gates before an order leaves
+==> python
+position, open_buys, sent = 40, 30, 0
+limit, biggest, rate = 100, 50, 3
+for size, price in [(20, 101), (60, 100), (20, 100), (10, 140), (5, 100)]:
+    reason = ""
+    if size > biggest:
+        reason = "too large"
+    elif abs(price - 100) > 5:
+        reason = "price too far"
+    elif position + open_buys + size > limit:
+        reason = "position limit"
+    elif sent >= rate:
+        reason = "too many orders"
+    if reason:
+        print(size, price, "refused:", reason)
+    else:
+        sent += 1
+        open_buys += size
+        print(size, price, "sent")
+==> cpp
+#include <cstdlib>
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    int position = 40, openBuys = 30;
+    int sizes[] = {20, 60, 20, 10}, prices[] = {101, 100, 100, 140};
+    for (int i = 0; i < 4; i++) {
+        string reason;
+        if (sizes[i] > 50) reason = "too large";
+        else if (abs(prices[i] - 100) > 5) reason = "price too far";
+        else if (position + openBuys + sizes[i] > 100) reason = "position limit";
+        if (reason.empty()) {
+            openBuys += sizes[i];
+            cout << sizes[i] << " sent" << endl;
+        } else {
+            cout << sizes[i] << " refused: " << reason << endl;
+        }
+    }
+}
+```
+**Release**: 1. unit tests; 2. replay of 20 recorded days: same decisions, unless the change was meant; 3. test exchange; 4. one share, smallest size, a person watches; 5. slowly more. Going back must take one command.
+
+**Backups**: a second server receives everything and calculates along, but its gateway is closed. When it takes over, it first cancels what is open.
+
+? Why must open orders count towards the position limit?
+* They may all be filled at once
+- The law says so
+- They cost fees
+- They need not
+= A fast market fills all your buys while it falls.
+## 6 | Revision: The Whole
+```recap
+- Checks in the gateway, independent of the strategy.
+- Replay before release, one share first.
+- Backup: warm, but mute.
+```
+```exam
+5 | Where do you put the kill switch, and what does it do?
+In the gateway and additionally at the broker or exchange. It refuses new orders, cancels all open ones, and informs people. It works without the strategy, can be pressed by hand, and starts itself on loss, order rate or lost connection. It does **not** close positions by itself: that is a decision for people.
+
+10 | Design a trading system for 500 shares in 45 minutes: requirements, parts, numbers, failures.
+**Requirements.** Market making, one exchange, 500 shares, tick-to-trade p99 below 10 µs, no loss above a fixed sum.
+
+**Numbers.** 2 million messages a second at peak, 60 bytes: 1 Gbit/s; a core handles about 5 million messages: one feed core is enough, a second line in addition. 500 books · 1000 levels · 16 bytes = 8 MB: fits into L2/L3.
+
+**Parts.** Feed handler (core 1) → ring → strategy with books (cores 2 to 5, 125 shares each) → ring → gateway with risk (core 6) → exchange. Recorder and monitoring on other cores through rings.
+
+**Data.** Prices in ticks, order pool, arrays instead of maps, symbols as small numbers.
+
+**Failures.** Gap: book marked, quotes withdrawn, snapshot. Strategy hangs: the gateway notices missing heartbeats and cancels. Gateway dies: cancel on disconnect, backup takes over. Wrong parameters: limits; changes need two people.
+
+**Evening.** Comparison with the clearing house, replay, report on delays.
+
+**What I would build second**: FPGA for cancels, more exchanges, better signals – in the order of what the measurements demand.
+```
+? The backup server takes over. What must it do first?
+* Cancel or learn all open orders
+- Trade at once
+- Delete the log
+- Restart the exchange
+= Otherwise both sides have different ideas of what is out there.

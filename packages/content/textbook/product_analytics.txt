@@ -1,0 +1,343 @@
+order: 1 2 | 3 4 | 5 6
+
+# 1
+## 10 | Metrics in Depth
+@ Key performance indicator | A key performance indicator is a number that shows how far an organisation has come towards an important goal. A good one is clearly defined, can be influenced, is measured regularly and leads to a decision when it changes. | A number somebody acts on. | “Share of orders delivered within 2 days: 91%, goal 95%.”
+```diagram A tree of metrics for a shop
+Turnover -> Buyers -> Visitors
+Buyers -> Conversion
+Turnover -> Value per buyer -> Orders per buyer
+Value per buyer -> Basket
+```
+```compare Vanity metric | Useful metric
+Example | Downloads: 1 million | Weekly users who finish a lesson
+Goes | Always up | Up and down
+Leads to | A press release | A decision
+same: Both are easy to measure.
+```
+| Framework | Letters |
+| AARRR | Acquisition, activation, retention, referral, revenue |
+| HEART | Happiness, engagement, adoption, retention, task success |
+| North star | One number that stands for the value to the user, plus guardrails |
+
+$ stickiness = DAU / MAU | 20% good, 50% excellent
+$ NPS = % (9–10) − % (0–6) | −100 to +100
+**Goodhart's law**: when a measure becomes a target, it stops being a good measure. Paid per call, a call centre makes short calls. Cure: a second number that would get worse by cheating (guardrail).
+```sim Active users from a log
+==> python
+log = [("mon", "asha"), ("mon", "ravi"), ("tue", "asha"), ("wed", "asha"), ("wed", "dev")]
+days = {}
+for day, user in log:
+    days.setdefault(day, set()).add(user)
+daily = [len(users) for users in days.values()]
+everyone = set()
+for users in days.values():
+    everyone |= users
+print(daily, len(everyone))
+print("stickiness", round(sum(daily) / len(daily) / len(everyone), 2))
+```
+? 60 give 9–10, 25 give 7–8, 15 give 0–6 out of 100. NPS?
+* 45
+- 60
+- 85
+- 35
+= 60 − 15.
+## 5 | Revision: Metrics
+```recap
+- Definition, owner, goal, decision.
+- One north star, a tree below it, guardrails beside it.
+- Rates need a clear denominator.
+```
+```exam
+5 | Define “active user” for a learning app and show how the choice changes the number.
+Opened the app: 100,000. Started a lesson: 55,000. Finished one: 32,000. Finished three in a week: 9,000. The first counts accidental taps, the last only fans. Best: the action after which people come back, found from data: here “finished one lesson”.
+
+10 | Choose a north star, input metrics and guardrails for a food delivery app.
+**North star**: orders per week that arrive on time and are not complained about: value for the guest, the restaurant, and us.
+**Inputs**: visitors, conversion, orders per guest, share on time, restaurants open at dinner, drivers per order.
+**Guardrails**: cost per order, cancellations, complaints, earnings of a driver per hour, food safety reports.
+**Traps**: counting orders alone rewards vouchers; the mean delivery time hides the worst 10%: use the 90th percentile; new cities pull all averages down: show them apart.
+**Rhythm**: daily by city; weekly review of the tree; each quarter: does the star still go together with money and retention?
+```
+? DAU 12,000, MAU 80,000. Stickiness?
+* 15%
+- 66%
+- 12%
+- 80%
+= The mean user comes on 4.5 days a month.
+
+# 2
+## 8 | Funnels in Depth
+| Decision | Choice |
+| Order | Strict, or any order |
+| Time | Within a session, a day, 7 days |
+| Unit | Users, sessions |
+| Entry | First time only, or each time |
+```worked Where is the leak?
+given: 10,000 visit, 4,000 look at a product, 1,200 into the basket, 600 pay
+find: Step rates, total, and the best lever
+- Steps | 40%, 30%, 50%
+- Total | 6%
+- One step 10% better (relative) | always 6.6%
+answer: Mathematically all steps are equal. So ask where 10% are cheapest and where similar shops are better: basket 30% against usual 45% is the suspect.
+```
+```sim A strict funnel from events
+==> python
+events = {"asha": ["visit", "product", "basket", "pay"],
+          "ravi": ["visit", "basket", "product"],
+          "dev": ["visit", "product"]}
+steps = ["visit", "product", "basket", "pay"]
+count = [0] * 4
+for user, seen in events.items():
+    at = 0
+    for event in seen:
+        if at < 4 and event == steps[at]:
+            count[at] += 1
+            at += 1
+print(count)
+```
+**Micro and macro**: signing up for the newsletter is a small conversion on the way to the large one.
+
+? 1000 → 500 → 100. Which step loses more people, which has the worse rate?
+* The first loses 500, the second has 20%
+- Both the first
+- Both the second
+- They are equal
+= Number and rate tell different things.
+## 4 | Revision: Funnels
+```recap
+- Define order, time and unit first.
+- Total = product of the steps.
+- Compare segments before you repair.
+```
+```exam
+5 | The rate of payment fell from 50% to 44% for one week. List five things to check.
+Tracking (event missing after a release?), devices and browsers, payment method, countries, new traffic of poorer quality, price or shipping change, errors in the log, speed of the page.
+
+10 | A funnel by sessions says 3%, by users 8%. Explain, and say which one you show.
+Many people come several times before they buy. 100 users with 270 sessions and 8 purchases: 8% and 3%. **By sessions**: good for judging one visit: page speed, layout. **By users**: good for long decisions such as a sofa or a course. Show users within a window (7 or 30 days) and name it. Users on two devices count twice; logging in helps. The two must never be mixed in one chart.
+```
+? Users who skip a step and still pay break which kind of funnel?
+* A strict one
+- An open one
+- Both
+- None
+= Therefore define it before counting.
+
+# 3
+## 8 | Retention in Depth
+| Kind | Question |
+| Day-N | Active exactly on day N? |
+| Rolling | Active on day N or later? |
+| Bracket | Active in week 2? |
+$ churn = lost in the period / customers at the start | retention = 1 − churn
+$ mean lifetime ≈ 1 / churn | 5% a month: 20 months
+```plot Two products: one flattens, one runs empty | week | share still active in %
+flattens: 0,100 1,48 2,36 4,30 6,28 8,27 12,26
+runs empty: 0,100 1,55 2,38 4,20 6,11 8,6 12,2
+```
+A curve that becomes flat means: some people have found lasting value. Without that, buying more users only fills a bucket with a hole.
+```sim A cohort table by hand
+==> python
+first = {"asha": 1, "ravi": 1, "dev": 2, "uma": 2}
+visits = [("asha", 1), ("ravi", 1), ("asha", 2), ("dev", 2), ("uma", 2), ("asha", 3), ("dev", 3)]
+table = {}
+for user, week in visits:
+    start = first[user]
+    age = week - start
+    table.setdefault(start, {}).setdefault(age, set()).add(user)
+for start in table:
+    print("cohort", start, [len(table[start][age]) for age in sorted(table[start])])
+```
+**Aha moment**: which early action separates those who stay from those who go? (Correlation; test it by leading more people to it.)
+
+? Monthly churn 4%. What share is left after a year?
+* About 61%
+- 52%
+- 48%
+- 96%
+= 0.96¹².
+## 4 | Revision: Retention
+```recap
+- Cohorts, not totals: growth hides loss.
+- Flat curve: product with value.
+- Lifetime ≈ 1 / churn.
+```
+```exam
+5 | Total active users grow by 5% a month, yet each cohort loses 70% in month 1. Judge.
+Growth is bought: new ones hide the losses. When advertising stops or gets dearer, the number collapses. First repair month 1 (onboarding, value), then buy.
+
+10 | Read this table (share active): Jan 100 40 30 28; Feb 100 42 31; Mar 100 55; Apr 100. What happened, and what would you check?
+**Down a column** (same age): month 1: 40, 42, **55**: a jump for the March cohort. **Along a row**: the loss becomes small after month 2: 30 → 28: it flattens. **On the diagonal** (same calendar month): an event such as a holiday would hit all cohorts at once; here nothing.
+**Hypotheses for March**: new onboarding; other channel (compare the mix); a course start with fixed dates.
+**Check**: March by channel, experiment data of the onboarding, whether month 2 stays higher as well (April), size of the cohort. **Money**: +13 points in month 1, if kept in proportion → long-run 28 · 55/42 = 37 instead of 28 of 100 customers.
+```
+? Two cohort rows drop in the same calendar month. The cause is probably?
+* An event at that time
+- The age of the users
+- The onboarding
+- Chance only
+= The diagonal of the table.
+
+# 4
+## 8 | Customer Value in Depth
+$ CAC = marketing and sales cost / new customers | a cost per customer
+$ LTV = margin per month / churn | simple form
+$ LTV with discount = Σ margin · rᵗ / (1 + d)ᵗ | r: retention
+$ payback = CAC / margin per month | months until the money is back
+```worked Is this channel worth it?
+given: CAC 900, price 300 a month, margin 60%, churn 8% a month
+find: LTV, ratio, payback
+- Margin | 180
+- LTV | 180 / 0.08 = 2250
+- Ratio | 2.5
+- Payback | 5 months
+answer: Good, but below the usual 3. Lowering churn to 6% gives 3000 and 3.3: cheaper than buying more.
+```
+| Attribution | The whole credit goes to |
+| First touch | The first contact |
+| Last touch | The last before buying |
+| Linear | All equally |
+| Position | 40% first, 40% last, 20% between |
+| Data-driven | What the comparison of paths shows |
+None of them proves a cause: brand search is the last click of people who had decided long ago. Test: switch a channel off in some regions.
+
+? Churn falls from 10% to 5%. LTV?
+* Doubles
+- Halves
+- +5%
+- Stays
+= 1 / churn.
+## 4 | Revision: Value
+```recap
+- LTV with margin, not with turnover.
+- Marginal CAC rises: the next customer is dearer than the mean.
+- Attribution divides credit, experiments show effect.
+```
+```exam
+5 | A budget goes from 100,000 (500 customers) to 150,000 (600 customers). Mean and marginal CAC? LTV is 400.
+Mean 250; marginal 50,000 / 100 = **500**: above the LTV. The last 50,000 lose money although the mean looks good.
+
+10 | Calculate the LTV of 1000 customers for 4 months with retention 100, 60, 45, 40%, margin 200 a month and 1% discount a month; estimate the rest.
+Month 0: 200. 1: 120/1.01 = 118.8. 2: 90/1.0201 = 88.2. 3: 80/1.0303 = 77.6. Sum **484.7** each, 484,700 for all.
+**Rest**: retention from month 3 on falls by about 10% a month (45 → 40): 77.6 · q/(1 − q) with q = 0.89/1.01 = 0.881 → 77.6 · 7.4 = 575. LTV about **1060**, more than half of it estimated. So give a range: with q = 0.85 it is 924. Decide on payback rather than on the far tail.
+```
+? LTV : CAC of 1 : 1 means?
+* Each customer costs all he will ever bring
+- A healthy business
+- Fast growth
+- No churn
+= Nothing is left for rent and wages.
+
+# 5
+## 12 | Experiments in Depth
+@ A/B test | An A/B test is a randomised controlled experiment in which users are assigned by chance to a version A, the control, or B, the treatment, and the results are compared with a statistical test. Because chance makes the groups equal in everything else, a difference can be attributed to the version. | Toss a coin for each user, then compare. | Green or orange button, 20,000 users each.
+$ z = (p_B − p_A) / √(p(1 − p)(1/n_A + 1/n_B)) | p: rate of both together
+$ n per group ≈ 16 · p(1 − p) / δ² | 5% error, 80% power; δ: absolute difference
+```worked Plan and judge
+given: rate 5%, we want to notice 5.5%
+find: n; then judge A 500 / 10,000, B 580 / 10,000
+- n | 16 · 0.05 · 0.95 / 0.005² = 30,400 each
+- p | 0.054; error √(0.054 · 0.946 · 0.0002) = 0.0032
+- z | 0.008 / 0.0032 = 2.5
+answer: Significant (above 1.96), p ≈ 0.012. The interval for the difference: 0.17 to 1.43 points: between hardly and very useful.
+```
+```sim Assign by a hash: the same user, the same version
+==> python
+counts = {"A": 0, "B": 0}
+for user in [101, 102, 103, 104, 105, 106]:
+    value = (user * 2654435761) % 100
+    version = "A" if value < 50 else "B"
+    counts[version] += 1
+    print(user, value, version)
+print(counts)
+```
+| Mistake | Effect | Cure |
+| Stopping when it is significant | Up to 30% false alarms | Fixed n, or sequential tests |
+| Many metrics | One is always “significant” | One main metric |
+| Unequal groups (SRM) | Something is broken | Chi-square on the sizes |
+| Network effects | B influences A | Randomise cities |
+| Novelty | People click what is new | Run 2 weeks and more |
+
+? p = 0.03 means?
+* If there were no difference, such data would appear in 3% of tests
+- B is better with 97%
+- The effect is 3%
+- 3% of users changed
+= It speaks about data under the assumption of no effect.
+## 5 | Revision: Tests
+```recap
+- One hypothesis, one main metric, n before the start.
+- Half the effect needs four times the users.
+- Check the group sizes first.
+```
+```exam
+5 | Expected 50:50, found 10,000 and 10,500. Is something wrong?
+χ² = 250²/10,250 · 2 = 12.2 > 3.84. **Yes**: a sample ratio mismatch (p ≈ 0.0005). Stop and find the reason (slow page, bots, redirects); the result must not be used.
+
+10 | Explain type I and II errors, power, minimal effect, and CUPED.
+**Type I** (α = 5%): B is no better, but we say so. **Type II** (β = 20%): B is better, but we miss it. **Power** = 1 − β. **Minimal detectable effect**: the smallest difference that is worth the change and that we want to notice.
+All hang together: n ≈ 2(z_α + z_β)²σ²/δ² with 1.96 and 0.84 → 16σ²/δ².
+**CUPED**: use the behaviour before the test. Y′ = Y − θ(X − mean X), θ = Cov(Y,X)/Var(X). The variance falls by ρ²: with ρ = 0.7 by 49%: half the users are enough. It does not bias the result, because X was measured before the assignment.
+```
+? You halve the minimal effect. The needed n?
+* Four times
+- Twice
+- Half
+- The same
+= δ² in the denominator.
+
+# 6
+## 8 | Decisions Without a Coin
+| Method | Idea | Needs |
+| Before / after | Compare two periods | Nothing else changed (rare) |
+| Difference in differences | Change here minus change there | Parallel trends before |
+| Matching | Find twins | Everything important is measured |
+| Regression discontinuity | Just above against just below a limit | A sharp limit |
+| Instrument | Chance from outside | A good idea |
+| Synthetic control | A mixture of others imitates us | Many others |
+```worked Difference in differences
+given: Pune with new delivery: 100 → 130; Nagpur without: 80 → 92
+find: The effect
+- Pune | +30
+- Nagpur | +12
+- Difference | 18
+answer: +18, not +30: 12 would have come anyway (if both cities had developed equally).
+```
+**Decision memo**: 1. Recommendation in one sentence. 2. Three numbers with ranges. 3. What speaks against it. 4. What happens if we are wrong, and can we go back? 5. Next step with name and date.
+```compare Two-way door | One-way door
+Can be undone | Yes | No, or at great cost
+Decide | Quickly, with 70% of the facts | Slowly, with evidence
+Example | A new button | Selling a branch
+same: Both need an owner.
+```
+? What must hold for difference in differences?
+* Without the change both would have moved in parallel
+- Both have the same level
+- The groups are equal in size
+- Data of one day
+= Check it with the months before.
+## 4 | Revision: Decisions
+```recap
+- No coin? Then the best comparison you can build.
+- State the assumption that must hold.
+- Recommendation first.
+```
+```exam
+5 | A rise in minimum order value from 200 to 300: how do you measure the effect without an experiment?
+Difference in differences with cities where it did not change; check parallel trends for 8 weeks. In addition: histogram of baskets, bunching just above 300; number of guests lost; margin per order. Watch out for holidays in one city.
+
+10 | The test says: conversion +2% (0.5 to 3.5), returns +4% (−1 to 9), page 200 ms slower. Launch? Write the recommendation.
+**Recommendation**: launch to 50%, not yet to all, for two more weeks.
+**Numbers**: +2% conversion ≈ +1.1 million a month (0.3 to 1.9). Returns could eat up to 0.7 million; the interval contains 0. 200 ms cost about 0.5% conversion in the long run by our experience.
+**Against**: the gain could vanish after returns; novelty effect.
+**Reversible**: yes, with a switch: cost of an error is small, so do not wait for perfect certainty.
+**Next**: repair the picture sizes (Dev, Friday), returns after 14 days (Asha), decision on the 21st. If returns stay above +5%, back to the old version.
+A good memo says what would change our mind – before the data arrive.
+```
+? Which decision deserves the longest study?
+* One that cannot be undone
+- The colour of a button
+- The text of a mail
+- A test with 5% of the users
+= The price of an error decides.

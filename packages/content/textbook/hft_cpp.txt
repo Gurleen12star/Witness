@@ -1,0 +1,662 @@
+order: 5 1 | 2 3 | 4
+
+# 5 | C++ From Zero for Trading | Compiling, types, functions, references, classes and files: all you need before the hard parts.
+tasks: ~stk-run-stack ~hash-group-first-largest ~stk-line-cards
+== start | Why Trading Firms Speak C++
+Python says: “Do this, I take care of the rest.” The rest – checking types, collecting old objects – happens whenever Python likes, perhaps just when the price moves. C++ says: “Tell me exactly what you want, and nothing happens behind your back.” It is more work, but you know what every line costs. A program that must answer within a millionth of a second needs that.
+
+```compare Python | Java | C++
+Runs as | Interpreted | Bytecode, compiled while running | Machine code
+Memory given back | By a collector | By a collector | By you, at a known moment
+Adding a million numbers | about 30 ms | about 1 ms | under 0.5 ms
+Pauses you do not control | Yes | Yes | No
+Used in a trading firm for | Research, tools | Back office, some gateways | Everything on the fast path
+same: All have variables, loops, functions and classes.
+```
+@ Compiler | A compiler is a program that translates source code written in a programming language into machine code before the program runs. It checks the types of all expressions, reports errors, and rewrites the code so that it does the same with fewer steps. | A translator who reads the whole book first. | `g++ -O2 main.cpp -o main` makes the program `main` from `main.cpp`.
+
+? What is the main reason for C++ on the fast path?
+* Cost and moment of everything are under control
+- It is the oldest language
+- It needs no testing
+- It is easier than Python
+= No collector can stop the program in the wrong moment.
+## 34 | The Language, Step by Step
+### From source to program
+```diagram What g++ does
+main.cpp -> Preprocessor: #include, #define -> Compiler: machine code -> main.o -> Linker: joins files and libraries -> (main)
+```
+| Flag | Meaning |
+| `-O2`, `-O3` | Make it fast; without it C++ is ten times slower |
+| `-Wall -Wextra` | Show all warnings. Always use it |
+| `-std=c++20` | Which version of the language |
+| `-g` | Keep names for the debugger |
+| `-fsanitize=address` | Finds memory errors while running |
+| `-march=native` | Use everything this processor can do |
+
+### The first program
+```syntax cpp Every part of a small program
+#include <iostream>
+using namespace std;
+
+int main() {
+    double price = 101.25;
+    int lots = 3;
+    cout << price * lots << "\n";
+    return 0;
+}
+---
+#include <iostream> | copies in the declarations for input and output
+using namespace std; | allows cout instead of std::cout
+int main() | where the program begins
+double price | a decimal number, 8 bytes
+cout << | sends to the screen
+return 0; | tells the system that all went well
+```
+### Types and their sizes
+| Type | Bytes | Use in trading |
+| `int32_t` | 4 | Quantities |
+| `int64_t` | 8 | Prices in ticks, times in nanoseconds |
+| `uint64_t` | 8 | Order numbers |
+| `double` | 8 | Signals, not money |
+| `bool`, `char` | 1 | Side: 'B' or 'S' |
+
+```sim Why prices are whole numbers
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double a = 0.1, b = 0.2;
+    if (a + b == 0.3) cout << "equal" << endl;
+    else cout << "not equal" << endl;
+
+    long long ticksA = 10, ticksB = 20;
+    if (ticksA + ticksB == 30) cout << "ticks are exact" << endl;
+}
+==> python
+a, b = 0.1, 0.2
+print(a + b == 0.3)
+ticks_a, ticks_b = 10, 20
+print(ticks_a + ticks_b == 30)
+```
+0.1 has no exact binary form, as 1/3 has none in decimal. So an exchange counts in ticks: ₹101.25 with a tick of 0.05 is 2025.
+
+### Functions: by value, by reference
+```syntax cpp Three ways to hand something over
+void a(vector<int> v);
+void b(vector<int>& v);
+void c(const vector<int>& v);
+---
+void a(vector<int> v); | a copy: safe, but every element is copied
+void b(vector<int>& v); | the original: changes are seen outside
+void c(const vector<int>& v); | the original, read only: the usual way for large things
+```
+```sim What a reference changes
+==> cpp
+#include <iostream>
+using namespace std;
+
+void byValue(int x) { x = x + 100; }
+void byReference(int& x) { x = x + 100; }
+
+int main() {
+    int position = 5;
+    byValue(position);
+    cout << position << endl;
+    byReference(position);
+    cout << position << endl;
+}
+```
+### Vectors and loops
+```sim Average price of a few trades
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+struct Trade {
+    int price;
+    int size;
+};
+
+int main() {
+    vector<Trade> trades = {{100, 2}, {102, 1}, {101, 5}};
+    long long money = 0;
+    int size = 0;
+    for (const Trade& t : trades) {
+        money += (long long)t.price * t.size;
+        size += t.size;
+    }
+    cout << (double)money / size << endl;
+}
+==> python
+trades = [(100, 2), (102, 1), (101, 5)]
+money = 0
+size = 0
+for price, lots in trades:
+    money += price * lots
+    size += lots
+print(money / size)
+```
+| Write | Instead of | Why |
+| `for (const auto& t : v)` | `for (auto t : v)` | No copy in each round |
+| `v.reserve(1000)` | nothing | No growing in between |
+| `emplace_back(100, 2)` | `push_back(Trade{100, 2})` | Built in place |
+| `enum class Side { Buy, Sell }` | `int side` | The compiler finds mistakes |
+
+### Classes that protect a rule
+```sim A position that never passes its limit
+==> cpp
+#include <iostream>
+using namespace std;
+
+class Position {
+    int lots = 0;
+    const int limit;
+public:
+    explicit Position(int limit) : limit(limit) {}
+    bool add(int change) {
+        int next = lots + change;
+        if (next > limit || next < -limit) return false;
+        lots = next;
+        return true;
+    }
+    int size() const { return lots; }
+};
+
+int main() {
+    Position p(10);
+    cout << p.add(7) << endl;
+    cout << p.add(5) << endl;
+    cout << p.add(-12) << endl;
+    cout << p.size() << endl;
+}
+```
+### Splitting into files
+Declarations go into `position.h`, bodies into `position.cpp`. `#pragma once` at the top of a header prevents that it is read twice. Everything that uses the class includes only the header. Build tools such as **CMake** remember what must be compiled again.
+
+### Errors and how to find them
+| Kind | Example | Found by |
+| Compile error | Missing `;` | The compiler |
+| Link error | A function without a body | The linker |
+| Run-time error | Reading a null pointer | Debugger, sanitizer |
+| Logic error | Buying instead of selling | Tests |
+| Undefined behaviour | Reading `v[10]` of 10 | Sanitizer – or nobody |
+
+? A function shall read a vector with a million prices. Which parameter?
+* `const vector<int>& v`
+- `vector<int> v`
+- `vector<int>* v` only
+- `int v`
+= No copy, and a promise not to change it.
+
+? Why does `-O2` matter so much?
+* The compiler removes, joins and reorders steps
+- It adds more memory
+- It checks for errors
+- It makes the file larger
+= Without it each line is translated word for word.
+## 8 | Revision: C++ Basics
+```recap
+- Compile with -Wall -Wextra -O2.
+- Prices in ticks, times in nanoseconds, both int64_t.
+- Large things: const reference. To change: reference. Small: value.
+- struct for data, class for a rule.
+```
+```exam
+2 | What is the difference between a reference and a pointer?
+A reference is a second name for an object: it is bound at birth and never null. A pointer holds an address, can be changed, and can be null.
+
+5 | Write a function that returns the largest fall from a peak in a list of values (maximum drawdown).
+~~~cpp
+int drawdown(const vector<int>& v) {
+    int peak = v[0], worst = 0;
+    for (int x : v) {
+        peak = max(peak, x);
+        worst = max(worst, peak - x);
+    }
+    return worst;
+}
+~~~
+One pass, O(n), no extra memory. For 100 120 90 110: peak 120, worst 30.
+
+10 | Explain compilation of a C++ program with several files, and the errors of each phase.
+**Preprocessor**: copies headers, replaces macros. Error: header not found.
+**Compiler**: checks syntax and types, makes one object file for each .cpp file. Error: unknown name, wrong type.
+**Linker**: joins object files and libraries, puts in the addresses of functions. Error: “undefined reference” if a body is missing, “multiple definition” if there are two.
+**Loader**: at the start, loads shared libraries. Error: library not found.
+
+**One definition rule**: a function may be declared often but defined once. Hence bodies go into .cpp files, and headers carry `#pragma once`. Templates and `inline` functions are the exception: their bodies stay in the header.
+
+**Speed of building**: after a change in one .cpp only this one is compiled again. A change in a header that all include compiles everything.
+```
+? “undefined reference to `price()`” comes from?
+* The linker
+- The compiler
+- The program while running
+- The editor
+= It is declared, but no file contains its body.
+== Lab: Your First Trading Class
+Write a small account in Python first, then the same in C++ in the editor.
+```run Add a fee of 1 for each trade. How does the result change?
+class Account:
+    def __init__(self):
+        self.cash, self.lots = 0, 0
+
+    def trade(self, side, price, size):
+        sign = 1 if side == "B" else -1
+        self.lots += sign * size
+        self.cash -= sign * size * price
+
+    def value(self, price):
+        return self.cash + self.lots * price
+
+a = Account()
+a.trade("B", 100, 10)
+a.trade("S", 103, 4)
+print(a.cash, a.lots, a.value(102))
+```
+? Why is the value cash + lots · price?
+* What is still held is counted at today's price
+- Cash is counted twice
+- Fees are included
+- Lots are always 0 at the end
+= This is called marking to market.
+== Questions
+? `int x = 7 / 2 * 2.0;` gives?
+* 6
+- 7
+- 7.0
+- 3
+= 7 / 2 = 3 as whole numbers, times 2.0 = 6.0.
+
+? What is `const` after a method good for?
+* It promises not to change the object
+- It makes it faster in every case
+- It hides it
+- It returns a constant
+= Then it may be called on constant objects.
+
+? Which type for “nanoseconds since 1970”?
+* int64_t
+- int
+- float
+- short
+= About 1.8 · 10¹⁸ fits into 64 bits.
+
+? Two headers include each other's header twice. What prevents errors?
+* `#pragma once`
+- `using namespace std`
+- `-O3`
+- `const`
+= Each header is read once for each .cpp file.
+
+? In `for (auto x : v) x += 1;` what happens to v?
+* Nothing: x is a copy
+- Every element grows
+- An error
+- Only the first grows
+= Use `auto& x`.
+
+? Why not `double` for money on an exchange?
+* Many decimal fractions have no exact binary form
+- It is too slow
+- It takes too much memory
+- It cannot be negative
+= Sums drift by tiny amounts, and comparisons fail.
+
+# 1
+## 14 | Memory in Depth
+```layers The memory of a running program, from high to low addresses
+Stack | Local variables; grows downwards; a few MB
+(free) | Room between them
+Heap | new and malloc; grows upwards
+Data | Global and static variables
+Text | The machine code, read only
+```
+```compare Stack | Heap
+Getting memory | One subtraction: under 1 ns | A search: 20 to 100 ns, sometimes far more
+Giving back | By itself at the closing brace | delete, or a smart pointer
+Size | Known when compiling | Any
+In cache | Nearly always | Perhaps not
+same: Both are ordinary RAM.
+```
+### Padding: the order of members costs memory
+```worked How large is this struct?
+given: char side; int64 price; char type; int32 size
+find: sizeof, and a better order
+- side at 0, price must begin at a multiple of 8 | 0, then 7 bytes empty, 8 to 15
+- type at 16, size at 20 | 3 bytes empty
+- Together | 24
+- Better: price, size, side, type | 8 + 4 + 1 + 1 = 14, filled up to 16
+answer: 24 against 16 bytes: four instead of two and a half orders fit into one cache line of 64 bytes.
+```
+```fields bytes The good order: 16 bytes
+price:8 | size:4 | side:1 | type:1 | empty:2
+```
+```sim A pointer walks through an array
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int prices[] = {101, 103, 102};
+    int* p = prices;
+    int total = 0;
+    while (p != prices + 3) {
+        total += *p;
+        p++;
+    }
+    cout << total << endl;
+}
+```
+### The five classic mistakes
+| Mistake | What happens |
+| Use after delete | Reads foreign data |
+| Double delete | The heap is broken, crash later |
+| No delete | Leak: memory grows all day |
+| Pointer to a local variable | It points to a dead stack frame |
+| Past the end of an array | Overwrites the neighbour |
+
+? A struct holds {char, double, char}. Its size?
+* 24
+- 10
+- 16
+- 9
+= 1 + 7 empty + 8 + 1 + 7 empty.
+## 5 | Revision: Memory
+```recap
+- Stack: free and quick. Heap: slow and yours to give back.
+- Order members from large to small.
+- A cache line has 64 bytes.
+```
+```exam
+5 | Explain memory leak, dangling pointer and buffer overflow.
+**Leak**: memory from the heap is never given back; it grows until the program dies. **Dangling pointer**: it points to memory that was given back or to a local variable that is gone. **Overflow**: writing past the end of an array changes other data; attackers use it. RAII, smart pointers, `at()` and sanitizers help against all three.
+
+10 | Why do trading programs avoid the heap on the fast path? What do they do instead?
+**Why.** `new` searches a free block, may take a lock, and may ask the kernel for more (a page fault: microseconds). The time varies: bad for the slowest cases. New memory is also not in the cache.
+
+**Instead.**
+1. **Get everything in the morning**: vectors with `reserve`, arrays of fixed size.
+2. **Object pool**: an array of orders and a list of free places. Taking and giving back is two assignments.
+3. **Ring buffers** between threads.
+4. **Arena**: one block, a pointer that moves forward; at the end everything is dropped at once.
+5. **Touch all pages at the start** and lock them (`mlockall`), so no page fault comes later.
+
+A test build replaces `operator new` by a version that stops the program, to prove that nothing on the fast path uses it.
+```
+? An object pool takes memory from the system?
+* Once, at the start
+- With each order
+- Never
+- At the end
+= Afterwards only places in it change hands.
+
+# 2
+## 14 | Ownership and Moves in Depth
+@ RAII | Resource acquisition is initialisation means that a resource such as memory, a file or a lock is taken in the constructor of an object and released in its destructor. Because the destructor of a local object runs at the closing brace in every case, also when an exception is thrown, the resource cannot be forgotten. | The object cleans up after itself. | `lock_guard` locks a mutex and unlocks it at the end of the block.
+```sim Constructors and destructors show their order
+==> cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+class Line {
+    string name;
+public:
+    Line(string n) : name(n) { cout << "open " << name << endl; }
+    ~Line() { cout << "close " << name << endl; }
+};
+
+int main() {
+    Line a("feed");
+    {
+        Line b("orders");
+    }
+    cout << "working" << endl;
+}
+```
+```compare unique_ptr | shared_ptr | Raw pointer
+Owner | One | Several, counted | Nobody: it only looks
+Size | 8 bytes | 16 bytes + a counter in the heap | 8 bytes
+Copy | Not allowed, only move | Atomic counting: about 5 to 20 ns | Free
+Use | The default | Real shared ownership | Looking at something owned elsewhere
+same: All are used with * and ->.
+```
+### Move: take over instead of copying
+```syntax cpp A move constructor
+Buffer(Buffer&& other) noexcept
+    : data(other.data), size(other.size) {
+    other.data = nullptr;
+    other.size = 0;
+}
+---
+Buffer&& other | binds to something that is about to die
+noexcept | a promise not to throw; without it vector copies instead
+data(other.data) | takes the address, not the content
+other.data = nullptr | so the old one's destructor gives nothing back
+```
+```sim Handing over a unique_ptr
+==> cpp
+#include <iostream>
+#include <memory>
+using namespace std;
+
+int main() {
+    unique_ptr<int> a = make_unique<int>(42);
+    unique_ptr<int> b = move(a);
+    if (a == nullptr) cout << "a is empty" << endl;
+    cout << *b << endl;
+}
+```
+**Rule of zero**: use members that clean up by themselves, and write none of the five special functions. **Rule of five**: whoever writes one of destructor, copy constructor, copy assignment, move constructor, move assignment needs to think about all five.
+
+? `move(x)` alone does what?
+* Nothing at run time: it is a cast
+- Copies x
+- Deletes x
+- Moves memory
+= The constructor or assignment that receives it does the work.
+## 5 | Revision: Ownership
+```recap
+- RAII: take in the constructor, release in the destructor.
+- unique_ptr by default, shared_ptr only when several really own it.
+- Moves must be noexcept.
+```
+```exam
+2 | What does noexcept on a move constructor change?
+`vector` moves its elements when growing only if the move cannot throw. Otherwise it copies, to keep the old data safe.
+
+5 | Explain copy elision.
+When a function returns a local object, the compiler may build it directly in the caller's place: neither copy nor move happens. Since C++17 this is guaranteed for `return T(…);`. So returning a vector by value is cheap; `return move(v);` even prevents it.
+
+10 | Implement a simple unique_ptr and explain each part.
+~~~cpp
+template <typename T>
+class Unique {
+    T* p;
+public:
+    explicit Unique(T* p = nullptr) : p(p) {}
+    ~Unique() { delete p; }
+    Unique(const Unique&) = delete;
+    Unique& operator=(const Unique&) = delete;
+    Unique(Unique&& o) noexcept : p(o.p) { o.p = nullptr; }
+    Unique& operator=(Unique&& o) noexcept {
+        if (this != &o) { delete p; p = o.p; o.p = nullptr; }
+        return *this;
+    }
+    T& operator*() const { return *p; }
+    T* operator->() const { return p; }
+    T* get() const { return p; }
+};
+~~~
+- `explicit`: no silent change from a raw pointer.
+- `= delete`: two owners would delete twice.
+- Move: take the address, leave null behind. `delete nullptr` does nothing.
+- The test `this != &o` protects `a = move(a)`.
+- All operations cost the same as with a raw pointer: abstraction without cost.
+```
+? Which operation of shared_ptr is expensive on the fast path?
+* Copying it
+- Reading through it
+- Comparing it
+- Moving it
+= The counter is atomic, so cores fight for its cache line.
+
+# 3
+## 12 | Containers and Their Costs
+| Container | Find | Insert | Memory | Iterators die when |
+| `vector` | O(n), sorted O(log n) | End O(1)*, else O(n) | Dense | It grows; behind an erased place |
+| `deque` | O(n) | Both ends O(1) | Blocks | Any insert |
+| `list` | O(n) | O(1) at a place | 2 pointers for each | Only the erased one |
+| `map` | O(log n) | O(log n) | 3 pointers + colour | Only the erased one |
+| `unordered_map` | O(1) avg | O(1) avg | Buckets + nodes | It rehashes |
+| `array` | O(n) | – | Exactly the data | Never |
+
+```worked Why a sorted vector beats a map
+given: 1000 price levels, 16 bytes each; a node of a map has 48 bytes and lies anywhere
+find: The time of a search
+- map: 10 steps, each perhaps a cache miss of 5 ns (L2/L3) | about 50 ns
+- vector: 10 steps, the last 2 in one line | about 20 ns
+- Walking all levels: map 1000 misses | about 5 µs
+- vector: 16 kB in order, prefetched | about 0.3 µs
+answer: Same big-O, very different clocks. Measure with your sizes.
+```
+```sim Erasing while walking
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> orders = {5, 0, 7, 0, 9};
+    for (auto it = orders.begin(); it != orders.end();) {
+        if (*it == 0) it = orders.erase(it);
+        else ++it;
+    }
+    for (int x : orders) cout << x << " ";
+    cout << endl;
+}
+```
+! `for (…; ++it) if (*it == 0) orders.erase(it);` uses a dead iterator. `erase` returns the next living one. Or in one line since C++20: `erase(orders, 0)`.
+
+? A `vector` has size 4 and capacity 4. After `push_back`, old pointers into it are?
+* Dead
+- Fine
+- Shifted by one
+- Null
+= The elements moved to a new place.
+## 5 | Revision: Containers
+```recap
+- vector first; sorted vector for small maps.
+- unordered_map: reserve, or it rehashes in the wrong moment.
+- erase gives back the next iterator.
+```
+```exam
+5 | Why can one insert into unordered_map take a thousand times longer than another?
+At the maximum load factor (1.0 by default) the table is enlarged and all elements are put into new buckets: O(n). With `reserve(n)` at the start it never happens during trading.
+
+10 | Design a container for price levels where the best price is read all the time, levels change near the top, and new ones are rare.
+**Choice**: a sorted vector with the best price at the **end**. Best: `back()`, O(1). Changing one: search from the end, usually 1 to 3 steps. Inserting near the end moves few elements.
+
+**Alternative**: an array indexed by tick, `level[price − base]`, with a bit set for non-empty ones: everything O(1), but memory for the whole range and a plan for prices outside it.
+
+**Against map**: each level is a node somewhere; `begin()` is quick, but each step to the next level may miss the cache.
+
+**Measure** with recorded messages: median and 99.9th percentile. In most books more than 90% of all changes happen in the first 5 levels, so the vector is hard to beat.
+```
+? Which container never moves its elements when others are inserted?
+* std::list
+- std::vector
+- std::deque for inserts in the middle
+- std::array
+= Each element is a node of its own.
+
+# 4
+## 12 | Templates and Compile-Time Work in Depth
+```sim One template, two types
+==> cpp
+#include <iostream>
+using namespace std;
+
+template <typename T>
+T larger(T a, T b) {
+    return a > b ? a : b;
+}
+
+int main() {
+    cout << larger(3, 8) << endl;
+    cout << larger(2.5, 1.5) << endl;
+}
+```
+```compare Virtual function | Template (CRTP) | std::variant
+Decided | At run time | At compile time | At run time, closed list
+Cost of a call | Table lookup, 1 to 5 ns, no inlining | None | A switch
+New types later | Yes | Compile again | Change the list
+Different types in one vector | Through pointers | No | Yes, side by side
+same: All make one piece of code work for several types.
+```
+```syntax cpp CRTP: the base knows its child
+template <typename Child>
+struct Strategy {
+    void onPrice(int p) { static_cast<Child*>(this)->handle(p); }
+};
+struct Mean : Strategy<Mean> {
+    void handle(int p) { last = p; }
+    int last = 0;
+};
+---
+template <typename Child> | the base is a pattern for each child
+static_cast<Child*>(this) | allowed: this object really is a Child
+struct Mean : Strategy<Mean> | the child hands itself in as the type
+handle(p) | called directly, can be inlined: no table
+```
+**constexpr**: work done while compiling. A table of 256 values is ready before the program starts.
+**if constexpr**: only the branch that fits the type is compiled.
+**Concepts** (C++20): `template <std::integral T>` gives short error messages instead of two pages.
+
+! Each type makes a new copy of the code. Too many of them fill the instruction cache and make the program slower.
+
+? What stops a virtual call from being inlined?
+* The function is known only at run time
+- It is private
+- It has parameters
+- It returns void
+= `final` can help: then the compiler may know it.
+## 5 | Revision: Templates
+```recap
+- Templates decide at compile time, virtual functions at run time.
+- CRTP: a base that knows its child.
+- constexpr moves work to the compiler.
+```
+```exam
+5 | How does a virtual call work?
+Each class with virtual functions has a table (vtable) with the addresses of its functions; each object holds a pointer to it (8 bytes). A call reads this pointer, reads the address from the table, and jumps there: two loads and an indirect jump that the processor must guess.
+
+10 | Two strategies must be selected in the configuration file. How do you keep the fast path free of virtual calls?
+**Decide once, at the start.** The main loop is a template on the strategy:
+~~~cpp
+template <typename S>
+void run(S& strategy) {
+    while (running) {
+        auto message = feed.next();
+        strategy.onMessage(message);   // known type: inlined
+    }
+}
+if (config.name == "mean") { Mean s(config); run(s); }
+else                       { Pairs s(config); run(s); }
+~~~
+The compiler makes two complete loops; in each the call is direct. The price is code size and build time.
+
+**Compare** `std::variant` + `visit`: one check for each message, well predicted, about 1 ns. **Virtual**: similar, but no inlining, so the optimiser cannot see through.
+
+**Rule.** Virtual functions are fine for everything that happens rarely: configuration, logging, start.
+```
+? `if constexpr` differs from `if` in what?
+* The other branch is not compiled at all
+- It is slower
+- It works only with numbers
+- It needs no condition
+= So it may contain code that would be wrong for this type.

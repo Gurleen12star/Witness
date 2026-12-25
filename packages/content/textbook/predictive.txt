@@ -1,0 +1,531 @@
+order: 1 6 | 2 3 | 4 5
+
+# 1
+## 12 | Forecasting in Depth: Rules, Errors and Honest Tests
+@ Forecast | A forecast is a statement about a future value that is derived from past data by a fixed procedure and comes with a measure of its uncertainty. It is judged only on data that were not used to build it. | A reasoned guess with a range. | “Next week 420 loaves, between 380 and 460.”
+| Simple rule | Forecast | Good for |
+| Naive | Last value | Shares, slow changes |
+| Seasonal naive | Value of the same weekday last week | Shops, traffic |
+| Mean | Mean of all | No trend, no season |
+| Drift | Last value + mean change | Steady trend |
+| Moving average | Mean of the last k | Noise |
+
+| Error | Formula | Reads as |
+| MAE | mean ∣e∣ | “On average 12 pieces off” |
+| RMSE | √mean e² | Punishes large errors |
+| MAPE | mean ∣e∣ / actual | Per cent; explodes near 0 |
+| Bias | mean e | Always too high or too low? |
+| MASE | MAE / MAE of the naive rule | Below 1: better than naive |
+```worked Four errors by hand
+given: actual 100, 120, 80; forecast 110, 115, 90
+find: MAE, RMSE, MAPE, bias (forecast − actual)
+- Errors | +10, −5, +10
+- MAE | 25 / 3 = 8.3
+- RMSE | √(225 / 3) = 8.7
+- MAPE | (10% + 4.2% + 12.5%) / 3 = 8.9%
+- Bias | +5: too high on average
+answer: The median minimises MAE, the mean minimises RMSE. Choose the error that costs money.
+```
+```sim Rolling origin: always only the past
+==> python
+sales = [20, 22, 21, 25, 24, 27]
+total = 0
+for t in range(3, len(sales)):
+    past = sales[:t]
+    forecast = sum(past[-3:]) / 3
+    error = abs(sales[t] - forecast)
+    total += error
+    print(t, round(forecast, 1), sales[t], round(error, 1))
+print("MAE", round(total / 3, 2))
+```
+! Never mix the rows of a time series before splitting. A model that has seen Thursday forecasts Wednesday easily.
+
+? A new model has MASE 1.2. You should?
+* Keep the naive rule
+- Use the new model
+- Add more parameters
+- Change the unit
+= It is 20% worse than doing nothing.
+## 5 | Revision: Honest Forecasts
+```recap
+- First the naive rule, then something clever.
+- Test with a rolling origin.
+- MAPE punishes too high forecasts more and fails near 0.
+```
+```exam
+5 | Actual 10, forecast 20, and actual 20, forecast 10: MAPE of each?
+100% and 50% for the same error of 10. So a model chosen by MAPE tends to forecast too low.
+
+10 | Describe an honest comparison of three forecasting methods for 500 products.
+1. **Question**: horizon and step: 1 to 4 weeks ahead, weekly. 2. **Baselines**: naive, seasonal naive. 3. **Rolling origin**: last 12 weeks, each week a new forecast from the past only. 4. **Error**: MASE for each product, then the median over products (not the mean: a few wild ones would decide), and weighted by turnover. 5. **Look at groups**: fast and slow sellers, new ones, promotions. 6. **Significance**: in how many products is A better than B? Sign test. 7. **Cost**: time to run, who maintains it. 8. **Decision**: the simplest method that is not clearly worse. 9. **After**: the same numbers live, weekly.
+```
+? RMSE is much larger than MAE. This suggests?
+* A few very large errors
+- Many small errors
+- No bias
+- A seasonal pattern
+= Squares make outliers heavy.
+
+# 6 | Machine Learning for Business Decisions | Supervised and unsupervised, trees, clusters and baskets, overfitting and evaluation: the parts an analyst needs, with money in view.
+tasks: ~pl-knn ~pl-capacity ~pl-goal
+== start | The Old Greengrocer
+The old greengrocer looks at a melon, knocks, and says “tomorrow”. Asked for his rule he shrugs: after 40,000 melons he simply knows. Machine learning does the same: no written rule, but thousands of examples with the answer, from which a program finds the rule itself.
+
+For a data scientist in a company the art is not the program. It is asking a question whose answer changes a decision, and noticing when the program has learned nonsense.
+
+@ Supervised learning | In supervised learning a model learns from examples for which the right answer is known to predict the answer for new cases. If the answer is a number, it is called regression, if it is a class, classification. In unsupervised learning there are no answers; the method looks for structure, such as groups. | Learning with and without a teacher. | Flats with prices: regression. Customers into groups: clustering.
+
+? “Which customers are similar?” is what kind of learning?
+* Unsupervised
+- Regression
+- Classification
+- Reinforcement
+= Nobody has told the right groups.
+## 30 | Trees, Clusters, Baskets and Honest Evaluation
+### Which method for which question?
+| Question | Kind | First try |
+| How much will we sell? | Regression | Linear regression |
+| Will he cancel? | Classification | Logistic regression, tree |
+| What groups are there? | Clustering | k-means |
+| What is bought together? | Association | Apriori |
+| What is strange? | Anomaly | Limits, isolation forest |
+| What will he like? | Recommendation | Similar customers |
+
+### Decision trees
+@ Decision tree | A decision tree predicts a value by a sequence of questions about the features, each of which splits the cases into two groups. The training chooses at every node the question that makes the groups purest, measured by Gini impurity or entropy, until a stopping rule holds. | Twenty questions with data. | Contract monthly? Yes → more than 3 complaints? Yes → 70% leave.
+$ Gini = 1 − Σ pₖ² | 0: pure, 0.5: half and half
+$ gain = impurity before − weighted impurity after | the best question has the largest
+```worked Which question is better?
+given: 10 customers, 5 leave. “Monthly contract?”: yes 6 (5 leave), no 4 (0 leave). “Young?”: yes 5 (3 leave), no 5 (2 leave)
+find: The gains
+- Before | 1 − 0.25 − 0.25 = 0.5
+- Contract: yes 1 − (25 + 1)/36 = 0.278; no 0 | 0.6 · 0.278 = 0.167 → gain 0.333
+- Young: 0.48 and 0.48 | gain 0.02
+answer: Ask for the contract first.
+```
+```diagram A small tree
+{Monthly contract?} -> {More than 3 complaints?} : yes
+{Monthly contract?} -> (Stays: 3% leave) : no
+{More than 3 complaints?} -> (Call today: 70% leave) : yes
+{More than 3 complaints?} -> (Watch: 15% leave) : no
+```
+**Random forest**: 300 trees on random samples, majority decides: steadier. **Gradient boosting**: each tree repairs the errors of those before: usually the best for tables.
+
+### k-means
+```algorithm k-means
+in: points, number of groups k
+out: k centres, each point with its group
+choose k points as centres
+repeat until nothing changes
+  each point goes to the nearest centre
+  each centre moves to the mean of its points
+time: O(n · k · rounds)
+```
+```sim Two groups of customers on one line
+==> python
+points = [2, 4, 5, 20, 22, 27]
+centres = [2, 5]
+for round in range(4):
+    groups = [[], []]
+    for p in points:
+        nearest = 0 if abs(p - centres[0]) <= abs(p - centres[1]) else 1
+        groups[nearest].append(p)
+    fresh = [round_mean for round_mean in [sum(g) / len(g) for g in groups]]
+    print(groups, fresh)
+    if fresh == centres:
+        break
+    centres = fresh
+```
+**Scale first**: income (0 to 100,000) would drown age (0 to 100). **How many groups?** Elbow, silhouette – and: can we do something different for each group?
+
+### What goes together
+$ support(A→B) = P(A and B) | confidence = P(B ∣ A)
+$ lift = P(A and B) / (P(A)·P(B)) | above 1: more often together than by chance
+```worked Bread and butter
+given: 1000 baskets, bread 400, butter 200, both 160
+find: Support, confidence bread → butter, lift
+- Support | 16%
+- Confidence | 160 / 400 = 40%
+- Lift | 0.16 / (0.4 · 0.2) = 2
+answer: Bread buyers take butter twice as often as others. High confidence alone says little: nearly everybody buys milk.
+```
+### Overfitting
+```plot The error on known and on new data | complexity of the model | error
+training: 1,30 2,22 3,16 4,11 5,7 6,4 7,2
+new data: 1,32 2,25 3,20 4,18 5,20 6,25 7,33
+```
+```compare Too simple (bias) | Too complicated (variance)
+On training data | Bad | Wonderful
+On new data | Bad | Bad
+Cure | More features, other model | More data, simpler, regularise
+same: Both show in the error on data not seen before.
+```
+Split 60/20/20 into training, validation, test. The test set is opened **once**.
+
+### Judging a classifier
+| | Really yes | Really no |
+| Said yes | TP | FP |
+| Said no | FN | TN |
+$ precision = TP / (TP + FP) | of those called, how many are right?
+$ recall = TP / (TP + FN) | of those who are, how many did we find?
+$ F1 = 2PR / (P + R) | both in one
+! 97% accuracy with 3% leavers: “nobody leaves” reaches that as well.
+
+? Lift of 1 between two products means?
+* No relation
+- Always together
+- Never together
+- One causes the other
+= As often as chance gives.
+
+? A model is 99% right in training and 62% on new data. This is?
+* Overfitting
+- Underfitting
+- A good model
+- A small lift
+= It has learned the examples by heart.
+## 10 | Revision: Learning From Data
+```recap
+- Supervised: with answers. Unsupervised: structure.
+- Trees: the question with the largest gain first.
+- k-means: assign, move, repeat; scale before.
+- Judge on data the model has not seen.
+$ lift = support(A,B) / (support A · support B) | 1: chance
+$ F1 = 2PR/(P + R) | harmonic mean
+```
+```exam
+2 | Why is feature scaling needed for k-means but not for trees?
+k-means uses distances, in which the largest unit rules. A tree only compares one feature with a limit, so units do not matter.
+
+5 | TP 40, FP 60, FN 10, TN 890. Precision, recall, accuracy, F1? A call costs 50, a kept customer (every second one called) brings 1000. Worth it?
+Precision 40%, recall 80%, accuracy 93%, F1 53%. 100 calls cost 5,000; 20 kept bring 20,000: **+15,000**.
+
+5 | Run k-means for 1, 2, 9, 10, 14 with centres 1 and 2.
+Round 1: {1}, {2, 9, 10, 14} → 1, 8.75. Round 2: {1, 2}, {9, 10, 14} → 1.5, 11. Round 3: the same groups. Finished.
+
+10 | Compare logistic regression, decision tree, random forest and gradient boosting for predicting who cancels.
+| Point | Logistic | Tree | Forest | Boosting |
+| Accuracy on tables | Good | Medium | Very good | Best, usually |
+| Can be explained | Coefficients | A picture | Importance only | Importance, SHAP |
+| Prepare data | Scale, dummies, missing | Little | Little | Little |
+| Overfits | Little | Quickly | Little | If too many trees |
+| Probabilities | Well calibrated | Rough | Rough | Calibrate |
+| Time to train | Seconds | Seconds | Minutes | Minutes |
+
+**Way.** Begin with logistic regression: it shows direction and size of effects and is the measure for the rest. Then boosting. If it brings less than one or two points of recall at the same number of calls, stay with the simple one. Management must be able to trust and explain it, also by law in credit decisions.
+```
+? Two of a kind: which metric fits “find every fraud, false alarms are cheap”?
+* Recall
+- Precision
+- Accuracy
+- R²
+= Missing one is expensive.
+== Lab: Grow a Tree by Hand
+```run Add a feature “complaints > 3”. Which question comes first now?
+customers = [
+    {"monthly": 1, "young": 1, "left": 1}, {"monthly": 1, "young": 0, "left": 1},
+    {"monthly": 1, "young": 1, "left": 1}, {"monthly": 1, "young": 0, "left": 0},
+    {"monthly": 0, "young": 1, "left": 0}, {"monthly": 0, "young": 0, "left": 0},
+    {"monthly": 0, "young": 1, "left": 0}, {"monthly": 1, "young": 1, "left": 1},
+]
+
+def gini(rows):
+    if not rows:
+        return 0
+    p = sum(r["left"] for r in rows) / len(rows)
+    return 1 - p * p - (1 - p) ** 2
+
+def gain(rows, feature):
+    yes = [r for r in rows if r[feature]]
+    no = [r for r in rows if not r[feature]]
+    after = (len(yes) * gini(yes) + len(no) * gini(no)) / len(rows)
+    return gini(rows) - after
+
+for feature in ["monthly", "young"]:
+    print(feature, round(gain(customers, feature), 3))
+```
+? What would a feature “customer number” do to a tree?
+* Split perfectly in training and be useless for new ones
+- Nothing
+- Improve it
+- Make it smaller
+= Each number is a group of one: pure and meaningless.
+== Questions
+? Predicting tomorrow's temperature is?
+* Regression
+- Classification
+- Clustering
+- Association
+= A number.
+
+? A leaf with 8 yes and 2 no has Gini?
+* 0.32
+- 0.8
+- 0.5
+- 0.16
+= 1 − 0.64 − 0.04.
+
+? A feature is known only after the customer has left (“final invoice sent”). Using it is?
+* Data leakage
+- Clever
+- Regularisation
+- Scaling
+= In real use it is not there yet.
+
+? The silhouette of a point is near 1. This means?
+* It lies well inside its group
+- It is an outlier
+- k is wrong
+- Two groups are equal
+= Near its own, far from the others.
+
+? Why open the test set only once?
+* Each look adapts your choices to it
+- It is large
+- It is secret
+- It costs money
+= After ten looks it is a training set.
+
+? Confidence(beer → chips) = 60%, chips are in 60% of all baskets. Lift?
+* 1
+- 0.36
+- 2
+- 0.6
+= No relation at all.
+
+# 2
+## 12 | Decomposition and Smoothing in Depth
+$ additive: y = trend + season + rest | swings stay equal
+$ multiplicative: y = trend · season · rest | swings grow with the level; take logs
+```algorithm Classical decomposition
+in: a series with period m
+out: trend, season, rest
+trend ← centred moving average of length m
+without trend ← y − trend (or y / trend)
+season ← mean of each position in the period, made to sum to 0
+rest ← y − trend − season
+time: O(n)
+```
+```sim Simple exponential smoothing
+==> python
+sales = [50, 60, 55, 70, 65]
+alpha = 0.4
+level = sales[0]
+for y in sales[1:]:
+    forecast = level
+    level = alpha * y + (1 - alpha) * level
+    print("forecast", round(forecast, 1), "actual", y, "new level", round(level, 1))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double sales[] = {50, 60, 55, 70, 65};
+    double alpha = 0.4, level = sales[0];
+    for (int i = 1; i < 5; i++) {
+        double forecast = level;
+        level = alpha * sales[i] + (1 - alpha) * level;
+        cout << forecast << " " << sales[i] << " " << level << endl;
+    }
+}
+```
+| Method | Knows |
+| Simple smoothing | Level |
+| Holt | Level + trend |
+| Holt–Winters | Level + trend + season |
+| ARIMA | Dependence on own past |
+| Prophet, regression | Holidays, prices, weather |
+**α** large: quick, nervous. α small: calm, late. The weights fall: α, α(1 − α), α(1 − α)² …
+
+? α = 1 makes simple smoothing equal to?
+* The naive forecast
+- The mean
+- A straight line
+- Nothing
+= Only the last value counts.
+## 5 | Revision: Trend and Season
+```recap
+- Trend, season, rest.
+- Swings grow? Multiplicative or logs.
+- Smoothing: old forecast plus α times the error.
+```
+```exam
+5 | Holt's method: level 100, trend 5, α = 0.5, β = 0.4; actual 112. Update and forecast two steps ahead.
+Level: 0.5·112 + 0.5·(100 + 5) = 108.5. Trend: 0.4·(108.5 − 100) + 0.6·5 = 6.4. Two steps: 108.5 + 12.8 = **121.3**.
+
+10 | Quarterly values: 40 60 80 60, 48 68 88 68, 56 76 96 76. Find trend, season and forecast year 4 (additive).
+Yearly means 60, 68, 76: +8 a year, +2 a quarter. Centre of year 1 lies between Q2 and Q3; trend: Q1 57, Q2 59, Q3 61, Q4 63. Differences: −17, +1, +19, −3. Check year 2 with trend 65, 67, 69, 71: −17, +1, +19, −3 ✓ (sum 0).
+Year 4 trend: 81, 83, 85, 87. **Forecast 64, 84, 104, 84.** The rest is 0 here; in reality its scatter gives the width of the range.
+```
+? Ice cream sales swing by ±20 in small years and ±60 in large ones. Model?
+* Multiplicative
+- Additive
+- No season
+- Naive
+= The swing grows with the level.
+
+# 3
+## 10 | Drivers in Depth
+$ y = b₀ + b₁·price + b₂·advert + b₃·weekend + e | each b: effect with the others held constant
+```worked Read a regression
+given: sales = 500 − 4·price + 0.8·advert (thousand) + 90·weekend
+find: The effect of price +10 on a weekend; sales at price 50, advert 20
+- Price | −40, on any day
+- 500 − 200 + 16 | 316 on weekdays, 406 at weekends
+answer: −40 and 316 or 406. The model says so only within the range of prices that were tried.
+```
+$ elasticity = (Δq / q) / (Δp / p) | −2: price +1% → quantity −2%
+$ log–log: ln q = a + b·ln p | b is the elasticity itself
+$ best price with constant cost c and elasticity ε: p = c · ε / (ε + 1) | ε = −3, c = 40: 60
+
+| Trap | Example |
+| Confounding | Umbrellas sell with advertising – both in rainy months |
+| Collinearity | Price and discount move together: which one was it? |
+| Reverse cause | More advertising where sales are good anyway |
+| Outside the data | A price never tried |
+
+? Elasticity −0.5. Raising the price by 10% changes turnover by about?
+* +4.5%
+- −5%
+- −10%
+- 0
+= 1.10 · 0.95 = 1.045.
+## 5 | Revision: Drivers
+```recap
+- A coefficient: effect with the others fixed.
+- Elasticity beyond −1: lower prices raise turnover.
+- Causes need an experiment.
+```
+```exam
+5 | Dummy variables for four regions: how many, and why?
+Three. The fourth is the base in b₀. With four, their sum equals the constant: perfect collinearity, no unique solution.
+
+10 | Demand q = 1000 − 10p, cost 40 a piece, fixed costs 5000. Find the best price and the elasticity there.
+Profit = (p − 40)(1000 − 10p) − 5000. Derivative: 1000 − 10p − 10(p − 40) = 1400 − 20p = 0 → **p = 70**. q = 300, profit 30 · 300 − 5000 = **4000**. Elasticity: −10 · 70 / 300 = **−2.33**. Check: 40 · (−2.33)/(−1.33) = 70 ✓. The largest **turnover** would be at p = 50 with profit 0: more sales are not more profit.
+```
+? In a log–log model the coefficient of price is −1.8. Price −5% → quantity?
+* About +9%
+- −9%
+- +1.8%
+- +3.6%
+= −1.8 · −5%.
+
+# 4
+## 10 | Scores, Thresholds and Money in Depth
+$ p = 1 / (1 + e^(−z)), z = b₀ + b₁x₁ + … | logistic regression
+$ odds ratio = e^b | b = 0.7: the odds double
+```worked From coefficients to a chance
+given: z = −3 + 0.7·complaints + 1.1·monthly; 2 complaints, monthly contract
+find: The chance to leave
+- z | −3 + 1.4 + 1.1 = −0.5
+- 1 / (1 + e^0.5)
+answer: 38%.
+```
+**The best limit is not 0.5.** Act if p · gain > cost: limit = cost / gain. Call 50, gain 500 · 30% success = 150: limit 33%.
+```sim Which limit earns most?
+==> python
+people = [(0.9, 1), (0.8, 1), (0.6, 0), (0.5, 1), (0.3, 0), (0.2, 0)]
+best = (0, 1.0)
+for limit in [0.8, 0.5, 0.3]:
+    money = 0
+    for score, leaves in people:
+        if score >= limit:
+            money += 100 * leaves - 40
+    print(limit, money)
+    best = max(best, (money, limit))
+print("take", best[1])
+```
+**ROC curve**: recall against false alarms for all limits; AUC: the chance that a leaver has a higher score than a stayer. **Lift chart**: how many leavers are in the top 10%?
+
+? AUC = 0.5 means?
+* As good as a coin
+- 50% right
+- Perfect
+- Always wrong
+= Order by chance.
+## 5 | Revision: Scores
+```recap
+- Limit from cost and gain, not 0.5.
+- AUC: order. Calibration: are 30% really 30%?
+- Compare with a group that is left alone.
+```
+```exam
+5 | Scores: leavers 0.9, 0.6, 0.4; stayers 0.7, 0.3, 0.2. Find the AUC.
+Pairs 9. 0.9 beats 3, 0.6 beats 2, 0.4 beats 2: 7. AUC = 7/9 = **0.78**.
+
+10 | Explain uplift modelling with four kinds of customers.
+| Kind | Without call | With call |
+| Persuadable | Leaves | Stays |
+| Sure thing | Stays | Stays |
+| Lost cause | Leaves | Leaves |
+| Sleeping dog | Stays | Leaves (reminded!) |
+
+A score for leaving finds “lost causes” and “persuadables” alike. Money is earned only with the second. **Uplift** = P(stays ∣ call) − P(stays ∣ no call).
+
+**Data**: an experiment in which calls were made by chance. **Method**: two models (with and without call) and the difference, or trees that split by difference. **Judging**: Qini curve: gain when the best x% are called. **Practice**: often calling 15% of the customers brings more than calling 40%.
+```
+? A gain of 200 at a cost of 20: act from which probability?
+* 10%
+- 50%
+- 20%
+- 90%
+= 20 / 200.
+
+# 5
+## 10 | Uncertainty and Stock in Depth
+$ 95% range ≈ forecast ± 1.96 · σ | σ: standard deviation of past forecast errors
+$ h steps ahead: σ · √h | for the naive rule
+$ critical ratio = Cu / (Cu + Co) | newsvendor: order this quantile of demand
+```worked How many cakes?
+given: price 100, cost 40, left ones sell for 10; demand normal with mean 50, σ 10
+find: The order
+- Too few costs Cu | 60
+- Too many costs Co | 30
+- Ratio | 60 / 90 = 0.667 → z = 0.43
+answer: 50 + 4.3 = 54 cakes: a little more than expected, because missing one costs more than throwing one away.
+```
+$ safety stock = z · σ_day · √lead time | service 95%: z = 1.65
+$ reorder point = demand in the lead time + safety stock | when to order
+$ EOQ = √(2·D·K / H) | how much: D demand a year, K cost of an order, H holding cost
+```sim Let chance play: is 54 really good?
+==> python
+import random
+random.seed(5)
+for order in [45, 54, 65]:
+    money = 0
+    for day in range(6):
+        demand = int(random.gauss(50, 10))
+        sold = min(order, demand)
+        money += sold * 100 - order * 40 + (order - sold) * 10
+    print(order, money // 6)
+```
+**Monte Carlo**: draw each uncertain number by chance, calculate, repeat 10,000 times: the result is a distribution, not one number.
+
+**Models grow old** (*drift*): compare each week the distribution of the inputs with those in training, and the error with the old one. Retrain by plan or on alarm.
+
+? Leftovers become worthless and expensive. The order quantity should?
+* Fall
+- Rise
+- Stay at the mean
+- Double
+= Co rises, the ratio falls.
+## 5 | Revision: Uncertainty
+```recap
+- Give ranges, and check: do 95% fall inside?
+- Order the quantile that fits the costs.
+- Watch inputs and errors after the start.
+```
+```exam
+5 | Demand 20 a day, σ 5, delivery takes 9 days, service 95%. Reorder point?
+180 + 1.65 · 5 · 3 = 180 + 24.75 = **205**.
+
+10 | D = 12,000 a year, an order costs 300, holding a piece 2 a year. Find EOQ, orders a year, costs, and what happens if you order twice as much.
+EOQ = √(2 · 12,000 · 300 / 2) = √3,600,000 = **1897**. Orders: 6.3 a year. Costs: 6.3 · 300 + 1897/2 · 2 = 1897 + 1897 = **3795**. At the optimum both parts are equal.
+Twice the quantity (3795): 949 + 3795 = 4743: +25%. So the curve is flat: errors of 20% hardly matter. **Assumptions**: steady demand, no quantity discount, no shortage. With discounts compare the total cost at each price step.
+```
+? 100 forecasts with 95% ranges; 80 values fall inside. The ranges are?
+* Too narrow
+- Too wide
+- Right
+- Too high
+= The model is too sure of itself.

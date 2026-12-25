@@ -1,0 +1,525 @@
+order: 5 1 | 2 3 | 4
+
+# 5 | Futures, Interest and the Maths of Prices | Discounting, forwards and futures, hedging, bonds and duration, and the random walk behind option prices.
+tasks: ~op-worst ~op-implied ~pos-straddle-end
+== start | A Price for Next Harvest
+A farmer will harvest wheat in three months. A baker will need wheat in three months. The farmer fears that the price falls, the baker that it rises. So today they agree: 100 sacks, 2500 rupees each, in three months. Both sleep well. That is a **forward**, the oldest derivative in the world.
+
+@ Derivative (finance) | A derivative is a contract whose value depends on the price of something else, called the underlying, such as a share, an index, a currency, an interest rate or a commodity. The main kinds are forwards, futures, options and swaps. They are used to pass on risk, to speculate and to connect markets. | A bet or an insurance on the price of something. | A future on the Nifty 50.
+
+? Who gains if the price in three months is 2800?
+* The baker: he pays 2500
+- The farmer
+- Both
+- Nobody
+= The farmer would have earned more without the contract. But he bought certainty, not profit.
+## 30 | Time Value, Forwards, Bonds and Random Prices
+### Money today is worth more than money tomorrow
+$ future value = P · (1 + r/m)^(m·T) | m payments of interest a year
+$ continuous: F = P · e^(rT) | and back: P = F · e^(−rT)
+```worked The same 8% in four ways
+given: 100,000 for one year at 8%
+find: The end value for yearly, half-yearly, monthly, continuous
+- Yearly | 108,000
+- Half-yearly: 1.04² | 108,160
+- Monthly: 1.00667¹² | 108,300
+- Continuous: e^0.08 | 108,329
+answer: The more often interest is added, the more; the limit is e^r.
+```
+### Forward and future
+$ F = S · e^((r − q)·T) | carry: interest paid minus income earned
+**Proof by arbitrage.** If F were higher: borrow S, buy the share, sell the forward; at the end deliver, receive F, pay back S·e^(rT): a certain gain. If lower: the reverse. So only this price is possible.
+```compare Forward | Future
+Place | Between two parties | On an exchange
+Size, date | Free | Fixed
+Gain and loss | At the end | Every day
+Risk that the other fails | Yes | Clearing house stands between
+Ends early | Difficult | Sell it again
+same: Both sides are bound: a duty, not a right.
+```
+```sim A future is settled every evening
+==> python
+lots = 2
+margin = 1000
+price = 100
+for today in [103, 101, 96]:
+    gain = (today - price) * lots * 50
+    margin += gain
+    print(today, gain, margin)
+    price = today
+    if margin < 500:
+        print("margin call")
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int lots = 2, margin = 1000, price = 100;
+    int days[] = {103, 101, 96};
+    for (int today : days) {
+        int gain = (today - price) * lots * 50;
+        margin += gain;
+        cout << today << " " << gain << " " << margin << endl;
+        price = today;
+        if (margin < 500) cout << "margin call" << endl;
+    }
+}
+```
+### Hedging
+$ hedge ratio h* = ρ · σ_S / σ_F | the share of the position to be covered with futures
+```worked Protect a portfolio
+given: portfolio 10 million, β = 1.2; index future at 20,000 with 50 units
+find: Contracts to sell
+- Value of one contract | 1,000,000
+- 1.2 · 10,000,000 / 1,000,000
+answer: 12 contracts. If the index falls by 10%, the portfolio loses about 1.2 million and the futures bring about 1.2 million.
+```
+### Bonds, yield and duration
+@ Duration | The Macaulay duration of a bond is the average time until its payments arrive, weighted by their present values. Divided by (1 + y) it becomes the modified duration, which tells by about how many per cent the price falls when the yield rises by one percentage point. | How long until I have my money back, and how sensitive is the price? | Modified duration 4: yield +1% → price about −4%.
+$ ΔP / P ≈ −D · Δy + ½ · C · (Δy)² | D: modified duration, C: convexity
+### Random prices
+Model: in a small time dt the price changes by
+$ dS = μ·S·dt + σ·S·dW | geometric Brownian motion; dW: normal with variance dt
+| Property of W | Meaning |
+| W₀ = 0 | Starts at 0 |
+| Independent steps | No memory |
+| W_t − W_s ~ N(0, t − s) | Variance grows with time |
+| Nowhere smooth | (dW)² = dt, not 0 |
+**Itô's lemma** is the chain rule for such paths; the last line brings an extra term:
+$ df = (f_t + μS·f_S + ½σ²S²·f_SS) dt + σS·f_S dW | the ½σ² term is why options cost money
+For f = ln S: d(ln S) = (μ − ½σ²)dt + σdW. So log prices are normal, and prices are never negative.
+```worked Why −½σ²?
+given: a share goes +20% and −20% with equal chance
+find: Mean of the return and of the growth
+- Arithmetic mean | 0%
+- Two steps | 1.2 · 0.8 = 0.96
+- Growth for each step | √0.96 = 0.98
+answer: −2% for each step, just −½ · 0.2². Swings cost growth.
+```
+```sim One random path, step by step
+==> python
+import math, random
+random.seed(3)
+price = 100.0
+drift, sigma, dt = 0.05, 0.2, 1 / 252
+for day in range(5):
+    z = random.gauss(0, 1)
+    price *= math.exp((drift - sigma ** 2 / 2) * dt + sigma * math.sqrt(dt) * z)
+    print(day + 1, round(price, 2))
+```
+$ volatility of a year = volatility of a day · √252 | 1% a day ≈ 16% a year
+
+? S = 1000, r = 6%, no dividends, half a year. The forward price?
+* 1030.5
+- 1060
+- 1000
+- 970.4
+= 1000 · e^0.03.
+
+? A bond has modified duration 7. Yields fall by 0.5 points. The price?
+* Rises by about 3.5%
+- Falls by 3.5%
+- Rises by 7%
+- Stays
+= −7 · (−0.5%).
+
+? Daily volatility 2%. A year (252 days)?
+* About 32%
+- 504%
+- 24%
+- 2%
+= 2 · √252 = 2 · 15.9.
+## 10 | Revision: Forwards and Random Prices
+```recap
+- A forward's price follows from arbitrage, not from a forecast.
+- Futures are settled daily, forwards at the end.
+- Duration: sensitivity to the yield.
+- Volatility grows with the square root of time.
+$ F = S·e^((r − q)T) | cost of carry
+$ d(ln S) = (μ − ½σ²)dt + σ dW | log prices are normal
+```
+```exam
+2 | Contango and backwardation: what do the words mean?
+Contango: futures prices rise with maturity (storage and interest cost). Backwardation: they fall, for example when goods are scarce now.
+
+5 | An exporter gets 1 million dollars in 3 months. Spot 83.00, Indian rate 7%, US rate 4%. Find the forward rate and explain the hedge.
+F = 83 · e^((0.07 − 0.04)·0.25) = 83 · 1.00753 = **83.62**. He sells the dollars forward at 83.62. Whatever the rate is then, he receives 83.62 million rupees. If the dollar rises to 86 he misses the gain; if it falls to 80 he is protected.
+
+5 | Find duration of a 2-year bond, coupon 10%, yield 10%, face 100.
+Payments 10 and 110; present values 9.09 and 90.91, sum 100. Duration = (1 · 9.09 + 2 · 90.91)/100 = **1.91 years**. Modified: 1.91 / 1.1 = 1.74. Yield +1 point → price ≈ −1.74%.
+
+10 | Derive the Black–Scholes equation with a hedged portfolio.
+Let V(S, t) be an option's value. Portfolio: Π = V − Δ·S.
+
+Itô: dV = (V_t + μS·V_S + ½σ²S²·V_SS)dt + σS·V_S dW.
+dΠ = dV − Δ dS = (V_t + μS·V_S + ½σ²S²V_SS − Δ·μS)dt + σS(V_S − Δ)dW.
+
+Choose **Δ = V_S**: the random part vanishes, and so does μ. What is left has no risk, so it must earn the safe rate: dΠ = rΠdt = r(V − S·V_S)dt.
+
+**V_t + ½σ²S²V_SS + rS·V_S − rV = 0.**
+
+**What it says**: theta + gamma income + interest = 0. The drift μ does not appear: two people with opposite opinions about the share must agree on the option's price.
+
+**Assumptions**: constant σ and r, trading without costs and without breaks, no jumps. None is true exactly; hence the volatility smile.
+```
+? Why does μ not appear in the option's price?
+* The hedge takes the direction out
+- μ is always 0
+- It is unknown, so it is left out
+- It is part of r
+= Hedged, only the size of the movements counts.
+== Lab: Does the Hedge Work?
+```run Hedge only every 5th day. How does the scatter of the result change?
+import math, random
+
+def cdf(x):
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+def call(s, k, t, vol):
+    if t <= 0:
+        return max(s - k, 0), 1.0 if s > k else 0.0
+    d1 = (math.log(s / k) + vol ** 2 / 2 * t) / (vol * math.sqrt(t))
+    return s * cdf(d1) - k * cdf(d1 - vol * math.sqrt(t)), cdf(d1)
+
+def one(seed, every=1):
+    rnd = random.Random(seed)
+    s, days, vol = 100.0, 60, 0.3
+    price, delta = call(s, 100, days / 252, vol)
+    cash = price - delta * s
+    for day in range(1, days + 1):
+        s *= math.exp(-vol ** 2 / 504 + vol / math.sqrt(252) * rnd.gauss(0, 1))
+        if day % every == 0:
+            new = call(s, 100, (days - day) / 252, vol)[1]
+            cash -= (new - delta) * s
+            delta = new
+    return cash + delta * s - max(s - 100, 0)
+
+results = [one(seed) for seed in range(200)]
+mean = sum(results) / 200
+print("mean", round(mean, 3), "scatter", round((sum((r - mean) ** 2 for r in results) / 200) ** 0.5, 3))
+```
+? The mean is near 0, the scatter is not. Why?
+* Hedging once a day leaves gaps
+- The formula is wrong
+- Interest is missing
+- 200 runs are too many
+= Continuous hedging exists only on paper.
+== Questions
+? A swap is?
+* An exchange of payments, such as fixed against floating interest
+- A share
+- An order type
+- A bond without coupon
+= Two parties exchange what does not suit them.
+
+? 5000 in 2 years at 9% (yearly) are worth today?
+* 4208
+- 4100
+- 5000
+- 5940
+= 5000 / 1.1881.
+
+? Which has a daily settlement?
+* Future
+- Forward
+- Bond
+- Swap between two banks without margin
+= Gains and losses are booked each evening.
+
+? σ = 20% a year. A typical move in a month?
+* About 5.8%
+- 1.7%
+- 20%
+- 2.4%
+= 20% / √12.
+
+? A zero-coupon bond with 5 years: its Macaulay duration?
+* 5
+- 4.5
+- 0
+- 2.5
+= There is only one payment, at the end.
+
+? Prices in the model can never be negative because?
+* The logarithm is modelled, and e^x is positive
+- The exchange forbids it
+- σ is small
+- μ is positive
+= S = S₀·e^(…).
+
+# 1
+## 12 | Payoffs and Positions in Depth
+@ Option | An option gives its buyer the right, but not the duty, to buy (call) or sell (put) an underlying at a fixed price, the strike, until or at a fixed date. For this right he pays a premium. The seller receives the premium and must fulfil the contract if the buyer wants it. European options can be used only at the end, American ones at any time. | A reservation you may let lapse. | Call on a share, strike 500, one month, premium 12.
+| | Call | Put |
+| Buyer's result | max(S − K, 0) − premium | max(K − S, 0) − premium |
+| Buyer's greatest loss | Premium | Premium |
+| Buyer's greatest gain | Unlimited | K − premium |
+| Break-even | K + premium | K − premium |
+| Buyer hopes for | Rise | Fall |
+```plot Result at the end: call and put with strike 100, premium 5 | price of the share at the end | gain or loss
+Bought call: 70,-5 80,-5 90,-5 100,-5 110,5 120,15 130,25
+Bought put: 70,25 80,15 90,5 100,-5 110,-5 120,-5 130,-5
+```
+| In the money | Using it now would pay | Call with S > K |
+| At the money | S ≈ K | |
+| Out of the money | Worthless now | Call with S < K |
+$ premium = inner value + time value | inner value of a call: max(S − K, 0)
+
+| Position | Parts | Bet |
+| Straddle | Call + put, same strike | Large move, any direction |
+| Strangle | Call + put, different strikes | Very large move, cheaper |
+| Bull spread | Buy a low call, sell a higher one | Moderate rise |
+| Butterfly | Buy 1, sell 2, buy 1 | Stays near the middle |
+| Covered call | Share + sold call | Quiet market, income |
+| Protective put | Share + put | Insurance |
+```sim A straddle at five possible ends
+==> python
+strike = 100
+paid = 8
+for end in [80, 92, 100, 108, 125]:
+    call = max(end - strike, 0)
+    put = max(strike - end, 0)
+    print(end, call + put - paid)
+==> cpp
+#include <algorithm>
+#include <iostream>
+using namespace std;
+
+int main() {
+    int strike = 100, paid = 8;
+    int ends[] = {80, 92, 100, 108, 125};
+    for (int end : ends) {
+        int call = max(end - strike, 0);
+        int put = max(strike - end, 0);
+        cout << end << ": " << call + put - paid << endl;
+    }
+}
+```
+? A put with strike 200 costs 9. The share ends at 185. The buyer's result?
+* +6
+- +15
+- −9
+- −6
+= 15 − 9.
+## 5 | Revision: Options
+```recap
+- Buyer: right, limited loss. Seller: duty, premium.
+- Break-even: strike ± premium.
+- Straddle: a bet on movement.
+```
+```exam
+5 | A share stands at 100. You buy a call 100 for 6 and sell a call 110 for 2. Result at 95, 105, 120?
+Paid 4. At 95: −4. At 105: 5 − 4 = +1. At 120: 20 − 10 − 4 = +6 (the most). Break-even 104. Cheaper than the call alone, but the gain ends at 110.
+
+10 | Compare hedging a share with a future, a put and a collar.
+Share at 100.
+| | Falls to 80 | Rises to 120 | Cost |
+| Future sold at 101 | 80 + 21 = 101 | 120 − 19 = 101 | None |
+| Put 95 for 3 | 95 − 3 = 92 | 117 | 3 |
+| Collar: put 95 for 3, sold call 110 for 3 | 95 | 110 | 0 |
+
+**Future**: certainty, no more chance. **Put**: insurance with a price; the chance stays. **Collar**: the insurance is paid with the chance above 110. Which one is right depends on the wish, not on a formula.
+```
+? Who has unlimited risk?
+* The seller of a naked call
+- The buyer of a call
+- The buyer of a put
+- The seller of a covered call
+= The share can rise without limit, and he must deliver.
+
+# 2
+## 8 | Parity and Bounds in Depth
+$ C − P = S − K·e^(−rT) | European options, same strike and time, no dividends
+**Proof.** Portfolio A: call + K·e^(−rT) in cash. Portfolio B: put + share. At the end both are worth max(S, K). So they cost the same today.
+```worked Find the mistake in the market
+given: S = 100, K = 100, r = 5%, T = 1; C = 11, P = 5
+find: Is there an arbitrage?
+- S − K·e^(−0.05) | 100 − 95.12 = 4.88
+- C − P | 6
+- Call too dear by | 1.12
+answer: Sell the call, buy the put, buy the share, borrow 95.12. Today +1.12 is left; at the end everything cancels.
+```
+| Bound | Reason |
+| C ≤ S | A right to the share is not worth more than the share |
+| C ≥ S − K·e^(−rT) | Otherwise buy the call, sell the share |
+| C falls with K | A worse right |
+| Butterfly ≥ 0 | Its payoff is never negative |
+
+**American call without dividends**: never use it early. Selling it brings more, because time value is left. An American put may be worth using early: the money earns interest.
+
+? S = 50, K = 50, r = 0, C = 4. The put costs?
+* 4
+- 0
+- 50
+- 8
+= C − P = 0.
+## 5 | Revision: Parity
+```recap
+- Call + cash = put + share.
+- Any gap is an arbitrage, whatever the model says.
+- No early use of an American call without dividends.
+```
+```exam
+5 | Build a synthetic long share from options.
+Buy a call and sell a put with the same strike K: at the end S − K in every case. With K·e^(−rT) in cash that is exactly a share. Useful if the share cannot be bought or borrowed.
+
+10 | Show that a butterfly's price must not be negative and what it says about probability.
+Butterfly: +C(K − h) − 2C(K) + C(K + h). Payoff: 0 outside, a triangle with height h at K – never negative. If its price were negative, you would be paid for a chance to win.
+
+**Limit.** Divided by h² for small h this is the second derivative of C by K. It equals e^(−rT) times the (risk-neutral) density of the final price at K. So the prices of all calls contain a whole distribution. If one butterfly is negative, the distribution would have a negative chance: an error in the data or an arbitrage.
+```
+? The prices of calls with strikes 90, 100, 110 are 14, 9, 3. Is something wrong?
+* Yes: 14 − 18 + 3 = −1 < 0
+- No
+- Only the 90 call
+- They must rise
+= Buy the butterfly and get 1 for it.
+
+# 3
+## 14 | From the Tree to the Formula
+```worked One step
+given: S = 100, up 120, down 90, K = 100, r = 0
+find: The call's price
+- Payoffs | 20 and 0
+- Δ = (20 − 0) / (120 − 90) | 0.667 shares
+- Worth in both cases: 0.667 · 90 | 60 → minus the option: 60
+- Cost today | 66.67 − C = 60
+answer: C = 6.67. The chance of going up was never used.
+```
+$ risk-neutral chance q = (e^(rΔt) − d) / (u − d) | then price = e^(−rΔt)·(q·up + (1 − q)·down)
+```sim A tree with three steps, from the end to the start
+==> python
+s, k, u, d = 100, 100, 1.1, 0.9
+q = (1 - d) / (u - d)
+n = 3
+values = []
+for ups in range(n + 1):
+    end = s * u ** ups * d ** (n - ups)
+    values.append(max(end - k, 0))
+while len(values) > 1:
+    values = [q * values[i + 1] + (1 - q) * values[i] for i in range(len(values) - 1)]
+print(round(values[0], 3))
+==> cpp
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    double s = 100, k = 100, u = 1.1, d = 0.9;
+    double q = (1 - d) / (u - d);
+    int n = 3;
+    vector<double> values(n + 1);
+    for (int ups = 0; ups <= n; ups++) {
+        double end = s * pow(u, ups) * pow(d, n - ups);
+        values[ups] = max(end - k, 0.0);
+    }
+    for (int step = n; step > 0; step--) {
+        for (int i = 0; i < step; i++) {
+            values[i] = q * values[i + 1] + (1 - q) * values[i];
+        }
+    }
+    cout << values[0] << endl;
+}
+```
+### Black–Scholes
+$ C = S·N(d₁) − K·e^(−rT)·N(d₂) | European call
+$ d₁ = [ln(S/K) + (r + ½σ²)T] / (σ√T), d₂ = d₁ − σ√T | N: normal distribution function
+N(d₂) is the (risk-neutral) chance that the option is used; N(d₁) is the delta.
+$ at the money: C ≈ 0.4 · S · σ · √T | in your head
+```worked A price in ten seconds
+given: S = K = 200, σ = 25%, T = 1/4, r = 0
+find: The call
+- 0.4 · 200 · 0.25 · 0.5
+answer: 10.0 (exact 9.97).
+```
+**Implied volatility**: put the market's price in and solve for σ (bisection or Newton with vega). It is the unit in which options are compared.
+
+? S = K = 100, σ = 30%, T = 1, r = 0. The call is worth about?
+* 12
+- 30
+- 3
+- 50
+= 0.4 · 100 · 0.3.
+## 5 | Revision: Pricing
+```recap
+- Price = cost of the hedge.
+- q is not the real chance; it makes the share fair.
+- At the money: 0.4·S·σ·√T.
+```
+```exam
+5 | Price a put with two steps: S = 100, u = 1.2, d = 0.8, r = 0, K = 100.
+q = 0.5. Ends: 144, 96, 64 → payoffs 0, 4, 36. One step back: up 2, down 20. Start: **11**. An American put: at 80, using it now gives 20, equal to 20: no gain.
+
+10 | Find the implied volatility of an at-the-money call: S = K = 100, T = 1, r = 0, price 10. Use bisection and explain Newton.
+Start: 0.4·100·σ = 10 → σ ≈ 25%. Exact: C(25%) = 9.95, C(26%) = 10.34, so between: C(25.1%) ≈ 9.99. **σ ≈ 25.1%**.
+
+**Bisection**: C grows with σ, so halve the interval [1%, 200%]: 20 rounds give six digits.
+**Newton**: σ_new = σ − (C(σ) − price) / vega. Vega = S·φ(d₁)√T ≈ 39.6: one step from 25%: 0.25 + 0.05/39.6 = 25.13%. Three steps are enough, but far from the money vega is nearly 0 and Newton jumps away: then bisection.
+```
+? σ doubles for an at-the-money option. The price?
+* Doubles, about
+- Stays
+- Four times
+- Halves
+= C ≈ 0.4·S·σ·√T.
+
+# 4
+## 12 | The Greeks in Depth
+| Greek | Derivative by | Bought call | Bought put | Meaning |
+| Delta Δ | S | 0 to 1 | −1 to 0 | Shares needed for the hedge |
+| Gamma Γ | S, twice | + | + | How fast delta changes |
+| Theta Θ | time | − | − (mostly) | Loss of each day |
+| Vega | σ | + | + | Gain for +1 point of volatility |
+| Rho | r | + | − | Interest |
+$ ΔV ≈ Δ·dS + ½Γ·dS² + Θ·dt + vega·dσ | the explanation of each day's result
+```worked Explain yesterday's result
+given: Δ 0.5, Γ 0.04, Θ −0.06 a day, vega 0.2; share +3, volatility −1 point
+find: The change of the option
+- Δ | 1.5
+- Γ: ½ · 0.04 · 9 | 0.18
+- Θ | −0.06
+- Vega | −0.2
+answer: +1.42.
+```
+### Gamma against theta
+Hedged with delta you gain ½Γ·dS² in every move and pay Θ every day. Break-even: the move that volatility σ promises.
+$ gain of a day ≈ ½·Γ·S²·(realised² − implied²)·dt | so you trade volatility
+```plot Delta of a call with strike 100 | price of the share | delta
+1 month: 80,0 90,0.04 95,0.25 100,0.51 105,0.77 110,0.92 120,1
+1 year: 80,0.15 90,0.33 95,0.44 100,0.54 105,0.64 110,0.72 120,0.84
+```
+**Smile**: implied volatility is different for each strike, because real markets have jumps. For shares low strikes are dearer (*skew*): everybody wants insurance against a crash.
+
+? You are long gamma and hedged. A quiet day costs you?
+* Theta
+- Delta
+- Nothing
+- Vega
+= Without movement, only time passes.
+## 5 | Revision: Greeks
+```recap
+- Delta: direction. Gamma: curvature. Theta: time. Vega: volatility.
+- Bought options: gamma +, theta −.
+- Hedged profit: realised against implied volatility.
+```
+```exam
+5 | You sold 100 calls (Δ 0.6, Γ 0.02). Hedge, and what after a rise of 5?
+Position delta −60: buy 60 shares. After +5 the delta of a call is 0.6 + 0.02·5 = 0.7: position −70: buy 10 more. You buy high; after a fall you sell low: that is the price of being short gamma.
+
+10 | You believe that a share will move by 2% a day; its options imply 1.3% a day. What do you do, what do you earn, and what can go wrong?
+**Trade.** Buy at-the-money straddles and hedge the delta daily.
+
+**Expected gain a day** ≈ ½·Γ·S²·(0.02² − 0.013²). With S = 100, Γ = 0.05 for each option: ½·0.05·10,000·(0.0004 − 0.000169) = **0.058** a day for each option.
+
+**What can go wrong.** 1. The share moves less than believed: theta is lost each day. 2. Implied volatility falls: vega loss at once. 3. The moves come when the share is far from the strike, where gamma is small: right about volatility, still no gain. 4. Costs of hedging. 5. One jump over night when you were just unhedged.
+
+**Sizing**: by vega (“I lose x for a point of volatility”), not by the number of contracts.
+```
+? Which option has the greatest gamma?
+* At the money, shortly before the end
+- Deep in the money
+- Far out of the money
+- At the money with 5 years left
+= Its delta jumps between 0 and 1.

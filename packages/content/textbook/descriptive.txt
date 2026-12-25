@@ -1,0 +1,501 @@
+order: 6 1 2 | 3 4 | 5
+
+# 6 | Data Science From Zero | What data are, scales of measurement, populations and samples, the way of a project, and the numbers and pictures that fit each kind.
+tasks: ~one-gap ~one-range ~seg-best-sum
+== start | The Shopkeeper Who Wrote Everything Down
+Two tea shops stand side by side. Both owners work hard. One of them writes down every evening: how many cups, which kind, what weather, what time. After a year he knows that ginger tea sells twice as much on rainy days, and that nobody comes between two and four. He sleeps from two to four and buys ginger when clouds come. Same work, a quarter more profit. That is data science: **writing down, looking, understanding, and doing something different**.
+
+@ Data science | Data science is the field that uses methods from statistics, computer science and knowledge of the subject to gain understanding and support decisions from data. It covers collecting and cleaning data, describing and exploring them, building models, and communicating results so that somebody can act on them. | From written numbers to a better decision. | A shop orders umbrellas because its sales data and the weather forecast say so.
+
+```compare Data analyst | Data scientist | Data engineer | ML engineer
+Question | What happened, and why? | What will happen? What should we do? | How do the data get here, clean and on time? | How does the model run for a million users?
+Tools | SQL, Excel, Power BI | Python, statistics, models | SQL, Spark, Airflow | Python, Docker, cloud
+Result | Report, dashboard, advice | Forecast, experiment, model | Pipelines, tables | A service
+same: All need SQL, care, and people to talk to.
+```
+? What turns the shopkeeper's notes into data science?
+* He changes something because of them
+- He has a computer
+- He has many notes
+- He draws charts
+= Without a decision it is only a diary.
+## 28 | Data, Scales, Samples and the Way of a Project
+### What a table is made of
+| Word | Meaning | Example |
+| Observation (row) | One thing that was measured | One order |
+| Variable (column) | One property of it | Amount |
+| Value | One cell | 340 |
+| Key | Tells rows apart | Order number |
+| Grain | What exactly is one row? | One line of an order, or the whole order? |
+
+! Ask for the grain first. If a row is a **line** of an order, counting rows does not count orders. This is the most common wrong number in companies.
+
+### Four scales
+@ Scale of measurement | The scale of measurement of a variable tells which statements about its values make sense. Nominal values can only be equal or different; ordinal values also have an order; on an interval scale differences are meaningful; on a ratio scale there is a true zero, so that ratios are meaningful too. | What may I do with these numbers? | Postcodes are digits, but their average is nonsense.
+| Scale | Example | Allowed | Centre | Chart |
+| Nominal | City, colour | Count | Mode | Bars |
+| Ordinal | Small, medium, large; 1 to 5 stars | Rank | Median | Ordered bars |
+| Interval | °C, dates | Differences | Mean | Line, histogram |
+| Ratio | Money, age, weight | Everything | Mean, geometric mean | Histogram, scatter |
+
+20 °C is not twice as warm as 10 °C; ₹20 is twice as much as ₹10.
+```compare Qualitative | Quantitative discrete | Quantitative continuous
+Values | Names, groups | Whole counts | Any number in a range
+Example | Payment method | Number of children | Waiting time
+Summary | Shares | Table, mean | Mean, quantiles
+same: Each column of a table is one of these.
+```
+### Population and sample
+```diagram From all to some and back
+Population: all customers -> Sample: 400 of them : drawing by chance
+Sample: 400 of them -> Statistic: 62% are satisfied -> Population: all customers : estimate, with an error
+```
+| Way of sampling | How | Danger |
+| Simple random | Each with the same chance | Needs a full list |
+| Stratified | A share from each group | Groups must be known |
+| Cluster | Some whole branches | Branches differ |
+| Systematic | Every 50th | A hidden rhythm |
+| Convenience | Whoever is there | Nearly always biased |
+$ margin of error for a share ≈ 1 / √n | 400 people: ± 5 points; 10,000: ± 1 point
+```worked How sure is 62%?
+given: n = 400, share 0.62
+find: The 95% interval
+- Standard error √(0.62 · 0.38 / 400) | 0.0243
+- 1.96 · 0.0243 | 0.048
+answer: 57% to 67%. Ten times as many people would make it only about three times as exact.
+```
+**Biases**: *selection* (only online users were asked), *survivorship* (only customers who stayed), *response* (the angry ones answer), *recall* (people remember wrongly).
+
+### The way of a project (CRISP-DM)
+```diagram Six steps, and often back again
+Understand the business -> Understand the data -> Prepare the data -> Model or analyse -> Judge -> Put to use
+Understand the data -> Understand the business
+Judge -> Understand the business
+```
+| Step | Question | Share of the time |
+| Business | Which decision depends on it? | 10% |
+| Data | What is there, how good is it? | 20% |
+| Preparation | Clean, join, shape | 40% |
+| Model | Which method? | 15% |
+| Judge | Is it good enough, and for what? | 10% |
+| Use | Who does what differently? | 5% planned, 20% real |
+
+### Which picture for which question?
+| Question | Picture |
+| Compare groups | Bars, sorted |
+| Change over time | Line |
+| How are values spread? | Histogram, box plot |
+| Two numbers together | Scatter plot |
+| Parts of a whole | Stacked bar; a pie only for 2 to 4 parts |
+| A place | Map |
+
+```sim Five numbers that describe a column
+==> python
+values = [12, 15, 11, 40, 14, 13, 16]
+values.sort()
+n = len(values)
+middle = values[n // 2]
+q1 = values[n // 4]
+q3 = values[3 * n // 4]
+print("low", values[0], "Q1", q1, "median", middle, "Q3", q3, "high", values[-1])
+fence = q3 + 1.5 * (q3 - q1)
+for v in values:
+    if v > fence:
+        print("unusual:", v)
+```
+? “Customer satisfaction from 1 to 5 stars.” Which scale?
+* Ordinal
+- Nominal
+- Interval
+- Ratio
+= The step from 1 to 2 need not equal the step from 4 to 5.
+
+? An online survey asks: “Do you use the internet?” 100% say yes. What is this?
+* Selection bias
+- A proof
+- Survivorship bias
+- A small sample
+= People without internet never saw the question.
+## 10 | Revision: Foundations
+```recap
+- Grain first: what is one row?
+- Nominal, ordinal, interval, ratio: what may be calculated?
+- A small random sample beats a large biased one.
+- Start with the decision, end with an action.
+$ margin ≈ 1 / √n | for shares, 95%
+```
+```exam
+2 | Distinguish descriptive, diagnostic, predictive and prescriptive analytics.
+What happened? Why did it happen? What will happen? What should we do? Example: sales fell; because one shop was closed; next week they will be normal; send staff from the neighbour shop.
+
+2 | What is the difference between a parameter and a statistic?
+A parameter describes the population (μ, π), usually unknown. A statistic is calculated from a sample (x̄, p) and estimates it.
+
+5 | Explain five kinds of data quality problems with an example and a cure for each.
+| Problem | Example | Cure |
+| Missing | No age | Ask why; median + a mark, or leave out |
+| Double | Customer twice | Find keys, keep the newest |
+| Wrong type | "1,200" as text | Convert, check what failed |
+| Impossible | Age 212 | Rules at the entry |
+| Different names | “Delhi”, “NEW DELHI” | A table of names |
+
+10 | A mobile company loses customers. Plan the project with CRISP-DM.
+1. **Business**: goal: keep 1000 more customers a month. Decision: whom does the call centre ring up, with which offer? Success: fewer leave than in a control group.
+2. **Data**: contracts, use, complaints, payments. Grain: one customer and month. Define “has left”: no use for 30 days.
+3. **Preparation**: features only from **before** the month; join; treat missing values; watch the time.
+4. **Model**: first a table “share leaving by contract kind and complaints”, then logistic regression, then trees.
+5. **Judge**: not accuracy (97% stay!), but how many leavers are in the 10% with the highest score, and what a call costs against what it saves.
+6. **Use**: a list each Monday; 10% of the high-risk customers are not called, as a comparison; after two months: did it work? The model grows old: new training each quarter.
+```
+? Which average fits a nominal variable?
+* The mode
+- The mean
+- The median
+- None exists
+= The most frequent value.
+== Lab: Meet a New Table
+```run Find three problems in the table. Then clean them and compare the averages.
+rows = [
+    {"id": 1, "city": "Delhi", "amount": 250},
+    {"id": 2, "city": "delhi", "amount": 300},
+    {"id": 2, "city": "delhi", "amount": 300},
+    {"id": 3, "city": "Pune", "amount": None},
+    {"id": 4, "city": "Pune", "amount": 99999},
+    {"id": 5, "city": "Agra", "amount": 180},
+]
+print("rows", len(rows), "different ids", len({r["id"] for r in rows}))
+print("cities", {r["city"] for r in rows})
+known = [r["amount"] for r in rows if r["amount"] is not None]
+print("missing", len(rows) - len(known), "highest", max(known))
+print("mean", round(sum(known) / len(known)))
+```
+? The amount 99999 is probably?
+* A code for “unknown” or a typing error
+- A rich customer in every case
+- The mean
+- A key
+= Values such as 9999, −1 or 1.1.1900 are often placeholders. Ask who enters them.
+== Questions
+? Which is a ratio scale?
+* Income
+- Temperature in °C
+- School grades
+- Blood group
+= It has a true zero.
+
+? 2,500 random people are asked. The margin of error is about?
+* ± 2 points
+- ± 5 points
+- ± 0.04 points
+- ± 25 points
+= 1 / 50.
+
+? A row is one product in one basket. How do you count baskets?
+* Count different basket numbers
+- Count rows
+- Count products
+- Count customers
+= COUNT(DISTINCT basket).
+
+? The planes that came back had holes in the wings. Where should armour go?
+* Where the returning planes had no holes
+- On the wings
+- Nowhere
+- Everywhere
+= Those hit in the engine did not return: survivorship bias.
+
+? Which step takes most of the time?
+* Preparing the data
+- Choosing the algorithm
+- Drawing charts
+- Writing the report
+= Usually about half.
+
+? “Which offer should each customer get?” is which kind of analytics?
+* Prescriptive
+- Descriptive
+- Diagnostic
+- None
+= It recommends an action.
+
+# 1
+## 14 | Centre, Spread and Shape in Depth
+| Measure | Formula | Good when | Weak when |
+| Mean | Σx / n | Symmetric | One extreme value |
+| Median | Middle value | Lopsided | Sums are needed |
+| Mode | Most frequent | Names | Many equal counts |
+| Weighted mean | Σwx / Σw | Groups of different size | Wrong weights |
+| Geometric mean | ⁿ√(x₁·…·xₙ) | Growth factors | A zero |
+| Harmonic mean | n / Σ(1/x) | Speeds, rates | A zero |
+$ s = √(Σ(x − x̄)² / (n − 1)) | standard deviation of a sample
+$ CV = s / x̄ | compares spread of different things
+$ z = (x − x̄) / s | how many deviations from the mean?
+```worked Two shops
+given: A: 40, 42, 44, 46, 48; B: 20, 30, 44, 58, 68
+find: Mean and deviation
+- Means | 44 and 44
+- A: squares 16 + 4 + 0 + 4 + 16 = 40; /4 = 10 | s = 3.2
+- B: 576 + 196 + 0 + 196 + 576 = 1544; /4 = 386 | s = 19.6
+answer: Same mean, six times the spread. B needs more stock and more staff in reserve.
+```
+```plot Three shapes with the same mean | value | share
+symmetric: 1,1 2,4 3,9 4,14 5,16 6,14 7,9 8,4 9,1
+right tail: 1,8 2,18 3,17 4,12 5,8 6,5 7,3 8,2 9,1
+two humps: 1,4 2,14 3,8 4,3 5,2 6,3 7,8 8,14 9,4
+```
+**Right tail** (incomes, order values): mode < median < mean. **Two humps**: two kinds of customers are mixed – separate them before you describe them.
+**Rules**: within 1, 2, 3 deviations lie 68, 95, 99.7% (bell); for **any** shape at least 1 − 1/k² (Chebyshev): 75% within 2.
+
+? Orders: 10, 12, 11, 13, 500. Which number describes a usual order?
+* The median, 12
+- The mean, 109
+- The sum
+- The highest
+= One value pulls the mean away.
+## 6 | Revision: One Column
+```recap
+- Mean and median together tell the shape.
+- s has the unit of the data, s² does not.
+- Outlier rule: beyond Q1 − 1.5·IQR or Q3 + 1.5·IQR.
+```
+```exam
+5 | A car drives 60 km at 30 km/h and 60 km back at 60 km/h. The average speed?
+Time 2 h + 1 h = 3 h for 120 km: **40 km/h** – the harmonic mean, not 45.
+
+10 | Data: 2, 4, 4, 5, 7, 9, 11. Find mean, median, mode, variance, quartiles, skewness, and draw a box plot in words.
+Sum 42, mean **6**. Median **5**. Mode **4**. Squares: 16 + 4 + 4 + 1 + 1 + 9 + 25 = 60; variance 60/6 = **10**, s = 3.16. Quartiles (median of the halves): Q1 = **4**, Q3 = **9**; IQR 5. Fences: −3.5 and 16.5: no outliers.
+**Skewness** (Pearson): 3·(mean − median)/s = 3/3.16 = **0.95**: right tail.
+**Box plot**: box from 4 to 9, line at 5, whiskers to 2 and 11. The median lies nearer to the left side: again a right tail.
+```
+? CV of A is 0.1, of B 0.5. Which is steadier relative to its size?
+* A
+- B
+- Both
+- Cannot be said
+= Spread divided by mean.
+
+# 2
+## 10 | Cleaning in Depth
+| Kind of missing | Meaning | Example | What to do |
+| MCAR | By pure chance | A sheet got lost | Leave out |
+| MAR | Depends on known things | Older people skip e-mail | Fill by group |
+| MNAR | Depends on the value itself | Rich people hide their income | A model, or say it openly |
+```sim Fill with the median of the group
+==> python
+rows = [("Pune", 20), ("Pune", None), ("Pune", 26), ("Agra", 50), ("Agra", None)]
+groups = {}
+for city, value in rows:
+    if value is not None:
+        groups.setdefault(city, []).append(value)
+clean = []
+for city, value in rows:
+    if value is None:
+        known = sorted(groups[city])
+        half = len(known) // 2
+        value = known[half] if len(known) % 2 else (known[half - 1] + known[half]) / 2
+    clean.append((city, value))
+print(clean)
+```
+| Check after joining two tables | Why |
+| Rows before and after | Double keys multiply rows |
+| Sum before and after | Money must not appear or vanish |
+| Share without a partner | Different spellings |
+
+**Tidy data**: each variable one column, each observation one row, each kind of thing one table. A table with columns Jan, Feb, Mar is made long (*melt*).
+
+! Never change the raw file. Write each cleaning step as code, so that it can be repeated and checked.
+
+? After a join the turnover is 30% higher. The probable reason?
+* The key was not unique in the other table
+- Good business
+- Missing values
+- A wrong format
+= Rows were doubled.
+## 5 | Revision: Cleaning
+```recap
+- Why is it missing? Then decide.
+- Count rows and sums before and after a join.
+- Raw data stay untouched.
+```
+```exam
+5 | Compare deletion, mean, median, group and model imputation.
+Deletion: easy, loses data, biased unless MCAR. Mean: keeps the mean, shrinks the spread, weakens correlations. Median: robust. Group median: uses known relations. Model (kNN, regression): best use of the others, but pretends too much certainty; multiple imputation repeats it with chance and shows the uncertainty. In every case add a column “was missing”.
+
+10 | Two customer lists must be joined without a common key. Describe record linkage.
+1. **Standardise**: small letters, no signs, phone numbers to digits, addresses split.
+2. **Blocking**: compare only pairs with the same postcode or first letter: from 10¹⁰ pairs to 10⁶.
+3. **Similarity** for each field: edit distance or Jaro–Winkler for names, equality for birth dates.
+4. **Score**: weight = log(P(agree ∣ same person) / P(agree ∣ different)). A rare surname that agrees counts more than a frequent one.
+5. **Decide**: above a limit same, below another different, between: by hand.
+6. **Check** 200 pairs by hand: precision and recall.
+7. **Keep a table** of ids, do not overwrite the sources.
+```
+? People with high debts leave the field “debts” empty. This is?
+* MNAR
+- MCAR
+- MAR
+- No problem
+= Missing because of the value itself.
+
+# 3
+## 10 | Comparing Groups in Depth
+| Number | Formula | Says |
+| Share | Part / whole | How large is the group? |
+| Index | Group / average · 100 | 120: 20% above |
+| Contribution | Change of the group / change of all | Who caused it? |
+| Gini | 0: equal, 1: one has all | Concentration |
+```worked Simpson's paradox
+given: Shop A: online 90 of 100 satisfied, store 200 of 900; Shop B: online 720 of 900, store 15 of 100
+find: Shares by channel and in all
+- Online | A 90%, B 80%
+- Store | A 22%, B 15%
+- All | A 290/1000 = 29%, B 735/1000 = 73.5%
+answer: A is better in both channels and much worse in total. A has mostly store customers. Compare like with like.
+```
+```sim Pareto: who brings 80%?
+==> python
+sales = {"tea": 50, "rice": 400, "oil": 300, "soap": 40, "lamp": 10}
+total = sum(sales.values())
+running = 0
+for name in sorted(sales, key=sales.get, reverse=True):
+    running += sales[name]
+    print(name, round(100 * running / total))
+    if running >= 0.8 * total:
+        break
+```
+**Cross table**: always decide in which direction the percentages add up. “Of the women 30% bought” and “of the buyers 30% are women” are different things.
+
+? Average basket rose in every segment, but the total average fell. How?
+* More customers from the segment with small baskets
+- A calculation error in every case
+- Prices fell
+- Impossible
+= The mix changed.
+## 5 | Revision: Groups
+```recap
+- Never only the total.
+- Mix and rate: two reasons for a change.
+- Percentages: of what?
+```
+```exam
+5 | Total conversion fell from 3.4% to 3.1%. Desktop 5% → 5.2%, mobile 2% → 2.1%, share of mobile 53% → 68%. Explain with mix and rate.
+Rate effect (old mix): 0.47·0.2 + 0.53·0.1 = +0.15. Mix effect (new rates): 0.15·(2.1 − 5.2) = −0.47. Together −0.32 ≈ **−0.3 points**. Both devices are better; more people come by phone.
+
+10 | Explain the chi-square test for a table: 60 of 200 men and 90 of 200 women bought.
+Expected without a relation: 150 of 400 = 37.5% → 75 buyers and 125 others in each group.
+χ² = (60−75)²/75 + (90−75)²/75 + (140−125)²/125 + (110−125)²/125 = 3 + 3 + 1.8 + 1.8 = **9.6**. Degrees of freedom (2−1)(2−1) = 1; limit at 5%: 3.84. So the difference is not chance (p ≈ 0.002).
+**Size**: φ = √(9.6/400) = 0.15: a weak relation. **Conditions**: independent people, expected counts ≥ 5. **It does not say why**: women may have come on another day with another offer.
+```
+? The top 20% of customers bring 80% of the turnover. This is called?
+* Pareto principle
+- Simpson's paradox
+- Benford's law
+- Regression to the mean
+= Few big ones, many small ones.
+
+# 4
+## 10 | Time in Depth
+| Comparison | Good | Trap |
+| Month over month | Quick | Season, length of the month |
+| Year over year | Season is out | Old |
+| Year to date | Adds up | Last month incomplete |
+| Moving average (7 days) | Weekday is out | Late at turns |
+$ CAGR = (end / start)^(1/years) − 1 | the steady growth that gives the same end
+```worked Growth over three years
+given: 100 → 150 → 120 → 172.8
+find: The mean yearly growth
+- Wrong: mean of +50%, −20%, +44% | 24.7%
+- Right: 1.728^(1/3) − 1 | 20%
+answer: 20%. Check: 100 · 1.2³ = 172.8.
+```
+```sim Take the weekday out with a moving average
+==> python
+sales = [10, 12, 11, 20, 13, 15, 14, 23]
+k = 4
+for i in range(k - 1, len(sales)):
+    window = sales[i - k + 1:i + 1]
+    print(i, sum(window) / k)
+```
+**Index numbers**: base = 100, all others relative to it. Good for comparing things of different size; the choice of the base year can flatter.
+**Real against nominal**: 8% more turnover with 6% inflation is about 1.9% real growth (1.08 / 1.06).
+
+? +50%, then −50%. Where are you?
+* At 75%
+- At 100%
+- At 50%
+- At 125%
+= 1.5 · 0.5.
+## 5 | Revision: Time
+```recap
+- Factors multiply; use the geometric mean.
+- Same weekdays, same season, full periods.
+- Divide by the price index for real growth.
+```
+```exam
+5 | Quarterly sales in two years: 80 120 100 160 and 88 132 110 176. Find seasonal indices.
+Yearly means 115 and 126.5. Ratios year 1: 0.696, 1.043, 0.870, 1.391; year 2 the same. Indices **70, 104, 87, 139**. Seasonally adjusted: 80/0.696 = 115 in each quarter of year 1, 126.5 in year 2: growth 10%, no jumps.
+
+10 | Laspeyres and Paasche price index for two goods: base prices 10, 20, quantities 5, 3; now prices 12, 22, quantities 4, 5.
+**Laspeyres** (old quantities): (12·5 + 22·3)/(10·5 + 20·3) = 126/110 = **114.5**.
+**Paasche** (new quantities): (12·4 + 22·5)/(10·4 + 20·5) = 158/140 = **112.9**.
+**Fisher**: √(114.5 · 112.9) = 113.7.
+Laspeyres overstates inflation, because people buy less of what became dearer; Paasche understates it. Consumer price indices use Laspeyres since only one basket has to be surveyed. Every index stands on a choice of goods and a base year.
+```
+? 7-day average instead of daily values: why 7?
+* Each window contains every weekday once
+- It looks nice
+- A week has 7 letters
+- For speed
+= So weekends no longer make waves.
+
+# 5
+## 8 | Finding Causes in Depth
+```diagram Why did turnover fall?
+Turnover -> Visitors -> Channel, country, device
+Turnover -> Conversion -> Step of the funnel, page speed
+Turnover -> Basket -> Price, number of items, mix
+Is it real? -> Turnover
+```
+**Order**: 1. Is the number right (delay, definition, missing files)? 2. How large and since when? 3. Everywhere or in one group? 4. What else changed at that time? 5. A hypothesis, and what must be true if it holds. 6. Check. 7. Say how sure you are.
+```compare Correlation | Causation
+Says | Both move together | One brings about the other
+Found by | Looking at data | An experiment, or careful design
+Third reason possible | Yes: summer raises ice cream and drownings | Excluded by chance
+Use | Forecast | Decide what to change
+same: A cause usually shows up as a correlation.
+```
+? Sales fell on all channels at the same minute. The first suspicion?
+* The measurement
+- All customers lost interest
+- A competitor
+- The season
+= Real changes are rarely so sudden and so equal.
+## 5 | Revision: Causes
+```recap
+- Is it real? Where? Since when? What else?
+- A tree of factors splits the question.
+- Correlation finds suspects, experiments convict.
+```
+```exam
+5 | Regression to the mean: explain with a training for the ten worst shops.
+The worst ones were partly unlucky. Next month most are better even without training. So compare with similar shops without training, chosen by chance.
+
+10 | Turnover fell by 12% last week. Write the analysis as you would tell it to the boss.
+**In one sentence**: “Turnover fell by 12%, nearly all of it because payment by card failed on Android from Tuesday 14:00; it is repaired, and we lost about 1.8 million.”
+
+**How I found it.** Visitors stable (−1%), basket stable (0%), conversion −11%. By step: only payment. By device: Android −45%, others 0. By time: starts Tuesday 14:00, the time of release 5.2.
+
+**How sure.** The error log shows 9,400 failed payments with the same message. After the correction on Friday the rate is back.
+
+**What I do not know.** How many came back later: 20 to 40%, seen by Monday.
+
+**Proposal.** An alarm when the conversion of one device falls by 20% within an hour; releases on Tuesday mornings, not afternoons. Cost of the alarm: one day.
+
+Order: result, reason, certainty, proposal. Tables go into the appendix.
+```
+? Ice cream sales and drownings rise together. The reason?
+* Summer
+- Ice cream makes people drown
+- Swimming makes hungry
+- Chance only
+= A third variable drives both.

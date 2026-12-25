@@ -1,0 +1,324 @@
+order: 1 2 | 3 4 | 5 6
+
+# 1
+## 10 | Business Intelligence and Power Query in Depth
+@ Business intelligence | Business intelligence comprises the methods and tools with which a company collects its data, brings them into one model and presents them so that people can make decisions. It looks mainly at what has happened and what is happening, in contrast to models that forecast. | The instrument panel of a company. | A page with turnover, margin and stock that the management opens every Monday.
+```layers From the source to the eye
+Sources | Databases, files, web services
+Power Query | Extract, transform, load: the language is M
+Model | Tables, relations, measures: the language is DAX
+Report | Pages with visuals and filters
+Service | Sharing, refresh plan, rights
+```
+```compare Power Query (M) | DAX
+Works | Once, while loading | At each click
+On | Rows and columns of sources | The finished model
+Makes | Clean tables | Measures: numbers that follow the filters
+Example | Split a column, join files | Share of the total
+same: Both can add a column; do it as early as possible.
+```
+```compare Import | DirectQuery
+Data lie | In the file, compressed | In the source
+Speed | Very fast | As fast as the source
+Freshness | At the last refresh | Now
+Size | Limited | Any
+same: The same report, the same measures.
+```
+| Kind of join | Keeps |
+| Left outer | All of the left |
+| Inner | Only matches |
+| Full outer | Everything |
+| Left anti | Left ones without a partner: good for finding mistakes |
+
+**Append** puts tables under each other (12 months), **merge** puts them side by side (orders + customers).
+**Query folding**: Power Query hands simple steps to the database as SQL. Filter early, and fewer rows travel.
+
+? Twelve monthly files with the same columns become one table by?
+* Append
+- Merge
+- A relation
+- A measure
+= Rows under rows.
+## 5 | Revision: From File to Report
+```recap
+- Query cleans, model joins, DAX calculates, report shows.
+- Append: longer. Merge: wider.
+- Every step is written down and repeated at refresh.
+```
+```exam
+2 | What is ETL?
+Extract from sources, transform (clean, join, set types), load into the model or warehouse. In ELT the raw data are loaded first and transformed inside the warehouse.
+
+5 | Describe unpivoting with an example.
+A table with columns Shop, Jan, Feb, Mar has the months in the headings. Unpivot makes three rows for each shop: Shop, Month, Value. Only then can one filter by month, draw lines, and add April without changing the report.
+
+10 | Compare Power BI with Excel and Tableau for a company of 200 people.
+| Point | Excel | Power BI | Tableau |
+| Strong in | Free calculation | Models, sharing, price | Exploring, beautiful charts |
+| Rows | 1 million | 100s of millions | Large |
+| Language | Formulas | M, DAX | Own calculations, LOD |
+| Rights by person | Weak | Row-level security | Yes |
+| Learning | Known already | DAX takes months | Weeks |
+
+**Advice**: one model in Power BI for the shared numbers, Excel connected to it for own calculations. Decide who is responsible for each number, or five versions of “turnover” appear again.
+```
+? DirectQuery is the right choice when?
+* Data must be seconds old or are too large
+- Speed matters most
+- There is no database
+- Files are small
+= Otherwise import.
+
+# 2
+## 10 | The Star Schema in Depth
+@ Star schema | A star schema is a data model with one or more fact tables in the centre that contain events with numbers and keys, and dimension tables around them that describe who, what, where and when. Each dimension has one row for each thing and is joined to the facts by a one-to-many relation. | A table of what happened, and lists that explain the codes. | Sales with product, customer, shop and date.
+```diagram A star
+Date -> Sales
+Product -> Sales
+Customer -> Sales
+Shop -> Sales
+```
+| | Fact table | Dimension |
+| Rows | Millions, grows daily | Few, changes slowly |
+| Columns | Keys and numbers | Text to group and filter by |
+| Example | Date key, product key, amount | Name, category, brand |
+```compare Star | Snowflake | One wide table
+Dimensions | One table each | Split into several | Everything in the facts
+Joins | Few | Many | None
+Easy to understand | Yes | Less | At first
+Repeated text | Some, in small tables | None | Enormous
+same: The numbers are the same if built right.
+```
+**Slowly changing dimensions**: a customer moves from Pune to Delhi. Type 1: overwrite – old sales move to Delhi as well. Type 2: a new row with valid-from and valid-to: old sales stay in Pune.
+**Calendar table**: every day once, without gaps, marked as date table: the base of all time functions.
+**Several facts** (sales and targets) share dimensions. Never join facts directly with each other.
+
+? Filters flow in a star from?
+* Dimension to fact
+- Fact to dimension
+- Both ways always
+- Not at all
+= From the one-side to the many-side.
+## 5 | Revision: Models
+```recap
+- Facts: events. Dimensions: descriptions.
+- One to many, filter from the one.
+- A calendar without gaps.
+```
+```exam
+5 | Two facts: sales by day and targets by month. How do you compare them?
+Both connected with the calendar: targets carry the first day of the month. Compare by month only, or spread targets over the days with a measure. Show nothing on day level if the target is not defined there.
+
+10 | Design a model for a hospital: visits, treatments, doctors, patients, departments. Name grain, keys, dimensions and three measures.
+**Facts**: *Visits* (one row for each visit: date, patient, doctor, department, waiting minutes); *Treatments* (one for each treatment in a visit: date, visit number, treatment, cost).
+**Dimensions**: Date, Patient (age group, district, insurance), Doctor (speciality; type 2 for the department), Department, Treatment (group).
+**Relations**: each dimension 1 → many. The visit number stays in the facts as a *degenerate dimension*; the two facts are not joined.
+**Measures**: Visits = COUNTROWS(Visits); Mean waiting = AVERAGE(Visits[Wait]); Cost per visit = DIVIDE(SUM(Treatments[Cost]), [Visits]).
+**Protection**: names not in the model, only keys; row-level security by department.
+```
+? A many-to-many relation often shows?
+* That a dimension has double keys or a table is missing between
+- A perfect model
+- Too few rows
+- A wrong colour
+= A bridge table is the usual cure.
+
+# 3
+## 12 | Contexts in Depth
+@ Filter context | The filter context is the set of all filters that are active when a measure is evaluated in a cell of a report: those from rows, columns, slicers, other visuals and from CALCULATE. The measure sees only the rows of the model that pass these filters. | Which rows can this cell see? | In the cell “Delhi, March” SUM adds only Delhi's sales of March.
+```compare Filter context | Row context
+Comes from | Visuals, slicers, CALCULATE | Calculated columns, SUMX, FILTER
+Means | Which rows are visible | Which row am I standing on
+Flows along relations | Yes | No, only with RELATED
+same: Both exist at the same time in many formulas.
+```
+```syntax text CALCULATE step by step
+Delhi Share = DIVIDE( [Sales], CALCULATE( [Sales], ALL(Shop) ) )
+---
+[Sales] | in the present filters
+CALCULATE( | the same measure with changed filters
+ALL(Shop) | removes all filters on shops
+DIVIDE( | divides, and gives blank for 0
+```
+| Function | Effect on filters |
+| `Shop[City]="Delhi"` | Replaces the filter on City |
+| `KEEPFILTERS(…)` | Adds to it |
+| `ALL(T)` | Removes all |
+| `ALLEXCEPT(T, T[c])` | Removes all but one |
+| `ALLSELECTED()` | Keeps what the user chose in slicers |
+
+**Context transition**: CALCULATE inside a row context turns the row into a filter. A measure called in SUMX has a hidden CALCULATE around it.
+```worked SUM or SUMX?
+given: rows (units 2, price 50), (3, 40)
+find: Turnover
+- SUM(units) · SUM(price) | 5 · 90 = 450: wrong
+- SUMX(T, units · price) | 100 + 120 = 220
+answer: 220. X functions go row by row, then add.
+```
+? A matrix by category shows the same number in each row. The measure probably contains?
+* ALL on the category table
+- SUMX
+- DIVIDE
+- RELATED
+= The filter of the row is removed.
+## 5 | Revision: DAX
+```recap
+- Measure + filter context = number.
+- CALCULATE changes the filters, then calculates.
+- SUMX for each row, then the sum.
+```
+```exam
+5 | Difference between a calculated column and a measure?
+Column: worked out for each row at refresh, stored, usable in slicers. Measure: worked out when shown, for each cell, stored nowhere. “Age group” is a column; “share of total” must be a measure, since it depends on the filter.
+
+10 | Explain `VAR` and write a measure “growth against last year, only for complete months”.
+~~~text
+Growth YoY =
+VAR LastDay = CALCULATE( MAX( Sales[Date] ), ALL( Sales ) )
+VAR Shown = MAX( 'Date'[Date] )
+VAR Now = [Sales]
+VAR Before = CALCULATE( [Sales], SAMEPERIODLASTYEAR( 'Date'[Date] ) )
+RETURN
+    IF( Shown <= LastDay && NOT ISBLANK( Before ), DIVIDE( Now - Before, Before ) )
+~~~
+**VAR** is worked out once, where it is written, and never changes afterwards, not even inside CALCULATE. Gains: speed (once instead of three times), readable, testable (return one of the variables). The IF leaves incomplete months blank instead of showing −60%.
+```
+? `AVERAGE(T[Margin %])` for a total is wrong because?
+* Small and large sales weigh the same
+- AVERAGE is not allowed
+- Percentages are texts
+- It is right
+= Use DIVIDE(SUM(profit), SUM(sales)).
+
+# 4
+## 8 | Time Intelligence in Depth
+| Question | Function |
+| Year to date | `TOTALYTD([Sales],'Date'[Date],"31/3")` (Indian fiscal year) |
+| Same time last year | `SAMEPERIODLASTYEAR` |
+| Shift by months | `DATEADD('Date'[Date],-1,MONTH)` |
+| Last 90 days | `DATESINPERIOD('Date'[Date],MAX('Date'[Date]),-90,DAY)` |
+| Stock at the end | `LASTNONBLANK`, not SUM |
+
+**Semi-additive** numbers such as stock or account balance may be added over shops, but not over days.
+```worked Year to date in April to June
+given: fiscal year from April; April 10, May 12, June 9 (million); last year 9, 11, 10
+find: YTD and growth
+- This year | 31
+- Last year, same months | 30
+answer: +3.3%. June alone: −10%. Show both.
+```
+? Stock on 1, 2, 3 June: 100, 90, 95. Stock in June (so far)?
+* 95
+- 285
+- 95 as an average in every case
+- 100
+= The last known value.
+## 4 | Revision: Time
+```recap
+- Calendar table, complete years, marked as date table.
+- Compare equal periods.
+- Stock: last value, not the sum.
+```
+```exam
+5 | A chart shows this month 60% below last month on the 12th. What do you change?
+Compare the first 12 days with the first 12 days, or show the unfinished month in another shade with a forecast. Title: “until 12 June”.
+
+10 | Build the measures for a Monday page: turnover, plan, last year, 13-week trend, forecast for the month.
+Sales = SUM(Sales[Amount]). Plan = SUM(Plan[Amount]) (month level). LY = CALCULATE([Sales], SAMEPERIODLASTYEAR('Date'[Date])). Trend: 7-day mean = AVERAGEX(DATESINPERIOD('Date'[Date], MAX('Date'[Date]), −7, DAY), [Sales]) over 91 days. Forecast = month so far + remaining days · mean of the last 4 same weekdays.
+**Page**: three cards with number, difference to plan, small arrow; one line chart with 7-day mean this year and last; one table of shops sorted by the gap to plan. **Test**: sum equals the accounts for a finished month; blank for the future; 29 February.
+```
+? SUM of account balances over 30 days gives?
+* Nonsense: about 30 times the balance
+- The monthly balance
+- The mean
+- The interest
+= Balances are not additive over time.
+
+# 5
+## 6 | Ranks and Segments in Depth
+```syntax text Top five and the rest
+Top5 = CALCULATE( [Sales], TOPN( 5, ALL( Product[Name] ), [Sales] ) )
+---
+TOPN( 5, | keeps five rows
+ALL( Product[Name] ) | from all products, not only the one of this row
+[Sales] | sorted by this measure
+```
+**Rank**: `RANKX(ALL(Product[Name]), [Sales])`. Without ALL everybody is first: the list contains only the product itself.
+**Dynamic segments**: a small table with limits (0, 5000, 20000) that is not connected; a measure counts customers whose sales lie between.
+**ABC**: sort by turnover, add up shares: A up to 80%, B up to 95%, C the rest.
+
+? Every product has rank 1. What is missing?
+* ALL in RANKX
+- DIVIDE
+- A relation
+- A slicer
+= Compare with all, not with oneself.
+## 4 | Revision: Ranks
+```recap
+- RANKX and TOPN need ALL.
+- “Others” = total − top N.
+- Segments by limits in a table, not in the formula.
+```
+```exam
+5 | Write a text measure that says “Delhi leads with 34%, Pune is 6 points behind”.
+VAR T = TOPN(2, ALL(Shop[City]), [Sales]); best = MAXX(TOPN(1,T,[Sales]), Shop[City]); shares with DIVIDE([Sales], CALCULATE([Sales], ALL(Shop))). RETURN best & " leads with " & FORMAT(share1,"0%") & ", " & second & " is " & FORMAT((share1−share2)*100,"0") & " points behind". Care: ties, and only one city in the filter.
+
+10 | Explain RFM segmentation and its use in a report.
+**R**ecency: days since the last purchase; **F**requency: number of purchases; **M**onetary: sum. Give each 1 to 5 by quintiles; 555 are the best.
+| Segment | Rule | Action |
+| Champions | R ≥ 4, F ≥ 4 | Thank, first look at new things |
+| Loyal | F ≥ 4 | Recommend a friend |
+| At risk | R ≤ 2, F ≥ 3 | Personal offer |
+| New | R = 5, F = 1 | Good start, second purchase |
+| Lost | R = 1, F ≤ 2 | Cheap mail, or leave |
+
+**In the model**: calculated once a night per customer (column), because slicers need it; history kept, to see moves between segments. **Page**: matrix R × F with number and turnover, list to download, change against last month. **Test**: does the action work? Keep 10% of each segment without it.
+```
+? A customer bought 12 times, last 200 days ago. Segment?
+* At risk
+- Champion
+- New
+- Lost for sure
+= Frequent in the past, silent now.
+
+# 6
+## 8 | Reports That Are Used
+| Rule | Why |
+| One page, one question | Nobody searches for the answer |
+| Title says the result: “North missed its plan” | Not “Sales by region” |
+| The most important at the top left | The eye begins there |
+| At most 5 to 8 visuals | Speed and calm |
+| One accent colour | Colour means: look here |
+| Axis of bars from 0 | Lengths are compared |
+| Same scale for things to be compared | Otherwise pictures lie |
+
+**Speed**: fewer columns (the greatest gain), numbers instead of texts, measures instead of columns, no both-way relations, Performance Analyzer to find the slow visual.
+**Rights**: row-level security: `[Email] = USERPRINCIPALNAME()`. Test with “view as”.
+**Trust**: each number has a definition and an owner; a test page compares with the source; the time of the last refresh is on each page.
+
+? A bar chart's axis starts at 95. The effect?
+* Small differences look enormous
+- None
+- Bars become equal
+- Negative values vanish
+= The length no longer shows the size.
+## 5 | Revision: Reports
+```recap
+- Question, answer in the title, then details.
+- Fewer columns, faster model.
+- Definition, owner, refresh time.
+```
+```exam
+5 | A report takes 20 seconds to open. How do you search?
+Performance Analyzer: which visual, DAX or drawing? Model size with VertiPaq Analyzer: largest columns (often a time stamp with seconds: split into date and hour). Measures with FILTER over a whole fact table: use a column filter. Tables with 50,000 rows on the first page: replace by top 20. Aggregation table for old years.
+
+10 | Describe how to introduce a report that 50 shop managers really use.
+1. **Before**: sit with three of them on a Monday: which decisions do they take, with which numbers? 2. **Sketch** on paper, let them explain what they see. 3. **First version** with one page in a week. 4. **Test** the numbers against theirs; differences are found and written down. 5. **Rights**: each sees his shop and the average of the others. 6. **Start** with five, repair, then all; a video of 3 minutes. 7. **Habit**: the Monday call begins with this page. 8. **Measure use**: who opened it, which page? 9. **Clean up** after three months: remove what nobody opens. 10. **Owner** and a date for the next review.
+Reports die not from bad DAX but because no decision depends on them.
+```
+? Which title is best?
+* “Returns doubled in March, nearly all in shoes”
+- “Returns by category and month”
+- “Chart 3”
+- “Data 2026”
+= It says what to see.

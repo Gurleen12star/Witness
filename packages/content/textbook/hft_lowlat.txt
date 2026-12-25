@@ -1,0 +1,795 @@
+order: 6 1 2 | 3 5 | 4 7
+
+# 6 | Computer Architecture and Linux for Speed | How a processor works, pipeline, registers, assembly, virtual memory, interrupts and the Linux tools that show them.
+tasks: ~bit-at-read ~bit-one-length ~bit-one-highest
+== start | The Kitchen With One Cook
+A cook takes the next order, reads it, fetches what he needs, cooks, puts the plate on the counter. A fast kitchen does not wait: while one dish cooks, the next order is read already. A processor works the same way, four billion beats a second, and good code is a menu that lets the cook keep his hands moving.
+
+@ Processor (CPU) | A central processing unit is the part of a computer that carries out the instructions of a program. It fetches an instruction from memory, decodes it, reads its operands from registers, executes it and writes the result back. A clock gives the beat; modern processors work on many instructions at the same time. | The cook. | At 4 GHz one beat lasts 0.25 nanoseconds.
+
+? A core runs at 5 GHz. How long is one cycle?
+* 0.2 ns
+- 5 ns
+- 0.5 µs
+- 2 ns
+= 1 / 5·10⁹ s.
+## 32 | Pipeline, Registers, Virtual Memory and Linux Tools
+### Inside a core
+```diagram The way of an instruction
+Fetch -> Decode -> Rename registers -> Wait for operands -> Execute (several units) -> Retire in order
+```
+| Part | Does |
+| Registers | 16 general ones of 8 bytes: access in the same cycle |
+| ALU | Adds, compares, shifts |
+| FPU / vector unit | 4 or 8 numbers at once (AVX) |
+| Branch predictor | Guesses where the program goes on |
+| L1, L2, L3 cache | 32–48 KB, 1–2 MB, 30 MB and more (shared) |
+| TLB | Remembers translations of addresses |
+
+| Operation | Cycles (about) |
+| Add, compare, and | 1 |
+| Multiply | 3 to 4 |
+| Divide (64 bits) | 10 to 40 |
+| L1 / L2 / L3 / RAM | 4 / 14 / 50 / 300 |
+| Wrong guess at a branch | 15 to 20 |
+| System call | 200 to 1000 |
+| Thread switch | 5,000 and more |
+
+### Pipeline and its hazards
+| Hazard | Example | Help |
+| Data | b = a + 1 needs a from the line before | Forwarding, reorder |
+| Control | if: which way? | Prediction |
+| Structure | Two need the same unit | More units |
+$ time = instructions · CPI · cycle time | CPI: cycles for each instruction; today below 1
+```worked Which program is faster?
+given: A: 10⁹ instructions, CPI 0.5; B: 8·10⁸ instructions, CPI 1.2; both 4 GHz
+find: The times
+- A | 10⁹ · 0.5 / 4·10⁹ = 0.125 s
+- B | 8·10⁸ · 1.2 / 4·10⁹ = 0.24 s
+answer: A, although it has more instructions. Cache misses and wrong guesses raise the CPI.
+```
+### What the compiler makes
+```tabs One function in C++ and in assembly
+==> cpp
+int sum(const int* a, int n) {
+    int s = 0;
+    for (int i = 0; i < n; i++) s += a[i];
+    return s;
+}
+==> text | x86-64, simplified. rdi: address a, esi: n, eax: result.
+sum:
+    xor   eax, eax            ; s = 0
+    test  esi, esi
+    jle   done                ; n <= 0
+    lea   rdx, [rdi + rsi*4]  ; end address
+loop:
+    add   eax, [rdi]          ; s += *a
+    add   rdi, 4              ; next place
+    cmp   rdi, rdx
+    jne   loop
+done:
+    ret
+```
+With `-O3` the compiler adds 8 numbers in one instruction. Look at it yourself on *Compiler Explorer*: the best teacher for what is cheap.
+
+```compare SISD: one by one | SIMD: vector
+One instruction handles | 1 number | 4, 8 or 16 numbers
+Good for | Decisions | Same work on many numbers
+Needs | – | Neighbours in memory, no dependence
+same: The same result, if the order of adding does not matter (careful with double).
+```
+### Virtual memory
+Every process sees its own addresses. A table translates them page by page (4 KB) into real ones.
+```worked Address 0x12345 with pages of 4 KB
+given: page table: page 0x12 → frame 0x7A
+find: The real address
+- Offset: the last 12 bits | 0x345
+- Page number | 0x12
+- Frame 0x7A and offset | 0x7A345
+answer: 0x7A345. The TLB remembers this; if it does not, four more memory accesses are needed.
+```
+**Huge pages** (2 MB): one entry covers 512 times as much; the TLB is enough for a whole order book.
+
+### Interrupts and system calls
+A network card knocks: the core stops, saves its registers, runs the handler, returns. It takes microseconds and empties the caches. So on the fast path one **polls**: a core asks again and again “is there something?” and is never put to sleep.
+| Way | Delay | Cost |
+| Interrupt | 5 to 50 µs | Nothing while quiet |
+| Busy polling | under 1 µs | One core, always 100% |
+
+### Linux tools
+```shell What stands in the way? Look at the machine first.
+lscpu
+ps aux
+free -m
+```
+| Tool | Shows |
+| `lscpu`, `lstopo` | Cores, caches, which memory is near |
+| `perf stat ./p` | Cycles, instructions, cache misses, wrong guesses |
+| `perf record`, `perf report` | Where the time goes |
+| `strace -c ./p` | System calls: should be none on the fast path |
+| `taskset -c 3 ./p` | Bind to core 3 |
+| `isolcpus=3` (at boot) | Nothing else may run there |
+| `cat /proc/interrupts` | Who gets interrupts |
+| `numactl --hardware` | Distances between memory and cores |
+
+@ NUMA | Non-uniform memory access is an architecture with several processors in which each has its own memory; access to the memory of another processor goes through a connection between them and takes longer. | Your own shelf is nearer than the neighbour's. | Local 80 ns, remote 140 ns.
+
+? CPI falls from 1.2 to 0.6 with the same instructions and clock. The program is?
+* Twice as fast
+- Half as fast
+- The same
+- 0.6 times slower
+= Time is proportional to CPI.
+
+? How many bits are the offset with 4 KB pages?
+* 12
+- 4
+- 10
+- 32
+= 2¹² = 4096.
+## 10 | Revision: Machine and Linux
+```recap
+- Fetch, decode, execute, retire: many at once.
+- Division, misses, wrong guesses and system calls are dear.
+- Poll instead of waiting for interrupts.
+- perf stat first, then think.
+$ time = instructions · CPI / frequency | the iron law
+```
+```exam
+2 | What is the difference between latency and throughput?
+Latency: time for one task from start to end. Throughput: tasks in a unit of time. A pipeline raises throughput, not latency.
+
+2 | What does the TLB do?
+It stores the latest translations from virtual to physical pages. Without a hit the page table must be read from memory.
+
+5 | A program with 20% memory accesses has CPI 0.8 without misses. 3% of the accesses miss, each costs 100 cycles. The real CPI?
+Misses for each instruction: 0.2 · 0.03 = 0.006. Extra: 0.6 cycles. CPI = 0.8 + 0.6 = **1.4**. The rare misses take 43% of the time.
+
+10 | Explain superscalar, out-of-order and speculative execution with a small example.
+**Superscalar**: several instructions start in one cycle.
+**Out of order**: an instruction whose operands are ready may overtake. Example: `x = memory[p]` (miss, 300 cycles); `y = a + b`; `z = y * 2`. The last two run while the first waits.
+**Register renaming** removes false dependences: two different uses of the same register get two real ones.
+**Speculative**: at a branch the processor guesses and goes on. Right: nothing lost. Wrong: all results are thrown away, 15 to 20 cycles.
+**Retire in order**: results become visible in the order of the program, so it looks sequential from outside – on this core. Other cores may see memory writes in another order; hence memory barriers and atomics.
+
+**For the programmer**: avoid long chains of dependent steps (`s = s·a + b`), split them; make branches predictable; keep data near.
+```
+? A loop runs 10⁸ rounds with a branch that is random (50:50). At 4 GHz the wrong guesses cost about?
+* 0.2 s
+- 2 ms
+- 20 s
+- nothing
+= 5·10⁷ · 17 cycles / 4·10⁹.
+== Lab: Be the Address Translator
+```run Make the TLB larger. Then access the pages in random order.
+table = {0: 5, 1: 9, 2: 3, 3: 7}
+tlb, hits, misses = [], 0, 0
+
+def translate(address):
+    global hits, misses
+    page, offset = address >> 12, address & 0xFFF
+    if page in tlb:
+        hits += 1
+        tlb.remove(page)
+    else:
+        misses += 1
+        if len(tlb) == 2:
+            tlb.pop(0)
+    tlb.append(page)
+    return (table[page] << 12) | offset
+
+for address in [0x0010, 0x0020, 0x1000, 0x2FFF, 0x0030]:
+    print(hex(address), "->", hex(translate(address)))
+print("hits", hits, "misses", misses)
+```
+? Why do huge pages raise the hit rate?
+* Each entry covers more memory
+- The TLB becomes larger
+- Addresses become shorter
+- Pages are never replaced
+= 512 times as much with 2 MB.
+== Questions
+? Which is the most expensive?
+* A read from RAM
+- An addition
+- A read from L1
+- A multiplication
+= About 300 cycles.
+
+? What does `perf stat` tell?
+* Cycles, instructions, misses of a run
+- The source code
+- The price of the server
+- Which files are open
+= The first step of every search.
+
+? Why is a system call slow?
+* Change into the kernel, saving registers, disturbed caches
+- It uses the disk
+- It needs the internet
+- It is written in Python
+= Hundreds of cycles, even if it does nothing.
+
+? 8 ints are added by one instruction. This is?
+* SIMD
+- SISD
+- A system call
+- Speculation
+= Single instruction, multiple data.
+
+? Which hazard is an `if`?
+* Control hazard
+- Data hazard
+- Structural hazard
+- None
+= The next instruction is not known yet.
+
+? A thread is bound to core 5 on socket 1, its memory lies at socket 0. What is wrong?
+* Every miss goes over the slower connection
+- Nothing
+- It cannot run
+- The TLB is off
+= Allocate the memory from the thread that uses it (first touch).
+
+# 1
+## 12 | Caches in Depth
+```worked Where does an address go?
+given: cache 32 KB, lines of 64 bytes, 8 ways
+find: Sets, and the fields of an address
+- Lines | 32,768 / 64 = 512
+- Sets | 512 / 8 = 64
+- Offset | 6 bits; index | 6 bits; the rest is the tag
+answer: Addresses that are 4096 apart land in the same set. Nine of them in turn throw each other out, although the cache is nearly empty.
+```
+$ average access = hit time + miss rate · miss penalty | for each level
+```worked Two levels
+given: L1 4 cycles, 5% misses; L2 14 cycles, 20% of these miss; RAM 300
+find: The average
+- L2 level | 14 + 0.2 · 300 = 74
+- L1 | 4 + 0.05 · 74 = 7.7
+answer: 7.7 cycles.
+```
+| Miss | Reason | Help |
+| Compulsory | First access | Prefetching |
+| Capacity | Too much data | Smaller types, blocks |
+| Conflict | Same set | Other distances |
+| Coherence | Another core wrote | Separate lines |
+
+```sim Row by row or column by column? Counting line changes
+==> python
+n = 4
+line = 4
+def count(order):
+    last, misses = None, 0
+    for r, c in order:
+        here = (r * n + c) // line
+        if here != last:
+            misses += 1
+            last = here
+    return misses
+
+rows = [(r, c) for r in range(n) for c in range(n)]
+cols = [(r, c) for c in range(n) for r in range(n)]
+print(count(rows), count(cols))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n = 4, line = 4;
+    int last = -1, rows = 0, cols = 0;
+    for (int r = 0; r < n; r++) {
+        for (int c = 0; c < n; c++) {
+            int here = (r * n + c) / line;
+            if (here != last) { rows++; last = here; }
+        }
+    }
+    last = -1;
+    for (int c = 0; c < n; c++) {
+        for (int r = 0; r < n; r++) {
+            int here = (r * n + c) / line;
+            if (here != last) { cols++; last = here; }
+        }
+    }
+    cout << rows << " " << cols << endl;
+}
+```
+```compare Array of structures | Structure of arrays
+In memory | price size side, price size side | all prices, all sizes, all sides
+Good when | One order with all its fields | One field of all orders
+Vector instructions | Hard | Easy
+same: The same data.
+```
+? Only the prices of a million orders (32 bytes each) are added. AoS or SoA?
+* SoA: only prices are loaded
+- AoS
+- Equal
+- A linked list
+= With AoS 3 of 4 bytes loaded are useless.
+## 5 | Revision: Caches
+```recap
+- 64 bytes come at once.
+- Walk in order, keep hot data together.
+- Index conflicts at distances of powers of two.
+$ AMAT = hit + miss rate · penalty | average memory access time
+```
+```exam
+5 | Why is a loop over a matrix of 1024 columns sometimes faster with 1030 columns?
+With 1024 columns of 4 bytes the places of a column lie 4096 bytes apart: all in one set of an 8-way L1. After 8 rows each access throws one out. With 1030 the places spread over the sets.
+
+10 | Explain MESI and false sharing.
+Each line in each cache has a state: **M**odified (only here, changed), **E**xclusive (only here, clean), **S**hared (several, clean), **I**nvalid.
+
+A core that wants to write needs the line in E or M, so it asks all others to give up theirs. That takes 50 to 100 ns.
+
+**False sharing.** Two counters lie in one line; core 1 writes one, core 2 the other. They have nothing to do with each other, but the line jumps to and fro. Program: 10 to 50 times slower.
+
+**Cure.** `alignas(64)` for data of different threads; count locally and add up at the end.
+**Found by** `perf c2c`.
+```
+? Hit 5 cycles, 2% misses, penalty 200. The average?
+* 9
+- 5
+- 205
+- 45
+= 5 + 4.
+
+# 2
+## 10 | Branches and Bits in Depth
+```tabs The largest of two without a branch
+==> cpp
+int a = max(x, y);                 // the compiler uses cmov
+int b = x ^ ((x ^ y) & -(x < y));  // by hand
+count += (price > limit);          // instead of if (…) count++;
+==> text
+cmp   edi, esi
+cmovl edi, esi      ; conditional move: no guess needed
+```
+| Pattern of the branch | Wrong guesses |
+| Always the same | Nearly 0 |
+| Every second time | Nearly 0: learned |
+| Random 50:50 | 50% |
+| 1% exceptions | 1% |
+
+```sim A lookup table instead of a chain of ifs
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int value[256] = {0};
+    value['B'] = 1;
+    value['S'] = -1;
+    string sides = "BSBXB";
+    int position = 0;
+    for (char side : sides) {
+        position += value[(unsigned char)side];
+    }
+    cout << position << endl;
+}
+==> python
+value = {"B": 1, "S": -1}
+position = 0
+for side in "BSBXB":
+    position += value.get(side, 0)
+print(position)
+```
+`[[likely]]` and `[[unlikely]]` tell the compiler which way should stand in the straight line of the code. Rare things (errors) go into functions of their own, so they do not fill the instruction cache.
+
+? When is a branch better than branch-free code?
+* When it is well predictable and skips much work
+- Always
+- Never
+- When it is random
+= A right guess costs nothing; branch-free code always does all the work.
+## 5 | Revision: Branches
+```recap
+- Predictable is cheap, random is dear.
+- cmov, tables and arithmetic replace guesses.
+- x & (n − 1) replaces x % n for powers of two.
+```
+```exam
+5 | A ring has 1024 places. Replace `i = (i + 1) % 1024` and explain the gain.
+`i = (i + 1) & 1023`. One cycle instead of 10 to 40 for a division – the compiler does it by itself if 1024 is a constant and i unsigned, not if the size is a variable.
+
+10 | Sorting an array makes a loop with `if (a[i] > 128) sum += a[i]` four times faster. Explain, and give two ways without sorting.
+**Unsorted**: the branch is random, 50% wrong guesses, 17 cycles each: about 8 cycles for each element on average. **Sorted**: first always no, then always yes: 2 wrong guesses in all.
+**Without sorting**: 1. `sum += (a[i] > 128) ? a[i] : 0;` → conditional move, always about 1 cycle. 2. Vector instructions: compare 8 at once, mask, add. With -O3 the compiler often does this itself; then sorting changes nothing – so measure with the flags you really use.
+```
+? `x & 63` equals which operation for x ≥ 0?
+* x % 64
+- x / 64
+- x % 63
+- x · 64
+= The last six bits.
+
+# 3
+## 14 | Threads, Atomics and Memory Order in Depth
+@ Race condition | A data race occurs when two threads access the same memory at the same time, at least one of them writes, and no synchronisation orders the accesses. In C++ this is undefined behaviour. Atomic operations or locks establish the necessary order. | Two pens on one sheet. | Two threads execute `count++`: sometimes only one is counted.
+```sim How an update is lost
+==> python
+count = 5
+a = count
+b = count
+a = a + 1
+count = a
+b = b + 1
+count = b
+print(count)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int count = 5;
+    int threadA = count;
+    int threadB = count;
+    threadA = threadA + 1;
+    count = threadA;
+    threadB = threadB + 1;
+    count = threadB;
+    cout << count << endl;
+}
+```
+| Order | Promise | Use |
+| relaxed | Only the variable itself is atomic | Counters |
+| release (write) | Everything before it is visible … | Publish |
+| acquire (read) | … to who reads this value | Consume |
+| seq_cst | One common order for all | Default, dearest |
+```syntax cpp Publishing a value safely
+data[w] = message;
+write.store(w + 1, memory_order_release);
+// other thread
+if (write.load(memory_order_acquire) > r) use(data[r]);
+---
+data[w] = message; | an ordinary write
+memory_order_release | nothing before may slip behind this
+memory_order_acquire | nothing after may slip before this
+use(data[r]) | sees the complete message
+```
+```compare Mutex | Spinlock | Lock-free ring
+Waiting thread | Sleeps | Turns round | Never waits for another
+Cost without a fight | 20 ns | 10 ns | 5 ns
+Worst case | Milliseconds: the owner sleeps | Long if the owner is interrupted | Bounded
+Use | Slow things | Very short sections | One writer, one reader
+same: All make sure that no half message is seen.
+```
+**Compare and swap**: “if it is still 7, make it 8”: the basis of lock-free structures. **ABA problem**: 7 → 9 → 7 looks unchanged; add a version number.
+
+? Which pair orders a hand-over correctly and cheaply?
+* release and acquire
+- relaxed and relaxed
+- volatile
+- Two mutexes
+= `volatile` is not for threads in C++.
+## 6 | Revision: Threads
+```recap
+- A data race is undefined behaviour.
+- release publishes, acquire receives.
+- One writer and one reader need no lock.
+```
+```exam
+2 | What are the four conditions of a deadlock?
+Mutual exclusion, hold and wait, no preemption, circular wait. Break one, for example by always locking in the same order.
+
+5 | Explain compare-and-swap with a lock-free counter.
+~~~cpp
+int old = c.load();
+while (!c.compare_exchange_weak(old, old + 1)) { }
+~~~
+If another thread was faster, `old` gets the present value and the loop tries again. Somebody always succeeds, so the whole never stands still (*lock-free*). For a counter `fetch_add` does it in one instruction.
+
+10 | Design a ring buffer for one writer and one reader and explain each decision.
+~~~cpp
+template <typename T, size_t N>          // N a power of two
+class Ring {
+    alignas(64) std::atomic<size_t> write{0};
+    alignas(64) std::atomic<size_t> read{0};
+    alignas(64) T data[N];
+public:
+    bool push(const T& x) {
+        size_t w = write.load(std::memory_order_relaxed);
+        if (w - read.load(std::memory_order_acquire) == N) return false;
+        data[w & (N - 1)] = x;
+        write.store(w + 1, std::memory_order_release);
+        return true;
+    }
+    bool pop(T& x) {
+        size_t r = read.load(std::memory_order_relaxed);
+        if (write.load(std::memory_order_acquire) == r) return false;
+        x = data[r & (N - 1)];
+        read.store(r + 1, std::memory_order_release);
+        return true;
+    }
+};
+~~~
+**Power of two**: `&` instead of `%`. **Counters run on** and are never reduced: full and empty can be told apart without a lost place. **relaxed** for the own counter: nobody else writes it. **release / acquire** for the other's. **alignas(64)**: no false sharing. **Better still**: each side remembers the last seen value of the other counter and reads it again only when it seems full or empty: fewer cache lines travel. **No heap, no system call**: 5 to 20 ns for each message.
+```
+? The reader sees write = 8 with acquire. What else is guaranteed?
+* All data written before that release are visible
+- Nothing
+- The writer has stopped
+- read is 8 as well
+= That is the whole purpose of the pair.
+
+# 4
+## 10 | Network and Kernel in Depth
+```layers From the cable to your program: usual times
+Network card | 0.5 µs
+Kernel: driver, IP, TCP | 5 to 20 µs, with jitter
+Copy into the program | 0.5 µs
+Waking the thread | 5 to 50 µs
+Your code | 1 µs
+```
+| Technique | Saves |
+| Kernel bypass (Solarflare Onload, DPDK) | Kernel, copy, waking |
+| Busy polling | Waking |
+| Core isolation, no interrupts | Jitter |
+| No hyper-threading, fixed frequency | Jitter |
+| FPGA | All of it: 100 ns from wire to wire |
+
+**Distances**: light in fibre 5 µs a kilometre, microwaves through air 3.3 µs. Mumbai to Delhi (1150 km): 5.8 against 3.8 ms one way. So radio towers stand between the great exchanges.
+```compare UDP multicast | TCP
+Use | Market data: one to many | Orders: must arrive
+Lost packet | Gone: notice the gap, use the second line | Sent again by itself
+Order | Not guaranteed | Guaranteed
+Head | 8 bytes | 20 bytes
+same: Both run over IP.
+```
+`TCP_NODELAY`: switches Nagle's algorithm off, which would otherwise collect small packets for up to 40 ms.
+
+? Which line is fastest between two cities?
+* Microwave
+- Fibre
+- Satellite far out
+- Copper
+= Light is faster in air than in glass, and the way is straighter.
+## 5 | Revision: Around the Code
+```recap
+- Bypass the kernel, poll, isolate the core.
+- Multicast for data, TCP for orders, NODELAY on.
+- FPGA for the last microsecond.
+```
+```exam
+5 | Where can 50 µs of jitter come from in a program that usually needs 2 µs?
+Interrupts, another thread on the core, page faults, a memory allocation, power saving states, garbage from logging to disk, thermal throttling, a TCP retransmission. Search: `perf sched`, `/proc/interrupts`, a test program that only reads the clock in a loop and notes gaps.
+
+10 | Describe a tick-to-trade path of under 5 µs with a budget.
+| Step | Time |
+| Card receives, copies into user memory | 0.6 µs |
+| Decode the binary message | 0.1 |
+| Update the book | 0.2 |
+| Calculate features and decide | 0.8 |
+| Risk checks | 0.2 |
+| Build the order message from a template | 0.1 |
+| Send through bypass | 0.6 |
+| Sum | 2.6 µs |
+
+**Rules.** One thread from the card to the card, bound to an isolated core at the socket of the card. Everything allocated and touched in the morning. Logging: only a copy into a ring; another thread writes. No exceptions, no virtual calls, no division on the way. Warm-up: send test messages through the same code before the open, so caches and predictor are ready.
+
+**Measure** with time stamps of the card, as percentiles, every day.
+```
+? Why keep running the order code with fake orders in quiet times?
+* To keep code and data in the caches
+- To fool the exchange
+- To heat the processor
+- For the statistics
+= The first real order after a pause would be the slowest.
+
+# 5
+## 8 | Measuring in Depth
+| Clock | Costs | Accuracy |
+| `system_clock` | 20 ns | Can jump: not for durations |
+| `steady_clock` | 20 ns | Never goes back |
+| `rdtsc` | 6 ns | Cycles; fence it |
+| Stamp of the network card | 0 | Nanoseconds, synchronised by PTP |
+```worked Why the mean hides the pain
+given: 990 messages with 2 µs, 10 with 500 µs
+find: Mean, median, p99, p99.9
+- Mean | (1980 + 5000) / 1000 = 6.98 µs
+- Median and p99 | 2 µs
+- p99.9 | 500 µs
+answer: The mean describes nobody. And the slow ones come just when much happens.
+```
+**Coordinated omission**: if your test waits for each answer before it sends the next question, it measures one slow answer instead of the hundred that would have waited behind it. Send at fixed times.
+
+**Traps of microbenchmarks**: the compiler removes work whose result nobody uses; the cache is warm; the predictor has learned your ten test values; the frequency changes.
+
+? The optimiser removes your loop. Why?
+* Its result is never used
+- It is too long
+- It is too fast
+- It contains a multiplication
+= Use the result, for example with `benchmark::DoNotOptimize`.
+## 4 | Revision: Measuring
+```recap
+- steady_clock or rdtsc, never system_clock for durations.
+- p50, p99, p99.9 and the maximum.
+- Compare under the same load and at the same clock.
+```
+```exam
+5 | How do you prove that version B is faster than A?
+Same machine, isolated core, fixed frequency, alternating runs A B A B, recorded real messages, at least 30 runs each. Compare medians and tails with a rank test or bootstrap intervals. Repeat with a fresh start, because memory layout alone can change times by 10%.
+
+10 | Your p99.9 doubled since the last release; the median is equal. How do you search?
+1. **Confirm**: same day, same load, old version beside the new one.
+2. **When**: plot the slow messages over time. Regular distance? A timer or another program. At bursts? A queue.
+3. **What is special**: log for slow messages their type, book depth, whether the vector grew.
+4. **Counters**: page faults, context switches, cache misses (`perf stat -e`), in the slow window only.
+5. **Compare the changes** of the release: new logging, a map that rehashes, a lock.
+6. **Test one cause at a time.**
+Typical result: a `vector` that grows once a minute. Repair: `reserve`. And a new test that fails if anything allocates memory after the start.
+```
+? Your load test waits for each answer. It reports a tail that is?
+* Too good
+- Too bad
+- Exact
+- Zero
+= Coordinated omission.
+
+# 7 | Networks for Trading, and Hardware | TCP and UDP in detail, multicast groups, time synchronisation, FPGA basics and where the nanoseconds go.
+tasks: ~bit-one-reverse-8 ~bit-at-flip-low ~bit-two-add
+== start | The Post Office and the Loudspeaker
+A letter goes to one person, and you get a receipt: that is TCP. A loudspeaker in the station speaks to everyone at once; who did not listen has missed it: that is UDP multicast. An exchange uses both: the loudspeaker for prices, letters for orders.
+
+? Why are prices not sent by TCP to each member?
+* One after another, the last would get them late
+- TCP is forbidden
+- Prices are secret
+- UDP never loses anything
+= With multicast the network copies the packet for all at the same time.
+## 24 | Packets, Multicast, Clocks and FPGA
+### A market data packet
+```fields bytes From the cable to the message
+Ethernet:14 | IPv4:20 | UDP:8 | Sequence number:8 | Count:2 | Messages:80 | CRC:4
+```
+```worked How long is a packet on the wire?
+given: 136 bytes + 20 for the gap and preamble, 10 Gbit/s
+find: The time
+- Bits | 156 · 8 = 1248
+- 1248 / 10¹⁰
+answer: 125 ns. At 25 Gbit/s 50 ns: so firms pay for faster lines even when they are nearly empty.
+```
+### Multicast
+Addresses 224.0.0.0 to 239.255.255.255 are groups. A program joins with **IGMP**; switches then send the packets to its port. Exchanges split their shares over many groups, so nobody has to receive all.
+```sequence Joining and hearing
+Program -> Switch : IGMP: I want group 239.1.1.7
+Exchange -> Switch : packet 501
+Switch -> Program : packet 501
+Switch -> Others : packet 501
+```
+### Clocks that agree
+| | NTP | PTP (IEEE 1588) |
+| Accuracy | Milliseconds | Below a microsecond |
+| Stamps made by | Software | The network card |
+| Use | Log files | Order of events, regulation |
+$ offset = ((t₂ − t₁) − (t₄ − t₃)) / 2 | t₁ sent, t₂ received, t₃ answered, t₄ back
+```worked Correct a clock
+given: t₁ = 100, t₂ = 160, t₃ = 165, t₄ = 125 (µs, two clocks)
+find: Offset and delay
+- Offset | (60 − (−40)) / 2 = 50
+- Delay one way | (60 + (−40)) / 2 = 10
+answer: The other clock is 50 µs ahead, the way takes 10 µs. It assumes that both ways take equally long.
+```
+### FPGA
+@ FPGA | A field-programmable gate array is a chip whose logic blocks and connections can be arranged by the user after it was made. A design describes a circuit, not a sequence of instructions; all its parts work at the same time, and its delay is the same every time. | Hardware you can rebuild. | A card that reads a packet and sends an order within 100 nanoseconds.
+```compare CPU | FPGA | ASIC
+Works | Step by step, very fast | Everything at once, slower clock | Everything at once
+Delay | 1 µs and more, varies | 50 to 500 ns, constant | Least
+Change | Minutes | Hours (synthesis) | Months, a new chip
+Language | C++ | Verilog, VHDL, HLS | Verilog
+Good for | Complicated decisions | Simple decisions, parsing | Mass production
+same: All turn inputs into outputs by logic.
+```
+```syntax text A counter in Verilog
+always @(posedge clk)
+  if (reset) count <= 0;
+  else if (valid) count <= count + 1;
+---
+always @(posedge clk) | at each rising edge of the clock
+if (reset) | a signal, not a function call
+count <= | takes the new value at the next beat
+valid | only when a packet has arrived
+```
+Usual division: the card does parsing, simple triggers and limits; the processor calculates the parameters and writes them to the card.
+
+? A packet with 1250 bytes on 10 Gbit/s takes?
+* 1 µs
+- 10 µs
+- 125 ns
+- 1 ms
+= 10⁴ bits / 10¹⁰.
+
+? Why is an FPGA's delay constant?
+* The way through the circuit is fixed: no cache, no scheduler
+- It has a faster clock
+- It has more memory
+- It uses TCP
+= Each step takes the same number of beats.
+## 8 | Revision: Networks and Hardware
+```recap
+- Data by multicast, orders by TCP.
+- PTP with stamps of the card.
+- FPGA: small, constant delay; hard to change.
+$ time on the wire = bits / bandwidth | serialisation delay
+```
+```exam
+2 | What is a cut-through switch?
+It begins to send a packet on as soon as the destination address is read, without waiting for the end. Delay 300 ns instead of the whole packet time; errors are passed on.
+
+5 | Explain the TCP handshake and why connections are kept open all day.
+SYN, SYN-ACK, ACK: one round trip before the first data. In addition a new connection starts slowly (congestion window). So gateways connect in the morning, send heartbeats, and keep the line warm.
+
+10 | Compare a software and an FPGA solution for cancelling quotes when the index moves.
+**Software.** Packet → bypass → parse → compare → order: 2 to 3 µs, tail 10 µs. Changed in minutes, easy to test, can use complicated conditions.
+
+**FPGA.** The card itself compares the price field of the packet with a limit that software has set, and sends a prepared cancel message: 100 to 200 ns, the same each time. Changed in days, few developers, expensive tests.
+
+**Both.** Software calculates for each quote “cancel if the index is above x” and writes x into the card; the card only compares. So the clever part is flexible and the quick part quick.
+
+**Is it worth it?** Only if competitors are at the same speed and the losses by stale quotes are larger than the cost. Many firms earn with 5 µs, because their forecast is better.
+```
+? In PTP the two ways take different times. What happens?
+* The offset is wrong by half of the difference
+- Nothing
+- The clocks stop
+- The delay becomes 0
+= The method cannot see an asymmetry.
+== Lab: Read a Packet by Hand
+```run Change the price to 2599 and look at the bytes. Which byte order is used?
+import struct
+
+packet = struct.pack(">QHcIq", 501, 1, b"B", 300, 245075)
+print(packet.hex(" "))
+number, count, side, size, price = struct.unpack(">QHcIq", packet)
+print("packet", number, "messages", count)
+print(side.decode(), size, "at", price / 100)
+```
+? What does `>` in the format mean?
+* Big endian: the largest byte first
+- Greater than
+- Little endian
+- Compressed
+= Network protocols often use big endian; x86 processors little endian. `bswap` changes it in one cycle.
+== Questions
+? Which layer has port numbers?
+* Transport (TCP, UDP)
+- IP
+- Ethernet
+- The cable
+= IP finds the machine, the port the program.
+
+? Packet 510 arrives after 507. What does the feed handler do first?
+* Look at the second line for 508 and 509
+- Stop trading for ever
+- Ignore it
+- Restart
+= Most gaps are closed within microseconds by line B.
+
+? What does IGMP do?
+* Announces interest in a multicast group
+- Encrypts
+- Sends orders
+- Sets clocks
+= Without it the switch does not know who listens.
+
+? Which is easiest to change?
+* C++ on a CPU
+- FPGA
+- ASIC
+- The length of the cable
+= Minutes against hours, months, and physics.
+
+? A line of 40 km of fibre: delay one way?
+* 200 µs
+- 40 µs
+- 2 ms
+- 20 ns
+= 5 µs for each kilometre.
+
+? Why does regulation demand accurate clocks?
+* To put the events of all members into one order
+- To pay salaries
+- To make trading slower
+- For the opening bell
+= Who was first can only be decided with a common time.

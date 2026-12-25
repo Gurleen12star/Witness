@@ -395,7 +395,7 @@ Distance **2**: change u to a, insert d.
 = Row i reads only row i − 1.
 
 # 4 | Harder States | Trees, digits, sets as states, games, and how to make a table faster.
-tasks: ~dp-stairs-1-2-ways ~dp-pick-frog ~dp-num-domino-square
+tasks: ~dp-stairs-1-2-few ~dp-pick-frog ~dp-num-domino-square
 == start | What Must the State Know?
 A state is a photo of the situation: it must hold everything that matters for the future, and nothing else. For the stairs it was the step. For a traveller who has seen some cities it is “where am I, and **which** cities have I seen”. That is a set, and sets fit into a number.
 

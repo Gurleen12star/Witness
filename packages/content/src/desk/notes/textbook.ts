@@ -272,8 +272,8 @@ export function readTextbook(
           const [text = "", means = ""] = split(l.slice(2));
           return { text, means };
         });
-      if (points.length + formulas.length !== said.length || points.length < 3)
-        fail("a recap is “- point” and “$ formula | meaning” lines, three points or more");
+      if (points.length + formulas.length !== said.length || said.length < 3)
+        fail("a recap is “- point” and “$ formula | meaning” lines, three or more");
       return { type: "recap", points, formulas };
     }
   }

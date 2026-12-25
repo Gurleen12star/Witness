@@ -1,0 +1,622 @@
+order: 7 1 2 | 3 5 | 4 6
+
+# 7 | The Maths You Need | Logarithms, series, derivatives, Taylor, integrals, vectors, matrices and eigenvalues, each with a use in trading.
+tasks: ~ga-tournament ~ga-runs ~ga-empty-boxes
+== start | A Toolbox, Not a Museum
+Nobody in an interview asks you to recite a proof from school. But they ask: “A share falls 50%. How much must it rise to be back?” or “What is the 64th power of 1.01, roughly?” Behind each such question stands one tool. This module gives you the tools with their use in trading; it is not a museum of formulas.
+
+| Tool | Use in trading |
+| Logarithm | Returns that can be added |
+| Series | Interest, waiting times |
+| Derivative | How sensitive a price is: the Greeks |
+| Taylor | Quick estimates without a calculator |
+| Integral | Chances under a curve |
+| Matrix | Many shares and how they move together |
+
+? A share falls by 50%. How much must it rise to be back?
+* 100%
+- 50%
+- 75%
+- 150%
+= 100 → 50 → 100.
+## 34 | Algebra, Calculus and Linear Algebra for Traders
+### Logarithms: products become sums
+@ Logarithm | The logarithm of a positive number x to the base b is the exponent to which b must be raised to give x. The natural logarithm ln has the base e ≈ 2.71828. It turns products into sums and powers into products, and it is defined only for positive numbers. | The question “to the power of what?”. | log₂ 8 = 3, because 2³ = 8.
+$ ln(a · b) = ln a + ln b | products become sums
+$ ln(aⁿ) = n · ln a | powers become products
+$ log return r = ln(P₁ / P₀) | log returns of several days simply add up
+```worked Simple and log returns
+given: a price goes 100 → 110 → 99
+find: Both kinds of returns
+- Simple | +10%, −10%: the sum is 0%, but the price fell to 99
+- Log | ln 1.1 = 0.0953, ln 0.9 = −0.1054
+- Sum of the logs | −0.0101
+- Back | e^(−0.0101) = 0.99 ✓
+answer: Log returns add up over time; simple returns add up across shares in a portfolio.
+```
+### Series
+$ arithmetic: 1 + 2 + … + n = n(n + 1) / 2 | equal steps
+$ geometric: 1 + q + q² + … + qⁿ = (qⁿ⁺¹ − 1) / (q − 1) | equal factors
+$ infinite: 1 + q + q² + … = 1 / (1 − q) | for ∣q∣ < 1
+```worked A coin until the first head
+given: heads with chance ½
+find: The expected number of throws
+- E = 1·½ + 2·¼ + 3·⅛ + …
+- Better: E = 1 + ½ · E | one throw, and with ½ from the start again
+- Solve | E = 2
+answer: 2. In general 1 / p.
+```
+**Rule of 72**: money doubles after about 72 / rate years. At 8%: 9 years.
+
+### Derivatives
+@ Derivative | The derivative of a function f at a point x is the limit of the slope (f(x + h) − f(x)) / h when h goes to 0. It tells how fast the value changes when x changes a little. Geometrically it is the slope of the tangent. | How sensitive is y to x? | The delta of an option is the derivative of its price by the share price.
+| f(x) | f′(x) |
+| xⁿ | n·xⁿ⁻¹ |
+| eˣ | eˣ |
+| ln x | 1 / x |
+| u · v | u′v + uv′ |
+| u / v | (u′v − uv′) / v² |
+| f(g(x)) | f′(g(x)) · g′(x) |
+```worked The largest product with a fixed sum
+given: x + y = 100
+find: The largest x · y
+- f(x) = x(100 − x) = 100x − x²
+- f′(x) = 100 − 2x = 0 | x = 50
+- f″ = −2 < 0 | a maximum
+answer: 50 · 50 = 2500. At a maximum or minimum the slope is 0; the second derivative tells which.
+```
+### Taylor: any function as a polynomial
+$ f(x + h) ≈ f(x) + f′(x)·h + ½·f″(x)·h² | the first three terms
+$ eˣ = 1 + x + x²/2 + x³/6 + … | around 0
+$ ln(1 + x) = x − x²/2 + x³/3 − … | for small x
+$ √(1 + x) ≈ 1 + x/2 | for small x
+```worked Three estimates in your head
+given: √102, 1.01⁶⁴, ln 1.03
+find: The values
+- √102 = 10·√1.02 | 10 · 1.01 = 10.1 (exact 10.0995)
+- 1.01⁶⁴ = e^(64 · ln 1.01) ≈ e^0.637 | about 1.89
+- ln 1.03 | 0.03 − 0.00045 = 0.02955
+answer: 10.1, 1.89, 0.0296.
+```
+Traders use it every second: **price change ≈ delta · move + ½ · gamma · move²**.
+
+### Integrals
+@ Definite integral | The definite integral of f from a to b is the signed area between the curve and the x-axis. If F is a function whose derivative is f, it equals F(b) − F(a). For a probability density it gives the chance that a value lies between a and b. | A sum of infinitely many thin strips. | ∫₀¹ x² dx = 1/3.
+```worked The mean of a waiting time
+given: density λe^(−λt) for t ≥ 0
+find: The expected value
+- E = ∫₀^∞ t · λe^(−λt) dt
+- Parts: u = t, v = −e^(−λt) | [−t·e^(−λt)] + ∫ e^(−λt) dt
+- First part 0 at both ends | 1/λ
+answer: 1/λ. With 5 trades a second, 0.2 seconds pass between two on average.
+```
+```sim An area as a sum of strips
+==> python
+steps = 10
+width = 1 / steps
+area = 0
+for i in range(steps):
+    x = (i + 0.5) * width
+    area += x * x * width
+print(round(area, 4))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int steps = 10;
+    double width = 1.0 / steps, area = 0;
+    for (int i = 0; i < steps; i++) {
+        double x = (i + 0.5) * width;
+        area += x * x * width;
+    }
+    cout << area << endl;
+}
+```
+### Vectors and matrices
+A portfolio is a vector of weights w, the returns a vector r: the result is the inner product w · r = Σ wᵢrᵢ.
+```worked The risk of two shares
+given: weights 0.6 and 0.4, volatilities 20% and 30%, correlation 0.25
+find: The volatility of the portfolio
+- Variances and covariance | 0.04, 0.09, 0.25 · 0.2 · 0.3 = 0.015
+- σ² = wᵀΣw | 0.36·0.04 + 0.16·0.09 + 2·0.24·0.015
+- | 0.0144 + 0.0144 + 0.0072 = 0.036
+- σ | 19%
+answer: 19%: less than the calmer share alone. Diversification in one line.
+```
+| Word | Meaning | Use |
+| Rank | Independent rows | Are there hidden copies among the signals? |
+| Determinant | Volume factor; 0: no inverse | Can it be solved? |
+| Inverse | Undoes the matrix | Regression, optimal weights |
+| Eigenvector | Direction that is only stretched: Av = λv | Main movements of the market (PCA) |
+| Positive definite | xᵀAx > 0 | Every covariance matrix must be (at least ≥ 0) |
+```worked Eigenvalues of a 2 × 2 matrix
+given: A = [2 1; 1 2]
+find: λ and the vectors
+- det(A − λI) = (2 − λ)² − 1 = 0 | λ = 3 and 1
+- λ = 3: −x + y = 0 | (1, 1)
+- λ = 1: x + y = 0 | (1, −1)
+answer: If two shares move like this, 3 of 4 parts of the movement are “both together”, 1 part is “one against the other”: that second one is a pairs trade.
+```
+### Best choice under a condition
+**Lagrange**: to make f(x, y) largest with g(x, y) = c, solve ∇f = λ·∇g. The best portfolio of Markowitz comes from this: weights ∝ Σ⁻¹μ.
+
+? ln 2 ≈ 0.693. ln 8 is about?
+* 2.08
+- 5.54
+- 1.39
+- 0.35
+= 3 · 0.693.
+
+? f(x) = x·ln x. Its derivative?
+* ln x + 1
+- 1/x
+- ln x
+- x + ln x
+= Product rule: 1·ln x + x·(1/x).
+
+? What does a determinant of 0 mean for a system of equations?
+* No unique solution
+- The solution is 0
+- Exactly one solution
+- The matrix is symmetric
+= The rows depend on each other.
+## 10 | Revision: Maths for Quants
+```recap
+- Log returns add up over time.
+- Slope 0 at a maximum; second derivative negative.
+- Portfolio risk: wᵀΣw.
+- Eigenvectors: the main directions of movement.
+$ eˣ ≈ 1 + x + x²/2 | small x
+$ 1 + q + q² + … = 1/(1 − q) | ∣q∣ < 1
+$ money doubles after ≈ 72 / rate | rule of 72
+```
+```exam
+2 | Why are log returns used?
+They add up over time, are symmetric (+x and −x cancel), and are closer to a normal distribution.
+
+5 | Find the minimum-variance weights of two shares with σ₁ = 20%, σ₂ = 30%, correlation 0.
+Variance V(w) = 0.04w² + 0.09(1 − w)². V′ = 0.08w − 0.18(1 − w) = 0 → w = 0.18 / 0.26 = 0.692. So 69.2% in the calm one and 30.8% in the other. V = 0.0192 + 0.0085 = 0.0277, σ = **16.6%**. General: w₁ = σ₂² / (σ₁² + σ₂²).
+
+5 | Estimate e^0.1 and √26 with Taylor and give the error.
+e^0.1 ≈ 1 + 0.1 + 0.005 = 1.105 (exact 1.10517, error 0.00017). √26 = 5·√1.04 ≈ 5(1 + 0.02 − 0.0002) = 5.099 (exact 5.09902).
+
+10 | Explain principal component analysis for the returns of many shares.
+**Problem.** 500 shares give a covariance matrix with 125,250 different numbers, too many to read.
+
+**Idea.** Find the direction w with ∣w∣ = 1 in which the variance wᵀΣw is largest. With Lagrange: Σw = λw. So the directions are the eigenvectors, and λ is the variance along them.
+
+**Steps.** 1. Returns minus their mean, divided by their volatility. 2. Covariance (now correlation) matrix. 3. Eigenvalues, sorted. 4. Keep the first k that explain, say, 60% of the sum.
+
+**Meaning.** The first component is usually “the market”: all weights have the same sign. The next ones look like industries.
+
+**Use.** Risk models (k factors instead of 500 shares), finding shares that have moved away from what the factors explain, and cleaning noise from the matrix.
+
+**Care.** Signs are arbitrary, components change over time, and outliers pull them.
+```
+? The second derivative of an option's price by the share price is called?
+* Gamma
+- Delta
+- Theta
+- Vega
+= It says how quickly delta changes.
+== Lab: Taylor Against the Truth
+```run Try move = 1 and move = 10. When does the second term matter?
+import math
+
+price = 100.0
+
+def value(s):
+    return math.log(s / 80) * 50
+
+move = 5
+h = 0.01
+delta = (value(price + h) - value(price - h)) / (2 * h)
+gamma = (value(price + h) - 2 * value(price) + value(price - h)) / h ** 2
+true = value(price + move) - value(price)
+print("true  ", round(true, 4))
+print("first ", round(delta * move, 4))
+print("second", round(delta * move + 0.5 * gamma * move ** 2, 4))
+```
+? Why is (f(x + h) − f(x − h)) / 2h better than (f(x + h) − f(x)) / h?
+* The error of the second order cancels
+- It is shorter
+- h may be larger than x
+- It is exact
+= The error falls with h² instead of h.
+== Questions
+? 1/2 + 1/4 + 1/8 + … = ?
+* 1
+- 2
+- ∞
+- 1.5
+= ½ / (1 − ½).
+
+? The gradient of a function points where?
+* In the direction of the steepest rise
+- To the minimum
+- To the origin
+- Along the level line
+= Gradient descent goes the opposite way.
+
+? w · r with w = (0.5, 0.5), r = (4%, −2%)?
+* 1%
+- 2%
+- 6%
+- −1%
+= 2% − 1%.
+
+? At 6% a year, money doubles in about?
+* 12 years
+- 6 years
+- 17 years
+- 24 years
+= 72 / 6.
+
+? Two signals have correlation 1. The matrix of both has rank?
+* 1
+- 2
+- 0
+- 4
+= The second adds nothing new.
+
+? d/dx of e^(−2x)?
+* −2e^(−2x)
+- e^(−2x)
+- 2e^(−2x)
+- −2x·e^(−2x)
+= Chain rule: times the inner derivative −2.
+
+# 1
+## 12 | Counting in Depth
+@ Probability | A probability is a number between 0 and 1 that is assigned to each event of a sample space so that the whole space has 1 and the probabilities of events that exclude each other add up. If all outcomes are equally likely, it is the number of outcomes that fit divided by the number of all outcomes. | How often, in the long run? | Two dice with sum 7: 6 of 36 = 1/6.
+| Choose k of n | Order matters | Order does not |
+| With putting back | nᵏ | C(n + k − 1, k) |
+| Without | n! / (n − k)! | C(n, k) |
+$ P(A or B) = P(A) + P(B) − P(A and B) | what is in both was counted twice
+$ P(at least one) = 1 − P(none) | nearly always the shorter way
+
+```worked Five cards: exactly two aces
+given: 52 cards, 4 aces
+find: The chance
+- Aces | C(4,2) = 6
+- Others | C(48,3) = 17,296
+- All hands | C(52,5) = 2,598,960
+answer: 103,776 / 2,598,960 = 4.0%.
+```
+```sim The birthday question
+==> python
+people = 0
+different = 1.0
+while different > 0.5:
+    different *= (365 - people) / 365
+    people += 1
+print(people, round(1 - different, 3))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int people = 0;
+    double different = 1.0;
+    while (different > 0.5) {
+        different *= (365.0 - people) / 365;
+        people++;
+    }
+    cout << people << endl;
+}
+```
+? Three dice: the chance of at least one six?
+* 1 − (5/6)³ ≈ 42%
+- 1/2
+- 3/6
+- 1/216
+= Count the opposite: no six at all.
+## 5 | Revision: Counting
+```recap
+- Fits over all, if all are equally likely.
+- “At least one”: work with the opposite.
+- Order matters? With or without putting back?
+$ C(n, k) = n! / (k!(n − k)!) | choose k of n
+```
+```exam
+5 | In how many ways can 8 people sit round a table? And if two insist on sitting together?
+Round: one place is fixed, 7! = 5040. The two as one block: 6! · 2 = 1440.
+
+10 | A test takes 10 questions with 4 answers each. Find the chance of exactly 5, and of at least 5 right by guessing.
+Binomial with n = 10, p = ¼. P(5) = C(10,5)·(¼)⁵·(¾)⁵ = 252 · 0.000977 · 0.2373 = **5.84%**. P(6) = 210 · 0.000244 · 0.3164 = 1.62%, P(7) = 0.31%, P(8) = 0.04%, rest nearly 0. Together **7.81%**.
+```
+? A and B exclude each other, P(A) = 0.3, P(B) = 0.4. P(A or B)?
+* 0.7
+- 0.12
+- 0.58
+- 0.1
+= Nothing is counted twice.
+
+# 2
+## 12 | Expectation and Variance in Depth
+@ Expected value | The expected value of a discrete random variable is the sum of its values, each multiplied by its probability. It is the average result over very many repetitions, and it need not be a value that can occur. Expected values add up, also for variables that depend on each other. | The fair price of a bet. | One die: (1 + … + 6)/6 = 3.5.
+@ Variance | The variance is the expected squared distance from the expected value, Var(X) = E[X²] − (E[X])². Its square root, the standard deviation, has the same unit as the variable. Variances add up only for uncorrelated variables. | How far do results scatter? | One die: 91/6 − 3.5² = 2.92.
+$ E[aX + b] = aE[X] + b | Var(aX + b) = a²Var(X)
+$ Var(X + Y) = Var(X) + Var(Y) + 2Cov(X, Y) | the last term is what diversification uses
+```worked How many bets until the average is clear?
+given: each bet wins +1 with 51%, else −1
+find: Bets needed so that the mean is two standard deviations above 0
+- Mean of one bet | 0.02, deviation about 1
+- After n | mean 0.02n, deviation √n
+- 0.02n = 2√n | √n = 100
+answer: 10,000 bets. That is why a small edge needs many trades: the whole idea of high-frequency trading.
+```
+**Indicators.** Count with 0 and 1: X = X₁ + … + Xₙ. E[X] is the sum of the single chances, even if they depend on each other.
+*n letters go into n envelopes at random. How many are right on average?* Each with 1/n, n letters: 1, whatever n is.
+
+? E[X] = 2, E[X²] = 9. The standard deviation?
+* √5
+- 3
+- 7
+- 5
+= 9 − 4 = 5.
+## 5 | Revision: Expectation
+```recap
+- Expectations always add up. Variances only without correlation.
+- Indicator variables turn hard counts into easy sums.
+$ signal grows with n, noise with √n | the reason for many small bets
+```
+```exam
+5 | You roll a die and may roll once again, then you must keep the second. What is the game worth?
+The second roll is worth 3.5. So keep 4, 5, 6 and roll again with 1, 2, 3: ½ · 5 + ½ · 3.5 = **4.25**.
+
+10 | How many packets until all 6 pictures are collected?
+With i already there, the next new one comes with chance (6 − i)/6, so it takes 6/(6 − i) packets on average. Sum: 6(1/6 + 1/5 + 1/4 + 1/3 + 1/2 + 1) = 6 · 2.45 = **14.7**. For n pictures about n·ln n + 0.577n. The last picture alone takes 6. Variances also add up here, because the waiting times are independent.
+```
+? 100 people throw their hats together and take one at random. Expected number with their own hat?
+* 1
+- 100
+- 10
+- 1/100
+= 100 · 1/100.
+
+# 3
+## 12 | Bayes in Depth
+@ Conditional probability | The conditional probability of A given B is P(A and B) / P(B), for P(B) > 0. It is the probability of A if we know that B has happened, so the sample space shrinks to B. A and B are independent if knowing B does not change the probability of A. | The chance after a hint. | A die shows an even number: the chance of a 6 is now 1/3.
+$ P(H ∣ E) = P(E ∣ H)·P(H) / P(E) | Bayes
+$ P(E) = Σ P(E ∣ Hᵢ)·P(Hᵢ) | total probability
+$ new odds = old odds · likelihood ratio | the quick form
+```worked Is the trader informed?
+given: 10% of the traders are informed; they buy before a rise with 90%, others with 50%
+find: The chance of “informed” after one and after three buys before a rise
+- Odds | 1 : 9
+- Ratio | 0.9 / 0.5 = 1.8
+- One | 1.8 : 9 → 1.8 / 10.8 = 16.7%
+- Three | 1.8³ = 5.83 : 9 → 39%
+answer: Each buy multiplies the odds by 1.8. A market maker widens the spread when this number grows.
+```
+```sim A belief that learns
+==> python
+odds = 1 / 9
+for buy in [1, 1, 0, 1]:
+    if buy:
+        odds *= 0.9 / 0.5
+    else:
+        odds *= 0.1 / 0.5
+    print(round(odds / (1 + odds), 3))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double odds = 1.0 / 9;
+    int buys[] = {1, 1, 0, 1};
+    for (int buy : buys) {
+        if (buy) odds *= 0.9 / 0.5;
+        else odds *= 0.1 / 0.5;
+        cout << odds / (1 + odds) << endl;
+    }
+}
+```
+? A test is right in 99% of all cases; 1 in 1000 has the illness. After a positive test the chance is about?
+* 9%
+- 99%
+- 50%
+- 0.1%
+= Of 1000 people 1 true and 10 false positives: 1 / 11.
+## 5 | Revision: Bayes
+```recap
+- Posterior ∝ likelihood · prior.
+- Odds form: just multiply.
+- Rare things stay rare after one weak hint.
+```
+```exam
+5 | Two coins: one fair, one with two heads. One is chosen, thrown 3 times: heads each time. The chance of the false one?
+Likelihoods 1 and 1/8, prior equal. Odds 8 : 1 → **8/9**.
+
+10 | Explain prior, likelihood and posterior with a spam filter for the words “free” and “meeting”.
+Prior: 40% of the mails are spam. “free”: 60% of spam, 5% of others. “meeting”: 2% of spam, 20% of others.
+A mail with both: odds 4 : 6 · (0.6 / 0.05) · (0.02 / 0.2) = 0.667 · 12 · 0.1 = 0.8 → **44%** spam.
+**Naive** means: the words are treated as independent within each class. That is wrong, but the order of the scores is usually still right. Unknown words get a small count (Laplace), or one of them would make the product 0. In practice logs are added instead of multiplying many small numbers.
+```
+? Three doors, you choose one, the host opens an empty one. Changing wins with?
+* 2/3
+- 1/2
+- 1/3
+- 1
+= Your first choice is right with 1/3 only.
+
+# 4
+## 10 | Random Walks in Depth
+@ Random walk | A random walk is a sequence of positions in which each step is drawn at random and independently of the past. In the symmetric case each step is +1 or −1 with probability ½; then the expected position stays 0, while the standard deviation after n steps is √n. | A drunkard who tosses a coin at each step. | The simplest model of a share price.
+$ P(reach a before −b) = b / (a + b) | fair walk from 0
+$ expected steps until then = a · b | fair walk
+```worked Gambler's ruin
+given: you have 30, the bank has 70, each round ±1, fair
+find: The chance of winning everything, and the length
+- Chance | 30 / 100 = 30%
+- Rounds | 30 · 70 = 2100
+- With p = 0.49, r = 0.51/0.49 = 1.0408 | (r³⁰ − 1)/(r¹⁰⁰ − 1) = 2.32 / 53.6 = 4.3%
+answer: One per cent less chance per round turns 30% into 4%.
+```
+```sim Expected throws until two heads in a row
+==> python
+import random
+random.seed(4)
+throws = 0
+row = 0
+while row < 2:
+    throws += 1
+    if random.random() < 0.5:
+        row += 1
+    else:
+        row = 0
+print(throws)
+```
+**First-step analysis**: E₀ = 1 + ½E₁ + ½E₀ and E₁ = 1 + ½·0 + ½E₀ → E₁ = 4, E₀ = **6**.
+
+? Fair walk from 0: chance to reach +3 before −1?
+* 1/4
+- 3/4
+- 1/3
+- 1/2
+= b / (a + b) = 1 / 4.
+## 5 | Revision: Walks
+```recap
+- After n steps the distance is about √n.
+- Fair ruin: money divided by all money.
+- First step: what happens next, then the same question again.
+```
+```exam
+5 | Heads-heads or heads-tails: which pattern comes earlier on average?
+HH: 6 throws, HT: 4. After H a wrong throw destroys HH completely (back to the start), but for HT another H leaves you one step before the goal.
+
+10 | What is a martingale? Show that doubling the stake does not beat a fair game.
+A martingale is a process whose expected next value, given everything so far, equals the present value: E[Xₙ₊₁ ∣ past] = Xₙ. Fair games are martingales; so is a share price without drift.
+
+**Doubling.** Bet 1, after a loss 2, 4, 8 … until a win: profit 1. With money for 10 rounds (1023): you win 1 with chance 1 − 2⁻¹⁰, and lose 1023 with 2⁻¹⁰: E = 0.999 − 0.999 = **0**. The optional stopping theorem says so in general: with limited money or time no way of stopping changes the expectation. What changes is the shape: many small wins and one ruin – like many trading strategies that look too smooth.
+```
+? After 10,000 fair steps of ±1, how far from 0 is typical?
+* 100
+- 10,000
+- 1000
+- 0
+= √10,000.
+
+# 5
+## 12 | Distributions and Markov Chains in Depth
+| Name | Question | Mean | Variance |
+| Binomial(n, p) | Successes in n tries | np | np(1 − p) |
+| Geometric(p) | Tries until the first success | 1/p | (1 − p)/p² |
+| Poisson(λ) | Events in a time | λ | λ |
+| Exponential(λ) | Waiting for the next event | 1/λ | 1/λ² |
+| Normal(μ, σ²) | Sum of many small things | μ | σ² |
+| Uniform(a, b) | Anything between equally likely | (a + b)/2 | (b − a)²/12 |
+
+@ Central limit theorem | The central limit theorem states that the sum of many independent random variables with the same distribution and finite variance is approximately normally distributed, whatever the single distribution looks like. The mean of n of them has standard deviation σ / √n. | Many small accidents make a bell. | The sum of 30 dice looks like a bell curve around 105.
+```plot The normal curve: 68% within one, 95% within two standard deviations | distance from the mean in σ | density
+bell: -3,0.004 -2.5,0.018 -2,0.054 -1.5,0.13 -1,0.242 -0.5,0.352 0,0.399 0.5,0.352 1,0.242 1.5,0.13 2,0.054 2.5,0.018 3,0.004
+```
+```worked Orders in a second
+given: 3 orders a second on average, Poisson
+find: P(none), P(more than 5)
+- P(0) = e⁻³ | 5.0%
+- P(k) = e⁻³·3ᵏ/k! | 5.0, 14.9, 22.4, 22.4, 16.8, 10.1%
+- P(> 5) | 1 − 91.6% = 8.4%
+answer: 5% and 8.4%. Real markets are worse: orders come in bursts.
+```
+### Markov chains
+@ Markov chain | A Markov chain is a process that moves between states so that the probability of the next state depends only on the present state and not on how it was reached. All probabilities stand in a transition matrix whose rows add up to 1. | Only where you are counts, not where you came from. | Weather: after sun, sun with 80%.
+```sim The long run of a two-state market
+==> python
+calm = 1.0
+for day in range(12):
+    calm = calm * 0.9 + (1 - calm) * 0.3
+    if day % 4 == 3:
+        print(day + 1, round(calm, 4))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double calm = 1.0;
+    for (int day = 1; day <= 12; day++) {
+        calm = calm * 0.9 + (1 - calm) * 0.3;
+        if (day % 4 == 0) cout << day << " " << calm << endl;
+    }
+}
+```
+**Stationary distribution**: π = πP. Here π·0.1 = (1 − π)·0.3 → π = 0.75: 75% of the days are calm.
+
+? Buses come on average every 10 minutes, without a plan (exponential). You have waited 5. How long still, on average?
+* 10 minutes
+- 5 minutes
+- 15 minutes
+- 0
+= The exponential distribution has no memory.
+## 5 | Revision: Distributions
+```recap
+- Counts: binomial, Poisson. Waiting: geometric, exponential. Sums: normal.
+- 68 – 95 – 99.7% within 1, 2, 3 σ.
+- Stationary: what flows out of a state flows in.
+```
+```exam
+5 | Two independent buses with rates 6 and 4 an hour. Expected wait for the first, and the chance that it is the first line?
+The smaller of two exponentials is exponential with the sum: 10 an hour, so **6 minutes**. The first line wins with 6 / 10 = **60%**.
+
+10 | A chain with states A, B, C: A→B 1; B→A ½, B→C ½; C→B 1. Find the stationary distribution and discuss periodicity.
+π_A = ½π_B, π_C = ½π_B, π_B = π_A + π_C, sum 1 → **¼, ½, ¼**.
+
+**Period.** From A one can return only after 2, 4, 6 steps: period 2. So the chain does not settle: at even times it is in {A, C}, at odd ones in B. π is still the share of time spent in each state. With a small chance to stay put it would become aperiodic and settle.
+
+**Mean time to return** to a state is 1/π: 4 steps for A.
+```
+? Sum of independent normals N(1, 4) and N(2, 5)?
+* N(3, 9)
+- N(3, 3)
+- N(2, 20)
+- N(1.5, 4.5)
+= Means and variances add up.
+
+# 6
+## 8 | Kelly in Depth
+$ f* = p − (1 − p) / b | win b times the stake with chance p
+$ growth g(f) = p·ln(1 + b·f) + (1 − p)·ln(1 − f) | what is made largest
+```worked Derive it
+given: g(f) = p·ln(1 + bf) + q·ln(1 − f), q = 1 − p
+find: The best f
+- g′ = pb/(1 + bf) − q/(1 − f) = 0
+- pb(1 − f) = q(1 + bf)
+- f = (pb − q)/b = p − q/b
+answer: Even money (b = 1) with p = 55%: 10% of the capital. At double Kelly the growth is about 0, above it negative – with a winning bet!
+```
+```plot Growth for p = 0.55, even money | share of the capital bet in % | growth per bet in %
+growth: 0,0 5,0.375 10,0.501 15,0.374 20,-0.014 25,-0.676 30,-1.63
+```
+For shares: f* = (μ − r) / σ². With μ − r = 5% and σ = 20%: 1.25 times the capital. Nobody does that: μ is only an estimate. **Half Kelly** gives three quarters of the growth with half the swings.
+
+? p = 0.6, even money. Kelly says?
+* 20%
+- 60%
+- 10%
+- 40%
+= 0.6 − 0.4.
+## 4 | Revision: Kelly
+```recap
+- f* = edge divided by odds.
+- Twice Kelly: no growth at all.
+- Estimates are wrong: bet half.
+```
+```exam
+5 | A bet pays 3 for 1 with chance 30%. Is it good, and how much?
+E = 0.3 · 3 − 0.7 = +0.2: good. f* = 0.3 − 0.7/3 = **6.7%**.
+
+10 | Why does maximising the expected value lead to ruin, while maximising the expected logarithm does not?
+**Expected value**: with p = 0.6 and even money the largest E comes from betting everything each time: E grows by 20% each round. But after 20 rounds the chance to have anything is 0.6²⁰ = 0.004%. The average is carried by a few impossible worlds.
+
+**Logarithm.** After n rounds the capital is a product; its log is a sum of n independent terms, and by the law of large numbers this sum per round goes to E[ln(…)]. So with probability near 1 the capital grows like e^(n·g). The largest g wins in nearly every world, not only on average.
+
+**In practice.** Bet at most half of Kelly, count correlated bets as one, set a limit for the greatest loss, and reduce when the estimate becomes less sure.
+```
+? You bet 100% of your money with p = 0.99 again and again. What happens in the end?
+* You are broke almost surely
+- You are rich almost surely
+- Your money stays the same
+- It depends on the first bet
+= One loss is enough, and it will come.

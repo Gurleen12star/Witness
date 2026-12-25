@@ -1,0 +1,482 @@
+order: 1 | 2 3 | 5 4
+
+# 1
+## 14 | Descriptive Statistics and Inference in Depth
+| Moment | Formula | Says |
+| Mean | Σx / n | Centre |
+| Variance s² | Σ(x − x̄)² / (n − 1) | Scatter |
+| Skewness | mean of ((x − x̄)/s)³ | Lopsided? Shares: often negative |
+| Kurtosis | mean of ((x − x̄)/s)⁴ | Fat tails? Normal: 3, daily returns: 5 to 20 |
+
+**Why n − 1?** x̄ is calculated from the same data and sits closer to them than the true mean; dividing by n would give too little.
+$ standard error of the mean = s / √n | the accuracy of an average
+$ 95% interval = x̄ ± 1.96 · s / √n | for large n
+$ t = x̄ / (s / √n) | is the mean different from 0?
+```worked Is this strategy real?
+given: 250 days, mean 0.05% a day, deviation 1%
+find: t, Sharpe ratio, and the days needed for t = 2
+- t | 0.05 / (1 / √250) = 0.79
+- Sharpe for a year | 0.05 · √252 / 1 = 0.79
+- t = 2 needs | (2 · 1 / 0.05)² = 1600 days
+answer: Not proved. t ≈ Sharpe · √years: with Sharpe 0.8 you need more than 6 years to be sure.
+```
+```sim Mean, deviation and t by hand
+==> python
+returns = [0.4, -0.2, 0.3, 0.1, -0.1]
+n = len(returns)
+mean = sum(returns) / n
+squares = 0
+for r in returns:
+    squares += (r - mean) ** 2
+deviation = (squares / (n - 1)) ** 0.5
+t = mean / (deviation / n ** 0.5)
+print(round(mean, 3), round(deviation, 3), round(t, 2))
+==> cpp
+#include <cmath>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<double> returns = {0.4, -0.2, 0.3, 0.1, -0.1};
+    int n = returns.size();
+    double mean = 0, squares = 0;
+    for (double r : returns) mean += r / n;
+    for (double r : returns) squares += (r - mean) * (r - mean);
+    double deviation = sqrt(squares / (n - 1));
+    cout << mean << " " << deviation << " " << mean / (deviation / sqrt(n)) << endl;
+}
+```
+### Testing
+@ p-value | The p-value is the probability of obtaining a result at least as extreme as the observed one if the null hypothesis is true. It is not the probability that the null hypothesis is true, and it says nothing about the size of the effect. | How surprising are the data if nothing is going on? | p = 0.03: in 3 of 100 worlds without an effect one would see this or more.
+| | No effect | Effect |
+| Test says “effect” | Type I error (α) | Right |
+| Test says “nothing” | Right | Type II error (β) |
+
+! Test 100 useless signals at 5% and five will look good. Divide the limit by the number of tests (Bonferroni), or keep fresh data for the end.
+
+? A strategy has Sharpe 1.5. About how many years for t = 3?
+* 4
+- 1.5
+- 3
+- 9
+= (3 / 1.5)².
+## 6 | Revision: Statistics
+```recap
+- Divide by n − 1.
+- Accuracy grows with √n.
+- Many tests: expect false discoveries.
+$ t ≈ Sharpe · √years | how long until I may believe
+```
+```exam
+5 | A fund had +12%, −5%, +8%, +1%. Mean, deviation, geometric mean.
+Mean 4%. Deviations 8, −9, 4, −3: squares 64 + 81 + 16 + 9 = 170; /3 = 56.7; s = **7.5%**. Geometric: (1.12 · 0.95 · 1.08 · 1.01)^¼ = 1.1606^¼ = **3.8%**: always less than the mean.
+
+10 | Explain maximum likelihood with the volatility of normal returns with mean 0.
+Likelihood L(σ) = Π (1/(σ√(2π)))·e^(−rᵢ²/(2σ²)). Log: −n·ln σ − Σrᵢ²/(2σ²) + const. Derivative: −n/σ + Σrᵢ²/σ³ = 0 → **σ² = Σrᵢ²/n**.
+
+The estimate that makes the observed data most probable. For large n it is unbiased, normal, and no other is more accurate (Cramér–Rao). With fat tails it is pulled by a few extreme days; then a t-distribution or the median of ∣r∣ (divided by 0.6745) is better.
+```
+? Correlation 0.0 between x and y = x² (x symmetric around 0) means?
+* No linear relation, although y depends on x
+- Independence
+- An error
+- Causality
+= Correlation sees only straight lines.
+
+# 2
+## 8 | Backtests in Depth
+| Mistake | Example | Cure |
+| Look-ahead | Uses today's close to trade at today's open | Shift the signal by one step |
+| Survivorship | Only shares that still exist | Data with dead companies |
+| Overfitting | 40 parameters, 2 years | Few parameters, fresh data |
+| No costs | 200 trades a day for free | Spread, fees, impact |
+| Fills | “My limit order is always filled” | Queue position, only if the price passes through |
+| Data snooping | Best of 1000 variants | Deflated Sharpe |
+```worked What are 100 attempts worth?
+given: 100 useless strategies, one year each
+find: The best Sharpe by pure chance
+- The best of 100 normal values | about 2.5
+answer: 2.5! So a backtest with Sharpe 2.5 after 100 attempts shows nothing.
+```
+**Walk forward**: fit on 2 years, test on the next 3 months, move on. Only the tests are put together.
+
+? A signal at 15:30 uses the close of 15:30 and trades at this price. This is?
+* Look-ahead
+- Allowed
+- Survivorship
+- Overfitting
+= At that moment the price was not known yet.
+## 4 | Revision: Backtests
+```recap
+- Decide with yesterday, trade today.
+- Dead companies belong in the data.
+- Count your attempts.
+```
+```exam
+5 | Why does a limit-order strategy look too good in a simple backtest?
+The test fills each time the price touches the limit. In reality others stand before you; you are filled mostly when the price goes on through your limit, that is against you. Assume a fill only if the price trades **beyond** the limit, or model the queue.
+
+10 | Give a checklist before a strategy trades real money.
+1. **Idea**: who loses this money and why do they go on doing it? 2. **Data**: checked for splits, wrong ticks, dead companies, time stamps. 3. **Timing**: every input known at that moment. 4. **Costs** doubled as a test. 5. **Parameters**: result stable when changed by 20%. 6. **Fresh data**, used once. 7. **Number of attempts** written down. 8. **Capacity**: at which size does the impact eat the gain? 9. **Paper trading**, compared with the backtest trade by trade. 10. **Small money** first, with a rule for stopping, written before the start.
+```
+? What does a parameter that works only for exactly 17 days suggest?
+* Overfitting
+- A law of nature
+- A data error in every case
+- High capacity
+= 16 and 18 should give nearly the same.
+
+# 3
+## 12 | Regression in Depth
+@ Linear regression | Linear regression describes a variable y as a linear function of one or more variables x plus an error, y = a + b·x + e, and chooses the coefficients so that the sum of the squared errors is as small as possible. For one variable b = Cov(x, y) / Var(x). R² tells which share of the variance of y is explained. | The best straight line through a cloud. | A share's return against the market's: b is its beta.
+$ b = Σ(x − x̄)(y − ȳ) / Σ(x − x̄)² | a = ȳ − b·x̄
+$ R² = 1 − Σe² / Σ(y − ȳ)² | = correlation², for one x
+$ several variables: b = (XᵀX)⁻¹Xᵀy | normal equations
+```worked By hand
+given: x = 1, 2, 3, 4; y = 2, 3, 5, 6
+find: The line and R²
+- Means | 2.5 and 4
+- Σ(x − x̄)(y − ȳ) | 3 + 0.5 + 0.5 + 3 = 7
+- Σ(x − x̄)² | 5
+- b = 1.4, a = 0.5
+- Errors | 0.1, −0.3, 0.3, −0.1: Σe² = 0.2; Σ(y − ȳ)² = 10
+answer: y = 0.5 + 1.4x, R² = 98%.
+```
+```sim Slope and intercept in one pass
+==> python
+x = [1, 2, 3, 4]
+y = [2, 3, 5, 6]
+n = len(x)
+mx, my = sum(x) / n, sum(y) / n
+top = bottom = 0
+for i in range(n):
+    top += (x[i] - mx) * (y[i] - my)
+    bottom += (x[i] - mx) ** 2
+b = top / bottom
+a = my - b * mx
+print(b, a)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double x[] = {1, 2, 3, 4}, y[] = {2, 3, 5, 6};
+    double mx = 2.5, my = 4, top = 0, bottom = 0;
+    for (int i = 0; i < 4; i++) {
+        top += (x[i] - mx) * (y[i] - my);
+        bottom += (x[i] - mx) * (x[i] - mx);
+    }
+    double b = top / bottom;
+    cout << b << " " << my - b * mx << endl;
+}
+```
+| Assumption | If it fails |
+| Linear | Wrong shape: plot the residuals |
+| Errors independent | t-values far too high (time series!) |
+| Same variance | Use robust errors |
+| No strong relation among the x | Coefficients jump: ridge |
+
+! Two random walks nearly always show a high R², without any relation: *spurious regression*. Regress **returns**, not prices – or test for cointegration.
+
+? beta = 1.3, the market falls by 2%. Expected for the share (alpha 0)?
+* −2.6%
+- −1.3%
+- −2%
+- +2.6%
+= 1.3 · (−2%).
+## 5 | Revision: Regression
+```recap
+- Least squares: slope = covariance / variance.
+- Look at the residuals first, at R² last.
+- Prices against prices: spurious.
+```
+```exam
+5 | Explain ridge and lasso.
+Both add a penalty to the squared errors: ridge λΣb², lasso λΣ∣b∣. Ridge makes all coefficients smaller, good for many related signals. Lasso sets some to exactly 0 and so selects. λ is chosen on data that come later in time.
+
+10 | Explain cointegration and the Engle–Granger test, and how it is used for pairs.
+Two prices are each non-stationary (random walks), but a combination s = A − βB is stationary: it returns to a mean. Like a man and his dog on a lead.
+
+**Steps.** 1. Regress A on B: β. 2. Residuals s. 3. Test s for a unit root (ADF): regress Δs on s₋₁; a clearly negative coefficient means return to the mean. The critical value is stricter than usual (about −3.34 for 5%), because β was fitted.
+
+**Speed.** With Δs = −θ·s₋₁: half-life = ln 2 / θ. θ = 0.05 a day → 14 days. If the half-life is longer than you can hold, the pair is useless.
+
+**Dangers.** From 1000 pairs, 50 pass at 5% by chance. β drifts: estimate again regularly. Company events break the lead.
+```
+? R² = 0.01 for predicting the next minute's return is?
+* Possibly very valuable
+- Useless in every case
+- Impossible
+- A sign of overfitting in every case
+= A correlation of 0.1, used thousands of times a day, is a great deal.
+
+# 4
+## 10 | Combining, Sizing and Watching in Depth
+$ information ratio ≈ IC · √breadth | IC: correlation of forecast and result; breadth: independent bets
+```worked Two ways to the same quality
+given: a stock picker with IC 0.10 and 20 bets a year; a fast strategy with IC 0.01 and 10,000
+find: Both ratios
+- 0.10 · √20 | 0.45
+- 0.01 · √10,000 | 1.0
+answer: Ten times less skill, but five hundred times more bets, gives twice the quality.
+```
+**Combining signals**: put each on the same scale (z-score), weight by quality and by how different they are.
+$ two signals with equal Sharpe S and correlation ρ: S·√(2 / (1 + ρ)) | ρ = 0: +41%, ρ = 1: nothing
+**Sizing**: weight ∝ forecast / variance. **Limits**: for a share, an industry, the whole, and the loss of a day.
+| Risk number | Meaning | Weakness |
+| Volatility | Typical swing | Same for up and down |
+| VaR 99% | Loss passed on 1% of the days | Silent about how bad that 1% is |
+| Expected shortfall | Mean of these worst days | Needs many data |
+| Drawdown | Largest fall from a peak | One number from one path |
+```sim The largest fall from a peak
+==> python
+value = [100, 108, 103, 112, 99, 104]
+peak = value[0]
+worst = 0
+for v in value:
+    peak = max(peak, v)
+    fall = (peak - v) / peak
+    worst = max(worst, fall)
+print(round(worst * 100, 1), "%")
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<double> value = {100, 108, 103, 112, 99, 104};
+    double peak = value[0], worst = 0;
+    for (double v : value) {
+        peak = max(peak, v);
+        worst = max(worst, (peak - v) / peak);
+    }
+    cout << worst * 100 << " %" << endl;
+}
+```
+? Two strategies with Sharpe 1 and correlation 0, half each. Together?
+* 1.41
+- 2
+- 1
+- 0.5
+= √2.
+## 5 | Revision: Portfolio
+```recap
+- IR = IC · √breadth.
+- Different beats better: correlation decides.
+- VaR says how often, expected shortfall how bad.
+```
+```exam
+5 | Daily volatility 1.2%, portfolio 50 million. Find the 99% VaR for one and for ten days (normal).
+2.33 · 1.2% · 50 million = **1.40 million**. Ten days: · √10 = **4.42 million**. With fat tails the truth is larger; use historical simulation as a check.
+
+10 | Your strategy has lost money for three months. How do you decide between bad luck and a dead signal?
+**Before the start** you should have written: expected Sharpe, normal drawdown, stop rule.
+
+**Statistics.** Expected Sharpe 2 → for a quarter mean 0.5, deviation 0.5·… in units of annual volatility: mean 0.5σ, deviation 0.5σ. A loss is a −1σ event or worse: 16% chance. Three months of loss alone prove nothing.
+
+**Look inside.** 1. Is the forecast still related to the next return (IC by week)? 2. Did costs or fill rates change? 3. Is the loss in one share, one hour, one side? 4. Does the live result equal the backtest for the same days? If not, it is a bug, not luck. 5. Has a competitor become faster: is the signal gone before we act?
+
+**Act.** Halve the size at the first threshold, stop at the second, and decide with the IC, not with the feeling.
+```
+? A CUSUM alarm on daily results is good for?
+* Noticing a small lasting change early
+- Finding one wrong tick
+- Calculating VaR
+- Choosing β
+= Small deviations are added up until they pass a limit.
+
+# 5 | Time Series and Machine Learning for Markets | Stationarity, AR and MA, volatility that comes in groups, features, honest validation and models that survive.
+tasks: ~qr-underwater ~qr-walk ~st-beta
+== start | Weather in the Market
+Yesterday stormy, today stormy: that is likely. Yesterday the share rose, today it rises: that says nearly nothing. Markets have weather: **how much** prices move is easy to forecast, **where to** hardly. This one fact explains half of what quants do.
+
+@ Stationary series | A time series is (weakly) stationary if its mean and variance are constant over time and the covariance of two values depends only on the distance between them. Most statistical methods need it. Prices are not stationary, returns are approximately so. | The rules of the game do not change. | Daily returns: mean near 0 everywhere. Prices: 100 in 2010, 400 today.
+
+? Which series is roughly stationary?
+* Daily returns
+- The price of a share
+- The number of users of a growing app
+- The height of a child
+= The others have a trend.
+## 28 | Models for Series, Volatility and Learning
+### Autocorrelation
+$ ρ(k) = Cov(x_t, x_(t−k)) / Var(x) | how much does the past of k steps ago tell?
+Returns: ρ ≈ 0. **Squared** returns: ρ(1) ≈ 0.2 and falling slowly: volatility clustering.
+```compare AR(1) | MA(1)
+Model | x_t = φ·x_(t−1) + e_t | x_t = e_t + θ·e_(t−1)
+Remembers | The last value | The last shock
+Autocorrelation | φᵏ: fades slowly | Only at k = 1
+Example | A spread that returns | Bid–ask bounce
+same: Both are driven by random shocks e_t.
+```
+ARIMA(p, d, q): d times differences, then p values and q shocks.
+```sim An AR(1) forgets a shock
+==> python
+x = 10.0
+phi = 0.7
+for step in range(1, 7):
+    x = phi * x
+    print(step, round(x, 2))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double x = 10.0, phi = 0.7;
+    for (int step = 1; step <= 6; step++) {
+        x = phi * x;
+        cout << step << " " << x << endl;
+    }
+}
+```
+$ half-life = ln 0.5 / ln φ | φ = 0.7: 1.9 steps
+
+### Volatility
+$ EWMA: σ²_t = λ·σ²_(t−1) + (1 − λ)·r²_(t−1) | λ = 0.94 for days
+$ GARCH(1,1): σ²_t = ω + α·r²_(t−1) + β·σ²_(t−1) | returns to ω / (1 − α − β)
+```worked After a bad day
+given: ω = 0.000002, α = 0.08, β = 0.90; yesterday σ = 1%, return −4%
+find: Today's volatility
+- α·r² | 0.08 · 0.0016 = 0.000128
+- β·σ² | 0.90 · 0.0001 = 0.00009
+- Sum | 0.00022
+answer: σ = 1.48%. The long-run value is √(0.000002 / 0.02) = 1%.
+```
+### Kalman filter: a belief that corrects itself
+Prediction, then correction by a share K of the surprise. K is large when the old belief is uncertain and the measurement good. Used for a β that drifts, and for the fair value.
+$ new = old + K·(measured − old), K = P / (P + R) | P: own uncertainty, R: noise of the measurement
+
+### Machine learning, carefully
+| Step | In markets |
+| Target | Return over the next 10 s, divided by volatility |
+| Features | Imbalance, flow, spread, returns of related shares |
+| Model | Linear first, then gradient boosting; networks for huge data |
+| Validation | Time order, with a gap (*purging*, *embargo*) |
+| Measure | Money after costs, not accuracy |
+```diagram Walk-forward validation
+Train: Jan to Jun -> Gap -> Test: Jul
+Train: Feb to Jul -> Gap 2 -> Test: Aug
+Train: Mar to Aug -> Gap 3 -> Test: Sep
+```
+Why the gap? If the target covers the next 10 days, the last training rows already know the first test days.
+! Random cross-validation mixes tomorrow into the training. The result is wonderful and worthless.
+
+**Signal to noise**: in pictures a cat is a cat. In markets 99% is noise, and others trade on what you find, so it disappears. Simple models with much data usually win.
+
+? What does volatility clustering mean?
+* Large moves tend to follow large moves
+- Prices rise in groups
+- Shares move together
+- Volatility is constant
+= In size, not in direction.
+
+? φ = 0.9. The half-life of a shock?
+* About 6.6 steps
+- 0.9 steps
+- 10 steps
+- 2 steps
+= ln 0.5 / ln 0.9.
+## 10 | Revision: Series and Learning
+```recap
+- Make it stationary first: differences, returns.
+- Size is predictable, direction hardly.
+- Validate in the order of time, with a gap.
+- Linear model first.
+$ σ²_t = λσ²_(t−1) + (1 − λ)r² | EWMA
+$ long-run variance = ω / (1 − α − β) | GARCH
+```
+```exam
+2 | What is a unit root?
+In x_t = φx_(t−1) + e_t the case φ = 1: a random walk. Shocks never fade, the variance grows with time.
+
+5 | EWMA with λ = 0.94: σ yesterday 1.5%, return 3%. Today? How long is the memory?
+σ² = 0.94 · 2.25 + 0.06 · 9 = 2.115 + 0.54 = 2.655 → **1.63%**. The weights fall by 6% a day; their centre lies 1 / (1 − λ) ≈ 17 days back.
+
+5 | Why does the bid–ask bounce create negative autocorrelation?
+Trades happen by chance at the bid or the ask. After a trade at the ask the next price is either equal or lower, after the bid equal or higher. So changes tend to alternate though the true value stands still. Roll's estimate: spread = 2·√(−Cov(ΔP_t, ΔP_(t−1))).
+
+10 | Design a machine-learning model that predicts the next 10 seconds of a share. Discuss data, features, validation, and the way to money.
+**Data.** All book updates and trades with nanosecond stamps, one year. Cleaned: auctions out, halts marked.
+**Target.** Mid in 10 s minus mid now, in units of the present volatility.
+**Features.** Imbalance at 1 to 5 levels, signed flow over 1, 10, 60 s, microprice − mid, spread, returns of the index future and of the sector. Each only from data that had **arrived** at that time.
+**Model.** Ridge regression as a base. Then gradient boosting with shallow trees. Keep it only if it beats the base on later data after costs.
+**Validation.** Walk forward by weeks with a gap of a few minutes; no random mixing.
+**Way to money.** The forecast is, say, 0.3 of a tick, the spread is 1 tick: crossing it loses. So use it to **place and cancel** limit orders: do not buy when the forecast is negative.
+**Speed.** Inference in under a microsecond: linear model or small trees, tables in the cache.
+**Watching.** IC by day, distribution of each feature against training, automatic stop.
+```
+? Why is accuracy a bad measure for a trading model?
+* Many small right answers can be worth less than one large wrong one
+- It cannot be computed
+- It is always 50%
+- It needs a GPU
+= Money counts: size times direction, minus costs.
+== Lab: The Weather of a Market
+```run Compare the autocorrelation of returns and of their squares. Then set beta to 0.
+import random
+random.seed(1)
+omega, alpha, beta = 0.02, 0.10, 0.88
+var, returns = 1.0, []
+for _ in range(20000):
+    r = random.gauss(0, 1) * var ** 0.5
+    returns.append(r)
+    var = omega + alpha * r * r + beta * var
+
+def auto(x, k):
+    m = sum(x) / len(x)
+    top = sum((a - m) * (b - m) for a, b in zip(x, x[k:]))
+    return top / sum((a - m) ** 2 for a in x)
+
+for k in [1, 5, 20]:
+    print(k, round(auto(returns, k), 3), round(auto([r * r for r in returns], k), 3))
+```
+? Returns show 0, squares do not. What follows?
+* Not independent, although not correlated
+- Independent
+- The program is wrong
+- The direction can be forecast
+= The size of tomorrow's move can be forecast.
+== Questions
+? First differences of log prices are?
+* Log returns
+- Volatilities
+- Spreads
+- Betas
+= ln P_t − ln P_(t−1).
+
+? α + β in a GARCH model near 1 means?
+* Shocks fade very slowly
+- No clustering
+- Constant volatility
+- A negative variance
+= α + β is the memory.
+
+? A Kalman filter gets a very noisy measurement. K is?
+* Small
+- Large
+- 1
+- Negative
+= It trusts its own prediction more.
+
+? What does an embargo in validation prevent?
+* That training rows overlap with the test period
+- That the model is too small
+- That data are missing
+- Overnight risk
+= Labels look into the future and may touch the test days.
+
+? Your features include tomorrow's index weight changes, announced last week. Is this look-ahead?
+* No, if it was public at that time
+- Yes, always
+- Only for shares
+- Only for futures
+= What counts is when the information was known.
+
+? A linear model has IC 0.03, a deep network 0.031 with ten times the delay. You take?
+* The linear one
+- The network
+- Both added
+- None
+= The gain is smaller than its uncertainty, and late signals are worth less.

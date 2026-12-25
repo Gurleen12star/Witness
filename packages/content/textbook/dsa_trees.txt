@@ -677,6 +677,12 @@ tasks: ~tree-across-diameter ~bst-steps ~tree-is-shape
 == start | A Mobile Over the Bed
 A mobile hangs straight only if both sides weigh about the same. Hang everything on one side and it tips over. A search tree tips over too: insert sorted values, and it becomes a list with O(n) steps. Balanced trees notice this at once and **turn** a few nodes until it hangs straight again.
 
+```diagram The values 1, 2, 3 as a plain tree, and after one turn
+[1] -> [2] -> [3]
+[top: 2] -> [left: 1]
+[top: 2] -> [right: 3]
+```
+
 ? Why are sorted values bad for a plain search tree?
 * It becomes a chain of height n − 1
 - They are refused

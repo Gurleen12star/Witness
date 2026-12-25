@@ -1,0 +1,818 @@
+order: 5 1 | 2 3 | 6 4
+
+# 5 | Financial Markets From Zero | Shares, bonds, futures, currencies, who takes part, order types, and what happens to your order until the money arrives.
+tasks: ~book-volume ~mk-candles ~mk-tickround
+== start | Why Do Markets Exist?
+Meera wants to build a biscuit factory. She has the idea, not the money. A million other people have a little money and no idea. A **market** brings them together: Meera sells small pieces of her company, the shares, and each buyer owns a tiny part of the factory. If somebody needs the money back, he does not have to ask Meera: he sells his piece to someone else, on the exchange, in a second.
+
+That last sentence is the whole point. People lend their money for ever only if they can leave at any time. This is called **liquidity**.
+
+@ Financial market | A financial market is a place, today mostly an electronic system, where buyers and sellers trade financial instruments such as shares, bonds, currencies and derivatives. It brings together those who have money with those who need it, finds prices through supply and demand, and makes it possible to change instruments into money quickly. | A bazaar for promises of future money. | The National Stock Exchange of India (NSE) in Mumbai.
+
+? What does liquidity mean?
+* Something can be sold quickly at a fair price
+- A company has much cash
+- Prices rise
+- There is water in the market
+= Many buyers and sellers with small distances between their prices.
+## 32 | Instruments, Participants and the Life of an Order
+### What is traded
+| Instrument | You own | You earn by | Risk |
+| Share (equity) | A part of a company | Rising price, dividend | High |
+| Bond (debt) | A loan to a state or company | Interest | Low to medium |
+| Currency | Money of another country | A change of the rate | Medium |
+| Commodity | Gold, oil, wheat | Price | High |
+| Fund, ETF | A basket of shares | The basket | Spread |
+| Future | A duty to buy or sell later | Price against the agreed one | Very high: leverage |
+| Option | A right, no duty | Price beyond the strike | Premium lost, or unlimited for the seller |
+
+```compare Primary market | Secondary market
+Who sells | The company itself | Another investor
+Money goes to | The company | The seller
+Example | IPO: the first sale | Everyday trading on NSE and BSE
+How often | Once or a few times | Every second
+same: The same shares; without the second, few would buy in the first.
+```
+```compare Capital market | Money market
+Time | More than a year | Up to a year
+Instruments | Shares, bonds | Treasury bills, commercial paper
+Aim | Building something | Bridging a gap
+Risk | Higher | Low
+same: Both bring savers and borrowers together.
+```
+### Bonds: a price that moves against the interest
+$ price = Σ coupon / (1 + y)ᵗ + face value / (1 + y)ⁿ | y: the yield the market demands
+```worked A bond with 3 years
+given: face value 1000, coupon 8% a year, the market now demands 10%
+find: The price
+- Year 1 | 80 / 1.1 = 72.73
+- Year 2 | 80 / 1.21 = 66.12
+- Year 3 | 1080 / 1.331 = 811.42
+answer: 950.26. Interest rates up, bond prices down: nobody pays 1000 for 8% when new ones give 10%.
+```
+### Who takes part
+| Who | Wants |
+| Retail investor | To save and to grow a small sum |
+| Mutual fund, pension fund, insurer | To invest billions for others, over years |
+| Hedge fund | Profit in any market, with fewer rules |
+| Proprietary trading firm | Profit with its own money, often within seconds |
+| Market maker | The small distance between buying and selling |
+| Broker | A fee for passing on orders |
+| Exchange | Fees, and a fair system |
+| Clearing house (CCP) | To stand between both and guarantee the trade |
+| Depository (NSDL, CDSL) | To keep the shares electronically |
+| Regulator (SEBI, SEC) | Fair rules for all |
+
+### Order types
+```syntax text One order with all its parts
+BUY 100 RELIANCE LIMIT 2450.00 DAY
+---
+BUY | the side
+100 | the quantity
+RELIANCE | the instrument
+LIMIT 2450.00 | at most this price
+DAY | how long it is valid
+```
+| Type | Meaning | Certain | Uncertain |
+| Market | Now, at any price | That it trades | The price |
+| Limit | At this price or better | The price | That it trades |
+| Stop (loss) | Becomes a market order when a price is touched | | Price in a fast fall |
+| Stop limit | Becomes a limit order | The limit | It may be jumped over |
+| IOC | Immediately what is possible, cancel the rest | | How much |
+| FOK | All at once or nothing | All or nothing | |
+| Iceberg | Shows only a small part | | |
+| GTC | Valid until cancelled | | |
+
+```sim A market order eats its way up
+==> python
+sellers = [(101, 50), (102, 30), (104, 100)]
+want = 100
+paid = 0
+for price, size in sellers:
+    take = min(size, want)
+    paid += take * price
+    want -= take
+    print(take, "at", price)
+    if want == 0:
+        break
+print("average", paid / 100)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<pair<int, int>> sellers = {{101, 50}, {102, 30}, {104, 100}};
+    int want = 100;
+    long long paid = 0;
+    for (auto& level : sellers) {
+        int take = min(level.second, want);
+        paid += (long long)take * level.first;
+        want -= take;
+        cout << take << " at " << level.first << endl;
+        if (want == 0) break;
+    }
+    cout << paid / 100.0 << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[][] sellers = {{101, 50}, {102, 30}, {104, 100}};
+        int want = 100;
+        long paid = 0;
+        for (int[] level : sellers) {
+            int take = Math.min(level[1], want);
+            paid += (long) take * level[0];
+            want -= take;
+            System.out.println(take + " at " + level[0]);
+            if (want == 0) break;
+        }
+        System.out.println(paid / 100.0);
+    }
+}
+```
+### The life of a trade
+```sequence From the click to the share in your account
+Investor -> Broker : buy 10
+Broker -> Broker : money and limits checked
+Broker -> Exchange : order
+Exchange -> Exchange : matched with a seller
+Exchange --> Broker : trade confirmed
+Exchange -> Clearing house : both sides
+Clearing house -> Depository : shares to the buyer, money to the seller
+Depository --> Investor : next day (T + 1 in India)
+```
+| Step | Meaning |
+| Execution | Buyer and seller are found |
+| Clearing | Who owes what? Netting of all trades |
+| Settlement | Shares against money (delivery versus payment) |
+
+**Netting**: you buy 100 and sell 80 of the same share on one day: only 20 change hands.
+
+### Margin and leverage
+For a future you deposit only a part, say 15%, as **margin**. Every evening gains and losses are booked (*mark to market*).
+```worked What leverage does
+given: a contract worth 1,000,000; margin 150,000
+find: The result of a fall of 5%
+- Loss | 50,000
+- On the margin | 33%
+- Leverage | 1,000,000 / 150,000 = 6.7
+answer: 5% down is 33% of your money. At −15% it is all gone, and below that you owe more. A margin call comes before.
+```
+### Long and short
+**Long**: buy first, sell later; you gain if the price rises. **Short**: borrow, sell first, buy back later; you gain if it falls. The loss of a short position has no limit.
+
+### A trading day
+Pre-open auction (one price for all) → continuous trading → closing price. **Circuit breakers** stop trading if an index moves by 10, 15 or 20%.
+
+? A company sells new shares for the first time. This is?
+* An IPO on the primary market
+- A trade on the secondary market
+- A short sale
+- A bond
+= The money goes to the company.
+
+? Interest rates rise. What happens to old bonds with a fixed coupon?
+* Their price falls
+- Their price rises
+- Their coupon rises
+- Nothing
+= New ones pay more, so the old ones must be cheaper.
+
+? Which order guarantees the price, not the trade?
+* Limit order
+- Market order
+- Stop order
+- None
+= It waits if nobody accepts.
+## 10 | Revision: Markets
+```recap
+- Primary: company sells. Secondary: investors among themselves.
+- Market order: certain trade. Limit order: certain price.
+- Execution, clearing, settlement (T + 1).
+- Leverage multiplies gains and losses.
+$ leverage = value of the position / margin | 6.7 times: 1% becomes 6.7%
+$ bond price = Σ payments / (1 + y)ᵗ | yield up, price down
+```
+```exam
+2 | What is the difference between a broker and a dealer?
+A broker passes on orders of others for a fee and owns nothing himself. A dealer trades for his own account and earns the difference between buying and selling.
+
+2 | What does a clearing house do?
+It becomes the buyer for each seller and the seller for each buyer. If one side fails, it pays from margins and a guarantee fund.
+
+5 | Explain short selling with numbers.
+Borrow 100 shares and sell them at 500: 50,000 in. Later buy them back at 420: 42,000 out, and return them. Gain 8,000 minus the fee for borrowing. If the price rises to 700, the loss is 20,000 – and there is no upper limit, because a price can rise without end. When many short sellers must buy back at once, the price jumps: a *short squeeze*.
+
+10 | Compare market, limit, stop and iceberg orders. Which would you choose for (a) a small urgent purchase, (b) 500,000 shares, (c) protection of a gain?
+| Order | Trades | Price | Shows itself |
+| Market | At once | Unknown | Takes from the book |
+| Limit | Maybe | Fixed | Stands in the book |
+| Stop | After a trigger | Unknown | Hidden until then |
+| Iceberg | Bit by bit | Fixed | Only the tip |
+
+(a) **Market order**, or a limit a little above the ask: protection against a sudden gap.
+(b) Never at once: it would eat through the book. An **algorithm** cuts it into many small limit orders (VWAP, TWAP), some as icebergs.
+(c) **Stop order** below the price. In a crash it may be executed far lower; a stop limit avoids that but may not trade at all.
+```
+? You buy 100 at 50 with 5× leverage (margin 1000). At which price is your margin gone?
+* 40
+- 45
+- 0
+- 10
+= A loss of 10 for each share is 1000.
+== Lab: Play the Broker
+```run Let ravi sell 5 shares he does not have. Which rule stops him? Then allow short selling with a limit.
+accounts = {"asha": {"cash": 5000, "shares": 10}, "ravi": {"cash": 800, "shares": 0}}
+
+def check(name, side, size, price):
+    account = accounts[name]
+    if side == "buy" and size * price > account["cash"]:
+        return "refused: not enough money"
+    if side == "sell" and size > account["shares"]:
+        return "refused: not enough shares"
+    sign = 1 if side == "buy" else -1
+    account["cash"] -= sign * size * price
+    account["shares"] += sign * size
+    return "done"
+
+print(check("ravi", "buy", 5, 100))
+print(check("ravi", "buy", 5, 100))
+print(check("asha", "sell", 4, 100))
+print(accounts)
+```
+? Why does the broker check before the order goes to the exchange?
+* Once it is executed, it cannot be taken back
+- The exchange is closed
+- To save time
+- To hide the order
+= The broker would have to pay for the client.
+== Questions
+? An ETF is?
+* A basket of shares that trades like one share
+- A loan
+- An order type
+- A regulator
+= One purchase, spread over many companies.
+
+? T + 1 means?
+* Settlement one working day after the trade
+- One trade a day
+- One share for each trade
+- Trading one hour longer
+= India settles shares on T + 1.
+
+? A coupon bond with yield equal to its coupon costs?
+* Its face value
+- Less
+- More
+- 0
+= At par.
+
+? Which has unlimited loss?
+* A short position in a share
+- A long position in a share
+- A bought option
+- A bond
+= The price can rise without end.
+
+? Who earns the spread?
+* The market maker
+- The depository
+- The regulator
+- The company
+= He is always ready to buy and to sell.
+
+? Which order cancels at once whatever cannot be traded?
+* IOC
+- GTC
+- Stop
+- Iceberg
+= Immediate or cancel.
+
+# 1
+## 14 | The Order Book in Depth
+@ Limit order book | A limit order book is the list of all limit orders of an instrument that have not been executed yet, sorted by price and, within a price, by time of arrival. The buy side is sorted from the highest price down, the sell side from the lowest price up. The best bid and the best ask form the spread. | Two queues that look at each other. | Bid 99.95 × 400, ask 100.05 × 250.
+```worked Reading a small book
+given: bids 99 × 40, 98 × 100, 97 × 60; asks 101 × 30, 102 × 80
+find: Spread, mid, depth, imbalance at the top
+- Spread | 101 − 99 = 2
+- Mid | 100
+- Depth of the buy side | 200
+- Imbalance (40 − 30) / (40 + 30) | +0.14
+answer: Slightly more buyers at the front.
+```
+```algorithm Matching with price–time priority
+in: a new order, the book
+out: trades, the changed book
+while the order has quantity left and the best price of the other side is acceptable
+  take the oldest order at that price
+  q ← min(both quantities); report a trade of q at the resting order's price
+  remove the resting one if it is empty
+if something is left: limit → into the book; market or IOC → cancel
+time: O(1) for each trade with queues for each price
+```
+```sim Two trades at one price: the older one first
+==> python
+from collections import deque
+asks = {101: deque([("A", 30), ("B", 50)]), 102: deque([("C", 40)])}
+want = 60
+limit = 101
+while want > 0 and asks:
+    best = min(asks)
+    if best > limit:
+        break
+    name, size = asks[best][0]
+    take = min(want, size)
+    print(name, take, "at", best)
+    want -= take
+    if take == size:
+        asks[best].popleft()
+        if not asks[best]:
+            del asks[best]
+    else:
+        asks[best][0] = (name, size - take)
+print("left", want)
+==> cpp
+#include <algorithm>
+#include <deque>
+#include <iostream>
+#include <map>
+#include <string>
+using namespace std;
+
+struct Order {
+    string name;
+    int size;
+};
+
+int main() {
+    map<int, deque<Order>> asks;
+    asks[101].push_back({"A", 30});
+    asks[101].push_back({"B", 50});
+    asks[102].push_back({"C", 40});
+    int want = 60, limit = 101;
+    while (want > 0 && !asks.empty()) {
+        auto best = asks.begin();
+        if (best->first > limit) break;
+        Order& front = best->second.front();
+        int take = min(want, front.size);
+        cout << front.name << " " << take << " at " << best->first << endl;
+        want -= take;
+        front.size -= take;
+        if (front.size == 0) {
+            best->second.pop_front();
+            if (best->second.empty()) asks.erase(best);
+        }
+    }
+    cout << "left " << want << endl;
+}
+```
+```compare Price–time | Pro rata
+At one price | Oldest first | Shared by size
+Rewards | Being fast | Being large
+Used by | Most share markets, NSE | Some interest-rate futures
+same: A better price always comes first.
+```
+**Opening auction**: all orders are collected; the exchange chooses the one price at which the most shares change hands.
+
+? An order is changed to a larger size. What happens to its place in the queue?
+* It usually goes to the end
+- It stays
+- It goes to the front
+- It is cancelled
+= Otherwise everybody would queue with one share and grow later. Making it smaller keeps the place.
+## 6 | Revision: The Book
+```recap
+- Price first, then time.
+- The resting order's price counts.
+- Spread = ask − bid, mid = (bid + ask) / 2.
+```
+```exam
+5 | An auction gets buys 100 @ 52, 80 @ 51, 50 @ 50 and sells 60 @ 49, 90 @ 51, 70 @ 53. Which price?
+| Price | Buy | Sell | Traded |
+| 50 | 230 | 60 | 60 |
+| 51 | 180 | 150 | **150** |
+| 52 | 100 | 150 | 100 |
+Price **51** with 150 shares.
+
+10 | Describe the states of an order and the messages that change them.
+**New** → accepted → **working** (in the book) → **partly filled** → **filled**; or **cancelled**, **rejected**, **expired**.
+
+Messages: new order, cancel, replace; answers: acknowledged, filled (price, quantity), cancelled, rejected (reason).
+
+**Races.** A cancel and a fill can cross on the way. Then the answer to the cancel is “too late to cancel”, and the fill counts. So a program must treat an order as alive until the exchange has confirmed its end, and add the open quantity to its risk.
+```
+? A buy limit of 105 meets a resting sell order at 101. The trade price?
+* 101
+- 105
+- 103
+- No trade
+= The resting order's price: the buyer gets it better than demanded.
+
+# 2
+## 12 | Microstructure in Depth
+$ microprice = (bid · askSize + ask · bidSize) / (bidSize + askSize) | leans to the side with less behind it
+```worked Mid against microprice
+given: bid 100 × 900, ask 101 × 100
+find: Both
+- Mid | 100.5
+- Microprice | (100 · 100 + 101 · 900) / 1000 = 100.9
+answer: Nine times as many buyers as sellers: the next price is probably 101.
+```
+| Number | Formula | Tells |
+| VWAP | Σ price · size / Σ size | Average price paid today |
+| TWAP | Mean over time | Without regard to size |
+| Quoted spread | ask − bid | Cost on paper |
+| Effective spread | 2 · ∣trade price − mid∣ | Cost in reality |
+| Realised spread | 2 · side · (trade price − mid after 5 s) | What the market maker keeps |
+
+**Who started the trade?** Trade at the ask: a buyer. At the bid: a seller. Between: compare with the last price (*tick test*). So the flow of buyers minus sellers can be counted.
+
+**Square-root law**: impact ≈ σ · √(size / daily volume). Twice the size costs 1.4 times as much for each share.
+```sim Order flow in one number
+==> python
+trades = [(101, 5), (101, 3), (100, 4), (101, 6)]
+bid, ask = 100, 101
+flow = 0
+money = 0
+size = 0
+for price, lots in trades:
+    side = 1 if price >= ask else -1
+    flow += side * lots
+    money += price * lots
+    size += lots
+print("flow", flow, "vwap", round(money / size, 3))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int prices[] = {101, 101, 100, 101}, lots[] = {5, 3, 4, 6};
+    int ask = 101, flow = 0, money = 0, size = 0;
+    for (int i = 0; i < 4; i++) {
+        int side = prices[i] >= ask ? 1 : -1;
+        flow += side * lots[i];
+        money += prices[i] * lots[i];
+        size += lots[i];
+    }
+    cout << flow << " " << (double)money / size << endl;
+}
+```
+? A trade happens at the ask. Who was the aggressor?
+* The buyer
+- The seller
+- Nobody
+- The exchange
+= He accepted the waiting seller's price.
+## 5 | Revision: Microstructure
+```recap
+- Microprice: weighted with the size of the other side.
+- Effective spread: against the mid.
+- Impact grows with the square root of the size.
+```
+```exam
+5 | Explain adverse selection with numbers.
+A market maker buys at 100 (mid 100.05). Five seconds later the mid is 99.95. He earned 0.05 on paper and lost 0.10: realised −0.05. He was hit because the seller knew more. If this happens too often, he widens his spread.
+
+10 | You must sell 200,000 shares; daily volume 4 million, daily volatility 1.5%. Estimate the cost and plan.
+Share of volume 5%. Impact ≈ 1.5% · √0.05 = 0.34%. Half the spread, say 0.02%, is small against it.
+
+**Faster**: less risk that the price moves away, more impact. **Slower**: the reverse. The risk while waiting a whole day is about 1.5% · 200,000 · price · (0.58 for a position that is sold off evenly).
+
+**Plan.** VWAP over the day: at most 5 to 10% of the volume in each quarter of an hour, more at the open and close where volume is high. Limit orders first, market orders only if behind plan. Random sizes and times, so nobody recognises the pattern.
+
+**Measure** afterwards against the price at the decision (*implementation shortfall*), not against the VWAP of the day, which one influences oneself.
+```
+? Bid size 100, ask size 900. The microprice lies near?
+* The bid
+- The ask
+- The mid
+- 0
+= More sellers wait, so the price rather falls.
+
+# 3
+## 10 | Market Making in Depth
+```worked Where does the money come from?
+given: spread 0.10; 1000 round trips; 30% of the trades are against informed traders who cost 0.15 on average
+find: The result for one share each
+- Income | 1000 · 0.10 = 100
+- Losses | 2000 trades · 30% · 0.15 = 90
+- Left | 10
+answer: A tenth of what it looked like. Fees and one mistake eat the rest.
+```
+$ quote centre = fair price − γ · σ² · position · time left | Avellaneda–Stoikov: lean against your inventory
+$ quote width grows with risk γσ² and falls with the number of traders | the second part
+```sim Quotes that lean against the inventory
+==> python
+fair = 100.0
+position = 0
+for fill in ["buy", "buy", "sell", "buy"]:
+    position += 1 if fill == "buy" else -1
+    centre = fair - 0.02 * position
+    print(position, round(centre - 0.05, 2), round(centre + 0.05, 2))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double fair = 100.0;
+    int position = 0;
+    int fills[] = {1, 1, -1, 1};
+    for (int fill : fills) {
+        position += fill;
+        double centre = fair - 0.02 * position;
+        cout << position << " " << centre - 0.05 << " " << centre + 0.05 << endl;
+    }
+}
+```
+**When to step back**: before news, when the volume jumps, when the own numbers are old, when the position is at its limit.
+
+? You hold too much. How do you move your quotes?
+* Both down
+- Both up
+- Closer together
+- You stop buying and selling
+= Your ask becomes attractive, your bid less so.
+## 5 | Revision: Market Making
+```recap
+- Income: spread. Costs: informed traders, inventory, fees.
+- Lean the quotes against the position.
+- Wider when it gets wilder.
+```
+```exam
+5 | Why does a market maker cancel most of his orders?
+His prices must follow every change of the fair value. An order that stays is hit by those who are faster. So for one trade there are ten to a hundred changes. That is not manipulation as long as each order is meant to trade.
+
+10 | Derive the break-even spread if a share μ of the traders is informed (Glosten–Milgrom idea).
+Value is V + d or V − d, each ½. Informed ones (share μ) buy if it is up; others buy or sell with ½.
+P(buy) = ½ in total. P(up ∣ buy) = (μ + (1 − μ)/2) = (1 + μ)/2.
+Ask = E[value ∣ buy] = V + d·(1 + μ)/2 − d·(1 − μ)/2 = **V + μd**. In the same way bid = V − μd.
+So the spread is **2μd**: larger with more informed traders and with greater uncertainty, even without costs and with full competition. With each trade the belief moves: prices learn from the flow.
+```
+? No informed traders at all, no costs, perfect competition: the spread is?
+* 0
+- 2d
+- 1 tick in every case
+- infinite
+= 2 · 0 · d.
+
+# 6 | Strategies of Fast Traders | Arbitrage, ETF and futures, pairs, news, execution algorithms, and what each needs in speed and money.
+tasks: ~mk-basket ~mk-twap ~mk-imbalance
+== start | The Same Thing in Two Shops
+A phone costs 20,000 in one shop and 20,300 in the shop opposite. Buy here, sell there: 300 gained, without an opinion about phones. If you see it, others see it too. After a few minutes both cost the same. Who earned? The first. That is **arbitrage**, and it explains why seconds became microseconds.
+
+@ Arbitrage | Arbitrage is the simultaneous purchase and sale of the same or an equivalent thing at different prices in order to gain from the difference without risk. By trading, arbitrageurs move the prices towards each other, so the opportunity disappears. In practice there is always some risk, for example that only one of the two trades succeeds. | Buy cheap here, sell dear there, at the same time. | A share on NSE at 500.00 and on BSE at 500.40.
+
+? Why does arbitrage disappear by itself?
+* Buying raises the low price, selling lowers the high one
+- The exchange forbids it
+- Shares expire
+- Traders lose interest
+= The gap closes through the trades themselves.
+## 24 | The Strategies, With Numbers
+| Strategy | Idea | Holds for | Needs |
+| Market making | Earn the spread | Seconds | Speed, good fair price |
+| Latency arbitrage | Two places, one reacts later | Milliseconds | The very fastest line |
+| Index arbitrage | Future against basket | Seconds to minutes | Many orders at once |
+| Statistical arbitrage | Usual relation is disturbed | Minutes to days | Statistics |
+| Momentum | It goes on | Minutes to months | Signals |
+| News | Read faster | Seconds | Text analysis |
+| Execution | Trade large orders cheaply for others | Hours | Volume forecast |
+
+### Cash and future
+$ fair future = spot · e^((r − q)·T) | r: interest, q: dividends, T: time in years
+```worked Is the future too dear?
+given: index 20,000, r = 7%, q = 1%, 3 months; the future trades at 20,420; costs 40
+find: The gain
+- Fair | 20,000 · e^(0.06 · 0.25) = 20,302
+- Difference | 118
+- After costs | 78
+answer: Sell the future, buy the 50 shares of the basket, hold until the end: 78 points are certain, if all 50 orders are filled at these prices.
+```
+### ETF arbitrage
+An ETF is worth the sum of its shares. If it trades higher, a large dealer buys the shares, delivers them to the fund and gets new ETF shares (*creation*); if lower, the reverse. That keeps both together.
+
+### Triangles in currencies
+```sim Is there money in the triangle?
+==> python
+usd_inr = 83.00
+eur_usd = 1.0900
+eur_inr = 90.80
+start = 1000000
+euros = start / eur_inr
+dollars = euros * eur_usd
+end = dollars * usd_inr
+print(round(end - start, 2))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    double usdInr = 83.0, eurUsd = 1.09, eurInr = 90.8;
+    double start = 1000000;
+    double euros = start / eurInr;
+    double dollars = euros * eurUsd;
+    double end = dollars * usdInr;
+    cout << end - start << endl;
+}
+```
+1.09 · 83 = 90.47, but the market asks 90.80 for a euro. In this direction we lose; the other way round (rupees → dollars → euros → rupees) gains 0.36% before costs.
+
+### Pairs
+Two similar shares A and B: spread s = A − β·B. If s is two standard deviations above its mean, sell A and buy β·B; close at the mean. Danger: this time the relation is broken for ever.
+
+### Execution algorithms
+| Name | Rule |
+| TWAP | Same amount in each interval |
+| VWAP | As much as the usual volume in that interval |
+| POV | A fixed share of the present volume |
+| Implementation shortfall | Fast at first, then slower: impact against risk |
+```sim VWAP plan for 1000 shares
+==> python
+usual = [30, 15, 10, 15, 30]
+want = 1000
+left = want
+total = sum(usual)
+for i in range(len(usual)):
+    if i == len(usual) - 1:
+        part = left
+    else:
+        part = round(want * usual[i] / total)
+    left -= part
+    print("slot", i + 1, part)
+```
+### What is forbidden
+| Name | What it is |
+| Spoofing, layering | Large orders that are never meant to trade |
+| Front running | Trading before a client's order |
+| Quote stuffing | Flooding the exchange with orders |
+| Wash trades | Trading with yourself to show volume |
+| Insider trading | Using secret company news |
+
+? The future is below its fair value. What does the arbitrageur do?
+* Buy the future, sell the basket
+- Sell the future, buy the basket
+- Buy both
+- Sell both
+= Buy the cheap one, sell the dear one.
+
+? VWAP trades most at which time?
+* At the open and close, where volume is high
+- At noon
+- Always the same
+- Only once
+= The volume of a day has the shape of a U.
+## 8 | Revision: Strategies
+```recap
+- Arbitrage: same thing, two prices, at the same time.
+- Future = spot · e^((r − q)T).
+- Pairs: trade the spread, not the direction.
+- Spoofing and front running are crimes.
+```
+```exam
+2 | What is leg risk?
+In a trade with several parts one is executed and another is not. Then an open position with market risk remains.
+
+5 | Two shares: mean of the spread 4, standard deviation 0.5, now 5.2. What do you do, and when is it wrong?
+z = (5.2 − 4)/0.5 = 2.4: sell the spread (sell A, buy B). Goal: near 4. It is wrong if the relation has changed, for example through news about one company. So: a stop at z = 4, a maximum holding time, and no trades around results.
+
+10 | Compare market making, index arbitrage and momentum in risk, speed and costs.
+| Point | Market making | Index arbitrage | Momentum |
+| Income | Spread, rebates | Price difference | Direction |
+| Opinion about the market | None | None | Yes |
+| Main risk | Informed traders, inventory | Leg risk, dividends | Trend turns, crowding |
+| Orders | Passive, many cancels | Aggressive, a whole basket at once | Both |
+| Speed needed | Very high | High | Low to medium |
+| Loses when | Prices jump | Costs exceed the gap | The market goes sideways |
+
+**Together** they make the market better: narrower spreads, prices that fit each other. But in stress they all step back at once: in the flash crash of 6 May 2010 the US index fell by about 9% within minutes and came back.
+```
+? β = 1.5 in a pair. For 100 A sold you buy how many B?
+* 150
+- 100
+- 67
+- 15
+= So that both sides react equally to the common movement.
+== Lab: A Pair With Memory
+```run Raise the entry limit to 2.5. Fewer trades, better ones?
+import random
+random.seed(7)
+gap, history = 0.0, []
+for _ in range(400):
+    gap = 0.95 * gap + random.gauss(0, 1)
+    history.append(gap)
+
+position, profit, trades = 0, 0.0, 0
+deviation = (sum(g * g for g in history) / len(history)) ** 0.5
+for before, now in zip(history, history[1:]):
+    profit += position * (now - before)
+    z = now / deviation
+    if position == 0 and abs(z) > 2:
+        position = -1 if z > 0 else 1
+        trades += 1
+    elif position != 0 and position * z >= 0:
+        position = 0
+print("trades", trades, "profit", round(profit, 1))
+```
+? The deviation is computed from the whole history. What is wrong with that?
+* The test knows the future
+- Nothing
+- It is too slow
+- It must be the variance
+= In real trading only the past is known. Use a rolling window.
+== Questions
+? NSE 500.00, BSE 500.40, costs 0.15 each side. The gain for each share?
+* 0.10
+- 0.40
+- 0.25
+- −0.05
+= 0.40 − 0.30.
+
+? Why are ETF prices close to their basket?
+* Dealers can create and redeem shares of the fund
+- The law sets the price
+- Nobody trades them
+- The fund buys them back daily
+= Every gap is a gain for somebody.
+
+? Which strategy needs the fastest connection?
+* Latency arbitrage
+- Momentum over months
+- Pension fund investing
+- VWAP execution
+= It lives on the difference of milliseconds.
+
+? Momentum fails typically when?
+* The market goes sideways or turns
+- Prices rise for months
+- Volume is high
+- The spread is small
+= It buys high and sells low again and again.
+
+? Large orders placed only to deceive and cancelled at once are?
+* Spoofing
+- Market making
+- Hedging
+- Netting
+= It is punished with prison in several countries.
+
+? The spread of a pair is A − βB. β comes from?
+* A regression of A on B
+- The exchange
+- The ratio of their dividends
+- A guess
+= It says how much A moves when B moves by one.
+
+# 4
+## 10 | Firms, Rules and Indian Practice in Depth
+| Role | Does | Needs |
+| Trader | Runs strategies, decides under pressure | Probability, calm |
+| Quant researcher | Finds signals | Statistics, scepticism |
+| Quant developer | Builds the research tools | Python and C++ |
+| Core developer | Builds the fast path | C++, systems |
+| Hardware engineer | FPGA cards | Verilog |
+| Risk | Sets and watches limits | Independence |
+
+**In India**: SEBI is the regulator; NSE and BSE the largest exchanges. Algorithms must be approved by the exchange, each order carries a tag of its algorithm, and brokers check every order before it leaves. NSE rents out space beside its computers (*colocation*) with cables of the same length for all.
+
+**Costs of a trade**: brokerage, exchange fee, GST, stamp duty, SEBI fee and securities transaction tax (STT). For a fast strategy the tax alone may be larger than the edge. Rates change: look at the present circular before you calculate.
+```worked Is the strategy alive?
+given: gain before costs 3 basis points a trade; costs 2.2 on each round trip; 40% of the signals come too late and lose 1 more
+find: What is left
+- 3 − 2.2 | 0.8
+- Late ones | 0.4 · 1 = 0.4
+answer: 0.4 basis points: 40 rupees for a million traded. It needs a very large volume, or better fills.
+```
+? Who must be independent of the traders?
+* Risk control
+- The developers
+- The broker
+- Nobody
+= Who earns from a risk should not set its limit.
+## 5 | Revision: Firms and Rules
+```recap
+- Research, trading, development, risk: four different jobs.
+- Costs decide whether a fast strategy lives.
+- Every order can be traced to its algorithm.
+```
+```exam
+5 | What is colocation, and why must it be fair?
+Renting space for own computers in the exchange's data centre. Light needs 5 µs for a kilometre of fibre; who stands nearer is earlier. So exchanges give all customers cables of equal length and the same ways to their systems.
+
+10 | A new version of a program sends wrong orders for minutes and destroys the firm. Which safeguards should have stopped it?
+In 2012 an old piece of code was switched on by mistake at a US firm; within 45 minutes it lost more than 400 million dollars.
+
+**Before**: tests with recorded data, the same version on all servers, a second pair of eyes, release to one share first.
+**In the order path**: limits for size, price distance, orders a second, position and loss, checked for each order in the gateway, not in the strategy.
+**Watching**: comparison of expected and real positions every second; alarm at unusual volume.
+**Emergency**: a kill switch that cancels everything, which anybody on the desk may press, and which is tested every week.
+**After**: a review without blame, with changes that really happen.
+```
+? Where should limits be checked?
+* In the last place before the exchange
+- Only in the strategy
+- In the evening
+- On paper
+= A strategy with a bug cannot be trusted to check itself.

@@ -1,7 +1,7 @@
 order: 4 1 | 2 | 3
 
 # 4 | Strings From Zero | Characters and codes, how strings live in memory in C, C++, Java and Python, and what each operation costs.
-tasks: ~str-char-vowel-count ~str-text-reverse-words ~str-code-groups
+tasks: ~str-char-vowel-remove ~str-text-reverse-words ~str-code-groups
 == start | Beads on a String
 A text is a row of characters, like beads. For the computer each bead is a number: 65 is A, 97 is a, 48 is the character 0. A table says which number means which sign.
 

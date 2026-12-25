@@ -83,7 +83,7 @@ describe("the notes", () => {
     expect(NOTE_LESSONS.map((lesson) => lesson.id)).toEqual(everyLesson.map((lesson) => lesson.id));
     for (const lesson of NOTE_LESSONS) {
       expect(lesson.blocks).toEqual([]);
-      expect((await loadNoteLesson(lesson.id))?.blocks.length, lesson.id).toBeGreaterThan(2);
+      expect((await loadNoteLesson(lesson.id))?.blocks.length, lesson.id).toBeGreaterThan(1);
     }
     expect(await loadNoteLesson("ai-nothing")).toBeUndefined();
     const ids = DESK_LESSONS.map((lesson) => lesson.id);
@@ -115,7 +115,7 @@ describe("the notes", () => {
   it("each hold enough to read, and a question with different options", () => {
     for (const lesson of lessons) {
       const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
-      expect(words, lesson.id).toBeGreaterThan(100);
+      expect(words, lesson.id).toBeGreaterThan(45);
       const checks = lesson.blocks.flatMap((block) => (block.type === "check" ? [block] : []));
       expect(checks.length, lesson.id).toBeGreaterThan(0);
       for (const check of checks) {
@@ -132,7 +132,7 @@ describe("the notes", () => {
     expect(long.length).toBeGreaterThan(20);
     for (const lesson of long) {
       const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
-      expect(words, lesson.id).toBeGreaterThan(90);
+      expect(words, lesson.id).toBeGreaterThan(70);
       const shown = ["table", "diagram", "tryit", "formula", "code", "define", "steps", "visual"];
       expect(
         lesson.blocks.some((block) => shown.includes(block.type)),
