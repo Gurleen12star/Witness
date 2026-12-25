@@ -266,7 +266,7 @@ export type Spec<A extends JsonValue[]> = {
   title: string;
   level: Difficulty;
   /** The module of its course that teaches it. */
-  module: 1 | 2 | 3;
+  module: number;
   tags: string[];
   /** The statement: paragraphs, in Markdown. */
   text: string | string[];

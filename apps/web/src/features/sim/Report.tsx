@@ -214,7 +214,7 @@ export function Report({
             board={round.board.model}
             onChange={() => undefined}
             readOnly
-            web={Boolean(round.stack && round.stack !== "python")}
+            subject={round.stack && round.stack !== "python" ? "web" : "ai"}
           />
         </div>
       </section>

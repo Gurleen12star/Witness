@@ -587,7 +587,7 @@ function Room({
                   readOnly={over}
                   needs={timed && !over ? undefined : round.board.needs}
                   model={timed && !over ? undefined : round.board.model}
-                  web={web}
+                  subject={web ? "web" : "ai"}
                 />
               </div>
             ) : wide && task ? (

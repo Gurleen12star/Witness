@@ -24,6 +24,12 @@ const GitTerminal = lazy(() =>
 );
 // The labs and Python cells belong to the data and AI tracks: loaded when a lesson has one.
 const Lab = lazy(() => import("../../labs/Lab").then((module) => ({ default: module.Lab })));
+const EngineCell = lazy(() => import("./EngineCell").then((m) => ({ default: m.EngineCell })));
+const ShellTerminal = lazy(() =>
+  import("./ShellTerminal").then((m) => ({ default: m.ShellTerminal })),
+);
+const NetworkLab = lazy(() => import("./NetworkLab").then((m) => ({ default: m.NetworkLab })));
+const BoardBlock = lazy(() => import("./BoardBlock").then((m) => ({ default: m.BoardBlock })));
 const PyCell = lazy(() =>
   import("../../python/PyCell").then((module) => ({ default: module.PyCell })),
 );
@@ -156,6 +162,27 @@ export function LessonBlocks({
                   <PyCell code={block.code} prompt={block.prompt} server={serverRun} />
                 </Suspense>
               );
+            if (block.language === "shell")
+              return (
+                <Suspense key={index} fallback={loading("terminal")}>
+                  <ShellTerminal code={block.code} data={block.data} prompt={block.prompt} />
+                </Suspense>
+              );
+            if (
+              block.language === "excel" ||
+              block.language === "dax" ||
+              (inlinePython && block.language === "sql")
+            )
+              return (
+                <Suspense key={index} fallback={loading("cell")}>
+                  <EngineCell
+                    language={block.language}
+                    code={block.code}
+                    data={block.data}
+                    prompt={block.prompt}
+                  />
+                </Suspense>
+              );
             const files: Files = { [ENTRY_FILE[block.language]]: block.code };
             return (
               <div key={index} className="grid gap-2">
@@ -203,6 +230,20 @@ export function LessonBlocks({
             return (
               <Suspense key={index} fallback={loading("lab")}>
                 <Lab lab={block.lab} goal={block.goal} caption={block.caption} />
+              </Suspense>
+            );
+          case "network":
+            return (
+              <Suspense key={index} fallback={loading("network")}>
+                <div className="@container min-w-0">
+                  <NetworkLab block={block} />
+                </div>
+              </Suspense>
+            );
+          case "board":
+            return (
+              <Suspense key={index} fallback={loading("whiteboard")}>
+                <BoardBlock block={block} />
               </Suspense>
             );
           case "formula":

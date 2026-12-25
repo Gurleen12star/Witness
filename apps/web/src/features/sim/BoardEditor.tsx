@@ -108,28 +108,100 @@ const PATH_NAMES = { curve: "Curved", straight: "Straight", step: "Elbow" } as c
 const HEAD_NAMES = { end: "One way", both: "Both ways", none: "No arrow" } as const;
 const DASHES = { solid: "0", dashed: "9 6", dotted: "1.5 6" } as const;
 const PATH_TYPES = { curve: "default", straight: "straight", step: "smoothstep" } as const;
-const WEB_MEANS: Partial<Record<BoardKind, string>> = {
-  app: "A page people see, or an address on the server",
-  tool: "A function, or a request to the server",
-  memory: "What the page remembers right now",
-  data: "Where records are kept",
-  check: "What must be true before you save",
+/** What a board is about: the same kinds of box carry the names people use for that drawing. */
+export type BoardSubject = "ai" | "web" | "system" | "tables" | "classes";
+type Subject = {
+  /** Kinds left out: a drawing of tables has no model. */
+  without: readonly BoardKind[];
+  labels: Partial<Record<BoardKind, string>>;
+  means: Partial<Record<BoardKind, string>>;
+  /** A first line of boxes to build on, for someone who doesn't know where to begin. */
+  sketch: readonly BoardKind[];
+  /** The two boxes of the little film on an empty board. */
+  demo: readonly [string, string];
+  title: string;
+  lead: string;
 };
-/** A first line of boxes to build on, for someone who doesn't know where to begin. */
-const SKETCH: BoardKind[] = ["user", "app", "model"];
-const WEB_SKETCH: BoardKind[] = ["user", "app", "tool", "data"];
-/** In a round about a website, the same boxes have the names of a website's parts. */
-const WEB_LABELS: Partial<Record<BoardKind, string>> = {
-  app: "Page or route",
-  tool: "Function or request",
-  memory: "State",
-  data: "Data store",
+const HOW_IT_WORKS = {
+  demo: ["Customer", "Chat app"],
+  title: "Draw how the answer gets made",
+  lead: "Say it as a sentence first: who asks, what your code does, what it reads, and what checks the answer. Each of those is a box.",
+} as const;
+const SUBJECTS: Record<BoardSubject, Subject> = {
+  ai: { without: [], labels: {}, means: {}, sketch: ["user", "app", "model"], ...HOW_IT_WORKS },
+  web: {
+    without: ["model"],
+    labels: {
+      app: "Page or route",
+      tool: "Function or request",
+      memory: "State",
+      data: "Data store",
+    },
+    means: {
+      app: "A page people see, or an address on the server",
+      tool: "A function, or a request to the server",
+      memory: "What the page remembers right now",
+      data: "Where records are kept",
+      check: "What must be true before you save",
+    },
+    sketch: ["user", "app", "tool", "data"],
+    ...HOW_IT_WORKS,
+  },
+  system: {
+    without: ["model", "human"],
+    labels: {
+      user: "Client",
+      app: "Service",
+      tool: "Queue or worker",
+      memory: "Cache",
+      data: "Database or storage",
+      check: "Gateway or limit",
+    },
+    means: {
+      user: "A phone, a browser or another company's system",
+      app: "A program of yours that answers requests",
+      tool: "Work that waits in line, or an outside service",
+      memory: "Copies kept close, to answer quickly",
+      data: "Where the truth is kept",
+      check: "Load balancer, gateway, sign-in, rate limit",
+    },
+    sketch: ["user", "check", "app", "data"],
+    demo: ["Phone", "Order service"],
+    title: "Draw the way of one request",
+    lead: "Follow one request from the phone to the place where the data lives, and back. Then ask what breaks when a thousand times as many arrive.",
+  },
+  tables: {
+    without: ["model", "memory", "tool", "human", "user"],
+    labels: { app: "Relationship", data: "Table", check: "Key or rule" },
+    means: {
+      app: "How two tables belong together: places, has, attends",
+      data: "One kind of thing, with its columns",
+      check: "A key, or what must always be true",
+    },
+    sketch: ["data", "app", "data"],
+    demo: ["students", "courses"],
+    title: "Draw the tables",
+    lead: "Every kind of thing that you store many of becomes a table. Write its columns into the box, then join the tables that belong together.",
+  },
+  classes: {
+    without: ["model", "memory", "tool", "human", "data"],
+    labels: { user: "Who uses it", app: "Class", check: "Interface" },
+    means: {
+      user: "The code that calls these classes",
+      app: "What it knows and what it does",
+      check: "What several classes promise to do",
+    },
+    sketch: ["check", "app", "app"],
+    demo: ["Vehicle", "Car"],
+    title: "Draw the classes",
+    lead: "Take the nouns of the story as classes and its verbs as methods. An arrow says is a, or has a: write which.",
+  },
 };
-const WebBoard = createContext(false);
-/** What a kind of box is called in this round. */
+const SubjectOfBoard = createContext<BoardSubject>("ai");
+/** What a kind of box is called on this board. */
 function useLabels() {
-  const web = useContext(WebBoard);
-  return (kind: BoardKind) => (web && WEB_LABELS[kind]) || KINDS[kind].label;
+  const subject = SUBJECTS[useContext(SubjectOfBoard)];
+  return (kind: BoardKind) => subject.labels[kind] ?? KINDS[kind].label;
 }
 
 /** Places around the middle of the board, nearest first. */
@@ -184,7 +256,7 @@ const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) 
         <textarea
           aria-label={`${labelOf(node.kind)}: what is it?`}
           value={node.text}
-          maxLength={80}
+          maxLength={160}
           rows={Math.max(1, Math.ceil(node.text.length / 20))}
           onChange={(event) => onText(node.id, event.currentTarget.value)}
           placeholder="Name it"
@@ -208,15 +280,14 @@ export function BoardEditor(props: {
   /** Practice checks a design on request; a timed round says nothing until its report. */
   needs?: BoardNeed[] | undefined;
   model?: Board | undefined;
-  /** A round about a website: the boxes are called pages, requests and state. */
-  web?: boolean;
+  subject?: BoardSubject;
 }) {
   return (
-    <WebBoard value={props.web ?? false}>
+    <SubjectOfBoard value={props.subject ?? "ai"}>
       <ReactFlowProvider>
         <Canvas {...props} />
       </ReactFlowProvider>
-    </WebBoard>
+    </SubjectOfBoard>
   );
 }
 
@@ -226,9 +297,10 @@ function Canvas({
   readOnly = false,
   needs,
   model,
-  web = false,
+  subject: about = "ai",
 }: Parameters<typeof BoardEditor>[0]) {
   const labelOf = useLabels();
+  const subject = SUBJECTS[about];
   const flow = useReactFlow();
   const theme = useSyncExternalStore(subscribeToTheme, readAppliedTheme, getServerTheme);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -357,8 +429,7 @@ function Canvas({
     setSelected(new Set([node.id]));
   };
   const sketch = () => {
-    const kinds = web ? WEB_SKETCH : SKETCH;
-    const made = kinds.map((kind, i) => ({
+    const made = subject.sketch.map((kind, i) => ({
       id: `n${freshId()}`,
       kind,
       text: kind === "user" ? "Who asks" : "",
@@ -474,7 +545,7 @@ function Canvas({
             aria-label="Add a part"
             className="flex min-w-0 gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-y-auto lg:pb-0"
           >
-            {ORDER.filter((kind) => !web || kind !== "model").map((kind) => (
+            {ORDER.filter((kind) => !subject.without.includes(kind)).map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -489,7 +560,7 @@ function Canvas({
                     {labelOf(kind)}
                   </span>
                   <span className="mt-0.5 block text-[0.75rem] leading-tight text-muted">
-                    {(web && WEB_MEANS[kind]) || MEANS[kind]}
+                    {subject.means[kind] ?? MEANS[kind]}
                   </span>
                 </span>
               </button>
@@ -616,13 +687,10 @@ function Canvas({
             {shown.nodes.length === 0 && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center overflow-y-auto p-6">
                 <div className="w-full max-w-[34rem] text-center">
-                  <BoardDemo />
-                  <p className="mt-4 text-[1.0625rem] font-semibold">
-                    Draw how the answer gets made
-                  </p>
+                  <BoardDemo subject={subject} />
+                  <p className="mt-4 text-[1.0625rem] font-semibold">{subject.title}</p>
                   <p className="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] text-pretty text-muted">
-                    Say it as a sentence first: who asks, what your code does, what it reads, and
-                    what checks the answer. Each of those is a box.
+                    {subject.lead}
                   </p>
                   {!readOnly && (
                     <button
@@ -630,7 +698,7 @@ function Canvas({
                       onClick={sketch}
                       className={`${primaryButton} pointer-events-auto mt-4`}
                     >
-                      Start me off with {web ? "four" : "three"} boxes
+                      Start me off with {subject.sketch.length === 4 ? "four" : "three"} boxes
                     </button>
                   )}
                 </div>
@@ -763,7 +831,7 @@ function Pick<T extends string>({
 }
 
 /** How to draw, shown on the empty board: a box comes in, gets its name, and joins the next. */
-function BoardDemo() {
+function BoardDemo({ subject }: { subject: Subject }) {
   return (
     <svg
       aria-hidden="true"
@@ -771,16 +839,16 @@ function BoardDemo() {
       className="board-demo mx-auto h-24 w-full max-w-[24rem]"
       fill="none"
     >
-      <g className="board-part-ink" data-kind="user">
+      <g className="board-part-ink" data-kind={subject.sketch[0]}>
         <rect x="14" y="24" width="112" height="44" rx="10" className="bd-box" />
         <text x="70" y="51" textAnchor="middle" className="bd-name">
-          Customer
+          {subject.demo[0]}
         </text>
       </g>
-      <g className="board-part-ink bd-second" data-kind="app">
+      <g className="board-part-ink bd-second" data-kind={subject.sketch[1]}>
         <rect x="234" y="24" width="112" height="44" rx="10" className="bd-box" />
         <text x="290" y="51" textAnchor="middle" className="bd-name">
-          Chat app
+          {subject.demo[1]}
         </text>
       </g>
       <path d="M128 46 H226" pathLength={1} className="bd-join" />

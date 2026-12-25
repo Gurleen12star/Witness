@@ -14,6 +14,8 @@ import { ENGINE_FILE, ENGINE_LANGUAGES, type EngineLanguage } from "./engines/ju
 import type { DaxModelId } from "./engines/models.js";
 import type { SolveCase, SolveFn } from "./solve.js";
 import type { ShellSetup } from "./engines/shell.js";
+import type { NetGoal, Network } from "./engines/net.js";
+import type { Board, BoardNeed } from "./sim.js";
 
 export const LEVEL_IDS = ["foundation", "intermediate", "advanced"] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
@@ -255,6 +257,28 @@ export type Block =
       /** What the setup did, in a sentence, shown instead of the commands. */
       setupNote?: string;
       done: TerminalGoal[];
+    }
+  /**
+   * A small network to put in order: addresses, gateways and routes, tested with ping. With `build`
+   * the student may also add devices and cables. `answer` is one way to meet every goal.
+   */
+  | {
+      type: "network";
+      title: string;
+      prompt: string;
+      network: Network;
+      goals: NetGoal[];
+      build?: boolean;
+      answer?: Network;
+    }
+  /** A whiteboard in the lesson: draw the tables, the classes or the parts of a system. */
+  | {
+      type: "board";
+      id: string;
+      prompt: string;
+      subject: "system" | "tables" | "classes";
+      needs: BoardNeed[];
+      model: Board;
     }
   /** A check question; answered before the module's tasks open. */
   | { type: "check"; id: string; question: string; options: string[]; answer: number; why: string }

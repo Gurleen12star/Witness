@@ -1,6 +1,7 @@
 import {
   LAB_IDS,
   type Block,
+  type CodeLanguage,
   type DiagramEdge,
   type DiagramNode,
   type LabId,
@@ -8,6 +9,7 @@ import {
   type EngineLanguage,
   type LessonDepth,
 } from "@witness/shared";
+import { parseBoardBlock, parseNetwork } from "../boards.js";
 import { mixed } from "../drills/kit.js";
 import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } from "../kit.js";
 
@@ -25,7 +27,10 @@ import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } fr
  *   ```run What to try          Python the student can change and run
  *   ```excel What to try        formulas to change and work out (or dax, shell); under a line “---”
  *                               the sheet, or the files as “==> name” and their text
- *   ```py caption               Python to read (or text, sql, bash…)
+ *   ```py caption               Python to read (or text, sql, cpp, java…)
+ *   ```query What to try        PostgreSQL the student can change and run, its tables included
+ *   ```network Title            a small network to repair: see boards.ts for its lines
+ *   ```board tables Task        a whiteboard (tables, classes or system): see boards.ts
  *   ```diagram Caption          boxes and arrows, a chain on each line: A -> (B) -> {C?} : yes
  *   | a | b |                   a table: the first line is its header, “^ text” under it a caption
  *   @ Term | formal | simple | example       a definition three ways
@@ -47,13 +52,16 @@ export function minutesFor(blocks: Block[]): number {
   let words = 0;
   let minutes = 0;
   for (const block of blocks) {
-    if (block.type === "tryit" || block.type === "lab") minutes += 3;
+    if (["tryit", "lab", "network", "board"].includes(block.type)) minutes += 3;
     else if (block.type === "check") minutes += 1;
     else if (block.type === "code") words += block.code.split(/\s+/).length;
     else words += JSON.stringify(block).split(/\s+/).length;
   }
   return Math.max(3, Math.round(minutes + words / 130));
 }
+
+/** Languages a cell to read is coloured in; anything else is plain text. */
+const SHOWN = ["sql", "cpp", "java", "javascript"] as const;
 
 const SHAPES: [RegExp, DiagramNode["shape"]][] = [
   [/^\((.+)\)$/, "round"],
@@ -114,6 +122,7 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
   let blocks: Block[] | null = null;
   let id = "";
   let questions = 0;
+  let boards = 0;
   const fail = (why: string): never => {
     throw new Error(`${prefix}, line ${i + 1}: ${why}`);
   };
@@ -160,12 +169,18 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
       if (language === "run") add(cell(text, note || fail("a runnable cell needs a prompt")));
       else if (language === "excel" || language === "dax" || language === "shell")
         add(engineCell(language, code, note || fail("a runnable cell needs a prompt")));
+      else if (language === "query")
+        add({ type: "tryit", language: "sql", code: text, prompt: note || fail("a prompt") });
+      else if (language === "network") add(parseNetwork(code, note));
+      else if (language === "board") add(parseBoardBlock(code, note, `${id}-b${++boards}`));
       else if (language === "py") add(py(text, note || undefined));
       else if (language === "diagram") add(parseDiagram(code, note));
       else
         add({
           type: "code",
-          language: language === "sql" ? "sql" : "text",
+          language: (SHOWN as readonly string[]).includes(language)
+            ? (language as CodeLanguage)
+            : "text",
           code: text,
           ...(note ? { caption: note } : {}),
         });
