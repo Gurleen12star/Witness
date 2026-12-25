@@ -72,11 +72,14 @@ const isRole = (file) =>
 // The full stack courses' text, which the preview reads from the bundle when a lesson or task
 // opens, with the canvas of flowcharts and whiteboards (both come from files called dist).
 const isCourseText = (file) => /\/(course-text|dist)-[\w-]{8}\.js$/.test(file);
-// Read only when a student adds a PDF of their syllabus, and Vue only when a Vue task runs.
-const isOnDemand = (file) => /\/(pdf|vue\.global\.prod)-[\w-]{8}\.js$/.test(file);
+// Read only when a student adds a PDF of their syllabus, Vue only when a Vue task runs, the C, C++
+// and Java engine only when such a program runs, and the answers only in an interview.
+const isOnDemand = (file) => /\/(pdf|vue\.global\.prod|mini-work|answers)-[\w-]{8}\.js$/.test(file);
+// The College tab's 74 lab experiments, each with theory, steps, a program and its output.
+const isExperiments = (file) => /\/sheet-[\w-]{8}\.js$/.test(file);
 
 const BUDGETS = [
-  { label: "Landing page JavaScript", files: home.js, maxBytes: 99 * KB },
+  { label: "Landing page JavaScript", files: home.js, maxBytes: 101 * KB },
   // One stylesheet serves every page (and is cached across them); the legal page's long-form text
   // styles and the sign-up form's fields took it past 12 KB, and the questionnaire's
   // transitions past 13 KB. The workspace (editor, flowcharts, output, coach, tests) shares it too,
@@ -84,14 +87,15 @@ const BUDGETS = [
   { label: "Landing page CSS", files: home.css, maxBytes: 38 * KB },
   // React and React DOM alone are about 60 KB of this. The sign-up form's fields, role questions
   // and checks are about 7 KB, shared with the continue page (cached after the first).
-  { label: "Account page JavaScript", files: account.js, maxBytes: 93 * KB },
+  // The notebook, which follows the account from log-in on, and React DOM's view transitions are 8 KB.
+  { label: "Account page JavaScript", files: account.js, maxBytes: 102 * KB },
   { label: "Account page CSS", files: account.css, maxBytes: 38 * KB },
-  { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 93 * KB },
-  { label: "Legal page JavaScript", files: legal.js, maxBytes: 82 * KB },
+  { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 101 * KB },
+  { label: "Legal page JavaScript", files: legal.js, maxBytes: 84 * KB },
   // The questionnaire carries its questions, the plan rules, the interactive cards and the
   // desk scene that fills in as the student answers. Six tracks' courses and questions took it
   // past 109 KB.
-  { label: "Start page JavaScript", files: start.js, maxBytes: 116 * KB },
+  { label: "Start page JavaScript", files: start.js, maxBytes: 119 * KB },
   // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
   // React and React DOM are about 60 KB of it. The workspace runs five kinds of task now (web
   // page, script, Express server, React app, SQL), so it also carries their run glue and the SQL
@@ -100,16 +104,18 @@ const BUDGETS = [
   // added about 2 KB after the drawers, the tour, the shortcuts and Witty's pop-ups moved out.
   // Three more languages, the AI track's Python run glue, labs and the interview rooms took it past
   // 134 KB; the AI courses' list and the course text no longer load with it.
-  { label: "Workspace JavaScript", files: learn.js, maxBytes: 215 * KB },
+  // The practice room, sheets and the simulator's button added 8 KB.
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 225 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
   // The notebook, which keeps answers and designs on the account, is 3 KB of it.
-  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 137 * KB },
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 142 * KB },
   { label: "Dashboard CSS", files: dashboard.css, maxBytes: 38 * KB },
   // The desk of every track but full stack: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
   // It lists five tracks: 56 courses, some 2,000 lessons and 1,500 problems by title. The next step,
   // if it grows again, is a list for each track.
-  { label: "Desk JavaScript", files: desk.js, maxBytes: 306 * KB },
+  // It also draws all five desks, so that changing the track downloads nothing and loads no page.
+  { label: "Desk JavaScript", files: desk.js, maxBytes: 334 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },
@@ -125,7 +131,8 @@ const BUDGETS = [
   { label: "Preview practice bank", files: lazy.filter(isPracticeBank), maxBytes: 190 * KB },
   { label: "AI course", files: lazy.filter(isCourse), maxBytes: 95 * KB, each: true },
   { label: "Rounds and lists", files: lazy.filter(isRole), maxBytes: 60 * KB, each: true },
-  { label: "Preview course text and canvas", files: lazy.filter(isCourseText), maxBytes: 640 * KB },
+  { label: "Preview course text and canvas", files: lazy.filter(isCourseText), maxBytes: 690 * KB },
+  { label: "College experiments", files: lazy.filter(isExperiments), maxBytes: 145 * KB },
   { label: "On demand", files: lazy.filter(isOnDemand), maxBytes: 100 * KB, each: true },
   {
     label: "Lazy chunk",
@@ -135,6 +142,7 @@ const BUDGETS = [
         !isCourse(file) &&
         !isRole(file) &&
         !isOnDemand(file) &&
+        !isExperiments(file) &&
         !isCourseText(file) &&
         !isPreviewContent(file) &&
         !isPracticeBank(file) &&

@@ -178,7 +178,7 @@ function Tabs({
                 href={searchFor({ tab: tab.id })}
                 onClick={go(tab.id)}
                 aria-current={open ? "page" : undefined}
-                className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 xl:px-2 ${
+                className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 xl:px-1.5 xl:text-[0.8125rem] 2xl:text-[0.875rem] ${
                   tab.id === "learn" ? "pr-1 xl:pr-1" : ""
                 } ${open ? "text-ink" : "text-muted hover:text-ink"}`}
               >

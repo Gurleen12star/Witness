@@ -632,6 +632,12 @@ tasks: ~bit-one-reverse-8 ~bit-at-flip-low ~bit-two-add
 == start | The Post Office and the Loudspeaker
 A letter goes to one person, and you get a receipt: that is TCP. A loudspeaker in the station speaks to everyone at once; who did not listen has missed it: that is UDP multicast. An exchange uses both: the loudspeaker for prices, letters for orders.
 
+| | TCP, the letter | UDP multicast, the loudspeaker |
+| Goes to | one receiver | everybody who joined the group |
+| Something lost | sent again | gone; the receiver sees a gap in the numbers |
+| Order | kept | not promised |
+| Used for | orders and their answers | prices |
+
 ? Why are prices not sent by TCP to each member?
 * One after another, the last would get them late
 - TCP is forbidden

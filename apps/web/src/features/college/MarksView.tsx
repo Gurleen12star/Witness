@@ -186,7 +186,7 @@ export function MarksView({ desk }: { desk: CollegeDesk }) {
                       ),
                     )
                   }
-                  className="size-6 accent-[var(--signal)]"
+                  className="size-6 shrink-0 accent-[var(--signal)]"
                 />
               </span>
               <span className="mt-1.5 block text-[0.8125rem] text-pretty text-muted">

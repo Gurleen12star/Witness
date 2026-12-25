@@ -233,6 +233,8 @@ for (const theme of ["light", "dark"] as const)
         await page.goto(`ai/${query}`);
         await expect(page.locator("h1").first()).toBeVisible();
         await page.waitForTimeout(1100); // Let entrance animations settle before contrast checks.
+        // From the top: a link half under the sticky bar would count as too small to hit.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await expectNoSidewaysScroll(page, `${name}, ${theme}`);
         await expectAccessible(page, `${name}, ${theme}`);
       }

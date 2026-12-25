@@ -57,6 +57,11 @@ describe("dashboard routes", () => {
       roadmap: null,
       interview: null,
       round: null,
+      view: null,
+    });
+    expect(routeFromSearch("?tab=college&view=viva")).toMatchObject({
+      tab: "college",
+      view: "viva",
     });
     expect(routeFromSearch("?tab=learn&course=react")).toMatchObject({
       tab: "learn",
@@ -69,6 +74,7 @@ describe("dashboard routes", () => {
       roadmap: null,
       interview: null,
       round: null,
+      view: null,
     });
     expect(searchFor({ tab: "practice", course: null, practiceCourse: "javascript" })).toBe(
       "?tab=practice&topic=javascript",
