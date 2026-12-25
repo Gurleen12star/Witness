@@ -41,7 +41,7 @@ async function setOf(taskId: string): Promise<Found | null> {
       };
     }
   }
-  // A module's own tasks are one list, the practice problems another, as on their pages.
+  // A module's own tasks lead back to Learn, the others to Practice; the list holds them all.
   const task = DESK_TASK_IDS.has(taskId);
   const cards: Entry[] = [
     ...BANK_CARDS.filter((card) => card.course === course),
@@ -51,7 +51,7 @@ async function setOf(taskId: string): Promise<Found | null> {
     course,
     title: DESK_COURSES_INFO[course].title,
     query: `?tab=${task ? "learn&course" : "practice&set"}=${course}`,
-    own: cards.filter((card) => DESK_TASK_IDS.has(card.id) === task),
+    own: cards,
     sheet: false,
   };
 }

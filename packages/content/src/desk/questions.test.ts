@@ -2,6 +2,7 @@ import { DESK_COURSE_IDS } from "@witness/shared";
 import { describe, expect, it } from "vitest";
 import { BANK_CARDS } from "./bank/cards.js";
 import { QUESTION_COUNTS } from "./generated/question-counts.js";
+import { FAMILIES } from "../foundry/families/index.js";
 import { DESK_COURSES } from "./index.js";
 import { courseQuestions } from "./questions.js";
 
@@ -21,14 +22,24 @@ describe("the questions of a course", () => {
       }
     }
   });
-  it("and its problems make a set of at least ninety", () => {
+  it("and every practice card has forty problems or more", () => {
+    const made: Record<string, number> = {};
+    for (const family of FAMILIES)
+      made[family.course] = (made[family.course] ?? 0) + family.make().length;
     for (const course of DESK_COURSES) {
       const id = course.id as keyof typeof QUESTION_COUNTS;
-      const own = new Set([
-        ...course.levels.flatMap((level) => level.modules).flatMap((module) => module.taskIds),
-        ...BANK_CARDS.filter((card) => card.course === id).map((card) => card.id),
-      ]);
-      expect(own.size + QUESTION_COUNTS[id], id).toBeGreaterThanOrEqual(90);
+      const own = new Set(
+        [
+          ...course.levels.flatMap((level) => level.modules).flatMap((module) => module.taskIds),
+          ...BANK_CARDS.filter((card) => card.course === id).map((card) => card.id),
+        ].filter((problem) => !problem.startsWith("pf-")),
+      );
+      const problems = own.size + (made[id] ?? 0);
+      expect(problems, id).toBeGreaterThanOrEqual(40);
+      expect(problems + QUESTION_COUNTS[id], id).toBeGreaterThanOrEqual(90);
+      // What we promise for the four subjects every interview asks.
+      if (["os", "oop", "cn", "dbms"].includes(id))
+        expect(problems >= 100 || QUESTION_COUNTS[id] >= 200, id).toBe(true);
     }
   });
 });

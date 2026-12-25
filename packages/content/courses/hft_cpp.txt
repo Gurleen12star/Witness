@@ -1,0 +1,484 @@
+# 1 | How a Program Lies in Memory | Stack, heap, layout, and what a pointer really is.
+tasks: ~cx-string ~cx-pad ~cx-lifetime
+== start | Two Places for Your Data
+Trading firms write C++ because it lets you decide **where** each byte lies. A variable inside a function lies on the **stack**: getting it costs nothing, and it's gone at the closing brace. With `new` you get memory from the **heap**: it lives until you give it back, and getting it can take anything from 20 nanoseconds to forever.
+
+```cpp
+void f() {
+    int count = 0;                    // stack: free
+    std::array<Order, 64> book;       // stack: still free, size known when compiling
+    auto* o = new Order{1, 100};      // heap: slow, and yours to delete
+    delete o;
+}
+```
+
+| | Stack | Heap |
+| Cost to get | One subtraction | A search, perhaps a lock |
+| Lives until | The end of the block | You say so |
+| Size | Small, a few MB | Large |
+| Neighbours in the cache | Nearly always | Luck |
+
+```run What does the order of the members cost? Put the 8-byte ones first.
+def layout(members):
+    at, biggest = 0, 1
+    for name, size in members:
+        hole = -at % size
+        if hole: print(f"  {hole} bytes empty")
+        print(f"  {name:6} at {at + hole}")
+        at += hole + size
+        biggest = max(biggest, size)
+    print("  size", at + -at % biggest)
+layout([("side", 1), ("price", 8), ("live", 1), ("id", 8), ("qty", 4)])
+```
+
+? A `char`, a `double` and a `char`, in this order. The struct has:
+* 24 bytes
+- 10 bytes
+- 16 bytes
+= The double begins at a multiple of 8, and the size must be one too.
+== deep | Pointers, References, and Undefined Behaviour
+A **pointer** is an address, may be null and may be changed. A **reference** is another name for something that exists.
+
+```cpp
+void fill(Order& o);           // must exist, will be changed
+void show(const Order& o);     // only read, no copy
+Order* find(int id);           // may be null: "not found"
+```
+
+**Undefined behaviour** (UB) is C++'s bargain: the language doesn't check, so it's fast, and if you break a rule, **anything** may happen, today or in a month:
+
+| Broken rule | Example |
+| Reading past the end | `v[v.size()]` |
+| Using something dead | A reference to a local variable |
+| Signed overflow | `INT_MAX + 1` |
+| Reading before writing | `int x; if (x) …` |
+| Two threads, one writes | A data race |
+
+The compiler assumes that UB never happens and optimises accordingly. So a test for overflow **after** the addition may be deleted.
+
+Tools find what eyes don't: `-Wall -Wextra`, `-fsanitize=address,undefined`, `-fsanitize=thread`. Use them in every test run.
+
+! `std::vector<int>& r = v; int& x = v[0]; v.push_back(1); x = 5;` — the push may have moved everything. x points into nothing.
+
+? Which one is undefined behaviour?
+* Adding 1 to the largest int
+- Adding 1 to the largest unsigned int
+- Dividing 7 by 2
+= Unsigned numbers wrap around, and that's defined.
+== Lab: Who Is Still Alive?
+```cpp
+const std::string& longer(const std::string& a, const std::string& b) {
+    return a.size() > b.size() ? a : b;
+}
+const std::string& r = longer(std::string("hello"), std::string("hi"));
+std::cout << r;                 // ?
+```
+```run Follow the lives. At which line is the reference used after its string has died?
+events = ["temp1 'hello' born", "temp2 'hi' born", "r → temp1", "end of the statement: temp1 and temp2 die", "print r"]
+alive = set()
+for n, e in enumerate(events, 1):
+    if "born" in e: alive.add(e.split()[0])
+    if "die" in e: alive.clear()
+    note = "  ← dangling!" if e == "print r" and "temp1" not in alive else ""
+    print(n, e, "| alive:", sorted(alive), note)
+```
+1. Why does it often print “hello” all the same?
+2. How do you repair it with one character?
+3. Which tool would have told you?
+> The memory hasn't been overwritten yet: the worst kind of bug, one that works on your machine. Return by value (`std::string`, without the &) or keep the strings in variables. The address sanitizer reports it at once.
+== Questions
+? Where does `static int n = 0;` inside a function live?
+* In a fixed place for the whole run
+- On the stack
+- On the heap
+- In a register
+= And it's set up once.
+? `int* p = new int[5]; delete p;` is:
+* Wrong: it needs delete[]
+- Right
+- A leak of 4 ints
+- Slower
+= Mixing them is undefined.
+? `sizeof(std::vector<int>)` for a vector of 1,000 numbers is typically:
+* 24 bytes
+- 4,000 bytes
+- 4,024 bytes
+- 8 bytes
+= Three pointers. The numbers lie on the heap.
+? A reference in C++:
+* Can't be null and can't be made to refer to something else
+- Is a copy
+- Can be null
+- Takes no address
+= `r = x` changes what it refers to, not where it points.
+? Which flag finds reading past an array while running?
+* -fsanitize=address
+- -O3
+- -Wall
+- -g
+= It makes the program about twice as slow: for tests, not for trading.
+?? Stack or heap: what's the difference, and why does it matter to us?
++ Lifetime: block against until deleted | lifetime, block, scope, until, delete
++ Cost: a subtraction against a search in the allocator, perhaps a lock or a system call | cost, slow, allocator, lock, system call
++ Cache: neighbours against scattered | cache, contiguous, locality, scattered
++ In the hot path: no allocation | hot path, avoid, preallocate, pool
+= The stack is for things whose life ends with the block: getting memory is one subtraction, and it's warm in the cache. The heap is for things that live longer or whose size is unknown, but `new` may search, lock or even ask the kernel, so its time isn't predictable. In the code between tick and order we don't allocate at all: everything is prepared at the start, in arrays and pools.
+# 2 | Ownership: RAII, Moves and Smart Pointers | Who cleans up, and how to hand things over without copying.
+tasks: ~stk-run-deque ~cx-shared ~cx-copies
+== start | The Closing Brace Cleans Up
+The most important idea in C++ has the worst name: **RAII**. An object takes a resource in its constructor and gives it back in its **destructor**, which always runs at the end of the block, also when an exception flies through.
+
+```cpp
+{
+    std::lock_guard lock(mutex);          // locked here
+    std::ofstream file("trades.txt");     // opened here
+    file << "100 @ 3500\n";
+}                                         // closed and unlocked here, whatever happened
+```
+
+So you never write `delete`. A **smart pointer** owns the memory:
+
+| | Owns | Copy | Cost |
+| `std::unique_ptr<T>` | Alone | No, only move | None |
+| `std::shared_ptr<T>` | Together, with a counter | Yes | The counter is atomic: 20+ cycles |
+| `std::weak_ptr<T>` | Doesn't own, can ask | Yes | Breaks circles |
+
+? Which one is your first choice?
+* unique_ptr
+- shared_ptr
+- new and delete
+= Shared ownership is rarely needed; mostly it means that nobody has thought about who owns it.
+== deep | Moving Instead of Copying
+A vector with a million numbers is three pointers and a big block. **Copying** duplicates the block. **Moving** takes the pointers and leaves the old one empty.
+
+```cpp
+std::vector<int> make() { std::vector<int> v(1'000'000); return v; }   // no copy
+
+std::vector<int> a = make();          // built right here
+std::vector<int> b = a;               // copy: a million numbers
+std::vector<int> c = std::move(a);    // move: three pointers; a is now empty
+```
+
+`std::move` moves nothing. It's a cast that says “I don't need this any more”. The move constructor does the work.
+
+**The rule of zero**: use members that take care of themselves (vector, string, unique_ptr), and write none of the five special functions. If you must write one, write all: destructor, copy constructor, copy assignment, move constructor, move assignment.
+
+```cpp
+class Buffer {
+    std::unique_ptr<char[]> data_;
+    std::size_t size_;
+public:
+    explicit Buffer(std::size_t n) : data_(new char[n]), size_(n) {}
+};                                    // can be moved, can't be copied: exactly right
+```
+
+! Mark moves `noexcept`. Otherwise a growing `std::vector` copies its elements, because a move that throws halfway couldn't be undone.
+
+```run Growing a vector of 1,000 elements one by one: how many are moved? And with reserve?
+def moved(n, room=1):
+    total, size = 0, 0
+    for _ in range(n):
+        if size == room:
+            total += size
+            room *= 2
+        size += 1
+    return total
+print("without reserve:", moved(1000), " with reserve(1000):", moved(1000, 1000))
+```
+
+? After `std::string b = std::move(a);`, what may you do with a?
+* Assign to it or destroy it
+- Read its old text
+- Nothing at all: using it is always an error
+= It's valid, but what's in it isn't promised.
+== Lab: Read the Signature
+What does each of these promise?
+```cpp
+void  send(Order o);                        // 1
+void  send(const Order& o);                 // 2
+void  send(Order&& o);                      // 3
+void  send(std::unique_ptr<Order> o);       // 4
+```
+```run You call each with a variable, then with a temporary. Count copies and moves.
+costs = {"1: by value": {"variable": "1 copy", "temporary": "0 (built in place)"},
+         "2: const&": {"variable": "0", "temporary": "0"},
+         "3: &&": {"variable": "doesn't compile", "temporary": "0, until it's stored: 1 move"},
+         "4: unique_ptr": {"variable": "only with std::move", "temporary": "1 pointer"}}
+for name, c in costs.items(): print(f"{name:15} {c}")
+```
+1. Which one says “I take it over”?
+2. A small struct of 16 bytes: value or const&?
+3. Why does number 3 refuse a variable?
+> 4 says it most clearly: after the call, it's gone. 16 bytes fit into two registers, so by value is as fast or faster. An rvalue reference binds only to what's about to die, so nobody loses something by accident.
+== Questions
+? The destructor of an object on the stack runs:
+* At the end of its block
+- When the garbage collector comes
+- When you call delete
+- At the end of the program
+= Also when the block is left by an exception or a return.
+? Two shared_ptr point at each other. What happens?
+* Neither is ever deleted
+- Both are deleted at once
+- A crash
+- The compiler warns
+= A circle: make one of them a weak_ptr.
+? `std::make_unique<T>()` is better than `unique_ptr<T>(new T)` because:
+* No naked new, and nothing leaks if something in between throws
+- It's faster
+- It makes copies
+- It's shorter only
+= And you write the type once.
+? A class with a raw pointer it owns, and only a destructor, is dangerous since:
+* Copies share the pointer, and it's deleted twice
+- It's slow
+- Destructors are never called
+- It can't be created
+= The rule of five.
+? What does `explicit` on a constructor prevent?
+* Silent conversions, such as from an int
+- Copies
+- Moves
+- Inheritance
+= `void f(Buffer); f(5);` wouldn't compile.
+?? Explain move semantics to someone who knows Java.
++ In Java, variables are references; in C++, they are the objects | Java, reference, value, object itself
++ So handing over copies everything, unless you say it may be moved | copy, assign, move, instead
++ Moving steals the inside and leaves the old one empty but valid | steal, pointer, empty, valid
+= In Java, `b = a` copies an arrow, and both mean the same list. In C++ the variable **is** the list, so `b = a` makes a second one, element by element. Often you don't need the first any more, for example when a function returns it. A move takes over the pointer to the data and leaves the old list empty but usable. That gives the speed of Java's arrow with a clear owner.
+# 3 | The Standard Library Under Load | Which container, what it costs, and when an iterator dies.
+tasks: ~cx-vector ~hash-group-digit-sum-champions ~heap-top-abs-large-rest
+== start | vector, Unless You Have a Reason
+| Container | Find | Insert | Memory |
+| `vector` | O(n), O(log n) if sorted | End: O(1), middle: O(n) | One block: the cache loves it |
+| `deque` | O(n) | Both ends O(1) | Pieces |
+| `list` | O(n) | O(1) at a known place | One allocation for each element |
+| `map`, `set` | O(log n) | O(log n) | A tree of nodes |
+| `unordered_map` | O(1) on average | O(1) on average | Buckets and nodes |
+
+O-notation counts steps, not time. A step in a vector takes a nanosecond, because the next number is already in the cache. A step in a list may take 100, because the next node lies anywhere. That's why a vector often wins against a list, even for inserting in the middle.
+
+```run When does counting steps mislead? Price a step at 1 ns and at 100 ns.
+from math import log2
+for n in (10, 100, 1000, 100_000):
+    scan = n / 2 * 1
+    tree = log2(n) * 100
+    print(f"{n:7} elements: walk through a vector {scan:9,.0f} ns, search in a tree {tree:6,.0f} ns")
+```
+
+? 50 price levels that you search all the time. The fastest is probably:
+* A sorted vector
+- std::map
+- std::list
+= It fits into a few cache lines.
+== deep | Iterators Die, Hashes Collide
+**Invalidation**: after which operation do your pointers and iterators point into nothing?
+
+| Container | When it dies |
+| vector | Everything, whenever it grows; everything behind the place of an insert or erase |
+| deque | Iterators at each insert |
+| map, set, list | Only the erased element |
+| unordered_map | Iterators at a rehash; pointers to elements stay |
+
+```cpp
+for (auto it = orders.begin(); it != orders.end(); ) {
+    if (it->second.done()) it = orders.erase(it);     // erase gives the next one
+    else ++it;
+}
+std::erase_if(orders, [](const auto& o) { return o.second.done(); });   // C++20
+```
+
+`map[key]` **inserts** if the key is missing. To look, use `find` or `contains`.
+
+**Algorithms** say what you mean: `std::sort`, `std::lower_bound`, `std::nth_element` (the median in O(n)), `std::partial_sort`. A comparison must be **strict**: `<`, never `<=`. With `<=`, sort may run off the end.
+
+**`std::string_view`** and **`std::span`** are a pointer and a length: they look at data without owning it. Wonderful for parsing without copies, and dangling as soon as the owner dies.
+
+! For speed, firms replace `unordered_map` by an open-addressing table: all entries in one array, no nodes. Two to five times faster, and no allocation.
+
+? `std::sort(v.begin(), v.end(), [](int a, int b) { return a <= b; });` is:
+* Undefined behaviour with equal elements
+- Fine
+- Slower
+= Two equal ones would each be “before” the other.
+== Lab: Which Container Would You Take?
+```run Price levels come and go near the best price. Compare three ways of finding the place.
+import bisect, random, time
+random.seed(1)
+levels = sorted(random.sample(range(10_000), 200))
+wanted = [levels[-1 - min(199, int(random.expovariate(0.4)))] for _ in range(20_000)]
+def from_front(x): return levels.index(x)
+def halving(x): return bisect.bisect_left(levels, x)
+def from_back(x):
+    i = len(levels) - 1
+    while levels[i] != x: i -= 1
+    return i
+for f in (from_front, halving, from_back):
+    t = time.perf_counter()
+    for x in wanted: f(x)
+    print(f"{f.__name__:10} {(time.perf_counter() - t) * 1e9 / len(wanted):6.0f} ns each")
+steps = sum(len(levels) - from_back(x) for x in wanted) / len(wanted)
+print(f"from the back: {steps:.1f} steps on average")
+```
+1. Why is searching from the back so short here?
+2. What does this say about “binary search is O(log n)”?
+3. Where should the best price stand in the vector: at the front or at the back?
+> Nine of ten changes happen in the first few levels. Knowing the data beats knowing the notation. At the back: inserting and erasing there moves nothing.
+== Questions
+? You need the smallest element again and again, and new ones come in. Use:
+* A priority_queue
+- A sorted list
+- unordered_set
+- A vector, sorted each time
+= A heap in a vector.
+? `m["TCS"]` on a map without that key:
+* Inserts it with a default value
+- Throws
+- Returns null
+- Doesn't compile
+= `at` throws, `find` tells.
+? emplace_back differs from push_back:
+* It builds the element in place from the arguments
+- It's always faster
+- It checks for room
+- It puts it at the front
+= With an object that exists already, there's no difference.
+? The median of a million numbers, fastest with:
+* nth_element
+- sort
+- A map
+- Two heaps
+= O(n) on average.
+? You hold `&v[3]` and call `v.reserve(1000)`. Then:
+* The pointer may be dangling
+- It's still right, always
+- v is empty
+- It points at v[4]
+= If the room grew, everything has moved.
+?? When would you really use std::list?
++ Hardly ever: each node is an allocation and a jump in memory | hardly, rarely, cache, allocation, node
++ When elements must never move and are taken out of the middle by a known position | stable, pointer, splice, middle, known
++ An LRU cache, or intrusive lists of orders at a price | LRU, intrusive, queue, orders, price
+= Almost never as `std::list`, because every node is a trip to the heap and a jump in memory. The idea of a linked list is useful, though, when elements must stay where they are and be taken out of the middle in one step: the queue of orders at one price, or an LRU cache. Then I'd write an **intrusive** list: the links stand inside the orders, which come from a pool.
+# 4 | Templates, constexpr and Polymorphism Without Cost | Decide while compiling what needn't be decided while running.
+tasks: ~cx-lower ~cx-pool ~stk-run-max-stack
+== start | Code That Writes Code
+A **template** is a pattern from which the compiler makes a function for each type you use:
+
+```cpp
+template <typename T>
+T largest(const std::vector<T>& v) {
+    T best = v.front();
+    for (const T& x : v) if (best < x) best = x;
+    return best;
+}
+largest(std::vector{3, 9, 4});        // makes largest<int>
+```
+
+No cost at run time: each version is as fast as if you had written it by hand. The price is compile time and long error messages. **Concepts** (C++20) make them short:
+
+```cpp
+template <typename T> requires std::totally_ordered<T>
+T largest(const std::vector<T>& v);
+```
+
+`constexpr` functions are worked out **while compiling** when the arguments are known: a table of powers of ten, a checksum, a size.
+
+? `std::array<int, 1024>` against `std::vector<int>`: the 1024 is known:
+* When compiling
+- When running
+- Never
+= So it needs no heap, and loops over it can be unrolled.
+== deep | virtual, and How to Avoid It
+A **virtual** call goes through the object's table of functions: load the pointer to the table, load the address, jump. The jump costs little if it's predicted. What hurts is that the compiler **can't see** what's behind it, so nothing is inlined.
+
+```cpp
+struct Strategy { virtual void on_tick(const Tick&) = 0; virtual ~Strategy() = default; };
+```
+
+If the types are known when compiling, there are ways without:
+
+| Way | Idea |
+| Template parameter | `template <class S> class Engine { S strategy; };` |
+| CRTP | The parent is a template of its own child |
+| `std::variant` + `std::visit` | One of a fixed list of types |
+| `if constexpr` | Choose the branch while compiling |
+
+```cpp
+template <class Derived>
+struct Handler {
+    void feed(const Tick& t) { static_cast<Derived*>(this)->on_tick(t); }   // no table
+};
+struct Maker : Handler<Maker> { void on_tick(const Tick& t) { /* … */ } };
+```
+
+**`final`** on a class lets the compiler skip the table when it knows the type.
+
+! Cleverness costs, too. Someone must read it at 9:14 when something is wrong. Use templates where measurements show that it pays, not everywhere.
+
+```run A virtual call costs 2 ns and prevents inlining that would save 8. Where does it matter?
+calls = {"start-up": 10, "once per second": 1, "each tick (2 million a second)": 2_000_000}
+for where, per_second in calls.items():
+    print(f"{where:32} {per_second * 10 / 1e6:10.5f} ms lost each second")
+```
+
+? A destructor of a class meant as a base must be:
+* virtual, or protected
+- inline
+- constexpr
+= Otherwise deleting through the base leaves the child's part behind.
+== Lab: What Does It Print?
+```cpp
+struct Base { virtual void hi() const { std::cout << "B"; } };
+struct Child : Base { void hi() const override { std::cout << "C"; } };
+
+void by_value(Base b)        { b.hi(); }
+void by_ref(const Base& b)   { b.hi(); }
+
+Child c;  by_value(c);  by_ref(c);
+```
+```run Predict it, then read the reason.
+print("BC")
+print("by_value copies only the Base part: the object is sliced, and what arrives is a real Base.")
+```
+1. What's the name for what happened in by_value?
+2. What does `override` protect you from?
+3. How would a `std::vector<Base>` behave?
+> **Slicing.** `override` makes the compiler complain when the signature doesn't match, for example when const is missing. A vector<Base> slices every child; keep `unique_ptr<Base>` or a variant.
+== Questions
+? Templates are turned into code:
+* When compiling, once for each set of types
+- When running
+- When linking only
+- By the preprocessor
+= That's why they usually live in headers.
+? What does CRTP replace?
+* Virtual functions, when the type is known
+- Templates
+- Inheritance as a whole
+- Exceptions
+= The call can be inlined.
+? `if constexpr (sizeof(T) == 1)` differs from `if` because:
+* The other branch isn't even compiled
+- It's faster to type
+- It runs twice
+- It needs no T
+= So it may hold code that wouldn't fit this T.
+? `auto x = f();` where f returns `const std::string&`. x is:
+* A copy
+- A reference
+- A pointer
+- const
+= auto drops the reference; write `const auto&` to keep it.
+? What does the ODR say?
+* Everything is defined only once in the whole program
+- Order your declarations
+- One data race is allowed
+- One class per file
+= Except inline functions and templates, which must be the same everywhere.
+?? The interviewer asks: “Virtual functions are slow, right?” What do you answer?
++ The call itself is cheap when predicted: a few nanoseconds | cheap, predicted, nanosecond, indirect
++ The real cost: no inlining, and objects scattered in memory | inline, optimise, scattered, cache
++ It depends on where: measure, hot path or not | measure, profile, hot path, depends
++ Alternatives: templates, CRTP, variant | template, CRTP, variant, final
+= “It depends on where.” An indirect jump that's always the same is predicted and costs a nanosecond or two. More important is that the compiler can't look inside, so it can't inline and simplify, and that such objects usually lie scattered on the heap. In code that runs once a second it doesn't matter at all. In the path of a tick I'd use a template or a variant, after measuring that it helps.

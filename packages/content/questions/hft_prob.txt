@@ -1,0 +1,37 @@
+# 1
+P(A or B) for exclusive events is: | P(A) + P(B) | P(A) × P(B) | P(A) − P(B) | 1 | Nothing counts twice.
+How many different hands of 5 cards are there? | 2,598,960 | 311,875,200 | 52⁵ | 270,725 | C(52, 5).
+A family has 3 children. The chance that all have the same sex: | 1/4 | 1/8 | 1/2 | 3/8 | 2 of 8.
+In how many ways can 8 rooks stand on a chessboard without attacking each other? | 8! | 8² | 2⁸ | 64! | One in each row and each column.
+You throw a die 3 times. The chance that the numbers rise strictly: | 5/54 | 1/6 | 1/36 | 20/36 | C(6,3) / 216.
+Which is more likely with 6 dice: at least one 6, or with 12 dice at least two? | At least one with 6 | At least two with 12 | Both equal | It can't be said | 66.5% against 61.9%: Newton told Pepys.
+# 2
+E[X²] is, compared with E[X]²: | Never smaller | Always equal | Never larger | Unrelated | The difference is the variance.
+Average number of fixed points of a random permutation of n: | 1 | n/2 | 1/n | log n | Linearity with n × 1/n.
+A stick is broken at a random point. The mean length of the longer part: | 3/4 | 1/2 | 2/3 | 5/8 | It lies evenly between 1/2 and 1.
+How many cards, on average, until the first ace from a full deck? | 10.6 | 13 | 4 | 26 | 53 / 5: four aces cut the others into five equal parts.
+You may see a random number from 0 to 1 and take it, or draw a second one and must keep it. Worth: | 0.625 | 0.5 | 0.75 | 0.667 | Keep above 0.5: ½ × 0.75 + ½ × 0.5.
+Variance of one fair die: | 35/12 | 3.5 | 6 | 1.71 | 91/6 − 49/4.
+# 3
+A test is 95% right, both ways, and 1% are ill. A positive result means ill with about: | 16% | 95% | 50% | 5% | 0.95 : 4.95.
+P(A given B) = P(B given A) when: | P(A) = P(B) | Always | A and B are independent | Never | Bayes: they differ by the factor P(A)/P(B).
+Two children, one is a boy born on a Tuesday. The chance of two boys: | 13/27 | 1/3 | 1/2 | 1/7 | Famous for how much the exact wording matters.
+Three prisoners, one will be freed. The guard tells A that B stays. A's chance is now: | 1/3 | 1/2 | 2/3 | 0 | The guard could always name someone; C now has 2/3.
+Likelihood ratio 1 means a clue is: | Worthless | Certain | Rare | Wrong | It fits both stories equally well.
+# 4
+The expected number of throws until both faces of a coin have shown: | 3 | 2 | 4 | 2.5 | 1 + 2.
+Two players, a fair game, 10 and 10 rupees. Expected number of rounds: | 100 | 10 | 20 | 50 | 10 × 10.
+A frog on 10 lily pads jumps to a random pad further on. The expected number of jumps to the end: | 2.93 | 5 | 10 | 1 | 1 + 1/2 + … + 1/10 for ten pads ahead.
+In a random walk on a line, the last return to 0 is most likely: | Very early or very late | In the middle | Evenly spread | Never | The arcsine law: one side leads for most of the time.
+Which waits longer on average? | HH | HT | Both the same | TH | 6 against 4.
+# 5
+The minimum of two independent exponential times with rates 2 and 3 has the rate: | 5 | 2.5 | 1 | 6 | Either one ends the wait.
+Sum of independent Poisson numbers with means 2 and 5: | Poisson with mean 7 | Normal | Poisson with mean 10 | Binomial | Streams of orders simply join.
+Correlation 0 means: | No straight-line link; there may be another one | Independence | No link at all | Equal means | X and X² for symmetric X.
+A normal number is above mean + 2σ with about: | 2.3% | 5% | 0.1% | 16% | Half of what lies outside ±2.
+The median of an exponential time with mean 10: | 6.9 | 10 | 5 | 14 | 10 × ln 2.
+# 6
+A bet at 1 : 1 with p = 0.5 has a Kelly share of: | 0 | 0.5 | 1 | 0.25 | No edge, no bet.
+Martingale (double after each loss) fails because: | You run out of money or hit the limit | It's illegal | You win too rarely | The coin remembers | Many small wins, one ruin.
+Being paid 2 : 1 on a fair coin, Kelly says: | 25% | 50% | 100% | 10% | 0.5 − 0.5/2.
+A larger bankroll in a fair game: | Makes ruin less likely against the same opponent | Changes the edge | Makes winning certain | Doesn't matter | start / goal.

@@ -1,0 +1,36 @@
+import type { DesignCard } from "../designs/types.js";
+
+/** Written by `pnpm gen:desk`: don't edit. */
+// prettier-ignore
+export const DESIGN_CARDS: DesignCard[] = [
+  {"id":"link-shortener","title":"A Link Shortener","level":"easy","tags":["ids","caching"]},
+  {"id":"paste-box","title":"A Box for Pasted Text","level":"easy","tags":["storage","expiry"]},
+  {"id":"rate-limiter","title":"A Rate Limiter","level":"easy","tags":["counters","fairness"]},
+  {"id":"unique-ids","title":"Ids for Everything","level":"easy","tags":["ids","clocks"]},
+  {"id":"leaderboard","title":"A Live Leaderboard","level":"easy","tags":["sorted sets","reads"]},
+  {"id":"feature-flags","title":"Switches for New Features","level":"easy","tags":["config","push"]},
+  {"id":"uptime-checker","title":"Is My Site Up?","level":"easy","tags":["scheduling","alerts"]},
+  {"id":"photo-upload","title":"Uploading Photos","level":"easy","tags":["object store","queues"]},
+  {"id":"notifications","title":"Notifications for a Whole Company","level":"medium","tags":["queues","retries"]},
+  {"id":"news-feed","title":"The Feed of a Social Network","level":"medium","tags":["fan-out","caching"]},
+  {"id":"chat-app","title":"A Chat App","level":"medium","tags":["sockets","ordering"]},
+  {"id":"ticket-booking","title":"Tickets for a Cricket Final","level":"medium","tags":["locking","queues"]},
+  {"id":"food-delivery","title":"Food to Your Door","level":"medium","tags":["locations","states"]},
+  {"id":"autocomplete","title":"Suggestions While Typing","level":"medium","tags":["tries","precomputing"]},
+  {"id":"web-crawler","title":"Fetching the Web","level":"medium","tags":["politeness","frontier"]},
+  {"id":"metrics","title":"Watching Ten Thousand Servers","level":"medium","tags":["time series","alerts"]},
+  {"id":"nearby","title":"What's Near Me?","level":"medium","tags":["geohash","indexes"]},
+  {"id":"job-scheduler","title":"Run It at Nine","level":"medium","tags":["leases","idempotency"]},
+  {"id":"exam-judge","title":"Online Tests With Code","level":"medium","tags":["sandbox","queues"]},
+  {"id":"flash-sale","title":"Ten Thousand Phones at Noon","level":"medium","tags":["inventory","load shedding"]},
+  {"id":"price-alerts","title":"Tell Me When It Falls","level":"medium","tags":["streams","matching"]},
+  {"id":"key-value-store","title":"A Store That Never Says No","level":"hard","tags":["hashing","quorums"]},
+  {"id":"message-queue","title":"A Queue for a Thousand Teams","level":"hard","tags":["logs","offsets"]},
+  {"id":"file-drive","title":"Files on All Your Devices","level":"hard","tags":["sync","chunks"]},
+  {"id":"video-site","title":"A Site for Videos","level":"hard","tags":["transcoding","CDN"]},
+  {"id":"ride-hailing","title":"A Taxi in Three Minutes","level":"hard","tags":["matching","geo"]},
+  {"id":"payments","title":"Moving Money","level":"hard","tags":["ledgers","idempotency"]},
+  {"id":"shared-editor","title":"Writing Together","level":"hard","tags":["CRDT","sockets"]},
+  {"id":"ad-clicks","title":"Counting Clicks for Money","level":"hard","tags":["streams","exactness"]},
+  {"id":"log-search","title":"Searching a Company's Logs","level":"hard","tags":["inverted index","cost"]},
+];

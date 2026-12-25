@@ -1,0 +1,26 @@
+# 1
+Which is closest to 7.03 × 19.8? | 140 | 126 | 154 | 1,400 | 7 × 20.
+The quickest way to 199 × 7: | 1,400 − 7 | 200 × 6 | 190 × 7 + 9 | 100 × 14 | 1,393.
+15% of 80 is the same as: | 80% of 15 | 1.5% of 80 | 8% of 15 | 15 × 8 | 12, both ways.
+How many zeros does 50! end with? | 12 | 10 | 5 | 50 | 50/5 + 50/25.
+A number is divisible by 9 if: | Its digits add up to a multiple of 9 | It ends in 9 | It's odd | Its last two digits are | The same rule works for 3.
+The last digit of 7^2026: | 9 | 7 | 1 | 3 | The circle 7, 9, 3, 1; 2026 leaves the remainder 2.
+Which one is largest? | 7/11 | 5/8 | 0.63 | 12/19 | 0.636, 0.625, 0.63, 0.6316.
+# 2
+1, 2, 4, 8, 16 can go on with 31 instead of 32 when counting: | Regions of a circle cut by chords between points | Rabbits | Prime numbers | Squares | A warning: a pattern isn't a proof.
+A sequence whose terms jump between two levels is best split into: | Odd and even places | Large and small | Halves | Digits | Two sequences in one.
+Ratios of neighbours come close to 1.618 in: | Fibonacci sequences | Squares | Powers of 2 | Primes | The golden ratio, whatever the first two numbers are.
+Second differences are all 2. The sequence contains: | n² | 2ⁿ | n³ | 2n | n² has second differences of 2.
+# 3
+You estimate 1,000 and may be off by a factor of 3. A fair market is about: | 500 – 2,000 | 990 – 1,010 | 1 – 1,000,000 | 1,000 – 1,000 | Wide, but not absurd.
+Someone buys at your price of 30 without a second's thought. That suggests: | It's worth clearly more than 30 to them | They made a mistake, surely | It's worth 30 | Nothing | Move up.
+Sum of three dice. Your fair value: | 10.5 | 9 | 12 | 3.5 | 3 × 3.5.
+You're long 5 at an average of 20 and quote 22 – 24. Someone sells you 2 more at 22. Your average is now about: | 20.6 | 22 | 21 | 20 | (100 + 44) / 7.
+The best answer to “how confident are you?” about an estimate: | A range you'd bet on 9 times of 10 | “Very” | “100%” | “Not at all” | Calibrated people are right 9 of 10 times with such ranges.
+# 4
+You have a 3-litre and a 5-litre jug. To get 4 litres: | Fill 5, pour into 3, empty the 3, pour the 2 over, fill 5, top up the 3 | It's impossible | Fill 3 twice | Fill 5 and guess | 5 − 1 = 4.
+A bat and a ball cost 110; the bat costs 100 more. The ball costs: | 5 | 10 | 15 | 1 | 105 + 5.
+A lily pad doubles each day and covers the lake on day 48. Half was covered on day: | 47 | 24 | 46 | 12 | One day before.
+You turn cards over: “if there's a vowel on one side, there's an even number on the other.” You see A, K, 4, 7. You must turn: | A and 7 | A and 4 | All | A only | 4 can't break the rule, 7 can.
+A snail climbs 3 m by day and slips 2 m by night, in a 10 m well. It's out on day: | 8 | 10 | 7 | 9 | After 7 days it stands at 7, and climbs the last 3.
+100 people in a circle, every second one is shot, starting with number 2. Who's left? | 73 | 1 | 99 | 50 | 2 × (100 − 64) + 1.

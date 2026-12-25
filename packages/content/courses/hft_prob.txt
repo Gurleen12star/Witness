@@ -1,0 +1,629 @@
+# 1 | Counting and First Chances | Ways that fit, over all ways: dice, cards and birthdays.
+tasks: ~pr-birthday ~pr-dice-sum ~ga-prisoners
+== start | Ways That Fit, Over All Ways
+If all outcomes are equally likely, a chance is a fraction: **ways that fit / all ways**. Two dice show 36 pairs. Six of them sum to 7. So the chance is 6/36.
+
+```run Which sum of two dice is most likely? Try three dice.
+from itertools import product
+from collections import Counter
+dice = 2
+ways = Counter(map(sum, product(range(1, 7), repeat=dice)))
+for total, n in sorted(ways.items()):
+    print(f"{total:2} {'#' * n} {n}/{6 ** dice}")
+```
+
+| Question | Count |
+| Order matters: a password | n × n × n … |
+| Order matters, no repeats: places in a race | n × (n − 1) × … |
+| Order doesn't matter: a hand of cards | C(n, k) = n! / (k! (n − k)!) |
+
+**The opposite is often easier.** At least one six in four throws? None: (5/6)⁴ = 0.48. So 0.52.
+
+? How many ways are there to choose 2 of 10 people?
+* 45
+- 90
+- 20
+- 100
+= 10 × 9 / 2.
+== deep | Independent, or Not
+Two events are **independent** if knowing one doesn't change the other: two throws of a coin. Then multiply. Cards drawn without putting them back aren't: after one ace, the next is less likely (3/51).
+
+**P(A and B) = P(A) × P(B given A).** This always holds.
+
+**P(A or B) = P(A) + P(B) − P(A and B).** Otherwise the overlap counts twice.
+
+The **birthday problem** surprises everyone: among 23 people, two share a birthday with 51%. Not because 23 is much, but because there are 253 **pairs**.
+
+```run For which number of people does it pass 50%? And 99%?
+p = 1.0
+for n in range(1, 60):
+    p *= (365 - n + 1) / 365
+    if n in (10, 23, 41, 57):
+        print(f"{n} people: {100 * (1 - p):.1f}%")
+```
+
+**Symmetry** saves the most work. In a shuffled deck, what's the chance that the ace of spades lies above the king of hearts? One half: neither is special. That the last card is an ace? 4/52, like the first.
+
+! “It hasn't come for ten throws, so it's due” is wrong. The coin has no memory.
+
+? Two cards are drawn. The chance that both are aces:
+* 1/221
+- 1/169
+- 2/52
+= 4/52 × 3/51.
+== Lab: The Six That Comes Too Rarely
+```run Check with a million throws. Then: at least one double six in 24 throws of two dice?
+import random
+random.seed(2)
+runs = 200_000
+hits = sum(any(random.randint(1, 6) == 6 for _ in range(4)) for _ in range(runs))
+print("simulated", hits / runs, "exact", 1 - (5 / 6) ** 4)
+print("24 double throws:", 1 - (35 / 36) ** 24)
+```
+1. A gambler reasoned: 4 throws at 1/6 is 2/3, 24 at 1/36 is 2/3 as well. Where's the mistake?
+2. Which of the two bets would you take at even money?
+3. How large must n be for more than 50% with double six?
+> Chances of “at least one” don't add up: they overlap. The first wins 51.8%, the second 49.1%. With 25 throws it passes 50%. This question of the 17th century began the whole field.
+== Questions
+? Three coins are thrown. The chance of exactly two heads:
+* 3/8
+- 1/2
+- 1/4
+- 2/3
+= HHT, HTH, THH of eight.
+? The chance that the sum of two dice is at least 10:
+* 1/6
+- 1/12
+- 5/36
+- 1/4
+= 3 + 2 + 1 = 6 of 36.
+? 5 people sit in a row at random. The chance that Asha and Ravi sit side by side:
+* 2/5
+- 1/5
+- 1/4
+- 1/2
+= 4 pairs of places of 10.
+? From a deck, the chance that the first card is red and the second black:
+* 26/102
+- 1/4
+- 1/2
+- 25/51
+= 26/52 × 26/51.
+? How many different words can be made of the letters of LEVEL?
+* 30
+- 120
+- 60
+- 20
+= 5! / (2! × 2!).
+?? 100 people enter a plane; the first lost his ticket and takes a random seat; everyone else takes their own, or a random one if it's taken. The chance that the last one gets their own seat?
++ Try 2 and 3 people: always 1/2 | small, two, three, 1/2, half
++ Only two seats matter: the first one's and the last one's | first seat, last seat, symmetry
++ Each time somebody chooses, both are equally likely | equally, symmetric, same
+= One half. Whenever somebody chooses at random, the seats of the first and of the last person are equally likely to be taken, and one of them ends the story. If the first one's seat goes, everything is in order and the last one sits right. By symmetry it's 1/2. With two people you see it at once.
+# 2 | Expected Value | The mean of what could happen, and why it simply adds up.
+tasks: ~pr-ants ~pr-max-die ~ga-red-black
+== start | What a Game Is Worth
+Expected value: each result × its chance, added up. A die pays what it shows: (1 + 2 + … + 6) / 6 = 3.5. That's what the game is worth. Pay 3 to play: a good deal. Pay 4: a bad one.
+
+```run You may roll again once if you don't like the first. What's it worth now?
+faces = range(1, 7)
+one = sum(faces) / 6
+two = sum(max(f, one) for f in faces) / 6
+print("one roll", one, "with one more try", two)
+```
+
+The second game shows the most useful method: **work backwards**. The last roll is worth 3.5. So keep a 4, 5 or 6 before it, and roll again with 1, 2 or 3.
+
+? A ticket wins 1,000 with 1%, else nothing. It costs 12. Its expected profit:
+* −2
+- 988
+- 10
+= 10 − 12.
+== deep | It Adds Up, Even When Things Depend on Each Other
+**Linearity**: the expected value of a sum is the sum of the expected values. Always. Independent or not.
+
+100 people throw their hats into a pile and take one at random. How many get their own, on average? For each: 1/100. Sum: **1**. For any number of people.
+
+How many throws of a die until you've seen all six faces? The first new one takes 1 throw, the second 6/5, then 6/4, 6/3, 6/2, 6/1: together 14.7.
+
+```run Coupon collector: 12 pictures. Compare the formula with a simulation.
+import random
+random.seed(1)
+n = 6
+exact = sum(n / k for k in range(1, n + 1))
+def collect():
+    seen, throws = set(), 0
+    while len(seen) < n:
+        seen.add(random.randrange(n)); throws += 1
+    return throws
+print("exact", round(exact, 2), "simulated", sum(collect() for _ in range(20_000)) / 20_000)
+```
+
+The trick is to cut the thing you count into **small yes-or-no pieces**, each worth its chance (**indicator variables**).
+
+! Expected value isn't what you should expect to see. A lottery with an expected 10 pays 0 in 99 of 100 cases. And a bet with a good value can ruin you if the stake is too large: that's the last module.
+
+? How many of 10 throws of a coin differ from the one before, on average?
+* 4.5
+- 5
+- 9
+= 9 neighbours × 1/2.
+== Lab: Red Minus Black
+A deck has 26 red and 26 black cards. Each red one gives you 1, each black costs 1. You may stop at any time. What's it worth?
+```run Solve it backwards. When exactly do you stop with 2 red and 2 black?
+from functools import cache
+@cache
+def value(red, black):
+    if red + black == 0: return 0
+    draw = 0
+    if red: draw += red / (red + black) * (1 + value(red - 1, black))
+    if black: draw += black / (red + black) * (-1 + value(red, black - 1))
+    return max(0, draw)
+for n in (1, 2, 5, 26):
+    print(n, "of each:", round(value(n, n), 3))
+```
+1. Why is it more than 0 although the deck is fair?
+2. You draw a red one first from (2, 2). Do you stop?
+3. What does this have to do with an option?
+> You can always go to the end and get 0, so it can't be worth less. At any moment you may stop with a plus. With (1 red, 2 black) left, going on is worth 0: stop with +1. The right to stop, without having to, always has a value: that's an option.
+== Questions
+? Two dice; you're paid the larger number. Worth:
+* 4.47
+- 3.5
+- 5
+- 4
+= 161/36.
+? The expected number of throws of a coin until the first head:
+* 2
+- 1
+- 3
+- 1.5
+= 1 / p.
+? A game pays 6 with chance 1/2 and −4 with chance 1/2. After 100 games you expect:
+* +100
+- +200
+- 0
+- +50
+= 1 each.
+? E[X] = 3 and E[Y] = 5, X and Y depend on each other. E[X + Y] is:
+* 8
+- 15
+- Not known
+- Less than 8
+= Linearity doesn't ask.
+? For independent X and Y, Var(X + Y) is:
+* Var X + Var Y
+- (sd X + sd Y)²
+- Var X × Var Y
+- Always larger
+= The standard deviations don't add up: they go like the sides of a right triangle.
+?? I throw a coin until heads comes; if it comes at throw n, you get 2ⁿ rupees. What would you pay?
++ The expected value is infinite: 1 + 1 + 1 + … | infinite, sum, diverge, endless
++ Nobody pays much: the bank can't pay without a limit, and large sums matter less | limit, bank, finite, utility, log
++ With a limit of a crore it's worth about 24 | cap, limit, 24, log2, crore
+= By expected value, each term gives 1, so it's infinite. But no bank can pay 2⁶⁰. With a limit of one crore (about 2²³), only 23 terms count, plus a little: worth about 24 rupees. And even then I'd win more than 8 only in one of eight games, so with one try I'd pay perhaps 10. The puzzle teaches that expected value alone isn't enough.
+# 3 | Conditional Chances and Bayes | What a clue is worth.
+tasks: ~pr-two-stage ~pr-bayes-urn ~ga-longest
+== start | New Information, New Chances
+A family has two children. At least one is a girl. The chance that both are girls? Not 1/2: of BB, BG, GB, GG only BB falls away. So **1/3**.
+
+```run Draw families, keep those that fit the clue, and count. Then change the clue: “the older one is a girl”.
+import random
+random.seed(0)
+families = [(random.choice("BG"), random.choice("BG")) for _ in range(100_000)]
+known = [f for f in families if "G" in f]
+print(sum(f == ("G", "G") for f in known) / len(known))
+```
+
+**P(A given B) = P(A and B) / P(B)**: throw away what doesn't fit, and look at the rest.
+
+**Bayes** turns it round. A test finds 99% of the ill and wrongly alarms 2% of the healthy. 1 in 200 is ill. Your test is positive. Imagine 20,000 people:
+
+| | Ill (100) | Healthy (19,900) |
+| Positive | 99 | 398 |
+| Negative | 1 | 19,502 |
+
+99 of 497: **20%**. Rare things stay unlikely, even with a good test.
+
+? The same test, but 1 in 2 is ill. A positive result now means ill with about:
+* 98%
+- 20%
+- 99.9%
+= 99 : 2.
+== deep | Odds, and Updating Step by Step
+A quicker way: **odds**. New odds = old odds × **likelihood ratio**: how many times better does the clue fit A than B?
+
+Ill : healthy = 1 : 199. The positive test fits 0.99 / 0.02 = 49.5 times better. New odds 49.5 : 199, about 1 : 4. A second positive test: × 49.5 again, 12 : 1.
+
+```run A coin is fair or has two heads (1 in 1,000). How many heads until you believe it?
+odds = 1 / 999
+for n in range(1, 16):
+    odds *= 1 / 0.5
+    print(f"{n:2} heads: {100 * odds / (1 + odds):5.1f}%", end="   " if n % 3 else "\n")
+```
+
+**Monty Hall**: three doors, one car. You choose one. The host, who **knows**, opens another with a goat. Change? Yes: your door keeps its 1/3, so the other has 2/3. If the host opened a door at random and happened to show a goat, it would be 1/2 each. What counts is **how the clue came to you**.
+
+! That's the whole point in trading: somebody sells to you. **Why** are they selling? The clue isn't the price, it's that they wanted to.
+
+? A bag holds a coin with two heads and a fair one. You draw one, throw it: heads. The chance that it has two heads:
+* 2/3
+- 1/2
+- 3/4
+= Odds 1 : 1 × 1 : ½ = 2 : 1.
+== Lab: Who Opened the Door?
+```run Let the host open a door without knowing. What changes?
+import random
+random.seed(6)
+def play(host_knows, runs=100_000):
+    won = played = 0
+    for _ in range(runs):
+        car, mine = random.randrange(3), random.randrange(3)
+        others = [d for d in range(3) if d != mine]
+        opened = random.choice([d for d in others if d != car] if host_knows else others)
+        if opened == car:
+            continue                       # the car is shown: this round doesn't count
+        played += 1
+        won += next(d for d in others if d != opened) == car
+    return won / played
+print("host knows, you change:", round(play(True), 3))
+print("host guesses, you change:", round(play(False), 3))
+```
+1. In both cases you see the same thing: a goat. Why is the answer different?
+2. 100 doors, the host opens 98 with goats. How sure are you now?
+3. Find a clue from everyday life where it matters who told you.
+> The knowing host was forced to avoid the car, and that's information. With 100 doors, 99%. A shop's “4.8 stars” tells you little if the shop chose which reviews to show.
+== Questions
+? P(A) = 0.5, P(B) = 0.4, P(A and B) = 0.2. A and B are:
+* Independent
+- Exclusive
+- Dependent
+- The same
+= 0.5 × 0.4 = 0.2.
+? Of 100 mails 20 are spam; “win” stands in 10 of the spam and in 4 of the others. A mail with “win” is spam with:
+* 10/14
+- 10/20
+- 14/100
+- 1/2
+= Of the 14 with the word, 10 are spam.
+? Two dice were thrown, and at least one shows a 6. The chance that both do:
+* 1/11
+- 1/6
+- 1/36
+- 1/12
+= 11 pairs have a 6, one has two.
+? Prior odds 1 : 9, the clue fits 6 times better. New chance:
+* 40%
+- 60%
+- 54%
+- 6/9
+= 6 : 9 = 6/15.
+? In Monty Hall, always changing wins:
+* 2 of 3
+- 1 of 2
+- 1 of 3
+- 3 of 4
+= Whenever your first choice was wrong.
+?? A colleague's model is right in 90% of the cases when it says “the price will rise”. Prices rise in 85% of the minutes you look at. What do you think of it?
++ The base rate: always saying “rise” is right in 85% | base rate, always, 85, baseline
++ The gain is small: odds go from 5.7 to 9 | small, little, improvement, ratio, odds
++ Ask how often it speaks, and what being wrong costs | how often, cost, size, recall, frequency
+= Without the model, “it will rise” is right in 85% of the cases. So the model lifts the odds from 5.7 : 1 to 9 : 1, a factor of 1.6: something, but far from what “90%” sounds like. I'd ask how often it speaks, how large the moves are when it's right and wrong, and whether it was tested on days it hasn't seen.
+# 4 | Random Walks and Waiting | Coins, ruin, and patterns that take longer than others.
+tasks: ~pr-ruin-time ~pr-ruin ~pr-pattern
+== start | A Drunkard on a Line
+A step to the right or to the left, each with 1/2. Where are you after n steps? On average at 0. But how **far** away? About √n: 100 steps, about 10 away. That's why risk grows with the root of time.
+
+```run Look at the usual distance after 100, 400 and 1,600 steps.
+import random
+random.seed(9)
+def distance(n):
+    return abs(sum(random.choice((-1, 1)) for _ in range(n)))
+for n in (100, 400, 1600):
+    far = sum(distance(n) ** 2 for _ in range(400)) / 400
+    print(f"{n:5} steps: usual distance {far ** 0.5:5.1f}, root of n {n ** 0.5:.0f}")
+```
+
+**Gambler's ruin**: you have 3 rupees, your opponent 7, a fair game for 1 rupee a round. The chance that you win all: 3 / 10. The expected length: 3 × 7 = 21 rounds.
+
+? You have 20, the casino has as good as endless money, and the game is fair. In the end you:
+* Lose everything, for certain
+- Win with 1/2
+- Stay near 20
+= 20 / (20 + ∞) = 0.
+== deep | First-Step Analysis
+The method that solves most puzzles of this kind: look at **one step**, and write the unknown in terms of itself.
+
+*How many throws until HH?* Let x be the answer from the start, y after one H.
+
+$ x = 1 + ½ y + ½ x        y = 1 + ½ · 0 + ½ x
+
+From the second, y = 1 + x/2. Put it in: x = 1 + ½ + x/4 + x/2, so x = **6**.
+
+And until HT? After one H, a further H doesn't throw you back: y = 1 + ½ y, so y = 2, and x = **4**. The two patterns are equally likely at any place, but HH overlaps itself and comes in clumps, so its first time is later.
+
+```run Check both. Then HTH and HHH.
+import random
+random.seed(4)
+def wait(pattern):
+    text = ""
+    while not text.endswith(pattern):
+        text += random.choice("HT")
+    return len(text)
+for p in ("HH", "HT"):
+    print(p, sum(wait(p) for _ in range(20_000)) / 20_000)
+```
+
+**An unfair game** is worse than it looks. With 49% instead of 50%, going from 50 to 100 rupees in steps of 1 works in only 12% of the cases, not in 49%. If you must play a bad game, play it **once**, with all you need.
+
+! Before you set up equations, look for symmetry. An ant on a cube has eight corners, but only four distances.
+
+? The expected number of throws of a die until the first 6, given that 5 throws without one are behind you:
+* 6 more
+- 1 more
+- 3 more
+= No memory.
+== Lab: Two Patterns in a Race
+```run THH against HHT: who comes first? Find the best answer to HHH.
+import random
+random.seed(8)
+def race(a, b):
+    text = ""
+    while True:
+        text += random.choice("HT")
+        if text.endswith(a): return a
+        if text.endswith(b): return b
+a, b = "THH", "HHT"
+wins = sum(race(a, b) == a for _ in range(20_000)) / 20_000
+print(f"{a} beats {b} in {100 * wins:.0f}% of the races")
+```
+1. When is the only chance for HHT to win?
+2. Why does the second player have the advantage in this game?
+3. Is there a pattern that beats all others?
+> HHT wins only if the first two throws are HH: 1/4. Whoever chooses second can take a pattern that ends in the beginning of the other one. There's no best one: it goes in circles, like stone, paper, scissors.
+== Questions
+? You have 4, the other has 6, a fair game. The chance that you win it all:
+* 40%
+- 50%
+- 60%
+- 16%
+= 4 / 10.
+? The spread of a random walk after 4 times as many steps is:
+* 2 times as large
+- 4 times
+- The same
+- 16 times
+= √4.
+? The expected number of throws until HHH:
+* 14
+- 8
+- 12
+- 6
+= 2 + 4 + 8.
+? A walk on a line without end returns to its start:
+* For certain, but the expected time is infinite
+- With 1/2
+- Never
+- After 4 steps on average
+= One of the oddest facts about chance.
+? A stock with 1% daily volatility has a yearly one (256 days) of about:
+* 16%
+- 256%
+- 1%
+- 50%
+= √256 = 16.
+?? A drunk man stands one step from a cliff. He steps towards it with 1/3 and away with 2/3. The chance that he falls sooner or later?
++ Let p be the chance from one step away; from two away it's p² | p, squared, two steps, p²
++ p = 1/3 + 2/3·p² | equation, 1/3, 2/3
++ Solutions 1 and 1/2; since he drifts away, 1/2 | 1/2, half, drift, solution
+= Let p be the chance to fall from one step away. To fall from two steps away, he must first come one closer (p) and then fall (p), so p². First step: p = 1/3 + 2/3 · p². The solutions are 1 and 1/2. He drifts away from the cliff, so it isn't certain: 1/2.
+# 5 | Distributions and Markov Chains | The five shapes you'll meet, and systems that remember only where they are.
+tasks: ~ga-insurance ~pr-markov ~pr-hitting
+== start | Five Shapes
+| Name | Story | Mean | Variance |
+| Binomial | Heads in n throws | np | np(1 − p) |
+| Geometric | Throws until the first success | 1/p | (1 − p)/p² |
+| Poisson | Orders in a second | λ | λ |
+| Exponential | Time until the next order | 1/λ | 1/λ² |
+| Normal | Sums of many small things | μ | σ² |
+
+```run Sum up 1, 2 and 12 dice. When does the bell appear?
+import random
+random.seed(1)
+for n in (1, 2, 12):
+    sums = [sum(random.randint(1, 6) for _ in range(n)) for _ in range(6000)]
+    low, high = min(sums), max(sums)
+    width = max(1, (high - low + 1) // 11)
+    print(f"{n} dice")
+    for a in range(low, high + 1, width):
+        print(f"  {a:3} {'#' * (sum(a <= s < a + width for s in sums) // 60)}")
+```
+
+**The central limit theorem**: sums of many independent small things look normal, whatever each one looks like. 68% lie within one σ, 95% within two, 99.7% within three.
+
+? 400 throws of a coin. In 95% of the cases, the number of heads lies between:
+* 180 and 220
+- 190 and 210
+- 100 and 300
+= σ = √(400 / 4) = 10.
+== deep | Markov Chains
+A system with **states**; where it goes next depends only on where it is now. Weather: after sun, sun with 80%; after rain, sun with 50%.
+
+```run Where does it end up in the long run? Does the start matter?
+sun, rain = 0.0, 1.0
+for day in range(8):
+    print(f"day {day}: sun {sun:.3f}")
+    sun, rain = sun * 0.8 + rain * 0.5, sun * 0.2 + rain * 0.5
+```
+
+In the long run, as much flows out of a state as into it: sun × 0.2 = rain × 0.5, so sun = 5/7. That's the **stationary distribution**.
+
+*How long does it take?* First-step equations again: one unknown for each state. *An ant on a cube, from corner to opposite corner*: 10 steps.
+
+**Markets have fat tails.** With a normal distribution, a day of −5σ comes once in 14,000 years. In real markets, it comes every few years. Whoever forgets that, sizes too large.
+
+! “Independent” is an assumption that breaks exactly when it hurts: in a crash, everything falls together.
+
+? After sun 90% sun, after rain 40% sun. In the long run it's sunny on:
+* 80% of the days
+- 65%
+- 90%
+= s × 0.1 = (1 − s) × 0.4.
+== Lab: Waiting for the Bus
+Buses come at random, on average every 10 minutes (exponentially). You arrive at a random moment. How long do you wait?
+```run Compare with buses that come exactly every 10 minutes.
+import random
+random.seed(3)
+def mean_wait(gaps):
+    t, stops = 0, []
+    for g in gaps:
+        t += g; stops.append(t)
+    waits, i = [], 0
+    for arrive in sorted(random.uniform(0, t) for _ in range(50_000)):
+        while stops[i] < arrive: i += 1
+        waits.append(stops[i] - arrive)
+    return sum(waits) / len(waits)
+print("random:", round(mean_wait([random.expovariate(0.1) for _ in range(20_000)]), 2))
+print("exact: ", round(mean_wait([10] * 20_000), 2))
+```
+1. Why do you wait 10 minutes and not 5?
+2. How long, on average, is the gap you land in?
+3. Where does this trick your eyes elsewhere?
+> You're more likely to arrive in a long gap than in a short one. The gap you land in is 20 minutes long on average. In the same way, most students sit in classes larger than the average class.
+== Questions
+? On average 2 orders arrive a second (Poisson). The chance of none:
+* 13.5%
+- 50%
+- 0%
+- 36.8%
+= e⁻².
+? The variance of a fair coin's heads in 100 throws:
+* 25
+- 50
+- 5
+- 100
+= 100 × ½ × ½. The spread is 5.
+? Two independent normal numbers with σ 3 and 4. Their sum has σ:
+* 5
+- 7
+- 12
+- 25
+= √(9 + 16).
+? The maximum of 100 numbers from a fat-tailed distribution is mostly:
+* Far larger than all the others
+- Near the mean
+- Twice the median
+- Normal
+= One day can make or break a year.
+? In a Markov chain, the future depends on:
+* The present state only
+- The whole past
+- Nothing
+- The first state
+= If the past matters, put it into the state.
+?? How would you check whether daily returns are normally distributed, and why does it matter?
++ Compare the tails: how many days beyond 3 or 4 σ? | tail, kurtosis, 3 sigma, extreme, count
++ Draw it: histogram or Q–Q plot | histogram, QQ, plot, draw
++ It matters for risk: losses are larger and more frequent than the bell says | risk, loss, size, stop, crash
+= Count how many days lie beyond 3 σ: the bell expects 3 in 1,000; stocks show 10 to 20. A Q–Q plot shows it at once: both ends bend away. It matters because position sizes and limits built on the bell are too large: the day that “can't happen” comes every few years.
+# 6 | How Much to Bet | Kelly's rule, and why good bets ruin people.
+tasks: ~ga-boys ~pr-kelly-pick ~pr-secretary
+== start | A Good Bet, and Still Broke
+A coin shows heads with 60%, and pays 1 : 1. Every bet is worth 0.2 per rupee: wonderful. So put in everything each time? After ten bets, you've still got money only if all ten were won: 0.6%.
+
+```run Try shares of 5%, 20%, 40% and 60%.
+import random
+random.seed(12)
+flips = [random.random() < 0.6 for _ in range(300)]
+for share in (0.05, 0.20, 0.40, 0.60):
+    money = 100.0
+    for win in flips:
+        money *= 1 + share if win else 1 - share
+    print(f"{100 * share:.0f}% each time: {money:,.2f}")
+```
+
+**Kelly's rule** says which share makes money grow fastest: **edge / odds**. For 1 : 1: 2p − 1 = 20%. For odds of b : 1: p − (1 − p) / b.
+
+? p = 50%, pays 2 : 1. Kelly's share:
+* 25%
+- 50%
+- 0%
+= 0.5 − 0.5 / 2.
+== deep | Growth, Halves and Real Life
+Money multiplies, so what counts isn't the mean of the results but the mean of their **logarithms**.
+
+Bet **twice** Kelly, and the growth is zero, with terrible swings. Beyond that, you go broke while every single bet is good.
+
+```run Where's the top, and where does it cross zero?
+from math import log
+p = 0.6
+for percent in range(0, 50, 5):
+    f = percent / 100
+    g = p * log(1 + f) + (1 - p) * log(1 - f)
+    print(f"{percent:2}% {1000 * g:6.1f} {'#' * max(0, round(1000 * g))}")
+```
+
+Real people bet **half Kelly** or less: it gives three quarters of the growth with half the swings. And you never know p exactly. If you believe 60% and it's 55%, full Kelly is already twice too much.
+
+**When do you stop looking?** 100 flats, seen one after the other, each gone if you don't take it. Look at the first 37 without taking any, then take the first that beats them all. You get the very best with 37%. (1/e, both times.)
+
+! The question “is it a good bet?” has a twin that matters as much: “**how much** of it?”
+
+? You think p = 60% and bet full Kelly. In truth p = 52%. Your growth is:
+* Negative
+- Half as fast
+- The same
+= The right share is 4%, and you bet 20%, five times as much.
+== Lab: A Hundred Lives
+```run A hundred people play the same good game with 40%. How many end with less than they had?
+import random
+random.seed(7)
+def life(share, n=200):
+    m = 100.0
+    for _ in range(n):
+        m *= 1 + share if random.random() < 0.6 else 1 - share
+    return m
+for share in (0.10, 0.20, 0.45):
+    ends = sorted(life(share) for _ in range(1000))
+    print(f"{100 * share:.0f}%: median {ends[500]:14,.0f}  lost money {sum(e < 100 for e in ends) / 10:4.1f}%")
+```
+1. The mean result is largest with the largest share. Why don't you want it?
+2. What would you tell a friend with a “sure thing”?
+3. Which share would you choose, and why?
+> The mean is made by a handful of the luckiest. The median tells what a usual life looks like. “How sure, and what's left if you're wrong?” is the question for the friend. Many would take 10%: slower, and you can sleep.
+== Questions
+? Kelly for p = 55% at 1 : 1:
+* 10%
+- 55%
+- 5%
+- 45%
+= 2 × 0.55 − 1.
+? Up 50% then down 50% leaves of 100:
+* 75
+- 100
+- 50
+- 125
+= 1.5 × 0.5.
+? The edge is 0. Kelly says:
+* Don't bet
+- Bet 50%
+- Bet everything
+- Bet 1%
+= Nothing to win, only swings.
+? Half Kelly has about which share of the full growth?
+* 75%
+- 50%
+- 25%
+- 100%
+= Growth is flat near the top: you give up little for a lot of calm.
+? Two good bets that always win or lose together should get, compared with independent ones:
+* Less each
+- More each
+- The same
+- Everything on one
+= Together they're one bet.
+?? You have a strategy that wins on 53% of the days, with equal wins and losses. How do you decide how much money to put in?
++ Kelly gives 6% as an upper limit | Kelly, 6%, 2p, edge
++ Less, since 53% is an estimate from limited data | uncertain, estimate, error, half, less
++ Limits: the worst drawdown you could live with, links to other strategies, how much the market can take | drawdown, limit, correlation, capacity, liquidity
+= 2 × 0.53 − 1 = 6% of the capital at risk per bet would be full Kelly. But 53% over, say, 250 days has an error of ±3 points, so the edge may be zero: I'd begin with a quarter of Kelly or less and raise it as evidence grows. Then come limits that have nothing to do with the formula: the drawdown at which we stop, how it moves together with what we already run, and how much we can trade without moving the price.

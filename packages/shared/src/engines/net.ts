@@ -10,7 +10,7 @@ export type NetDevice = {
   id: string;
   kind: "pc" | "server" | "switch" | "router";
   label: string;
-  /** Where it's drawn, in a 100 × 60 space. */
+  /** Where it's drawn, in percent of the drawing. */
   x: number;
   y: number;
   /** One address for a computer; one for each port of a router, by the port's name. */

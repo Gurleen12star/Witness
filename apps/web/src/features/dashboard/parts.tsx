@@ -157,7 +157,10 @@ export function Ring({
           }
         />
       </svg>
-      <span aria-hidden="true" className="font-mono text-[0.75rem] font-medium tabular-nums">
+      <span
+        aria-hidden="true"
+        className={`font-mono font-medium tabular-nums ${size >= 96 ? "text-[1.5rem] font-semibold" : "text-[0.75rem]"}`}
+      >
         {percent}%
       </span>
     </div>

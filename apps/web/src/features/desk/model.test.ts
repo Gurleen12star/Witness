@@ -61,7 +61,9 @@ describe("course steps", () => {
       for (const level of course.levels)
         for (const module of level.modules)
           if (module.ready) for (const id of module.taskIds) expect(tasksById.has(id)).toBe(true);
-    expect(tasksById.size).toBe(DESK_TASKS.length + BANK_CARDS.length);
+    // The foundry's problems among them are the ones the modules use.
+    const own = [...tasksById.keys()].filter((id) => !id.startsWith("pf-"));
+    expect(own.length).toBe(DESK_TASKS.length + BANK_CARDS.length);
   });
 
   it("suggests the first unfinished step of the plan, skipping checks first", () => {

@@ -40,6 +40,15 @@ What's the difference between an adapter and a decorator? | An adapter changes t
 What makes a singleton hard to test? | Its state survives from one test to the next | It's slow | It has no methods | It can't be called | And nobody can replace it.
 Which one is a structural pattern? | Composite | Observer | Factory method | Strategy | The three groups: creating, structure, behaviour.
 When is a factory too much? | When there's one class and no sign of a second | When there are ten classes | Always | When classes are public | A simple `new` is honest and short.
+A builder is worth it when: | An object has many optional parts and must be checked at the end | A class has one field | Objects never change | Speed matters most | It replaces constructors with ten arguments.
+Lazy creation of a singleton without a lock can: | Make two of them when two threads arrive together | Never go wrong | Delete the object | Slow down reading | Both see “not there yet”. An enum or a static holder is safe in Java.
+A composite lets you: | Treat one thing and a group of things alike | Join two classes into one | Copy objects | Undo steps | A folder and a file both answer `size()`.
+Which pattern wraps an old library so that it fits your interface? | Adapter | Observer | State | Prototype | The outside changes, the work stays the same.
+A virtual proxy is used to: | Load something heavy only when it's needed | Make objects immutable | Sort | Share small objects | Such as a large picture on a page.
+What does an abstract factory return? | Objects of one family, typed as interfaces | Always the same object | A class file | A list of factories | The caller never names the concrete classes.
+Which pattern do Java's `BufferedReader(new FileReader(...))` lines show? | Decorator | Singleton | Strategy | Memento | Each wrapper adds something to the same kind of thing.
+An object pool makes sense for: | Things that are dear to create, such as database connections | Small numbers | Strings | Everything | Taking and giving back must be cheaper than creating.
+A static factory method such as `Colour.fromHex("...")` has the advantage that: | It has a name and may return a stored object | It's faster by itself | It can be overridden | It needs no class | A constructor always makes a new object.
 # 4
 Which pattern lets you add an operation to a set of classes without changing them? | Visitor | Singleton | Builder | Proxy | Each class has `accept(visitor)`. Good if the classes rarely change and operations often do.
 An iterator gives you: | The items one after the other, without knowing how they're stored | A copy of the list | A sorted list | The length only | The same loop works for a list, a tree and a file.
@@ -52,6 +61,15 @@ What does a null object do? | It stands for “nothing” and has methods that d
 What makes a command different from a method call? | It's an object: it can be stored, queued and undone | It's faster | It has no parameters | It returns nothing | Think of a waiter's slip.
 Publish and subscribe with a broker differs from observer because: | Sender and receiver don't know each other at all | It's synchronous | There's one receiver | It needs no messages | They only know the topic.
 Which pattern is behind `useState` or a button's `onClick`? | Observer | Composite | Builder | Bridge | Something changes, and those who registered are called.
+The template method pattern puts: | The order of steps into the parent, the steps into the children | All code into one method | Templates into HTML | Steps into a queue | “Boil, brew, pour, add” for tea and coffee.
+Strategy and state look alike. The difference: | State changes itself during the life of the object | Strategy uses inheritance | State has no interface | There's none | A strategy is chosen from outside.
+Undo in an editor is mostly built from: | Commands that know how to take themselves back | Observers | Singletons | Adapters | A stack of them.
+In a chain of responsibility, a handler may: | Deal with the request or pass it on | Only pass it on | Change the order | Never stop it | Support: first line, second line, manager.
+Double dispatch in the visitor pattern means that the method depends on: | The type of the element and the type of the visitor | Two threads | Two calls to the same method | The order of calls | `element.accept(visitor)` calls `visitor.visit(element)`.
+An observer that's never removed causes: | A memory leak, and calls to things nobody needs | A deadlock | A compile error | Faster updates | The list keeps it alive.
+Which pattern hides how a tree is walked? | Iterator | Bridge | Builder | Facade | The caller only asks for the next one.
+A rule engine with “and”, “or”, “not” as small classes shows: | Interpreter or specification | Singleton | Prototype | Proxy | Each class answers one question.
+Events are often better than direct calls when: | The sender needn't know who listens | You need the answer at once | There's one listener for ever | Order matters most | The price: it's harder to follow.
 # 5
 “A class should have one reason to change” is: | Single responsibility | Open–closed | Liskov substitution | Dependency inversion | Think of the people who ask for changes.
 `Penguin extends Bird`, and `fly()` throws an error. The cleanest repair: | Take fly() out of Bird and into a Flyer interface | Return false | Catch the error everywhere | Delete Penguin | Then nobody promises what they can't do.
@@ -67,3 +85,16 @@ Two users book the last seat at once. Which class diagram helps? | None: it take
 For a chess game, how do you model the moves of the pieces? | Each piece has a method that lists its moves | One long switch in Board | A table with all games | A thread for each piece | A new kind of piece then changes nothing else.
 What should an interviewer hear before you draw a class? | Your questions and what you leave out | The name of a pattern | The code | Your last job | Requirements first.
 Premature abstraction means: | An interface for something that will never have a second version | Too few classes | A missing test | A late refactoring | Wait for the second case, better the third.
+Open/closed means: | New behaviour comes with new code, not by editing old code | All fields are public | Classes are final | Files are open | Interfaces make that possible.
+Interface segregation warns against: | Interfaces whose methods most users don't need | Interfaces as such | Small classes | Two interfaces in one file | A printer that must implement `fax()`.
+Dependency inversion: high-level code should depend on: | Interfaces, not on concrete details | The database | Nothing | The main method | The database class then depends on the interface, too.
+High cohesion means: | What stands in a class belongs together | Many classes know each other | Large classes | Deep inheritance | Low coupling is its sister.
+A `Square` that extends `Rectangle` and breaks `setWidth` violates: | Liskov's substitution principle | Encapsulation | DRY | Open/closed | A test written for rectangles fails.
+In UML, a dashed arrow with an empty triangle means: | Implements an interface | Inherits from a class | Owns | Calls | A solid line with it means inheritance.
+“Composition over inheritance” because: | Parts can be exchanged, a parent can't | Inheritance is slow | It needs fewer classes | It's older | A child is tied to its parent for ever.
+An elevator system: which object chooses the lift for a call? | A dispatcher with an exchangeable strategy | The button | The door | Each lift by itself, at random | Then the rule can change without touching lifts.
+For a chat app's classes, “user is in many groups, a group has many users” is: | A many-to-many link, often with a class of its own (membership) | Inheritance | A singleton | A one-to-one link | Role and date of joining live in the membership.
+Which smell does a method with nine parameters have? | Things that belong together have no class of their own | It's too fast | Lack of comments | Too few classes extend it | Make an object of them.
+Splitwise-like app: money should be stored as: | Whole paise | double | float | String | 0.1 + 0.2 isn't 0.3.
+A library: one title, five copies on the shelf. Best model: | Book and BookCopy as two classes | One class with a counter only | Five classes | Inheritance | A loan belongs to a copy.
+Which question is best at the start of a design round? | “Who uses it, and what are the three most important things they do?” | “Which pattern do you want?” | “May I use Java?” | “How many classes?” | The nouns and verbs of the answers become classes and methods.

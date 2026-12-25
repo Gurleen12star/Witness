@@ -1,0 +1,422 @@
+# 1 | Fast Arithmetic | Eighty questions in eight minutes: tricks first, then speed.
+tasks: ~fr-add ~estimate-root ~digits-product
+== start | Say the Large Part First
+At school you begin with the last digit. In your head, begin with the **largest** part, and add on:
+
+47 + 86: 47 + 80 = 127, + 6 = **133**.
+63 × 7: 60 × 7 = 420, + 21 = **441**.
+
+```run Ten questions. Say each answer before you scroll to it. Change the seed for ten more.
+import random
+random.seed(1)
+questions = []
+for _ in range(10):
+    a, b = random.randint(12, 99), random.randint(12, 99)
+    questions.append((f"{a} + {b}", a + b) if random.random() < 0.5 else (f"{a} × {b % 9 + 2}", a * (b % 9 + 2)))
+for q, _ in questions: print(q)
+print("\n" * 3 + "answers:", [a for _, a in questions])
+```
+
+| Trick | Example |
+| Round, then repair | 398 + 267 = 400 + 267 − 2 = 665 |
+| × 5 is × 10 / 2 | 84 × 5 = 420 |
+| × 25 is × 100 / 4 | 36 × 25 = 900 |
+| × 9 is × 10 − 1 | 57 × 9 = 570 − 57 = 513 |
+| × 11: add the neighbours | 63 × 11 = 6 (6+3) 3 = 693 |
+| Percent can be swapped | 16% of 25 = 25% of 16 = 4 |
+
+? 48 × 25 in your head:
+* 1,200
+- 960
+- 1,225
+= 48 / 4 = 12, times 100.
+== deep | Squares, Fractions and Roots
+**Near a square**: 47 × 53 = 50² − 3² = 2,491. It works whenever the middle is a nice number. So learn the squares up to 30.
+
+**Square of a number ending in 5**: 65² → 6 × 7 = 42, then 25: 4,225.
+
+**Fractions as decimals** save the most time:
+
+| Fraction | Decimal | Fraction | Decimal | Fraction | Decimal |
+| 1/3 | 0.333 | 1/6 | 0.1667 | 1/7 | 0.1429 |
+| 1/8 | 0.125 | 1/9 | 0.111 | 1/11 | 0.0909 |
+| 1/12 | 0.0833 | 1/13 | 0.0769 | 1/16 | 0.0625 |
+
+**Roots**: √70: 8² = 64, the rest is 6, 6 / 16 ≈ 0.375, so 8.37 (exactly 8.367).
+
+**Growth**: something that grows by r% doubles after about 72 / r periods. And e^x ≈ 1 + x for small x.
+
+```run How good is the quick root? Where is it worst?
+for n in (30, 50, 70, 99, 200, 1000):
+    a = int(n ** 0.5)
+    quick = a + (n - a * a) / (2 * a)
+    print(f"√{n:<5} quick {quick:7.3f}  true {n ** 0.5:7.3f}  off by {quick - n ** 0.5:.3f}")
+```
+
+**Estimate first.** 0.38 × 612 must be near 0.4 × 600 = 240. In a multiple-choice test, that often leaves one answer.
+
+! Wrong answers cost a point in most tests (+1, −1). Below 50% sure: skip. It's better to answer 55 with 95% right than 75 with 70%.
+
+? 38 × 42:
+* 1,596
+- 1,604
+- 1,600
+= 40² − 2².
+== Lab: How Fast Are You?
+```run Your score is right − wrong. Which plan is best? Put in your own numbers.
+def score(answered, share_right):
+    return answered * share_right - answered * (1 - share_right)
+for answered, right in ((75, 0.70), (55, 0.95), (62, 0.88)):
+    print(f"{answered} answered, {100 * right:.0f}% right: {score(answered, right):.0f} points")
+```
+1. How many more would you have to answer at 88% to match 55 at 95%?
+2. Which kinds of questions do you skip at once?
+3. Ten minutes a day for four weeks: when will you do them?
+> 55 × 0.9 = 49.5 and 0.76 per question at 88%: 65 answers. Skip long divisions with decimals and come back at the end. Regular short practice beats a weekend: speed comes from having seen it before.
+== Questions
+? 17% of 200:
+* 34
+- 17
+- 3.4
+- 340
+= 17 × 2.
+? 5/8 as a decimal:
+* 0.625
+- 0.58
+- 0.6
+- 0.875
+= 5 × 0.125.
+? 96 × 104:
+* 9,984
+- 9,996
+- 10,016
+- 9,884
+= 100² − 4².
+? 1/6 + 1/4:
+* 5/12
+- 1/5
+- 2/10
+- 7/12
+= 2/12 + 3/12.
+? 9% growth a year doubles in about:
+* 8 years
+- 11 years
+- 9 years
+- 6 years
+= 72 / 9.
+?? How would you train for an 80-in-8 test, starting from 35 points?
++ Daily short sessions, timed | daily, every day, minutes, timed
++ Look at which kinds are slow and train those | weak, slow, kind, which, analyse
++ Learn by heart: squares, fractions, tables up to 20 | heart, memorise, squares, fractions, table
++ Decide on a rule for skipping | skip, guess, rule, negative
+= Ten to fifteen minutes each day, always with a clock. After each run, note which kinds took longest, and drill only those for a few days. Learn squares to 30 and fractions to 1/16 by heart. Set a rule: more than eight seconds, skip. Once a week a full test, to see the curve.
+# 2 | Sequences | What comes next, and how to look in the right order.
+tasks: ~seq-arith ~seq-quad ~seq-cube
+== start | Differences First
+2, 6, 12, 20, 30, ? Write the **differences** below: 4, 6, 8, 10. They grow by 2, so the next is 12, and the answer is 42.
+
+```run Put in a sequence. How many layers until all are equal?
+v = [2, 6, 12, 20, 30]
+while any(x != v[0] for x in v):
+    print(v)
+    v = [b - a for a, b in zip(v, v[1:])]
+print(v, "all equal")
+```
+
+A fixed order of looking saves time:
+
+1. Differences, and their differences.
+2. Ratios of neighbours.
+3. Every other number: two sequences in one?
+4. Sum of the two before (Fibonacci)?
+5. Near squares, cubes, powers of 2, primes?
+6. Times something, plus something?
+
+? 3, 6, 12, 24, ?
+* 48
+- 36
+- 30
+= Each is twice the one before.
+== deep | The Tricky Ones
+| Sequence | Look at | Next |
+| 1, 4, 9, 16, 25 | Squares | 36 |
+| 0, 7, 26, 63, 124 | Cubes − 1 | 215 |
+| 2, 3, 5, 8, 12 | Differences 1, 2, 3, 4 | 17 |
+| 5, 10, 4, 12, 3, 14 | Two in one: 5, 4, 3 and 10, 12, 14 | 2 |
+| 3, 7, 15, 31 | × 2 + 1 | 63 |
+| 1, 1, 2, 6, 24 | × 1, × 2, × 3, × 4 | 120 |
+| 2, 3, 5, 7, 11 | Primes | 13 |
+| 1, 11, 21, 1211 | Read it aloud | 111221 |
+
+**Numbers that jump up and down** are nearly always two sequences, or multiplied by a negative number: 3, −6, 12, −24.
+
+**They grow like mad**: ratios, squares of the one before (2, 4, 16, 256), or factorials.
+
+```run Times a, plus b: find both from three numbers. Try 4, 7, 13, 25.
+x, y, z = 5, 13, 29
+a = (z - y) / (y - x)
+b = y - a * x
+print(f"each is the one before × {a:g} + {b:g}; next: {a * z + b:g}")
+```
+
+! There's always more than one rule that fits. The test wants the simplest. If yours needs three exceptions, look again.
+
+? 4, 9, 19, 39, ?
+* 79
+- 59
+- 78
+= × 2 + 1.
+== Lab: Thirty Seconds Each
+```run Solve them on paper first. Then add one of your own and give it to a friend.
+puzzles = {"1, 3, 7, 13, 21": 31, "2, 5, 11, 23": 47, "8, 1, 6, 3, 4, 5": 2, "1, 8, 27, 64": 125, "100, 96, 87, 71": 46}
+for p in puzzles: print(p, ", ?")
+print("\n" * 4, list(puzzles.values()))
+```
+1. For which one did the first look not help?
+2. What did you notice that gave it away?
+3. Which step of the list would have found it?
+> 1, 3, 7, 13, 21: differences 2, 4, 6, 8. 2, 5, 11, 23: × 2 + 1. 8, 1, 6, 3, 4, 5: two in one. 100, 96, 87, 71: minus 4, 9, 16, 25.
+== Questions
+? 1, 2, 4, 7, 11, ?
+* 16
+- 15
+- 18
+- 22
+= Differences 1, 2, 3, 4, 5.
+? 81, 27, 9, 3, ?
+* 1
+- 0
+- −3
+- 1.5
+= A third each time.
+? 7, 3, 9, 4, 11, 5, ?
+* 13
+- 6
+- 12
+- 14
+= Every other one: 7, 9, 11.
+? 2, 6, 24, 120, ?
+* 720
+- 240
+- 600
+- 480
+= × 3, × 4, × 5, × 6.
+? 1, 5, 14, 30, ?
+* 55
+- 50
+- 46
+- 60
+= Sums of squares: + 25.
+?? You're stuck on a sequence for 20 seconds. What do you do in a test, and what in training?
++ In the test: skip or guess, and go on | skip, move on, next, guess
++ In training: stay until you find it, then name the kind | training, find, name, category, why
++ Keep a list of the kinds you missed | list, notes, missed, collect
+= In the test, each question counts the same, so go on and come back if there's time. In training, don't look at the answer too soon: find it, then say in words what kind it was and what should have told you. Collect those you missed, and go through the list once a week.
+# 3 | Estimates and Markets | How many, how much, how sure: and two prices around it.
+tasks: ~bid-ask-ev ~mm-game ~near-square
+== start | Fermi's Way
+“How many cups of tea does Mumbai drink a day?” Nobody knows, and nobody asks you to. They want to see you cut one impossible question into five easy ones:
+
+```run Change each guess to the lowest you'd believe, then to the highest. How far apart are the results?
+people = 20_000_000
+share_who_drink = 0.7
+cups = 2.5
+print(f"about {people * share_who_drink * cups / 1e6:.0f} million cups")
+```
+
+| Worth knowing | About |
+| People in India | 1.45 billion, or 145 crore |
+| People in Mumbai or Delhi (region) | 20 to 30 million |
+| Working hours a year | 2,000 |
+| Seconds in a day | 86,400 |
+| A litre of water | 1 kg |
+
+Round without fear, keep powers of ten apart, and end with a check: is that per person possible?
+
+? You estimate 3 factors, each maybe 20% wrong in either direction. The result is probably wrong by about:
+* 35%
+- 60%
+- 20%
+= Independent errors partly cancel: √3 × 20%.
+== deep | Two Prices for a Number You Don't Know
+In a trading interview, the estimate isn't the end. “Make me a market”: you name a price at which you'd **buy** the number and one at which you'd **sell**.
+
+- Your middle is your best guess.
+- Your **width** says how unsure you are. Too wide is cowardly, too narrow is careless.
+- After each trade you **learn**: someone who buys from you thinks it's higher.
+
+A usual game: three cards from 1 to 10 are dealt, one each to you and two others, and you trade on the **sum**. Without information, it's worth 16.5. You see a 9: the other two come from what's left and are worth about 5.1 each, so now it's 19.2. When others buy eagerly, they probably hold high cards too.
+
+```run You hold a 9 from the cards 1 to 10. What are the other two worth on average?
+mine = 9
+rest = [c for c in range(1, 11) if c != mine]
+print("fair value of the sum:", mine + 2 * sum(rest) / len(rest))
+```
+
+Then count: what's your position, and what do you win or lose at each result? Say it aloud; they want to hear it.
+
+! Never be afraid to be hit on both sides. Buying at 18 and selling at 21 is what you came for. What you should fear is one side only.
+
+? You quote 18 – 22 and somebody sells to you twice. Your next quote:
+* 16 – 20
+- 18 – 22
+- 20 – 24
+= They think it's lower, and you own two.
+== Lab: Play Five Rounds
+```run You quote ±1 around the middle and move it by 1 after each trade. What do you earn at the true value 25?
+true, middle, position, money = 25, 20, 0, 0
+for r in range(8):
+    if true > middle + 1:
+        position -= 1; money += middle + 1; middle += 1; what = "they buy"
+    elif true < middle - 1:
+        position += 1; money -= middle - 1; middle -= 1; what = "they sell"
+    else:
+        what = "nobody trades"
+    print(f"round {r + 1}: {what:14} position {position:+} middle {middle}")
+print("result:", money + position * true)
+```
+1. Your partner knows the value. How much does each step of learning cost you?
+2. What happens if you move by 2 after each trade?
+3. And if the partner sometimes trades at random?
+> Against somebody who knows, you only lose; moving faster loses less. The others are the ones who pay you. The whole art is to tell the two apart by watching how they trade.
+== Questions
+? The best first step for “how many petrol pumps are there in India?”:
+* Vehicles, litres per week, litres per pump
+- A guess of 100,000
+- Look at the map
+- Ask how many there are
+= Demand on one side, capacity on the other.
+? A die's result will be paid in rupees. Somebody offers it at 3.2. You:
+* Buy
+- Sell
+- Pass
+- Ask for a wider market
+= It's worth 3.5.
+? Two dice, the sum will be paid; you see that one shows 6. The fair price is:
+* 9.5
+- 7
+- 10
+- 12
+= 6 + 3.5.
+? Your market is 40 – 44, your partner's 45 – 48. You can:
+* Buy at 44 from yourself? No: buy nothing, sell to them at 45
+- Buy at 48
+- Sell at 40
+- Nothing at all
+= They pay 45 for what you'd sell at 44. Take it.
+? A wide market says:
+* I'm unsure
+- I'm certain
+- I want to buy
+- The number is large
+= Width is the price of not knowing.
+?? What does an interviewer look for when you play a market-making game?
++ You update after information | update, learn, move, information, adjust
++ You know your position and your risk at any moment | position, risk, know, long, short
++ You think aloud, stay calm and own mistakes | aloud, calm, mistake, explain, communicate
+= Not the right number. They watch whether a trade changes your mind by the right amount, whether you can say at any time “I'm short 3 and lose if it's above 24”, whether you take an obvious profit when two prices cross, and whether you stay friendly and clear when it goes wrong.
+# 4 | Games and Logic | Small puzzles that show how you think under pressure.
+tasks: ~percent-swap ~seq-linear ~make-24
+== start | Three Questions for Any Puzzle
+1. **Make it small.** 100 prisoners? Try 2, then 3.
+2. **What stays the same?** Odd and even, a sum, a colour.
+3. **Work backwards.** What must the last step look like?
+
+A pile of 21 matches; two players take 1, 2 or 3 in turn; whoever takes the last wins. From the end: with 1, 2 or 3 left you win. With 4 you lose, whatever you do. So leave a multiple of 4.
+
+```run Print which piles lose. Then allow taking 1, 3 or 4.
+moves = (1, 2, 3)
+wins = {0: False}
+for pile in range(1, 22):
+    wins[pile] = any(not wins[pile - m] for m in moves if m <= pile)
+print("losing piles:", [p for p, w in wins.items() if not w])
+```
+
+? 21 matches, take 1 to 3. You begin. How many do you take?
+* 1
+- 3
+- 2
+= That leaves 20, a multiple of 4.
+== deep | Classics, and What They Teach
+| Puzzle | Idea |
+| 25 horses, 5 tracks, find the 3 fastest | 7 races: winners against winners, then only those who can still be among the three |
+| Two ropes burn an hour each, unevenly; measure 45 minutes | Light one at both ends |
+| 100 doors, person n turns every n-th | Only squares have an odd number of divisors: 10 stay open |
+| Egg drop: 2 eggs, 100 floors | Steps of 14, 13, 12 … : 14 throws |
+| 12 balls, one is different, a balance | 3 weighings: 24 cases < 27 |
+| Heads up in the dark: 10 of 100 coins show heads, make two piles with equally many | Take any 10 and turn them over |
+
+The balance puzzle shows the most useful idea: **count the information**. Each weighing has three outcomes, so three weighings tell at most 27 cases apart. If there were 30, you'd know that it's impossible, without trying.
+
+```run Two eggs: how many throws for 100 floors? With three eggs?
+from functools import cache
+@cache
+def floors(throws, eggs):
+    if not throws or not eggs: return 0
+    return floors(throws - 1, eggs - 1) + 1 + floors(throws - 1, eggs)
+for eggs in (1, 2, 3):
+    t = next(t for t in range(200) if floors(t, eggs) >= 100)
+    print(eggs, "eggs:", t, "throws")
+```
+
+! If you know the puzzle, say so. They'll give you another, and they'll remember that you were honest.
+
+? 8 balls, one is heavier. How many weighings are needed at least?
+* 2
+- 3
+- 1
+= 3 against 3. Then you know which three (or two): one more weighing.
+== Lab: A Game of 24
+```run Which four numbers can't make 24? Look for some.
+from itertools import permutations
+def reach(v, goal=24):
+    if len(v) == 1: return abs(v[0] - goal) < 1e-9
+    for i, j in permutations(range(len(v)), 2):
+        rest = [v[k] for k in range(len(v)) if k not in (i, j)]
+        a, b = v[i], v[j]
+        for x in (a + b, a - b, a * b, a / b if b else None):
+            if x is not None and reach(rest + [x], goal): return True
+    return False
+for v in ([4, 7, 8, 8], [1, 1, 1, 1], [3, 3, 8, 8], [1, 5, 5, 5]):
+    print(v, reach(v))
+```
+1. Find the way for 4, 7, 8, 8 by hand.
+2. 3, 3, 8, 8 is famous for being hard. Why?
+3. How do you search in your head?
+> (7 − 8 / 8) × 4. For 3, 3, 8, 8 you need a fraction: 8 / (3 − 8 / 3). In your head, look for 3 × 8, 4 × 6 or 2 × 12 and try to build the partner from what's left.
+== Questions
+? A pile of 15, take 1 or 2, the last one wins. The losing piles are multiples of:
+* 3
+- 2
+- 4
+- 5
+= Whatever the other takes, you fill it up to 3.
+? How many handshakes among 10 people?
+* 45
+- 90
+- 100
+- 20
+= 10 × 9 / 2.
+? A knock-out tournament with 37 players has how many matches?
+* 36
+- 37
+- 18
+- 35
+= Each match throws out one.
+? The angle between the hands at 3:15:
+* 7.5°
+- 0°
+- 15°
+- 90°
+= The hour hand has moved on by a quarter of 30°.
+? You have 3 switches and a lamp in another room; you may look once. How do you find the right switch?
+* Leave one on for some minutes, turn it off, turn the second on: a warm dark lamp was the first
+- It's impossible
+- Turn on all
+- Ask somebody
+= A lamp has two things to observe: light and warmth.
+?? You're stuck on a puzzle in the interview. What do you say and do?
++ Say what you've tried and what you know | say, tried, know, aloud, think
++ Try a small case | small, simple, case, n = 2
++ Ask a good question or take a hint gladly | ask, hint, question, clarify
+= “I've tried to work forwards, and it explodes. Let me look at three people instead of a hundred.” Then draw the small case and look for a pattern. If you're still stuck after a minute, say where exactly, and ask whether you've understood the rule about X correctly. Silence is the only thing that tells them nothing.

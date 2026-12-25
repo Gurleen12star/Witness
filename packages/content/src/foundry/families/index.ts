@@ -12,6 +12,9 @@ import { DP } from "./dp.js";
 import { GRAPHS } from "./graphs.js";
 import { GREEDY } from "./greedy.js";
 import { HASHING } from "./hashing.js";
+import { LOW_FAMILIES } from "./hft-low.js";
+import { HFT_MORE } from "./hft-more.js";
+import { QUANT_FAMILIES } from "./hft-quant.js";
 import { HEAPS } from "./heaps.js";
 import { LISTS } from "./lists.js";
 import { OOP_FAMILIES } from "./oop.js";
@@ -68,4 +71,7 @@ export const FAMILIES: readonly Family[] = [
   DESCRIBE_FAMILIES,
   TOOL_FAMILIES,
   MORE_DATA_FAMILIES,
+  QUANT_FAMILIES,
+  LOW_FAMILIES,
+  HFT_MORE,
 ].flat();

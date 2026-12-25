@@ -1,0 +1,32 @@
+# 1
+What does this print? ⏎ int a = 7, b = 2; ⏎ std::cout << a / b << ' ' << a % b << ' ' << a / 2.0; | 3 1 3.5 | 3.5 1 3.5 | 3 1 3 | 4 1 3.5 | Two ints give an int; one double makes it a double.
+What does this print? ⏎ int x = 5; ⏎ int& r = x; ⏎ int y = r; ⏎ r = 8; ⏎ std::cout << x << y << r; | 858 | 558 | 888 | 585 | r is x. y is a copy made before.
+What does this print? ⏎ unsigned u = 0; ⏎ u = u - 1; ⏎ std::cout << (u > 1000); | 1 | 0 | It doesn't compile | 3 | Unsigned numbers wrap round to the largest value.
+What does this print? ⏎ int a[5] = {1, 2}; ⏎ std::cout << a[1] << a[4]; | 20 | 2 and garbage | 12 | 22 | The rest of the array is filled with zeros.
+What does this print? ⏎ struct S { char a; int b; char c; }; ⏎ std::cout << sizeof(S); | 12 | 6 | 8 | 9 | 3 empty bytes before b, 3 at the end.
+What does this print? ⏎ struct S { int b; char a; char c; }; ⏎ std::cout << sizeof(S); | 8 | 6 | 12 | 5 | Only 2 empty bytes at the end.
+What does this print? ⏎ int i = 3; ⏎ std::cout << i++ << ' ' << i; | 3 4 | 4 4 | 4 3 | 3 3 | i++ gives the old value; since C++17, << works from left to right.
+What does this print? ⏎ char c = 'a'; ⏎ std::cout << c + 1 << ' ' << char(c + 1); | 98 b | b b | a1 b | 98 98 | char + int is an int.
+# 2
+What does this print? ⏎ struct A { A() { std::cout << 'a'; } ~A() { std::cout << 'x'; } }; ⏎ { A one; std::cout << '-'; } ⏎ std::cout << '.'; | a-x. | a-.x | ax-. | a-x | The destructor runs at the closing brace.
+What does this print? ⏎ struct A { int n; A(int k) : n(k) {} ~A() { std::cout << n; } }; ⏎ { A a(1); A b(2); A c(3); } | 321 | 123 | 111 | Nothing | They're destroyed in the reverse order of their birth.
+What does this print? ⏎ auto p = std::make_shared<int>(5); ⏎ auto q = p; ⏎ { auto r = p; } ⏎ std::cout << p.use_count(); | 2 | 3 | 1 | 5 | r has gone at the closing brace: p and q are left.
+What does this print? ⏎ auto p = std::make_unique<int>(4); ⏎ auto q = std::move(p); ⏎ std::cout << (p == nullptr) << *q; | 14 | 04 | 14 and a crash | It doesn't compile | After the move, p is empty: that's promised for unique_ptr.
+What does this print? ⏎ std::string a = "hi"; ⏎ std::string b = std::move(a); ⏎ a = "yo"; ⏎ std::cout << a << b; | yohi | hihi | yoyo | yo | A moved-from string may be given a new value.
+What does this print? ⏎ struct T { T() {} T(const T&) { std::cout << 'c'; } T(T&&) noexcept { std::cout << 'm'; } }; ⏎ T a; ⏎ T b = a; ⏎ T c = std::move(a); | cm | cc | mm | mc | A variable is copied, a moved one is moved.
+# 3
+What does this print? ⏎ std::vector<int> v{3, 1, 2}; ⏎ std::sort(v.begin(), v.end(), std::greater<>()); ⏎ std::cout << v[0] << v[2]; | 31 | 13 | 33 | 12 | greater sorts from large to small.
+What does this print? ⏎ std::vector<int> v(3, 7); ⏎ std::vector<int> w{3, 7}; ⏎ std::cout << v.size() << w.size(); | 32 | 22 | 33 | 37 | Round brackets: three sevens. Curly ones: the two numbers 3 and 7.
+What does this print? ⏎ std::map<std::string, int> m; ⏎ if (m["a"] == 0) std::cout << m.size(); | 1 | 0 | Nothing | It throws | m[key] inserts a missing key with the value 0.
+What does this print? ⏎ std::vector<int> v{1, 2, 3, 4}; ⏎ auto it = std::remove(v.begin(), v.end(), 2); ⏎ std::cout << v.size() << (it - v.begin()); | 43 | 33 | 34 | 44 | remove only moves what stays to the front; erase makes the vector shorter.
+What does this print? ⏎ std::vector<int> v{1, 3, 5, 7}; ⏎ std::cout << (std::lower_bound(v.begin(), v.end(), 4) - v.begin()); | 2 | 1 | 4 | 3 | The first one that isn't below 4 is 5, at index 2.
+What does this print? ⏎ std::priority_queue<int> q; ⏎ for (int x : {4, 9, 1}) q.push(x); ⏎ q.pop(); ⏎ std::cout << q.top(); | 4 | 9 | 1 | It doesn't compile | The largest is on top and goes first.
+What does this print? ⏎ std::set<int> s{3, 1, 3, 2}; ⏎ std::cout << s.size() << *s.begin(); | 31 | 43 | 31 or 33 | 41 | Each value once, in order.
+What does this print? ⏎ std::string s = "trading"; ⏎ std::cout << s.substr(2, 3) << s.find('x') / s.npos; | adi1 | adi0 | rad1 | adi7 | find gives npos when there's nothing: npos / npos = 1.
+# 4
+What does this print? ⏎ struct B { virtual ~B() = default; virtual int f() { return 1; } int g() { return 1; } }; ⏎ struct D : B { int f() override { return 2; } int g() { return 2; } }; ⏎ D d; ⏎ B& b = d; ⏎ std::cout << b.f() << b.g(); | 21 | 22 | 11 | 12 | f is virtual: the object decides. g isn't: the type of the reference decides.
+What does this print? ⏎ struct B { virtual int f() const { return 1; } }; ⏎ struct D : B { int f() const override { return 2; } }; ⏎ int call(B b) { return b.f(); } ⏎ std::cout << call(D{}); | 1 | 2 | It doesn't compile | 0 | By value, only the B part arrives: slicing.
+What does this print? ⏎ template <int N> int fact() { if constexpr (N <= 1) return 1; else return N * fact<N - 1>(); } ⏎ std::cout << fact<5>(); | 120 | 24 | 720 | It never ends | Worked out by the compiler's own copies: fact<5>, fact<4> …
+What does this print? ⏎ auto add = [n = 10](int x) mutable { n += x; return n; }; ⏎ add(1); ⏎ std::cout << add(2); | 13 | 12 | 3 | 11 | The lambda owns its n, and mutable lets it change between calls.
+What does this print? ⏎ int n = 1; ⏎ auto by_value = [n] { return n; }; ⏎ auto by_ref = [&n] { return n; }; ⏎ n = 5; ⏎ std::cout << by_value() << by_ref(); | 15 | 55 | 11 | 51 | [n] copies when the lambda is made, [&n] looks when it's called.
+What does this print? ⏎ void f(int) { std::cout << 'i'; } ⏎ void f(double) { std::cout << 'd'; } ⏎ void f(char) { std::cout << 'c'; } ⏎ f('a'); f(1.0f); f(2L > 1); | cdi | cdi and an error | idi | ccd | char fits exactly, float is promoted to double, bool to int.

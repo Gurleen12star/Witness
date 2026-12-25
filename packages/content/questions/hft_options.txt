@@ -1,0 +1,31 @@
+# 1
+The buyer of an option can lose at most: | What he paid | Everything he owns | The strike | Nothing | The seller's loss may be endless.
+A call is “in the money” when: | The stock is above the strike | It costs little | The stock is below the strike | It has ended | It would pay if used now.
+A protective put is: | Stock plus a put | A put sold | Two puts | A call plus a put | An insurance with a deductible.
+Time value is: | The option's price minus what it would pay now | The strike | Days left | Theta | Largest at the money.
+Lot size in India's options means: | You trade in fixed bundles | A tax | The strike distance | The margin | One contract stands for that many shares.
+A covered call earns most when the stock: | Rises just to the strike | Falls | Doubles | Stays far below | Above it, you give the gain away.
+# 2
+Call and put with the same strike and date have: | The same implied volatility, by parity | Equal prices, always | Opposite volatilities | No link | Else there would be free money.
+A box spread is: | A loan built from four options | A bet on volatility | A bull spread | A stock | It pays the same whatever happens.
+Exercising an American call early makes sense at most: | Right before a dividend | Always | Never, even with dividends | On Mondays | Without dividends, sell it instead.
+With interest, a forward on 100 for a year at 7% costs: | 107 | 100 | 93 | 107 + the expected gain | No opinion needed.
+Which violates a no-arbitrage rule? | A 6-month call cheaper than the 3-month one with the same strike | A put dearer than a call | A call at 0.05 | A straddle at 10 | More time can't be worth less.
+# 3
+Risk-neutral pricing uses chances that: | Make the stock itself a fair game | Traders believe in | Come from history | Add up to 2 | It's a way of computing a hedge.
+In Black–Scholes, N(d₂) is: | The risk-neutral chance to end in the money | The delta | The volatility | The interest | N(d₁) is the delta.
+Which assumption fails most visibly in a crash? | Continuous price moves | No dividends | Known strike | Constant interest | Prices jump; you can't hedge in between.
+At the money, 30 days, volatility 20%, stock 1,000. The call costs about: | 23 | 80 | 5 | 200 | 0.4 × 1,000 × 0.2 × √(30/365).
+Higher interest makes a call: | Dearer | Cheaper | Unchanged | Worthless | You pay the strike later.
+The value of a digital option that pays 1 above the strike is about: | N(d₂) | N(d₁) | Delta | Vega | A chance times 1.
+# 4
+Theta is largest for options that are: | At the money, near the end | Far out of the money | Deep in the money | Years long | That's where gamma is, too.
+A delta-hedged long option earns when: | The stock moves more than implied | It stands still | Volatility falls | Time passes | Gamma against theta.
+You're short vega. A rise of implied volatility: | Costs you money | Earns you money | Doesn't matter | Changes delta only | You sold what became dearer.
+The delta of a deep in-the-money call is near: | 1 | 0 | 0.5 | −1 | It behaves like the stock.
+The volatility skew in index options exists since: | The crash of 1987 | 1973 | 2008 | 1929 | Before it, all strikes had nearly the same.
+Variance risk premium means: | Implied volatility is on average higher than what follows | Volatility is free | Options are cheap | Puts never pay | Buyers pay for insurance.
+Gamma scalping is: | Trading the stock against a long option as delta moves | Selling options | Hedging vega | A forbidden practice | Buy low, sell high, by rule.
+Which position is short gamma and long theta? | A sold straddle | A bought straddle | A bought put | A long stock | It earns on quiet days.
+You need to hedge vega. You use: | Another option | The stock | A bond | Cash | A share has no vega.
+Charm, vanna and volga are: | Second-order Greeks | Traders | Exchanges | Strikes | How the Greeks themselves change.

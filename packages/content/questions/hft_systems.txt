@@ -1,0 +1,32 @@
+# 1
+Prices as integers of ticks avoid: | Rounding errors in comparisons | Overflow, always | Sorting | Negative prices | 0.1 + 0.2 isn't 0.3 in doubles.
+Which message is usually the most frequent in a full-depth feed? | Cancel or modify | Trade | Halt | Opening price | More than nine of ten orders are never filled.
+A price-indexed array needs: | A known band of prices, and a way to move it | Sorting | A lock | Doubles | Rebase it when the price runs away.
+“L2 data” shows: | Sums per price level | Each single order | Only the best price | News | L3 shows each order, L1 the best prices.
+To find the next best price quickly in an array book: | A bitmap of non-empty levels | A second array of names | A binary tree on disk | A loop over all | count leading zeros on 64 levels at once.
+An order is replaced at a new price. In the book, that is: | A cancel and an add at the end of the new line | A change in place | Nothing | A trade | Priority is lost.
+A crossed book in your copy (bid ≥ ask) means: | You missed or misapplied a message | Free money | A holiday | The exchange is closed | Check your handler first.
+# 2
+Why does UDP fit market data? | Old prices needn't be sent again | It's reliable | It's encrypted | It's ordered | Speed and multicast matter more.
+A gap on line A is first closed by: | Line B | A phone call | A restart | TCP | The same messages come there, a moment later.
+During recovery, live messages should be: | Kept, to be applied after the snapshot | Dropped | Applied at once | Printed | Otherwise you'd have a new gap.
+Channels split a feed by: | Groups of shares, so that work can be shared among cores | Colour | Price | Time of day | Each has its own sequence numbers.
+Heartbeats tell you: | That the line lives although nothing happens | The price | The number of users | The delay exactly | No heartbeat: assume it's dead.
+ITCH and SBE are: | Binary message formats | Exchanges | Databases | Order types | Fixed fields, no parsing of text.
+A handler that parses into a new object for each message: | Allocates in the hot path | Is best | Is needed | Is safer | Read the fields in place.
+# 3
+“Reject” for an order means: | The exchange refused it; nothing is live | It's filled | It waits | It's cancelled later | Read the reason: price band, size, throttle.
+A partial fill of 40 out of 100: | Leaves 60 working | Ends the order | Is an error | Cancels 60 | Unless it was IOC.
+Self-trade prevention stops: | Your own buy order from hitting your own sell order | Losses | Cancels | Night trading | It looks like wash trading.
+Which must be written down before an order is sent? | Its number and content, so that a restart knows it | The profit | The mood of the trader | Nothing | Otherwise orders are orphaned.
+Two gateways to the same exchange are for: | Failover, and more message budget | Double orders | Decoration | Encryption | Each with its own session.
+A drop copy is: | A second, independent feed of all your fills | A lost packet | A cancelled order | A backup disk | Risk compares it with what the strategies believe.
+# 4
+Limits are set by: | Risk managers, not by the strategy's author | The exchange only | The strategy | Nobody | Separation of duties.
+A replay must use the time: | From the recorded messages | Of the present clock | Of the compiler | Random | Else timers fire at other moments.
+A canary in trading is: | One share with tiny size for the new version | A bird | A test server | A stop order | If it dies, little is lost.
+P&L that differs from what the strategy expects is: | An alarm, also when it's higher | Good if higher | Normal | A rounding matter | Something isn't understood.
+After a crash in the middle of the day, first: | Learn position and open orders from the exchange and the clearing | Resume trading | Sell everything | Wait for tomorrow | Then decide.
+Feature flags in a trading system are dangerous when: | An old flag is used for a new meaning | They're off | They're logged | There are two | Knight Capital, 2012.
+Chaos tests here mean: | Pulling cables and killing processes in a test environment | Trading at random | Changing prices | Holidays | Does everything get cancelled?
+The kill switch should: | Work without the strategy, and be tested regularly | Be part of the strategy | Need three signatures | Restart the system | A button nobody has pressed for a year doesn't work.

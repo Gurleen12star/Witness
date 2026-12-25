@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DESK_COURSE_IDS } from "@witness/shared";
 import { parseAsked } from "../src/desk/asked/parse.js";
+import { parseDesigns } from "../src/desk/designs/parse.js";
 import { DESK_PREFIX } from "../src/desk/prefix.js";
 import { courseReader } from "../src/desk/course-file.js";
 import { cutGiven, type ReadGiven } from "../src/desk/workbook/engines.js";
@@ -133,6 +134,19 @@ for (const [course, rows] of asked)
 write(
   "../src/desk/asked/load.ts",
   `import type { DeskCourseId } from "@witness/shared";\nimport type { AskedRow } from "./parse.js";\n\n${HEAD}export const ASKED_FILES: Partial<\n  Record<DeskCourseId, () => Promise<{ ASKED: AskedRow[] }>>\n> = {\n${asked.map(([course]) => `  ${course}: () => import("./text/${course}.js"),`).join("\n")}\n};\n`,
+);
+
+// The design problems: a list for the cards, and a file with everything for the design room.
+const designs = ["easy", "medium", "hard"].flatMap((level) =>
+  parseDesigns(readFileSync(at(`../designs/${level}.txt`), "utf8")),
+);
+write(
+  "../src/desk/generated/design-cards.ts",
+  `import type { DesignCard } from "../designs/types.js";\n\n${HEAD}// prettier-ignore\nexport const DESIGN_CARDS: DesignCard[] = [\n${designs.map(({ id, title, level, tags }) => `  ${JSON.stringify({ id, title, level, tags })},`).join("\n")}\n];\n`,
+);
+write(
+  "../src/desk/generated/designs.ts",
+  `import type { Design } from "../designs/types.js";\n\n${HEAD}// prettier-ignore\nexport const DESIGNS: Design[] = [\n${designs.map((design) => `  ${JSON.stringify(design)},`).join("\n")}\n];\n`,
 );
 
 // In a process of its own, so that it reads what was just written.

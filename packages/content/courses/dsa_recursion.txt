@@ -89,7 +89,7 @@ print(move(3, "A", "B", "C"), "moves")
 # 2 | Subsets and Orders | Choose, go on, take it back.
 tasks: ~rec-sub-all-count ~rec-perm-all-list ~rec-perm-kth
 == start | Take It or Leave It
-Which sets can you make from three toppings? For each one there are two choices: take it or leave it. That gives 2 × 2 × 2 = 8. A recursion makes one choice for each call.
+Which sets can you make from three toppings? For each one there are two choices: take it or leave it. That gives 2 × 2 × 2 = 8. A recursion makes one choice for each call. Draw it as a tree: at each level one topping is decided, and each path from the root to a leaf is one set.
 
 ```run Print only the sets with exactly two toppings.
 def subsets(items, i=0, chosen=()):

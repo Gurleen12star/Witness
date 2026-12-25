@@ -1,0 +1,382 @@
+# link-shortener | easy | A Link Shortener | ids, caching
+People paste a long link and get a short one, such as `wt.in/aB3x9Kz`. Whoever opens the short link lands on the long one.
+- 10 million new links a month
+- 100 openings for each link made
+- Links live for five years unless their owner deletes them
+need : user, visitor, browser, phone | Someone who opens a link | Reading is 100 times as frequent as writing
+need : service, server, api, app | A service that answers | It makes links and sends people on
+need : cache, redis | A cache in front of the data | A few links get most of the visits
+need data: link, url, store, database | A store of short → long | The one thing that mustn't be lost
+need : id, key, counter, generator | Something that makes the short keys | Two links must never get the same key
+need : count, click, queue, analytics | Counting visits beside the main way | Counting mustn't slow the visitor
+Visitor [user] -> Load balancer [tool] -> Link service [app] -> Cache of hot links [memory] -> Links: key, url, owner, ends [data]
+Link service -> Key maker: ranges of numbers [app] : new link
+Link service -> Queue of clicks [memory] -> Click counts [data]
+@ must
++ Make a short link and send visitors on | shorten, redirect, short link, short key, send, make a
++ Never give one key to two links | unique, collision, same key, duplicate, two links, different keys, one key
++ Fast and always there: a dead redirect breaks other people's pages | fast, latency, available, milliseconds, 100 ms, hardly ever, 99.9
+= Make a short key for a long link, and send whoever opens it to the long one. Two links never share a key. Owners can delete a link, links end after five years. Opening must take well under 100 ms and hardly ever fail, because the links stand on other people's pages. Out of scope: accounts, spam checks, though I'd name them.
+@ numbers
++ About 4 new links a second, about 400 openings | 4 per, 400, per second, a second
++ 600 million links in five years | 600 million, 600m, five years
++ About 300 GB at 500 bytes each, and 7 characters are plenty | GB, bytes, 62, 7 char, seven
+= 10 million a month is about 4 a second, 100 times as many openings: 400 a second, perhaps 4,000 at a peak. Five years: 600 million links × 500 bytes = 300 GB, which fits on one disk. 62 letters and digits in 7 places give 3.5 million million keys.
+@ api
++ One call to make, one address to open | POST, GET, endpoint
++ The key is the primary key | primary key, key is, lookup by, index, primary, key
++ 301 or 302, chosen on purpose | 301, 302, permanent, temporary
+= `POST /links {url, ends?}` gives `{key}`. `GET /{key}` answers with a redirect. One table: key (primary), url, owner, made, ends. I'd send 302: with 301, browsers remember the target, and we'd neither count visits nor be able to delete a link.
+@ grow
++ Read from a cache first | cache, redis, memory
++ Keys from ranges, or random with a check | range, counter, random, base62, block
++ Copies of the database for reading, several stateless servers | replica, stateless, load balancer, copies
+= An opening goes to any server, which looks into the cache, then into the database, and puts the answer into the cache. Each server takes a block of 1,000 numbers from a counter and turns them into base 62, so making a link needs no search for a free key. Reading grows with cache and replicas; servers keep no state.
+@ breaks
++ The cache fails: the database must stand it | cache fail, cache is down, cold, without the cache, cache is gone, database stand, replicas
++ Count visits later, in a queue | queue, async, later, batch
++ Keys in order can be guessed | guess, shuffle, predict, scramble
+= If the cache is gone, 4,000 reads a second go to the database: replicas can stand that. Clicks go into a queue and are added up in batches; losing a few is all right. Keys made from a counter can be guessed one after the other, so I'd shuffle the number first.
+? Why not take the first seven characters of a hash of the long link?
++ Two links can share them | collision, same, clash
++ Then each new link needs a check and a second try | check, retry, again, look up
+= Seven characters of a hash clash sooner than you'd think: with 600 million links it happens many times. Each insert would have to look first and try again. It also gives two people the same key for the same link, so one could delete the other's.
+? Your interviewer says: “One link is on television.” What happens?
++ One key gets nearly all requests: a hot key | hot key, one key, single, same key
++ Keep it in the servers' own memory for some seconds | local, in memory, each server, seconds, CDN
+= All visitors ask for the same key, so one cache node gets everything. Each server keeps the hottest keys in its own memory for a few seconds, or a CDN answers with the redirect. The database notices nothing.
+
+# paste-box | easy | A Box for Pasted Text | storage, expiry
+People paste text or code and get a page they can share. Some pastes end after an hour, some never.
+- 1 million pastes a day, 10 KB on average, 10 MB at most
+- 10 reads for each paste
+- A paste can be secret: only who has the link finds it
+need : user, reader, browser, writer | Someone who pastes and reads | It begins with them
+need : service, server, api, app | A service | It checks size, makes the key, stores
+need data: object, blob, file, text | A store for the texts | 10 KB to 10 MB don't belong into table rows
+need data: meta, table, database, info | A table of facts about each paste | Owner, end, size
+need : cdn, cache | A cache near the readers | A paste never changes, so it's easy to keep
+need : clean, expire, sweeper, job | Something that removes ended pastes | Else you pay for them for ever
+Writer or reader [user] -> CDN cache [tool] -> Paste service [app] -> Paste info table [data]
+Paste service -> Object store of texts [data]
+Cleaner job each hour [app] -> Paste info table : ended?
+Cleaner job each hour -> Object store of texts : delete
+@ must
++ Paste, read, and end after a time | paste, read, expire, end
++ A link nobody can guess | guess, random, secret, private
++ A limit on size and on how often | limit, size, 10 MB, rate
+= Store a text and give a link; show it; let it end after the time its owner chose. Secret pastes have links that can't be guessed and aren't listed. At most 10 MB, and a limit of pastes per person and hour, or it becomes somebody's free disk.
+@ numbers
++ 12 pastes and 120 reads a second | 12, 120, per second, a second
++ 10 GB a day, about 3.6 TB a year | 10 GB, TB, a year
++ The facts are small, the texts are large | metadata, small, bytes
+= A million a day is 12 a second, with 120 reads. 10 KB × 1 million = 10 GB a day, 3.6 TB a year. The facts about a paste take only 200 bytes: 70 GB a year. So texts and facts want different stores.
+@ api
++ POST to make, GET to read | POST, GET
++ Text in an object store, facts in a table | object store, S3, blob, separate
++ The key is random | random, uuid, key
+= `POST /pastes {text, ends, secret}` gives a key; `GET /pastes/{key}`. The table holds key, owner, size, made, ends, and where the text lies. The text itself goes to an object store: cheap, large, and it can serve files directly.
+@ grow
++ Large texts go directly to the store with a signed link | signed, direct, presigned, upload
++ Pastes never change, so cache them for long | immutable, never change, CDN, cache
++ The table is split by key when needed | shard, split, partition, replica
+= For large texts the service gives a signed address, and the browser uploads directly. Reading goes through a CDN: a paste never changes, so it can stay there until it ends. The table fits on one machine for years; later it's split by key.
+@ breaks
++ Ended pastes must not be shown, even before they're deleted | check, still, expired, before
++ Stored text without a row, or a row without text | orphan, half, both, consistent, row fails, text first, unused
++ Bad content: a way to report and remove | report, abuse, remove, spam
+= Deleting runs once an hour, but every read checks the end first, so nobody sees an ended paste. I write the text first and the row second: if the row fails, only an unused object is left, and the cleaner removes it. There must be a way to report and take down.
+? Why not put the texts into the database?
++ They make tables, backups and copies huge | backup, large, huge, bloat
++ An object store is cheaper and made for it | cheap, object store, built for
+= 3.6 TB a year of text would have to be copied to every replica and backup, and rows of 10 MB push useful pages out of memory. An object store costs a fraction and serves files by itself.
+? How do you delete a paste from a CDN at once?
++ Tell the CDN to forget it (purge) | purge, invalidate, forget
++ Or keep the time short, or don't cache secret ones | short, ttl, not cache, no-store, ends soon, not let, soon
+= CDNs have a purge call, which takes seconds. For secret pastes I'd rather not let the CDN keep them at all, or only with a signed address that ends soon.
+
+# rate-limiter | easy | A Rate Limiter | counters, fairness
+An API is used by thousands of customers. No customer may send more than their plan allows, for example 100 calls a minute.
+- 50,000 calls a second in all, on 20 servers
+- Plans differ, and change while the system runs
+- The check may add 2 ms at most
+need : client, customer, user | Customers who call | Each has a limit of their own
+need check: limit, rate | A check before the work | A refused call should cost nearly nothing
+need : redis, counter, memory, count | Shared counters in memory | 20 servers must count together
+need : rule, plan, config | The plans | Limits change without a new release
+need : api, service, server | The API behind it | What's being protected
+Customer [user] -> Gateway [app] -> Rate limit check [check] -> The API itself [app]
+Rate limit check -> Redis: a counter for each customer [memory]
+Plans and rules [data] -> Rate limit check : every minute
+@ must
++ Refuse calls above the plan | refuse, reject, block, 429
++ Tell the customer when to come back | retry, header, when, remaining
++ Add hardly any delay | 2 ms, latency, fast, delay
+= Count the calls of each customer and refuse those above the plan with status 429 and a `Retry-After`. Rules can differ by plan and by address. The check costs under 2 ms, and if it fails, the API should go on working.
+@ numbers
++ 50,000 checks a second | 50,000, 50k
++ Some 100 bytes for each customer: a few MB | bytes, MB, small
++ One Redis can do it, two or more for safety | one, single, redis, 100,000
+= 50,000 checks a second is within reach of one Redis machine. 100,000 customers × 100 bytes are 10 MB. So it's not about size but about speed and about not being a single point of failure.
+@ api
++ A counter per customer and time | per customer, per user, key, window
++ Token bucket, or sliding window | token bucket, sliding, bucket, window
++ Headers with limit and what's left | header, remaining, X-RateLimit, limit, left, what's left
+= The key is customer + rule. I'd use a token bucket: two numbers, tokens and time of the last look. The bucket fills at a steady rate and allows small bursts. Answers carry the limit, what's left and when it's full again.
+@ grow
++ Look and count in one step, or two servers let both through | atomic, one step, lua, race
++ Split the counters by customer | shard, partition, split, hash
++ Rules are kept in each server's memory | cache, local, memory, refresh
+= Reading, computing and writing must be one atomic step, for example a small Lua script in Redis. Otherwise two servers both see “99” and let both calls pass. Counters are split over Redis nodes by customer. Rules are loaded into each server and refreshed every minute.
+@ breaks
++ Redis is gone: let calls pass, or refuse all? | fail open, fail closed, let, pass
++ A local limit as a second line | local, fallback, each server, second
++ Clocks differ between servers | clock, time, skew
+= If the counters are gone, I'd let calls pass (“fail open”) with a rough limit in each server's own memory, because a limiter mustn't take the API down. For a login page I'd choose the opposite. All time is taken from Redis, since the servers' clocks differ.
+? What's wrong with counting calls per calendar minute?
++ At the border, twice as many get through | border, edge, twice, double, boundary
++ A sliding window or a bucket repairs it | sliding, bucket, previous
+= A customer can send 100 at 10:00:59 and 100 at 10:01:00: 200 within two seconds. A sliding window counts part of the previous minute as well; a token bucket has no borders at all.
+? Can each server simply allow a twentieth of the limit?
++ Only if calls are spread evenly | even, spread, balance, sticky
++ No shared counter needed: fast and robust | no network, fast, simple, shared
+= If the load balancer spreads evenly, that's good and needs no network. With sticky connections one server gets all calls of a customer and refuses them at 5 a minute. A mixture works: count locally and exchange the sums every second.
+
+# unique-ids | easy | Ids for Everything | ids, clocks
+A company with many services needs ids for orders, users and events. They must be unique over all machines and sort roughly by time.
+- 200,000 ids a second at the busiest moment
+- They should fit into 64 bits
+- No single machine whose failure stops everything
+need : service, order, caller, app | Services that need ids | They can't wait for a slow answer
+need : generator, id, maker, snowflake | Several id makers | One alone would be a single point of failure
+need : machine, worker, number, register, coordinator | Who has which machine number | Two makers with one number make equal ids
+need : clock, time, ntp | A clock | The front bits are the time
+Order service [app] -> Id maker 7 [app]
+Event service [app] -> Id maker 8 [app]
+Id maker 7 -> Register of machine numbers [data] : at start
+Id maker 8 -> Register of machine numbers
+Clock, kept right by NTP [tool] -> Id maker 7
+Clock, kept right by NTP -> Id maker 8
+@ must
++ Unique everywhere, without asking anyone | unique, no coordination, without asking, different, every id, central
++ Roughly in order of time | order, sort, time, later, larger
++ 64 bits, and 200,000 a second | 64, bits, 200,000, 64-bit
+= Every id is different, over all machines and for ever. Ids made later are larger, at least roughly, so that indexes grow at the end. They fit into a 64-bit number and are made in microseconds, without a call to a central place.
+@ numbers
++ 41 bits of milliseconds last 69 years | 41, 69, milliseconds
++ 10 bits: 1,024 machines | 10 bits, 1024, 1,024
++ 12 bits: 4,096 ids in a millisecond on each | 12, 4096, 4,096
+= 41 bits for milliseconds since our own start (69 years), 10 for the machine (1,024), 12 for a counter within the millisecond (4,096). One machine makes 4 million a second, twenty times what we need. One bit stays 0, so the number is positive.
+@ api
++ A function inside the service, or a tiny call | library, function, call, in process
++ time, machine, counter: shifted and joined | shift, bits, join, combine, machine, counter, <<
++ Can be read back: when was it made? | decode, read back, timestamp, when, read when
+= Best as a library: `nextId()` needs no network. `(ms − start) << 22 | machine << 12 | counter`. From the id you can read when and where it was made, which helps when looking for errors.
+@ grow
++ Each machine takes a free number at start | register, zookeeper, etcd, lease, number at start
++ The counter starts again each millisecond | reset, millisecond, counter
++ When the counter is full, wait for the next millisecond | wait, next millisecond, full
+= On starting, a machine borrows a free number from a register, with a lease it renews. Within a millisecond it counts up; at 4,096 it waits for the next one. More load means more machines, up to 1,024.
+@ breaks
++ The clock goes back | clock, back, backwards, ntp
++ Then wait, or refuse to make ids | wait, refuse, last time
++ A machine number given out twice | twice, lease, same number, duplicate
+= If the clock is set back, the same ids could come again. The maker remembers its last time and waits until the clock has passed it; if the gap is large, it stops and raises an alarm. A lease that ends must stop the maker, or two machines share a number.
+? Why not UUIDs?
++ 128 bits, twice as large in every index | 128, twice, larger, index
++ Random ones scatter over the index; version 7 is in order | random, scatter, order, version 7, v7
+= They need no register at all, which is wonderful. But they have 128 bits in each index and foreign key, and random ones land all over the tree, so pages split and the cache helps little. Version 7 puts the time first and repairs the second point. If 128 bits are fine, I'd take it.
+? Why not one database with a counter?
++ One point of failure and a call for each id | single point, failure, network, call
++ Taking blocks of 1,000 makes it workable | block, batch, range, 1,000
+= Each id would cost a trip to one machine that must never fail. If services take blocks of 1,000, one call a second is enough, and it's a good simple answer. But then the ids are no longer in order of time over all machines.
+
+# leaderboard | easy | A Live Leaderboard | sorted sets, reads
+A game with 10 million players shows the best 100, and each player's own place, within a second of a new score.
+- 5,000 new scores a second
+- 50,000 looks at the board a second
+- A new board each week
+need : player, user, phone | Players | They send scores and look
+need : service, server, api, app | A score service | It checks the score before it counts
+need : redis, sorted, board, memory | A sorted set in memory | Place and top 100 without sorting
+need data: score, history, database | A lasting store | Memory can be lost, prizes can't
+need : cache, top 100, copy | The top 100 kept ready | Everyone looks at the same hundred
+Player [user] -> Score service [app] -> Redis sorted set of the week [memory]
+Score service -> Queue of scores [memory] -> All scores, for good [data]
+Redis sorted set of the week -> Top 100 cached for a second [memory] -> Board service [app] -> Player
+@ must
++ Top 100, and a player's own place | top 100, own place, rank
++ New within a second | second, live, fresh
++ A fresh board each week, the old one kept | week, reset, history, archive
+= Show the best 100 and each player's own place with neighbours, at most a second old. Each week begins empty; old boards can still be opened. Scores must be checked: a game client can lie.
+@ numbers
++ 5,000 writes, 50,000 reads a second | 5,000, 50,000
++ 10 million × about 100 bytes = 1 GB | 1 GB, GB, bytes
++ A step costs log₂ of 10 million ≈ 24 | log, 24, steps
+= A sorted set with 10 million players takes about 1 GB: one machine's memory. Setting a score or finding a place takes about 24 steps, so 5,000 writes a second are easy. The 50,000 reads are mostly the same top 100.
+@ api
++ Send a score, get the top, get my place | POST, GET, /me, top
++ Key: board of the week; member: player; value: score | week, member, player, key
++ Ties: who was first? | tie, equal, first, time
+= `POST /scores`, `GET /board?week=52`, `GET /board/me`. In Redis: `ZADD board:2026-52 score player`, `ZREVRANGE 0 99`, `ZREVRANK player`. For ties, the time goes into the digits behind the point, so the earlier one is ahead.
+@ grow
++ The top 100 is computed once a second and handed to all | once a second, cache, ready, each second, top 100, servers' memory
++ Copies for reading | replica, copy, read
++ More players: split by score range, or give rough places | range, shard, approximate, rough, percent
+= One job takes the top 100 each second and puts it into the servers' memory, so 50,000 reads never reach Redis. Own places are read from replicas. With a thousand million players I'd split by score range, or tell players far down “top 34%”, which they like just as well.
+@ breaks
++ Memory lost: rebuild from the lasting scores | rebuild, restore, replay, lost, rebuilt, replica, lasting store
++ Cheated scores | cheat, check, server, valid
++ The moment when the week changes | midnight, week change, new key, switch
+= Every score is also written to a lasting store, from which the set can be rebuilt in minutes; a replica usually makes that needless. Scores are checked on the server. For the new week, simply a new key: no deleting, and late scores carry the time at which they were made.
+? Why not `ORDER BY score DESC` in SQL?
++ The top 100 is easy with an index | index, top 100 easy, limit
++ The own place means counting all who are better | count, rank, all better, millions
+= With an index on score, the top 100 is quick. But the place of number 6,000,000 means counting six million rows, for each player who looks. A sorted set knows how many are in front of each branch.
+? A player's score goes up by 10 a hundred times a second. Good idea to write each time?
++ Collect and send once a second | batch, collect, once, combine, debounce
++ Only the last value matters | last, final, latest
+= Nobody can see more than one change a second. The game server collects and sends the latest score once a second: a hundredth of the writes, and the same board.
+
+# feature-flags | easy | Switches for New Features | config, push
+Teams want to switch a feature on for 5% of the users, look at the numbers, and go to 100%, without a release.
+- 300 services ask “is it on for this user?” a million times a second
+- A change must be everywhere within 10 seconds
+- If the flag system is down, the services must go on
+need : team, admin, person, engineer | People who change flags | They need a page, and a history
+need : flag service, service, api, server | A service that keeps the rules | One truth for all
+need data: rule, flag, database | The rules, with their history | Who switched what, and when?
+need : sdk, library, memory, local | The decision inside each service | A million calls a second can't go over the network
+need : stream, push, poll, cdn | A way for changes to spread | 10 seconds, everywhere
+Engineer [user] -> Flag page and service [app] -> Rules and their history [data]
+Flag page and service -> Push stream of changes [tool] -> Library in each service, rules in memory [memory] -> Shop service [app]
+Library in each service, rules in memory -> Queue of who saw what [data]
+@ must
++ On for some users, by share or by group | percent, share, group, some
++ The same user always gets the same answer | same user, always, stable, sticky, same thing, each time, hash
++ Everywhere within 10 seconds, without a release | 10 seconds, quick, without release
+= Switch a feature for a share of users, for a group, or for all. A user must see the same thing each time. A change arrives everywhere within 10 seconds, and each is noted with name and time. Services go on if the flag system is down.
+@ numbers
++ A million questions a second, all answered in memory | million, memory, local
++ 2,000 flags × 1 KB = 2 MB | MB, small, KB
++ A handful of changes an hour | few, hour, rare, changes
+= A million decisions a second, but only a few MB of rules and a few changes an hour. So send the rules to the services, not the questions to a server.
+@ api
++ `isOn(flag, user)` in a library | isOn, library, sdk, function
++ hash(flag + user) mod 100 < share | hash, mod, bucket, 100
++ Rules with a version | version, history, audit
+= `isOn("new-cart", user)` hashes flag name and user to a number from 0 to 99 and compares it with the share. Nothing need be stored for each user. The table holds flag, rules, version, who and when.
+@ grow
++ Services load all rules at start and get changes pushed | push, stream, start, load
++ Polling as a second way | poll, fallback, every
++ Through a CDN, so our server stays small | CDN, relay, cache
+= On starting, a service loads the rules from a CDN. An open connection brings changes at once; every 30 seconds it asks as well, in case the connection was lost. Our own server sees only a few hundred connections, through relays.
+@ breaks
++ Our system is down: go on with the last rules | last, keep, stale, go on
++ A start with no rules: a safe default in the code | default, safe, off
++ Old flags nobody removes | old, remove, clean, debt
+= If we're down, services keep the last rules in memory and on disk. For the very first start there's a default in the code: off. The largest danger is old flags: each doubles the ways through the code, so every flag gets an owner and a date to be removed.
+? Going from 5% to 10%: does somebody who had it lose it?
++ No: hash below 5 is also below 10 | no, below, still, keeps, stay, fixed, first ones
++ With a random draw each time it would jump | random, jump, flicker
+= The user's number is fixed. Those with 0 to 4 had it; now 0 to 9 have it, so the first ones stay. With a random draw on each request the page would change at every click.
+? Why put the flag's name into the hash?
++ Else the same 5% get every new feature | same users, every feature, always the same
++ Groups of different tests must be independent | independent, mix, separate, same people, tests, different people
+= Without it, the same unlucky 5% would try everything first, and two tests would always meet the same people, so you couldn't tell which one had the effect.
+
+# uptime-checker | easy | Is My Site Up? | scheduling, alerts
+Customers enter their websites. The service opens each once a minute and tells them when it's down.
+- 500,000 sites, checked each minute
+- An alarm within two minutes, and no false ones
+- Pages with the last 90 days
+need : customer, user, owner | Customers | They enter sites and get alarms
+need : schedul, timer, plan | Something that knows what's due | 500,000 checks spread over the minute
+need : queue | A queue of checks | Slow sites mustn't hold up the others
+need : worker, checker, prober | Checkers in several places | One place may have a bad line of its own
+need data: result, history, time series | A store of results | 720 million a day
+need : alert, notif, alarm, email | Alarms | The reason why people pay
+Customer [user] -> Site list [data] -> Scheduler [app] -> Queue of checks due [memory] -> Checkers in Mumbai, Frankfurt, Virginia [app] -> Results, one row a minute [data]
+Checkers in Mumbai, Frankfurt, Virginia -> Is it really down? 2 of 3 [check] -> Alarm by mail and message [tool] -> Customer
+@ must
++ Check each minute, tell when down and when up again | minute, down, up again
++ No false alarms | false, twice, confirm, right about, more than one, confirm
++ Show the past | history, 90 days, past
+= Open each site every minute, from more than one place. Tell the customer when it's down and when it's back, and be right about it. Show uptime and answer times of the last 90 days.
+@ numbers
++ 500,000 / 60 ≈ 8,300 checks a second | 8,300, 8300, 8,000, per second
++ With 1 second each, about 8,300 open at once | open, at once, concurrent
++ 720 million results a day | 720 million, a day
+= 8,300 checks a second. If one takes a second, 8,300 connections are open at a time: a few machines with non-blocking I/O. 720 million results a day × 20 bytes = 14 GB; after a week I'd keep only averages per hour.
+@ api
++ Add a site, read its history | POST, GET, sites
++ Sites: url, interval, state, owner | url, interval, state, owner
++ Results keyed by site and time | site and time, time series, partition
+= `POST /sites`, `GET /sites/{id}/history`. The table of sites holds url, interval, last state and since when. Results are a time series with (site, time) as key, split by day, so old days are dropped in one step.
+@ grow
++ Spread the checks evenly over the minute | spread, evenly, jitter, second
++ More checkers behind the queue | workers, more, scale, queue
++ Only a change of state makes an alarm | change, state, transition, once
+= Each site gets a second of the minute from a hash of its id. The scheduler puts what's due into the queue; checkers take from it, so I add checkers as sites grow. An alarm goes out only when the state changes, not each minute.
+@ breaks
++ Our own network is down: all sites look down | our own, network, everything, all at once, our line, one place, our side
++ Ask again from other places before the alarm | again, other place, 2 of 3, confirm
++ Slow sites: a time limit | timeout, limit, slow, 10 seconds
+= After a failure, two other places try at once; only if two of three fail is it down. If suddenly 30% of all sites fail in one place, it's our line: no alarms from there. Each check ends after 10 seconds. And somebody else must check us.
+? Why a queue between scheduler and checkers?
++ Slow checks don't hold up the timer | slow, hold, block, decouple, never wait, waits, timer
++ A checker that dies: its work is given to another | die, crash, again, another
+= The scheduler only says what's due and never waits. If a checker dies in the middle, the message comes back and another takes it. And the length of the queue tells me when I need more checkers.
+? The queue is ten minutes behind. What do you do with the old checks?
++ Throw them away: only the newest matters | throw, drop, discard, skip, newest
++ Add checkers, look for the reason | add, scale, reason
+= A check from ten minutes ago tells nobody anything. Each message carries the time until which it's useful, and old ones are dropped. Then I add checkers and look at which sites are slow.
+
+# photo-upload | easy | Uploading Photos | object store, queues
+An app lets people upload photos. Each is made into three sizes and shown quickly all over the country.
+- 2 million photos a day, 4 MB each
+- 100 views for each photo
+- The user shouldn't wait for the sizes
+need : user, phone, app user | People with phones | Slow lines, large files
+need : service, api, server | A service | It allows the upload and keeps the facts
+need data: object, original, bucket, blob | An object store | 8 TB a day
+need : queue | A queue for the work afterwards | The user mustn't wait
+need : worker, resize, size | Workers that make the sizes | Work for the processor
+need : cdn | A CDN for viewing | 100 views for each photo
+Phone [user] -> Photo service [app] -> Photo facts: owner, state [data]
+Phone -> Object store: originals [data] : upload with a signed address
+Object store: originals -> Queue of new photos [memory] -> Workers that resize [app] -> Object store: three sizes [data] -> CDN [tool] -> Phone
+Workers that resize -> Photo facts: owner, state : ready
+@ must
++ Upload, resize, show | upload, resize, sizes, show
++ The user goes on at once | at once, not wait, background, async
++ Works on a bad line | resume, bad, slow line, mobile, retry, break off, go on, breaks
+= Upload a photo from a phone, make three sizes, show them fast. The upload may break off and go on. The user can go on at once and sees the photo from the phone until the sizes are ready.
+@ numbers
++ 23 uploads a second, 2,300 views | 23, 2,300, 2300
++ 8 TB a day, 3 PB a year | 8 TB, PB, TB
++ Most of the cost is storage and traffic | cost, storage, traffic, bandwidth
+= 2 million a day are 23 a second, 100 at a peak; views 2,300 a second. 4 MB × 2 million = 8 TB a day, about 3 PB a year. So money goes into storage and traffic, not into servers.
+@ api
++ Ask for a signed address, upload directly to the store | signed, presigned, direct
++ Facts: id, owner, state, sizes | state, owner, status
++ Names that never change | immutable, hash, never change, version
+= `POST /photos` gives an id and a signed address; the phone sends the file directly to the object store. The table keeps id, owner, state (waiting, ready, failed) and when. The files are named by id and size and never change, so they can be cached for ever.
+@ grow
++ The bytes never pass through our servers | not through, bypass, direct, our servers
++ Workers grow with the queue | queue length, workers, scale
++ The CDN answers most views | CDN, edge, cache
+= Our servers handle only small requests. The store tells the queue when a file has arrived; the number of workers follows the length of the queue. A CDN answers 95% of the views, and originals nobody has opened for months move to a cheaper class.
+@ breaks
++ A worker dies halfway: do it again without harm | again, retry, idempotent, twice
++ A broken or huge file | broken, corrupt, limit, dead letter, virus, fails, refused, over 20, too large
++ An upload that was never finished | never finished, abandoned, clean, half
+= Making a size twice gives the same file under the same name, so repeating is harmless. A file that fails five times goes aside, and its state is “failed”. Files over 20 MB are refused before the upload. Uploads begun but never ended are cleaned up after a day.
+? Why not resize when somebody asks for a size?
++ Good when most sizes are never seen: saves storage | storage, never seen, saves, on demand
++ The first viewer waits, and many may ask at once | first, wait, at once, stampede
+= It's a real choice. Made on demand and kept in the CDN, you never pay for sizes nobody opens, and a new size needs no big job. The price: the first viewer waits half a second, and a popular new photo can start the same work a hundred times unless you guard against it.
+? How do you know the upload has finished?
++ The store sends an event | event, notification, store tells
++ Don't trust the phone alone | phone, client, trust, may close
+= The object store sends an event when the file is complete. The phone could tell us, too, but it may lose its line in just that moment, so its message is only a shortcut.

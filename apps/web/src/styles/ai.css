@@ -1075,3 +1075,21 @@ button.bug-row:focus-visible {
 :root[data-motion="off"] .agent-step {
   animation: none;
 }
+
+/* The sheet of the design room: ruled paper, the lines moving along with the text. */
+.design-lines {
+  line-height: 1.75rem;
+  padding-block: 0.4375rem;
+  background-image: linear-gradient(transparent calc(1.75rem - 1px), var(--line) 0);
+  background-size: 100% 1.75rem;
+  background-position-y: 0.25rem;
+  background-attachment: local;
+}
+
+/* Names in a network drawing stay readable where a cable runs behind them. */
+.net-drawing text {
+  paint-order: stroke;
+  stroke: var(--canvas);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}

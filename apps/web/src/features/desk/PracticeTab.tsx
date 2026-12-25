@@ -15,7 +15,7 @@ import { coursesForTrack, plainClick, searchFor, type DeskRoute } from "./model"
 import { ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
 import { LEVELS, timeText } from "./levels";
-import { LevelRings, PracticeSet } from "./PracticeSet";
+import { DESIGN_SET, LevelRings, PracticeSet } from "./PracticeSet";
 import { questionsIn, useProblems } from "./problems";
 import { answeredIn, loadQuestions } from "./questions-store";
 import { ProjectCards } from "./ProjectView";
@@ -23,6 +23,9 @@ import { quietButton } from "./styles";
 
 const DrillsView = lazy(() => import("./DrillsView").then((m) => ({ default: m.DrillsView })));
 const SheetShelf = lazy(() => import("./SheetShelf").then((m) => ({ default: m.SheetShelf })));
+const DesignRoom = lazy(() =>
+  import("./design/DesignRoom").then((m) => ({ default: m.DesignRoom })),
+);
 const PapersView = lazy(() => import("./PapersView").then((m) => ({ default: m.PapersView })));
 
 type Part = { view: "sheets" | "drills" | "papers" | undefined; label: string };
@@ -40,6 +43,8 @@ const PARTS: Record<DeskTrackId, readonly Part[]> = {
   hft: [PROBLEMS],
 };
 
+const SET_PARTS = ["design", "problems", "questions", "test"] as const;
+
 /** Practice in three parts: problems in code, short drills, and timed papers. */
 export function PracticeTab({
   route,
@@ -55,12 +60,27 @@ export function PracticeTab({
   const view = parts.find((part) => part.view === route.view)?.view;
   const sheet = route.set?.startsWith("sheet-") ? sheetPlan(route.set.slice(6)) : undefined;
   const set = sheet || route.set === "all" || isDeskCourseId(route.set) ? route.set : undefined;
+  if (set === DESIGN_SET && route.view === "design" && route.drill)
+    return (
+      <Suspense fallback={<div className="min-h-96 animate-pulse rounded-2xl bg-surface" />}>
+        <DesignRoom
+          key={`${route.drill}-${route.mode ?? "practice"}`}
+          id={route.drill}
+          set={set}
+          timed={route.mode === "timed"}
+          onNavigate={rest.onNavigate}
+        />
+      </Suspense>
+    );
   if (!view && set)
     return (
       <PracticeSet
         key={set}
         id={set}
-        part={route.view === "questions" || route.view === "test" ? route.view : "problems"}
+        part={
+          SET_PARTS.find((part) => part === route.view) ??
+          (set === DESIGN_SET && !route.view ? "design" : "problems")
+        }
         {...rest}
       />
     );

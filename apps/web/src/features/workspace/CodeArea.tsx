@@ -111,6 +111,10 @@ const NO_MARKS: readonly LineMark[] = [];
 
 type Viewing = { files: Files; flowchart: Flowchart | null; label: string };
 
+/** Languages whose answer is a table: a query, a sheet or a report. */
+const showsTable = (language: string) =>
+  language === "sql" || language === "mysql" || language === "excel" || language === "dax";
+
 /** The middle column: files, the flowchart beside them, and the output below. */
 export function CodeArea({
   editor,
@@ -198,7 +202,7 @@ export function CodeArea({
       ? "preview"
       : language === "node"
         ? "request"
-        : language === "sql" || language === "excel" || language === "dax"
+        : showsTable(language)
           ? "result"
           : names.includes("index.html")
             ? "preview"
@@ -332,7 +336,7 @@ export function CodeArea({
           showTab(
             stopped
               ? "console"
-              : language === "mysql"
+              : showsTable(language)
                 ? "result"
                 : checks.length
                   ? "tests"
@@ -384,7 +388,7 @@ export function CodeArea({
                 ? "preview"
                 : language === "node"
                   ? "request"
-                  : language === "sql"
+                  : showsTable(language)
                     ? "result"
                     : outcome.logs.length || target["index.html"] === undefined
                       ? "console"
@@ -637,7 +641,7 @@ export function CodeArea({
   const outputTabs: OutputTab[] = [
     ...(hasPage ? (["preview"] as const) : []),
     ...(language === "node" ? (["request"] as const) : []),
-    ...(language === "sql" || language === "mysql" ? (["result"] as const) : []),
+    ...(showsTable(language) ? (["result"] as const) : []),
     "console",
     ...(task ? (["tests"] as const) : []),
     // Replay follows a web page or script line by line; the other languages have no such trace.
@@ -998,7 +1002,7 @@ export function CodeArea({
                 <ResultTable
                   table={result?.table}
                   error={result?.logs.find((line) => line.level === "error")?.text}
-                  empty="Press Run to run your SQL here."
+                  empty="Press Run to see the result here."
                 />
               </Suspense>
             }

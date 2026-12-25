@@ -9,14 +9,21 @@ export type NoteCard = {
   title?: string;
   summary?: string;
   tasks: string[];
-  lessons: [id: string, title: string, minutes: number][];
+  /** A 1 at the end: it has something to write, so it opens in the editor. */
+  lessons: [id: string, title: string, minutes: number, writes?: number][];
 };
 export type NoteCards = Partial<Record<DeskCourseId, NoteCard[]>>;
 
 /** Lessons whose text is downloaded with its course, when the first one is opened. */
 export const NOTE_LESSONS: Lesson[] = DESK_COURSE_IDS.flatMap((course) =>
   (NOTE_CARDS[course] ?? []).flatMap((module) =>
-    module.lessons.map(([id, title, minutes]) => ({ id, title, minutes, blocks: [] })),
+    module.lessons.map(([id, title, minutes, writes]) => ({
+      id,
+      title,
+      minutes,
+      ...(writes ? { practice: { goal: "", files: {} } } : {}),
+      blocks: [],
+    })),
   ),
 );
 const courseOf = new Map(

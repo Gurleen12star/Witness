@@ -30,9 +30,11 @@ const ICONS: Record<Kind, string> = {
     "M-13 -6h26v12h-26zM-8 -1.500l3.500 -2.500M-8 -1.500l3.500 2.500M-8 -1.500h7M8 1.500l-3.500 -2.500M8 1.500l-3.500 2.500M8 1.500h-7",
   router: "M0 -11a11 11 0 1 0 0 22a11 11 0 1 0 0-22M-6 0h12M3 -3l3 3l-3 3M0 -6v12M-3 3l3 3l3 -3",
 };
-/** The drawing's own space; every place in the lesson is given on a 100 × 60 grid. */
+/** The drawing's own space; every place in the lesson is given in percent of it. */
 const [W, H] = [800, 480];
-const at = (device: NetDevice) => ({ x: (device.x / 100) * W, y: (device.y / 60) * H });
+/** Left and right of it, for addresses under the devices at the edge. */
+const SIDE = 28;
+const at = (device: NetDevice) => ({ x: (device.x / 100) * W, y: (device.y / 100) * H });
 const written = (port: NetPort) => (port ? `${port.ip}/${port.prefix}` : "no address");
 const portsOf = (device: NetDevice) => Object.entries(device.ports);
 
@@ -89,7 +91,7 @@ export function NetworkLab({ block }: Props) {
           kind,
           label: `${NAMES[kind]} ${n}`,
           x: 14 + ((all.devices.length * 17) % 74),
-          y: 10 + ((all.devices.length * 13) % 42),
+          y: 16 + ((all.devices.length * 19) % 62),
           ports: kind === "pc" || kind === "server" ? { eth0: null } : {},
         },
       ],
@@ -218,6 +220,7 @@ export function NetworkLab({ block }: Props) {
       <div className="grid min-w-0 @3xl:grid-cols-[minmax(0,1fr)_17rem]">
         <Drawing
           network={shown}
+          roomy={Boolean(block.build)}
           picked={joining || picked}
           trip={trip}
           onPick={choose}
@@ -278,18 +281,28 @@ function Icon({ kind }: { kind: Kind }) {
 
 function Drawing({
   network,
+  roomy,
   picked,
   trip,
   onPick,
   onMove,
 }: {
   network: Network;
+  /** The whole space, for a network that's still to be built. */
+  roomy: boolean;
   picked: string | null;
   trip: { id: number; path: string[]; ok: boolean } | null;
   onPick: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
+  // Only the part of the space that's used, measured once: it mustn't jump while a device moves.
+  const [[top, high]] = useState(() => {
+    if (roomy) return [0, H] as const;
+    const ys = network.devices.map((device) => at(device).y);
+    const from = Math.max(0, Math.min(...ys) - 90);
+    return [from, Math.max(240, Math.max(...ys) + 100 - from)] as const;
+  });
   const drag = useRef<{ id: string; moved: boolean } | null>(null);
   const packet = useRef<SVGGElement>(null);
   const byId = new Map(network.devices.map((device) => [device.id, device]));
@@ -328,15 +341,19 @@ function Drawing({
     const within = (value: number, low: number, high: number) =>
       Math.round(Math.min(high, Math.max(low, value)) * 10) / 10;
     return {
-      x: within(((event.clientX - box.left) / box.width) * 100, 6, 94),
-      y: within(((event.clientY - box.top) / box.height) * 60, 5, 52),
+      x: within(
+        ((((event.clientX - box.left) / box.width) * (W + 2 * SIDE) - SIDE) / W) * 100,
+        6,
+        94,
+      ),
+      y: within(((top + ((event.clientY - box.top) / box.height) * high) / H) * 100, 8, 82),
     };
   };
 
   return (
     <svg
       ref={svg}
-      viewBox={`0 0 ${W} ${H}`}
+      viewBox={`${-SIDE} ${top} ${W + 2 * SIDE} ${high}`}
       role="group"
       aria-label="The network"
       className="net-drawing block h-auto w-full min-w-0"
@@ -356,7 +373,12 @@ function Drawing({
           );
         });
         const name = (x: number, y: number, port: string) => (
-          <text x={x} y={y} textAnchor="middle" className="fill-muted font-mono text-[13px]">
+          <text
+            x={x}
+            y={y}
+            textAnchor="middle"
+            className="fill-muted font-mono text-[13px] max-sm:text-[17px]"
+          >
             {port}
           </text>
         );
@@ -445,15 +467,19 @@ function Drawing({
               strokeLinejoin="round"
               className="stroke-ink"
             />
-            <text y="50" textAnchor="middle" className="fill-ink text-[16px] font-semibold">
+            <text
+              y="50"
+              textAnchor="middle"
+              className="fill-ink text-[16px] font-semibold max-sm:text-[21px]"
+            >
               {device.label}
             </text>
             {lines.map(([name, port], i) => (
               <text
                 key={name}
-                y={69 + i * 17}
+                y={71 + i * 18}
                 textAnchor="middle"
-                className={`font-mono text-[14px] ${port ? "fill-muted" : "fill-signal"}`}
+                className={`font-mono text-[14px] max-sm:text-[17px] ${port ? "fill-muted" : "fill-signal"}`}
               >
                 {written(port)}
               </text>

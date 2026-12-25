@@ -55,7 +55,12 @@ export function renderNotes(notes: [DeskCourseId, NotesModule[]][]): Record<stri
         number,
         ...(title && summary ? { title, summary } : {}),
         tasks,
-        lessons: lessons.map(({ id, title, minutes }) => [id, title, minutes]),
+        lessons: lessons.map(({ id, title, minutes, practice }) => [
+          id,
+          title,
+          minutes,
+          ...(practice ? [1] : []),
+        ]),
       }),
     );
     return `  ${course}: [\n${rows.map((row) => `    ${row},`).join("\n")}\n  ],`;

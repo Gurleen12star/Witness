@@ -89,7 +89,7 @@ print("".join(pile))
 # 2 | Queues, and the Next Larger One | First in, first out; and a pile kept in order.
 tasks: ~stk-line-recent ~stk-next-greater-value ~stk-part-sum-min
 == start | A Line at the Counter
-The first in is the first out. A list is bad at that: taking from the front moves everyone. Use a `deque`: both ends cost one step.
+The first in is the first out. A list is bad at that: taking from the front moves everyone. Use a `deque`: both ends cost one step. You meet queues wherever work must wait its turn: printers, web servers, and the search of a maze level by level, which visits near places before far ones.
 
 ```run How many requests came in the last 10 seconds, at each request?
 from collections import deque

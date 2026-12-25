@@ -13,6 +13,7 @@ CASE WHEN marks >= 40 THEN 'pass' ELSE 'fail' END is evaluated: | For each row |
 Which aggregate ignores nothing? | COUNT(*) | COUNT(x) | AVG(x) | SUM(x) | The others leave NULL out.
 What can a trigger do? | Run code when a row is inserted, changed or deleted | Speed up a SELECT | Make a backup | Start the server | Use it with care: nobody sees it in the program.
 SQL injection is prevented by: | Parameters instead of glued texts | Longer passwords | An index | HTTPS | The value never becomes part of the command.
+A weak entity: | Has no key of its own without its owner | Has few columns | Is never used | Has no attributes | Room 12 of which hotel?
 # 2
 Which join keeps customers without orders? | customers LEFT JOIN orders | customers JOIN orders | orders LEFT JOIN customers | customers CROSS JOIN orders | The left table is kept as a whole.
 A natural join joins on: | All columns with equal names | The primary key | The first column | Nothing | Risky: a new column “created_at” in both changes your query.
@@ -26,6 +27,7 @@ Which operator of the relational algebra chooses columns? | Projection π | Sele
 SUM(x) OVER (ORDER BY day) gives: | A running total | One total | The largest day | An error | Up to and including the current row.
 NTILE(4) puts rows into: | Four groups of about equal size | Groups of four | The fourth row | Four columns | Quartiles.
 A join on two columns that both hold NULL: | Doesn't match | Matches | Is an error | Matches once | NULL = NULL is unknown.
+`COUNT(phone)` differs from `COUNT(*)`: | It leaves out rows where phone is NULL | It's faster | It counts different phones | Nothing | `COUNT(DISTINCT phone)` counts different ones.
 # 3
 Which key may be NULL? | A foreign key | A primary key | Neither | Both | It then says: no partner known.
 An attribute that can be worked out from others, such as age, is called: | Derived | Composite | Multivalued | Weak | Store the birthday.
@@ -38,6 +40,7 @@ X → Y is trivial if: | Y is part of X | X is a key | Y is a key | X is empty |
 From A → B and B → C follows: | A → C | C → A | B → A | AB → nothing | Armstrong's rule of transitivity.
 Why a surrogate key when there's a natural one? | Natural keys may change or turn out not to be unique | It looks better | It saves space always | Natural keys can't be indexed | Keep a UNIQUE constraint on the natural one as well.
 A table without any rule X → A except by its key has as candidate key: | The key, or all columns if there's none | The first column | Nothing | Every column by itself | All columns together always name a row.
+BCNF demands that: | Every determinant is a key | There are no NULLs | There are two tables | Every column is indexed | 3NF allows one exception: when the right side is part of a key.
 # 4
 Normalising removes above all: | Repeated facts | Rows | Indexes | NULLs | And with them the anomalies.
 “Deleting the last student of a course loses the course.” That's: | A deletion anomaly | An update anomaly | An insertion anomaly | A lost update | Two kinds of facts share one table.
@@ -49,6 +52,7 @@ Splitting (id, name, city) into (id, name) and (id, city) is: | Lossless: id is 
 A stored `order_total` next to the order lines is: | A copy that must be kept right in the same transaction | A normal form | Forbidden | A key | Write down why it's there.
 Many NULLs in one column for most rows hint at: | A second kind of thing in the table | A missing index | A slow disk | A wrong type | Perhaps it's a table of its own.
 The normal forms look at: | Dependencies between columns, not at today's rows | The number of rows | The speed | The names | Rows can only disprove a dependency.
+An index on (city, age) helps with: | city = 'Pune', and city = 'Pune' AND age > 30 | age > 30 alone | Nothing | Any column | The leftmost column must be there.
 # 5
 Which letter of ACID is about other transactions? | I | A | C | D | Isolation.
 A dirty read can happen at: | Read uncommitted | Read committed | Repeatable read | Serializable | All higher levels forbid it.
@@ -62,6 +66,8 @@ Optimistic locking is good when: | Conflicts are rare | Everyone writes the same
 Two-phase commit is for: | One transaction over several databases | Two users | Two tables | Faster commits | First “can you?”, then “do it”. If the leader dies in between, all wait.
 Long transactions are bad because they: | Hold locks and old versions for long | Use more SQL | Can't be rolled back | Change the schema | Never wait for a person inside a transaction.
 Every serial schedule is: | Serializable | A deadlock | Dirty | Unrecoverable | One after the other is the standard all others are measured by.
+“Repeatable read” prevents: | A row changing between two reads in one transaction | All anomalies | Deadlocks | Slow queries | Phantoms may still appear, by the standard.
+Two transactions wait for each other's lock. The database: | Rolls one of them back | Waits for ever | Stops | Deletes the rows | The victim should try again.
 # 6
 Where are the rows' places in a B+ tree? | In the leaves only | In all nodes | In the root | Nowhere | So inner nodes hold more keys, and the tree stays flat.
 An index on (a, b, c) helps for: | a = 1 AND b = 2 | b = 2 | c = 3 | b = 2 AND c = 3 | It works from the left.
@@ -76,3 +82,5 @@ Partitioning a table by month helps because: | A query for one month reads only 
 N + 1 queries means: | One query for a list, then one for each of its rows | One query too many | A query with a plus | A failed join | Fetch them together with a join or IN.
 A read replica is behind by two seconds. A user who has just saved: | May not see the change there | Always sees it | Loses it | Must sign in again | Read your own writes from the leader.
 Which one is a sign that an index is missing? | Seq Scan with a filter that removes nearly all rows | Index Scan | A small table | A LIMIT | It reads a million rows to give back three.
+A read replica may show: | Slightly old data | Wrong types | Other tables | Nothing | Replication lag.
+CAP: during a network split, a system must give up: | Consistency or availability | Speed | Storage | SQL | Without a split, it can have both.

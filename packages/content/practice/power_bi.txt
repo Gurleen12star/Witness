@@ -165,7 +165,7 @@ $   RETURN SWITCH(TRUE(), part < 0.7, "A", part < 0.9, "B", "C")
 ? Add up only what sells better. | The best product has 0 before it: always A.
 ! Including the product itself.
 # 6
-@ easy bx-status | Green, Yellow, Red | switch | dax
+@ easy bx-status | A Traffic Light for Sales | switch | dax
 Write `Status`: “green” from 12000 sales on, “yellow” from 7000, else “red”.
 $ Status = SWITCH(TRUE(), SUM(Sales[Amount]) >= 12000, "green", SUM(Sales[Amount]) >= 7000, "yellow", "red")
 = Status by Stores[City]

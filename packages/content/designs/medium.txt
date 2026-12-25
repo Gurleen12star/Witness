@@ -1,0 +1,630 @@
+# notifications | medium | Notifications for a Whole Company | queues, retries
+Forty teams want to send messages to users: app push, SMS, email. Build one service for all of them.
+- 100 million messages a day, ten times as many on a sale day
+- A login code must arrive within 5 seconds; an advert may take an hour
+- Users can switch off kinds of messages
+need : team, order, caller, service that sends | Services that want to send | They only say what and to whom
+need : notif, api, service | One entrance | Checks, wishes and limits in one place
+need : prefer, wish, setting, opt | What each user wants | Sending against it costs trust, and is against the law
+need : queue | Queues by urgency | An advert mustn't hold up a login code
+need : worker, sender | A sender for each channel | SMS, email and push fail in different ways
+need tool: provider, sms, email, push | Outside providers | They're slow, limited, and sometimes down
+Order service [app] -> Notification service [app] -> Wishes and limits of users [data]
+Notification service -> Queue: urgent [memory] -> SMS senders [app] -> SMS provider A, B if A fails [tool] -> User [user]
+Notification service -> Queue: adverts [memory] -> Email senders [app] -> Email provider [tool] -> User
+SMS senders -> Log: sent, failed, opened [data]
+Email senders -> Log: sent, failed, opened
+@ must
++ Push, SMS and email through one call | push, sms, email, channel
++ Urgent before unimportant | urgent, priority, login code, first
++ Respect what users have switched off | opt out, prefer, switched off, wish, choose, want to get, settings
+= One call for all channels. Urgent messages, such as login codes, go first and arrive within 5 seconds. Users choose what they want to get, and nobody gets the same message twice or fifty a day. Teams can see what happened to a message.
+@ numbers
++ About 1,200 a second, 12,000 on sale days | 1,200, 1200, 12,000, 12000
++ 100 million log rows a day | 100 million, rows, log, GB
++ Providers limit how fast we may send | provider limit, limit, per second, allow, 1,000 sms, throttle
+= 100 million a day is 1,200 a second on average, and 12,000 on a sale day, with bursts above that. Each needs a log row of 200 bytes: 20 GB a day. Providers allow perhaps 1,000 SMS a second, so queues must be able to grow.
+@ api
++ POST with user, template, data, urgency | POST, template, user, urgency
++ A key against sending twice | idempotency, key, twice, duplicate
++ Answer at once: “accepted” | accepted, 202, at once, async
+= `POST /notifications {user, template, data, urgency, key}` answers 202 at once. The key is chosen by the caller: the same key a second time does nothing. Tables: templates, wishes per user and kind, and a log with the state of each message.
+@ grow
++ A queue for each channel and urgency | queue for each, separate, channel, own queue
++ Workers grow with their queue | workers, scale, more
++ Big adverts are split into batches | batch, split, fan out
+= The service checks wishes and limits, fills in the template and puts the message into the queue of its channel and urgency. Workers take from the urgent ones first and grow with the length of the queue. An advert to 10 million users is one job that a worker splits into batches of 1,000.
+@ breaks
++ Try again with growing pauses, then put aside | retry, backoff, again, dead letter
++ A second provider | second provider, provider B, switch, fallback
++ Not twice, after a crash | twice, duplicate, idempotent, key
+= If a provider fails, try again after 1, 2, 4 seconds; if it stays down, a circuit breaker switches to the second one. After several tries, the message goes to a queue of its own for people to look at. A crash between “sent” and “noted” can send twice; the key goes to the provider too, if it can use it.
+? Can you promise that each message arrives exactly once?
++ No: at least once, or at most once | at least once, at most once, no
++ Keys make a second one harmless | key, duplicate, dedupe, idempotent
+= No. If the line breaks after sending, I can't know whether it arrived. So I choose: for a login code, at least once, with a key that filters doubles; for an advert, rather not at all than twice.
+? A bug in one team's code sends 50 messages to each user. What saves you?
++ A limit for each user and each team | limit, rate, cap, per user, per team
++ A switch to stop a team or template | stop, kill switch, pause, switch off
+= The service counts messages per user and day and refuses what's above, except urgent ones. Each team has a budget, too. And there's a switch with which a template can be stopped at once, also what's already in the queue.
+
+# news-feed | medium | The Feed of a Social Network | fan-out, caching
+People follow others and see their newest posts when they open the app.
+- 100 million users a day, each opens the feed ten times
+- 200 followers on average, some have 50 million
+- A new post should show up within a few seconds
+need : user, reader, writer, phone | People who write and read | Reading is far more frequent
+need : post, service | A service for posts | They're written once
+need data: post, database, store | A store of posts | The feed only holds their ids
+need data, app: follow, graph | Who follows whom | Needed for each new post
+need : queue, fan, worker | Work after posting | Putting an id into 200 lists isn't for the user to wait for
+need memory, data: feed, timeline, list, cache | Ready-made feeds | Opening must be one look
+Writer [user] -> Post service [app] -> Posts [data]
+Post service -> Queue of new posts [memory] -> Fan-out workers [app] -> Feed lists: 500 ids each [memory]
+Who follows whom [data] -> Fan-out workers
+Reader [user] -> Feed service [app] -> Feed lists: 500 ids each
+Feed service -> Posts of stars, mixed in on reading [memory]
+Feed service -> Posts : ids to texts
+@ must
++ Post, follow, read the newest first | post, follow, read, newest
++ Open fast, under 200 ms | fast, 200 ms, ms, quick
++ A few seconds late is all right | seconds, late, eventual, delay
+= Write a post, follow people, open a feed with the newest posts of those you follow, scroll on. Opening takes under 200 ms. A post may appear a few seconds late, and it's no harm if two people see it at different moments.
+@ numbers
++ 1,000 million openings a day: about 12,000 a second | 12,000, 12000, 1,000 million, billion
++ Posts: perhaps 100 to 1,000 a second | posts a second, per second, a second
++ Each post × 200 followers = many small writes | 200, writes, each follower
+= 1,000 million openings a day are 12,000 a second, 40,000 at a peak. With 0.5 posts per user a day it's 600 posts a second, times 200 followers 120,000 small writes a second. A list of 500 ids × 8 bytes is 4 KB per user: 400 GB of memory for 100 million.
+@ api
++ `GET /feed` with a cursor, not a page number | cursor, after, before, GET
++ Tables: posts, follows, feed lists | posts, follows, table
++ The feed holds ids only | ids, id only
+= `POST /posts`, `POST /follows`, `GET /feed?before=id`. A cursor is right, because new posts arrive while someone scrolls and pages would shift. Posts are split by author, follows by the one who's followed. A feed is a list of post ids in memory.
+@ grow
++ Write into the lists of all followers | fan-out, on write, push, lists of
++ Stars are mixed in when reading | star, celebrity, million, on read, pull
++ Only for people who come often | active, inactive, often, weeks, return, haven't come
+= For usual people: push. The worker puts the id into each follower's list. For stars with millions of followers: pull. Their newest posts lie in a cache of their own and are mixed in on reading. For those who haven't come for weeks, no list is kept; it's built when they return.
+@ breaks
++ A lost list can be built again | rebuild, again, lost, built
++ Deleted posts and blocked people: check on reading | deleted, block, check, private
++ Workers fall behind | behind, lag, queue, late
+= Lists are only a copy: if one is lost, it's built from follows and posts. Deleted posts stay in lists as ids, so I check on reading whether a post still exists and may be seen. If workers fall behind, posts come later, and the queue's length raises an alarm.
+? Why not simply ask the database for the newest posts of all I follow?
++ It's good for a small network | small, simple, start, exactly what, first 100,000, few users
++ Each opening would sort posts of hundreds of people from many machines | hundreds, each opening, sort, many machines, shards
+= For the first 100,000 users that's exactly what I'd do: one query and an index. At 40,000 openings a second, each asking for 200 authors spread over many machines, it's too much work, done again and again for the same answer. So the work moves to the moment of writing.
+? Somebody with 50 million followers posts. Count what push would cost.
++ 50 million writes for one post | 50 million, writes
++ Minutes of work, and most followers won't look | minutes, never look, waste, most
+= 50 million small writes. At 500,000 a second that's 100 seconds, during which others' posts wait in the same queue, and most of those lists won't be opened before the next post. Read-time mixing costs each reader one more look into a cache that's always warm.
+
+# chat-app | medium | A Chat App | sockets, ordering
+Messages between two people and in groups of up to 500, with “delivered” and “read”.
+- 50 million people online at once
+- 20,000 million messages a day
+- Messages wait for people who are offline
+need : phone, user, sender, anna | Phones that stay connected | Messages must come without asking
+need : gateway, connection, socket | Servers that hold connections | 50 million open lines
+need : session, which phone, where, presence, registry | Which phone is on which server | How else would it find Ravi?
+need : message, chat, service | A service for messages | It gives them their order
+need data: message, store, history | A store of messages | For those who are offline, and to scroll back
+need tool, app: push | A push message for sleeping phones | The app isn't always open
+Anna's phone [user] -> Connection server 12 [app] -> Message service [app] -> Messages, by chat and number [data]
+Message service -> Which phone is on which server [memory]
+Message service -> Connection server 87 [app] -> Ravi's phone [user]
+Message service -> Push service, if offline [tool] -> Ravi's phone
+@ must
++ One to one and groups | group, one to one, two people
++ In order, and never lost | order, lost, never lose
++ Sent, delivered, read; and offline people get it later | delivered, read, offline
+= Send texts to one person or a group of up to 500. Messages of a chat have the same order for all, none is lost, and offline people get them later. Ticks for sent, delivered and read.
+@ numbers
++ 230,000 messages a second, more at a peak | 230,000, 230000, 200,000
++ 2 TB a day at 100 bytes | TB, bytes
++ 50 million connections / 500,000 a server = 100 servers | servers, 100, connections
+= 20,000 million a day is 230,000 a second, and at New Year many times that. × 100 bytes = 2 TB a day. A server holds perhaps 500,000 idle connections, so 100 servers, with some to spare.
+@ api
++ A WebSocket that stays open | websocket, socket, open connection
++ Message: chat, number, sender, text, own id from the phone | chat, number, sender, client id
++ Ask for everything after number n | after, since, last, sync, after=, history
+= A WebSocket for sending and receiving; plain calls for history: `GET /chats/{id}/messages?after=120`. A message has chat, a number that rises within the chat, sender, text and an id made by the phone. Stored by (chat, number), so scrolling reads neighbours.
+@ grow
++ Split by chat | shard, split, by chat, partition
++ A map from user to connection server | map, session, which server, redis
++ Groups: store once, deliver to each | once, each member, group
+= The store is split by chat: a chat lives on one machine, which also gives out its numbers. The service looks up on which connection server the other person is and hands the message over. For groups it's stored once and delivered to each member who's online.
+@ breaks
++ The phone sends again until it gets an answer; the id filters doubles | again, retry, ack, duplicate, id
++ A connection server dies: phones reconnect and ask for what's missing | reconnect, missing, dies, after
++ Not all at once | jitter, at once, random, spread
+= The phone keeps a message until the server says “stored” and repeats it otherwise; its own id shows that it's the same one. If a connection server dies, half a million phones reconnect at random moments within some seconds and ask for all messages after the last number they have.
+? Why can't you order messages by the phones' clocks?
++ Phones' clocks are wrong | wrong, clock, differ, set
++ The server gives numbers within a chat | server, number, sequence, counter
+= Clocks on phones are off by seconds or years. An answer could then stand before its question. So the machine that owns the chat gives each message the next number. The phone's time is only shown.
+? How do you show “online” without drowning in messages?
++ Not to everybody: only to those who look at the chat | only, looking, open chat, subscribe
++ Heartbeats, and a few seconds of patience | heartbeat, timeout, seconds, delay
+= If each change went to 200 contacts, presence would be more traffic than chat. I send it only to people who have that chat open. A phone counts as offline after 30 seconds without a heartbeat, so that a tunnel doesn't make it flicker.
+
+# ticket-booking | medium | Tickets for a Cricket Final | locking, queues
+60,000 seats, and two million people press “buy” at ten o'clock. No seat may be sold twice.
+- Seats are held for 10 minutes while somebody pays
+- Payment is done by another company
+- People should see fairly what's going on
+need : user, fan, buyer | Two million fans | Most of them will get nothing
+need : wait, queue, line | A waiting room | Two million at once is more than any shop can serve
+need : book, service, seat | A booking service | It holds and sells
+need data: seat, database | Seats in a database with transactions | Here it's decided who gets one
+need : pay | Payment | Outside, slow, and it may fail
+need : expire, release, timer, frees, sweeper | Something that frees unpaid seats | Else they're lost
+Fan [user] -> Waiting room: numbers, 2,000 at a time [check] -> Booking service [app] -> Seats: free, held until, sold [data]
+Booking service -> Payment company [tool] -> Booking service
+Job that frees held seats [app] -> Seats: free, held until, sold
+Booking service -> Queue of tickets to send [memory] -> Mail with ticket [tool] -> Fan
+@ must
++ Never sell a seat twice | twice, never, double
++ Hold for ten minutes while paying | hold, ten minutes, 10 minutes, reserve
++ A fair line | fair, line, queue, waiting
+= Show free seats, hold up to four for ten minutes, pay, send the ticket. A seat is never sold twice; that's more important than speed. With two million people for 60,000 seats, there must be a fair line that tells each one where they stand.
+@ numbers
++ 2 million in the first minute: 33,000 a second or more | 33,000, 33000, 2 million, per second
++ Only 60,000 rows | 60,000, rows, small
++ Let in as many as can buy | let in, 2,000, at a time
+= Two million within a minute is 33,000 requests a second, most of them in the first seconds. The data is tiny: 60,000 rows. So the problem is not size but many wanting the same row. If I let in 2,000 a minute, the database has an easy day.
+@ api
++ Hold, then pay, then confirm | hold, pay, confirm
++ Seat: state, held until, by whom | state, until, held by
++ One statement that only works if it's free | where, free, update, only if
+= `POST /holds {seats}`, `POST /orders {hold}`. The table: seat, state, held_until, order. Holding is one statement: `UPDATE seats SET … WHERE id = ? AND (state = 'free' OR held_until < now())`. If it changed one row, the seat is yours, otherwise somebody was faster.
+@ grow
++ The waiting room takes the storm | waiting room, storm, line, queue
++ The seat map comes from a cache, a second old | cache, map, old, seconds
++ Split by match or by stand | split, match, stand, shard
+= The waiting room is simple and large: it gives each one a signed number and lets in 2,000 a minute. Pictures and the map of seats come from a CDN, a second old. If somebody clicks on a seat that's just gone, the statement decides. Other matches live on other databases.
+@ breaks
++ Paid, but the hold has ended | paid, ended, late, refund, expired
++ The payment company's answer comes twice or never | twice, never, webhook, ask, idempotent
++ Bots | bot, limit, per person, captcha, bots, logged-in
+= If the money comes after the hold has ended, I try to take the seat again; if it's gone, the money goes back at once. The payment's answer may come twice (the order's number makes that harmless) or never (then I ask). Bots: numbers only for logged-in people, four seats each.
+? Why not lock the row while the buyer pays?
++ Ten minutes with an open transaction holds connections and locks | connection, lock, long, open transaction
++ A time in the row does the same without a lock | held until, time, column, expire
+= A database can't have 2,000 transactions open for ten minutes: connections run out, and if a server dies, nobody knows what's held. A column `held_until` says the same thing. It frees itself when the time has passed.
+? Two people click on seat A17 in the same millisecond. Follow what happens.
++ The database puts the two updates one after the other | one after, row lock, serial, first
++ The second one changes 0 rows and is told so | 0 rows, zero, second, no row, told
+= Both statements want the same row; the database lets one go first. It sets the state to held. The second then checks its condition again, finds the seat taken, and changes 0 rows. The service sees the 0 and answers “just gone, please choose another”.
+
+# food-delivery | medium | Food to Your Door | locations, states
+Customers order from restaurants, riders bring it, and everyone sees where the food is.
+- 3 million orders a day, most between 12 and 2 and 7 and 10
+- 200,000 riders send their place every 5 seconds
+- A rider should be found within a minute
+need : customer, user | Customers | They order and watch
+need : restaurant | Restaurants | They must accept
+need : rider | Riders | They move, and say where
+need : order | A service for orders, with their states | Everything turns around the state
+need : place, location, position | The riders' newest places | 40,000 updates a second
+need : match, dispatch, assign | Something that chooses the rider | Near, free, and fair
+Customer [user] -> Order service: states [app] -> Orders [data]
+Order service: states -> Restaurant app [user]
+Order service: states -> Events: accepted, ready [memory] -> Dispatch: choose a rider [app] -> Rider's phone [user]
+Rider's phone -> Place service [app] -> Places by map cell [memory] -> Dispatch: choose a rider
+Place service -> Customer : where is it?
+@ must
++ Order, accept, cook, deliver, with a clear state | state, accept, deliver, order
++ Find a rider quickly | rider, find, assign, minute
++ Show the place live | live, place, track, map, where the food, sees where, where
+= Browse, order, pay; the restaurant accepts; a rider is found within a minute; the customer sees where the food is. Every order has one clear state, and each change is noted.
+@ numbers
++ 35 orders a second on average, 200 at a peak | 35, 200, per second, a second
++ 40,000 places a second | 40,000, 40000
++ Places needn't be kept long | newest, only the last, not kept, short
+= 3 million a day is 35 a second, but at eight in the evening perhaps 200. 200,000 riders every 5 seconds make 40,000 places a second: far more than orders. Only the newest place matters, so that's for memory, not for the main database.
+@ api
++ Calls for orders, places and states | POST, orders, places
++ Order as a state machine | state machine, states, allowed, transition
++ Places keyed by rider, found by map cell | cell, geohash, by rider, grid
+= `POST /orders`, `PATCH /orders/{id}` with the next state, `POST /riders/me/place`. Placed → accepted → ready → picked up → delivered, or cancelled; only these steps are allowed. Places lie in memory by map cell, so “who's near?” looks into nine cells.
+@ grow
++ Split by city | city, split, region, shard
++ Events between the services | event, queue, publish
++ Menus from a cache | menu, cache
+= Nobody orders from another city, so everything is split by city. Services speak through events: “ready” wakes dispatch, the messages and the statistics. Menus are read a thousand times for each order and come from a cache.
+@ breaks
++ No rider, or the rider says no | no rider, says no, refuse, next, wider
++ The restaurant doesn't answer | not answer, timeout, restaurant, cancel
++ The phone loses its line | line, offline, last known, tunnel, old, ago, last place
+= Each step has a time limit. If the rider doesn't accept within 20 seconds, the next one is asked, in a wider circle. If the restaurant doesn't answer in 5 minutes, the order is cancelled and the money goes back. If a rider's place is old, the map says “2 minutes ago” instead of pretending.
+? How do you keep one rider from getting two orders at once?
++ Take the rider with a step that works only if free | only if, atomic, free, compare, lock
++ The same as with a seat | seat, one winner, 0 rows, second
+= Dispatch marks the rider as taken with a statement that only works while he's free, exactly as with a seat in a cinema. If two searches choose the same one, one of them gets 0 rows and takes the next on its list.
+? Is the nearest rider the best one?
++ Time matters, not distance: rivers, traffic, cooking time | time, traffic, cook, distance
++ Several orders together may be matched better | together, batch, all, several, optimal
+= Not always. The straight line ignores rivers and traffic, and if the food needs 15 more minutes, a near rider only waits. Many systems collect orders for a few seconds and match all orders and riders together, so that the sum of waiting is smallest.
+
+# autocomplete | medium | Suggestions While Typing | tries, precomputing
+A search box shows the ten most searched phrases that begin with what's been typed.
+- 5,000 million searches a day, and a request for almost every letter
+- An answer in under 100 ms
+- New trends show up within an hour
+need : user, browser, box | Someone typing | A request for each letter
+need : suggest, service, server | A service for suggestions | It answers in milliseconds
+need : trie, prefix, top, table | Ready-made answers for each beginning | Computing on the way is too slow
+need data: log, search, queries | What people have searched | The counts come from there
+need : count, build, batch, job | A job that counts and builds | Once an hour is enough
+need : cache, cdn, browser cache | A cache | Few beginnings get most requests
+Browser [user] -> Cache of short beginnings [memory] -> Suggestion service [app] -> Top 10 for each beginning [memory]
+Search service [app] -> Log of searches [data] -> Count and build, each hour [app] -> Filter: rude, private, rare [check] -> Top 10 for each beginning
+@ must
++ Ten most frequent phrases for a beginning | ten, top, frequent, prefix, beginning
++ Under 100 ms | 100 ms, fast, ms
++ Fresh within an hour, and nothing rude | hour, fresh, rude, filter
+= For what's been typed so far, show the ten most frequent phrases that begin that way, within 100 ms. New trends show up within an hour. Rude and private phrases never appear.
+@ numbers
++ 60,000 searches a second, several times as many requests | 60,000, 60000, 58,000
++ Fewer requests by waiting 100 ms while typing | wait, debounce, 100 ms, fewer
++ Some tens of GB of beginnings | GB, memory
+= 5,000 million a day is 60,000 searches a second; with a request for each letter perhaps 300,000. If the browser waits until nobody has typed for 100 ms, it's half. 100 million phrases with their beginnings, top ten each: some tens of GB, which fits into memory.
+@ api
++ `GET /suggest?q=` | GET, suggest
++ Beginning → ten phrases, ready | ready, precomputed, each beginning, prefix
++ Short beginnings may be cached | cache, short, minutes
+= `GET /suggest?q=cri` gives ten phrases and may be cached for some minutes. Each beginning is a key, its value the ten phrases, already sorted. Whether that's a trie or a plain table matters little: the answers are computed before.
+@ grow
++ Split by the beginning | split, shard, prefix, beginning
++ Build a new table beside the old one, then switch | new table, switch, swap, beside
++ Copies in each region | region, copies, near
+= The job counts the last days' searches (newer ones weigh more) and builds a new table beside the old one; the servers then switch over. Split by beginning, with care, since “s” is far more frequent than “x”. Copies stand near the users.
+@ breaks
++ If it fails, searching must go on | search still, go on, without, empty, searching works, shows nothing, still
++ Someone pushes a phrase with fake searches | fake, push, manipulate, per user, distinct
++ Private things in suggestions | private, rare, only if many, names
+= If the service is slow, the box simply shows nothing, and searching works. A phrase counts only if many different people have searched it, which stops both fakes and private phrases such as names with addresses. A list of blocked words can be changed at once.
+? Why not count each search live, at once?
++ Suggestions change slowly; an hour is enough | slow, hour, enough, same tomorrow, tomorrow, rarely
++ Millions of writes into what everybody reads | writes, contention, read-only
+= The top ten for “wea” is the same tomorrow. Live counting would write 60,000 times a second into a structure read 300,000 times. Read-only tables are simple and fast. For breaking news, a small second table with the last ten minutes can be mixed in.
+? How would you make it personal?
++ Mix the common list with the person's own searches | mix, own, history, merge
++ In the browser, or in a small store per user | browser, local, per user
+= I keep the common list as it is and mix in the person's own last searches. Those can even stay in the browser, which is fast and private. A model may rank the 20 candidates again, if there's time within the 100 ms.
+
+# web-crawler | medium | Fetching the Web | politeness, frontier
+Fetch 1,000 million pages a month for a search engine, and come back to those that change.
+- Never more than one request a second to one site
+- Pages may be broken, endless, or the same under many addresses
+- It runs for months and must survive restarts
+need : seed, start, frontier, url | A list of addresses to visit | The heart of a crawler
+need : polite, robots, per site, limit | A guard for politeness | Or you take small sites down
+need : fetch, download, worker | Fetchers | Waiting for the network, mostly
+need : seen, duplicate, bloom | What's been seen | The web is full of circles
+need : parse, extract, link | Something that finds new links | That's how it goes on
+need data: page, store, content | A store for the pages | The product
+Frontier: addresses by site and rank [data] -> Polite timer: robots.txt, 1 a second [check] -> Fetchers [app] -> Pages [data]
+DNS cache [memory] -> Fetchers
+Pages -> Parser: links and text [app] -> Seen before? [check] -> Frontier: addresses by site and rank
+@ must
++ Fetch pages, find links, go on | fetch, links, follow
++ Be polite: robots.txt and a limit per site | polite, robots, per site, one request
++ Come back to pages that change | again, change, fresh, revisit, visited, hourly, monthly, come back
+= Begin with known addresses, fetch pages, find links, go on. Respect robots.txt and never send more than one request a second to a site. News pages are visited hourly, old ones monthly. Out of scope: reading pages built by scripts, at first.
+@ numbers
++ About 400 pages a second | 400, 385, per second, a second
++ 100 TB a month at 100 KB | TB, 100 KB
++ 2 seconds each means 800 open at once | 800, at once, open, concurrent
+= 1,000 million a month / 2.6 million seconds = 400 a second. × 100 KB = 100 TB a month, 20 to 30 compressed. If a page takes 2 seconds, 800 are open at a time: easy for a few machines. The hard part is choosing, not fetching.
+@ api
++ Address: when next, rank, last result | when, next, rank, last
++ Seen addresses as hashes | hash, seen, bloom, fingerprint
++ Pages in an object store, facts in a table | object store, facts, table
+= The table of addresses: hash (key), site, rank, next visit, last status, hash of the content. Pages go to an object store. For “seen?”, hashes are enough; a Bloom filter in memory answers most questions without the disk.
+@ grow
++ Split by site, so one machine alone knows each site's pace | by site, by host, split, shard
++ A queue for each site | each site, per site, queue
++ Cache DNS answers | DNS
+= Work is split by site: then a single machine knows when a site was last asked, and politeness needs no talking. Each site has a queue; a heap says which site is due next. DNS answers are cached, otherwise they'd be half of all requests.
+@ breaks
++ Endless calendars and traps | endless, trap, calendar, depth, limit
++ The same page under many addresses | same page, duplicate, canonical, normal, one form, equal contents, same content
++ Restart without losing the list | restart, save, checkpoint, lasting, disk, crash, come back
+= Limits on depth and on pages per site stop endless calendars. Addresses are put into one form (no session numbers), and equal contents are found by hash. The list lives on disk; after a crash, addresses that were given out but not finished come back after ten minutes.
+? What can a Bloom filter get wrong here, and is it bad?
++ It may say “seen” for a new address | false positive, seen, new, says yes
++ Then we miss a few pages, never loop | miss, few, acceptable, 1%
+= It never forgets one it has seen, but in about 1% it says “seen” for a new address. So we miss one page in a hundred, which nobody notices, and save a look at the disk for each of a thousand million links.
+? How do you decide how often to come back?
++ From how often it changed in the past | changed, past, history, last visits
++ And how important it is | important, rank, popular
+= If the page was different at the last visit, halve the waiting time; if not, make it longer. Important pages get more visits. `If-Modified-Since` and site maps with dates save fetching pages that haven't changed.
+
+# metrics | medium | Watching Ten Thousand Servers | time series, alerts
+Each server reports numbers such as load and errors. People look at charts and are woken when something is wrong.
+- 10,000 servers, 200 numbers each, every 10 seconds
+- Charts over the last hour and over the last year
+- An alarm within a minute
+need : server, agent, app | Servers that report | The source
+need : collect, ingest, gateway | Something that takes the numbers in | 200,000 a second
+need data: time, series, store | A store made for time series | Written once, read in stretches
+need : roll, down, average, aggregate | Coarser numbers for old times | Nobody needs seconds from last year
+need : alert, rule, alarm | Rules and alarms | The reason for it all
+need : chart, dashboard, engineer, person | People and charts | They ask for stretches of time
+Server with an agent [app] -> Collector [app] -> Queue [memory] -> Time series store [data] -> Charts [app] -> Engineer [user]
+Time series store -> Roll up: minutes, hours [app] -> Time series store
+Queue -> Alarm rules [check] -> Message to who's on duty [tool] -> Engineer
+@ must
++ Collect, draw, alarm | collect, chart, alarm, alert
++ Fine for the last days, coarse for years | coarse, old, year, days
++ Must work when everything else is broken | broken, work, reliable, independent
+= Collect numbers from all servers, draw them over any stretch of time, and wake somebody when a rule is broken. The last days in full, older ones coarser. This system must run when everything else is broken.
+@ numbers
++ 200,000 numbers a second | 200,000, 200000
++ 17,000 million a day; 1 to 2 bytes each when packed | 17,000 million, bytes, compress, GB
++ 2 million different series | 2 million, series
+= 10,000 × 200 / 10 = 200,000 numbers a second, 17,000 million a day. With 16 bytes each 280 GB a day, but neighbours are so alike that packed they take 1 to 2 bytes: 30 GB. There are 2 million series.
+@ api
++ Name, labels, time, value | name, label, time, value
++ Blocks by time, series beside each other | block, by time, column, chunk
++ Ask for a stretch, a step and a sum | range, step, from, sum, step=, query, avg
+= One entry: name, labels (server, region), time, value. Stored in blocks of two hours, and within them series by series, so a chart reads one stretch. A question names the range, the step and how to sum up: `GET /query?name=cpu&region=in&from=…&step=60&how=avg`.
+@ grow
++ Split by series | split, shard, by series, hash
++ Roll up older numbers | roll up, minute, hour, average
++ Alarms look at the stream, not at the disk | stream, before, memory, not the store
+= Split by a hash of name and labels. After a day, keep one entry for each minute; after a month, one for each hour, always with smallest, largest, sum and count. Rules are checked on the fresh stream, so an alarm doesn't depend on the store.
+@ breaks
++ A server that says nothing is an alarm, too | nothing, silent, missing, no data, no numbers, dead server, heartbeat
++ Labels with millions of values blow it up | label, cardinality, user id, million values
++ Too many alarms: group them | group, too many, noise, once
+= “No numbers for a minute” must be a rule of its own, since a dead server doesn't complain. Labels such as the user's id would make millions of series: refuse them. If a line fails, 500 servers cry at once: group them into one message. And a second small system watches this one.
+? Should servers send, or should you go and fetch?
++ Fetching shows who's gone, and you set the pace | fetch, pull, gone, pace
++ Sending works for short jobs and behind firewalls | send, push, short, firewall
+= Fetching (pull) tells at once who doesn't answer, and a mad server can't flood us. Sending (push) works for jobs that live for only ten seconds and for machines behind firewalls. I'd fetch, and give short jobs a box into which they can put their numbers.
+? The chart shows an average of 50 ms, but users complain. What was thrown away?
++ The slow ones: averages hide the tail | tail, hide, slow, average
++ Keep histograms, so percentiles stay possible | histogram, percentile, p99, buckets
+= 1% of the requests may take 5 seconds, and the average hardly moves. Percentiles can't be computed from averages later, nor may you average them. So I store counts per bucket: histograms can be added up over servers and hours, and p99 is still there.
+
+# nearby | medium | What's Near Me? | geohash, indexes
+A map shows restaurants, cash machines and chemists within a chosen distance.
+- 200 million places, which rarely change
+- 100,000 searches a second
+- An answer in under 100 ms
+need : user, phone | Someone with a phone | Place and distance come from there
+need : search, service, api | A search service | It turns a circle into cells
+need : cell, geo, grid, index, tree | An index by place | Two numbers can't use a usual index well
+need data: place, database | The places with their facts | Name, hours, kind
+need : cache | A cache of busy cells | City centres are asked all the time
+need : owner, edit, update, change | A way for changes | Slow, and apart from searching
+Phone [user] -> Search service [app] -> Index: map cell to places [memory]
+Search service -> Cache of places' facts [memory] -> Places [data]
+Shop owner [user] -> Edit service [app] -> Places -> Build the index, each hour [app] -> Index: map cell to places
+@ must
++ Places within a distance, by kind | distance, radius, within, kind
++ Sorted by distance, or by quality | sort, nearest, order
++ Changes may show up late | late, hour, changes, tomorrow
+= Given a place, a distance and a kind, list what's there, nearest first, with name and hours. Under 100 ms. A new shop may show up an hour later.
+@ numbers
++ 100,000 searches a second, hardly any writes | 100,000, 100000, few writes, read
++ The index: 200 million × some 20 bytes = 4 GB | GB, bytes, 200 million
++ It fits into one machine's memory, so copy it | memory, copy, copies, replica
+= 100,000 searches a second and perhaps ten changes. The index needs only id and position: 200 million × 20 bytes = 4 GB. It fits into the memory of each search server, so I scale by copies and don't have to split.
+@ api
++ `GET /near?lat&lng&radius&kind` | GET, lat, radius
++ Cell → list of ids | cell, geohash, ids
++ Facts apart from positions | facts, separate, apart, details
+= `GET /near?lat=…&lng=…&radius=500&kind=chemist`. The earth is cut into cells, each with a text such as `ttnfv`; longer means smaller, and neighbours mostly share their beginning. The index maps cell → ids. Facts are fetched by id from a cache.
+@ grow
++ Choose the size of the cells to fit the distance | size, length, level, larger cells
++ Look at the cell and its eight neighbours | neighbour, eight, nine
++ Then compute real distances | real distance, exact, filter, compute
+= For 500 m, take cells of about that size, look at the one you're in and its eight neighbours, then compute the real distance for each place found and throw away what's outside. In the city centre use smaller cells than in the desert, for example with a tree that splits full cells.
+@ breaks
++ Points on both sides of a border | border, edge, neighbours
++ Too few found: go wider | few, wider, larger, expand
++ A wrong index: keep the old one to go back | old, back, roll back, version, last good, tested, ready
+= Two shops 10 m apart can have quite different cells if a border runs between them: that's why the neighbours are searched, too. If fewer than ten are found, go one size larger. Each new index is tested with known searches, and the last good one stays ready.
+? Why isn't an index on latitude and one on longitude enough?
++ Each gives a strip round the earth with millions of places | strip, millions, band, each
++ A cell turns two numbers into one | one number, one key, cell, two into one
+= The index on latitude finds all places in a strip round the whole earth, the other one a strip from pole to pole; millions each, to be cut with each other. A cell packs both into one key, and things near each other mostly stand near each other in the index.
+? Now the things move: taxis instead of shops. What changes?
++ Many writes: keep the index in memory and update it live | writes, memory, update, live
++ Old positions must end by themselves | expire, old, ttl, end
+= Then it's hundreds of thousands of writes a second. No building each hour, but a live index in memory: take the taxi out of its old cell and put it into the new one, or do nothing if the cell is the same. Entries end after 30 seconds without news. And split by city.
+
+# job-scheduler | medium | Run It at Nine | leases, idempotency
+Teams register jobs: “each day at 9:00” or “once, in 20 minutes”. Each must run on time and just once.
+- 10 million jobs, 5,000 due in the busiest second
+- A job takes between one second and one hour
+- Machines may die at any moment
+need : team, user, api | People who register jobs | Name, time, what to run
+need data: job, schedule, database | Jobs with their next time | The truth, on disk
+need : schedul, timer, due | Something that finds what's due | Each second
+need : queue | A queue of due jobs | Finding and running are two things
+need : worker, run | Workers | They do it
+need : lease, heartbeat, lock, retry, watch | A guard for jobs whose worker died | Machines die in the middle
+Team [user] -> Job service [app] -> Jobs: next time, state [data] -> Scheduler, split into 64 parts [app] -> Queue of due jobs [memory] -> Workers [app]
+Workers -> Runs: lease until, result [data] -> Watcher: lease ended? [check] -> Queue of due jobs
+@ must
++ At a time, or again and again | once, repeat, daily, cron, every
++ On time, within seconds | on time, seconds, late
++ Not lost and not doubled | lost, twice, once, doubled
+= Register, change and stop jobs: once, or repeated. A job begins within a few seconds of its time. If a machine dies, the job runs elsewhere. People see the past runs and get a message on failure.
+@ numbers
++ 10 million rows: one database | 10 million, rows, one database
++ 5,000 a second at full hours | 5,000, full hour, 9:00, midnight
++ Workers = starts a second × length | workers, length, seconds, at once
+= 10 million rows are a few GB. The load isn't even: everyone chooses 9:00 and midnight, up to 5,000 in one second. If a job takes 10 seconds on average, that second alone needs 50,000 places on workers, or some patience.
+@ api
++ `POST /jobs {when, what}` | POST, jobs
++ Index on the next time | index, next time, next_run
++ A table of runs with a key: job + time | runs, job and time, unique
+= `POST /jobs {when: "0 9 * * *", what}`. Table jobs: id, rule, next_time (with an index), state. Table runs: job + planned time as the key, state, lease, result. The key makes sure that one time can be entered only once.
+@ grow
++ Split the jobs, each part with one scheduler | split, parts, shard, partition
++ Read ahead what's due in the next minute | ahead, next minute, memory, preload
++ Workers grow with the queue | workers, scale, queue
+= Jobs are split into 64 parts by hash; each scheduler owns some of them. It reads what's due in the next minute into memory and puts each into the queue at the right second. Then it writes the next time. Workers grow with the queue, before nine o'clock as a precaution.
+@ breaks
++ A worker holds a lease and renews it | lease, renew, heartbeat
++ If it ends, somebody else runs it: so jobs must bear being run twice | twice, idempotent, again
++ A scheduler dies: another takes its parts | scheduler dies, takes over, leader, other
+= A worker takes a lease for a minute and renews it while working. If it dies, the lease ends and the job goes back into the queue. It may then have run halfway, so I tell teams: make your jobs so that running twice does no harm. If a scheduler dies, another takes over its parts within seconds.
+? Can you promise “exactly once”?
++ No: the worker may die after the work, before the note | die, after the work, before, note
++ At least once plus idempotent jobs | at least once, idempotent, key
+= No. If the worker sends the money and dies before writing “done”, nobody can tell. I promise “at least once”, and give each run a key (job + planned time) which the job can hand on, so that a second try is recognised.
+? A worker was only slow, not dead. Its lease has ended, another is running the job. Now it wakes up. And?
++ Two are working at the same time | two, both, same time
++ A number that rises with each lease; old ones are refused | fencing, token, number, version, refuse
+= Now two are at it. Each lease gets a rising number, which goes along with every write; the store refuses a number lower than the last one it has seen. So the sleeper's late writes do no harm. That's called a fencing token.
+
+# exam-judge | medium | Online Tests With Code | sandbox, queues
+10,000 students take a coding test at the same time. Their programs are run against hidden tests.
+- Everyone hands in during the last five minutes
+- Programs may be endless, huge, or malicious
+- An answer within 10 seconds, and no lost code
+need : student, user | Students | All at the same time
+need : service, api, test | A service for the test | Clock, questions, submissions
+need data: code, submission, database | A store of everything handed in | Lost code is a lost exam
+need : queue | A queue before the judges | The last five minutes
+need : sandbox, judge, runner | Closed rooms for foreign code | It may try anything
+need : limit, time, memory, network | Limits on time, memory and network | Endless loops are the usual case
+Student [user] -> Test service: clock on the server [app] -> Submissions [data]
+Test service: clock on the server -> Queue [memory] -> Judges, more before the end [app] -> Sandbox: 2 s, 256 MB, no network [check] -> Results [data] -> Student
+Hidden tests [data] -> Judges, more before the end
+@ must
++ Run foreign code safely | safe, foreign, sandbox, malicious
++ Judge within 10 seconds | 10 seconds, quick, within
++ Lose nothing; the clock is the server's | lose, server, clock, save
+= Show problems, save code as it's typed, run it against visible and hidden tests, and give a result within 10 seconds. The server's clock counts. Foreign code must not harm us or read others' work.
+@ numbers
++ Perhaps 10,000 in the last five minutes: 33 a second | 33, 10,000, last five
++ × 5 seconds of computing = 170 cores or more | cores, machines, seconds of
++ The code itself is tiny | tiny, small, KB
+= 10,000 hand in within 300 seconds: 33 a second, 100 at the peak. With 20 tests of 0.2 seconds, each needs 4 to 5 seconds of computing: 170 cores on average, 500 at the peak. Data is tiny: 5 KB each.
+@ api
++ Submit gives a number, then ask or be told | number, id, poll, push, 202
++ Submission: who, problem, code, state, result | state, code, result
++ Draft saved every few seconds | draft, autosave, every few
+= `POST /submissions` answers at once with an id; the result comes over an open connection, or is asked for each second. Table: id, student, problem, language, code, state, result per test. Drafts are saved every few seconds.
+@ grow
++ Judges take from the queue; add more before the end | add, more judges, before, scale, ahead
++ Runs of visible tests before the final ones, or the other way round, on purpose | priority, two queues, final, first
++ Machines are kept warm | warm, ready, start
+= Judges take from the queue, so I add machines, and since the end is known, I add them ten minutes before. Two queues: final submissions first, trial runs second. Sandboxes are started in advance, because starting one takes longer than most programs.
+@ breaks
++ A judge dies: the job goes back | dies, back, again, retry
++ A program that never ends is stopped | endless, stop, kill, limit
++ A student's line breaks | line, offline, browser, reconnect, local
+= Judging twice gives the same result, so a lost job is simply done again. Each program gets 2 seconds and 256 MB, then it's stopped. If a line breaks, the code stays in the browser and is sent when it's back; the saved drafts count at the end.
+? What must the sandbox forbid?
++ Network and files of others | network, files, other
++ Too much time, memory, or processes | time, memory, processes, fork
++ It's thrown away after each run | thrown away, fresh, new, after each
+= No network, no files but its own, no more than a few processes (or one line starts thousands), limits on time, memory and output. It runs as a user without rights, in a container or a small virtual machine, on machines that hold no secrets, and is thrown away afterwards.
+? A result says “too slow” once and “right” the next time. Why, and what do you do?
++ Neighbours on the machine share processor and cache | neighbour, share, noisy, load, other programs, same machine, slow it
++ Count processor time, not the clock on the wall; try again near the limit | cpu time, processor time, again, own core
+= Other programs on the same machine slow it down. I measure processor time instead of wall time, give each judge a core of its own, and run it again if it's within 20% of the limit. In an exam, the same code must get the same result.
+
+# flash-sale | medium | Ten Thousand Phones at Noon | inventory, load shedding
+At 12:00 a shop sells 10,000 phones at half price. A million people are waiting.
+- None may be sold that isn't there
+- The rest of the shop must go on working
+- Each person may buy one
+need : buyer, user, customer | A million buyers | Nearly all go away with nothing
+need : cdn, static, page | Pages from a CDN | Most requests never need a server
+need : gate, limit, token, line | A gate | Let in only as many as could win
+need : stock, count, inventory | A quick count of what's left | The one number everybody wants
+need : queue, order | Orders worked off behind a queue | The database shouldn't feel the storm
+need data: order, database | Orders for good | The truth
+Buyer [user] -> CDN: page and countdown [tool] -> Gate: one per person, limit [check] -> Sale service, apart from the shop [app] -> Stock left: 10,000 [memory]
+Sale service, apart from the shop -> Queue of winners [memory] -> Order worker [app] -> Orders [data] -> Payment [tool]
+@ must
++ Never more than 10,000 | 10,000, never more, oversell
++ One for each person | one, per person, each
++ The shop itself mustn't suffer | shop, rest, apart, separate
+= Sell exactly 10,000 phones, one per person, first come first served as well as that's possible. Tell the others quickly that it's over. The normal shop must notice nothing.
+@ numbers
++ A million within seconds: hundreds of thousands a second | hundred thousand, 100,000, 500,000, per second, 300,000, a million
++ Only 10,000 of them can succeed: 1% | 1%, 10,000, few
++ So turn most away early | early, turn away, refuse, cheap
+= A million people pressing several times within ten seconds: 300,000 requests a second or more. Only 1% can win. So the design is about saying no cheaply, as far out as possible.
+@ api
++ Buy → you're in, or sold out | sold out, buy, POST
++ Count down only if above 0, in one step | decrement, atomic, above 0, one step
++ Unique: sale and person | unique, person, constraint
+= `POST /sale/42/buy` answers “reserved” or “sold out”. In memory: `DECR stock`, refused below 0, in one atomic step together with a set of those who've already bought. In the database a unique key on (sale, person) is the last word.
+@ grow
++ Everything still comes from the CDN | CDN, static, page
++ Split the count over several machines, if one isn't enough | split, several, shards, 10 counters, ten counters, counters
++ Own servers for the sale | own servers, apart, separate, isolated
+= Page, pictures and countdown come from a CDN; the button only becomes active at noon by the server's time. One Redis counts 100,000 a second; if that's not enough, ten counters with 1,000 each. The sale has its own servers and its own address.
+@ breaks
++ Reserved but not paid: the phone goes back | back, not paid, release, return, doesn't pay, loses, goes up
++ The counter is lost: work it out from the orders | recount, orders, rebuild, from the
++ Bots and people pressing 100 times | bot, press, limit, captcha
+= Whoever doesn't pay within 10 minutes loses the place, and the count goes up by one. If the counter is lost, stop, count the orders, go on. Limits per person and address, a login before noon and a small puzzle keep simple bots away. Once sold out, the gate itself answers, without asking anyone.
+? Why isn't `UPDATE stock SET n = n - 1 WHERE n > 0` enough?
++ It's right, but all want the same row | right, correct, same row
++ They stand in line for its lock: a few thousand a second at most | lock, line, wait, thousand
+= It's correct, and for a usual shop it's the best answer. But here 300,000 a second want one row, and each must wait for the lock of the one before. The database manages some thousands a second, and all its connections hang. So the storm is counted in memory, and the database sees only the 10,000 winners.
+? Is it fair? Someone with a slow line always loses.
++ A draw among all who come within the first minutes | draw, lottery, random, minutes
++ Then speed doesn't matter, and the storm is gone, too | speed, no storm, spread, load
+= First come, first served rewards fast lines and bots. A fairer way: everybody who registers between 11:00 and 12:00 takes part in a draw. It spreads the load over an hour as well, which makes the whole system far simpler. I'd ask the business whether that's possible: the best design sometimes changes the question.
+
+# price-alerts | medium | Tell Me When It Falls | streams, matching
+Users set alarms such as “tell me when this share falls below 1,400”. Prices change all day.
+- 20 million alarms on 5,000 shares
+- 50,000 price changes a second
+- The message should come within 5 seconds
+need : user, investor | Users | They set a limit
+need data: alarm, alert, rule | The alarms on disk | They must survive a restart
+need : price, feed, stream, tick | A stream of prices | 50,000 a second
+need : match, check, compare | Something that compares prices with limits | The heart of it
+need : sorted, heap, memory, index | Limits sorted in memory | Otherwise 4,000 comparisons per price
+need : notif, push, message | A way to tell the user | Through the queue of messages
+User [user] -> Alarm service [app] -> Alarms [data] -> Matchers, split by share [app]
+Price stream [tool] -> Matchers, split by share -> Limits sorted in memory [memory]
+Matchers, split by share -> Queue of messages [memory] -> Push service [tool] -> User
+@ must
++ Set, change, delete alarms | set, delete, change
++ A message within 5 seconds of the price | 5 seconds, within, quick
++ Once, not a hundred times | once, not again, single, only one, one message
+= Set an alarm above or below a price, change it, delete it. When the price gets there, send one message within 5 seconds, and only one, also when the price swings round the limit.
+@ numbers
++ 50,000 prices a second | 50,000, 50000
++ 4,000 alarms for each share on average | 4,000, 4000, each share
++ 20 million × 50 bytes = 1 GB in memory | GB, memory, bytes
+= 50,000 prices a second, 4,000 alarms per share on average, far more for the popular ones. Comparing each with each would be 200 million comparisons a second. All alarms fit into 1 GB of memory.
+@ api
++ `POST /alarms {share, above or below, price}` | POST, alarms, above, below
++ State: active, sent | active, state, sent, fired
++ Two sorted lists for each share | sorted, two, heap, list
+= `POST /alarms {share, side, price}`. Table: id, user, share, side, price, state. In memory for each share two sorted lists: “falls below”, highest first, and “rises above”, lowest first. So only the front needs to be compared.
+@ grow
++ Split by share | split, by share, shard, partition
++ Compare only with the nearest limit | nearest, front, first, top
++ Popular shares get a machine of their own | popular, own machine, hot
+= Prices and alarms are split by share, so a matcher has both in memory. For each price it looks at the front of the two lists: usually nothing to do, one comparison. Popular shares are put on machines of their own.
+@ breaks
++ A matcher dies: another loads its alarms and reads the stream on | dies, load, stream, offset, takes over
++ Mark as sent, so none comes twice | mark, sent, twice, key
++ The price jumps over the limit | jump, gap, over, skip
+= If a matcher dies, another loads the alarms from disk and reads the stream from the last noted place. Before sending, the alarm is marked as sent in the database; its id is the key of the message. A price that jumps from 1,410 to 1,390 also passes 1,400: I compare with “less than or equal”, not with “equal”.
+? The market falls 5% in a minute, and three million alarms go off. What happens?
++ The queue takes the burst | queue, burst, buffer
++ Order: the newest and most urgent first, others may be late | order, late, first, priority, seconds, half a minute, longer, wait
+= Matching is quick, since it's only taking from the front of lists. The messages wait in the queue; at 100,000 a second, three million need half a minute. I'd put several alarms for one person into one message and say openly that in such minutes it can take longer.
+? A user changes an alarm at the moment when it goes off. What can happen?
++ The matcher still has the old limit in memory | old, memory, stale
++ A step in the database that works only for the right version decides | version, only if, database, compare
+= The change goes to the database and as an event to the matcher; in between, the matcher uses the old limit. When it goes off, it marks the row as sent only if the version is still the one it knows. If not, it drops the message and loads the new limit.

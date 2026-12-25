@@ -1,0 +1,37 @@
+# 1
+What's stored on the stack for a `std::string s(100, 'x')`? | The string object; its letters are on the heap | All 100 letters | Nothing | A copy of the literal | Short strings are the exception.
+`const int* p` means: | You can't change the int through p | You can't change p | Both are fixed | p is null | `int* const p` fixes the pointer.
+Which conversion is a safe way to see the bytes of a float? | std::bit_cast | reinterpret_cast of the pointer | A C cast | static_cast | The others break the aliasing rules or convert the value.
+A memory leak is: | Memory nobody can give back any more | Reading past the end | Too much memory | A slow program | Valgrind and the leak sanitizer find it.
+`sizeof(empty struct)` in C++ is: | 1 | 0 | 4 | 8 | Two objects need different addresses.
+Which one zero-initialises? | int x{}; | int x; | int* p = new int; | int a[5]; inside a function | The braces do it.
+What does `volatile` NOT give you? | Thread safety | Real reads each time | Access to hardware registers | Fewer optimisations | Use std::atomic for threads.
+Signed overflow in C++20 is: | Still undefined | Defined as wrap-around | An exception | 0 | Unsigned wraps.
+# 2
+A `unique_ptr` has, compared with a raw pointer: | No extra cost with the default deleter | A counter | A lock | Twice the size | It's checked when compiling.
+Copy elision means: | The object is built directly where it's needed | A copy is made later | Copies are cached | Moves are forbidden | Guaranteed for returned temporaries since C++17.
+A function takes `std::string` by value and stores it with std::move. For a temporary it costs: | One move | One copy | Two copies | Nothing, never | “Pass by value and move.”
+The copy-and-swap idiom gives you: | An assignment that's safe with exceptions | A faster copy | A shared pointer | A move only type | The old state stays if copying fails.
+What does `= delete` after a function do? | Forbids its use | Frees memory | Removes it from the file | Makes it private | Such as copying a lock.
+Which one can throw in a destructor without danger? | None: destructors shouldn't throw | Any | virtual ones | noexcept ones | During unwinding, a second exception ends the program.
+A weak_ptr is turned into a usable pointer with: | lock() | get() | *p | release() | It gives an empty shared_ptr if the object is gone.
+Perfect forwarding uses: | T&& and std::forward | const T& | std::move only | void* | It keeps whether the argument was a temporary.
+# 3
+`std::vector<bool>`: | Packs bits and gives proxies instead of references | Is an array of bool | Is always fastest | Can't be changed | auto x = v[0]; surprises people.
+Erasing all even numbers from a vector: | std::erase_if(v, …) | A loop with erase(i) and ++i | v.clear() | std::sort | One pass, O(n).
+unordered_map needs for a key of your own type: | A hash and == | < only | A pointer | Nothing | map needs <.
+The complexity of `std::sort` is guaranteed as: | O(n log n) in the worst case | O(n²) in the worst case | O(n) | O(log n) | Introsort switches to heapsort.
+`std::string_view` returned from a function that built a local string: | Dangles | Is fine | Copies | Is empty | The owner dies at the closing brace.
+Iterating over a `std::map` gives keys: | In ascending order | In order of insertion | In random order | In order of size of the value | It's a sorted tree.
+`v.at(i)` differs from `v[i]`: | It checks and throws | It's faster | It copies | It inserts | One comparison more.
+Which container keeps references valid when others are inserted? | std::map | std::vector | std::string | None | Each element is a node of its own.
+A flat (open-addressing) hash table is faster mainly since: | It has fewer cache misses | It has fewer elements | It sorts | It never collides | Everything lies in one array.
+# 4
+SFINAE or concepts are used to: | Allow a template only for fitting types | Speed up loops | Catch exceptions | Link libraries | Concepts say it readably.
+`constexpr` on a function means: | It can be worked out while compiling | It's always worked out while compiling | It can't change | It's private | `consteval` demands it.
+A pure virtual function: | Must be overridden by a class you want to create | Has no return type | Is static | Is faster | `= 0`.
+std::variant compared with a virtual hierarchy: | Holds a value from a closed list, without the heap | Needs new | Is open to new types | Is slower, always | std::visit chooses the case.
+Inlining helps because: | The compiler can simplify across the call | The binary gets smaller, always | It saves the heap | It's needed for templates | The jump itself is the smaller part.
+An `inline` function in a header: | May appear in several files without a linker error | Is always inlined | Can't be called twice | Is private | That's its real meaning today.
+What does `static` on a function in a .cpp file do? | Hides it from other files | Makes it global | Keeps its result | Speeds it up | Internal linkage, like an unnamed namespace.
+Link-time optimisation allows: | Inlining across files | Faster compiling | Smaller source | No templates | -flto.

@@ -1,0 +1,29 @@
+# 1
+Log returns are practical because they: | Add up over time | Are always positive | Need no prices | Are larger | ln(a/b) + ln(b/c) = ln(a/c).
+Kurtosis above 3 tells of: | Fat tails | A trend | Skew | Few data | More extreme days than a bell curve.
+Which is most predictable in markets? | Tomorrow's volatility | Tomorrow's direction | Next year's price | The next crash's date | Volatility clusters.
+A return of −50% followed by +100%: | Brings you back | Leaves +50% | Leaves +25% | Leaves −25% | 0.5 × 2.
+Annualising a daily Sharpe ratio means multiplying by: | √252 | 252 | 365 | 12 | Mean grows with time, spread with its root.
+Adjusted prices take account of: | Splits and dividends | Inflation | Fees | Currency only | Otherwise false jumps appear.
+# 2
+Testing on data you've already looked at is: | No longer an honest test | Better | The same | Faster | Every look uses it up a little.
+A strategy trades 200% of its capital a day. At 2 basis points cost: | It loses about 10% a year to costs | 0.04% a year | Nothing | 200% a year | 2 × 0.02% × 252.
+Survivorship bias in shares makes backtests look: | Too good | Too bad | Unchanged | Shorter | The bankrupt ones are missing.
+Which gives the most honest picture? | A last piece of data, used once at the end | The training error | The best of ten tests | The average of all tries | After that, no more changes.
+A hit rate of 45% can be very profitable if: | Wins are larger than losses | Never | Costs are high | It trades rarely | Size × frequency.
+Point-in-time data means: | What was known at that moment, not what was corrected later | Data with time zones | Hourly data | Real-time data | Company numbers are often revised.
+# 3
+OLS regression minimises: | The sum of squared errors | The largest error | The number of errors | The slope | That's why outliers pull so hard.
+R² of 0.5% in forecasting daily returns is: | Realistic and possibly valuable | Useless | A bug | Impossible | Used on many shares, every day.
+Two series are cointegrated if: | A combination of them is stationary | They have the same mean | Their returns correlate | They have equal prices | The dog's leash.
+The half-life of a gap says: | How long it takes to close halfway | How long the data is | The trade's fee | The age of a pair | Too long: your money sleeps.
+A t-value of 2 after 100 tries is: | Expected by chance | Strong evidence | Impossible | Enough | Demand 3.5 or more.
+Heteroscedasticity means: | The size of the errors changes | The mean changes | Errors are 0 | Two peaks | Usual in markets; it spoils simple error bars.
+# 4
+Correlation between strategies matters because: | It decides how much diversification helps | It's the profit | It's the fee | It's always 0 | With 0.9, ten strategies are nearly one.
+Equal risk contribution gives more money to: | Calm assets | Wild assets | Winners | Losers | Weight × volatility is equal.
+Alpha decay is: | A signal losing its power, over minutes or over years | A kind of radiation | A fee | A drawdown | Fast ones must be traded fast.
+Capacity of a strategy is limited by: | Its own impact on prices | The computer | The number of analysts | The law | More money, more slippage.
+Volatility targeting: | Lowers positions when markets get wild | Buys volatility | Predicts returns | Is illegal | It keeps the risk steady.
+Shrinkage of a covariance matrix: | Pulls noisy estimates towards something simple | Removes shares | Makes it smaller | Deletes rows | Sample correlations of 500 shares are mostly noise.
+A strategy's Sharpe is 2 gross and 0.3 net. You should: | Trade it less often or cheaper, or drop it | Double it | Ignore costs | Run it without fees | Slow the signal down.

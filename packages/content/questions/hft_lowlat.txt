@@ -1,0 +1,40 @@
+# 1
+Data that's used together should: | Lie together | Lie far apart | Be on the heap | Be sorted by size | One line instead of several.
+A 32 KB L1 cache holds how many lines of 64 bytes? | 512 | 32 | 2,048 | 64 | 32,768 / 64.
+A linked list is slow to walk mainly because: | Each step may be a cache miss | It has pointers | It's O(n²) | It's unsorted | The next address is known only then.
+Cache associativity helps against: | Several lines fighting for the same place | Slow memory | Wrong branches | Small lines | 8 ways: eight can live side by side.
+Blocking (tiling) a matrix multiplication: | Works on pieces that fit into the cache | Stops other threads | Uses less memory | Is only for GPUs | The same steps in another order.
+A software prefetch is useful when: | You know the next address early and the hardware can't guess it | Walking an array | Always | Never | Such as following a list with work in between.
+Memory bandwidth is the limit when: | Many cores read large arrays at once | One core adds two numbers | The cache is empty | You use float | Then more cores don't help.
+# 2
+A function has 5 `if`s that are random coins. Its cost is dominated by: | Mispredictions | The additions | The return | Its name | 2.5 misses × 15 cycles.
+`popcount` counts: | The ones in a number | Zeros at the end | Digits | Population | One instruction.
+Counting trailing zeros gives for 8: | 3 | 1 | 0 | 8 | 1000 in binary.
+Loop unrolling helps by: | Fewer jumps and more work side by side | Less code | Using the heap | Sorting | The compiler does it at -O3.
+Data dependency chains limit: | How much can run in parallel inside a core | Memory | The number of threads | Compile time | s += x waits for the last s; use several sums.
+Floating-point sums aren't vectorised by default because: | Another order changes the result slightly | Floats are slow | It's forbidden | There's no instruction | -ffast-math allows it.
+Lookup tables lose against computing when: | The table isn't in the cache | It's small | It's const | It's sorted | A miss costs 100 ns.
+# 3
+Wait-free means: | Every thread finishes in a bounded number of steps | No loops | No atomics | It never waits for I/O | Lock-free: at least one gets on.
+An SPSC queue needs a CAS: | Never | On each push | On each pop | At the start | Each counter has one writer.
+On x86, a release store costs: | The same as a normal store | A full fence | 100 ns | A lock | seq_cst stores are the dear ones.
+A seqlock suits data that's: | Written rarely and read often, small, such as a price | Written by many | Huge | Never read | Readers try again if the number changed meanwhile.
+A mutex is held while calling another module's function. The danger: | Deadlock, and long waits | None | A leak | Slicing | Hold locks briefly, and call nobody.
+More threads made the program slower. A likely reason: | They share cache lines or a lock | Threads are always slower | Too little RAM | The clock | Contention.
+Hazard pointers and epochs solve: | When a removed node may be freed in lock-free code | Overflow | Priority inversion | Logging | Somebody may still be reading it.
+# 4
+Which part of a normal receive path varies most? | Waking the sleeping thread | The cable | The copy | The checksum | The scheduler decides when.
+DPDK takes the network card: | Out of the kernel's hands and polls it | To another machine | Offline | Into Java | One core is fully busy with it.
+SCHED_FIFO at high priority can: | Starve everything else on that core | Speed up the clock | Avoid page faults | Save power | So isolate the core first.
+Turbo modes are often fixed or switched off because: | Changing the frequency makes times vary | They're slow | They cost licences | They break caches | Steady beats fast on average.
+Hardware time stamps on the card are better because: | They see the packet before any software does | They're cheaper | They're in local time | They need no clock | Nanoseconds, near the wire.
+PTP is used to: | Synchronise clocks to well below a microsecond | Send orders | Compress data | Print | NTP reaches milliseconds.
+An FPGA beats software in: | Reaction time for simple rules | Flexibility | Development time | Price per idea | Tens of nanoseconds.
+A slow log call on the fast path should be replaced by: | Writing raw values into a ring for another thread | printf | A database | Nothing: remove logging | Formatting later.
+# 5
+Which counter tells you most about waiting for memory? | Cycles stalled, and L3 misses | Number of functions | File size | Threads | perf stat -d.
+rdtsc counts: | Reference cycles since start | Instructions | Seconds | Branches | On today's CPUs at a fixed rate, whatever the turbo does.
+Why measure 1,000 calls in one go? | The clock's own cost would drown a single call | It's prettier | To warm up the disk | The compiler demands it | Then divide.
+Amdahl: 20% of the time is made 10 times faster. The whole gets faster by: | About 22% | 10 times | 20% exactly | 2 times | 1 / (0.8 + 0.02).
+A test shows p50 falling and p99.9 rising. For order entry: | Think twice: the tail is where money is lost | Ship it | Ignore the tail | Average both | Bursts live in the tail.
+Which benchmark setting is closest to life? | Replaying recorded market data at real speed | A tight loop with one input | A random string | An empty function | Caches and predictors then behave as they will.

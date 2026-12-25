@@ -1,0 +1,474 @@
+# 1 | An Order Book for a Million Messages a Second | The data structure at the heart of everything.
+tasks: ~heap-stream-second ~book-cancel-best ~sy-itch
+== start | What the Book Must Do
+The exchange sends messages: *order 17 added, buy 300 at 99.95 … order 17 cancelled … order 23 executed, 100*. Your copy of the book must answer in nanoseconds: what's the best price, and how much stands there?
+
+| Message | Must be quick |
+| Add | Find the price level, put at the end of its line |
+| Cancel | Find the order by its **number**, take it out |
+| Execute | The same, with a part of its size |
+| Best price | After every message |
+
+```run Follow the messages. Then cancel order 2 and ask for the best bid again.
+orders, levels = {}, {}
+def add(n, price, size):
+    orders[n] = (price, size); levels[price] = levels.get(price, 0) + size
+def cancel(n):
+    price, size = orders.pop(n)
+    levels[price] -= size
+    if not levels[price]: del levels[price]
+add(1, 99.95, 300); add(2, 100.00, 100); add(3, 99.95, 200)
+print("best bid", max(levels), "with", levels[max(levels)])
+cancel(1)
+print("levels", levels)
+```
+
+More than 90% of all messages are adds and cancels near the best price. Build for that.
+
+? Which lookup happens most often?
+* Order number → order
+- Price → level
+- Name → share
+= Every cancel and every execution carries only the number.
+== deep | Three Designs
+| Design | Add | Cancel | Best | Remark |
+| `std::map<price, level>` + hash map of orders | O(log n) | O(1) + maybe erase a level | O(1) | Simple, a good start in an interview |
+| Array indexed by price in ticks | O(1) | O(1) | Remember it, search on when empty | Fastest when prices stay in a known band |
+| Sorted vector, best price at the end | A few steps | A few steps | O(1) | Few levels change, all near the end |
+
+An order in memory:
+
+```cpp
+struct Order {                 // 32 bytes: two to a cache line
+    std::uint64_t id;
+    std::uint32_t price;       // in ticks: never a double
+    std::uint32_t size;
+    Order* prev;
+    Order* next;               // the line at this price: links inside the order
+};
+```
+
+- **Prices are whole numbers of ticks.** 100.05 can't be stored exactly as a double, and comparing would fail one day.
+- **Orders come from a pool**, not from `new`.
+- **The links stand in the order** (an intrusive list): taking it out is four writes, without a search.
+- For the way from number to order: an open-addressing hash table, or, if the exchange numbers them in order, simply an array.
+
+```run An array by price in ticks. The best bid is taken away: how far must it search?
+low, book = 9_900, [0] * 400
+def at(p): return p - low
+for price, size in ((9_995, 300), (9_990, 500), (9_950, 900)): book[at(price)] = size
+best = 9_995
+book[at(best)] = 0
+steps = 0
+while not book[at(best)]: best -= 1; steps += 1
+print(f"new best {best / 100:.2f} after {steps} steps")
+```
+
+A **bitmap** with one bit for each price makes that search a single instruction for 64 prices.
+
+! Test the book against a slow, simple one, with millions of random messages: after each, both must give the same best price. Nobody writes it right the first time.
+
+? Why not store the price as a double?
+* 0.05 has no exact form, so equal prices may differ
+- It's too large
+- It's slower to add
+= Whole ticks compare exactly.
+== Lab: Fast Against Simple
+```run Add a bug: forget to delete empty levels. After how many messages is it found?
+import random
+random.seed(1)
+orders, levels = {}, {}
+def fast(kind, n, price=0, size=0):
+    if kind == "add":
+        orders[n] = (price, size); levels[price] = levels.get(price, 0) + size
+    else:
+        p, s = orders.pop(n); levels[p] -= s
+        if levels[p] == 0: del levels[p]
+    return max(levels, default=None)
+simple = {}
+for i in range(20_000):
+    if simple and random.random() < 0.48:
+        n = random.choice(list(simple)[:20]); simple.pop(n); got = fast("cancel", n)
+    else:
+        p, s = random.randint(95, 105), random.randint(1, 9)
+        simple[i] = (p, s); got = fast("add", i, p, s)
+    want = max((p for p, _ in simple.values()), default=None)
+    if got != want: print("different at message", i, got, want); break
+else:
+    print("20,000 messages, always equal")
+```
+1. Why is the slow version worth writing?
+2. Which cases will random messages rarely reach?
+3. What else must you compare besides the best price?
+> The simple one is obviously right, so it's the judge. Rare: an empty book, a price at the edge of the array, a replace of an order that's just been executed. Compare the size at each level too, and the number of live orders.
+== Questions
+? An intrusive list means:
+* The links are members of the element itself
+- A list in a class
+- A sorted list
+- A list with a lock
+= One allocation less, and removal without a search.
+? The best structure for “order number → order” when numbers rise by one:
+* An array
+- std::map
+- A linked list
+- A heap
+= Index = number − first number.
+? `std::map` for price levels costs mostly because:
+* Its nodes are scattered in memory
+- It's O(n)
+- It can't be sorted
+- It needs locks
+= log₂(200) ≈ 8 jumps, each perhaps a cache miss.
+? The feed says “execute 100 of order 5”, but you don't know order 5. Then:
+* You've missed a message: rebuild the book
+- Ignore it
+- Add it
+- Crash
+= From here on, nothing you believe is certain.
+? Why keep the best price at the END of the sorted vector?
+* Changes there move few elements
+- It's easier to print
+- Vectors grow at the front
+- It isn't important
+= Inserting at the front moves everything.
+?? Design an order book. Which questions do you ask first?
++ How many messages, how many shares, what's the band of prices? | rate, messages, symbols, range, ticks
++ Which operations, and which ones most? | operations, cancel, best, add, frequency
++ Full depth or only the best levels? Who reads it? | depth, levels, readers, snapshot, thread
+= How many messages a second at the busiest moment, and for how many shares? Do prices stay within a band I can hold as an array? Do we need each order or only sums per price? Who asks what: only the best price after each message, or ten levels? And is there one reader on the same thread? With the usual answers (one thread, millions of adds and cancels near the top) I'd take a price-indexed array with a bitmap, orders in a pool with links inside, and an array or open hash table from number to order.
+# 2 | The Feed: Multicast, Gaps and Two Lines | From packets to a book you can trust.
+tasks: ~sy-gaps ~sy-reorder ~sy-ab
+== start | One Voice, Many Ears
+An exchange can't send each price to a thousand firms one after the other: the last would complain. It uses **UDP multicast**: one packet, and the switches copy it to everyone at the same time. No handshake, no acknowledgement, no repeating. So packets may be **lost**, and you must notice.
+
+Each message has a **sequence number**. 41, 42, 45: you've lost 43 and 44.
+
+```run Which numbers are missing? What does the late 43 change?
+arrived = [40, 41, 42, 45, 46, 43]
+expected, missing = 40, set()
+for n in arrived:
+    if n > expected: missing |= set(range(expected, n))
+    missing.discard(n)
+    expected = max(expected, n + 1)
+    print(f"got {n}, missing {sorted(missing)}")
+```
+
+Exchanges send everything **twice**, over two separate lines, A and B. Take each message from the line where it comes first, and drop the second.
+
+? Line A loses 1 of 1,000 packets, B as well, independently. Both lose the same one in about:
+* 1 of 1,000,000
+- 1 of 500
+- 1 of 2,000
+= 0.001 × 0.001. In truth they're not quite independent: bursts hit both.
+== deep | Gaps, Snapshots, Binary Messages
+What if both lines lost it?
+
+1. **Wait** a moment: packets may be out of order.
+2. **Ask** for it over a TCP recovery line, if there is one.
+3. **Rebuild** from a **snapshot**: a full picture of the book with the number up to which it's valid. Keep the live messages meanwhile, then apply those with a higher number.
+
+While you're not sure, **don't trade** that share. A wrong book is worse than none.
+
+Messages are **binary**: fixed fields at fixed places. No text, no search:
+
+```cpp
+#pragma pack(push, 1)
+struct AddOrder { char type; std::uint64_t id; char side; std::uint32_t size; std::uint32_t price; };
+#pragma pack(pop)
+
+AddOrder m;
+std::memcpy(&m, packet, sizeof m);        // the compiler turns this into plain loads
+m.price = __builtin_bswap32(m.price);     // the network sends the large end first
+```
+
+```run Decode a message by hand. Then change the price in the bytes.
+import struct
+packet = struct.pack(">cQcII", b"A", 17, b"B", 300, 9995)
+print(len(packet), "bytes:", packet.hex(" "))
+kind, number, side, size, price = struct.unpack(">cQcII", packet)
+print(kind.decode(), number, side.decode(), size, price / 100)
+```
+
+! The open is a storm: ten to fifty times the usual rate, within milliseconds. If your handler is only just fast enough on average, it drops packets exactly when prices move most.
+
+? After a gap, you load a snapshot valid up to number 500, and you've kept the live messages 480 to 530. You apply:
+* 501 to 530
+- 480 to 530
+- 531 onwards
+= Everything up to 500 is already in the picture.
+== Lab: From Hole to Whole
+```run The snapshot comes late. Change its number to 5 and see what happens.
+live = {1: "+5", 2: "+3", 4: "-2", 5: "+7", 6: "-1"}       # 3 was lost
+snapshot = (4, 10)                                           # valid up to 4, total 10
+total, expected, waiting = 0, 1, {}
+for n, change in live.items():
+    if n == expected:
+        total += int(change); expected += 1
+        print(f"{n}: total {total}")
+    else:
+        waiting[n] = change
+        print(f"{n}: gap, {expected} is missing, kept for later")
+upto, total = snapshot
+for n in sorted(waiting):
+    if n > upto: total += int(waiting[n])
+print("after the snapshot:", total)
+```
+1. Which kept message was thrown away, and why?
+2. What if the snapshot had been valid only up to 2?
+3. For how long do you keep live messages?
+> 4 is already contained. With a snapshot up to 2, message 3 would still be missing: wait for the next snapshot. Keep them until a snapshot closes the gap, with a limit; if it's reached, begin again.
+== Questions
+? Market data uses UDP multicast mainly because:
+* One packet reaches all at the same time
+- It's safer than TCP
+- It's encrypted
+- It never loses anything
+= Fair and light for the exchange.
+? “Big endian” means:
+* The most significant byte comes first
+- Large numbers only
+- The last byte is the largest
+- 64 bits
+= Network order. x86 is little endian.
+? Two identical packets arrive on A and B. You:
+* Use the first and drop the second by its number
+- Add both
+- Compare them
+- Wait for both, then go on
+= This is called line arbitration.
+? During a gap, a strategy on that share should:
+* Stop and cancel its orders
+- Go on
+- Trade more slowly
+- Restart the machine
+= It doesn't know what's true.
+? Why is `reinterpret_cast<AddOrder*>(packet)` risky?
+* Alignment and aliasing rules may be broken
+- It copies
+- It's slow
+- It changes the bytes
+= memcpy says the same and is safe; it costs nothing.
+?? Your feed handler loses packets every morning at 9:15. How do you find the reason?
++ Where are they lost: switch, card, kernel buffer, your ring? | where, counter, NIC, ethtool, socket buffer, drop
++ The rate at the open against what you handle | rate, burst, open, capacity, throughput
++ Do less per packet, larger buffers, split by channel over cores | buffer, less work, split, core, parallel
++ Replay the recorded morning to test | replay, record, pcap, test, simulate
+= Every stage has counters: the switch port, the card (`ethtool -S`), the socket buffer (`netstat -su`), my own ring. They tell where it overflows. Then I compare the rate in the worst millisecond with what one core handles. Usually the reader does too much per packet: move everything but the book to another thread, enlarge the buffers, and give each group of channels its own core. I record that morning and play it back at full speed until nothing is lost.
+# 3 | From Decision to Order | Gateways, FIX, and never losing track of what's out there.
+tasks: ~sy-fix ~sy-throttle ~limit-bucket-refused
+== start | Speaking to the Exchange
+Orders go over **TCP**: none may be lost, and the order matters. Many exchanges speak **FIX**, a text of `tag=value` pairs; fast ones a binary protocol of their own.
+
+```run Read this order. What changes when 40=1 and tag 44 is missing?
+text = "8=FIX.4.4|35=D|11=A17|55=INFY|54=1|38=100|40=2|44=1500.05|59=0"
+names = {"35": "kind (D: new order)", "11": "our number", "55": "share", "54": "side (1 buy, 2 sell)", "38": "size", "40": "type (1 market, 2 limit)", "44": "price", "59": "valid (0: today)"}
+for field in text.split("|"):
+    tag, value = field.split("=")
+    print(f"{tag:>3} = {value:8} {names.get(tag, '')}")
+```
+
+An order is a small **state machine**:
+
+```diagram The life of an order
+New, sent -> {Exchange answers} -> Accepted : yes
+{Exchange answers} -> Rejected : no
+Accepted -> Partly filled -> Filled
+Accepted -> Cancel sent -> Cancelled
+Cancel sent -> Filled : it was too late
+```
+
+The last arrow is the one beginners forget: while your cancel is travelling, the order may be filled.
+
+? You sent a cancel and haven't heard back. The order is:
+* Possibly still alive or already filled
+- Gone
+- Rejected
+= Until the exchange says so, count it as risk.
+== deep | Keeping Track When Things Go Wrong
+**Your own number** (client order id) goes with each order. If the connection dies after sending, you don't know whether it arrived. After reconnecting, both sides compare sequence numbers and repeat what's missing. Never simply send again: you might buy twice.
+
+**Position** = what's filled. **Exposure** = position + everything that could still be filled. Limits must use the second.
+
+**Cancel on disconnect**: if your line dies, the exchange cancels your orders. Switch it on.
+
+**Throttles**: an exchange allows, say, 100 messages a second on a line. Keep some of it for cancels, which lower your risk.
+
+```run Position 0, limit 100. Two buys of 80 are sent quickly. What does a check on the position alone say?
+position, open_orders, limit = 0, [], 100
+for size in (80, 80):
+    naive = position + size <= limit
+    careful = position + sum(open_orders) + size <= limit
+    print(f"buy {size}: position check {naive}, exposure check {careful}")
+    if naive: open_orders.append(size)
+print("worst case:", position + sum(open_orders))
+```
+
+**Smart order router**: the same share on NSE and BSE. Look at both books, fees and speed, split the order, and send so that both parts **arrive** at the same moment, or the second exchange is warned by the first.
+
+! Time stamps on everything, in and out, in UTC and with the same clock (PTP). The regulator will ask, and so will you, at the first dispute.
+
+? You want to reduce the size of a waiting order from 500 to 300. Better than cancel and new:
+* A modify: you keep your place in line
+- Nothing: it's the same
+- A second order to sell 200
+= On most exchanges, making it smaller keeps the priority.
+== Lab: Race Between Cancel and Fill
+```run The fill comes before the cancel is done. What does the machine say? Then turn the last two events round.
+steps = {("sent", "accepted"): "live", ("sent", "rejected"): "end", ("live", "fill"): "end", ("live", "cancel sent"): "cancelling",
+         ("cancelling", "fill"): "end", ("cancelling", "cancelled"): "end", ("cancelling", "too late"): "cancelling"}
+state = "sent"
+for event in ("accepted", "cancel sent", "fill", "cancelled"):
+    after = steps.get((state, event))
+    print(f"{state:11} + {event:12} → {after or 'IMPOSSIBLE: alarm'}")
+    state = after or state
+```
+1. Why is the alarm in the last step right?
+2. What does “too late” mean?
+3. What do you do with an answer for a number you don't know?
+> A filled order can't be cancelled afterwards: one of the two messages is wrong, or it belongs to another order. “Too late” means the cancel came after the fill; the fill is on its way. An unknown number: raise an alarm, stop, and compare with the exchange's list.
+== Questions
+? Orders use TCP and market data UDP because:
+* An order mustn't be lost, a price is soon out of date
+- TCP is faster
+- Exchanges like variety
+- UDP can't carry numbers
+= Different needs, different tools.
+? In FIX, tag 11 is:
+* The number you gave your order
+- The price
+- The share
+- The time
+= ClOrdID: it ties all answers to your order.
+? After a lost connection you should first:
+* Find out which orders are alive
+- Send all orders again
+- Restart
+- Sell everything
+= Doubling an order is worse than missing one.
+? Exposure is:
+* Position plus what may still be filled
+- Money in the bank
+- The number of orders
+- Yesterday's position
+= Look at the worst case on each side.
+? Nagle's algorithm should be:
+* Switched off for order lines
+- Switched on
+- Replaced by UDP
+- Used for cancels only
+= It waits to collect small packets: exactly what you don't want.
+?? What must a gateway guarantee, before it's fast?
++ Never send twice, never lose track | twice, duplicate, track, idempotent, id
++ Limits checked before each order | limit, risk, check, before
++ Every order's state is known, also after a crash | state, recover, crash, log, restart
++ It can stop everything | kill, stop, cancel all
+= That every order is sent at most once and each answer finds its order. That nothing leaves without passing the limits. That it knows after a crash what's open: it writes what it's about to send into a log, and compares with the exchange when it comes back. And that one command cancels everything and lets nothing new out. Then we can talk about nanoseconds.
+# 4 | Risk, Testing and the Whole System | Limits, replay, and drawing it in forty-five minutes.
+tasks: ~sy-latency ~sy-risk ~sy-pnl
+== start | What Could Go Wrong Before Lunch?
+| Danger | Check, before each order |
+| A typing error: 10,000 instead of 100 | Largest size per order |
+| A price from the moon | Price within x% of the last |
+| A loop that goes mad | Orders per second, repeated orders |
+| Too much of one thing | Exposure per share and in all |
+| Slow bleeding | Loss of the day |
+
+```run Which orders get through? Add a limit for the loss of the day.
+last, limits = 100.0, {"size": 500, "away": 0.05, "exposure": 1000}
+exposure = 0
+for side, price, size in (("B", 100.2, 300), ("B", 1002.0, 300), ("B", 100.1, 5000), ("B", 100.1, 400), ("B", 100.0, 450)):
+    why = []
+    if size > limits["size"]: why.append("too large")
+    if abs(price / last - 1) > limits["away"]: why.append("price too far away")
+    if exposure + size > limits["exposure"]: why.append("too much exposure")
+    if not why: exposure += size
+    print(f"{side} {size:5} @ {price:7}: {'; '.join(why) or 'sent'}")
+```
+
+These checks are a handful of comparisons: 50 to 100 nanoseconds. They're the last thing before the wire, in one place, and no strategy can go round them.
+
+? Where should the limits be checked?
+* In the gateway, for all strategies
+- In each strategy
+- At the end of the day
+= A strategy with a bug can't be trusted to check itself.
+== deep | Replay, Roll-Out, Monitoring
+**Replay** is what makes it possible to change anything at all: record every packet, play the day again, and compare the orders of the new version with those of the old one. That only works if the system is **deterministic**: time comes from the messages, not from the clock; no random numbers without a seed; no dependence on which thread was faster.
+
+**Simulation** is harder: would we have been filled? You must guess your place in the line, and what others would have done. Be pessimistic.
+
+**Roll-out**: first replay, then *shadow* (it runs live and decides, but sends nothing), then one share with the smallest size, then more. New and old never share a flag with two meanings.
+
+**Watch** what tells you early: positions, open orders, rejects per minute, messages without an answer, the delay of the feed, profit against what's expected. An alarm goes to a person who can press the button.
+
+| Component | Language | Where it runs |
+| Feed handler, book, strategy, gateway | C++ | One process, pinned cores, at the exchange |
+| Research, backtests | Python, C++ underneath | A cluster |
+| Risk and positions of the firm | C++ or Java | Beside it, a second pair of eyes |
+| Screens, reports | Anything | The office |
+
+! “It worked in simulation” is the start of testing, not the end.
+
+? The replay of yesterday gives different orders each time. The likely reason:
+* Something depends on the real clock or on thread timing
+- Yesterday was odd
+- The market changed
+= Find it before you do anything else: such a system can't be tested.
+== Lab: Draw a Trading System
+```board system A firm trades fifty shares on one exchange with two strategies. Draw the way from a market data packet to an order, what checks it, and how a person can stop it. Recording for the replay belongs to it.
+need user, app, tool: exchange, feed, market data | The exchange's feed | Everything begins there
+need app: feed handler, handler, decoder | A feed handler | Packets become messages, gaps are noticed
+need app, memory, data: book | The order book | Strategies need the present state
+need app: strategy, signal, maker | At least one strategy | It decides
+need check: risk, limit | Risk checks | Nothing leaves without passing them
+need app: gateway, order entry | The order gateway | It speaks to the exchange and keeps every order's state
+need tool, data: record, capture, log, replay | A recording of everything | Without it nothing can be tested or explained
+need user, check, app: kill, operator, person, monitor, screen | A person who can stop it | A program can't notice its own madness
+Exchange feed A and B [tool] -> Feed handler: decode, gaps [app] -> Order book [memory] -> Strategy [app] -> Risk limits [check] -> Order gateway: states [app] -> Exchange orders [tool]
+Exchange feed A and B -> Recorder: all packets [data]
+Order gateway: states -> Recorder: all packets
+Order gateway: states -> Monitor and kill switch [user] : positions, rejects
+Monitor and kill switch -> Risk limits : stop
+```
+1. Which boxes run on one thread, and why?
+2. The strategy crashes. What happens to its orders?
+3. Where would you put a second strategy, and how does it share the limits?
+> From handler to gateway: one thread, no queue in between, for speed and so that it's deterministic. The gateway is a process of its own or has cancel-on-disconnect. A second strategy on another core reads the same feed, and its orders go through the same risk checks, which count both.
+== Questions
+? A “fat finger” check looks at:
+* The size and price of a single order
+- Keyboard speed
+- The day's loss
+- The feed
+= One wrong zero has cost hundreds of millions.
+? Shadow mode means:
+* The new version decides live, but nothing is sent
+- It trades at night
+- It hides orders
+- It copies competitors
+= The last test before real money.
+? Determinism is needed for:
+* Comparing versions by replay
+- Speed only
+- The exchange
+- Fewer threads
+= Same input, same output.
+? The simulation says you'd be filled whenever the price touches yours. That's:
+* Too optimistic: there's a line in front of you
+- Right
+- Too pessimistic
+- Irrelevant
+= Often you're filled only when the price goes through, and then you wish you hadn't been.
+? The first thing an alarm should do is:
+* Reach a person who's able and allowed to act
+- Write a log line
+- Restart the program
+- Send a weekly report
+= At 9:15, not in tomorrow's mail.
+?? Design a trading system in 45 minutes. How do you spend the time?
++ Questions first: which market, how many shares, what speed, what strategy | questions, requirements, latency, symbols, scale
++ The main line: feed, book, strategy, risk, gateway | feed, book, strategy, risk, gateway
++ Go deep in one part: the book or the gap handling | deep, data structure, gap, book, detail
++ What if: lost packets, crash, a mad strategy; testing by replay | failure, crash, kill, replay, test, recover
+= Five minutes of questions: exchange, number of shares, message rate, the speed we need, how many strategies. Ten minutes for the main line, with one message going from left to right, and where the threads are. Fifteen minutes deep into the book, or where they want: structures, memory, cost per message. Ten minutes for what goes wrong: a gap, a dead line, a strategy gone mad, and the limits against it. The last five for replay, monitoring, and what I'd build first.

@@ -56,4 +56,12 @@ export const NOTE_FILES: Partial<Record<DeskCourseId, () => Promise<{ LESSONS: L
   dsa_dp: () => import("./text/dsa_dp.js"),
   dsa_advanced: () => import("./text/dsa_advanced.js"),
   dsa_bits: () => import("./text/dsa_bits.js"),
+  hft_markets: () => import("./text/hft_markets.js"),
+  hft_mental: () => import("./text/hft_mental.js"),
+  hft_prob: () => import("./text/hft_prob.js"),
+  hft_stats: () => import("./text/hft_stats.js"),
+  hft_options: () => import("./text/hft_options.js"),
+  hft_cpp: () => import("./text/hft_cpp.js"),
+  hft_lowlat: () => import("./text/hft_lowlat.js"),
+  hft_systems: () => import("./text/hft_systems.js"),
 };

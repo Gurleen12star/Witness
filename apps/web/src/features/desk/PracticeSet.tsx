@@ -5,8 +5,9 @@ import {
   type DeskTrackId,
   type Difficulty,
 } from "@witness/shared";
+import { DESIGN_CARDS } from "@witness/content/designs";
 import { sheetPlan } from "@witness/content/foundry";
-import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import type { LearnSource } from "@/features/workspace/source";
 import { Monogram } from "./cards";
 import { dayText, LEVEL_NAME, LEVEL_TONE, LEVELS, timeText } from "./levels";
@@ -20,6 +21,12 @@ import { sheetLook } from "./sheet-look";
 import { SetTest } from "./SetTest";
 import { openSheet } from "@/features/workspace/sheet-store";
 import { primaryButton, quietButton } from "./styles";
+
+const DesignShelf = lazy(() =>
+  import("./design/DesignShelf").then((m) => ({ default: m.DesignShelf })),
+);
+/** The set with whole systems to design, on a whiteboard and a sheet. */
+export const DESIGN_SET = "sys_design";
 
 const NONE: DeskTaskProgress = {
   points: 0,
@@ -244,8 +251,8 @@ export function PracticeSet({
   onNavigate,
 }: {
   id: string;
-  /** The part of the set that's open: its problems, its questions, or both on a clock. */
-  part: "problems" | "questions" | "test";
+  /** The part that's open: designs, problems, questions, or problems and questions on a clock. */
+  part: "problems" | "questions" | "test" | "design";
   state: DeskState;
   track: DeskTrackId;
   source: LearnSource;
@@ -288,6 +295,9 @@ export function PracticeSet({
   const total = questionsIn(id);
   const answered = answeredIn(answers, id, total);
   const parts = [
+    ...(id === DESIGN_SET
+      ? [{ id: "design", label: "Design room", count: DESIGN_CARDS.length } as const]
+      : []),
     ...(problems.length || !total
       ? [{ id: "problems", label: "Problems", count: problems.length } as const]
       : []),
@@ -414,7 +424,7 @@ export function PracticeSet({
             const to: DeskRoute = {
               tab: "practice",
               set: id,
-              ...(entry.id === "problems" ? {} : { view: entry.id }),
+              ...(entry.id === "problems" && id !== DESIGN_SET ? {} : { view: entry.id }),
             };
             return (
               <a
@@ -444,6 +454,10 @@ export function PracticeSet({
         <div role="status" className="h-96 animate-pulse rounded-2xl bg-surface">
           <span className="sr-only">Loading the problems</span>
         </div>
+      ) : open === "design" ? (
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-surface" />}>
+          <DesignShelf set={id} onNavigate={onNavigate} />
+        </Suspense>
       ) : open === "test" ? (
         <SetTest
           id={sheet?.id ?? id}

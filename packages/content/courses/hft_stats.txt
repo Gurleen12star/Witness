@@ -1,0 +1,447 @@
+# 1 | Returns, Risk and the Shape of Data | What to measure before you look for a signal.
+tasks: ~qr-returns ~qr-log ~qr-ewma-vol
+== start | From Prices to Returns
+Prices wander: 100, 104, 99, 230 after three years. You can't compare a share at 50 with one at 3,000. **Returns** you can: (new − old) / old.
+
+```run Which of the two is riskier? Look at the spread of the returns, not of the prices.
+from statistics import mean, pstdev
+a = [3000, 3015, 2990, 3010, 3025, 3005]
+b = [50, 52, 49, 51.5, 50, 53]
+for name, p in (("a", a), ("b", b)):
+    r = [100 * (y / x - 1) for x, y in zip(p, p[1:])]
+    print(name, "prices ±", round(pstdev(p), 1), " returns ±", round(pstdev(r), 2), "%")
+```
+
+**Log returns**, ln(new / old), add up over time, and are nearly the same when they're small. Simple returns add up across the shares of a portfolio. Use the right one.
+
+@ Volatility | The standard deviation of returns, usually given for a year: daily × √252. | How bumpy the road is.
+
+? A daily volatility of 2% is a yearly one of about:
+* 32%
+- 504%
+- 2%
+= × √252 ≈ 15.9.
+== deep | What Returns Look Like
+Every market shows the same four facts:
+
+| Fact | Means |
+| Little memory in returns | Yesterday's sign hardly helps |
+| Long memory in their **size** | Wild days follow wild days: volatility clusters |
+| Fat tails | −10% days exist |
+| Everything falls together in a crash | Correlations rise when you need them low |
+
+So the direction is nearly unpredictable, but the **size** of tomorrow's move isn't. A simple and good forecast:
+
+$ v = 0.94 · v + 0.06 · r² | tomorrow's variance from today's and the latest return
+
+```run Quiet, then wild. How quickly does the forecast follow? Try 0.8 instead of 0.94.
+returns = [0.5, -0.4, 0.6, -0.5, 0.4, 3.0, -2.5, 2.8, -3.1, 0.6, 0.5, -0.4]
+v, keep = 0.25, 0.94
+for r in returns:
+    print(f"return {r:5.1f}  expected size {v ** 0.5:.2f}")
+    v = keep * v + (1 - keep) * r * r
+```
+
+**Stationary** means that the rules of the game don't change over time. Prices aren't; returns nearly are. Statistics on something that isn't stationary finds links that aren't there: two random walks often look correlated, by pure chance.
+
+! Clean data first. A split (one share becomes five) looks like a crash of 80%. Dividends, missing days and wrong ticks make beautiful, false signals.
+
+? Two prices that have nothing to do with each other show a correlation of 0.8. Why?
+* Both have a trend
+- One causes the other
+- Too little data
+= Correlate returns, not prices.
+== Lab: Correlation From Nothing
+```run 200 pairs of random walks. How often is the correlation of the prices above 0.5?
+import random
+from statistics import correlation
+random.seed(5)
+def walk(n=250):
+    x, out = 0, []
+    for _ in range(n):
+        x += random.gauss(0, 1); out.append(x)
+    return out
+prices = returns = 0
+for _ in range(200):
+    a, b = walk(), walk()
+    prices += abs(correlation(a, b)) > 0.5
+    d = lambda v: [y - x for x, y in zip(v, v[1:])]
+    returns += abs(correlation(d(a), d(b))) > 0.5
+print(f"prices: {prices / 2:.0f}% of the pairs, returns: {returns / 2:.0f}%")
+```
+1. What do the two walks have to do with each other?
+2. Why do the changes not fool you?
+3. When may you compare two prices after all?
+> Nothing at all. Each value of a walk contains all the steps before it, so 250 points are far from 250 independent facts. Prices may be compared when their **difference** is stable: that's cointegration, in module 3.
+== Questions
+? Log returns of +10% and −10% (as logs) bring you:
+* Exactly back
+- To 99%
+- To 101%
+- To 110%
+= They add up to 0.
+? Volatility clustering means:
+* Large moves tend to follow large moves
+- Prices rise in groups
+- Volatility is constant
+- Returns repeat
+= Size has memory, direction hasn't.
+? A share falls by 80% overnight without news. First check:
+* A split
+- The company's site
+- Your orders
+- The index
+= Adjusted prices take care of it.
+? Risk over 9 days compared with 1 day (independent):
+* 3 times
+- 9 times
+- The same
+- 81 times
+= √9.
+? A series whose mean and spread stay the same over time is:
+* Stationary
+- Normal
+- Independent
+- Efficient
+= Most tools of statistics need it.
+?? You get ten years of daily prices for 500 shares. What do you check before you look for signals?
++ Splits, dividends, missing days, wrong values | split, dividend, missing, outlier, adjust
++ Which companies are in it: also those that vanished? | survivorship, delisted, bankrupt, vanished
++ When was each number known? | point in time, known, published, look-ahead
+= Are prices adjusted for splits and dividends? Which days are missing, and are there jumps that reverse at once? Does the list hold companies that went bankrupt, or only today's 500, which would make everything look good? And for any company number: the date on which it was published, not the quarter it belongs to.
+# 2 | A Backtest That Doesn't Fool You | Trying an idea on the past, and the many ways to cheat without noticing.
+tasks: ~qr-costs ~qr-drawdown ~qr-momentum
+== start | What If We Had Done It?
+A **backtest** plays a rule on old data: each day the rule sees only the past, takes a position, and gets the next day's change.
+
+```run Follow the trend of the last day. Then charge 0.05 per piece traded.
+import random
+random.seed(11)
+changes = [random.gauss(0.02, 1) for _ in range(1000)]
+fee, held, total = 0.0, 0, 0.0
+for yesterday, today in zip(changes, changes[1:]):
+    want = 1 if yesterday > 0 else -1
+    total -= fee * abs(want - held)
+    held = want
+    total += held * today
+print(f"result {total:.1f} after {len(changes)} days")
+```
+
+The data here is pure chance. Whatever this shows isn't skill. Keep that in mind when real data gives you 30.
+
+| Number | Says |
+| Sharpe ratio | Mean / spread, × √252: reward for risk |
+| Maximum drawdown | The deepest fall from a high |
+| Turnover | How much is traded: that's what costs eat |
+| Hit rate | Share of winning days; means little alone |
+
+? Strategy A: 10% a year with a volatility of 5%. B: 20% with 20%. Which is better?
+* A: twice the Sharpe ratio
+- B: more return
+- Equal
+= With borrowed money, A could bring 40% at B's risk.
+== deep | Seven Ways to Fool Yourself
+| Mistake | Example |
+| Look-ahead | Using today's closing price to trade at the opening |
+| Survivorship | Only companies that still exist |
+| Overfitting | 12 parameters, chosen on the same data |
+| Many tries | The best of 200 ideas |
+| Costs | A signal that trades 40 times a day “without fees” |
+| Capacity | Works with 1 lakh, not with 10 crore |
+| Regime | Tested only in rising years |
+
+```run 200 strategies that toss coins. How good does the best look?
+import random
+from math import sqrt
+from statistics import mean, pstdev
+random.seed(21)
+def sharpe(days=250):
+    r = [random.gauss(0, 1) for _ in range(days)]
+    return mean(r) / pstdev(r) * sqrt(252)
+results = sorted((sharpe() for _ in range(200)), reverse=True)
+print("the best five:", [round(s, 2) for s in results[:5]])
+```
+
+A Sharpe of 2.5 out of thin air. The cures: write down **every** try; keep a part of the data locked away until the very end and use it **once**; prefer ideas with a reason; walk forward (train, test, move on); and demand more, the more you've tried.
+
+! If a backtest looks too good, look for the error before you look for a car.
+
+? Your signal uses the day's highest price to decide whether to buy at the opening. That's:
+* Look-ahead
+- Overfitting
+- Survivorship
+= At the opening, nobody knows the high.
+== Lab: Find the Bug
+```run The result is wonderful. One index is wrong. Find it.
+import random
+random.seed(2)
+price = [100.0]
+for _ in range(500):
+    price.append(price[-1] + random.gauss(0, 1))
+profit = 0
+for i in range(5, 500):
+    average = sum(price[i - 4:i + 2]) / 6
+    position = 1 if price[i] < average else -1
+    profit += position * (price[i + 1] - price[i])
+print(f"profit on pure chance: {profit:.0f}")
+```
+1. Which prices are in the average?
+2. Repair it. What's the profit now?
+3. How would a test have found it?
+> `price[i - 4:i + 2]` includes price[i + 1], tomorrow's price. With `i + 1`, the profit falls to chance. The test: run every backtest on random data once. If it earns, the machine is broken.
+== Questions
+? You tested 100 ideas at 5%. How many “work” if none does?
+* About 5
+- 0
+- 1
+- 50
+= And they look convincing.
+? The yearly Sharpe of a strategy with a mean of 0.05% and a spread of 0.5% a day:
+* 1.6
+- 0.1
+- 25
+- 16
+= 0.1 × 15.9.
+? Which one lowers the result of nearly every real strategy?
+* Costs and impact
+- Taxes only
+- Holidays
+- Rounding
+= The faster it trades, the more.
+? Walk-forward testing means:
+* Train on a window, test on what follows, move on
+- Test on the training data
+- Go through the data twice
+- Trade with small money
+= It imitates how you'd really have used it.
+? A drawdown of 50% needs which gain to get back?
+* 100%
+- 50%
+- 75%
+- 25%
+= Half has to double.
+?? Someone shows you a backtest with a Sharpe of 6 and no losing month in five years. What do you ask?
++ Look-ahead: could each number be known then? | look-ahead, known, future, timestamp
++ How many versions were tried? Is there untouched data? | tries, versions, overfit, out-of-sample, holdout
++ Costs, impact and capacity | cost, fee, slippage, capacity, impact
++ What's the reason, who's on the other side? | why, reason, who, other side, economic
+= First I'd look for a leak: when exactly was each input known, and at which price does it trade? Then how many variants were tried, and whether there's a year of data nobody has touched. Then costs: at realistic fees and with our size. And the question behind it all: who loses this money to us, and why do they go on doing so? If there's no answer, I don't believe it.
+# 3 | Regression and Pairs | What moves with what, and trading the gap.
+tasks: ~qr-ic ~qr-beta ~qr-spread-z
+== start | Beta: How Much Is Just the Market?
+Your share rose by 3%. Skill? The market rose by 2.5%. **Beta** says how much a share moves when the market moves by 1%: the slope of a line through the pairs of returns.
+
+```run Which part of the last day was the share's own? Change the last pair.
+market = [0.5, -1.0, 0.3, 1.2, -0.7, 0.9, 2.5]
+share = [0.7, -1.3, 0.2, 1.6, -0.8, 1.0, 3.0]
+n = len(market)
+mm, ms = sum(market) / n, sum(share) / n
+beta = sum((m - mm) * (s - ms) for m, s in zip(market, share)) / sum((m - mm) ** 2 for m in market)
+print(f"beta {beta:.2f}; last day: {share[-1]} = {beta * market[-1]:.2f} from the market, {share[-1] - beta * market[-1]:+.2f} its own")
+```
+
+**Hedging**: buy the share for 1,000, sell the index for beta × 1,000. What's left is the share's own story, alpha.
+
+? A portfolio has 10 lakh in shares with a beta of 1.2. To be neutral you sell index futures for:
+* 12 lakh
+- 10 lakh
+- 8.3 lakh
+= Beta × value.
+== deep | Regression for Signals, and Pairs
+Linear regression is the workhorse of research: next return = a × signal 1 + b × signal 2 + … In real markets, R² for daily returns is often **below 1%**, and that's enough: a correlation of 0.03 on 500 shares every day is a business.
+
+| Trouble | Cure |
+| Outliers rule the line | Cut extremes, use ranks |
+| Signals copy each other | Keep one, combine, or shrink with ridge |
+| Windows overlap: the same days count many times | Larger error bars, or fewer windows |
+| The link changes | Shorter memory, watch it live |
+
+**Pairs trading**: two shares that belong together (two banks, or a company and its parent). The gap between them breathes. Far above its usual: sell the dear one, buy the cheap one, wait.
+
+```run Trade the gap beyond ±2 spreads. What if the leash breaks (add a trend to a)?
+import random
+from statistics import mean, pstdev
+random.seed(14)
+gap, held, profit = 0.0, 0, 0.0
+gaps = []
+for day in range(1000):
+    new = 0.9 * gap + random.gauss(0, 1)
+    profit += held * (new - gap)
+    gap = new
+    gaps.append(gap)
+    if day > 60:
+        z = (gap - mean(gaps[-60:])) / pstdev(gaps[-60:])
+        if z > 2: held = -1
+        elif z < -2: held = 1
+        elif abs(z) < 0.3: held = 0
+print(f"profit {profit:.0f}")
+```
+
+The gap must really come back: **cointegration**. Correlated returns aren't enough. Two friends walk in the same direction (correlated); a man and his dog on a leash stay together (cointegrated).
+
+! Pairs die. A merger, a scandal, and the gap never closes. Have a loss at which you leave, and don't double.
+
+? Two shares have highly correlated returns, but one grows by 5% more each year. Their gap:
+* Drifts away: no pair to trade
+- Always comes back
+- Is constant
+= Same steps, different directions in the long run.
+== Lab: A Weak Signal, Used Often
+```run The signal explains almost nothing. How much does it earn on 1 share, and on 400?
+import random
+from math import sqrt
+from statistics import mean, pstdev
+random.seed(3)
+def year(shares, ic=0.03, days=250):
+    daily = []
+    for _ in range(days):
+        total = 0
+        for _ in range(shares):
+            s = random.gauss(0, 1)
+            r = ic * s + sqrt(1 - ic * ic) * random.gauss(0, 1)
+            total += s * r
+        daily.append(total / shares)
+    return mean(daily) / pstdev(daily) * sqrt(252)
+for n in (1, 25, 400):
+    print(f"{n:3} shares: Sharpe {year(n):5.1f}")
+```
+1. Why does the Sharpe grow with the root of the number of bets?
+2. Which assumption is much too kind here?
+3. What does that say about looking for one great signal?
+> Sharpe ≈ skill × √(number of independent bets): the **fundamental law**. In real life the bets aren't independent: on some days, all go wrong together. Still: many small, different edges beat one large one.
+== Questions
+? Beta 0 means:
+* No link with the market's moves
+- No risk
+- No return
+- It never moves
+= It can still swing wildly on its own.
+? The residual of a regression on the market is:
+* What the market doesn't explain
+- An error in the data
+- The beta
+- Always 0
+= It's what you want to forecast.
+? An information coefficient of 0.04 in daily share returns is:
+* Useful, if it's real and on many shares
+- Worthless
+- Impossible
+- A bug
+= 0.4 would be a bug.
+? The spread stands 2.5 standard deviations above its mean. In pairs trading you:
+* Sell the dearer, buy the cheaper
+- Buy both
+- Sell both
+- Buy the dearer
+= You bet on the gap closing.
+? Overlapping 20-day returns measured each day make your t-values:
+* Much too large
+- Too small
+- Exact
+- Zero
+= Neighbours share 19 days: they're nearly the same fact.
+?? How do you test whether a pair of shares is worth trading?
++ An economic reason why they belong together | reason, same sector, business, parent
++ Test that the gap comes back: cointegration, half-life | cointegration, stationary, ADF, half-life, revert
++ On data after the choice, with costs | out-of-sample, later, cost, walk-forward
++ Remember how many pairs you tried | many, tested, multiple, pairs
+= First a reason: two banks with the same business. Then, on one part of the data, estimate the ratio, test whether the gap is stationary, and measure its half-life: if it takes 200 days to halve, it's useless. Then trade the rule on later data with costs. And if I searched 10,000 pairs to find this one, I demand far stronger evidence, because chance offers hundreds.
+# 4 | From Signal to Portfolio | Combining, sizing, and knowing when it's dead.
+tasks: ~qr-sharpe ~qr-deflate ~qr-weights
+== start | One Signal, Many Shares
+A signal gives every share a score. How does that become positions? The simplest way that works: rank them, buy the top, sell the bottom, equal money on both sides.
+
+```run Weigh by score instead of by rank. Which share dominates?
+scores = {"TCS": 1.8, "INFY": 0.4, "SBIN": -0.2, "ITC": -0.9, "LT": 0.1, "HDFC": 9.5}
+names = sorted(scores, key=scores.get)
+n = len(names)
+weights = {name: (i - (n - 1) / 2) for i, name in enumerate(names)}
+gross = sum(abs(w) for w in weights.values())
+for name in reversed(names):
+    print(f"{name:5} score {scores[name]:5}  weight {100 * weights[name] / gross:+5.1f}%")
+print("net:", round(sum(weights.values()), 9))
+```
+
+**Dollar neutral**: as much bought as sold, so a rising market doesn't matter. **Volatility scaling**: calm shares get more money, wild ones less, so each carries the same risk.
+
+? Share A has a volatility of 10%, B of 40%. For equal risk, A gets:
+* Four times B's money
+- The same
+- A quarter
+= Money × volatility should be equal.
+== deep | Diversify, Size, Watch
+**Diversification** is the only free lunch. Two strategies with Sharpe 1 that have nothing to do with each other give 1.41 together. With a correlation of 0.8, only 1.05.
+
+```run Add strategies with a correlation of 0, 0.3 and 0.8. When is another one no longer worth it?
+from math import sqrt
+for rho in (0, 0.3, 0.8):
+    print(f"correlation {rho}:", [round(n / sqrt(n + n * (n - 1) * rho), 2) for n in (1, 2, 5, 20)])
+```
+
+**Optimisers** (mean–variance) are error machines: they put most money where your estimate is most wrong. So shrink: towards equal weights, towards simple risk models, with limits per share and sector.
+
+**Decay.** Every signal dies: others find it, the market changes. Watch it live against the backtest: hit rate, average profit per trade, slippage. Decide **before** you start at which point you stop, because during a loss everyone finds reasons to go on.
+
+**How long until you know?** With a Sharpe of 1, you need about four years of data to be fairly sure it isn't 0. With 3, half a year. That's why fast strategies are nicer to research.
+
+! Two people who say “it's different this time” about their losing strategy are right one time in ten.
+
+? A strategy with Sharpe 1 loses money in one of:
+* Six years
+- Two years
+- A hundred years
+= The chance of a negative year is N(−1) = 16%.
+== Lab: When Do You Pull the Plug?
+```run Two strategies: one is dead since day 300. After how many days do you notice?
+import random
+random.seed(42)
+alive = [random.gauss(0.08, 1) for _ in range(700)]
+dead = alive[:300] + [random.gauss(0, 1) for _ in range(400)]
+for name, r in (("alive", alive), ("dead since 300", dead)):
+    s, alarm = 0, None
+    for day, x in enumerate(r):
+        s = max(0, s + (0.04 - x))
+        if s > 25 and alarm is None: alarm = day
+    print(f"{name:15} total {sum(r):6.1f}, alarm on day {alarm}")
+```
+1. The rule adds up how much worse than half the expected profit it does. Why never below 0?
+2. Lower the limit to 10. What's the price?
+3. Who should decide to stop: the one who built it?
+> Below 0, old good days would pay for new bad ones. A low limit cries wolf on a living strategy. The rule should be written down by the one who built it, and carried out by somebody else.
+== Questions
+? Five uncorrelated strategies with Sharpe 1 each, equal risk, together have:
+* 2.24
+- 5
+- 1
+- 1.41
+= √5.
+? “Dollar neutral” protects against:
+* A move of the whole market
+- All losses
+- Costs
+- Bad signals
+= Only if the betas fit as well.
+? Mean–variance optimisation is most sensitive to errors in:
+* The expected returns
+- The number of shares
+- The volatilities
+- The calendar
+= Small errors in the mean turn the portfolio upside down.
+? Slippage is:
+* The difference between the price you expected and the one you got
+- A fee
+- A bug
+- The spread
+= Compare it with the backtest every week.
+? Live results are half as good as the backtest. That's:
+* Usual, and a reason to demand twice as much from a backtest
+- A scandal
+- Impossible
+- Better than expected
+= Overfitting, costs and competition each take a part.
+?? You have three weeks to find out whether a new data set (parking lots seen from satellites) is worth buying. What's your plan?
++ A guess first: what should it predict, and why | hypothesis, predict, sales, why, reason
++ Check history, coverage, when it's delivered, who else has it | history, coverage, delay, point in time, others
++ Test on simple targets, with untouched data at the end | test, out-of-sample, simple, holdout, regression
++ Count the money: what does it add to what we have, against its price | add, marginal, cost, price, value
+= Week one: write down the guess (more cars mean higher quarterly sales than analysts expect), and check the data: how many years, which shops, how many days late, any gaps. Week two: relate car counts to reported sales, then to returns after the report, beyond what our present signals know. Week three: test on the last year, which I've locked away, with costs, and compare the extra profit with the price. If it isn't clear after that, the answer is no.

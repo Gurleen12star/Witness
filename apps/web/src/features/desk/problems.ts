@@ -4,7 +4,7 @@ import {
   type DeskTrackId,
   type Difficulty,
 } from "@witness/shared";
-import { DESK_COURSES, QUESTION_COUNTS } from "@witness/content";
+import { DESK_COURSES, DESK_TASK_CARDS, QUESTION_COUNTS } from "@witness/content";
 import { BANK_CARDS } from "@witness/content/bank";
 import {
   FOUNDRY_COUNTS,
@@ -32,36 +32,43 @@ export type Problem = {
   tags: string[];
 };
 
-const placed = new Set(
-  DESK_COURSES.flatMap((course) => course.levels)
-    .flatMap((level) => level.modules)
-    .flatMap((module) => module.taskIds),
-);
+/** The problems that belong to a module, in the order of the modules. */
+const inModules = (course: (typeof DESK_COURSES)[number]) =>
+  course.levels.flatMap((level) => level.modules).flatMap((module) => module.taskIds);
+const placed = new Set(DESK_COURSES.flatMap(inModules));
 type Card = Pick<FoundryCard, "id" | "title" | "difficulty" | "tags">;
+const taskCards = new Map([...DESK_TASK_CARDS, ...BANK_CARDS].map((card) => [card.id, card]));
 const hasFoundry = (course: string) =>
   isDeskCourseId(course) && FOUNDRY_COUNTS[course] !== undefined;
 
 /**
- * Every practice problem of a track, subject by subject. A module's own tasks stay in Learn: what's
- * here is always new to the student. The number in a problem's ID is its place in its set.
+ * Every problem of a track, subject by subject: first the ones that are only in Practice, then
+ * those of the modules. The number in a problem's ID is its place in its set.
  */
 function lay(track: DeskTrackId, foundry: ReadonlyMap<string, readonly Card[]>): Problem[] {
   return coursesForTrack(track).flatMap((course) => {
     const set = course.id as DeskCourseId;
     const of = { course: course.title, courseId: course.id };
-    return [
+    const all: Card[] = [
       ...BANK_CARDS.filter((card) => card.course === course.id),
       ...(foundry.get(course.id) ?? []),
-    ]
-      .filter((card) => !placed.has(card.id))
-      .map(({ id, title, difficulty, tags }, at) => ({
-        id,
-        code: codeFor(set, "P", at + 1),
-        title,
-        difficulty,
-        tags,
-        ...of,
-      }));
+    ];
+    const byId = new Map(all.map((card) => [card.id, card]));
+    const taught = inModules(course).flatMap((id): Card[] => {
+      const card = byId.get(id) ?? taskCards.get(id);
+      return card?.difficulty
+        ? [{ id, title: card.title, difficulty: card.difficulty, tags: card.tags ?? [] }]
+        : [];
+    });
+    const own = all.filter((card) => !placed.has(card.id));
+    return [...own, ...taught].map(({ id, title, difficulty, tags }, at) => ({
+      id,
+      code: codeFor(set, "P", at + 1),
+      title,
+      difficulty,
+      tags,
+      ...of,
+    }));
   });
 }
 

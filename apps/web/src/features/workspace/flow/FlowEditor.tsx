@@ -246,7 +246,7 @@ function FlowCanvas({ chart, onChange, readOnly, cursorLine, onSelect, active = 
     update({ ...current, nodes: [...current.nodes, node] });
     select(node.id);
     // Bring the new box into view once it's drawn.
-    setTimeout(() => void flow.fitView({ padding: 0.2, maxZoom: 1, duration: 200 }), 50);
+    setTimeout(() => void flow.fitView({ padding: "9%", maxZoom: 1, duration: 200 }), 50);
   }
 
   function edit(change: Partial<FlowNode>) {
@@ -321,7 +321,7 @@ function FlowCanvas({ chart, onChange, readOnly, cursorLine, onSelect, active = 
           multiSelectionKeyCode={null}
           zoomActivationKeyCode={null}
           fitView
-          fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+          fitViewOptions={{ padding: "9%", maxZoom: 1 }}
           minZoom={0.3}
           maxZoom={1.6}
           proOptions={{ hideAttribution: true }}

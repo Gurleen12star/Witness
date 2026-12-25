@@ -170,7 +170,7 @@ $   SELECT c.name, o.id, o.day - LAG(o.day) OVER (PARTITION BY c.id ORDER BY o.d
 $ WHERE gap IS NOT NULL ORDER BY id;
 ? LAG reads the row before in the same group. | The first one has none.
 ! Subtracting the first order each time.
-@ medium shp-running | The Total So Far | window functions | sql
+@ medium shp-running | Takings Up to Each Day | window functions | sql
 Show day, the day's paid sales and the running total up to that day, by day.
 + given shop
 $ SELECT o.day, SUM(l.units * l.price) AS sales, SUM(SUM(l.units * l.price)) OVER (ORDER BY o.day) AS so_far

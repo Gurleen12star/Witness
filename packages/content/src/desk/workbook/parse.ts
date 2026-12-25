@@ -199,8 +199,7 @@ function readLesson(id: string, title: string, prefix: string, lines: string[]):
   if (id.endsWith("-lab") && first?.type === "tryit")
     return {
       ...lesson(id, title, 1, [
-        h("The situation"),
-        ...all.slice(0, program),
+        ...(program ? [h("The situation"), ...all.slice(0, program)] : []),
         ...(all.length > program + 1 ? [h("Work through it"), ...all.slice(program + 1)] : []),
       ]),
       minutes: Math.max(10, minutes * 3),

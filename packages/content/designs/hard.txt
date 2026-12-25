@@ -1,0 +1,447 @@
+# key-value-store | hard | A Store That Never Says No | hashing, quorums
+Build a store of keys and values over many machines. It must go on working when machines fail.
+- 100 TB, values up to 10 KB
+- 1 million reads and 200,000 writes a second
+- Three data centres; one may be lost
+need : client, app, service | Programs that use it | get and put
+need : coordinator, router, any node, node | A machine that takes the request | It knows who has the key
+need : ring, partition, hash | A rule for which machine has which key | Without asking a central place
+need : replica, copy, copies | Copies on several machines | Machines fail each day
+need : log, disk, memtable, sst | How a machine writes to disk | A write must survive a power cut
+need : gossip, health, failure, repair, sync | Finding and repairing what differs | Copies drift apart
+Client [user] -> Coordinator: any node [app] -> Hash ring: key to 3 nodes [memory]
+Coordinator: any node -> Replica in Mumbai: log, table on disk [data]
+Coordinator: any node -> Replica in Delhi: log, table on disk [data]
+Coordinator: any node -> Replica in Chennai: log, table on disk [data]
+Replica in Mumbai: log, table on disk -> Repair: compare copies [check] -> Replica in Delhi: log, table on disk
+@ must
++ get, put, delete | get, put, delete
++ Go on when machines or a data centre fail | fail, lost, go on, available
++ Say which consistency is promised | consist, stale, latest, eventual, old, certain, chooses
+= `get`, `put` and `delete` by key, for 100 TB. Writing and reading go on when machines or one data centre are lost. The caller chooses for each call between fast (perhaps old) and certain. No searching by value, no joins.
+@ numbers
++ 300 TB with three copies | 300 TB, three copies, 3 copies
++ About 60 to 100 machines | machines, nodes, 60, 100
++ Per machine some 10,000 to 50,000 requests | per machine, each, 10,000, 50,000
+= 100 TB × 3 copies = 300 TB; at 4 TB per machine 75 machines, better 100. 1 million reads × 2 copies asked / 100 = 20,000 a second per machine, which SSDs and a cache can do.
+@ api
++ `put(key, value)`, `get(key)` with a wish for consistency | put, get, quorum
++ hash(key) gives a place on a ring | hash, ring, place
++ A version with each value | version, timestamp, vector
+= `put(key, value, W)`, `get(key, R)`. The hash of the key is a place on a ring; the next three machines, each in another data centre, hold it. Each value carries a version, so that old and new can be told apart.
+@ grow
++ Consistent hashing with many small parts per machine | consistent hash, virtual, vnode, parts, small pieces, ring, pieces
++ R + W > N gives the newest | R + W, quorum, 2 of 3, two of three, two always, from two, newest
++ Writes go to a log and to memory, then sorted to disk | log, memory, sorted, LSM, append
+= Each machine owns many small pieces of the ring, so a new one takes a little from all. With three copies, writing to two and reading from two always meets the newest. Each machine appends to a log, keeps the newest in memory and writes sorted files, which are merged later.
+@ breaks
++ A machine is down: a neighbour keeps the writes for it | hint, neighbour, keep, later
++ Copies differ: repair when reading, and compare trees | read repair, merkle, compare, repair
++ Two writes at once: which one wins? | last, wins, conflict, merge, both
+= If a machine is down, another keeps its writes and hands them over later. When a read finds an old copy, it's repaired at once; in the background, machines compare trees of hashes and exchange only what differs. For two writes at the same moment, the last one wins, or both are kept and the caller merges them, as with a shopping cart.
+? N = 3, W = 1, R = 1. What do you gain, and what do you lose?
++ Fastest, and works with one machine left | fast, one machine, available
++ You may read old values | old, stale, not the newest
+= Every call waits for only one machine: as fast as possible, and it works as long as one copy lives. But the write may have reached only one, and the read asks another, so you may get an old value. Good for counting visits, bad for a bank balance.
+? How do you delete something in such a store?
++ Write a mark that says “deleted” | mark, tombstone, marker
++ Otherwise an old copy brings it back | come back, back, resurrect, old copy
+= If I simply removed it, a machine that was down would later offer its old copy, and the repair would spread it again. So a delete writes a mark, a tombstone, with a version. It's removed only after some days, when all copies must have seen it.
+
+# message-queue | hard | A Queue for a Thousand Teams | logs, offsets
+Teams send events into topics; others read them, some at once, some tomorrow. Think of the queue as a product.
+- 1 million events a second, 1 KB each
+- Events are kept for seven days
+- Order must be right for each customer
+need : producer, sender, service | Senders | They mustn't wait for readers
+need : broker, server, node | Machines that keep the events | The queue itself
+need : partition, topic, part | Topics cut into parts | One machine can't take it all
+need : replica, copy, follower | Copies | An accepted event mustn't be lost
+need : consumer, reader, group | Groups of readers | Each group reads everything, at its own pace
+need : offset, position, place | How far each reader has come | So it can go on after a crash
+Order service, sends [app] -> Broker 1: part 0, leader [data] -> Broker 2: copy of part 0 [data]
+Order service, sends -> Broker 2: part 1, leader [data]
+Broker 1: part 0, leader -> Reader group “mail” [app] -> Offsets of each group [data]
+Broker 2: part 1, leader -> Reader group “mail”
+Broker 1: part 0, leader -> Reader group “reports” [app]
+Controller: who leads? [app] -> Broker 1: part 0, leader
+@ must
++ Send, and read by several groups | several, groups, send, read
++ Nothing accepted is lost | lost, accepted, durable
++ Order within one customer | order, customer, key
+= Services send events to a topic; any number of groups read them, each at its own pace, also again from the start. What was accepted isn't lost if a machine fails. Events of one customer come in order; over all customers there's no order.
+@ numbers
++ 1 GB a second in, 3 GB with copies | 1 GB, 3 GB, GB a second
++ 1.8 PB for seven days | PB, seven days
++ Some tens to hundreds of machines | machines, 100, tens
+= 1 million × 1 KB = 1 GB a second, 3 with copies. Seven days: 1 GB × 600,000 seconds × 3 = 1.8 PB. With 20 TB of disk per machine that's 90 machines: the disk decides, not the processor.
+@ api
++ send(topic, key, value); read(topic, part, from) | send, read, offset
++ The key chooses the part | key, part, hash
++ A part is a file one only appends to | append, file, log, end
+= `send(topic, key, value)`: hash(key) chooses the part, so all events of a customer lie in one part and stay in order. `read(part, offset, how many)`. A part is a log: events are only added at the end, and each has a number, its offset.
+@ grow
++ More parts, more machines, more readers | more parts, partitions, readers, many parts, parts
++ Reading and writing in order, in batches | batch, sequential, in order, disk
++ In a group, each part has one reader | one reader, each part, group
+= A topic has many parts, spread over machines. In a group, each part belongs to one reader; so parts set the limit of how many can read side by side. Disks are fast when written in order; batches and compression do the rest. Old files are simply deleted.
+@ breaks
++ The leader of a part dies: a copy takes over | leader, copy, takes over, follower
++ Only accepted when copies have it | ack, copies have, in sync, wait, at least two, accepted, two have
++ A reader dies: events come again | again, twice, offset, idempotent
+= Each part has a leader and two copies. “Accepted” means at least two have it. If the leader dies, the controller chooses a copy that's up to date. If a reader dies after working but before noting its offset, the events come again, so readers must bear that.
+? Why does the queue not delete an event when it's been read?
++ Other groups read it, too | other groups, several, others, five groups, same event, groups
++ One can go back and read again | back, again, replay
++ A number per group is all there is to keep | number, offset, simple, cheap
+= Five groups may read the same event, one of them tomorrow. And after a bug, a team can go back and read yesterday again. For the broker it's also simpler: it keeps one number per group and part, not a state for each event.
+? One customer sends half of all events. What happens to your parts?
++ All go to the same part: it's hot | hot, same part, one part, overload
++ A finer key, if the order allows it | finer, key, split, order
+= All with this key land in one part, whose machine and reader can't keep up, and adding parts doesn't help. I'd use a finer key, such as customer + order, if order is only needed within one order. Otherwise that customer gets a topic of their own.
+
+# file-drive | hard | Files on All Your Devices | sync, chunks
+A folder on the laptop, the phone and the web is always the same. Files can be shared.
+- 50 million users, 10 GB each on average
+- Files up to 10 GB, often changed only a little
+- People work offline and come back later
+need : laptop, phone, client, device | Devices with a copy | They change files offline
+need : block, chunk, piece | Files cut into pieces | A small change shouldn't send 10 GB
+need data: object, block, store | A store of pieces | Large, cheap, never changed
+need data: meta, version, file, table | The list of files and versions | Which pieces make up which version
+need : notif, push, event, long poll | A way to tell other devices | They should know within seconds
+need : conflict, version, check | Someone who notices conflicts | Two may change the same file
+Laptop [user] -> Block service [app] -> Object store of pieces [data]
+Laptop -> File service: versions, conflicts [app] -> Files, versions, shares [data]
+File service: versions, conflicts -> Queue of changes [memory] -> Notification service [app] -> Phone [user]
+Phone -> Block service : only new pieces
+@ must
++ The same files on all devices, also after being offline | offline, all devices, same
++ Only send what's changed | changed, only, pieces, delta
++ Never lose a version; share with others | lose, version, share
+= Keep a folder equal on all devices, also when somebody worked offline. Large files are sent in pieces, and only what's changed. Old versions stay for 30 days. Folders can be shared to read or to write.
+@ numbers
++ 500 PB, less with equal pieces kept once | 500 PB, PB
++ Pieces of 4 MB: a 10 GB file has 2,500 | 4 MB, 2,500, 2500
++ Facts: thousands of millions of rows | rows, metadata, million files
+= 50 million × 10 GB = 500 PB; equal pieces are stored only once, which saves perhaps a third. In pieces of 4 MB, a 10 GB file has 2,500 of them. With 1,000 files per user there are 50,000 million rows of facts: these must be split.
+@ api
++ Piece named by its hash | hash, named, sha
++ A version is a list of hashes | list, version, hashes
++ “Which of these do you not have yet?” | which, missing, not have
+= A piece's name is the hash of its content. The laptop sends the list of hashes, the service answers which ones are missing, and only those are uploaded. Then `POST /files/{id}/versions {from: 7, pieces: […]}` makes version 8. `GET /changes?after=cursor` gives what's new.
+@ grow
++ Split the facts by user or folder | split, by user, folder, shard
++ Pieces go directly to the object store | direct, object store, signed
++ Devices hold a cheap open connection | connection, long poll, websocket, wait
+= Facts are split by owner, so a folder lies on one machine and changes to it are one transaction. Pieces travel directly between device and object store. Millions of devices wait on an open connection for “something's new”, and then fetch the changes themselves.
+@ breaks
++ Two change the same version: keep both | conflict, both, copy, keep
++ An upload that breaks off goes on where it was | resume, go on, piece, broken
++ First the pieces, then the version | first, then, order, after, only when, all pieces
+= If someone sends a change that's based on version 7, but 8 exists, the second becomes a copy named “conflict of Anna's laptop”: nothing is lost. An upload continues with the missing pieces. The version is entered only when all pieces are there, so nobody sees half a file.
+? Someone adds one letter at the start of a 1 GB file. What happens with pieces of a fixed size?
++ All pieces shift, and all are new | shift, all, every piece, new
++ Cut where the content says so | content, rolling, boundaries, where
+= Everything moves by one byte, so every piece has another hash, and the whole GB is sent again. Instead I cut where a rolling checksum has a certain value. Then the borders move with the content, and only the first piece is new.
+? Equal pieces are stored once for all users. What's the danger?
++ One can find out whether somebody else has a file | find out, leak, somebody else, exists
++ Deleting needs a count of who uses it | count, reference, who uses, delete
+= If the service says “I have that one already”, I learn that somebody has this file: a leak. So the question is answered only for the user's own files, and sharing happens silently inside. And a piece may only be deleted when no version of anyone uses it: that needs counting, and care.
+
+# video-site | hard | A Site for Videos | transcoding, CDN
+People upload videos; others watch them on phones and televisions, on good and bad lines.
+- 500 hours of video uploaded each minute
+- 1,000 million views a day
+- Playing begins within two seconds
+need : creator, uploader, user | People who upload | Large files, slow lines
+need data: raw, original, object | A store for originals | Gone means gone
+need : queue, workflow | A queue of work | Converting takes minutes
+need : transcod, convert, encode | Machines that convert | Many sizes from one original
+need : cdn, edge | A CDN | Nearly all the traffic
+need : viewer, player, watcher | Someone who watches | The player chooses the quality
+Creator [user] -> Upload service [app] -> Originals [data] -> Queue: one job for each piece [memory] -> Converters: 240p to 4K [app] -> Pieces of 4 s in all sizes [data] -> CDN [tool] -> Viewer [user]
+Viewer -> Video service [app] -> Titles, states, counts [data]
+Viewer -> Queue of views [memory] -> View counter [app] -> Titles, states, counts
+@ must
++ Upload, convert, watch | upload, convert, watch
++ Start within two seconds, without stopping | two seconds, 2 seconds, buffer, start
++ Fit phones, televisions, good and bad lines | phone, line, quality, sizes
+= Upload a video, convert it into sizes for all devices, and watch it: beginning within two seconds and going on without stops, also on a bad line. Titles, search and counts are there, but not my main topic today.
+@ numbers
++ 500 hours × 60 minutes = 30,000 hours of video an hour | 30,000, 30000, 500 hours
++ About 12,000 views a second begin | 12,000, 12000
++ Traffic is what costs: hundreds of Tbit a second | Tbit, traffic, bandwidth, GB
+= 500 hours a minute is 30,000 hours per hour, so 30,000 machines if one converted in real time into all sizes. 1,000 million views a day: 12,000 begin each second; with 5 minutes at 3 Mbit there are 3.5 million watching at once, about 10 Tbit a second. The traffic costs most.
+@ api
++ Upload in pieces, that can be resumed | pieces, resume, chunk
++ A playlist that names pieces in each quality | playlist, manifest, m3u8, quality
++ Video: state, sizes, owner | state, owner, sizes
+= `POST /videos` gives an address for uploading in pieces. The player gets a playlist: for each quality, a list of pieces of 4 seconds. The table holds id, owner, title, state (uploading, converting, ready), length.
+@ grow
++ Cut the video and convert the pieces side by side | cut, side by side, parallel, pieces
++ The CDN holds what's popular; old ones come from cheap storage | popular, CDN, cheap, cold
++ The player changes the quality by itself | player, adapt, quality, measures
+= The original is cut into pieces that hundreds of machines convert at the same time: an hour of video is ready in minutes. The CDN keeps the popular 10%, which get 95% of views. The player measures how fast pieces arrive and asks for the next one in a better or worse quality.
+@ breaks
++ A converter dies: only one piece is done again | one piece, again, retry, dies, job of its own, each piece, dead machine
++ A new hit: warm the CDN, one request for all | hit, warm, one request, collapse, popular
++ Counting views may be a little off | views, count, later, approximate, batch
+= Each piece is a job of its own, so a dead machine costs seconds. When a video is suddenly wanted by all, the CDN sends only one request to our store and lets the others wait for the answer. Views are added up from a queue, a little late, and doubled or fake ones are filtered.
+? Why cut the video into pieces of four seconds, and not of one or thirty?
++ Short: more requests and worse compression | requests, overhead, compression, short
++ Long: slow to change the quality, slow to start | long, slow, change, start
+= With one second there are four times as many requests, and compression suffers, since each piece must begin with a full picture. With thirty, the player is stuck in a bad quality for half a minute, and jumping takes long. Two to six seconds is the usual middle.
+? A video has 12 views in a year. Do you convert it into all sizes?
++ No: a few now, the rest when asked | few, when asked, on demand, later, two usual, popular, while the first
++ Storage and computing for things nobody watches | storage, nobody, cost, waste, hardly ever, never watched, saves
+= Most videos are hardly ever watched. I make the two usual sizes at once and the others when a video gets popular, or while the first person watches. For hits it even pays to convert again with a slower method that gives smaller files, since each percent less traffic is worth it.
+
+# ride-hailing | hard | A Taxi in Three Minutes | matching, geo
+Riders ask for a taxi, drivers nearby get the offer, both watch each other on the map.
+- 1 million drivers online, a position every 4 seconds
+- 1,000 requests a second at rush hour
+- A driver is found within 10 seconds
+need : rider, passenger | Riders | They ask
+need : driver | Drivers | They move and decide
+need : location, place, position | A service for positions | 250,000 a second
+need : cell, index, geo | An index of who is where | “Near” must be quick
+need : match, dispatch | Matching | The heart
+need data: trip, ride | Trips with their states | Money hangs on them
+Driver's phone [user] -> Connection servers [app] -> Position service [app] -> Index: map cell to drivers [memory]
+Rider's phone [user] -> Trip service: states [app] -> Trips [data]
+Trip service: states -> Matching, one part per city [app] -> Index: map cell to drivers
+Matching, one part per city -> Map service: driving times [tool]
+Matching, one part per city -> Connection servers : offer
+Trip service: states -> Payment and receipt [tool]
+@ must
++ Ask, match, drive, pay | request, match, pay, ask
++ A driver within 10 seconds | 10 seconds, within, quick
++ One driver for one rider, never two | one driver, never two, one rider, double
+= A rider asks for a trip and sees price and time; a near driver gets the offer and accepts; both see each other; at the end it's paid. A match within 10 seconds, and never two riders for one driver, unless they share on purpose.
+@ numbers
++ 250,000 positions a second | 250,000, 250000
++ 1,000 requests a second | 1,000, 1000
++ The index is small: 1 million × 50 bytes | 50 MB, MB, small, bytes
+= 1 million / 4 s = 250,000 positions a second, but only 1,000 requests. The index of positions has 1 million entries × 50 bytes = 50 MB: it fits into memory many times. The stream of positions for later (prices, disputes) is 1 TB a day and goes elsewhere.
+@ api
++ Open connection for positions and offers | websocket, connection, open
++ Trip as a state machine | states, state machine, requested, accepted
++ Positions by cell, drivers by state | cell, free, geohash
+= Drivers send positions over an open connection and get offers on it. `POST /trips {from, to}`. A trip goes: asked → offered → accepted → driving → done, or cancelled. In memory: cell → free drivers, and driver → cell, time, state.
+@ grow
++ Split by city or region | city, region, split
++ Positions only in memory, history through a queue | memory, queue, history
++ Match in small batches | batch, together, few seconds
+= Each city is a world of its own and runs on its own part. Positions live only in memory; a queue carries them to the archive. Matching collects requests for one or two seconds and solves them together, using driving times, not straight lines.
+@ breaks
++ The driver doesn't answer: next one | not answer, next, seconds, timeout
++ A position server dies: the phones fill it again | again, refill, seconds, phones
++ The rider loses the line during the trip | line, lost, offline, later
+= An offer holds a driver for 10 seconds, then it goes to the next. If a server with positions dies, the index is full again after 4 seconds, because every phone reports anyway: that's why it needn't be on disk. A trip in a tunnel goes on: the phone collects positions and sends them later.
+? How do you make sure that two riders don't get the same driver?
++ One part owns the driver: one after the other | one part, owner, single, one after
++ A step that only works if he's free | only if, free, compare, lock
+= Each driver belongs to one part (his city's), and there matching runs one step after the other, so it can't happen inside. When the trip is written, the database checks once more: “set driver to busy where state is free”. If that changes 0 rows, the match is void.
+? At the end of a match, 60,000 want a taxi at one place. What does the system do?
++ Prices go up, or a line is shown | price, surge, line, queue
++ Search wider, warn drivers before | wider, drivers, before, warn
++ That one cell mustn't slow the city | cell, split, limit, hot
+= There aren't enough cars, however good the system is. Show honest waiting times or a line at fixed pick-up points; higher prices bring drivers and send some people to the metro. Search in a wider circle. Technically, one cell gets very hot: split it finer, and limit how often phones may ask again.
+
+# payments | hard | Moving Money | ledgers, idempotency
+A wallet app: people send each other money, and shops get paid. Not a rupee may appear or vanish.
+- 5,000 payments a second at the busiest time
+- Banks and card networks are slow and sometimes silent
+- Everything must be provable for years
+need : user, payer, phone | Someone who pays | And presses twice
+need : pay, service | A payment service | It leads the payment through its states
+need : idempot, key, once | A guard against paying twice | The most expensive bug there is
+need data: ledger, book, journal, entries | A ledger | Every movement twice, never changed
+need tool: bank, card, network | Banks and networks | Slow, silent, and in charge of the truth
+need : reconcil, compare, comparison, check | A daily comparison with the banks | Errors must be found by us
+Payer's phone [user] -> Payment service: states [app] -> Keys already seen [check]
+Payment service: states -> Ledger: only added to [data]
+Payment service: states -> Outbox of orders [memory] -> Bank connector [app] -> Bank [tool]
+Bank -> Bank connector : answer, maybe late
+Ledger: only added to -> Daily comparison with the bank's list [check]
+Bank -> Daily comparison with the bank's list
+@ must
++ Exactly one payment for one wish | one payment, twice, once, exactly
++ The books always balance | balance, sum, books, zero
++ Everything can be traced | trace, audit, prove, history, came from, each rupee, where it
+= Send money, take money from shops, give it back. One wish means one payment, however often the button is pressed. The sum of all entries is always zero, and for each rupee one can say where it came from. If in doubt: rather late than wrong.
+@ numbers
++ 5,000 a second, at least two entries each | 5,000, 10,000, entries
++ Some hundred GB to TB a year or month | GB, TB
++ Speed isn't the problem, correctness is | correct, right, not speed
+= 5,000 payments a second × 2 to 4 entries = 20,000 rows a second at the peak, on average perhaps a tenth. × 200 bytes: some 10 TB a year. A split relational database can do that. The hard part is being right when others are silent.
+@ api
++ POST with a key made by the phone | key, idempotency, phone
++ Entries: from, to, amount, in paise | paise, amount, from, to, debit
++ States: begun, sent, done, failed, unknown | state, unknown, pending
+= `POST /payments {key, to, amount}`: the phone makes the key once per wish. A payment has states, and one of them is “unknown”. The ledger holds entries: payment, account, plus or minus, amount in whole paise. Entries are never changed; a mistake is repaired with a new entry.
+@ grow
++ Split by account | split, by account, shard
++ Two accounts on two machines: steps with a way back | saga, steps, back, compensate, hold
++ Very busy accounts are cut into pieces | busy, shop, pieces, sub-accounts, hot
+= Accounts are split over databases. If both lie on one, it's a single transaction. If not: first hold the money on the payer's side, then give it to the other, then finish; if a step fails, an opposite entry takes it back. A large shop's account gets a hundred sub-accounts, or everyone waits for one row.
+@ breaks
++ The bank doesn't answer: don't send again blindly, ask | ask, unknown, status, not send again
++ Crash between the ledger and sending: an outbox | outbox, same transaction, crash
++ Compare with the bank's list each day | compare, daily, reconcile, list
+= If the bank is silent, the state is “unknown”, never “failed”: I ask for the state with the same number until there's an answer. The order to the bank is written in the same transaction as the entry (outbox) and sent afterwards, so a crash loses nothing. Each day all entries are compared with the bank's list.
+? Why isn't a column `balance` enough?
++ Nobody can say how it came about | how, history, why, prove, reason, who's right, can't tell
++ An error can't be found or repaired | error, find, repair, wrong, computed again, sum of, entries
+= If the balance says 730 and the customer says 830, a column can't tell who's right. With a ledger, the balance is the sum of its entries, and each has a reason. I may keep the balance as well, for speed, but only as something that can be computed again.
+? The phone sends the same payment twice, and both arrive in the same millisecond, on two servers. What saves you?
++ A unique key in the database | unique, constraint, index
++ The second gets the first one's answer | first, same answer, returns
+= Looking first and then writing isn't enough: both would see nothing. The key has a unique constraint, so the second insert fails. That server then reads the first payment and gives back its answer. The phone notices nothing, and only one payment exists.
+
+# shared-editor | hard | Writing Together | CRDT, sockets
+Several people type in the same document at the same time, and all see each other's letters at once.
+- 100 people in one document at most, millions of documents
+- Letters show up at the others within 200 ms
+- Working offline should be possible
+need : browser, editor, anna, client | People typing | Each has a copy
+need : socket, connection, gateway | Open connections | Letters must come by themselves
+need : session, document, room, merge | One place that brings a document's changes together | It gives them an order
+need : crdt, ot, operation, merge, transform | A rule for joining changes | Two type at the same place
+need data: log, change, history, operation | A log of changes | For latecomers, and to go back
+need : snapshot | Snapshots | Nobody wants to replay a year of letters
+Anna's browser [user] -> Connection server [app] -> Document server: merges operations [app] -> Log of operations [data] -> Snapshots, every 500 changes [data]
+Ravi's browser [user] -> Connection server
+Document server: merges operations -> Connection server : to all others
+Document server: merges operations -> Cursors and names [memory]
+@ must
++ All see the same in the end | same, end, converge
++ Your own letters appear at once | own, at once, immediately, local
++ Nothing typed is lost, also offline | lost, offline
+= Several people edit at once. What you type appears at once on your screen, at the others within 200 ms, and in the end all have the same text. Offline changes are joined later. Names and cursors are shown.
+@ numbers
++ Operations are tiny: about 100 bytes | 100 bytes, tiny, small
++ 100 people × 5 a second to 99 others: 50,000 messages | 50,000, 50000, 49,500
++ Most documents have one or two people | one or two, most
+= One person makes about 5 changes a second of 100 bytes. In a full document, 500 a second go to 99 others: 50,000 messages a second, which one server can do when it packs them together. But most documents have one or two people, so there are many small rooms.
+@ api
++ An operation: insert or delete at a place, with an id | insert, delete, operation
++ Open connection; “give me everything after 812” | after, since, connection, websocket
++ Log and snapshot | log, snapshot
+= Over a WebSocket: `insert(after letter-id, "a")`, `delete(letter-id)`, each with an id of its own. On joining: the last snapshot and all operations after it. The log is stored by (document, number).
+@ grow
++ All of a document on one server | one server, same server, each document
++ Split by document | split, by document, shard, hash
++ Pack changes for 50 ms | pack, batch, 50 ms
+= Everybody in a document is connected to the one server that owns it, found by a hash of its id. So it needs no agreement between servers. Changes are packed for 50 ms before they go to the others. Large readings (a thousand spectators) go over copies that only read.
+@ breaks
++ The document server dies: another loads snapshot and log | dies, another, load, snapshot
++ The browser sends again what wasn't confirmed | again, confirm, ack, unsent
++ Delivered twice: ids make it harmless | twice, id, harmless, ignore
+= Each change is in the log before it goes to the others. If the server dies, another loads snapshot and log and goes on; the browsers reconnect and send what hasn't been confirmed. Ids make doubles harmless.
+? Anna and Ravi both insert at place 5 at the same moment. What goes wrong with plain numbers?
++ After the first, place 5 means something else | shift, something else, moves, wrong place
++ Shift the numbers (OT), or give each letter its own id (CRDT) | transform, OT, id, CRDT
+= Anna's letter moves everything behind it by one, so Ravi's “5” now means another place; the two screens differ for ever. Either the server changes the later operation to fit (operational transformation), or places aren't numbers but ids of letters: “after letter a17”, with a rule for equals (CRDT).
+? OT or CRDT: which one would you choose?
++ OT needs a server that sets the order; small data | server, order, central
++ CRDT works offline and without a centre, but carries more data | offline, more data, without a server
+= With a central server and people mostly online, OT is lean and proven, though its rules are hard to get right. CRDTs need no centre and are strong offline, and good free libraries exist, at the price of an id for each letter. Today I'd take a CRDT library, and still a server for storage and rights.
+
+# ad-clicks | hard | Counting Clicks for Money | streams, exactness
+Advertisers pay per click. Count clicks per ad and minute, show them live, and be right at the end of the month.
+- 100,000 clicks a second at the peak
+- Live numbers within a minute
+- The bill must be exact, also with late and doubled clicks
+need : browser, user, click | Clicks | They come late, twice, or fake
+need : collect, server, api | Something that takes them in | It must never lose one
+need : queue, log, stream | A lasting stream | The one copy of the truth
+need : aggregat, count, window | Counting by minute | While they come in
+need data: raw, archive, object | All raw clicks, kept | For the bill, and for the next bug
+need : batch, exact, recount, nightly | An exact count later | Live is quick, the bill must be right
+Browser [user] -> Click server [app] -> Stream, kept for 7 days [memory] -> Live count, windows of a minute [app] -> Counts per ad and minute [data] -> Advertiser's page [app]
+Stream, kept for 7 days -> Raw clicks, for years [data] -> Nightly exact count [app] -> Bills [data]
+Nightly exact count -> Counts per ad and minute : corrects
+Live count, windows of a minute -> Fraud rules [check]
+@ must
++ Count per ad and minute, soon | per ad, minute, live
++ Exact for the bill | exact, bill, right
++ Doubles and robots don't count | double, twice, robot, fraud, fake
+= Take clicks, send the person on, count per ad and minute. Live numbers may be a minute old and slightly off. The bill must be exact and explainable. Doubled clicks and robots don't count.
+@ numbers
++ 100,000 a second at the peak, perhaps 3,000 million a day | 100,000, 3,000 million, a day
++ About 1 TB of raw data a day | TB, raw
++ Counts are small: a million ads × 1,440 minutes | 1,440, 1440, small, million ads
+= 100,000 a second at the peak, on average a third: 3,000 million a day. × 300 bytes = 1 TB a day of raw clicks. Counts: at most a million ads × 1,440 minutes a day, most of them empty.
+@ api
++ Click: id, ad, time, user | id, ad, time
++ Counts keyed by ad and minute | ad and minute, key, primary
++ The time of the click, not of arrival | time of the click, event time, arrival, in which it happened, happened
+= A click has an id made when the ad was shown, ad, time, person. The counts table: (ad, minute) as the key, number, version. A click belongs to the minute in which it happened, not to the one in which it arrived.
+@ grow
++ Split the stream by ad | split, by ad, partition
++ A hit ad: count in parts, then add | parts, then add, sub, two steps, hot
++ Windows with a mark for how late is allowed | window, late, watermark
+= The stream is split by ad, so one worker has all clicks of an ad and counts in memory, writing once a minute. A very popular ad is counted in ten parts that are added up. A window closes two minutes after its end; what comes later is added as a correction.
+@ breaks
++ A worker dies: state and place in the stream are saved together | together, checkpoint, state, offset
++ Writing twice must do no harm: set, don't add | set, not add, idempotent, overwrite, repeat, no harm, not +
++ Count again from the raw clicks | again, raw, recount, replay
+= Workers save their counts together with their place in the stream; after a crash, another goes on from there. They write “minute 10:05 = 812”, not “+ 812”, so a repeat does no harm. And when a rule had a bug, everything is counted again from the raw clicks.
+? Why two ways of counting, live and by night?
++ Late clicks and later findings of fraud | late, fraud, later
++ Live is quick, the night is exact; and they check each other | quick, exact, check, compare, differ, sees everything, nightly
+= The live count must close its windows at some time, though phones without a line send clicks hours later, and robots are often found only the next day. The nightly count sees everything. If the two differ by more than, say, 0.5%, something's broken, and we know it before the customer does.
+? Can the same be done with one way only?
++ Yes: read the stream again with the new code | stream again, replay, same code, one code
++ If it's kept long enough | kept, long, retention, storage, keep the data, months, keep
+= Yes, and it's becoming usual: one piece of code for both. To count again, start it a second time from an old place in the stream and switch over when it has caught up. The stream, or a table that acts like one, must then keep the data for months. The gain: no two programs that slowly drift apart.
+
+# log-search | hard | Searching a Company's Logs | inverted index, cost
+A thousand services write logs. Engineers search them in the middle of an incident: “error, payment, last hour”.
+- 50 TB of logs a day, kept for 30 days
+- A search over the last hour in a few seconds
+- During an incident, logs get ten times as many
+need : service, agent, server | Services that write | They mustn't notice us
+need : queue, buffer, stream | A buffer | An incident means ten times as much
+need : index, ingest, parse | Something that builds the index | Otherwise it's a search through 50 TB
+need data: hot, recent, ssd | Fast storage for the last days | Nearly all searches go there
+need data: cold, object, cheap, archive | Cheap storage for the rest | 1.5 PB
+need : search, query, engineer | The search itself | Split and joined again
+Service with an agent [app] -> Buffer stream [memory] -> Indexers: parse, cut by hour [app] -> Hot storage: last 3 days [data] -> Search service: ask all parts, merge [app] -> Engineer [user]
+Hot storage: last 3 days -> Cold storage: 30 days [data] -> Search service: ask all parts, merge
+Indexers: parse, cut by hour -> Limits per team [check]
+@ must
++ Search words and fields within a time | words, fields, time, search
++ Fast for the last hours, slower for older ones | last hour, older, slower, fast
++ Services must never wait for logging | wait, never, block, slow, mustn't notice, notice, without waiting
+= Collect logs from all services, search by words, service and time. The last hours in seconds, older ones may take a minute. A log line is findable after 30 seconds. If the log system fails, the services mustn't notice.
+@ numbers
++ 50 TB a day = 600 MB a second, ten times that in an incident | 600 MB, 580, 6 GB, a second
++ 1.5 PB for 30 days, less when packed | PB, 30 days, compress
++ Most is never read | never read, most, hardly
+= 50 TB a day is 600 MB a second, up to 6 GB in an incident. 30 days: 1.5 PB, packed perhaps 200 TB, plus the index. Hardly any of it is ever read. So cost decides the design.
+@ api
++ Line: time, service, level, text, fields | time, service, level
++ Word → list of lines (inverted index) | inverted, word, list
++ Search always with a time | time range, from, to, always, name a time, from=, a time
+= A line has time, service, level, text and free fields. `GET /search?q=payment+error&service=pay&from=…&to=…`. Files are cut by hour and team; each has an index word → lines, and a small summary at its head. Every search must name a time.
+@ grow
++ Skip files by time and service | skip, by time, only the files, throws away, outside, files outside
++ Ask many parts side by side and join | side by side, parallel, merge, join
++ Hot and cold | hot, cold, cheap, object store
+= A search first throws away all files outside its time and service, which is nearly everything. The rest are read by many machines side by side, and their hits joined, newest first. The last three days lie on fast disks, older ones in an object store with only a small index.
+@ breaks
++ Ten times as many: the buffer grows, unimportant ones are thinned out | buffer, sample, thin, drop
++ One team floods all others | limit, per team, quota, flood
++ Secrets in logs | secret, password, mask, private
+= In an incident the buffer takes the wave. If it gets too full, debug lines are dropped or only every tenth is kept, and the page says so; errors always stay. Each team has a daily amount. Passwords and card numbers are masked at the source. An agent that can't send writes to its disk, up to a limit.
+? Could you do without an index of words?
++ Yes: index only service and time, and read through the rest | only labels, scan, brute, read through
++ Cheaper to write, slower for rare words over long times | cheaper, slower, write
+= Some systems index only a few labels and time, and then read through the packed lines with many machines. Writing gets several times cheaper, and since most searches cover one service and one hour, that's fast enough. A rare word over thirty days is slow. Small filters per file, which say “surely not in here”, help a lot.
+? An engineer searches for “error” over 30 days. What do you do?
++ Newest first, and stop when the page is full | newest, stop, first, page
++ Limits on time and on how much is read | limit, timeout, how much
+= There are millions of hits, and nobody reads them. I search from the newest backwards and stop at 100 hits. For the count over time I show an estimate from the summaries. Each search has a limit on data read; beyond it, the page asks to choose a service or a shorter time.

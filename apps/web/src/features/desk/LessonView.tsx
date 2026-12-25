@@ -4,8 +4,10 @@ import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
 import type { LearnSource } from "@/features/workspace/source";
 import {
   DEPTH_NAMES,
+  lessonHref,
   lessonsById,
   nextStep,
+  opensInEditor,
   placeForStep,
   placeOf,
   tasksById,
@@ -135,6 +137,11 @@ export function LessonView({
                 >
                   {doneLessons.has(id) ? "Continue" : "Mark done and continue"}
                 </button>
+                {opensInEditor(id) && (
+                  <a href={lessonHref(id)} className={quietButton}>
+                    Open it in the editor
+                  </a>
+                )}
                 {next && (
                   <span className="min-w-0 text-[0.8125rem] text-muted">
                     Next:{" "}

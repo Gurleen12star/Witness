@@ -1,0 +1,430 @@
+# 1 | The Exchange and Its Book | Who meets whom, at which price, and who comes first.
+tasks: ~book-best ~book-fills ~mk-auction
+== start | A List of Wishes
+An exchange such as NSE or BSE keeps, for each share, a list of wishes: the **order book**. On one side those who want to buy and the most they'd pay, on the other those who want to sell and the least they'd take.
+
+| Buyers want | Bid | Ask | Sellers offer |
+| 300 | 99.95 | 100.05 | 200 |
+| 500 | 99.90 | 100.10 | 700 |
+| 900 | 99.85 | 100.15 | 400 |
+
+The best **bid** is 99.95, the best **ask** 100.05. The gap between them, 0.10, is the **spread**. Nothing happens until somebody crosses it.
+
+```run Send a buy order for 250 at up to 100.10. What's left at 100.05?
+asks = [[100.05, 200], [100.10, 700], [100.15, 400]]
+want, limit = 250, 100.10
+paid = 0
+for level in asks:
+    price, size = level
+    if price > limit or not want:
+        break
+    n = min(size, want)
+    paid += n * price
+    level[1] -= n
+    want -= n
+    print(f"{n} at {price}")
+print("still wanted:", want, "book:", asks)
+```
+
+@ Limit order | Buy at this price or better, else wait in the book. | “100 at most, and I have time.”
+@ Market order | Buy now, whatever it costs. | “Give me 250.”
+
+? The best bid is 99.95, the best ask 100.05. You send a buy order with the limit 100.00. What happens?
+* It waits in the book as the new best bid
+- It trades at 100.05
+- It's refused
+= Nobody sells at 100.00. Now the spread is only 0.05.
+== deep | Price, Then Time
+Two orders at the same price: the one that came first is served first. This **price–time priority** is why speed matters: who joins a price first stands at the front of the line.
+
+| Kind of order | Does |
+| Limit | Trades at its price or better, the rest waits |
+| Market | Takes what's there |
+| IOC, immediate or cancel | Trades what it can now, the rest is cancelled |
+| FOK, fill or kill | All or nothing |
+| Iceberg | Shows only a part of its size |
+| Stop | Sleeps until a price is reached, then becomes a market or limit order |
+
+A **matching engine** is a small, strict program: read an order, compare it with the best price of the other side, trade, repeat. Same input, same output, every time. That's what makes it possible to repeat a whole day from a file.
+
+In India, the day begins with an **opening auction** from 9:00 to 9:15: orders are collected, and one price is found at which most shares can change hands. Then continuous trading until 15:30. Settlement is on the next working day (T+1).
+
+! Orders trade at the price of the one that was **waiting**. If you bid 100.10 and 100.05 is on offer, you pay 100.05.
+
+? Three buyers wait at 99.90: A with 100 (first), B with 500, C with 50. A seller sends 120 at 99.90. Who buys?
+* A 100 and B 20
+- B 120
+- Each 40
+= First come, first served, within one price.
+== Lab: A Matching Engine in Twenty Lines
+```run Add an order that crosses two levels. Then let B cancel before the last order comes.
+import heapq
+buys, sells, trades = [], [], []
+def order(n, who, side, price, size):
+    mine, other = (buys, sells) if side == "B" else (sells, buys)
+    sign = 1 if side == "B" else -1
+    while size and other and sign * price >= sign * abs(other[0][0]):
+        key, at, name, left = heapq.heappop(other)
+        k = min(size, left)
+        trades.append((name, who, abs(key), k))
+        size -= k
+        if left > k:
+            heapq.heappush(other, (key, at, name, left - k))
+    if size:
+        heapq.heappush(mine, (-price if side == "B" else price, n, who, size))
+for n, o in enumerate([("A", "B", 100, 5), ("B", "B", 100, 3), ("C", "S", 101, 4), ("D", "S", 100, 6)]):
+    order(n, *o)
+print("trades", trades)
+print("waiting buys", [(name, -p, s) for p, _, name, s in sorted(buys)])
+```
+1. Why does the key for buyers have a minus?
+2. What does the second number in each heap entry do?
+3. Cancelling in a heap is slow. What would you use instead?
+> A heap gives the smallest first, so buyers are stored with −price. The number keeps equal prices in order of arrival. Real engines keep a list for each price and a map from the order's number to its place, so that a cancel costs one step: more than nine of ten orders are cancelled.
+== Questions
+? Best bid 250.10, best ask 250.25. The spread is:
+* 0.15
+- 250.175
+- 0.075
+- 0.35
+= The middle, 250.175, is called the mid price.
+? Which order never waits in the book?
+* IOC
+- Limit
+- Iceberg
+- None
+= What it can't get at once is cancelled.
+? In an opening auction, all trades happen at:
+* One price
+- The price each one asked for
+- Yesterday's price
+- The mid price
+= The one with which most shares change hands.
+? Why cancel and send again instead of changing the size upwards?
+* A larger order loses its place in the line either way
+- It's cheaper
+- Exchanges forbid changes
+- To hide
+= Most exchanges only let you keep your place when you make an order smaller.
+? A tick size of 0.05 means:
+* Prices move in steps of 0.05
+- Each trade costs 0.05
+- The spread is always 0.05
+- 5% per day
+= A large tick makes the line at each price long, and being early valuable.
+?? Explain to a friend why a share has two prices at the same moment.
++ One for buyers, one for sellers: bid and ask | bid, ask, buy, sell
++ Those who wait want to be paid for waiting and for the risk | risk, wait, paid, compensation, market maker
++ Whoever is in a hurry crosses the spread and pays | hurry, cross, immediately, cost, liquidity
+= There's the price at which you can sell right now, the best bid, and the one at which you can buy right now, the best ask. People who leave orders in the book take a risk: the price may run against them. The spread is what they get for that. Whoever wants to trade at once pays it.
+# 2 | Reading the Tape | Mid, microprice, volume and flow: what the book says about the next second.
+tasks: ~mk-vwap ~mk-walk ~book-size-fills
+== start | Which Price Is “the” Price?
+| Name | What it is |
+| Last | The price of the latest trade |
+| Mid | (bid + ask) / 2 |
+| Microprice | The mid, pulled towards the thinner side |
+| VWAP | All money / all shares of the day |
+
+```run 900 want to buy, 100 want to sell. Where is the price going? Turn the sizes round.
+bid, bid_size, ask, ask_size = 100.00, 900, 100.10, 100
+mid = (bid + ask) / 2
+micro = (bid * ask_size + ask * bid_size) / (bid_size + ask_size)
+print(f"mid {mid:.3f}, microprice {micro:.3f}")
+```
+
+When many wait to buy and few to sell, the few are soon gone, and the price goes up. So the microprice lies near the ask.
+
+? The day's trades: 100 shares at 50 and 300 at 54. The VWAP is:
+* 53
+- 52
+- 54
+= (5,000 + 16,200) / 400.
+== deep | Impact, Imbalance and Who Started It
+A large order eats its way up the book. The difference between what you pay and the mid price before is your **market impact**. As a rule of thumb it grows with the **square root** of the size: four times as many shares cost twice as much per share.
+
+```run Cut the order into four pieces, with a rest between them in which the book refills.
+levels = [(100.05, 200), (100.10, 300), (100.15, 500), (100.20, 900)]
+def cost(n):
+    paid, left = 0, n
+    for price, size in levels:
+        k = min(size, left)
+        paid += k * price
+        left -= k
+    return paid / n
+for n in (200, 800, 1600):
+    print(f"{n:5} shares: average {cost(n):.4f}, {1e4 * (cost(n) / 100 - 1):.1f} basis points above the mid")
+```
+
+**Order flow imbalance** compares who's pressing: trades at the ask were started by buyers, trades at the bid by sellers. In the next moment, prices follow the pressure, a little.
+
+Everything here is about **milliseconds to seconds**. What moves a price over months (profits, interest) doesn't matter to this book, and the other way round.
+
+! A large number in the book isn't a promise. Orders can vanish in a microsecond. Showing size you don't mean to trade is called **spoofing**, and it's a crime.
+
+? You buy 1,000 shares, and the price rises while you do. Afterwards it falls back halfway. That's:
+* Temporary and permanent impact
+- Bad luck
+- A dividend
+= The part that comes back was the price of your hurry. The part that stays is what others learnt from you.
+== Lab: Does the Pressure Tell Us Anything?
+```run Make the link weaker (0.02). When does the sign stop helping?
+import random
+random.seed(4)
+link, right, n = 0.10, 0, 20_000
+for _ in range(n):
+    pressure = random.uniform(-1, 1)
+    move = link * pressure + random.gauss(0, 0.2)
+    right += (pressure > 0) == (move > 0)
+print(f"the sign of the pressure was right in {100 * right / n:.1f}% of the cases")
+```
+1. 60% right: is that good for one trade? For 20,000 a day?
+2. What eats up the profit of being right so often?
+3. Why would such a link not simply disappear?
+> A small edge used often is the business. The spread and fees eat it, so many only use such signals to place their own quotes better. The link stays because somebody must buy large amounts today and can't wait.
+== Questions
+? Bid 10 with 100 shares, ask 11 with 300. The microprice is:
+* 10.25
+- 10.5
+- 10.75
+- 11
+= (10 × 300 + 11 × 100) / 400. More sellers: it leans to the bid.
+? A trade at the ask price was probably started by:
+* A buyer
+- A seller
+- The exchange
+- Nobody
+= Someone crossed the spread to get it at once.
+? Four times the size, by the square-root rule, costs per share:
+* Twice as much impact
+- Four times as much
+- The same
+- Half
+= √4 = 2.
+? One basis point is:
+* 0.01%
+- 1%
+- 0.1%
+- 0.001%
+= 100 basis points are one percent.
+? Volume in India's markets is highest:
+* Near the open and near the close
+- At noon
+- Always the same
+- At night
+= The curve looks like a U.
+?? You must buy 2% of a day's volume without anyone noticing. What do you do?
++ Split it over the day, following the usual volume | split, slice, VWAP, volume, schedule
++ Use waiting orders where possible, cross only when behind | limit, passive, wait, spread
++ Don't be regular: vary size and time | random, vary, pattern, hide, irregular
+= Cut it into many small orders that follow the usual U-shape of the volume. Leave most of them waiting in the book, so you earn the spread instead of paying it, and cross only when you fall behind plan. Vary sizes and times: a buyer who comes with 500 shares at each full minute is soon found out.
+# 3 | Making a Market | Always ready to buy and to sell, and why that's hard.
+tasks: ~mk-fees ~mk-inventory ~mk-adverse
+== start | Buy at 99, Sell at 101
+A **market maker** puts up both prices all day: “I buy at 99, I sell at 101.” If one comes to buy and one to sell, she has earned 2 and holds nothing.
+
+```run Ten customers. What does she earn, and what does she hold? Let more of them buy.
+customers = "BSSBBSBSBB"          # B buys from her, S sells to her
+money = shares = 0
+for c in customers:
+    if c == "B":
+        money += 101; shares -= 1
+    else:
+        money -= 99; shares += 1
+print("money", money, "shares", shares)
+for price in (95, 100, 105):
+    print(f"if the price is {price} at the end: {money + shares * price:+}")
+```
+
+The spread is her income. Her risk is the last line: she's left with shares (or owes some) when the price moves.
+
+? She has sold 200 shares more than she bought. She now hopes that the price:
+* Falls
+- Rises
+- Stays between 99 and 101
+= She's short and has to buy them back.
+== deep | Two Enemies: Inventory and People Who Know More
+**Inventory**: the more she holds, the more a move hurts. So she **skews**: holding too much, she lowers both prices a bit. Now buying from her is attractive, and selling to her isn't.
+
+**Adverse selection**: some customers know something. When news breaks, they buy from her at the old price before she can change it. She sells just before it rises. On those trades she always loses, so the spread must be wide enough that the others pay for them.
+
+```run 10% of the customers know that the price will move by 5. Which spread breaks even?
+informed, move = 0.10, 5
+for half_spread in (0.25, 0.5, 0.6, 1):
+    profit = (1 - informed) * half_spread - informed * (move - half_spread)
+    print(f"half spread {half_spread:4}: {profit:+.3f} per trade")
+```
+
+That's also why speed matters **to her**: whoever changes a stale quote first isn't picked off.
+
+| She widens the spread when | Because |
+| News is due | More people know more |
+| The price jumps about | Holding is riskier |
+| The book is thin | She can't get rid of shares |
+
+! A market maker doesn't guess where the price goes. If you catch yourself doing that, you've changed jobs.
+
+? In an interview game you quote 20 – 24, and they buy, and buy again at 22 – 26, and again. You should:
+* Move your prices up further
+- Keep them: 24 is a good price
+- Widen only downwards
+= Someone keeps buying: perhaps they know it's worth more. And you're getting shorter each time.
+== Lab: Skew Your Quotes
+```run Set the skew to 0. What happens to the swings of the result?
+import random
+def day(skew, seed):
+    random.seed(seed)
+    price, held, money = 100.0, 0, 0.0
+    for _ in range(500):
+        middle = price - skew * held
+        if random.random() < 0.5 - 0.2 * (middle - price):      # somebody buys from us
+            money += middle + 0.5; held -= 1
+        elif random.random() < 0.5 + 0.2 * (middle - price) :   # somebody sells to us
+            money -= middle - 0.5; held += 1
+        price += random.gauss(0, 0.3)
+    return money + held * price
+for skew in (0.05, 0.2):
+    results = [day(skew, s) for s in range(200)]
+    m = sum(results) / 200
+    sd = (sum((r - m) ** 2 for r in results) / 200) ** 0.5
+    print(f"skew {skew}: mean {m:6.1f}, swings ±{sd:5.1f}")
+```
+1. What does the skew cost, and what does it buy?
+2. What would you do in the last ten minutes of the day?
+3. Which part of real life is missing in this model?
+> Skewing gives away a little of the spread for a much calmer result. Before the close, skew harder to go home with nothing. Missing: customers who know more. Add them, and the mean falls.
+== Questions
+? A market maker earns mainly from:
+* The spread, many times
+- Dividends
+- Guessing the direction
+- Fees from customers
+= A little, thousands of times a day.
+? Holding too many shares, she:
+* Lowers both her prices
+- Raises both
+- Stops buying and selling
+- Widens upwards only
+= Cheaper to buy from her, less attractive to sell to her.
+? Adverse selection is worst:
+* Right before and after news
+- At noon
+- With small orders
+- In large companies only
+= Someone always reads faster.
+? Fees are 0.3 per trade and side, the spread is 0.5. One round trip earns:
+* −0.1
+- 0.5
+- 0.2
+- 0.8
+= 0.5 − 2 × 0.3.
+? Quotes that are a millisecond old are dangerous because:
+* Others trade against them when the world has moved
+- They cost fees
+- Exchanges delete them
+- They can't trade
+= Latency arbitrage.
+?? Make me a market on the number of dentists in Mumbai.
++ An estimate with visible steps: people, visits, visits per dentist | people, population, visits, per, estimate
++ Two prices around it, wide because you're unsure | wide, spread, bid, ask, between
++ Say how you'd change them after each trade | move, up, down, trade, adjust
+= About 20 million people; say one of three sees a dentist once a year: 7 million visits. A dentist sees 15 people on 300 days: 4,500. So about 1,500, but there are certainly quiet ones, so perhaps 3,000. My market: 2,000 bid, 5,000 offered. If you buy at 5,000, I'll move to 3,500 – 7,000, because you seem to know more, and tighten as I learn.
+# 4 | The Firm and the Rules | Kinds of strategies, who does what, and what's not allowed.
+tasks: ~mk-position ~mk-shortfall ~book-brief-left
+== start | Who Works in a Trading Firm?
+| Role | Day | Tested for |
+| Quant trader | Runs strategies, decides on risk | Quick sums, probability, games |
+| Quant researcher | Looks for signals in data | Statistics, coding, honesty with data |
+| C++ developer | Builds the machine that trades | C++, memory, operating systems |
+| FPGA or hardware engineer | Puts logic onto chips | Digital design |
+| Core or infra engineer | Networks, data, tools | Linux, Python, networks |
+
+```diagram From a tick to an order
+Exchange feed -> Feed handler -> Order book -> Signal -> Risk check -> Order gateway -> Exchange
+```
+
+| Strategy | Idea | How long it holds |
+| Market making | Earn the spread | Seconds |
+| Arbitrage | The same thing at two prices | Microseconds to seconds |
+| Statistical arbitrage | Things that usually move together | Minutes to days |
+| Execution | Buy a lot for someone else, cheaply | Hours |
+
+? “TCS costs 3,500.00 on NSE and 3,500.60 on BSE.” Buying on one and selling on the other is:
+* Arbitrage
+- Market making
+- Speculation
+= Without waiting for a price to move. It's gone as soon as others see it.
+== deep | What's Allowed, and What Destroys Firms
+SEBI regulates India's markets. Automated strategies need approval by the exchange, each order carries a mark, and there must be a **kill switch**. Not allowed:
+
+| Name | What it is |
+| Spoofing | Large orders you mean to cancel, to push the price |
+| Front running | Trading ahead of a customer's order you know of |
+| Insider trading | Using news that isn't public |
+| Wash trading | Buying from yourself to fake volume |
+
+**1 August 2012.** Knight Capital put new software on seven of eight servers. The eighth still had old code behind a flag that now meant something else. In 45 minutes it sent millions of orders and lost 440 million dollars. The company was gone within months. Every rule of a good firm answers one line of that story: roll out in steps, delete old code, limits before every order, an alarm someone answers, a button that stops everything.
+
+```run Which of the three limits would have stopped it, and when?
+orders_per_second, loss_per_second = 1500, 163_000
+limits = {"orders per second > 1,000": 1, "loss > 2 million": 2_000_000 / loss_per_second, "a person notices": 45 * 60}
+for name, seconds in limits.items():
+    print(f"{name:26} stops after {seconds:6.0f} s, lost {seconds * loss_per_second / 1e6:6.1f} million")
+```
+
+! Costs decide in India: brokerage, exchange fees, GST, stamp duty and **STT**, the tax on each sale. A signal that earns 3 basis points in a paper may lose 5 in the market.
+
+? A risk check that takes 200 nanoseconds slows down every order. You:
+* Keep it: it stands between a bug and the end of the firm
+- Remove it
+- Run it after sending
+= And make it faster.
+== Lab: Is There Anything Left?
+```run The gross profit is 4 basis points per round trip. Find the line that kills it.
+gross = 4.0
+costs = {"exchange fee, both sides": 2 * 0.3, "tax on the sale": 2.5, "stamp duty": 0.3, "GST on fees": 0.11, "slippage": 1.0}
+left = gross
+for name, bp in costs.items():
+    left -= bp
+    print(f"{name:26} {bp:5.2f}  left {left:+.2f}")
+```
+1. Which of the costs can you lower, and how?
+2. Why do futures attract more fast traders than shares in India?
+3. How often would you have to be right with +10 or −10 to earn 4 on average?
+> Slippage falls with speed and with waiting orders, fees with volume. The tax on futures is much lower than on shares held for a day or more. 4 = 10 × (2p − 1), so p = 70%: ask yourself whether you believe that.
+== Questions
+? Which one is illegal?
+* Placing orders you intend to cancel in order to move the price
+- Cancelling an order because the price changed
+- Being faster than others
+- Making a market
+= The intention is what counts.
+? A pairs trade makes money when:
+* The gap between two prices closes
+- Both prices rise
+- Both fall
+- The market opens
+= You're long one and short the other.
+? “T+1” means:
+* Shares and money change hands one working day after the trade
+- One trade a day
+- A tax
+- One tick
+= Until then there's a risk that the other side fails: the clearing house stands in between.
+? Why do firms simulate a whole day from a recorded feed?
+* To see whether new code does the same as the old one
+- To predict tomorrow
+- For the tax office
+- To warm up the servers
+= Same input, same output. Every difference must be explained.
+? The first thing to do when a strategy behaves strangely:
+* Stop it, cancel its orders, then look
+- Look for the bug while it runs
+- Restart the server
+- Double the position
+= Each second may cost more than a day without it.
+?? Why do you want to work here, and not in a bank or a product company?
++ Something true about how you like to work: quick feedback, measurable results | feedback, measure, result, fast, learn
++ Something about this work: performance, markets, probability | performance, latency, market, probability, C++, research
++ An example from your own life | project, built, contest, example, when I
+= “I like it when the world tells me quickly whether I'm right. In my last project I spent three weeks to make a parser four times faster, and enjoyed each measurement. Here code is judged by numbers every day, and the people I talked to argue about caches at lunch. In a product company, I'd see the effect of my work after months.” Use your own story: this one belongs to somebody else.

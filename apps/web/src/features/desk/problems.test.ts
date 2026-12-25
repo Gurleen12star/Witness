@@ -2,6 +2,7 @@ import { DESK_TRACK_IDS } from "@witness/shared";
 import { BANK_CARDS, loadBankTask } from "@witness/content/bank";
 import { loadFoundryTask, loadSheet, SHEET_PLANS } from "@witness/content/foundry";
 import { describe, expect, it } from "vitest";
+import { coursesForTrack } from "./model";
 import { loadProblems, problemsNow } from "./problems";
 
 describe("the practice list", () => {
@@ -10,6 +11,11 @@ describe("the practice list", () => {
     expect(new Set(list.map((problem) => problem.id)).size).toBe(list.length);
     expect(new Set(list.map((problem) => problem.code)).size).toBe(list.length);
     expect(list.length).toBeGreaterThan(150);
+    for (const course of coursesForTrack(track))
+      expect(
+        list.filter((problem) => problem.courseId === course.id).length,
+        course.id,
+      ).toBeGreaterThanOrEqual(40);
     expect(problemsNow(track)).toBe(list);
   });
 

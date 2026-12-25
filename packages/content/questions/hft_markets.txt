@@ -1,0 +1,32 @@
+# 1
+What does “liquid” mean for a share? | Large amounts trade quickly without moving the price much | It's cheap | It pays dividends | It never falls | Tight spreads and deep books.
+A fill-or-kill order for 500 finds only 300. It: | Is cancelled as a whole | Trades 300 | Waits | Trades 300 and waits for 200 | All or nothing.
+An iceberg order shows 100 of 1,000. When the 100 are gone: | The next 100 appear, at the end of the line | The order ends | All 900 appear | It keeps its place | Hiding costs the time priority.
+A stop order to sell at 90 while the price is 100: | Becomes active when the price falls to 90 | Trades at once | Is a limit order at 90 | Is refused | It limits a loss, but not the price you get in a crash.
+Which index holds 50 large companies on NSE? | Nifty 50 | Sensex | Bank Nifty | Dow Jones | The Sensex holds 30 on BSE.
+A clearing house: | Stands between buyer and seller, so neither fears the other's failure | Cleans data | Sets prices | Owns the exchange's shares | It asks both for margin.
+What's a circuit breaker on an exchange? | Trading stops for a while after a large move | A broken cable | A limit on orders | A kind of order | In India at 10, 15 and 20% of the index.
+The closing price on NSE is: | An average of the last half hour's trades | The last trade | The day's highest | The mid price | So that a single late trade can't set it.
+# 2
+A trade at the bid was started by: | A seller in a hurry | A buyer | The exchange | A market maker | He crossed the spread downwards.
+Which of these prices is the least useful for the next second? | The last trade | The mid | The microprice | The best bid | It may be minutes old.
+Hidden liquidity can be guessed from: | Trades that are larger than what was shown | The logo | The opening price | The dividend | Someone was behind the shown size.
+A price moves from 100.00 to 100.25. In basis points: | 25 | 2.5 | 250 | 0.25 | 0.25%.
+Permanent impact is the part of the move that: | Stays after your order is done | Falls back | You pay as a fee | Comes from others | Others learnt something from you.
+Which share probably has the widest spread in percent? | A small company that rarely trades | The largest bank | An index fund | TCS | Few people compete for it.
+# 3
+A market maker sells to someone who knows of good news. That's: | Adverse selection | Arbitrage | A hedge | Slippage | She sold just before the rise.
+The spread gets wider when: | Volatility rises | More makers compete | Nothing happens | Fees fall | Holding a position becomes riskier.
+Rebates for waiting orders are paid by some exchanges to: | Attract liquidity | Punish speed | Help beginners | Pay taxes | “Maker–taker” pricing.
+Your quote is 50 – 51 and you're long 1,000. A better quote is: | 49.9 – 50.9 | 50.1 – 51.1 | 50 – 52 | 49 – 52 | Make buying from you attractive.
+Two-sided quotes earn most when: | The price goes up and down around the same level | It trends strongly | It jumps once | Trading stops | Buy low, sell high, again and again.
+Queue position matters because: | The first in line is filled before the price moves away | It's shown on the screen | Fees depend on it | It's random | The last in line is mostly filled when the price goes through him.
+# 4
+Index arbitrage compares: | A future or fund with the shares inside | Two indexes | Two countries | Yesterday and today | The gap must cover the costs.
+Statistical arbitrage isn't riskless because: | The usual link may break | It's illegal | It has no costs | It needs no data | It wins on average, not each time.
+Which department is allowed to stop a trader's strategy? | Risk | Marketing | Nobody | Only the trader | Independent of profit.
+Colocation means: | Your servers stand in the exchange's data centre | Two offices | Sharing a desk | A shared account | Shorter cables; everyone there gets the same length.
+STT in India is: | A tax on the sale of securities | A share | A kind of order | A regulator | For many fast strategies the largest cost.
+A “fat finger” is: | A typing error in an order | A kind of trader | A large order book | A strong hand | Limits on size and price catch it.
+Layering is: | Placing several orders one is going to cancel, to feign interest | Sorting orders | A network layer | A legal strategy | A form of spoofing.
+Backtest says 5 basis points a trade, costs are 4, and the first live week shows 0.5. The most likely missing part: | Slippage and being filled when it's bad for you | Bad luck only | The tax office | Holidays | Fills in the simulation were too kind.

@@ -69,6 +69,10 @@
       "types": "./dist/desk/drills/index.d.ts",
       "default": "./dist/desk/drills/index.js"
     },
+    "./designs": {
+      "types": "./dist/desk/designs/index.d.ts",
+      "default": "./dist/desk/designs/index.js"
+    },
     "./questions": {
       "types": "./dist/desk/questions.d.ts",
       "default": "./dist/desk/questions.js"

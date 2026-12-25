@@ -1,0 +1,435 @@
+# 1 | Calls, Puts and Pictures | The right to do something, without the duty.
+tasks: ~op-payoff ~op-breakeven ~pos-butterfly-range
+== start | A Reservation With a Price
+You reserve a flat for 50 lakh for three months, and pay 1 lakh for that. If prices rise to 60, you buy and earn 10 − 1. If they fall to 40, you walk away and have lost 1. That's an **option**: the right, not the duty.
+
+| | Call | Put |
+| Gives you the right to | Buy at the strike | Sell at the strike |
+| You hope that the price | Rises | Falls |
+| Worth at the end | max(0, S − K) | max(0, K − S) |
+| Who sold it to you | Must sell at K | Must buy at K |
+
+```run Draw a call. Then add a put with the same strike.
+strike, paid = 100, 5
+for s in range(80, 125, 5):
+    value = max(0, s - strike)
+    profit = value - paid
+    print(f"{s:4} worth {value:3} profit {profit:+4} {'+' * max(0, profit)}{'-' * max(0, -profit)}")
+```
+
+@ Strike | The price fixed in the contract. | “For 50 lakh.”
+@ Premium | What you pay for the option. | The reservation fee.
+
+? A put with the strike 100 costs 4. The stock ends at 90. Your profit is:
+* 6
+- 10
+- −4
+= 10 − 4.
+== deep | Building Blocks
+Every option position is a line with bends at the strikes. Put blocks together:
+
+| Name | Made of | Bet |
+| Straddle | Call + put, same strike | It moves a lot, whichever way |
+| Strangle | Call above, put below | The same, cheaper, needs a larger move |
+| Bull spread | Call at K, sold call above | It rises, but not endlessly |
+| Butterfly | Call, two sold, call | It stays right here |
+| Covered call | Stock + sold call | It won't rise much |
+| Protective put | Stock + put | An insurance |
+
+```run Build a butterfly with the strikes 95, 100, 105. Where does it earn?
+legs = [("call", 100, 1), ("put", 100, 1)]      # a straddle
+paid = 9
+def worth(s):
+    return sum(n * max(0, s - k if kind == "call" else k - s) for kind, k, n in legs)
+for s in range(80, 121, 5):
+    print(f"{s:4} {worth(s) - paid:+4}")
+```
+
+**Buying** options, you can lose only what you paid. **Selling** a call, your loss has no end. Many small wins, then one day that takes all: “picking up coins in front of a steamroller”.
+
+! In the money (ITM): it would pay now. At the money (ATM): strike = price. Out of the money (OTM): it wouldn't. An OTM option isn't worthless while there's time left.
+
+? You own a stock at 100 and buy a put with the strike 95 for 2. Your largest loss:
+* 7
+- 5
+- 100
+= Down to 95, plus the 2 you paid.
+== Lab: What Did They Bet On?
+```run Four positions. Say in words what each hopes for, then check with the picture.
+positions = {"A": [("c", 100, 1), ("c", 110, -1)], "B": [("p", 95, -1), ("c", 105, -1)], "C": [("c", 95, 1), ("c", 100, -2), ("c", 105, 1)], "D": [("p", 100, 2), ("c", 100, 1)]}
+for name, legs in positions.items():
+    line = [sum(n * max(0, s - k if t == "c" else k - s) for t, k, n in legs) for s in range(85, 120, 5)]
+    print(name, dict(zip(range(85, 120, 5), line)))
+```
+1. Which one can lose without end?
+2. Which ones brought money in at the start?
+3. Which one is for a quiet week?
+> A: a bull spread. B: a sold strangle: it brought money in, earns while the price stays between 95 and 105, and can lose without end. C: a butterfly, cheap, for exactly 100. D: a strip, a large move, rather down. For a quiet week: B or C, and C lets you sleep.
+== Questions
+? You buy a call with the strike 50 for 3. Break-even at the end:
+* 53
+- 50
+- 47
+- 56
+= Strike + premium.
+? The stock ends at the strike. A call and a put are both worth:
+* 0
+- The premium
+- The strike
+- 1
+= Neither right is worth using.
+? A European option can be used:
+* Only on the last day
+- At any time
+- Only in Europe
+- Never
+= An American one at any time. India's index and stock options are European.
+? A straddle at 100 costs 8. It earns if the price ends:
+* Below 92 or above 108
+- Between 92 and 108
+- Above 100
+- Exactly at 100
+= The move must be larger than the cost.
+? Selling a put with the strike 100 is like promising:
+* “I'll buy it from you at 100, whatever happens”
+- “I'll sell at 100”
+- “The price won't rise”
+- Nothing
+= You sold an insurance.
+?? A friend sells far out-of-the-money options every month and has won 20 months in a row. What do you tell him?
++ Small, frequent wins and rare, huge losses | rare, huge, tail, small wins, steamroller
++ 20 months prove little: the bad event may come once in 50 | sample, proof, once, 50, luck
++ Limit the loss: buy a further option, smaller size | spread, limit, buy, hedge, size
+= He's running an insurance company with one customer and no reserves. If the bad month comes once in 50, winning 20 times in a row is what you'd expect. The question is what he loses then: perhaps all 20 months and his savings. Buy a further out-of-the-money option for each one sold, so the loss has a floor, and size it so that the worst month doesn't end the game.
+# 2 | Parity and Arbitrage | Prices that must fit together, without any model.
+tasks: ~pos-bull-end ~op-parity ~pos-condor-range
+== start | Two Ways to Own the Same Thing
+Buy a call and sell a put, both with the strike 100. Above 100 you use the call; below, the other one uses the put. **Whatever happens, you buy the stock at 100.** So call − put must be worth what this promise is worth: the stock now, minus 100 paid later.
+
+$ call − put = S − K / (1 + r)ᵗ | put–call parity
+
+```run The stock is at 104, no interest. Which price is wrong, and what do you do?
+stock, strike, call, put = 104, 100, 7.0, 2.0
+made = call - put
+real = stock - strike
+print("call − put =", made, " stock − strike =", real)
+if made > real: print("sell the call, buy the put, buy the stock: you lock in", made - real)
+elif made < real: print("buy the call, sell the put, sell the stock: you lock in", real - made)
+```
+
+No model, no opinion about the market, no volatility. If parity is broken by more than the costs, there's free money, and it's gone in milliseconds.
+
+? S = 50, K = 50, no interest, the call costs 3. The put must cost:
+* 3
+- 50
+- 0
+= Call − put = 0.
+== deep | More Things That Must Be True
+| Rule | Else |
+| A call is worth at least max(0, S − K) and at most S | Buy the cheap side |
+| A higher strike makes a call cheaper | Buy the low, sell the high |
+| Prices are **convex** in the strike: C(95) + C(105) ≥ 2·C(100) | A butterfly for free |
+| More time is never worth less | Sell the short one, buy the long one |
+
+```run One of these prices breaks a rule. Which butterfly pays you to take it?
+calls = {90: 12.0, 95: 8.4, 100: 5.9, 105: 3.1, 110: 1.6}
+strikes = sorted(calls)
+for a, b, c in zip(strikes, strikes[1:], strikes[2:]):
+    cost = calls[a] - 2 * calls[b] + calls[c]
+    print(f"{a}/{b}/{c}: costs {cost:+.2f}", "← free money" if cost < 0 else "")
+```
+
+A **forward** promises to buy at a fixed price later. Its fair price has nothing to do with where you think the stock is going: S × (1 + r)ᵗ, because otherwise you'd borrow, buy, wait and deliver.
+
+**Interest**: early use of a call on a stock without dividends never pays: selling the call brings more.
+
+! “Arbitrage” in books is riskless. In life, one leg trades and the other doesn't, and you stand there with a naked position. Leg risk is real.
+
+? The stock is at 100, the interest 10% a year, no dividends. A fair forward for one year:
+* 110
+- 100
+- What the market expects
+= Borrow 100, buy, wait, deliver against 110.
+== Lab: Make a Put
+There's no put on the market, but a call and the stock. Build one.
+```run Show that the two columns are the same. Then build a call from a put.
+strike = 100
+print("price  put  call − stock + 100")
+for s in range(80, 125, 10):
+    print(f"{s:5} {max(0, strike - s):4} {max(0, s - strike) - s + strike:8}")
+```
+1. Which three things did you put together?
+2. What does it cost today, if the call costs 6, the stock 102, and there's no interest?
+3. Why does nobody need both calls and puts, in theory?
+> A call, the stock sold short, and 100 in cash. Cost: 6 − 102 + 100 = 4. With parity each can be made from the other, and so both must have the same implied volatility.
+== Questions
+? Call 9, put 4, strike 100, no interest. The stock should be at:
+* 105
+- 95
+- 113
+- 100
+= 100 + 9 − 4.
+? Which one can't be right?
+* Call(100) = 5 and Call(110) = 6
+- Call(100) = 6 and Call(110) = 5
+- Put(100) = 5 and Put(110) = 9
+- Call(100) = Put(100)
+= The right to buy cheaper can't cost less.
+? You're long a call and short a put with the same strike. That's:
+* Like owning the stock, bought at the strike
+- A straddle
+- Riskless
+- A bet on volatility
+= A synthetic forward.
+? The forward price is above today's price mainly because of:
+* Interest
+- Optimism
+- Volatility
+- Demand
+= Whoever delivers later wants the interest on the money tied up.
+? A butterfly's price can't be:
+* Negative
+- 0.5
+- 0
+- 3
+= It never pays less than 0 at the end.
+?? Explain put–call parity to someone who has never heard of options.
++ A call bought and a put sold: you end up buying at the strike in any case | any case, whatever, always, both, buy at
++ So it's the same as a promise to buy later | promise, forward, same, later
++ Two things that are the same must cost the same | same price, equal, otherwise, free money, arbitrage
+= “Imagine a coupon that lets you buy a phone for 100, and a promise you gave a friend to buy his for 100 if he wants. If phones cost 120 next month, you use your coupon. If they cost 80, your friend comes to you. Either way, you pay 100 and get a phone. So coupon and promise together are the same as an agreement to buy for 100. And two things that are the same must have the same price, or somebody makes money for nothing.”
+# 3 | What's an Option Worth? | A tree with two branches, and the formula it grows into.
+tasks: ~pos-bear-end ~op-call ~op-binomial
+== start | One Step: Up or Down
+A stock at 100 goes to 120 or to 90. A call with the strike 100 is worth 20 or 0. What's it worth now? You'd ask: how likely is up? **It doesn't matter.**
+
+Buy ⅔ of a share for each call you sold. Up: 80 − 20 = 60. Down: 60 − 0 = 60. The same! So this package is riskless, worth 60 now (no interest). It cost 66.67 for the shares. So the call is worth **6.67**.
+
+```run Change the real chance of “up” in your head to 99%. Does any line below use it?
+stock, up, down, strike = 100, 120, 90, 100
+pay_up, pay_down = max(0, up - strike), max(0, down - strike)
+delta = (pay_up - pay_down) / (up - down)
+safe = delta * down - pay_down
+print(f"hold {delta:.3f} shares; package worth {safe:.2f} in both cases")
+print(f"the call is worth {delta * stock - safe:.2f}")
+p = (stock - down) / (up - down)
+print(f"the same as an average with p = {p:.3f}: {p * pay_up + (1 - p) * pay_down:.2f}")
+```
+
+The last line shows the shortcut: pretend that “up” has the chance that makes the **stock** fair, and take the mean. That's called **risk-neutral** pricing.
+
+? If everyone suddenly believed that the stock will rise, the stock's price would:
+* Rise, and with it the call
+- Stay, and only the call rises
+- Stay, nothing changes
+= The opinion is already in the stock.
+== deep | Black–Scholes, in Words
+Take many small steps, and the tree becomes a bell curve. Without interest:
+
+$ C = S · N(d₁) − K · N(d₂) | d₁ = [ln(S/K) + σ²t/2] / (σ√t),  d₂ = d₁ − σ√t
+
+Read it: what you get (the stock, S · N(d₁)) minus what you pay (K, with the chance N(d₂) that you use it).
+
+Five inputs: price, strike, time, interest, and **volatility**. The first four are known. So the only thing two traders argue about is σ.
+
+```run Double the volatility, then double the time. Which one matters more?
+from math import log, sqrt, erf
+N = lambda x: (1 + erf(x / sqrt(2))) / 2
+def call(s, k, vol, days):
+    q = vol * sqrt(days / 365)
+    d1 = log(s / k) / q + q / 2
+    return s * N(d1) - k * N(d1 - q)
+print(f"{call(100, 100, 0.20, 90):.2f}  rule of thumb {0.4 * 100 * 0.20 * sqrt(90 / 365):.2f}")
+```
+
+**The rule of thumb** for at the money: 0.4 × S × σ × √t. Everyone in the interview room knows it.
+
+The model assumes constant volatility, no jumps, trading at any moment without cost. All wrong. Its use is as a **language**: a price is turned into a volatility and back.
+
+! The expected direction isn't among the inputs. Interviewers love to ask: “the stock will surely rise by 20% next year; what does that do to the call's price?” Nothing beyond what it does to the stock.
+
+? S = 100, σ = 32%, 64 of 256 trading days left. The at-the-money call costs about:
+* 6.4
+- 12.8
+- 3.2
+= 0.4 × 100 × 0.32 × √(64/256) = 0.4 × 32 × 0.5.
+== Lab: The Tree Becomes the Formula
+```run How many steps until the tree and the formula agree to a paisa?
+from math import exp, sqrt, log, erf
+s, k, vol, t = 100, 105, 0.3, 0.5
+def tree(n):
+    u = exp(vol * sqrt(t / n)); d = 1 / u
+    p = (1 - d) / (u - d)
+    v = [max(0, s * u ** (2 * i - n) - k) for i in range(n + 1)]
+    for _ in range(n):
+        v = [p * b + (1 - p) * a for a, b in zip(v, v[1:])]
+    return v[0]
+N = lambda x: (1 + erf(x / sqrt(2))) / 2
+q = vol * sqrt(t); d1 = log(s / k) / q + q / 2
+print("formula", round(s * N(d1) - k * N(d1 - q), 4))
+for n in (1, 5, 25, 100, 400):
+    print(f"{n:4} steps {tree(n):.4f}")
+```
+1. Why does the tree jump about before it settles?
+2. What can the tree do that the formula can't?
+3. Where's the real chance of rising in this code?
+> The strike lies now on a point of the tree, now between two. The tree can price American options: at each node, take the larger of “use now” and “wait”. And the real chance is nowhere: that's the great surprise of the whole theory.
+== Questions
+? Which input of Black–Scholes can't be read off a screen?
+* Volatility
+- Strike
+- Time
+- Price
+= That's what's traded.
+? Volatility doubles. An at-the-money call costs about:
+* Twice as much
+- Four times as much
+- The same
+- √2 as much
+= It's linear in σ there.
+? Four times as much time makes an at-the-money option:
+* About twice as dear
+- Four times
+- The same
+- Half
+= √t.
+? In the one-step tree 100 → 110 or 95, the risk-neutral chance of up is:
+* 1/3
+- 1/2
+- 2/3
+- 0.1
+= (100 − 95) / (110 − 95).
+? The delta of the call in the tree 100 → 120 or 80 with the strike 100:
+* 0.5
+- 0.2
+- 1
+- 0.4
+= (20 − 0) / (120 − 80).
+?? “The stock is at 100, and next month it's 200 with 1% or stays near 99. What's a call with the strike 150 worth?” Think aloud.
++ With two outcomes the price follows from a hedge: delta 50 / 101 | hedge, replicate, delta, package, 50
++ Risk-neutral chance: (100 − 99) / (200 − 99) ≈ 1% | risk-neutral, 1/101, chance
++ Value ≈ 50 / 101 ≈ 0.5 | 0.5, 0.495, half
+= Two outcomes: 200 or 98.99 say 99. The call pays 50 or 0. With a hedge of 50/101 ≈ 0.495 shares, both cases are the same, so the price is 0.495 × 100 − 0.495 × 99 ≈ 0.495. The same from the risk-neutral chance 1/101 × 50. The real 1% fits by accident; had you told me 5%, the price of 100 for the stock would be wrong, not my answer.
+# 4 | The Greeks and Trading Volatility | What moves your option's price, and what you're really betting on.
+tasks: ~op-greeks ~op-delta ~op-hedge
+== start | Four Letters
+| Greek | If this changes … | … the price changes by | Long option |
+| Delta | The stock, by 1 | Delta | Call 0 to 1, put −1 to 0 |
+| Gamma | The stock, by 1 | Delta itself changes by gamma | Always + |
+| Theta | A day passes | Theta | Mostly − |
+| Vega | Volatility, by one point | Vega | Always + |
+
+```run Move the stock by 1, then by 5. Where does delta alone stop being right?
+from math import log, sqrt, erf
+N = lambda x: (1 + erf(x / sqrt(2))) / 2
+def call(s, k=100, vol=0.25, days=30):
+    q = vol * sqrt(days / 365)
+    d = log(s / k) / q + q / 2
+    return s * N(d) - k * N(d - q)
+base = call(100)
+delta = call(100.5) - call(99.5)
+gamma = call(101) - 2 * base + call(99)
+for move in (1, 5):
+    print(f"+{move}: true {call(100 + move) - base:.3f}, delta {delta * move:.3f}, with gamma {delta * move + gamma * move ** 2 / 2:.3f}")
+```
+
+? You own 10 calls with a delta of 0.6 each. To be neutral you:
+* Sell 6 shares
+- Buy 6 shares
+- Sell 10 shares
+= For the moment: delta moves with the stock.
+== deep | Gamma Against Theta
+You own an option and hold delta neutral. The stock rises: your delta grows, you sell some shares. It falls: you buy them back, cheaper. **Buy low, sell high, automatically.** That's what gamma earns. And what does it cost? **Theta**: each day, the option is worth a little less.
+
+If the stock moves more than the volatility you paid for, gamma earns more than theta costs. So a hedged option isn't a bet on the direction, but on **volatility**: realised against implied.
+
+```run You paid for 25%. The stock really moves with 15%, 25%, 35%.
+import random
+from math import log, sqrt, erf
+N = lambda x: (1 + erf(x / sqrt(2))) / 2
+def bs(s, days, vol=0.25, k=100):
+    if days <= 0: return max(0, s - k), float(s > k)
+    q = vol * sqrt(days / 365)
+    d = log(s / k) / q + q / 2
+    return s * N(d) - k * N(d - q), N(d)
+def life(real):
+    s = 100.0
+    price, delta = bs(s, 30)
+    money = -price + delta * s
+    for left in range(29, -1, -1):
+        s *= 1 + random.gauss(0, real / sqrt(365))
+        worth, new = bs(s, left)
+        money += (new - delta) * s
+        delta = new
+    return money + worth - delta * s
+random.seed(1)
+for real in (0.15, 0.25, 0.35):
+    print(f"moves with {100 * real:.0f}%: mean result {sum(life(real) for _ in range(800)) / 800:+.2f}")
+```
+
+**The smile**: options far from the price have a higher implied volatility than those at the money. The market knows that crashes happen more often than the bell curve says. Puts far below are the dearest: everyone wants that insurance.
+
+**Gamma is largest at the money, right before the end.** Whoever is short there on the last afternoon doesn't go for tea.
+
+! Vega can't be hedged with shares. You need another option.
+
+? You're long gamma. What do you hope for?
+* Large moves
+- Calm
+- A rise only
+= And pay theta for each quiet day.
+== Lab: Which Volatility Do They Pay For?
+```run The market price is 4.10. Find the volatility by halving. Then for 2.90.
+from math import log, sqrt, erf
+N = lambda x: (1 + erf(x / sqrt(2))) / 2
+def call(vol, s=100, k=100, days=60):
+    q = vol * sqrt(days / 365)
+    d = log(s / k) / q + q / 2
+    return s * N(d) - k * N(d - q)
+market, low, high = 4.10, 0.01, 2.0
+for step in range(40):
+    mid = (low + high) / 2
+    low, high = (mid, high) if call(mid) < market else (low, mid)
+print(f"implied volatility {100 * mid:.1f}%, check: {call(mid):.3f}")
+```
+1. Why does halving always work here?
+2. How would Newton's method do it in three steps?
+3. The stock moved with 18% over the last month, and implied is 25%. What do you do?
+> The price only ever rises with volatility. Newton uses vega as the slope. 25% against 18% looks dear, but ask first what's coming: perhaps results are due next week. If not, sell the option, hedge delta, and keep the size small.
+== Questions
+? The delta of an at-the-money call is about:
+* 0.5
+- 1
+- 0
+- −0.5
+= A little above.
+? A long straddle has:
+* Positive gamma and vega, negative theta
+- Positive theta
+- Negative vega
+- No Greeks
+= You pay each day for the hope of a move.
+? Realised volatility turned out higher than the implied one you sold. You:
+* Lost, although you were hedged
+- Won
+- Broke even
+- Had no risk
+= Buying high and selling low, automatically.
+? A put's delta is −0.3. The stock falls by 2. The put changes by about:
+* +0.6
+- −0.6
+- +0.3
+- +2
+= −0.3 × −2.
+? The volatility smile says that:
+* The market expects large moves more often than the bell curve
+- Traders are happy
+- All options have equal volatility
+- The model is exact
+= One curve can't fit all strikes.
+?? You own an at-the-money straddle, delta neutral, one week before the end. The stock hasn't moved for three days. Tell me about your risks.
++ Theta: you lose each quiet day, faster and faster | theta, time, decay, faster
++ Gamma is large and still growing: a move helps a lot | gamma, move, large, near expiry
++ Vega is small now: implied volatility hardly matters | vega, small, less
++ What I'd do: hedge, or close if I don't expect a move | hedge, close, sell, scalp, event
+= I'm long gamma and paying theta, and near the end both are at their largest: each quiet day costs more than the last. Vega is small with a week left, so a rise in implied volatility won't save me. If I bought it for an event that's still coming, I keep it and trade delta on every swing. If the reason is gone, I close it: hoping isn't a position.

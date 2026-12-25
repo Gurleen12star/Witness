@@ -444,7 +444,7 @@ function Canvas({
         to: node.id,
       })),
     });
-    window.setTimeout(() => void flow.fitView({ maxZoom: 1, padding: 0.18 }), 30);
+    window.setTimeout(() => void flow.fitView({ maxZoom: 1, padding: "9%" }), 30);
   };
   const removeSelected = () => {
     onChange({
@@ -676,7 +676,7 @@ function Canvas({
               multiSelectionKeyCode={["Meta", "Control", "Shift"]}
               className={theme}
               fitView
-              fitViewOptions={{ maxZoom: 1, padding: 0.18 }}
+              fitViewOptions={{ maxZoom: 1, padding: "9%" }}
               minZoom={0.3}
               maxZoom={1.75}
               aria-label="Whiteboard"

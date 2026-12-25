@@ -12,7 +12,10 @@ import ipaddress
 import itertools
 import math
 import random
+import re
+import subprocess
 import sys
+import tempfile
 from collections import deque
 from fractions import Fraction
 from pathlib import Path
@@ -276,6 +279,47 @@ def databases():
 # --------------------------------------------------------------------- Object orientation
 
 
+def java_prints(text):
+    """Types stand in front, the rest goes into main. Needs a JDK."""
+    lines, types = text.split("\n"), []
+    while re.match(r"(abstract |final )?(class|interface|enum|record) |  |}", lines[0]):
+        types.append(lines.pop(0))
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder, "Main.java")
+        source.write_text("import java.util.*;\n" + "\n".join(types) + "\nclass Main {\npublic static void main(String[] args) {\n" + "\n".join(lines) + "\n}\n}\n")
+        subprocess.run(["javac", "-nowarn", source], check=True, capture_output=True, text=True)
+        return subprocess.run(["java", "-cp", folder, "Main"], capture_output=True, text=True, check=True).stdout.strip()
+
+
+JAVA = [
+    (1, 'class A {\n  A() { System.out.print("a"); }\n  { System.out.print("i"); }\n  static { System.out.print("s"); }\n}\nnew A();\nnew A();', ["siasia", "aiai", "saiai"], "static once when the class is loaded; then for each object the block, then the constructor."),
+    (1, 'class P {\n  int x = 1;\n  void set(int x) { x = x; }\n}\nP p = new P();\np.set(5);\nSystem.out.print(p.x);', ["5", "0", "It doesn't compile"], "Without `this.`, the parameter is set to itself."),
+    (1, 'class P { int x; P(int x) { this.x = x; } }\nP a = new P(1), b = a;\nb.x = 9;\nSystem.out.print(a.x);', ["1", "0", "19"], "a and b are two names for one object."),
+    (1, 'class T {\n  static void f(int[] v, int n) { v[0] = 7; n = 7; }\n}\nint[] v = {1};\nint n = 1;\nT.f(v, n);\nSystem.out.print(v[0] + " " + n);', ["1 1", "7 7", "1 7"], "Java hands over copies: of the number, and of the reference to the array."),
+    (1, 'final List<Integer> v = new ArrayList<>();\nv.add(3);\nv.add(4);\nSystem.out.print(v.size());', ["0", "It doesn't compile", "It throws"], "final fixes the variable, not what's in the list."),
+    (1, 'record Point(int x, int y) {}\nvar a = new Point(1, 2);\nvar b = new Point(1, 2);\nSystem.out.print((a == b) + " " + a.equals(b));', ["true true", "false false", "true false"], "A record gets an equals that compares its fields."),
+    (1, 'class K {\n  int v;\n  K(int v) { this.v = v; }\n  public boolean equals(Object o) { return v == ((K) o).v; }\n}\nSet<K> s = new HashSet<>();\ns.add(new K(1));\nSystem.out.print(s.contains(new K(1)));', ["true", "It throws", "1"], "equals without hashCode: the second one is searched in another bucket."),
+    (1, 'class C {\n  static int n;\n  C() { n++; }\n  C(int k) { this(); n += k; }\n}\nnew C(3);\nnew C();\nSystem.out.print(C.n);', ["4", "3", "2"], "C(3) first calls C(): 1 + 3, then + 1."),
+    (2, 'class A { A() { System.out.print("A"); } }\nclass B extends A { B() { System.out.print("B"); } }\nclass C extends B { C() { System.out.print("C"); } }\nnew C();', ["CBA", "C", "BC"], "The parent's part is built first."),
+    (2, 'class A {\n  A() { hi(); }\n  void hi() { System.out.print("A"); }\n}\nclass B extends A {\n  int x = 5;\n  void hi() { System.out.print(x); }\n}\nnew B();', ["5", "A", "A5"], "B's method runs before B's fields are set. Never call such methods in a constructor."),
+    (2, 'class A { int n = 1; }\nclass B extends A { int n = 2; }\nA a = new B();\nSystem.out.print(a.n);', ["2", "12", "It doesn't compile"], "Fields aren't overridden: the type of the variable decides."),
+    (2, 'interface Walks { default String go() { return "walk"; } }\ninterface Swims { default String go() { return "swim"; } }\nclass Duck implements Walks, Swims { public String go() { return Walks.super.go() + "+" + Swims.super.go(); } }\nSystem.out.print(new Duck().go());', ["walk", "swim", "swim+walk"], "Two defaults of the same name: the class must decide."),
+    (2, 'class A { void f(Object o) { System.out.print("object"); }\n  void f(String s) { System.out.print("string"); } }\nnew A().f(null);', ["object", "It throws", "Nothing"], "null fits both, and the compiler takes the more special type."),
+    (2, 'class A { void f(Object o) { System.out.print("object"); }\n  void f(String s) { System.out.print("string"); } }\nObject x = "hi";\nnew A().f(x);', ["string", "It throws", "objectstring"], "Overloads are chosen while compiling, by the type of the variable."),
+    (2, 'abstract class Shape { abstract double area();\n  public String toString() { return getClass().getSimpleName() + area(); } }\nclass Sq extends Shape { double area() { return 4; } }\nSystem.out.print(new Sq());', ["Shape4.0", "Sq4", "Shape0.0"], "getClass gives the real class of the object, and area is a double."),
+    (2, 'class A { private String f() { return "A"; }\n  String g() { return f(); } }\nclass B extends A { String f() { return "B"; } }\nSystem.out.print(new B().g());', ["B", "AB", "It doesn't compile"], "A private method isn't seen by the child, so nothing is overridden."),
+    (3, 'enum Level {\n  LOW(1), HIGH(5);\n  final int n;\n  Level(int n) { this.n = n; }\n}\nSystem.out.print(Level.valueOf("HIGH").n + Level.LOW.ordinal());', ["6", "50", "15"], "ordinal is the place, from 0: 5 + 0."),
+    (3, 'interface Price { int of(int x); }\nPrice plain = x -> x;\nPrice taxed = x -> plain.of(x) + x / 10;\nPrice sent = x -> taxed.of(x) + 5;\nSystem.out.print(sent.of(100));', ["105", "110", "100"], "Decorators made of lambdas: 100, + 10, + 5."),
+    (3, 'StringBuilder b = new StringBuilder();\nb.append("a").append(1).insert(0, "x").reverse();\nSystem.out.print(b);', ["xa1", "a1x", "1xa"], "Each step gives the builder back: xa1, then turned round."),
+    (4, 'Map<String, Runnable> steps = new TreeMap<>();\nsteps.put("b", () -> System.out.print(2));\nsteps.put("a", () -> System.out.print(1));\nsteps.values().forEach(Runnable::run);', ["21", "2", "ab"], "Commands in a sorted map run in the order of their keys."),
+    (4, 'Deque<Integer> undo = new ArrayDeque<>();\nint x = 1;\nfor (int k : new int[]{2, 3, 4}) { undo.push(x); x *= k; }\nx = undo.pop();\nx = undo.pop();\nSystem.out.print(x);', ["6", "24", "1"], "The states 1, 2, 6 were kept; two steps back is 2."),
+    (4, 'List<Runnable> watchers = new ArrayList<>();\nint[] seen = {0};\nfor (int i = 1; i <= 3; i++) { int k = i; watchers.add(() -> seen[0] += k); }\nwatchers.remove(1);\nwatchers.forEach(Runnable::run);\nSystem.out.print(seen[0]);', ["6", "5", "3"], "The second one was taken off the list: 1 + 3."),
+    (5, 'class Money {\n  final long paise;\n  Money(long p) { paise = p; }\n  Money plus(Money o) { return new Money(paise + o.paise); }\n}\nMoney a = new Money(150);\na.plus(new Money(50));\nSystem.out.print(a.paise);', ["200", "50", "It doesn't compile"], "Money can't change: plus gives a new one, and it was thrown away."),
+    (5, 'class Team {\n  private final List<String> names = new ArrayList<>(List.of("Asha"));\n  List<String> names() { return names; }\n}\nTeam t = new Team();\nt.names().add("Ravi");\nSystem.out.print(t.names().size());', ["1", "0", "It throws"], "The inner list got out: encapsulation is broken. Give a copy or `List.copyOf`."),
+    (5, 'System.out.print(0.1 + 0.2 == 0.3);', ["true", "0.3", "It doesn't compile"], "That's why money is never a double."),
+]
+
+
 @course("oop")
 def objects():
     ask = "What does this print?"
@@ -321,6 +365,8 @@ def objects():
     for module, text, cases, answers, why in java:
         for fill, right in cases:
             yield module, code("What does this Java code print?", text.replace("{}", fill)), right, [a for a in answers if a != right], why
+    for module, text, wrong, why in JAVA:
+        yield module, code("What does this Java program print?", text), java_prints(text), wrong, why
 
 
 # -------------------------------------------------------------------------- System design
@@ -453,7 +499,266 @@ def predicting():
         yield 3, f"The price elasticity is {e}. The price changes by {change:+}%. The units sold change by about:", f"{e * change:+g}%", [f"{x:+g}%" for x in (-e * change, change, e, e * change / 2, e * change - 7)], f"{e} × {change:+}%."
 
 
+# ----------------------------------------------------------------------------- Trading
+
+
+@course("hft_mental")
+def speed():
+    def slips(v):
+        return [v + 10, v - 10, v + 1, v - 1, v + 100]
+
+    for a, b in [(47, 6), (38, 25), (63, 11), (96, 104), (45, 45), (17, 19), (28, 32), (84, 5), (125, 8), (57, 9), (36, 25), (73, 7), (14, 18), (99, 34), (65, 65), (23, 27), (48, 52), (16, 75), (88, 12), (19, 21), (35, 35), (29, 31), (72, 25), (11, 87)]:
+        how = f"{a} × {b}"
+        if a == b and a % 10 == 5:
+            how = f"{a // 10} × {a // 10 + 1} = {a // 10 * (a // 10 + 1)}, then 25"
+        elif (a + b) % 2 == 0 and abs(a - b) <= 20 and a > 12:
+            m, d = (a + b) // 2, abs(a - b) // 2
+            how = f"{m}² − {d}² = {m * m} − {d * d}"
+        elif b == 25:
+            how = f"{a} × 100 / 4"
+        elif 11 in (a, b):
+            how = "Times 10, plus once more"
+        elif b in (5, 8, 9):
+            how = {5: f"{a} × 10 / 2", 8: f"{a} × 1,000 / {a}: 125 × 8 = 1,000" if a == 125 else f"{a} doubled three times", 9: f"{a} × 10 − {a}"}[b]
+        elif a == 99:
+            how = f"{b} × 100 − {b}"
+        yield 1, f"{a} × {b}", number(a * b), [number(x) for x in slips(a * b)], how + "."
+    for a, b in [(1, 6), (3, 8), (5, 6), (2, 7), (5, 8), (4, 9), (7, 12), (3, 16), (1, 11), (7, 8)]:
+        v = f"{a / b:.3f}".rstrip("0")
+        yield 1, f"{a}/{b} as a decimal, three places", v, [f"{x:.3f}".rstrip("0") for x in (b / a / 10, a / (b + 1), (a + 0.5) / b, a / b + 0.01, a / b - 0.02)], f"1/{b} = {1 / b:.4f}, times {a}."
+    for (a, b), (c, d), sign in [((1, 6), (1, 4), "+"), ((3, 4), (2, 5), "−"), ((2, 3), (1, 7), "+"), ((5, 6), (3, 8), "−"), ((1, 9), (1, 6), "+"), ((7, 8), (2, 3), "−")]:
+        x, y = Fraction(a, b), Fraction(c, d)
+        r = x + y if sign == "+" else x - y
+        yield 1, f"{a}/{b} {sign} {c}/{d}", str(r), [str(q) for q in (Fraction(a + c, b + d), r + Fraction(1, b * d), Fraction(abs(a - c) + 1, b * d), r - Fraction(1, b * d))], f"Over {b * d // math.gcd(b, d)}."
+    for p, n in [(15, 60), (35, 40), (12, 25), (8, 125), (45, 80), (2.5, 400), (17, 300), (64, 50)]:
+        yield 1, f"{p}% of {n}", trim(p * n / 100), [trim(x) for x in (p * n / 1000, p * n / 100 + 1, p * n / 100 - 1, p * n / 50, n / p)], f"The same as {n}% of {p}."
+    rules = [
+        ("each step adds one more than the last", lambda a: [a + i * (i + 1) // 2 for i in range(7)]),
+        ("times 2 plus 1", lambda a: [(a + 1) * 2 ** i - 1 for i in range(6)]),
+        ("squares plus a constant", lambda a: [i * i + a for i in range(1, 7)]),
+        ("times 3 minus 2", lambda a: [(a - 1) * 3 ** i + 1 for i in range(6)]),
+        ("the sum of the two before", None),
+        ("two sequences in one", lambda a: [v for i in range(4) for v in (a + 3 * i, 40 - a * i)]),
+        ("the steps are 2, 4, 6, 8 …", lambda a: [a + i * (i + 1) for i in range(6)]),
+    ]
+    for name, make in rules:
+        for a in (2, 3, 5, 7):
+            if make is None:
+                v = [a, a + 2]
+                while len(v) < 7:
+                    v.append(v[-1] + v[-2])
+            else:
+                v = make(a)
+            v = v[:7]
+            yield 2, f"{', '.join(map(str, v[:-1]))}, ?", str(v[-1]), [str(x) for x in (v[-1] + 1, 2 * v[-2] - v[-3], v[-1] - 2, v[-1] + 3, v[-2] + 1)], name[0].upper() + name[1:] + "."
+    for n in (30, 50, 90, 150, 300, 500, 700, 2000):
+        r = math.sqrt(n)
+        yield 1, f"√{n:,}, one decimal", f"{r:.1f}", [f"{x:.1f}" for x in (r + 0.4, r - 0.5, r + 1, n / 10)], f"{int(r)}² = {int(r) ** 2}, plus {n - int(r) ** 2} / {2 * int(r)}."
+
+
+@course("hft_prob")
+def chance():
+    text = lambda f: f"{f.numerator}/{f.denominator}" if f.denominator > 1 else str(f.numerator)
+    for total in (4, 6, 8, 9, 11):
+        n = sum(a + b == total for a in range(1, 7) for b in range(1, 7))
+        f = Fraction(n, 36)
+        yield 1, f"Two dice. The chance that the sum is {total}:", text(f), [text(x) for x in (Fraction(n + 1, 36), Fraction(1, 11), Fraction(max(1, n - 1), 36), Fraction(1, 12), Fraction(1, 5))], f"{n} of 36 pairs."
+    for n, k in [(5, 2), (6, 3), (4, 1), (8, 4), (10, 5)]:
+        f = Fraction(math.comb(n, k), 2 ** n)
+        yield 1, f"{n} fair coins. The chance of exactly {k} head{'s' if k > 1 else ''}:", text(f), [text(x) for x in (Fraction(k, n), Fraction(1, 2 ** k), Fraction(math.comb(n, k) + 1, 2 ** n), Fraction(1, n + 1), Fraction(math.comb(n, k) - 1, 2 ** n))], f"C({n}, {k}) / 2^{n} = {math.comb(n, k)}/{2 ** n}."
+    for red, blue in [(3, 5), (4, 6), (5, 5), (2, 7)]:
+        n = red + blue
+        f = Fraction(red * (red - 1), n * (n - 1))
+        yield 1, f"A bag holds {red} red and {blue} blue balls. Two are drawn without putting back. The chance that both are red:", text(f), [text(x) for x in (Fraction(red * red, n * n), Fraction(red, n), Fraction(2, n), f + Fraction(1, 2 * n), Fraction(red - 1, n))], f"{red}/{n} × {red - 1}/{n - 1}."
+    for p, win, lose in [(60, 10, 10), (25, 30, 8), (90, 2, 20), (40, 25, 15), (1, 5000, 60)]:
+        e = Fraction(p * win - (100 - p) * lose, 100)
+        yield 2, f"You win {win:,} with {p}% and lose {lose} otherwise. The expected value of a game:", trim(e), [trim(x) for x in (Fraction(p * win, 100), win - lose, e + 1, e - 2, -e)], f"{p}% × {win:,} − {100 - p}% × {lose}."
+    for faces in (4, 8, 10, 12, 20):
+        yield 2, f"A fair die with {faces} faces, 1 to {faces}. How many throws on average until a given face comes?", str(faces), [str(x) for x in (faces // 2, faces + 1, (faces + 1) / 2, faces - 1)], f"1 / (1/{faces})."
+        yield 2, f"The mean of a fair die with {faces} faces, 1 to {faces}:", trim((faces + 1) / 2), [trim(x) for x in (faces / 2, faces / 2 + 1, faces - 1, faces)], f"({1} + {faces}) / 2."
+    for ill, hit, false in [(1, 90, 9), (2, 99, 5), (10, 80, 10), (5, 95, 5)]:
+        a, b = ill * hit, (100 - ill) * false
+        yield 3, f"{ill}% are ill. The test finds {hit}% of them and wrongly alarms {false}% of the healthy. How sure is a positive result?", f"about {100 * a / (a + b):.0f}%", [f"about {x:.0f}%" for x in (hit, 100 - false, 100 * a / (a + b) / 2, 50, ill)], f"{a} : {b}."
+    for mine, other in [(3, 7), (2, 8), (5, 15), (10, 90), (6, 4)]:
+        yield 4, f"A fair game for 1 rupee a round. You have {mine}, the other has {other}. How likely do you win everything?", f"{100 * mine / (mine + other):g}%", [f"{x:g}%" for x in (50, 100 * mine / other if mine < other else 66, 100 * other / (mine + other), 100 * mine / (mine + other) / 2)], f"{mine} / {mine + other}."
+        yield 4, f"A fair game for 1 rupee a round. You have {mine}, the other has {other}. How many rounds until somebody has everything, on average?", str(mine * other), [str(x) for x in (mine + other, mine * mine, max(mine, other), 2 * mine * other)], f"{mine} × {other}."
+    for a, b in [(20, 50), (10, 30), (5, 45), (25, 25)]:
+        s = 100 * b / (a + b)
+        yield 5, f"Each day the state changes from A to B with {a}%, from B to A with {b}%. In the long run, how much of the time is it in A?", f"{trim(s, 1)}%", [f"{trim(x, 1)}%" for x in (100 - s if a != b else 75, 100 - a, 50 if a != b else 25, b, 33.3)], f"{b} / ({a} + {b}): as much flows out as in."
+    for p, odds in [(60, 1), (55, 1), (40, 2), (30, 3), (52, 1), (25, 4)]:
+        k = (p / 100 * odds - (1 - p / 100)) / odds
+        yield 6, f"You win with {p}%, and a win pays {odds} : 1. How much of your money does Kelly's rule put in?", f"{trim(100 * k, 1)}%", [f"{trim(x, 1)}%" for x in (p, 50, 100 * k * 2 + 1, 100 * k / 2 + 0.3, 100 * k + 7)], f"(p × odds − (1 − p)) / odds."
+
+
+@course("hft_options")
+def payoffs():
+    for kind, strike, paid, end in [("call", 100, 4, 109), ("call", 50, 3, 48), ("put", 200, 7, 185), ("put", 80, 2, 81), ("call", 1000, 25, 1010), ("put", 500, 12, 470)]:
+        worth = max(0, end - strike if kind == "call" else strike - end)
+        yield 1, f"You buy a {kind} with the strike {strike:,} for {paid}. The stock ends at {end:,}. Your profit:", str(worth - paid), [str(x) for x in (worth, worth + paid, -worth - paid - 1, abs(end - strike) + 1, paid + 0.5)], f"Worth {worth} at the end, minus {paid}."
+        even = strike + paid if kind == "call" else strike - paid
+        yield 1, f"You buy a {kind} with the strike {strike:,} for {paid}. At which price at the end do you break even?", number(even), [number(x) for x in (strike, 2 * strike - even, even + paid, even - paid)], "Strike + premium for a call, strike − premium for a put."
+    for s, k, c in [(104, 100, 9), (95, 100, 3), (250, 240, 18), (50, 50, 4)]:
+        yield 2, f"No interest, the stock is at {s}, a call with the strike {k} costs {c}. What must the put cost?", str(c - s + k), [str(x) for x in (c, c + abs(s - k) + 1, c + s - k if s != k else c + 2, c - s + k + 2)], f"put = call − stock + strike = {c} − {s} + {k}."
+    for s, up, down in [(100, 110, 95), (50, 60, 45), (200, 240, 180), (100, 130, 90)]:
+        p = Fraction(s - down, up - down)
+        pay = p * (up - s)
+        yield 3, f"A stock at {s} goes to {up} or {down}, no interest. What's a call with the strike {s} worth?", trim(pay), [trim(x) for x in (Fraction(up - s, 2), up - s, pay / 2, pay + 2)], f"Risk-neutral chance {p}, times {up - s}."
+        yield 3, f"A stock at {s} goes to {up} or {down}. How many shares hedge one sold call with the strike {s}?", trim(Fraction(up - s, up - down)), [trim(x) for x in (Fraction(1, 2) if Fraction(up - s, up - down) != Fraction(1, 2) else Fraction(1, 4), 1, p if p != Fraction(up - s, up - down) else 0, Fraction(up - s, up - down) + Fraction(1, 5))], f"({up - s} − 0) / ({up} − {down})."
+    for s, vol, days in [(100, 20, 91), (1000, 16, 23), (250, 40, 365), (500, 30, 41)]:
+        v = 0.4 * s * vol / 100 * math.sqrt(days / 365)
+        yield 3, f"Rule of thumb: an at-the-money call on {s:,}, volatility {vol}%, {days} days left, costs about:", trim(v, 0) if v >= 20 else trim(v, 1), [trim(x, 0) if v >= 20 else trim(x, 1) for x in (v * 2.5, v / 2, v * 2, v * 4)], "0.4 × price × volatility × √(share of a year)."
+    for delta, n, move in [(0.6, 10, 2), (-0.3, 20, 5), (0.25, 100, -2), (0.5, 8, 3)]:
+        yield 4, f"You own {n} options with a delta of {delta}. The stock moves by {move:+}. Your options change by about:", trim(delta * n * move), [trim(x) for x in (delta * move, -delta * n * move, n * move, delta * n * move * 2)], f"{n} × {delta} × {move}."
+        yield 4, f"You own {n} options with a delta of {delta}. How do you become delta neutral?", f"{'Sell' if delta > 0 else 'Buy'} {trim(abs(delta * n))} shares", [f"{'Buy' if delta > 0 else 'Sell'} {trim(abs(delta * n))} shares", f"Sell {n} shares", "Sell the options only", f"Buy {n} shares"], f"The position has a delta of {trim(delta * n)}."
+
+
+@course("hft_markets")
+def books():
+    for bid, bs, ask, asz in [(100, 300, 101, 100), (50, 100, 52, 300), (200, 500, 201, 500), (10, 900, 12, 100)]:
+        micro = (bid * asz + ask * bs) / (bs + asz)
+        yield 2, f"Best bid {bid} with {bs} shares, best ask {ask} with {asz}. The microprice is:", trim(micro), [trim(x) for x in ((bid * bs + ask * asz) / (bs + asz) if bs != asz else micro + 0.25, (bid + ask) / 2 if bs != asz else micro - 0.25, bid, ask)], f"({bid} × {asz} + {ask} × {bs}) / {bs + asz}."
+    for levels, n in [([(100, 200), (101, 300)], 400), ([(50, 100), (51, 100), (53, 500)], 300), ([(20, 500), (21, 500)], 500)]:
+        left, paid = n, 0
+        for p, q in levels:
+            k = min(left, q)
+            paid += k * p
+            left -= k
+        shown = ", ".join(f"{q} at {p}" for p, q in levels)
+        yield 2, f"On offer: {shown}. You buy {n} at once. Your average price:", trim(paid / n), [trim(x) for x in (levels[0][0] + 0.5 if paid / n != levels[0][0] + 0.5 else levels[0][0], sum(p for p, _ in levels) / len(levels) + 0.01, levels[-1][0], paid / n + 0.75)], f"{paid:,} / {n}."
+    for trades in ([(100, 50), (102, 150)], [(20, 300), (21, 100)], [(500, 10), (510, 30), (490, 10)]):
+        money, vol = sum(p * q for p, q in trades), sum(q for _, q in trades)
+        yield 2, f"Trades: {', '.join(f'{q} at {p}' for p, q in trades)}. The VWAP is:", trim(money / vol), [trim(x) for x in (sum(p for p, _ in trades) / len(trades) + (0.3 if money / vol == sum(p for p, _ in trades) / len(trades) else 0), trades[-1][0], money / vol + 1, money / vol - 1)], f"{money:,} / {vol}."
+    for half, informed, move in [(0.5, 10, 4), (1, 20, 5), (0.25, 5, 3), (1, 10, 5)]:
+        r = (1 - informed / 100) * half - informed / 100 * (move - half)
+        yield 3, f"You earn {half} per trade, but {informed}% of the customers know that the price will move by {move} against you. What's left per trade, on average?", trim(r), [trim(x) for x in (half, half - move * informed / 1000, -r if r else 0.4, r + 0.2, r - 0.3)], f"{100 - informed}% × {half} − {informed}% × ({move} − {half})."
+    for spread, fee in [(5, 1), (3, 2), (10, 2.5), (4, 0.5)]:
+        yield 4, f"The spread is {spread} paise, and each side of a trade costs {fee} paise. One round trip of buying at the bid and selling at the ask brings:", f"{spread - 2 * fee:g} paise", [f"{x:g} paise" for x in (spread - fee, spread, spread + 2 * fee, spread / 2 - fee + 0.25)], "Two trades, two fees."
+
+
+@course("hft_stats")
+def signals():
+    for daily in (0.5, 1, 1.5, 2, 3):
+        yield 1, f"A daily volatility of {daily}% is, over a year of 252 days, about:", f"{daily * math.sqrt(252):.0f}%", [f"{x:.0f}%" for x in (daily * 252, daily * 12, daily * math.sqrt(252) / 2, daily * math.sqrt(252) + 9)], "Times √252 ≈ 15.9."
+    for fall in (10, 20, 25, 50, 60, 75):
+        yield 2, f"After a fall of {fall}%, which gain brings you back?", f"{trim(100 * fall / (100 - fall), 1)}%", [f"{trim(x, 1)}%" for x in (fall, 100 - fall, fall + 5, 2 * fall + 1)], f"1 / {(100 - fall) / 100:g} − 1."
+    for mean_, spread in [(0.05, 0.5), (0.1, 1), (0.02, 0.4), (0.2, 1)]:
+        s = mean_ / spread * math.sqrt(252)
+        yield 2, f"Mean {mean_}% and spread {spread}% a day. The yearly Sharpe ratio:", f"{s:.1f}", [f"{x:.1f}" for x in (mean_ / spread, mean_ / spread * 252, s / 2, s * 2, s + 1)], f"{mean_ / spread:g} × 15.9."
+    for ic, n in [(0.02, 2500), (0.05, 400), (0.1, 100), (0.03, 10000)]:
+        yield 3, f"A skill (information coefficient) of {ic} on {n:,} independent bets a year gives a Sharpe ratio of about:", trim(ic * math.sqrt(n), 1), [trim(x, 1) for x in (ic * n, ic * math.sqrt(n) / 2, ic * math.sqrt(n) * 2, ic * math.sqrt(n) + 0.7)], f"{ic} × √{n:,}."
+    for n in (2, 4, 9, 16):
+        yield 4, f"{n} independent strategies, each with a Sharpe of 1 and equal risk. Together:", trim(math.sqrt(n)), [trim(x) for x in (n, 1, math.sqrt(n) + 1, n / 2 + 0.2)], f"√{n}."
+    for beta, size in [(1.2, 10), (0.8, 50), (1.5, 20), (0.5, 40)]:
+        yield 3, f"A portfolio of {size} lakh has a beta of {beta}. To take the market out, you sell index futures for:", f"{beta * size:g} lakh", [f"{x:g} lakh" for x in (size, size / beta, beta * size / 2, size + beta * size)], f"{beta} × {size}."
+    for tries in (10, 20, 50, 100):
+        yield 2, f"{tries} strategies without any skill are tested at 5%. How many look good by chance?", f"about {tries * 0.05:g}", [f"about {x:g}" for x in (0, 1 if tries != 20 else 3, tries / 2, tries * 0.05 + 4)], f"{tries} × 5%."
+
+
+CPP = [
+    (1, "int a = 7, b = 2;\nstd::cout << a / b << ' ' << a % b << ' ' << a / 2.0;", ["3.5 1 3.5", "3 1 3", "4 1 3.5"], "Two ints give an int; one double makes it a double."),
+    (1, "int x = 5;\nint& r = x;\nint y = r;\nr = 8;\nstd::cout << x << y << r;", ["558", "888", "585"], "r is x. y is a copy made before."),
+    (1, "unsigned u = 0;\nu = u - 1;\nstd::cout << (u > 1000);", ["0", "-1", "It doesn't compile"], "Unsigned numbers wrap round to the largest value."),
+    (1, "int a[5] = {1, 2};\nstd::cout << a[1] << a[4];", ["2 and garbage", "12", "22"], "The rest of the array is filled with zeros."),
+    (1, "struct S { char a; int b; char c; };\nstd::cout << sizeof(S);", ["6", "8", "9"], "3 empty bytes before b, 3 at the end."),
+    (1, "struct S { int b; char a; char c; };\nstd::cout << sizeof(S);", ["6", "12", "5"], "Only 2 empty bytes at the end."),
+    (1, "int i = 3;\nstd::cout << i++ << ' ' << i;", ["4 4", "4 3", "3 3"], "i++ gives the old value; since C++17, << works from left to right."),
+    (1, "char c = 'a';\nstd::cout << c + 1 << ' ' << char(c + 1);", ["b b", "a1 b", "98 98"], "char + int is an int."),
+    (2, "struct A { A() { std::cout << 'a'; } ~A() { std::cout << 'x'; } };\n{ A one; std::cout << '-'; }\nstd::cout << '.';", ["a-.x", "ax-.", "a-x"], "The destructor runs at the closing brace."),
+    (2, "struct A { int n; A(int k) : n(k) {} ~A() { std::cout << n; } };\n{ A a(1); A b(2); A c(3); }", ["123", "111", "Nothing"], "They're destroyed in the reverse order of their birth."),
+    (2, "auto p = std::make_shared<int>(5);\nauto q = p;\n{ auto r = p; }\nstd::cout << p.use_count();", ["3", "1", "5"], "r has gone at the closing brace: p and q are left."),
+    (2, "auto p = std::make_unique<int>(4);\nauto q = std::move(p);\nstd::cout << (p == nullptr) << *q;", ["04", "14 and a crash", "It doesn't compile"], "After the move, p is empty: that's promised for unique_ptr."),
+    (2, "std::string a = \"hi\";\nstd::string b = std::move(a);\na = \"yo\";\nstd::cout << a << b;", ["hihi", "yoyo", "yo"], "A moved-from string may be given a new value."),
+    (2, "struct T { T() {} T(const T&) { std::cout << 'c'; } T(T&&) noexcept { std::cout << 'm'; } };\nT a;\nT b = a;\nT c = std::move(a);", ["cc", "mm", "mc"], "A variable is copied, a moved one is moved."),
+    (3, "std::vector<int> v{3, 1, 2};\nstd::sort(v.begin(), v.end(), std::greater<>());\nstd::cout << v[0] << v[2];", ["13", "33", "12"], "greater sorts from large to small."),
+    (3, "std::vector<int> v(3, 7);\nstd::vector<int> w{3, 7};\nstd::cout << v.size() << w.size();", ["22", "33", "37"], "Round brackets: three sevens. Curly ones: the two numbers 3 and 7."),
+    (3, "std::map<std::string, int> m;\nif (m[\"a\"] == 0) std::cout << m.size();", ["0", "Nothing", "It throws"], "m[key] inserts a missing key with the value 0."),
+    (3, "std::vector<int> v{1, 2, 3, 4};\nauto it = std::remove(v.begin(), v.end(), 2);\nstd::cout << v.size() << (it - v.begin());", ["33", "34", "44"], "remove only moves what stays to the front; erase makes the vector shorter."),
+    (3, "std::vector<int> v{1, 3, 5, 7};\nstd::cout << (std::lower_bound(v.begin(), v.end(), 4) - v.begin());", ["1", "4", "3"], "The first one that isn't below 4 is 5, at index 2."),
+    (3, "std::priority_queue<int> q;\nfor (int x : {4, 9, 1}) q.push(x);\nq.pop();\nstd::cout << q.top();", ["9", "1", "It doesn't compile"], "The largest is on top and goes first."),
+    (3, "std::set<int> s{3, 1, 3, 2};\nstd::cout << s.size() << *s.begin();", ["43", "31 or 33", "41"], "Each value once, in order."),
+    (3, "std::string s = \"trading\";\nstd::cout << s.substr(2, 3) << s.find('x') / s.npos;", ["adi0", "rad1", "adi7"], "find gives npos when there's nothing: npos / npos = 1."),
+    (4, "struct B { virtual ~B() = default; virtual int f() { return 1; } int g() { return 1; } };\nstruct D : B { int f() override { return 2; } int g() { return 2; } };\nD d;\nB& b = d;\nstd::cout << b.f() << b.g();", ["22", "11", "12"], "f is virtual: the object decides. g isn't: the type of the reference decides."),
+    (4, "struct B { virtual int f() const { return 1; } };\nstruct D : B { int f() const override { return 2; } };\nint call(B b) { return b.f(); }\nstd::cout << call(D{});", ["2", "It doesn't compile", "0"], "By value, only the B part arrives: slicing."),
+    (4, "template <int N> int fact() { if constexpr (N <= 1) return 1; else return N * fact<N - 1>(); }\nstd::cout << fact<5>();", ["24", "720", "It never ends"], "Worked out by the compiler's own copies: fact<5>, fact<4> …"),
+    (4, "auto add = [n = 10](int x) mutable { n += x; return n; };\nadd(1);\nstd::cout << add(2);", ["12", "3", "11"], "The lambda owns its n, and mutable lets it change between calls."),
+    (4, "int n = 1;\nauto by_value = [n] { return n; };\nauto by_ref = [&n] { return n; };\nn = 5;\nstd::cout << by_value() << by_ref();", ["55", "11", "51"], "[n] copies when the lambda is made, [&n] looks when it's called."),
+    (4, "void f(int) { std::cout << 'i'; }\nvoid f(double) { std::cout << 'd'; }\nvoid f(char) { std::cout << 'c'; }\nf('a'); f(1.0f); f(2L > 1);", ["cdi and an error", "idi", "ccd"], "char fits exactly, float is promoted to double, bool to int."),
+]
+
+
+@course("hft_cpp")
+def cpp():
+    head = "#include <algorithm>\n#include <functional>\n#include <iostream>\n#include <map>\n#include <memory>\n#include <queue>\n#include <set>\n#include <string>\n#include <vector>\n"
+    with tempfile.TemporaryDirectory() as folder:
+        for i, (module, body, wrong, why) in enumerate(CPP):
+            lines, outside = body.split("\n"), []
+            while lines and re.match(r"(struct|template|void|int \w+\()", lines[0]):
+                outside.append(lines.pop(0))
+            source, program = Path(folder, f"{i}.cpp"), Path(folder, str(i))
+            source.write_text(head + "\n".join(outside) + "\nint main() {\n" + "\n".join(lines) + "\n}\n")
+            subprocess.run(["g++", "-std=c++20", "-w", "-o", program, source], check=True)
+            out = subprocess.run([program], capture_output=True, text=True, check=True).stdout.strip()
+            yield module, code("What does this print?", body), out, [w for w in wrong if w != out], why
+
+
+@course("hft_lowlat")
+def machine():
+    for kb, line in [(32, 64), (48, 64), (1024, 64), (32, 128), (512, 64)]:
+        yield 1, f"A cache of {kb:,} KB with lines of {line} bytes holds how many lines?", number(kb * 1024 // line), [number(x) for x in (kb * 1024, kb * 1024 // line // 2, kb * 1024 // line * 2, kb)], f"{kb * 1024:,} / {line}."
+    for size, name in [(4, "ints of 4 bytes"), (8, "doubles of 8 bytes"), (16, "structs of 16 bytes"), (32, "structs of 32 bytes")]:
+        n = 64 // size
+        yield 1, f"You walk through an array of {name}. One cache miss brings how many of them (lines of 64 bytes)?", str(n), [str(x) for x in (size, n * 2, 1 if n != 1 else 3, 64)], f"64 / {size}."
+        yield 1, f"One million {name}, read in order, need how many cache lines?", number(1_000_000 // n), [number(x) for x in (1_000_000, 1_000_000 * size, 1_000_000 // n // 2, 1_000_000 // 64 * 3)], f"1,000,000 / {n}."
+    for ghz, ns in [(4, 100), (3, 80), (5, 10), (4, 15), (2.5, 100)]:
+        yield 1, f"A core at {ghz} GHz waits {ns} ns. How many cycles is that?", trim(ghz * ns, 0), [trim(x, 0) for x in (ns / ghz, ghz * ns * 10, ns, ghz * ns / 2)], f"{ghz} cycles in each nanosecond."
+    for a, op, b in [(0b1100, "&", 0b1010), (0b1100, "|", 0b1010), (0b1100, "^", 0b1010), (13, ">>", 2), (5, "<<", 3), (40, "&", 24), (7, "^", 7)]:
+        r = eval(f"{a} {op} {b}")
+        yield 2, f"`{a}{op}{b}` gives:", str(r), [str(x) for x in (a + b, a | b if op != "|" else a & b, a & b if op != "&" else a ^ b, r + 1, abs(a - b) + 3)], f"{a:b}{op}{b if op in ('>>', '<<') else format(b, 'b')} in binary."
+    for n in (12, 40, 96, 56):
+        yield 2, f"`{n} & -{n}` keeps the lowest set bit. It gives:", str(n & -n), [str(x) for x in (n // 2, 1, (n & -n) * 2, n - 1)], f"{n} is {n:b} in binary."
+    for share, times in [(50, 10), (20, 100), (80, 4), (10, 2), (90, 9)]:
+        s = 1 / (1 - share / 100 + share / 100 / times)
+        yield 5, f"{share}% of the time is made {times} times faster. How much faster is the whole?", f"{s:.2f} times", [f"{x:.2f} times" for x in (times, times * share / 100, 1 + share / 100 + 0.07, s * 1.5)], f"1 / ({1 - share / 100:g} + {share / 100:g} / {times})."
+    for km, use in [(1, "a kilometre"), (100, "100 km"), (1200, "Mumbai to Delhi, 1,200 km"), (30, "30 km")]:
+        yield 4, f"Light in glass makes 200,000 km a second. One way over {use} takes:", (lambda us: f"{us / 1000:g} ms" if us >= 1000 else f"{us:g} µs")(km * 5), [(lambda us: f"{us / 1000:g} ms" if us >= 1000 else f"{us:g} µs")(x) for x in (km * 3.3, km * 50, km * 0.5, km * 10)], "5 microseconds for each kilometre."
+
+
+@course("hft_systems")
+def wires():
+    for seen in ([1, 2, 5, 6], [10, 11, 13, 16], [3, 4, 5, 9], [100, 103, 104]):
+        missing = [x for x in range(seen[0], seen[-1]) if x not in seen]
+        yield 2, f"Messages with the numbers {', '.join(map(str, seen))} arrived. How many are missing in between?", str(len(missing)), [str(x) for x in (len(missing) + 1, len(missing) - 1, seen[-1] - seen[0], len(seen))], f"{', '.join(map(str, missing))}."
+    for a, b in [(1, 1), (2, 5), (10, 10), (1, 20)]:
+        both = a * b / 100
+        yield 2, f"Line A loses {a}% of the packets, line B {b}%, independently. What share is lost on both?", f"{both:g}%", [f"{x:g}%" for x in (a + b, max(a, b), min(a, b) / 2 + 0.3, both * 10 if both * 10 != a else both * 5)], f"{a}% of {b}%."
+    for rate, cost in [(1_000_000, 500), (2_000_000, 250), (500_000, 1500), (4_000_000, 400)]:
+        load = rate * cost / 1e9
+        yield 2, f"{rate:,} messages a second arrive, and handling one takes {cost} ns. How busy is one core?", f"{100 * load:g}%", [f"{100 * x:g}%" for x in (load / 2, load * 2, 1 - load if 0 < load < 1 and load != 0.5 else load * 1.5, load / 10)], f"{rate:,} × {cost} ns = {load:g} s of work each second." + (" It can't keep up." if load > 1 else "")
+    for pos, live, limit in [(300, 200, 1000), (-400, 300, 1000), (900, 150, 1000), (0, 500, 600)]:
+        room = limit - pos - live
+        yield 3, f"Your position is {pos}, buy orders for {live} are still open, and the limit is {limit}. How much more may you send to buy?", str(max(0, room)), [str(x) for x in (limit - pos, limit - live, limit, max(0, room) + 100, max(0, room) + 50)], f"{limit} − ({pos}) − {live}" + (", but never below 0." if room < 0 else ".")
+    for buys, price in [([(100, 10), (102, 10)], 105), ([(50, 100), (47, 100)], 48), ([(200, 5), (206, 15)], 201)]:
+        cost, n = sum(p * q for p, q in buys), sum(q for _, q in buys)
+        yield 4, f"You bought {' and '.join(f'{q} at {p}' for p, q in buys)}. The price is now {price}. Your profit so far:", str(price * n - cost), [str(x) for x in (price * n - cost + 10, (price - buys[-1][0]) * n + 3, cost - price * n, (price - buys[0][0]) * n)], f"{n} × {price} − {cost:,}."
+
+
 # ------------------------------------------------------------------------------ Writing
+
+
+def spare(right, others):
+    """Fills up with numbers near the right one when too few wrong answers are left."""
+    found = re.search(r"-?[\d,]*\.?\d+", right)
+    others = list(others)
+    if not found or "/" in right:
+        return others
+    raw = found[0].replace(",", "")
+    places = len(raw.partition(".")[2])
+    for step in (2, -1, 3, 5, 7):
+        value = f"{float(raw) + step * 10 ** -places:,.{places}f}"
+        entry = right[: found.start()] + value + right[found.end() :]
+        if entry not in others and entry != right and not (value.startswith("-") and raw[0] != "-"):
+            others.append(entry)
+    return others
 
 
 def main(only):
@@ -469,7 +774,7 @@ def main(only):
             for entry in map(str, wrong):
                 if entry != right and entry not in others and not (entry.startswith("-") and right[0].isdigit()):
                     others.append(entry)
-            line = [question, right, *others[:3], why]
+            line = [question, right, *spare(right, others)[:3], why]
             assert len(line) == 6, (question, right, wrong)
             assert not any(" | " in part or "\n" in part for part in line), question
             assert question not in seen, question

@@ -146,8 +146,7 @@ export const lessonHref = (id: string) =>
   pageHref("learn", { from: "ai", query: `?lesson=${encodeURIComponent(id)}` });
 
 /** A lesson with something to write opens in the editor; reading opens here, with room to read. */
-export const opensInEditor = (id: string) =>
-  id.endsWith("-lab") || Boolean(lessonsById.get(id)?.practice);
+export const opensInEditor = (id: string) => Boolean(lessonsById.get(id)?.practice);
 
 /** Where a step of a course opens: a view of this page, or the workspace. */
 export function placeForStep(step: { kind: "lesson" | "task"; id: string }): {
