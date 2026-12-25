@@ -83,6 +83,25 @@ function ocrAssets(): Plugin {
   };
 }
 
+/**
+ * The preview's host takes 512 files at most, so there each course's lessons, tasks and questions
+ * are one file, and smaller files of a kind are joined. A real deployment keeps them apart: a page then
+ * downloads only what it shows.
+ */
+const COURSE_TEXT = /content\/dist\/desk\/(?:notes|generated|bank)\/text\/(\w+)\.js$/;
+const fewerFiles = [
+  {
+    name: (id: string) => `course-${COURSE_TEXT.exec(id)?.[1] ?? "text"}`,
+    test: COURSE_TEXT,
+    priority: 1,
+  },
+  { name: "problem-lists", test: /content\/dist\/foundry\/data\/cards-\w+\.js$/, priority: 1 },
+  // DSA's are the large ones: they stay apart.
+  { name: "problems", test: /content\/dist\/foundry\/data\/rows-(?!dsa_)[\w-]+\.js$/, priority: 1 },
+  { name: "sim-agents", test: /content\/dist\/sim\/generated\/sim-agent-[\w-]+\.js$/, priority: 1 },
+  { name: "studios", test: /features\/labs\/studio\/\w+Studio\.tsx$/, priority: 1 },
+];
+
 export default defineConfig({
   // Where the site is served from. "/" for a real domain. Previews that serve it from a sub-path
   // build with VITE_BASE=./ so every page, stylesheet and lazily loaded chunk is found relative to
@@ -133,6 +152,7 @@ export default defineConfig({
           groups: [
             { name: "loader", test: /vite\/preload-helper|rolldown\/runtime/, priority: 2 },
             { name: "ai-text-map", test: /content\/dist\/desk\/(notes|generated)\/load\.js$/ },
+            ...(process.env["VITE_TEXT_ASSETS"] ? fewerFiles : []),
           ],
         },
       },
