@@ -1,0 +1,366 @@
+=== Add Up a Cart
+const cart = [{ name: "Tea", price: 40, qty: 2 }, { name: "Rice", price: 60, qty: 1 }];
+let total = 0;
+for (const item of cart) {
+  total += item.price * item.qty;
+}
+console.log(total);
+=== Free Delivery Above a Limit
+function toPay(sum) {
+  const delivery = sum >= 500 ? 0 : 40;
+  return sum + delivery;
+}
+console.log(toPay(499), toPay(500));
+=== Only the Tasks That Are Open
+const tasks = [{ text: "Milk", done: true }, { text: "Bread", done: false }, { text: "Eggs", done: false }];
+const open = tasks.filter((task) => !task.done);
+const names = open.map((task) => task.text);
+console.log(names.join(", "), open.length);
+=== The Longest Name
+const names = ["Asha", "Ravindra", "Dev", "Meenakshi"];
+let longest = names[0];
+for (const name of names) {
+  if (name.length > longest.length) {
+    longest = name;
+  }
+}
+console.log(longest);
+=== Count Each Fruit
+const fruits = ["mango", "apple", "mango", "kiwi", "apple", "mango"];
+const count = {};
+for (const fruit of fruits) {
+  count[fruit] = (count[fruit] || 0) + 1;
+}
+console.log(count.mango, count.apple, count.kiwi);
+=== A Counter That Remembers
+function makeCounter(start) {
+  let value = start;
+  return function (step) {
+    value = value + step;
+    return value;
+  };
+}
+const next = makeCounter(10);
+next(5);
+console.log(next(3));
+=== Turn a Word Round
+function turn(word) {
+  let out = "";
+  for (let i = word.length - 1; i >= 0; i--) {
+    out += word[i];
+  }
+  return out;
+}
+console.log(turn("river"));
+=== Is It a Palindrome?
+function same(word) {
+  let left = 0;
+  let right = word.length - 1;
+  while (left < right) {
+    if (word[left] !== word[right]) return false;
+    left++;
+    right--;
+  }
+  return true;
+}
+console.log(same("level"), same("lever"));
+=== The Cheapest Room
+const rooms = [{ id: 1, rent: 9000 }, { id: 2, rent: 6500 }, { id: 3, rent: 7200 }];
+const best = rooms.reduce((a, b) => (a.rent < b.rent ? a : b));
+console.log(best.id, best.rent);
+=== Sort by Price, Then by Name
+const items = [["pen", 20], ["cap", 90], ["ink", 20]];
+items.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+console.log(items.map((item) => item[0]).join(" "));
+=== Pages of a List
+const list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const size = 4;
+const page = 2;
+const start = (page - 1) * size;
+const shown = list.slice(start, start + size);
+const pages = Math.ceil(list.length / size);
+console.log(shown.join(" "), "of", pages);
+=== Search as You Type
+const cities = ["Delhi", "Dehradun", "Mumbai", "Indore"];
+const typed = "de";
+const found = cities.filter((city) => city.toLowerCase().startsWith(typed));
+console.log(found.join(", "));
+=== Without Changing the Old Object
+const user = { name: "Asha", city: "Pune" };
+const moved = { ...user, city: "Delhi" };
+console.log(user.city, moved.city, moved.name);
+=== Same Object, Two Names
+const a = { score: 1 };
+const b = a;
+const c = { ...a };
+b.score = 5;
+c.score = 9;
+console.log(a.score, b.score, c.score);
+=== Take Doubles Out
+const ids = [4, 7, 4, 9, 7];
+const seen = new Set();
+const out = [];
+for (const id of ids) {
+  if (!seen.has(id)) {
+    out.push(id);
+    seen.add(id);
+  }
+}
+console.log(out.join(","));
+=== Group Orders by City
+const orders = [["Pune", 100], ["Agra", 50], ["Pune", 30]];
+const byCity = new Map();
+for (const [city, amount] of orders) {
+  byCity.set(city, (byCity.get(city) ?? 0) + amount);
+}
+console.log(byCity.get("Pune"), byCity.get("Agra"), byCity.size);
+=== Zero Is Not Missing
+const settings = { volume: 0 };
+const first = settings.volume || 50;
+const second = settings.volume ?? 50;
+console.log(first, second);
+=== FizzBuzz for a Row
+const out = [];
+for (let i = 1; i <= 15; i++) {
+  let text = "";
+  if (i % 3 === 0) text += "Fizz";
+  if (i % 5 === 0) text += "Buzz";
+  out.push(text || i);
+}
+console.log(out.join(" "));
+=== Marks to Grades
+function grade(marks) {
+  if (marks >= 90) return "A";
+  if (marks >= 75) return "B";
+  if (marks >= 40) return "C";
+  return "F";
+}
+console.log(grade(90), grade(74), grade(39));
+=== Build a List in HTML
+const steps = ["Boil", "Pour", "Wait"];
+let html = "<ol>";
+steps.forEach((step, i) => {
+  html += `<li id="s${i + 1}">${step}</li>`;
+});
+html += "</ol>";
+console.log(html);
+=== Read a Query String
+const query = "page=2&sort=price";
+const params = {};
+for (const part of query.split("&")) {
+  const [key, value] = part.split("=");
+  params[key] = value;
+}
+console.log(params.page, params.sort);
+=== A Class With a Rule
+class Account {
+  constructor(balance) {
+    this.balance = balance;
+  }
+  withdraw(amount) {
+    if (amount > this.balance) return false;
+    this.balance -= amount;
+    return true;
+  }
+}
+const mine = new Account(100);
+console.log(mine.withdraw(70), mine.withdraw(50), mine.balance);
+=== Undo the Last Step
+const history = ["a"];
+history.push("ab");
+history.push("abc");
+history.pop();
+const now = history[history.length - 1];
+console.log(now, history.length);
+=== Every Second Seat
+const seats = ["A1", "A2", "A3", "A4", "A5"];
+const taken = [];
+for (let i = 0; i < seats.length; i += 2) {
+  taken.push(seats[i]);
+}
+console.log(taken.join(" "));
+=== The Average Rating
+const stars = [5, 4, 3, 5, 4];
+const sum = stars.reduce((total, star) => total + star, 0);
+const average = sum / stars.length;
+console.log(average.toFixed(1));
+=== Flat Out of Nested
+const nested = [[1, 2], [3], [4, 5]];
+const flat = [];
+for (const part of nested) {
+  flat.push(...part);
+}
+console.log(flat.length, flat[flat.length - 1]);
+=== Is Everything Filled In?
+const form = { name: "Dev", email: "", age: "19" };
+const empty = Object.keys(form).filter((key) => form[key] === "");
+const ok = empty.length === 0;
+console.log(ok, empty.join(","));
+=== A Discount Code
+function price(amount, code) {
+  let off = 0;
+  if (code === "TEN") off = amount * 0.1;
+  if (code === "FLAT50") off = 50;
+  return Math.max(amount - off, 0);
+}
+console.log(price(200, "TEN"), price(30, "FLAT50"));
+=== Memory for a Slow Function
+let calls = 0;
+const known = {};
+function square(n) {
+  if (known[n] !== undefined) return known[n];
+  calls += 1;
+  known[n] = n * n;
+  return known[n];
+}
+square(4);
+square(4);
+console.log(square(5), calls);
+=== Capital Letters
+const title = "learn to code";
+const words = title.split(" ");
+const big = words.map((word) => word[0].toUpperCase() + word.slice(1));
+console.log(big.join(" "));
+=== Find One by Its Id
+const users = [{ id: 7, name: "Uma" }, { id: 9, name: "Tom" }];
+const user = users.find((u) => u.id === 9);
+const nobody = users.find((u) => u.id === 5);
+console.log(user.name, nobody?.name ?? "nobody");
+=== Change One Item in a List
+const todos = [{ id: 1, done: false }, { id: 2, done: false }];
+const next = todos.map((todo) => (todo.id === 2 ? { ...todo, done: !todo.done } : todo));
+console.log(todos[1].done, next[1].done, next[0].done);
+=== Time on a Clock
+const seconds = 3725;
+const hours = Math.floor(seconds / 3600);
+const minutes = Math.floor((seconds % 3600) / 60);
+const rest = seconds % 60;
+console.log([hours, minutes, rest].map((n) => String(n).padStart(2, "0")).join(":"));
+=== Two Lists Side by Side
+const names = ["Tea", "Milk"];
+const prices = [40, 30];
+const pairs = names.map((name, i) => `${name}: ${prices[i]}`);
+console.log(pairs.join(" | "));
+=== Text or Number?
+const typed = "5";
+const joined = typed + 3;
+const added = Number(typed) + 3;
+console.log(joined, added);
+=== Function in a Function
+const twice = (f) => (x) => f(f(x));
+const addThree = (x) => x + 3;
+console.log(twice(addThree)(10));
+=== Steps in Order
+const jobs = [{ name: "test", after: 2 }, { name: "build", after: 1 }, { name: "ship", after: 3 }];
+const sorted = [...jobs].sort((a, b) => a.after - b.after);
+console.log(sorted.map((job) => job.name).join(" > "), jobs[0].name);
+=== A Shorter Text
+function cut(text, most) {
+  if (text.length <= most) return text;
+  return text.slice(0, most - 1) + "…";
+}
+console.log(cut("Witness", 7), cut("Witness records", 7));
+=== The Second Largest
+const scores = [40, 88, 95, 71];
+let first = -Infinity;
+let second = -Infinity;
+for (const score of scores) {
+  if (score > first) {
+    second = first;
+    first = score;
+  } else if (score > second) {
+    second = score;
+  }
+}
+console.log(first, second);
+=== Which Keys Changed?
+const before = { a: 1, b: 2, c: 3 };
+const after = { a: 1, b: 5, c: 4 };
+const changed = [];
+for (const key in before) {
+  if (before[key] !== after[key]) changed.push(key);
+}
+console.log(changed.join(" "));
+=== A Queue of Requests
+const line = [];
+line.push("r1");
+line.push("r2");
+line.push("r3");
+const served = line.shift();
+console.log(served, line.length, line[0]);
+=== Colours to Numbers
+const hex = "ff8000";
+const red = parseInt(hex.slice(0, 2), 16);
+const green = parseInt(hex.slice(2, 4), 16);
+console.log(red, green);
+=== Read JSON Safely
+function read(text, fallback) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return fallback;
+  }
+}
+console.log(read("[1,2]", []).length, read("oops", []).length);
+=== Loop Over an Object
+const stock = { pen: 3, ink: 0, cap: 8 };
+let pieces = 0;
+let soldOut = 0;
+for (const [name, left] of Object.entries(stock)) {
+  pieces += left;
+  if (left === 0) soldOut += 1;
+}
+console.log(pieces, soldOut);
+=== Who Is in Both Groups?
+const music = new Set(["Asha", "Dev", "Uma"]);
+const sport = ["Dev", "Tom", "Uma"];
+const both = sport.filter((name) => music.has(name));
+console.log(both.join(" and "));
+=== Countdown
+let left = 5;
+const said = [];
+while (left > 0) {
+  said.push(left);
+  left -= 2;
+}
+said.push("go");
+console.log(said.join(" "));
+=== Rows and Columns
+const grid = [[1, 2, 3], [4, 5, 6]];
+let sum = 0;
+for (let row = 0; row < grid.length; row++) {
+  sum += grid[row][row + 1];
+}
+console.log(sum);
+=== The Value of this
+const shop = {
+  name: "Witty Shop",
+  hello() {
+    return "Welcome to " + this.name;
+  },
+};
+console.log(shop.hello());
+=== Give It a Default
+function greet(name = "friend", mark = "!") {
+  return `Hello ${name}${mark}`;
+}
+console.log(greet(), greet("Uma", "?"));
+=== Factorial by Itself
+function factorial(n) {
+  if (n <= 1) return 1;
+  return n * factorial(n - 1);
+}
+console.log(factorial(5));
+=== Rounding Money
+const share = 100 / 3;
+const paid = Math.round(share * 100) / 100;
+console.log(paid, Math.floor(share), Math.ceil(share));
+=== Wait for the Last Key
+const keys = [0, 100, 150, 600];
+const pause = 300;
+const runs = [];
+for (let i = 0; i < keys.length; i++) {
+  const next = keys[i + 1] ?? Infinity;
+  if (next - keys[i] >= pause) runs.push(keys[i] + pause);
+}
+console.log(runs.join(" "));

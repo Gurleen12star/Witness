@@ -48,7 +48,7 @@ export type Route = {
 };
 
 const isTab = (value: string | null): value is TabId => TABS.some((tab) => tab.id === value);
-const SLUG = /^[a-z][a-z_]{1,31}$/;
+const SLUG = /^[a-z][a-z0-9_-]{1,47}$/;
 
 export function routeFromSearch(search: string): Route {
   const params = new URLSearchParams(search);

@@ -251,22 +251,32 @@ export function LessonBlocks({
                 <BoardBlock block={block} />
               </Suspense>
             );
-          case "formula":
+          case "formula": {
+            // Formulas that follow each other share one box.
+            if (blocks[index - 1]?.type === "formula") return null;
+            const run: Extract<Block, { type: "formula" }>[] = [];
+            for (let i = index; blocks[i]?.type === "formula"; i++)
+              run.push(blocks[i] as Extract<Block, { type: "formula" }>);
             return (
-              <figure
+              <div
                 key={index}
-                className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3"
+                className="grid min-w-0 gap-3.5 rounded-xl border border-line bg-surface px-4 py-3.5"
               >
-                <p className="overflow-x-auto whitespace-pre-wrap text-center font-serif text-[1.125rem] italic leading-relaxed text-ink">
-                  {block.text}
-                </p>
-                {block.caption && (
-                  <figcaption className="mt-1.5 text-center text-[0.8125rem] not-italic text-muted">
-                    <RichText text={block.caption} />
-                  </figcaption>
-                )}
-              </figure>
+                {run.map((formula, i) => (
+                  <figure key={i} className="min-w-0">
+                    <p className="overflow-x-auto text-center font-serif text-[1.125rem] leading-relaxed whitespace-pre-wrap text-ink italic">
+                      {formula.text}
+                    </p>
+                    {formula.caption && (
+                      <figcaption className="mt-0.5 text-center text-[0.8125rem] text-muted not-italic">
+                        <RichText text={formula.caption} />
+                      </figcaption>
+                    )}
+                  </figure>
+                ))}
+              </div>
             );
+          }
           case "table":
             return <LessonTable key={index} block={block} />;
           case "diagram":

@@ -27,21 +27,33 @@ const SheetShelf = lazy(() => import("./SheetShelf").then((m) => ({ default: m.S
 const DesignRoom = lazy(() =>
   import("./design/DesignRoom").then((m) => ({ default: m.DesignRoom })),
 );
+const FixesView = lazy(() =>
+  import("@/features/fixes/FixesView").then((m) => ({ default: m.FixesView })),
+);
+const SeriesView = lazy(() => import("./SeriesView").then((m) => ({ default: m.SeriesView })));
 const PapersView = lazy(() => import("./PapersView").then((m) => ({ default: m.PapersView })));
 
-type Part = { view: "sheets" | "drills" | "papers" | undefined; label: string };
-const PROBLEMS: Part = { view: undefined, label: "Problems" };
-/** What Practice holds on each track. A track with only problems shows no parts at all. */
+type Part = {
+  view: "sheets" | "drills" | "papers" | "fixes" | "placement" | "interview" | undefined;
+  label: string;
+};
+const EVERYWHERE: readonly Part[] = [
+  { view: undefined, label: "Problems" },
+  { view: "fixes", label: "Quick Fixes" },
+  { view: "placement", label: "Placement Sheets" },
+  { view: "interview", label: "Interview Sheets" },
+];
+/** What Practice holds on each track. */
 const PARTS: Record<DeskTrackId, readonly Part[]> = {
-  ai_ml: [PROBLEMS, { view: "drills", label: "Drills" }, { view: "papers", label: "Papers" }],
+  ai_ml: [...EVERYWHERE, { view: "drills", label: "Drills" }, { view: "papers", label: "Papers" }],
   data_science: [
-    PROBLEMS,
+    ...EVERYWHERE,
     { view: "drills", label: "Drills" },
     { view: "papers", label: "Papers" },
   ],
-  fundamentals: [PROBLEMS],
-  dsa: [PROBLEMS, { view: "sheets", label: "Sheets" }],
-  hft: [PROBLEMS],
+  fundamentals: EVERYWHERE,
+  dsa: [...EVERYWHERE, { view: "sheets", label: "Topic Sheets" }],
+  hft: EVERYWHERE,
 };
 
 const SET_PARTS = ["design", "problems", "questions", "test"] as const;
@@ -101,7 +113,30 @@ export function PracticeTab({
           <div className="min-h-96 animate-pulse rounded-2xl bg-surface" aria-hidden="true" />
         }
       >
-        {view === "sheets" ? (
+        {view === "fixes" ? (
+          <FixesView
+            courses={coursesForTrack(rest.track)}
+            course={route.set}
+            fix={route.drill}
+            links={{
+              href: (course, fix) => searchFor(toFix(course, fix)),
+              go: (course, fix) => rest.onNavigate(toFix(course, fix)),
+              lesson: (_, lesson) => ({
+                href: searchFor({ tab: "learn", lesson }),
+                go: () => rest.onNavigate({ tab: "learn", lesson }),
+              }),
+            }}
+          />
+        ) : view === "placement" || view === "interview" ? (
+          <SeriesView
+            key={view}
+            track={rest.track}
+            kind={view}
+            open={route.set}
+            tasks={rest.state.progress.tasks}
+            onNavigate={rest.onNavigate}
+          />
+        ) : view === "sheets" ? (
           <SheetShelf progress={rest.state.progress.tasks} onNavigate={rest.onNavigate} />
         ) : view === "drills" ? (
           <DrillsView drill={route.drill} onNavigate={rest.onNavigate} />
@@ -114,6 +149,13 @@ export function PracticeTab({
     </div>
   );
 }
+
+const toFix = (course?: string, fix?: string): DeskRoute => ({
+  tab: "practice",
+  view: "fixes",
+  ...(course ? { set: course } : {}),
+  ...(fix ? { drill: fix } : {}),
+});
 
 /** Tracks with projects to train anywhere and upload the predictions of. */
 const PROJECT_TRACKS: ReadonlySet<DeskTrackId> = new Set(["ai_ml", "data_science"]);

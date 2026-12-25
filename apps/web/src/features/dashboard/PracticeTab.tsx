@@ -1,12 +1,14 @@
 import { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeEntry } from "@witness/content";
 import type { Difficulty } from "@witness/shared";
-import { useId, useMemo, useState, type CSSProperties } from "react";
+import { fixesIn } from "@witness/content/fixes";
+import { lazy, Suspense, useId, useMemo, useState, type CSSProperties } from "react";
 import type { DashboardData } from "./DashboardPage";
 import {
   count,
   filterPractice,
   NO_FILTER,
   practiceTally,
+  searchFor,
   taskHref,
   type PracticeFilter,
   type Route,
@@ -15,6 +17,10 @@ import { Bar, DifficultyLabel, DoneMark, Panel, Pill, TabHeading } from "./parts
 import { PRACTICE_META } from "./practice-meta";
 import { SheetPage, SheetsPanel } from "./Sheets";
 import { SHEET_PREFIX } from "./own-routes";
+
+const FixesView = lazy(() => import("../fixes/FixesView").then((m) => ({ default: m.FixesView })));
+/** Quick fixes live under this tab as `topic=fixes`, and one of them as `topic=fixes_<id>`. */
+const FIXES = "fixes";
 
 type Props = { data: DashboardData; topic: string | null; onNavigate: (route: Route) => void };
 
@@ -353,6 +359,26 @@ function SegmentBar({ tally }: { tally: ReturnType<typeof practiceTally> }) {
  */
 export function PracticeTab({ data, topic, onNavigate }: Props) {
   if (topic === "all") return <AllProblems data={data} onNavigate={onNavigate} />;
+  if (topic?.startsWith(FIXES)) {
+    const to = (course?: string, fix?: string): Route => ({
+      tab: "practice",
+      course: null,
+      practiceCourse: course ? (fix ? `${FIXES}_${fix}` : FIXES) : null,
+    });
+    return (
+      <Suspense fallback={<div className="min-h-96 animate-pulse rounded-2xl bg-surface" />}>
+        <FixesView
+          courses={[{ id: "js", title: "JavaScript" }]}
+          course="js"
+          fix={topic.slice(FIXES.length + 1) || undefined}
+          links={{
+            href: (course, fix) => searchFor(to(course, fix)),
+            go: (course, fix) => onNavigate(to(course, fix)),
+          }}
+        />
+      </Suspense>
+    );
+  }
   if (topic?.startsWith(SHEET_PREFIX))
     return (
       <SheetPage data={data} sheetId={topic.slice(SHEET_PREFIX.length)} onNavigate={onNavigate} />
@@ -451,6 +477,30 @@ function PracticeSets({ data, onNavigate }: Omit<Props, "topic">) {
           <SegmentBar tally={tally} />
         </div>
       </Panel>
+
+      <button
+        type="button"
+        onClick={() => openSet(onNavigate, FIXES)}
+        className="dash-rise dash-lift grid w-full min-w-0 items-center gap-x-8 gap-y-4 rounded-2xl border border-line bg-canvas p-5 text-left sm:grid-cols-[minmax(0,1fr)_auto] sm:p-6"
+      >
+        <span className="min-w-0">
+          <span className="block text-[1.25rem] font-semibold tracking-[-0.01em]">Quick Fixes</span>
+          <span className="mt-1 block max-w-[62ch] text-[0.9375rem] text-pretty text-muted">
+            {fixesIn("js" as never)} small JavaScript programs with one line to write, repair or
+            choose. Two minutes each, and you can watch every one run line by line.
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          className="min-w-0 rounded-xl bg-surface px-4 py-3 font-mono text-[0.8125rem] leading-relaxed text-muted"
+        >
+          <span className="block">for (const item of cart) {"{"}</span>
+          <span className="block pl-4 text-signal">
+            <span className="border-b border-dashed border-signal">your line here</span>
+          </span>
+          <span className="block">{"}"}</span>
+        </span>
+      </button>
 
       <SheetsPanel data={data} onNavigate={onNavigate} />
 

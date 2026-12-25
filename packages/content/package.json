@@ -45,6 +45,14 @@
       "types": "./dist/desk/bank/index.d.ts",
       "default": "./dist/desk/bank/index.js"
     },
+    "./fixes": {
+      "types": "./dist/desk/fixes/index.d.ts",
+      "default": "./dist/desk/fixes/index.js"
+    },
+    "./series": {
+      "types": "./dist/desk/series/index.d.ts",
+      "default": "./dist/desk/series/index.js"
+    },
     "./foundry": {
       "types": "./dist/foundry/index.d.ts",
       "default": "./dist/foundry/index.js"
@@ -87,6 +95,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "gen:desk": "tsx scripts/gen-desk.ts",
+    "gen:fixes": "tsx scripts/gen-fixes.ts",
+    "gen:series": "tsx scripts/gen-series.ts",
     "gen:titles": "tsx scripts/gen-titles.ts",
     "gen:sims": "tsx scripts/gen-sims.ts"
   },
