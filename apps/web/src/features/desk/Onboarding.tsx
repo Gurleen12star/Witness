@@ -1,3 +1,4 @@
+import { pageHref } from "@/config/site";
 import { companiesFor, DESK_COURSES, type TargetCompany } from "@witness/content";
 import {
   DESK_COMPUTE,
@@ -378,14 +379,19 @@ export function Onboarding({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <button
-            type="button"
-            className={quietButton}
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-            disabled={step === 0}
-          >
-            Back
-          </button>
+          {step === 0 ? (
+            <a href={pageHref("start", { from: "ai" })} className={quietButton}>
+              Change track
+            </a>
+          ) : (
+            <button
+              type="button"
+              className={quietButton}
+              onClick={() => setStep((s) => Math.max(0, s - 1))}
+            >
+              Back
+            </button>
+          )}
           {step < STEPS.length - 1 ? (
             <button
               type="button"

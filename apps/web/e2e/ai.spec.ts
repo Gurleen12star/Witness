@@ -508,9 +508,10 @@ test("after sign-up, picking AI/ML on the track question opens its own questionn
   await page.waitForURL(/\/ai\/.*setup=1/);
   // The track is already chosen, so the AI questionnaire starts at goals.
   await expect(page.getByRole("heading", { name: "What are you working towards?" })).toBeVisible();
-  await expect(page.getByText("Step 2 of 8")).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("radio", { name: /AI and machine learning/ })).toBeChecked();
+  await expect(page.getByText("Step 1 of 7")).toBeVisible();
+  // A wrong turn leads back to the choice of a track.
+  await page.getByRole("link", { name: "Change track" }).click();
+  await page.waitForURL(/\/start\//);
 });
 
 test("Witness can choose the roadmap from companies, level and timeline", async ({ page }) => {
