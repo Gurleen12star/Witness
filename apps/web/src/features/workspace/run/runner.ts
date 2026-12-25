@@ -10,6 +10,7 @@ import type {
 } from "@witness/shared";
 import {
   ENTRY_FILE,
+  isEngineLanguage,
   isFrameworkLanguage,
   isFullStack,
   joinParts,
@@ -18,6 +19,7 @@ import {
   judgeScenario,
   judgeSql,
   MONGO_RUNTIME,
+  runEngine,
   scenarioArgs,
   stackParts,
   usesModules,
@@ -204,6 +206,23 @@ export class Runner {
   ): Promise<RunResult> {
     const id = this.nextId++;
     if (language === "sql") return this.runSql(id, files, checks);
+    if (isEngineLanguage(language)) {
+      const done = runEngine(files, checks, language);
+      const say =
+        (level: "log" | "error") =>
+        (text: string): LogLine => ({ level, text, at: null });
+      return {
+        id,
+        files,
+        logs: [...done.problems.map(say("error")), ...done.output.map(say("log"))],
+        steps: [],
+        problems: [],
+        timedOut: false,
+        results: done.results,
+        startedAt: Date.now(),
+        table: done.table,
+      };
+    }
     const calls = checks.filter(
       (check): check is Extract<Check, { kind: "call" | "scenario" }> =>
         check.kind === "call" || check.kind === "scenario",

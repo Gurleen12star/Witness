@@ -10,11 +10,11 @@ import {
   type Stack,
 } from "@witness/shared";
 import { useId, useState, type FormEvent } from "react";
-import { pageHref } from "@/config/site";
+import { deskHref } from "@/features/desk/desk-home";
 import { LearnError } from "@/features/workspace/source";
 import type { DashboardData } from "./DashboardPage";
 import { reportOf, type Route } from "./model";
-import { Panel, Pill } from "./parts";
+import { Panel } from "./parts";
 import { ProfilePage } from "./ProfilePage";
 
 type Props = {
@@ -198,15 +198,13 @@ function PlanPanel({
               className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[0.8125rem] text-muted"
             >
               {track.label}
-              {track.id === "ai_ml" ? (
+              {"desk" in track && (
                 <a
-                  href={pageHref("ai", { from: "dashboard" })}
+                  href={deskHref(track.desk, "dashboard")}
                   className="font-semibold text-signal underline-offset-4 hover:underline"
                 >
-                  Open
+                  Open<span className="sr-only"> {track.label}</span>
                 </a>
-              ) : (
-                <Pill tone="muted">Soon</Pill>
               )}
             </li>
           ))}

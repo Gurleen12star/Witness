@@ -65,7 +65,7 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
 async function withPlan(page: Page) {
   await page.addInitScript((plan) => {
     try {
-      localStorage.setItem("witness-ai-track", JSON.stringify(plan));
+      localStorage.setItem("witness-desk", JSON.stringify(plan));
     } catch {
       // Storage refused: the test will fail on the questionnaire, which is the right signal.
     }

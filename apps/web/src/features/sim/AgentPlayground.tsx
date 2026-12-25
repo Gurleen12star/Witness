@@ -1,6 +1,6 @@
 import type { AgentLab, SimRound, Task } from "@witness/shared";
 import { useId, useState, type CSSProperties } from "react";
-import { primaryButton } from "../ai/styles";
+import { primaryButton } from "../desk/styles";
 import type { LearnSource } from "../workspace/source";
 import { playAgent, type AgentRun, type AgentStep, type Whose } from "./agent-play";
 import type { Session, Update } from "./session";

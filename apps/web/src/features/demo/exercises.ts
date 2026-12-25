@@ -6,7 +6,7 @@ import type { Language } from "./highlight";
  * and explains every run, the way the product does. Pure data and logic, no DOM.
  */
 
-export type TrackId = "web" | "ai-ml" | "system-design" | "hft" | "data";
+export type TrackId = "web" | "ai-ml" | "data" | "dsa" | "fundamentals" | "hft";
 
 export type Verdict = "correct" | "almost" | "wrong" | "empty";
 
@@ -211,9 +211,78 @@ export const exercises: readonly Exercise[] = [
     },
   },
   {
-    track: "system-design",
-    name: "System design",
-    about: "Plan how big apps like WhatsApp or UPI handle millions of people at once.",
+    track: "dsa",
+    name: "Data structures and algorithms",
+    about: "The structures and patterns every coding round asks for.",
+    language: "Python",
+    task: "Find two prices that add up to a gift card, looking at each price once.",
+    before: [
+      "seen = {}  # price: where we saw it",
+      "for i, price in enumerate(prices):",
+      "    need = gift - price",
+    ],
+    after: ["        print(seen[need], i)", "        break", "    seen[price] = i"],
+    indent: "    ",
+    placeholder: "have we seen the price we need?",
+    solution: "if need in seen:",
+    flow: {
+      before: [
+        { label: "take the next price", kind: "loop" },
+        { label: "work out the price it needs", kind: "step" },
+      ],
+      line: [
+        {
+          label: "ask a question",
+          tip: "Start with if: this only happens sometimes.",
+          match: /^if/,
+        },
+        {
+          label: "is the needed price in seen?",
+          tip: "A dictionary answers “is it in there?” at once: need in seen.",
+          match: /^if\(?needinseen/,
+        },
+      ],
+      after: [
+        { label: "yes: print both places and stop", kind: "step" },
+        { label: "the two places", kind: "output" },
+      ],
+    },
+    hints: [
+      "The dictionary remembers every price so far. Ask it whether the needed one is there.",
+      "Check for a key with in:  if need in ____:",
+      "if need in seen:",
+    ],
+    correct: {
+      match: /^if\(?needinseen\)?:$/,
+      output: ["1 3", "4 prices looked at, not 6 pairs"],
+      explanation:
+        "At index 3 the price is 30 and the card needs 70, which line 7 saved at index 1. One pass, and no second loop.",
+    },
+    almost: [
+      {
+        match: /^if\(?needinseen\)?$/,
+        output: ["SyntaxError: expected ':'"],
+        explanation: "The question is right. In Python an if ends with a colon.",
+      },
+    ],
+    wrong: [
+      {
+        match: /^if\(?needinprices\)?:?$/,
+        output: ["KeyError: 90"],
+        explanation:
+          "That searches the whole list again, so it finds prices the dictionary hasn't saved yet. Ask seen instead.",
+      },
+    ],
+    fallback: {
+      output: ["IndentationError: unexpected indent"],
+      explanation:
+        "Line 5 is indented, so line 4 has to be a question that decides whether it runs.",
+    },
+  },
+  {
+    track: "fundamentals",
+    name: "Fundamentals",
+    about: "Operating systems, networks, databases, OOP and the design of big apps.",
     language: "Python",
     task: "Make a profile page load fast by remembering it in a cache.",
     before: [

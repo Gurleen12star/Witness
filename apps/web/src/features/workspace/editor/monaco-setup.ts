@@ -13,6 +13,8 @@ import "monaco-editor/esm/vs/basic-languages/python/python.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/java/java.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/go/go.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/csharp/csharp.contribution.js";
+import "monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js";
+import "monaco-editor/esm/vs/basic-languages/shell/shell.contribution.js";
 import "monaco-editor/esm/vs/language/html/monaco.contribution.js";
 import "monaco-editor/esm/vs/language/css/monaco.contribution.js";
 import * as typescriptContribution from "monaco-editor/esm/vs/language/typescript/monaco.contribution.js";
@@ -197,6 +199,8 @@ const LANGUAGE_RULES: Record<
   java: () => import("monaco-editor/esm/vs/basic-languages/java/java.js"),
   go: () => import("monaco-editor/esm/vs/basic-languages/go/go.js"),
   csharp: () => import("monaco-editor/esm/vs/basic-languages/csharp/csharp.js"),
+  cpp: () => import("monaco-editor/esm/vs/basic-languages/cpp/cpp.js"),
+  shell: () => import("monaco-editor/esm/vs/basic-languages/shell/shell.js"),
   sql: () => import("monaco-editor/esm/vs/basic-languages/sql/sql.js"),
 };
 

@@ -20,9 +20,9 @@ describe("tracks map data", () => {
   });
 
   it("lights a track's languages, and every track that uses a language", () => {
-    expect([...highlighted({ kind: "track", id: "hft" }).languages]).toEqual(["cpp", "c"]);
+    expect([...highlighted({ kind: "track", id: "hft" }).languages]).toEqual(["cpp", "python"]);
     const sql = highlighted({ kind: "language", id: "sql" });
-    expect([...sql.tracks].sort()).toEqual(["ai-ml", "data", "web"]);
+    expect([...sql.tracks].sort()).toEqual(["ai-ml", "data", "fundamentals", "web"]);
   });
 
   it("draws a curve that ends at each track", () => {
@@ -38,7 +38,7 @@ describe("TracksMap", () => {
     if (!list) throw new Error("no HFT button");
     await user.click(list);
     expect(screen.getByRole("button", { name: "C++" })).toHaveClass("bg-signal");
-    expect(screen.getByRole("button", { name: "Python" })).not.toHaveClass("bg-signal");
+    expect(screen.getByRole("button", { name: "Java" })).not.toHaveClass("bg-signal");
   });
 
   it("lets a visitor pick a language and see the tracks that use it", async () => {
@@ -49,6 +49,6 @@ describe("TracksMap", () => {
     const card = (name: RegExp) => screen.getAllByRole("button", { name })[0];
     expect(card(/^Data analyst/)).toHaveClass("border-signal");
     expect(card(/^AI\/ML/)).toHaveClass("border-signal");
-    expect(card(/^HFT and low-level/)).not.toHaveClass("border-signal");
+    expect(card(/^Fundamentals/)).not.toHaveClass("border-signal");
   });
 });

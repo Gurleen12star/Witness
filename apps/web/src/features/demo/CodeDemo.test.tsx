@@ -91,7 +91,7 @@ describe("CodeDemo", () => {
     };
     try {
       render(<CodeDemo />);
-      await user.click(screen.getByRole("tab", { name: "System design" }));
+      await user.click(screen.getByRole("tab", { name: "Fundamentals" }));
       expect(screen.getByText(/profile page load fast/)).toBeInTheDocument();
     } finally {
       window.history.replaceState = original;

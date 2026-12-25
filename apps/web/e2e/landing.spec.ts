@@ -145,7 +145,7 @@ test("section headings turn orange under the pointer without moving", async ({
   await page.goto("/#paths");
   const heading = page.getByRole("heading", {
     level: 2,
-    name: "Five tracks. One place to learn them.",
+    name: "Six tracks. One place to learn them.",
   });
   await heading.scrollIntoViewIfNeeded();
   const before = await heading.boundingBox();

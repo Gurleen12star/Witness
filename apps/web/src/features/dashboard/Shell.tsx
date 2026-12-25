@@ -10,7 +10,7 @@ import { Logo } from "@/components/layout/Logo";
 import { MotionToggle } from "@/components/layout/MotionToggle";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { pageHref } from "@/config/site";
-import { TrackSwitch } from "@/features/ai/TrackSwitch";
+import { TrackSwitch } from "@/features/desk/TrackSwitch";
 import { LearnMenu } from "./LearnMenu";
 import type { DashboardData } from "./DashboardPage";
 import {

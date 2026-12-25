@@ -63,6 +63,10 @@ const TRY_LANGUAGE: Record<RunLanguage, CodeLanguage> = {
   go: "go",
   csharp: "csharp",
   mysql: "sql",
+  cpp: "cpp",
+  excel: "excel",
+  dax: "dax",
+  shell: "shell",
 };
 
 const tryButton =

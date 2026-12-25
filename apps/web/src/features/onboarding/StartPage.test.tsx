@@ -178,10 +178,12 @@ describe("StartPage (preview, without an accounts API)", () => {
     await user.click(card(/Start learning/));
     await waitFor(() => expect(question()).toHaveTextContent("Which track do you want to learn?"));
     expect(question()).toHaveFocus();
-    // Data and AI are open: they continue with their own questionnaire on the AI page.
+    // Every track is open: the others continue with a questionnaire on their own page.
     expect(card(/AI and machine learning/)).toBeEnabled();
     expect(card(/Data science and analytics/)).toBeEnabled();
-    expect(card(/System design/)).toBeDisabled();
+    expect(card(/Fundamentals/)).toBeEnabled();
+    expect(card(/DSA for coding rounds/)).toBeEnabled();
+    expect(card(/High-frequency trading/)).toBeEnabled();
     await user.click(card(/Full stack web development/));
     await waitFor(() => expect(question()).toHaveTextContent("How much code have you written?"));
 

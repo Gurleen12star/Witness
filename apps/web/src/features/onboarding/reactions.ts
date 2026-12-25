@@ -4,7 +4,14 @@ import { STEP_IDS, type StepId } from "./steps";
 /** What the student at the desk says about each answer. */
 const SAYS: Record<StepId, Record<string, string>> = {
   intent: { learn: "Learning it properly, line by line. Love it." },
-  track: { full_stack: "Front end and back end. The whole thing!" },
+  track: {
+    full_stack: "Front end and back end. The whole thing!",
+    ai_ml: "Models you can explain. Your own map comes next.",
+    data_analytics: "Numbers that change decisions. Nice pick.",
+    dsa: "One pattern at a time. No memorising.",
+    system_design: "The five subjects every interviewer opens with.",
+    hft: "Microseconds matter here. Bring your maths.",
+  },
   experience: {
     none: "Never coded? Perfect. We start at line one.",
     copied: "Copied code before? This time you'll know why it works.",

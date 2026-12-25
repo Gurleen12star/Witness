@@ -11,7 +11,7 @@ describe("App", () => {
       "Learn with AI, without losing the skill",
       "AI writes the code. The viva asks you.",
       "Never written code? Start here.",
-      "Five tracks. One place to learn them.",
+      "Six tracks. One place to learn them.",
       "Upload your lab manual. Learn to write every practical.",
       "From first year to placements",
       "Built on what really ran",

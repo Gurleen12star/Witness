@@ -1,12 +1,12 @@
 /**
- * The tracks map: you, then Witness, then the five tracks it connects you to, and the languages
- * each track uses. Positions are in a 1000 × 620 drawing space so the curves and the cards line
+ * The tracks map: you, then Witness, then the six tracks it connects you to, and the languages
+ * each track uses. Positions are in a 1000 × 640 drawing space so the curves and the cards line
  * up at every width. Pure data and helpers, no DOM.
  */
 
-export type TrackId = "web" | "ai-ml" | "system-design" | "hft" | "data";
+export type TrackId = "web" | "ai-ml" | "data" | "dsa" | "fundamentals" | "hft";
 export type LanguageId =
-  "html-css" | "javascript" | "typescript" | "python" | "sql" | "java" | "go" | "cpp" | "c";
+  "html-css" | "javascript" | "typescript" | "python" | "sql" | "java" | "go" | "cpp" | "shell";
 
 export type MapTrack = {
   id: TrackId;
@@ -19,9 +19,9 @@ export type MapTrack = {
   y: number;
 };
 
-export const VIEW = { width: 1000, height: 620 } as const;
+export const VIEW = { width: 1000, height: 640 } as const;
 export const YOU = { x: 500, y: 62 } as const;
-export const HUB = { x: 500, y: 262 } as const;
+export const HUB = { x: 500, y: 330 } as const;
 
 export const languages: readonly { id: LanguageId; name: string }[] = [
   { id: "python", name: "Python" },
@@ -31,8 +31,8 @@ export const languages: readonly { id: LanguageId; name: string }[] = [
   { id: "sql", name: "SQL" },
   { id: "java", name: "Java" },
   { id: "cpp", name: "C++" },
-  { id: "c", name: "C" },
   { id: "go", name: "Go" },
+  { id: "shell", name: "Linux shell" },
 ];
 
 export const tracks: readonly MapTrack[] = [
@@ -40,46 +40,55 @@ export const tracks: readonly MapTrack[] = [
     id: "web",
     name: "Web development",
     about: "Websites and apps people use every day",
-    topics: ["HTML and CSS", "React", "Node.js", "APIs"],
-    languages: ["html-css", "javascript", "typescript", "sql"],
+    topics: ["HTML and CSS", "React", "Node.js", "Databases"],
+    languages: ["html-css", "javascript", "typescript", "sql", "java", "go"],
     x: 150,
-    y: 190,
+    y: 140,
   },
   {
     id: "ai-ml",
     name: "AI/ML",
     about: "Models, chatbots and GenAI apps",
-    topics: ["NumPy", "PyTorch", "RAG", "Agents"],
+    topics: ["NumPy", "Deep learning", "RAG", "Agents"],
     languages: ["python", "sql"],
     x: 850,
-    y: 190,
+    y: 140,
+  },
+  {
+    id: "dsa",
+    name: "DSA",
+    about: "The problems every coding round asks",
+    topics: ["Arrays", "Trees", "Graphs", "DP"],
+    languages: ["python", "java", "cpp", "javascript"],
+    x: 850,
+    y: 330,
+  },
+  {
+    id: "hft",
+    name: "HFT and low-level",
+    about: "Markets, probability and fast code",
+    topics: ["Probability", "Options", "C++", "Latency"],
+    languages: ["cpp", "python"],
+    x: 850,
+    y: 520,
+  },
+  {
+    id: "fundamentals",
+    name: "Fundamentals",
+    about: "The subjects behind every interview",
+    topics: ["OS", "OOP", "Networks", "DBMS", "System design"],
+    languages: ["shell", "sql", "java"],
+    x: 150,
+    y: 520,
   },
   {
     id: "data",
     name: "Data analyst",
     about: "Answers hidden in data",
-    topics: ["Excel", "SQL", "pandas", "Power BI"],
+    topics: ["Excel", "SQL", "Power BI", "Python"],
     languages: ["sql", "python"],
     x: 150,
-    y: 470,
-  },
-  {
-    id: "hft",
-    name: "HFT and low-level",
-    about: "Fast code close to the machine",
-    topics: ["Memory", "Latency", "Assembly", "Linux"],
-    languages: ["cpp", "c"],
-    x: 850,
-    y: 470,
-  },
-  {
-    id: "system-design",
-    name: "System design",
-    about: "How apps serve millions at once",
-    topics: ["HLD", "LLD", "Caching", "Queues"],
-    languages: ["java", "go", "python"],
-    x: 500,
-    y: 530,
+    y: 330,
   },
 ];
 

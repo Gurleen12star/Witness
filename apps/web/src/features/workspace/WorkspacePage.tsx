@@ -4,7 +4,7 @@ import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { taskHref } from "@/features/dashboard/model";
-import { withAiCourses } from "./ai-id";
+import { withDeskCourses } from "./desk-id";
 import { viewFromSearch } from "./progress";
 import { LearnError, sourceFor, type LearnSource } from "./source";
 import { Stopped } from "./Stopped";
@@ -35,7 +35,7 @@ export function WorkspacePage({ config = defaultAuthConfig }: { config?: AuthCon
     sourceFor(config)
       .then(async (source) => ({
         source,
-        workspace: await withAiCourses(
+        workspace: await withDeskCourses(
           await source.workspace(),
           viewFromSearch(window.location.search),
         ),

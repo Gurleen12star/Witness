@@ -5,7 +5,7 @@ export const site = {
   year: __BUILD_YEAR__,
   title: "Witness | AI can write code. Can you?",
   description:
-    "AI can write code. Can you? Witness helps students learn to code, not to prompt: it records every run of your code and shows why it worked or failed, line by line. Learn, prepare and build in web development, AI/ML, system design, HFT and data analytics.",
+    "AI can write code. Can you? Witness helps students learn to code, not to prompt: it records every run of your code and shows why it worked or failed, line by line. Learn, prepare and build in web development, AI/ML, data analytics, DSA, CS fundamentals and HFT.",
   shortDescription: "Learn to code. Not to prompt.",
   /**
    * Where students write about their data and accounts. Named in the Privacy Notice, as the DPDP
@@ -21,7 +21,10 @@ export const site = {
     "lab practical preparation",
     "placement preparation for engineering students",
     "B.Tech coding practice",
+    "DSA practice sheets",
     "system design practice",
+    "operating systems interview questions",
+    "DBMS and computer networks practice",
     "AI engineer interview preparation",
     "HFT C++ preparation",
     "SQL practice",
@@ -38,7 +41,11 @@ export const navigation = [
 ] as const;
 
 export type PageId =
-  "home" | "auth" | "continue" | "legal" | "start" | "learn" | "dashboard" | "ai";
+  "home" | "auth" | "continue" | "legal" | "start" | "learn" | "dashboard" | DeskPageId;
+
+/** The desks: one page for each track, all built from the same parts. */
+export const DESK_PAGES = ["ai", "data", "fundamentals", "dsa", "hft"] as const;
+export type DeskPageId = (typeof DESK_PAGES)[number];
 
 /** What each page tells search engines and link previews. */
 export const pageMeta: Record<
@@ -82,9 +89,36 @@ export const pageMeta: Record<
   },
   ai: {
     path: "/ai/",
-    title: "Data science and AI/ML | Witness",
+    title: "AI and machine learning | Witness",
     description:
-      "Courses, interactive labs, Python problems, roadmaps and interview prep for data science and AI/ML.",
+      "Your AI/ML desk: courses, interactive labs, Python problems, roadmaps and interview prep.",
+    indexed: false,
+  },
+  data: {
+    path: "/data/",
+    title: "Data science and analytics | Witness",
+    description:
+      "Your data desk: Excel, SQL, Power BI, Python, statistics and prediction, with practice and hiring rounds.",
+    indexed: false,
+  },
+  fundamentals: {
+    path: "/fundamentals/",
+    title: "CS fundamentals | Witness",
+    description:
+      "Your fundamentals desk: operating systems, OOP, networks, DBMS and system design, with labs and a whiteboard.",
+    indexed: false,
+  },
+  dsa: {
+    path: "/dsa/",
+    title: "Data structures and algorithms | Witness",
+    description: "Your DSA desk: every structure and pattern, with sheets by role and company.",
+    indexed: false,
+  },
+  hft: {
+    path: "/hft/",
+    title: "High-frequency trading | Witness",
+    description:
+      "Your HFT desk: markets, probability, quant research, C++ and low-latency systems.",
     indexed: false,
   },
   legal: {
@@ -112,6 +146,10 @@ const FOLDERS: Record<PageId, string> = {
   learn: "learn/",
   dashboard: "dashboard/",
   ai: "ai/",
+  data: "data/",
+  fundamentals: "fundamentals/",
+  dsa: "dsa/",
+  hft: "hft/",
 };
 const depth = (page: PageId) => FOLDERS[page].split("/").filter(Boolean).length;
 

@@ -1,7 +1,7 @@
 import {
-  analyseAiSyllabus,
+  analyseDeskSyllabus,
   analyseSyllabus,
-  type AiTrackState,
+  type DeskState,
   type SyllabusReading,
 } from "@witness/content";
 import type { CustomRoadmap, Module } from "@witness/shared";
@@ -93,7 +93,7 @@ export function fullStackDesk(
 
 /** The own-roadmap pages on the data and AI tracks. */
 export function aiDesk(
-  state: AiTrackState,
+  state: DeskState,
   courses: OwnCourse[],
   mine: CustomRoadmap | null,
   actions: Pick<OwnDesk, "go" | "open" | "save" | "customize" | "remove">,
@@ -103,7 +103,7 @@ export function aiDesk(
     progress: { lessons: state.progress.lessons, tasks: state.progress.tasks },
     mine,
     ...actions,
-    read: analyseAiSyllabus,
+    read: analyseDeskSyllabus,
     examples: {
       name: "For example: Machine Learning Lab, semester 6",
       syllabus:

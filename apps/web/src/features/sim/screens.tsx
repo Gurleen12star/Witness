@@ -13,7 +13,7 @@ import { LessonBlocks } from "../workspace/blocks/LessonBlocks";
 import { RichText } from "../workspace/blocks/RichText";
 import { FullData, readTable } from "./FullData";
 import { WittyOrb } from "../workspace/coach/WittyOrb";
-import { primaryButton, quietButton } from "../ai/styles";
+import { primaryButton, quietButton } from "../desk/styles";
 import type { Session, Update } from "./session";
 
 /** The screens around the code: reading, asking, trying and explaining. */

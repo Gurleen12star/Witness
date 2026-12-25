@@ -171,7 +171,7 @@ export const faqs = [
   },
   {
     question: "Which languages does it support?",
-    answer: "Python comes first, followed by JavaScript, Java, C++ and SQL across the five tracks.",
+    answer: "Python comes first, followed by JavaScript, Java, C++ and SQL across the six tracks.",
   },
   {
     question: "Do I need a powerful laptop?",

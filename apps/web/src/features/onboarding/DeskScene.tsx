@@ -7,7 +7,7 @@
  * question; the plan beside it does the same for keyboards and screen readers.
  */
 
-import type { AiDraft, OnboardingDraft } from "@witness/shared";
+import type { DeskDraft, OnboardingDraft } from "@witness/shared";
 import { useEffect, useRef, type ReactNode } from "react";
 import { prefersReducedMotion } from "@/lib/motion";
 import { stackOnDesk } from "./reactions";
@@ -866,7 +866,7 @@ const HOURS_LABEL: Record<string, string> = {
   h15: "15h/wk",
   h25: "25h+",
 };
-const AI_DEADLINE_LABEL: Record<string, string> = {
+const DESK_DEADLINE_LABEL: Record<string, string> = {
   m1: "1 mo",
   m3: "3 mo",
   m6: "6 mo",
@@ -890,14 +890,14 @@ const clip = (text: string, max: number) =>
  * the monitor the track (a network for AI/ML, a chart for data science) and the laptop's
  * stickers the framework and what they'll run on.
  */
-export function AiDeskScene({
+export function DeskPreviewScene({
   answers,
   board,
   companies,
   hop,
   title,
 }: {
-  answers: AiDraft;
+  answers: DeskDraft;
   board: BoardLine[];
   /** Company names, already looked up. */
   companies: string[];
@@ -1023,7 +1023,7 @@ export function AiDeskScene({
           <path d="M414 46h60" />
           <path d="M428 22v12M460 22v12" />
           <Label x={444} y={80} size={answers.deadline === "none" ? 26 : 15}>
-            {AI_DEADLINE_LABEL[answers.deadline] ?? ""}
+            {DESK_DEADLINE_LABEL[answers.deadline] ?? ""}
           </Label>
           <ellipse
             cx="444"

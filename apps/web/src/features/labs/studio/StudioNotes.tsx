@@ -3,7 +3,7 @@ import type { Files } from "@witness/shared";
 import type { ExecResult } from "@witness/content";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
-import { DEPTH_NAMES } from "../../ai/model";
+import { DEPTH_NAMES } from "../../desk/model";
 import type { StudioId } from "./registry";
 
 const WHO = {

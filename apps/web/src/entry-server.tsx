@@ -9,7 +9,7 @@ import { LegalPage } from "./features/legal/LegalPage";
 import { StartPage } from "./features/onboarding/StartPage";
 import { WorkspacePage } from "./features/workspace/WorkspacePage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { AiPage } from "./features/ai/AiPage";
+import { DeskPage } from "./features/desk/DeskPage";
 import type { PageId } from "./config/site";
 
 export { buildHeadTags, normalizeSiteUrl } from "./seo/head";
@@ -22,7 +22,11 @@ const pages: Record<PageId, () => ReactNode> = {
   start: () => <StartPage />,
   learn: () => <WorkspacePage />,
   dashboard: () => <DashboardPage />,
-  ai: () => <AiPage />,
+  ai: () => <DeskPage track="ai_ml" />,
+  data: () => <DeskPage track="data_science" />,
+  fundamentals: () => <DeskPage track="fundamentals" />,
+  dsa: () => <DeskPage track="dsa" />,
+  hft: () => <DeskPage track="hft" />,
 };
 
 /** The same tree the browser hydrates, boundary included, so the two always match. */

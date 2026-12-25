@@ -2,7 +2,7 @@ import { ScrollPre } from "@/components/ui/ScrollPre";
 import { caseLines, type Check, type SimRound, type Task } from "@witness/shared";
 import { RichText } from "../workspace/blocks/RichText";
 import { PlainEditor } from "../workspace/editor/PlainEditor";
-import { primaryButton, quietButton } from "../ai/styles";
+import { primaryButton, quietButton } from "../desk/styles";
 import type { Runner } from "./runner";
 import { freshId, type Session, type Update } from "./session";
 

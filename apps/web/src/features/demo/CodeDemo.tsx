@@ -14,9 +14,10 @@ const TRACK_IDS = exercises.map((exercise) => exercise.track);
 const SHORT_NAMES: Record<TrackId, string> = {
   web: "Web dev",
   "ai-ml": "AI/ML",
-  "system-design": "System design",
-  hft: "HFT",
   data: "Data",
+  dsa: "DSA",
+  fundamentals: "Fundamentals",
+  hft: "HFT",
 };
 const TRACK_TABS = exercises.map((exercise) => ({
   id: exercise.track,

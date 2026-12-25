@@ -71,6 +71,15 @@ const ICONS: Record<string, ReactNode> = {
       <path d="m8 7.8 8 3.4M8 16.2l8-3.4M6 9v6" />
     </Icon>
   ),
+  dsa: (
+    <Icon>
+      <circle cx="12" cy="5" r="2" />
+      <circle cx="6" cy="12" r="2" />
+      <circle cx="18" cy="12" r="2" />
+      <circle cx="10" cy="19" r="2" />
+      <path d="m10.7 6.6-3.4 3.8M13.3 6.6l3.4 3.8M7 13.8l2.1 3.5" />
+    </Icon>
+  ),
   system_design: (
     <Icon>
       <rect x="4" y="3" width="16" height="5" rx="1.5" />
@@ -88,7 +97,6 @@ const ICONS: Record<string, ReactNode> = {
   ),
 };
 
-/** The icon for an option, if it has one. */
 /** The icon for an option, or nothing if it has none. */
 export function OptionIcon({ id }: { id: string }) {
   return ICONS[id] ?? null;

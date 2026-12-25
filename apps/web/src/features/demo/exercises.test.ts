@@ -12,7 +12,8 @@ describe("exercises", () => {
     expect(exercises.map((item) => item.track)).toEqual([
       "web",
       "ai-ml",
-      "system-design",
+      "dsa",
+      "fundamentals",
       "hft",
       "data",
     ]);
@@ -29,7 +30,7 @@ describe("exercises", () => {
     ["web", "total = total + price"],
     ["web", "  total+=price  "],
     ["ai-ml", "average = sum(marks)/len(marks)"],
-    ["system-design", "return cache[user_id]"],
+    ["fundamentals", "return cache[user_id]"],
     ["hft", "const OrderBook &book)"],
     ["data", "group by city;"],
   ])("accepts %s answer %j", (track, answer) => {
@@ -52,7 +53,7 @@ describe("exercises", () => {
   });
 
   it("falls back to a general explanation for anything else", () => {
-    const result = runExercise(exercise("system-design"), "print('hi')");
+    const result = runExercise(exercise("fundamentals"), "print('hi')");
     expect(result.verdict).toBe("wrong");
     expect(result.explanation.length).toBeGreaterThan(10);
   });

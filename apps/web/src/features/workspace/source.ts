@@ -1,5 +1,5 @@
 import type {
-  AiTrackState,
+  DeskState,
   Attendance,
   Catalog,
   PracticeList,
@@ -20,14 +20,15 @@ import type {
   Workspace,
 } from "@witness/content";
 import type {
+  DeskTrackId,
   InterviewKind,
   InterviewReport,
   Turn,
   Verdict,
   WatchReply,
   WatchSignal,
-  AiAnswers,
-  AiDraft,
+  DeskAnswers,
+  DeskDraft,
   BoardEntry,
   ProjectResult,
   ProjectSummary,
@@ -122,12 +123,12 @@ export interface LearnSource {
     ): Promise<{ roadmap: CustomRoadmap; polished: boolean }>;
     deleteMyRoadmap(track?: RoadmapTrack): Promise<void>;
   };
-  /** The data science and AI/ML tracks: questionnaire, plan and progress. */
-  ai: {
-    state(): Promise<AiTrackState>;
-    saveAnswers(draft: AiDraft): Promise<AiDraft>;
-    complete(answers: AiAnswers): Promise<AiTrackState>;
-    reset(): Promise<AiTrackState>;
+  /** Every track but full stack: each its own questionnaire and plan, and one progress. */
+  desk: {
+    state(track: DeskTrackId): Promise<DeskState>;
+    saveAnswers(track: DeskTrackId, draft: DeskDraft): Promise<DeskDraft>;
+    complete(answers: DeskAnswers): Promise<DeskState>;
+    reset(track: DeskTrackId): Promise<DeskState>;
     projects(): Promise<ProjectSummary[]>;
     projectFile(id: string, part: "train" | "test"): Promise<string>;
     submitProject(id: string, csv: string): Promise<ProjectResult>;
@@ -151,7 +152,7 @@ export interface LearnSource {
 
 /** What Witty needs to customise a roadmap: the syllabus text and the student's answers. */
 /** The student may keep one roadmap of their own per track. */
-export type RoadmapTrack = "web" | "ai";
+export type RoadmapTrack = "web" | DeskTrackId;
 
 export type CustomizeRequest = { text: string; title?: string; prefs: RoadmapPrefs };
 
@@ -347,31 +348,32 @@ export function remoteSource(config: AuthConfig): LearnSource {
         await call(config, `learn/my-roadmap?track=${track}`, { method: "DELETE" });
       },
     },
-    ai: {
-      state: () => call<AiTrackState>(config, "learn/ai"),
-      saveAnswers: async (draft) =>
+    desk: {
+      state: (track) => call<DeskState>(config, `learn/desk/${track}`),
+      saveAnswers: async (track, draft) =>
         (
-          await call<{ answers: AiDraft }>(config, "learn/ai/answers", {
+          await call<{ answers: DeskDraft }>(config, `learn/desk/${track}/answers`, {
             method: "PUT",
             body: JSON.stringify(draft),
           })
         ).answers,
-      complete: (answers) => call<AiTrackState>(config, "learn/ai/complete", post(answers)),
-      reset: () => call<AiTrackState>(config, "learn/ai", { method: "DELETE" }),
+      complete: (answers) =>
+        call<DeskState>(config, `learn/desk/${answers.track}/complete`, post(answers)),
+      reset: (track) => call<DeskState>(config, `learn/desk/${track}`, { method: "DELETE" }),
       projects: async () =>
-        (await call<{ projects: ProjectSummary[] }>(config, "learn/ai/projects")).projects,
+        (await call<{ projects: ProjectSummary[] }>(config, "learn/projects")).projects,
       projectFile: async (id, part) =>
-        (await send(config, `learn/ai/projects/${id}/${part}.csv`, {})).text(),
+        (await send(config, `learn/projects/${id}/${part}.csv`, {})).text(),
       submitProject: async (id, csv) =>
         (
           await call<{ result: ProjectResult }>(
             config,
-            `learn/ai/projects/${id}/submit`,
+            `learn/projects/${id}/submit`,
             post({ csv }),
           )
         ).result,
       leaderboard: async (id) =>
-        (await call<{ leaderboard: BoardEntry[] }>(config, `learn/ai/projects/${id}/leaderboard`))
+        (await call<{ leaderboard: BoardEntry[] }>(config, `learn/projects/${id}/leaderboard`))
           .leaderboard,
     },
     workspace: async () =>

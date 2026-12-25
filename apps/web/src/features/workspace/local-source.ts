@@ -3,7 +3,7 @@ import {
   findStackTest,
   stackOutlineOf,
   stackTrackCourse,
-  type AiTrackState,
+  type DeskState,
   placementOutcome,
   placementsFor,
   summariseTest,
@@ -31,6 +31,8 @@ import {
   NOTE_LIMIT,
 } from "@witness/content";
 import {
+  type DeskTrackId,
+  readyToRun,
   PROJECTS,
   PUBLIC_PROJECT_SEED,
   generateProject,
@@ -42,10 +44,10 @@ import {
   scoreProject,
   type ProjectData,
   type ProjectSpec,
-  buildAiPlan,
-  readAiAnswers,
-  readAiDraft,
-  type AiDraft,
+  buildDeskPlan,
+  readDeskAnswers,
+  readDeskDraft,
+  type DeskDraft,
   buildPlan,
   flowchartProblems,
   followUpFor,
@@ -104,7 +106,7 @@ const PROGRESS_KEY = "witness-demo-progress";
  * that shows neither a lesson nor a task opens without them.
  */
 const courseText = () => import("./course-text");
-const aiCourses = () => import("./ai-courses");
+const deskCourses = () => import("./desk-courses");
 
 /** What the browser noted while the student worked, per task (and per test session). */
 const INTEGRITY_KEY = "witness-demo-integrity";
@@ -337,9 +339,9 @@ function cleanFiles(files: Files): Files {
 const ENROLLED_KEY = "witness-demo-enrolled";
 const MY_ROADMAP_KEY = "witness-demo-my-roadmap";
 const roadmapKey = (track: RoadmapTrack) =>
-  track === "ai" ? `${MY_ROADMAP_KEY}-ai` : MY_ROADMAP_KEY;
+  track === "web" ? MY_ROADMAP_KEY : `${MY_ROADMAP_KEY}-${track === "ai_ml" ? "ai" : track}`;
 const teaches = async (track: RoadmapTrack) =>
-  track === "ai" ? (await aiCourses()).isAiModuleId : isModuleId;
+  track === "web" ? isModuleId : (await deskCourses()).isDeskModuleId;
 const ACTIVITY_KEY = "witness-demo-activity";
 const PROFILE_KEY = "witness-demo-profile";
 const JOINED_KEY = "witness-demo-joined";
@@ -451,27 +453,36 @@ async function openTask(id: string): Promise<Task | undefined> {
   return task && place?.module.ready ? task : undefined;
 }
 
-/* ------------------------------------------------------------- Data science and AI/ML */
+/* ------------------------------------------------- The desk: every other track */
 
-const AI_KEY = "witness-ai-track";
-type SavedAi = { answers: AiDraft; completedAt: string | null };
+const AI_KEY = "witness-desk";
+type SavedDesk = { answers: DeskDraft; completedAt: string | null };
 
-function loadAi(): SavedAi {
-  const saved = readJson<SavedAi>(AI_KEY, { answers: {}, completedAt: null }, (value) => {
-    return typeof value === "object" && value !== null && "answers" in value;
-  });
-  const draft = readAiDraft(saved.answers);
+const deskKey = (track: DeskTrackId) => `${AI_KEY}-${track}`;
+
+function loadDesk(track: DeskTrackId): SavedDesk {
+  const none: SavedDesk = { answers: {}, completedAt: null };
+  const isDesk = (value: unknown) =>
+    typeof value === "object" && value !== null && "answers" in value;
+  // Before each track had a plan of its own there was one, for the track it names.
+  const old = readJson<SavedDesk>(AI_KEY, none, isDesk);
+  const saved = readJson<SavedDesk>(
+    deskKey(track),
+    old.answers.track === track ? old : none,
+    isDesk,
+  );
+  const draft = readDeskDraft(saved.answers);
   return { answers: draft.ok ? draft.draft : {}, completedAt: saved.completedAt ?? null };
 }
 
-async function aiState(): Promise<AiTrackState> {
-  const { AI_LESSON_IDS, AI_TASK_IDS } = await aiCourses();
-  const saved = loadAi();
-  const complete = saved.completedAt ? readAiAnswers(saved.answers) : null;
+async function deskState(track: DeskTrackId): Promise<DeskState> {
+  const { DESK_LESSON_IDS, DESK_TASK_IDS } = await deskCourses();
+  const saved = loadDesk(track);
+  const complete = saved.completedAt ? readDeskAnswers(saved.answers) : null;
   const progress = load();
-  const tasks: AiTrackState["progress"]["tasks"] = {};
+  const tasks: DeskState["progress"]["tasks"] = {};
   for (const [id, entry] of Object.entries(progress.tasks)) {
-    if (AI_TASK_IDS.has(id) || /^(aip|sim|pb)-/.test(id))
+    if (DESK_TASK_IDS.has(id) || /^(aip|sim|pb|dsa)-/.test(id))
       tasks[id] = {
         points: entry.points,
         solved: entry.solved,
@@ -485,9 +496,9 @@ async function aiState(): Promise<AiTrackState> {
     available: true,
     answers: saved.answers,
     completedAt: complete?.ok ? saved.completedAt : null,
-    plan: complete?.ok ? buildAiPlan(complete.answers) : null,
+    plan: complete?.ok ? buildDeskPlan(complete.answers) : null,
     progress: {
-      lessons: progress.lessons.filter((id) => AI_LESSON_IDS.has(id)).sort(),
+      lessons: progress.lessons.filter((id) => DESK_LESSON_IDS.has(id)).sort(),
       labs: progress.lessons.filter(isLabModuleId).sort(),
       tasks,
     },
@@ -495,7 +506,7 @@ async function aiState(): Promise<AiTrackState> {
 }
 
 /* Projects in the preview: public-seed data, scores kept in this browser. */
-const PROJECT_KEY = "witness-ai-projects";
+const PROJECT_KEY = "witness-projects";
 type SavedProjects = Record<string, { best: number; attempts: number }>;
 const loadProjects = () =>
   readJson<SavedProjects>(PROJECT_KEY, {}, (value) => typeof value === "object" && value !== null);
@@ -512,7 +523,7 @@ function previewProject(id: string): { spec: ProjectSpec; data: ProjectData } {
 }
 
 const NO_SERVER =
-  "Java, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
+  "Java, C++, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
 
 export function localSource(): LearnSource {
   return {
@@ -600,8 +611,10 @@ export function localSource(): LearnSource {
     },
     async exec(taskId, draft) {
       const task = await openTask(taskId);
-      if (task?.language !== "python") throw new Error(NO_SERVER);
-      return execPython(draft.files, task.visibleChecks);
+      if (!task) throw notFound("task");
+      const { files, language, shown } = readyToRun(task, draft.files);
+      if (language !== "python") throw new Error(NO_SERVER);
+      return execPython(files, shown);
     },
     snippet(language, files) {
       return language === "python" ? execPython(files, []) : Promise.reject(new Error(NO_SERVER));
@@ -689,9 +702,10 @@ export function localSource(): LearnSource {
       const saved = load();
       const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
       // No server here: the visible tests the browser ran are the grade. Hidden tests need the API.
+      const ready = readyToRun(task, draft.files);
       const graded =
-        task.language === "python"
-          ? (await execPython(draft.files, task.visibleChecks)).results
+        ready.language === "python"
+          ? (await execPython(ready.files, ready.shown)).results
           : browserResults;
       const results = graded.map((result) => (result.hidden ? hideDetails(result) : result));
       const passed = results.length > 0 && results.every((result) => result.passed);
@@ -745,25 +759,28 @@ export function localSource(): LearnSource {
         integrity: integrityOf(taskId),
       };
     },
-    ai: {
-      state() {
-        return aiState();
+    desk: {
+      state(track) {
+        return deskState(track);
       },
-      saveAnswers(draft) {
-        const read = readAiDraft(draft);
+      saveAnswers(track, draft) {
+        const read = readDeskDraft({ ...draft, track });
         if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
-        writeJson(AI_KEY, { ...loadAi(), answers: read.draft });
+        writeJson(deskKey(track), { ...loadDesk(track), answers: read.draft });
         return Promise.resolve(read.draft);
       },
       complete(answers) {
-        const read = readAiAnswers(answers);
+        const read = readDeskAnswers(answers);
         if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
-        writeJson(AI_KEY, { answers: read.answers, completedAt: new Date().toISOString() });
-        return aiState();
+        writeJson(deskKey(read.answers.track), {
+          answers: read.answers,
+          completedAt: new Date().toISOString(),
+        });
+        return deskState(read.answers.track);
       },
-      reset() {
-        writeJson(AI_KEY, { answers: {}, completedAt: null });
-        return aiState();
+      reset(track) {
+        writeJson(deskKey(track), { answers: {}, completedAt: null });
+        return deskState(track);
       },
       projects() {
         const saved = loadProjects();
@@ -877,9 +894,9 @@ export function localSource(): LearnSource {
         // The same reading and rules the API uses; the preview has no language model.
         const name = title?.trim() || undefined;
         const reading =
-          track === "ai"
-            ? (await aiCourses()).analyseAiSyllabus(text, name)
-            : analyseSyllabus(text, stack(), name);
+          track === "web"
+            ? analyseSyllabus(text, stack(), name)
+            : (await deskCourses()).analyseDeskSyllabus(text, name, track);
         if (reading.topics === 0 || reading.roadmap.steps.length === 0) {
           return Promise.reject(
             new LearnError(

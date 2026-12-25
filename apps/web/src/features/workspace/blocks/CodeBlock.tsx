@@ -10,6 +10,10 @@ const NAMES: Record<CodeLanguage, string> = {
   python: "Python",
   java: "Java",
   go: "Go",
+  cpp: "C++",
+  excel: "Excel",
+  dax: "DAX",
+  shell: "Terminal",
   csharp: "C#",
   text: "Text",
 };

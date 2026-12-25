@@ -18,7 +18,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { warmPython } from "../python/runtime";
 import { RichText } from "../workspace/blocks/RichText";
 import type { LearnSource } from "../workspace/source";
-import { primaryButton, quietButton } from "../ai/styles";
+import { primaryButton, quietButton } from "../desk/styles";
 import { AgentPlayground } from "./AgentPlayground";
 import { BoardEditor } from "./BoardEditor";
 import { Report } from "./Report";

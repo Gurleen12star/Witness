@@ -1,4 +1,6 @@
 import {
+  LEARNING_TRACKS,
+  type DeskTrackId,
   BACKENDS,
   buildPlan,
   DATABASES,
@@ -15,6 +17,7 @@ import { HoverHeading } from "@/components/effects/HoverHeading";
 import { PageShell } from "@/components/layout/PageShell";
 import { Container } from "@/components/ui/Container";
 import { pageHref } from "@/config/site";
+import { deskHref } from "@/features/desk/desk-home";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { readDemoStudent, rememberDemoPlan, rememberDemoStack } from "@/features/auth/demo";
 import { Spinner } from "@/features/auth/ui";
@@ -69,7 +72,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
   const [hop, setHop] = useState(0);
   const [attempt, setAttempt] = useState(0);
   /** Data science or AI/ML picked on the track question: those continue on the AI page. */
-  const [aiPick, setAiPick] = useState<string | null>(null);
+  const [deskPick, setDeskPick] = useState<string | null>(null);
   const dirty = useRef(false);
   // Once a plan exists, changes are kept on this page until the student finishes again: the
   // server keeps the working plan rather than a half-changed draft.
@@ -198,10 +201,15 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
     [config, preview],
   );
 
+  /** The desk reacts to a track with its own page too, though that answer isn't kept here. */
+  const spoken = deskPick
+    ? { ...answers, track: deskPick as NonNullable<OnboardingDraft["track"]> }
+    : answers;
+
   const next = useCallback(
     (from: StepId, current: OnboardingDraft) => {
-      if (from === "track" && aiPick) {
-        window.location.assign(aiPageFor(aiPick));
+      if (from === "track" && deskPick) {
+        window.location.assign(deskPageFor(deskPick));
         return;
       }
       if (!isAnswered(from, current)) {
@@ -229,27 +237,27 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
       }
       void finish(complete.answers);
     },
-    [aiPick, finish, goTo],
+    [deskPick, finish, goTo],
   );
 
   /** A single-choice answer: saved, and a click moves on by itself once the choice is seen. */
   const pickOne = useCallback(
     (field: Exclude<StepId, "goals" | "stack">, id: string, by: PickedBy) => {
       if (field === "track") {
-        if (AI_TRACK_IDS_HERE.has(id)) {
-          // Not saved here: the AI page has its own questionnaire and roadmap.
-          setAiPick(id);
+        if (DESK_OF.has(id)) {
+          // Not saved here: the track's own page asks its own questions and builds the roadmap.
+          setDeskPick(id);
           setProblem(null);
           if (by === "pointer") {
             clearTimeout(advance.current);
             advance.current = setTimeout(
-              () => window.location.assign(aiPageFor(id)),
+              () => window.location.assign(deskPageFor(id)),
               prefersReducedMotion() ? 0 : ADVANCE_MS,
             );
           }
           return;
         }
-        setAiPick(null);
+        setDeskPick(null);
       }
       const change = { [field]: id } as Partial<OnboardingDraft>;
       update(change);
@@ -392,7 +400,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
               <DeskCard
                 className="mx-auto w-full max-w-md sm:hidden"
                 answers={answers}
-                says={reactionFor(stepId, answers)}
+                says={reactionFor(stepId, spoken)}
                 hop={hop}
                 onJump={jump}
               />
@@ -427,10 +435,10 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                       <OptionCards
                         name={step.id}
                         labelledBy="question"
-                        options={step.id === "track" ? TRACK_CHOICES : step.options}
+                        options={step.options}
                         value={
-                          step.id === "track" && aiPick
-                            ? aiPick
+                          step.id === "track" && deskPick
+                            ? deskPick
                             : answers[step.id as Exclude<StepId, "goals" | "stack">]
                         }
                         onPick={(id, by) =>
@@ -501,7 +509,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                 <div className="sticky top-6 flex flex-col gap-4">
                   <DeskCard
                     answers={answers}
-                    says={reactionFor(stepId, answers)}
+                    says={reactionFor(stepId, spoken)}
                     hop={hop}
                     onJump={jump}
                   />
@@ -688,35 +696,8 @@ function PlanFor(
   return <PlanView {...props} answers={complete.answers} continueHref={href} />;
 }
 
-/** Track answers that continue on the AI page, with the AI track each one opens. */
-const AI_TRACK_IDS_HERE = new Map([
-  ["ai_ml", "ai_ml"],
-  ["data_analytics", "data_science"],
-]);
-const aiPageFor = (id: string) =>
-  pageHref("ai", {
-    from: "start",
-    query: `?setup=1&track=${AI_TRACK_IDS_HERE.get(id) ?? "ai_ml"}`,
-  });
-
-/**
- * The track question's answers with data and AI unlocked: they open their own questionnaire on
- * the AI page, which builds the roadmap and then the track's dashboard.
- */
-const TRACK_CHOICES = STEPS.track.options.map((option) =>
-  option.id === "ai_ml"
-    ? {
-        ...option,
-        soon: false,
-        description:
-          "Maths to deep learning, NLP, vision, LLMs, agents and MLOps. Its own roadmap.",
-      }
-    : option.id === "data_analytics"
-      ? {
-          ...option,
-          label: "Data science and analytics",
-          soon: false,
-          description: "Python, SQL, statistics, analysis and machine learning. Its own roadmap.",
-        }
-      : option,
+/** Tracks with a questionnaire and pages of their own, by the answer that opens each. */
+const DESK_OF = new Map<string, DeskTrackId>(
+  LEARNING_TRACKS.flatMap((option) => ("desk" in option ? [[option.id, option.desk]] : [])),
 );
+const deskPageFor = (id: string) => deskHref(DESK_OF.get(id) ?? "ai_ml", "start", "?setup=1");

@@ -120,6 +120,10 @@ export default defineConfig({
         learn: page("./learn/index.html"),
         dashboard: page("./dashboard/index.html"),
         ai: page("./ai/index.html"),
+        data: page("./data/index.html"),
+        fundamentals: page("./fundamentals/index.html"),
+        dsa: page("./dsa/index.html"),
+        hft: page("./hft/index.html"),
       },
       output: {
         // The table of which file holds which AI course is a few lines used by many pages. Left to
@@ -128,7 +132,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "loader", test: /vite\/preload-helper|rolldown\/runtime/, priority: 2 },
-            { name: "ai-text-map", test: /content\/dist\/ai\/(notes|generated)\/load\.js$/ },
+            { name: "ai-text-map", test: /content\/dist\/desk\/(notes|generated)\/load\.js$/ },
           ],
         },
       },

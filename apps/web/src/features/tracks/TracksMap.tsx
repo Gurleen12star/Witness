@@ -21,7 +21,7 @@ const CYCLE_MS = 3600;
 const pct = (value: number, total: number) => `${(value / total) * 100}%`;
 
 /**
- * Where Witness can take you: from you, through Witness, out along curved lines to the five
+ * Where Witness can take you: from you, through Witness, out along curved lines to the six
  * tracks, with the languages each one uses underneath. It walks through the tracks by itself
  * until a visitor picks a track or a language; picking a language lights every track that uses
  * it.
@@ -70,7 +70,7 @@ export function TracksMap() {
   return (
     <Section
       id="paths"
-      title="Five tracks. One place to learn them."
+      title="Six tracks. One place to learn them."
       lead="Pick the career you want. Witness connects you to everything it needs, from your first line of code to projects you can show in placements."
     >
       <div

@@ -20,6 +20,10 @@ import { readZip, ZipError } from "./zip";
  */
 export type HiringDesk = {
   journeys: readonly HiringJourney[];
+  /** The page's title; “Hiring journeys” unless a track says otherwise. */
+  title?: string;
+  /** What a journey stands for: a company, or a role at any company. */
+  by?: "company" | "role";
   lead: string;
   /** What to type in the search box, as an example. */
   example: string;
@@ -119,6 +123,7 @@ export function HiringTab({ desk, source, journey }: Props) {
 const SUGGESTED = 5;
 
 function HiringIndex({ desk }: { desk: HiringDesk }) {
+  const byRole = desk.by === "role";
   const searchId = useId();
   const [saved] = useState(() => loadSaved(desk.store));
   const [target, setTarget] = useState<string | null>(() => loadTarget(desk));
@@ -131,11 +136,13 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
   const pickWords = pick.trim().toLowerCase();
   // The chosen company and the first few; the rest are a search or a click away.
   const suggested = [...(chosen ? [chosen] : []), ...desk.journeys.filter((e) => e !== chosen)];
-  const offered = pickWords
-    ? suggested.filter((entry) => entry.company.toLowerCase().includes(pickWords))
-    : allShown
-      ? suggested
-      : suggested.slice(0, SUGGESTED);
+  const offered = byRole
+    ? suggested
+    : pickWords
+      ? suggested.filter((entry) => entry.company.toLowerCase().includes(pickWords))
+      : allShown
+        ? suggested
+        : suggested.slice(0, SUGGESTED);
   const [listed, setListed] = useState(9);
   const words = query.trim().toLowerCase();
   const shown = desk.journeys.filter(
@@ -149,30 +156,34 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
   }
   return (
     <div className="space-y-8">
-      <TabHeading title="Hiring journeys" lead={desk.lead} />
+      <TabHeading title={desk.title ?? "Hiring journeys"} lead={desk.lead} />
 
       <section
         aria-labelledby="pick-title"
         className="dash-rise rounded-2xl border border-line bg-canvas p-5 sm:p-6"
       >
         <h2 id="pick-title" className="text-[1.0625rem] font-semibold">
-          Choose your company
+          {byRole ? "Choose your role" : "Choose your company"}
         </h2>
         <p className="mt-1 text-[0.875rem] text-muted">
           Pick the one you're aiming for: it stays at the top, with your progress through its
-          rounds.
+          rounds.{byRole && " The higher the role, the more design and the fewer definitions."}
         </p>
-        <label htmlFor={pickId} className="sr-only">
-          Search for your company
-        </label>
-        <input
-          id={pickId}
-          type="search"
-          value={pick}
-          onChange={(event) => setPick(event.target.value)}
-          placeholder="Search for your company"
-          className="mt-4 h-11 w-full max-w-md rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem] outline-none focus:border-ink"
-        />
+        {!byRole && (
+          <>
+            <label htmlFor={pickId} className="sr-only">
+              Search for your company
+            </label>
+            <input
+              id={pickId}
+              type="search"
+              value={pick}
+              onChange={(event) => setPick(event.target.value)}
+              placeholder="Search for your company"
+              className="mt-4 h-11 w-full max-w-md rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem] outline-none focus:border-ink"
+            />
+          </>
+        )}
         <ul
           className="mt-4 flex flex-wrap gap-2"
           aria-label={pickWords ? "Companies found" : "Suggested companies"}
@@ -201,7 +212,7 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
             );
           })}
         </ul>
-        {!pickWords && desk.journeys.length > SUGGESTED && (
+        {!byRole && !pickWords && desk.journeys.length > SUGGESTED && (
           <button
             type="button"
             aria-expanded={allShown}
@@ -230,40 +241,47 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
         />
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="w-full max-w-xs">
-          <label htmlFor={searchId} className="block text-[0.8125rem] font-semibold">
-            Find a company or role
-          </label>
-          <input
-            id={searchId}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`For example: ${desk.example}`}
-            className="mt-1.5 h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-[0.875rem]"
-          />
+      {!byRole && (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="w-full max-w-xs">
+            <label htmlFor={searchId} className="block text-[0.8125rem] font-semibold">
+              Find a company or role
+            </label>
+            <input
+              id={searchId}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`For example: ${desk.example}`}
+              className="mt-1.5 h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-[0.875rem]"
+            />
+          </div>
+          <div className="w-full max-w-sm">
+            <Tabs
+              items={FILTERS}
+              value={filter}
+              onChange={setFilter}
+              label="Kind of company"
+              idPrefix="hire-kind"
+              controls="hire-list"
+              variant="segment"
+            />
+          </div>
         </div>
-        <div className="w-full max-w-sm">
-          <Tabs
-            items={FILTERS}
-            value={filter}
-            onChange={setFilter}
-            label="Kind of company"
-            idPrefix="hire-kind"
-            controls="hire-list"
-            variant="segment"
-          />
-        </div>
-      </div>
+      )}
 
       <p className="max-w-[72ch] rounded-xl border border-line bg-surface/60 px-4 py-3 text-[0.8125rem] text-muted">
         The order of rounds follows public candidate reports and changes by team and year. Every
         question here is Witness's own, written for the skill a round tests; none is a company's
-        real question. Companies are shown by their initials, not their logos.
+        real question.{!byRole && " Companies are shown by their initials, not their logos."}
       </p>
 
-      <div id="hire-list" role="tabpanel" aria-labelledby={`hire-kind-${filter}`}>
+      <div
+        id="hire-list"
+        {...(byRole
+          ? { "aria-label": "Roles", role: "region" }
+          : { role: "tabpanel", "aria-labelledby": `hire-kind-${filter}` })}
+      >
         {shown.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line-strong p-6 text-center text-[0.9375rem] text-muted">
             No company matches “{query}”. Try another name or role.
@@ -273,6 +291,7 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
             {shown.slice(0, listed).map((entry, index) => (
               <li key={entry.id} className="min-w-0">
                 <JourneyCard
+                  byRole={byRole}
                   journey={entry}
                   index={index}
                   practised={practisedOf(entry, saved)}
@@ -384,12 +403,14 @@ function RoundLine({ journey }: { journey: HiringJourney }) {
 }
 
 function JourneyCard({
+  byRole,
   journey,
   index,
   practised,
   target,
   onOpen,
 }: {
+  byRole: boolean;
   journey: HiringJourney;
   index: number;
   practised: number;
@@ -419,10 +440,14 @@ function JourneyCard({
               </span>
             )}
           </span>
-          <span className="block text-[0.8125rem] break-words text-muted">{journey.role}</span>
-          <span className="mt-1 inline-block rounded-full border border-line-strong px-2 py-0.5 text-[0.6875rem] font-medium">
-            {KIND_LABEL[journey.kind]}
-          </span>
+          {!byRole && (
+            <span className="block text-[0.8125rem] break-words text-muted">{journey.role}</span>
+          )}
+          {!byRole && (
+            <span className="mt-1 inline-block rounded-full border border-line-strong px-2 py-0.5 text-[0.6875rem] font-medium">
+              {KIND_LABEL[journey.kind]}
+            </span>
+          )}
         </span>
       </span>
       <span className="mt-3 block text-[0.875rem] text-pretty">{journey.summary}</span>
@@ -493,7 +518,9 @@ function TargetCard({
               >
                 {journey.company}
               </h2>
-              <p className="text-[0.875rem] text-muted">{journey.role}</p>
+              {journey.role !== journey.company && (
+                <p className="text-[0.875rem] text-muted">{journey.role}</p>
+              )}
             </div>
           </div>
           <p className="mt-3 max-w-[60ch] text-[0.9375rem] text-pretty">{journey.summary}</p>
@@ -618,12 +645,15 @@ function JourneyPage({
         <span aria-hidden="true" className="transition-transform group-hover:-translate-x-0.5">
           ‹
         </span>
-        All companies
+        {desk.by === "role" ? "All roles" : "All companies"}
       </button>
       <div className="flex items-start gap-4">
         <CompanyMark name={journey.company} size="lg" className="mt-1 hidden sm:grid" />
         <div className="min-w-0 flex-1">
-          <TabHeading title={`${journey.company}: ${journey.role}`} lead={journey.summary} />
+          <TabHeading
+            title={desk.by === "role" ? journey.company : `${journey.company}: ${journey.role}`}
+            lead={journey.summary}
+          />
         </div>
       </div>
 

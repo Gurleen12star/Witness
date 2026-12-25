@@ -14,7 +14,7 @@ import { CountUp } from "@/features/dashboard/charts";
 import { Robot } from "@/components/witty/WittyPop";
 import { RichText } from "../workspace/blocks/RichText";
 import type { LearnSource } from "../workspace/source";
-import { primaryButton, quietButton } from "../ai/styles";
+import { primaryButton, quietButton } from "../desk/styles";
 import { BoardEditor } from "./BoardEditor";
 import { clock, type Session } from "./session";
 import { Difference, Mark } from "./TestsScreen";

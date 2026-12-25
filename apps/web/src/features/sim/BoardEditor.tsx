@@ -41,7 +41,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
-import { primaryButton, quietButton } from "../ai/styles";
+import { primaryButton, quietButton } from "../desk/styles";
 import { freshId } from "./session";
 
 /** The whiteboard: boxes of nine kinds, joined with arrows, checked for the parts a design needs. */

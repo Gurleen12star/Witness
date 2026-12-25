@@ -1,16 +1,16 @@
-import { SIM_CARDS, type AiTrackState } from "@witness/content";
+import { SIM_CARDS, type DeskState } from "@witness/content";
 import {
   SIM_DECISIONS,
   SIM_ROLES,
-  type AiRole,
+  type DeskRole,
   type SimCard,
   type SimRoleId,
 } from "@witness/shared";
 import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
-import { plainClick, searchFor, type AiRoute } from "../ai/model";
-import { Arrow, ViewHead } from "../ai/parts";
-import { DIFFICULTY_TONE } from "../ai/styles";
+import { plainClick, searchFor, type DeskRoute } from "../desk/model";
+import { Arrow, ViewHead } from "../desk/parts";
+import { DIFFICULTY_TONE } from "../desk/styles";
 import { AiRoundFilm } from "./AiRoundFilm";
 import { RichText } from "../workspace/blocks/RichText";
 import { RoundArt } from "./RoundArt";
@@ -18,7 +18,7 @@ import { simResults, type SimResult } from "./scores";
 
 const ORDER = { easy: 0, medium: 1, hard: 2 } as const;
 /** The rounds that fit the role in a student's plan, when the two lists name it differently. */
-const SIM_ROLE: Partial<Record<AiRole, SimRoleId>> = {
+const SIM_ROLE: Partial<Record<DeskRole, SimRoleId>> = {
   ai_engineer: "ai_engineer",
   ml_engineer: "ml_engineer",
   applied_scientist: "research_engineer",
@@ -45,11 +45,11 @@ export function SimulationTab({
   agents = false,
   onNavigate,
 }: {
-  state: AiTrackState;
+  state: DeskState;
   role: SimRoleId | undefined;
   /** The AI agent rounds instead of the repo rounds. */
   agents?: boolean;
-  onNavigate: (route: AiRoute) => void;
+  onNavigate: (route: DeskRoute) => void;
 }) {
   const [difficulty, setDifficulty] = useState<SimCard["difficulty"] | "all">("all");
   const [query, setQuery] = useState("");
@@ -296,11 +296,17 @@ export function SimulationTab({
 }
 
 /** The two kinds of round: work in a company's code, or build an agent that does a job. */
-function Kinds({ agents, onNavigate }: { agents: boolean; onNavigate: (route: AiRoute) => void }) {
+function Kinds({
+  agents,
+  onNavigate,
+}: {
+  agents: boolean;
+  onNavigate: (route: DeskRoute) => void;
+}) {
   const kinds = [
     {
       on: !agents,
-      to: { tab: "simulation" } as const satisfies AiRoute,
+      to: { tab: "simulation" } as const satisfies DeskRoute,
       title: "Repo round",
       text: "A company's code with something missing or broken. Read it, fix it and prove it.",
       count: SIM_CARDS.filter((card) => !card.agent).length,
@@ -308,7 +314,7 @@ function Kinds({ agents, onNavigate }: { agents: boolean; onNavigate: (route: Ai
     },
     {
       on: agents,
-      to: { tab: "simulation", view: "agents" } as const satisfies AiRoute,
+      to: { tab: "simulation", view: "agents" } as const satisfies DeskRoute,
       title: "AI agent round",
       text: "A model, tools and data. Build the agent, talk to it live and defend its choices.",
       count: SIM_CARDS.filter((card) => card.agent).length,
@@ -537,9 +543,9 @@ function RoundCard({
   index: number;
   result: SimResult | undefined;
   solved: boolean;
-  onNavigate: (route: AiRoute) => void;
+  onNavigate: (route: DeskRoute) => void;
 }) {
-  const route: AiRoute = { tab: "simulation", round: card.id };
+  const route: DeskRoute = { tab: "simulation", round: card.id };
   return (
     <a
       href={searchFor(route)}

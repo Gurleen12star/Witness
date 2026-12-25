@@ -48,7 +48,7 @@ export function App() {
         <LazySection id="first-code" title="Never written code? Start here.">
           <HowItWorks />
         </LazySection>
-        <LazySection id="paths" title="Five tracks. One place to learn them.">
+        <LazySection id="paths" title="Six tracks. One place to learn them.">
           <TracksMap />
         </LazySection>
         <LazySection

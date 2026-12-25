@@ -1,6 +1,6 @@
 import { type SimRound, type Task } from "@witness/shared";
 import { useState } from "react";
-import { primaryButton } from "../ai/styles";
+import { primaryButton } from "../desk/styles";
 import { RichText } from "../workspace/blocks/RichText";
 import { LiveApp } from "./LiveApp";
 import type { Session, Update } from "./session";

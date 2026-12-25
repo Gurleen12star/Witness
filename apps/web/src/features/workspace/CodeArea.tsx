@@ -4,7 +4,10 @@ import type { ExecResult, PublicTask } from "@witness/content";
 import {
   ENTRY_FILE,
   isFrameworkLanguage,
+  isEngineLanguage,
   isServerLanguage,
+  readyToRun,
+  solveLanguage,
   FILE_NAMES,
   isFilePath,
   languageOfFiles,
@@ -42,6 +45,7 @@ import { ReplayLauncher } from "./replay/ReplayLauncher";
 const ReplayStudio = lazy(() =>
   import("./replay/ReplayStudio").then((module) => ({ default: module.ReplayStudio })),
 );
+import { SolvePicker } from "./SolvePicker";
 import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
 import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
@@ -137,12 +141,13 @@ export function CodeArea({
   // A project shows whatever files the student made, folders first by path; others the usual three.
   const project = Boolean(task?.project);
   // What the code is: a web page, a script, an Express server, a React app or SQL.
-  const language = task?.language ?? languageOfFiles(files);
+  const language = task?.solve ? solveLanguage(files) : (task?.language ?? languageOfFiles(files));
   const server = isServerLanguage(language);
   const framework = isFrameworkLanguage(language);
-  const stack = language === "node" || framework || language === "sql" || server;
+  const engine = isEngineLanguage(language);
+  const stack = language === "node" || framework || language === "sql" || server || engine;
   const canAddFiles =
-    project || language === "node" || framework || (server && language !== "mysql");
+    project || language === "node" || framework || (server && language !== "mysql" && !task?.solve);
   // A script written as modules gives the student every file it imports from.
   const modules =
     !stack && Object.keys(files).some((name) => !(FILE_NAMES as readonly string[]).includes(name));
@@ -193,7 +198,7 @@ export function CodeArea({
       ? "preview"
       : language === "node"
         ? "request"
-        : language === "sql"
+        : language === "sql" || language === "excel" || language === "dax"
           ? "result"
           : names.includes("index.html")
             ? "preview"
@@ -266,7 +271,8 @@ export function CodeArea({
       const showTab = (next: OutputTab) => {
         if (!choseTab.current) setTab(next);
       };
-      const checks = record ? (task?.visibleChecks ?? []) : [];
+      const ready = task ? readyToRun(task, target) : null;
+      const checks = record && ready ? ready.shown : [];
       const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
         if (server) {
@@ -351,13 +357,16 @@ export function CodeArea({
         const api = task?.visibleChecks.find(
           (check) => check.kind === "scenario" && check.api !== undefined,
         );
-        const outcome = await runner.run(
-          target,
-          checks,
-          shown,
-          language,
-          api?.kind === "scenario" ? api.api : undefined,
-        );
+        const outcome = {
+          ...(await runner.run(
+            ready?.files ?? target,
+            checks,
+            shown,
+            language,
+            api?.kind === "scenario" ? api.api : undefined,
+          )),
+          files: target,
+        };
         lastRun.current = outcome.id;
         runFinished.current = true;
         // Lines printed during the run are in the result; only later ones (clicks) are live.
@@ -693,6 +702,15 @@ export function CodeArea({
             );
           })}
         </div>
+        {task?.solve && (
+          <SolvePicker
+            task={task.id}
+            fn={task.solve.fn}
+            files={files}
+            disabled={readOnly || running}
+            onFiles={(next) => onChange({ ...editor, files: next })}
+          />
+        )}
         {canAddFiles && !readOnly && (
           <div className="flex shrink-0 items-center gap-0.5 border-l border-line px-1">
             <button

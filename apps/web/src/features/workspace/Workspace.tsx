@@ -21,8 +21,9 @@ import {
   type CSSProperties,
 } from "react";
 import { pageHref } from "@/config/site";
+import { deskHref, trackOfCourse } from "@/features/desk/desk-home";
 import { ActivityBar } from "./ActivityBar";
-import { isAiId, withAiCourses } from "./ai-id";
+import { isDeskId, withDeskCourses } from "./desk-id";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
@@ -157,8 +158,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const focusOnLoad = useRef(false);
 
   /** True for the data and AI tracks, whose dashboard and courses are their own. */
-  const ai = isAiId(view?.id);
-  const dashboard = pageHref(ai ? "ai" : "dashboard", { from: "learn" });
+  const ai = isDeskId(view?.id);
+  const dashboard = ai
+    ? deskHref(trackOfCourse(undefined), "learn")
+    : pageHref("dashboard", { from: "learn" });
   const place = view ? locate(data.courses, view) : undefined;
   const near = useMemo(
     () => (view ? neighbours(data.courses, view) : { previous: undefined, next: undefined }),
@@ -202,7 +205,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         const first =
           ["main.py", "index.html"].find((name) => names.includes(name)) ??
           names[0] ??
-          (isAiId(view.id) ? "main.py" : "index.html");
+          (isDeskId(view.id) ? "main.py" : "index.html");
         setCursor({ file: first, line: 1 });
       })
       .catch((error: unknown) => {
@@ -241,11 +244,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   /** Opens a view here, or on the AI page when it's a lesson to read. */
   const open = useCallback(
     (next: View) => {
-      if (next.kind !== "lesson" || !isAiId(next.id)) {
+      if (next.kind !== "lesson" || !isDeskId(next.id)) {
         go(next);
         return;
       }
-      void import("./ai-mode").then(({ readingHref }) => {
+      void import("./desk-mode").then(({ readingHref }) => {
         const reading = readingHref(next);
         if (reading) window.location.assign(reading);
         else go(next);
@@ -256,7 +259,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
   /** Reads the workspace again: after a placement or a "start from the beginning". */
   const refresh = useCallback(async () => {
-    const fresh = await withAiCourses(await source.workspace(), view);
+    const fresh = await withDeskCourses(await source.workspace(), view);
     setData(fresh);
     return fresh;
   }, [source, view]);
