@@ -315,6 +315,113 @@ test("every dashboard tab loads the student's own data", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+/** Answers each track's questions on the server, as its questionnaire does. */
+async function planEveryTrack(page: Page) {
+  const failed = await page.evaluate(
+    async ({ api, roles }) => {
+      const out: string[] = [];
+      for (const [track, role] of Object.entries(roles)) {
+        const response = await fetch(`${api}/learn/desk/${track}/complete`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            track,
+            role,
+            goals: ["placement"],
+            companies: [],
+            knows: [],
+            start: "witness",
+            hours: "h10",
+            deadline: "m6",
+            style: "logic_first",
+            level: "some",
+          }),
+        });
+        if (!response.ok) out.push(`${track}: ${response.status} ${await response.text()}`);
+      }
+      return out;
+    },
+    {
+      api: API as string,
+      roles: {
+        ai_ml: "ml_engineer",
+        data_science: "data_analyst",
+        fundamentals: "sde_1",
+        dsa: "sde_1",
+        hft: "quant_trader",
+      },
+    },
+  );
+  expect(failed).toEqual([]);
+}
+
+test("every tab of every other track loads the student's own data", async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await signIn(page);
+  await planEveryTrack(page);
+  for (const track of ["ai", "data", "fundamentals", "dsa", "hft"])
+    for (const tab of ["", "roadmaps", "learn", "practice", "hiring", "progress", "profile"]) {
+      const path = `/${track}/${tab && `?tab=${tab}`}`;
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 }).first(), path).toBeVisible();
+      await expect(page.getByText(/^Step 1 of/), path).toHaveCount(0);
+      await expect(
+        page.getByText(/Something went wrong|Couldn't load|Could not load/i),
+        path,
+      ).toHaveCount(0);
+    }
+  expect(problems).toEqual([]);
+});
+
+test("a DSA problem is graded on the server and counts in the DSA track", async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await signIn(page);
+  await page.goto("/learn/?task=pf-dsa-basics-bas-count-even");
+  const title = (await page.locator("#task-title").textContent()) ?? "";
+  await submit(page);
+  await verdict(page, title, "Wrong answer", 1);
+  await enter(page, "def solve(n: int):\n    return n // 2\n");
+  await submit(page);
+  await verdict(page, title, "Accepted", 2);
+  await page.goto("/dsa/?tab=progress");
+  await expect(page.getByText(/^1\/\d,?\d{3}$/).first()).toBeVisible({ timeout: 30_000 });
+  expect(problems).toEqual([]);
+});
+
+test("answers to questions follow the account to another computer, and leave this one", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const problems = await signIn(page);
+  const questions = "/fundamentals/?tab=practice&set=os&view=questions";
+  await page.goto(questions);
+  await page.getByRole("button", { name: /^Start Quiz 1/ }).click();
+  const saved = page.waitForResponse(
+    (r) => /learn\/notebook\/questions$/.test(r.url()) && r.request().method() === "PUT",
+  );
+  const options = page.getByRole("radio");
+  for (let i = 0; i < (await options.count()); i++) {
+    if (await options.nth(i).isDisabled()) break;
+    await options.nth(i).check();
+  }
+  await page.getByRole("button", { name: /^Next/ }).click();
+  expect((await (await saved).json()).saved).toBe(true);
+
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const laptop = await other.newPage();
+  await signIn(laptop);
+  await laptop.goto(questions);
+  await expect(laptop.getByText(/^1 of \d+ answered$/)).toBeVisible();
+  await laptop.goto("/dashboard/?tab=profile");
+  await laptop.getByRole("button", { name: "Log out" }).click();
+  await laptop.waitForURL(/\/auth\//);
+  expect(await laptop.evaluate(() => localStorage.getItem("witness-questions"))).toBeNull();
+  await other.close();
+  expect(problems).toEqual([]);
+});
+
 test("a lesson's quick checks are answered and it is saved as done", async ({ page }) => {
   const problems = await signIn(page);
   const lesson = getLesson("html-1-1") as NonNullable<ReturnType<typeof getLesson>>;

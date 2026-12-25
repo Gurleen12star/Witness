@@ -40,7 +40,7 @@ export function BoardBlock({ block }: { block: Extract<Block, { type: "board" }>
           </button>
           {boxes > 0 && (
             <span className="text-[0.8125rem] text-muted">
-              {boxes} {boxes === 1 ? "box" : "boxes"} so far, kept in this browser
+              {boxes} {boxes === 1 ? "box" : "boxes"} so far, saved as you draw
             </span>
           )}
         </div>

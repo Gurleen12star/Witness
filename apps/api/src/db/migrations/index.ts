@@ -15,6 +15,7 @@ import * as aiProjects from "./0013_ai_projects.js";
 import * as taskNotes from "./0014_task_notes.js";
 import * as roadmapTracks from "./0015_roadmap_tracks.js";
 import * as deskPlans from "./0016_desk_plans.js";
+import * as notebooks from "./0017_notebooks.js";
 
 /**
  * Every migration, in order. Listed by hand rather than read from the folder, so the compiled
@@ -38,4 +39,5 @@ export const migrations: Record<string, Migration> = {
   "0014_task_notes": taskNotes,
   "0015_roadmap_tracks": roadmapTracks,
   "0016_desk_plans": deskPlans,
+  "0017_notebooks": notebooks,
 };

@@ -1,3 +1,5 @@
+import { readNote, writeNote } from "@/lib/notebook";
+
 /** What the student has practised: drills by id, and the best result of each paper. */
 export type DrillNote = { right: number; tries: number };
 export type PaperNote = { best: number; of: number; tries: number };
@@ -38,18 +40,10 @@ export function readDrills(raw: string | null): DrillNotes {
   }
 }
 export function loadDrills(): DrillNotes {
-  try {
-    return readDrills(localStorage.getItem(KEY));
-  } catch {
-    return { drills: {}, papers: {} };
-  }
+  return readDrills(readNote(KEY));
 }
 const save = (notes: DrillNotes) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(notes));
-  } catch {
-    // Kept for this visit only.
-  }
+  writeNote(KEY, JSON.stringify(notes));
   return notes;
 };
 

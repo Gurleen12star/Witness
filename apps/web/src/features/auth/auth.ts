@@ -14,6 +14,7 @@ import {
 import { isValidEmail, requestEarlyAccess } from "@/lib/early-access";
 import { demoRedirect, forgetDemoStudent, rememberDemoStudent } from "./demo";
 import { postJson, sameSitePath } from "@/lib/http";
+import { closeNotebook } from "@/lib/notebook";
 
 /** Everything the sign-up form asks. Profile answers that don't apply to the role are ignored. */
 export type SignUpInput = {
@@ -303,6 +304,7 @@ export async function logIn(input: LogInInput, config: AuthConfig): Promise<Auth
 export async function logOut(config: AuthConfig = defaultAuthConfig): Promise<void> {
   forgetDemoStudent();
   if (!config.authEndpoint) return;
+  await closeNotebook();
   try {
     await post(endpoint(config.authEndpoint, "logout"), {});
   } catch {

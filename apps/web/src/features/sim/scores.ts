@@ -1,5 +1,6 @@
 import type { SimDecision, SimScore } from "@witness/shared";
 import { SIM_DECISIONS } from "@witness/shared";
+import { readNote, writeNote } from "@/lib/notebook";
 
 /** The best timed result of each simulation, and how many times it was taken. */
 export type SimResult = {
@@ -25,7 +26,7 @@ const isResult = (value: unknown): value is SimResult => {
 
 export function simResults(): Record<string, SimResult> {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    const value: unknown = JSON.parse(readNote(KEY) ?? "{}");
     if (value && typeof value === "object")
       return Object.fromEntries(
         Object.entries(value as Record<string, unknown>).filter(
@@ -50,11 +51,7 @@ export function keepResult(id: string, mode: "practice" | "timed", score: SimSco
     attempts: (before?.attempts ?? 0) + (timed ? 1 : 0),
     practised: (before?.practised ?? 0) + (timed ? 0 : 1),
   };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(all));
-  } catch {
-    // Kept for this visit only.
-  }
+  writeNote(KEY, JSON.stringify(all));
 }
 
 /** Timed results only: the average of the best scores, as a share. Practice never counts. */

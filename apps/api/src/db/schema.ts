@@ -299,6 +299,15 @@ export interface DeskPlansTable {
   updated_at: UpdatedAt;
 }
 
+export interface NotebookNotesTable {
+  user_id: string;
+  key: string;
+  value: string;
+  /** A bigint, which the driver gives as text. */
+  rev: ColumnType<string, string | undefined, string>;
+  updated_at: UpdatedAt;
+}
+
 export interface DeskProjectScoresTable {
   user_id: string;
   project_id: string;
@@ -335,6 +344,7 @@ export interface Database {
   profile_details: ProfileDetailsTable;
   custom_roadmaps: CustomRoadmapsTable;
   desk_plans: DeskPlansTable;
+  notebook_notes: NotebookNotesTable;
   ai_project_scores: DeskProjectScoresTable;
 }
 

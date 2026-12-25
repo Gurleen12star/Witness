@@ -99,7 +99,10 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
   useEffect(() => {
     let live = true;
     sourceFor(config)
-      .then(async (source) => ({ source, data: await loadAll(source) }))
+      .then(async (source) => {
+        const [data] = await Promise.all([loadAll(source), source.notebook()]);
+        return { source, data };
+      })
       .then(({ source, data }) => {
         if (live) setState({ name: "ready", source, data });
       })

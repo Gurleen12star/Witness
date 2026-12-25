@@ -33,13 +33,13 @@ export function WorkspacePage({ config = defaultAuthConfig }: { config?: AuthCon
     }
     let live = true;
     sourceFor(config)
-      .then(async (source) => ({
-        source,
-        workspace: await withDeskCourses(
-          await source.workspace(),
-          viewFromSearch(window.location.search),
-        ),
-      }))
+      .then(async (source) => {
+        const [workspace] = await Promise.all([source.workspace(), source.notebook()]);
+        return {
+          source,
+          workspace: await withDeskCourses(workspace, viewFromSearch(window.location.search)),
+        };
+      })
       .then(({ source, workspace }) => {
         if (live) setState({ name: "ready", source, workspace });
       })

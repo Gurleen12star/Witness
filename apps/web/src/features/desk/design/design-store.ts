@@ -1,4 +1,5 @@
 import type { DesignSection } from "@witness/content/designs";
+import { readNote, writeNote } from "@/lib/notebook";
 
 /** What a student wrote on a design problem, and how earlier tries went: kept in this browser. */
 export type DesignTry = { at: string; share: number; seconds: number; timed: boolean };
@@ -46,20 +47,12 @@ export function readDesigns(raw: string | null): DesignWorks {
 }
 
 export function loadDesigns(): DesignWorks {
-  try {
-    return readDesigns(localStorage.getItem(KEY));
-  } catch {
-    return {};
-  }
+  return readDesigns(readNote(KEY));
 }
 
 export function storeDesign(id: string, work: DesignWork): void {
-  try {
-    const next = { ...loadDesigns(), [id]: { ...work, tries: work.tries.slice(-KEEP) } };
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // Kept for this visit only.
-  }
+  const next = { ...loadDesigns(), [id]: { ...work, tries: work.tries.slice(-KEEP) } };
+  writeNote(KEY, JSON.stringify(next));
 }
 
 /** The best try so far, or null before the first report. */

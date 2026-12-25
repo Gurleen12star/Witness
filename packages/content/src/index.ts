@@ -104,7 +104,7 @@ export {
 export { deskOutlineOf } from "./desk/outline.js";
 import { BANK_CARDS } from "./desk/bank/cards.js";
 export { DESK_COURSES, DESK_LESSONS, DESK_TASK_CARDS } from "./desk/generated/cards.js";
-export { DESK_PREFIX } from "./desk/prefix.js";
+export { DESK_PREFIX, isPracticeId } from "./desk/prefix.js";
 export { DESK_TASKS } from "./desk/tasks.generated.js";
 export { OUTLINES as DESK_OUTLINES } from "./desk/outlines.js";
 export * from "./desk/interview.js";

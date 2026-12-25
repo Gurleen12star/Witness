@@ -1,3 +1,5 @@
+import { readNote, writeNote } from "@/lib/notebook";
+
 /** The questions a student has answered in practice, by set: kept in this browser. */
 export type QuestionNote = {
   /** Answered: the right option was chosen, or the student's own words were marked. */
@@ -41,18 +43,10 @@ export function readQuestions(raw: string | null): QuestionNotes {
   }
 }
 export function loadQuestions(): QuestionNotes {
-  try {
-    return readQuestions(localStorage.getItem(KEY));
-  } catch {
-    return {};
-  }
+  return readQuestions(readNote(KEY));
 }
 const save = (notes: QuestionNotes) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(notes));
-  } catch {
-    // Kept for this visit only.
-  }
+  writeNote(KEY, JSON.stringify(notes));
   return notes;
 };
 

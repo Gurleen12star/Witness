@@ -1,3 +1,5 @@
+import { readNote, writeNote } from "@/lib/notebook";
+
 /** Timed quizzes a student has taken, by set: kept in this browser, the newest last. */
 export type QuizNote = { at: string; right: number; of: number; seconds: number };
 export type QuizNotes = Record<string, QuizNote[]>;
@@ -31,19 +33,11 @@ export function readQuizzes(raw: string | null): QuizNotes {
   }
 }
 export function loadQuizzes(): QuizNotes {
-  try {
-    return readQuizzes(localStorage.getItem(KEY));
-  } catch {
-    return {};
-  }
+  return readQuizzes(readNote(KEY));
 }
 export function noteQuiz(set: string, note: QuizNote): QuizNotes {
   const notes = loadQuizzes();
   const next = { ...notes, [set]: [...(notes[set] ?? []), note].slice(-KEEP) };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // Kept for this visit only.
-  }
+  writeNote(KEY, JSON.stringify(next));
   return next;
 }

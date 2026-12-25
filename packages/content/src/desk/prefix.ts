@@ -68,3 +68,6 @@ export const DESK_PREFIX: Record<DeskCourseId, string> = {
   hft_lowlat: "ai-lat",
   hft_systems: "ai-tsys",
 };
+
+/** Work of a desk's track that belongs to no module: projects, simulations, both problem banks. */
+export const isPracticeId = (id: string): boolean => /^(aip|sim|pb|pf)-/.test(id);

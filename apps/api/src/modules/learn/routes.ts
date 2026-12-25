@@ -20,6 +20,14 @@ import {
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
 import { customizeMyRoadmap, deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
+import {
+  NOTE_BODY_LIMIT,
+  noteBody,
+  noteParams,
+  notesSince,
+  saveNote,
+  sinceQuery,
+} from "./notebook.js";
 import { completeDesk, readDesk, resetDesk, saveDeskDraft } from "./desk.js";
 import { leaderboard, listProjects, projectFile, submitProject } from "./projects.js";
 import {
@@ -251,6 +259,24 @@ export function learnRoutes(app: FastifyInstance) {
     await deleteMyRoadmap(deps.db, user.id, trackOf(request));
     return { roadmap: null };
   });
+
+  /** Questions answered, timed tests, designs and drawings: what follows a student's account. */
+  app.get("/notebook", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    const { since } = sinceQuery.parse(request.query);
+    return { owner: user.id, notes: await notesSince(deps.db, user.id, since) };
+  });
+
+  app.put(
+    "/notebook/:key",
+    { preHandler: authenticate, bodyLimit: NOTE_BODY_LIMIT },
+    async (request) => {
+      const { user } = signedIn(request);
+      const { key } = noteParams.parse(request.params);
+      await limit(deps.db, `notebook:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+      return saveNote(deps.db, user.id, key, noteBody.parse(request.body));
+    },
+  );
 
   /* ------------------------------------------------------ The desk: every other track */
 

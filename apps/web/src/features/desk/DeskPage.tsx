@@ -132,6 +132,7 @@ export function DeskPage({
           source.dashboard.attendance().catch(() => attendanceFrom([], dayOf(new Date()))),
           source.dashboard.profile().catch(() => null),
           source.dashboard.myRoadmap(track).catch(() => null),
+          source.notebook(),
         ]);
         return { source, ai, attendance, profile, mine, student: profile?.name ?? "" };
       })

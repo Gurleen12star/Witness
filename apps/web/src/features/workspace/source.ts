@@ -43,6 +43,7 @@ import type {
   CustomRoadmap,
   RoadmapPrefs,
 } from "@witness/shared";
+import { openNotebook, type NotebookServer } from "@/lib/notebook";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 
 /**
@@ -52,6 +53,8 @@ import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 export interface LearnSource {
   /** True when nothing is saved to an account (the preview). */
   readonly local: boolean;
+  /** Brings this browser's notebook up to date with the account's. Never fails or takes long. */
+  notebook(): Promise<void>;
   workspace(): Promise<Workspace>;
   /** "Start me from the beginning": puts a course's placement offer away. */
   declinePlacement(courseId: string): Promise<void>;
@@ -297,9 +300,29 @@ async function send(config: AuthConfig, path: string, init: RequestInit): Promis
 
 const post = (body: unknown = {}): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
+/** The browser's limit for requests that outlive their page, with room for other ones. */
+const KEEPALIVE_LIMIT = 50_000;
+/** A page opens with the browser's own copy when the account's is this slow. */
+const NOTEBOOK_WAIT_MS = 4000;
+
 export function remoteSource(config: AuthConfig): LearnSource {
   return {
     local: false,
+    notebook: () => {
+      const server: NotebookServer = {
+        read: (since) => call(config, `learn/notebook?since=${since}`),
+        write: (key, value, base, leaving) => {
+          const body = JSON.stringify({ value, base });
+          // A page that's closing may only finish small requests.
+          const keepalive = leaving && body.length < KEEPALIVE_LIMIT;
+          return call(config, `learn/notebook/${key}`, { method: "PUT", body, keepalive });
+        },
+      };
+      return Promise.race([
+        openNotebook(server),
+        new Promise<void>((resolve) => window.setTimeout(resolve, NOTEBOOK_WAIT_MS)),
+      ]);
+    },
     dashboard: {
       attendance: async () =>
         (await call<{ attendance: Attendance }>(config, "learn/attendance")).attendance,

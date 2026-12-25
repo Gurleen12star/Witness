@@ -11,6 +11,7 @@ import { useId, useMemo, useState, type CSSProperties } from "react";
 import { canListen, listenOnce } from "./coach/voice";
 import { CodeBlock } from "./blocks/CodeBlock";
 import { LearnError, WALKTHROUGH_AFTER, type Walkthrough } from "./source";
+import { readNote, writeNote } from "@/lib/notebook";
 
 type Tab = "logic" | "syntax" | "steps";
 
@@ -134,7 +135,7 @@ const PLAN_KEY = "witness-logic-plan";
 
 function readPlan(taskId: string): string {
   try {
-    const all: unknown = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}");
+    const all: unknown = JSON.parse(readNote(PLAN_KEY) ?? "{}");
     const plan = all && typeof all === "object" ? (all as Record<string, unknown>)[taskId] : null;
     if (typeof plan === "string") return plan;
   } catch {
@@ -147,9 +148,9 @@ function readPlan(taskId: string): string {
 
 function writePlan(taskId: string, plan: string) {
   try {
-    const all: unknown = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}");
+    const all: unknown = JSON.parse(readNote(PLAN_KEY) ?? "{}");
     const next = { ...(all && typeof all === "object" ? all : {}), [taskId]: plan.slice(0, 2000) };
-    localStorage.setItem(PLAN_KEY, JSON.stringify(next));
+    writeNote(PLAN_KEY, JSON.stringify(next));
   } catch {
     // Storage may be off; the plan stays on screen for now.
   }

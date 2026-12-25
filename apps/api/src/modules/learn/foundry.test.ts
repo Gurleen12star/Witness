@@ -55,6 +55,13 @@ describe("problems of the foundry", () => {
     expect((await c.get("/learn/tasks/pf-nowhere-bas-count-even")).statusCode).toBe(404);
   });
 
+  it("counts one that's solved in the progress of its track", async () => {
+    const c = await student("counted@college.edu");
+    await c.post(`/learn/tasks/${ID}/submit`, { files: SOLVED.python, flowchart: null });
+    const { tasks } = (await c.get("/learn/desk/dsa")).json().progress;
+    expect(tasks[ID]).toMatchObject({ solved: true, points: 100, tries: 1 });
+  });
+
   it.each(Object.entries(SOLVED))(
     "accepts a right answer in %s",
     async (language, files) => {

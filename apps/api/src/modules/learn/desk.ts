@@ -1,4 +1,10 @@
-import { DESK_COURSES, getCourse, isLabModuleId, type DeskState } from "@witness/content";
+import {
+  DESK_COURSES,
+  getCourse,
+  isLabModuleId,
+  isPracticeId,
+  type DeskState,
+} from "@witness/content";
 import {
   DESK_ONBOARDING_VERSION,
   buildDeskPlan,
@@ -30,9 +36,6 @@ const DESK_TASK_IDS = new Set(
     course.levels.flatMap((l) => l.modules.flatMap((m) => m.taskIds)),
   ),
 );
-/** Work of these tracks that belongs to no module: projects, simulations and the problem bank. */
-const isDeskPractice = (id: string) => /^(aip|sim|pb|dsa)-/.test(id);
-
 const SOON = "The questionnaire for your role is coming soon.";
 
 async function assertAvailable(db: Db, userId: string) {
@@ -69,7 +72,7 @@ export async function readDesk(db: Db, userId: string, track: DeskTrackId): Prom
   const complete = current?.completed_at ? readDeskAnswers(answers) : null;
   const tasks: DeskState["progress"]["tasks"] = {};
   for (const task of taskRows) {
-    if (!DESK_TASK_IDS.has(task.task_id) && !isDeskPractice(task.task_id)) continue;
+    if (!DESK_TASK_IDS.has(task.task_id) && !isPracticeId(task.task_id)) continue;
     tasks[task.task_id] = {
       points: task.best_points,
       solved: task.solved_at !== null,

@@ -66,6 +66,18 @@ fails when a page grows past its budget. Raise a budget only with a reason besid
 4. Without an API (`VITE_DEMO=true`), the browser grades the visible tests and keeps progress in
    `localStorage`. That's what the preview uses.
 
+## What a student keeps
+
+Graded work, lessons and plans live in the API's own tables. Everything else a student makes
+(questions answered, timed tests, designs and drawings, hiring scores) goes through
+`apps/web/src/lib/notebook.ts`: read and written in the browser at once, sent to `/learn/notebook`
+two seconds later, and fetched when a page opens. Two devices that changed the same note are joined
+by `join-notes.ts`, so neither loses anything. A browser holds one student's notebook: another
+student's log-in, or logging out, clears it.
+
+Use `readNote` and `writeNote` for anything that belongs to the student. Use `localStorage` only for
+choices about the device, such as the theme, and add those keys to `DEVICE` in `notebook.ts`.
+
 ## Where to look
 
 | You want to                    | Start at                                                         |

@@ -13,6 +13,7 @@ import type { LearnSource } from "@/features/workspace/source";
 import { InterviewRoom } from "./InterviewRoom";
 import { projectQuestions, type InterviewKind, type InterviewReport } from "@witness/shared";
 import { readZip, ZipError } from "./zip";
+import { readNote, writeNote } from "@/lib/notebook";
 
 /**
  * What a track brings to the Hiring tab: its companies, and where its courses, problems, tests and
@@ -27,7 +28,7 @@ export type HiringDesk = {
   lead: string;
   /** What to type in the search box, as an example. */
   example: string;
-  /** Where scores and the chosen company are kept in this browser. */
+  /** Where scores and the chosen company are kept in the notebook. */
   store: string;
   target: string;
   /** The company to begin with, until the student chooses one. */
@@ -65,7 +66,7 @@ type Saved = Record<string, Record<string, { score: number; at: string }>>;
 
 function loadSaved(store: string): Saved {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(store) ?? "{}");
+    const value: unknown = JSON.parse(readNote(store) ?? "{}");
     return value && typeof value === "object" ? (value as Saved) : {};
   } catch {
     return {};
@@ -73,14 +74,10 @@ function loadSaved(store: string): Saved {
 }
 
 function saveScore(store: string, journey: string, key: string, score: number) {
-  try {
-    const all = loadSaved(store);
-    const best = Math.max(score, all[journey]?.[key]?.score ?? 0);
-    all[journey] = { ...all[journey], [key]: { score: best, at: new Date().toISOString() } };
-    localStorage.setItem(store, JSON.stringify(all));
-  } catch {
-    // Without storage the report still shows; it just isn't kept.
-  }
+  const all = loadSaved(store);
+  const best = Math.max(score, all[journey]?.[key]?.score ?? 0);
+  all[journey] = { ...all[journey], [key]: { score: best, at: new Date().toISOString() } };
+  writeNote(store, JSON.stringify(all));
 }
 
 type Filter = "all" | HiringJourney["kind"];
@@ -92,22 +89,14 @@ const FILTERS = [
 ] as const;
 
 function loadTarget(desk: HiringDesk): string | null {
-  try {
-    const id = window.localStorage.getItem(desk.target);
-    // An empty text means "none, on purpose"; nothing at all means "hasn't chosen yet".
-    if (id === null) return desk.suggested ?? null;
-    return desk.journeys.some((entry) => entry.id === id) ? id : null;
-  } catch {
-    return null;
-  }
+  const id = readNote(desk.target);
+  // An empty text means "none, on purpose"; nothing at all means "hasn't chosen yet".
+  if (id === null) return desk.suggested ?? null;
+  return desk.journeys.some((entry) => entry.id === id) ? id : null;
 }
 
 function saveTarget(desk: HiringDesk, id: string | null) {
-  try {
-    window.localStorage.setItem(desk.target, id ?? "");
-  } catch {
-    // Storage may be off; the choice lasts for this visit.
-  }
+  writeNote(desk.target, id ?? "");
 }
 
 /** Rounds a candidate can practise here: everything but the online assessment's own test. */

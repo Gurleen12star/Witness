@@ -1,5 +1,6 @@
 import { PLAN_DAYS, type CompanyKind, type PlanDays } from "@witness/content";
 import { isSimRole, type SimRoleId } from "@witness/shared";
+import { readNote, writeNote } from "@/lib/notebook";
 
 /** What the student keeps while preparing: answers they can give aloud, and one company's plan. */
 export type SavedCheck = {
@@ -14,7 +15,7 @@ export type SavedCheck = {
 };
 export type HiringNotes = { said: string[]; check: SavedCheck | null };
 
-const KEY = "witness-hiring";
+const KEY = "witness-hiring-notes";
 export const ADVERT_LIMIT = 8000;
 const KINDS = ["big_tech", "product_india", "fintech", "ai_first", "analytics", "services"];
 const strings = (value: unknown): string[] =>
@@ -61,18 +62,10 @@ export function readNotes(raw: string | null): HiringNotes {
 }
 
 export function loadNotes(): HiringNotes {
-  try {
-    return readNotes(localStorage.getItem(KEY));
-  } catch {
-    return { said: [], check: null };
-  }
+  return readNotes(readNote(KEY));
 }
 export function saveNotes(notes: HiringNotes) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(notes));
-  } catch {
-    // Kept for this visit only.
-  }
+  writeNote(KEY, JSON.stringify(notes));
 }
 
 /** Today in the student's own time zone, as YYYY-MM-DD. */

@@ -27,6 +27,7 @@ import {
   isCourseId,
   isLabModuleId,
   isModuleId,
+  isPracticeId,
   type PracticeStatus,
   type ProfileView,
   NOTE_LIMIT,
@@ -486,7 +487,7 @@ async function deskState(track: DeskTrackId): Promise<DeskState> {
   const progress = load();
   const tasks: DeskState["progress"]["tasks"] = {};
   for (const [id, entry] of Object.entries(progress.tasks)) {
-    if (DESK_TASK_IDS.has(id) || /^(aip|sim|pb|pf)-/.test(id))
+    if (DESK_TASK_IDS.has(id) || isPracticeId(id))
       tasks[id] = {
         points: entry.points,
         solved: entry.solved,
@@ -532,6 +533,7 @@ const NO_SERVER =
 export function localSource(): LearnSource {
   return {
     local: true,
+    notebook: async () => undefined,
     async workspace() {
       // A placement test left running past its time is submitted before its state is shown.
       for (const test of placementsFor(webLevel())) await settleExpired(test.id);

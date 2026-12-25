@@ -1,4 +1,5 @@
 import { EMPTY_BOARD, type Board } from "@witness/shared";
+import { readNote, writeNote } from "@/lib/notebook";
 
 /** Drawings made in lessons and design problems, by the task's id: kept in this browser. */
 const key = (id: string) => `witness-board-${id}`;
@@ -24,16 +25,8 @@ export function readBoard(raw: string | null): Board {
   }
 }
 export function loadBoard(id: string): Board {
-  try {
-    return readBoard(localStorage.getItem(key(id)));
-  } catch {
-    return EMPTY_BOARD;
-  }
+  return readBoard(readNote(key(id)));
 }
 export function storeBoard(id: string, board: Board): void {
-  try {
-    localStorage.setItem(key(id), JSON.stringify(board));
-  } catch {
-    // Kept for this visit only.
-  }
+  writeNote(key(id), JSON.stringify(board));
 }
