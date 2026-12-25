@@ -102,7 +102,8 @@ const BUDGETS = [
   // 134 KB; the AI courses' list and the course text no longer load with it.
   { label: "Workspace JavaScript", files: learn.js, maxBytes: 215 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
-  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 131 * KB },
+  // The notebook, which keeps answers and designs on the account, is 3 KB of it.
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 137 * KB },
   { label: "Dashboard CSS", files: dashboard.css, maxBytes: 38 * KB },
   // The desk of every track but full stack: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
