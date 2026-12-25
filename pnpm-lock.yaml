@@ -159,6 +159,9 @@ importers:
       '@witness/content':
         specifier: workspace:*
         version: link:../../packages/content
+      '@witness/mini':
+        specifier: workspace:*
+        version: link:../../packages/mini
       '@witness/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -268,6 +271,9 @@ importers:
 
   packages/content:
     dependencies:
+      '@witness/mini':
+        specifier: workspace:*
+        version: link:../mini
       '@witness/shared':
         specifier: workspace:*
         version: link:../shared
@@ -284,6 +290,18 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/mini:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

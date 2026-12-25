@@ -8,7 +8,7 @@ import { limit } from "../../lib/rate-limit.js";
 import { ipBucket, requestInfo } from "../../lib/request-info.js";
 import type { AuthContext } from "../auth/service.js";
 import { setSessionCookie } from "../auth/sessions.js";
-import { isOnboarded } from "../auth/profile.js";
+import { homeOf } from "../auth/profile.js";
 import { accountResponse } from "../auth/users.js";
 import { IdentityError } from "./identity.js";
 import { callbackQuery, finishBody, providerParam, startQuery } from "./schemas.js";
@@ -169,10 +169,7 @@ export function oauthRoutes(app: FastifyInstance) {
     }
     setSessionCookie(reply, config, outcome.session.token, outcome.session.expiresAt);
     // New students go to the questionnaire first; others straight in.
-    return toWebsite(
-      reply,
-      (await isOnboarded(deps.db, outcome.user.id)) ? "/dashboard/" : "/start/",
-    );
+    return toWebsite(reply, await homeOf(deps.db, outcome.user.id));
   });
 
   // What the "finish creating your account" page shows: provider, email and suggested name.

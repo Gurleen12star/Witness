@@ -1,7 +1,7 @@
 import { describeProfile, type Profile } from "@witness/shared";
 import type { Db } from "../../db/db.js";
 import type { User } from "../../db/schema.js";
-import { isOnboarded, loadProfile } from "./profile.js";
+import { homeOf, isOnboarded, loadProfile } from "./profile.js";
 
 /** What the website sees of an account. Never the date of birth, hashes or internal fields. */
 export type PublicUser = {
@@ -37,12 +37,13 @@ export const publicUser = (
  * haven't set up their learning go to the questionnaire first.
  */
 export async function accountResponse(db: Db, user: User) {
-  const [profile, onboarded] = await Promise.all([
+  const [profile, onboarded, home] = await Promise.all([
     loadProfile(db, user.id),
     isOnboarded(db, user.id),
+    homeOf(db, user.id),
   ]);
   return {
     user: publicUser(user, profile, onboarded),
-    redirect: onboarded ? "/dashboard/" : "/start/",
+    redirect: home,
   };
 }

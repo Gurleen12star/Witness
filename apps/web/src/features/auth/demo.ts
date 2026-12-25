@@ -1,5 +1,6 @@
 import type { Plan, Stack, Target, WebLevel } from "@witness/shared";
 import { pageHref } from "@/config/site";
+import { homeHref } from "@/features/desk/desk-home";
 
 /**
  * Demo mode, for previews with no accounts API: signing up or logging in goes straight on as a
@@ -15,7 +16,7 @@ const KEY = "witness-demo-student";
  * returning one (logging in) to their dashboard.
  */
 export const demoRedirect = (returning = false) =>
-  pageHref(returning ? "dashboard" : "start", { from: "auth" });
+  returning ? homeHref("auth") : pageHref("start", { from: "auth" });
 
 /** Keeps who the pretend student is for this tab, so the next page can greet them. */
 export function rememberDemoStudent(student: DemoStudent) {

@@ -91,6 +91,7 @@
     "gen:sims": "tsx scripts/gen-sims.ts"
   },
   "dependencies": {
+    "@witness/mini": "workspace:*",
     "@witness/shared": "workspace:*"
   },
   "devDependencies": {

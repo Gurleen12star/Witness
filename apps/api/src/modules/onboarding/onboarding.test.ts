@@ -140,6 +140,24 @@ describe("the questionnaire", () => {
     expect(login.json().redirect).toBe("/start/");
   });
 
+  it("takes a student who planned another track back to that track", async () => {
+    const c = client(h);
+    await c.post("/auth/signup", adult);
+    const token = /#token=([\w-]{43})/.exec(h.mailer.lastTo(adult.email)?.text ?? "")?.[1];
+    await c.post("/auth/signup/verify", { token });
+    const user = await h.db.selectFrom("users").select("id").executeTakeFirstOrThrow();
+    const row = { user_id: user.id, answers: "{}", version: 1, completed_at: new Date() };
+    await h.db
+      .insertInto("desk_plans")
+      .values({ ...row, track: "hft" })
+      .execute();
+    const login = await client(h).post("/auth/login", {
+      email: adult.email,
+      password: adult.password,
+    });
+    expect(login.json().redirect).toBe("/hft/");
+  });
+
   it("is for college students for now; others are told it's coming", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, {

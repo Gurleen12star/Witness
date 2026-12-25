@@ -4,6 +4,7 @@ import {
   LEGAL_VERSIONS,
   ONBOARDING_VERSION,
   readProfile,
+  TRACK_PATHS,
   type Profile,
 } from "@witness/shared";
 import type { Selectable } from "kysely";
@@ -62,6 +63,32 @@ export async function isOnboarded(db: Db, userId: string): Promise<boolean> {
     .executeTakeFirst();
   // Finished answers to an older version of the questions send the student back to answer anew.
   return row?.completed_at != null && row.version === ONBOARDING_VERSION;
+}
+
+/**
+ * Where a signed-in student belongs: the dashboard of the track they planned last, or the
+ * questionnaire when they have no plan at all. A plan on any track counts: nobody who set up AI or
+ * DSA is sent to the full stack questions.
+ */
+export async function homeOf(db: Db, userId: string): Promise<string> {
+  const [web, desk] = await Promise.all([
+    db
+      .selectFrom("onboarding")
+      .select(["updated_at"])
+      .where("user_id", "=", userId)
+      .where("completed_at", "is not", null)
+      .where("version", "=", ONBOARDING_VERSION)
+      .executeTakeFirst(),
+    db
+      .selectFrom("desk_plans")
+      .select(["track", "updated_at"])
+      .where("user_id", "=", userId)
+      .where("completed_at", "is not", null)
+      .orderBy("updated_at", "desc")
+      .executeTakeFirst(),
+  ]);
+  if (desk && (!web || desk.updated_at > web.updated_at)) return TRACK_PATHS[desk.track];
+  return web ? TRACK_PATHS.full_stack : "/start/";
 }
 
 /**

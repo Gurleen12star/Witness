@@ -3,6 +3,7 @@ import type { CustomRoadmap, Stack } from "@witness/shared";
 import { lazy, startTransition, Suspense, useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
+import { storeTrack } from "@/features/desk/desk-home";
 import { useIntentLoading } from "@/lib/intent";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
@@ -120,6 +121,9 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
       live = false;
     };
   }, [config, attempt]);
+
+  // The editor and the next log-in come back to the track that was open last.
+  useEffect(() => storeTrack("full_stack"), []);
 
   // Back and forward move between tabs.
   useEffect(() => {

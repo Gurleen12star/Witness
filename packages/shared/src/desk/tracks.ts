@@ -17,6 +17,16 @@ export type TrackId = (typeof TRACK_IDS)[number];
 export const DESK_TRACK_IDS = ["dsa", "fundamentals", "data_science", "ai_ml", "hft"] as const;
 export type DeskTrackId = (typeof DESK_TRACK_IDS)[number];
 
+/** The page of each track's dashboard, as the site and the API both link to it. */
+export const TRACK_PATHS: Record<TrackId, string> = {
+  full_stack: "/dashboard/",
+  data_science: "/data/",
+  ai_ml: "/ai/",
+  fundamentals: "/fundamentals/",
+  dsa: "/dsa/",
+  hft: "/hft/",
+};
+
 export const isTrackId = (value: unknown): value is TrackId =>
   typeof value === "string" && (TRACK_IDS as readonly string[]).includes(value);
 export const isDeskTrack = (value: unknown): value is DeskTrackId =>

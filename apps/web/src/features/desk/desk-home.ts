@@ -2,8 +2,10 @@ import {
   DESK_COURSES_INFO,
   isDeskCourseId,
   isDeskTrack,
+  isTrackId,
   TRACKS,
   type DeskTrackId,
+  type TrackId,
 } from "@witness/shared";
 import { pageHref, type PageId } from "@/config/site";
 
@@ -18,16 +20,21 @@ export const DESK_PAGE: Record<DeskTrackId, PageId> = {
 
 const TRACK_KEY = "witness-ai-view";
 
-/** The track whose desk was open last, in this browser. */
-export function storedTrack(): DeskTrackId | null {
+/** The track whose dashboard was open last, in this browser: full stack or a desk's. */
+export function lastTrack(): TrackId | null {
   try {
     const value = window.localStorage.getItem(TRACK_KEY);
-    return isDeskTrack(value) ? value : null;
+    return isTrackId(value) ? value : null;
   } catch {
     return null;
   }
 }
-export function storeTrack(track: DeskTrackId) {
+/** The same, when it was a desk. */
+export function storedTrack(): DeskTrackId | null {
+  const last = lastTrack();
+  return isDeskTrack(last) ? last : null;
+}
+export function storeTrack(track: TrackId) {
   try {
     window.localStorage.setItem(TRACK_KEY, track);
   } catch {
@@ -48,5 +55,9 @@ export function trackOfCourse(course: string | undefined): DeskTrackId {
 
 export const deskHref = (track: DeskTrackId, from: PageId, query = "") =>
   pageHref(DESK_PAGE[track], { from, query });
+
+/** The dashboard of the track a student was on, from any page. */
+export const homeHref = (from: PageId, track: TrackId | null = lastTrack(), query = "") =>
+  isDeskTrack(track) ? deskHref(track, from, query) : pageHref("dashboard", { from, query });
 
 export const deskName = (track: DeskTrackId) => TRACKS[track].label;

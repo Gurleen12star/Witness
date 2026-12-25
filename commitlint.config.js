@@ -17,6 +17,7 @@ export default {
         "deps",
         "docs",
         "content",
+        "mini",
       ],
     ],
   },

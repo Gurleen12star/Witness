@@ -5,8 +5,9 @@ import {
   type CourseOutline,
   type Workspace,
 } from "@witness/content";
+import { DESK_COURSES_INFO, isDeskCourseId } from "@witness/shared";
 import { deskHref, trackOfCourse } from "@/features/desk/desk-home";
-import { isDeskId } from "./desk-id";
+import { isDeskId, onDesk } from "./desk-id";
 import type { View } from "./progress";
 
 /**
@@ -20,11 +21,16 @@ const deskOutlines = () => (outlines ??= DESK_COURSES.map(deskOutlineOf));
 /** The workspace with the AI courses in its map, when that's what the student opened. */
 export function forView(data: Workspace, view: View | null): Workspace {
   const already = data.courses.some((course) => deskOutlines().some((ai) => ai.id === course.id));
-  if (!isDeskId(view?.id) && !(already && !view)) return data;
-  // The course that's open comes first, then the rest in learning order.
-  const courses = [...deskOutlines()].sort(
-    (a, b) => Number(holds(b, view?.id)) - Number(holds(a, view?.id)),
+  if (!onDesk(view) && !(already && !view)) return data;
+  // Only the student's own track fills the map. The course that's open comes first, whatever track
+  // it's on, then the rest in learning order.
+  const track = trackOfCourse(deskOutlines().find((course) => holds(course, view?.id))?.id);
+  const mine = deskOutlines().filter(
+    (course) =>
+      holds(course, view?.id) ||
+      (isDeskCourseId(course.id) && DESK_COURSES_INFO[course.id].tracks.includes(track)),
   );
+  const courses = mine.sort((a, b) => Number(holds(b, view?.id)) - Number(holds(a, view?.id)));
   return { ...data, courses, placements: [], next: nextStep(courses, data.progress) };
 }
 

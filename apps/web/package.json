@@ -25,6 +25,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tesseract.js-data/eng": "1.0.0",
     "@witness/content": "workspace:*",
+    "@witness/mini": "workspace:*",
     "@witness/shared": "workspace:*",
     "@xyflow/react": "^13.0.3",
     "acorn": "^8.19.0",

@@ -23,7 +23,7 @@ import {
 import { pageHref } from "@/config/site";
 import { deskHref, trackOfCourse } from "@/features/desk/desk-home";
 import { ActivityBar } from "./ActivityBar";
-import { isDeskId, withDeskCourses } from "./desk-id";
+import { isDeskId, onDesk, withDeskCourses } from "./desk-id";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
@@ -160,11 +160,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const focusOnLoad = useRef(false);
 
   /** True for the data and AI tracks, whose dashboard and courses are their own. */
-  const ai = isDeskId(view?.id);
-  const dashboard = ai
-    ? deskHref(trackOfCourse(undefined), "learn")
-    : pageHref("dashboard", { from: "learn" });
+  const ai = onDesk(view);
   const place = view ? locate(data.courses, view) : undefined;
+  const dashboard = ai
+    ? deskHref(trackOfCourse(place?.course.id), "learn")
+    : pageHref("dashboard", { from: "learn" });
   const near = useMemo(
     () => (view ? neighbours(data.courses, view) : { previous: undefined, next: undefined }),
     [data.courses, view],
