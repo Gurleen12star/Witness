@@ -11,6 +11,7 @@ import {
 } from "@witness/shared";
 import { parseBoardBlock, parseNetwork } from "../boards.js";
 import { mixed } from "../drills/kit.js";
+import { isTextbookFence, readTextbook } from "./textbook.js";
 import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } from "../kit.js";
 
 /**
@@ -34,6 +35,7 @@ import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } fr
  *   ```diagram Caption          boxes and arrows, a chain on each line: A -> (B) -> {C?} : yes
  *   | a | b |                   a table: the first line is its header, “^ text” under it a caption
  *   @ Term | formal | simple | example       a definition three ways
+ *   ```sim …                    and the other parts of a textbook chapter: see textbook.ts
  *   ? Question                  then "* right", "- wrong" lines, and "= why"
  */
 export type NotesModule = {
@@ -52,7 +54,7 @@ export function minutesFor(blocks: Block[]): number {
   let words = 0;
   let minutes = 0;
   for (const block of blocks) {
-    if (["tryit", "lab", "network", "board"].includes(block.type)) minutes += 3;
+    if (["tryit", "lab", "network", "board", "sim"].includes(block.type)) minutes += 3;
     else if (block.type === "check") minutes += 1;
     else if (block.type === "code") words += block.code.split(/\s+/).length;
     else words += JSON.stringify(block).split(/\s+/).length;
@@ -61,7 +63,7 @@ export function minutesFor(blocks: Block[]): number {
 }
 
 /** Languages a cell to read is coloured in; anything else is plain text. */
-const SHOWN = ["sql", "cpp", "java", "javascript"] as const;
+const SHOWN = ["sql", "cpp", "c", "java", "javascript", "shell", "html"] as const;
 
 const SHAPES: [RegExp, DiagramNode["shape"]][] = [
   [/^\((.+)\)$/, "round"],
@@ -115,7 +117,11 @@ const cells = (line: string) =>
 
 const parts = (text: string) => text.split("|").map((part) => part.trim());
 
-export function parseNotes(text: string, prefix: string): NotesModule[] {
+/**
+ * `mark` stands before a lesson's number in its id: `l` for the notes, `t` for the textbook's
+ * chapters, so the two never share an id.
+ */
+export function parseNotes(text: string, prefix: string, mark = "l"): NotesModule[] {
   const modules: NotesModule[] = [];
   const lines = text.replace(/\r/g, "").split("\n");
   let i = 0;
@@ -147,7 +153,7 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
       if (!title || !Number(minutes)) fail("a lesson needs minutes and a title");
       blocks = [];
       questions = 0;
-      id = `${prefix}-${now?.number}-l${(now?.lessons.length ?? 0) + 1}`;
+      id = `${prefix}-${now?.number}-${mark}${(now?.lessons.length ?? 0) + 1}`;
       now?.lessons.push(lesson(id, title ?? "", Number(minutes), blocks));
     } else if (line.startsWith("# ")) {
       const [number, title, summary] = parts(line.slice(2));
@@ -171,6 +177,17 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
         add(engineCell(language, code, note || fail("a runnable cell needs a prompt")));
       else if (language === "query")
         add({ type: "tryit", language: "sql", code: text, prompt: note || fail("a prompt") });
+      else if (isTextbookFence(language))
+        add(
+          readTextbook(
+            language,
+            note,
+            code,
+            id,
+            (answer) => parseNotes(`# 1\n## 1 | A\n${answer}`, id)[0]?.lessons[0]?.blocks ?? [],
+            fail,
+          ),
+        );
       else if (language === "network") add(parseNetwork(code, note));
       else if (language === "board") add(parseBoardBlock(code, note, `${id}-b${++boards}`));
       else if (language === "py") add(py(text, note || undefined));
@@ -184,6 +201,10 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
           code: text,
           ...(note ? { caption: note } : {}),
         });
+    } else if (line.startsWith("% ")) {
+      const [title = "", text = ""] = parts(line.slice(2));
+      if (!text) fail("an example from life is “% Title | text”");
+      add({ type: "life", title, text });
     } else if (line.startsWith("> ")) add(tip(line.slice(2)));
     else if (line.startsWith("! ")) add(warn(line.slice(2)));
     else if (line.startsWith("$ ")) {
@@ -235,7 +256,10 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
     } else {
       // A paragraph goes on until an empty line.
       const words = [line];
-      while ((lines[i + 1] ?? "").trim() && !/^([#>!$~?:-] |#|```|\d+\. )/.test(lines[i + 1] ?? ""))
+      while (
+        (lines[i + 1] ?? "").trim() &&
+        !/^([#>!$~?:%-] |#|```|\d+\. )/.test(lines[i + 1] ?? "")
+      )
         words.push((lines[++i] ?? "").trim());
       add(p(words.join(" ")));
     }

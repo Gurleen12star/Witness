@@ -11,9 +11,11 @@ import {
   ENGINE_GIVEN,
   isEngineLanguage,
   runEngine,
+  type DeskCourseId,
 } from "@witness/shared";
 import { BANK_CARDS } from "../bank/cards.js";
 import { DESK_COURSES, DESK_LESSONS, DESK_PREFIX } from "../index.js";
+import { addChapters, inBookOrder, putTraces, readOrder, withBook, type Traces } from "./book.js";
 import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
 import { parseNotes } from "./parse.js";
 import { courseReader } from "../course-file.js";
@@ -28,14 +30,20 @@ const text = (folder: string, course: string) => {
   const file = new URL(`../../../${folder}/${course}.txt`, import.meta.url);
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 };
-const read = courseReader(text);
-const notes = readNotes(read("notes"));
+const whole = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+const readOwn = courseReader(text);
+const chapters = (course: DeskCourseId) => text("textbook", course);
+const withChapters = withBook(readOwn, chapters);
+const read = (folder: "notes" | "deep" | "workbook") =>
+  folder === "notes" ? readOwn("notes") : withChapters(folder);
+const notes = addChapters(readNotes(read("notes")), chapters);
 /** The notes with each module's lab, questions and missing problems from the workbook. */
 const book = readWorkbook(read("workbook"), (name, language) =>
   cutGiven(text("given", name) ?? "", language),
 );
 /** And the longer lessons: an easy start, how it's used at work, and the research level. */
-const deep = withDeep(notes, read("deep"));
+const traces = JSON.parse(whole("textbook/traces.json")) as Traces;
+const deep = putTraces(inBookOrder(withDeep(notes, read("deep")), chapters), traces);
 const levels = levelsIn(deep, DESK_TASKS_BY_MODULE);
 const full = withWorkbook(deep, book, (course, number) =>
   levels(`${DESK_PREFIX[course]}-${number}`),
@@ -66,7 +74,7 @@ describe("the courses", () => {
 
 describe("the notes", () => {
   it("match their text files: run `pnpm gen:desk` after changing one", () => {
-    for (const [path, text] of Object.entries(renderNotes(full)))
+    for (const [path, text] of Object.entries(renderNotes(full, readOrder(chapters))))
       if (path !== "load.ts")
         expect(readFileSync(new URL(path, import.meta.url), "utf8"), path).toBe(text);
   });

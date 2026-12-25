@@ -8,7 +8,7 @@ import {
 } from "@witness/shared";
 import { course, type ModuleSpec } from "../course-kit.js";
 import { DESK_PREFIX } from "./prefix.js";
-import { NOTE_CARDS, NOTE_LESSONS } from "./notes/index.js";
+import { NOTE_CARDS, NOTE_LESSONS, NOTE_ORDER, type NoteCard } from "./notes/index.js";
 import { DESK_TASKS } from "./tasks.generated.js";
 import { OUTLINES, type Outline } from "./outlines.js";
 import { titleCase } from "./title-case.js";
@@ -66,12 +66,22 @@ const ownTasks = (id: DeskCourseId, module: number) =>
 /** A course's modules from its file, the first third as the foundation and the last as advanced. */
 function thirds(id: DeskCourseId): Record<LevelId, ModuleSpec[]> {
   const cards = NOTE_CARDS[id] ?? [];
-  const specs = cards.map((card): ModuleSpec => [
+  const toSpec = (card: NoteCard): ModuleSpec => [
     titleCase(card.title ?? ""),
     card.summary ?? "",
     card.lessons.map(([lesson]) => lesson).sort((a, b) => rank(a) - rank(b)),
     card.tasks,
-  ]);
+    card.number,
+  ];
+  // The textbook says which modules make which level, and in what order.
+  const order = NOTE_ORDER[id];
+  if (order) {
+    const [foundation = [], intermediate = [], advanced = []] = order.map((numbers) =>
+      numbers.flatMap((number) => cards.filter((card) => card.number === number).map(toSpec)),
+    );
+    return { foundation, intermediate, advanced };
+  }
+  const specs = cards.map(toSpec);
   const first = Math.ceil(specs.length / 3);
   const second = Math.ceil((2 * specs.length) / 3);
   return {
@@ -109,6 +119,8 @@ function levelsOf(id: DeskCourseId): Record<LevelId, ModuleSpec[]> {
 }
 const ORDER = ["-start", "", "-core", "-deep", "-lab", "-check"];
 const rank = (id: string) => {
+  // A module's lessons already stand in the order of the book.
+  if (/-t\d+$/.test(id)) return 1;
   const at = ORDER.findIndex((end) => end && id.endsWith(end));
   return at < 0 ? 1 : at;
 };

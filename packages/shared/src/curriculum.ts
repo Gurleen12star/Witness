@@ -300,7 +300,96 @@ export type Block =
   /** A term three ways: as a textbook has it, in easy words, and in an example. */
   | { type: "define"; term: string; formal: string; simple: string; example?: string }
   /** A short sequence of named steps: how an algorithm or a workflow goes. */
-  | { type: "steps"; items: { title: string; text: string }[] };
+  | { type: "steps"; items: { title: string; text: string }[] }
+  | TextbookBlock;
+
+/** A program in one language, for a simulation or beside the same program in other languages. */
+export type SimSource = {
+  language: "python" | "cpp" | "java" | "c" | "javascript";
+  code: string;
+  /** What's typed at the program. */
+  typed?: string;
+  /** Python's steps, recorded when the lesson was built: nothing is downloaded to play them. */
+  trace?: { steps: unknown[]; out: string };
+};
+
+/** The parts a textbook chapter is made of, beyond text, tables and pictures. */
+export type TextbookBlock =
+  /** A program played line by line, with what's in memory drawn beside it. */
+  | { type: "sim"; title: string; codes: SimSource[] }
+  /** A line of code taken apart: what each word, bracket and sign in it means. */
+  | {
+      type: "syntax";
+      language: CodeLanguage;
+      code: string;
+      parts: { text: string; means: string }[];
+      caption: string;
+    }
+  /** An algorithm as a book writes it: input, output, numbered steps, and what it costs. */
+  | {
+      type: "algorithm";
+      title: string;
+      input?: string;
+      output?: string;
+      /** A step's indent says what it belongs to: 0, 1, 2. */
+      steps: { indent: number; text: string }[];
+      time?: string;
+      space?: string;
+    }
+  /** A numerical solved in full: what's given, each step with its sum, and the answer. */
+  | {
+      type: "worked";
+      title: string;
+      given: string[];
+      find: string;
+      steps: { text: string; sum?: string }[];
+      answer: string;
+    }
+  /** Things side by side, point by point, and what they share. */
+  | { type: "compare"; names: string[]; rows: { point: string; cells: string[] }[]; same: string[] }
+  /** An idea in a place the student knows from outside the computer. */
+  | { type: "life"; title: string; text: string }
+  /** The same program in several languages, to read. */
+  | {
+      type: "tabs";
+      title: string;
+      codes: { language: CodeLanguage; code: string; note?: string }[];
+    }
+  /** Questions as an exam asks them, by marks, each with an answer of the right length. */
+  | { type: "exam"; items: { id: string; marks: number; question: string; answer: Block[] }[] }
+  /** How bits or bytes are laid out: a packet's header, an address, a record. */
+  | {
+      type: "fields";
+      caption: string;
+      /** Each row's fields; `size` in the unit named by `unit`, such as "bits". */
+      rows: { name: string; size: number }[][];
+      unit: string;
+    }
+  /** Who runs when: a row for each worker, with its stretches of time. */
+  | {
+      type: "gantt";
+      caption: string;
+      lanes: { name: string; bars: { label: string; from: number; to: number }[] }[];
+    }
+  /** Messages between parts, from top to bottom. */
+  | {
+      type: "sequence";
+      caption: string;
+      actors: string[];
+      messages: { from: string; to: string; text: string; back?: boolean }[];
+    }
+  /** Layers on top of each other, the highest first. */
+  | { type: "layers"; caption: string; items: { name: string; text: string }[] }
+  /** Lines on a graph, from points the text gives. */
+  | {
+      type: "plot";
+      caption: string;
+      x: string;
+      y: string;
+      lines: { name: string; points: [number, number][] }[];
+    }
+  /** What to know by heart the evening before: points, and the formulas with their meaning. */
+  | { type: "recap"; points: string[]; formulas: { text: string; means: string }[] };
 
 export const DIAGRAM_SHAPES = ["box", "round", "choice", "store"] as const;
 export type DiagramNode = { id: string; text: string; shape: (typeof DIAGRAM_SHAPES)[number] };

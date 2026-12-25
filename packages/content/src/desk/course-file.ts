@@ -10,7 +10,8 @@ import { foundryId } from "../foundry/public.js";
  */
 export type CourseTexts = { notes: string; deep: string; workbook: string };
 
-export function cutCourse(course: DeskCourseId, text: string): CourseTexts {
+/** `bare` allows `# 3` alone, for a textbook that adds to a module the course already has. */
+export function cutCourse(course: DeskCourseId, text: string, bare = false): CourseTexts {
   const out = { notes: [] as string[], deep: [] as string[], workbook: [] as string[] };
   let to: keyof CourseTexts = "notes";
   let fenced = false;
@@ -21,7 +22,7 @@ export function cutCourse(course: DeskCourseId, text: string): CourseTexts {
       if (line.startsWith("```")) fenced = !fenced;
       const module = fenced ? null : /^# (\d+)(?: \| .+)?$/.exec(line);
       if (module) {
-        if (line.split("|").length !== 3)
+        if (line.split("|").length !== 3 && !(bare && !line.includes("|")))
           throw new Error(
             `courses/${course}.txt, line ${i + 1}: a module is “# 1 | Title | Summary”`,
           );

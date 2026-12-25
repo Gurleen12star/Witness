@@ -24,7 +24,7 @@ const js = (code: string) => {
   try {
     const runtime = stepRuntime(1500);
     // The test's own program, run the way the sandboxed frame runs it.
-     
+
     new Function("__t", ready.code)(runtime);
     const { steps, out } = runtime.answer();
     const told = narrate(steps, code);

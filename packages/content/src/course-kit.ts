@@ -8,7 +8,14 @@ import type {
 } from "@witness/shared";
 
 /** Builds courses from outlines: module titles in three levels; modules with lessons are ready. */
-export type ModuleSpec = [title: string, summary: string, lessonIds?: string[], taskIds?: string[]];
+export type ModuleSpec = [
+  title: string,
+  summary: string,
+  lessonIds?: string[],
+  taskIds?: string[],
+  /** Its number in its id, when that isn't its place: ids are kept when modules move. */
+  fixed?: number,
+];
 
 export const LEVEL_TITLES: Record<LevelId, string> = {
   foundation: "Foundation",
@@ -28,9 +35,9 @@ export function course(
   let number = 0;
   const built: CourseLevel[] = (Object.keys(LEVEL_TITLES) as LevelId[]).map((level) => {
     const modules: Module[] = levels[level].map(
-      ([moduleTitle, moduleSummary, lessonIds = [], taskIds]) => {
+      ([moduleTitle, moduleSummary, lessonIds = [], taskIds, fixed]) => {
         number += 1;
-        const moduleId = `${prefix}-${number}`;
+        const moduleId = `${prefix}-${fixed ?? number}`;
         const ready = lessonIds.length > 0;
         return {
           id: moduleId,

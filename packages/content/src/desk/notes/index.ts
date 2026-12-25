@@ -1,5 +1,5 @@
 import { DESK_COURSE_IDS, type DeskCourseId, type Lesson } from "@witness/shared";
-import { NOTE_CARDS } from "./cards.js";
+import { NOTE_CARDS, NOTE_ORDER } from "./cards.js";
 import { NOTE_FILES } from "./load.js";
 
 /** One module's notes as the course map needs them: its lessons' names, never their text. */
@@ -40,4 +40,4 @@ export async function loadNoteLesson(id: string): Promise<Lesson | undefined> {
   const file = course && NOTE_FILES[course];
   return file ? (await file()).LESSONS.find((lesson) => lesson.id === id) : undefined;
 }
-export { NOTE_CARDS };
+export { NOTE_CARDS, NOTE_ORDER };

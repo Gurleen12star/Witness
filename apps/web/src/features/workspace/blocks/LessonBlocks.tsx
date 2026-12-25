@@ -30,6 +30,8 @@ const ShellTerminal = lazy(() =>
 );
 const NetworkLab = lazy(() => import("./NetworkLab").then((m) => ({ default: m.NetworkLab })));
 const BoardBlock = lazy(() => import("./BoardBlock").then((m) => ({ default: m.BoardBlock })));
+// The parts of a textbook chapter: simulations, syntax cards, solved problems, exam questions.
+const Textbook = lazy(() => import("./Textbook"));
 const PyCell = lazy(() =>
   import("../../python/PyCell").then((module) => ({ default: module.PyCell })),
 );
@@ -100,7 +102,10 @@ export function LessonBlocks({
           case "h":
             if (block.kind) return <PartHeading key={index} kind={block.kind} text={block.text} />;
             return (
-              <h3 key={index} className="mt-2 text-[1.0625rem] font-semibold text-ink">
+              <h3
+                key={index}
+                className="mt-3 text-[1.1875rem] leading-snug font-semibold tracking-[-0.01em] text-ink"
+              >
                 <RichText text={block.text} />
               </h3>
             );
@@ -307,6 +312,40 @@ export function LessonBlocks({
                 done={answered.has(block.id)}
                 onAnswered={onAnswered}
               />
+            );
+          case "sim":
+          case "syntax":
+          case "algorithm":
+          case "worked":
+          case "compare":
+          case "life":
+          case "tabs":
+          case "exam":
+          case "fields":
+          case "gantt":
+          case "sequence":
+          case "layers":
+          case "plot":
+          case "recap":
+            return (
+              <Suspense
+                key={index}
+                fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}
+              >
+                <Textbook
+                  block={block}
+                  inner={(answer) => (
+                    <LessonBlocks
+                      blocks={answer}
+                      answered={answered}
+                      onAnswered={onAnswered}
+                      onTry={onTry}
+                      inlinePython={inlinePython}
+                      serverRun={serverRun}
+                    />
+                  )}
+                />
+              </Suspense>
             );
           case "check":
             return (

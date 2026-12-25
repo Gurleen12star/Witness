@@ -46,6 +46,8 @@ export async function courseQuestions(id: DeskCourseId): Promise<CourseQuestion[
   return course.levels.flatMap((level) =>
     level.modules.flatMap((module) => {
       const of = { module: module.number, moduleTitle: module.title };
+      // The number in its id, which stays when a module moves.
+      const own = Number(/\d+$/.exec(module.id)?.[0]);
       return [
         ...module.lessonIds.flatMap((lesson) =>
           inside(lessons.get(lesson)?.blocks ?? []).map((block) => ({
@@ -56,7 +58,7 @@ export async function courseQuestions(id: DeskCourseId): Promise<CourseQuestion[
           })),
         ),
         ...(asked?.ASKED ?? [])
-          .filter(([number]) => number === module.number)
+          .filter(([number]) => number === own)
           .map((row) => {
             const block = askedBlock(DESK_PREFIX[id], row);
             return { id: block.id, ...of, lesson: "", block };

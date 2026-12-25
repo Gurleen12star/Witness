@@ -1,0 +1,3034 @@
+order: 7 1 9 6 | 2 8 3 5 | 4 10
+
+# 7 | What an Operating System Is | The program between you and the machine: what it does, how it is built, and what happens when you press the power button.
+tasks: ~fit-first-where ~disk-fcfs-way ~page-fifo-faults
+## 20 | The Operating System From Zero
+A computer without an operating system is a processor, some memory and a few devices that do nothing together. Someone has to decide which program runs now, where it may put its data, and how a key press reaches the right window. That someone is the operating system.
+
+@ Operating system | An operating system is system software that manages the hardware and software resources of a computer and provides services to the programs that run on it. It acts as an interface between the user and the hardware, decides which program uses the processor, the memory and the devices and for how long, and protects each program and each user from the others. It is the first program loaded after the machine starts, and it stays in memory until the machine is switched off. | It is the manager of the computer. Programs ask, the manager decides, and nobody touches the machine without it. | Two programs want to print at the same moment. The operating system puts both jobs in a line, so the pages do not get mixed.
+
+### The two jobs it does
+Every textbook describes the operating system from two sides. Both are true at the same time.
+
+| View | What it means | What you see of it |
+| Extended machine | It hides ugly hardware behind simple ideas: a file instead of disk sectors, a process instead of registers | `open("marks.txt")` works on every disk |
+| Resource manager | It shares the processor, memory, disk and network between programs, in time and in space | Twenty programs run on four processors |
+
+Sharing **in time** means taking turns: the processor runs one program for a few milliseconds, then another. Sharing **in space** means dividing: each program gets its own part of the memory or the disk.
+
+% The hostel warden | A hostel has 200 students, 40 rooms, one kitchen and one washing machine. The warden gives out rooms (memory), makes a time table for the washing machine (processor), keeps the visitor register (security) and calls the electrician (device drivers). Students never repair the wiring themselves. They ask the warden.
+
+### What it has to look after
+```layers From your click to the hardware
+You and your programs | A browser, a game, a compiler
+Shell and libraries | The window system or the terminal, and ready functions such as `printf`
+Kernel | Processes, memory, files, devices, network, protection
+Device drivers | The part of the kernel that speaks each device's own language
+Hardware | Processor, memory, disk, keyboard, network card
+```
+
+| Function | What the system does | If it did not |
+| Process management | Starts, stops and schedules programs | One endless loop would freeze the machine |
+| Memory management | Gives memory, takes it back, keeps programs apart | One program could read another's passwords |
+| File management | Names, folders, rights, free space on the disk | You would remember sector numbers |
+| Device management | Drivers, buffers, waiting lines | Every program would need its own printer code |
+| Security and protection | Users, passwords, permissions | Anyone could delete anything |
+| Accounting | Counts who used how much | Nobody could be billed on a shared server |
+| Error handling | Catches failures and reports them | A disk error would end in a silent crash |
+
+### How we got here
+```diagram Sixty years in six steps
+Serial processing -> Batch systems -> Multiprogramming -> Time sharing -> Personal computers -> Phones and the cloud
+```
+
+: Serial processing | In the 1940s one person booked the whole machine, loaded a program by hand, and waited. The machine was idle most of the day.
+: Batch systems | An operator collected similar jobs on tape and ran them one after another. No talking to a running program: you got a printout the next morning.
+: Multiprogramming | Several jobs stay in memory. When one waits for the tape, the processor works on another. The aim is a **busy processor**.
+: Time sharing | The processor switches so fast that every user at a terminal feels alone on the machine. The aim is a **short answer time**.
+: Personal computers | One user, many windows. Comfort becomes as important as speed.
+: Today | Phones save battery, servers run thousands of containers, cars must answer in time.
+
+### The kinds you must know
+```compare Batch | Time-sharing | Real-time
+Goal | Keep the processor busy | Answer every user quickly | Never miss a deadline
+Who waits | The user, for hours | Nobody for long | No task beyond its limit
+Switching | When a job ends or waits | After a small time slice | When a more urgent task arrives
+Example | Payroll run at night | A Linux server with 50 users | Airbag, pacemaker, aircraft
+same: All keep several programs in memory and switch between them.
+```
+
+| Kind | One line you can write in an exam |
+| Multiprogramming | Many jobs in memory, one processor, switch when the running job waits |
+| Multitasking | Multiprogramming with time slices, so a person can use several programs at once |
+| Multiprocessing | Two or more processors share one memory and run programs truly at the same time |
+| Distributed | Many computers work together and look like one system to the user |
+| Network OS | Each computer keeps its own system, but shares files and printers over the network |
+| Embedded | Lives in a device with one job: a washing machine, a router |
+| Mobile | Built around battery, touch and app isolation: Android, iOS |
+| Hard real-time | A late answer is a wrong answer: airbag control |
+| Soft real-time | A late answer is bad but not fatal: video playback |
+
+! Multiprogramming and multiprocessing are mixed up in every exam hall. **Programming**: many jobs, one processor. **Processing**: many processors.
+
+### Watch multiprogramming save time
+Two jobs. Each computes for 2 units, waits 3 units for the disk, and computes 2 more. One after the other they need 14 units. With multiprogramming the second job works while the first one waits.
+
+```gantt One after the other: the processor sleeps during every disk wait
+CPU: A 0-2, idle 2-5, A 5-7, B 7-9, idle 9-12, B 12-14
+```
+```gantt With multiprogramming: B computes while A waits for the disk
+CPU: A 0-2, B 2-4, idle 4-5, A 5-7, B 7-9
+Disk: A 2-5, B 5-8
+```
+
+```worked How much better is the processor used?
+given: Two jobs, each: compute 2, disk 3, compute 2
+given: Without multiprogramming everything ends at 14, with it at 9
+find: The CPU utilisation in both cases
+- Work the processor really does: two jobs of 4 units | 2 × 4 = 8
+- Without multiprogramming | 8 / 14 = 57%
+- With multiprogramming | 8 / 9 = 89%
+answer: The utilisation rises from 57% to 89% with the same hardware. That is why multiprogramming was invented.
+```
+
+$ CPU utilisation = 1 − pⁿ | n jobs in memory, each waiting a share p of its time: the chance that all wait at once is pⁿ
+
+```worked How many jobs should be in memory?
+given: Each job waits for the disk 80% of its time, so p = 0.8
+find: The CPU utilisation with 1, 4 and 10 jobs
+- One job | 1 − 0.8 = 0.20
+- Four jobs | 1 − 0.8⁴ = 1 − 0.41 = 0.59
+- Ten jobs | 1 − 0.8¹⁰ = 1 − 0.11 = 0.89
+answer: 20%, 59% and 89%. More memory for more jobs can be a better buy than a faster processor.
+```
+```plot Utilisation grows with the number of jobs, and faster when jobs wait less | Jobs in memory | CPU utilisation in %
+80% waiting: 1,20 2,36 3,49 4,59 5,67 6,74 8,83 10,89
+50% waiting: 1,50 2,75 3,88 4,94 5,97 6,98 8,100 10,100
+```
+
+? A machine has one processor and keeps five jobs in memory. When one waits for the disk, another runs. What is this called?
+* Multiprogramming
+- Multiprocessing
+- A distributed system
+- Batch processing
+= Many jobs, one processor. Multiprocessing would need several processors.
+
+? Which system must a car's brake control use?
+* Hard real-time
+- Time-sharing
+- Batch
+- Network
+= A late answer is a wrong answer there. Average speed does not help when one deadline is missed.
+## 18 | Kernel, Shell and the Ways to Build Them
+The operating system on your laptop is a few gigabytes. The part that really rules the machine is much smaller and is always in memory: the kernel.
+
+@ Kernel | The kernel is the central part of an operating system that is loaded first and remains in main memory the whole time. It runs in the privileged mode of the processor, has complete control over the hardware, and provides the basic services on which everything else is built: process management, memory management, device control, file systems and system calls. All other programs reach the hardware only through it. | The engine room. Everything important happens there, and visitors must ask at the door. | When you save a file, your editor asks the kernel. The kernel finds free blocks and moves the bytes.
+
+@ Shell | The shell is a program that takes commands from the user, finds the programs they name, asks the kernel to run them and shows the results. It is an ordinary user program: it runs outside the kernel and can be replaced. It may be a command line, such as bash, or a graphical one, such as the Windows desktop. | The reception desk in front of the engine room. | You type `ls`. The shell finds `/bin/ls`, asks the kernel to start it, and waits.
+
+### Two modes of the processor
+The processor has a switch, the **mode bit**. In **user mode** some instructions are forbidden. In **kernel mode** everything is allowed.
+
+```compare User mode | Kernel mode
+Mode bit | 1 | 0
+Who works there | Your programs, the shell, libraries | Only the kernel and its drivers
+Memory | Only the program's own | All of it
+Dangerous instructions | Refused: the program is stopped | Allowed
+A crash | Ends one program | Can stop the whole machine
+same: The same processor and the same instructions for adding, comparing and jumping.
+```
+
+**Privileged instructions** are the forbidden ones: halt the machine, change the timer, talk to a device, change the memory map, switch interrupts off. Adding two numbers, or reading the clock, is not privileged.
+
+```sequence A program reads a file: from user mode to kernel mode and back
+Program -> Library : read(fd, buffer, 100)
+Library -> Kernel : trap: system call number 0
+Kernel -> Disk : fetch block 88
+Disk --> Kernel : interrupt: data is here
+Kernel --> Program : 100 bytes, back in user mode
+```
+
+### Interrupt, trap, exception
+All three make the processor drop what it is doing and jump into the kernel. They differ in **who** causes them.
+
+| Name | Caused by | Comes | Example |
+| Interrupt | A device, from outside | At any moment | A key was pressed, the disk is ready, the timer rings |
+| Trap (system call) | The program, on purpose | At that instruction | `read`, `fork` |
+| Exception (fault) | The program, by mistake | At that instruction | Division by zero, a page that is not in memory |
+
+```algorithm Handling an interrupt
+in: A signal from a device
+out: The device is served and the old program goes on as if nothing happened
+Finish the current instruction
+Save the program counter and the registers on the kernel's stack
+Switch to kernel mode
+Look up the handler's address in the interrupt vector table, with the interrupt's number as the index
+Run the handler
+Restore the registers, switch back to the old mode, jump to the saved program counter
+time: O(1) | a few microseconds, whatever the program was doing
+```
+
+% The door bell | You are reading. The bell rings. You put a bookmark on your line (save the registers), open the door (run the handler), and then go on reading from the bookmark (restore). An exception is different: the page itself is torn. A trap is you, calling the warden on purpose.
+
+### Five ways to build a kernel
+```layers Monolithic: one large program in kernel mode
+User programs | Browser, editor, shell
+System call interface | The only door
+One kernel | Scheduler + memory + file systems + network + all drivers, in one address space
+Hardware | Processor, memory, devices
+```
+```layers Microkernel: only the smallest part is in kernel mode
+User programs | Browser, editor
+Servers in user mode | File server, network server, drivers: ordinary programs
+Microkernel | Only messages, scheduling and basic memory
+Hardware | Processor, memory, devices
+```
+
+```compare Monolithic | Microkernel
+What is inside | Everything | Messages, scheduling, basic memory
+A driver crashes | The whole system may stop | The driver is started again
+Speed | Fast: parts call each other directly | Slower: every service is a message and two mode switches
+Size | Millions of lines | About ten thousand lines
+Adding a file system | Change the kernel | Start another server
+Examples | Linux, older Unix | MINIX 3, QNX, seL4
+same: Both run a core in kernel mode and offer system calls.
+```
+
+| Structure | Idea | Good | Bad | Example |
+| Simple | No clear parts | Tiny | One bug ends all | MS-DOS |
+| Layered | Each layer uses only the one below | Easy to test layer by layer | Slow, and hard to order the layers | THE, Multics |
+| Modular | A monolithic core that loads parts while it runs | Fast and flexible | A bad module still harms the core | Linux with `insmod` |
+| Hybrid | Microkernel ideas, but services stay in kernel mode for speed | A practical middle | Large | Windows NT, macOS |
+| Virtual machines | One layer shows each guest a whole computer | Strong separation | Some overhead | KVM, VMware |
+
+### From the power button to the login screen
+```diagram Booting a PC
+(Power on) -> Firmware: BIOS or UEFI -> POST: test memory and devices -> Bootloader: GRUB -> Kernel is loaded -> Kernel starts drivers -> First process: init, PID 1 -> (Login screen)
+```
+: Firmware | A small program in a chip on the board. BIOS is the old kind. UEFI is the new one: larger disks, a graphical menu, and **Secure Boot**, which refuses a bootloader that is not signed.
+: POST | The power-on self test: is there memory, a keyboard, a disk to start from?
+: Bootloader | Too big for the chip, so it lies on the disk. It finds the kernel, loads it into memory and jumps into it.
+: Kernel | Sets up memory, finds devices, mounts the main file system.
+: PID 1 | The first process, `systemd` on most Linux systems. It starts all services, and every other process comes from it.
+
+? A printer driver has a bug and crashes. In which design does the rest of the system most likely go on?
+* A microkernel
+- A monolithic kernel
+- MS-DOS
+- All of them equally
+= There the driver is an ordinary program in user mode. It dies alone and can be started again.
+
+? What makes a system call different from an ordinary function call?
+* The processor changes to kernel mode through a trap
+- It is written in C
+- It takes no arguments
+- It never returns
+= An ordinary call stays in user mode. A system call goes through one guarded door into the kernel, which costs time.
+## 14 | Revision: Introduction to Operating Systems
+```recap
+- An operating system is an **extended machine** (it hides hardware) and a **resource manager** (it shares hardware).
+- Kernel: always in memory, kernel mode. Shell: a user program that takes commands.
+- Multiprogramming: many jobs, one processor. Multitasking: the same with time slices. Multiprocessing: many processors.
+- Interrupt from a device, trap on purpose, exception by mistake.
+- Monolithic is fast, microkernel is safe, modular and hybrid sit between.
+- Boot: firmware, POST, bootloader, kernel, PID 1.
+$ CPU utilisation = 1 − pⁿ | n jobs, each waiting the share p of its time
+$ Utilisation = busy time ÷ total time | read it from a Gantt chart
+```
+```exam
+2 | Define an operating system.
+An operating system is system software that manages the hardware and software resources of a computer and acts as an interface between the user and the hardware. It provides services to programs and protects them from each other.
+
+2 | What is the difference between a kernel and a shell?
+The kernel is the core of the system: it runs in kernel mode, is always in memory and controls the hardware. The shell is a user program that reads commands and asks the kernel to carry them out.
+
+2 | What is a real-time operating system? Name its two types.
+A system in which an answer must come within a fixed time limit.
+- **Hard**: a missed deadline is a failure, as in an airbag.
+- **Soft**: a missed deadline only lowers quality, as in video playback.
+
+5 | Differentiate between multiprogramming, multitasking and multiprocessing.
+| Point | Multiprogramming | Multitasking | Multiprocessing |
+| Processors | One | One | Two or more |
+| Switches when | The job waits | The time slice ends | No switch needed: jobs run together |
+| Aim | A busy processor | Quick answers | More work each second |
+| Example | Early mainframes | A laptop with many windows | A server with 32 cores |
+
+In multiprogramming a job keeps the processor until it waits for a device. Multitasking adds a timer, so that no job can keep it for long. Multiprocessing adds hardware: two programs really run at the same instant.
+
+5 | Explain user mode and kernel mode. Why are two modes needed?
+The processor has a mode bit. In **user mode** (bit 1) privileged instructions, such as device access or changing the memory map, are refused. In **kernel mode** (bit 0) all instructions are allowed.
+
+Programs run in user mode. When they need a service they make a system call. A trap switches the bit to 0, the kernel checks the request, does the work and returns with the bit set to 1.
+
+Two modes are needed for **protection**. Without them any program could stop the machine, read other programs' memory or write over the disk. With them a faulty program harms only itself.
+
+10 | Compare the monolithic, layered, microkernel and modular structures of an operating system with neat diagrams.
+### Monolithic
+All services run in one program in kernel mode and call each other directly. It is fast, but a fault in one driver can stop the system. Example: traditional Unix, and Linux at its core.
+
+### Layered
+The system is cut into layers. Layer 0 is the hardware, the highest is the user interface. Each layer uses only the layers below it. Testing is easy: a fault must be in the layer being tested. It is slow, because a request crosses many layers, and it is hard to decide the order. Example: the THE system.
+
+### Microkernel
+Only message passing, scheduling and basic memory stay in kernel mode. File systems and drivers are servers in user mode. It is reliable and easy to extend. It is slower, because each service costs messages and mode switches. Examples: MINIX 3, QNX.
+
+### Modular
+A core in kernel mode loads parts when they are needed, such as a driver for a new device. The parts call each other directly, so it is fast like a monolithic kernel and flexible like a layered one. Example: Linux with loadable modules.
+
+| Point | Monolithic | Layered | Microkernel | Modular |
+| Speed | High | Low | Medium | High |
+| Reliability | Low | Medium | High | Medium |
+| Adding a part | Hard | Medium | Easy | Easy |
+
+**Conclusion.** Real systems mix them: Linux is monolithic with modules, Windows and macOS are hybrids.
+```
+? Which statement about the shell is right?
+* It is a user program and can be replaced
+- It runs in kernel mode
+- It is loaded before the kernel
+- It is the same as the bootloader
+= Only the kernel is special. You can use bash today and zsh tomorrow.
+== Lab: Meet the Machine You Work On
+A new server. Find out which system it runs, how long it has been up, and which process came first.
+```shell Look at the kernel, then at the very first process.
+uname -a
+ps aux | head -3
+ps aux | grep systemd
+---
+==> @processes
+1 root 0.0 0.1 systemd
+212 root 0.0 0.2 sshd
+640 student 0.3 0.5 bash
+```
+Process 1 has the lowest number because the kernel starts it itself. Every other process is its child, or the child of its child.
+```shell Count the running processes, and list those that do not belong to root.
+ps aux | wc -l
+ps aux | grep -v root
+---
+==> @processes
+1 root 0.0 0.1 systemd
+212 root 0.0 0.2 sshd
+640 student 0.3 0.5 bash
+702 student 1.4 2.0 python
+```
+? Why does process 1 never end while the machine runs?
+* All other processes come from it, and it adopts orphans
+- It holds the shell's history
+- It is the scheduler
+- Its number would be reused
+= When a parent dies first, PID 1 becomes the new parent and collects the child's result.
+== Questions
+? What is the main aim of a time-sharing system?
+* A short response time for each user
+- The highest use of the printer
+- The smallest kernel
+- Running one job at a time
+= Batch systems chase a busy processor. Time sharing chases quick answers.
+
+? Which of these may only run in kernel mode?
+* Changing the timer that interrupts programs
+- Adding two integers
+- Calling a function in the same program
+- Reading a variable
+= A program that could stop the timer could keep the processor for ever.
+
+? Three jobs are in memory. Each waits for input 50% of the time. About how busy is the processor?
+* 87.5%
+- 50%
+- 150%
+- 12.5%
+= 1 − 0.5³ = 0.875. Only when all three wait together is it idle.
+
+? Which part of booting comes directly before the kernel starts?
+* The bootloader
+- The login screen
+- PID 1
+- The shell
+= Firmware finds the bootloader, the bootloader loads the kernel.
+
+? A key is pressed while a program computes. What does the processor do first?
+* Saves the program's state, then jumps to the handler
+- Ends the program
+- Waits until the program is finished
+- Asks the shell
+= It must be able to go on later exactly where it stopped.
+
+? A division by zero in your program causes what?
+* An exception
+- A device interrupt
+- A system call
+- A reboot
+= It comes from the running instruction itself, by mistake.
+
+? Why is a microkernel usually slower than a monolithic one?
+* Services talk by messages, with mode switches each time
+- It is written in Java
+- It uses no memory protection
+- It cannot use more than one processor
+= A direct function call inside one kernel is far cheaper than a message to another process.
+
+? Linux is best described as which design?
+* Monolithic, with modules loaded while it runs
+- A pure microkernel
+- A layered system in the strict sense
+- A batch system
+= All services share the kernel's address space, and drivers can be added with modules.
+
+# 1
+## 22 | Processes in Full: States, PCB and Schedulers
+You start the same music player twice. There is one program on the disk, but two processes in memory, each with its own song. Everything in this chapter follows from that difference.
+
+@ Process | A process is a program in execution. It consists of the program's code, its current activity, which is the value of the program counter and the registers, its stack with the local variables and return addresses, its data section with the global variables, and its heap with the memory asked for while it runs. The operating system identifies each process by a number, the PID, and keeps a record of it from its creation until its end. A program is a passive file; a process is active and changes all the time. | A recipe in a book is a program. Cooking it is a process: there is a cook, a stove, half-cut onions, and a line in the recipe you are at. | Two people can cook from one recipe at the same time. That is two processes of one program.
+
+```compare Program | Process
+What it is | Instructions in a file | Those instructions being carried out
+Nature | Passive | Active
+Lives on | The disk | Main memory
+Life | Until it is deleted | From creation to exit
+Has | Code only | Code, data, heap, stack, registers, open files
+How many | One | Any number from one program
+same: Both contain the same instructions.
+```
+
+### What a process looks like in memory
+```layers The address space of one process, from high addresses to low
+Stack | Local variables, parameters, return addresses. Grows down with each call
+(free space) | Stack and heap grow towards each other
+Heap | Memory asked for with `malloc` or `new`. Grows up
+Data | Global and static variables
+Text | The machine code. Read-only, so it can be shared
+```
+
+### The states of a process
+```diagram Five states, and what moves a process from one to the next
+New -> Ready : admitted
+Ready -> Running : dispatched
+Running -> Ready : time slice over
+Running -> Waiting : asks for input
+Waiting -> Ready : input arrived
+Running -> Terminated : exit
+```
+| State | Meaning | How many at once on 4 processors |
+| New | Being created | Any number |
+| Ready | Has everything except a processor | Any number |
+| Running | Its instructions are being carried out | At most 4 |
+| Waiting | Needs something slow: disk, network, a key press | Any number |
+| Terminated | Finished; its record is still there for the parent | Any number |
+
+! There is no arrow from **Waiting** to **Running**. When the data arrives the process becomes ready and stands in line like everyone else. This is a favourite trick question.
+
+A system short of memory adds two states: **suspended ready** and **suspended waiting**. The process is moved to the disk (swapped out) and comes back later.
+
+### The record behind each process: the PCB
+@ Process control block | The process control block is the data structure in which the operating system stores all information about one process. It is created together with the process and deleted after its end. When the processor changes from one process to another, the registers of the old one are saved in its control block and those of the new one are loaded from its own. Because of that, a process can be stopped at any instruction and continued later without noticing. | The patient's file in a hospital. The doctor on the next shift reads it and goes on exactly where the last one stopped. | On Linux it is a C structure called `task_struct`.
+
+| Field | What is in it | Used when |
+| PID, parent's PID | Numbers | Signals, `wait` |
+| State | Ready, running, waiting | Scheduling |
+| Program counter and registers | The point where it stopped | Context switch |
+| Priority, time used | Numbers for the scheduler | Choosing the next one |
+| Memory map | Page table address, limits | Every memory access |
+| Open files | List of descriptors | `read`, `write` |
+| Accounting | CPU time, limits | Reports, billing |
+
+### Queues and three schedulers
+Processes wait in queues, which are lists of PCBs: the **job queue** (on the disk, not yet admitted), the **ready queue** (in memory, waiting for the processor) and one **device queue** for each device.
+
+```compare Long-term | Medium-term | Short-term
+Also called | Job scheduler | Swapper | CPU scheduler
+Chooses | Which jobs enter memory | Which processes leave memory for a while | Which ready process runs now
+Runs | Every few minutes or seconds | When memory is short | Every few milliseconds
+Speed | May be slow | Medium | Must be very fast
+Controls | How many processes are in memory | Memory pressure | Response time
+On your laptop | Usually missing | Swapping | Always there
+same: All three move processes between queues.
+```
+
+The **dispatcher** does what the short-term scheduler decided: it switches the context, changes to user mode and jumps to the right line. The time it needs is the **dispatch latency**.
+
+### The context switch
+```sequence What happens when P0 must give way to P1
+P0 -> Kernel : timer interrupt
+Kernel -> PCB 0 : save registers and program counter
+Kernel -> PCB 1 : load registers and program counter
+Kernel --> P1 : go on where you stopped
+```
+No useful work is done during a switch. It costs one to ten microseconds directly, and more afterwards, because the caches are full of the old process's data.
+
+```worked What does switching cost?
+given: Time slice 10 ms
+given: A context switch takes 0.1 ms
+find: The share of time lost
+- One round is a slice and a switch | 10 + 0.1 = 10.1 ms
+- The lost part of it | 0.1 / 10.1 = 0.0099
+answer: About 1%. With a slice of 1 ms it would be 0.1 / 1.1 = 9%. Very short slices waste the processor.
+```
+
+### Simulation: a process table at work
+This small program keeps a table of processes and moves them between states, as the kernel does. Watch the `state` array: at any time only one process is running.
+```sim Three processes share one processor
+==> cpp
+#include <iostream>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> need = {2, 1, 2};
+    vector<string> state = {"ready", "ready", "ready"};
+    queue<int> ready;
+    for (int p = 0; p < 3; p++) ready.push(p);
+
+    while (!ready.empty()) {
+        int p = ready.front();
+        ready.pop();
+        state[p] = "running";
+        need[p]--;
+        if (need[p] == 0) {
+            state[p] = "ended";
+            cout << "P" << p << " ended" << endl;
+        } else {
+            state[p] = "ready";
+            ready.push(p);
+        }
+    }
+}
+==> python
+from collections import deque
+
+need = [2, 1, 2]
+state = ["ready", "ready", "ready"]
+ready = deque([0, 1, 2])
+
+while ready:
+    p = ready.popleft()
+    state[p] = "running"
+    need[p] -= 1
+    if need[p] == 0:
+        state[p] = "ended"
+        print("P" + str(p), "ended")
+    else:
+        state[p] = "ready"
+        ready.append(p)
+```
+
+? A process gets the data it was waiting for. Which state does it enter?
+* Ready
+- Running
+- New
+- Terminated
+= It has to stand in line. The processor is probably busy with someone else.
+
+? What is **not** in the process control block?
+* The source code of the program
+- The program counter
+- The list of open files
+- The priority
+= The PCB is about the running process. The source code may not even be on this computer.
+## 18 | System Calls and Making Processes
+A program cannot open a file by itself. It can only ask. The list of things it can ask for is the set of system calls.
+
+@ System call | A system call is the programmatic way in which a process requests a service from the kernel of the operating system. The process places the number of the call and its arguments in registers and executes a special trap instruction. The processor switches to kernel mode, the kernel checks the arguments, carries out the service and returns a result, after which the process continues in user mode. System calls are the only entry points into the kernel for user programs. | A counter with a glass window. You fill in a form, the clerk does the work inside, and you get the result back through the window. You never go in. | `open("a.txt", O_RDONLY)` returns 3: the number under which this process now knows the file.
+
+```syntax c A system call with everything it needs
+int n = read(fd, buffer, 100);
+---
+int n | how many bytes really came: 0 means end of file, −1 means an error
+read | the name of the call; the library turns it into a number and a trap
+fd | which open file, by its descriptor
+buffer | where in **your** memory the kernel shall put the bytes
+100 | at most this many
+```
+
+| Group | What it is for | Examples on Linux |
+| Process control | Start, end, wait | `fork`, `execve`, `wait4`, `exit` |
+| Files | Open, read, write | `open`, `read`, `write`, `close`, `lseek` |
+| Devices | Control a device | `ioctl`, `read`, `write` |
+| Information | Time, ids | `getpid`, `clock_gettime` |
+| Communication | Talk to other processes | `pipe`, `socket`, `shmget`, `mmap` |
+| Protection | Rights | `chmod`, `chown`, `setuid` |
+
+Arguments reach the kernel in three ways: in **registers** (fast, but few), in a **block of memory** whose address is in a register, or on the **stack**.
+
+```compare Library function | System call
+Example | `strlen`, `sqrt` | `read`, `fork`
+Runs in | User mode | Kernel mode
+Cost | A few nanoseconds | A hundred nanoseconds or more
+Can touch hardware | No | Yes
+same: Both look like a function call in C.
+```
+`printf` is a library function that uses a system call inside: it collects text in a buffer and calls `write` once.
+
+### fork, step by step
+`fork()` makes a copy of the process that calls it. Both copies continue **after** the call. The only difference they see is the returned number.
+
+```syntax c The standard pattern
+pid_t id = fork();
+if (id == 0) {
+    execlp("ls", "ls", NULL);
+} else {
+    wait(NULL);
+}
+---
+fork() | called once, returns twice: 0 in the child, the child's PID in the parent, −1 on failure
+id == 0 | “am I the child?”
+execlp | replaces the child's program with another one; it returns only if that failed
+wait(NULL) | the parent sleeps until a child has ended, and takes its result
+```
+```diagram What happens in time
+(Parent runs) -> fork -> {Which copy?} -> Child: exec ls -> Child: exit -> Parent: wait returns
+{Which copy?} -> Parent: wait -> Parent: wait returns
+```
+
+```worked How many processes?
+given: `fork(); fork(); fork();` in main
+find: The number of processes at the end, and how many are new
+- The first fork doubles 1 | 2
+- Both run the second fork | 4
+- All four run the third | 8
+answer: 2ⁿ = 8 processes for n forks one after another, 2ⁿ − 1 = 7 of them new.
+```
+```worked A fork inside a condition
+given: `if (fork() == 0) fork();`
+find: The number of processes
+- After the first fork: parent and child | 2
+- Only the child enters the if and forks | 3
+answer: 3. Always ask **who** reaches the next fork.
+```
+
+### Zombies and orphans
+| Name | How it happens | What it costs | What to do |
+| Zombie | The child ended, the parent never called `wait` | A row in the process table | The parent must call `wait` |
+| Orphan | The parent ended first | Nothing: PID 1 adopts it | Nothing |
+
+% Results day | A student finishes the exam (exit) but the result sheet stays in the office until a parent collects it. A child whose sheet nobody collects is a zombie: finished, but still on the list.
+
+? How many lines does this print: `fork(); fork(); printf("hi\n");`?
+* 4
+- 2
+- 3
+- 1
+= Two forks give four processes, and each one prints.
+
+? `exec` succeeds. Which line runs next in the old program?
+* None: the old program is gone
+- The line after exec
+- The first line of main again
+- The line after fork
+= exec replaces the code, the data and the stack. Only the PID and the open files stay.
+## 12 | Revision: Processes and System Calls
+```recap
+- A process is a program in execution: text, data, heap, stack, registers.
+- Five states. No way from waiting straight to running.
+- The PCB holds all that is needed to stop and continue a process.
+- Long-term chooses jobs, medium-term swaps, short-term gives out the processor.
+- `fork` copies, `exec` replaces, `wait` collects, `exit` ends.
+- Zombie: ended, not collected. Orphan: the parent went first.
+$ Processes after n forks in a row = 2ⁿ | new ones: 2ⁿ − 1
+$ Overhead = switch ÷ (slice + switch) | the share lost to context switches
+```
+```exam
+2 | What is a process control block?
+It is the record in which the operating system keeps everything about one process: PID, state, program counter, registers, priority, memory map and open files. It makes context switching possible.
+
+2 | Define context switch.
+Saving the state of the running process in its PCB and loading the state of another from its PCB, so that the processor can work on the other one. No user work is done during it.
+
+2 | What are zombie and orphan processes?
+A **zombie** has ended, but its parent has not read its exit status with `wait`, so its entry stays in the process table. An **orphan** is still running although its parent has ended. It is adopted by process 1.
+
+5 | Draw the process state diagram and explain each state.
+~~~diagram Process states
+New -> Ready : admit
+Ready -> Running : dispatch
+Running -> Ready : interrupt
+Running -> Waiting : wait for I/O
+Waiting -> Ready : I/O complete
+Running -> Terminated : exit
+~~~
+- **New**: the process is being created.
+- **Ready**: it is in memory and waits only for the processor.
+- **Running**: its instructions are being carried out.
+- **Waiting**: it needs an event, such as the end of a disk read.
+- **Terminated**: it has finished and its resources are being taken back.
+
+5 | Compare the long-term, short-term and medium-term schedulers.
+| Point | Long-term | Short-term | Medium-term |
+| Chooses from | Job queue | Ready queue | Processes in memory |
+| Job | Admits jobs to memory | Gives the processor to a process | Swaps processes out and in |
+| How often | Seldom | Every few ms | When memory is short |
+| Controls | Degree of multiprogramming | Response time | Memory pressure |
+
+A good long-term scheduler mixes **CPU-bound** jobs, which compute a lot, with **I/O-bound** jobs, which wait a lot, so that both the processor and the devices stay busy.
+
+10 | What is a system call? Explain its working and its types with examples.
+A system call is a request from a process to the kernel for a service it may not perform itself.
+
+### Working
+1. The program calls a library function, for example `read(fd, buf, 100)`.
+2. The library puts the call's number and the arguments into registers.
+3. A trap instruction switches the processor to kernel mode.
+4. The kernel looks up the number in the **system call table** and checks the arguments and rights.
+5. It carries out the service. If the data is not ready, the process goes to the waiting state.
+6. The result is put into a register, the mode changes back to user, and the program goes on.
+
+### Types
+| Type | Purpose | Examples |
+| Process control | Create, end, wait | `fork`, `exec`, `exit`, `wait` |
+| File management | Open, read, write | `open`, `read`, `write`, `close` |
+| Device management | Request and control devices | `ioctl` |
+| Information | Time, ids | `getpid`, `time` |
+| Communication | Messages, shared memory | `pipe`, `socket`, `shmget` |
+| Protection | Change rights | `chmod`, `umask` |
+
+### Passing arguments
+In registers, in a block of memory whose address is passed, or on the stack.
+
+**Conclusion.** System calls give programs what they need without giving them the machine. They are the border between user mode and kernel mode.
+```
+? Which system call never returns when it succeeds?
+* `exec`
+- `fork`
+- `wait`
+- `getpid`
+= The program that called it no longer exists.
+
+# 2
+## 24 | Every Scheduling Algorithm, With Numericals
+The ready queue holds five processes and there is one processor. Which one goes next? The answer decides whether your music stutters.
+
+@ CPU scheduling | CPU scheduling is the activity by which the operating system selects one of the processes in the ready queue and gives the processor to it. The decision is made when the running process ends, when it starts to wait, when its time slice is over, or when a process with a higher claim becomes ready. The aim is to keep the processor busy while giving every process a fair and quick service. | Choosing who is served next at a counter. | Your browser, a compiler and an antivirus scan are all ready. The scheduler runs the browser first because you are looking at it.
+
+### Why there is always something to choose
+A process alternates between **CPU bursts**, in which it computes, and **I/O bursts**, in which it waits. Most CPU bursts are short. A program with many short bursts is **I/O-bound** (an editor), one with few long bursts is **CPU-bound** (a video encoder).
+
+```compare Non-preemptive | Preemptive
+The processor is taken away | Never: the process gives it up | Yes, by a timer or a more important process
+Switches | Few | Many
+Response time | Poor | Good
+Danger | One long job blocks all | Shared data may be half changed
+Algorithms | FCFS, SJF, priority (non-preemptive) | Round robin, SRTF, priority (preemptive)
+same: Both choose from the same ready queue.
+```
+
+### The five numbers every question asks for
+| Name | Short | Formula | In words |
+| Arrival time | AT | given | When it enters the ready queue |
+| Burst time | BT | given | How long it computes |
+| Completion time | CT | read from the chart | When it is finished |
+| Turnaround time | TAT | CT − AT | From arrival to the end |
+| Waiting time | WT | TAT − BT | Time spent only waiting |
+| Response time | RT | first start − AT | Until it runs for the first time |
+
+$ TAT = CT − AT | completion minus arrival
+$ WT = TAT − BT | what is left when the work is taken out
+$ Throughput = finished processes ÷ total time | how many per unit of time
+
+### 1. First come, first served
+The queue at a ticket window. Simple, fair in order, and bad when a long job stands in front.
+
+```worked FCFS with arrival times
+given: P1: arrives 0, burst 5
+given: P2: arrives 1, burst 3
+given: P3: arrives 2, burst 1
+find: Average turnaround and waiting time
+- The order is the order of arrival, so the completion times are | 5, 8, 9
+- Turnaround = completion − arrival | 5−0=5, 8−1=7, 9−2=7
+- Waiting = turnaround − burst | 5−5=0, 7−3=4, 7−1=6
+- Averages | TAT (5+7+7)/3 = 6.33, WT (0+4+6)/3 = 3.33
+answer: Average turnaround 6.33, average waiting 3.33.
+```
+```gantt FCFS: P3 needs 1 unit and waits 6
+CPU: P1 0-5, P2 5-8, P3 8-9
+```
+! **Convoy effect**: many short processes crawl behind a long one, like bikes behind a truck on a narrow road.
+
+### 2. Shortest job first
+Take the process with the smallest burst among those that **have arrived**. Among all non-preemptive rules it gives the smallest average waiting time when all jobs are there at the start.
+
+```worked SJF on the same processes
+given: P1: arrives 0, burst 5
+given: P2: arrives 1, burst 3
+given: P3: arrives 2, burst 1
+find: Average waiting time
+- At time 0 only P1 is there, so it runs to the end | 0 to 5
+- At time 5, P2 (3) and P3 (1) wait. The shorter one goes first | P3: 5 to 6
+- Then P2 | 6 to 9
+- Waiting: P1 0, P3 6−2−1 = 3, P2 9−1−3 = 5 | (0+3+5)/3 = 2.67
+answer: 2.67, better than the 3.33 of FCFS.
+```
+```gantt SJF: the short one overtakes, but only after P1 is done
+CPU: P1 0-5, P3 5-6, P2 6-9
+```
+**Why is it the best?** Put a short job in front of a long one. The short one now waits less by the length of the long one, and the long one waits more only by the length of the short one. Every such swap lowers the sum.
+
+The problem: nobody knows the next burst. Systems guess it from the past.
+
+$ τₙ₊₁ = α·tₙ + (1 − α)·τₙ | the next guess: a share α of the last real burst, the rest of the last guess
+
+```worked Guessing the next burst
+given: α = 0.5, first guess 10 ms
+given: Real bursts: 6, 4, 6 ms
+find: The guess for the fourth burst
+- After the first burst | 0.5·6 + 0.5·10 = 8
+- After the second | 0.5·4 + 0.5·8 = 6
+- After the third | 0.5·6 + 0.5·6 = 6
+answer: 6 ms. Old bursts count less and less: this is an exponential average.
+```
+
+### 3. Shortest remaining time first
+SJF with preemption. When a process arrives whose burst is shorter than what is **left** of the running one, it takes over.
+
+```worked SRTF
+given: P1: arrives 0, burst 7
+given: P2: arrives 1, burst 3
+given: P3: arrives 2, burst 8
+given: P4: arrives 3, burst 4
+find: Average waiting time
+- At 1, P2 needs 3 and P1 has 6 left: P2 takes over | P1 0–1, P2 1–4
+- At 4: P1 has 6, P3 has 8, P4 has 4 | P4 4–8
+- Then P1, then P3 | P1 8–14, P3 14–22
+- Waiting = completion − arrival − burst | P1 7, P2 0, P3 12, P4 1
+- Average | (7+0+12+1)/4 = 5
+answer: 5. Plain SJF would give 6.25.
+```
+```gantt SRTF: P2 pushes P1 aside at time 1
+CPU: P1 0-1, P2 1-4, P4 4-8, P1 8-14, P3 14-22
+```
+
+### 4. Priority scheduling
+Each process has a number. In most books the **smallest** number is the highest priority; read the question to be sure. A process with a low priority may never run: that is **starvation**. The cure is **ageing**: the longer it waits, the higher its priority grows.
+
+```worked Priority, non-preemptive, all arrive at 0
+given: P1 burst 8 priority 3
+given: P2 burst 2 priority 1
+given: P3 burst 3 priority 4
+given: P4 burst 1 priority 5
+given: P5 burst 6 priority 2
+find: Average waiting time (1 is the highest priority)
+- The order by priority | P2, P5, P1, P3, P4
+- Their waiting times | 0, 2, 8, 16, 19
+- The average | (0+2+8+16+19)/5 = 9
+answer: 9 units.
+```
+
+### 5. Round robin
+Everyone gets a **time quantum** q. Whoever is not finished goes to the back of the queue. Made for time sharing.
+
+```worked Round robin with q = 4
+given: P1 burst 18, P2 burst 4, P3 burst 2, all arrive at 0
+find: Average waiting time
+- P1 runs 0–4, P2 4–8, P3 8–10, then P1 alone to 24 | see the chart
+- P1 waits only while P2 and P3 run | 10 − 4 = 6
+- P2 waits 4, P3 waits 8 | (6+4+8)/3 = 6
+answer: 6. FCFS in the same order gives (0+18+22)/3 = 13.3.
+```
+```gantt Round robin, quantum 4
+CPU: P1 0-4, P2 4-8, P3 8-10, P1 10-24
+```
+| Quantum | What happens |
+| Very large | It becomes FCFS |
+| Very small | Most of the time goes into context switches |
+| Rule of thumb | About 80% of the bursts should be shorter than q |
+
+$ Longest wait for the next turn = (n − 1)·q | n ready processes
+
+### 6. Many queues
+**Multilevel queue**: system processes, interactive programs and batch jobs each have their own queue with its own rule, and a process never changes its queue. **Multilevel feedback queue**: a process that uses its whole slice is moved down to a queue with a longer slice, and one that waits long is moved up. It finds out by itself who is interactive. Windows and macOS work this way in principle.
+
+```compare FCFS | SJF / SRTF | Priority | Round robin
+Chooses | The oldest | The shortest | The most important | The next in the circle
+Preemptive | No | SRTF yes | Can be | Yes
+Starvation | No | Yes, long jobs | Yes, low priority | No
+Good for | Batch jobs | Smallest average wait | Real-time parts | Time sharing
+Weakness | Convoy effect | The burst must be known | Low ones starve | Many switches
+same: Each picks one process from the ready queue and looks only at information the kernel already has.
+```
+
+```algorithm Round robin
+in: Burst times and the quantum q
+out: The completion time of every process
+Put all processes into a queue in order of arrival; time = 0
+While the queue is not empty
+  Take the first process p
+  Run it for min(q, what it still needs); add that to the time
+  Add the processes that arrived meanwhile to the back
+  If p needs more, put it at the back; else its completion time is the time now
+time: O(total burst ÷ q) | one queue step for each slice
+space: O(n) | the queue
+```
+```sim Round robin with quantum 2
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> left = {5, 2, 3};
+    vector<int> finish(3);
+    int quantum = 2, time = 0;
+    queue<int> ready;
+    for (int p = 0; p < 3; p++) ready.push(p);
+
+    while (!ready.empty()) {
+        int p = ready.front();
+        ready.pop();
+        int run = min(quantum, left[p]);
+        time += run;
+        left[p] -= run;
+        if (left[p] > 0) ready.push(p);
+        else finish[p] = time;
+    }
+    for (int p = 0; p < 3; p++)
+        cout << "P" << p << " ends at " << finish[p] << endl;
+}
+==> java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] left = {5, 2, 3};
+        int[] finish = new int[3];
+        int quantum = 2, time = 0;
+        Queue<Integer> ready = new LinkedList<>();
+        for (int p = 0; p < 3; p++) ready.add(p);
+
+        while (!ready.isEmpty()) {
+            int p = ready.poll();
+            int run = Math.min(quantum, left[p]);
+            time += run;
+            left[p] -= run;
+            if (left[p] > 0) ready.add(p);
+            else finish[p] = time;
+        }
+        for (int p = 0; p < 3; p++)
+            System.out.println("P" + p + " ends at " + finish[p]);
+    }
+}
+==> python
+from collections import deque
+
+left = [5, 2, 3]
+finish = [0, 0, 0]
+quantum, time = 2, 0
+ready = deque([0, 1, 2])
+
+while ready:
+    p = ready.popleft()
+    run = min(quantum, left[p])
+    time += run
+    left[p] -= run
+    if left[p] > 0:
+        ready.append(p)
+    else:
+        finish[p] = time
+
+for p in range(3):
+    print("P" + str(p), "ends at", finish[p])
+```
+
+? Bursts 5, 9, 4, 2 arrive together. What is the average waiting time under SJF?
+* 4.75
+- 8.5
+- 19
+- 5
+= Order 2, 4, 5, 9. Waits 0, 2, 6, 11. The sum is 19, and 19 / 4 = 4.75.
+
+? Which algorithm can starve a long process?
+* SRTF
+- FCFS
+- Round robin
+- None of them
+= As long as shorter ones keep arriving, the long one never has the smallest remaining time.
+## 12 | Several Processors, Real Time, and What Linux Does
+With several cores the question doubles: who runs next, and **where**?
+
+| Idea | Meaning |
+| Symmetric multiprocessing | Every core schedules for itself. This is what all laptops and phones do |
+| Asymmetric | One core decides for all. Simple, but that core becomes the narrow place |
+| Processor affinity | Keep a process on the same core, because its data is still in that core's cache |
+| Load balancing | Move work from a full core to an empty one: push it or pull it |
+These last two pull in opposite directions. Moving costs a cold cache, not moving costs an idle core.
+
+### Real-time scheduling
+A periodic task has a processing time **t**, a period **p** and a deadline, usually the end of the period.
+
+$ U = t₁/p₁ + t₂/p₂ + … | the share of the processor the tasks need
+
+**Rate monotonic**: the shorter the period, the higher the priority, for ever. It is safe when U ≤ n(2^(1/n) − 1), about 0.69 for many tasks. **Earliest deadline first**: the task with the nearest deadline runs. It is safe whenever U ≤ 1.
+
+```worked Can both tasks keep their deadlines?
+given: T1: t = 20, p = 40
+given: T2: t = 32, p = 70
+find: Is rate monotonic guaranteed? Is EDF?
+- Load | 20/40 + 32/70 = 0.50 + 0.457 = 0.957
+- The limit for two tasks under rate monotonic | 2(√2 − 1) = 0.83
+- The limit under EDF | 1
+answer: 0.96 is above 0.83, so rate monotonic gives no guarantee (T2 indeed gets only 30 units before its deadline at 70). It is below 1, so EDF keeps all deadlines.
+```
+
+### Linux
+Since version 6.6 the normal scheduler of Linux is **EEVDF**, which followed the **completely fair scheduler**. Both keep a number for each task, its *virtual runtime*: the time it has used, divided by its weight. The one that has had the least of its share comes first. A `nice` value from −20 (more) to 19 (less) changes the weight. Tasks are kept in a balanced tree, so the next one is found quickly even among thousands.
+
+| Class | For | Rule |
+| Deadline | Hard timing | Earliest deadline first |
+| FIFO, RR | Real-time tasks | Fixed priority, before all normal ones |
+| Normal | Everything else | Fair share |
+| Idle | Work nobody waits for | Only when nothing else is ready |
+
+? Why does a scheduler like to keep a process on the same core?
+* Its data is still in that core's cache
+- Other cores have other instruction sets
+- Moving is forbidden
+- It saves main memory
+= After a move, the first thousands of accesses go to slow memory again.
+## 10 | Revision: CPU Scheduling
+```recap
+- Preemptive: the processor can be taken away. Non-preemptive: it cannot.
+- FCFS: convoy effect. SJF: smallest average wait, but needs the future. SRTF: SJF with preemption.
+- Priority: starvation, cured by ageing. Round robin: a quantum for everybody.
+- In SJF and priority questions, look only at processes that **have arrived**.
+$ TAT = CT − AT | turnaround
+$ WT = TAT − BT | waiting
+$ RT = first start − AT | response
+$ τₙ₊₁ = α·tₙ + (1 − α)·τₙ | guess of the next burst
+$ U ≤ n(2^(1/n) − 1) | rate monotonic is safe
+```
+```exam
+2 | What is the convoy effect?
+In FCFS many short processes wait behind one long CPU-bound process. The devices stand idle meanwhile, and the average waiting time grows.
+
+2 | What is starvation? How is it solved?
+A process waits for ever because others are always chosen before it. **Ageing** solves it: the priority of a waiting process rises with time.
+
+5 | Differentiate between preemptive and non-preemptive scheduling.
+| Point | Preemptive | Non-preemptive |
+| Processor | Can be taken away | Kept until the process ends or waits |
+| Overhead | More context switches | Few |
+| Response | Fast | Slow behind long jobs |
+| Shared data | Needs protection | Safer |
+| Examples | Round robin, SRTF | FCFS, SJF |
+
+10 | Five processes arrive at time 0 with bursts 9, 2, 1, 3, 5 and priorities 3, 1, 3, 4, 2. Draw Gantt charts for FCFS, SJF, priority (1 highest) and round robin (q = 2), and compare the average waiting times.
+### FCFS
+~~~gantt FCFS
+CPU: P1 0-9, P2 9-11, P3 11-12, P4 12-15, P5 15-20
+~~~
+Waiting: 0, 9, 11, 12, 15. Average 47 / 5 = **9.4**.
+
+### SJF
+~~~gantt SJF
+CPU: P3 0-1, P2 1-3, P4 3-6, P5 6-11, P1 11-20
+~~~
+Waiting: P1 11, P2 1, P3 0, P4 3, P5 6. Average 21 / 5 = **4.2**.
+
+### Priority
+~~~gantt Priority: P1 and P3 are equal, the earlier number goes first
+CPU: P2 0-2, P5 2-7, P1 7-16, P3 16-17, P4 17-20
+~~~
+Waiting: P1 7, P2 0, P3 16, P4 17, P5 2. Average 42 / 5 = **8.4**.
+
+### Round robin, q = 2
+~~~gantt Round robin
+CPU: P1 0-2, P2 2-4, P3 4-5, P4 5-7, P5 7-9, P1 9-11, P4 11-12, P5 12-14, P1 14-16, P5 16-17, P1 17-20
+~~~
+Completion: P1 20, P2 4, P3 5, P4 12, P5 17. Waiting = completion − burst: 11, 2, 4, 9, 12. Average 38 / 5 = **7.6**.
+
+**Conclusion.** SJF gives the smallest average waiting time. Round robin is second here and gives a good response time, because every process has its first turn within seven units.
+```
+? The average waiting time is asked. Which value do you not need?
+* The response time
+- The burst time
+- The arrival time
+- The completion time
+= WT = CT − AT − BT.
+
+# 8 | Processes That Talk: IPC | Two programs, two memories, one task: pipes, shared memory, messages, signals and sockets.
+tasks: ~disk-sstf-way ~fit-best-where ~page-fifo-hits
+== start | Two Programs, One Job
+Every process has its own memory, and nobody else may look into it. That's safe, but it's also lonely: a program that reads a sensor and one that draws a chart have to share numbers somehow. All the ways to do it are called **inter-process communication**, IPC.
+
+There are two basic ideas. Either both write on **the same page** of memory, or one **sends** something and the kernel carries it over.
+
+```diagram The two ideas
+Process A -> Shared memory -> Process B
+Process C -> [[Kernel mailbox]] -> Process D
+```
+You already use the second kind every day in the terminal. The line below connects two programs with a **pipe**: what the first one prints, the second one reads.
+
+```shell Count the Python processes. Three small programs work together.
+ps aux | grep python | wc -l
+---
+==> @processes
+310 student 2.5 1.2 python server.py
+311 student 88.0 0.4 python loop.py
+402 root 0.1 0.3 cron
+```
+% The canteen | Shared memory is a blackboard in the canteen: everybody can read and write it, so somebody has to take care that two people don't write at the same spot. Message passing is the post: slower, but every letter arrives whole.
+
+? Why can't process B simply read a variable of process A?
+* Each process has its own address space
+- Variables have no address
+- B has a different PID
+- The compiler forbids it
+= The same address in A and in B leads to two different places in the real memory.
+## 20 | Shared Memory, Pipes, Messages, Signals and Sockets
+@ Inter-process communication | Inter-process communication is the set of mechanisms by which the operating system allows processes to exchange data and to coordinate their actions, although each of them has its own address space. The two fundamental models are shared memory, in which a region of memory is mapped into the address spaces of several processes, and message passing, in which the processes exchange messages through the kernel with send and receive operations. | The approved ways for programs to talk to each other. | A web server hands a request to a worker process and gets the page back.
+
+### Why processes work together at all
+| Reason | Example |
+| Share information | Several programs read the same price list |
+| Speed | Split a video into four parts, one for each core |
+| Modularity | A browser keeps each site in a process of its own |
+| Safety | If the PDF viewer crashes, the browser goes on |
+
+```compare Shared memory | Message passing
+How | A piece of memory belongs to both | `send` and `receive` through the kernel
+System calls | Only to set it up | For every message
+Speed | Very fast for large data | Slower: the data is copied twice
+Coordination | You must do it: locks, semaphores | Built in: receive waits
+Over a network | No | Yes
+Good for | Video frames, large tables | Small messages, distributed systems
+same: Both need the kernel's permission, and both must be agreed on by the two sides.
+```
+
+### Pipes
+A pipe is a small buffer in the kernel (64 KB on Linux) with a **write end** and a **read end**. Bytes come out in the order they went in.
+
+```syntax c Making a pipe
+int fd[2];
+pipe(fd);
+write(fd[1], "hi", 2);
+read(fd[0], buffer, 2);
+---
+fd[2] | two descriptors, filled in by the kernel
+pipe(fd) | the system call that makes the buffer
+fd[1] | the end to write to. Think of 1 as output
+fd[0] | the end to read from. Think of 0 as input
+```
+```c Parent sends, child receives
+int fd[2];
+pipe(fd);
+if (fork() == 0) {          /* child: reads */
+    close(fd[1]);
+    char text[20];
+    int n = read(fd[0], text, 20);
+    write(1, text, n);
+} else {                    /* parent: writes */
+    close(fd[0]);
+    write(fd[1], "hello child\n", 12);
+    close(fd[1]);
+    wait(NULL);
+}
+```
+! Close the ends you do not use. As long as **any** process holds the write end open, the reader never sees the end of the file and waits for ever.
+
+```compare Ordinary pipe | Named pipe (FIFO)
+Made with | `pipe()` | `mkfifo name`
+Has a name in the file system | No | Yes
+Between | Parent and child, or siblings | Any processes with the right to open it
+Lives | As long as somebody holds it open | Until it is deleted
+Direction | One way | One way at a time
+same: Both are a byte stream, first in first out, kept in the kernel.
+```
+
+### Message passing: three choices
+: Naming | **Direct**: `send(P, m)` names the process. **Indirect**: `send(mailbox, m)` names a mailbox, so many can share it.
+: Waiting | **Blocking** (synchronous): the sender waits until the message is taken. **Non-blocking** (asynchronous): it goes on at once. If both sides block, they meet: a *rendezvous*.
+: Buffer | **Zero**: the sender must wait. **Bounded**: it waits only when the buffer is full. **Unbounded**: it never waits.
+
+### Signals
+A signal is a very short message: only a number. It says that something happened.
+
+| Signal | Number | Sent by | What it does if you do nothing |
+| SIGINT | 2 | Ctrl + C | Ends the program |
+| SIGTERM | 15 | `kill pid` | Asks it to end; it may clean up first |
+| SIGKILL | 9 | `kill -9 pid` | Ends it at once; cannot be caught |
+| SIGSEGV | 11 | The kernel | Ends it: forbidden memory |
+| SIGCHLD | 17 | The kernel | Ignored; tells a parent that a child ended |
+
+### Sockets
+A socket is an end point for talking, named by an IP address and a port. It works between two processes on one machine and between two machines in the same way. All network programs use it.
+
+```sequence A server and a client talk through sockets
+Client -> Server : connect to port 8080
+Server --> Client : accepted
+Client -> Server : GET /marks
+Server --> Client : 200 OK, the page
+```
+
+| Way | Speed | Between machines | Typical use |
+| Pipe | Fast | No | `ls` piped into `grep` |
+| FIFO | Fast | No | A logger that many programs write to |
+| Message queue | Medium | No | Jobs with priorities |
+| Shared memory | Fastest | No | Databases, video |
+| Signal | Fast, carries no data | No | “Please stop” |
+| Socket | Slowest | Yes | Web, chat, games |
+
+### Simulation: producer and consumer with a bounded buffer
+One side puts items in, the other takes them out. The buffer has three places. Watch `in` and `out` run round in a circle, and how `count` stops both sides.
+```sim A circular buffer with three places
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int buffer[3] = {0, 0, 0};
+    int in = 0, out = 0, count = 0;
+    char plan[] = "PPPPCCPC";
+
+    int item = 10;
+    for (int i = 0; plan[i] != '\0'; i++) {
+        if (plan[i] == 'P') {
+            if (count == 3) {
+                cout << "full: producer waits" << endl;
+                continue;
+            }
+            buffer[in] = item++;
+            in = (in + 1) % 3;
+            count++;
+        } else {
+            if (count == 0) continue;
+            cout << "took " << buffer[out] << endl;
+            out = (out + 1) % 3;
+            count--;
+        }
+    }
+}
+==> python
+buffer = [0, 0, 0]
+inn, out, count = 0, 0, 0
+item = 10
+for who in "PPPPCCPC":
+    if who == "P":
+        if count == 3:
+            print("full: producer waits")
+            continue
+        buffer[inn] = item
+        item += 1
+        inn = (inn + 1) % 3
+        count += 1
+    elif count > 0:
+        print("took", buffer[out])
+        out = (out + 1) % 3
+        count -= 1
+```
+
+? Two processes exchange 4 GB of video frames each minute on one machine. Which way fits best?
+* Shared memory with a semaphore
+- Signals
+- A socket over the network card
+- A file that is opened for each frame
+= Only shared memory avoids copying through the kernel.
+
+? A parent writes into a pipe and forgets to close its write end. What does the child see after the last byte?
+* Its `read` waits for ever
+- The end of the file
+- An error
+- The first bytes again
+= The end of the file comes only when no write end is open anywhere.
+## 8 | Revision: Inter-Process Communication
+```recap
+- Two models: shared memory (fast, you coordinate) and message passing (simple, the kernel coordinates).
+- `pipe`: related processes, one way. FIFO: has a name. Socket: also between machines.
+- `fd[0]` reads, `fd[1]` writes. Close what you do not use.
+- SIGKILL cannot be caught, SIGTERM can.
+- Direct or indirect, blocking or not, zero, bounded or unbounded buffer.
+```
+```exam
+2 | What is a pipe?
+A one-way channel in the kernel that carries bytes from one process to another in the order they were written. `pipe(fd)` gives a read end `fd[0]` and a write end `fd[1]`.
+
+5 | Compare shared memory and message passing.
+| Point | Shared memory | Message passing |
+| Data goes | Directly through common memory | Through the kernel |
+| Speed | High, a system call only for setting up | Lower, a system call for each message |
+| Synchronisation | By the programmer | Built into send and receive |
+| Distance | One machine | Also over a network |
+| Risk | Race conditions | Lost speed through copying |
+
+Shared memory suits large data on one machine. Message passing suits small data and distributed systems.
+
+10 | Explain the methods of inter-process communication in an operating system.
+Processes have separate address spaces, so the operating system must offer ways to exchange data.
+
+1. **Pipes** connect related processes in one direction, as in `ls | wc`.
+2. **Named pipes** have a name in the file system, so unrelated processes can use them.
+3. **Message queues** hold messages with a type or priority until they are fetched.
+4. **Shared memory** maps one region into several address spaces. It is the fastest way, and needs semaphores.
+5. **Semaphores** carry no data but coordinate access.
+6. **Signals** report events with a number only.
+7. **Sockets** connect processes on the same or on different machines.
+
+| Way | Direction | Data | Between machines |
+| Pipe | One | Bytes | No |
+| Message queue | Both | Messages | No |
+| Shared memory | Both | Anything | No |
+| Signal | One | A number | No |
+| Socket | Both | Bytes or packets | Yes |
+
+**Example.** A browser uses sockets to talk to servers, shared memory to hand finished pictures to the window system, and pipes to give commands to its tab processes.
+```
+? Which of these also works between two computers?
+* A socket
+- A pipe
+- Shared memory
+- A signal
+= Only a socket is named by an address that other machines can reach.
+== Lab: Programs in a Chain
+Use pipes to answer questions no single program can answer.
+```shell Which user has the most processes? Read it from right to left once, then run it.
+ps aux | awk '{print $1}' | sort | uniq -c | sort -nr
+---
+==> @processes
+310 student 2.5 1.2 python server.py
+311 student 88.0 0.4 python loop.py
+402 root 0.1 0.3 cron
+500 asha 0.1 0.3 vim
+```
+```shell Stop the busy loop politely with signal 15, and look again.
+kill -15 311
+ps aux
+---
+==> @processes
+310 student 2.5 1.2 python server.py
+311 student 88.0 0.4 python loop.py
+402 root 0.1 0.3 cron
+```
+? Three programs stand in one pipeline. How many pipes does the shell make?
+* 2
+- 3
+- 1
+- 6
+= One between each neighbouring pair.
+== Questions
+? A process sends SIGKILL to another one of the same user. Can the receiver save its files first?
+* No, it is ended at once
+- Yes, in a signal handler
+- Yes, if it runs as root
+- Only if it has threads
+= SIGKILL and SIGSTOP cannot be caught. That is why SIGTERM is tried first.
+
+? In a bounded buffer with n places, when must the producer wait?
+* When all n places are full
+- When the buffer is empty
+- Always
+- Never
+= The consumer waits when it is empty.
+
+? What is a rendezvous in message passing?
+* Both sender and receiver block until they meet
+- Two messages with the same number
+- A mailbox shared by three processes
+- A lost message
+= With a buffer of size zero the sender can only go on when the receiver takes the message.
+
+? Which system call makes a FIFO that has a name?
+* `mkfifo`
+- `pipe`
+- `fork`
+- `dup2`
+= `pipe` gives a buffer without a name, for relatives only.
+
+? Two processes add to the same counter in shared memory without a lock. What can happen?
+* Some additions are lost
+- The kernel refuses it
+- The counter doubles
+- Nothing, additions are safe
+= Reading, adding and writing back are three steps, and the other one may come in between.
+
+? What does the write end of a pipe do when the pipe is full?
+* It makes the writer wait
+- It throws the data away
+- It makes the pipe larger
+- It ends the reader
+= The kernel lets the writer sleep until the reader has taken something out.
+
+# 3
+## 24 | The Critical Section, Semaphores and the Classic Problems
+Two people read the bank balance 500 at the same second. Both add 100 and both write 600. One deposit is gone, and no line of the program is wrong. This chapter is about that second.
+
+@ Race condition | A race condition is a situation in which several processes or threads access and change the same data concurrently, and the result depends on the particular order in which their steps happen to be executed. It arises because an operation that looks single in the source code, such as adding one to a variable, consists of several machine instructions, between which the processor can switch to another thread. | Who is first decides what is right. | Two threads add 1 to a counter a million times each. The end is not two million but, say, 1,340,522, and another number the next time.
+
+@ Critical section | A critical section is the part of a program in which a process accesses data that it shares with other processes. A correct solution guarantees that when one process is executing in its critical section, no other process is allowed to execute in its own critical section for the same data. | The single toilet of a flat: one at a time, and lock the door. | The three lines that read the balance, add to it and write it back.
+
+### Why `count++` is not safe
+```sequence One lost addition, step by step
+Thread A -> Memory : read count: 5
+Thread B -> Memory : read count: 5
+Thread A -> Memory : write 6
+Thread B -> Memory : write 6
+```
+Seven was expected. Each thread worked with an old copy.
+
+### Three conditions of a correct solution
+| Condition | Meaning | Broken when |
+| Mutual exclusion | At most one inside | Two are inside together |
+| Progress | If nobody is inside, one of those who want to enter must get in, and soon | The door stays shut though the room is empty |
+| Bounded waiting | After asking, only a limited number of others may go first | One waits for ever while others come and go |
+
+### Peterson's solution, for two
+```c Peterson: process i, the other one is j
+flag[i] = true;            /* I want to enter            */
+turn = j;                  /* but after you              */
+while (flag[j] && turn == j)
+    ;                      /* wait while you want it too */
+/* critical section */
+flag[i] = false;           /* I am out                   */
+```
+If both want in, `turn` holds only one value, the one written last. So exactly one of them waits. On modern processors it needs memory barriers, because they may reorder these lines. It is a proof, not a tool.
+
+**Hardware help.** Processors have instructions that read and write in one step that nothing can interrupt.
+```c Test and set, and a lock built from it
+bool test_and_set(bool *lock) {   /* done by hardware in one step */
+    bool old = *lock;
+    *lock = true;
+    return old;
+}
+while (test_and_set(&lock)) ;     /* spin until it was free */
+/* critical section */
+lock = false;
+```
+A lock that waits in a loop is a **spinlock**. It is good for a few hundred nanoseconds on several cores, and a waste on one.
+
+### Semaphores
+@ Semaphore | A semaphore is an integer variable that, apart from its initialisation, is accessed only through two atomic operations. The operation wait, also written P, decreases the value, and the process is blocked if there is nothing left. The operation signal, also written V, increases the value and wakes one blocked process if there is any. A binary semaphore takes only the values 0 and 1; a counting semaphore can take any non-negative value and controls a resource with several instances. | A bowl of keys at the reception. Take one to enter, put it back when you leave. If the bowl is empty, sit down and wait. | A car park with 50 places: the semaphore starts at 50.
+
+```syntax c wait and signal around a critical section
+wait(S);
+balance = balance + 100;
+signal(S);
+---
+wait(S) | S − 1; if it was 0, sleep here until somebody signals
+balance = balance + 100; | only one process can be here, because S started at 1
+signal(S) | S + 1, and wake one sleeper
+```
+
+```worked Reading a semaphore's value
+given: A counting semaphore starts at 5
+given: Then 14 wait and 11 signal operations are done
+find: Its value
+- Each wait takes one, each signal gives one | 5 − 14 + 11 = 2
+answer: 2. If the value were negative in a version that counts sleepers, say −3, three processes would be asleep.
+```
+
+```compare Mutex | Binary semaphore | Counting semaphore
+Values | Locked, unlocked | 0, 1 | 0 to n
+Who may release it | Only the one who locked it | Anybody | Anybody
+Used for | Mutual exclusion | Telling another thread “go” | n equal resources
+Example | Protect a list | “The file is loaded” | A pool of 10 connections
+same: All are built from an atomic instruction and a queue of sleepers.
+```
+A **monitor** goes one step further: the language puts the lock around every method for you. In Java, `synchronized` with `wait()` and `notifyAll()` is a monitor.
+
+### Classic problem 1: producer and consumer
+Three semaphores: `empty` counts free places (starts at n), `full` counts items (starts at 0), `mutex` protects the buffer (starts at 1).
+```tabs Producer and consumer with semaphores
+==> pseudocode
+producer:                         consumer:
+  repeat                            repeat
+    make an item                      wait(full)
+    wait(empty)                       wait(mutex)
+    wait(mutex)                       take an item out
+    put it into the buffer            signal(mutex)
+    signal(mutex)                     signal(empty)
+    signal(full)                      use the item
+==> java | `BlockingQueue` has all three inside. In real code use it.
+import java.util.concurrent.*;
+
+class Shop {
+    private final BlockingQueue<Integer> shelf = new ArrayBlockingQueue<>(3);
+
+    void produce(int item) throws InterruptedException {
+        shelf.put(item);      // waits while the shelf is full
+    }
+    int consume() throws InterruptedException {
+        return shelf.take();  // waits while it is empty
+    }
+}
+==> cpp
+#include <condition_variable>
+#include <mutex>
+#include <queue>
+
+std::queue<int> shelf;
+std::mutex m;
+std::condition_variable not_full, not_empty;
+
+void produce(int item) {
+    std::unique_lock<std::mutex> lock(m);
+    not_full.wait(lock, [] { return shelf.size() < 3; });
+    shelf.push(item);
+    not_empty.notify_one();
+}
+```
+! Never swap `wait(empty)` and `wait(mutex)`. A producer that holds the mutex and sleeps on a full buffer locks the consumer out, and nobody ever wakes up again: a deadlock.
+
+### Classic problem 2: readers and writers
+Any number may read together, but a writer must be alone. The first reader locks the writers out, the last one lets them in again.
+```c The reader
+wait(mutex);
+if (++readers == 1) wait(rw);      /* first one in: writers must wait */
+signal(mutex);
+/* read */
+wait(mutex);
+if (--readers == 0) signal(rw);    /* last one out: writers may come  */
+signal(mutex);
+```
+With this version a writer can starve while readers keep coming.
+
+### Classic problem 3: the dining philosophers
+Five sit around a table with five forks. Each needs the left and the right fork. If all take the left one at the same moment, all wait for ever. Ways out: allow only four at the table; take both forks or none; or let one of them take the right fork first.
+
+### Simulation: a semaphore with a waiting line
+Four cars want into a car park with two places. A negative value says how many are waiting.
+```sim Four cars, two places
+==> cpp
+#include <iostream>
+#include <queue>
+#include <string>
+using namespace std;
+
+int main() {
+    int places = 2;
+    queue<string> waiting;
+    string events[] = {"A+", "B+", "C+", "A-", "D+", "B-"};
+
+    for (string e : events) {
+        string car = e.substr(0, 1);
+        if (e[1] == '+') {
+            places--;
+            if (places < 0) waiting.push(car);
+            else cout << car << " parks" << endl;
+        } else {
+            places++;
+            cout << car << " leaves" << endl;
+            if (places <= 0) {
+                cout << waiting.front() << " wakes up and parks" << endl;
+                waiting.pop();
+            }
+        }
+    }
+}
+==> python
+from collections import deque
+
+places = 2
+waiting = deque()
+for event in ["A+", "B+", "C+", "A-", "D+", "B-"]:
+    car = event[0]
+    if event[1] == "+":
+        places -= 1
+        if places < 0:
+            waiting.append(car)
+        else:
+            print(car, "parks")
+    else:
+        places += 1
+        print(car, "leaves")
+        if places <= 0:
+            print(waiting.popleft(), "wakes up and parks")
+```
+
+? A semaphore for mutual exclusion starts with which value?
+* 1
+- 0
+- 2
+- −1
+= With 0 nobody could ever enter; with 2, two could be inside.
+
+? Which condition is broken when an empty room cannot be entered because the last visitor has not come back?
+* Progress
+- Mutual exclusion
+- Bounded waiting
+- None
+= This happens with strict turns: 0, 1, 0, 1. The other one may not want to enter for hours.
+## 16 | Threads: Models, Pools and What They Cost
+@ Thread | A thread is the smallest unit of execution that the operating system can schedule. It has its own thread identifier, program counter, set of registers and stack, and shares with the other threads of the same process the code, the global data, the heap and the open files. A traditional process has a single thread of control; a process with several threads can do several things at the same time. | One worker in a workshop. All workers use the same tools and the same shelf (the process's memory), but each has their own hands and their own place in the instructions. | In a text editor one thread draws the letters, one checks the spelling and one saves the file.
+
+```compare Process | Thread
+Memory | Its own | Shared with the other threads
+Has of its own | Everything | Stack, registers, program counter
+To create | Slow | 10 to 100 times faster
+To switch | Slow: the memory map changes | Fast
+To talk | IPC through the kernel | A common variable
+One crashes | The others live | The whole process ends
+Examples | Each browser tab | Threads inside one tab
+same: Both have states, are scheduled, and run at the same time on several cores.
+```
+
+### Who knows about the threads?
+| Model | User threads to kernel threads | Good | Bad |
+| Many to one | All on one | Very cheap to switch | One blocking call stops all; only one core is used |
+| One to one | Each has its own | Real parallel work | Each costs kernel memory. Linux, Windows |
+| Many to many | m on n | Flexible | Hard to build |
+
+Go's goroutines and Java's virtual threads are a modern many to many: a hundred thousand cheap threads on a handful of kernel threads.
+
+### Making threads
+```tabs The same two threads in four languages
+==> c | Compile with `gcc -pthread`.
+#include <pthread.h>
+#include <stdio.h>
+
+void *work(void *name) {
+    printf("hello from %s\n", (char *)name);
+    return NULL;
+}
+int main(void) {
+    pthread_t a, b;
+    pthread_create(&a, NULL, work, "A");
+    pthread_create(&b, NULL, work, "B");
+    pthread_join(a, NULL);     /* wait for A */
+    pthread_join(b, NULL);
+}
+==> cpp
+#include <iostream>
+#include <thread>
+
+int main() {
+    std::thread a([] { std::cout << "hello from A\n"; });
+    std::thread b([] { std::cout << "hello from B\n"; });
+    a.join();
+    b.join();
+}
+==> java
+public class Main {
+    public static void main(String[] args) throws InterruptedException {
+        Thread a = new Thread(() -> System.out.println("hello from A"));
+        Thread b = new Thread(() -> System.out.println("hello from B"));
+        a.start();
+        b.start();
+        a.join();
+        b.join();
+    }
+}
+==> python | Threads in standard Python wait for each other's turn when they compute (the GIL). They help when the work is waiting: files, network.
+import threading
+
+def work(name):
+    print("hello from", name)
+
+a = threading.Thread(target=work, args=("A",))
+b = threading.Thread(target=work, args=("B",))
+a.start(); b.start()
+a.join(); b.join()
+```
+The order of the two lines is not fixed. Run it ten times and you may see both.
+
+A **thread pool** makes, say, 16 threads at the start. Tasks wait in a queue, and a free thread takes the next one. That saves the cost of making a thread for every request, and it puts a limit on the load.
+
+### How much faster can it get?
+$ S = 1 / ((1 − p) + p/n) | Amdahl's law: p is the share that can run in parallel, n the number of cores
+
+```worked Amdahl's law
+given: 80% of a program can run in parallel
+find: The speed-up with 2, 4 and any number of cores
+- n = 2 | 1 / (0.2 + 0.4) = 1.67
+- n = 4 | 1 / (0.2 + 0.2) = 2.5
+- n without end: only the serial part stays | 1 / 0.2 = 5
+answer: 1.67, 2.5, and never more than 5. The serial part decides the limit.
+```
+```plot Amdahl's law: more cores help less and less | Cores | Speed-up
+50% parallel: 1,1 2,1.33 4,1.6 8,1.78 16,1.88 32,1.94
+80% parallel: 1,1 2,1.67 4,2.5 8,3.33 16,4 32,4.44
+95% parallel: 1,1 2,1.9 4,3.48 8,5.93 16,9.14 32,12.55
+```
+
+? What does each thread have for itself?
+* A stack and registers
+- The heap
+- The global variables
+- The open files
+= The rest is shared, which makes threads cheap and dangerous.
+
+? 90% of a program is parallel. What is the greatest possible speed-up?
+* 10
+- 90
+- 9
+- Without limit
+= 1 / (1 − 0.9) = 10.
+## 10 | Revision: Threads and Synchronisation
+```recap
+- Critical section: mutual exclusion, progress, bounded waiting.
+- `count++` is read, add, write: three steps.
+- wait (P) decreases, signal (V) increases. Both are atomic.
+- Producer and consumer: empty = n, full = 0, mutex = 1; take the counting semaphore first.
+- Threads share code, data, heap and files; each has its own stack and registers.
+$ S = 1 / ((1 − p) + p/n) | Amdahl
+$ value = start − waits + signals | a counting semaphore
+```
+```exam
+2 | What is busy waiting?
+A process tests a condition again and again in a loop until it is true. It uses the processor without doing useful work. Semaphores avoid it by letting the process sleep.
+
+2 | List the benefits of multithreading.
+- **Responsiveness**: a program goes on while one part waits.
+- **Resource sharing**: threads share memory without IPC.
+- **Economy**: making and switching is cheap.
+- **Scalability**: threads use several cores.
+
+5 | Explain the critical section problem and the requirements for its solution.
+When several processes change shared data, the part of the code that does so is the critical section. The problem is to design a protocol so that their results are correct in any order.
+
+~~~pseudocode
+entry section
+    critical section
+exit section
+    remainder section
+~~~
+- **Mutual exclusion**: only one process at a time is in its critical section.
+- **Progress**: if none is inside, only those that want to enter take part in the decision, and it is made in limited time.
+- **Bounded waiting**: there is a limit on how often others may enter before a waiting process does.
+
+10 | Explain the producer-consumer problem and solve it with semaphores.
+A producer puts items into a buffer with n places and a consumer takes them out. The producer must wait when it is full, the consumer when it is empty, and both must not change it at the same time.
+
+### Semaphores
+| Name | Start | Meaning |
+| `mutex` | 1 | One at a time in the buffer |
+| `empty` | n | Free places |
+| `full` | 0 | Filled places |
+
+~~~pseudocode
+producer:                    consumer:
+  wait(empty)                  wait(full)
+  wait(mutex)                  wait(mutex)
+  add the item                 remove an item
+  signal(mutex)                signal(mutex)
+  signal(full)                 signal(empty)
+~~~
+### Why it is right
+- `mutex` gives mutual exclusion.
+- When the buffer is full, `empty` is 0, so the producer sleeps until a consumer signals.
+- When it is empty, `full` is 0, so the consumer sleeps.
+- At every moment empty + full = n, not counting those who are inside.
+
+### A common mistake
+If the producer does `wait(mutex)` before `wait(empty)`, it can fall asleep holding the mutex. The consumer then cannot enter to make room: deadlock.
+```
+? In the producer's code, which operation comes first?
+* wait(empty)
+- wait(mutex)
+- signal(full)
+- wait(full)
+= First make sure there is room, then lock the buffer.
+
+# 5
+## 22 | Deadlock in Full: Conditions, Graphs, Banker, Recovery
+@ Deadlock | A deadlock is a state in which every process of a set is waiting for an event that can be caused only by another process of the same set. Since all of them are waiting, none can ever cause the event, and the set remains blocked for ever unless something from outside breaks it. The event is usually the release of a resource, such as a lock, a printer or a block of memory. | Two people meet in a narrow corridor. Each waits politely for the other to step back. | Process A holds the printer and wants the scanner; process B holds the scanner and wants the printer.
+
+### Four conditions, all needed at once
+| Condition | Meaning | Break it by |
+| Mutual exclusion | Only one can use the resource | Sharing: read-only files. Often impossible |
+| Hold and wait | It keeps what it has while asking for more | Asking for everything at the start |
+| No preemption | Nobody may take it away | Taking back what a waiting process holds |
+| Circular wait | A waits for B, B for C, …, back to A | Numbering the resources and asking only upwards |
+
+The last one is what real programs use: **always take locks in the same order**.
+
+% The crossroads | Four cars arrive at a small crossing from four sides, and each drives to the middle. Each holds one quarter and needs the next. Nobody can go on, nobody goes back.
+
+### The resource allocation graph
+A round node is a process, a box is a resource. An arrow from resource to process means *held by*, from process to resource means *wants*.
+```diagram A cycle: P1 holds R1 and wants R2, P2 holds R2 and wants R1
+R1 -> (P1) -> R2 -> (P2) -> R1
+```
+- No cycle: no deadlock.
+- A cycle, and each resource has **one** instance: deadlock.
+- A cycle, and resources have **several** instances: perhaps.
+
+### Three ways to live with it
+```compare Prevention | Avoidance | Detection and recovery
+Idea | Make one of the four conditions impossible | Look ahead: grant only if the state stays safe | Let it happen, find it, repair it
+Needs to know | Nothing | The greatest need of each process, in advance | The present state
+Cost | Resources lie unused | A check at every request | A check from time to time, lost work
+Example | Lock order | Banker's algorithm | Databases abort one transaction
+same: All three handle the same four conditions.
+```
+Most systems use a fourth: **the ostrich**. Ignore it, because it is rare and prevention is dear. Linux and Windows do so for user programs.
+
+### The banker's algorithm
+A state is **safe** if there is an order in which every process can get its greatest need, finish, and give everything back.
+
+$ Need = Max − Allocation | what each one may still ask for
+
+```worked Is this state safe?
+given: Total: A 9, B 6, C 8
+given: Allocation: P0 (1,1,0), P1 (2,0,1), P2 (2,1,2), P3 (1,1,1), P4 (0,1,2)
+given: Max: P0 (6,4,3), P1 (3,1,3), P2 (8,2,4), P3 (2,2,1), P4 (4,3,5)
+find: A safe sequence
+- Available = total − all allocations (6,4,6) | (3,2,2)
+- Need = Max − Allocation | P0 (5,3,3), P1 (1,1,2), P2 (6,1,2), P3 (1,1,0), P4 (4,2,3)
+- P1 fits into (3,2,2). It ends and gives back (2,0,1) | (5,2,3)
+- P3 fits. It gives back (1,1,1) | (6,3,4)
+- P0 fits. It gives back (1,1,0) | (7,4,4)
+- P2 fits. It gives back (2,1,2) | (9,5,6)
+- P4 fits. It gives back (0,1,2) | (9,6,8)
+answer: Safe, with the order P1, P3, P0, P2, P4. At the end everything is back: (9,6,8) equals the total, which is a good check.
+```
+```algorithm Safety check
+in: Available, Allocation, Need
+out: Safe with an order, or unsafe
+work = Available; nobody is finished
+Look for a process that is not finished and whose Need ≤ work in every column
+If there is one: work = work + its Allocation, mark it finished, and look again
+If there is none: safe when all are finished, else unsafe
+time: O(m·n²) | n processes, m kinds of resource
+space: O(n + m) | work and the finished marks
+```
+```sim The banker looks for a safe order
+==> python
+allocation = [[0, 1], [2, 0], [3, 0]]
+need = [[7, 4], [1, 2], [6, 0]]
+work = [3, 3]
+finished = [False, False, False]
+order = []
+
+found = True
+while found:
+    found = False
+    for p in range(3):
+        if finished[p]:
+            continue
+        if need[p][0] <= work[0] and need[p][1] <= work[1]:
+            work[0] += allocation[p][0]
+            work[1] += allocation[p][1]
+            finished[p] = True
+            order.append(p)
+            found = True
+
+print("order:", order)
+print("safe" if all(finished) else "unsafe")
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<vector<int>> allocation = {{0, 1}, {2, 0}, {3, 0}};
+    vector<vector<int>> need = {{7, 4}, {1, 2}, {6, 0}};
+    vector<int> work = {3, 3};
+    vector<bool> finished(3, false);
+    vector<int> order;
+
+    bool found = true;
+    while (found) {
+        found = false;
+        for (int p = 0; p < 3; p++) {
+            if (finished[p]) continue;
+            if (need[p][0] <= work[0] && need[p][1] <= work[1]) {
+                work[0] += allocation[p][0];
+                work[1] += allocation[p][1];
+                finished[p] = true;
+                order.push_back(p);
+                found = true;
+            }
+        }
+    }
+    for (int p : order) cout << "P" << p << " ";
+    cout << (order.size() == 3 ? "safe" : "unsafe") << endl;
+}
+```
+
+! **Unsafe is not the same as deadlocked.** Unsafe means that nobody can promise it will end well. It becomes a deadlock only if the processes really ask for their maximum.
+
+### The smallest number of resources
+```worked How many printers are always enough?
+given: n = 3 processes, each needs up to k = 2 printers
+find: The smallest number R that makes a deadlock impossible
+- The worst case: everybody has all but one | 3 · (2 − 1) = 3
+- One more lets somebody finish | 3 + 1 = 4
+answer: R = n·(k − 1) + 1 = 4.
+```
+$ R ≥ n·(k − 1) + 1 | no deadlock possible with n processes that need k each
+
+### After the detection
+: Abort | End all of them, or one after the other until the circle is broken. Choose the one that has done the least work.
+: Take away | Take a resource from one and give it to another. The victim must go back to a safe point (**rollback**).
+: Do not always pick the same victim | Else it starves. Count how often each was chosen.
+
+? Locks are always taken in the order of their numbers. Which condition is broken?
+* Circular wait
+- Mutual exclusion
+- No preemption
+- Hold and wait
+= A circle would need somebody who takes a smaller number after a larger one.
+
+? Four processes need up to 3 units each. How many units make a deadlock impossible?
+* 9
+- 8
+- 12
+- 4
+= 4·(3 − 1) + 1 = 9.
+## 10 | Revision: Deadlocks
+```recap
+- Four conditions, all needed: mutual exclusion, hold and wait, no preemption, circular wait.
+- One instance each: cycle = deadlock. Several: cycle = perhaps.
+- Prevention breaks a condition, avoidance looks ahead, detection repairs.
+- Safe state: there is an order in which all can finish. Unsafe is not yet a deadlock.
+$ Need = Max − Allocation | banker's algorithm
+$ Available = Total − ΣAllocation | first line of every banker's question
+$ R ≥ n·(k − 1) + 1 | enough resources
+```
+```exam
+2 | State the four necessary conditions for a deadlock.
+Mutual exclusion, hold and wait, no preemption, circular wait. All four must hold at the same time.
+
+2 | What is a safe state?
+A state in which the system can give each process its greatest need in some order and still avoid a deadlock, because each one that ends returns its resources.
+
+5 | How can a deadlock be prevented?
+By making sure that one of the four conditions can never hold.
+- **Mutual exclusion**: use shareable resources where possible, such as read-only files. Not possible for a printer.
+- **Hold and wait**: a process asks for everything before it starts, or only when it holds nothing. Resources are then badly used.
+- **No preemption**: if a request cannot be met, take back all that the process holds. Works for registers and memory, not for printers.
+- **Circular wait**: give each resource a number and ask only in rising order. This is the most practical one.
+
+10 | Explain the banker's algorithm with an example.
+The banker's algorithm avoids deadlocks. Each process states its greatest need in advance. A request is granted only if the state after it is safe, as a banker never lends so much that he could not serve one customer in full.
+
+### Data for n processes and m resource kinds
+| Name | Size | Meaning |
+| Available | m | Free instances |
+| Max | n × m | Greatest need |
+| Allocation | n × m | Held now |
+| Need | n × m | Max − Allocation |
+
+### Request by process i
+1. If Request > Need, it is an error.
+2. If Request > Available, the process waits.
+3. Otherwise pretend to grant it, and run the safety check.
+4. If the state is safe, grant it; else undo and let the process wait.
+
+### Example
+Available (3,2,2); P1 has Allocation (2,0,1) and Need (1,1,2) and asks for (1,0,1).
+
+(1,0,1) ≤ (1,1,2) and ≤ (3,2,2). After granting, Available is (2,2,1) and P1 needs (0,1,1). P1 can still finish first and gives back (3,0,2), which leaves (5,2,3) as before. The rest of the order works too, so the request is granted.
+
+### Limits
+The greatest need must be known in advance, the number of processes must not change, and each request costs O(m·n²).
+```
+? A system is in an unsafe state. What is certain?
+* That it cannot promise to avoid a deadlock
+- That it is deadlocked
+- That all processes are blocked
+- That it will crash
+= The processes may ask for less than their maximum, and everything ends well.
+
+# 4
+## 20 | Giving Out Memory: Partitions, Fits and Paging
+Your laptop has 16 GB. The programs you have open believe they have thousands of gigabytes, all starting at address 0. Someone translates every single address they use.
+
+@ Logical and physical address | A logical address, also called a virtual address, is the address that a program generates while it runs. A physical address is the address that is actually placed on the memory bus and selects a cell of main memory. The translation from logical to physical addresses is done for every access by a hardware unit, the memory management unit, using tables that the operating system keeps for each process. | The seat number on your ticket and the seat's real place in the hall. The usher translates. | Two programs both use address 1000. One lands at 54,232, the other at 91,080.
+
+### When is an address fixed?
+| Binding | When | Can the program move later? |
+| Compile time | The compiler writes real addresses | No |
+| Load time | When it is loaded | No, unless it is loaded again |
+| Execution time | At every access, by the MMU | Yes. All modern systems |
+
+### Contiguous allocation: one piece for each process
+With **fixed partitions** the memory is cut once. With **variable partitions** each process gets exactly what it needs, and holes appear when processes end.
+
+```compare Internal fragmentation | External fragmentation
+Where the waste is | Inside a given block | Between the blocks
+Why | The block is larger than the need | The holes are too small and scattered
+Happens with | Fixed partitions, paging | Variable partitions, segmentation
+Cure | Smaller blocks | Compaction, or paging
+Example | 18 KB in a 20 KB partition: 2 KB lost | 3 holes of 10 KB cannot take a 25 KB process
+same: In both, free memory exists that nobody can use.
+```
+
+| Rule | Takes | Good | Bad |
+| First fit | The first hole that is large enough | Fast | Small holes gather at the front |
+| Best fit | The smallest that is large enough | Keeps large holes | Must search all; leaves tiny rests |
+| Worst fit | The largest | The rest is still useful | Uses up the large holes |
+
+```worked Where do the processes go?
+given: Holes in order: 120, 450, 180, 260, 540 KB
+given: Processes in order: 200, 400, 110, 430 KB, each hole used for one process
+find: The placement under first fit and best fit
+- First fit: 200 takes 450, 400 takes 540, 110 takes 120 | 430 finds no hole
+- Best fit: 200 takes 260, 400 takes 450, 110 takes 120 | 430 takes 540
+answer: Only best fit places all four here. That is this example, not a law: with other sizes first fit may win.
+```
+```sim First fit looks for a hole
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> hole = {120, 450, 180, 260};
+    vector<int> process = {200, 110, 250};
+
+    for (int p = 0; p < 3; p++) {
+        int place = -1;
+        for (int h = 0; h < 4; h++) {
+            if (hole[h] >= process[p]) {
+                place = h;
+                break;
+            }
+        }
+        if (place >= 0) hole[place] -= process[p];
+        cout << process[p] << " KB goes to hole " << place << endl;
+    }
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] hole = {120, 450, 180, 260};
+        int[] process = {200, 110, 250};
+
+        for (int p = 0; p < 3; p++) {
+            int place = -1;
+            for (int h = 0; h < 4; h++) {
+                if (hole[h] >= process[p]) {
+                    place = h;
+                    break;
+                }
+            }
+            if (place >= 0) hole[place] -= process[p];
+            System.out.println(process[p] + " KB goes to hole " + place);
+        }
+    }
+}
+```
+
+### Paging: cut everything into equal pieces
+@ Paging | Paging is a memory management scheme that permits the physical address space of a process to be non-contiguous. The logical address space is divided into blocks of equal size called pages, and physical memory into blocks of the same size called frames. When a process is to be executed, its pages are loaded into any free frames, and a page table records in which frame each page lies. Paging removes external fragmentation completely; internal fragmentation remains in the last page of each process. | Tear a book into single pages and put them into any free slots of a shelf. A list says which page is in which slot. | With 4 KB pages a program of 10 KB needs three pages; 2 KB of the third are wasted.
+
+```fields bits A 32-bit logical address with 4 KB pages
+Page number p:20 | Offset d:12
+```
+$ physical address = frame × page size + offset | the offset never changes
+
+```worked Translate an address
+given: Page size 1 KB = 1024 bytes
+given: Page table: page 0 → frame 5, page 1 → frame 2, page 2 → frame 7
+find: The physical address of logical address 2500
+- Page number = 2500 ÷ 1024, whole part | 2
+- Offset = 2500 − 2·1024 | 452
+- Frame of page 2 | 7
+- Physical address | 7·1024 + 452 = 7620
+answer: 7620.
+```
+```worked How large is the page table?
+given: Logical address 32 bits, page size 4 KB, 4 bytes for each entry
+find: Bits of the offset, number of pages, size of the table
+- 4 KB = 2¹² bytes, so the offset has 12 bits | 12
+- The rest names the page | 32 − 12 = 20 bits, 2²⁰ pages
+- One entry for each page | 2²⁰ · 4 B = 4 MB
+answer: 4 MB for every process. That is why real tables have two to five levels, and only the parts in use exist.
+```
+
+### The TLB
+The page table is in memory. So each access would need two: one for the table, one for the data. A small, very fast cache in the processor, the **translation look-aside buffer**, keeps the last translations.
+
+$ EAT = h·(t + m) + (1 − h)·(t + 2m) | h: hit ratio, t: TLB time, m: memory time
+
+```worked Effective access time
+given: Memory 100 ns, TLB 10 ns, hit ratio 90%
+find: The effective access time
+- A hit: TLB and one memory access | 10 + 100 = 110
+- A miss: TLB, page table, data | 10 + 100 + 100 = 210
+- Weighted | 0.9·110 + 0.1·210 = 99 + 21 = 120
+answer: 120 ns: 20% slower than memory alone instead of 100% slower.
+```
+```diagram From a logical address to the data
+Logical address -> {In the TLB?} -> Frame + offset : yes
+{In the TLB?} -> Page table in memory : no
+Page table in memory -> {Page in memory?} -> Frame + offset : yes
+{Page in memory?} -> Page fault: load it from disk : no
+Page fault: load it from disk -> Page table in memory
+Frame + offset -> (Data)
+```
+
+### Segmentation
+Paging cuts blindly. **Segmentation** cuts where the program has meaning: code, stack, each array. A segment has a **base** and a **limit**. An address is (segment, offset), and an offset beyond the limit is an error.
+
+```compare Paging | Segmentation
+Pieces | Equal size | Any size
+Cut by | The hardware | The meaning: code, data, stack
+The programmer sees it | No | Yes
+Address | One number, split by hardware | Two numbers: segment and offset
+Fragmentation | Internal | External
+Table entry | Frame number | Base and limit
+Sharing and rights | By page, clumsy | By segment, natural
+same: Both let the parts of a process lie anywhere in memory, and both use a table for each process.
+```
+```worked Segments
+given: Segment 0: base 340, limit 700
+given: Segment 1: base 5200, limit 60
+find: The physical address of (0, 430) and of (1, 75)
+- 430 < 700, so it is allowed | 340 + 430 = 770
+- 75 ≥ 60, beyond the limit | trap: segmentation fault
+answer: 770, and an error. This is where the message “segmentation fault” comes from.
+```
+
+? A page is 4 KB. How many bits has the offset?
+* 12
+- 4
+- 10
+- 32
+= 4 KB = 4096 = 2¹².
+
+? Which kind of fragmentation can paging have?
+* Internal, in the last page
+- External
+- Both
+- None
+= Every frame fits every page, so no hole is ever too small. But the last page is rarely full.
+## 18 | Virtual Memory and Page Replacement
+@ Virtual memory | Virtual memory is a technique that allows the execution of processes that are not completely in main memory. Only the pages that are needed are loaded; the others stay on the disk. It separates the logical memory seen by the programmer from the physical memory, so that a program can be larger than the memory of the machine, more programs can be kept in memory at the same time, and less input and output is needed to load them. | You work on a small desk with a large bookshelf behind you. Only the open books lie on the desk. | A photo editor with 40 GB of pictures runs on a machine with 16 GB.
+
+**Demand paging** loads a page only when it is touched. An entry in the page table has a **valid bit**: 1 means in memory, 0 means not here.
+
+```algorithm What happens at a page fault
+in: An access to a page whose valid bit is 0
+out: The page is in memory and the instruction runs again
+The MMU raises an exception and the kernel takes over
+Check whether the address is allowed at all; if not, end the program
+Find a free frame; if there is none, choose a victim
+  If the victim was changed (dirty bit 1), write it to the disk first
+Read the wanted page from the disk into the frame; let other processes run meanwhile
+Set the frame number and the valid bit
+Start the interrupted instruction again
+time: about 0.1 ms on an SSD, 8 ms on a hard disk | a memory access takes 0.0001 ms
+```
+$ EAT = (1 − p)·m + p·f | p: chance of a page fault, m: memory time, f: time to serve a fault
+
+```worked How rare must page faults be?
+given: Memory access 100 ns, serving a fault 5 ms = 5,000,000 ns
+given: One access in 2000 causes a fault
+find: The effective access time
+- p = 0.0005 | 0.9995·100 + 0.0005·5,000,000
+- The sum | 99.95 + 2500 ≈ 2600 ns
+answer: About 2.6 µs: 26 times slower, because of one fault in two thousand. Page faults must be extremely rare.
+```
+
+### Which page has to go?
+Take the reference string 4 7 1 4 2 7 3 4 1 4 3 7 and three frames. F is a fault, H a hit.
+
+**FIFO** throws out the page that came first.
+| Page | 4 | 7 | 1 | 4 | 2 | 7 | 3 | 4 | 1 | 4 | 3 | 7 |
+| Frame 1 | 4 | 4 | 4 | 4 | 2 | 2 | 2 | 2 | 1 | 1 | 1 | 1 |
+| Frame 2 |  | 7 | 7 | 7 | 7 | 7 | 3 | 3 | 3 | 3 | 3 | 7 |
+| Frame 3 |  |  | 1 | 1 | 1 | 1 | 1 | 4 | 4 | 4 | 4 | 4 |
+| Fault? | F | F | F | H | F | H | F | F | F | H | H | F |
+^ FIFO: 8 faults
+
+**Optimal** throws out the page that will not be used for the longest time. Nobody knows the future, so it is only a measure for the others.
+| Page | 4 | 7 | 1 | 4 | 2 | 7 | 3 | 4 | 1 | 4 | 3 | 7 |
+| Frame 1 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 7 |
+| Frame 2 |  | 7 | 7 | 7 | 7 | 7 | 7 | 7 | 1 | 1 | 1 | 1 |
+| Frame 3 |  |  | 1 | 1 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 3 |
+| Fault? | F | F | F | H | F | H | F | H | F | H | H | F |
+^ Optimal: 7 faults, and no rule can do better
+
+**LRU** throws out the page that has not been used for the longest time. It looks back where Optimal looks forward.
+| Page | 4 | 7 | 1 | 4 | 2 | 7 | 3 | 4 | 1 | 4 | 3 | 7 |
+| Frame 1 | 4 | 4 | 4 | 4 | 4 | 4 | 3 | 3 | 3 | 3 | 3 | 3 |
+| Frame 2 |  | 7 | 7 | 7 | 2 | 2 | 2 | 4 | 4 | 4 | 4 | 4 |
+| Frame 3 |  |  | 1 | 1 | 1 | 7 | 7 | 7 | 1 | 1 | 1 | 7 |
+| Fault? | F | F | F | H | F | F | F | F | F | H | H | F |
+^ LRU: 9 faults. On most real programs it is better than FIFO; on this short string it is not
+
+> In an exam, write the frames under each reference as above and count the F. The examiner gives marks for the table.
+
+### Belady's anomaly
+More frames should mean fewer faults. With FIFO that can fail. The string 1 2 3 4 1 2 5 1 2 3 4 5 has **9** faults with 3 frames and **10** with 4. LRU and Optimal never do this. They are *stack algorithms*: what is in n frames is always also in n + 1.
+
+```sim LRU with three frames
+==> python
+pages = [4, 7, 1, 4, 2, 7]
+frames = []
+faults = 0
+for page in pages:
+    if page in frames:
+        frames.remove(page)
+    else:
+        faults += 1
+        if len(frames) == 3:
+            frames.pop(0)
+    frames.append(page)
+print("faults:", faults)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> pages = {4, 7, 1, 4, 2, 7};
+    vector<int> frames;
+    int faults = 0;
+    for (int page : pages) {
+        auto it = find(frames.begin(), frames.end(), page);
+        if (it != frames.end()) {
+            frames.erase(it);
+        } else {
+            faults++;
+            if (frames.size() == 3) frames.erase(frames.begin());
+        }
+        frames.push_back(page);
+    }
+    cout << "faults: " << faults << endl;
+}
+```
+In the simulation the list is ordered by use: the front is the one used longest ago.
+
+Real hardware cannot keep such an order for every access. It keeps one **reference bit** for each page. The **clock** (second chance) algorithm goes round in a circle: a page with bit 1 gets the bit cleared and a second chance; a page with bit 0 goes.
+
+### Thrashing
+If processes have fewer frames than they need, they spend their time waiting for pages. The processor looks idle, the long-term scheduler starts even more processes, and everything gets worse.
+```plot Thrashing: beyond a point, more processes mean less work | Processes in memory | CPU utilisation in %
+Utilisation: 1,22 2,41 3,58 4,71 5,80 6,84 7,82 8,60 9,31 10,12
+```
+The cure is the **working set**: the pages a process used in the last Δ references. Give it that many frames, or do not run it at all.
+
+? A page fault happens, and the victim page has its dirty bit set. How many disk transfers are needed?
+* 2
+- 1
+- 0
+- 3
+= Write the victim out, then read the new page in.
+
+? Which algorithm can show Belady's anomaly?
+* FIFO
+- LRU
+- Optimal
+- None
+= Only FIFO of these three is not a stack algorithm.
+## 10 | Revision: Memory Management
+```recap
+- Paging: equal pieces, internal fragmentation, no external. Segmentation: pieces with meaning, external fragmentation.
+- Page number selects the frame, the offset stays.
+- TLB hit: one memory access. Miss: two (one for each table level more).
+- FIFO: oldest in. LRU: longest unused. Optimal: longest not needed.
+- Belady's anomaly only with FIFO-like rules. Thrashing: too few frames for the working set.
+$ physical = frame × page size + offset | translation
+$ EAT = h(t + m) + (1 − h)(t + 2m) | with a TLB, one-level table
+$ EAT = (1 − p)m + p·f | with page faults
+$ entries = 2^(address bits − offset bits) | size of the page table
+```
+```exam
+2 | What is the difference between a page and a frame?
+A page is a fixed-size block of the logical address space of a process. A frame is a block of the same size in physical memory. A page is loaded into a frame.
+
+2 | What is thrashing?
+A state in which processes have too few frames and spend more time on page faults than on computing. CPU utilisation falls sharply.
+
+5 | Explain internal and external fragmentation with examples.
+**Internal**: the allocated block is larger than the request, and the rest inside is lost. A process of 18 KB in a fixed partition of 20 KB wastes 2 KB. Paging wastes half a page for each process on average.
+
+**External**: enough memory is free, but in pieces that are too small. With holes of 10, 10 and 10 KB a process of 25 KB cannot be placed although 30 KB are free.
+
+Compaction moves the processes together and makes one large hole. It needs binding at execution time and costs time. Paging removes external fragmentation altogether.
+
+10 | Explain paging with hardware support. A system has 100 ns memory and a TLB of 20 ns with a hit ratio of 80%. Find the effective access time.
+### Paging
+The logical memory is divided into pages, the physical memory into frames of the same size. The page table of each process gives the frame of every page.
+
+### Address translation
+~~~fields bits A logical address
+Page number p:20 | Offset d:12
+~~~
+1. The CPU generates an address, split into page number p and offset d.
+2. The page table gives the frame f of page p.
+3. The physical address is f followed by d.
+
+### Hardware support
+A register points to the page table (PTBR). Because each access would need two memory accesses, the last translations are kept in a TLB. Valid bits and protection bits stand in each entry.
+
+### Calculation
+| Case | Time | Share |
+| Hit | 20 + 100 = 120 ns | 0.8 |
+| Miss | 20 + 100 + 100 = 220 ns | 0.2 |
+
+EAT = 0.8·120 + 0.2·220 = 96 + 44 = **140 ns**.
+
+### Advantages and drawbacks
+No external fragmentation, easy sharing of code. But internal fragmentation, memory for tables, and extra time on a TLB miss.
+```
+? Logical address 16 bits, page size 1 KB. How many pages are there?
+* 64
+- 16
+- 1024
+- 65,536
+= 10 bits for the offset leave 6 bits: 2⁶ = 64.
+
+# 6
+## 22 | Files, Allocation, Disk Scheduling and RAID
+@ File | A file is a named collection of related information that is recorded on secondary storage. From the user's point of view it is the smallest unit of storage: data cannot be written to a disk unless it is within a file. The operating system maps files onto physical devices, keeps their attributes in a record on the disk, and offers operations to create, open, read, write, reposition, truncate and delete them. | A labelled box in a store room. You ask for it by its label and never by its shelf. | `marks.csv` has 40 KB, belongs to asha, was changed yesterday, and may be read by everyone.
+
+| Access method | How | Like |
+| Sequential | One record after another | A cassette tape |
+| Direct | Jump to block n | A CD: play track 7 |
+| Indexed | Look in an index first, then jump | The index of a book |
+
+| Folder structure | Idea | Problem |
+| Single level | One folder for all | Two files cannot have the same name |
+| Two level | One folder for each user | No sharing, no grouping |
+| Tree | Folders in folders | No sharing |
+| Acyclic graph | A file may be in two folders, by links | A link may point to something deleted |
+
+### Where the blocks of a file lie
+```compare Contiguous | Linked | Indexed
+Idea | One stretch of blocks | Each block points to the next | One index block lists all others
+Entry in the folder | Start and length | First and last block | Address of the index block
+Jump to block n | At once | Follow n pointers | At once
+External fragmentation | Yes | No | No
+Growing a file | Hard | Easy | Easy until the index is full
+Weakness | Needs a free stretch | One broken pointer loses the rest | The index block costs space
+Used in | CD-ROM | FAT, with the pointers in a table | Unix, Linux
+same: All three divide the file into blocks of equal size and keep the attributes separately.
+```
+
+### The inode, with numbers
+A Unix file has an **inode**: owner, rights, size, times and block addresses, but **not the name**. The name stands in the folder. In the classic layout there are 12 direct addresses, one single, one double and one triple indirect.
+
+```worked How large can the file be?
+given: Block size 4 KB, an address needs 4 bytes
+given: 12 direct, 1 single, 1 double, 1 triple indirect address
+find: The largest file
+- Addresses in one block | 4096 / 4 = 1024
+- Direct | 12 · 4 KB = 48 KB
+- Single indirect | 1024 · 4 KB = 4 MB
+- Double indirect | 1024² · 4 KB = 4 GB
+- Triple indirect | 1024³ · 4 KB = 4 TB
+answer: About 4 TB. Small files need no extra access, and large ones are still possible.
+```
+
+### Disk time
+$ access time = seek time + rotational latency + transfer time | for a disk with moving heads
+$ average latency = ½ · 60 / rpm | half a turn, in seconds
+
+```worked Reading one sector
+given: 7200 rpm, average seek 9 ms, 500 sectors of 512 bytes on a track
+find: The average time to read one sector
+- One turn | 60 / 7200 s = 8.33 ms
+- Half a turn on average | 4.17 ms
+- One sector passes in | 8.33 / 500 = 0.017 ms
+- Sum | 9 + 4.17 + 0.017 = 13.2 ms
+answer: 13.2 ms, and nearly all of it is waiting. That is why neighbouring blocks matter so much. An SSD has neither seek nor latency: about 0.1 ms.
+```
+
+### Disk scheduling
+Requests for the cylinders 95, 170, 30, 120, 14, 122, 60, 66 wait. The head is at 50, the disk has cylinders 0 to 199.
+
+| Algorithm | Rule | Order of visits | Cylinders moved |
+| FCFS | In order of arrival | 95 170 30 120 14 122 60 66 | 632 |
+| SSTF | The nearest next | 60 66 95 120 122 170 30 14 | 276 |
+| SCAN, first down | To the edge, then back | 30 14 **0** 60 66 95 120 122 170 | 220 |
+| C-SCAN, up | To the edge, jump to 0, on again | 60 … 170 **199 0** 14 30 | 378 |
+| LOOK, up | Like SCAN, but turns at the last request | 60 … 170 30 14 | 276 |
+| C-LOOK, up | Like C-SCAN, but jumps between requests | 60 … 170 14 30 | 292 |
+
+```worked FCFS and SSTF in detail
+given: Head at 50, queue 95, 170, 30, 120, 14, 122, 60, 66
+find: The movement of the head for both
+- FCFS adds every distance | 45+75+140+90+106+108+62+6 = 632
+- SSTF goes to the nearest each time: 60, 66, 95, 120, 122, 170, then back to 30, 14 | 10+6+29+25+2+48+140+16 = 276
+answer: 632 against 276. SSTF saves more than half, but a request far away may wait for ever.
+```
+SCAN is the **lift**: it goes in one direction and serves everybody on the way. C-SCAN gives a more even waiting time, because everyone is passed once in each round.
+
+```sim SSTF chooses the nearest request
+==> cpp
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> queue = {95, 30, 60, 66};
+    int head = 50, moved = 0;
+
+    while (!queue.empty()) {
+        int best = 0;
+        for (int i = 1; i < (int)queue.size(); i++) {
+            if (abs(queue[i] - head) < abs(queue[best] - head)) best = i;
+        }
+        moved += abs(queue[best] - head);
+        head = queue[best];
+        cout << head << " ";
+        queue.erase(queue.begin() + best);
+    }
+    cout << "moved " << moved << endl;
+}
+==> python
+queue = [95, 30, 60, 66]
+head, moved = 50, 0
+while queue:
+    best = 0
+    for i in range(1, len(queue)):
+        if abs(queue[i] - head) < abs(queue[best] - head):
+            best = i
+    moved += abs(queue[best] - head)
+    head = queue[best]
+    print(head)
+    queue.pop(best)
+print("moved", moved)
+```
+
+### RAID: several disks as one
+| Level | How | Disks may fail | Usable of n disks |
+| 0 | Striping: blocks spread over all | 0 | n |
+| 1 | Mirroring: everything twice | 1 of each pair | n / 2 |
+| 5 | Striping with parity spread over all | 1 | n − 1 |
+| 6 | Two parities | 2 | n − 2 |
+| 10 | Mirrored pairs, striped | 1 of each pair | n / 2 |
+
+```worked A disk dies in RAID 5
+given: Three data blocks 1011, 0110, 1100 and their parity
+given: The second disk breaks
+find: Its content
+- Parity is the exclusive or of the data | 1011 ⊕ 0110 ⊕ 1100 = 0001
+- The lost block is the exclusive or of all that is left | 1011 ⊕ 1100 ⊕ 0001 = 0110
+answer: 0110, exactly what was lost.
+```
+! RAID is not a backup. It protects from a broken disk, not from a deleted file.
+
+### Journaling
+A crash in the middle of an update leaves the disk half changed. A **journal** writes down first what is going to be done. After a crash the system reads the journal and finishes or forgets the change. `ext4`, NTFS and XFS work this way.
+
+? Which scheduling can leave a request waiting for ever?
+* SSTF
+- SCAN
+- FCFS
+- C-LOOK
+= New requests near the head can always be nearer than the old one far away.
+
+? Six disks of 2 TB form a RAID 5. How much space is usable?
+* 10 TB
+- 12 TB
+- 6 TB
+- 8 TB
+= One disk's worth goes into parity: 5 · 2 TB.
+## 8 | Revision: Files and Disks
+```recap
+- Contiguous: fast, fragments. Linked: no jumping. Indexed: jumps, needs an index block.
+- The inode holds everything but the name.
+- FCFS, SSTF (may starve), SCAN (lift), C-SCAN (even), LOOK turns early.
+- RAID 0 is fast and unsafe, 1 mirrors, 5 survives one disk, 6 two.
+$ access = seek + ½ turn + transfer | hard disk
+$ one turn = 60 / rpm seconds | 7200 rpm: 8.33 ms
+$ usable space of RAID 5 = (n − 1) disks | one for parity
+```
+```exam
+2 | What is an inode?
+The record of a file on a Unix disk: type, rights, owner, size, times, number of links and the addresses of its blocks. The name is not in it but in the folder.
+
+5 | Compare contiguous, linked and indexed allocation.
+| Point | Contiguous | Linked | Indexed |
+| Direct access | Yes | No | Yes |
+| External fragmentation | Yes | No | No |
+| Overhead | None | A pointer in each block | An index block |
+| File growth | Hard | Easy | Easy |
+
+Contiguous allocation suits files that never change, such as on a DVD. Linked allocation suits files that are read from start to end. Indexed allocation is the general solution.
+
+10 | The head is at 50 on a disk with cylinders 0 to 199. Requests: 95, 170, 30, 120, 14, 122, 60, 66. Find the head movement for FCFS, SSTF, SCAN (moving down first) and C-LOOK (moving up).
+### FCFS
+50 → 95 → 170 → 30 → 120 → 14 → 122 → 60 → 66
+
+45 + 75 + 140 + 90 + 106 + 108 + 62 + 6 = **632**
+
+### SSTF
+50 → 60 → 66 → 95 → 120 → 122 → 170 → 30 → 14
+
+10 + 6 + 29 + 25 + 2 + 48 + 140 + 16 = **276**
+
+### SCAN
+50 → 30 → 14 → 0 → 60 → 66 → 95 → 120 → 122 → 170
+
+50 down to 0, then 170 up = **220**
+
+### C-LOOK
+50 → 60 → 66 → 95 → 120 → 122 → 170 → 14 → 30
+
+120 up, 156 back, 16 up = **292**
+
+**Conclusion.** SCAN moves least here. SSTF is good but can starve far requests. FCFS is fair and slow.
+```
+? Two names in different folders lead to the same inode. What are they?
+* Hard links
+- Symbolic links
+- Copies
+- A RAID mirror
+= A symbolic link has an inode of its own that holds a path.
+
+# 9 | Linux in Practice: Commands, Rights and Scripts | The system most servers run on: how it is built, how to work in it, and how to make it work for you.
+tasks: ~disk-fcfs-order ~disk-sstf-order ~fit-best-left
+== start | Your First Hour in a Terminal
+A terminal looks like a black window from an old film. In truth it is the fastest way to tell a computer what you want: you type one line, it does it, and you can repeat the line tomorrow or on a thousand machines.
+
+Every line has the same shape: **a command, its options, its arguments**.
+
+```syntax shell The shape of every command
+grep -i error server.log
+---
+grep | the program to run
+-i | an option: here, ignore capital letters
+error | the first argument: what to look for
+server.log | the second argument: where to look
+```
+```shell Look around: where am I, what is here, what is inside?
+pwd
+ls -l
+cat notes.txt
+---
+==> notes.txt
+Exam on Monday
+Room 204
+==> marks.csv
+asha,91
+ravi,78
+meera,85
+```
+| You want to | Type | Remember it as |
+| See where you are | `pwd` | print working directory |
+| List files | `ls -l` | list, long |
+| Go into a folder | `cd photos` | change directory |
+| Go one up | `cd ..` | two dots: the parent |
+| Copy, move, delete | `cp a b`, `mv a b`, `rm a` | copy, move, remove |
+| Make a folder | `mkdir new` | make directory |
+| Read a file | `cat a`, `head a`, `tail a` | all, the start, the end |
+| Find text | `grep word file` | |
+| Ask for help | `man ls` | the manual |
+
+! `rm` has no waste basket. What is gone is gone. Look with `ls` before you delete with `rm`, using the same pattern.
+
+? What does `ls -l /etc` do?
+* It lists the folder /etc with details
+- It deletes /etc
+- It opens a file called l
+- It goes into /etc
+= `ls` is the command, `-l` the option, `/etc` the argument.
+## 20 | How Linux Is Built, Rights, and Shell Scripts
+@ Linux | Linux is a free, open-source, Unix-like operating system kernel first released by Linus Torvalds in 1991. Together with the GNU tools, libraries and other software it forms a complete operating system, which is offered in many distributions such as Ubuntu, Fedora, Debian and Red Hat. It is a multi-user, multitasking, monolithic but modular system that follows the POSIX standard, and it runs on phones, servers, supercomputers and small devices. | One kernel, many shops that sell it with different packaging. | Android phones, almost all cloud servers and all of the 500 fastest computers run a Linux kernel.
+
+```layers The Linux system
+Applications | Browser, editor, your programs
+Shell and tools | bash, ls, grep, gcc
+C library (glibc) | Turns `printf` and `open` into system calls
+Kernel | Processes, memory, file systems, network, drivers as modules
+Hardware | From a watch to a supercomputer
+```
+
+### One tree for everything
+There are no letters like `C:`. Everything hangs under `/`, also disks and devices.
+| Folder | What is in it |
+| `/bin`, `/usr/bin` | Programs |
+| `/etc` | Settings, as text files |
+| `/home/asha` | Asha's own files |
+| `/var/log` | What the system wrote down |
+| `/tmp` | For a short time |
+| `/dev` | Devices as files: `/dev/sda` is a disk |
+| `/proc` | A window into the kernel: `/proc/cpuinfo` |
+
+### Rights
+```syntax text One line of ls -l
+-rwxr-x--- 1 asha dev 4096 run.sh
+---
+- | the type: - a file, d a folder, l a link
+rwx | what the **owner** may do: read, write, execute
+r-x | what the **group** may do: read and execute
+--- | what all **others** may do: nothing
+asha | the owner
+dev | the group
+4096 | the size in bytes
+```
+Each right has a number: r = 4, w = 2, x = 1. Add them for each of the three.
+
+```worked Rights as numbers
+given: The owner may do all, the group may read and execute, others nothing
+find: The number for `chmod`
+- Owner: 4 + 2 + 1 | 7
+- Group: 4 + 0 + 1 | 5
+- Others | 0
+answer: `chmod 750 run.sh`.
+```
+| Number | Letters | Typical for |
+| 644 | rw-r--r-- | Ordinary files |
+| 600 | rw------- | Secret keys |
+| 755 | rwxr-xr-x | Programs and folders |
+| 777 | rwxrwxrwx | Never. Everybody can change it |
+
+On a **folder**, r lets you list it, w lets you create and delete in it, and x lets you go through it.
+
+### Streams and pipes
+Each program has three streams: 0 input, 1 output, 2 errors.
+| Sign | Meaning | Example |
+| `>` | Output into a file, from the start | `ls > list.txt` |
+| `>>` | Add to the end | `date >> log.txt` |
+| `<` | Input from a file | `sort < names.txt` |
+| `2>` | Errors into a file | `make 2> errors.txt` |
+| pipe | Output of one is input of the next | `ps aux \| grep python` |
+
+```shell The five best marks. Read the chain from left to right.
+sort -t, -k2 -nr marks.csv | head -3
+cut -d, -f1 marks.csv | sort
+---
+==> marks.csv
+asha,91
+ravi,78
+meera,85
+kabir,64
+zoya,97
+```
+
+### Processes from the terminal
+| Command | What it does |
+| `ps aux` | All processes |
+| `top` | The busiest, refreshed all the time |
+| `kill 311` | Ask process 311 to end |
+| `kill -9 311` | End it at once |
+| `job &` | Run in the background |
+| `nice -n 10 job` | Run with less priority |
+
+### Your first script
+A script is a file with commands. The first line says who reads it.
+```syntax shell A script that greets and counts
+#!/bin/bash
+name=$1
+for f in *.txt; do
+  echo "$name has $f"
+done
+---
+#!/bin/bash | run this file with bash
+name=$1 | a variable, no spaces around =, gets the first argument
+for f in *.txt | f becomes each file that ends in .txt, one after another
+do | from here on, for each of them
+echo "$name has $f" | print; in double quotes the variables are filled in
+done | the end of the loop
+```
+```shell Conditions and sums in the shell.
+marks=78
+if [ $marks -ge 75 ]; then echo distinction; else echo pass; fi
+for n in 1 2 3; do echo $((n * n)); done
+```
+| Test | True when |
+| `[ -f a ]` | a is a file |
+| `[ -d a ]` | a is a folder |
+| `[ $x -eq 5 ]` | equal numbers; also `-ne -lt -le -gt -ge` |
+| `[ "$s" = "yes" ]` | equal text |
+| `[ -z "$s" ]` | empty text |
+
+### From C code to a running program
+```diagram What gcc does
+main.c -> Preprocessor -> Compiler -> Assembler -> Linker -> a.out
+[[C library]] -> Linker
+```
+```c hello.c: compile with `gcc hello.c -o hello`, run with `./hello`
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    printf("I am process %d\n", getpid());
+    return 0;
+}
+```
+
+? What does `chmod 640 report.txt` allow the group?
+* Reading only
+- Reading and writing
+- Nothing
+- Everything
+= The middle number is the group: 4 = read.
+
+? `sort names.txt > names.txt` is typed. What happens to the file?
+* It is empty afterwards
+- It is sorted
+- Nothing
+- An error stops the command before it starts
+= The shell empties the target before `sort` begins to read. Write to another file, or use `sort -o`.
+## 8 | Revision: Linux and the Shell
+```recap
+- Command, options, arguments. Everything is under `/`, also devices.
+- r = 4, w = 2, x = 1; owner, group, others.
+- `>` replaces, `>>` adds, `2>` takes errors, a pipe joins two programs.
+- A script starts with `#!/bin/bash` and needs `chmod +x`.
+- gcc: preprocess, compile, assemble, link.
+```
+```exam
+2 | What does `chmod 755 file` do?
+It gives the owner read, write and execute (7), and the group and others read and execute (5).
+
+2 | What is the difference between `>` and `>>`?
+`>` writes the output into a file and removes what was there. `>>` adds it at the end.
+
+5 | Explain the structure of the Linux operating system.
+- **Hardware** at the bottom.
+- The **kernel** controls it: processes, memory, files, network and devices. It is monolithic, with modules that can be loaded.
+- The **C library** offers functions and turns them into system calls.
+- The **shell** reads commands and starts programs.
+- **Applications** at the top.
+
+A user reaches the kernel only through system calls.
+
+10 | Write a shell script that prints the largest of three numbers, and explain it.
+~~~shell largest.sh
+#!/bin/bash
+a=$1; b=$2; c=$3
+max=$a
+if [ $b -gt $max ]; then max=$b; fi
+if [ $c -gt $max ]; then max=$c; fi
+echo "largest: $max"
+~~~
+| Line | Meaning |
+| 1 | bash shall read the script |
+| 2 | The three arguments go into variables |
+| 3 | The first is the largest so far |
+| 4, 5 | A larger one takes its place |
+| 6 | The result is printed |
+
+Run it with `chmod +x largest.sh` and `./largest.sh 14 92 37`. It prints `largest: 92`.
+
+**Edge cases.** With equal numbers any of them is right. With missing arguments the test fails, so a careful script first checks `[ $# -eq 3 ]`.
+```
+? Which right must a script have before `./run.sh` works?
+* Execute
+- Write
+- Only read
+- None
+= `chmod +x run.sh` gives it. `bash run.sh` works with read alone.
+== Lab: The Night Watch
+You look after a web server. Answer three questions from its log with one line each.
+```shell How many requests failed with 500? Which address asks most often?
+grep -c " 500 " access.log
+cut -d' ' -f1 access.log | sort | uniq -c | sort -nr | head -1
+---
+==> access.log
+10.0.0.4 GET /marks 200 31
+10.0.0.9 GET /login 500 12
+10.0.0.4 GET /photo 200 90
+10.0.0.4 GET /marks 500 14
+10.0.0.7 GET /login 200 22
+10.0.0.9 GET /marks 200 18
+```
+```shell Which pages were asked for, each only once?
+cut -d' ' -f3 access.log | sort | uniq
+---
+==> access.log
+10.0.0.4 GET /marks 200 31
+10.0.0.9 GET /login 500 12
+10.0.0.4 GET /photo 200 90
+10.0.0.7 GET /login 200 22
+```
+? Why does `uniq` need `sort` before it?
+* It only compares neighbouring lines
+- It cannot read files
+- It is slower without it
+- It deletes the file otherwise
+= Two equal lines with another one between them both stay.
+== Questions
+? Which command shows the last ten lines of a file?
+* `tail file`
+- `head file`
+- `cat file`
+- `end file`
+= `tail -f` even waits and shows new lines as they come.
+
+? A folder has the rights `r--` for you. What can you do?
+* See the names, but not open the files in it
+- Everything
+- Go into it with `cd`
+- Delete files in it
+= Without x you cannot go through the folder to the files.
+
+? What does `ps aux | grep python | wc -l` print?
+* The number of lines with python in the process list
+- The names of all Python files
+- The size of python
+- The PID of python
+= Each program hands its output to the next one.
+
+? Which file holds the first line `#!/bin/bash`?
+* A bash script
+- A compiled program
+- A text only for humans
+- A log
+= The kernel reads those two signs and starts the named program with the file.
+
+? `x = 5` is typed in bash. What happens?
+* An error: x is not a command
+- x becomes 5
+- x is compared with 5
+- Nothing
+= No spaces are allowed around the equals sign.
+
+? Where do the settings of programs usually lie?
+* `/etc`
+- `/tmp`
+- `/dev`
+- `/proc`
+= As plain text files that you can read and copy.
+
+# 10 | Protection, Security and Virtual Machines | Who may do what, how attackers get in, and how one machine becomes twenty.
+tasks: ~disk-fcfs-longest ~fit-best-failed ~disk-sstf-longest
+== start | Locks, Guards and Glass Walls
+Three ideas keep a shared computer safe. A **lock**: only those with the right key may open a file. A **guard**: someone checks who you are before you come in. And a **glass wall**: even inside, each program sits in its own room.
+
+The oldest rule is the best one: **give everybody only what they need**. A music player does not need your contacts.
+
+| Question | Name | Example |
+| Who are you? | Authentication | Password, fingerprint, one-time code |
+| What may you do? | Authorisation | File rights, app permissions |
+| What did you do? | Auditing | The log file |
+
+% The office building | The guard at the door checks your badge (authentication). The badge opens some rooms and not others (authorisation). A camera records who went where (auditing). A cleaner with a master key is a risk: that is a program running as root.
+
+@ Principle of least privilege | Every program and every user should operate with the smallest set of rights that is necessary to complete the job. | Do not hand out the master key to someone who only waters the plants. | A web server runs as the user `www-data`, not as root. If it is broken into, the damage stays small.
+
+? You enter a password and then a code from your phone. What are both together?
+* Authentication with two factors
+- Authorisation
+- Auditing
+- Encryption
+= Something you know and something you have. Both answer the question who you are.
+## 18 | Access Control, Attacks and Virtualisation
+### The access matrix
+@ Access matrix | The access matrix is an abstract model of protection. Its rows stand for domains, such as users or processes, its columns for objects, such as files and devices, and the entry in row i and column j lists the operations that a process in domain i may perform on object j. Since most entries are empty, it is not stored as a whole, but by columns as access control lists or by rows as capability lists. | A table with people on the left, rooms on top, and what each may do in each room. | Row asha, column marks.csv: read, write.
+
+| | marks.csv | photo.jpg | printer |
+| asha | read, write | read | print |
+| ravi | read | | print |
+| guest | | read | |
+
+```compare Access control list | Capability list
+Stored with | The object (a column) | The user or process (a row)
+Answers quickly | Who may use this file? | What may this process do?
+Taking a right back | Easy: change one list | Hard: find all copies
+Checking | Search the list at each opening | Show the key
+Example | Linux and Windows file rights | Open file descriptors, app tokens
+same: Both hold the same information as the access matrix.
+```
+
+| Model | Who decides |
+| Discretionary (DAC) | The owner of the file. Normal Linux rights |
+| Mandatory (MAC) | The system, by labels such as secret. SELinux, Android |
+| Role-based (RBAC) | Your role: student, teacher, admin. Companies, clouds |
+
+### Passwords
+A system never stores the password. It stores `hash(salt + password)`. The **salt** is random and different for each user, so equal passwords look different, and a prepared table of hashes is useless.
+```sequence Logging in
+You -> System : name and password
+System -> Password file : give me salt and hash
+Password file --> System : x7f, 9ac1…
+System --> You : hash(x7f + password) matches: welcome
+```
+
+### How attackers get in
+| Attack | What happens | Defence |
+| Virus | Hides in a program, spreads when it is run | Signed software, scanners |
+| Worm | Spreads alone over the network | Updates, firewall |
+| Trojan horse | Looks useful, does harm | Install only from known places |
+| Ransomware | Encrypts your files and asks for money | Backups that are not connected |
+| Buffer overflow | Too much input overwrites the return address | Bounds checks, non-executable stack, random addresses |
+| Phishing | A false page asks for your password | Two factors, look at the address |
+| Denial of service | Too many requests | Limits, more servers |
+
+### Why a buffer overflow is dangerous
+```c The dangerous line
+void greet(char *input) {
+    char name[8];
+    strcpy(name, input);     /* copies until the end of input, not of name */
+}
+```
+```layers The stack of greet, high addresses on top
+Return address | Where to go on after greet. If this is overwritten, the attacker decides
+Saved registers | Of the caller
+name[8] | Eight bytes. The ninth goes into what lies above
+```
+The fix is to say how much fits: `snprintf(name, sizeof name, "%s", input)`. Safe languages check every index for you.
+
+### Virtual machines
+@ Virtualisation | Virtualisation is a technique that creates one or more virtual computers on a single physical computer. A layer of software called the hypervisor, or virtual machine monitor, divides the hardware among them and lets each run its own complete operating system, called the guest, as if it had the machine for itself. The guests are isolated from each other. | One house, divided into flats with separate doors. | A cloud company rents out 40 virtual servers that all run on one real one.
+
+```layers A type 1 hypervisor: directly on the hardware
+Guest programs | Web server, database
+Guest systems | Linux, Windows, another Linux
+Hypervisor | Shares processor, memory and devices. Xen, KVM, ESXi
+Hardware | One server
+```
+```compare Virtual machine | Container
+What is separate | A whole system with its own kernel | Only the programs and their files
+Shares the kernel | No | Yes, with all others on the host
+Start | Half a minute | Under a second
+Size | Gigabytes | Megabytes
+Isolation | Strong | Good
+Built with | Hypervisor | Namespaces and cgroups of Linux
+Example | KVM, VirtualBox | Docker
+same: Both pack a program with everything it needs and keep it apart from others.
+```
+**Namespaces** decide what a container can **see**: its own processes, its own network, its own files. **cgroups** decide how much it can **use**: at most 2 cores and 512 MB.
+
+| Way to virtualise | How | Note |
+| Full, with binary translation | The hypervisor rewrites the privileged instructions | Guest unchanged, slower |
+| Paravirtualisation | The guest knows it is a guest and calls the hypervisor | Fast, guest must be changed |
+| Hardware support | The processor has a mode for it (VT-x, AMD-V) | The normal way today |
+
+```sim Who may do what: looking into an access matrix
+==> python
+rights = {
+    "asha": {"marks.csv": ["read", "write"]},
+    "ravi": {"marks.csv": ["read"]},
+}
+
+def allowed(user, file, what):
+    if user not in rights:
+        return False
+    return what in rights[user].get(file, [])
+
+print(allowed("asha", "marks.csv", "write"))
+print(allowed("ravi", "marks.csv", "write"))
+print(allowed("guest", "marks.csv", "read"))
+==> java
+import java.util.*;
+
+public class Main {
+    static Map<String, List<String>> rights = new HashMap<>();
+
+    static boolean allowed(String user, String what) {
+        if (!rights.containsKey(user)) return false;
+        return rights.get(user).contains(what);
+    }
+    public static void main(String[] args) {
+        rights.put("asha", List.of("read", "write"));
+        rights.put("ravi", List.of("read"));
+        System.out.println(allowed("asha", "write"));
+        System.out.println(allowed("ravi", "write"));
+        System.out.println(allowed("guest", "read"));
+    }
+}
+```
+Whoever is not in the table gets **no**. That is the safe default.
+
+? Why does each password get its own salt?
+* So equal passwords give different hashes
+- To make the password longer to type
+- To encrypt the file
+- To remember it better
+= One prepared table of hashes would otherwise open many accounts at once.
+
+? A container and its host use which kernel?
+* The same one
+- Each has its own
+- The container has none and needs none
+- The hypervisor's
+= That is why containers start fast, and why a hole in the kernel concerns all of them.
+## 8 | Revision: Protection and Virtualisation
+```recap
+- Authentication: who are you. Authorisation: what may you do. Auditing: what did you do.
+- Access matrix: by columns = ACL, by rows = capabilities.
+- Passwords are stored as salted hashes.
+- Virtual machine: own kernel. Container: shares the host's kernel.
+- Namespaces limit what is seen, cgroups what is used.
+```
+```exam
+2 | State the principle of least privilege.
+Every user and program gets only the rights it needs for its task, and only for as long as it needs them. Mistakes and attacks then do less harm.
+
+5 | Compare virtual machines and containers.
+| Point | Virtual machine | Container |
+| Kernel | Its own | Shared with the host |
+| Size | Gigabytes | Megabytes |
+| Start | Slow | Fast |
+| Isolation | Strong, by the hypervisor | Weaker, by the kernel |
+| Use | Different systems on one machine | Many equal services |
+
+10 | Explain the access matrix and its implementations.
+The access matrix describes protection. Rows are domains, columns are objects, and each entry holds the allowed operations.
+
+| | File 1 | File 2 | Printer |
+| D1 | read | | |
+| D2 | | read, write | print |
+| D3 | read, write | | |
+
+### Implementations
+1. **Global table** of triples (domain, object, rights). Simple but too large.
+2. **Access control list**: each object keeps its column. Easy to see who has access and to take it back.
+3. **Capability list**: each domain keeps its row. Access is fast, taking rights back is hard.
+4. **Lock and key**: objects have locks, domains have keys as bit patterns. A compromise.
+
+### Changing the matrix
+The rights *copy*, *owner* and *control* say who may change entries. *Switch* allows a process to change its domain, as `setuid` does in Unix.
+
+**In practice** systems mix them: Linux checks an access control list when a file is opened and then hands out a descriptor, which works as a capability.
+```
+? An access control list belongs to which part of the access matrix?
+* A column
+- A row
+- One entry
+- The diagonal
+= It is stored with the object and lists everyone who may use it.
+== Lab: Close the Open Doors
+Some files on this server are open for everybody. Find them and close them.
+```shell Look at the rights, then take away what is not needed.
+ls -l
+chmod 600 key.pem
+chmod 755 run.sh
+ls -l
+---
+==> key.pem
+-----BEGIN KEY-----
+==> run.sh
+echo hello
+==> notes.txt
+public notes
+```
+? A private key has the rights 644. Why does `ssh` refuse to use it?
+* Everybody on the machine could read it
+- It is too short
+- It must be executable
+- It belongs to no group
+= A key that others can read is no longer a secret.
+== Questions
+? A program finds out what you typed because it hides in a free game. What is it?
+* A Trojan horse
+- A worm
+- A firewall
+- A salt
+= It looks useful and does something else.
+
+? Which technique limits a container to 512 MB of memory?
+* cgroups
+- Namespaces
+- A salt
+- Paging
+= Namespaces decide what it can see, cgroups how much it can use.
+
+? What does a type 1 hypervisor run on?
+* Directly on the hardware
+- On Windows as a program
+- In a container
+- In a browser
+= Type 2 runs as a program on a normal system, such as VirtualBox.
+
+? Which is an example of a capability?
+* An open file descriptor
+- The owner of a file
+- A log line
+- A password
+= Whoever has it may use the file, and the rights are not checked again.
+
+? What makes a worm different from a virus?
+* It spreads by itself over a network
+- It is always harmless
+- It needs a floppy disk
+- It only attacks phones
+= A virus needs a program that somebody starts.
+
+? What does random placement of the stack in memory make harder?
+* Using a buffer overflow
+- Reading a file
+- Compiling a program
+- Logging in
+= The attacker no longer knows which address to write.

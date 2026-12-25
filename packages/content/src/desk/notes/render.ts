@@ -41,7 +41,10 @@ export function withDeep(
 const HEAD = "/** Written by `pnpm gen:desk` from packages/content/notes: don't edit. */\n";
 
 /** The generated files, by path: one with each course's lessons, and the cards of them all. */
-export function renderNotes(notes: [DeskCourseId, NotesModule[]][]): Record<string, string> {
+export function renderNotes(
+  notes: [DeskCourseId, NotesModule[]][],
+  order: Partial<Record<DeskCourseId, number[][]>> = {},
+): Record<string, string> {
   const files: Record<string, string> = {};
   for (const [course, modules] of notes)
     files[`text/${course}.ts`] =
@@ -66,7 +69,7 @@ export function renderNotes(notes: [DeskCourseId, NotesModule[]][]): Record<stri
     return `  ${course}: [\n${rows.map((row) => `    ${row},`).join("\n")}\n  ],`;
   });
   files["cards.ts"] =
-    `import type { NoteCards } from "./index.js";\n\n${HEAD}// prettier-ignore\nexport const NOTE_CARDS: NoteCards = {\n${cards.join("\n")}\n};\n`;
+    `import type { DeskCourseId } from "@witness/shared";\nimport type { NoteCards } from "./index.js";\n\n${HEAD}// prettier-ignore\nexport const NOTE_CARDS: NoteCards = {\n${cards.join("\n")}\n};\n\n/** For courses with a textbook: the modules of each level, in the order they're taught. */\nexport const NOTE_ORDER: Partial<Record<DeskCourseId, number[][]>> = ${JSON.stringify(order)};\n`;
   files["load.ts"] =
     `import type { DeskCourseId, Lesson } from "@witness/shared";\n\n${HEAD}export const NOTE_FILES: Partial<\n  Record<DeskCourseId, () => Promise<{ LESSONS: Lesson[] }>>\n> = {\n${notes.map(([course]) => `  ${course}: () => import("./text/${course}.js"),`).join("\n")}\n};\n`;
   return files;

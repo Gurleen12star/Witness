@@ -1,11 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DESK_COURSE_IDS } from "@witness/shared";
+import { DESK_COURSE_IDS, type DeskCourseId } from "@witness/shared";
 import { parseAsked } from "../src/desk/asked/parse.js";
 import { parseDesigns } from "../src/desk/designs/parse.js";
 import { DESK_PREFIX } from "../src/desk/prefix.js";
 import { courseReader } from "../src/desk/course-file.js";
+import { addChapters, inBookOrder, putTraces, readOrder, withBook } from "../src/desk/notes/book.js";
+import { recordPrograms } from "./record-programs.js";
 import { cutGiven, type ReadGiven } from "../src/desk/workbook/engines.js";
 import { runAll } from "./run-engines.js";
 import { readNotes, renderNotes, withDeep } from "../src/desk/notes/render.js";
@@ -37,7 +39,12 @@ const text = (folder: string, course: string) => {
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 };
 /** The three texts of a course: from its own file, or from the older folders. */
-const read = courseReader(text);
+const readOwn = courseReader(text);
+/** The textbook's chapters and modules, in files of their own beside the courses. */
+const chapters = (course: DeskCourseId) => text("textbook", course);
+const withChapters = withBook(readOwn, chapters);
+const read = (folder: "notes" | "deep" | "workbook") =>
+  folder === "notes" ? readOwn("notes") : withChapters(folder);
 /** A sheet, tables or a folder that several problems start from. */
 const given: ReadGiven = (name, language) => {
   const file = at(`../given/${name}.txt`);
@@ -101,12 +108,14 @@ const { renderBank } = await import("../src/desk/bank/render.js");
 for (const [path, text] of Object.entries(renderBank())) write(`../src/desk/bank/${path}`, text);
 
 const { DESK_TASKS_BY_MODULE, levelsIn } = await import("../src/desk/workbook/levels.js");
-const notes = readNotes(read("notes"));
+const notes = addChapters(readNotes(read("notes")), chapters);
 const levels = levelsIn(notes, DESK_TASKS_BY_MODULE);
-const full = withWorkbook(withDeep(notes, read("deep")), book, (course, number) =>
+const whole = inBookOrder(withDeep(notes, read("deep")), chapters);
+putTraces(whole, recordPrograms(whole, at("../textbook/traces.json")));
+const full = withWorkbook(whole, book, (course, number) =>
   levels(`${DESK_PREFIX[course]}-${number}`),
 );
-for (const [path, text] of Object.entries(renderNotes(full)))
+for (const [path, text] of Object.entries(renderNotes(full, readOrder(chapters))))
   write(`../src/desk/notes/${path}`, text);
 
 const studios = existsSync(at("../studios.txt")) ? readFileSync(at("../studios.txt"), "utf8") : "";

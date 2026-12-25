@@ -1,8 +1,9 @@
-import type { SimLanguage, Trace } from "./trace";
 import { useEffect, useId, useRef, useState } from "react";
 import { preferLanguage } from "../workspace/solve-in";
 import { isSolveIn } from "@witness/shared";
+import { narrate } from "@witness/mini";
 import { Player } from "./Player";
+import type { SimLanguage, Trace } from "./trace";
 
 export type SimCode = {
   language: SimLanguage;
@@ -87,6 +88,9 @@ export function Simulation({
   );
 }
 
+/** Recorded steps say only what a line can't show; the rest of the sentences are made here. */
+const told = (trace: Trace): Trace => ({ ...trace, steps: narrate(trace.steps, trace.code) });
+
 type State = { name: "wait" } | { name: "ready"; trace: Trace } | { name: "failed"; why: string };
 
 function One({ given, onFinish }: { given: SimCode; onFinish?: (() => void) | undefined }) {
@@ -96,7 +100,7 @@ function One({ given, onFinish }: { given: SimCode; onFinish?: (() => void) | un
   const [editing, setEditing] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const [state, setState] = useState<State>(
-    given.trace ? { name: "ready", trace: given.trace } : { name: "wait" },
+    given.trace ? { name: "ready", trace: told(given.trace) } : { name: "wait" },
   );
   /** C, C++ and Java record in a moment; Python downloads once, so it waits for a click. */
   const [wanted, setWanted] = useState(given.language !== "python");

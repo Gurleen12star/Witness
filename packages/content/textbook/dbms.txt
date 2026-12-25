@@ -1,0 +1,2244 @@
+order: 7 1 8 3 | 2 4 5 | 6 9 10
+
+# 7 | Databases From Zero | Data, information, and the software between them: why files are not enough, three levels, five users, and the models before tables.
+tasks: ~join-anti ~group-max ~fd-superkey
+== start | A Notebook That Many People Write In
+A small library writes its loans into a notebook. It works, until there are three librarians, two branches and a phone that asks “is this book free?”. Now two people write on the same line, one branch has old data, and nobody can answer “who has had a book for more than 30 days?” without reading everything.
+
+The library needs a place where the data lives **once**, where many can work at the same time, and where questions are answered quickly. That is a database.
+
+@ Data and information | Data are raw facts that can be recorded and have an implicit meaning, such as numbers, names and dates. Information is data that has been processed, organised and put into a context so that it is useful for a decision. | Data is what you write down. Information is what you learn from it. | 91, 78, 85 are data. “The average is 84.7, above last year's” is information.
+
+@ Database | A database is a shared, organised collection of logically related data, together with a description of this data, designed to meet the information needs of an organisation. It represents some part of the real world, is built for a specific purpose, and can be of any size. | One tidy store of facts that belong together. | The railway's trains, stations, seats and bookings.
+
+@ Database management system | A database management system is a collection of programs that enables users to create, maintain and use a database. It controls the definition of the data, its storage on the disk, queries and updates by many users at the same time, protection against failures and against access without permission, and it is the only way by which programs reach the data. | The librarian of the data. You never go to the shelf yourself. | PostgreSQL, MySQL, Oracle, SQL Server, SQLite.
+
+? “Average waiting time today: 14 minutes” is what?
+* Information
+- Data
+- A schema
+- A DBMS
+= It was computed from many recorded times and can be used for a decision.
+## 22 | Why Not Files? Levels, Users and Models
+### What goes wrong with files
+| Problem | What happens | How a DBMS helps |
+| Redundancy | The address stands in five files | Each fact is stored once |
+| Inconsistency | Four were changed, one was not | One place to change |
+| Hard to ask | Each new question needs a new program | SQL: one language for all questions |
+| Isolation | Formats differ | One description for all |
+| Integrity | A mark of 150 out of 100 is accepted | Constraints: `CHECK (marks <= 100)` |
+| Atomicity | Power fails between two steps of a transfer | Transactions |
+| Concurrency | Two save at once, one is lost | Locks and versions |
+| Security | Who can read the file reads all of it | Rights for each table and column |
+
+```compare File system | DBMS
+Redundancy | High | Controlled
+Question | Write a program | Write a query
+Crash | Repair by hand | Repairs itself
+Many users | Dangerous | Safe
+Cost | Cheap | Needs memory, knowledge, sometimes money
+Good for | One program, simple data | Shared, important data
+same: Both keep data on the disk, and a DBMS uses files underneath.
+```
+! A DBMS is not always right. A settings file of ten lines for one program needs no database.
+
+### Three levels, and why they are worth it
+```layers The three-schema architecture
+External level: views | What each user group sees. The student sees their marks, not all marks
+Conceptual level | All tables, columns, relationships and rules, without saying how they are stored
+Internal level | Files, pages, indexes, compression
+```
+@ Data independence | Data independence is the ability to change the schema at one level of a database system without having to change the schema at the next higher level. Logical data independence is the ability to change the conceptual schema without changing external schemas or programs; physical data independence is the ability to change the internal schema without changing the conceptual schema. | Repair the kitchen without telling the guests. | You add an index: every query runs unchanged, only faster (physical). You add a column: old programs go on working (logical).
+
+Logical independence is harder to reach, because programs depend on the logical structure.
+
+| Schema | Instance |
+| The description: which tables, which columns | The content at one moment |
+| Changes seldom | Changes all the time |
+| Like a form | Like the filled-in form |
+
+### The languages
+| Part | For | Commands |
+| DDL | Definition | `CREATE`, `ALTER`, `DROP`, `TRUNCATE` |
+| DML | Data | `INSERT`, `UPDATE`, `DELETE` |
+| DQL | Questions | `SELECT` |
+| DCL | Rights | `GRANT`, `REVOKE` |
+| TCL | Transactions | `COMMIT`, `ROLLBACK`, `SAVEPOINT` |
+
+### Who works with it
+| Person | Does |
+| Database administrator | Installs, gives rights, makes backups, watches the speed |
+| Database designer | Finds out what is needed and draws the schema |
+| Application programmer | Writes the programs that use it |
+| Casual user | Asks own questions in SQL |
+| Naive user | Presses buttons in an app and never knows there is a database |
+
+### What is inside
+```diagram The way of a query
+SELECT … -> Parser -> Optimizer -> Execution engine -> Buffer manager -> [[Disk]]
+Transaction manager -> Execution engine
+[[Data dictionary]] -> Optimizer
+```
+| Part | Job |
+| Parser | Checks grammar and names |
+| Optimizer | Chooses the cheapest of many plans |
+| Buffer manager | Keeps pages in memory so that the disk is read rarely |
+| Transaction manager | All or nothing, and several at once |
+| Data dictionary | Data about the data: tables, columns, rights, statistics |
+
+### One, two, three tiers
+```layers Three-tier architecture, as nearly every website has it
+Client | Browser or phone: shows things, stores nothing important
+Application server | The rules: who may do what, prices, checks
+Database server | Only the application server can reach it
+```
+In **two tiers** the program on your computer talks to the database directly. That is simple, but each client needs the password and a connection. In **one tier** all is on one machine, as SQLite in a phone app.
+
+### Data models through the years
+| Model | Structure | Strong | Weak |
+| Hierarchical, 1960s | Tree: a child has one parent | Fast along the tree | No many-to-many |
+| Network, 1970s | Graph of records | Many-to-many | Programs must know the paths |
+| Relational, 1970 | Tables | Simple, asked without paths | Joins cost time |
+| Object-oriented, 1990s | Objects with methods | Fits programs | Little used |
+| Document, key-value, graph, today | JSON, pairs, nodes | Flexible, spreads over machines | Weaker rules |
+
+```query Ask the data dictionary itself: which columns has the table, and of which type?
+CREATE TABLE book (id INT PRIMARY KEY, title TEXT NOT NULL, price NUMERIC CHECK (price > 0), stock INT DEFAULT 0);
+
+SELECT column_name, data_type, is_nullable, column_default
+FROM information_schema.columns WHERE table_name = 'book' ORDER BY ordinal_position;
+```
+
+? An index is added to a table and no program has to be changed. What is this called?
+* Physical data independence
+- Logical data independence
+- Redundancy
+- Atomicity
+= Only the internal level changed.
+
+? Which part of the DBMS decides whether an index is used?
+* The optimizer
+- The parser
+- The data dictionary
+- The user
+= It compares the estimated costs of several plans.
+## 8 | Revision: Database Fundamentals
+```recap
+- Database: related data. DBMS: the software. Database system: both together with the programs.
+- Three levels: external, conceptual, internal.
+- Physical independence: storage changes, tables do not. Logical: tables change, views do not.
+- Schema is the form, instance the content.
+- DDL defines, DML changes, DQL asks, DCL gives rights, TCL ends transactions.
+```
+```exam
+2 | Define schema and instance.
+The **schema** is the description of the database: tables, columns, types and rules. The **instance** is the data it holds at a given moment.
+
+2 | What is a data dictionary?
+The part of a DBMS that stores data about the data: names and types of tables and columns, constraints, rights, indexes and statistics.
+
+5 | Give five advantages of a DBMS over a file system.
+- **Less redundancy**, because each fact is stored once.
+- **Consistency**: a change is seen everywhere.
+- **Easy access** with a query language.
+- **Concurrent use** without lost updates.
+- **Security and recovery**: rights for each user, and repair after a crash.
+
+10 | Explain the three-schema architecture of a DBMS and data independence.
+The architecture separates what users see from how data is stored.
+
+~~~layers Three levels
+External | Several views, one for each group of users
+Conceptual | The whole logical structure for the community
+Internal | Physical storage and access paths
+~~~
+**Mappings** between the levels translate a request downwards and the result upwards.
+
+### Logical data independence
+The conceptual schema can change without changing the views. If the table `student` is cut into two, a view joins them and old programs still work.
+
+### Physical data independence
+The internal schema can change without changing the conceptual one. A new index, another disk or another file format does not touch any query.
+
+### Example
+A college stores `student(id, name, dob, address, marks)`. The exam office sees `id, name, marks`; the hostel sees `id, name, address`. When an index on `name` is added, both offices notice only that searching is faster.
+
+**Value.** Programs live longer than disks. Independence is what lets them.
+```
+? Which command belongs to DDL?
+* ALTER TABLE
+- UPDATE
+- SELECT
+- GRANT
+= It changes the definition, not the data.
+== Lab: From a Notebook to a Table
+The library's notebook has one long line for each loan. Put it into a table with rules, and let the rules catch the mistakes.
+```query Add a loan of your own. Then try a wrong one: days = -3, or a copy of an id.
+CREATE TABLE loan (
+  id INT PRIMARY KEY,
+  book TEXT NOT NULL,
+  reader TEXT NOT NULL,
+  days INT CHECK (days >= 0),
+  back BOOLEAN DEFAULT FALSE
+);
+INSERT INTO loan VALUES (1, 'Wings of Fire', 'Asha', 12, FALSE),
+  (2, 'Train to Pakistan', 'Ravi', 41, FALSE), (3, 'Malgudi Days', 'Asha', 35, TRUE);
+
+SELECT reader, book, days FROM loan WHERE days > 30 AND NOT back;
+```
+? Who stops a loan with minus three days from being saved?
+* The CHECK constraint in the database
+- The person at the desk
+- The file system
+- Nobody can
+= A rule in the database holds for every program that writes to it.
+== Questions
+? Five files hold a customer's phone number, and one of them is old. What is this?
+* Inconsistency caused by redundancy
+- Data independence
+- Atomicity
+- A weak entity
+= The same fact in several places will differ sooner or later.
+
+? What does the external level describe?
+* What one group of users sees
+- The files on the disk
+- All tables and their relationships
+- The network
+= There can be many external views, but only one conceptual schema.
+
+? A website's browser never talks to the database directly. Which architecture is it?
+* Three-tier
+- One-tier
+- Two-tier
+- Hierarchical
+= The application server stands in between and checks every request.
+
+? Which model could not express that a student takes many courses and a course has many students?
+* Hierarchical
+- Network
+- Relational
+- Document
+= In a tree each child has one parent.
+
+? The content of a table at 10:15 is called what?
+* An instance
+- A schema
+- A model
+- A key
+= It may be different at 10:16.
+
+? Who gives a new employee the right to read a table?
+* The database administrator
+- The naive user
+- The parser
+- The optimizer
+= With `GRANT SELECT ON …`.
+
+# 1
+## 22 | SQL in Full: Tables, Conditions, Groups and Functions
+@ SQL | Structured Query Language is the standard language for relational databases. It contains statements to define tables and constraints, to insert, change, delete and retrieve data, to control access and to manage transactions. It is declarative: the user states which data is wanted, and the database system determines how to obtain it. | You order the dish. The kitchen knows the recipe. | `SELECT name FROM student WHERE marks > 80;`
+
+### The parts of a query
+```syntax sql A question with everything in it
+SELECT city, AVG(marks) AS average
+FROM student
+WHERE marks IS NOT NULL
+GROUP BY city
+HAVING AVG(marks) > 70
+ORDER BY average DESC
+LIMIT 3;
+---
+SELECT city, AVG(marks) | which columns to show
+AS average | the name of the new column
+FROM student | where the rows come from
+WHERE marks IS NOT NULL | keep only **rows** that fulfil this
+GROUP BY city | one result row for each city
+HAVING AVG(marks) > 70 | keep only **groups** that fulfil this
+ORDER BY average DESC | sort, largest first
+LIMIT 3 | at most three rows
+```
+Written in that order, worked out in another: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT. That is why WHERE does not know the name `average`, and ORDER BY does.
+
+```compare WHERE | HAVING
+Filters | Rows | Groups
+When | Before grouping | After grouping
+May use AVG, COUNT | No | Yes
+Speed | Better: fewer rows to group | Only for what WHERE cannot do
+same: Both take a condition and drop what does not fulfil it.
+```
+
+### Types and rules
+| Type | For | Note |
+| `INT`, `BIGINT` | Whole numbers | |
+| `NUMERIC(8,2)` | Money | Exact. Never use FLOAT for money |
+| `VARCHAR(50)`, `TEXT` | Text | |
+| `DATE`, `TIMESTAMP` | Time | `DATE '2026-12-25'` |
+| `BOOLEAN` | Yes or no | |
+
+```tabs Making and changing tables
+==> sql
+CREATE TABLE department (
+  id    INT PRIMARY KEY,
+  name  VARCHAR(40) UNIQUE NOT NULL
+);
+CREATE TABLE employee (
+  id      INT PRIMARY KEY,
+  name    VARCHAR(40) NOT NULL,
+  salary  NUMERIC(10,2) CHECK (salary > 0),
+  joined  DATE DEFAULT CURRENT_DATE,
+  dept    INT REFERENCES department(id) ON DELETE SET NULL
+);
+ALTER TABLE employee ADD COLUMN email TEXT;
+ALTER TABLE employee DROP COLUMN email;
+```
+| Constraint | Promise |
+| `NOT NULL` | There is a value |
+| `UNIQUE` | No two rows have the same value |
+| `PRIMARY KEY` | Unique and not null: names the row |
+| `FOREIGN KEY` | The value exists as a key in the other table |
+| `CHECK` | The condition is not false |
+| `DEFAULT` | Used when nothing is given |
+
+```compare DELETE | TRUNCATE | DROP
+Removes | Chosen rows | All rows | The table itself
+WHERE | Yes | No | No
+Can be rolled back | Yes | In PostgreSQL yes, in MySQL no | In PostgreSQL yes, in MySQL no
+Speed | Slow for many rows | Fast | Fast
+Structure stays | Yes | Yes | No
+same: After any of them the rows are gone.
+```
+
+### Conditions
+| Write | Means |
+| `BETWEEN 60 AND 80` | From 60 to 80, both included |
+| `IN ('Pune', 'Goa')` | One of these |
+| `LIKE 'A%'` | Starts with A; `%` is any text, `_` one letter |
+| `IS NULL` | Not known |
+| `AND`, `OR`, `NOT` | AND binds stronger than OR: use brackets |
+
+```query Group and filter. Then change HAVING to COUNT(*) > 1, and WHERE to marks >= 60.
+CREATE TABLE student (id INT, name TEXT, city TEXT, marks INT);
+INSERT INTO student VALUES (1,'Asha','Pune',82),(2,'Ravi','Delhi',67),(3,'Anil','Pune',91),
+  (4,'Meera','Goa',NULL),(5,'Kabir','Delhi',58),(6,'Zoya','Goa',77);
+
+SELECT city, COUNT(*) AS students, COUNT(marks) AS graded, ROUND(AVG(marks), 1) AS average
+FROM student GROUP BY city HAVING AVG(marks) > 60 ORDER BY average DESC;
+```
+
+### Functions and CASE
+| Kind | Examples |
+| Over many rows | `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`. All but `COUNT(*)` skip NULL |
+| Text | `UPPER`, `LENGTH`, `SUBSTRING(name, 1, 3)`, `CONCAT`, `TRIM` |
+| Numbers | `ROUND`, `ABS`, `CEIL`, `MOD` |
+| NULL | `COALESCE(marks, 0)`: the first that is not NULL |
+| Date | `CURRENT_DATE`, `EXTRACT(YEAR FROM joined)` |
+
+```query A grade for every student. What does COALESCE do for Meera?
+CREATE TABLE student (name TEXT, marks INT);
+INSERT INTO student VALUES ('Asha',82),('Ravi',67),('Meera',NULL),('Kabir',41);
+
+SELECT name, COALESCE(marks, 0) AS marks,
+  CASE WHEN marks >= 75 THEN 'distinction'
+       WHEN marks >= 50 THEN 'pass'
+       WHEN marks IS NULL THEN 'absent'
+       ELSE 'again' END AS result
+FROM student ORDER BY marks DESC NULLS LAST;
+```
+% The canteen bill | GROUP BY is putting the receipts into one pile for each table. SUM adds up one pile. WHERE throws away receipts before you sort them into piles; HAVING throws away whole piles.
+
+### What GROUP BY does, step by step
+```sim Grouping rows by city, as the database does it
+==> python
+rows = [("Pune", 82), ("Delhi", 67), ("Pune", 91), ("Goa", 77), ("Delhi", 58)]
+total = {}
+count = {}
+for city, marks in rows:
+    if city not in total:
+        total[city] = 0
+        count[city] = 0
+    total[city] += marks
+    count[city] += 1
+
+for city in total:
+    average = total[city] / count[city]
+    if average > 65:
+        print(city, average)
+==> java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        String[] city = {"Pune", "Delhi", "Pune", "Goa", "Delhi"};
+        int[] marks = {82, 67, 91, 77, 58};
+        Map<String, Integer> total = new TreeMap<>();
+        Map<String, Integer> count = new TreeMap<>();
+        for (int i = 0; i < city.length; i++) {
+            total.merge(city[i], marks[i], Integer::sum);
+            count.merge(city[i], 1, Integer::sum);
+        }
+        for (String c : total.keySet()) {
+            double average = (double) total.get(c) / count.get(c);
+            if (average > 65) System.out.println(c + " " + average);
+        }
+    }
+}
+```
+The last `if` is the HAVING.
+
+? Which query is wrong?
+* `SELECT city FROM student WHERE AVG(marks) > 60 GROUP BY city`
+- `SELECT city FROM student GROUP BY city HAVING AVG(marks) > 60`
+- `SELECT AVG(marks) FROM student`
+- `SELECT city, COUNT(*) FROM student GROUP BY city`
+= WHERE works before the groups exist, so it cannot know their average.
+
+? `salary BETWEEN 1000 AND 2000` includes 2000?
+* Yes
+- No
+- Only for dates
+- Only with NOT NULL
+= Both ends belong to it.
+## 8 | Revision: SQL
+```recap
+- Order of work: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT.
+- Every column in SELECT is in GROUP BY or inside an aggregate function.
+- `= NULL` is never true: use IS NULL.
+- DELETE removes rows, TRUNCATE all rows, DROP the table.
+- COUNT(*) counts rows, COUNT(x) counts values.
+```
+```exam
+2 | What is the difference between CHAR and VARCHAR?
+`CHAR(n)` always stores n characters and fills up with spaces. `VARCHAR(n)` stores only what is there, at most n. CHAR suits codes of fixed length, VARCHAR names.
+
+2 | Name three constraints in SQL and their purpose.
+- `NOT NULL`: a value must be given.
+- `UNIQUE`: no value twice.
+- `CHECK`: the value must fulfil a condition.
+
+5 | Differentiate between DELETE, TRUNCATE and DROP.
+| Point | DELETE | TRUNCATE | DROP |
+| Kind | DML | DDL | DDL |
+| Removes | Chosen rows | All rows | Table and rows |
+| WHERE | Possible | No | No |
+| Triggers for rows | Fire | Do not fire | Do not fire |
+| Speed | Row by row | Fast | Fast |
+
+10 | For employee(id, name, dept, salary, manager_id), write SQL for: (a) the average salary of each department, (b) departments with more than 5 employees, (c) the second highest salary, (d) employees who earn more than their manager.
+### (a)
+~~~sql
+SELECT dept, AVG(salary) FROM employee GROUP BY dept;
+~~~
+### (b)
+~~~sql
+SELECT dept FROM employee GROUP BY dept HAVING COUNT(*) > 5;
+~~~
+### (c)
+~~~sql
+SELECT MAX(salary) FROM employee
+WHERE salary < (SELECT MAX(salary) FROM employee);
+~~~
+The inner query finds the highest. The outer one finds the highest among the rest. It works also when several people share the first place.
+### (d)
+~~~sql
+SELECT e.name FROM employee e
+JOIN employee m ON e.manager_id = m.id
+WHERE e.salary > m.salary;
+~~~
+The table is joined with itself: `e` is the employee, `m` the manager.
+```
+? What does `COUNT(marks)` count?
+* Rows in which marks is not NULL
+- All rows
+- Different marks
+- The sum of marks
+= `COUNT(DISTINCT marks)` would count different values.
+
+# 8 | Relational Algebra | The mathematics under SQL: a handful of operations that turn tables into tables.
+tasks: ~divide ~set-except ~join-inner-rows
+== start | Five Tools for Every Question
+Take a table and a pair of scissors. You can cut out **rows** that interest you. You can cut out **columns**. You can put two tables under each other, or next to each other, or take away from one what is in another. These few moves are enough for almost every question.
+
+| Move | Sign | In SQL |
+| Choose rows | σ | `WHERE` |
+| Choose columns | π | `SELECT DISTINCT` |
+| Put under each other | ∪ | `UNION` |
+| Take away | − | `EXCEPT` |
+| Combine each with each | × | `CROSS JOIN` |
+| Give a new name | ρ | `AS` |
+
+The beautiful part: each move takes tables and gives a **table**. So the result of one can be the start of the next, as with numbers in arithmetic.
+
+@ Relational algebra | Relational algebra is a procedural query language that consists of a set of operations which take one or two relations as input and produce a new relation as their result. The fundamental operations are selection, projection, union, set difference, Cartesian product and rename; others, such as intersection, join and division, can be expressed with them. It is the basis on which database systems represent and optimise queries. | Arithmetic with tables instead of numbers. | π name (σ marks > 80 (student)): the names of those above 80.
+
+? Which operation removes columns?
+* Projection π
+- Selection σ
+- Union ∪
+- Product ×
+= Selection removes rows, projection columns.
+## 22 | Every Operation, With Tables
+We use two small relations.
+| id | name | dept |
+| 1 | Asha | CS |
+| 2 | Ravi | EE |
+| 3 | Meera | CS |
+^ student
+
+| sid | course |
+| 1 | DB |
+| 1 | OS |
+| 3 | DB |
+^ takes
+
+### Selection and projection
+**σ dept = 'CS' (student)** keeps rows 1 and 3. **π dept (student)** gives CS and EE: two rows, not three, because a relation is a **set** and has no doubles.
+
+$ σ c₁ (σ c₂ (R)) = σ c₁ ∧ c₂ (R) | two selections are one
+$ π A (π A,B (R)) = π A (R) | only the last projection counts
+
+### Set operations
+They need **union compatible** relations: the same number of columns with matching types.
+| R ∪ S | in one or both | `UNION` |
+| R ∩ S | in both | `INTERSECT` |
+| R − S | in R but not in S | `EXCEPT` |
+$ R ∩ S = R − (R − S) | intersection is not fundamental
+
+### Product and join
+$ ∣R × S∣ = ∣R∣ · ∣S∣ | every row with every row; the number of columns is added
+$ R ⋈ c S = σ c (R × S) | a join is a product with a selection
+
+```worked From the product to the join
+given: student has 3 rows, takes has 3 rows
+find: Rows of the product and of the join on id = sid
+- The product | 3 · 3 = 9
+- Rows in which id = sid | (1,DB), (1,OS), (3,DB) = 3
+answer: 9 and 3. Six rows of the product were nonsense: Ravi with Asha's course.
+```
+| Join | Keeps |
+| Theta join ⋈ c | Pairs that fulfil any condition |
+| Equi join | Pairs with equal values |
+| Natural join ⋈ | Equal values in all columns with the same name; shows them once |
+| Left outer join ⟕ | Also rows of the left without a partner, with NULL |
+| Right ⟖ and full ⟗ | The same for the right side, for both |
+| Semi join ⋉ | Rows of the left that have a partner |
+| Anti join ▷ | Rows of the left that have none |
+
+### Division: “for all”
+**R ÷ S** finds those that are connected with **every** row of S.
+```worked Who takes all courses?
+given: takes = {(1,DB), (1,OS), (3,DB)}, course = {DB, OS}
+find: takes ÷ course
+- Student 1 has DB and OS | all there
+- Student 3 has only DB | OS is missing
+answer: {1}. The words “all”, “every” and “each of” in a question nearly always mean division.
+```
+$ R ÷ S = π A (R) − π A ( (π A (R) × S) − R ) | all candidates, minus those for whom a pair is missing
+
+```tabs Division in algebra and in SQL
+==> text
+candidates  = π sid (takes)
+missing     = π sid ( (candidates × course) − takes )
+answer      = candidates − missing
+==> sql | “There is no course that this student does not take.”
+SELECT DISTINCT t.sid FROM takes t
+WHERE NOT EXISTS (
+  SELECT 1 FROM course c
+  WHERE NOT EXISTS (
+    SELECT 1 FROM takes x WHERE x.sid = t.sid AND x.course = c.name
+  )
+);
+```
+```query Try the counting way: who has as many different courses as there are courses?
+CREATE TABLE course (name TEXT);
+INSERT INTO course VALUES ('DB'),('OS');
+CREATE TABLE takes (sid INT, course TEXT);
+INSERT INTO takes VALUES (1,'DB'),(1,'OS'),(3,'DB');
+
+SELECT sid FROM takes GROUP BY sid
+HAVING COUNT(DISTINCT course) = (SELECT COUNT(*) FROM course);
+```
+
+### From a sentence to an expression
+“The names of CS students who take DB.”
+```algorithm Building an expression
+in: A question in words
+out: A relational algebra expression
+Find the relations that hold the words | student, takes
+Join them on their common key | student ⋈ id = sid takes
+Select the rows | σ dept = 'CS' ∧ course = 'DB'
+Project the columns that are asked for | π name
+time: the optimizer moves the selections down, so fewer rows are joined
+```
+```diagram The same query as a tree, after the optimizer pushed the selections down
+π name -> ⋈ id = sid
+⋈ id = sid -> σ dept = CS
+⋈ id = sid -> σ course = DB
+σ dept = CS -> [[student]]
+σ course = DB -> [[takes]]
+```
+
+```sim A nested loop join, row by row
+==> python
+students = [(1, "Asha"), (2, "Ravi"), (3, "Meera")]
+takes = [(1, "DB"), (1, "OS"), (3, "DB")]
+result = []
+compared = 0
+for sid, name in students:
+    for tid, course in takes:
+        compared += 1
+        if sid == tid:
+            result.append((name, course))
+print(result)
+print("compared", compared)
+==> cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> id = {1, 2, 3};
+    vector<string> name = {"Asha", "Ravi", "Meera"};
+    vector<int> sid = {1, 1, 3};
+    vector<string> course = {"DB", "OS", "DB"};
+    int compared = 0;
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            compared++;
+            if (id[i] == sid[j]) cout << name[i] << " " << course[j] << endl;
+        }
+    }
+    cout << "compared " << compared << endl;
+}
+```
+
+### Calculus: saying what, not how
+Relational **calculus** describes the result and names no steps. Tuple calculus: { t ∣ t ∈ student ∧ t.marks > 80 }. Both can express exactly the same queries. SQL stands close to calculus, the engine turns it into algebra.
+
+? R has 40 rows, S has 25. How many rows has R × S?
+* 1000
+- 65
+- 40
+- 25
+= 40 · 25.
+
+? Which operation answers “suppliers who deliver **every** part”?
+* Division
+- Union
+- Projection
+- Natural join
+= “Every” is the sign.
+## 8 | Revision: Relational Algebra
+```recap
+- σ rows, π columns (without doubles), ρ names.
+- ∪, ∩, − need union compatible relations.
+- Join = selection on a product.
+- “For all” = division.
+- Six fundamental operations: σ, π, ∪, −, ×, ρ.
+$ ∣R × S∣ = ∣R∣·∣S∣ | rows of a product
+$ max ∣R ⋈ S∣ = ∣R∣·∣S∣, min = 0 | rows of a natural join
+$ max(∣R∣, ∣S∣) ≤ ∣R ∪ S∣ ≤ ∣R∣ + ∣S∣ | rows of a union
+```
+```exam
+2 | What does union compatible mean?
+Two relations have the same number of attributes, and the domains of corresponding attributes match. Only then are ∪, ∩ and − defined.
+
+5 | Explain selection and projection with examples.
+**Selection** σ condition (R) returns the rows that fulfil the condition. All columns stay. σ marks > 80 (student) corresponds to `SELECT * FROM student WHERE marks > 80`.
+
+**Projection** π columns (R) returns the named columns, and equal rows appear once. π city (student) corresponds to `SELECT DISTINCT city FROM student`.
+
+Selection cuts horizontally, projection vertically. Selection is commutative: σ a (σ b (R)) = σ b (σ a (R)).
+
+10 | For driver(did, dname, rating), car(cid, color), rents(did, cid, day), write relational algebra for: names of drivers who rented a red car; who rented a red or a green car; who rented a red and a green car; who rented all cars.
+### Red
+π dname (σ color = 'red' (car) ⋈ rents ⋈ driver)
+
+### Red or green
+π dname (σ color = 'red' ∨ color = 'green' (car) ⋈ rents ⋈ driver)
+
+### Red and green
+A single car is not both colours, so the condition with ∧ would find nobody. Build two sets of drivers:
+
+R1 = π did (σ color = 'red' (car) ⋈ rents)
+
+R2 = π did (σ color = 'green' (car) ⋈ rents)
+
+π dname ((R1 ∩ R2) ⋈ driver)
+
+Intersect on **did**, not on names, because two drivers may have the same name.
+
+### All cars
+π dname ((π did, cid (rents) ÷ π cid (car)) ⋈ driver)
+```
+? π city (student) on 100 students from 7 cities gives how many rows?
+* 7
+- 100
+- 1
+- 93
+= A projection keeps each value once.
+== Lab: The Same Question, Five Ways
+“Students without any course.” Each cell uses another operation. All must give the same answer.
+```query The difference: all ids minus those that appear in takes.
+CREATE TABLE student (id INT, name TEXT);
+INSERT INTO student VALUES (1,'Asha'),(2,'Ravi'),(3,'Meera'),(4,'Zoya');
+CREATE TABLE takes (sid INT, course TEXT);
+INSERT INTO takes VALUES (1,'DB'),(1,'OS'),(3,'DB');
+
+SELECT id FROM student EXCEPT SELECT sid FROM takes ORDER BY id;
+```
+```query The anti join: keep those whose partner is NULL. Then write it with NOT EXISTS.
+CREATE TABLE student (id INT, name TEXT);
+INSERT INTO student VALUES (1,'Asha'),(2,'Ravi'),(3,'Meera'),(4,'Zoya');
+CREATE TABLE takes (sid INT, course TEXT);
+INSERT INTO takes VALUES (1,'DB'),(1,'OS'),(3,'DB');
+
+SELECT s.id, s.name FROM student s
+LEFT JOIN takes t ON t.sid = s.id WHERE t.sid IS NULL ORDER BY s.id;
+```
+? Why does the first cell show only ids and not names?
+* EXCEPT compares whole rows, so both sides need the same columns
+- Names are secret
+- EXCEPT removes names
+- takes has no rows
+= To get the names, join the result with student.
+== Questions
+? σ marks > 50 (σ city = 'Pune' (student)) equals which expression?
+* σ marks > 50 ∧ city = 'Pune' (student)
+- σ marks > 50 ∨ city = 'Pune' (student)
+- π marks, city (student)
+- student × student
+= One after the other means both conditions.
+
+? Which operation is not fundamental?
+* Intersection
+- Union
+- Difference
+- Product
+= R ∩ S = R − (R − S).
+
+? A natural join of two relations without a common column gives what?
+* The Cartesian product
+- An empty relation
+- An error
+- The union
+= There is no condition left, so every pair is kept.
+
+? R(A,B) has 5 rows and S(B,C) has 4; B is the key of S. What is the greatest number of rows of R ⋈ S?
+* 5
+- 20
+- 4
+- 9
+= Each row of R finds at most one partner.
+
+? What does R ⋉ S return?
+* Rows of R that have a partner in S
+- Rows of S
+- All pairs
+- Rows of R without a partner
+= It is a filter: no column of S appears.
+
+? How many columns has R × S if R has 3 and S has 4?
+* 7
+- 12
+- 4
+- 1
+= Columns are added, rows are multiplied.
+
+# 3
+## 22 | ER Diagrams in Detail, and How They Become Tables
+@ Entity-relationship model | The entity-relationship model is a high-level conceptual data model that describes the data of an application in terms of entities, their attributes and the relationships among them. It is independent of any database system, is drawn as a diagram that users can understand, and is translated into relations in the next step of the design. | A sketch of the world before you build the tables. | A student (entity) with name and birthday (attributes) *enrols in* (relationship) a course (entity).
+
+### Attributes
+| Kind | Meaning | Example | In a diagram |
+| Simple | Cannot be split | age | Ellipse |
+| Composite | Has parts | name = first + last | Ellipse with ellipses |
+| Single-valued | One value | birthday | Ellipse |
+| Multivalued | Several values | phone numbers | Double ellipse |
+| Derived | Can be computed | age from birthday | Dashed ellipse |
+| Key | Names the entity | roll number | Underlined |
+
+### Relationships
+The **degree** says how many entity types take part: unary (an employee *manages* employees), binary, ternary (a doctor *prescribes* a medicine to a patient).
+
+| Ratio | Read it as | Example |
+| 1 : 1 | Each has at most one of the other | Person and passport |
+| 1 : N | One has many, each belongs to one | Department and employees |
+| M : N | Many with many | Students and courses |
+
+**Participation**: *total* (double line) if every entity must take part, *partial* (single line) if not. Every loan must have a customer: total. Not every customer has a loan: partial.
+
+```compare Strong entity | Weak entity
+Has a key of its own | Yes | No, only a partial key
+Exists alone | Yes | Only with its owner
+Drawn as | Rectangle | Double rectangle
+Its relationship | Diamond | Double diamond
+Example | Building | Room 12 of building A
+same: Both have attributes and become tables.
+```
+
+### Generalisation and specialisation
+**Specialisation** goes down: from *account* to *savings* and *current*, because each has something of its own. **Generalisation** goes up: from *car* and *truck* to *vehicle*. An entity inherits the attributes of the higher one. It is *disjoint* (only one kind) or *overlapping*, *total* (must be one of them) or *partial*.
+
+### Seven rules from the diagram to the tables
+| In the diagram | Becomes |
+| Strong entity | A table; the key becomes the primary key |
+| Composite attribute | One column for each part |
+| Multivalued attribute | A table of its own: (key, value) |
+| Derived attribute | Nothing: compute it |
+| 1 : 1 | A foreign key on the side with total participation |
+| 1 : N | A foreign key on the **N side** |
+| M : N | A new table with both keys; together they are its key |
+| Weak entity | A table with the owner's key + the partial key |
+
+```worked How many tables?
+given: Student and Course are joined M : N by *enrols* with the attribute grade
+given: Student has several phone numbers
+given: Department offers courses, 1 : N, each course belongs to one
+find: The tables
+- One for each strong entity | student, course, department
+- M : N needs its own | enrols(sid, cid, grade)
+- Multivalued needs its own | phone(sid, number)
+- 1 : N needs none: a foreign key in course | course(…, dept_id)
+answer: 5 tables.
+```
+```tabs The five tables
+==> sql
+CREATE TABLE department (id INT PRIMARY KEY, name TEXT);
+CREATE TABLE student (id INT PRIMARY KEY, name TEXT, born DATE);
+CREATE TABLE course (
+  id INT PRIMARY KEY, title TEXT,
+  dept_id INT NOT NULL REFERENCES department(id)
+);
+CREATE TABLE enrols (
+  sid INT REFERENCES student(id),
+  cid INT REFERENCES course(id),
+  grade CHAR(1),
+  PRIMARY KEY (sid, cid)
+);
+CREATE TABLE phone (
+  sid INT REFERENCES student(id), number TEXT,
+  PRIMARY KEY (sid, number)
+);
+```
+
+### Keys, all of them
+| Key | Definition | For student(roll, email, name) |
+| Super key | Any set of columns that is unique | {roll}, {roll, name}, {email, name}, … |
+| Candidate key | A super key from which nothing can be left out | {roll}, {email} |
+| Primary key | The candidate key you chose | {roll} |
+| Alternate key | The candidate keys you did not choose | {email} |
+| Foreign key | Refers to the primary key of a table | dept_id |
+| Composite key | Has several columns | (sid, cid) |
+| Surrogate key | A number without a meaning | id |
+
+$ super keys = 2^(n − k) | n columns, one candidate key with k columns
+**Entity integrity**: no part of a primary key is NULL. **Referential integrity**: a foreign key is NULL or exists in the other table.
+
+```query The rule at work: try to delete department 1 while a course belongs to it.
+CREATE TABLE department (id INT PRIMARY KEY, name TEXT);
+CREATE TABLE course (id INT PRIMARY KEY, title TEXT, dept_id INT REFERENCES department(id) ON DELETE CASCADE);
+INSERT INTO department VALUES (1,'CS'),(2,'EE');
+INSERT INTO course VALUES (10,'DB',1),(11,'OS',1),(12,'Circuits',2);
+DELETE FROM department WHERE id = 1;
+
+SELECT * FROM course;
+```
+| ON DELETE | What happens to the rows that point there |
+| RESTRICT, NO ACTION | The delete is refused |
+| CASCADE | They are deleted too |
+| SET NULL | Their foreign key becomes NULL |
+
+? A relation has 5 columns and one candidate key with 2 columns. How many super keys are there?
+* 8
+- 32
+- 5
+- 3
+= Each of the other 3 columns may be added or not: 2³.
+
+? Department to employee is 1 : N. Where does the foreign key go?
+* Into employee
+- Into department
+- Into a new table
+- Into both
+= Each employee has one department, so there is room for exactly one value.
+## 8 | Revision: ER Model and Keys
+```recap
+- Rectangle entity, diamond relationship, ellipse attribute; double lines for weak and total.
+- 1 : N foreign key on the N side, M : N a new table, multivalued a new table.
+- Super key ⊇ candidate key. The chosen one is primary, the others are alternate.
+- Entity integrity: primary key not NULL. Referential integrity: the target exists.
+$ 2^(n − k) | super keys that contain one candidate key of k columns
+```
+```exam
+2 | What is a weak entity? Give an example.
+An entity without a key of its own. It is identified by its owner's key together with a partial key. Example: a dependant of an employee, named by (employee id, first name).
+
+5 | Explain super key, candidate key, primary key and foreign key with an example.
+For student(roll, email, name, dept_id):
+- **Super key**: a set of columns that names each row, such as {roll, name}.
+- **Candidate key**: a super key without anything needless: {roll}, {email}.
+- **Primary key**: the candidate key that was chosen: {roll}.
+- **Foreign key**: dept_id refers to the key of department.
+
+10 | Draw an ER diagram for a hospital and convert it to tables.
+### Entities
+- **Patient**(pid, name, born, phones): phones is multivalued
+- **Doctor**(did, name, speciality)
+- **Ward**(wid, name, beds)
+- **Medicine**(mid, name, price)
+
+### Relationships
+- A patient *lies in* one ward, a ward has many patients: N : 1
+- A doctor *treats* many patients, a patient has many doctors: M : N, with a date
+- A doctor *prescribes* a medicine to a patient: ternary, with a dose
+
+~~~diagram Entities as boxes, relationships as diamonds
+Patient -> {lies in} -> Ward
+Doctor -> {treats} -> Patient
+Doctor -> {prescribes} -> Medicine
+{prescribes} -> Patient
+~~~
+### Tables
+| Table | Columns | Key |
+| ward | wid, name, beds | wid |
+| patient | pid, name, born, wid → ward | pid |
+| patient_phone | pid, phone | both |
+| doctor | did, name, speciality | did |
+| treats | did, pid, date | did, pid, date |
+| medicine | mid, name, price | mid |
+| prescribes | did, pid, mid, date, dose | did, pid, mid, date |
+
+**Check.** Each fact stands once, each M : N has its table, and nothing derived, such as the age, is stored.
+```
+? A student may have several hobbies. How is that stored?
+* In a table hobby(student_id, hobby)
+- In one column, separated by commas
+- In columns hobby1, hobby2, hobby3
+- Not at all
+= A multivalued attribute gets a table of its own.
+
+# 2
+## 22 | Every Join, Subqueries, CTEs and Window Functions
+@ Join | A join combines rows of two or more tables on the basis of a related column between them and returns a single result table. The join condition, usually an equality between a foreign key and the primary key it refers to, decides which rows are put side by side. The kinds of join differ in what happens to rows that have no partner. | Laying two lists next to each other along a common column. | Orders and customers, joined by the customer number.
+
+| Join | Rows without partner |
+| INNER | Dropped on both sides |
+| LEFT | Kept on the left, NULL on the right |
+| RIGHT | Kept on the right |
+| FULL | Kept on both sides |
+| CROSS | No condition: everything with everything |
+| SELF | A table with itself, under two names |
+
+```query All joins on the same two tables. Replace LEFT with INNER, RIGHT and FULL, and count the rows.
+CREATE TABLE dept (id INT, name TEXT);
+INSERT INTO dept VALUES (1,'CS'),(2,'EE'),(3,'Arts');
+CREATE TABLE emp (id INT, name TEXT, dept_id INT, boss INT, salary INT);
+INSERT INTO emp VALUES (1,'Asha',1,NULL,90),(2,'Ravi',1,1,60),(3,'Meera',2,1,75),(4,'Kabir',NULL,3,50);
+
+SELECT e.name, d.name AS dept FROM emp e
+LEFT JOIN dept d ON e.dept_id = d.id ORDER BY e.id;
+```
+```worked Count before you run
+given: emp has 4 rows, dept 3; Kabir has no department, Arts has no employee
+find: The rows of each join
+- INNER: Asha, Ravi, Meera | 3
+- LEFT: these and Kabir | 4
+- RIGHT: these and Arts | 4
+- FULL: all of them | 5
+- CROSS | 4 · 3 = 12
+answer: 3, 4, 4, 5, 12.
+```
+! A condition on the right table belongs into **ON**, not into WHERE. `LEFT JOIN d … WHERE d.name = 'CS'` throws away the rows with NULL and turns the join into an inner one.
+
+### Subqueries
+| Kind | Gives | Used with |
+| Scalar | One value | `=`, `<`, in SELECT |
+| Multi-row | One column | `IN`, `ANY`, `ALL` |
+| Correlated | Depends on the outer row, runs again for each | `EXISTS` |
+| Derived table | A table in FROM | an alias |
+
+```query A correlated subquery: who earns more than the average of their own department?
+CREATE TABLE emp (name TEXT, dept TEXT, salary INT);
+INSERT INTO emp VALUES ('Asha','CS',90),('Ravi','CS',60),('Meera','EE',75),('Kabir','EE',50),('Zoya','CS',80);
+
+SELECT name, dept, salary FROM emp e
+WHERE salary > (SELECT AVG(salary) FROM emp WHERE dept = e.dept) ORDER BY name;
+```
+```compare IN | EXISTS
+Asks | Is the value in this list? | Is there any row?
+With NULL in the list | `NOT IN` finds nothing | `NOT EXISTS` works
+Stops early | No need to | At the first row found
+Good for | A short list | A large inner table with an index
+same: Modern optimizers often make the same plan of both.
+```
+
+### WITH: give a step a name
+```query A recursive CTE walks down from the boss. Who stands on which level?
+CREATE TABLE emp (id INT, name TEXT, boss INT);
+INSERT INTO emp VALUES (1,'Asha',NULL),(2,'Ravi',1),(3,'Meera',1),(4,'Kabir',3),(5,'Zoya',4);
+
+WITH RECURSIVE tree AS (
+  SELECT id, name, 1 AS level FROM emp WHERE boss IS NULL
+  UNION ALL
+  SELECT e.id, e.name, t.level + 1 FROM emp e JOIN tree t ON e.boss = t.id
+)
+SELECT level, name FROM tree ORDER BY level, name;
+```
+
+### Window functions
+GROUP BY folds rows together. A window function **keeps every row** and looks at its neighbours.
+```syntax sql A window function
+RANK() OVER (PARTITION BY dept ORDER BY salary DESC)
+---
+RANK() | what to compute for each row
+OVER | “looking through a window”
+PARTITION BY dept | only rows of the same department are in the window
+ORDER BY salary DESC | in this order; the first is number 1
+```
+| Function | For 90, 80, 80, 70 |
+| `ROW_NUMBER()` | 1, 2, 3, 4 |
+| `RANK()` | 1, 2, 2, 4 |
+| `DENSE_RANK()` | 1, 2, 2, 3 |
+| `LAG(x)`, `LEAD(x)` | The value before, after |
+| `SUM(x) OVER (ORDER BY d)` | A running total |
+
+```query The best two of each department. Why is the filter outside?
+CREATE TABLE emp (name TEXT, dept TEXT, salary INT);
+INSERT INTO emp VALUES ('Asha','CS',90),('Ravi','CS',60),('Zoya','CS',80),('Dev','CS',80),('Meera','EE',75),('Kabir','EE',50);
+
+SELECT * FROM (
+  SELECT name, dept, salary, DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS place
+  FROM emp
+) ranked WHERE place <= 2 ORDER BY dept, place, name;
+```
+Window functions are worked out after WHERE, so their result cannot be used there.
+
+```sim How RANK and DENSE_RANK count
+==> python
+salaries = [90, 80, 80, 70]
+rank, dense = 0, 0
+before = None
+for place in range(len(salaries)):
+    salary = salaries[place]
+    if salary != before:
+        rank = place + 1
+        dense += 1
+    print(salary, rank, dense)
+    before = salary
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] salaries = {90, 80, 80, 70};
+        int rank = 0, dense = 0, before = -1;
+        for (int place = 0; place < salaries.length; place++) {
+            int salary = salaries[place];
+            if (salary != before) {
+                rank = place + 1;
+                dense++;
+            }
+            System.out.println(salary + " " + rank + " " + dense);
+            before = salary;
+        }
+    }
+}
+```
+
+? A has 6 rows, B has 4; each row of B has exactly one partner in A, and no two share one. How many rows gives A LEFT JOIN B?
+* 6
+- 4
+- 10
+- 24
+= Four pairs and two rows of A without a partner.
+
+? Which function gives 1, 2, 2, 3 for equal second places?
+* DENSE_RANK
+- RANK
+- ROW_NUMBER
+- COUNT
+= RANK leaves a gap: 1, 2, 2, 4.
+## 8 | Revision: Joins and Advanced SQL
+```recap
+- INNER drops, LEFT keeps the left, FULL keeps both.
+- `NOT IN` with a NULL finds nothing; use `NOT EXISTS`.
+- WHERE cannot see window functions: wrap the query.
+- UNION removes doubles, UNION ALL does not and is faster.
+```
+```exam
+2 | What is the difference between UNION and UNION ALL?
+UNION removes equal rows, which needs sorting or hashing. UNION ALL keeps all rows and is faster.
+
+5 | Explain the types of joins with an example.
+For emp and dept with emp.dept_id = dept.id:
+- **Inner**: only employees with a department.
+- **Left outer**: all employees; without a department the columns of dept are NULL.
+- **Right outer**: all departments, also empty ones.
+- **Full outer**: both.
+- **Cross**: every employee with every department.
+- **Self**: emp e JOIN emp m ON e.boss = m.id, to show each one's boss.
+
+10 | Write SQL for the nth highest salary in three ways and compare them.
+### With LIMIT
+~~~sql
+SELECT DISTINCT salary FROM emp ORDER BY salary DESC LIMIT 1 OFFSET 2;
+~~~
+Short, for n = 3. Gives no row if there are fewer than n different values.
+
+### With a correlated subquery
+~~~sql
+SELECT DISTINCT salary FROM emp e
+WHERE 2 = (SELECT COUNT(DISTINCT salary) FROM emp WHERE salary > e.salary);
+~~~
+The nth highest has exactly n − 1 different values above it. Works everywhere, slow on large tables: O(n²).
+
+### With a window function
+~~~sql
+SELECT DISTINCT salary FROM (
+  SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS place FROM emp
+) t WHERE place = 3;
+~~~
+One pass after sorting. Add `PARTITION BY dept` and it answers the question for each department at once.
+
+**Pitfall.** ROW_NUMBER would count two equal salaries as two places, and RANK would leave gaps.
+```
+? Which join shows departments without employees when written as emp … dept?
+* RIGHT JOIN
+- INNER JOIN
+- LEFT JOIN
+- CROSS JOIN
+= dept stands on the right side.
+
+# 4
+## 24 | Dependencies, Closures and Every Normal Form
+@ Functional dependency | A functional dependency X → Y between two sets of attributes of a relation R holds if, whenever two tuples of any legal instance of R agree on X, they also agree on Y. X is called the determinant. The dependency is a property of the meaning of the data and cannot be proved from one instance, only disproved. | If you know X, there is only one possible Y. | roll → name: one roll number never belongs to two names.
+
+### Why one large table lies
+| roll | name | course | teacher | room |
+| 1 | Asha | DB | Rao | 12 |
+| 1 | Asha | OS | Iyer | 14 |
+| 2 | Ravi | DB | Rao | 12 |
+
+| Anomaly | What happens |
+| Update | Rao moves to room 15: two rows must change. Forget one, and he is in two rooms |
+| Insertion | A new course without students cannot be entered: roll would be NULL |
+| Deletion | Asha leaves OS: the fact that Iyer sits in room 14 is gone |
+
+### Rules for dependencies
+| Armstrong's axioms | |
+| Reflexivity | If Y ⊆ X then X → Y |
+| Augmentation | If X → Y then XZ → YZ |
+| Transitivity | If X → Y and Y → Z then X → Z |
+| From them: union | X → Y and X → Z give X → YZ |
+| Decomposition | X → YZ gives X → Y and X → Z |
+| Pseudotransitivity | X → Y and WY → Z give WX → Z |
+
+### The closure: the tool for everything
+X⁺ is the set of all attributes that X determines.
+```algorithm Attribute closure
+in: A set X and a set F of dependencies
+out: X⁺
+result = X
+Repeat until nothing changes
+  For each dependency L → R in F
+    If all of L is in result, add R to result
+time: O(∣F∣²) in this simple form
+space: O(number of attributes)
+```
+```worked Find all candidate keys
+given: R(A, B, C, D, E)
+given: A → B, BC → D, D → E, E → C
+find: The candidate keys
+- A never stands on a right side, so it is in every key | A
+- A⁺ | {A, B}: not enough
+- AC⁺: A, C, then B, then D (from BC), then E | {A,B,C,D,E} ✓
+- AD⁺: A, D, B, E, C | all ✓
+- AE⁺: A, E, B, C, D | all ✓
+- AB⁺ | {A, B} ✗
+answer: AC, AD, AE. Prime attributes are A, C, D, E; only B is non-prime.
+```
+```sim The closure grows
+==> python
+rules = [({"A"}, "B"), ({"B", "C"}, "D"), ({"D"}, "E"), ({"E"}, "C")]
+closure = {"A", "D"}
+changed = True
+while changed:
+    changed = False
+    for left, right in rules:
+        if left <= closure and right not in closure:
+            closure.add(right)
+            changed = True
+print(sorted(closure))
+==> java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        String[] left = {"A", "BC", "D", "E"};
+        String[] right = {"B", "D", "E", "C"};
+        String closure = "AD";
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (int i = 0; i < left.length; i++) {
+                boolean all = true;
+                for (char c : left[i].toCharArray()) {
+                    if (closure.indexOf(c) < 0) all = false;
+                }
+                if (all && !closure.contains(right[i])) {
+                    closure += right[i];
+                    changed = true;
+                }
+            }
+        }
+        System.out.println(closure);
+    }
+}
+```
+
+### A minimal cover
+```worked Throw away what is not needed
+given: A → BC, B → C, A → B, AB → C
+find: A minimal cover
+- One attribute on each right side | A → B, A → C, B → C, A → B, AB → C
+- Left sides: in AB → C, B alone is enough | B → C (already there)
+- Needless ones: A → C follows from A → B and B → C | drop it
+answer: { A → B, B → C }.
+```
+
+### The normal forms
+```layers Each form contains the ones before it
+1NF | Every field holds one value; no lists, no repeated groups
+2NF | 1NF, and no non-prime attribute depends on a **part** of a candidate key
+3NF | 2NF, and no non-prime attribute depends on another non-prime one
+BCNF | For every non-trivial X → Y, X is a super key
+4NF | BCNF, and no non-trivial multivalued dependency unless X is a super key
+5NF | No join dependency that does not follow from the keys
+```
+> Short form for 2NF and 3NF: every non-key fact must depend on **the key, the whole key, and nothing but the key**.
+
+| Question to ask | If yes, it breaks |
+| Is there a list in a field? | 1NF |
+| Does something depend on half of a composite key? | 2NF |
+| Does something depend on a non-key column? | 3NF |
+| Is there any determinant that is not a super key? | BCNF |
+
+```worked From 1NF to 3NF
+given: R(roll, course, name, teacher, room), key (roll, course)
+given: roll → name, course → teacher, teacher → room
+find: Tables in 3NF
+- name depends on roll only, half of the key | student(roll, name)
+- teacher depends on course only | course(course, teacher, …)
+- room depends on teacher, which is no key: transitive | teacher(teacher, room)
+- What is left | takes(roll, course)
+answer: student(roll, name), course(course, teacher), teacher(teacher, room), takes(roll, course). Each fact now stands once.
+```
+
+### 3NF or BCNF?
+```worked In 3NF but not in BCNF
+given: R(student, subject, teacher); each teacher teaches one subject; a student has one teacher for each subject
+given: (student, subject) → teacher, teacher → subject
+find: The highest normal form
+- Candidate keys | (student, subject) and (student, teacher)
+- All attributes are prime, so 3NF holds | ✓
+- teacher → subject, but teacher is no super key | BCNF broken
+- Cut | (teacher, subject) and (student, teacher)
+answer: 3NF. The BCNF tables have no redundancy, but the rule (student, subject) → teacher can no longer be checked inside one table.
+```
+```compare 3NF | BCNF
+Rule for X → Y | X is a super key, or Y is prime | X is a super key
+Redundancy | A little may stay | None from dependencies
+Lossless | Always possible | Always possible
+Dependencies preserved | Always possible | Not always
+same: Both are reached by cutting tables along dependencies.
+```
+
+### Cutting without losing
+$ R₁ ∩ R₂ → R₁ or R₁ ∩ R₂ → R₂ | the cut is lossless: the common columns are a key of one part
+If not, the join afterwards gives rows that were never there (*spurious tuples*).
+
+**Denormalisation** goes back on purpose: a shop stores the total of an order, though it could be added up, because it is read a thousand times more often than written.
+
+? R(A, B, C) with A → B and B → C. What is the highest normal form?
+* 2NF
+- 1NF
+- 3NF
+- BCNF
+= A is the key. C depends on B, which is not a key: transitive.
+
+? A relation has only candidate keys with one attribute and is in 1NF. Which form does it have at least?
+* 2NF
+- 3NF
+- BCNF
+- 4NF
+= There is no part of a key that anything could depend on.
+## 8 | Revision: Normalisation
+```recap
+- Attributes that never stand on a right side are in every key.
+- 2NF: no partial, 3NF: no transitive dependency, BCNF: every determinant is a super key.
+- 3NF always keeps lossless **and** dependencies; BCNF only surely lossless.
+- Lossless: the common columns are a key of one part.
+$ X⁺ = all attributes ⇔ X is a super key | the test for keys
+```
+```exam
+2 | What is a transitive dependency?
+A non-prime attribute depends on the key only through another non-prime attribute: key → B and B → C. Example: roll → dept, dept → head.
+
+5 | Explain insertion, deletion and update anomalies.
+Take course(roll, name, course, teacher) with one row for each pair of student and course.
+- **Insertion**: a new course without students cannot be stored.
+- **Deletion**: when the last student leaves, the course and its teacher disappear.
+- **Update**: a new teacher must be written into many rows; missing one makes the data contradict itself.
+
+They come from storing several facts in one table. Normalisation removes them.
+
+10 | Normalise order(order_no, date, cust_no, cust_name, city, item_no, item_name, price, qty) up to BCNF.
+### Dependencies
+- order_no → date, cust_no
+- cust_no → cust_name, city
+- item_no → item_name, price
+- (order_no, item_no) → qty
+
+### Key
+(order_no, item_no)⁺ contains everything, and neither alone does.
+
+### 1NF
+Every field holds one value, with one row for each item of an order.
+
+### 2NF: remove partial dependencies
+- order(order_no, date, cust_no, cust_name, city)
+- item(item_no, item_name, price)
+- line(order_no, item_no, qty)
+
+### 3NF: remove transitive dependencies
+In order, cust_name and city depend on cust_no:
+- order(order_no, date, cust_no)
+- customer(cust_no, cust_name, city)
+
+### BCNF
+Each determinant, order_no, cust_no, item_no and (order_no, item_no), is the key of its table.
+
+**Result**: customer, order, item, line. All cuts are lossless, because the common column is a key each time, and all dependencies are preserved.
+```
+? Which normal form can always be reached without losing a dependency?
+* 3NF
+- BCNF
+- 4NF
+- 5NF
+= For BCNF there are examples where one rule can only be checked after a join.
+
+# 5
+## 24 | Schedules, Serialisability, Locks and Versions
+@ Transaction | A transaction is a sequence of operations on a database that forms a single logical unit of work. It has the properties atomicity, consistency, isolation and durability: either all of its operations take effect or none does, it takes the database from one consistent state to another, it runs as if it were alone, and its result survives any later failure once it has been committed. | All or nothing, undisturbed, and for good. | Moving 500 from account A to B: subtract and add. Never only one of the two.
+
+| Letter | Property | Who guarantees it |
+| A | Atomicity: all or nothing | The log: undo |
+| C | Consistency: rules hold before and after | Constraints and the programmer |
+| I | Isolation: as if alone | Locks or versions |
+| D | Durability: it stays | The log: redo |
+
+```diagram The life of a transaction
+(Active) -> Partially committed -> (Committed)
+(Active) -> Failed -> (Aborted)
+Partially committed -> Failed
+```
+
+### Schedules
+A **schedule** is the order in which the operations of several transactions run. A **serial** one runs one after the other: always right, but slow. A schedule is **serialisable** if its effect equals that of some serial one.
+
+Two operations are in **conflict** if they belong to different transactions, touch the same item, and at least one is a write.
+| | Read by T2 | Write by T2 |
+| Read by T1 | No conflict | Conflict |
+| Write by T1 | Conflict | Conflict |
+
+```algorithm Is a schedule conflict serialisable?
+in: A schedule
+out: Yes with a serial order, or no
+Draw a node for each transaction
+For each conflict, where an operation of Ti comes before one of Tj, draw an arrow Ti → Tj
+If the graph has a cycle: no
+Else: yes, and any topological order of the nodes is an equal serial schedule
+time: O(n²) | pairs of operations
+```
+```worked Two schedules
+given: S1: r1(A) w1(A) r2(A) w2(A) r1(B) w1(B) r2(B) w2(B)
+given: S2: r1(A) r2(A) w1(A) w2(A)
+find: Are they conflict serialisable?
+- S1: w1(A) before r2(A), w1(B) before r2(B) | only T1 → T2
+- No cycle | equal to T1, T2
+- S2: r1(A) before w2(A) | T1 → T2
+- S2: r2(A) before w1(A) | T2 → T1: a cycle
+answer: S1 yes, S2 no. S2 is the lost update: both read the old value.
+```
+```sim Building the precedence graph
+==> python
+schedule = [("T1", "r", "A"), ("T2", "r", "A"), ("T1", "w", "A"), ("T2", "w", "A")]
+arrows = set()
+for i in range(len(schedule)):
+    for j in range(i + 1, len(schedule)):
+        a, b = schedule[i], schedule[j]
+        if a[0] != b[0] and a[2] == b[2] and "w" in (a[1], b[1]):
+            arrows.add((a[0], b[0]))
+cycle = ("T1", "T2") in arrows and ("T2", "T1") in arrows
+print(sorted(arrows))
+print("serialisable" if not cycle else "not serialisable")
+```
+
+### Can it be rolled back?
+| Schedule | Rule | Danger without it |
+| Recoverable | Tj reads from Ti: Ti commits first | Tj is committed with a value that never existed |
+| Cascadeless | Read only committed values | One abort pulls down others |
+| Strict | Neither read nor overwrite until commit | Undo becomes difficult |
+Strict ⊂ cascadeless ⊂ recoverable.
+
+### What goes wrong without isolation
+| Problem | What happens |
+| Lost update | Both read 100, both write their own sum |
+| Dirty read | Reading a value that is rolled back later |
+| Non-repeatable read | Reading the same row twice, two values |
+| Phantom | The same question twice, new rows appear |
+
+| Isolation level | Dirty | Non-repeatable | Phantom |
+| Read uncommitted | possible | possible | possible |
+| Read committed | no | possible | possible |
+| Repeatable read | no | no | possible |
+| Serialisable | no | no | no |
+
+### Locks
+| Held ↓ wanted → | Shared (read) | Exclusive (write) |
+| Shared | Yes | Wait |
+| Exclusive | Wait | Wait |
+
+**Two-phase locking**: first only take locks (growing), then only give back (shrinking). Whoever has given one back may take no more. This guarantees conflict serialisable schedules.
+```compare Basic 2PL | Strict 2PL | Rigorous 2PL | Conservative 2PL
+Exclusive locks kept until commit | No | Yes | Yes | Yes
+Shared locks kept until commit | No | No | Yes | Yes
+All locks at the start | No | No | No | Yes
+Deadlock possible | Yes | Yes | Yes | No
+Cascading aborts | Possible | No | No | No
+same: All have a growing and a shrinking phase and give serialisable schedules.
+```
+
+**Deadlock between transactions.** Each transaction has a time stamp; the older one has the smaller.
+| Rule | The older wants what the younger has | The younger wants what the older has |
+| Wait-die | It waits | It dies and starts again |
+| Wound-wait | It wounds: the younger is rolled back | It waits |
+In both, the older wins, and the time stamp is kept after a restart, so nobody starves.
+
+### Time stamps
+Each item X remembers R-TS and W-TS, the youngest transaction that read and wrote it.
+- T wants to **read** X: if TS(T) < W-TS(X), the value is from the future, T is rolled back.
+- T wants to **write** X: if TS(T) < R-TS(X) or TS(T) < W-TS(X), T is rolled back.
+- **Thomas's rule**: if only TS(T) < W-TS(X), skip the write; it would have been overwritten anyway.
+
+### Versions: MVCC
+PostgreSQL, Oracle and InnoDB keep **old versions** of a row. A reader sees the state at its start. *Readers never block writers, and writers never block readers.* Old versions are removed later (vacuum).
+```tabs A transfer in three languages
+==> sql
+BEGIN;
+UPDATE account SET balance = balance - 500 WHERE id = 1 AND balance >= 500;
+UPDATE account SET balance = balance + 500 WHERE id = 2;
+COMMIT;
+==> java
+con.setAutoCommit(false);
+try (PreparedStatement p = con.prepareStatement(
+        "UPDATE account SET balance = balance + ? WHERE id = ?")) {
+    p.setInt(1, -500); p.setInt(2, 1); p.executeUpdate();
+    p.setInt(1, 500);  p.setInt(2, 2); p.executeUpdate();
+    con.commit();
+} catch (SQLException e) {
+    con.rollback();
+}
+==> python
+with conn:                     # commits at the end, rolls back on an error
+    cur = conn.cursor()
+    cur.execute("UPDATE account SET balance = balance - 500 WHERE id = 1")
+    cur.execute("UPDATE account SET balance = balance + 500 WHERE id = 2")
+```
+
+? r1(X) w2(X) w1(X): is this schedule conflict serialisable?
+* No
+- Yes, T1 then T2
+- Yes, T2 then T1
+- Only with locks
+= r1 before w2 gives T1 → T2, w2 before w1 gives T2 → T1: a cycle.
+
+? Which level allows a non-repeatable read but no dirty read?
+* Read committed
+- Read uncommitted
+- Repeatable read
+- Serialisable
+= It sees only committed values, but a new one each time.
+## 10 | Revision: Transactions
+```recap
+- ACID. The log gives A and D, locks or versions give I.
+- Conflict: different transactions, same item, one write.
+- No cycle in the precedence graph ⇔ conflict serialisable.
+- 2PL: no new lock after the first release. Strict 2PL keeps write locks until commit.
+- Wait-die: old waits, young dies. Wound-wait: old wounds, young waits.
+$ serial schedules of n transactions = n! | orders
+$ all schedules of two transactions with m and n operations = (m+n)! / (m!·n!) | mixes that keep each one's order
+```
+```exam
+2 | State the ACID properties.
+**Atomicity**: all or nothing. **Consistency**: from one valid state to another. **Isolation**: parallel transactions do not disturb each other. **Durability**: committed changes survive failures.
+
+5 | Explain two-phase locking and its variants.
+A transaction first acquires locks (growing phase) and then releases them (shrinking phase). After the first release no new lock may be taken. This ensures conflict serialisability.
+- **Strict**: write locks are held until commit. No dirty reads, no cascading aborts.
+- **Rigorous**: all locks are held until commit.
+- **Conservative**: all locks are taken before the start. No deadlock, but little parallel work.
+
+10 | What is conflict serialisability? Test the schedule r1(A) r2(B) w1(A) r2(A) w2(B) r1(B) w1(B) with a precedence graph.
+### Definition
+A schedule is conflict serialisable if it can be turned into a serial one by swapping neighbouring operations that are not in conflict.
+
+### Conflicts
+| Item | Earlier | Later | Arrow |
+| A | w1(A) | r2(A) | T1 → T2 |
+| B | r2(B) | w1(B) | T2 → T1 |
+| B | w2(B) | r1(B), w1(B) | T2 → T1 |
+
+### Graph
+~~~diagram A cycle
+(T1) -> (T2) -> (T1)
+~~~
+T1 → T2 and T2 → T1 form a cycle, so the schedule is **not** conflict serialisable.
+
+### Remedy
+With two-phase locking T2 could not read A before T1 has all its locks. One of them would wait, or a deadlock would be found and one rolled back.
+```
+? Which protocol cannot run into a deadlock?
+* Conservative 2PL
+- Strict 2PL
+- Basic 2PL
+- Rigorous 2PL
+= It has all its locks before it starts, so it never holds and waits.
+
+# 6
+## 24 | B+ Trees, Hashing, Join Costs and Recovery
+### How rows lie on the disk
+The disk is read in **pages** (blocks) of 4 to 16 KB. One page access costs more than a million additions, so the cost of a query is counted in pages.
+$ rows in a page = ⌊page size ÷ row size⌋ | the blocking factor
+$ pages = ⌈rows ÷ rows in a page⌉ | size of a table
+
+@ Index | An index is an additional data structure that allows the rows with a given value of a search key to be found without reading the whole table. It consists of entries, each holding a key value and a pointer to the row or page, kept in an order that is quick to search. It speeds up reading at the price of extra space and slower changes, because every index must be updated with the table. | The index at the end of a book. | Finding one customer among ten million in four page accesses instead of a hundred thousand.
+
+| Index | Meaning |
+| Primary | On the key by which the file is sorted |
+| Clustering | On a non-key column by which the file is sorted |
+| Secondary | On any other column; must be dense |
+| Dense | An entry for each value |
+| Sparse | An entry for each page. Only for sorted files |
+
+```worked What does an index save?
+given: 30,000 rows of 100 bytes, pages of 1024 bytes, sorted by the key
+given: Index entry 9 + 6 = 15 bytes
+find: Page accesses with and without a sparse primary index
+- Rows in a page | ⌊1024 / 100⌋ = 10
+- Pages of the table | 3000
+- Binary search in the file | ⌈log₂ 3000⌉ = 12
+- Entries in an index page | ⌊1024 / 15⌋ = 68
+- Index pages, one entry for each table page | ⌈3000 / 68⌉ = 45
+- Search the index, then read one page | ⌈log₂ 45⌉ + 1 = 7
+answer: 12 against 7. With an index on the index (multilevel) only 3.
+```
+
+### The B+ tree
+```diagram A B+ tree of order 3: the leaves hold all keys and are linked
+[20 ∣ 40] -> [5 ∣ 12]
+[20 ∣ 40] -> [20 ∣ 31]
+[20 ∣ 40] -> [40 ∣ 57]
+[5 ∣ 12] -> [20 ∣ 31] : next
+[20 ∣ 31] -> [40 ∣ 57] : next
+```
+```compare B tree | B+ tree
+Rows or pointers to rows | In all nodes | Only in the leaves
+Keys appear | Once | Inner keys again in the leaves
+Leaves linked | No | Yes
+Range `BETWEEN` | Jumps up and down | Walk along the leaves
+Search | May end early | Always to a leaf
+same: Balanced, all leaves on one level, nodes at least half full.
+```
+$ order p: a node has at most p pointers and p − 1 keys, at least ⌈p/2⌉ pointers | the root may have 2
+
+```worked How high is the tree?
+given: Page 4096 bytes, key 8 bytes, pointer 8 bytes
+find: The order, and how many rows three levels can reach
+- p pointers and p − 1 keys | 8p + 8(p − 1) ≤ 4096, so p = 256
+- Three levels | 256³ = 16.7 million
+answer: 16.7 million rows with 3 page accesses, and the root is always in memory anyway.
+```
+**Inserting**: go to the leaf. If it is full, split it: the right half gets a new page and its first key is copied up. If the parent is full too, split that one; there the middle key **moves** up. Only a split of the root makes the tree higher.
+
+```sim Searching a B+ tree
+==> python
+root = [20, 40]
+leaves = [[5, 12], [20, 31], [40, 57]]
+
+def search(key):
+    child = 0
+    while child < len(root) and key >= root[child]:
+        child += 1
+    leaf = leaves[child]
+    for value in leaf:
+        if value == key:
+            return "leaf " + str(child)
+    return "not there"
+
+print(search(31))
+print(search(13))
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<int> root = {20, 40};
+vector<vector<int>> leaves = {{5, 12}, {20, 31}, {40, 57}};
+
+int search(int key) {
+    int child = 0;
+    while (child < (int)root.size() && key >= root[child]) child++;
+    for (int value : leaves[child]) {
+        if (value == key) return child;
+    }
+    return -1;
+}
+
+int main() {
+    cout << search(31) << endl;
+    cout << search(13) << endl;
+}
+```
+
+### Hash index
+A hash function gives the bucket. One access for `=`, but useless for `<`, `BETWEEN` and `ORDER BY`. *Extendible hashing* doubles only its directory when a bucket is full; *linear hashing* splits one bucket at a time.
+
+### Which index does a query use?
+| Query | Index on (city, marks) helps? |
+| `WHERE city = 'Pune'` | Yes |
+| `WHERE city = 'Pune' AND marks > 80` | Yes, best |
+| `WHERE marks > 80` | No: the first column is missing |
+| `WHERE UPPER(city) = 'PUNE'` | No: a function hides the column |
+| `WHERE city LIKE 'P%'` | Yes |
+| `WHERE city LIKE '%e'` | No: the start is unknown |
+
+### What a join costs
+R has b_R pages, S has b_S, and B pages of memory are free.
+| Method | Pages read |
+| Simple nested loop, page by page | b_S + b_S · b_R |
+| Block nested loop | b_S + ⌈b_S / (B − 2)⌉ · b_R |
+| Index nested loop | b_S + rows of S · cost of one lookup |
+| Sort-merge | Sorting + b_R + b_S |
+| Hash join | 3 · (b_R + b_S) |
+```worked Compare them
+given: b_R = 1000, b_S = 500, B = 52
+find: The cost of three methods
+- Simple | 500 + 500·1000 = 500,500
+- Block nested loop | 500 + ⌈500/50⌉·1000 = 10,500
+- Hash join | 3 · 1500 = 4500
+answer: 500,500 against 10,500 against 4500. The smaller table always goes outside.
+```
+
+### After a crash
+Before a page is written to the disk, its log record must be there: **write-ahead logging**. After a crash:
+: Analysis | Read the log from the last checkpoint: who was committed, who was not?
+: Redo | Repeat all changes, forwards, so committed work is on the disk.
+: Undo | Take back the changes of those that did not commit, backwards.
+
+```worked Undo or redo?
+given: Log: ⟨T1 start⟩ ⟨T1, A, 100, 80⟩ ⟨T2 start⟩ ⟨T2, B, 50, 70⟩ ⟨T1 commit⟩ ⟨checkpoint⟩ ⟨T3 start⟩ ⟨T3, C, 5, 9⟩ ⟨T3 commit⟩ ⟨T2, A, 80, 60⟩ — crash
+find: What happens to each transaction
+- T1 committed before the checkpoint: already on the disk | nothing
+- T3 committed after it | redo: C = 9
+- T2 did not commit | undo backwards: A = 80, then B = 50
+answer: Redo T3, undo T2. In the end A = 80, B = 50, C = 9.
+```
+
+? An index on (dept, salary) exists. Which query can use it best?
+* `WHERE dept = 'CS' AND salary > 50000`
+- `WHERE salary > 50000`
+- `WHERE salary + 1 > 50000`
+- `WHERE name = 'Asha'`
+= Equality on the first column, a range on the second.
+
+? Why are the leaves of a B+ tree linked?
+* A range is read by walking along them
+- To save space
+- To make inserting faster
+- To find the root
+= After the first key no more climbing is needed.
+## 8 | Revision: Indexes and Recovery
+```recap
+- Cost = pages. An index speeds reading and slows writing.
+- B+ tree: all keys in linked leaves, balanced, half full at least.
+- Composite index: the first column must be used.
+- Hash index only for equality.
+- Write-ahead: log first. Committed: redo. Not committed: undo.
+$ p·pointer + (p − 1)·key ≤ page | order of an inner node
+$ height ≈ ⌈log_p n⌉ | page accesses
+$ 3(b_R + b_S) | hash join
+```
+```exam
+2 | What is the difference between a dense and a sparse index?
+A dense index has an entry for every search key value. A sparse index has one for some values only, usually one for each page, and works only if the file is sorted by that key.
+
+5 | Differentiate between a B tree and a B+ tree.
+| Point | B tree | B+ tree |
+| Data pointers | In all nodes | In leaves only |
+| Fan-out | Smaller | Larger, so a lower tree |
+| Range queries | Slow | Fast, leaves are linked |
+| Keys | No repetition | Inner keys repeated in leaves |
+| Used by | Few systems | Nearly all databases |
+
+10 | Explain log-based recovery with checkpoints.
+Each change is written to a log on stable storage before the data page: ⟨T, X, old, new⟩, also ⟨T start⟩, ⟨T commit⟩, ⟨T abort⟩.
+
+### Deferred update
+Changes reach the database only after commit. After a crash only **redo** is needed.
+
+### Immediate update
+Changes may reach it earlier. After a crash:
+- **Redo** T if both start and commit are in the log.
+- **Undo** T if there is a start but no commit.
+
+### Checkpoints
+Without them the whole log must be read. At a checkpoint all log records and changed pages are written to the disk, and ⟨checkpoint L⟩ with the list of active transactions. Recovery begins there.
+
+### Example
+T1 commits before the checkpoint, T2 after it, T3 is still running at the crash. T1: nothing. T2: redo. T3: undo.
+
+Undo goes backwards and redo forwards through the log. Both can be repeated without harm, so a second crash during recovery does no damage.
+```
+? A transaction has a start record but no commit. What does recovery do?
+* Undo
+- Redo
+- Nothing
+- Commit it
+= It never promised the user that it was finished.
+
+# 9 | Programming and Protecting a Database | Views, functions, triggers, safe programs, rights, and why a quotation mark can empty a table.
+tasks: ~group-distinct ~tx-dirty ~lock-grant
+== start | Let the Database Do Some of the Work
+Three programs need the list of students with their average. Each writes the same long query. One day the rule changes, and two of the three are forgotten.
+
+Better: give the query a **name** and keep it in the database. Then there is one place to change it.
+
+```query A view is a query with a name. Use it like a table.
+CREATE TABLE mark (student TEXT, subject TEXT, points INT);
+INSERT INTO mark VALUES ('Asha','DB',90),('Asha','OS',80),('Ravi','DB',60),('Ravi','OS',72);
+CREATE VIEW average AS
+  SELECT student, ROUND(AVG(points), 1) AS points FROM mark GROUP BY student;
+
+SELECT * FROM average WHERE points > 70;
+```
+@ View | A view is a virtual table whose content is defined by a query. It stores no data of its own; each time it is used, the query is carried out on the tables beneath it. Views simplify queries, hide columns that a user must not see, and keep programs independent of changes in the tables. | A window onto the tables. You see only what the frame shows. | The hostel office sees names and rooms, not marks.
+
+? A view on `mark` was made yesterday. Today a new mark is added. Does the view show it?
+* Yes, it runs its query each time
+- No, it is a copy
+- Only after a restart
+- Only for the owner
+= A **materialised** view would be a copy that has to be refreshed.
+## 22 | Procedures, Triggers, Safe Programs and Rights
+```compare View | Materialised view
+Holds data | No | Yes, a stored copy
+Always up to date | Yes | Only after `REFRESH`
+Speed | As slow as its query | Fast
+Use | Simplicity, protection | Reports over millions of rows
+same: Both are asked like a table.
+```
+A view can be **updated** only if each of its rows belongs to exactly one row of one table: no GROUP BY, no DISTINCT, no aggregate.
+
+### Functions and procedures
+```syntax sql A function that lives in the database
+CREATE FUNCTION grade(points INT) RETURNS TEXT AS $$
+BEGIN
+  IF points >= 75 THEN RETURN 'A';
+  ELSIF points >= 60 THEN RETURN 'B';
+  ELSE RETURN 'C';
+  END IF;
+END $$ LANGUAGE plpgsql;
+---
+grade(points INT) | name and parameters with their types
+RETURNS TEXT | the type of the answer
+$$ | the body stands between two of these, so quotes inside need no care
+BEGIN | the statements start here
+RETURN 'A' | ends the function with this value
+LANGUAGE plpgsql | PostgreSQL's own procedural language; Oracle has PL/SQL, MySQL SQL/PSM
+```
+```query Use it in a SELECT. Then change the limits.
+CREATE FUNCTION grade(points INT) RETURNS TEXT AS $$
+BEGIN
+  IF points >= 75 THEN RETURN 'A';
+  ELSIF points >= 60 THEN RETURN 'B';
+  ELSE RETURN 'C';
+  END IF;
+END $$ LANGUAGE plpgsql;
+CREATE TABLE mark (student TEXT, points INT);
+INSERT INTO mark VALUES ('Asha',90),('Ravi',64),('Kabir',41);
+
+SELECT student, grade(points) FROM mark;
+```
+```compare Function | Procedure
+Gives back | A value | Nothing, or through OUT parameters
+Called | Inside SELECT, WHERE | With `CALL`
+May commit | No | Yes
+same: Both are stored in the database and run there, near the data.
+```
+
+### Triggers
+@ Trigger | A trigger is a stored procedure that the database system executes automatically when a specified event, an insert, update or delete, occurs on a table, provided that its condition is true. It follows the event-condition-action model and may run before or after the event, once for each row or once for the statement. | A motion detector: nobody calls it, it reacts. | Whenever a price changes, the old one is written into a history table.
+
+```query The history writes itself. Change the price twice and look.
+CREATE TABLE item (id INT, price INT);
+CREATE TABLE history (id INT, old INT, new INT);
+INSERT INTO item VALUES (1, 100);
+CREATE FUNCTION note() RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO history VALUES (OLD.id, OLD.price, NEW.price);
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+CREATE TRIGGER watch AFTER UPDATE ON item FOR EACH ROW EXECUTE FUNCTION note();
+UPDATE item SET price = 120 WHERE id = 1;
+UPDATE item SET price = 90 WHERE id = 1;
+
+SELECT * FROM history;
+```
+! Triggers work in the dark. A programmer who does not know them will search for hours. Use them for logs and for rules that no constraint can express, not for the main logic.
+
+A **cursor** goes through a result row by row. It is slow: one UPDATE for a million rows beats a million small ones.
+
+### From a program, safely
+```tabs The wrong way and the right way
+==> python | With a placeholder the database never reads the input as SQL.
+# wrong: the input becomes part of the command
+cur.execute("SELECT * FROM account WHERE name = '" + name + "'")
+
+# right: the command is fixed, the value travels separately
+cur.execute("SELECT * FROM account WHERE name = %s", (name,))
+==> java
+// wrong
+st.executeQuery("SELECT * FROM account WHERE name = '" + name + "'");
+
+// right
+PreparedStatement p = con.prepareStatement(
+    "SELECT * FROM account WHERE name = ?");
+p.setString(1, name);
+ResultSet rows = p.executeQuery();
+while (rows.next()) System.out.println(rows.getString("name"));
+```
+```sim SQL injection: watch the command that is built
+==> python
+def command(name):
+    return "SELECT * FROM account WHERE name = '" + name + "'"
+
+for typed in ["Asha", "x' OR '1'='1"]:
+    text = command(typed)
+    print(text)
+    if "OR '1'='1" in text:
+        print("true for every row: all accounts are shown")
+```
+
+### Rights
+| Command | Effect |
+| `GRANT SELECT ON mark TO ravi;` | Ravi may read |
+| `GRANT UPDATE (points) ON mark TO teacher;` | Only this column |
+| `GRANT teacher TO meera;` | Meera gets the role with all its rights |
+| `REVOKE SELECT ON mark FROM ravi;` | Taken back |
+| `WITH GRANT OPTION` | May pass the right on |
+
+Other layers: **encryption** on the disk and on the way, **masking** (`XXXX-XXXX-1234`), **auditing** (who read what), and **backups** that are tried out. A backup nobody has restored is only a hope. With the log a database can be brought back to any second: *point-in-time recovery*.
+
+**Connection pool.** Opening a connection costs 5 to 50 ms. A pool keeps, say, 20 open and lends them out.
+
+? Why does a prepared statement stop SQL injection?
+* The value is sent apart from the command and never read as SQL
+- It encrypts the input
+- It deletes quotation marks
+- It checks the password
+= The database has already parsed the command when the value arrives.
+
+? A rule says: nobody may have more than 5 open loans. Which tool can check it at each insert?
+* A trigger
+- NOT NULL
+- A view
+- An index
+= A CHECK sees only the row itself, not the other rows.
+## 8 | Revision: Programming and Security
+```recap
+- View: named query. Materialised: stored result.
+- Function returns a value, procedure is called, trigger runs by itself.
+- Placeholders against SQL injection, always.
+- GRANT gives, REVOKE takes, roles bundle rights.
+```
+```exam
+2 | What is a trigger? Give one use.
+A procedure that the database runs automatically before or after an INSERT, UPDATE or DELETE. Use: writing each change of a salary into an audit table.
+
+5 | What is SQL injection and how is it prevented?
+An attacker types SQL into an input field, and the program builds it into its command. With `' OR '1'='1` the condition is true for every row.
+
+Prevention:
+- Prepared statements with placeholders.
+- Check input against what is allowed.
+- A database user with few rights.
+- No error messages with SQL for the visitor.
+
+10 | Explain views, their advantages, and when a view can be updated.
+A view is a virtual table defined by a query.
+
+~~~sql
+CREATE VIEW cs_student AS
+SELECT id, name, email FROM student WHERE dept = 'CS';
+~~~
+### Advantages
+- **Simplicity**: a long join gets a short name.
+- **Security**: a user sees only chosen rows and columns.
+- **Independence**: tables may be cut or renamed, and the view hides it.
+- **One truth**: a calculation is defined once.
+
+### Drawbacks
+The query runs at each use. A view on a view on a view is hard to understand and may be slow.
+
+### Updatable
+A change to the view must lead to exactly one row of one table. So it must not contain GROUP BY, HAVING, DISTINCT, aggregates, set operations, and in general no join. All NOT NULL columns without a default must be in it to allow INSERT. `WITH CHECK OPTION` refuses rows that would not be visible in the view.
+
+### Materialised views
+They store the result. Good for reports, but they show old data until refreshed.
+```
+? `GRANT SELECT ON salary TO intern;` was a mistake. What repairs it?
+* REVOKE SELECT ON salary FROM intern;
+- DROP TABLE salary;
+- ROLLBACK;
+- DENY intern;
+= REVOKE is the opposite of GRANT.
+== Lab: A Bank That Watches Itself
+Build an account table that refuses debts and writes down every movement.
+```query Try to take 900 from account 1. Then read the log.
+CREATE TABLE account (id INT PRIMARY KEY, balance INT CHECK (balance >= 0));
+CREATE TABLE movement (account INT, change INT);
+INSERT INTO account VALUES (1, 500), (2, 100);
+CREATE FUNCTION log_it() RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO movement VALUES (NEW.id, NEW.balance - OLD.balance);
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+CREATE TRIGGER t AFTER UPDATE ON account FOR EACH ROW EXECUTE FUNCTION log_it();
+UPDATE account SET balance = balance - 200 WHERE id = 1;
+UPDATE account SET balance = balance + 200 WHERE id = 2;
+
+SELECT * FROM movement;
+```
+? The sum of all changes in one transfer must be what?
+* 0
+- The amount
+- The balance
+- 1
+= What leaves one account arrives in the other.
+== Questions
+? What does a materialised view need that a plain view does not?
+* Refreshing
+- A name
+- A query
+- Rights
+= Its data is a copy and grows old.
+
+? Which part of a trigger holds the row before the change?
+* OLD
+- NEW
+- BEFORE
+- ROW
+= After an INSERT there is no OLD, after a DELETE no NEW.
+
+? A program builds SQL by joining strings with user input. What is the danger?
+* SQL injection
+- A deadlock
+- A phantom read
+- A lost index
+= The input can change the meaning of the command.
+
+? Why use a role instead of giving rights to 200 people one by one?
+* One change concerns all of them
+- Roles are faster
+- People cannot have rights
+- It saves disk space
+= New colleagues get the role, and nothing is forgotten.
+
+? Which statement can call a function but not a procedure?
+* SELECT
+- CALL
+- COMMIT
+- GRANT
+= A function gives a value and fits into an expression.
+
+? A web server opens a new connection for each request and is slow. What helps?
+* A connection pool
+- More triggers
+- A larger font
+- TRUNCATE
+= Open connections are lent out and given back.
+
+# 10 | Beyond One Database: NoSQL, Copies and Warehouses | Documents, keys and graphs; many machines; and databases made for questions over years of data.
+tasks: ~group-sum ~having-sum ~join-cost
+== start | When One Machine Is Not Enough
+A chat app grows from a thousand to a hundred million users. Its one database server is full, and there is no larger one to buy. What now?
+
+You need **many** machines. Then two old comforts become hard: joins across machines are slow, and all copies must agree. Some systems therefore gave up part of the relational rules to gain speed and size. They are called **NoSQL**: *not only* SQL.
+
+| Kind | Looks like | Good for | Examples |
+| Key-value | A huge dictionary | Sessions, shopping carts, caches | Redis, DynamoDB |
+| Document | JSON objects | Products, profiles, posts | MongoDB |
+| Column family | Rows with very many, free columns | Messages, sensor data | Cassandra, HBase |
+| Graph | Nodes and edges | Friends, routes, fraud | Neo4j |
+
+@ NoSQL database | A NoSQL database is a database that does not use the relational model as its main form of storage. Such systems usually offer flexible schemas, are designed to be distributed over many machines, and often relax the consistency guarantees of transactions in favour of availability and speed. | Fewer rules, more machines. | A product page is one document, with its pictures and comments inside, and is read with a single access.
+
+? A social network asks “friends of friends who like chess”. Which kind fits?
+* Graph
+- Key-value
+- Column family
+- A text file
+= Each step follows an edge, however large the network is.
+## 22 | NoSQL, CAP, Two-Phase Commit and the Data Warehouse
+```compare SQL database | NoSQL database
+Schema | Fixed, checked | Flexible
+Grows | A larger machine, copies for reading | More machines
+Joins | Yes | Mostly not: data is stored together
+Transactions | Full ACID | Often only for one document
+Question language | SQL | Its own
+Choose it when | Rules and relations matter: money, orders | Size, speed or changing structure matter most
+same: Both store data safely, use indexes, and can be copied to several machines.
+```
+> Begin with PostgreSQL. It also stores JSON. Change when you can name the number that it cannot reach.
+
+### The same data twice
+```tabs An order: as rows and as a document
+==> sql
+SELECT o.id, c.name, i.title, l.qty
+FROM orders o
+JOIN customer c ON c.id = o.customer_id
+JOIN line l ON l.order_id = o.id
+JOIN item i ON i.id = l.item_id
+WHERE o.id = 7;
+==> javascript | One document holds all that the page needs. The price: the name stands in every order.
+db.orders.findOne({ _id: 7 })
+// {
+//   _id: 7,
+//   customer: { id: 3, name: "Asha" },
+//   lines: [ { title: "Pen", qty: 2 }, { title: "Ink", qty: 1 } ]
+// }
+```
+**Embed or refer?** Put inside what is read together and belongs to it (lines of an order). Refer to what grows without end or is shared (all orders of a customer).
+
+### Spreading data
+| Way | Meaning | Gives |
+| Replication | The same data on several machines | Safety, faster reading |
+| Sharding (horizontal) | Different rows on different machines | Size, faster writing |
+| Vertical fragmentation | Different columns on different machines | Separate hot from cold data |
+
+```compare Synchronous replication | Asynchronous replication
+Commit waits for | All copies, or a majority | Nobody
+Speed | Slow | Fast
+If the main server dies | Nothing is lost | The last seconds may be lost
+Reading from a copy | Always fresh | May be old
+same: Both send the changes, usually as the log, to the copies.
+```
+
+### CAP
+@ CAP theorem | In a distributed data store it is impossible to guarantee all three of the following at the same time: consistency, meaning that every read receives the most recent write; availability, meaning that every request receives an answer that is not an error; and partition tolerance, meaning that the system goes on working although messages between its nodes are lost. | When the cable between two copies is cut, you must choose: give no answer, or perhaps an old one. | A bank stops the machine (CP). A like counter goes on and corrects itself later (AP).
+
+Networks do fail, so P is not a choice. The real question is **C or A during a failure**. Systems that choose A promise *eventual consistency*: when no more changes come, all copies become equal.
+
+### Two-phase commit
+```sequence All or nothing on two machines
+Coordinator -> Bank A : prepare: can you?
+Coordinator -> Bank B : prepare: can you?
+Bank A --> Coordinator : yes, it is in my log
+Bank B --> Coordinator : yes, it is in my log
+Coordinator -> Bank A : commit
+Coordinator -> Bank B : commit
+```
+If one says no, or does not answer, all roll back. Weakness: if the coordinator dies after the votes, both sides wait with their locks.
+
+### Under the hood: LSM trees
+A B+ tree changes pages in place. An **LSM tree** collects changes in memory, writes them as sorted files (SSTables) and merges these later. Writing is very fast; reading may have to look into several files, so a **Bloom filter** says quickly “surely not in this one”. Cassandra and RocksDB work so.
+
+```sim A Bloom filter says “no” for certain and “yes” perhaps
+==> python
+bits = [0] * 10
+
+def places(word):
+    total = sum(ord(c) for c in word)
+    return [total % 10, total * 7 % 10]
+
+for word in ["asha", "ravi"]:
+    for p in places(word):
+        bits[p] = 1
+
+for word in ["asha", "zoya", "dev"]:
+    found = True
+    for p in places(word):
+        if bits[p] == 0:
+            found = False
+    print(word, "perhaps" if found else "surely not")
+```
+
+### Warehouses: questions over years
+```compare OLTP | OLAP
+Purpose | Run the business | Understand the business
+Typical query | One order, by its number | Sales by region and month, five years
+Rows touched | A few | Millions
+Changes | All the time | Loaded each night
+Design | Normalised | Star schema
+Stored | By rows | By columns
+Example | PostgreSQL behind a shop | BigQuery, Snowflake, Redshift
+same: Both are asked in SQL.
+```
+```diagram A star schema: facts in the middle, dimensions around
+[[fact_sales: date, item, shop, qty, amount]] -> dim_date
+[[fact_sales: date, item, shop, qty, amount]] -> dim_item
+[[fact_sales: date, item, shop, qty, amount]] -> dim_shop
+```
+| Move in the data cube | Question |
+| Roll-up | From months to years |
+| Drill-down | From years to months |
+| Slice | Only 2026 |
+| Dice | Only 2026, only Pune and Goa |
+| Pivot | Turn rows and columns |
+
+**Why columns?** `SUM(amount)` over 50 columns needs only one of them. Stored by column, the other 49 are never read, and equal values next to each other compress well.
+
+**ETL**: extract, transform, load. Today often **ELT**: load first, transform inside the warehouse.
+
+```query Roll-up in SQL: sums for each city, each year, and everything together.
+CREATE TABLE sales (city TEXT, year INT, amount INT);
+INSERT INTO sales VALUES ('Pune',2025,40),('Pune',2026,55),('Goa',2025,20),('Goa',2026,35);
+
+SELECT COALESCE(city, 'all') AS city, COALESCE(year::text, 'all') AS year, SUM(amount) AS amount
+FROM sales GROUP BY ROLLUP (city, year) ORDER BY city, year;
+```
+
+? The link between two data centres breaks. A payment system refuses to answer until it is back. What did it choose?
+* Consistency
+- Availability
+- Speed
+- Eventual consistency
+= CP: better no answer than a wrong one.
+
+? Why is a column store fast for `SELECT AVG(price)` on a table with 80 columns?
+* It reads one column and not the other 79
+- It has no rows
+- It uses more indexes
+- It keeps everything in memory
+= The cost is in the pages that are read.
+## 8 | Revision: Distributed and Analytical Databases
+```recap
+- Key-value, document, column family, graph.
+- Replication copies, sharding divides.
+- CAP: during a partition choose C or A.
+- 2PC: prepare, then commit; it blocks if the coordinator dies.
+- OLTP: rows, normalised. OLAP: columns, star schema.
+```
+```exam
+2 | What is eventual consistency?
+If no new changes are made, all copies will hold the same value after some time. Until then a read may return an old value.
+
+5 | Compare OLTP and OLAP.
+| Point | OLTP | OLAP |
+| Users | Many, at the counter | Few analysts |
+| Operations | Short reads and writes | Long reads |
+| Data | Current | Historical |
+| Schema | Normalised | Star or snowflake |
+| Size of a query | Few rows | Millions of rows |
+| Measure | Transactions each second | Time for a query |
+
+10 | Explain the types of NoSQL databases and when to use them.
+### Key-value
+The simplest: `put(key, value)`, `get(key)`. Extremely fast, but only by key. Use: sessions, caches, counters. Redis, DynamoDB.
+
+### Document
+JSON-like documents with free structure and indexes on inner fields. Use: catalogues, profiles, content. MongoDB, CouchDB.
+
+### Column family
+Rows are found by a key and hold very many columns in groups. Made for enormous numbers of writes. Use: messages, time series. Cassandra, HBase.
+
+### Graph
+Nodes and edges with properties. Following an edge costs the same however large the graph is. Use: social networks, recommendations, fraud. Neo4j.
+
+### Compared with relational databases
+| Gain | Price |
+| Grows over many machines | Few or no joins |
+| No fixed schema | Rules move into the program |
+| High write speed | Weaker consistency |
+
+**Conclusion.** Choose by the questions you will ask. Many companies use several side by side: orders in PostgreSQL, sessions in Redis, search in another system.
+```
+? A star schema has a table with millions of rows of sales. What is it called?
+* The fact table
+- A dimension
+- A view
+- An index
+= Dimensions describe the who, what, where and when.
+== Lab: From Orders to a Report
+Build a small star schema and ask it as an analyst does.
+```query Amount by category and month. Then drill down to the item.
+CREATE TABLE dim_item (id INT, title TEXT, category TEXT);
+CREATE TABLE dim_date (id INT, month TEXT, year INT);
+CREATE TABLE fact_sales (item INT, date INT, amount INT);
+INSERT INTO dim_item VALUES (1,'Pen','paper'),(2,'Notebook','paper'),(3,'Lamp','home');
+INSERT INTO dim_date VALUES (1,'Jan',2026),(2,'Feb',2026);
+INSERT INTO fact_sales VALUES (1,1,50),(2,1,120),(3,1,300),(1,2,70),(3,2,150);
+
+SELECT i.category, d.month, SUM(f.amount) AS amount
+FROM fact_sales f JOIN dim_item i ON i.id = f.item JOIN dim_date d ON d.id = f.date
+GROUP BY i.category, d.month ORDER BY i.category, d.month;
+```
+? Going from category to item in this report is called?
+* Drill-down
+- Roll-up
+- Slice
+- Pivot
+= From a coarser to a finer level.
+== Questions
+? Which database fits a shopping cart that lives for 30 minutes?
+* A key-value store such as Redis
+- A data warehouse
+- A graph database
+- Tape
+= It is read and written by one key, and may expire by itself.
+
+? User ids 1 to 1,000,000 lie on machine A, the rest on machine B. What is this?
+* Sharding by range
+- Replication
+- Two-phase commit
+- A star schema
+= Each row lies on exactly one of the machines.
+
+? In two-phase commit one participant votes no. What happens?
+* All roll back
+- The others commit
+- The coordinator votes again
+- Nothing
+= All or nothing holds over all machines.
+
+? A Bloom filter says “perhaps”. What must the database do?
+* Look into the file
+- Nothing, the key is there
+- Say the key is missing
+- Rebuild the filter
+= It can be wrong in this direction, never in the other.
+
+? Which operation goes from day to month to year?
+* Roll-up
+- Drill-down
+- Dice
+- Shard
+= The view becomes coarser.
+
+? An asynchronous copy is 3 seconds behind and the main server dies. What is lost?
+* Up to the last 3 seconds of changes
+- Everything
+- Nothing
+- Only the indexes
+= Those commits had not arrived at the copy yet.

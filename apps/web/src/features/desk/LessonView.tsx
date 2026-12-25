@@ -119,7 +119,7 @@ export function LessonView({
             <p className="mt-1.5 mb-6 text-[0.8125rem] text-muted">
               {depth ? `${DEPTH_NAMES[depth]}, about` : "About"} {lesson.minutes} minutes
             </p>
-            <div className="max-w-[48rem]">
+            <div className="max-w-[54rem]">
               <LessonBlocks
                 blocks={lesson.blocks}
                 answered={answered}

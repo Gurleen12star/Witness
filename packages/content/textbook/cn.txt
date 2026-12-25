@@ -1,0 +1,2325 @@
+order: 7 1 | 2 8 3 4 5 6 | 9 10
+
+# 7 | Networks and the Physical Layer | What a network is made of, how bits become signals, and the two formulas that limit every cable.
+tasks: ~parity-rows ~distance ~ip-mask
+== start | Two Computers and a Cable
+Take two computers and one cable. Now they can share a file. Take fifty computers: a cable between each pair would need 1225 cables. So we need something cleverer than cables. That something is a network.
+
+@ Computer network | A computer network is a collection of autonomous computing devices that are interconnected by communication links and exchange data according to agreed rules called protocols. Its purpose is to share resources such as files, printers and internet access, to let people communicate, and to make services reliable by offering them from more than one place. | Computers that can talk to each other and keep to the same grammar. | The laptops, phones and the printer in your hostel, joined by Wi-Fi.
+
+Every talk has five parts:
+| Part | In a phone call | In a network |
+| Message | What you say | The file, the page |
+| Sender | You | Your laptop |
+| Receiver | Your friend | The web server |
+| Medium | The phone line | Cable, fibre, radio |
+| Protocol | “Hello? Yes. Bye.” | TCP, HTTP, Ethernet |
+
+A **protocol** fixes three things: *syntax* (what the message looks like), *semantics* (what each part means) and *timing* (when to send, and how fast).
+
+% The post office | Letters need an address in a fixed place, a stamp, and a rule for what happens if nobody is at home. Without these rules, a million letters are just paper.
+
+| Kind | Reaches | Example |
+| PAN | A few metres | Phone and earbuds |
+| LAN | A room, a building | The lab |
+| CAN | A campus | A university |
+| MAN | A city | Cable TV network |
+| WAN | Countries | The internet |
+
+? Two people share a language but talk at the same time, so nobody understands. Which part of the protocol is missing?
+* Timing
+- Syntax
+- Semantics
+- Medium
+= The words and their meaning are right, but nobody agreed who speaks when.
+## 22 | Topologies, Signals, and the Limits of a Cable
+### How to lay the cables
+```diagram Star: every device has its own cable to the switch
+PC 1 -> (Switch)
+PC 2 -> (Switch)
+PC 3 -> (Switch)
+Printer -> (Switch)
+```
+| Topology | Links for n devices | Good | Bad |
+| Bus | 1 backbone, n taps | Little cable | One break stops all |
+| Star | n | One broken cable harms one device | The switch is a single point of failure |
+| Ring | n | Fair, no collisions | One break opens the ring |
+| Mesh | n(n − 1)/2 | Very reliable, private | Very expensive |
+| Tree | n − 1 | Grows easily | A high node takes its whole branch down |
+| Hybrid | mixed | Fits real buildings | Harder to plan |
+
+$ links in a full mesh = n(n − 1) ÷ 2 | each of n devices with each other, every link counted once
+
+```worked Cables and ports
+given: 8 devices in a full mesh
+find: The number of cables, and the ports on each device
+- Every device needs a port to each other one | 8 − 1 = 7
+- Each cable is shared by two | 8 · 7 / 2 = 28
+answer: 28 cables and 7 ports on each device.
+```
+```compare Client-server | Peer-to-peer
+Who serves | A machine that is always on | Everybody a little
+Cost | The server must be paid | Shared
+Grows | Server becomes the narrow place | Each new user brings capacity
+Finding data | Easy, ask the server | Harder
+Example | Web, mail | BitTorrent, some video calls
+same: Both use the same network and transport protocols below.
+```
+
+### Four numbers that describe a network
+| Name | Meaning | Unit | Like a road |
+| Bandwidth | How much could pass | Mbit/s | Number of lanes |
+| Throughput | How much really passes | Mbit/s | Cars that arrive in an hour |
+| Latency | How long one bit takes | ms | Driving time |
+| Jitter | How much the latency varies | ms | Sometimes 10, sometimes 40 minutes |
+
+! A cable with more bandwidth does not make a single bit arrive sooner. It makes room for more bits side by side.
+
+### Signals
+Data travels as a wave. A wave has an **amplitude** (how high), a **frequency** (how many times a second) and a **phase** (where it starts).
+$ f = 1 ÷ T | frequency and period
+$ λ = v ÷ f | wavelength: speed divided by frequency
+
+**Bit rate** is bits per second. **Baud rate** is signal changes per second. If each change can take L levels, it carries log₂ L bits.
+$ bit rate = baud rate × log₂ L | L different signal elements
+
+```worked Bits and bauds
+given: 2400 signal elements a second, 16 different elements (16-QAM)
+find: The bit rate
+- Bits in each element | log₂ 16 = 4
+- Bits each second | 2400 · 4 = 9600
+answer: 9600 bit/s with only 2400 baud.
+```
+
+### From bits to voltage: line coding
+| Code | Rule | Clock inside? | Used in |
+| NRZ-L | 1 high, 0 low | No: long rows of 0 lose the beat | Short links |
+| NRZ-I | Change at a 1, stay at a 0 | Only with ones | USB |
+| RZ | Returns to zero in the middle of each bit | Yes | Old fibre links |
+| Manchester | Change in the middle of each bit: down for 0, up for 1 | Yes | 10 Mbit Ethernet |
+| Differential Manchester | Always a change in the middle; an extra one at the start means 0 | Yes | Token ring |
+
+Manchester needs two signal changes for each bit, so it needs double the bandwidth. That is the price for a clock that never gets lost.
+
+### From bits to waves: modulation
+```layers Three things of a wave can be changed
+ASK | Change the amplitude. Simple, but noise changes it too
+FSK | Change the frequency. Robust, slow
+PSK | Change the phase. The base of modern radio
+QAM | Change amplitude and phase together. Wi-Fi 6 uses 1024 combinations: 10 bits at once
+```
+The other way, from sound to bits, is **PCM**: sample, round to a level, write the level as bits. A phone line samples 8000 times a second with 8 bits: 64 kbit/s.
+
+### Two limits nobody can beat
+@ Nyquist's theorem | For a noiseless channel of bandwidth B hertz, the maximum bit rate is 2 × B × log₂ L, where L is the number of discrete signal levels. | You cannot change a signal faster than twice its bandwidth. | A 3 kHz line with 2 levels: at most 6000 bit/s.
+@ Shannon's theorem | For a noisy channel of bandwidth B hertz and signal-to-noise ratio S/N, the maximum rate at which data can be sent without error is C = B × log₂(1 + S/N), whatever the number of levels. | Noise decides how fine your levels may be. More levels than that only bring errors. | A phone line with S/N = 1000: about 30 kbit/s.
+
+$ C = 2·B·log₂ L | Nyquist, no noise
+$ C = B·log₂(1 + S/N) | Shannon, with noise
+$ SNR(dB) = 10·log₁₀(S/N) | 30 dB means 1000 times as strong
+
+```worked Which limit counts?
+given: B = 4 kHz, 8 levels, S/N = 255
+find: The highest possible bit rate
+- Nyquist | 2 · 4000 · log₂ 8 = 24,000 bit/s
+- Shannon | 4000 · log₂ 256 = 32,000 bit/s
+- The smaller one decides | 24,000
+answer: 24 kbit/s with 8 levels. Shannon allows 32: with 16 levels Nyquist would give 32,000 as well, and that is the end.
+```
+
+### Media
+| Medium | Speed | Distance | Note |
+| Twisted pair (UTP) | Up to 10 Gbit/s | 100 m | Twisting cancels noise. In every wall |
+| Coaxial | 1 Gbit/s | 500 m | Cable TV |
+| Fibre, multimode | 10 to 100 Gbit/s | 500 m | Many light paths |
+| Fibre, single mode | Terabits | 100 km | One light path, laser |
+| Radio | 1 Gbit/s | 50 m to 10 km | Goes through walls |
+| Satellite (GEO) | 100 Mbit/s | A continent | 36,000 km up: 240 ms one way |
+
+### Three ways to switch
+```compare Circuit switching | Packet switching
+Before talking | Reserve a path | Nothing
+Path | The same for all data | Each packet may go another way
+Unused time | Wasted | Used by others
+Delay | Constant after the start | Varies with the load
+When full | “All lines are busy” | Everything gets slower
+Example | Old telephone | The internet
+same: Both share links between many users.
+```
+Message switching stored whole messages at each stop. Packets are small, so a stop costs little and an error repeats little.
+
+**Sharing one link**: FDM gives each its own frequency (radio stations), TDM its own time slot, WDM its own colour of light in a fibre. *Statistical* TDM gives slots only to those who have something to send.
+
+```worked Circuit or packet?
+given: A file of 640,000 bits, a link of 1.536 Mbit/s shared in 24 time slots
+given: Setting up a circuit takes 0.5 s
+find: The time over a circuit, and over the whole link
+- One slot has | 1,536,000 / 24 = 64,000 bit/s
+- Sending over the circuit | 0.5 + 640,000 / 64,000 = 10.5 s
+- The whole link for one user | 640,000 / 1,536,000 = 0.42 s
+answer: 10.5 s against 0.42 s when nobody else is sending. That is why data uses packets.
+```
+
+### The boxes between the cables
+| Device | Layer | What it does | Splits collisions? | Splits broadcasts? |
+| Repeater, hub | 1 | Repeats every bit on all ports | No | No |
+| Bridge, switch | 2 | Forwards frames by MAC address | Yes, each port | No |
+| Router | 3 | Forwards packets by IP address | Yes | Yes |
+| Gateway | 4 to 7 | Translates between protocols | Yes | Yes |
+| Modem | 1 | Turns bits into waves and back | | |
+
+```worked Count the domains
+given: One router with two ports. On each port a switch with 5 PCs
+find: Collision domains and broadcast domains
+- Each switch port is a collision domain: 5 PCs and the cable to the router | 2 · 6 = 12
+- Each router port is a broadcast domain | 2
+answer: 12 collision domains, 2 broadcast domains.
+```
+
+? A noiseless 5 kHz channel uses 4 levels. What is the highest bit rate?
+* 20 kbit/s
+- 10 kbit/s
+- 5 kbit/s
+- 40 kbit/s
+= 2 · 5000 · log₂ 4 = 20,000.
+
+? Which device separates broadcast domains?
+* A router
+- A hub
+- A switch
+- A repeater
+= A switch sends a broadcast out of all its ports. A router stops it.
+## 10 | Revision: Networks and Signals
+```recap
+- Protocol = syntax, semantics, timing.
+- Bandwidth is what could pass, throughput what does, latency how long one bit takes.
+- Manchester carries its own clock and needs double the bandwidth.
+- Circuit: reserved, constant. Packet: shared, varying.
+- Hub: layer 1. Switch: layer 2. Router: layer 3.
+$ n(n − 1)/2 | cables in a full mesh
+$ 2B·log₂ L | Nyquist
+$ B·log₂(1 + S/N) | Shannon
+$ bit rate = baud · log₂ L | L signal levels
+```
+```exam
+2 | Define bandwidth and throughput.
+Bandwidth is the highest rate at which a link can carry data. Throughput is the rate at which data really arrives. It is never greater than the bandwidth.
+
+2 | What is the difference between bit rate and baud rate?
+Bit rate counts bits each second, baud rate counts signal elements each second. If an element carries r bits, the bit rate is r times the baud rate.
+
+5 | Compare bus, star, ring and mesh topologies.
+| Point | Bus | Star | Ring | Mesh |
+| Cables for n | 1 + taps | n | n | n(n−1)/2 |
+| One cable breaks | All stop | One device stops | All stop | Nothing stops |
+| Cost | Lowest | Medium | Medium | Highest |
+| Finding faults | Hard | Easy | Medium | Easy |
+| Used in | Old Ethernet | Today's LANs | Fibre rings | Backbones |
+
+10 | Explain circuit switching, message switching and packet switching with their advantages and drawbacks.
+### Circuit switching
+A dedicated path is set up first, then data flows, then the path is released. The delay is constant and the order is kept, but the reserved capacity is lost while nobody talks. Example: the classic telephone.
+
+### Message switching
+A whole message is stored at each node and sent on when the next link is free. No path is reserved, but each node needs much storage, and a long message blocks a link. Example: telegraph networks.
+
+### Packet switching
+The message is cut into packets, each with an address.
+- **Datagram**: every packet finds its own way. Robust, but the order may change.
+- **Virtual circuit**: a route is fixed first, without reserving capacity. The order stays.
+
+| Point | Circuit | Message | Packet |
+| Path reserved | Yes | No | No |
+| Storing on the way | No | Whole messages | Small packets |
+| Delay | Constant | Long | Small, varying |
+| Use of the link | Poor | Good | Very good |
+
+**Conclusion.** Computers send in bursts. Packet switching lets others use the pauses, and so it became the base of the internet.
+```
+? 3 kHz and a signal-to-noise ratio of 30 dB. About how much can the line carry?
+* 30 kbit/s
+- 90 kbit/s
+- 6 kbit/s
+- 3 kbit/s
+= 30 dB is 1000. 3000 · log₂ 1001 ≈ 29,900.
+== Lab: Plan the Small Office
+Two rooms, one router, two switches. Give the last machine its place.
+```network A Printer Nobody Reaches | The packets reach the printer, but its answers never come back. Correct one setting of the printer.
+pc pc1 "Desk" 8,30 192.168.1.10/24 gw 192.168.1.1
+switch s1 "Switch 1" 30,30
+router r1 "Router" 50,60 g0=192.168.1.1/24 g1=192.168.2.1/24
+switch s2 "Switch 2" 70,30
+pc pr "Printer" 92,30 192.168.2.20/24 gw 192.168.1.1
+pc1 - s1, s1 - r1:g0, r1:g1 - s2, s2 - pr
+goal pc1 > pr : The desk reaches the printer
+goal pr > pc1 : The printer reaches the desk
+---
+pr gw 192.168.2.1
+```
+? Why did the ping from the desk fail although the packet reached the printer?
+* The printer did not know the way back
+- The switch was too slow
+- The cable was too long
+- The desk had no address
+= Its gateway lay in the other network, so the answer never left the room.
+== Questions
+? How many cables does a full mesh of 10 routers need?
+* 45
+- 90
+- 10
+- 100
+= 10 · 9 / 2.
+
+? A signal has a frequency of 50 Hz. What is its period?
+* 20 ms
+- 50 ms
+- 2 ms
+- 0.5 s
+= 1 / 50 = 0.02 s.
+
+? Which code changes the signal in the middle of every bit?
+* Manchester
+- NRZ-L
+- NRZ-I
+- Unipolar
+= So the receiver always finds the beat again.
+
+? 64-QAM: how many bits does one signal element carry?
+* 6
+- 64
+- 8
+- 4
+= log₂ 64 = 6.
+
+? A satellite link has 100 Mbit/s and 240 ms delay one way. Why does a click on it feel slow?
+* The latency is high, whatever the bandwidth
+- The bandwidth is too small for a click
+- Radio is slower than light
+- Satellites use circuit switching
+= Question and answer need four trips of 36,000 km.
+
+? What does a hub do with an incoming frame?
+* It repeats it on all other ports
+- It reads the MAC address and picks a port
+- It reads the IP address
+- It stores it
+= A hub works with bits and understands nothing of addresses.
+
+? Eight people talk at the same time over one fibre in different colours. What is that?
+* WDM
+- TDM
+- CDMA
+- FSK
+= Wavelength division multiplexing: colour is wavelength.
+
+# 1
+## 20 | OSI, TCP/IP, and What Each Layer Adds
+Nobody can write one program that handles voltage, addresses, lost packets and web pages at once. So the work is cut into layers, and each layer talks only to its neighbours.
+
+@ Layered architecture | A layered architecture divides the task of communication into a stack of layers. Each layer offers a set of services to the layer above it through an interface and uses the services of the layer below it, and it communicates with the same layer on the other machine by means of a protocol. A layer can be changed without touching the others as long as its interface stays the same. | Each department does one job and passes the folder on. | Wi-Fi replaced the cable, and no web browser had to be changed.
+
+### The seven layers of OSI
+```layers Remember from the bottom: Please Do Not Throw Sausage Pizza Away
+7 Application | What the user's program needs: web, mail, files. Data
+6 Presentation | Format, compression, encryption. Data
+5 Session | Opening, keeping and closing a conversation. Data
+4 Transport | From program to program: ports, order, reliability. **Segment**
+3 Network | From machine to machine across networks: IP addresses, routing. **Packet**
+2 Data link | From neighbour to neighbour: MAC addresses, errors. **Frame**
+1 Physical | Bits as voltage, light or radio. **Bit**
+```
+
+| Question | Layer | Address it uses |
+| Which program? | Transport | Port, 16 bits |
+| Which machine in the world? | Network | IP, 32 or 128 bits |
+| Which card in this room? | Data link | MAC, 48 bits |
+
+```compare OSI | TCP/IP
+Layers | 7 | 4 (or 5)
+Made by | A committee, before the protocols | From protocols that already worked
+Session, presentation | Layers of their own | Part of the application
+Network layer | With and without connection | Without: IP
+Used as | A language to talk about networks | The real internet
+same: Both are layered, both have a transport and a network layer with the same jobs.
+```
+```layers TCP/IP, and where the OSI layers went
+Application | OSI 5, 6, 7: HTTP, DNS, SMTP, SSH
+Transport | OSI 4: TCP, UDP, QUIC
+Internet | OSI 3: IP, ICMP
+Network access | OSI 1, 2: Ethernet, Wi-Fi
+```
+
+### Encapsulation
+On the way down each layer puts its own header in front. On the way up each one takes its header off.
+```fields bytes What travels on the cable for a small web request
+Ethernet:14 | IP:20 | TCP:20 | HTTP data:100 | CRC:4
+```
+$ efficiency = useful data ÷ everything sent | 100 ÷ 158 = 63% here
+
+```worked Is a small packet wasteful?
+given: Headers and trailer take 14 + 20 + 20 + 4 = 58 bytes
+find: The efficiency for 10 and for 1460 bytes of data
+- 10 bytes | 10 / 68 = 15%
+- 1460 bytes, the most Ethernet allows | 1460 / 1518 = 96%
+answer: 15% and 96%. A key press sent alone is nearly all envelope.
+```
+```sequence A page request goes down one stack and up the other
+Browser -> TCP : GET /marks
+TCP -> IP : + ports, sequence number
+IP -> Ethernet : + IP addresses
+Ethernet -> Server : + MAC addresses, CRC: bits on the cable
+Server --> Browser : each layer removes its own header
+```
+### The way through a router
+A router opens the packet up to layer 3 and no further. **The MAC addresses change at every hop, the IP addresses stay the same** (unless NAT changes them).
+
+```sim Wrapping and unwrapping a message
+==> python
+layers = ["HTTP", "TCP", "IP", "ETH"]
+packet = "hello"
+for layer in layers:
+    packet = layer + "(" + packet + ")"
+print("on the cable:", packet)
+
+for layer in reversed(layers):
+    start = len(layer) + 1
+    packet = packet[start:-1]
+print("in the browser:", packet)
+==> java
+public class Main {
+    public static void main(String[] args) {
+        String[] layers = {"HTTP", "TCP", "IP", "ETH"};
+        String packet = "hello";
+        for (String layer : layers) {
+            packet = layer + "(" + packet + ")";
+        }
+        System.out.println(packet);
+        for (int i = layers.length - 1; i >= 0; i--) {
+            int start = layers[i].length() + 1;
+            packet = packet.substring(start, packet.length() - 1);
+        }
+        System.out.println(packet);
+    }
+}
+```
+
+### Delay, once and for all
+$ d = processing + queueing + transmission + propagation | the delay at one hop
+$ transmission = L ÷ R | packet length by link rate
+$ propagation = distance ÷ speed | about 2·10⁸ m/s in cable and fibre
+
+```worked Three links, two routers
+given: A packet of 12,000 bits, each link 10 Mbit/s and 100 km long
+given: No queueing, no processing
+find: The time from end to end with store and forward
+- Transmission on one link | 12,000 / 10⁷ = 1.2 ms
+- Propagation on one link | 10⁵ / 2·10⁸ = 0.5 ms
+- Each router needs the whole packet before it sends | 3 · (1.2 + 0.5) = 5.1 ms
+answer: 5.1 ms.
+```
+> Five packets instead of one: the first needs 5.1 ms, and each other one arrives 1.2 ms after the one before. Together 5.1 + 4 · 1.2 = 9.9 ms.
+
+? A packet crosses four routers. What changes at every router?
+* The MAC addresses
+- The destination IP address
+- The port numbers
+- The data
+= MAC addresses name the two ends of one hop. IP addresses name the two ends of the whole way.
+
+? Which layer turns “deliver to this program” into numbers?
+* Transport, with ports
+- Network, with IP addresses
+- Physical
+- Data link
+= The machine is found by IP, the program on it by its port.
+## 8 | Revision: Layers and Delay
+```recap
+- Physical bits, data link frames, network packets, transport segments, application data.
+- Encapsulation: each layer adds its header on the way down.
+- MAC changes at each hop, IP stays.
+- TCP/IP folds the upper three OSI layers into one.
+$ transmission = L / R | putting the bits on the link
+$ propagation = d / v | travelling along it
+$ N links, P packets: (N + P − 1)·L/R + N·d/v | store and forward
+```
+```exam
+2 | What is encapsulation?
+Each layer adds its own control information as a header (and sometimes a trailer) to the data it gets from the layer above. The receiver removes them in the reverse order.
+
+5 | Write the functions of the data link, network and transport layers.
+**Data link**: framing, physical addresses, error detection, flow control between neighbours, access to a shared medium.
+
+**Network**: logical addresses, routing through many networks, fragmentation.
+
+**Transport**: from process to process by ports, cutting into segments and joining them, reliable delivery, flow and congestion control.
+
+10 | Explain the OSI reference model with a neat diagram.
+~~~layers The seven layers
+7 Application | Network services for programs: HTTP, SMTP, FTP
+6 Presentation | Translation, encryption, compression
+5 Session | Dialogue control, checkpoints
+4 Transport | End-to-end delivery, ports, reliability
+3 Network | Logical addresses, routing
+2 Data link | Frames, MAC addresses, error control
+1 Physical | Bits on the medium
+~~~
+- The **physical** layer defines plugs, voltages and bit rates.
+- The **data link** layer makes a reliable hop out of a raw one.
+- The **network** layer brings packets from source to destination across networks.
+- The **transport** layer connects processes and repairs losses.
+- The **session** layer opens and closes dialogues.
+- The **presentation** layer cares for the format.
+- The **application** layer is what programs see.
+
+Data moves down on the sender's side, each layer adding a header, and up on the receiver's side.
+
+**Value.** OSI is not used as such on the internet, but its names are the common language of all network engineers.
+```
+? What is the data unit of the network layer called?
+* Packet
+- Frame
+- Segment
+- Bit
+= Frame is layer 2, segment is layer 4.
+
+# 2
+## 24 | Framing, Finding Errors, and Sending Again
+Bits get lost. Over a radio link one in a hundred thousand may flip. This chapter turns such a line into one you can trust.
+
+@ Data link layer | The data link layer is the second layer of the OSI model. It takes packets from the network layer, encapsulates them into frames and moves each frame from one node to the next over a single link. Its duties are framing, physical addressing, flow control, error control and, on shared links, control of the access to the medium. | It is responsible for one hop, not for the whole trip. | Your laptop hands a frame to the Wi-Fi router. What happens after that is another hop.
+
+### Where does a frame begin?
+| Method | How | Problem |
+| Character count | The first byte says how long | One wrong count and everything after it is lost |
+| Byte stuffing | A flag byte at both ends; an escape byte before a flag in the data | Only whole bytes |
+| Bit stuffing | Flag 01111110; after five 1s in the data a 0 is put in | None: used in HDLC |
+
+```worked Bit stuffing
+given: Data 0111111011111011
+find: What is sent between the flags
+- The first run has six 1s: a 0 goes in after the fifth | 0 11111 [0] 1 0
+- The second run has exactly five: a 0 goes in as well | 11111 [0] 0 11
+- Put together | 011111010111110011
+answer: 011111010111110011. The receiver removes each 0 that follows five 1s.
+```
+
+### Finding errors
+**Parity** adds one bit so that the number of 1s is even. It finds one flipped bit and misses two.
+
+**Checksum**: add the data as 16-bit numbers, bring the carry round, and send the complement. IP, TCP and UDP use it.
+
+**CRC**: treat the bits as a number, divide by an agreed generator with exclusive or, and send the remainder. Ethernet uses it with 32 bits.
+
+```worked CRC by hand
+given: Data 101101, generator 1101 (x³ + x² + 1)
+find: The bits to send
+- Append three zeros, one less than the generator has bits | 101101000
+- 1011 ⊕ 1101 | 0110
+- Bring down the next bit: 1100 ⊕ 1101 | 0001
+- Bring down until the front is a 1 again: 1100 ⊕ 1101 | 0001
+- Bring down the last bit | remainder 010
+- Put the remainder in place of the zeros | 101101010
+answer: 101101010. The receiver divides it by 1101 and gets 000. If a bit flips and it receives 101001010, the remainder is 011: an error.
+```
+| A CRC with r check bits finds | |
+| All single and double errors | with a good generator |
+| Every odd number of errors | if x + 1 divides the generator |
+| Every burst up to r bits | always |
+
+```sim Dividing with exclusive or
+==> python
+data = "101101"
+key = "1101"
+bits = [int(b) for b in data + "000"]
+
+for i in range(len(data)):
+    if bits[i] == 1:
+        for j in range(4):
+            bits[i + j] ^= int(key[j])
+
+check = "".join(str(b) for b in bits[-3:])
+print("send", data + check)
+==> cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string data = "101101", key = "1101";
+    string bits = data + "000";
+
+    for (int i = 0; i < 6; i++) {
+        if (bits[i] == '1') {
+            for (int j = 0; j < 4; j++) {
+                bits[i + j] = bits[i + j] == key[j] ? '0' : '1';
+            }
+        }
+    }
+    cout << "send " << data << bits.substr(6) << endl;
+}
+```
+
+### Repairing errors: Hamming's idea
+The **Hamming distance** of two words is the number of places where they differ.
+$ detect d errors: distance ≥ d + 1 | a flipped word must not be another valid word
+$ correct t errors: distance ≥ 2t + 1 | the right word must stay the nearest
+$ 2ʳ ≥ m + r + 1 | r check bits for m data bits
+
+```worked Hamming code for four bits
+given: Data 1101, even parity, check bits at places 1, 2, 4
+find: The code word, and the place of the error if 1010111 arrives
+- Data goes to places 3, 5, 6, 7 | _ _ 1 _ 1 0 1
+- Place 1 covers 1, 3, 5, 7 | 1+1+1 is odd → 1
+- Place 2 covers 2, 3, 6, 7 | 1+0+1 is even → 0
+- Place 4 covers 4, 5, 6, 7 | 1+0+1 is even → 0
+- The code word | 1010101
+- Received 1010111: check 1 is right, check 2 is wrong, check 4 is wrong | 2 + 4 = 6
+answer: 1010101. The wrong checks add up to 6, so bit 6 has flipped. Turn it back.
+```
+
+### Sending again: three protocols
+```sequence Stop and wait: one frame, one answer
+Sender -> Receiver : frame 0
+Receiver --> Sender : ACK 1
+Sender -> Receiver : frame 1 (lost)
+Sender -> Receiver : timeout: frame 1 again
+Receiver --> Sender : ACK 0
+```
+```compare Stop and wait | Go-back-N | Selective repeat
+Sender's window | 1 | N | N
+Receiver's window | 1 | 1 | N
+After a loss | Send it again | Send it and all after it again | Send only the lost one
+Receiver keeps early frames | No | No | Yes
+Sequence numbers with k bits | 2 | N ≤ 2ᵏ − 1 | N ≤ 2ᵏ⁻¹
+Buffer | None | None | At both sides
+same: All use sequence numbers, acknowledgements and a timer.
+```
+
+$ a = Tp ÷ Tt | propagation time by transmission time
+$ U = N ÷ (1 + 2a), at most 1 | how busy the link is with window N
+
+```worked How much of the link do we use?
+given: Frame 1000 bytes, 1 Mbit/s, distance 2000 km, 2·10⁸ m/s
+find: The utilisation of stop and wait, and the window that fills the link
+- Tt = 8000 / 10⁶ | 8 ms
+- Tp = 2·10⁶ / 2·10⁸ | 10 ms
+- a | 10 / 8 = 1.25
+- Stop and wait | 1 / (1 + 2.5) = 28.6%
+- Full use needs N ≥ 1 + 2a | N ≥ 3.5, so 4
+answer: 28.6%. With a window of 4 the link is always busy. Go-back-N then needs 3 bits for the numbers.
+```
+**Why N ≤ 2ᵏ − 1?** With k = 2 there are the numbers 0, 1, 2, 3. If the sender sends all four, and all four ACKs are lost, it sends frame 0 again. The receiver waits for a *new* frame 0 and takes the old one for it. With at most 3 in flight that cannot happen.
+
+**Piggybacking**: if both sides have data, the acknowledgement travels in the header of a data frame.
+
+? Two code words of a code differ in at least 3 places. What can the code do?
+* Correct one error
+- Correct two errors
+- Only detect one error
+- Nothing
+= 2·1 + 1 = 3.
+
+? Selective repeat with 4-bit sequence numbers: how large may the window be?
+* 8
+- 15
+- 16
+- 4
+= Half of the 16 numbers.
+## 10 | Revision: The Data Link Layer
+```recap
+- Bit stuffing: a 0 after five 1s.
+- CRC: append r zeros, divide with ⊕, send the remainder.
+- Hamming: check bits at the powers of two; the wrong checks add up to the place.
+- Go-back-N throws away early frames, selective repeat keeps them.
+$ distance ≥ d + 1 detects, ≥ 2t + 1 corrects | d errors, t errors
+$ 2ʳ ≥ m + r + 1 | Hamming check bits
+$ U = N / (1 + 2a) | a = Tp / Tt
+```
+```exam
+2 | What is piggybacking?
+Sending the acknowledgement inside a data frame that goes in the other direction. It saves separate ACK frames.
+
+5 | Compare Go-Back-N and Selective Repeat ARQ.
+| Point | Go-Back-N | Selective repeat |
+| Receiver window | 1 | N |
+| After an error | The frame and all after it | Only that frame |
+| Greatest window, k bits | 2ᵏ − 1 | 2ᵏ⁻¹ |
+| Buffer and sorting | Not needed | Needed |
+| Best on | Good links | Links with many errors |
+
+10 | Data 101101 is sent with the generator 1101. Find the transmitted frame, show the check at the receiver, and explain why CRC is preferred to parity.
+### At the sender
+The generator has degree 3, so three zeros are appended: 101101000.
+
+~~~text
+1101 ) 101101000 ( 110010
+       1101
+       ----
+        1100
+        1101
+        ----
+           1100      (two zeros in the quotient)
+           1101
+           ----
+              10     remainder 010
+~~~
+Frame sent: **101101010**.
+
+### At the receiver
+101101010 is divided by 1101. The remainder is 000, so the frame is accepted. If the third bit from the right side of the data flips, the remainder is not 000 and the frame is thrown away.
+
+### Why CRC
+- A single parity bit finds only an odd number of errors.
+- Errors on real lines come in bursts. CRC with r bits finds every burst of up to r bits.
+- It is one shift register in hardware, so it costs no time.
+```
+? How many check bits does a Hamming code need for 8 data bits?
+* 4
+- 3
+- 8
+- 5
+= 2⁴ = 16 ≥ 8 + 4 + 1 = 13, and 2³ = 8 is too small.
+
+# 8 | Sharing the Air and the Wire | Many stations, one medium: ALOHA, CSMA, Ethernet, Wi-Fi and mobile networks.
+tasks: ~stuff ~unstuff ~arp-cache
+== start | One Room, Many Voices
+Thirty people sit in a room and all want to say something. If two speak at once, nobody understands either. How do they agree without a chairman?
+
+People do it like this: **listen first**. If someone speaks, wait. If two start together, both stop, and each waits a **random** time before trying again. Ethernet did exactly that for twenty years, and Wi-Fi does something very close.
+
+| Way | In the room | Name |
+| Speak whenever you like, repeat if needed | Chaos when it is full | ALOHA |
+| Listen first | Much better | CSMA |
+| Listen, and stop at once when two speak | Ethernet | CSMA/CD |
+| Listen, then ask for permission | Wi-Fi | CSMA/CA |
+| Pass a stick, only the holder speaks | Fair | Token passing |
+| The chairman asks everyone in turn | Safe but slow | Polling |
+
+@ Medium access control | Medium access control is the part of the data link layer that decides which station may use a shared transmission medium at a given time. Its protocols are divided into random access, where stations compete, controlled access, where they take turns, and channelization, where the capacity is divided among them. | The rules of a conversation. | In a Wi-Fi café, forty phones share one radio channel.
+
+? Two stations start at the same moment and their frames mix. What do they need so that it does not happen again at once?
+* Different random waiting times
+- The same waiting time
+- A longer cable
+- More power
+= With equal waiting times they would collide again and again.
+## 22 | ALOHA, CSMA/CD, Ethernet and Wi-Fi in Detail
+### ALOHA: the first radio network
+In **pure ALOHA** (Hawaii, 1970) each station sends when it likes. A frame survives only if nobody else starts one frame time before or after it. In **slotted ALOHA** everybody starts only at the beginning of a time slot, so the dangerous time is halved.
+
+$ S = G·e^(−2G) | pure ALOHA: throughput S when G frames are tried in each frame time
+$ S = G·e^(−G) | slotted ALOHA
+
+```worked How good can it get?
+given: Pure and slotted ALOHA
+find: The greatest throughput of each
+- Pure: the maximum lies at G = 0.5 | 0.5·e⁻¹ = 0.184
+- Slotted: the maximum lies at G = 1 | e⁻¹ = 0.368
+answer: 18.4% and 36.8%. Even at best, two thirds of the slots are lost: some empty, some with collisions.
+```
+```plot Throughput of ALOHA: beyond the peak, more traffic means less success | Offered traffic G | Throughput S in %
+Pure: 0,0 0.25,15.2 0.5,18.4 0.75,16.7 1,13.5 1.5,7.5 2,3.7 3,0.7
+Slotted: 0,0 0.25,19.5 0.5,30.3 0.75,35.4 1,36.8 1.5,33.5 2,27.1 3,14.9
+```
+
+### CSMA: listen before you talk
+| Kind | When the line is busy | When it is free |
+| 1-persistent | Keeps listening | Sends at once. Two waiting ones collide for sure |
+| Non-persistent | Goes away, comes back after a random time | Sends |
+| p-persistent | Keeps listening | Sends with probability p, else waits one slot |
+
+Collisions still happen, because a signal needs time: the far station does not hear you yet.
+
+### CSMA/CD and the smallest frame
+Old Ethernet listened while sending. To notice a collision with the farthest station, a sender must still be sending when the news comes back.
+$ Tt ≥ 2·Tp | the frame must last at least one round trip
+
+```worked The smallest frame
+given: 10 Mbit/s, longest distance 2500 m with repeaters, one way 25.6 µs
+find: The smallest frame
+- A round trip | 2 · 25.6 = 51.2 µs
+- Bits sent in that time | 10⁷ · 51.2·10⁻⁶ = 512 bits
+answer: 512 bits = 64 bytes. That is why Ethernet fills shorter frames up to 64 bytes to this day.
+```
+```algorithm Binary exponential backoff
+in: A frame and the number of collisions n it has had
+out: When to try again
+After a collision send a short jam signal and stop
+n = n + 1; after 16 tries give up
+Choose a random k from 0 to 2^min(n, 10) − 1
+Wait k · 51.2 µs, then listen and try again
+time: the range doubles with each collision | the busier the line, the longer the waits
+```
+```worked Will they meet again?
+given: Two stations have collided twice
+find: The chance that they collide the next time
+- Both choose from 0, 1, 2, 3 | 4 · 4 = 16 pairs
+- They collide when both choose the same | 4 pairs
+answer: 4 / 16 = 25%. After one collision it was 50%.
+```
+
+### The Ethernet frame
+```fields bytes An Ethernet frame. The preamble (8 bytes) goes before it
+Destination MAC:6 | Source MAC:6 | Type:2 | Data 46 to 1500:20 | CRC:4
+```
+A MAC address has 48 bits, written `3c:22:fb:0a:91:5e`. The first half names the maker, the second half is the card's own number.
+
+Today every device has its own cable to a **switch**, in both directions at once (full duplex). There are no collisions any more, and CSMA/CD sleeps.
+
+| Name | Speed | Cable |
+| 10BASE-T | 10 Mbit/s | Two pairs, copper |
+| 100BASE-TX | 100 Mbit/s | Cat 5 |
+| 1000BASE-T | 1 Gbit/s | Cat 5e, four pairs |
+| 10GBASE-T | 10 Gbit/s | Cat 6a |
+| 100GBASE-LR4 | 100 Gbit/s | Fibre, 10 km |
+
+A **VLAN** splits one switch into several by software: a tag of 4 bytes in the frame says which one it belongs to. PCs in different VLANs need a router to talk, even on the same switch. The **spanning tree protocol** switches off cables that would make a circle, because a broadcast in a circle never ends.
+
+### Wi-Fi: why it cannot detect collisions
+A radio is so loud next to its own antenna that it cannot hear others while it sends. And there are two strange cases:
+```diagram Hidden and exposed stations
+A -> (B) -> C
+C -> (D)
+```
+- **Hidden terminal**: A and C both reach B but not each other. Both find the air free, and their frames crash at B.
+- **Exposed terminal**: B sends to A. C hears it and stays silent, although it could send to D without harm.
+
+```sequence CSMA/CA with a request and a permission
+A -> B : RTS: may I send for 3 ms?
+B --> A : CTS: yes. C hears it too and stays silent
+A -> B : data
+B --> A : ACK
+```
+```compare CSMA/CD | CSMA/CA
+Used in | Old shared Ethernet | Wi-Fi
+Idea | Notice a collision and stop | Avoid it before
+Listens while sending | Yes | Cannot
+Acknowledgement | No | Yes, for every frame
+Permission | No | RTS and CTS, if wanted
+same: Both listen first and use a random backoff that doubles.
+```
+
+| Standard | Name | Band | Top speed |
+| 802.11n | Wi-Fi 4 | 2.4 and 5 GHz | 600 Mbit/s |
+| 802.11ac | Wi-Fi 5 | 5 GHz | 6.9 Gbit/s |
+| 802.11ax | Wi-Fi 6 | 2.4, 5, 6 GHz | 9.6 Gbit/s |
+| 802.11be | Wi-Fi 7 | 2.4, 5, 6 GHz | 46 Gbit/s |
+
+> 2.4 GHz reaches further and goes through walls. 5 GHz is faster and has more free channels.
+
+### Other radios
+| Technology | Reach | Speed | For |
+| NFC | 4 cm | 424 kbit/s | Paying |
+| Bluetooth LE | 50 m | 2 Mbit/s | Watches, sensors |
+| Zigbee | 100 m, as a mesh | 250 kbit/s | Lamps, meters |
+| 4G | Kilometres | 100 Mbit/s | Phones: all IP |
+| 5G | Metres to kilometres | Gigabits, 1 to 10 ms | Phones, factories |
+
+In a mobile network the country is cut into **cells**. When you drive from one into the next, the network hands your call over: a **handoff**. Cells far apart use the same frequencies again.
+
+```sim A switch learns who is where
+==> python
+table = {}
+frames = [("A", "B", 1), ("B", "A", 2), ("C", "A", 3), ("A", "D", 1)]
+for source, target, port in frames:
+    table[source] = port
+    if target in table:
+        print(target, "is at port", table[target])
+    else:
+        print(target, "unknown: send to all ports but", port)
+==> java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Map<String, Integer> table = new HashMap<>();
+        String[][] frames = {{"A", "B", "1"}, {"B", "A", "2"}, {"C", "A", "3"}, {"A", "D", "1"}};
+        for (String[] f : frames) {
+            table.put(f[0], Integer.parseInt(f[2]));
+            if (table.containsKey(f[1])) {
+                System.out.println(f[1] + " is at port " + table.get(f[1]));
+            } else {
+                System.out.println(f[1] + " unknown: flood");
+            }
+        }
+    }
+}
+```
+
+? What is the greatest throughput of slotted ALOHA?
+* 36.8%
+- 18.4%
+- 50%
+- 100%
+= 1/e at G = 1.
+
+? Why does Wi-Fi send an ACK for each frame?
+* It cannot hear a collision, so silence means loss
+- To save battery
+- Because frames are longer
+- For encryption
+= The missing answer is the only sign that something went wrong.
+## 8 | Revision: Shared Media
+```recap
+- Pure ALOHA 18.4%, slotted 36.8%.
+- CSMA/CD: stop when you hear a collision. CSMA/CA: avoid it.
+- Smallest Ethernet frame: 64 bytes, because Tt ≥ 2·Tp.
+- After n collisions choose from 0 to 2ⁿ − 1.
+- Hidden terminal: RTS and CTS help.
+$ S = G·e^(−2G), S = G·e^(−G) | pure and slotted ALOHA
+$ L ≥ 2·Tp·R | smallest frame
+```
+```exam
+2 | What is the hidden terminal problem?
+Two stations that cannot hear each other send to a third at the same time, and their frames collide there. RTS and CTS solve it, because the hidden one hears the CTS.
+
+5 | Compare pure and slotted ALOHA.
+| Point | Pure | Slotted |
+| Sending starts | Any time | At the start of a slot |
+| Vulnerable time | 2 · Tt | Tt |
+| Throughput | G·e^(−2G) | G·e^(−G) |
+| Maximum | 18.4% at G = 0.5 | 36.8% at G = 1 |
+| Clock | Not needed | All stations must agree |
+
+10 | Explain CSMA/CD. Find the smallest frame for a 100 Mbit/s network with 200 m of cable and a speed of 2·10⁸ m/s.
+### CSMA/CD
+1. Listen. If the line is free, send.
+2. Listen while sending.
+3. If a collision is heard, send a jam signal and stop.
+4. Wait a random time by binary exponential backoff and start again.
+
+### Why a smallest frame exists
+A station must still be sending when the signal of a collision at the far end returns. So the transmission time must be at least one round trip: L / R ≥ 2·d / v.
+
+### Calculation
+- One way: 200 / 2·10⁸ = 1 µs
+- Round trip: 2 µs
+- L ≥ 10⁸ · 2·10⁻⁶ = 200 bits = **25 bytes**
+
+Repeaters and interfaces add delays, so the standard keeps the safe value of 64 bytes.
+
+### Limits
+Efficiency falls when the cable is long or the frames are short. Today switches with full-duplex links make the method unnecessary.
+```
+? After three collisions, from how many values does a station choose?
+* 8
+- 3
+- 6
+- 16
+= 0 to 2³ − 1.
+== Lab: One Switch, Two Departments
+Sales and Lab share one switch, but not one network. A router joins them.
+```network Two Networks, One Router | Give the lab computer an address in 10.2.0.0/24 and the right gateway, so that it reaches Sales.
+pc a "Sales" 10,25 10.1.0.5/24 gw 10.1.0.1
+switch s1 "Switch 1" 32,25
+router r "Router" 50,60 g0=10.1.0.1/24 g1=10.2.0.1/24
+switch s2 "Switch 2" 68,25
+pc b "Lab" 90,25 ?
+a - s1, s1 - r:g0, r:g1 - s2, s2 - b
+goal b > a : The lab reaches Sales
+goal a > b : Sales reaches the lab
+goal b:eth0 in 10.2.0.0/24 : The lab stays in its own network
+---
+b 10.2.0.5/24 gw 10.2.0.1
+```
+? Sales sends a broadcast. Who hears it?
+* Only the devices at switch 1 and the router's port there
+- Everybody
+- Only the lab
+- Nobody
+= The router ends the broadcast domain.
+== Questions
+? What does a station do in 1-persistent CSMA when the line becomes free?
+* It sends at once
+- It waits a random time
+- It sends with probability p
+- It asks the switch
+= That is why two waiting stations are sure to collide.
+
+? Pure ALOHA at G = 0.5 has which throughput?
+* About 18%
+- About 37%
+- 50%
+- 0
+= 0.5·e⁻¹.
+
+? Which bytes of a MAC address name the maker?
+* The first three
+- The last three
+- All six
+- The first one
+= The other three count the cards of that maker.
+
+? A 40-byte message is sent over Ethernet. How large is the data field?
+* 46 bytes, with 6 bytes of filling
+- 40 bytes
+- 64 bytes
+- 1500 bytes
+= The frame must have at least 64 bytes with its 18 bytes of header and CRC.
+
+? Why is there no CSMA/CD on a modern switch?
+* Each cable has only two ends and both directions at once
+- Switches are too slow for it
+- It was forbidden
+- The frames are too short
+= Without sharing there are no collisions.
+
+? What does the spanning tree protocol prevent?
+* Frames that run in circles for ever
+- Wrong IP addresses
+- Slow downloads
+- Unknown MAC addresses
+= It blocks some cables until only a tree is left.
+
+# 3
+## 24 | The IPv4 Header, Subnetting, Fragmentation and IPv6
+@ Internet Protocol | The Internet Protocol is the network layer protocol of the internet. It gives every interface a logical address, encapsulates the data of the transport layer into packets and moves them hop by hop from the source to the destination. It is connectionless and offers best-effort delivery only: packets may be lost, duplicated or arrive in another order, and it is left to the upper layers to repair that. | The post office that promises to try, and nothing more. | Your question to a server in Mumbai may take one way and the answer another.
+
+### The header
+```fields bits The IPv4 header: at least 20 bytes, 32 bits in each row
+Version:4 | IHL:4 | Type of service:8 | Total length:16
+Identification:16 | Flags:3 | Fragment offset:13
+Time to live:8 | Protocol:8 | Header checksum:16
+Source address:32
+Destination address:32
+```
+| Field | What for |
+| IHL | Header length in units of 4 bytes: 5 means 20 |
+| Total length | Header and data, up to 65,535 bytes |
+| Identification, flags, offset | To cut a packet and join it again |
+| TTL | Each router subtracts 1; at 0 the packet is thrown away. No packet circles for ever |
+| Protocol | Who gets the data: 6 TCP, 17 UDP, 1 ICMP |
+| Checksum | Over the header only. Computed anew at every router, because the TTL changes |
+
+### Classes, as in old exams
+| Class | First byte | Network bits | Hosts | Default mask |
+| A | 1 to 126 | 8 | 16,777,214 | 255.0.0.0 |
+| B | 128 to 191 | 16 | 65,534 | 255.255.0.0 |
+| C | 192 to 223 | 24 | 254 | 255.255.255.0 |
+| D | 224 to 239 | Multicast | | |
+| E | 240 to 255 | Reserved | | |
+
+Classes wasted addresses: a firm with 300 computers needed a class B. Since 1993 the length of the network part is written behind the address: **CIDR**, as in 10.4.0.0/14.
+
+**Private** addresses are never routed on the internet: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16. 127.0.0.1 is the machine itself.
+
+### Subnetting in four steps
+$ hosts = 2^(32 − n) − 2 | a network /n: the first address names it, the last is the broadcast
+$ block size = 256 − mask byte | networks begin at multiples of it
+
+```worked Which network is it?
+given: The address 172.16.40.130/20
+find: Mask, network, broadcast, first and last host
+- 20 bits: two full bytes and 4 bits | 255.255.240.0
+- The block in the third byte | 256 − 240 = 16
+- 40 lies between 32 and 48 | network 172.16.32.0
+- One before the next network | broadcast 172.16.47.255
+- Hosts | 172.16.32.1 to 172.16.47.254, 2¹² − 2 = 4094
+answer: Network 172.16.32.0/20, broadcast 172.16.47.255.
+```
+```syntax text The same in binary: a mask is only an and
+172.16.00101000.10000010
+255.255.11110000.00000000
+172.16.00100000.00000000
+---
+00101000 | 40, the byte where the border runs
+11110000 | the mask: 1 keeps a bit, 0 clears it
+00100000 | what is left: 32
+```
+
+```worked Different sizes: VLSM
+given: 200.10.5.0/24 for departments with 100, 50 and 25 hosts and a link between routers with 2
+find: A network for each
+- Always begin with the largest | 100 → /25 (126 hosts): 200.10.5.0/25
+- 50 needs 62 | /26: 200.10.5.128/26
+- 25 needs 30 | /27: 200.10.5.192/27
+- 2 needs 2 | /30: 200.10.5.224/30
+answer: The addresses from 200.10.5.228 on are free for later.
+```
+**Supernetting** goes the other way: 192.168.4.0/24 to 192.168.7.0/24 are one route, 192.168.4.0/22. A router then keeps one line instead of four.
+
+### Longest prefix match
+A router may know several routes that fit. It takes the **longest** one, because that is the most exact.
+| Route | Next hop |
+| 0.0.0.0/0 | Internet |
+| 10.0.0.0/8 | A |
+| 10.1.0.0/16 | B |
+A packet to 10.1.4.4 fits all three and goes to B.
+
+### Fragmentation
+A packet larger than the link's MTU is cut. The offset counts in units of **8 bytes**.
+```worked Cutting a packet
+given: A packet of 3520 bytes with a 20-byte header, MTU 1400
+find: The fragments
+- Data to carry | 3520 − 20 = 3500
+- Data in each fragment: at most 1380, and a multiple of 8 | 1376
+- First: 1376 bytes, offset 0, more fragments = 1 | total 1396
+- Second: 1376 bytes, offset 1376 / 8 = 172, MF = 1 | total 1396
+- Third: 3500 − 2752 = 748 bytes, offset 344, MF = 0 | total 768
+answer: Three fragments. Only the final destination puts them together. If one is lost, all are lost.
+```
+
+### Helpers of IP
+| Protocol | Question it answers |
+| ARP | Which MAC address has this IP address? |
+| DHCP | Which IP address may I use? Discover, Offer, Request, Acknowledge |
+| ICMP | What went wrong? `ping` uses echo, `traceroute` uses “TTL exceeded” |
+| NAT | How do 50 devices share one public address? By port numbers |
+
+```sequence traceroute finds the way by letting packets die
+You -> Router 1 : TTL 1
+Router 1 --> You : time exceeded, I am Router 1
+You -> Router 2 : TTL 2
+Router 2 --> You : time exceeded, I am Router 2
+You -> Server : TTL 3
+Server --> You : reached
+```
+
+### IPv6
+```fields bits The IPv6 header: always 40 bytes, only 8 fields
+Version:4 | Traffic class:8 | Flow label:20
+Payload length:16 | Next header:8 | Hop limit:8
+Source address (128 bits):32
+Destination address (128 bits):32
+```
+```compare IPv4 | IPv6
+Address | 32 bits, 4.3 billion | 128 bits, 3.4·10³⁸
+Written | 192.168.1.5 | 2001:db8::5
+Header | 20 to 60 bytes, checksum | 40 bytes, no checksum
+Fragmentation | Routers may cut | Only the sender
+Broadcast | Yes | No: multicast instead
+Getting an address | DHCP | By itself (SLAAC) or DHCPv6
+NAT | Almost always | Not needed
+same: Both are connectionless and route by longest prefix.
+```
+Writing rule: leave out leading zeros, and **once** replace a row of zero groups with `::`. So 2001:0db8:0000:0000:0000:0000:0000:0005 is 2001:db8::5.
+
+```sim From an address and a prefix to the network
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int address[4] = {172, 16, 40, 130};
+    int prefix = 20;
+    int network[4];
+
+    for (int i = 0; i < 4; i++) {
+        int bits = 0;
+        if (prefix >= 8) bits = 8;
+        else if (prefix > 0) bits = prefix;
+        int mask = 256 - (1 << (8 - bits));
+        network[i] = address[i] & mask;
+        prefix -= 8;
+    }
+    cout << network[0] << "." << network[1] << "."
+         << network[2] << "." << network[3] << endl;
+}
+==> python
+address = [172, 16, 40, 130]
+prefix = 20
+network = []
+for byte in address:
+    bits = min(8, max(0, prefix))
+    mask = 256 - 2 ** (8 - bits)
+    network.append(byte & mask)
+    prefix -= 8
+print(".".join(str(b) for b in network))
+```
+
+? How many hosts fit into a /27?
+* 30
+- 32
+- 27
+- 62
+= 2⁵ − 2.
+
+? A packet's TTL is 1 when it reaches a router that is not its destination. What happens?
+* It is thrown away, and an ICMP message goes back
+- It is sent on with TTL 0
+- It gets a new TTL of 64
+- It is sent to all ports
+= 1 − 1 = 0.
+## 10 | Revision: IP Addressing
+```recap
+- Network address: all host bits 0. Broadcast: all host bits 1.
+- Block size = 256 − mask byte. Begin VLSM with the largest.
+- The longest matching prefix wins.
+- Offset in units of 8 bytes; only the destination reassembles.
+- IPv6: 128 bits, 40-byte header, no broadcast, no checksum.
+$ hosts = 2^(32 − n) − 2 | in a /n network
+$ subnets = 2^(new − old) | made by longer prefixes
+```
+```exam
+2 | What is a subnet mask?
+A 32-bit number whose 1s mark the network part of an address and whose 0s mark the host part. Address AND mask gives the network address.
+
+2 | Why does the IPv4 header have a TTL field?
+Each router lowers it by one and throws the packet away at 0. So packets cannot circle for ever when routes form a loop.
+
+5 | Differentiate between IPv4 and IPv6.
+| Point | IPv4 | IPv6 |
+| Address length | 32 bits | 128 bits |
+| Notation | Decimal with dots | Hexadecimal with colons |
+| Header | 20 to 60 bytes | 40 bytes, fixed |
+| Checksum | Yes | No |
+| Fragmentation | Sender and routers | Sender only |
+| Broadcast | Yes | No |
+| Security | Optional | IPsec designed in |
+
+10 | An organisation has 192.168.10.0/24 and needs four subnets of equal size. Find the mask and, for each subnet, the network address, host range and broadcast address.
+Four subnets need 2 more bits, because 2² = 4. The new prefix is /26.
+
+- Mask: 255.255.255.**192**
+- Hosts in each: 2⁶ − 2 = 62
+- Block size: 256 − 192 = 64
+
+| Subnet | Network | First host | Last host | Broadcast |
+| 1 | 192.168.10.0 | .1 | .62 | .63 |
+| 2 | 192.168.10.64 | .65 | .126 | .127 |
+| 3 | 192.168.10.128 | .129 | .190 | .191 |
+| 4 | 192.168.10.192 | .193 | .254 | .255 |
+
+**Check.** The four blocks of 64 addresses cover 0 to 255 without a gap.
+
+**Benefits of subnetting.** Smaller broadcast domains, better order and security, and one route for the whole organisation towards the outside.
+```
+? 192.168.4.0/24 to 192.168.7.0/24 shall become one route. Which?
+* 192.168.4.0/22
+- 192.168.4.0/26
+- 192.168.0.0/16
+- 192.168.7.0/22
+= Four networks of /24 are 2 bits less.
+
+# 4
+## 20 | Distance Vector, Link State and the Internet's Own Way
+@ Routing | Routing is the process by which the network layer determines the path that packets follow from a source to a destination. A routing algorithm computes good paths from information about the topology and the cost of the links and stores the result in the routing tables. Forwarding is the local action of a router that moves an arriving packet to the right output link according to its table. | Routing draws the map, forwarding reads the sign at one crossing. | Google Maps computes your way once (routing); at each junction you only turn left or right (forwarding).
+
+```compare Distance vector | Link state
+Each router knows | The distance to every network, from its neighbours | The whole map
+Tells | Its table | The state of its own links
+Tells whom | Only the neighbours | Everybody, by flooding
+Algorithm | Bellman-Ford | Dijkstra
+Speed after a change | Slow, count to infinity | Fast
+Needs | Little memory | More memory and computing
+Protocol | RIP | OSPF, IS-IS
+same: Both find the paths with the lowest cost and adapt to changes.
+```
+
+### Bellman-Ford: believe your neighbours
+$ dₓ(y) = min over neighbours v of { c(x, v) + d_v(y) } | the way to y through the best neighbour
+
+```worked One update
+given: Router A has links to B (cost 4) and C (cost 2)
+given: B says: D costs 5. C says: D costs 8
+find: A's distance to D and its next hop
+- Through B | 4 + 5 = 9
+- Through C | 2 + 8 = 10
+- The smaller one | 9 through B
+answer: 9, next hop B. When C later learns a better way (through B itself: 1 + 5 = 6), A hears it and changes to 2 + 6 = 8 through C.
+```
+
+**Count to infinity.** A – B – C, all costs 1. The link to C breaks. B asks A, and A says “I reach C with 2”, but A's way led through B. So B writes 3, then A 4, then B 5, and so on.
+: Split horizon | Do not tell a neighbour about routes you learned from it.
+: Poison reverse | Tell it, but with the distance infinity.
+: A small infinity | RIP calls 16 infinite, so it ends after a while, and no RIP network may be larger than 15 hops.
+
+### Dijkstra: see the whole map
+```diagram Costs on the links
+(A) -> (B) : 4
+(A) -> (C) : 2
+(C) -> (B) : 1
+(B) -> (D) : 5
+(C) -> (D) : 8
+(C) -> (E) : 10
+(D) -> (E) : 2
+```
+```algorithm Dijkstra
+in: A graph with costs that are not negative, and a start
+out: The shortest distance to every node
+Distance of the start = 0, of all others = ∞; no node is final
+Repeat until all nodes are final
+  Take the node u with the smallest distance that is not final; make it final
+  For each neighbour v of u
+    If distance(u) + cost(u, v) < distance(v), write the new one and remember u
+time: O((V + E) log V) | with a heap
+space: O(V) | the distances
+```
+| Step | Final | A | B | C | D | E |
+| 0 | | 0 | ∞ | ∞ | ∞ | ∞ |
+| 1 | A | 0 | 4 | 2 | ∞ | ∞ |
+| 2 | C | 0 | 3 | 2 | 10 | 12 |
+| 3 | B | 0 | 3 | 2 | 8 | 12 |
+| 4 | D | 0 | 3 | 2 | 8 | 10 |
+| 5 | E | 0 | 3 | 2 | 8 | 10 |
+^ The way to E: A → C → B → D → E with cost 10
+
+```sim Dijkstra on the five routers
+==> python
+import heapq
+
+graph = {
+    "A": [("B", 4), ("C", 2)],
+    "B": [("D", 5)],
+    "C": [("B", 1), ("D", 8), ("E", 10)],
+    "D": [("E", 2)],
+    "E": [],
+}
+dist = {"A": 0}
+heap = [(0, "A")]
+
+while heap:
+    d, node = heapq.heappop(heap)
+    if d > dist[node]:
+        continue
+    for other, cost in graph[node]:
+        new = d + cost
+        if other not in dist or new < dist[other]:
+            dist[other] = new
+            heapq.heappush(heap, (new, other))
+print(dist)
+==> cpp
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    // 0=A 1=B 2=C 3=D 4=E
+    vector<vector<pair<int, int>>> graph = {
+        {{1, 4}, {2, 2}}, {{3, 5}}, {{1, 1}, {3, 8}, {4, 10}}, {{4, 2}}, {}};
+    vector<int> dist(5, 999);
+    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> heap;
+    dist[0] = 0;
+    heap.push({0, 0});
+
+    while (!heap.empty()) {
+        auto [d, node] = heap.top();
+        heap.pop();
+        if (d > dist[node]) continue;
+        for (auto [other, cost] : graph[node]) {
+            if (d + cost < dist[other]) {
+                dist[other] = d + cost;
+                heap.push({dist[other], other});
+            }
+        }
+    }
+    for (int d : dist) cout << d << " ";
+}
+```
+
+### Between companies: BGP
+The internet consists of about 75,000 **autonomous systems**, each with its own owner: a provider, a university, Google. Inside, they use OSPF. Between them they use **BGP**, a *path vector* protocol: it announces the whole list of systems on the way. A system that finds its own number in the list drops the route, so no loops arise. BGP does not look for the shortest way but for the one that fits the **contracts**.
+
+| | RIP | OSPF | BGP |
+| Kind | Distance vector | Link state | Path vector |
+| Measure | Hops, at most 15 | Cost, from the bandwidth | Policy, then path length |
+| Used | Small, old networks | Inside an organisation | Between organisations |
+| Runs over | UDP 520 | IP directly | TCP 179 |
+
+| One sender to | Name | Example |
+| One receiver | Unicast | A web page |
+| All in the network | Broadcast | ARP |
+| All who joined | Multicast | Live TV in a campus network |
+| The nearest of several | Anycast | DNS root servers |
+
+? Which protocol keeps the list of systems a route goes through?
+* BGP
+- RIP
+- OSPF
+- ARP
+= That list also protects it from loops.
+
+? Why can Dijkstra's algorithm not use a negative cost?
+* A node that is already final might still get a cheaper way
+- The heap cannot store it
+- Cables cannot be negative
+- It would need more memory
+= It trusts that going further never makes a way cheaper.
+## 8 | Revision: Routing
+```recap
+- Distance vector: tell the neighbours your table. Link state: tell everybody your links.
+- Count to infinity: split horizon, poison reverse, 16 = ∞.
+- Dijkstra makes the nearest open node final.
+- OSPF inside, BGP between autonomous systems.
+$ dₓ(y) = min { c(x, v) + d_v(y) } | Bellman-Ford
+```
+```exam
+2 | What is the difference between routing and forwarding?
+Routing computes the paths and fills the tables. Forwarding looks an address up in the table and sends the packet out of the right port.
+
+5 | Explain the count-to-infinity problem and its remedies.
+In distance vector routing bad news travels slowly. If C becomes unreachable from B, its neighbour A may still offer its old route, which led through B itself. Both raise their distance step by step without end.
+
+- **Split horizon**: a route is not told to the neighbour it came from.
+- **Poison reverse**: it is told with an infinite distance.
+- **Maximum**: RIP treats 16 hops as unreachable.
+- **Hold-down timer**: ignore worse news for a while after a failure.
+
+10 | Compare distance vector and link state routing. Show Dijkstra's algorithm on a graph of your choice.
+| Point | Distance vector | Link state |
+| Knowledge | Distances from neighbours | Complete topology |
+| Messages | Whole table to neighbours, periodically | Own links to all, on change |
+| Algorithm | Bellman-Ford | Dijkstra |
+| Convergence | Slow | Fast |
+| Loops | Possible | Rare |
+| Example | RIP | OSPF |
+
+### Example
+Links: A–B 4, A–C 2, C–B 1, B–D 5, C–D 8.
+
+| Step | Final | B | C | D |
+| 1 | A | 4 | 2 | ∞ |
+| 2 | C | 3 | 2 | 10 |
+| 3 | B | 3 | 2 | 8 |
+| 4 | D | 3 | 2 | 8 |
+
+A reaches D with cost 8 by A → C → B → D, although A–B is a direct link and C–D looks shorter in hops.
+```
+? RIP finds a network 16 hops away. What does that mean?
+* It cannot be reached
+- The route is excellent
+- Sixteen routes exist
+- It uses 16 bits
+= Sixteen is RIP's infinity.
+
+# 5
+## 24 | TCP From the First SYN to the Last ACK
+@ Transport layer | The transport layer provides logical communication between application processes that run on different hosts. It takes data from the applications, divides it into segments, and adds port numbers so that the receiving host can deliver each segment to the right process. The internet offers two main services: TCP, which is connection-oriented and reliable, and UDP, which is connectionless and unreliable but fast. | IP brings the letter to the house. The transport layer brings it to the right person in the house. | Your laptop loads a page and plays music at once. Ports keep the two streams apart.
+
+### Ports and sockets
+| Range | Name | Examples |
+| 0 to 1023 | Well-known | 22 SSH, 25 SMTP, 53 DNS, 80 HTTP, 443 HTTPS |
+| 1024 to 49,151 | Registered | 3306 MySQL, 5432 PostgreSQL, 8080 |
+| 49,152 to 65,535 | Dynamic | Chosen for your side of a connection |
+
+A TCP connection is named by **four** numbers: source IP, source port, destination IP, destination port. So one server port can serve thousands of clients.
+
+```compare TCP | UDP
+Connection | Set up first | None
+Delivery | Guaranteed, in order | Best effort
+Unit | A stream of bytes | Separate datagrams
+Header | 20 to 60 bytes | 8 bytes
+Flow and congestion control | Yes | No
+Speed | A round trip before the first byte | At once
+Used by | Web, mail, files | DNS, calls, games, QUIC
+same: Both use ports and a checksum.
+```
+
+### The header
+```fields bits The TCP header
+Source port:16 | Destination port:16
+Sequence number:32
+Acknowledgement number:32
+Data offset:4 | Reserved:4 | Flags:8 | Window:16
+Checksum:16 | Urgent pointer:16
+```
+| Flag | Meaning |
+| SYN | Let us begin; here is my first number |
+| ACK | The acknowledgement field counts |
+| FIN | I have nothing more to send |
+| RST | Stop at once |
+| PSH | Give it to the program now |
+
+The **sequence number** is the number of the first byte in the segment. The **acknowledgement** is the number of the next byte that is expected.
+
+### Opening and closing
+```sequence Three to open, four to close
+Client -> Server : SYN, seq = 100
+Server --> Client : SYN + ACK, seq = 700, ack = 101
+Client -> Server : ACK, ack = 701
+Client -> Server : 50 bytes, seq = 101
+Server --> Client : ACK, ack = 151
+Client -> Server : FIN
+Server --> Client : ACK
+Server -> Client : FIN
+Client --> Server : ACK, then TIME_WAIT
+```
+**Why three?** Each side must learn that the other one has heard its first number. With two messages the server would never know whether its own number arrived. The side that closes first waits in **TIME_WAIT** for two segment lifetimes, so that a lost last ACK can be repeated.
+
+### How long to wait for an ACK
+$ SRTT = 0.875·SRTT + 0.125·R | a smoothed round trip time; R is the new measurement
+$ RTTVAR = 0.75·RTTVAR + 0.25·∣SRTT − R∣ | how much it varies
+$ RTO = SRTT + 4·RTTVAR | the timeout
+
+```worked A new timeout
+given: SRTT = 100 ms, RTTVAR = 10 ms, new measurement 120 ms
+find: The new RTO
+- RTTVAR first, with the old SRTT | 0.75·10 + 0.25·20 = 12.5
+- SRTT | 0.875·100 + 0.125·120 = 102.5
+- RTO | 102.5 + 4·12.5 = 152.5
+answer: 152.5 ms. **Karn's rule**: never measure on a segment that was sent twice, because nobody knows which copy was answered.
+```
+
+### Flow control: do not drown the receiver
+The receiver writes its free buffer into the **window** field. The sender never has more unanswered bytes on the way than that.
+$ throughput ≤ window ÷ RTT | one window for each round trip
+
+```worked How large must the window be?
+given: 100 Mbit/s, round trip 80 ms
+find: The bytes on the way when the line is full
+- The bandwidth-delay product | 10⁸ · 0.08 = 8·10⁶ bits
+- In bytes | 1,000,000
+answer: 1 MB. The field has only 16 bits (64 KB), so TCP uses a *window scale* option that multiplies it.
+```
+
+### Congestion control: do not drown the network
+The sender keeps a second limit, the **congestion window** cwnd.
+: Slow start | cwnd = 1 segment, doubled every round trip. Slow is only the beginning.
+: Congestion avoidance | From the threshold *ssthresh* on, one segment more for each round trip.
+: Timeout | ssthresh = cwnd / 2, cwnd = 1, slow start again.
+: Three duplicate ACKs | Something was lost but others arrive. Send it again at once (**fast retransmit**). Reno: cwnd = ssthresh = cwnd / 2 and go on (**fast recovery**).
+
+```plot TCP Tahoe: a loss at 20 segments, and it starts again from 1 | Round trip | Congestion window in segments
+cwnd: 1,1 2,2 3,4 4,8 5,16 6,17 7,18 8,19 9,20 10,1 11,2 12,4 13,8 14,10 15,11 16,12
+```
+```worked Read the curve
+given: ssthresh = 16, a timeout when cwnd is 20
+find: The new threshold and cwnd in the fifth round after it
+- Half of 20 | ssthresh = 10
+- Slow start | 1, 2, 4, 8
+- The next doubling would be 16, but it stops at the threshold | 10
+answer: Threshold 10, and cwnd = 10 in the fifth round, then 11, 12, …
+```
+| Variant | Idea |
+| Tahoe | Any loss: back to 1 |
+| Reno | Three duplicate ACKs: only half |
+| CUBIC | The window grows as a cubic curve since the last loss. Standard in Linux and Windows |
+| BBR | Measures bandwidth and round trip and sends at that rate, without waiting for a loss |
+
+This rule, *add a little, halve on trouble* (AIMD), makes all connections on one link move towards an equal share.
+
+```sim The congestion window over time
+==> python
+cwnd, limit = 1, 8
+sizes = []
+for turn in range(1, 11):
+    sizes.append(cwnd)
+    if turn == 6:
+        limit = cwnd // 2
+        cwnd = 1
+    elif cwnd < limit:
+        cwnd = min(cwnd * 2, limit)
+    else:
+        cwnd += 1
+print(sizes)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int cwnd = 1, limit = 8;
+    vector<int> sizes;
+    for (int turn = 1; turn <= 10; turn++) {
+        sizes.push_back(cwnd);
+        if (turn == 6) {
+            limit = cwnd / 2;
+            cwnd = 1;
+        } else if (cwnd < limit) {
+            cwnd = min(cwnd * 2, limit);
+        } else {
+            cwnd++;
+        }
+    }
+    for (int s : sizes) cout << s << " ";
+}
+```
+
+### QUIC, the new one
+HTTP/3 runs over **QUIC**, which is built on UDP. It joins the handshake of the connection and of the encryption (one round trip, or none for a known server), keeps several streams apart so that one lost packet stops only its own stream, and names a connection by an id, so it survives the change from Wi-Fi to mobile data.
+
+### Your own server
+```tabs An echo server and its client
+==> python | Run the server in one terminal and the client in another.
+import socket
+
+# server
+with socket.create_server(("", 9000)) as server:
+    conn, address = server.accept()     # waits for a client
+    with conn:
+        data = conn.recv(1024)
+        conn.sendall(data.upper())
+
+# client, in another program
+with socket.create_connection(("localhost", 9000)) as s:
+    s.sendall(b"hello")
+    print(s.recv(1024))                 # b'HELLO'
+==> java
+import java.io.*;
+import java.net.*;
+
+class Server {
+    public static void main(String[] args) throws IOException {
+        try (ServerSocket server = new ServerSocket(9000);
+             Socket client = server.accept()) {
+            var in = new BufferedReader(new InputStreamReader(client.getInputStream()));
+            var out = new PrintWriter(client.getOutputStream(), true);
+            out.println(in.readLine().toUpperCase());
+        }
+    }
+}
+==> c | The five calls of every server: socket, bind, listen, accept, read.
+int s = socket(AF_INET, SOCK_STREAM, 0);
+struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(9000) };
+bind(s, (struct sockaddr *)&a, sizeof a);
+listen(s, 10);
+int c = accept(s, NULL, NULL);
+char text[1024];
+int n = read(c, text, sizeof text);
+write(c, text, n);
+```
+
+? A segment has sequence number 500 and carries 200 bytes. Which acknowledgement comes back?
+* 700
+- 500
+- 699
+- 200
+= The next byte that is expected: 500 + 200.
+
+? Three duplicate ACKs arrive. What does TCP Reno do?
+* It sends the lost segment at once and halves the window
+- It sets the window to 1
+- It closes the connection
+- It waits for the timeout
+= Later segments did arrive, so the network still works.
+## 8 | Revision: The Transport Layer
+```recap
+- Connection = source IP and port, destination IP and port.
+- ACK number = next byte expected.
+- Flow control protects the receiver, congestion control the network.
+- Slow start doubles, congestion avoidance adds 1, a timeout goes back to 1.
+- Karn: no measuring on repeated segments.
+$ throughput ≤ window / RTT | the window limits the speed
+$ bandwidth-delay product = R · RTT | bytes on the way
+$ RTO = SRTT + 4·RTTVAR | timeout
+```
+```exam
+2 | What is a socket?
+An end point of a communication, named by an IP address and a port. A TCP connection is a pair of sockets.
+
+2 | Why is UDP used for DNS and calls?
+It has no handshake, so an answer comes after one round trip. In a call, a late packet is useless, so repeating it would only do harm.
+
+5 | Explain the TCP three-way handshake.
+1. The client sends **SYN** with its first sequence number x.
+2. The server answers **SYN + ACK**: its own number y and acknowledgement x + 1.
+3. The client sends **ACK** y + 1.
+
+After that both sides know that the other one has their number, and data can flow. Two messages would not be enough: an old delayed SYN could open a connection that nobody wants.
+
+10 | Explain TCP congestion control with a diagram.
+TCP finds out how much the network can carry by trying. It keeps a congestion window cwnd and sends at most min(cwnd, receiver's window).
+
+~~~plot Phases of TCP | Round trip | cwnd in segments
+cwnd: 1,1 2,2 3,4 4,8 5,16 6,17 7,18 8,19 9,20 10,1 11,2 12,4 13,8 14,10 15,11
+~~~
+1. **Slow start**: cwnd begins at 1 and doubles in each round trip until ssthresh.
+2. **Congestion avoidance**: cwnd grows by 1 in each round trip.
+3. **Timeout**: ssthresh = cwnd / 2, cwnd = 1, back to slow start.
+4. **Fast retransmit**: after three duplicate ACKs the segment is sent again without waiting for the timer.
+5. **Fast recovery** (Reno): cwnd = ssthresh, and congestion avoidance goes on.
+
+**Fairness.** Growing by addition and shrinking by halving brings all connections on a shared link to nearly equal shares.
+```
+? cwnd = 24 when a timeout occurs. What are the new values of ssthresh and cwnd?
+* 12 and 1
+- 12 and 12
+- 24 and 1
+- 1 and 12
+= Half for the threshold, one for the window.
+
+# 6
+## 22 | The Application Layer: DNS, HTTP, Mail and Friends
+### DNS: names into addresses
+@ Domain Name System | The Domain Name System is a hierarchical and distributed database that translates host names into IP addresses and holds other information about domains. It is implemented by name servers all over the world and an application layer protocol by which hosts query them, usually over UDP port 53. No single server holds the whole database; each is responsible for its part and refers to others for the rest. | The telephone book of the internet, torn into thousands of parts, with each part knowing where the next one is. | `www.example.com` becomes 93.184.216.34.
+
+```sequence Looking up a name that nobody has cached
+Laptop -> Resolver : www.example.com?
+Resolver -> Root server : www.example.com?
+Root server --> Resolver : ask the servers of .com
+Resolver -> TLD server : www.example.com?
+TLD server --> Resolver : ask ns1.example.com
+Resolver -> Authoritative : www.example.com?
+Authoritative --> Resolver : 93.184.216.34, keep it for 1 hour
+Resolver --> Laptop : 93.184.216.34
+```
+The laptop asks **recursively**: do it all for me. The resolver asks **iteratively**: just tell me whom to ask next.
+
+| Record | Holds | Example |
+| A | IPv4 address | 93.184.216.34 |
+| AAAA | IPv6 address | 2606:2800:… |
+| CNAME | Another name for it | www → web1 |
+| MX | Mail server, with a priority | 10 mail.example.com |
+| NS | Name server of the zone | ns1.example.com |
+| TXT | Any text, also proofs of ownership | v=spf1 … |
+
+### HTTP
+```syntax text A request
+GET /marks?term=2 HTTP/1.1
+Host: college.in
+Accept: text/html
+---
+GET | the method: what to do
+/marks?term=2 | the path and the query
+HTTP/1.1 | the version
+Host: college.in | which site: one server may hold many
+Accept: text/html | what the browser can read
+```
+| Method | Meaning | Safe to repeat? |
+| GET | Give me | Yes |
+| POST | Take this and do something | No: two orders |
+| PUT | Put this in its place | Yes |
+| PATCH | Change a part | Not surely |
+| DELETE | Remove it | Yes |
+
+| Code | Meaning |
+| 200, 201, 204 | Done, made, done and nothing to show |
+| 301, 304 | Moved for ever, not changed since |
+| 400, 401, 403, 404, 429 | Bad request, log in, not allowed, not there, too many |
+| 500, 502, 503 | My fault, the one behind me failed, too busy |
+
+```worked How many round trips?
+given: A page with 10 small images, round trip 50 ms, sending time ignored
+find: The time without and with a persistent connection
+- One object: 1 round trip for TCP, 1 for the request | 100 ms
+- Non-persistent, one after the other: 11 objects | 11 · 100 = 1100 ms
+- Persistent: TCP once, then one round trip each | 50 + 11 · 50 = 600 ms
+- Persistent with pipelining: the images together | 50 + 50 + 50 = 150 ms
+answer: 1100, 600 and 150 ms. HTTP/2 does the last one properly, with several streams on one connection.
+```
+```compare HTTP/1.1 | HTTP/2 | HTTP/3
+Over | TCP | TCP | QUIC on UDP
+Requests at once | One for each connection | Many streams | Many streams
+Header | Text | Compressed, binary | Compressed, binary
+A lost packet stops | The connection | All streams | Only its own stream
+Encryption | Optional | In practice always | Always
+same: Methods, paths, status codes and headers mean the same.
+```
+HTTP is **stateless**: it forgets you after each answer. A **cookie** is a small text that the server asks the browser to send along each time. With it the server finds your **session**.
+
+### Mail
+```sequence From Asha to Ravi
+Asha -> Her mail server : SMTP, port 587
+Her mail server -> DNS : MX record of ravi.org?
+Her mail server -> His mail server : SMTP, port 25
+Ravi -> His mail server : IMAP: anything new?
+His mail server --> Ravi : one message
+```
+```compare POP3 | IMAP
+Mail stays | On your device | On the server
+Several devices | Awkward | Yes, all see the same
+Folders | On the device | On the server
+Port | 110, 995 with TLS | 143, 993 with TLS
+same: Both fetch mail. Sending is always SMTP.
+```
+
+| Protocol | Port | For |
+| FTP | 21 control, 20 data | Files. The password is not encrypted; use SFTP |
+| SSH | 22 | A safe terminal. Replaced Telnet (23) |
+| DHCP | 67, 68 | An address for a new device |
+| SNMP | 161 | Watching routers and switches |
+| NTP | 123 | The right time |
+
+**Proxy and reverse proxy.** A proxy stands in front of the **clients**: a college lets all browsers go through one. A reverse proxy stands in front of the **servers**: it takes all requests, keeps copies, spreads the load.
+
+```sim A resolver with a cache
+==> python
+book = {"example.com": ("93.184.216.34", 3), "college.in": ("14.139.1.5", 9)}
+cache = {}
+asked = 0
+plan = [(0, "example.com"), (1, "example.com"), (2, "college.in"), (5, "example.com")]
+
+for time, name in plan:
+    if name in cache and cache[name][1] > time:
+        print(time, name, "from the cache")
+    else:
+        address, ttl = book[name]
+        asked += 1
+        cache[name] = (address, time + ttl)
+        print(time, name, "asked:", address)
+print("questions sent:", asked)
+```
+At time 5 the entry of `example.com` is older than its time to live, so the resolver asks again.
+
+? Which record does a mail server look up to deliver a mail?
+* MX
+- A
+- CNAME
+- TXT
+= It names the mail server of the domain. Then its A record gives the address.
+
+? A form that pays money is sent twice by accident. Which method makes this dangerous?
+* POST
+- GET
+- PUT
+- DELETE
+= The others may be repeated without changing the result a second time.
+## 8 | Revision: Application Protocols
+```recap
+- DNS: root, TLD, authoritative. The laptop asks recursively, the resolver iteratively.
+- HTTP is stateless; cookies bring the session back.
+- 2xx done, 3xx elsewhere, 4xx your fault, 5xx my fault.
+- SMTP sends, IMAP and POP3 fetch.
+$ non-persistent: 2·RTT for each object | without counting the sending time
+$ persistent: 2·RTT for the first, 1·RTT for each other | HTTP/1.1
+```
+```exam
+2 | What is a cookie?
+A small piece of text that a server gives to a browser, and that the browser sends back with each later request to that server. It lets the stateless HTTP recognise a user.
+
+5 | Explain persistent and non-persistent HTTP connections.
+**Non-persistent**: a new TCP connection for every object. Each costs two round trips: one for the handshake, one for the request.
+
+**Persistent** (default since HTTP/1.1): the connection stays open for further objects. After the first one each costs one round trip, or less with pipelining.
+
+For a page with 10 images and an RTT of 100 ms: non-persistent 11 · 200 = 2200 ms, persistent 200 + 10 · 100 = 1200 ms.
+
+10 | What happens when you type www.example.com in a browser and press Enter?
+1. **Cache**: the browser and the system look whether they know the address.
+2. **DNS**: if not, the resolver asks the root, the .com server and the authoritative server, and gets the IP address.
+3. **ARP**: the laptop finds the MAC address of its gateway.
+4. **TCP**: SYN, SYN + ACK, ACK with port 443 of the server.
+5. **TLS**: both agree on keys, and the browser checks the certificate.
+6. **HTTP**: `GET / HTTP/1.1` with the host name.
+7. **On the way**: each router reads the destination IP, lowers the TTL and sends the packet on. The MAC addresses change at each hop, and NAT puts in the public address.
+8. **Server**: a reverse proxy passes the request to an application, which answers with 200 and HTML.
+9. **Browser**: reads the HTML, fetches styles, scripts and images, and draws the page.
+
+This one question touches every layer, which is why interviewers like it.
+```
+? What does the status code 503 say?
+* The server cannot take the request now
+- The page was not found
+- You are not logged in
+- The page has moved
+= Try again later; often the server is overloaded or in maintenance.
+
+# 9 | Keeping a Network Safe | Secrets, proofs, certificates and walls: how two strangers talk without being overheard.
+tasks: ~code-power ~ip-first ~root-bridge
+== start | A Secret Between Strangers
+You buy a book online. Your card number travels through fifteen machines you do not know. Why can none of them read it?
+
+Imagine a box with two locks. The shop sends you an **open padlock**. You put your letter into the box, snap the lock, and send it. Everybody can close such a lock, but only the shop has the key that opens it. That is **public key encryption**.
+
+@ Confidentiality, integrity, availability | Confidentiality means that only authorised parties can read information. Integrity means that information cannot be altered without this being noticed. Availability means that authorised parties can reach the information and the service when they need it. Together they are the three classic goals of security. | Nobody reads it, nobody changes it, and it is there when you need it. | Online banking: others must not see your balance, nobody may change the amount on the way, and the site must work on pay day.
+
+| Attack | Goal it breaks |
+| Listening in a café | Confidentiality |
+| Changing the account number on the way | Integrity |
+| A flood of requests | Availability |
+
+? Someone changes “pay 100” into “pay 900” on the way. Which goal is broken?
+* Integrity
+- Confidentiality
+- Availability
+- None
+= The message was altered. It may not even have been read.
+## 24 | Encryption, Signatures, TLS and Firewalls
+### One key or two
+```compare Symmetric | Asymmetric
+Keys | One, shared by both | A pair: public and private
+Speed | Very fast | About a thousand times slower
+Problem | How to give the key to the other one | How to know whose public key it is
+Examples | AES, ChaCha20 | RSA, elliptic curves
+Used for | The data itself | Exchanging a key, signing
+same: Both are only as safe as the secret key.
+```
+Real systems use both: asymmetric to agree on a key, symmetric for everything after that.
+
+### Diffie-Hellman: agreeing in public
+```worked A shared secret in front of everybody
+given: Public: p = 23, g = 5
+given: Asha's secret a = 6, Ravi's secret b = 9
+find: The common key
+- Asha sends A = gᵃ mod p | 5⁶ mod 23 = 8
+- Ravi sends B = gᵇ mod p | 5⁹ mod 23 = 11
+- Asha computes Bᵃ mod p | 11⁶ mod 23 = 9
+- Ravi computes Aᵇ mod p | 8⁹ mod 23 = 9
+answer: Both have 9. A listener knows 23, 5, 8 and 11 and would have to find the exponent, which is hopeless when p has 600 digits.
+```
+
+### RSA with small numbers
+```algorithm Making an RSA key pair
+in: Two different prime numbers p and q
+out: Public key (e, n) and private key (d, n)
+n = p · q
+φ = (p − 1)(q − 1)
+Choose e with 1 < e < φ that has no common factor with φ
+Find d with e · d mod φ = 1
+Encrypt: c = mᵉ mod n; decrypt: m = c^d mod n
+time: fast powers by squaring | the safety lies in the fact that nobody can split a large n quickly
+```
+```worked RSA by hand
+given: p = 5, q = 11, e = 3, message m = 7
+find: The keys and the encrypted message
+- n | 5 · 11 = 55
+- φ | 4 · 10 = 40
+- d: 3 · d mod 40 = 1 | d = 27, because 81 = 2 · 40 + 1
+- Encrypt | 7³ mod 55 = 343 mod 55 = 13
+- Decrypt | 13²⁷ mod 55 = 7
+answer: Public key (3, 55), private key (27, 55), and 7 becomes 13.
+```
+```sim Fast powers: how 13²⁷ mod 55 is really computed
+==> cpp
+#include <iostream>
+using namespace std;
+
+int power(int base, int exponent, int n) {
+    int result = 1;
+    while (exponent > 0) {
+        if (exponent % 2 == 1) result = result * base % n;
+        base = base * base % n;
+        exponent /= 2;
+    }
+    return result;
+}
+
+int main() {
+    int secret = power(7, 3, 55);
+    cout << "sent: " << secret << endl;
+    cout << "read: " << power(secret, 27, 55) << endl;
+}
+==> python
+def power(base, exponent, n):
+    result = 1
+    while exponent > 0:
+        if exponent % 2 == 1:
+            result = result * base % n
+        base = base * base % n
+        exponent //= 2
+    return result
+
+secret = power(7, 3, 55)
+print("sent:", secret)
+print("read:", power(secret, 27, 55))
+```
+
+### Hash, MAC, signature
+| Tool | Needs a key | Proves | Example |
+| Hash | No | Nothing by itself: anybody can compute it | SHA-256 |
+| MAC | One shared key | The message is unchanged and comes from someone with the key | HMAC-SHA256 |
+| Digital signature | Private key to sign, public to check | Unchanged, and from exactly this sender, who cannot deny it | RSA, Ed25519 |
+
+$ sign: s = hash(m)^d mod n | with the private key
+$ check: s^e mod n = hash(m) | anybody, with the public key
+
+### Whose key is it? Certificates
+A **certificate** says “this public key belongs to college.in”, signed by a **certificate authority** that your browser already trusts. Browsers bring a list of about 150 such authorities.
+```sequence TLS 1.3: one round trip, then everything is secret
+Browser -> Server : hello, my half of the key exchange
+Server --> Browser : my half, certificate, signature
+Browser -> Browser : check certificate and name
+Browser -> Server : finished; GET /balance (encrypted)
+Server --> Browser : the page (encrypted)
+```
+
+### Walls and guards
+| | Looks at | Example of a rule |
+| Packet filter | IP addresses, ports, each packet alone | Block port 23 |
+| Stateful firewall | Whether the packet belongs to a known connection | Let answers in, but no new connections |
+| Application firewall | The content | Block requests that contain SQL |
+| IDS | Copies of the traffic; reports | “This looks like a scan” |
+| IPS | The traffic itself; stops it | Drops the packets |
+
+**IPsec** protects IP packets. AH proves who sent them, ESP also hides the content. *Transport mode* protects the data, *tunnel mode* wraps the whole packet: that is a **VPN** between two offices.
+
+### Attacks you should be able to explain
+| Attack | How it works | Defence |
+| ARP spoofing | “I am the gateway”, says the attacker's MAC | Static entries, inspection on the switch |
+| IP spoofing | A false sender address | Providers drop packets that cannot come from there |
+| Man in the middle | Sits between both and passes on, reads or changes | TLS with a checked certificate |
+| SYN flood | Thousands of half-open connections | SYN cookies |
+| DNS spoofing | A false answer to a name query | DNSSEC: signed records |
+| DDoS | Thousands of machines at once | Filters and capacity near the source, anycast |
+
+**Zero trust** means: being inside the building proves nothing. Every request is checked, wherever it comes from.
+
+? Why is data encrypted with AES and not with RSA in HTTPS?
+* AES is far faster; RSA or elliptic curves only set up the key
+- AES needs no key
+- RSA can be read by everybody
+- RSA is forbidden
+= A thousand times faster matters for every byte of a video.
+
+? Ravi checks a signature with Asha's public key and it fits. What does he know?
+* The message is from Asha and was not changed
+- Only he can read it
+- It was sent today
+- Asha has read his mail
+= A signature proves origin and integrity. It does not hide anything.
+## 10 | Revision: Network Security
+```recap
+- CIA: confidentiality, integrity, availability.
+- Symmetric for data, asymmetric for keys and signatures.
+- Sign with the private key, check with the public key. Encrypt with the receiver's public key.
+- A certificate binds a name to a public key.
+- Stateful firewalls remember connections.
+$ n = pq, φ = (p−1)(q−1), e·d ≡ 1 (mod φ) | RSA keys
+$ c = mᵉ mod n, m = c^d mod n | RSA
+$ K = g^(ab) mod p | Diffie-Hellman
+```
+```exam
+2 | What is a digital signature?
+The hash of a message, encrypted with the sender's private key. Anyone can check it with the public key. It proves origin and integrity, and the sender cannot deny it.
+
+5 | Differentiate between symmetric and asymmetric encryption.
+| Point | Symmetric | Asymmetric |
+| Keys | One shared | Public and private |
+| Speed | Fast | Slow |
+| Number of keys for n people | n(n − 1)/2 | 2n |
+| Key exchange | A problem | Not needed |
+| Use | Bulk data | Key exchange, signatures |
+| Examples | AES, DES | RSA, ECC |
+
+10 | Explain the RSA algorithm. Encrypt m = 7 with p = 5, q = 11, e = 3 and decrypt the result.
+### Making the keys
+1. n = 5 · 11 = **55**
+2. φ(n) = 4 · 10 = **40**
+3. e = 3 has no common factor with 40.
+4. d: 3d ≡ 1 (mod 40) gives **d = 27**, as 3 · 27 = 81 = 2 · 40 + 1.
+
+Public key (3, 55), private key (27, 55).
+
+### Encryption
+c = 7³ mod 55 = 343 mod 55 = 343 − 330 = **13**
+
+### Decryption
+m = 13²⁷ mod 55. By squaring:
+- 13² = 169 mod 55 = 4
+- 13⁴ = 16, 13⁸ = 256 mod 55 = 36, 13¹⁶ = 1296 mod 55 = 31
+- 27 = 16 + 8 + 2 + 1, so 31 · 36 · 4 · 13 mod 55 = **7**
+
+### Why it is safe
+Whoever knows n would have to split it into p and q to find d. For numbers with 2048 bits nobody can do that in useful time. In practice the message is padded with random bytes first.
+```
+? How many keys do 10 people need if every two share a symmetric one?
+* 45
+- 10
+- 20
+- 100
+= 10 · 9 / 2.
+== Lab: Stop the Wrong Traffic
+Read a firewall's log and find the machine that tries every door.
+```shell Who was blocked most often, and at which ports?
+grep DROP firewall.log | cut -d' ' -f2 | sort | uniq -c | sort -nr
+grep DROP firewall.log | grep 203.0.113.9 | cut -d' ' -f3 | sort -n
+---
+==> firewall.log
+DROP 203.0.113.9 21
+DROP 203.0.113.9 22
+ALLOW 198.51.100.4 443
+DROP 203.0.113.9 23
+DROP 198.51.100.7 25
+DROP 203.0.113.9 3306
+ALLOW 198.51.100.4 443
+DROP 203.0.113.9 5432
+```
+? One address tries the ports 21, 22, 23, 3306 and 5432 in a row. What is it doing?
+* A port scan
+- A normal visit
+- A DNS query
+- A backup
+= It looks for a service that answers. Nothing legitimate needs all of these.
+== Questions
+? Which goal does a DDoS attack break?
+* Availability
+- Integrity
+- Confidentiality
+- Authentication
+= Nothing is read or changed, but nobody can use the service.
+
+? RSA with p = 3, q = 11: what is φ(n)?
+* 20
+- 33
+- 30
+- 14
+= 2 · 10.
+
+? Your browser warns about a certificate for another name. What may be going on?
+* Someone may sit between you and the site
+- The site is slow
+- Your screen is too small
+- DNS is off
+= Do not type a password there.
+
+? What does a stateful firewall know that a packet filter does not?
+* Which connections are open
+- Port numbers
+- IP addresses
+- The time
+= So it lets an answer in without a general rule for all incoming traffic.
+
+? Which key does Asha use to send a secret to Ravi?
+* Ravi's public key
+- Her own private key
+- Ravi's private key
+- Her own public key
+= Only Ravi's private key opens it.
+
+? Why is a hash alone no protection against an attacker who changes a message?
+* The attacker computes the new hash as well
+- Hashes are secret
+- Hashes are too long
+- A hash encrypts the message
+= A MAC or a signature needs a key that the attacker does not have.
+
+# 10 | Modern Networks and Their Speed | Queues and formulas, quality of service, CDNs, software-defined networks and the network inside a data centre.
+tasks: ~fragments ~ip-last ~tcp-tahoe-windows
+== start | Why the Queue Explodes
+At a counter one person is served every minute. If a guest comes every two minutes, nobody waits. If one comes every 61 seconds, you would think it still works. But guests do not come evenly: sometimes three at once. And then the line gets long, very long.
+
+Networks behave the same way. At half load everything is fast. Close to full load, the waiting time grows without limit.
+
+```plot Waiting time at a router: the last few percent are the expensive ones | Load of the link in % | Time in the system, in packet times
+Delay: 0,1 20,1.25 40,1.67 60,2.5 70,3.33 80,5 90,10 95,20
+```
+That is why a good network engineer is nervous at 80% load and not at 100%.
+
+% The motorway | At 60% of its capacity traffic flows. At 95% one person who brakes causes a jam of ten kilometres.
+
+@ Congestion | Congestion is the state of a network in which the offered load comes close to or exceeds the capacity of a part of it, so that queues grow, delays increase and packets are dropped. | Too many cars for the road. | Everyone in the hostel streams the final at the same time.
+
+? A link runs at 95% load. You double its speed. What happens to the waiting time?
+* It falls to a small part of what it was
+- It halves
+- It stays
+- It doubles
+= The load drops to 47%, and there the queue is nearly empty.
+## 22 | Queues, Quality of Service, CDNs, SDN and Cloud Networks
+### The mathematics of waiting
+$ ρ = λ ÷ μ | load: arrivals each second by services each second
+$ N = ρ ÷ (1 − ρ) | average number in an M/M/1 system
+$ T = 1 ÷ (μ − λ) | average time in it
+$ N = λ·T | Little's law: true for every stable system
+
+```worked A router's queue
+given: 80 packets arrive each second, 100 can be sent each second
+find: Load, average number of packets, average time
+- ρ | 80 / 100 = 0.8
+- N | 0.8 / 0.2 = 4
+- T | 1 / (100 − 80) = 0.05 s
+- Check with Little | 80 · 0.05 = 4
+answer: 4 packets, 50 ms. At 95 arrivals it would be 19 packets and 200 ms.
+```
+
+### Leaky bucket and token bucket
+```compare Leaky bucket | Token bucket
+Picture | Water drips out at a constant rate | Tokens drip in; each packet takes one
+Output | Perfectly even | May burst while tokens last
+When the bucket is full | Packets are lost | Tokens are lost, not packets
+Saves unused time | No | Yes, as tokens
+Use | A constant stream | Normal traffic, API limits
+same: Both keep the average at a chosen rate.
+```
+$ longest burst S: C + r·S = M·S, so S = C ÷ (M − r) | C: bucket, r: token rate, M: line rate
+
+```worked How long may it burst?
+given: Bucket 1 MB, tokens at 2 MB/s, line 10 MB/s
+find: The longest burst at full speed
+- S = C / (M − r) | 1 / (10 − 2) = 0.125 s
+- Data in it | 10 · 0.125 = 1.25 MB
+answer: 125 ms, 1.25 MB. After that only 2 MB/s.
+```
+```sim A token bucket at work
+==> python
+size, rate = 5, 2
+tokens = 5
+for need in [3, 4, 1, 0, 0, 5]:
+    if tokens >= need:
+        tokens -= need
+        print(need, "sent, left", tokens)
+    else:
+        print(need, "must wait, only", tokens)
+    tokens = min(size, tokens + rate)
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int size = 5, rate = 2, tokens = 5;
+        int[] needs = {3, 4, 1, 0, 0, 5};
+        for (int need : needs) {
+            if (tokens >= need) {
+                tokens -= need;
+                System.out.println(need + " sent, left " + tokens);
+            } else {
+                System.out.println(need + " must wait, only " + tokens);
+            }
+            tokens = Math.min(size, tokens + rate);
+        }
+    }
+}
+```
+
+### Quality of service
+| Way | Idea |
+| Best effort | All the same. The internet |
+| IntServ | Each stream reserves capacity on the way (RSVP). Exact, but does not grow |
+| DiffServ | A mark in the header puts the packet into a class. Routers treat classes differently |
+| Weighted fair queuing | Each class has its own queue and gets a share by weight |
+
+### Bringing the content to you: CDN
+A **content delivery network** keeps copies in hundreds of cities. DNS or anycast leads you to the nearest one. A film that is stored at your provider crosses no ocean.
+```sequence The first visitor pays, the others are fast
+Browser 1 -> CDN Delhi : photo.jpg?
+CDN Delhi -> Origin in Mumbai : photo.jpg?
+Origin in Mumbai --> CDN Delhi : here, keep for 1 day
+CDN Delhi --> Browser 1 : 60 ms
+Browser 2 -> CDN Delhi : photo.jpg?
+CDN Delhi --> Browser 2 : from the cache, 8 ms
+```
+
+### Software-defined networking
+In an ordinary router two things live in one box: the **control plane** (which way is best?) and the **data plane** (move this packet). SDN takes the control plane out and puts it into a program, the **controller**, that sees the whole network.
+```layers Software-defined networking
+Applications | Load balancing, security, own ideas: ordinary programs
+Controller | Knows the whole network, computes the rules
+Southbound interface | OpenFlow or P4 Runtime: the rules go down to the switches
+Switches | Only match and act: if this header, then that port
+```
+
+### Inside a data centre
+Most traffic there runs from server to server (**east-west**), not to the outside (**north-south**). A **leaf-spine** network gives every pair the same short way.
+```diagram Leaf and spine: every leaf is joined to every spine
+Leaf 1 -> Spine A
+Leaf 1 -> Spine B
+Leaf 2 -> Spine A
+Leaf 2 -> Spine B
+Leaf 3 -> Spine A
+Leaf 3 -> Spine B
+```
+| Cloud word | What it is |
+| VPC | Your own private network in the cloud, such as 10.0.0.0/16 |
+| Security group | A stateful firewall around a server |
+| Load balancer | One address in front of many servers |
+| VXLAN | Layer 2 frames in UDP packets: a virtual cable between two buildings |
+| Service mesh | A small proxy beside each service that encrypts, repeats and counts |
+
+### What comes next
+- **LEO satellites** at 550 km instead of 36,000: 30 ms instead of 600.
+- **Network slicing** in 5G: one network, cut into virtual ones for phones, cars and sensors.
+- **RPKI**: signed proofs of who may announce which addresses in BGP.
+
+? A bucket holds 8 tokens and gets 4 each second. How many requests can go through at once after a long pause?
+* 8
+- 4
+- 12
+- Without limit
+= The bucket cannot hold more than its size.
+
+? What does the controller in SDN do?
+* It computes the forwarding rules for all switches
+- It forwards every packet itself
+- It replaces the cables
+- It encrypts the traffic
+= The switches still do the forwarding, at full speed.
+## 8 | Revision: Performance and Modern Networks
+```recap
+- Waiting grows as 1/(1 − ρ): plan for less than 70 to 80% load.
+- Leaky bucket: even output. Token bucket: bursts allowed.
+- IntServ reserves, DiffServ marks.
+- CDN: copies near the user. SDN: control plane as a program.
+$ ρ = λ/μ, N = ρ/(1 − ρ), T = 1/(μ − λ) | M/M/1
+$ N = λT | Little's law
+$ S = C/(M − r) | longest burst of a token bucket
+```
+```exam
+2 | State Little's law.
+The average number of items in a stable system is the arrival rate times the average time an item spends in it: N = λT.
+
+5 | Compare the leaky bucket and the token bucket algorithm.
+| Point | Leaky bucket | Token bucket |
+| Output | Constant rate | Average rate, bursts possible |
+| Idle time | Lost | Saved as tokens |
+| Overflow | Packets are dropped | Tokens are dropped |
+| Fits | Constant streams | Bursty data |
+
+10 | What is software-defined networking? Explain its architecture, advantages and problems.
+In classic networks each router decides for itself with its own control software. SDN separates the **control plane** from the **data plane** and puts it into a central controller.
+
+### Architecture
+1. **Data plane**: simple switches with tables of rules “match, then act”.
+2. **Southbound interface**: OpenFlow carries rules down and events up.
+3. **Control plane**: the controller knows the topology and computes the rules.
+4. **Northbound interface**: applications tell the controller what they want.
+
+### Advantages
+- The network is programmed instead of configured box by box.
+- One view of everything, so better use of the links.
+- Switches of different makers work together.
+- New ideas are tested as software.
+
+### Problems
+- The controller is a single point of failure, so there are several copies.
+- An attack on it concerns the whole network.
+- The first packet of an unknown stream must wait for a rule.
+
+**Use.** Google joins its data centres with SDN, and every large cloud builds its virtual networks this way.
+```
+? λ = 45, μ = 50 packets each second. How long does a packet stay on average?
+* 0.2 s
+- 0.02 s
+- 0.9 s
+- 9 s
+= 1 / (50 − 45).
+== Lab: Two Ways to the Server
+A company adds a second router. Give each router the route that is missing.
+```network The Missing Route | The office knows the way to the data centre, but the data centre does not know the way back. Add the route.
+pc a "Office" 6,40 10.1.0.10/24 gw 10.1.0.1
+router r1 "Router 1" 32,40 g0=10.1.0.1/24 g1=10.9.0.1/30 route 10.2.0.0/24 via 10.9.0.2
+router r2 "Router 2" 66,40 g0=10.9.0.2/30 g1=10.2.0.1/24
+pc s "Server" 92,40 10.2.0.10/24 gw 10.2.0.1
+a - r1:g0, r1:g1 - r2:g0, r2:g1 - s
+goal a > s : The office reaches the server
+goal s > a : The server reaches the office
+---
+r2 route 10.1.0.0/24 via 10.9.0.1
+```
+? Why is a route needed in both directions?
+* Each packet is routed on its own, also the answer
+- TCP needs two cables
+- The server has no address
+- Routers forget after a minute
+= A path that works one way says nothing about the way back.
+== Questions
+? ρ = 0.9 in an M/M/1 queue. How many packets are in the system on average?
+* 9
+- 0.9
+- 10
+- 90
+= 0.9 / 0.1.
+
+? Which way of quality of service writes a mark into the IP header?
+* DiffServ
+- IntServ
+- RSVP
+- Best effort
+= The mark tells each router the class.
+
+? Traffic between two servers in the same data centre is called?
+* East-west
+- North-south
+- Up-down
+- Leaf-only
+= North-south goes in and out of the data centre.
+
+? What is anycast good for in a CDN?
+* The same address leads to the nearest copy
+- One packet reaches all users
+- It encrypts the content
+- It makes the cache larger
+= Routing takes each user to the closest announcement.
+
+? A shop has on average 12 customers inside, and 4 come each minute. How long does one stay?
+* 3 minutes
+- 48 minutes
+- 4 minutes
+- 12 minutes
+= T = N / λ. Little's law works for shops as well.
+
+? In leaf-spine, how many hops lie between two servers on different leaves?
+* Always the same few: leaf, spine, leaf
+- It depends on the time
+- As many as there are spines
+- None
+= That gives every pair the same delay.
