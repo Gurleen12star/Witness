@@ -16,7 +16,13 @@ export async function runAll(problem: EngineProblem): Promise<RunAnswers> {
       try {
         await db.exec(setup);
         const results = await db.exec(answer, { rowMode: "array" });
-        const rows = results.filter((result) => result.fields.length).at(-1)?.rows ?? [];
+        const last = results.filter((result) => result.fields.length).at(-1);
+        // PostgreSQL sends its “numeric” type as text; a check compares numbers.
+        const rows = ((last?.rows ?? []) as unknown[][]).map((row) =>
+          row.map((cell, i) =>
+            last?.fields[i]?.dataTypeID === 1700 && cell !== null ? Number(cell) : cell,
+          ),
+        );
         if (!rows.length) throw new Error("the answer gives no rows");
         out[setup] = JSON.stringify(rows, (_, value: unknown) =>
           typeof value === "bigint" ? Number(value) : value,

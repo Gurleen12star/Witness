@@ -1,6 +1,7 @@
 import type { DeskCourseId } from "@witness/shared";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Ring } from "@/features/dashboard/parts";
+import { QuestionText } from "@/features/workspace/blocks/QuestionText";
 import { RichText } from "@/features/workspace/blocks/RichText";
 import { timeText } from "./levels";
 import type { DeskRoute } from "./model";
@@ -183,7 +184,7 @@ export function TimedQuiz({
           Question {at + 1} of {questions.length}
         </p>
         <div className="mt-2 text-[1.125rem] leading-relaxed font-medium break-words">
-          <RichText text={block.question} />
+          <QuestionText text={block.question} />
         </div>
         <div role="radiogroup" aria-label="Your answer" className="mt-5 grid gap-2.5">
           {block.options.map((option, i) => {
@@ -398,7 +399,7 @@ function Report({
                   <span>{question.moduleTitle}</span>
                 </p>
                 <div className="mt-2 font-medium break-words">
-                  <RichText text={block.question} />
+                  <QuestionText text={block.question} />
                 </div>
                 {!right && chosen !== null && (
                   <p className="mt-2 text-[0.9375rem] break-words text-muted">

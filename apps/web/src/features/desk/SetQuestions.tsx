@@ -298,7 +298,7 @@ function Quiz({
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[0.9375rem] break-words">
-                      <RichText text={question.block.question} />
+                      <RichText text={question.block.question.split("\n")[0] ?? ""} />
                     </span>
                     <a
                       href={searchFor(to)}

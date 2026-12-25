@@ -1,0 +1,698 @@
+# 1 | From One Server to Many | What a design round asks for, sums on the back of an envelope, and the first drawing.
+tasks: ~est-rps ~est-cache ~est-uptime
+== start | One Server, Then Success
+Your app runs on one machine: the program and the database side by side. That's right for the first thousand users. Then it grows, and each step answers one problem:
+
+| Problem | Step |
+| The program and the database fight for memory | A machine for each |
+| One program server isn't enough | Several, behind a load balancer |
+| The same things are read again and again | A cache |
+| Images are slow far away | A CDN |
+| The database can't keep up with reading | Copies to read from |
+| Nor with writing | Split the data: shards |
+| Slow work blocks the answer | A queue and workers |
+
+```run 2 million users, 20 requests a day each. Change the peak factor.
+users, each = 2_000_000, 20
+per_second = users * each / 86_400
+peak = per_second * 5
+print(f"on average {per_second:,.0f} a second, at the busiest {peak:,.0f}")
+print(f"servers at 500 a second, 70% full: {peak / 350:.1f}")
+```
+
+@ Scale up | A larger machine. Simple, until there's no larger one. | A bigger truck.
+@ Scale out | More machines. No end, but the work must be shared. | More trucks.
+
+? The program servers keep each user's session in their own memory. What goes wrong behind a load balancer?
+* The next request may land on a server that doesn't know the user
+- Nothing
+- The sessions become too large
+= Keep the session in a shared store or in a signed token. Then every server is equal: **stateless**.
+== deep | How to Spend Forty-Five Minutes
+| Minutes | Step | What you say |
+| 0–5 | What must it do? | Three to five functions, and what's left out |
+| 5–8 | How well? | Users, reads and writes, delay, what mustn't be lost |
+| 8–12 | Sums | Requests per second, storage, bandwidth |
+| 12–17 | The API and the data | A few calls, a few tables |
+| 17–30 | The drawing | One request from left to right |
+| 30–42 | Go deep | Where does it break first? |
+| 42–45 | Sum up | What you'd do next, what you'd watch |
+
+Numbers worth knowing by heart, rounded:
+
+| What | About |
+| A read from memory | 100 ns |
+| A read from an SSD | 100 µs |
+| There and back inside a data centre | 0.5 ms |
+| There and back India – USA | 200 ms |
+| Seconds in a day | 86,400, take 100,000 |
+| A million requests a day | 12 a second |
+
+```run A photo app: 5 million photos a day of 2 MB, kept 5 years, 3 copies. How large?
+photos, mb, years, copies = 5_000_000, 2, 5, 3
+petabytes = photos * mb * 365 * years * copies / 1e9
+print(f"{petabytes:.0f} petabytes")
+print(f"incoming: {photos * mb * 8 / 86_400:.0f} megabits a second on average")
+```
+
+There's no right answer in this round. There are **trade-offs**, and the interviewer listens for the word “because”.
+
+! The most common mistake is to draw at once. Five minutes of questions change the drawing more than anything you know about databases.
+
+? An app has 100 reads for each write. What do you think of first?
+* Caches, and copies of the database to read from
+- Splitting the writes over shards
+- A faster queue
+= The load is in reading; and reading is easy to copy.
+== Lab: Draw the Way of One Request
+```board system A news site: many readers, few writers. Draw what one reader's request passes, from the phone to the data, so that a million readers don't reach the database.
+need user: phone, browser, reader, client, user | The reader | Every request begins somewhere
+need check: balancer, gateway | A load balancer | Several servers share the work
+need app: server, service, app, api | The program that answers | It builds the page
+need memory: cache, redis, cdn | A cache | A million equal questions deserve one answer
+need data: database, db, articles, postgres | The database | The truth is kept here
+Reader's phone [user] -> CDN: images and scripts [memory]
+Reader's phone -> Load balancer [check] -> News service [app] -> Redis cache: hot articles [memory] : looks here first
+News service -> Database: articles [data] : if it isn't in the cache
+```
+1. A famous article is changed. Who still sees the old one, and for how long?
+2. The cache dies. What happens to the database in the next second?
+3. Which box would you double first?
+> Until the entry expires or is deleted. When the cache dies, all readers fall on the database at once, so it needs protection: a limit on how many may ask at the same time, and a second cache.
+== Questions
+? 10 million requests a day are about:
+* 120 a second
+- 1,200 a second
+- 12 a second
+- 12,000 a second
+= One million a day is about 12 a second.
+? Which one is a non-functional requirement?
+* 99% of pages open within 200 ms
+- Users can upload a photo
+- Users can follow each other
+- There's a search
+= It says how well, not what.
+? Why do we want stateless servers?
+* Any of them can answer any request, and one may die
+- They need no memory
+- They're cheaper to write
+- They're safer
+= What must be remembered lies in a store they all share.
+? Scaling up has an end because:
+* There's a largest machine, and it's one point of failure
+- Programs can't use memory
+- It needs a load balancer
+- Databases don't allow it
+= Up to that point it's often the best choice: it's simple.
+? Four services in a row work 99.9% of the time each. Together:
+* About 99.6%
+- 99.9%
+- 99.99%
+- 96%
+= The shares multiply. Each service in the path costs a little.
+?? “Design YouTube.” What do you ask in the first five minutes?
++ Which parts: upload, watch, search, comments, recommendations? | upload, watch, functions, scope, feature
++ How many users, how long are the videos, how often are they watched? | users, how many, scale, size, daily
++ What matters most: a quick start, never losing a video, cost? | latency, availability, lose, cost, quality
+= First the scope: say that you'll do uploading and watching, and leave out comments and recommendations. Then the size: users a day, minutes uploaded, how often a video is watched, and from where. Then what matters: a start within a second, no lost uploads, and it's all right if a new video appears a minute later.
+# 2 | Caching | The fastest question is the one nobody has to answer twice.
+tasks: ~cache-fifo-hits ~cache-lru-hits ~cache-stale
+== start | Keep It Close
+Few things are asked for by many: the top ten films, today's news, your own profile. Keep the answer close and the database can rest.
+
+```run 95 of 100 are found in the cache. What does going from 90 to 95 change for the database?
+fast, slow = 1, 50          # milliseconds
+for hits in (0, 80, 90, 95, 99):
+    average = fast + (100 - hits) / 100 * slow
+    print(f"{hits}% hits: {average:5.1f} ms on average, {100 - hits} of 100 reach the database")
+```
+
+| Where | Holds |
+| Browser | Files of the site |
+| CDN | Images, scripts, videos near the user |
+| Program's memory | A few hot things |
+| Redis or Memcached | Shared by all servers |
+| Database | Its most used pages |
+
+@ TTL | How long an entry counts as fresh. | The date on a carton of milk.
+@ Eviction | Which entry goes when it's full: mostly the one unused for longest, LRU. | Clearing the desk.
+
+? From 90% to 95% hits, the load on the database:
+* Is halved
+- Falls by 5%
+- Stays the same
+= 10 of 100 reached it before, now 5 do.
+== deep | Writing, and Three Ways a Cache Kills You
+Two copies of the truth will differ at some point. The question is who changes what, and when.
+
+| Way | How | Good, and not so good |
+| Cache aside | Read: look, else load and store. Write: change the database, **delete** the entry | Simple; a short moment of old data |
+| Write through | The write goes through the cache into the database | Always fresh; writes are slower |
+| Write back | Written to the cache, to the database later | Very fast; a crash loses data |
+
+Why delete the entry rather than change it? Two writers may arrive at the cache in the other order than at the database, and then the wrong value stays.
+
+| Trouble | What happens | Cure |
+| Stampede | A hot entry expires, and 10,000 requests load it at once | Let one load it, the others wait; renew before it ends |
+| Avalanche | Thousands of entries expire in the same second | Add some chance to the TTL |
+| Penetration | Questions for things that don't exist always reach the database | Remember “there's none” for a short time; a Bloom filter |
+
+```run Give all of them the same TTL and look at the busiest second.
+import random
+random.seed(1)
+def busiest(spread):
+    ends = [300 + random.randint(0, spread) for _ in range(5000)]
+    return max(ends.count(s) for s in set(ends))
+print("same TTL:", busiest(0), "reloads in one second")
+print("spread over 60 s:", busiest(60))
+```
+
+! A cache isn't a cure for a slow query. If the first visitor waits 9 seconds, somebody waits 9 seconds each time it expires.
+
+? A price in the shop may be wrong for up to a minute, but a payment never. So you:
+* Cache the price on the page, and read the database when paying
+- Cache both
+- Cache neither
+= How old may it be? Ask that for each piece of data, not for the whole system.
+== Lab: Product Page on Sale Day
+```board system On sale day, 200,000 people open the same ten products within a minute. Draw the reading path so that the database sees almost none of them, and show what happens when a price changes.
+need user: shopper, client, phone, browser, user | The shoppers | They come all at once
+need memory: cdn, edge | A CDN for pictures | Pictures are most of the bytes
+need memory: cache, redis | A cache for products | Ten products, asked for 200,000 times
+need app: product, service, server | The product service | It looks into the cache first
+need data: database, db, products | The database | It holds the true price
+need app, tool: admin, price, editor, event, queue | Somebody or something that changes the price | The entry must go when the price changes
+Shopper [user] -> CDN: pictures [memory]
+Shopper -> Load balancer [check] -> Product service [app] -> Redis cache: product by id, 60 s [memory] : looks first
+Product service -> Products database [data] : only on a miss
+Price editor [app] -> Products database : writes the price
+Price editor -> Redis cache: product by id, 60 s : deletes the entry
+```
+1. What if the price editor crashes between the two arrows?
+2. How do you keep 5,000 requests from loading the same missing entry?
+3. Where may the shopper see an old price, and does it matter?
+> The TTL is the safety net: after 60 seconds the old price is gone in any case. One request takes a small lock and loads, the others wait a moment or get the old one.
+== Questions
+? With cache aside, what do you do on a write?
+* Write to the database and delete the entry
+- Write to the cache only
+- Nothing
+- Empty the whole cache
+= The next read loads the fresh value.
+? LRU throws out:
+* What hasn't been used for longest
+- What came in first
+- What's used least often
+- The largest entry
+= The other two are FIFO and LFU.
+? What's a bad thing to cache for everybody?
+* A page with the name of the signed-in user
+- The logo
+- A list of countries
+- Yesterday's results
+= The next visitor would see somebody else's page. It has happened to large companies.
+? Many ask for an id that doesn't exist, on purpose. The cache:
+* Doesn't help, unless it also remembers “doesn't exist”
+- Stops them
+- Becomes faster
+- Answers 404 by itself
+= Each question goes through to the database.
+? The main risk of write back is:
+* Losing data that hasn't reached the database yet
+- Slow writes
+- Old reads
+- Too many hits
+= The cache is memory; if it dies, so do the changes.
+?? The cache server restarts and the whole site goes down. What happened, and how do you prevent it?
++ All reads fell on the database at once | database, all, load, overload, cold
++ Limit how many may load at the same time, and serve old data meanwhile | limit, lock, single, stale, queue, shed
++ More than one cache server, and warm it up before use | replica, cluster, several, warm, copy
+= The empty cache sent every read to the database, which was sized for 5% of them. It got slow, requests piled up and everything failed. Run the cache on several machines, fill it before it takes traffic, let only one request load each key, and limit how many may reach the database at once, so that some get a quick error or old data instead of nobody getting anything.
+# 3 | Databases That Grow | Copies for reading, shards for writing, and choosing the right store.
+tasks: ~shard-moved ~ring-owner ~shard-range
+== start | Copies and Pieces
+There are two different ideas, and they solve different problems.
+
+| | Replication | Sharding |
+| What | The same data on several machines | Different data on each |
+| Helps with | Reading, and a machine that dies | Writing, and too much data |
+| Price | Copies lag behind | Joins and transactions across pieces are hard |
+
+With one **leader** and several **followers**, all writes go to the leader and flow to the others a moment later. That moment is the **lag**.
+
+```run A user saves a new name and reads it from a follower 50 ms later. The lag is 80 ms. What do they see?
+lag = 80
+for wait in (50, 100):
+    seen = "the new name" if wait > lag else "the old name"
+    print(f"reading after {wait} ms: {seen}")
+```
+
+? You change your name, reload, and see the old one. The simplest cure:
+* For a short while, read your own data from the leader
+- Remove the followers
+- Wait a minute
+= That's called reading your own writes. Others may well see it a second later.
+== deep | Choosing the Shard Key, and the Ring
+If the data is split, one column decides which machine a row belongs to: the **shard key**. A good one spreads the load evenly **and** keeps together what's asked for together.
+
+| Way | Good | Bad |
+| Range: A–F, G–M | “From … to” is quick | New rows all go to the last piece |
+| Hash of the key | Even | Ranges are scattered |
+| A table that says where | Free choice | One more thing that can fail |
+
+With `hash % 4`, a fifth machine moves almost everything. A **hash ring** moves only what the new one takes over:
+
+```run Add the sixth server to the ring instead of the fifth. How much moves?
+import bisect, hashlib
+def h(text): return int(hashlib.md5(text.encode()).hexdigest(), 16) % 10**6
+def ring(servers):
+    return sorted((h(f"{s}-{i}"), s) for s in servers for i in range(100))
+def owner(r, key):
+    at = bisect.bisect(r, (h(key), ""))
+    return r[at % len(r)][1]
+
+keys = [f"user{i}" for i in range(5000)]
+old, new = ring("ABCD"), ring("ABCDE")
+moved = sum(owner(old, k) != owner(new, k) for k in keys)
+modulo = sum(h(k) % 4 != h(k) % 5 for k in keys)
+print(f"ring: {moved / 50:.0f}% move, modulo: {modulo / 50:.0f}% move")
+```
+
+Each server stands on the ring in a hundred places (**virtual nodes**), so the pieces are about equal, and when one dies its load is spread over all others.
+
+| Store | For |
+| Relational | Almost everything: joins, transactions, checks |
+| Key–value | Sessions, carts, counters: one key, one answer |
+| Document | Things with changing shape |
+| Wide column | Endless writes: messages, sensor data |
+| Search engine | Words in texts |
+| Object storage | Photos, videos, backups |
+| Graph | Friends of friends |
+
+! One famous user has 50 million followers, and all their rows are on one shard. A hash spreads **keys**, not the load of a single key. Such ones need treatment of their own: more copies, or splitting that key.
+
+? A chat app stores messages. The best shard key is:
+* The conversation
+- The time
+- The text
+= A conversation is read as a whole, and there are millions of them. By time, all of today's writes would hit one machine.
+== Lab: Split the Orders
+```board system A shop has 2 thousand million orders and 5,000 new ones each second at peak. One database can't take it. Draw how orders are written and how a customer's own orders are found.
+need user, app: customer, client, shop, order service, service | Who writes orders | The load comes from here
+need check, app: router, shard map, proxy, ring | Something that knows the right shard | The program must find the piece
+need data: shard | At least one shard of orders | Each holds some of the customers
+need data, memory: replica, follower, copy | Copies to read from | Reading mustn't slow down writing
+need tool, data: warehouse, analytics, report, stream | A place for reports over all orders | “Sales by city” would have to ask every shard
+Customer [user] -> Order service [app] -> Shard router: hash of customer id [check]
+Shard router: hash of customer id -> Shard 1: orders [data] : customers 0–49
+Shard router: hash of customer id -> Shard 2: orders [data] : customers 50–99
+Shard 1: orders -> Replica of shard 1 [data] : copies
+Shard 2: orders -> Report stream [tool] -> Warehouse: all orders [data]
+Shard 1: orders -> Report stream
+```
+1. Why the customer's id and not the order's?
+2. A seller wants all orders of their product. How do you answer that?
+3. How do you go from 2 shards to 4 without a night off?
+> A customer's orders are read together, so they should lie together. The seller's view is a second copy, sorted by seller, fed by the stream. For more shards: start with many small logical pieces (say 1,024) and move whole pieces.
+== Questions
+? Replication helps against:
+* Too many reads, and a machine that dies
+- Too many writes
+- Too much data for one disk
+- Slow programs
+= Every copy has to take every write.
+? What makes joins hard after sharding?
+* The rows may lie on different machines
+- SQL has no joins
+- Keys are hashed
+- Tables are smaller
+= That's why related rows get the same shard key.
+? With 4 servers and `hash % 4`, adding one moves about:
+* 80% of the keys
+- 20%
+- 25%
+- None
+= Only one of five keeps its remainder.
+? Asynchronous replication: the leader dies right after a commit. The write:
+* May be lost
+- Is safe on all copies
+- Is done twice
+- Can't happen
+= It hadn't reached a follower yet. Synchronous copying avoids that, and makes writes slower.
+? Photos of users belong in:
+* Object storage, with their address in the database
+- The relational database
+- The cache
+- A search engine
+= Large files make a database slow to back up and to copy.
+?? How would you choose between PostgreSQL and a wide-column store such as Cassandra for a new product?
++ Start from the questions the program asks, not from fashion | query, access, pattern, question, read
++ PostgreSQL for joins, transactions, unknown future questions | join, transaction, flexible, constraint, consistency
++ Cassandra for huge steady writes with known simple lookups, over many machines | write, scale, many, partition, availability
+= Write down the questions first. With joins, rules and questions that will still change, PostgreSQL is right, and it goes far: tens of thousands of requests a second on one good machine with copies. Cassandra fits when there are more writes than one machine takes, when each question is “all rows for this key, by time”, and when it must go on while machines fail. It gives up joins and general transactions, and tables are built for one question each.
+# 4 | Load Balancers, Limits and Queues | Sharing work, refusing work, and doing it later.
+tasks: ~limit-fixed-through ~lb-least ~limit-bucket-through
+== start | Share It, Refuse It, Do It Later
+Three ways to live through a rush: **share** the work among servers, **refuse** what's too much, and put off what needn't be done now.
+
+```run One request costs 9, the others 1. Which rule shares better?
+costs = [9, 1, 1, 9, 1, 1, 9, 1, 1]
+turn, least = [0, 0, 0], [0, 0, 0]
+for i, cost in enumerate(costs):
+    turn[i % 3] += cost
+    least[least.index(min(least))] += cost
+print("in turn     ", turn)
+print("least loaded", least)
+```
+
+| Way of sharing | Good for |
+| Round robin | Equal servers, equal requests |
+| Least connections | Requests of very different length |
+| Hash of the user | The same user on the same server |
+
+The balancer also asks every few seconds “are you well?” and leaves out who doesn't answer. It works on layer 4 (addresses and ports, very fast) or on layer 7 (it can read the path and send `/pay` elsewhere).
+
+? Sending a welcome mail takes 3 seconds. The sign-up should:
+* Put a message in a queue and answer at once
+- Wait for the mail
+- Skip the mail
+= A worker sends it a moment later. If the mail service is down, the message waits.
+== deep | Rate Limits and Queues in Detail
+| Limit | Idea | Weak point |
+| Fixed window | 100 each minute | 200 around the change of the minute |
+| Sliding log | Remember each time | Memory |
+| Sliding window | The last window counts in part | Not exact |
+| Token bucket | Tokens drip in; a request takes one | Allows short bursts, which is often wanted |
+| Leaky bucket | Work leaves at a steady pace | Bursts have to wait |
+
+```run Let ten requests come at once, then one a second. What does the bucket let through?
+room, tokens, rate, last = 5, 5.0, 1, 0
+for now in [0] * 7 + [1, 2, 3]:
+    tokens = min(room, tokens + (now - last) * rate)
+    last = now
+    ok = tokens >= 1
+    tokens -= ok
+    print(f"second {now}: {'through' if ok else '429 too many'}")
+```
+
+With ten servers, the counters must be shared: in Redis, with a step that can't be cut in two. The answer is `429 Too Many Requests` with a `Retry-After`.
+
+A **queue** separates who asks from who works. Most promise **at least once**: after a crash, a message may come again. So workers must be **idempotent**: doing it twice has the effect of once. Give each message an id and remember which ones are done.
+
+| | Queue (SQS, RabbitMQ) | Log (Kafka) |
+| A message | Is gone when it's done | Stays for days |
+| Readers | Share the work | Each group reads everything |
+| Order | Mostly not | Within a partition |
+
+What fails again and again goes to a **dead letter queue**, where people look at it.
+
+! A queue hides a problem as long as it grows. Watch its length and the age of its oldest message, not only the errors.
+
+? A payment message was delivered twice, and the customer paid twice. What was missing?
+* An idempotency key: the second one must be recognised
+- A faster queue
+- A second worker
+= Store the id of the payment with a unique constraint in the same transaction as the booking.
+== Lab: A Photo Upload That Never Blocks
+```board system A user uploads a photo. It must be made into three sizes and checked by a filter, and the user shouldn't wait for that. Draw it.
+need user: user, phone, client, browser | The user | Somebody uploads
+need app: api, upload, service, server | The upload service | It takes the photo and answers at once
+need data: storage, bucket, object, s3 | Object storage for photos | Files don't belong in a database
+need tool: queue, topic, kafka | A queue | The slow work waits here
+need app, tool: worker, resize, filter | Workers | They make the sizes and run the filter
+need data: database, db, metadata | A database for the photo's state | “In work”, “ready”, “refused”
+Phone [user] -> Upload API [app] -> Object storage: originals [data]
+Upload API -> Photo database: state [data] : “in work”
+Upload API -> Queue: photo id [tool] -> Resize workers [app] -> Object storage: originals : three sizes
+Resize workers -> Photo database: state : “ready”
+```
+1. How does the phone learn that the photo is ready?
+2. A worker crashes in the middle. Who does the rest?
+3. How does the phone upload without the bytes passing your servers?
+> It asks again, or it's told by push. The message isn't confirmed, so the queue gives it to another worker. And the API can hand out a signed address, so that the phone uploads straight to the storage.
+== Questions
+? A fixed window of 100 a minute can let through in two seconds:
+* 200
+- 100
+- 101
+- 1,000
+= 100 at the end of one minute and 100 at the start of the next.
+? “At least once” means for a worker:
+* The same message may come again
+- Messages may be lost
+- Messages come in order
+- There's one worker
+= So its work must be safe to repeat.
+? Which balancer can send `/images` to other servers?
+* One that works on layer 7
+- One that works on layer 4
+- DNS
+- A switch
+= It has to read the path of the request.
+? A consumer is slower than its producer for hours. The queue:
+* Grows until the memory or the time limit is reached
+- Makes the consumer faster
+- Stops the producer by itself, always
+- Stays as it is
+= More workers, or less to do. A queue only bridges a rush.
+? What does a health check do?
+* It takes servers that don't answer out of the round
+- It repairs servers
+- It counts users
+- It speeds up requests
+= And it brings them back when they're well again.
+?? Design a rate limiter for an API with a million users and twenty servers.
++ Token bucket per user or key: room for bursts, steady pace | token, bucket, user, key, burst
++ Shared counters in Redis, changed in one step | Redis, shared, atomic, Lua, script
++ What if Redis is down: let through or refuse? | down, fail open, fail closed, fallback, local
++ Answer 429 with Retry-After | 429, retry, header
+= Each API key has a token bucket: room 100, 10 new ones a second. The state (tokens, last time) lies in Redis and is changed by one small script, so two servers can't both take the last token. The check sits in the gateway. If Redis doesn't answer within a few milliseconds, let requests through with a rough local limit: a limiter mustn't bring down the API. Refused ones get 429 and Retry-After.
+# 5 | Ids, APIs, Feeds and Search | The four small designs that appear inside every large one.
+tasks: ~short-code ~suggest ~bloom
+== start | A Link Shortener, Properly
+“Design a link shortener” is small enough to be done completely, and it holds most of what matters.
+
+```run How many links fit into 6 characters? And into 7?
+digits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+def short(n):
+    out = ""
+    while n:
+        n, r = divmod(n, 62)
+        out = digits[r] + out
+    return out or "0"
+print(short(125), short(3_500_000_000), f"{62**6:,}")
+```
+
+| Question | Answer |
+| How is a code made? | Count up and write the number in base 62, or draw a random one and check |
+| How is it looked up? | code → address: one key, one value; cached |
+| 301 or 302? | 301 is remembered by browsers (fast); 302 comes back each time (you can count) |
+| How much? | 100 million a year × 500 bytes = 50 GB: small |
+
+? Counting up makes codes that can be guessed: after `abC` comes `abD`. If that matters:
+* Draw random codes, and check that they're new
+- Use longer addresses
+- Use 301
+= Or mix the number with a secret step that can be undone.
+== deep | Ids Without a Boss, Pages, and Two Kinds of Feed
+One database that counts up is a bottleneck and a single point of failure. Alternatives:
+
+| Id | Good | Bad |
+| UUID v4 | Nobody to ask | Long, random: bad for an index |
+| Blocks: “you get 1,000 to 1,999” | Simple | Gaps, no order |
+| Snowflake: time, machine, count | 64 bits, sorted by time | Clocks mustn't run backwards |
+
+**Pages.** `OFFSET 100000` reads a hundred thousand rows to throw them away, and a new row shifts everything. A **cursor** (“after id 4711”) is quick and stays right.
+
+**The feed.** You follow 300 people. Who does the work, and when?
+
+| | Fan-out on write | Fan-out on read |
+| When someone posts | Put it into the list of every follower | Only store it |
+| When you open the feed | Read your finished list | Collect from 300 people |
+| Bad when | Someone has 50 million followers | You follow thousands |
+
+Large networks do both: finished lists for normal people, and the famous few are mixed in while reading.
+
+```run One post of a star: how many writes? And one opening of the feed without lists?
+followers_star, followers_normal, follows = 50_000_000, 200, 300
+print(f"star posts, on write: {followers_star:,} writes")
+print(f"normal post, on write: {followers_normal} writes")
+print(f"open a feed, on read: {follows} lists to merge")
+```
+
+**Search as you type.** A tree of letters (**trie**) with the best ten kept at each node: no counting while someone types. It's rebuilt every hour from the logs.
+
+**Words in texts.** An **inverted index** turns it round: from the word to the documents it stands in.
+
+! “Exactly like the count in the database” is expensive. A number of likes may be some seconds old, and nobody minds. Say so in the interview.
+
+? You follow 200 people, none of them famous, and open the app 20 times a day. What's cheaper?
+* Finished lists, written when somebody posts
+- Collecting them at each opening
+- Both the same
+= Feeds are opened far more often than people post.
+== Lab: The Feed With a Star in It
+```board system A network where most people have 200 followers and a few have millions. Draw how a post gets into the feeds and how a feed is opened.
+need user: author, user, phone, client | The one who posts or reads | Both ways begin here
+need app: post service, post | A service that takes posts | It stores first
+need data: posts, post store, database | Where posts are kept | The truth, once
+need tool: queue, fan-out, fanout, stream | A queue for the fan-out | Writing 200 lists mustn't delay the author
+need memory, data: feed, timeline, list | Finished feeds | Opening must be quick
+need app: feed service, reader, timeline service | A service that answers feeds | It mixes in the famous few
+Author's phone [user] -> Post service [app] -> Posts database [data]
+Post service -> Fan-out queue [tool] -> Fan-out workers [app] -> Feed cache: ids per user [memory] : for normal authors
+Reader's phone [user] -> Feed service [app] -> Feed cache: ids per user : finished list
+Feed service -> Posts database : posts of the famous, and the texts
+```
+1. Why does the feed cache hold ids and not whole posts?
+2. Someone deletes a post. What has to happen?
+3. Where's the border between normal and famous, and who sets it?
+> With ids, a change or a deletion is done in one place: the reader simply finds nothing. The border is a number you tune by looking at how long the queue gets.
+== Questions
+? 7 characters in base 62 give about:
+* 3.5 million million codes
+- 3.5 million
+- 62 million
+- 434
+= 62⁷ = 3,521,614,606,208.
+? Why is a cursor better than OFFSET for endless scrolling?
+* It's quick at any depth, and new posts don't shift the pages
+- It uses less code
+- It works without an index
+- It sorts better
+= With an index, the database jumps to the place.
+? A Bloom filter says “maybe there”. Then:
+* You have to look; it could be wrong
+- It's there for sure
+- It isn't there
+- The filter is full
+= Only its “no” is certain.
+? Fan-out on write is bad for:
+* People with millions of followers
+- People who read a lot
+- People with few friends
+- Small networks
+= One post would cost millions of writes.
+? An inverted index maps:
+* Words to documents
+- Documents to words
+- Numbers to codes
+- Users to feeds
+= That's how a search engine finds a word without reading all texts.
+?? Your API lists orders, and clients complain about missing and repeated entries while they page through. Why, and what do you change?
++ With page numbers, new or deleted rows shift the pages | offset, shift, new, insert, page number
++ A cursor from the last entry: date and id | cursor, last, after, id, key
++ A fixed order with a unique last column | order, sort, unique, stable, tie
+= They page with an offset. While they read page 1, a new order arrives, everything moves by one, and page 2 repeats an entry; a deletion makes one disappear. Give back a cursor with each page, made of the date and the id of the last entry, and ask for what comes after it. The id makes the order unique when two dates are the same.
+# 6 | When Things Break | Copies that disagree, services that hang, and knowing about it before your users do.
+tasks: ~quorum ~majority ~breaker
+== start | Something Is Always Broken
+With a thousand machines, one fails every day. A good design doesn't prevent failures: it goes on **although** they happen.
+
+| Weak spot | Answer |
+| One of something | Two of it, in different places |
+| A service that hangs | A time limit |
+| A call that failed | Try again, later and later, with some chance in it |
+| A service that's down | A circuit breaker: stop asking for a while |
+| Too much load | Refuse some, so that the rest is served |
+
+```run Each request waits at most 2 seconds. What happens to the threads if there's no limit?
+threads, per_second = 200, 100
+for wait in (0.1, 2, 30):
+    busy = per_second * wait
+    print(f"answers in {wait:>4} s: {busy:6.0f} threads needed {'→ stuck' if busy > threads else ''}")
+```
+
+The slow service is more dangerous than the dead one. The dead one says no at once; the slow one holds your threads until none is left.
+
+? A click passes three services in a row, and each makes up to three tries of its call to the next. The last system behind them gets up to:
+* 27 calls
+- 9 calls
+- 3 calls
+= 3 × 3 × 3. Try again in one place only, and add a pause.
+== deep | CAP, Quorums and Sagas
+When the network between two data centres is cut, each copy has a choice: answer, perhaps with old data (**available**), or refuse (**consistent**). That's the **CAP theorem**. It isn't “choose two of three”: networks do break, so the choice is only what you do **then**.
+
+| Rather consistent | Rather available |
+| Payments, stock, seats | Likes, feeds, carts |
+
+With N copies, a write waits for W of them and a read asks R. If **W + R > N**, the two groups share at least one copy, and the read sees the newest write.
+
+```run N = 3. Which pairs are safe, and which let one copy fail?
+N = 3
+for W in range(1, N + 1):
+    for R in range(1, N + 1):
+        if W + R > N:
+            print(f"W={W} R={R}: safe, {N - W} may fail for writes, {N - R} for reads")
+```
+
+To agree on one leader or one order, a group needs a **majority**: 2 of 3, 3 of 5. Two majorities always share a member, so there can't be two leaders. Raft and Paxos are built on that.
+
+An order that touches three services can't be one database transaction. A **saga** does the steps one after the other, and each has a step that takes it back: payment refunded, stock given back. The **outbox** makes sure that an event is sent if and only if the row was written: both go into the same database transaction, and a worker sends the event afterwards.
+
+**Watching.** Four signals tell most of the story: how long it takes (look at the slowest 1%, not the average), how much comes in, how many fail, how full it is. Logs say what happened, metrics how often, traces where the time went.
+
+! The average hides the pain. If 99 requests take 10 ms and one takes 5 seconds, the average is 60 ms, and somebody who loads 100 things sees the 5 seconds each time.
+
+? 5 machines vote. How many may fail so that decisions are still possible?
+* 2
+- 3
+- 1
+= 3 of 5 is the majority. With 4 machines it's only 1, so odd numbers are the rule.
+== Lab: Pay, Reserve, Ship
+```board system An order has to be paid, taken from stock and shipped, by three different services. Any of them may fail in the middle. Draw it so that nobody pays for something that isn't sent.
+need user: customer, client, user, shop | The customer | The order begins here
+need app: order | The order service | It knows how far the order is
+need data: orders, order database, state, outbox | A stored state of the order | After a crash it must go on from there
+need app, tool: payment, pay | Payment | It can fail, or answer twice
+need app: stock, inventory, warehouse | Stock | It can be empty
+need app: ship, delivery | Shipping | The last step
+need tool: queue, event, stream, topic, bus | Events between them | Nobody waits for anybody
+Customer [user] -> Order service [app] -> Orders database: state, outbox [data]
+Orders database: state, outbox -> Event stream [tool] : a worker sends the outbox
+Event stream -> Payment service [app] : order placed
+Event stream -> Stock service [app] : paid
+Event stream -> Shipping service [app] : reserved
+Stock service -> Event stream : “sold out” starts the refund
+```
+1. The stock service says “sold out” after the payment. Which steps follow?
+2. The payment service gets the same event twice. What saves the customer?
+3. How does the customer see where the order is?
+> The payment is refunded and the order set to “cancelled”: the saga runs backwards. The id of the order is the idempotency key of the payment. And the page reads the state in the orders database, which each event moves on.
+== Questions
+? N = 5, W = 3. The smallest R that surely sees the newest write:
+* 3
+- 2
+- 5
+- 1
+= 3 + 3 > 5.
+? What does a circuit breaker do after some time?
+* It lets one call through as a test
+- It stays open forever
+- It restarts the service
+- It sends an e-mail only
+= If that call works, everything goes on; if not, it waits again.
+? The network between two regions is cut. A bank should:
+* Refuse some operations rather than give wrong balances
+- Answer with old data
+- Switch both off
+- Ignore it
+= It chooses consistency. A like counter would choose the other way.
+? Which number describes what your unhappiest users feel?
+* The 99th percentile of the answer time
+- The average
+- The number of servers
+- The fastest answer
+= One of 100 waits at least that long.
+? Why add some chance to the pause before trying again?
+* So that all clients don't come back in the same moment
+- To make it harder to guess
+- To save memory
+- To be fair
+= Otherwise the service is knocked down each time it stands up.
+?? At 9 p.m. your shop answers slowly, and half an hour later not at all. How do you find the cause, and how do you make it live through the next time?
++ Look at the four signals and find where the time goes: traces | latency, traffic, errors, saturation, trace, metrics
++ Get it working first: roll back, switch something off, add servers | rollback, scale, disable, restart, mitigate
++ Time limits, breakers and shedding, so one slow part can't take all threads | timeout, breaker, shed, limit, bulkhead
++ Write down what happened without blame, and test it under load | postmortem, load test, blame, action
+= First stop the damage: what changed at 9? Roll it back, or switch off the part that isn't needed. A trace shows which call takes the time, say recommendations, and saturation shows that all threads wait for it. Then make it survive: a time limit and a breaker for that call, a page that works without recommendations, limits at the door. At last, a written report without blame, an alarm on the 99th percentile, and a load test before the next sale.

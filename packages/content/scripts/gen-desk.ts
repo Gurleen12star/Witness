@@ -117,9 +117,12 @@ for (const [path, text] of Object.entries(renderDeskCards()))
   write(`../src/desk/generated/${path}`, text);
 
 // The questions that are only in Practice, a file for each course.
+// `questions/made` holds those that `scripts/made_questions.py` computes.
 const asked = DESK_COURSE_IDS.flatMap((course) => {
-  const lines = text("questions", course);
-  return lines === null ? [] : [[course, parseAsked(course, lines)] as const];
+  const lines = [text("questions", course), text("questions/made", course)].filter(
+    (part) => part !== null,
+  );
+  return lines.length ? [[course, parseAsked(course, lines.join("\n"))] as const] : [];
 });
 const HEAD = "/** Written by `pnpm gen:desk`: don't edit. */\n";
 for (const [course, rows] of asked)

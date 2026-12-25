@@ -1,0 +1,77 @@
+# 1
+How long does it take to put 1,500 bytes on a line of 10 Mbit/s? | 1.2 ms | 150 µs | 12 ms | 600 µs | 12,000 bits divided by 10 bits per microsecond.
+How long does it take to put 1,500 bytes on a line of 100 Mbit/s? | 120 µs | 15 µs | 1.2 ms | 60 µs | 12,000 bits divided by 100 bits per microsecond.
+How long does it take to put 1,000 bytes on a line of 1 Mbit/s? | 8 ms | 1 ms | 80 ms | 4 ms | 8,000 bits divided by 1 bits per microsecond.
+How long does it take to put 500 bytes on a line of 2 Mbit/s? | 2 ms | 250 µs | 20 ms | 1 ms | 4,000 bits divided by 2 bits per microsecond.
+How long does it take to put 1,250 bytes on a line of 50 Mbit/s? | 200 µs | 25 µs | 2 ms | 100 µs | 10,000 bits divided by 50 bits per microsecond.
+How long does it take to put 9,000 bytes on a line of 1,000 Mbit/s? | 72 µs | 9 µs | 720 µs | 36 µs | 72,000 bits divided by 1000 bits per microsecond.
+Signals travel 200,000 km a second in glass. How long do 600 km take, there and back? | 6 ms | 3 ms | 60 ms | 0.6 ms | Distance / speed, twice. No amount of bandwidth makes it shorter.
+Signals travel 200,000 km a second in glass. How long do 1,000 km take, there and back? | 10 ms | 5 ms | 100 ms | 1 ms | Distance / speed, twice. No amount of bandwidth makes it shorter.
+Signals travel 200,000 km a second in glass. How long do 3,000 km take, there and back? | 30 ms | 15 ms | 300 ms | 3 ms | Distance / speed, twice. No amount of bandwidth makes it shorter.
+Signals travel 200,000 km a second in glass. How long do 8,000 km take, there and back? | 80 ms | 40 ms | 800 ms | 8 ms | Distance / speed, twice. No amount of bandwidth makes it shorter.
+# 2
+The data 1011001 is sent with even parity. What goes out, with the parity bit at the end? | 10110010 | 10110011 | 11011001 | 0110010 | The data has 4 ones; with the parity bit their number must be even.
+The data 1011001 is sent with odd parity. What goes out, with the parity bit at the end? | 10110011 | 10110010 | 01011001 | 0110011 | The data has 4 ones; with the parity bit their number must be odd.
+The data 1110111 is sent with even parity. What goes out, with the parity bit at the end? | 11101110 | 11101111 | 11110111 | 1101110 | The data has 6 ones; with the parity bit their number must be even.
+The data 1110111 is sent with odd parity. What goes out, with the parity bit at the end? | 11101111 | 11101110 | 01110111 | 1101111 | The data has 6 ones; with the parity bit their number must be odd.
+The data 0001000 is sent with even parity. What goes out, with the parity bit at the end? | 00010001 | 00010000 | 00001000 | 0010001 | The data has 1 one; with the parity bit their number must be even.
+The data 0001000 is sent with odd parity. What goes out, with the parity bit at the end? | 00010000 | 00010001 | 10001000 | 0010000 | The data has 1 one; with the parity bit their number must be odd.
+The data 1010101 is sent with even parity. What goes out, with the parity bit at the end? | 10101010 | 10101011 | 11010101 | 0101010 | The data has 4 ones; with the parity bit their number must be even.
+The data 1010101 is sent with odd parity. What goes out, with the parity bit at the end? | 10101011 | 10101010 | 01010101 | 0101011 | The data has 4 ones; with the parity bit their number must be odd.
+The data 1111111 is sent with even parity. What goes out, with the parity bit at the end? | 11111111 | 11111110 | 01111111 | 1111111 | The data has 7 ones; with the parity bit their number must be even.
+The data 1111111 is sent with odd parity. What goes out, with the parity bit at the end? | 11111110 | 11111111 | 1111110 | 111111100 | The data has 7 ones; with the parity bit their number must be odd.
+The data 0110110 is sent with even parity. What goes out, with the parity bit at the end? | 01101100 | 01101101 | 10110110 | 1101100 | The data has 4 ones; with the parity bit their number must be even.
+The data 0110110 is sent with odd parity. What goes out, with the parity bit at the end? | 01101101 | 01101100 | 00110110 | 1101101 | The data has 4 ones; with the parity bit their number must be odd.
+A code has the smallest distance 3. How many flipped bits can it always repair? | 1 | 2 | 3 | 0 | (3 − 1) / 2, rounded down. It finds up to 2.
+A code has the smallest distance 4. How many flipped bits can it always repair? | 1 | 3 | 4 | 2 | (4 − 1) / 2, rounded down. It finds up to 3.
+A code has the smallest distance 5. How many flipped bits can it always repair? | 2 | 4 | 5 | 3 | (5 − 1) / 2, rounded down. It finds up to 4.
+A code has the smallest distance 7. How many flipped bits can it always repair? | 3 | 6 | 7 | 4 | (7 − 1) / 2, rounded down. It finds up to 6.
+# 3
+Which network does 172.16.45.200/20 belong to? | 172.16.32.0 | 172.16.45.0 | 172.16.47.255 | 172.16.32.1 | A /20 leaves 12 bits for machines: networks begin every 4,096 addresses.
+What's the broadcast address of the network of 172.16.45.200/20? | 172.16.47.255 | 172.16.32.0 | 172.16.47.254 | 172.16.48.0 | It's the last address of the network: all machine bits are 1.
+Which network does 192.168.1.100/26 belong to? | 192.168.1.64 | 192.168.1.0 | 192.168.1.127 | 192.168.1.65 | A /26 leaves 6 bits for machines: networks begin every 64 addresses.
+What's the broadcast address of the network of 192.168.1.100/26? | 192.168.1.127 | 192.168.1.64 | 192.168.1.126 | 192.168.1.128 | It's the last address of the network: all machine bits are 1.
+Which network does 10.4.7.33/22 belong to? | 10.4.4.0 | 10.4.7.0 | 10.4.7.255 | 10.4.4.1 | A /22 leaves 10 bits for machines: networks begin every 1,024 addresses.
+What's the broadcast address of the network of 10.4.7.33/22? | 10.4.7.255 | 10.4.4.0 | 10.4.7.254 | 10.4.8.0 | It's the last address of the network: all machine bits are 1.
+Which network does 192.168.5.77/27 belong to? | 192.168.5.64 | 192.168.5.0 | 192.168.5.95 | 192.168.5.65 | A /27 leaves 5 bits for machines: networks begin every 32 addresses.
+What's the broadcast address of the network of 192.168.5.77/27? | 192.168.5.95 | 192.168.5.64 | 192.168.5.94 | 192.168.5.96 | It's the last address of the network: all machine bits are 1.
+Which network does 10.0.0.45/28 belong to? | 10.0.0.32 | 10.0.0.0 | 10.0.0.47 | 10.0.0.33 | A /28 leaves 4 bits for machines: networks begin every 16 addresses.
+What's the broadcast address of the network of 10.0.0.45/28? | 10.0.0.47 | 10.0.0.32 | 10.0.0.46 | 10.0.0.48 | It's the last address of the network: all machine bits are 1.
+Which network does 172.20.99.5/19 belong to? | 172.20.96.0 | 172.20.99.0 | 172.20.127.255 | 172.20.96.1 | A /19 leaves 13 bits for machines: networks begin every 8,192 addresses.
+What's the broadcast address of the network of 172.20.99.5/19? | 172.20.127.255 | 172.20.96.0 | 172.20.127.254 | 172.20.128.0 | It's the last address of the network: all machine bits are 1.
+Which network does 192.168.8.200/25 belong to? | 192.168.8.128 | 192.168.8.0 | 192.168.8.255 | 192.168.8.129 | A /25 leaves 7 bits for machines: networks begin every 128 addresses.
+What's the broadcast address of the network of 192.168.8.200/25? | 192.168.8.255 | 192.168.8.128 | 192.168.8.254 | 192.168.9.0 | It's the last address of the network: all machine bits are 1.
+Which network does 10.10.11.12/23 belong to? | 10.10.10.0 | 10.10.11.0 | 10.10.11.255 | 10.10.10.1 | A /23 leaves 9 bits for machines: networks begin every 512 addresses.
+What's the broadcast address of the network of 10.10.11.12/23? | 10.10.11.255 | 10.10.10.0 | 10.10.11.254 | 10.10.12.0 | It's the last address of the network: all machine bits are 1.
+How many machines can a /21 network hold? | 2,046 | 2,048 | 2,047 | 4,094 | 2^11 addresses, minus the network's own and the broadcast.
+How many machines can a /22 network hold? | 1,022 | 1,024 | 1,023 | 2,046 | 2^10 addresses, minus the network's own and the broadcast.
+How many machines can a /23 network hold? | 510 | 512 | 511 | 1,022 | 2^9 addresses, minus the network's own and the broadcast.
+How many machines can a /25 network hold? | 126 | 128 | 127 | 254 | 2^7 addresses, minus the network's own and the broadcast.
+How many machines can a /26 network hold? | 62 | 64 | 63 | 126 | 2^6 addresses, minus the network's own and the broadcast.
+How many machines can a /27 network hold? | 30 | 32 | 31 | 62 | 2^5 addresses, minus the network's own and the broadcast.
+How many machines can a /28 network hold? | 14 | 16 | 15 | 30 | 2^4 addresses, minus the network's own and the broadcast.
+How many machines can a /29 network hold? | 6 | 8 | 7 | 14 | 2^3 addresses, minus the network's own and the broadcast.
+A department has 12 machines. What's the smallest network that fits? | /28 | /29 | /27 | /30 | 4 machine bits give 14 places; one bit less gives only 6.
+A department has 25 machines. What's the smallest network that fits? | /27 | /28 | /26 | /29 | 5 machine bits give 30 places; one bit less gives only 14.
+A department has 60 machines. What's the smallest network that fits? | /26 | /27 | /25 | /28 | 6 machine bits give 62 places; one bit less gives only 30.
+A department has 100 machines. What's the smallest network that fits? | /25 | /26 | /24 | /27 | 7 machine bits give 126 places; one bit less gives only 62.
+A department has 300 machines. What's the smallest network that fits? | /23 | /24 | /22 | /25 | 9 machine bits give 510 places; one bit less gives only 254.
+A department has 500 machines. What's the smallest network that fits? | /23 | /24 | /22 | /25 | 9 machine bits give 510 places; one bit less gives only 254.
+A department has 1,000 machines. What's the smallest network that fits? | /22 | /23 | /21 | /24 | 10 machine bits give 1,022 places; one bit less gives only 510.
+# 4
+A packet starts with TTL 64 and arrives with 52. How many routers did it pass? | 12 | 52 | 13 | 11 | Each router takes 1 away.
+A packet starts with TTL 128 and arrives with 117. How many routers did it pass? | 11 | 117 | 12 | 10 | Each router takes 1 away.
+A packet starts with TTL 255 and arrives with 240. How many routers did it pass? | 15 | 240 | 16 | 14 | Each router takes 1 away.
+A router's table: 10.0.0.0/8 → A, 10.1.0.0/16 → B, 10.1.2.0/24 → C, 0.0.0.0/0 → D. Where does a packet for 10.1.2.9 go? | C | A | B | D | 10.1.2.0/24 is the longest prefix that fits.
+A router's table: 10.0.0.0/8 → A, 10.1.0.0/16 → B, 10.1.2.0/24 → C, 0.0.0.0/0 → D. Where does a packet for 10.1.3.9 go? | B | A | C | D | 10.1.0.0/16 is the longest prefix that fits.
+A router's table: 10.0.0.0/8 → A, 10.1.0.0/16 → B, 10.1.2.0/24 → C, 0.0.0.0/0 → D. Where does a packet for 10.9.1.1 go? | A | B | C | D | 10.0.0.0/8 is the longest prefix that fits.
+A router's table: 10.0.0.0/8 → A, 10.1.0.0/16 → B, 10.1.2.0/24 → C, 0.0.0.0/0 → D. Where does a packet for 11.1.2.3 go? | D | A | B | C | 0.0.0.0/0 is the longest prefix that fits.
+# 5
+A TCP window of 64 kB and a round trip of 32 ms. What's the most that gets through? | 2000 kB per second | 250 kB per second | 2048 kB per second | 4000 kB per second | One window for each round trip, whatever the line could carry.
+A TCP window of 100 kB and a round trip of 50 ms. What's the most that gets through? | 2000 kB per second | 250 kB per second | 5000 kB per second | 4000 kB per second | One window for each round trip, whatever the line could carry.
+A TCP window of 500 kB and a round trip of 250 ms. What's the most that gets through? | 2000 kB per second | 250 kB per second | 125000 kB per second | 4000 kB per second | One window for each round trip, whatever the line could carry.
+A TCP window of 64 kB and a round trip of 128 ms. What's the most that gets through? | 500 kB per second | 62.5 kB per second | 8192 kB per second | 1000 kB per second | One window for each round trip, whatever the line could carry.
+A TCP window of 1000 kB and a round trip of 100 ms. What's the most that gets through? | 10000 kB per second | 1250 kB per second | 100000 kB per second | 20000 kB per second | One window for each round trip, whatever the line could carry.
+TCP Reno has a window of 24 when three equal acknowledgements arrive. How does it go on? | The window falls to 12 and grows by 1 each round trip | The window falls to 1 and doubles | The window stays at 24 | The window falls to 12 and doubles | Three equal acknowledgements mean one lost packet, not a dead line. Only a timeout sends it back to 1.
+TCP Reno has a window of 32 when three equal acknowledgements arrive. How does it go on? | The window falls to 16 and grows by 1 each round trip | The window falls to 1 and doubles | The window stays at 32 | The window falls to 16 and doubles | Three equal acknowledgements mean one lost packet, not a dead line. Only a timeout sends it back to 1.
+TCP Reno has a window of 20 when three equal acknowledgements arrive. How does it go on? | The window falls to 10 and grows by 1 each round trip | The window falls to 1 and doubles | The window stays at 20 | The window falls to 10 and doubles | Three equal acknowledgements mean one lost packet, not a dead line. Only a timeout sends it back to 1.

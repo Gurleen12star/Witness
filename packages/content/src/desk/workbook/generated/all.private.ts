@@ -27,6 +27,7 @@ import { ROWS as dl_ops } from "./dl_ops.private.js";
 import { ROWS as ai_pm } from "./ai_pm.private.js";
 import { ROWS as ai_coding } from "./ai_coding.private.js";
 import { ROWS as excel } from "./excel.private.js";
+import { ROWS as dbms } from "./dbms.private.js";
 import type { WorkRow } from "../build.js";
 
 /** Written by `pnpm gen:desk` from packages/content/workbook: don't edit. */
@@ -60,4 +61,5 @@ export const WORK_ROWS: WorkRow[] = [
   ...ai_pm,
   ...ai_coding,
   ...excel,
+  ...dbms,
 ];

@@ -1,0 +1,72 @@
+# 1
+Which layer decides that lost data is sent again? | Transport | Network | Link | Application | TCP does it, end to end.
+How many layers does the OSI model have? | 7 | 4 | 5 | 6 | Physical, data link, network, transport, session, presentation, application.
+Encryption and data formats belong in OSI to: | The presentation layer | The session layer | The network layer | The physical layer | In practice TLS sits between transport and application.
+What's a protocol data unit on the network layer called? | Packet | Frame | Segment | Bit | Segment (transport), packet (network), frame (link).
+What does bandwidth measure? | How much a line can carry per second | How long the way is | How many users there are | How often it fails | It isn't the same as delay.
+Jitter is: | Delay that changes from packet to packet | Lost packets | A slow line | Noise on the screen | Calls keep a small buffer against it.
+Packet switching, compared with circuit switching: | Shares the line, and may make packets wait | Reserves the line | Is always faster | Needs no addresses | Nobody pays for silence.
+The throughput of a path with 100, 10 and 1,000 Mbit/s lines is at most: | 10 Mbit/s | 100 Mbit/s | 1,110 Mbit/s | 370 Mbit/s | The narrowest place decides.
+Which topology has one point whose failure stops everyone? | Star | Full mesh | Ring with two directions | Two separate lines | It's the switch in the middle.
+Full duplex means: | Both sides can send at the same time | One after the other | Only one side sends | Two cables are broken | Like a phone, not like a walkie-talkie.
+# 2
+What does a switch learn from? | The sender's MAC address in each frame | The receiver's address | IP addresses | The user | A frame from A at port 3 means: A is at port 3.
+What's the MAC address ff:ff:ff:ff:ff:ff for? | Everyone on this network | Nobody | The router | The first computer | Broadcast.
+A VLAN: | Splits one switch into several separate networks | Joins two switches | Encrypts Wi-Fi | Speeds up a cable | Sales and guests share the hardware and don't see each other.
+The largest payload of a normal Ethernet frame is: | 1,500 bytes | 64 bytes | 9,000 bytes | 65,535 bytes | That's the MTU. Jumbo frames carry 9,000.
+What does CRC tell the receiver? | Whether bits were changed on the way | Which bits were changed | Who sent it | The time | A broken frame is thrown away.
+Bit stuffing is needed so that: | The data can't look like the end mark | Frames are shorter | Errors are repaired | The clock stops | After five ones, a zero is put in.
+In CSMA/CD, after a collision a station: | Waits a random time that grows with each collision | Sends at once again | Gives up | Sends slower | Exponential backoff.
+What's the hidden terminal problem? | Two radios don't hear each other and disturb a third in the middle | A computer behind a firewall | A lost password | A switch without power | RTS and CTS help.
+What does stop-and-wait waste? | Time on long lines: one frame per round trip | Memory | Addresses | Power | Sliding windows fill the line.
+Pure ALOHA uses at best about: | 18% of the channel | 37% | 50% | 100% | Slotted ALOHA doubles it to 37%.
+# 3
+Which address can't be given to a machine in 192.168.5.0/24? | 192.168.5.255 | 192.168.5.1 | 192.168.5.254 | 192.168.5.100 | It's the broadcast address.
+Which of these is a private address? | 172.20.1.1 | 172.32.1.1 | 8.8.8.8 | 192.169.1.1 | 172.16.0.0/12 goes from 172.16 to 172.31.
+127.0.0.1 is: | Your own machine | The gateway | The broadcast | The first address on the internet | localhost never leaves the computer.
+How long is an IPv6 address? | 128 bits | 32 bits | 64 bits | 256 bits | Eight groups of four hexadecimal digits.
+What does ARP turn into what? | An IP address into a MAC address | A name into an IP address | A MAC address into a name | A port into a program | Only inside the own network.
+In which order do the DHCP messages come? | Discover, offer, request, acknowledge | Request, offer, discover, acknowledge | Offer, request, acknowledge, discover | Discover, request, offer, acknowledge | DORA.
+What does NAT change in an outgoing packet? | The sender's address and port | The target's address | The content | The MAC address only | The router writes down which inside machine it was.
+How does a computer know that a target is outside its network? | It compares the network parts, using its mask | It asks DNS | It pings it | It looks at the cable | Outside means: send it to the gateway.
+A /25 and a /26 are to be cut from 10.0.0.0/24 without overlap. Which works? | 10.0.0.0/25 and 10.0.0.128/26 | 10.0.0.0/25 and 10.0.0.64/26 | 10.0.0.64/25 and 10.0.0.0/26 | 10.0.0.128/25 and 10.0.0.192/26 | The first half, then a quarter of the second.
+What's ICMP for? | Reports and tests, such as ping | Mail | Encryption | Giving out addresses | “Destination unreachable”, “time exceeded”, “echo”.
+Two machines have the same IP address. The result: | Now one, now the other gets the packets | Both work well | The network doubles its speed | Nothing works anywhere | ARP answers come from both.
+# 4
+Which entry in the table is used last? | 0.0.0.0/0 | 10.0.0.0/8 | 10.1.0.0/16 | 10.1.1.1/32 | The default route is the shortest prefix there is.
+Which protocol floods its knowledge of cables to all routers? | OSPF | RIP | ARP | DHCP | Link state.
+RIP counts a network as unreachable at: | 16 hops | 8 hops | 64 hops | 255 hops | That also stops counting to infinity.
+What does `traceroute` use? | The TTL that runs out at each router | The MAC table | DNS records | The TCP window | Each router that drops the packet reports itself.
+Split horizon prevents: | Telling a neighbour a route that was learnt from it | Long tables | Two default routes | Slow links | Otherwise bad news can come back as good news.
+An autonomous system is: | A set of networks under one management | A router without a cable | A computer without a user | A private address | BGP runs between them.
+Static routes are fine for: | Small networks that rarely change | The whole internet | Networks with many failing links | Nothing | Nobody repairs them by themselves.
+Route aggregation (CIDR) makes: | Tables shorter, by joining neighbouring networks | Packets smaller | Lines faster | Addresses private | 256 networks of /24 become one /16.
+The answer to a ping gets lost although the request arrives. Look at: | The route back | The route there | The DNS server | The port | Each direction has its own path.
+What does ECMP do? | It shares traffic over several equally good ways | It encrypts it | It chooses the shortest name | It blocks loops | Packets of one connection stay on one way, so they keep their order.
+# 5
+Which fields name a TCP connection? | Both IP addresses and both ports | The server's port only | Both MAC addresses | The URL | So one server port serves thousands of clients.
+Which port does HTTPS use? | 443 | 80 | 22 | 53 | 80 is HTTP, 22 SSH, 53 DNS.
+What does the receiver's window say? | How many bytes it can still take | How fast the line is | How many packets were lost | The time of day | Flow control.
+What does SYN flooding use up? | The server's memory for half-open connections | The disk | The client's CPU | DNS entries | SYN cookies are the answer.
+UDP offers beyond IP: | Ports and a checksum | Order | Repeating | Encryption | Nothing else, and that's its strength.
+Nagle's algorithm: | Collects small pieces into one packet | Encrypts packets | Finds the shortest path | Splits large files | Switch it off (TCP_NODELAY) when each millisecond counts.
+Congestion control exists because: | Too many senders would clog the routers | Receivers are slow | Cables are short | Ports run out | Around 1986 the internet nearly stopped.
+Which event makes TCP's window fall to 1? | A timeout | Three equal acknowledgements | A larger receiver window | A FIN | It means that nothing gets through any more.
+Go-back-N sends again after a loss: | The lost packet and all after it | Only the lost packet | Everything from the start | Nothing | The receiver keeps nothing that's out of order.
+How does a TCP connection end in the normal case? | FIN and ACK in each direction | RST | It just stops | SYN and FIN together | Four messages, often three.
+A client sends to a port where nobody listens. The TCP answer is: | RST | FIN | Silence, always | SYN-ACK | “Connection refused”. Silence usually means a firewall.
+# 6
+DNS usually runs over: | UDP port 53 | TCP port 80 | UDP port 443 | TCP port 25 | TCP is used for long answers.
+Which record points a name to another name? | CNAME | A | MX | NS | “www” → “example.in”.
+Which header tells the browser how long it may keep a file? | Cache-Control | Host | Accept | Location | max-age is given in seconds.
+What does a 301 mean? | Moved for good | Not found | Too many requests | Moved for now | Browsers remember it.
+Which HTTP method has no body and changes nothing? | GET | POST | PUT | PATCH | It must be safe to repeat, to cache and to prefetch.
+WebSockets are good for: | Messages in both directions at any time | Large downloads | One question and one answer | Sending mail | Chats, prices, games.
+CORS is a rule of: | The browser | The router | The database | DNS | It decides which other sites' scripts may read an answer.
+SMTP is used to: | Send mail | Read mail | Name servers | Copy files | IMAP reads.
+What does a reverse proxy do? | It stands before the servers and takes requests for them | It hides the client | It resolves names | It stores mail | TLS, caching and balancing happen there.
+What does TLS agree on first? | A shared secret for fast encryption | The user's password | The page | The IP address | Slow public-key work is needed only for that.
+An attacker in the café's Wi-Fi sees from an HTTPS visit: | Which server you talk to, but not what you say | Everything | Nothing at all | Your password | The name is often readable, the content isn't.
+A CDN speeds up a site mainly by: | Being near the visitor | Being larger | Using UDP | Removing images | Fewer kilometres, fewer milliseconds.
+HTTP keep-alive saves: | New TCP and TLS handshakes | Bandwidth | DNS servers | Cookies | Several requests share one connection.
+A stateful firewall lets in: | Answers to connections begun inside | Everything on port 80 | Nothing | Only UDP | It remembers who asked.

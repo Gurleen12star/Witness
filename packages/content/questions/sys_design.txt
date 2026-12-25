@@ -1,0 +1,54 @@
+# 1
+Horizontal scaling means: | More machines | A larger machine | Faster code | A longer cable | And somebody has to spread the work.
+Which question belongs to the first minutes of a design round? | How many people read, and how many write? | Which framework do we use? | What colour is the logo? | Who wrote the old system? | It decides almost everything that follows.
+A single point of failure is: | A part whose loss stops everything | The slowest part | The first server | A bug | Look for boxes that exist only once.
+A monolith is a good start because: | It's simple to build, test and deploy | It never fails | It scales without limit | It needs no database | Split it when teams or loads really differ.
+A microservice should own: | Its data | The whole database | The user interface | A server rack | If two services share tables, they can't change alone.
+What's read-heavy? | A news site | A sensor that reports each second | A log collector | A payment journal | Each article is written once and read a million times.
+An SLA of 99.9% allows in a month about: | 43 minutes of failure | 4 minutes | 7 hours | 1 second | 0.1% of 43,200 minutes.
+Which one is NOT a reason to put work in the background? | The user needs the result at once | It takes long | It can fail and be tried again | It comes in rushes | What's needed now has to be done now.
+# 2
+Where would you cache a logo? | In the browser and on a CDN | In the database | In the queue | Nowhere | With a long lifetime and a new name when it changes.
+Which is the hardest part of caching? | Knowing when an entry is out of date | Storing it | Reading it | Naming it | “There are only two hard things”, says an old joke.
+A cache in each program's own memory: | Is the fastest, but the copies may differ | Is shared by all | Never needs memory | Survives a restart | Use it for things that rarely change.
+A hot key in Redis overloads one node. You can: | Keep copies of it under several names, or in the programs' memory | Delete it | Use a longer key | Add a node only | More nodes don't help a single key.
+Consistent hashing in a cache cluster avoids that: | Losing one node empties nearly all of the cache | Keys get long | Values are lost | Reads are counted | Only that node's part is reloaded.
+Which data should not be served from a cache that's a minute old? | The balance while paying | A list of countries | A profile picture | Yesterday's news | Ask what a wrong value costs.
+Refresh-ahead means: | Reloading a hot entry before it expires | Deleting it early | Reading twice | Writing later | Nobody ever has to wait for it.
+# 3
+What does a follower do with a write? | Sends it to the leader or refuses it | Stores it | Forgets it | Shards it | There's one place where the order of writes is decided.
+Sharding by the date of an order: | Sends all new orders to one shard | Spreads the load evenly | Makes joins easy | Needs no router | A hot shard, and many cold ones.
+What makes a good shard key? | Many values, evenly used, and present in most queries | Few values | A value that changes often | A long text | Otherwise each query must ask all shards.
+Multi-leader replication brings: | Conflicts when two leaders change the same row | No copies | Slower reads | Fewer servers | Somebody has to decide who wins.
+Which store fits “the last 100 temperatures of a sensor”? | A time-series or wide-column store, by sensor and time | A graph database | Object storage | A search engine | One key, sorted by time.
+Resharding is easiest if you: | Began with many small logical shards | Use one shard | Change the hash daily | Stop writing for a week | Whole pieces can be moved.
+A secondary index over shards costs: | Asking all shards, or one more copy sorted another way | Nothing | A transaction | A CDN | Choose by which question comes more often.
+# 4
+What does a gateway typically do? | Signing in, limiting and passing on | Storing orders | Drawing pages | Sorting data | What each service would otherwise do again.
+Sticky sessions: | Send a user to the same server each time | Never end | Are stored in a cookie only | Speed up the database | If that server dies, the session is gone.
+Backpressure means: | Telling the sender to slow down | A cable under pressure | A backup | Sending faster | Otherwise the queue grows until something breaks.
+Kafka keeps the order of messages: | Inside one partition | In the whole topic | Never | Only for one minute | Give messages that belong together the same key.
+Why does a worker confirm a message after the work, not before? | If it crashes, the message isn't lost | It's faster | The queue demands it | To save memory | The price: it may be done twice.
+A leaky bucket differs from a token bucket: | It lets work out at an even pace | It allows bursts | It has no size | It counts users | Good in front of something that can't take a rush.
+Where is a rate limit best enforced? | At the edge, before expensive work begins | In the database | In the browser | After the answer | What's refused should cost nearly nothing.
+Polling, long polling, WebSocket: for a chat you take: | A WebSocket | Polling every minute | A nightly job | An e-mail | Both sides can speak at any moment.
+# 5
+An idempotency key is made by: | The client, once for each intention | The database | The load balancer | Nobody | If it tries again, it sends the same key.
+GraphQL helps when: | Clients need very different parts of the data | There's one client | Files are uploaded | There's no server | The price: caching and limits are harder.
+gRPC is mostly used: | Between services inside | For web pages | For e-mail | For files on a CDN | Compact and typed; browsers can't speak it directly.
+A search for “runing shoes” should still find something. You need: | A search engine with tolerance for typos | A LIKE query | A cache | A shard | Analysers, n-grams and edit distance.
+How do you store a like count of a very popular post? | Several counters that are added up when read | One row that everyone locks | In a text | Not at all | Sharded counters.
+A geohash: | Gives places near each other similar texts | Encrypts places | Counts countries | Measures distance exactly | Drivers near you: look at the cells around yours.
+How does a phone upload a large file safely over bad Wi-Fi? | In pieces that can be sent again | In one request | By e-mail | As text in JSON | Only the lost piece is repeated.
+Versions in an API (/v1, /v2) exist because: | Old apps on people's phones can't be changed | It looks better | It's faster | Servers need numbers | Add fields freely, but don't remove or rename them.
+# 6
+Eventually consistent means: | Without new writes, all copies become equal after some time | Always equal | Never equal | Equal after a restart | How long is what you should ask.
+A bulkhead in software: | Gives each neighbour its own pool, so one can't use up all | Stops all traffic | Is a kind of cache | Encrypts data | Like the walls in a ship.
+A blue–green deployment: | Runs the new version beside the old one and switches over | Colours the site | Deploys at night | Needs one server | Going back is another switch.
+A canary release: | Gives the new version to a few users first | Tests birds | Removes old versions | Runs in a test system only | If the errors rise, only a few have seen them.
+What does the outbox pattern solve? | Writing to the database and sending an event, both or neither | Slow mail | Full disks | Old caches | The event is stored in the same transaction.
+Which one do you page somebody for at night? | Users can't pay | The CPU is at 70% | A test failed | A disk will be full in three months | Wake people for symptoms that hurt users.
+A split brain is: | Two nodes that both believe they're the leader | A broken CPU | A slow query | A cache miss | A majority prevents it.
+RPO asks: | How much data may be lost at worst | How long repair may take | How many users there are | How many servers fail | RTO is the time until it works again.
+Active–active in two regions costs you: | Dealing with writes to the same thing in both | Nothing | Speed for users | A CDN | Often each user has a home region.
+What's chaos engineering? | Breaking things on purpose, in a controlled way, to learn | Writing code without tests | Changing everything at once | Working at night | Better on a Tuesday morning than at the next sale.

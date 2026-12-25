@@ -343,7 +343,7 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
     title: "Operating Systems",
     blurb:
       "Processes, scheduling, memory, deadlocks and files, with a Linux terminal to try them in.",
-    hours: 0,
+    hours: 12,
     needs: [],
     tracks: ["fundamentals"],
   },
@@ -351,14 +351,14 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
     title: "Object-Oriented Programming",
     blurb:
       "Classes to clean design: the four pillars, SOLID, patterns and low-level design rounds.",
-    hours: 0,
+    hours: 9,
     needs: [],
     tracks: ["fundamentals"],
   },
   cn: {
     title: "Computer Networks",
     blurb: "From a cable to HTTPS, layer by layer, with a network you wire up and test yourself.",
-    hours: 0,
+    hours: 12,
     needs: [],
     tracks: ["fundamentals"],
   },
@@ -366,14 +366,14 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
     title: "Database Management Systems",
     blurb:
       "ER diagrams, SQL, normal forms, transactions and indexes, on the board and in the editor.",
-    hours: 0,
+    hours: 13,
     needs: [],
     tracks: ["fundamentals"],
   },
   sys_design: {
     title: "System Design",
     blurb: "Draw it, size it, defend it: from one server to systems that serve millions.",
-    hours: 0,
+    hours: 11,
     needs: ["cn", "dbms"],
     tracks: ["fundamentals"],
   },

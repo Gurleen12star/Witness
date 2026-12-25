@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { QuestionText } from "./QuestionText";
 import { RichText } from "./RichText";
 
 type Props = {
@@ -32,7 +33,7 @@ export function CheckQuestion({
       <legend className="sr-only">Check your understanding</legend>
       <p className="text-[0.75rem] font-medium text-signal">Quick check</p>
       <p className="mt-1 text-[0.9375rem] font-medium text-ink">
-        <RichText text={question} />
+        <QuestionText text={question} />
       </p>
       <div className="mt-3 grid gap-2">
         {options.map((option, index) => {

@@ -1,0 +1,77 @@
+# 1
+Which part of an operating system is always in memory? | The kernel | The shell | The editor | The compiler | It starts first and serves everyone; the rest is loaded when it's needed.
+What does a system call change for a moment? | The processor goes into kernel mode | The program gets a new PID | The memory is emptied | The disk is locked | Only there may the hardware be touched. Afterwards it goes back to user mode.
+Which one is kept in the process control block? | The program counter | The source code | The user's password | The screen | Without it, the process couldn't go on where it stopped.
+A process waits for a key to be pressed. Its state is: | Waiting | Ready | Running | Ended | It couldn't use the CPU even if it were free.
+An interrupt is: | A signal from the hardware that something needs attention | An error in a program | The end of a process | A kind of memory | The disk says “ready” instead of being asked again and again.
+What's the difference between a program and a process? | A process is a program in execution, with memory and state | None | A program is larger | A process is on the disk | One program can be running five times: five processes.
+What do two processes need in order to share data? | Shared memory, a pipe or a socket | Nothing: they share all variables | The same PID | The same parent only | Their memories are separate by default.
+Which step loads the kernel after switching on? | The boot loader | The shell | The scheduler | The linker | The firmware finds it, and it loads the kernel into memory.
+Which design runs drivers and file systems outside the kernel? | A microkernel | A monolithic kernel | A batch system | A single-user system | A crash there doesn't take the whole system along; more messages are the price.
+What does `exec` do to a process? | It replaces its program and keeps its PID | It makes a copy | It ends it | It gives it a new parent | That's why it's usually called after fork.
+The parent ends before its child. The child: | Is adopted by process 1 | Ends too, always | Becomes the parent | Stops until a restart | An orphan simply goes on.
+Which signal can a program not catch? | SIGKILL | SIGTERM | SIGINT | SIGHUP | It has no chance to clean up, so try SIGTERM first.
+What does the dual mode of a processor protect? | The system from faulty or hostile programs | The disk from heat | The user from slow programs | The network | Dangerous instructions work only in kernel mode.
+# 2
+Which number should a scheduler for batch jobs make large? | Throughput: jobs finished per hour | Response time | Number of switches | Waiting time | Nobody sits in front of a batch job.
+Which rule suffers from the convoy effect? | First come, first served | Round robin | Shortest remaining time first | Lottery | Many short jobs crawl behind a long one.
+What's lost at each context switch? | Time, and warm caches | Memory of the process | Open files | The PID | Registers are saved, and the new process finds other data in the cache.
+Which rule can starve a long job? | Shortest job first | Round robin | First come, first served | None | New short ones may keep coming.
+The turnaround time is: | From arriving to being finished | From starting to being finished | The time on the CPU | The time in the ready queue | Waiting and working together.
+A multilevel feedback queue moves a process down when it: | Uses up its whole slice | Waits for the disk | Has a small PID | Was started by root | It behaves like a long computation.
+With n processes and the quantum q, nobody waits for a turn longer than: | (n − 1) × q | n + q | q / n | n × n | All the others may have one slice first.
+What does Linux's fair scheduler try to make equal? | The virtual runtime of the processes | Their memory | Their number of files | Their age | Who has had the least goes next.
+A real-time system promises above all: | That a deadline is kept | The highest throughput | A nice screen | Little memory | A brake that comes late is a wrong brake.
+What does CPU affinity mean? | A process stays on the core whose cache knows it | All processes share one core | The CPU chooses a user | Cores run at one speed | Moving would mean cold caches.
+Which program is I/O-bound? | A web server that waits for a database | A video encoder | A search for primes | A compression tool | It has short bursts and long waits.
+Preemption needs: | A timer that interrupts | A second processor | More memory | Permission from the process | Without it, a loop could keep the CPU forever.
+# 3
+Which three things must a solution for the critical section offer? | Mutual exclusion, progress, bounded waiting | Speed, safety, size | Locks, threads, memory | Reading, writing, waiting | One inside, somebody gets in, nobody waits forever.
+Threads of one process share: | The heap | The stack | The registers | The program counter | So does everything global, including open files.
+Peterson's solution works for: | Two processes | Any number of processes | One process | Only on Windows | It uses two flags and a turn. On modern CPUs it needs memory barriers as well.
+What does `wait` on a semaphore with the value 0 do? | The caller sleeps | It becomes 1 | An error | Nothing | It's woken by a signal.
+A condition variable is used together with: | A mutex | A file | A pipe | A second process | Waiting gives the lock back, and waking takes it again.
+Why is waiting for a condition written in a `while`, not an `if`? | After waking, the condition may be false again | while is faster | if isn't allowed | To wait longer | Another thread may have been quicker.
+What's a monitor in the theory of operating systems? | A class whose methods only one thread at a time can be in | A screen | A log | A kind of process | Java's `synchronized` methods are close to it.
+Five philosophers each take the left fork first. The risk is: | A deadlock | Starvation only | A page fault | None | Everybody holds one and waits for the other.
+What's priority inversion? | An important thread waits for a lock held by an unimportant one | Priorities are sorted wrongly | The smallest number is the highest | Two threads swap their PIDs | It stopped the Mars Pathfinder again and again. The cure: the holder inherits the priority.
+User-level threads without help of the kernel have the weakness that: | One blocking call stops them all | They're slow to switch | They need more memory | They can't share data | The kernel sees only one process.
+A thread-safe function: | Gives right results when several threads call it at once | Never uses threads | Runs in its own thread | Is always slower | Often because it shares nothing.
+A spinlock makes sense when: | The wait is shorter than going to sleep and waking up | There's one core | The lock is held for seconds | The thread reads a file | On a single core it's a waste: the holder can't even run.
+# 4
+What does the offset of an address say? | The place inside the page | The number of the page | The number of the frame | The size of the process | It's the same in the virtual and the real address.
+Which kind of fragmentation does segmentation have? | External | Internal | Both equally | None | Segments differ in size, so holes appear between them.
+Which fit leaves the largest hole behind? | Worst fit | Best fit | First fit | Next fit | It always cuts from the largest hole.
+Demand paging loads a page: | When it's first used | At the start of the program | Every second | When memory is empty | Many pages of a program are never needed.
+What does the dirty bit say? | The page was changed since it was loaded | The page is broken | The page is old | The page belongs to root | Only dirty pages must be written back before they're thrown out.
+The working set of a process is: | The pages it has used lately | All its pages | Its open files | Its threads | If it fits into memory, there are few faults.
+Why do page tables have several levels? | Large empty parts of the address space then cost nothing | To be faster | To be safer | For more threads | A table for an unused part isn't even made.
+What does an inverted page table have an entry for? | Each frame of real memory | Each process | Each virtual page | Each file | There's one for the whole system, so it's small, but harder to search.
+Two processes use the same library. In memory it lies: | Once, mapped into both | Twice | On the disk only | In the kernel's stack | Pages that nobody writes to can be shared.
+A program reads the address 0 and ends with: | A segmentation fault | A page fault that's repaired | A deadlock | A context switch | That address isn't allowed for it.
+Huge pages of 2 MB help because: | The TLB covers more memory | Memory gets larger | Nothing is wasted | The disk is faster | One entry stands for 512 small pages.
+Which one has the shortest access time? | A register | The L1 cache | Main memory | An SSD | Then come L1, L2, L3, memory, and far behind the SSD.
+What's swapping? | Moving parts of memory to the disk and back | Changing two variables | Changing the user | Exchanging two disks | It keeps the system alive, slowly.
+# 5
+Which condition does “ask for everything at the start” break? | Hold and wait | Mutual exclusion | Circular wait | No preemption | Nobody holds one thing while asking for another. The price: things lie unused.
+Safe state means: | There's an order in which everyone can finish | Nobody waits | All resources are free | No process is running | The banker keeps the system in such states.
+What does the banker have to know beforehand? | The largest need of each process | The run time | The priority | The number of files | That's why it's rare in practice.
+How does a system get out of a deadlock that it has found? | It ends or rolls back one of those in the circle | It waits longer | It adds a CPU | It empties the cache | One victim frees what the others wait for.
+What's a livelock? | Everybody keeps reacting to everybody and nobody gets on | Everyone sleeps | A very long lock | A lock on a live system | Two people in a corridor who step aside to the same side again and again.
+In a resource graph with several units of a resource, a circle: | May be a deadlock, but needn't be | Is always a deadlock | Never matters | Means starvation | Somebody outside the circle may give a unit back.
+Which way of dealing with deadlocks does most desktop software choose? | Ignoring them | The banker's algorithm | Constant detection | Preventing all four conditions | They're rare, and the user restarts the program. It's called the ostrich algorithm.
+A thread locks the same non-reentrant mutex twice. It: | Waits for itself forever | Gets it twice | Frees it | Ends | A reentrant lock counts instead.
+# 6
+Which command shows how full the disks are? | df | du | ls | ps | `du` measures a folder, `df` the file systems.
+What does `ls -l` show in the first column? | The kind of the file and its rights | Its size | Its owner | Its name | Such as -rw-r--r--.
+Which number of rights lets everyone read, but only the owner write? | 644 | 777 | 600 | 755 | 6 = read and write, 4 = read, 4 = read.
+What does the execute right mean for a folder? | You may enter it and reach what's inside | You may delete it | You may list it | Nothing | Listing needs read.
+A hard link can't: | Point to another file system | Be deleted | Have another name | Be read | Inode numbers count only inside one file system.
+`command > out.txt 2>&1` writes to the file: | Output and errors | Output only | Errors only | Nothing | 2 is the error stream; it's sent where 1 goes.
+Which way of storing files makes jumping to byte 1,000,000 slow? | A linked list of blocks | Contiguous blocks | An index block | Extents | One has to walk from block to block.
+RAID 1 is: | The same data on two disks | Data split over two disks | A backup in another city | Parity on one disk | One may fail. It isn't a backup: a deleted file is gone on both.
+RAID 5 with four disks of 1 TB offers: | 3 TB | 4 TB | 2 TB | 1 TB | One disk's worth holds parity, spread over all.
+What does the file descriptor 0 stand for? | Standard input | Standard output | Standard error | The first file you open | 1 is output, 2 is errors; your files begin at 3.
+What does `cron` do? | It runs commands at set times | It shows the clock | It measures time | It copies files | `0 3 * * *` means each night at three.
+Which command follows a log while it grows? | tail -f | cat | head | sort | It keeps waiting for new lines.
+What does buffering of writes risk? | Data that's lost at a power failure | Slower programs | Wrong rights | Fragmentation | `fsync` says: put it on the disk now.

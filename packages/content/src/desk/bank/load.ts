@@ -13,6 +13,7 @@ export const BANK_FILES: Record<string, () => Promise<{ TASKS: Task[] }>> = {
   data_analysis: () => import("./text/data_analysis.js"),
   data_eng: () => import("./text/data_eng.js"),
   data_viz: () => import("./text/data_viz.js"),
+  dbms: () => import("./text/dbms.js"),
   dev_tools: () => import("./text/dev_tools.js"),
   dl: () => import("./text/dl.js"),
   dl_ops: () => import("./text/dl_ops.js"),

@@ -1,0 +1,681 @@
+# 1 | The Layers, and How Fast It Is | From a click to a page: who does which part, and where the time goes.
+tasks: ~delay ~path-delay ~use-of-line
+== start | A Letter in an Envelope in an Envelope
+You click a link. Your browser writes a request, and a pile of helpers carries it to the other side. Each helper, a **layer**, puts it into its own envelope with its own address, and the other side opens them in reverse.
+
+| Layer | Its question | Address | Examples |
+| Application | What do we say? | Name | HTTP, DNS, SMTP |
+| Transport | Which program, and did all of it arrive? | Port | TCP, UDP |
+| Network | Which machine in the world? | IP address | IP, ICMP |
+| Link | Which neighbour on this cable? | MAC address | Ethernet, Wi-Fi |
+| Physical | How does a bit look? | None | Volts, light, radio |
+
+```run A message gets a header at each layer. How much of a tiny message is envelope?
+message = 20
+headers = {"TCP": 20, "IP": 20, "Ethernet": 18}
+size = message
+for name, extra in headers.items():
+    size += extra
+    print(f"{name:9} {size} bytes")
+print(f"{100 * message / size:.0f}% is your message")
+```
+
+The older **OSI model** has seven layers: it splits the top into application, presentation and session. In practice people use these five and say “layer 7” for HTTP and “layer 4” for TCP.
+
+@ Protocol | The agreed rules of a conversation: who speaks when, in which form. | “Hello? – Hello!” on the phone.
+@ Encapsulation | Each layer wraps what comes from above into its own envelope. | A letter in a bag in a truck.
+
+? Which address gets a packet to the right program on a machine?
+* The port
+- The IP address
+- The MAC address
+= The IP address finds the machine; the port says whether it's the web server or the mail server.
+== deep | Four Kinds of Delay
+Between two machines, a packet loses time in four ways:
+
+| Delay | Depends on | Example |
+| Transmission | Size ÷ speed of the line | 1,500 bytes at 100 Mbit/s: 0.12 ms |
+| Propagation | Distance ÷ speed of the signal | 2,000 km in glass: 10 ms |
+| Queuing | How full the line is | 0 to very long |
+| Processing | Reading the headers | Microseconds |
+
+```run Send 1 kilobyte, then 100 megabytes, over the same 2,000 km. Which delay counts?
+bits_per_second = 100_000_000
+km = 2000
+for size in (1_000, 100_000_000):
+    sending = size * 8 / bits_per_second * 1000
+    travel = km / 200_000 * 1000
+    print(f"{size:>11,} bytes: sending {sending:8.2f} ms, travel {travel:.1f} ms")
+```
+
+For small messages the **distance** decides, for large ones the **bandwidth**. That's why a game needs a near server, and a film needs a fast line. A page that asks 30 small questions one after the other pays the distance 30 times.
+
+**Bandwidth × delay** says how much is under way at any moment. A line of 100 Mbit/s with 40 ms there and back holds 500 kilobytes. A sender that waits after every packet leaves it nearly empty.
+
+Packets are used, not circuits: a phone line reserves its place even while nobody speaks; packets share the line, and pay with a queue when all send at once.
+
+! “Fast internet” in an advertisement is bandwidth. It says nothing about the delay.
+
+? A page makes 20 requests one after the other, with 50 ms there and back each. Doubling the bandwidth changes:
+* Hardly anything
+- It halves the time
+- It makes it slower
+= One second of waiting for the distance stays one second. Ask at the same time, or ask less often.
+== Lab: Where Does the Time Go?
+```run A packet passes three lines. Make the middle one 100 times faster. How much is won?
+packet = 1500 * 8
+lines = [(100e6, 1), (10e6, 500), (1e9, 2000)]   # bits per second, km
+total = 0
+for speed, km in lines:
+    ms = packet / speed * 1000 + km / 200_000 * 1000
+    total += ms
+    print(f"{speed/1e6:6.0f} Mbit/s, {km:5} km: {ms:.3f} ms")
+print(f"together {total:.3f} ms")
+```
+1. Which part is the largest, and can money buy it away?
+2. Why does each router first receive the whole packet before it sends it on?
+3. What changes for a video of 1 GB?
+> Light needs its time. For small packets over a long way, only a shorter way helps: that's what content delivery networks sell.
+== Questions
+? Put them in order, from the wire up:
+* Ethernet, IP, TCP, HTTP
+- IP, Ethernet, TCP, HTTP
+- Ethernet, TCP, IP, HTTP
+- HTTP, TCP, IP, Ethernet
+= Link, network, transport, application.
+? 1,000 bytes are sent over a line of 1 Mbit/s. The transmission delay is:
+* 8 ms
+- 1 ms
+- 0.8 ms
+- 1,000 ms
+= 8,000 bits / 1,000,000 bits per second.
+? What does a router look at to decide where a packet goes?
+* The IP address of the target
+- The port
+- The name of the website
+- The MAC address of the target machine
+= It works on the network layer.
+? Which device works on layer 2?
+* A switch
+- A router
+- A cable
+- A web server
+= It passes frames on by their MAC address.
+? What makes the queuing delay grow?
+* More packets come than the line can send
+- A longer cable
+- A larger header
+- A smaller packet
+= They wait in the router's memory, and when that's full, they're dropped.
+?? A website loads in 0.3 s in Mumbai and 3 s in New York. Its server is in Mumbai. What do you do?
++ The distance is paid again for each round trip | distance, latency, round trip, propagation, RTT
++ Bring content nearer with a CDN or a second server | CDN, cache, nearer, edge, region
++ Make fewer round trips: fewer requests, reused connections | fewer, parallel, keep-alive, HTTP/2, bundle
+= More bandwidth won't help: each round trip to New York takes about 200 ms, and the page makes many. Put images, scripts and pages on a CDN near the users, keep connections open, ask in parallel and send fewer requests. If the data itself must be near, add a region.
+# 2 | Neighbours on a Cable | Frames, MAC addresses, switches, and finding out that a bit has flipped.
+tasks: ~parity ~switch-learn ~hamming-fix
+== start | A Switch Learns Who's Where
+On one local network, machines speak in **frames** with **MAC addresses**, six bytes burnt into the network card. A **switch** joins them. It isn't told who's where. It learns: a frame that comes in at port 3 from address A means that A is at port 3.
+
+If it knows the target, it sends the frame to that port only. If it doesn't, it sends it to all others: it **floods**.
+
+```run Who gets each frame? Add a second frame to B at the end.
+known = {}
+frames = [("A", "B", 1), ("B", "A", 2), ("C", "A", 3), ("A", "B", 1)]
+for source, target, port in frames:
+    known[source] = port
+    where = f"port {known[target]}" if target in known else "all other ports"
+    print(f"{source} → {target}: {where}")
+```
+
+```network Two in One Room | Give the second computer an address, so that the two can reach each other.
+pc pc1 "Reception" 15,30 192.168.1.10/24
+switch sw "Switch" 45,30
+pc pc2 "Office" 75,30 ?
+pc1 - sw, pc2 - sw
+goal pc1 > pc2 : Reception reaches the office
+goal pc2:eth0 in 192.168.1.0/24 : The office has an address of this network
+---
+pc2 192.168.1.11/24
+```
+
+@ Frame | The envelope of the link layer, for one cable only. | It's thrown away at the next router.
+@ Broadcast | A frame to everyone on this network, to ff:ff:ff:ff:ff:ff. | “Is there a doctor here?”
+
+? A switch gets a frame for an address it hasn't seen yet. It:
+* Sends it out of all ports except the one it came from
+- Throws it away
+- Sends it back
+= The target will answer, and then the switch knows its port.
+== deep | One Flipped Bit
+Cables and radio make errors. The sender adds a few **check bits**, and the receiver sees whether they still fit.
+
+| Method | Finds | Used in |
+| Parity bit | An odd number of flipped bits | Simple memory |
+| Checksum | Most errors; easy to compute | IP, TCP |
+| CRC | All bursts up to its length | Ethernet, Wi-Fi |
+| Hamming code | Finds and **repairs** one bit | Server memory |
+
+A **CRC** treats the bits as a long number and divides by an agreed one, without carrying. The remainder is sent along.
+
+```run Flip a bit of the message at the receiver. Is the remainder still 0?
+def remainder(bits, by):
+    bits = list(map(int, bits))
+    by = list(map(int, by))
+    for i in range(len(bits) - len(by) + 1):
+        if bits[i]:
+            for j, b in enumerate(by):
+                bits[i + j] ^= b
+    return "".join(map(str, bits[-(len(by) - 1):]))
+
+message, by = "1101011011", "10011"
+check = remainder(message + "0000", by)
+print("check bits", check)
+print("receiver gets", remainder(message + check, by))
+```
+
+The **distance** of a code is the smallest number of bits in which two of its words differ. With distance d you can find d − 1 errors and repair (d − 1) / 2, rounded down.
+
+When several machines share a medium, they mustn't speak at once. Old Ethernet listened while it spoke, stopped at a collision, and waited a random time (**CSMA/CD**). Wi-Fi can't hear a collision, so it avoids them and asks for an acknowledgement (**CSMA/CA**). With switches, each cable has only two ends, and collisions are history.
+
+! Two switches joined by two cables make a loop: a broadcast goes round forever. The **spanning tree** protocol switches off one of the cables until it's needed.
+
+? A code has distance 5. How many wrong bits can it repair?
+* 2
+- 4
+- 5
+= (5 − 1) / 2. It can find 4.
+== Lab: A Third Machine, and a Wrong One
+Three machines hang on one switch. One of them was set up by somebody in a hurry.
+```network Find the Odd One Out | Only two of the three can talk. Change one address so that all three do.
+pc pc1 "Anil" 15,20 10.0.5.10/24
+pc pc2 "Bina" 15,75 10.0.5.20/24
+pc pc3 "Chitra" 80,45 10.0.6.30/24
+switch sw "Switch" 48,45
+pc1 - sw, pc2 - sw, pc3 - sw
+goal pc1 > pc2 : Anil reaches Bina
+goal pc1 > pc3 : Anil reaches Chitra
+goal pc3 > pc2 : Chitra reaches Bina
+---
+pc3 10.0.5.30/24
+```
+1. What does Anil's computer do before it sends the first packet to Chitra?
+2. The cable is fine and the light is on. Why does it fail all the same?
+3. Could you repair it by changing the /24 on all three instead?
+> A computer first asks itself whether the target is in its own network. 10.0.6.30 isn't in 10.0.5.0/24, so it looks for a gateway, and there is none. With /16 on all of them, the two would be neighbours too.
+== Questions
+? How many bits does a MAC address have?
+* 48
+- 32
+- 128
+- 64
+= Six bytes, written in hexadecimal.
+? The data 1011001 is sent with even parity. The parity bit is:
+* 0
+- 1
+- There's none
+- It depends on the receiver
+= There are four ones already, an even number.
+? Two bits flip. What does a single parity bit see?
+* Nothing
+- An error
+- Which bits it were
+- Two errors
+= The number of ones is even again.
+? A switch differs from a hub because it:
+* Sends a frame only where the target is
+- Joins two networks
+- Gives out IP addresses
+- Has more ports
+= A hub repeats everything to everyone.
+? What does Wi-Fi do about collisions?
+* It tries to avoid them and waits for an acknowledgement
+- It hears them and stops
+- There are none
+- It uses a cable
+= A radio can't listen while it speaks.
+?? Every light on the switch blinks like mad and nobody can work. Somebody plugged in one more cable. Explain.
++ The cable closed a loop between switches or ports | loop, circle, two cables
++ Broadcasts go round and multiply: a broadcast storm | broadcast, storm, flood, forever
++ Pull the cable, and turn on spanning tree | unplug, remove, spanning tree, STP
+= The cable made a loop. Frames have no counter that ends them, so each broadcast is flooded round and round and multiplies until the network is full. Take the cable out. Spanning tree would have found the loop and blocked one port.
+# 3 | IP Addresses and Subnets | Addresses for the whole world, networks of the right size, and one address for a house.
+tasks: ~ip-network ~nat ~ip-kind
+== start | Street and House Number
+An IPv4 address has 32 bits, written as four numbers. The first part is the **network**, the rest the **machine**. The `/24` behind it says how many bits are the network.
+
+```run Change /24 to /26, then to /28. How many machines fit?
+import ipaddress
+net = ipaddress.ip_network("192.168.1.0/24")
+print("network  ", net.network_address)
+print("broadcast", net.broadcast_address)
+print("machines ", net.num_addresses - 2)
+print("mask     ", net.netmask)
+```
+
+Two addresses can't be given to machines: the first one is the network itself, the last one is the broadcast. So a /24 has 256 − 2 = 254.
+
+| Private range | For |
+| 10.0.0.0/8 | Large companies, clouds |
+| 172.16.0.0/12 | Medium |
+| 192.168.0.0/16 | Homes |
+
+Private addresses aren't used on the internet. Everyone may use them at home, because the router puts its own public one in front.
+
+@ Gateway | The router's address in your own network: where everything for other networks goes. | The door of the house.
+
+? How many machines fit into a /30?
+* 2
+- 4
+- 30
+= 2 bits are left: 4 addresses, minus network and broadcast. It's what a cable between two routers gets.
+== deep | Cutting a Network, ARP, DHCP and NAT
+**Subnetting** borrows bits. You have 192.168.10.0/24 and need four departments: two more bits give four /26 with 62 machines each, starting at .0, .64, .128 and .192.
+
+```run Cut it into eight parts. How many machines does each have?
+import ipaddress
+whole = ipaddress.ip_network("192.168.10.0/24")
+for part in whole.subnets(prefixlen_diff=2):
+    first, *_, last = part.hosts()
+    print(part, " ", first, "to", last)
+```
+
+Three helpers make it work without anyone noticing:
+
+| Helper | Question | Answer |
+| DHCP | “I'm new. Who am I?” | An address, the mask, the gateway, the DNS server, for some hours |
+| ARP | “Who has 192.168.1.1? Tell me your MAC.” | The MAC address of the neighbour |
+| NAT | “Who inside asked for this?” | The router's table: public port → private address and port |
+
+With **NAT**, a whole house shares one public address. The router rewrites the sender and remembers the port. It saved IPv4 for twenty years, and its price is that nobody can call in from outside without a rule. **IPv6** has 128 bits, enough for every grain of sand, and doesn't need it.
+
+! ARP asks only inside the own network. For a far target your computer asks for the **gateway's** MAC address, not for the target's.
+
+? A packet goes from your laptop through three routers to a server. Which addresses change on the way?
+* The MAC addresses, at every router
+- The IP addresses, at every router
+- Both, always
+= A frame lives for one cable. The IP addresses stay (except when NAT rewrites the sender).
+== Lab: Two Departments, One Router
+```network Sales and Support | The two networks are joined by a router. Give the router its missing address, and the computers their gateways.
+pc pc1 "Sales" 10,40 192.168.1.10/24
+router r1 "Router" 50,40 g0=192.168.1.1/24 g1=?
+pc pc2 "Support" 90,40 192.168.2.10/24
+pc1 - r1:g0, pc2 - r1:g1
+goal pc1 > pc2 : Sales reaches support
+goal r1:g1 in 192.168.2.0/24 : The router has a foot in the second network
+---
+r1 g1=192.168.2.1/24
+pc1 gw 192.168.1.1
+pc2 gw 192.168.2.1
+```
+1. Set only pc1's gateway first and test. Who doesn't answer, and why?
+2. Why does the router need two addresses?
+3. What would you change so that support gets a /26?
+> The question arrived, but the answer had no way home. When a ping fails, think of both directions.
+== Questions
+? What's the network of 172.16.45.200/20?
+* 172.16.32.0
+- 172.16.45.0
+- 172.16.0.0
+- 172.16.40.0
+= A /20 steps by 16 in the third number: 32 ≤ 45 < 48.
+? How many /27 fit into a /24?
+* 8
+- 3
+- 27
+- 4
+= Three more bits: 2³.
+? 50 machines need a subnet of their own. The smallest that fits:
+* /26
+- /27
+- /25
+- /24
+= A /26 has 62 places, a /27 only 30.
+? Which protocol gives your phone an address when it joins the Wi-Fi?
+* DHCP
+- ARP
+- DNS
+- NAT
+= Discover, offer, request, acknowledge.
+? Your computer has the address 169.254.10.3. That means:
+* It asked for an address and nobody answered
+- It's on the internet
+- It's a server
+- The cable is broken for sure
+= It made one up. The DHCP server can't be reached.
+?? You can open 142.250.0.1 in the browser but no website by its name. What's wrong, and how do you check?
++ The connection works, so it's the names: DNS | DNS, name, resolve
++ Check with nslookup or dig, and look at the DNS server that's set | nslookup, dig, server, setting
++ Try another DNS server, such as 1.1.1.1 | other, 8.8.8.8, 1.1.1.1, change
+= Address, gateway and line are fine, because the number works. Only the step from name to number fails. Ask with `nslookup example.com`, look at which DNS server the computer uses, and try another one.
+# 4 | Routing | How a packet finds its way when nobody knows the whole map.
+tasks: ~ttl ~distance-vector ~route
+== start | Ask at Every Crossing
+No router knows the whole way. Each has a **routing table**: for this network, go that way. It hands the packet to the next one, and that one looks into its own table.
+
+| Network | Next stop |
+| 10.1.0.0/16 | 192.168.0.2 |
+| 10.1.5.0/24 | 192.168.0.3 |
+| 0.0.0.0/0 | 192.168.0.1 |
+
+When several lines fit, the **longest prefix** wins: 10.1.5.9 goes to 192.168.0.3, because /24 says more than /16. The last line, 0.0.0.0/0, fits everything: the **default route**.
+
+```run Where does 10.1.7.1 go? And 8.8.8.8?
+import ipaddress
+table = {"10.1.0.0/16": "B", "10.1.5.0/24": "C", "0.0.0.0/0": "internet"}
+target = ipaddress.ip_address("10.1.5.9")
+fits = [n for n in map(ipaddress.ip_network, table) if target in n]
+best = max(fits, key=lambda n: n.prefixlen)
+print(best, "→", table[str(best)])
+```
+
+@ TTL | A number in each packet that every router lowers by 1. At 0 it's thrown away. | A packet that's lost doesn't wander forever.
+
+? Why does a packet have a TTL?
+* So that it can't go in circles forever
+- To measure the time
+- To choose the way
+= `traceroute` uses it: with TTL 1, 2, 3 … each router on the way reports that the packet died there.
+== deep | Two Ways to Learn a Map
+Tables can be written by hand (**static**) or learnt.
+
+| | Distance vector (RIP) | Link state (OSPF) |
+| Tells | Its neighbours: “I can reach X in 3” | Everyone: “these are my cables” |
+| Computes | Best = my way to you + your way there (Bellman–Ford) | The whole map, then Dijkstra |
+| Weak point | Bad news travels slowly: counting to infinity | More work and memory |
+
+```run The line between B and C gets worse: 9 instead of 1. Who notices?
+links = {("A","B"): 2, ("B","C"): 1, ("A","C"): 7, ("C","D"): 3}
+nodes = "ABCD"
+far = {n: {m: 0 if n == m else 99 for m in nodes} for n in nodes}
+for round_ in range(3):
+    for (x, y), cost in links.items():
+        for a, b in ((x, y), (y, x)):
+            for target in nodes:
+                far[a][target] = min(far[a][target], cost + far[b][target])
+for n in nodes:
+    print(n, far[n])
+```
+
+Between companies, cost isn't the point, but contracts are. There, **BGP** is spoken: each network tells which addresses it can reach and through whom, and each chooses by its own rules. A mistake in one table has taken half the internet's traffic to the wrong country more than once.
+
+! “Destination unreachable” comes from a router that has no line for the target. Silence means that something lost it, or a firewall ate it, or the answer couldn't get back.
+
+? A table holds 10.0.0.0/8, 10.2.0.0/16 and 10.2.3.0/24. Which one is used for 10.2.9.9?
+* 10.2.0.0/16
+- 10.2.3.0/24
+- 10.0.0.0/8
+= The /24 doesn't fit: 9 isn't 3. Of the two that do, /16 is longer.
+== Lab: Two Offices, Two Routers
+```network Pune and Delhi | Each router knows only its own office. Add the routes so that the two offices can reach each other.
+pc pc1 "Pune" 8,45 10.1.0.10/24 gw 10.1.0.1
+router r1 "R1" 35,45 g0=10.1.0.1/24 g1=172.16.0.1/30
+router r2 "R2" 65,45 g0=172.16.0.2/30 g1=10.2.0.1/24
+pc pc2 "Delhi" 92,45 10.2.0.10/24 gw 10.2.0.1
+pc1 - r1:g0, r1:g1 - r2:g0, r2:g1 - pc2
+goal pc1 > pc2 : Pune reaches Delhi
+goal pc2 > pc1 : Delhi reaches Pune
+---
+r1 route 10.2.0.0/24 via 172.16.0.2
+r2 route 10.1.0.0/24 via 172.16.0.1
+```
+1. Add only R1's route and test. What does the packet do, and what does its answer do?
+2. Could one default route on each router do the same? When would that be a bad idea?
+3. Why is the line between the routers a /30?
+> Every router on the way needs a line for the target **and** a line back to the sender. Two default routes pointing at each other would let unknown addresses bounce until their TTL is used up.
+== Questions
+? Which line wins for 192.168.4.9?
+* 192.168.4.0/24
+- 192.168.0.0/16
+- 0.0.0.0/0
+- 192.168.4.16/28
+= It's the longest one that fits; the /28 begins at .16.
+? OSPF computes its ways with:
+* Dijkstra's algorithm
+- Bellman–Ford
+- Binary search
+- Huffman coding
+= Every router has the whole map.
+? What's “counting to infinity”?
+* Two routers keep raising a distance to something that's gone
+- A TTL that never ends
+- A table that's too long
+- An address that's too large
+= Each believes the other still has a way. RIP stops at 16.
+? Between internet providers, routes are exchanged with:
+* BGP
+- OSPF
+- ARP
+- DHCP
+= It carries whole paths of networks, and rules decide.
+? A packet starts with TTL 64 and arrives with 57. It passed:
+* 7 routers
+- 57 routers
+- 64 routers
+- 8 routers
+= Each took 1.
+?? traceroute shows five routers and then only stars. Does that prove that the connection is broken there?
++ No: a router may simply not answer such packets | no, not, ignore, drop, ICMP, firewall
++ Test the real service, by its port | port, curl, telnet, real, service
++ The way back may be the problem too | back, return, reverse
+= No. Many routers and firewalls don't answer, although they pass normal packets on. Test the thing you need, such as `curl` to port 443. If that fails too, the fifth router or the next one is where to look, and the way back may be the broken part.
+# 5 | TCP and UDP | Making a safe line out of one that loses things, without blocking everybody else.
+tasks: ~handshake ~rtt ~tcp-reno-windows
+== start | Shall We Talk? Yes. Good.
+IP makes no promises: packets get lost, come twice, or in the wrong order. **TCP** makes a dependable stream out of that. It numbers every byte, and the other side **acknowledges** what has come. What isn't acknowledged in time is sent again.
+
+```diagram Before the first byte: three steps
+Client: SYN -> Server: SYN + ACK -> Client: ACK -> Data flows
+```
+
+**UDP** only adds the port. No promise, no waiting.
+
+| | TCP | UDP |
+| Order, and nothing missing | Yes | No |
+| Start | One round trip first | At once |
+| Good for | Web pages, files, mail | Calls, games, DNS, live video |
+
+? A video call loses a packet. Why isn't it sent again?
+* It would come too late to be of use
+- UDP has no ports
+- It's too large
+= A gap of 20 ms is better than a picture that stops.
+== deep | Windows, and Being Polite
+Waiting for each acknowledgement would leave a long line empty. So TCP keeps a **window** of bytes that may be under way. Two limits: what the **receiver** can hold (flow control) and what the **network** can carry (congestion control).
+
+Nobody tells the sender what the network can carry. It tries it out: **slow start** doubles the window each round trip up to a threshold, then adds 1 each time. A loss means “too much”. After three equal acknowledgements, TCP Reno halves the window; after a timeout it begins at 1.
+
+```run Let the loss come at round 4. What does the saw look like?
+window, limit = 1, 16
+for turn in range(1, 16):
+    print(f"{turn:2} {'#' * window} {window}")
+    if turn == 8:
+        limit = window // 2
+        window = limit
+    elif window < limit:
+        window = min(limit, window * 2)
+    else:
+        window += 1
+```
+
+A connection ends politely as well: each side says FIN and gets an ACK. The one that ends first waits a while in **TIME_WAIT**, in case a late packet comes. A server that opens and closes thousands of connections runs out of ports there, one more reason to keep connections open.
+
+! “TCP guarantees delivery” isn't quite true. If the cable is cut, nothing arrives. What it guarantees: you learn about it, and what does arrive is right and in order.
+
+? The window is 100 kB and the round trip 100 ms. The most TCP can carry is:
+* 1 MB per second
+- 100 kB per second
+- 10 MB per second
+= One window per round trip: 100 kB × 10. The line's bandwidth doesn't matter then.
+== Lab: Lost and Sent Again
+```run Lose packet 2 instead, or make the window 1. Count what's sent.
+WINDOW, lost_once = 4, {5}
+base, sent = 0, []
+total = 8
+while base < total:
+    good, whole = base, True
+    for n in range(base, min(base + WINDOW, total)):
+        sent.append(n)
+        if n in lost_once:
+            lost_once.discard(n)
+            whole = False
+            print(f"packet {n} is lost, what follows it is thrown away")
+        elif whole:
+            good = n + 1
+    print("acknowledged up to", good)
+    base = good
+print(len(sent), "sends for", total, "packets")
+```
+1. This is **go-back-N**. What would **selective repeat** do with the packets after the lost one?
+2. What does the receiver need for that?
+3. When does it matter: with many losses or with few?
+> The receiver would keep 6 and 7 in memory and ask only for 5. It costs a buffer and saves sending things twice, which matters on long, fast lines.
+== Questions
+? How many packets are exchanged before the first data of a TCP connection?
+* 3
+- 1
+- 2
+- 4
+= SYN, SYN-ACK, ACK. The third may already carry data.
+? Which one uses UDP?
+* A DNS question
+- A web page over HTTP/2
+- An e-mail
+- A file by SSH
+= One small question, one small answer: a handshake would triple the time.
+? What does flow control protect?
+* A slow receiver
+- The network
+- The sender
+- The router
+= The receiver says how much room it has left.
+? In slow start, the window grows:
+* It doubles each round trip
+- By 1 each round trip
+- It doesn't
+- By 10 each second
+= The start is small; the growth isn't slow at all.
+? The sender gets the same acknowledgement four times. It concludes that:
+* One packet is missing, and later ones have arrived
+- Everything is fine
+- The connection is over
+- The receiver is slow
+= It sends the missing one at once, without waiting for the timer: fast retransmit.
+?? HTTP/3 runs on UDP. Why would anyone give up TCP for web pages?
++ TCP holds back everything behind one lost packet: head-of-line blocking | head-of-line, block, order, lost, wait
++ Connecting and encrypting take fewer round trips | handshake, round trip, 0-RTT, faster, TLS
++ It rebuilds what's needed (order, resending, congestion) on top, per stream | QUIC, stream, own, on top, user space
+= HTTP/3 uses QUIC, which does TCP's work itself, on top of UDP, but for each stream alone. If a packet of one image is lost, the other files go on; with TCP all wait. The handshake for the connection and for encryption is one, and a phone can change from Wi-Fi to mobile without starting anew.
+# 6 | Names, HTTP and Staying Safe | What happens when you type an address, and who could listen.
+tasks: ~url ~dns-cache ~token-bucket
+== start | From a Name to a Page
+You type `https://shop.example.in/tea?size=2` and press Enter:
+
+```diagram One click, step by step
+Name to number: DNS -> TCP connection -> TLS: keys and certificate -> HTTP request -> HTTP answer -> The browser draws the page
+```
+
+**DNS** is a phone book spread over the world. Your resolver asks the root (“who knows .in?”), then the servers of `.in` (“who knows example.in?”), then those of example.in. Everyone remembers the answer for some time, the **TTL** of the record.
+
+| Record | Says |
+| A / AAAA | The IPv4 / IPv6 address of a name |
+| CNAME | This name is another name |
+| MX | Who takes the mail |
+| TXT | Any text, often a proof of ownership |
+
+```run Take the address apart. What's the port if none is written?
+from urllib.parse import urlsplit, parse_qs
+u = urlsplit("https://shop.example.in:8443/tea?size=2&milk=yes")
+print(u.scheme, u.hostname, u.port, u.path, parse_qs(u.query))
+```
+
+? You moved the site to a new server, but some visitors still reach the old one. Why?
+* Their DNS answer is still remembered, until its TTL is over
+- The new server is slow
+- HTTP keeps the address
+= Lower the TTL a day before the move.
+== deep | HTTP, HTTPS and the Certificate
+HTTP is text with rules: a method, a path, headers, a body; and a number in the answer.
+
+| Number | Family | Example |
+| 2xx | It worked | 200, 201 created, 204 nothing to say |
+| 3xx | Go elsewhere | 301 for good, 302 for now, 304 you have it already |
+| 4xx | Your mistake | 400, 401 who are you, 403 not allowed, 404, 429 too many |
+| 5xx | Our mistake | 500, 502 bad answer behind us, 503 busy, 504 no answer behind us |
+
+HTTP has no memory: each request stands alone. **Cookies** give it one: the server hands out a value, and the browser sends it along each time.
+
+**TLS**, the S in HTTPS, does three things: nobody can read it, nobody can change it unseen, and you're really talking to example.in. The slow kind of encryption, with a public and a private key, is only used to agree on a fresh secret; the fast kind, with that one secret, does the rest. The **certificate** says “this public key belongs to example.in”, signed by an authority your browser trusts.
+
+| Version | What changed |
+| HTTP/1.1 | Connections stay open; one answer at a time |
+| HTTP/2 | Many streams in one connection, small headers |
+| HTTP/3 | The same on QUIC and UDP: a lost packet stops only its own stream |
+
+! HTTPS hides the content, not the fact that you're talking to that server. And a lock doesn't mean that the site is honest: thieves get certificates too.
+
+? Which status fits “you're logged in, but this page is for admins only”?
+* 403
+- 401
+- 404
+= 401 means: I don't know who you are. 403: I know, and no.
+== Lab: A Company With a Way Out
+A small company: two computers, a server of its own, and a router to the outside.
+```network Everyone Inside, One Way Out | The computers can reach each other and the server in the second network, but not the web server outside. One route is missing, and the server doesn't know its way back.
+pc pc1 "Desk 1" 8,20 10.0.1.10/24 gw 10.0.1.1
+pc pc2 "Desk 2" 8,75 10.0.1.11/24 gw 10.0.1.1
+switch sw "Switch" 26,48
+router r1 "Office" 46,48 g0=10.0.1.1/24 g1=203.0.113.2/30 g2=10.0.9.1/24
+server files "Files" 46,90 10.0.9.5/24
+router isp "Provider" 72,48 g0=203.0.113.1/30 g1=198.51.100.1/24 route 10.0.0.0/8 via 203.0.113.2
+server web "Web" 92,48 198.51.100.10/24 gw 198.51.100.1
+pc1 - sw, pc2 - sw, sw - r1:g0, r1:g1 - isp:g0, r1:g2 - files, isp:g1 - web
+goal pc1 > files : A desk reaches the file server
+goal pc2 > web : A desk reaches the web
+goal files > web : The file server gets its updates
+---
+r1 route 0.0.0.0/0 via 203.0.113.1
+files gw 10.0.9.1
+```
+1. Why is a default route right for the office, and wrong for the provider?
+2. The provider here knows the way to 10.0.0.0/8. In real life it wouldn't. What does the office router do instead?
+3. Which packets would you let a firewall drop?
+> Private addresses don't exist outside, so a real office router uses NAT. A firewall allows answers to what was asked from inside and nothing else, except for the services you offer.
+== Questions
+? What does a DNS server answer to a question for an A record?
+* An IPv4 address
+- A MAC address
+- A web page
+- The next router
+= AAAA is for IPv6.
+? A web server behind a load balancer has crashed. Visitors see:
+* 502 or 503
+- 404
+- 301
+- 401
+= The balancer got no useful answer from behind it.
+? A request that changes something is sent twice by mistake. With which method does that do no harm?
+* PUT
+- POST
+- Both
+- Neither
+= PUT sets a value: twice gives the same. POST twice creates two orders.
+? In TLS, the certificate proves:
+* Whose public key this is
+- That the site is honest
+- That the connection is fast
+- Who the visitor is
+= An authority has signed the pair of name and key.
+? 304 Not Modified saves:
+* Sending the body again
+- The request
+- The DNS question
+- The connection
+= The browser asks “newer than this?”, and uses its own copy.
+?? Tell the whole story: what happens after you press Enter on `https://example.in`?
++ DNS: cache, resolver, root, .in, example.in | DNS, resolve, name, cache
++ TCP handshake to port 443, then TLS with the certificate | TCP, handshake, SYN, TLS, certificate, 443
++ The HTTP request goes out, perhaps through a load balancer, and an answer comes | HTTP, GET, request, response, server, load balancer
++ The browser reads HTML, loads the rest and draws | HTML, CSS, JavaScript, render, DOM, draw
+= The browser looks for the address in its caches, then asks the DNS resolver. It opens a TCP connection to port 443 and agrees on keys with TLS, checking the certificate. It sends GET / and the server (or a balancer, a cache, an application, a database) answers. The browser reads the HTML, fetches CSS, scripts and images over the same connection, builds the page and draws it.

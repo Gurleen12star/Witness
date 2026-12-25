@@ -1,0 +1,17 @@
+CREATE TABLE student (id INT PRIMARY KEY, name TEXT NOT NULL, city TEXT, year INT);
+CREATE TABLE course (id INT PRIMARY KEY, title TEXT, credits INT, teacher_id INT);
+CREATE TABLE teacher (id INT PRIMARY KEY, name TEXT, dept TEXT);
+CREATE TABLE enrolment (student_id INT, course_id INT, marks INT, PRIMARY KEY (student_id, course_id));
+INSERT INTO teacher VALUES (1,'Rao','CS'),(2,'Iyer','CS'),(3,'Bose','Maths'),(4,'Khan','Physics');
+INSERT INTO course VALUES (10,'Operating Systems',4,1),(11,'Databases',4,2),(12,'Statistics',3,3),(13,'Networks',3,1),(14,'Algebra',2,3),(15,'Robotics',5,NULL);
+INSERT INTO student VALUES (1,'Asha','Pune',2),(2,'Ravi','Delhi',2),(3,'Meera','Pune',3),(4,'John','Goa',1),(5,'Sara','Delhi',3),(6,'Anil',NULL,1);
+INSERT INTO enrolment VALUES (1,10,82),(1,11,91),(1,12,77),(2,10,65),(2,11,NULL),(3,10,91),(3,13,58),(3,11,74),(4,12,45),(5,11,88),(5,13,72),(5,14,39);
+--
+CREATE TABLE student (id INT PRIMARY KEY, name TEXT NOT NULL, city TEXT, year INT);
+CREATE TABLE course (id INT PRIMARY KEY, title TEXT, credits INT, teacher_id INT);
+CREATE TABLE teacher (id INT PRIMARY KEY, name TEXT, dept TEXT);
+CREATE TABLE enrolment (student_id INT, course_id INT, marks INT, PRIMARY KEY (student_id, course_id));
+INSERT INTO teacher VALUES (1,'Rao','Maths'),(2,'Sen','CS'),(3,'Das','CS'),(5,'Paul','Arts');
+INSERT INTO course VALUES (20,'Compilers',4,2),(21,'Graphs',3,1),(22,'Logic',2,1),(23,'Security',4,3),(24,'Drawing',1,NULL),(25,'Statistics',3,1);
+INSERT INTO student VALUES (1,'Zoya','Delhi',1),(2,'Kabir','Delhi',2),(3,'Lata','Pune',2),(4,'Omar',NULL,3),(5,'Tara','Goa',3),(6,'Uma','Pune',1),(7,'Vik','Goa',2);
+INSERT INTO enrolment VALUES (1,20,71),(1,21,66),(2,20,71),(2,22,30),(2,23,95),(3,21,84),(3,23,95),(3,20,52),(4,22,NULL),(5,21,38),(5,20,90),(5,23,61),(6,25,49),(1,25,99);

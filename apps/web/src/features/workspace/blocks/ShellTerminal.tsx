@@ -1,13 +1,16 @@
-import { runShell, startShell, type ShellState } from "@witness/shared";
+import { runShell, startShell, type ShellSetup, type ShellState } from "@witness/shared";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { RichText } from "./RichText";
 
 type Line = { id: number; kind: "in" | "out"; text: string; where: string };
 const SHOWN = 160;
 
-/** The files of a lesson's terminal: `==> name` and its text, one after the other. */
-function filesFrom(data: string): Record<string, string> {
-  return Object.fromEntries(
+/**
+ * What a lesson's terminal begins with: `==> name` and its text, one after the other. Under
+ * `==> @processes` stand running programs: number, user, CPU, memory and command.
+ */
+function setupFrom(data: string): ShellSetup {
+  const { "@processes": running = "", ...files } = Object.fromEntries(
     data
       .split(/^==> /m)
       .slice(1)
@@ -17,7 +20,21 @@ function filesFrom(data: string): Record<string, string> {
           ? [file.trim(), ""]
           : [file.slice(0, end).trim(), file.slice(end + 1).replace(/\n?$/, "\n")];
       }),
-  );
+  ) as Record<string, string>;
+  const processes = running
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [pid, user = "", cpu, mem, ...command] = line.trim().split(/\s+/);
+      return {
+        pid: Number(pid),
+        user,
+        cpu: Number(cpu),
+        mem: Number(mem),
+        command: command.join(" "),
+      };
+    });
+  return { files, processes };
 }
 const HOME = "/home/student";
 const place = (state: ShellState) =>
@@ -41,7 +58,7 @@ export function ShellTerminal({
   data?: string | undefined;
   prompt: string;
 }) {
-  const [state, setState] = useState(() => startShell({ files: filesFrom(data) }));
+  const [state, setState] = useState(() => startShell(setupFrom(data)));
   const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
@@ -118,7 +135,7 @@ export function ShellTerminal({
             type="button"
             className="shrink-0 hover:text-white"
             onClick={() => {
-              setState(startShell({ files: filesFrom(data) }));
+              setState(startShell(setupFrom(data)));
               setLines([]);
             }}
           >

@@ -1,0 +1,69 @@
+# 1
+What's an object? | A thing built from a class, with its own data | A file | A function | A kind of variable | One class, many objects.
+What does `private` mean for a field? | Only methods of the class can use it | Nobody can use it | It can't change | It's stored encrypted | Outside code goes through methods.
+Why do classes have getters without setters? | The value may be read, but only the class changes it | To save memory | It's a mistake | To make the class abstract | That keeps the rules in one place.
+Which language checks types mostly while running? | Python | Java | C++ | C# | A wrong type shows up when the line runs, not before.
+What's constructor chaining? | One constructor calls another with this(…) or super(…) | Calling two methods in a line | A constructor in a loop | Linking objects in a list | So the setting up is written once.
+A destructor in C++ runs: | When the object goes out of scope or is deleted | When the program starts | At each method call | When memory is full | That's the basis of RAII: files and locks are closed by themselves.
+Which objects can be shared by threads without locks? | Immutable ones | Large ones | Static ones | Private ones | Nobody can change them, so nobody can be surprised.
+What does `this` refer to? | The object whose method is running | The class | The caller | The parent class | `this.name = name` tells the field from the parameter.
+A constructor that's private: | Stops others from making objects directly | Is an error | Makes the class abstract | Runs twice | Used with factories and singletons.
+What's a class's invariant? | A rule that holds before and after each public method | A field that's constant | A method without a body | Its name | For example: the balance is never below 0.
+In Python, a name with two leading underscores such as `__pin` is: | Renamed inside, so it's hard to use by accident | Impossible to read | A constant | Global | Python relies on good manners more than on walls.
+Which statement about garbage collection is right? | Unreachable objects are removed some time later | It runs after each method | It removes unused classes | It frees files at once | Files and connections must be closed by you.
+What does a copy constructor do? | It makes a new object from an existing one | It copies the class | It deletes the old object | It copies methods | The question is whether inner objects are shared or copied too.
+What's the use of `toString` or `__str__`? | A readable text of the object, for logs and people | Turning texts into objects | Saving to disk | Comparing objects | Leave out passwords.
+# 2
+Overloading means: | Several methods with one name and different parameters | A method with too much code | A child replacing a method | A class with many fields | It's decided when compiling.
+Which method can't be overridden in Java? | A final one | A public one | An abstract one | A protected one | Neither can private or static ones.
+Abstraction is: | Showing what something does and hiding how | Making fields private | Having two parents | Copying code | You drive a car without knowing its engine.
+Can a class implement several interfaces in Java? | Yes | No | Only two | Only if they're empty | But it can extend only one class.
+What happens if a class doesn't implement all methods of its interface? | It must be declared abstract | They return null | It compiles with a warning | They're private | Somebody further down has to fill them in.
+In C++, a call through a pointer to the parent runs the child's method only if the method is: | virtual | static | const | inline | Without it, the type of the pointer decides.
+A pure virtual function in C++ looks like: | virtual void f() = 0; | void f(); | virtual void f() {} | static void f() = 0; | A class with one is abstract.
+Up-casting is: | Treating a Dog as an Animal | Treating an Animal as a Dog | Changing a class at run time | Copying a child | It's always safe. The other direction needs a check.
+Which relation is “a house has rooms, and they end with it”? | Composition | Aggregation | Inheritance | Association only | With aggregation, the parts live on without the whole, like players of a team.
+What is covariance of return types? | An overriding method may return a more special type | Return types must differ | Methods return two values | The parent returns the child | `Animal copy()` may become `Dog copy()`.
+What does `instanceof` often point to? | A missing polymorphic method | A good design | A faster program | A constructor | If you ask each object what it is, let it do the work itself.
+Which class is at the top of all classes in Java? | Object | Class | Main | System | That's why everything has equals, hashCode and toString.
+A child class doesn't inherit from its parent: | Constructors | Public methods | Protected fields | Default methods | It calls them with super(…).
+What's duck typing? | An object fits if it has the needed methods, whatever its class | A pattern for birds | Strict typing | Typing without tests | If it quacks, it'll do.
+# 3
+Which pattern makes families of things that fit together, such as buttons and menus for one system? | Abstract factory | Builder | Prototype | Adapter | So you never mix a Windows button with a Mac menu.
+A facade: | Gives a simple front to a complicated system | Adds abilities | Copies objects | Notifies others | One method `order()` instead of eleven steps.
+Flyweight saves: | Memory, by sharing what's equal | Time, by caching results | Code | Threads | A text editor doesn't store the shape of “e” a million times.
+Prototype makes new objects by: | Copying an existing one | Calling a factory | Reading a file | Using reflection only | Useful when setting one up is expensive.
+Which pattern hides that an object is on another machine? | Proxy | Observer | State | Command | A remote proxy looks like the real thing.
+A bridge separates: | What something is from how it's done | Two threads | Old from new code | Reading from writing | Shapes × drawing engines, without a class for each pair.
+Dependency injection means: | An object gets its helpers from outside | An object makes its helpers | Classes are loaded late | A bug in a library | Tests can then hand in fakes.
+What's the difference between an adapter and a decorator? | An adapter changes the interface, a decorator keeps it and adds something | None | A decorator is faster | An adapter has no methods | Both wrap.
+What makes a singleton hard to test? | Its state survives from one test to the next | It's slow | It has no methods | It can't be called | And nobody can replace it.
+Which one is a structural pattern? | Composite | Observer | Factory method | Strategy | The three groups: creating, structure, behaviour.
+When is a factory too much? | When there's one class and no sign of a second | When there are ten classes | Always | When classes are public | A simple `new` is honest and short.
+# 4
+Which pattern lets you add an operation to a set of classes without changing them? | Visitor | Singleton | Builder | Proxy | Each class has `accept(visitor)`. Good if the classes rarely change and operations often do.
+An iterator gives you: | The items one after the other, without knowing how they're stored | A copy of the list | A sorted list | The length only | The same loop works for a list, a tree and a file.
+Memento stores: | An earlier state of an object, without opening it up | A list of commands | A log | A class | Another way to undo.
+A mediator helps when: | Many objects would all talk to each other | One object is too small | A class has no methods | There are two threads | They talk to the mediator only, like planes to the tower.
+What's the weak point of a long chain of observers? | It's hard to see what one change sets off | It needs a database | It's not allowed in Java | It can only be used once | One update triggers another, and somewhere the first one again.
+Which pattern fits “sort by price, name or rating”? | Strategy | State | Memento | Facade | The rule is chosen by the user.
+A vending machine that behaves differently with and without money is a case for: | State | Factory | Adapter | Flyweight | Each phase has its own answers.
+What does a null object do? | It stands for “nothing” and has methods that do nothing | It causes an error | It's always null | It deletes itself | It saves a dozen checks for null.
+What makes a command different from a method call? | It's an object: it can be stored, queued and undone | It's faster | It has no parameters | It returns nothing | Think of a waiter's slip.
+Publish and subscribe with a broker differs from observer because: | Sender and receiver don't know each other at all | It's synchronous | There's one receiver | It needs no messages | They only know the topic.
+Which pattern is behind `useState` or a button's `onClick`? | Observer | Composite | Builder | Bridge | Something changes, and those who registered are called.
+# 5
+“A class should have one reason to change” is: | Single responsibility | Open–closed | Liskov substitution | Dependency inversion | Think of the people who ask for changes.
+`Penguin extends Bird`, and `fly()` throws an error. The cleanest repair: | Take fly() out of Bird and into a Flyer interface | Return false | Catch the error everywhere | Delete Penguin | Then nobody promises what they can't do.
+Which one shows tight coupling? | A class that builds its own database connection | A class that gets a repository | An interface | An event | You can't test it without that database.
+“Tell, don't ask” means: | Let the object act on its own data instead of pulling it out | Write more comments | Use getters everywhere | Ask in reviews | `account.withdraw(50)` instead of reading, checking and setting from outside.
+DRY warns against: | The same knowledge in two places | Long names | Short methods | Interfaces | Two pieces of code that look alike by chance may stay apart.
+The Law of Demeter says that `a.getB().getC().run()`: | Knows too much about the inside of others | Is fast | Is good style | Needs a cast | Talk to your neighbours, not to theirs.
+In UML, a line with a filled diamond means: | Composition | Inheritance | Use | An interface | An empty diamond is aggregation, an empty triangle is inheritance.
+A “god class”: | Knows and does nearly everything | Has no parent | Is abstract | Is final | Every change touches it, and everyone waits for it.
+Which test shows that a design is flexible? | A new kind can be added without changing old classes | It has many patterns | It has no interfaces | It compiles quickly | That's the open–closed rule.
+In a parking lot design, where does the price calculation belong? | In a pricing rule that the lot is given | In the vehicle | In the gate's button | In the database | Prices change more often than parking does.
+Two users book the last seat at once. Which class diagram helps? | None: it takes a lock or a unique constraint | One with a singleton | One with more seats | One with an observer | Say this in the interview without being asked.
+For a chess game, how do you model the moves of the pieces? | Each piece has a method that lists its moves | One long switch in Board | A table with all games | A thread for each piece | A new kind of piece then changes nothing else.
+What should an interviewer hear before you draw a class? | Your questions and what you leave out | The name of a pattern | The code | Your last job | Requirements first.
+Premature abstraction means: | An interface for something that will never have a second version | Too few classes | A missing test | A late refactoring | Wait for the second case, better the third.

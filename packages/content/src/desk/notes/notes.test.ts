@@ -1,3 +1,4 @@
+import { PGlite } from "@electric-sql/pglite";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -5,6 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DESK_COURSES_INFO,
+  answerSqlCheck,
   ENGINE_FILE,
   ENGINE_GIVEN,
   isEngineLanguage,
@@ -150,6 +152,17 @@ describe("the notes' cells", () => {
           expect(run.problems).toEqual([]);
           expect(run.output.length + (run.table?.rows.length ?? 0)).toBeGreaterThan(0);
         });
+        return;
+      }
+      if (language === "sql") {
+        it(`${lesson.id} cell ${index} gives rows`, async () => {
+          const db = new PGlite();
+          const check = { kind: "sql", label: "", rows: [] } as const;
+          const done = await answerSqlCheck(db, block.code, { ...check, rows: [] });
+          await db.close();
+          expect(done).toMatchObject({ ok: true });
+          if (done.ok) expect(done.rows.length).toBeGreaterThan(0);
+        }, 60_000);
         return;
       }
       it(`${lesson.id} cell ${index} runs and prints something`, () => {

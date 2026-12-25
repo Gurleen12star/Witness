@@ -1,0 +1,651 @@
+# 1 | Tables, SQL and What NULL Means | Why a database instead of files, and the questions you can ask it.
+tasks: ~group-count ~three-valued ~like
+== start | A Table and a Question
+A database keeps facts in **tables**: a row for each thing, a column for each property. You don't say how to search. You say **what** you want, in SQL, and the database finds the way.
+
+```query Change the city, or ask for names that begin with A.
+CREATE TABLE student (id INT PRIMARY KEY, name TEXT, city TEXT, marks INT);
+INSERT INTO student VALUES (1,'Asha','Pune',82),(2,'Ravi','Delhi',67),(3,'Anil','Pune',91),(4,'Meera','Goa',NULL);
+
+SELECT name, marks FROM student WHERE city = 'Pune' ORDER BY marks DESC;
+```
+
+| Files | A database |
+| Every program knows the format | One language for all |
+| Two people save at once: one is lost | Transactions |
+| Searching means reading all of it | Indexes |
+| A crash leaves half a file | A log brings it back |
+
+@ Primary key | The column (or columns) that names a row: never empty, never twice. | The roll number.
+@ Foreign key | A column that holds the key of a row in another table. | “Belongs to student 3.”
+
+? Why isn't the name a good primary key?
+* Two people can have the same name, and names change
+- Texts can't be keys
+- It's too short
+= A key must be unique and should never change.
+== deep | Groups, Order of Work, and Three-Valued Logic
+SQL is written in one order and worked out in another:
+
+```diagram The order in which it's worked out
+FROM and JOIN -> WHERE: rows -> GROUP BY -> HAVING: groups -> SELECT -> ORDER BY -> LIMIT
+```
+
+That explains two classic errors: WHERE can't use `COUNT(*)`, because there are no groups yet, and it can't use a name you give in SELECT.
+
+```query Which city has more than one student? Then remove the HAVING.
+CREATE TABLE student (id INT, name TEXT, city TEXT, marks INT);
+INSERT INTO student VALUES (1,'Asha','Pune',82),(2,'Ravi','Delhi',67),(3,'Anil','Pune',91),(4,'Meera','Goa',NULL);
+
+SELECT city, COUNT(*) AS students, COUNT(marks) AS graded, AVG(marks) AS average
+FROM student GROUP BY city HAVING COUNT(*) > 1;
+```
+
+**NULL** means “we don't know”. A comparison with it is neither true nor false, but **unknown**, and WHERE keeps only what's true. So `marks = NULL` finds nobody; write `marks IS NULL`.
+
+! `WHERE id NOT IN (SELECT …)` gives no rows at all if one of the values inside is NULL. Use `NOT EXISTS`.
+
+? A table has 5 rows; `marks` is NULL in two of them. What does `COUNT(*) - COUNT(marks)` give?
+* 2
+- 0
+- 5
+= COUNT(*) counts rows, COUNT(marks) only those with a value.
+== Lab: Ask a Small Shop
+```query Answer one question after the other by changing the last statement.
+CREATE TABLE sale (id INT, item TEXT, city TEXT, amount INT);
+INSERT INTO sale VALUES (1,'tea','Pune',40),(2,'lamp','Pune',450),(3,'tea','Delhi',60),(4,'pen','Goa',10),(5,'tea','Pune',80),(6,'lamp','Delhi',500);
+
+SELECT item, SUM(amount) AS total FROM sale GROUP BY item ORDER BY total DESC;
+```
+1. Which city sells most?
+2. Which items were sold in more than one city?
+3. What's the largest single sale of each item?
+> `GROUP BY city`; `HAVING COUNT(DISTINCT city) > 1`; `MAX(amount)`. The whole row of the largest sale isn't as easy: that needs a window function, in the next module.
+== Questions
+? Which part of SQL is worked out first?
+* FROM
+- SELECT
+- WHERE
+- ORDER BY
+= First the rows must be there.
+? `WHERE marks <> 50` for a row whose marks are NULL:
+* Leaves the row out
+- Keeps the row
+- Is an error
+- Treats NULL as 0
+= Unknown isn't true.
+? DELETE without WHERE:
+* Removes all rows
+- Removes nothing
+- Removes the table
+- Is an error
+= Write the SELECT first, look at the rows, then turn it into a DELETE.
+? A foreign key prevents:
+* An order for a customer who doesn't exist
+- Two equal names
+- Slow queries
+- Empty tables
+= That's called referential integrity.
+? What's the difference between UNION and UNION ALL?
+* UNION removes repeated rows
+- UNION ALL sorts them
+- UNION is faster
+- There's none
+= Removing costs time. If there can't be repeats, write UNION ALL.
+?? When would you not use a relational database?
++ Data without a fixed shape or with very simple lookups: documents, key–value | document, key-value, shape, schema, MongoDB, Redis
++ Huge streams of writes, spread over many machines | scale, write, many machines, Cassandra, time series
++ Say what you give up: joins, transactions, checks | join, transaction, consistency, give up, trade
+= For most applications a relational database is the right start. Others fit better when the access is very simple (a session by its key), when the shape differs from row to row, or when so much is written that it must be spread over many machines. The price is giving up joins, checks and often transactions, so it should be a choice and not a fashion.
+# 2 | Joins and Windows | Putting tables together again, and looking at the neighbours of a row.
+tasks: ~join-semi ~join-inner ~divide
+== start | Two Tables, One Answer
+Facts are stored once and joined when they're needed.
+
+```query Change JOIN to LEFT JOIN. Who appears now?
+CREATE TABLE student (id INT, name TEXT);
+CREATE TABLE exam (student_id INT, subject TEXT, marks INT);
+INSERT INTO student VALUES (1,'Asha'),(2,'Ravi'),(3,'Meera');
+INSERT INTO exam VALUES (1,'OS',80),(1,'CN',75),(2,'OS',60);
+
+SELECT s.name, e.subject, e.marks FROM student s JOIN exam e ON e.student_id = s.id ORDER BY s.name, e.subject;
+```
+
+| Join | Keeps |
+| INNER | Only pairs that match |
+| LEFT | All of the left table; empty values where nothing matches |
+| FULL | All of both |
+| CROSS | Every row with every row |
+| SELF | A table with itself: employee and boss |
+
+? A student has 2 exams, another has 1, a third has none. How many rows does the LEFT JOIN give?
+* 4
+- 3
+- 2
+= Two for the first, one for the second, and one with empty values for the third.
+== deep | Window Functions
+`GROUP BY` presses many rows into one. A **window function** looks at the others and keeps every row.
+
+```query Who's first in each city? Then try DENSE_RANK and ROW_NUMBER.
+CREATE TABLE sale (person TEXT, city TEXT, amount INT);
+INSERT INTO sale VALUES ('Asha','Pune',90),('Ravi','Pune',90),('Anil','Pune',40),('Meera','Goa',70),('John','Goa',30);
+
+SELECT person, city, amount,
+       RANK() OVER (PARTITION BY city ORDER BY amount DESC) AS place,
+       amount - LAG(amount) OVER (PARTITION BY city ORDER BY amount DESC) AS gap
+FROM sale ORDER BY city, place, person;
+```
+
+| Values 90, 90, 40 | Gives |
+| ROW_NUMBER | 1, 2, 3 |
+| RANK | 1, 1, 3 |
+| DENSE_RANK | 1, 1, 2 |
+
+A window is worked out after WHERE, so you can't filter by it directly. Put the query into a **CTE** and filter outside:
+
+```sql
+WITH ranked AS (
+  SELECT *, DENSE_RANK() OVER (PARTITION BY dept ORDER BY pay DESC) AS place FROM staff
+)
+SELECT * FROM ranked WHERE place = 2;   -- the second-highest pay in each department
+```
+
+! A condition on the right table belongs into `ON`, not into `WHERE`. In WHERE it throws out the empty rows, and your LEFT JOIN has quietly become an INNER JOIN.
+
+? You need the latest order of each customer, with all its columns. Best:
+* ROW_NUMBER() per customer by date, and keep 1
+- GROUP BY customer with MAX(date)
+- ORDER BY date LIMIT 1
+= GROUP BY gives the date, but not the other columns of that row.
+== Lab: Who Has Nothing?
+```query Three ways to the same answer. Which one breaks if exam.student_id holds a NULL?
+CREATE TABLE student (id INT, name TEXT);
+CREATE TABLE exam (student_id INT, subject TEXT);
+INSERT INTO student VALUES (1,'Asha'),(2,'Ravi'),(3,'Meera');
+INSERT INTO exam VALUES (1,'OS'),(2,'OS'),(NULL,'CN');
+
+SELECT name FROM student s WHERE NOT EXISTS (SELECT 1 FROM exam e WHERE e.student_id = s.id);
+```
+1. Write it with `LEFT JOIN … WHERE e.student_id IS NULL`.
+2. Write it with `NOT IN`. What comes out, and why?
+3. Which of them says most clearly what you mean?
+> NOT IN with a NULL inside is never true: “is 3 different from an unknown number?” is unknown. NOT EXISTS has no such trap.
+== Questions
+? A CROSS JOIN of 1,000 and 1,000 rows gives:
+* 1,000,000 rows
+- 1,000 rows
+- 2,000 rows
+- 0 rows
+= A forgotten ON does the same. That's a famous way to stop a database.
+? To show each employee with the name of the boss, who's in the same table, use:
+* A self join
+- A window
+- UNION
+- A cross join
+= The table appears twice, under two short names.
+? Values 10, 20, 20, 30, highest first. The RANK of 10 is:
+* 4
+- 3
+- 2
+- 1
+= 30 is 1, both 20 are 2, and 3 is skipped.
+? Which function reads the value of the row before?
+* LAG
+- LEAD
+- FIRST
+- PREV
+= LEAD reads the next one.
+? An EXISTS subquery stops:
+* At the first row it finds
+- When it has read all rows
+- After ten rows
+- Never
+= That's why it's often quicker than counting.
+?? A join gives far more rows than you expected, and the totals are too high. How do you find out why?
++ A key isn't unique on one side, so rows are multiplied | unique, duplicate, multiply, several, one to many
++ Count rows per key on each side | count, group by, having, check
++ Add up before you join, or join on the full key | aggregate, before, pre, distinct, full key
+= One side has several rows for a key that you believed to be unique, so each row of the other side appears several times. Check with GROUP BY key HAVING COUNT(*) > 1. Then add up that table to one row for each key before joining, or join on all columns of the key.
+# 3 | ER Diagrams and Keys | From a story to boxes and arrows, and from there to tables.
+tasks: ~fd-unique ~fd-closure ~fd-keys
+== start | Read the Nouns
+“A **student** enrols in **courses**, and each course is taught by one **teacher**.” The nouns become tables, the verbs become connections.
+
+| Connection | Example | How it's stored |
+| One to one | Person and passport | A key in either table |
+| One to many | Teacher and courses | The key of the one in the table of the many |
+| Many to many | Students and courses | A table of its own, with both keys |
+
+```board tables A student can take many courses, a course has many students, and one teacher teaches it. Draw the tables so that every fact is stored once.
+need data: student | A table of students | They're one kind of thing
+need data: course | A table of courses | They're one kind of thing
+need data: teacher | A table of teachers | A teacher's name would be repeated in every course otherwise
+need data, app: enrol, enrolment, enrollment, takes | A table between students and courses | Many to many needs a table of its own
+Student: id, name, email [data] -> Enrolment: student_id, course_id, date [data] : has many
+Course: id, title, teacher_id [data] -> Enrolment: student_id, course_id, date : has many
+Teacher: id, name [data] -> Course: id, title, teacher_id : teaches many
+```
+
+? Where does the date of an enrolment belong?
+* In the table between students and courses
+- In the student's table
+- In the course's table
+= It's a fact about the pair, not about either of them alone.
+== deep | Dependencies and Keys
+**A → B** says: rows with the same A always have the same B. The roll number fixes the name; the name doesn't fix the roll number. From such **functional dependencies** everything else follows.
+
+The **closure** of some columns is all that they fix. If it's the whole table, they're a **superkey**; if in addition no column can be left out, a **candidate key**. One of them is chosen as the **primary key**.
+
+```run Is {A, D} a key? And {B, D}?
+rules = [("A", "B"), ("B", "C"), ("CD", "E")]
+def closure(columns):
+    have = set(columns)
+    changed = True
+    while changed:
+        changed = False
+        for left, right in rules:
+            if set(left) <= have and not set(right) <= have:
+                have |= set(right)
+                changed = True
+    return "".join(sorted(have))
+
+print(closure("A"), closure("AD"), closure("BD"))
+```
+
+A quick way to the keys: a column that stands on no right side must be in **every** key. Here that's A and D.
+
+| Key | Meaning |
+| Superkey | Names a row, may hold too much |
+| Candidate key | A superkey from which nothing can be taken away |
+| Primary key | The candidate key you choose |
+| Alternate key | The ones you didn't choose |
+| Composite key | Several columns together |
+| Surrogate key | A number made up only to be a key |
+
+! Data can disprove a dependency, never prove it. That no two students share a birthday today says nothing about tomorrow.
+
+? R(A, B, C) with A → B and B → C. The candidate keys are:
+* A
+- A and B
+- AB
+= A fixes B, and through it C. B doesn't fix A.
+== Lab: Draw a Shop
+```board tables A shop sells products to customers. An order holds several products, each with an amount and the price of that day. Draw the tables.
+need data: customer | Customers | One row for each person
+need data: product | Products | One row for each thing that's sold
+need data: order | Orders | One row for each time somebody buys
+need data: line, item, position | Lines of an order | An order has many products, a product is in many orders
+Customer: id, name, city [data] -> Order: id, customer_id, date [data] : places many
+Order: id, customer_id, date -> Order line: order_id, product_id, amount, price [data] : has many
+Product: id, name, price now [data] -> Order line: order_id, product_id, amount, price : appears in many
+```
+1. Why is the price stored twice, in Product and in the order line?
+2. What's the primary key of the order line?
+3. Where would you store the address the order was sent to?
+> The two prices are two different facts: the price now, and the price on that day. An old bill mustn't change when the price does. The same is true for the address.
+== Questions
+? Many to many between authors and books needs:
+* A third table with both keys
+- A list of book numbers in the author's row
+- Two foreign keys in books
+- A new database
+= A list inside one cell can't be joined, checked or indexed well.
+? A weak entity is one that:
+* Has no key without its owner
+- Is rarely used
+- Has few columns
+- Has no rows
+= Room 12 only means something together with its building.
+? AB → C and C → A hold in R(A, B, C). The candidate keys are:
+* AB and BC
+- Only AB
+- C
+- ABC
+= B is on no right side, so it's in every key; with A or with C it's enough.
+? How many superkeys has R(A, B, C) if A is the only candidate key?
+* 4
+- 1
+- 3
+- 8
+= A, AB, AC, ABC: every set that holds A.
+? Which one is a good primary key for customers?
+* A number made for this purpose
+- The phone number
+- The name
+- The city
+= Phone numbers change, and families share them.
+?? Design the tables for a cinema: films, halls, shows, seats and bookings. Which rule must the database itself guarantee?
++ Films, halls with seats, shows as film + hall + time | film, movie, hall, show, seat, time
++ A booking joins a show, a seat and a customer | booking, ticket, customer
++ Show and seat together are unique, so a seat is never sold twice | unique, twice, constraint, composite, double
+= Film, Hall and Seat(hall) are the fixed things. Show joins a film, a hall and a time. Booking joins a show, a seat and a customer. The rule that can't be left to the program is that a seat is sold once for a show: a UNIQUE constraint on (show_id, seat_id) guarantees it, even when two people press the button at the same moment.
+# 4 | Normal Forms | Store every fact once, and know when to break that rule.
+tasks: ~fd-holds ~fd-bcnf ~fd-lossless
+== start | The Table That Lies
+| student | course | teacher | teacher's phone |
+| Asha | OS | Rao | 111 |
+| Ravi | OS | Rao | 111 |
+| Asha | CN | Iyer | 222 |
+
+Everything is in one table, and three things go wrong:
+
+| Anomaly | What happens |
+| Update | Rao's phone changes: you change one row and forget the other |
+| Insert | A new teacher without students can't be stored |
+| Delete | Asha leaves CN, and Iyer's phone number is gone |
+
+The cure is to store each fact in **one** place: cut the table along its dependencies.
+
+```diagram Ask three questions, one after the other
+{Is each cell a single value?} -> {Does every column need the whole key?} : 1NF -> {Does it need nothing but the key?} : 2NF -> Third normal form : 3NF
+```
+
+“The key, the whole key, and nothing but the key.”
+
+? The key is (student, course), and `teacher` depends on `course` alone. Which form is broken?
+* The second
+- The first
+- None
+= A part of the key is enough: that's a partial dependency.
+== deep | 3NF, BCNF and Cutting Without Losing
+| Form | Forbids |
+| 1NF | Lists in a cell |
+| 2NF | A non-key column that depends on a part of a key |
+| 3NF | A non-key column that depends on another non-key column |
+| BCNF | Any dependency whose left side isn't a superkey |
+
+BCNF is a little stricter than 3NF: 3NF still allows X → A if A is part of some key.
+
+Cutting must be **lossless**: joining the parts gives back exactly the old rows. That's so if the shared columns are a key of one of the parts.
+
+```run Join on the teacher instead. Which rows appear that were never there?
+rows = {("Asha", "OS", "Rao"), ("Ravi", "CN", "Rao"), ("Asha", "DB", "Iyer")}
+one = {(s, t) for s, c, t in rows}
+two = {(c, t) for s, c, t in rows}
+joined = {(s, c, t) for s, t in one for c, t2 in two if t == t2}
+print("rows before", len(rows), "after", len(joined))
+print("made up:", sorted(joined - rows))
+```
+
+It should also be **dependency preserving**: every rule can be checked inside one table. 3NF always reaches both. BCNF always reaches lossless, but sometimes gives up a dependency.
+
+! More normal forms mean more joins. Reports and huge read-heavy pages often keep copies on purpose (**denormalising**). Do it late, for a measured reason, and know who keeps the copies up to date.
+
+? R(A, B, C) with AB → C and C → B. In which form is it?
+* 3NF, but not BCNF
+- BCNF
+- 1NF only
+= C isn't a superkey, so not BCNF. But B is part of the key AB, so 3NF allows it.
+== Lab: Take It Apart
+```board tables An office stores everything in one table: order number, date, customer's name and city, and for each product its name, price and amount. Cut it so that no fact is stored twice.
+need data: customer | Customers with their city | The city belongs to the customer, not to the order
+need data: order | Orders with their date | Date and customer belong to the order
+need data: product | Products with their price | The name and price belong to the product
+need data: line, item, position, detail | A line for each product in an order | The amount belongs to the pair
+Customer: id, name, city [data] -> Order: id, date, customer_id [data] : places
+Order: id, date, customer_id -> Order line: order_id, product_id, amount [data] : has
+Product: id, name, price [data] -> Order line: order_id, product_id, amount : is in
+```
+1. Write down the dependencies you used.
+2. Which normal form did the big table break first?
+3. The boss wants the total on every order without a join. What do you say?
+> order → date, customer; customer → name, city; product → name, price; (order, product) → amount. A stored total is a copy: it's allowed, if every change of a line changes it in the same transaction.
+== Questions
+? “hobbies = 'chess, cricket'” in one cell breaks:
+* 1NF
+- 2NF
+- 3NF
+- BCNF
+= A cell holds one value.
+? A table whose key is a single column and which is in 1NF is at least in:
+* 2NF
+- 3NF
+- BCNF
+- 1NF only
+= A single column has no parts.
+? employee → department, department → city. What's wrong with a table (employee, department, city)?
+* A transitive dependency: it isn't in 3NF
+- A partial dependency
+- It isn't in 1NF
+- Nothing
+= The city depends on the department, which isn't a key.
+? Every BCNF table is also in:
+* 3NF
+- 4NF
+- Neither
+- 5NF
+= It's the stricter one.
+? R(A, B, C) is split into (A, B) and (B, C). It's lossless if:
+* B → A or B → C holds
+- A → C holds
+- Always
+- All three columns are texts
+= The shared column must fix one of the parts.
+?? When is it right to store the same fact twice?
++ Reading is far more frequent than changing, and joins are the measured problem | read, slow, measure, join, performance
++ Somebody must keep the copies equal: a transaction, a trigger, a nightly job | update, sync, trigger, transaction, consistent, job
++ History, such as the price on that day, isn't a copy at all | history, price, snapshot, different fact
+= First make sure that it is the same fact: the price on the day of the order isn't. For real copies, there must be a measured reason, usually a page that's read all the time and joins many tables. And it must be written down who keeps the copy right: the same transaction, a trigger, or a job that rebuilds it.
+# 5 | Transactions | All or nothing, and what others may see meanwhile.
+tasks: ~tx-conflicts ~tx-serial ~tx-cascade
+== start | Money From A to B
+Two updates: 100 less here, 100 more there. If the power fails between them, the money is gone. A **transaction** ties them together: both, or neither.
+
+```query Turn COMMIT into ROLLBACK. What's in the accounts now?
+CREATE TABLE account (name TEXT, balance INT);
+INSERT INTO account VALUES ('Asha', 500), ('Ravi', 100);
+
+BEGIN;
+UPDATE account SET balance = balance - 100 WHERE name = 'Asha';
+UPDATE account SET balance = balance + 100 WHERE name = 'Ravi';
+COMMIT;
+
+SELECT * FROM account ORDER BY name;
+```
+
+| Letter | Promise | Kept by |
+| A | All or nothing | The log: undo what isn't finished |
+| C | The rules always hold | Constraints, and your program |
+| I | Others don't see half of it | Locks or versions |
+| D | What's committed stays | The log is on disk before “done” is said |
+
+? The database says “committed”, and a second later the power fails. The change is:
+* Still there after the restart
+- Lost
+- Half there
+= That's durability: the log was written first.
+== deep | What Can Go Wrong at the Same Time
+| Trouble | Story |
+| Dirty read | You read a value that's then rolled back |
+| Non-repeatable read | You read the same row twice and get two values |
+| Phantom | You count twice, and a new row has appeared |
+| Lost update | Both read 10, both write 11 |
+
+The four **isolation levels** trade safety for speed:
+
+| Level | Dirty | Non-repeatable | Phantom |
+| Read uncommitted | Possible | Possible | Possible |
+| Read committed | No | Possible | Possible |
+| Repeatable read | No | No | Possible |
+| Serializable | No | No | No |
+
+Is a mixed schedule as good as one after the other? Draw an arrow from T1 to T2 whenever a step of T1 comes before a **conflicting** step of T2: the same item, and at least one writes. No circle means **conflict-serializable**.
+
+```run Move T1's last step to the front. Is the circle gone?
+steps = ["r1(x)", "w2(x)", "w1(x)"]
+arrows = set()
+for i, a in enumerate(steps):
+    for b in steps[i + 1:]:
+        same = a[3] == b[3] and a[1] != b[1]
+        if same and "w" in (a[0], b[0]):
+            arrows.add(f"T{a[1]} → T{b[1]}")
+print(sorted(arrows))
+```
+
+**Two-phase locking** guarantees it: first only take locks, then only release them. Holding them all to the end (**strict** 2PL) also makes rollbacks harmless. Its price is waiting, and deadlocks.
+
+**MVCC** keeps old versions instead. Each transaction sees the state of the moment it began. Readers never wait for writers. PostgreSQL, Oracle and MySQL's InnoDB all work like that.
+
+! Read committed, the usual default, doesn't stop lost updates. Write `UPDATE … SET n = n + 1`, or lock the row with `SELECT … FOR UPDATE`.
+
+? T1 reads x, T2 writes x, T1 writes x. Is it conflict-serializable?
+* No: there are arrows both ways
+- Yes, as T1, T2
+- Yes, as T2, T1
+= T1 → T2 by the read, T2 → T1 by the last write.
+== Lab: The Last Ticket
+```query How many tickets are left if the program reads first and writes later? Run it, then look at the second way.
+CREATE TABLE show (id INT, free INT);
+INSERT INTO show VALUES (1, 1);
+
+-- Both buyers have read free = 1. Now both write what they worked out:
+UPDATE show SET free = 1 - 1 WHERE id = 1;
+UPDATE show SET free = 1 - 1 WHERE id = 1;
+SELECT free, 'and two people have a ticket' AS note FROM show;
+```
+1. Write one UPDATE that takes a ticket only if one is left.
+2. How does the program see whether it got one?
+3. Which other way is there, with a lock?
+> `UPDATE show SET free = free - 1 WHERE id = 1 AND free > 0` and look at the number of changed rows: 1 means you have it. Or `SELECT … FOR UPDATE` before you decide, so that the second buyer waits.
+== Questions
+? Atomicity is kept with the help of:
+* The log
+- An index
+- A foreign key
+- The cache
+= It holds the old values, so unfinished work can be undone.
+? Which pair of steps does NOT conflict?
+* r1(x) and r2(x)
+- r1(x) and w2(x)
+- w1(x) and w2(x)
+- w1(x) and r2(x)
+= Two reads disturb nobody.
+? T2 reads what T1 wrote and commits; then T1 rolls back. The schedule is:
+* Not recoverable
+- Serial
+- Strict
+- Cascadeless
+= T2 has built on something that never happened, and can't be undone.
+? In two-phase locking, after the first release a transaction may:
+* Not take any new lock
+- Take only shared locks
+- Take one more lock
+- Start again
+= That's the border between growing and shrinking.
+? With MVCC, a long report running while others write sees:
+* The data as it was when it began
+- The newest data at any moment
+- An error
+- Nothing until they finish
+= It reads the old versions.
+?? Two people edit the same document in a web form, and the last to save wipes out the other's work. How do you prevent it without locking for minutes?
++ Optimistic: a version number is read along with the data | version, optimistic, timestamp, number
++ Save only if the version is still the same | where version, compare, unchanged, still
++ Otherwise tell the person, and let them merge | conflict, tell, merge, reload, error
+= Give the row a version number. The form remembers the one it read. Saving runs `UPDATE … SET …, version = version + 1 WHERE id = ? AND version = ?`. If no row was changed, somebody else was faster: show both texts and let the person decide. That's optimistic locking, and nothing is locked while people think.
+# 6 | Indexes, Plans and Recovery | Why one query takes a millisecond and another a minute.
+tasks: ~btree-height ~index-or-scan ~log-redo
+== start | The Back of the Book
+To find a word in a book you don't read every page: you look at the index at the back. A database index is the same: sorted values with the place of their row.
+
+```run A million rows: how many steps one by one, and how many by halving? Look for the last one.
+import bisect, math
+rows = list(range(0, 2_000_000, 2))
+target = 1_234_568
+steps = rows.index(target) + 1
+place = bisect.bisect_left(rows, target)
+print("one by one", steps, "steps")
+print("sorted    ", math.ceil(math.log2(len(rows))), "steps, row", place)
+```
+
+| An index helps | An index costs |
+| WHERE on the column | Space |
+| JOIN on the column | Time at each INSERT, UPDATE, DELETE |
+| ORDER BY the column | |
+
+The primary key has one by itself. Foreign keys usually need one that you create.
+
+? You add an index on every column. What gets slower?
+* Writing
+- Reading
+- Nothing
+= Each index has to be kept up to date with every change.
+== deep | B+ Trees, and How a Query Is Planned
+A disk is read in pages. So the tree is made of pages: hundreds of keys in each, and all rows' places in the leaves, which are joined like a chain. With 300 keys in a node, three levels reach 27 million rows. That's a **B+ tree**.
+
+| | B+ tree | Hash index |
+| `= 5` | Good | Very good |
+| `> 5`, BETWEEN, ORDER BY | Good: walk along the leaves | Useless |
+
+An index on several columns works from the **left**. (city, age) helps for city, and for city and age, but not for age alone, as a phone book doesn't help to find all people called “Asha” by first name.
+
+```query The plan says how it will search. Then drop the index and look again.
+CREATE TABLE t AS SELECT g AS id, g % 1000 AS city FROM generate_series(1, 20000) g;
+CREATE INDEX t_city ON t (city);
+ANALYZE t;
+
+EXPLAIN SELECT * FROM t WHERE city = 7;
+```
+
+The **optimiser** compares costs. It may well ignore your index: if a query wants a third of all rows, reading everything once is cheaper than jumping about.
+
+Three ways to join: a **nested loop** (small tables, or an index inside), a **hash join** (large, without order), a **merge join** (both sorted).
+
+! `WHERE YEAR(day) = 2026` can't use an index on `day`, because it's sorted by day, not by the result of a function. Write `day >= '2026-01-01' AND day < '2027-01-01'`.
+
+After a crash the **log** decides. Everything was written there first (**write-ahead logging**): changes of committed transactions are done again (**redo**), those of the others are taken back (**undo**). A **checkpoint** says how far back one has to read.
+
+? An index on (city, age). Which query can't use it well?
+* WHERE age = 30
+- WHERE city = 'Pune'
+- WHERE city = 'Pune' AND age > 30
+= The first column is missing.
+== Lab: Make It Fast
+```query Look at the plan of the slow query. Add one index that helps with the filter and with the order.
+CREATE TABLE orders AS
+  SELECT g AS id, g % 500 AS customer, now() - g * interval '1 minute' AS at FROM generate_series(1, 30000) g;
+ANALYZE orders;
+
+EXPLAIN SELECT id FROM orders WHERE customer = 42 ORDER BY at DESC LIMIT 5;
+```
+1. What does “Seq Scan” mean?
+2. Try `CREATE INDEX ON orders (customer, at)` before the EXPLAIN. What has changed?
+3. Would (at, customer) be as good?
+> With (customer, at), all orders of customer 42 stand together and in order: read five and stop. The sort has vanished from the plan. With (at, customer) they'd be scattered.
+== Questions
+? Which index can answer BETWEEN?
+* A B+ tree
+- A hash index
+- Both
+- Neither
+= Its leaves are in order.
+? A clustered index means that:
+* The rows themselves are stored in that order
+- It's kept in memory
+- It has several columns
+- It's unique
+= That's why a table can have only one.
+? A “covering” index:
+* Holds all columns the query needs
+- Covers all rows twice
+- Is larger than the table
+- Can't be changed
+= The table itself isn't touched at all.
+? What does write-ahead logging demand?
+* The log reaches the disk before the data page does
+- The data is written twice
+- The log is deleted after each commit
+- Data is written before the log
+= Otherwise there'd be changes on disk that nobody could undo.
+? The optimiser picks a bad plan, though there's an index. A frequent reason:
+* Its statistics are out of date
+- The index is too small
+- SQL is wrong
+- The table has a key
+= Run ANALYZE. It believed there were ten rows, and there are ten million.
+?? A page that shows a customer's orders got slower every month and now takes 8 seconds. What do you do, step by step?
++ Find the query and look at its plan | explain, plan, analyze, log, measure
++ Look for a full scan and add a fitting index on customer and date | scan, index, composite, customer
++ Look for a query in a loop (N + 1), and read only what's shown | N+1, loop, limit, page, columns
++ Measure again | measure, again, compare, before, after
+= Slower with more data smells of a full scan. Take the real query, run EXPLAIN ANALYZE and look for a sequential scan or a big sort. An index on (customer_id, date) serves the filter and the order. Check whether the page runs one query for each order, and join instead; fetch only the 20 that are shown. Then measure again with the same data.

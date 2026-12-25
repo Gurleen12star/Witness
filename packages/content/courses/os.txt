@@ -1,0 +1,735 @@
+# 1 | Processes and System Calls | What a running program is, how one starts another, and who's allowed to touch the hardware.
+tasks: ~states ~forks ~fork-tree
+== start | A Program That Runs
+A program on the disk does nothing. When you start it, the operating system gives it memory, a number (**PID**) and a turn on the processor. That's a **process**. The operating system's own core, the **kernel**, is the only one that touches the hardware directly.
+
+| Word | Meaning |
+| Program | A file with instructions |
+| Process | A program that runs, with its own memory |
+| Kernel | The part of the system that manages all of them |
+| System call | A process asks the kernel for something: open a file, send data, start a program |
+
+```shell Who's running? Look at all processes, then find one by its name.
+ps aux
+pgrep python
+whoami
+---
+==> @processes
+310 student 2.5 1.2 python server.py
+311 student 88.0 0.4 python loop.py
+402 root 0.1 0.3 cron
+```
+
+@ PID | The number the kernel gives a process. No two running ones share it. | Its name tag.
+@ Kernel mode | The state of the processor in which everything is allowed; only the kernel works in it. | The room with the master keys.
+
+? A program wants to read a file. Who really reads the disk?
+* The kernel, after a system call
+- The program, directly
+- The file itself
+= A process can only ask. That's what keeps one program from damaging the others.
+== deep | fork, exec, wait: How Linux Starts a Program
+On Linux a process starts another in two steps. **fork** makes a copy of the caller: the same code, the same variables, a new PID. **exec** then replaces the copy's program with another one. The parent calls **wait** to learn how the child ended.
+
+```c
+int id = fork();
+if (id == 0) {            /* the child sees 0 */
+    execlp("ls", "ls", "-l", NULL);
+} else {                  /* the parent sees the child's PID */
+    wait(NULL);
+}
+```
+
+Copying gigabytes at each fork would be slow, so nothing is copied at first: both share the same pages, and only a page that one of them **writes to** is copied then. That's **copy-on-write**.
+
+A process is always in one of a few states:
+
+```diagram The life of a process
+New -> Ready : admitted
+Ready -> Running : gets the CPU
+Running -> Ready : time is up
+Running -> Waiting : asks for the disk
+Waiting -> Ready : the data is there
+Running -> Ended : exit
+```
+
+The kernel keeps a record for each process, the **process control block**: PID, state, registers, open files, memory map, and its parent. When the CPU moves from one process to another, it saves the registers into one record and loads them from another. That's a **context switch**, and it costs a few microseconds in which no program gets on.
+
+! A child that has ended while its parent never called wait stays in the table as a **zombie**. A child whose parent ended first is an **orphan** and is adopted by process 1.
+
+? `fork(); fork(); fork();` How many processes are there at the end?
+* 8
+- 3
+- 4
+- 6
+= Every fork doubles all that exist: 2 × 2 × 2.
+== Lab: Find It, Ask It, Stop It
+A program eats 88% of the processor. Find it and end it the polite way first.
+```shell Stop the loop, and leave the server alone.
+ps aux | sort -k3 -nr | head -3
+kill 311
+ps aux | grep python
+---
+==> @processes
+310 student 2.5 1.2 python server.py
+311 student 88.0 0.4 python loop.py
+402 root 0.1 0.3 cron
+```
+1. What's the difference between `kill 311` and `kill -9 311`?
+2. Why can't you end the process of root?
+3. Which column told you which one it was?
+> `kill` sends a signal. SIGTERM (15) asks the program to end, and it can still save its data. SIGKILL (9) can't be caught: the kernel removes the process at once.
+== Questions
+? What does fork() return in the child?
+* 0
+- The child's own PID
+- The parent's PID
+- 1
+= The child sees 0, the parent sees the PID of the child. That's how the same code knows who it is.
+? Which change of state never happens?
+* Waiting → Running
+- Running → Ready
+- Ready → Running
+- Running → Waiting
+= When the data has come, the process is only ready again. It has to wait for its turn like the others.
+? Which one is a system call?
+* read() on a file
+- Adding two numbers
+- strlen() on a text
+- Calling your own function
+= Only reading needs the kernel.
+? What's a zombie process?
+* It has ended, but its parent hasn't asked for its result
+- It runs without a parent
+- It uses the CPU without an end
+- It waits for the disk forever
+= Only its line in the process table is left.
+? What does copy-on-write save?
+* Copying memory that's never changed
+- Disk space
+- Writing files twice
+- Context switches
+= After fork, both share all pages until one of them writes.
+?? Explain what happens between typing `ls` in a shell and seeing the files.
++ The shell forks, so there's a child | fork, child, copy
++ The child replaces itself with ls by exec | exec, replace, load
++ ls asks the kernel for the folder's entries and writes them out | system call, kernel, read, write
++ The shell waits for the child, then shows the prompt again | wait, parent, prompt
+= The shell calls fork and gets a child. The child calls exec, so its program is now ls. ls asks the kernel by system calls to read the folder and to write the names to the terminal. Meanwhile the shell waits for the child, and shows its prompt when it has ended.
+# 2 | CPU Scheduling | Many processes, few processors: who's next, and what does "fair" cost?
+tasks: ~run-fcfs-finish ~run-rr-longest-wait ~run-srtf-finish
+== start | One Counter, Many Customers
+Ten processes are ready and there's one processor. The **scheduler** decides who gets it next. The rules are like those at a counter:
+
+| Rule | Idea | Weak point |
+| FCFS | First come, first served | A long one makes everybody wait |
+| SJF | The shortest job first | You must know how long it takes; long ones may starve |
+| Round robin | Everyone gets a small slice, then goes to the back | More switches |
+| Priority | The most important first | Unimportant ones may never run |
+
+```run The first job is long. What happens to the average wait if it comes last?
+jobs = [24, 3, 3]
+clock, waits = 0, []
+for need in jobs:
+    waits.append(clock)
+    clock += need
+print("waits", waits, "average", sum(waits) / len(jobs))
+```
+
+@ Burst | How long a process uses the CPU before it waits for something. | One errand at the counter.
+@ Turnaround | The time from arriving to being finished. | Wait + work.
+
+? The three jobs run in the order 3, 3, 24 instead. The average wait falls from 17 to:
+* 3
+- 10
+- 15
+= They wait 0, 3 and 6: 9 / 3 = 3.
+== deep | Round Robin, and the Rule Linux Uses
+With **round robin** each process runs for at most one **quantum** q, then goes to the end of the line. A small q answers quickly, but every switch costs time. If a switch takes 0.1 ms and q is 1 ms, about 9% of the time is lost; with q = 10 ms, about 1%.
+
+```run Try the quantum 1, 4 and 100. When does it become first come, first served?
+from collections import deque
+need = {"A": 5, "B": 3, "C": 8}
+q = 2
+line, clock, order = deque(need), 0, []
+while line:
+    p = line.popleft()
+    run = min(q, need[p])
+    clock += run
+    need[p] -= run
+    order.append(p)
+    if need[p]:
+        line.append(p)
+    else:
+        print(p, "is finished at", clock)
+print(" ".join(order))
+```
+
+**Preemptive** means that the system may take the CPU away. SJF with preemption is called **shortest remaining time first**: a new job with less work left takes over. No rule gives a smaller average wait, and yet nobody uses it as it is, because the length of a job isn't known. Systems guess it from the last bursts.
+
+Real systems mix. A **multilevel feedback queue** has several lines: a process that uses up its slice falls to a lower line, one that often waits for the keyboard stays on top. Linux keeps a **virtual runtime** for each process, and the one that has had the least goes next; a higher priority makes its clock tick more slowly.
+
+! **Starvation**: with strict priorities, a low one may wait forever. The cure is **aging**: the longer it waits, the higher it climbs.
+
+? Processes that mostly wait for the user need, above all:
+* A short response time
+- A large quantum
+- A lot of throughput
+= Whoever types wants to see the letter at once. The total amount of work hardly matters.
+== Lab: The Long One in Front
+Four jobs arrive at time 0 with the lengths 8, 4, 9 and 5.
+```run Work out the average wait for both orders. Then let the job 9 come first.
+def average(jobs):
+    clock = total = 0
+    for need in jobs:
+        total += clock
+        clock += need
+    return total / len(jobs)
+
+jobs = [8, 4, 9, 5]
+print("as they come:", average(jobs))
+print("shortest first:", average(sorted(jobs)))
+```
+1. Why does sorting help? Think of how many wait for the first job.
+2. When does the last job finish in each case?
+3. What if new short jobs kept coming?
+> The first job's length is waited for by all the others, the last job's by nobody. So short ones go first. The time at which everything is done doesn't change.
+== Questions
+? Three jobs of 24, 3 and 3 arrive in this order. The average wait with FCFS is:
+* 17
+- 3
+- 10
+- 27
+= 0, 24 and 27: 51 / 3. One long job in front makes everyone wait: the convoy effect.
+? Which rule gives the smallest average wait if all lengths are known and all jobs are there?
+* Shortest job first
+- Round robin
+- First come, first served
+- Priority
+= Every job in front adds its length to all behind it, so short ones go first.
+? The quantum of round robin is made very large. It behaves like:
+* First come, first served
+- Shortest job first
+- Priority scheduling
+- Nothing: it stops working
+= Nobody ever uses up the slice, so nobody is sent back.
+? How is starvation avoided with priorities?
+* The priority rises with the waiting time
+- The quantum is made smaller
+- Low priorities are removed
+- The CPU is made faster
+= That's aging.
+? Which one isn't preemptive?
+* First come, first served
+- Round robin
+- Shortest remaining time first
+- A real-time scheduler
+= Whoever has the CPU keeps it until it waits or ends.
+?? A server feels slow although its CPU is never above 40%. What would you look at?
++ The processes may be waiting for disk, network or locks, not for the CPU | wait, disk, network, I/O, lock
++ Look at the states and the length of the queues | state, queue, iowait, ps, top, vmstat
++ A faster CPU wouldn't help; remove the wait | cache, index, asynchronous, bottleneck
+= The CPU isn't what's missing. The processes probably wait for the disk, the network, a database or a lock. Look at how many are in the waiting state and what for. Then remove that wait, by a cache or by doing things at the same time. A faster processor would change nothing.
+# 3 | Threads, Locks and Race Conditions | Several workers on the same data, and what goes wrong without rules.
+tasks: ~buffer ~semaphore ~race
+== start | Two Hands, One Notebook
+A process can have several **threads**. They share its memory, and each has its own stack and its own place in the code. That makes them quick to start and quick to talk to each other, and it makes them dangerous.
+
+| | Processes | Threads |
+| Memory | Each its own | Shared |
+| Starting one | Slower | Fast |
+| One crashes | The others go on | All may go down |
+| Talking | Pipes, sockets | A shared variable |
+
+`count = count + 1` looks like one step. It's three: read, add, write. If two threads mix their steps, one addition is lost.
+
+```run Two threads add 1 each. Change the order of the steps so that both count.
+count = 0
+steps = ["A reads", "B reads", "A writes", "B writes"]
+seen = {}
+for step in steps:
+    who, what = step.split()
+    if what == "reads":
+        seen[who] = count
+    else:
+        count = seen[who] + 1
+    print(f"{step:9} count = {count}")
+```
+
+@ Race condition | The result depends on who happens to be faster. | Two people, one pen.
+@ Critical section | The lines that touch shared data. Only one thread at a time may be inside. | The changing room.
+
+? Which order of the four steps gives the right answer?
+* A reads, A writes, B reads, B writes
+- A reads, B reads, B writes, A writes
+- Any order
+= The second one must read what the first has written.
+== deep | Mutex, Semaphore, Condition
+A **mutex** is a lock with one key: `lock()`, do the work, `unlock()`. Whoever comes later waits.
+
+```java
+synchronized (account) {      // one thread at a time
+    if (account.balance >= amount)
+        account.balance -= amount;
+}
+```
+
+A **semaphore** is a counter. `wait` takes one, or sleeps at 0; `signal` gives one back. With the start value 1 it works like a lock; with 10, up to ten may be inside, as with ten database connections.
+
+The classic is the **producer and the consumer** with a buffer of n places. It takes three semaphores: `empty = n`, `full = 0` and `mutex = 1`.
+
+| Producer | Consumer |
+| wait(empty) | wait(full) |
+| wait(mutex) | wait(mutex) |
+| put it in | take it out |
+| signal(mutex) | signal(mutex) |
+| signal(full) | signal(empty) |
+
+! Turn the producer's first two lines round, and with a full buffer it sleeps with the lock in its hand. The consumer can't get in, and nobody ever moves again.
+
+A good solution promises three things: **mutual exclusion** (never two inside), **progress** (if it's free, somebody gets in) and **bounded waiting** (nobody waits forever). Underneath, the hardware helps with one instruction that can't be cut in two, such as compare-and-swap.
+
+? 10 connections are to be shared by 50 threads. You take:
+* A semaphore that starts at 10
+- A mutex
+- Ten mutexes and luck
+= It lets ten in, and the eleventh sleeps until somebody signals.
+== Lab: Producer and Consumer
+```run Make the buffer smaller, or give the producer two turns for each one of the consumer.
+SIZE, buffer = 3, []
+turns = "PPCPPPPCCCCP"
+for t in turns:
+    if t == "P" and len(buffer) == SIZE:
+        print("P sleeps: the buffer is full")
+    elif t == "C" and not buffer:
+        print("C sleeps: the buffer is empty")
+    elif t == "P":
+        buffer.append("x")
+        print("P puts ", "".join(buffer))
+    else:
+        buffer.pop()
+        print("C takes", "".join(buffer) or "-")
+```
+1. When does the producer sleep, and who wakes it?
+2. Which semaphore stands for “how many places are free”?
+3. Why isn't one lock enough?
+> The lock only keeps two from working on the buffer at once. That there's a place, or something to take, are two more conditions, and each needs its own semaphore.
+== Questions
+? What do the threads of a process NOT share?
+* The stack
+- Global variables
+- Open files
+- The heap
+= Each thread has its own stack and its own registers.
+? A semaphore stands at 2. Three wait and one signal follow. Its value (without counting sleepers) and the number of sleepers:
+* 0, and nobody sleeps any more
+- 0, and one sleeps
+- 2, and one sleeps
+- 1, and nobody sleeps
+= 2 → 1 → 0, the third sleeps; the signal wakes it.
+? Which of these can't be interrupted halfway?
+* An atomic compare-and-swap
+- count = count + 1
+- A for loop
+- Writing a long text
+= Atomic means: all of it or none of it, as seen by the others.
+? Many threads read, few write. The best lock is:
+* A readers–writer lock
+- A mutex for everyone
+- No lock
+- A lock for each reader
+= Readers don't disturb each other; a writer needs to be alone.
+? What does a spinlock do while it waits?
+* It asks again and again, without sleeping
+- It sleeps until it's woken
+- It gives up
+- It ends the thread
+= That's good for waits of nanoseconds and a waste for longer ones.
+?? What's the difference between a mutex and a semaphore with the value 1?
++ A mutex has an owner: who locks must unlock | owner, same thread, holds
++ A semaphore can be signalled by anyone, so it can wake others | signal, other thread, event
++ A semaphore can count beyond 1 | count, several, resources
+= A mutex belongs to the thread that locked it, and only that one may open it. A semaphore has no owner: another thread may signal it, which makes it good for “something has happened”. And it can start at more than 1, to let several in.
+# 4 | Memory and Paging | Every process believes it has the machine to itself. How?
+tasks: ~translate ~page-lru-faults ~page-best-faults
+== start | Addresses That Aren't Real
+Two programs may both use the address 1000 and never meet. The addresses a program sees are **virtual**. Memory is cut into **pages** of 4 KB, and real memory into **frames** of the same size. A **page table** says which page is in which frame.
+
+```run The page size is 1000 here, to make it easy to see. Look up the address 2345.
+PAGE = 1000
+table = {0: 5, 1: 2, 2: 7}
+address = 1250
+page, offset = divmod(address, PAGE)
+print("page", page, "offset", offset)
+print("real address", table[page] * PAGE + offset)
+```
+
+@ Page fault | The page isn't in memory; the kernel fetches it from the disk. | The book isn't on the desk, so someone goes to the cellar.
+@ Offset | The place inside the page. It stays the same. | The line on the page.
+
+? Pages have 4,096 bytes. In which page is the address 10,000?
+* Page 2
+- Page 4
+- Page 10
+= 10,000 / 4,096 = 2.44: page 2 (counted from 0), offset 1,808.
+== deep | The TLB, and Which Page Goes
+Looking into the page table is a trip to memory before each trip to memory. So the processor keeps the last translations in a tiny cache, the **TLB**. With 98% hits, a TLB time of 1 ns and a memory time of 100 ns, an access takes 1 + 100 + 0.02 × 100 = 103 ns instead of 200.
+
+When memory is full, a page must go. Which one?
+
+| Rule | Throws out | Remark |
+| FIFO | The oldest | More frames can even give more faults: Bélády's anomaly |
+| OPT | The one needed again latest | The best possible; needs to know the future |
+| LRU | The one unused for longest | Close to OPT, but exact LRU is expensive |
+| Clock | The first without its “used” mark | What real systems do |
+
+```run Count the faults with 3 frames. Then try 4 frames: did it get better?
+def fifo(pages, frames):
+    inside, faults = [], 0
+    for p in pages:
+        if p not in inside:
+            faults += 1
+            if len(inside) == frames:
+                inside.pop(0)
+            inside.append(p)
+    return faults
+
+pages = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5]
+print(fifo(pages, 3))
+```
+
+**Fragmentation**: with pages, a process that needs 9 KB gets three pages, and 3 KB of the last stay empty (**internal**). Without pages, holes of 5 and 6 KB can't take a program of 10 KB, though 11 KB are free (**external**).
+
+! **Thrashing**: too many programs, too little memory. Each fault throws out a page that's needed next, and the machine does nothing but fetch. The cure is fewer programs or more memory, not a faster CPU.
+
+? A 32-bit address with 4 KB pages: how many bits are the offset?
+* 12
+- 20
+- 4
+- 32
+= 4 KB = 2¹² bytes. The other 20 bits are the page number.
+== Lab: Three Rules, One List
+```run Add a page that's used often. Which rule profits most?
+from collections import OrderedDict
+def lru(pages, frames):
+    inside, faults = OrderedDict(), 0
+    for p in pages:
+        if p in inside:
+            inside.move_to_end(p)
+        else:
+            faults += 1
+            if len(inside) == frames:
+                inside.popitem(last=False)
+            inside[p] = True
+    return faults
+def best(pages, frames):
+    inside, faults = set(), 0
+    for i, p in enumerate(pages):
+        if p not in inside:
+            faults += 1
+            if len(inside) == frames:
+                later = pages[i + 1:]
+                inside.remove(max(inside, key=lambda q: later.index(q) if q in later else 999))
+            inside.add(p)
+    return faults
+pages = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2]
+print("LRU", lru(pages, 3), "best possible", best(pages, 3))
+```
+1. Why can no real system use the best rule? What is it good for then?
+2. What does LRU assume about programs?
+3. Find a list for which LRU misses every time.
+> Programs use what they've just used: locality. LRU trusts in that. A loop over 4 pages with 3 frames breaks it: every page has just been thrown out when it's needed.
+== Questions
+? What does the TLB hold?
+* The latest translations from page to frame
+- The latest files
+- Data of the program
+- The list of processes
+= It saves the extra trip to the page table.
+? More frames gave more page faults. Which rule was it?
+* FIFO
+- LRU
+- OPT
+- None: that's impossible
+= Bélády's anomaly. LRU and OPT can't do that.
+? Memory is cut into pages. Which waste remains?
+* Internal fragmentation, in the last page
+- External fragmentation
+- Both
+- None
+= Any free frame fits any page, so there are no holes; but the last page is rarely full.
+? A page table for 32-bit addresses with 4 KB pages and 4 bytes per entry takes:
+* 4 MB for each process
+- 4 KB
+- 1 MB
+- 4 GB
+= 2²⁰ entries × 4 bytes. That's why page tables have levels.
+? What happens at a page fault?
+* The kernel loads the page and the instruction runs again
+- The program ends
+- The page table is deleted
+- The TLB is made larger
+= A fault is normal. Only an address that isn't allowed ends the program: a segmentation fault.
+?? Your laptop becomes extremely slow when you open twenty programs, and the disk light never goes off. What's going on?
++ Memory is full, so pages move between memory and disk | memory, full, swap, disk, page
++ It's thrashing: each program's needed pages push out others' | thrashing, working set, fault
++ Close programs or add memory | close, fewer, RAM, memory
+= The pages the programs need together don't fit into memory. Every fault throws out a page that somebody needs a moment later, so the machine is busy moving pages: thrashing. Closing programs or adding memory helps; a faster processor doesn't.
+# 5 | Deadlocks | Everyone waits for someone, and nobody moves.
+tasks: ~deadlock ~banker-safe ~deadlock-who
+== start | Two Forks, Two Diners
+Asha holds the fork and wants the knife. Ravi holds the knife and wants the fork. Neither gives anything back before eating. They'll sit there forever: a **deadlock**.
+
+```run Turn Ravi's order round, so that both take the fork first. What happens?
+wants = {"Asha": ["fork", "knife"], "Ravi": ["knife", "fork"]}
+taken = {}
+for step in range(2):
+    for person, order in wants.items():
+        thing = order[step]
+        if thing in taken:
+            print(person, "waits for", taken[thing], "to give back the", thing)
+        else:
+            taken[thing] = person
+            print(person, "takes the", thing)
+```
+
+Four things must be true at once. Break one, and no deadlock is possible:
+
+| Condition | In words | How to break it |
+| Mutual exclusion | Only one can use it | Share it, if it can be shared |
+| Hold and wait | You keep one while asking for another | Ask for all at once |
+| No preemption | Nobody takes it away | Give back what you hold if you must wait |
+| Circular wait | A circle of waiting | Number the things; always take them in order |
+
+? Every thread takes locks in the order of their numbers. Which condition is broken?
+* Circular wait
+- Mutual exclusion
+- Hold and wait
+= In a circle somebody would have to wait for a smaller number than one they hold.
+== deep | The Banker, and Living With It
+There are three ways to deal with deadlocks. **Prevent** them by breaking a condition. **Avoid** them: grant a wish only if the state stays safe. Or **detect** them and end somebody. Most systems choose a fourth: ignore them, because they're rare, and leave it to the programs.
+
+The **banker's algorithm** avoids them. Everyone says beforehand how much they may need at most. A state is **safe** if there's an order in which all can finish: find somebody whose remaining need fits what's free, let them finish and give everything back, and go on.
+
+```run Give 2 instead of 3 free ones. Is it still safe?
+free = 3
+has  = {"P1": 5, "P2": 2, "P3": 2}
+most = {"P1": 10, "P2": 4, "P3": 9}
+order = []
+while len(order) < len(has):
+    fit = [p for p in has if p not in order and most[p] - has[p] <= free]
+    if not fit:
+        print("not safe, stuck after", order)
+        break
+    free += has[fit[0]]
+    order.append(fit[0])
+else:
+    print("safe:", " → ".join(order))
+```
+
+! Unsafe doesn't mean deadlock. It means that the system can no longer **promise** that there won't be one.
+
+Databases **detect**: they draw a graph of who waits for whom, look for a circle, and roll back one transaction, the “victim”. That works because a transaction can be undone and tried again.
+
+? 3 processes each need up to 2 of the same thing. With how many of them is a deadlock impossible?
+* 4
+- 3
+- 6
+= The worst case is that each holds 1: that's 3. One more, and somebody can finish. In general: n × (need − 1) + 1.
+== Lab: Two Locks in Java
+```java
+// Thread 1                      // Thread 2
+synchronized (a) {               synchronized (b) {
+  synchronized (b) { move(); }     synchronized (a) { move(); }
+}                                }
+```
+```run Every number is a lock. Give both threads the same order.
+import itertools
+one, two = ["a", "b"], ["b", "a"]
+stuck = 0
+for order in set(itertools.permutations([1, 1, 2, 2])):
+    held, at, ok = {}, {1: 0, 2: 0}, True
+    for t in order:
+        lock = (one if t == 1 else two)[at[t]]
+        if held.get(lock, t) != t:
+            ok = False
+            break
+        held[lock] = t
+        at[t] += 1
+        if at[t] == 2:
+            held = {k: v for k, v in held.items() if v != t}
+    stuck += not ok
+print(stuck, "of 6 orders make somebody wait")
+```
+1. Which of these orders end in a deadlock, and in which does one only wait for a while?
+2. How would you give two bank accounts an order?
+3. Why do such bugs appear in production and not on your laptop?
+> Lock accounts by their number, the smaller first, whichever way the money goes. The bug needs a certain order of steps, and that comes only when many run at once.
+== Questions
+? Which is NOT one of the four conditions?
+* Starvation
+- Hold and wait
+- No preemption
+- Circular wait
+= The fourth is mutual exclusion. In a starvation others get on; in a deadlock nobody does.
+? 5 processes each need at most 3 of a resource. The smallest number that can never deadlock:
+* 11
+- 15
+- 10
+- 5
+= 5 × (3 − 1) + 1.
+? The banker finds no safe order. That means:
+* A deadlock is possible, not certain
+- There's a deadlock
+- The machine must restart
+- Somebody has lied
+= Perhaps nobody asks for the most they said.
+? What does a database do about a deadlock?
+* It rolls back one of the transactions
+- It restarts
+- It waits
+- It gives both the lock
+= It finds a circle in the waits-for graph, and the victim gets an error and may try again.
+? In a waits-for graph with one of each resource, a deadlock is:
+* A circle
+- A long path
+- A node with many arrows
+- A node without arrows
+= Everyone in the circle waits for the next one.
+?? Two services each call the other while holding a database lock, and sometimes both hang. How do you fix it?
++ Name it: a circular wait across services | deadlock, circular, circle, wait
++ Don't hold the lock during the call | release, before, outside, not hold, short
++ Add a time limit, and try again after a random pause | timeout, retry, backoff
++ Or take locks in one agreed order | order, same order
+= It's a deadlock across two services. The best fix is not to hold a lock while calling anyone: read, commit, then call. In addition, calls get a time limit, so that nobody hangs forever, and a new try after a random pause. If several locks are needed, all take them in the same order.
+# 6 | Files, Disks and Linux Rights | How bytes become files, who may read them, and what "everything is a file" means.
+tasks: ~mode ~path ~inode
+== start | Folders, Paths and Three Letters
+Linux has one tree that begins at `/`. Each file has an owner, a group, and three rights for each of owner, group and others: **r**ead (4), **w**rite (2), e**x**ecute (1).
+
+```shell Make the script runnable for you, and the notes readable only for you.
+ls -l
+chmod 700 run.sh
+chmod 600 notes.txt
+ls -l
+cat run.sh | wc -l
+---
+==> run.sh
+echo "hello"
+==> notes.txt
+exam on monday
+bring a pen
+```
+
+| Number | Rights | Usual for |
+| 755 | rwxr-xr-x | Programs and folders |
+| 644 | rw-r--r-- | Normal files |
+| 600 | rw------- | Keys and secrets |
+
+@ Inode | The record of a file: size, owner, rights, times and where its blocks are. Not its name. | The file's card in the library.
+
+? What does 640 allow the group?
+* To read
+- To read and write
+- Nothing
+= 6 = 4 + 2 for the owner, 4 = read for the group, 0 for others.
+== deep | Inodes, Links and the Disk's Arm
+A folder is only a list: name → inode number. So one inode can have two names, a **hard link**, and the file is gone only when the last name is. A **symbolic link** is a small file that holds a path; it breaks when the target goes.
+
+```shell Two names, one file. Which one survives?
+ln notes.txt same.txt
+ln -s notes.txt arrow.txt
+echo "one more" >> same.txt
+cat notes.txt
+rm notes.txt
+cat same.txt
+cat arrow.txt
+---
+==> notes.txt
+first line
+```
+
+An inode has room for a few direct block addresses, then one address of a block full of addresses (**single indirect**), then double and triple. Small files are found in one step, and huge ones are still possible.
+
+On a disk with a moving arm, the order of the requests matters:
+
+| Rule | The arm |
+| FCFS | Goes where the next request is: a lot of travel |
+| SSTF | Goes to the nearest: may starve far ones |
+| SCAN | Goes to the end and back, like a lift |
+| C-SCAN | Goes one way only, then jumps back: fairer |
+
+An SSD has no arm, so none of this matters there. But it can only erase large blocks, so it writes elsewhere and cleans up later.
+
+A crash in the middle of writing would leave a file half changed. A **journal** helps: first write down what you're about to do, then do it. After a crash, the notes are read and finished.
+
+! `rm` removes a name, not the bytes. While a program still has the file open, its space isn't free. That's the riddle of the full disk with no large files.
+
+? You delete a file that has a hard link. What happens to the content?
+* It stays, under the other name
+- It's gone
+- The link breaks
+= The inode counts its names. It's freed at 0.
+== Lab: Read a Server's Log
+The three tools for every day are `grep` (find), `sort` and `uniq -c` (count).
+```shell Which address asks most often? Then count the errors.
+wc -l access.log
+grep " 500" access.log
+cut -d " " -f 1 access.log | sort | uniq -c | sort -nr
+grep -c " 404" access.log
+awk '{s+=$3} END {print s}' access.log
+---
+==> access.log
+10.0.0.4 /home 120 200
+10.0.0.9 /pay 40 500
+10.0.0.4 /home 120 200
+10.0.0.7 /old 10 404
+10.0.0.4 /pay 45 200
+10.0.0.9 /pay 40 500
+```
+1. Why must `sort` come before `uniq -c`?
+2. What does the third column mean, and what did awk do with it?
+3. Write one line that shows only the paths that failed.
+> Small programs that each do one thing, joined by pipes: the output of one is the input of the next. `uniq` compares only neighbours, so equal lines must stand together first.
+== Questions
+? `chmod 754 tool` gives the group:
+* Read and execute
+- Read only
+- Everything
+- Write and execute
+= 5 = 4 + 1.
+? Where's the name of a file stored?
+* In its folder
+- In its inode
+- In its first block
+- In the kernel's memory only
+= That's why one inode can have several names.
+? The disk is full, but you deleted the 40 GB log. The space isn't free because:
+* A program still has the file open
+- rm is slow
+- The folder is locked
+- Logs can't be deleted
+= Restart the program, or let it open its log anew.
+? What does a pipe do?
+* It hands the output of one program to the next as input
+- It writes to a file
+- It runs programs one after the other
+- It copies a file
+= Both run at the same time, with a small buffer between them.
+? Why do file systems keep a journal?
+* To repair a half-finished change after a crash
+- To see who read a file
+- To make reading faster
+- To save space
+= What's written down can be done again or left out as a whole.
+? The arm is at 50, and requests wait at 48, 90 and 10. SSTF goes first to:
+* 48
+- 90
+- 10
+- 0
+= It's the nearest, 2 away.
+?? What happens when you run `cat notes.txt > copy.txt`?
++ The shell opens copy.txt for writing and empties it | shell, open, create, empty, truncate
++ It lets the output of cat go there instead of the terminal | redirect, stdout, output, file descriptor
++ cat asks the kernel to read the file and writes it to its output | read, write, system call
+= The shell creates or empties copy.txt and connects the output of the new process to it, then starts cat. cat knows nothing of it: it reads notes.txt through system calls and writes to its standard output, which now is the file.

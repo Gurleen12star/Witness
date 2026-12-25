@@ -1,0 +1,327 @@
+# 1
+@ easy sch-top | Everyone From Pune | select, where | sql
+Show the names of the students from Pune, in alphabetical order.
++ given school
+$ SELECT name FROM student WHERE city = 'Pune' ORDER BY name;
+? The condition goes into WHERE. | Texts need single quotes.
+! Double quotes: in SQL they mean a column, not a text.
+@ easy sch-credits | Big Courses First | order by | sql
+Show title and credits of the courses with at least 3 credits, the most credits first, equal ones by title.
++ given school
+$ SELECT title, credits FROM course WHERE credits >= 3 ORDER BY credits DESC, title;
+? ORDER BY can have two columns. | DESC belongs to one column only.
+! Writing DESC once and expecting it to count for both columns.
+@ easy sch-null-city | Where Do They Live? | null | sql
+Show the names of the students whose city isn't known.
++ given school
+$ SELECT name FROM student WHERE city IS NULL ORDER BY name;
+? A comparison with NULL is never true. | There's a special test for it.
+! `city = NULL` finds nobody.
+@ easy sch-marks-between | Between 60 and 80 | between | sql
+Show student_id, course_id and marks of all enrolments with marks from 60 to 80, both included, by marks, then student_id, then course_id.
++ given school
+$ SELECT student_id, course_id, marks FROM enrolment WHERE marks BETWEEN 60 AND 80 ORDER BY marks, student_id, course_id;
+? BETWEEN includes both ends. | Rows without marks fall out by themselves.
+! `60 < marks < 80` isn't SQL, and it would leave out the ends.
+@ easy sch-count | How Many Per City? | group by | sql
+Show each city with its number of students. Students without a city count as “unknown”. Order by city.
++ given school
+$ SELECT COALESCE(city, 'unknown') AS place, COUNT(*) FROM student GROUP BY place ORDER BY place;
+? COALESCE gives the first value that isn't NULL. | Group by what you show.
+! Leaving out the rows without a city.
+@ medium sch-graded | Written, but Not Graded | count, null | sql
+Show for each course_id how many are enrolled and how many have marks. Only courses with somebody enrolled, by course_id.
++ given school
+$ SELECT course_id, COUNT(*), COUNT(marks) FROM enrolment GROUP BY course_id ORDER BY course_id;
+? COUNT(*) counts rows. | COUNT of a column leaves out the empty ones.
+! Counting the same twice.
+@ medium sch-pass | Share of Passes | case, avg | sql
+A student passes with 40 or more. Show for each course_id the percentage of passes among those with marks, rounded to whole numbers, by course_id.
++ given school
+$ SELECT course_id, ROUND(100.0 * SUM(CASE WHEN marks >= 40 THEN 1 ELSE 0 END) / COUNT(marks))::INT
+$ FROM enrolment WHERE marks IS NOT NULL GROUP BY course_id ORDER BY course_id;
+? CASE turns a row into 1 or 0. | Multiply by 100.0 so that it isn't a division of whole numbers.
+! Dividing whole numbers: 2 / 3 is 0.
+@ easy shp-total | What an Order Costs | sum | sql
+Show each order_id with its total (units × price of the line), the largest first.
++ given shop
+$ SELECT order_id, SUM(units * price) AS total FROM line GROUP BY order_id ORDER BY total DESC, order_id;
+? Multiply inside SUM. | Group by the order.
+! Using the product's price of today instead of the line's.
+@ medium shp-months | Orders by Month | dates, group by | sql
+Show for each month (as text like 2026-01) the number of orders that aren't cancelled, by month.
++ given shop
+$ SELECT TO_CHAR(day, 'YYYY-MM') AS month, COUNT(*) FROM orders WHERE status <> 'cancelled' GROUP BY month ORDER BY month;
+? TO_CHAR(day, 'YYYY-MM') cuts a date to its month. | Filter before you group.
+! Grouping by the day.
+@ medium shp-price-class | Cheap, Middle, Dear | case | sql
+Products below 50 are “cheap”, from 1000 on “dear”, the others “middle”. Show each class with its number of products, by class.
++ given shop
+$ SELECT CASE WHEN price < 50 THEN 'cheap' WHEN price >= 1000 THEN 'dear' ELSE 'middle' END AS class, COUNT(*)
+$ FROM product GROUP BY class ORDER BY class;
+? CASE stops at the first WHEN that's true. | You can group by the new column.
+! Writing the ELSE first in mind, and losing those exactly on a border.
+@ hard shp-pattern | Names With an A in the Middle | like | sql
+Show the names of the customers with an “a” inside the name: the first and the last letter don't count. Small or large makes no difference. Order by name.
++ given shop
+$ SELECT name FROM customer WHERE name ILIKE '_%a%_' ORDER BY name;
+? `_` stands for exactly one character. | ILIKE ignores the case.
+! '%a%' also finds Asha's first letter.
+# 2
+@ easy sch-who-takes | Who Takes What? | joins | sql
+Show the name of the student and the title of the course for each enrolment, by name, then title.
++ given school
+$ SELECT s.name, c.title FROM enrolment e JOIN student s ON s.id = e.student_id JOIN course c ON c.id = e.course_id ORDER BY s.name, c.title;
+? Two joins, both from the enrolment. | Each ON joins a key with its foreign key.
+! Forgetting an ON: every student with every course.
+@ easy sch-teachers | Courses and Their Teachers | left join | sql
+Show each course title with its teacher's name, or “nobody” if there's none, by title.
++ given school
+$ SELECT c.title, COALESCE(t.name, 'nobody') FROM course c LEFT JOIN teacher t ON t.id = c.teacher_id ORDER BY c.title;
+? Which table must be kept as a whole? | COALESCE fills the empty names.
+! An inner join: the course without a teacher vanishes.
+@ easy sch-no-course | Teachers Without a Course | anti join | sql
+Show the names of the teachers who teach no course, by name.
++ given school
+$ SELECT name FROM teacher t WHERE NOT EXISTS (SELECT 1 FROM course c WHERE c.teacher_id = t.id) ORDER BY name;
+? NOT EXISTS says it as you'd say it. | There's a course with teacher_id NULL.
+! NOT IN with that NULL in the list gives no rows at all.
+@ easy sch-lazy | Not Enrolled Anywhere | anti join | sql
+Show the names of the students who aren't enrolled in any course, by name.
++ given school
+$ SELECT s.name FROM student s LEFT JOIN enrolment e ON e.student_id = s.id WHERE e.student_id IS NULL ORDER BY s.name;
+? A LEFT JOIN leaves empty values where nothing matches. | Test a column that's never empty in a real match.
+! Testing `marks IS NULL`: a real enrolment may have no marks.
+@ medium sch-best | The Best in Each Course | joins, max | sql
+Show the course title, the student's name and the marks for the best marks of each course. If several share them, show all. Order by title, then name.
++ given school
+$ SELECT c.title, s.name, e.marks FROM enrolment e JOIN student s ON s.id = e.student_id JOIN course c ON c.id = e.course_id
+$ WHERE e.marks = (SELECT MAX(marks) FROM enrolment x WHERE x.course_id = e.course_id) ORDER BY c.title, s.name;
+? What's the highest mark of this course? A subquery can say. | Or use RANK() and keep 1.
+! LIMIT 1, which gives one row for the whole table.
+@ medium sch-above-avg | Better Than the Average | subquery | sql
+Show student name and marks for all enrolments whose marks are above the average of all marks, best first, then by name.
++ given school
+$ SELECT s.name, e.marks FROM enrolment e JOIN student s ON s.id = e.student_id WHERE e.marks > (SELECT AVG(marks) FROM enrolment) ORDER BY e.marks DESC, s.name;
+? You can't write AVG into WHERE directly. | A subquery gives one number.
+! `WHERE marks > AVG(marks)` is an error.
+@ medium sch-both | Takes Both | group by, having | sql
+Show the names of the students who take at least one course of the teacher Rao and at least one of another teacher. Order by name.
++ given school
+$ SELECT s.name FROM student s JOIN enrolment e ON e.student_id = s.id JOIN course c ON c.id = e.course_id JOIN teacher t ON t.id = c.teacher_id
+$ GROUP BY s.id, s.name HAVING COUNT(*) FILTER (WHERE t.name = 'Rao') > 0 AND COUNT(*) FILTER (WHERE t.name <> 'Rao') > 0 ORDER BY s.name;
+? No single row can satisfy both. | Group by student and count each kind.
+! `WHERE t.name = 'Rao' AND t.name <> 'Rao'` is never true.
+@ hard sch-all | Takes Every Course of a Department | division | sql
+Show the names of the students who are enrolled in every course taught by a teacher of the CS department. Order by name.
++ given school
+$ SELECT s.name FROM student s WHERE NOT EXISTS (
+$   SELECT 1 FROM course c JOIN teacher t ON t.id = c.teacher_id WHERE t.dept = 'CS'
+$   AND NOT EXISTS (SELECT 1 FROM enrolment e WHERE e.course_id = c.id AND e.student_id = s.id)) ORDER BY s.name;
+? “Every” is “there's none that's missing”. | Or count their CS courses and compare with the number of all.
+! Asking for one CS course instead of all.
+@ medium sch-pairs | Classmates | self join | sql
+Show each pair of different students from the same city once, the smaller id first, as two names. Order by the first id, then the second.
++ given school
+$ SELECT a.name, b.name FROM student a JOIN student b ON a.city = b.city AND a.id < b.id ORDER BY a.id, b.id;
+? The table joined with itself. | `a.id < b.id` shows each pair once.
+! `a.id <> b.id` shows each pair twice.
+@ medium sch-rank | A Place in the Course | window functions | sql
+Show course_id, student_id and the rank by marks within the course (best is 1; equal marks share a place and the next one is skipped). Leave out rows without marks. Order by course_id, rank, student_id.
++ given school
+$ SELECT course_id, student_id, RANK() OVER (PARTITION BY course_id ORDER BY marks DESC) AS place
+$ FROM enrolment WHERE marks IS NOT NULL ORDER BY course_id, place, student_id;
+? PARTITION BY starts anew for each course. | RANK skips after a tie.
+! ROW_NUMBER, which gives two equal students different places.
+@ hard sch-second | The Second-Best Marks | window functions | sql
+Show for each course title the second-highest different marks and who has them (name). Courses with fewer than two different marks don't appear. Order by title, then name.
++ given school
+$ SELECT title, name, marks FROM (
+$   SELECT c.title, s.name, e.marks, DENSE_RANK() OVER (PARTITION BY c.id ORDER BY e.marks DESC) AS place
+$   FROM enrolment e JOIN course c ON c.id = e.course_id JOIN student s ON s.id = e.student_id WHERE e.marks IS NOT NULL) x
+$ WHERE place = 2 ORDER BY title, name;
+? DENSE_RANK doesn't skip. | Filter outside: a window can't stand in WHERE.
+! LIMIT 1 OFFSET 1, which is wrong as soon as two share the top.
+@ easy shp-city-sales | Sales by City | joins, sum | sql
+Show each city with the total of all paid orders of its customers, the largest first. Cities without any don't appear.
++ given shop
+$ SELECT c.city, SUM(l.units * l.price) AS total FROM customer c JOIN orders o ON o.customer_id = c.id JOIN line l ON l.order_id = o.id
+$ WHERE o.status = 'paid' GROUP BY c.city ORDER BY total DESC, c.city;
+? Three tables in a chain. | Only paid ones.
+! Counting orders that were cancelled.
+@ medium shp-never | Never Sold | anti join | sql
+Show the names of the products that were never in an order that wasn't cancelled. Order by name.
++ given shop
+$ SELECT p.name FROM product p WHERE NOT EXISTS (
+$   SELECT 1 FROM line l JOIN orders o ON o.id = l.order_id WHERE l.product_id = p.id AND o.status <> 'cancelled') ORDER BY p.name;
+? A product that stands only in a cancelled order counts as never sold. | The status is in another table than the line.
+! Looking at the lines only.
+@ medium shp-first | First Order | window functions | sql
+Show for each customer who has one the name and the day of the first order, by day, then name.
++ given shop
+$ SELECT c.name, MIN(o.day) AS first FROM customer c JOIN orders o ON o.customer_id = c.id GROUP BY c.id, c.name ORDER BY first, c.name;
+? One value for each customer. | MIN works on dates too.
+! Grouping by the day as well, which gives a row for each order.
+@ medium shp-gap | How Long Until They Came Back? | lag | sql
+Show for each order after a customer's first one: the customer's name, the order's id, and the days since that customer's order before. Order by order id.
++ given shop
+$ SELECT name, id, gap FROM (
+$   SELECT c.name, o.id, o.day - LAG(o.day) OVER (PARTITION BY c.id ORDER BY o.day) AS gap FROM orders o JOIN customer c ON c.id = o.customer_id) x
+$ WHERE gap IS NOT NULL ORDER BY id;
+? LAG reads the row before in the same group. | The first one has none.
+! Subtracting the first order each time.
+@ medium shp-running | The Total So Far | window functions | sql
+Show day, the day's paid sales and the running total up to that day, by day.
++ given shop
+$ SELECT o.day, SUM(l.units * l.price) AS sales, SUM(SUM(l.units * l.price)) OVER (ORDER BY o.day) AS so_far
+$ FROM orders o JOIN line l ON l.order_id = o.id WHERE o.status = 'paid' GROUP BY o.day ORDER BY o.day;
+? First add up each day. | A window can stand over a SUM of a group.
+! Running over the lines instead of the days.
+@ hard shp-share | A Category's Share | window functions | sql
+Show each category with its sales over all orders that aren't cancelled and its share of the whole in percent, rounded to one place. The largest first.
++ given shop
+$ SELECT p.category, SUM(l.units * l.price) AS sales, ROUND(100.0 * SUM(l.units * l.price) / SUM(SUM(l.units * l.price)) OVER (), 1)::FLOAT AS share
+$ FROM line l JOIN product p ON p.id = l.product_id JOIN orders o ON o.id = l.order_id WHERE o.status <> 'cancelled' GROUP BY p.category ORDER BY sales DESC, p.category;
+? OVER () with nothing inside means: all groups. | Or a subquery for the grand total.
+! Dividing whole numbers.
+@ hard shp-together | In the Same Basket | self join | sql
+Show each pair of different products that were in the same order, with the number of such orders: the two names in alphabetical order. Order by number, largest first, then both names.
++ given shop
+$ SELECT LEAST(a.name, b.name) AS one, GREATEST(a.name, b.name) AS two, COUNT(*) AS times
+$ FROM line x JOIN line y ON x.order_id = y.order_id AND x.product_id < y.product_id JOIN product a ON a.id = x.product_id JOIN product b ON b.id = y.product_id
+$ GROUP BY one, two ORDER BY times DESC, one, two;
+? Join the lines with themselves. | `<` shows each pair once.
+! Counting tea with tea.
+# 3
+@ easy key-dup | Is It Really a Key? | having, duplicates | sql
+Show every city that more than one student has, with the number, by city: city can't be a key.
++ given school
+$ SELECT city, COUNT(*) FROM student WHERE city IS NOT NULL GROUP BY city HAVING COUNT(*) > 1 ORDER BY city;
+? Group by what might be a key. | HAVING filters groups.
+! Writing the condition on COUNT into WHERE.
+@ medium key-orphans | Prices Then and Now | history, joins | sql
+An order line keeps the price of its day. Show order_id and product_id of the lines whose product costs something else today than it did in the order, by order_id, then product_id.
++ given shop
+$ SELECT l.order_id, l.product_id FROM line l JOIN product p ON p.id = l.product_id WHERE p.price <> l.price ORDER BY l.order_id, l.product_id;
+? Join the line with its product. | Two prices, two facts: now and then.
+! “Repairing” the old price: the bill of that day would change.
+@ medium key-table | Make the Table | create table, constraints | sql
+Create a table `booking` with show_id and seat (both whole numbers) and name (text). A seat can be booked once for a show, and the name must be there. Insert (1, 5, 'Asha'), (1, 6, 'Ravi') and (2, 5, 'Meera'), then show all rows by show_id, seat.
+<< setup
+SELECT 1;
+>>
+<< setup
+CREATE TABLE seat (id INT);
+>>
+$ CREATE TABLE booking (show_id INT, seat INT, name TEXT NOT NULL, PRIMARY KEY (show_id, seat));
+$ INSERT INTO booking VALUES (1, 5, 'Asha'), (1, 6, 'Ravi'), (2, 5, 'Meera');
+$ SELECT show_id, seat, name FROM booking ORDER BY show_id, seat;
+? A key may have several columns. | NOT NULL keeps the name from being empty.
+! Making `seat` alone the key: then seat 5 exists once for all shows.
+# 4
+@ medium nf-fd | Does the City Fix the Name? | functional dependencies | sql
+The rule “city → year” holds if no city has students of two different years. Show the cities that break it, by city.
++ given school
+$ SELECT city FROM student WHERE city IS NOT NULL GROUP BY city HAVING COUNT(DISTINCT year) > 1 ORDER BY city;
+? How many different years are there for a city? | More than one breaks the rule.
+! COUNT(year) counts repeats too.
+@ hard nf-split | Take the Big Table Apart | normal forms | sql
+`big` holds one row per order line with the customer's city repeated. Show the table you'd make for customers: each customer once with the city, by customer. If a customer appears with two cities, take the one of the newest day.
+<< setup
+CREATE TABLE big (order_id INT, day DATE, customer TEXT, city TEXT, product TEXT, units INT);
+INSERT INTO big VALUES (1,'2026-01-02','Asha','Pune','Tea',2),(1,'2026-01-02','Asha','Pune','Pen',1),(2,'2026-01-05','Ravi','Delhi','Tea',1),(3,'2026-02-01','Asha','Goa','Rice',3),(4,'2026-02-09','Ravi','Delhi','Pen',9);
+>>
+<< setup
+CREATE TABLE big (order_id INT, day DATE, customer TEXT, city TEXT, product TEXT, units INT);
+INSERT INTO big VALUES (7,'2026-03-02','Zoya','Goa','Tea',2),(8,'2026-01-02','Zoya','Pune','Pen',1),(9,'2026-01-05','Kabir','Delhi','Tea',1),(9,'2026-01-05','Kabir','Delhi','Lamp',1);
+>>
+$ SELECT DISTINCT ON (customer) customer, city FROM big ORDER BY customer, day DESC;
+? DISTINCT ON keeps the first row of each group in the order you give. | ROW_NUMBER() works in every database.
+! SELECT DISTINCT customer, city, which gives Asha twice.
+# 5
+@ medium tx-move | Move the Money | transactions, update | sql
+In one transaction, move 100 from account 1 to account 2, then show id and balance of all, by id.
+<< setup
+CREATE TABLE account (id INT PRIMARY KEY, balance INT CHECK (balance >= 0));
+INSERT INTO account VALUES (1, 500), (2, 50), (3, 0);
+>>
+<< setup
+CREATE TABLE account (id INT PRIMARY KEY, balance INT CHECK (balance >= 0));
+INSERT INTO account VALUES (1, 100), (2, 0), (3, 7);
+>>
+$ BEGIN;
+$ UPDATE account SET balance = balance - 100 WHERE id = 1;
+$ UPDATE account SET balance = balance + 100 WHERE id = 2;
+$ COMMIT;
+$ SELECT id, balance FROM account ORDER BY id;
+? BEGIN, two updates, COMMIT. | Let the database do the arithmetic: balance - 100.
+! Reading the balance in the program and writing a number back.
+@ hard tx-safe | Only If There's One Left | transactions, returning | sql
+Take one ticket for show 1 and one for show 2, each only if one is left. Then show id and free of all shows, by id. Nothing may fall below 0.
+<< setup
+CREATE TABLE show (id INT PRIMARY KEY, free INT);
+INSERT INTO show VALUES (1, 3), (2, 0), (3, 5);
+>>
+<< setup
+CREATE TABLE show (id INT PRIMARY KEY, free INT);
+INSERT INTO show VALUES (1, 0), (2, 1), (3, 5);
+>>
+$ UPDATE show SET free = free - 1 WHERE id IN (1, 2) AND free > 0;
+$ SELECT id, free FROM show ORDER BY id;
+? Put the condition into the UPDATE itself. | Then checking and taking are one step.
+! A SELECT first and an UPDATE later: somebody may come in between.
+@ medium tx-upsert | Insert, or Add to It | upsert | sql
+Add 5 pens and 2 lamps to the stock: if the thing is there already, raise its number, else insert it. Show all, by name.
+<< setup
+CREATE TABLE stock (name TEXT PRIMARY KEY, units INT);
+INSERT INTO stock VALUES ('pen', 10), ('tea', 4);
+>>
+<< setup
+CREATE TABLE stock (name TEXT PRIMARY KEY, units INT);
+INSERT INTO stock VALUES ('lamp', 1);
+>>
+$ INSERT INTO stock VALUES ('pen', 5), ('lamp', 2) ON CONFLICT (name) DO UPDATE SET units = stock.units + EXCLUDED.units;
+$ SELECT name, units FROM stock ORDER BY name;
+? ON CONFLICT … DO UPDATE does both in one step. | EXCLUDED is the row that couldn't be inserted.
+! First looking and then inserting: two at once both see nothing.
+# 6
+@ medium idx-recursive | All Folders Below | recursive cte | sql
+Show the names of all folders below “home”, however deep, by name.
+<< setup
+CREATE TABLE folder (id INT PRIMARY KEY, name TEXT, parent INT);
+INSERT INTO folder VALUES (1,'home',NULL),(2,'music',1),(3,'photos',1),(4,'2026',3),(5,'etc',NULL),(6,'goa',4),(7,'ssh',5);
+>>
+<< setup
+CREATE TABLE folder (id INT PRIMARY KEY, name TEXT, parent INT);
+INSERT INTO folder VALUES (1,'root',NULL),(2,'home',1),(3,'a',2),(4,'b',3),(5,'c',1);
+>>
+$ WITH RECURSIVE below AS (
+$   SELECT id, name FROM folder WHERE parent = (SELECT id FROM folder WHERE name = 'home')
+$   UNION ALL SELECT f.id, f.name FROM folder f JOIN below b ON f.parent = b.id)
+$ SELECT name FROM below ORDER BY name;
+? The first part finds the direct children. | The second part joins the table with what was found so far.
+! Joining the table twice: that's good for two levels only.
+@ hard idx-islands | Came Every Day | gaps and islands | sql
+`visit` holds the days on which a user came, each once. Show for each user the length of the longest run of days in a row, by user.
+<< setup
+CREATE TABLE visit (who TEXT, day DATE);
+INSERT INTO visit VALUES ('asha','2026-01-01'),('asha','2026-01-02'),('asha','2026-01-03'),('asha','2026-01-07'),('ravi','2026-01-02'),('ravi','2026-01-04'),('ravi','2026-01-05');
+>>
+<< setup
+CREATE TABLE visit (who TEXT, day DATE);
+INSERT INTO visit VALUES ('meera','2026-02-27'),('meera','2026-02-28'),('meera','2026-03-01'),('meera','2026-03-02'),('john','2026-01-09');
+>>
+$ SELECT who, MAX(n) FROM (
+$   SELECT who, COUNT(*) AS n FROM (SELECT who, day - (ROW_NUMBER() OVER (PARTITION BY who ORDER BY day))::INT AS run FROM visit) a GROUP BY who, run) b
+$ GROUP BY who ORDER BY who;
+? Day minus its row number stays the same inside a run. | Group by that value.
+! Comparing each day only with the one before, and losing the length.
+@ hard idx-pivot | Months as Columns | pivot | sql
+Show each customer's name with the paid sales of January, February and March 2026 as three columns (0 if there are none). Only customers with an order that's paid, by name.
++ given shop
+$ SELECT c.name, COALESCE(SUM(l.units * l.price) FILTER (WHERE EXTRACT(MONTH FROM o.day) = 1), 0),
+$   COALESCE(SUM(l.units * l.price) FILTER (WHERE EXTRACT(MONTH FROM o.day) = 2), 0),
+$   COALESCE(SUM(l.units * l.price) FILTER (WHERE EXTRACT(MONTH FROM o.day) = 3), 0)
+$ FROM customer c JOIN orders o ON o.customer_id = c.id JOIN line l ON l.order_id = o.id WHERE o.status = 'paid' GROUP BY c.id, c.name ORDER BY c.name;
+? SUM with a FILTER for each month. | SUM(CASE WHEN …) does the same in every database.
+! A row for each month instead of a column.

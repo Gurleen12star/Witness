@@ -7,6 +7,8 @@ import { mixed } from "../drills/kit.js";
  *
  *   # 3
  *   The question? | Right answer | Wrong | Wrong | Wrong | Why it's right
+ *
+ * “ ⏎ ” in a question begins a new line: what follows the first one is code.
  */
 export type AskedRow = [
   module: number,
@@ -33,9 +35,10 @@ export function parseAsked(course: string, text: string): AskedRow[] {
       module = Number(head[1]);
       return;
     }
-    const [question = "", right = "", one = "", two = "", three = "", why = "", more] = line
+    const [asked = "", right = "", one = "", two = "", three = "", why = "", more] = line
       .split(" | ")
       .map((part) => part.trim());
+    const question = asked.replace(/ ⏎ ?/g, "\n");
     if (!module) fail("a question before the first module");
     if (!why || more !== undefined) fail("a question has four answers and a why, apart by “ | ”");
     if (new Set([right, one, two, three]).size < 4) fail("two of the answers are the same");
