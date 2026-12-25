@@ -49,6 +49,10 @@
       "types": "./dist/desk/fixes/index.d.ts",
       "default": "./dist/desk/fixes/index.js"
     },
+    "./answers": {
+      "types": "./dist/desk/answers/index.d.ts",
+      "default": "./dist/desk/answers/index.js"
+    },
     "./series": {
       "types": "./dist/desk/series/index.d.ts",
       "default": "./dist/desk/series/index.js"

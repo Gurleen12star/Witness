@@ -91,15 +91,17 @@ export function HiringTab({
             href: searchFor({ tab: "practice", set: `sheet-${sheet.id}` }),
           },
         ];
-      return (oa.courses ?? []).filter(isDeskCourseId).map((course) => ({
-        label: `Practise ${DESK_COURSES_INFO[course].title}`,
-        href: searchFor({ tab: "practice", set: course }),
-      }));
+      return [
+        ...(oa.courses ?? []).filter(isDeskCourseId).map((course) => ({
+          label: `Practise ${DESK_COURSES_INFO[course].title}`,
+          href: searchFor({ tab: "practice", set: course }),
+        })),
+        ...(track === "ai_ml" || track === "data_science"
+          ? [{ label: "Theory papers", href: searchFor({ tab: "practice", view: "papers" }) }]
+          : []),
+      ];
     },
-    testHref: (test) =>
-      test.startsWith("oa-")
-        ? testPage(test)
-        : searchFor({ tab: "practice", view: "papers", paper: test }),
+    testHref: (test) => testPage(test),
     onOpen: (journey) => onNavigate({ tab: "hiring", ...(journey ? { round: journey } : {}) }),
     onLearn: (course) =>
       onNavigate({ tab: "learn", ...(isDeskCourseId(course) ? { course } : {}) }),

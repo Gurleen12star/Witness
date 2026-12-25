@@ -1,3 +1,6 @@
+import { markWritten, type WrittenMark } from "./written.js";
+import type { WrittenPoint } from "./curriculum.js";
+
 /**
  * Witty as an interviewer, the way an AI interview round works: one question at a time, a
  * follow-up that probes what the answer left out, and a report scored on a fixed rubric with the
@@ -226,8 +229,16 @@ export function scoreInterview(kind: InterviewKind, turns: Turn[]): InterviewRep
   ];
   const total = rubric.reduce((sum, line) => sum + line.score, 0);
   const coverage = turns.length ? answered.length / turns.length : 0;
-  const overall = Math.round(((total - 4) / 16) * 100 * (0.5 + coverage / 2));
   const judged = answered.filter((turn) => turn.verdict);
+  const said = Math.round(((total - 4) / 16) * 100);
+  // Where the answers were judged, being right counts as much as saying it well.
+  const right =
+    judged.reduce(
+      (sum, turn) => sum + (turn.verdict === "right" ? 1 : turn.verdict === "partly" ? 0.55 : 0),
+      0,
+    ) / Math.max(1, judged.length);
+  const mark = judged.length ? said * 0.4 + right * 100 * 0.6 : said;
+  const overall = Math.round(mark * (0.5 + coverage / 2));
   return {
     overall,
     verdict: overall >= 70 ? "Strong" : overall >= 45 ? "Promising" : "Keep practising",
@@ -243,6 +254,64 @@ export function scoreInterview(kind: InterviewKind, turns: Turn[]): InterviewRep
         }
       : {}),
   };
+}
+
+/** An answer against what a good one holds. */
+export type Judged = {
+  verdict: Verdict;
+  /** 0 to 10. */
+  score: number;
+  mark: WrittenMark;
+  /** The ideas that weren't there, in order. */
+  missing: string[];
+  why: string;
+};
+
+/**
+ * Judges an answer on the ideas it holds, with no language model: right with nearly all of them,
+ * partly right with some. The reason names what was there and what wasn't.
+ */
+export function judgeAnswer(answer: string, points: readonly WrittenPoint[]): Judged {
+  const mark = markWritten(answer, points);
+  const missing = mark.points.filter((point) => !point.found).map((point) => point.label);
+  const share = mark.max ? mark.score / mark.max : 0;
+  const verdict: Verdict = share >= 0.74 ? "right" : share >= 0.3 ? "partly" : "wrong";
+  const why =
+    mark.score === 0
+      ? `Not there yet: a good answer covers ${list(missing)}.`
+      : missing.length === 0
+        ? "Every idea a good answer needs is there."
+        : `You covered ${list(mark.points.filter((point) => point.found).map((point) => point.label))}. Still missing: ${list(missing)}.`;
+  return { verdict, score: Math.round(share * 10), mark, missing, why };
+}
+
+const list = (items: string[]): string =>
+  items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join("; ")}; and ${items[items.length - 1] ?? ""}`;
+
+const PROBES = [
+  (idea: string) => `Good so far. Say something about this as well: ${idea}.`,
+  (idea: string) => `I'd like to hear one more thing: ${idea}. What would you say?`,
+  (idea: string) => `You left something out: ${idea}. How does it come in here?`,
+];
+/** The interviewer's next question when an idea is missing, or null when nothing is. */
+export function probeFor(judged: Judged, turn: number): string | null {
+  const idea = judged.missing[0];
+  if (!idea) return null;
+  if (judged.mark.score === 0)
+    return `Let's take it step by step. Start with this: ${idea}. What can you say about it?`;
+  return (PROBES[turn % PROBES.length] ?? PROBES[0]!)(idea);
+}
+
+/** Hints for a question, each a little more than the one before; the last gives the start away. */
+export function hintsFor(points: readonly WrittenPoint[], model: string): string[] {
+  const first = /^.*?[.:;](?=\s|$)/.exec(model)?.[0] ?? model;
+  return [
+    `A good answer has ${points.length} parts. Begin with: ${points[0]?.label ?? "the main idea"}.`,
+    `The parts are: ${points.map((point) => point.label).join("; ")}.`,
+    `It could start like this: “${first}” Go on in your own words.`,
+  ];
 }
 
 /**

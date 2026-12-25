@@ -9,6 +9,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./lines": {
+      "types": "./dist/lines.d.ts",
+      "default": "./dist/lines.js"
+    },
+    "./viva": {
+      "types": "./dist/viva.d.ts",
+      "default": "./dist/viva.js"
+    },
+    "./college": {
+      "types": "./dist/college/index.d.ts",
+      "default": "./dist/college/index.js"
     }
   },
   "files": [

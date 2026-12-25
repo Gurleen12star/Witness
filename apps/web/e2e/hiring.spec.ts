@@ -106,70 +106,88 @@ test("a company journey: skills, rounds, a practice interview with a follow-up, 
   await target.getByRole("button", { name: "Start the journey" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Microsoft/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "The skills it looks for" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Take the timed assessment" })).toHaveAttribute(
+  // Practice opens every round; the assessment is the same one, without a clock or a mark.
+  await expect(page.getByRole("link", { name: "Practise the assessment" })).toHaveAttribute(
     "href",
-    /test=oa-microsoft-sde/,
+    /test=try-oa-microsoft-sde/,
   );
   await page.waitForTimeout(800);
   await expectAccessible(page, "journey");
   await expectNoSpill(page, "journey");
 
-  // Witty interviews: a thin answer gets a follow-up, and the report scores the rubric.
+  // Witty interviews: a thin answer is marked, hints are there, and the report scores the rubric.
   await page.getByRole("button", { name: "Practise with Witty" }).first().click();
-  const answer = page.getByLabel("Your answer");
-  await answer.fill("use a loop");
-  await page.getByRole("button", { name: "Send answer" }).click();
-  await expect(page.getByText("follow-up", { exact: false }).first()).toBeVisible();
-  await expect(page.getByText(/Could you say more/)).toBeVisible();
-  await expectAccessible(page, "interview room");
+  const studio = page.getByRole("dialog", { name: /Practice interview/ });
+  await expect(studio.getByText(/Your camera is only shown to you/)).toBeVisible();
+  await page.waitForTimeout(500);
+  await expectAccessible(page, "interview lobby");
+  await studio.getByRole("button", { name: "Start practising" }).click();
+  const answer = studio.getByLabel("Your answer");
+  await studio.getByRole("button", { name: "Give me a hint" }).click();
+  await expect(studio.getByText("Hint 1")).toBeVisible();
+  await answer.fill("I would use a loop over all of the numbers");
+  await studio.getByRole("button", { name: "Send my answer" }).click();
+  const feedback = studio.getByRole("region", { name: "Feedback" });
+  await expect(feedback.getByText(/of 10/)).toBeVisible();
+  await expect(feedback.getByText(/Witty would ask next/)).toBeVisible();
+  await feedback.getByRole("button", { name: "Show a good answer" }).click();
+  await expect(feedback.getByText("A good answer", { exact: true })).toBeVisible();
+  await expectAccessible(page, "interview feedback");
+  await feedback.getByRole("button", { name: "Try this one again" }).click();
   await answer.fill(
-    "First I would use a hash map because lookups are O(1), so one pass is linear time. The trade-off is extra memory. I would test an empty array and duplicates.",
+    "First I would try every pair with two loops, which is quadratic. Then a hash map of the numbers seen makes it linear, O(n), because one lookup replaces the inner loop.",
   );
-  await page.getByRole("button", { name: "Send answer" }).click();
   // Pasting into an answer is refused, and noted in the report.
   await answer.evaluate((element) =>
     element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true })),
   );
-  await expect(page.getByText(/Pasting is off in interviews/)).toBeVisible();
-  await page.getByRole("button", { name: "End and see the report" }).click();
-  await expect(page.getByText("Witty's report", { exact: false })).toBeVisible();
-  // The long answer filled in at once by the test reads as a burst too: both are reported.
-  await expect(
-    page.getByText(/^Integrity: (a few things were noted|flagged for review)$/),
-  ).toBeVisible();
-  await expect(page.getByText(/Pasting into an answer was tried: 1/)).toBeVisible();
+  await expect(studio.getByText(/Pasting is off in interviews/)).toBeVisible();
+  await studio.getByRole("button", { name: "Send my answer" }).click();
+  await expect(feedback.getByText("Right", { exact: true })).toBeVisible();
+  // The second question is solved in the editor, with tests.
+  await feedback.getByRole("button", { name: "Next question" }).click();
+  await expect(studio.getByRole("button", { name: "Submit my code" })).toBeVisible();
+  await expect(studio.getByRole("tab", { name: "Code" })).toHaveAttribute("aria-selected", "true");
+  await studio.getByRole("button", { name: "End", exact: true }).click();
+  await studio.getByRole("button", { name: "End it" }).click();
+  await expect(studio.getByText("The same four lines for everybody")).toBeVisible();
+  await expect(studio.getByText(/Pasting into an answer was tried: 1/)).toBeVisible();
   for (const line of ["Problem solving", "Communication", "Depth", "Judgment"]) {
-    await expect(page.getByText(line, { exact: true })).toBeVisible();
+    await expect(studio.getByText(line, { exact: true })).toBeVisible();
   }
   await page.waitForTimeout(600);
   await expectAccessible(page, "interview report");
-  await page.getByRole("button", { name: "Back to the journey" }).click();
-  await expect(page.getByText(/best \d+\/100/).first()).toBeVisible();
+  await studio.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText(/Best in practice \d+/).first()).toBeVisible();
 
-  // A mock starts with its rules: full screen, no pasting, leaving the tab is counted.
-  await page.getByRole("button", { name: "Mock interview" }).first().click();
-  await expect(page.getByText(/the third time ends the interview/)).toBeVisible();
-  await page.waitForTimeout(900); // The panel rises in; check contrast once it has.
-  await expectAccessible(page, "mock rules");
-  await page.getByRole("button", { name: "Start the mock" }).click();
-  await expect(page.getByRole("timer")).toBeVisible();
-  await page.getByRole("button", { name: "Leave" }).click();
+  // The real process: nothing but the timed assessment is open until it's passed.
+  await page.getByRole("tab", { name: /Real process/ }).click();
+  await expect(page.getByRole("link", { name: "Take the timed assessment" })).toHaveAttribute(
+    "href",
+    /test=oa-microsoft-sde/,
+  );
+  await expect(page.getByText("Opens when you've passed round 1").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start the interview" })).toHaveCount(0);
+  await expectAccessible(page, "the real process");
+  await page.getByRole("tab", { name: /Practice/ }).click();
 
   // A project zip is read in the browser and turned into questions about it.
   await page
-    .getByLabel(/Upload your project/)
+    .getByLabel(/Choose your project/)
     .first()
     .setInputFiles({
       name: "notes-app.zip",
       mimeType: "application/zip",
       buffer: storedZip({
         "notes-app/package.json": JSON.stringify({ dependencies: { express: "4", mongoose: "8" } }),
-        "notes-app/routes/notes.js": "router.get('/notes')",
+        "notes-app/routes/notes.js":
+          "const notes = await Note.find();\nrouter.get('/notes', list);\n",
         "notes-app/README.md": "# Notes",
       }),
     });
-  await expect(page.getByText(/Witty has \d+ questions about notes-app\.zip/)).toBeVisible();
-  await expect(page.getByText(/You built it with express/)).toBeVisible();
+  await expect(page.getByText(/notes-app: \d+ files/)).toBeVisible();
+  await page.getByRole("button", { name: "Practise with Witty" }).last().click();
+  await expect(studio.getByRole("heading", { name: /your project, notes-app/ })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

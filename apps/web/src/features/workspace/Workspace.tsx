@@ -65,6 +65,11 @@ import { PRACTICE_META } from "../dashboard/practice-meta";
 const TestRoom = lazy(() =>
   import("./tests/TestRoom").then((module) => ({ default: module.TestRoom })),
 );
+const PracticeRoom = lazy(() =>
+  import("./tests/PracticeRoom").then((module) => ({ default: module.PracticeRoom })),
+);
+/** `?test=try-oa-…`: the same assessment as a practice run, with hints and without a mark. */
+const TRY = "try-";
 const PlacementOffer = lazy(() =>
   import("./PlacementOffer").then((module) => ({ default: module.PlacementOffer })),
 );
@@ -670,7 +675,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             testPlace.test.title,
           ]
         : content.kind === "test"
-          ? ["Practice", "Timed test"]
+          ? ["Practice", content.id.startsWith(TRY) ? "Assessment without a clock" : "Timed test"]
           : ["Witness"];
   const course = place?.course ?? testPlace?.course;
   const share = course ? courseShare(course, data.progress) : 0;
@@ -853,30 +858,41 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       {content.kind === "test" ? (
         <main id="work" className="flex min-h-0 flex-1 flex-col">
           <Suspense fallback={<PanelSkeleton />}>
-            <TestRoom
-              key={content.id}
-              source={source}
-              testId={content.id}
-              fontSize={fontSize}
-              onRunning={setTestRunning}
-              onNotice={(text) => setNotice({ text, at: Date.now() })}
-              placement={
-                testPlace?.placement
-                  ? {
-                      course: testPlace.course,
-                      onFinished: () => void refresh().catch(() => undefined),
-                      onContinue: () => {
-                        void refresh()
-                          .then((fresh) => {
-                            if (fresh.next) open(fresh.next);
-                            else setDrawer(true);
-                          })
-                          .catch(() => setDrawer(true));
-                      },
-                    }
-                  : undefined
-              }
-            />
+            {content.id.startsWith(TRY) ? (
+              <PracticeRoom
+                key={content.id}
+                source={source}
+                testId={content.id.slice(TRY.length)}
+                fontSize={fontSize}
+                onNotice={(text) => setNotice({ text, at: Date.now() })}
+                timedHref={searchFor({ kind: "test", id: content.id.slice(TRY.length) })}
+              />
+            ) : (
+              <TestRoom
+                key={content.id}
+                source={source}
+                testId={content.id}
+                fontSize={fontSize}
+                onRunning={setTestRunning}
+                onNotice={(text) => setNotice({ text, at: Date.now() })}
+                placement={
+                  testPlace?.placement
+                    ? {
+                        course: testPlace.course,
+                        onFinished: () => void refresh().catch(() => undefined),
+                        onContinue: () => {
+                          void refresh()
+                            .then((fresh) => {
+                              if (fresh.next) open(fresh.next);
+                              else setDrawer(true);
+                            })
+                            .catch(() => setDrawer(true));
+                        },
+                      }
+                    : undefined
+                }
+              />
+            )}
           </Suspense>
         </main>
       ) : (

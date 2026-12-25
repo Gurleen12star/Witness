@@ -274,8 +274,12 @@ function warmUp(sheet: CompanySheet, turn: number): string[] {
   return Array.from({ length: 6 }, (_, i) => pool[(turn * 5 + i * step) % pool.length]?.id ?? "");
 }
 
-/** Placement papers there are; each journey's assessment is one of them. */
-const PAPERS = 40;
+/** What the coding part of an AI role's online assessment draws on, in turn. */
+const OA_COURSES = [
+  ["python_ml", "sql_ds", "ml"],
+  ["python_ml", "stats_ml", "sql_ds"],
+  ["data_analysis", "sql_ds", "ml"],
+];
 
 export const DESK_HIRING: HiringJourney[] = COMPANY_SHEETS.map((sheet, turn) => {
   const [first = "its product", second] = sheet.where;
@@ -290,7 +294,12 @@ export const DESK_HIRING: HiringJourney[] = COMPANY_SHEETS.map((sheet, turn) => 
       return { ...SKILL[id], ...(course ? { course } : {}) };
     }),
     rounds: PLANS[sheet.kind](sheet, turn),
-    oa: { testId: `placement-${(turn % PAPERS) + 1}`, minutes: 60, practice: warmUp(sheet, turn) },
+    oa: {
+      testId: `oa-ai-${sheet.id}`,
+      minutes: 60,
+      practice: warmUp(sheet, turn),
+      courses: OA_COURSES[turn % OA_COURSES.length] ?? [],
+    },
   };
 });
 

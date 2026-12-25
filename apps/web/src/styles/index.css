@@ -4,6 +4,7 @@
 @import "@fontsource/ibm-plex-mono/latin-500.css";
 @import "./ai.css";
 @import "./simulate.css";
+@import "./studio.css";
 
 /* Dark mode follows the `dark` class on <html>, set before first paint by index.html. */
 @custom-variant dark (&:where(.dark, .dark *));

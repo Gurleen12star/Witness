@@ -61,7 +61,7 @@ export function deskTestPlan(id: string): DeskTestPlan | undefined {
       courses: (Object.keys(sheet.weights) as DeskCourseId[]).filter((key) => sheet.weights[key]),
       sheet: sheet.id,
     };
-  const journey = (["data_science", "fundamentals", "dsa", "hft"] as const)
+  const journey = (["ai_ml", "data_science", "fundamentals", "dsa", "hft"] as const)
     .flatMap((track) => hiringFor(track))
     .find((entry) => entry.oa.testId === id);
   return (

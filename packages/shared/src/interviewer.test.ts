@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { followUpFor, projectQuestions, scoreInterview } from "./interviewer.js";
+import {
+  followUpFor,
+  hintsFor,
+  judgeAnswer,
+  probeFor,
+  projectQuestions,
+  scoreInterview,
+} from "./interviewer.js";
 
 describe("followUpFor", () => {
   it("asks for more when the answer is short", () => {
@@ -102,5 +109,34 @@ describe("projectQuestions", () => {
   });
   it("still asks good questions of a bare project", () => {
     expect(projectQuestions({ "index.html": "<h1>Hi</h1>" }).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("judgeAnswer", () => {
+  const points = [
+    { label: "the cost", any: ["quadratic", "n2"] },
+    { label: "the map", any: ["hash*", "map"] },
+    { label: "an edge case", any: ["empty"] },
+  ];
+  it("names what is there and what isn't", () => {
+    const some = judgeAnswer("Trying every pair is quadratic, so I would use a hash map.", points);
+    expect(some.verdict).toBe("partly");
+    expect(some.missing).toEqual(["an edge case"]);
+    expect(probeFor(some, 0)).toContain("an edge case");
+    const all = judgeAnswer("Every pair is quadratic; a map is faster; empty gives none.", points);
+    expect(all.verdict).toBe("right");
+    expect(probeFor(all, 0)).toBeNull();
+    expect(judgeAnswer("I really do not know this one at all", points).verdict).toBe("wrong");
+  });
+  it("gives hints that say a little more each time", () => {
+    const hints = hintsFor(points, "Every pair is n². Then a map.");
+    expect(hints).toHaveLength(3);
+    expect(hints[2]).toContain("Every pair is n².");
+  });
+  it("counts right answers in the score", () => {
+    const turn = { question: "Q", answer: "First I sort, then I scan because it is linear O(n)." };
+    const right = scoreInterview("technical", [{ ...turn, verdict: "right" }]);
+    const wrong = scoreInterview("technical", [{ ...turn, verdict: "wrong" }]);
+    expect(right.overall).toBeGreaterThan(wrong.overall + 40);
   });
 });

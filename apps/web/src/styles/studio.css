@@ -1,0 +1,26 @@
+/* The interview room: a dark stage in both themes, lit from above like a call. */
+.studio-stage {
+  background:
+    radial-gradient(60% 55% at 50% 0%, rgb(255 138 76 / 0.34), transparent 70%),
+    radial-gradient(90% 70% at 50% 110%, rgb(91 63 160 / 0.42), transparent 70%), #15121c;
+}
+.studio-self {
+  background: radial-gradient(80% 90% at 50% 10%, #3a3844, #1d1b23 75%);
+}
+.studio-ask {
+  animation: studio-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes studio-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-ask {
+    animation: none;
+  }
+}
+:root[data-motion="off"] .studio-ask {
+  animation: none;
+}

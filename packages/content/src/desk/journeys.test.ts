@@ -25,6 +25,6 @@ describe("the AI hiring journeys", () => {
     for (const id of journey.oa.practice) expect(problems.has(id), id).toBe(true);
     for (const skill of journey.skills)
       if (skill.course) expect(courses.has(skill.course), skill.course).toBe(true);
-    expect(journey.oa.testId).toMatch(/^placement-([1-9]|[1-3]\d|40)$/);
+    expect(journey.oa.testId).toMatch(/^oa-ai-/);
   });
 });
