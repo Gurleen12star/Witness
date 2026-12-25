@@ -25,6 +25,23 @@ export default tseslint.config(
     },
   },
   {
+    // Answers and hidden tests are for the server. The browser tests may read them, the app never.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@witness/content/private", "@witness/content/*/private", "**/*.private*"],
+              message: "Answers stay on the server. Import the public half.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["scripts/**/*.{js,mjs}", "*.config.{js,ts}", "e2e/**/*.ts"],
     languageOptions: { globals: globals.node },
   },

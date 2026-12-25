@@ -1,5 +1,21 @@
 # Contributing to Witness
 
+## Your first day
+
+1. Read [docs/architecture.md](docs/architecture.md): what lives where, and why.
+2. Run `pnpm install && pnpm dev:all`, create an account, and solve one problem.
+3. Pick a small change. A sentence in a lesson is a good one: see
+   [docs/authoring.md](docs/authoring.md).
+
+## How the code is kept readable
+
+- **Names say what a thing is for**, in plain words. A comment says why, never what.
+- **A file has one subject.** When you have to search inside it, split it.
+- **No private data in the browser:** answers and hidden tests stay in `*.private.ts`.
+- **Text is written for students:** simple English, no jargon that hasn't been explained.
+- **Every page works** from 320 pixels up, in light and dark, by keyboard, and with motion off.
+- A change comes with its test. A bug fix comes with a test that failed before.
+
 ## Branches
 
 - `main` is always releasable. Nobody commits to it directly after the initial setup.
@@ -27,7 +43,7 @@ We use [Conventional Commits](https://www.conventionalcommits.org/). A commit ho
 | `perf`     | Performance improvements                |
 | `style`    | Formatting only, no code change         |
 
-Scopes follow the folder: `web`, `recorder`, `extension`, `ui`, `repo`.
+Scopes follow the folder: `web`, `api`, `db`, `shared`, `content`, `docs`, `ci`, `deps`, `repo`.
 
 Examples:
 

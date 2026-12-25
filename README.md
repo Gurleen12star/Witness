@@ -1,23 +1,27 @@
 # Witness
 
-**Use AI. Keep the skill.**
+**AI can write code. Can you?**
 
-Witness records every run of your code, explains why it broke from real evidence, and makes sure
-you understand the code you ship. Students learn, prepare and build across five tracks: web
-development, AI/ML, data analytics, DSA, CS fundamentals and HFT.
+Witness helps students learn to code, not to prompt. It records every run of their code, explains why
+it broke from real evidence, and makes sure they understand what they ship. Six tracks: full stack, AI
+and ML, data analytics, DSA, CS fundamentals and high-frequency trading. Each has courses with labs,
+practice, timed tests with a report, and the hiring rounds of the jobs it leads to.
 
-> Status: early development. The landing page is the first part being built.
+New here? Read [docs/architecture.md](docs/architecture.md) first, then
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Repository layout
 
 ```
 witness/
   apps/
-    web/            Vite + React + TypeScript: landing page and web app
-  packages/         Shared packages (added as the product grows)
-  docs/
-    adr/            Architecture decision records
-  .github/          CI workflows and templates
+    web/            React + TypeScript: landing page, dashboards, editor, public course pages
+    api/            Fastify + PostgreSQL: accounts, progress, grading, Witty
+  packages/
+    shared/         Types, rules and engines that the browser and the server both use
+    content/        Every course, lab, question and problem, with their answers
+  docs/             architecture, authoring, production readiness, decisions (adr/)
+  .github/          CI
 ```
 
 ## Getting started
@@ -35,8 +39,8 @@ service in development, sign-up and password emails print their link in this ter
 confirm the account. To try the app with no database at all, set `VITE_DEMO=true` and remove
 `VITE_AUTH_ENDPOINT` in `apps/web/.env.development`, then run `pnpm dev`.
 
-Python, Java, Go, C# and MySQL tasks are graded by the API with the real toolchains, so install
-Python 3 (with django, fastapi, httpx), JDK 21, Go, .NET 8 SDK and MySQL 8 where the API runs.
+Python, Java, C++, Go, C# and MySQL tasks are graded by the API with the real toolchains, so install
+Python 3 (with django, fastapi, httpx), JDK 21, g++, Go, .NET 8 SDK and MySQL 8 where the API runs.
 
 ## Scripts
 
@@ -47,6 +51,8 @@ Python 3 (with django, fastapi, httpx), JDK 21, Go, .NET 8 SDK and MySQL 8 where
 | `pnpm lint`      | Lint every package                        |
 | `pnpm typecheck` | Type-check every package                  |
 | `pnpm test`      | Run every test suite                      |
+| `pnpm test:e2e`  | Run the browser tests                     |
+| `pnpm size`      | Check each page's download size           |
 | `pnpm format`    | Format the whole repository with Prettier |
 
 ## Configuration
@@ -68,8 +74,8 @@ Endpoints are read at build time and also go into the Content-Security-Policy, s
 ## How the landing page is built
 
 `pnpm build` type-checks, builds the client bundle, builds a server bundle, and then
-`scripts/prerender.mjs` renders the page to static HTML with SEO tags, `robots.txt` and
-`sitemap.xml`. The result in `apps/web/dist` is fully static and can be served by any static host.
+`scripts/prerender.mjs` renders every page to static HTML with SEO tags. It also writes a public page
+for each track and each course (`/tracks/…`, `/courses/…`), `robots.txt` and `sitemap.xml`. The result in `apps/web/dist` is fully static and can be served by any static host.
 
 ### Deploying
 

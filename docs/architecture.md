@@ -1,0 +1,78 @@
+# How Witness is built
+
+Read this on your first day. It takes ten minutes, and tells you where a change belongs.
+
+## The packages
+
+```mermaid
+flowchart LR
+  shared[packages/shared<br/>types, rules, engines] --> content[packages/content<br/>courses, problems, answers]
+  shared --> web[apps/web<br/>React, prerendered]
+  shared --> api[apps/api<br/>Fastify, PostgreSQL]
+  content -->|public half| web
+  content -->|everything| api
+```
+
+| Package            | Knows                                                                       | Doesn't know             |
+| ------------------ | --------------------------------------------------------------------------- | ------------------------ |
+| `packages/shared`  | Types, validation, grading rules, the sheet, DAX, shell and network engines | React, the database      |
+| `packages/content` | Every lesson, problem and answer, as text files and typed modules           | Who the student is       |
+| `apps/api`         | Accounts, progress, grading in a sandbox, Witty                             | How a page looks         |
+| `apps/web`         | Pages                                                                       | Hidden tests and answers |
+
+**Answers never reach the browser.** Files named `*.private.ts` and the entry points
+`@witness/content/private`, `/foundry/private` and so on are for the API only. The linter stops the
+web app from importing one.
+
+## Six tracks, two dashboards
+
+- **Full stack** has a dashboard of its own (`features/dashboard`): a student chooses a stack.
+- **Every other track** (AI and ML, data, fundamentals, DSA, HFT) shares one, called **the desk**
+  (`features/desk`). A track is data, not code: its courses in `shared/src/desk/courses.ts`, its
+  words and tabs in `features/desk/desks.ts`, its hiring rounds in `content/src/desk/hiring-tracks.ts`.
+
+To add a track: an id in `shared/src/desk/tracks.ts`, its courses, its entry in `DESKS`, and a page
+folder with an `index.html` like `apps/web/dsa/`. TypeScript names the places that are still missing.
+
+## The web app
+
+`src/features/<feature>` holds a feature's components, state and tests side by side. Features may
+use `components/`, `lib/` and other features' exported parts; `components/` never uses a feature.
+
+| Folder        | What it is                                                                 |
+| ------------- | -------------------------------------------------------------------------- |
+| `workspace`   | The editor: lessons, tasks, running code, submissions, replay              |
+| `desk`        | Dashboard, Learn, Practice, Roadmaps, Hiring, Progress, Profile of a track |
+| `desk/design` | The design room: draw, write, defend, report                               |
+| `sim`         | Repo rounds and the whiteboard                                             |
+| `labs`        | The visualizations                                                         |
+| `hiring`      | Rounds and interviews                                                      |
+| `catalog`     | The public pages about tracks and courses                                  |
+
+**Pages.** Each folder with an `index.html` is a page with its own bundle. `scripts/prerender.mjs`
+renders all of them to HTML at build time, and writes the public pages under `/tracks/` and
+`/courses/`, which carry no JavaScript, with the sitemap. (They exist only in a build, not in
+`pnpm dev`.)
+
+**Size.** Views load when a student points at a link to them; engines when they first run. `pnpm size`
+fails when a page grows past its budget. Raise a budget only with a reason beside it.
+
+## How a submission is graded
+
+1. The browser runs the visible tests (Python in WebAssembly, SQL in PGlite, sheets and shells in
+   our own engines).
+2. On Submit, the API runs visible and hidden tests in a sandbox with limits on time and memory.
+3. It stores the result, and answers with what passed, never with a hidden test's data.
+4. Without an API (`VITE_DEMO=true`), the browser grades the visible tests and keeps progress in
+   `localStorage`. That's what the preview uses.
+
+## Where to look
+
+| You want to                    | Start at                                                         |
+| ------------------------------ | ---------------------------------------------------------------- |
+| Fix a sentence in a lesson     | [authoring.md](authoring.md)                                     |
+| Add a problem                  | `packages/content/src/foundry/families`                          |
+| Change how a task is judged    | `packages/shared/src/grading.ts`, `apps/api/src/modules/grading` |
+| Add an API route               | `apps/api/src/modules/<module>/routes.ts`                        |
+| Change a colour or a font size | `apps/web/src/styles/index.css`, the tokens at the top           |
+| Know why something is as it is | [adr](adr)                                                       |
