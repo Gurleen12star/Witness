@@ -11,7 +11,7 @@ type Props = {
 };
 
 /**
- * The Replay tab of the output dock: what the last run did in one line, and the way into the
+ * The Simulation tab of the output dock: what the last run did in one line, and the way into the
  * replay studio, from the start or straight at the mistake. Earlier runs open there too.
  */
 export function ReplayLauncher({ result, history, onOpen, onOpenRun, viewing }: Props) {
@@ -54,8 +54,8 @@ export function ReplayLauncher({ result, history, onOpen, onOpenRun, viewing }: 
             </p>
             <p className="text-[0.8125rem] text-muted">
               {steps > 0
-                ? `${steps.toLocaleString("en-IN")} steps recorded: the code, a flow of what happened, and the output, side by side.`
-                : "The code, a flow of its lines and the output beside what was expected."}
+                ? `${steps.toLocaleString("en-IN")} steps recorded: the running line, what is in memory and what was printed.`
+                : "Watch each line run, with what it does to memory drawn beside it."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -73,13 +73,13 @@ export function ReplayLauncher({ result, history, onOpen, onOpenRun, viewing }: 
               onClick={() => onOpen(false)}
               className="h-9 rounded-lg bg-ink px-3.5 text-[0.8125rem] font-semibold text-canvas"
             >
-              Open the replay
+              Play it line by line
             </button>
           </div>
         </div>
       ) : (
         <p className="text-muted">
-          Run your code to replay it step by step, or open an earlier run.
+          Run your code, then play it line by line here. Earlier runs stay here too.
         </p>
       )}
       {history.length > 0 && (

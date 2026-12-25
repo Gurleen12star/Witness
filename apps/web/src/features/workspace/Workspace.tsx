@@ -26,6 +26,7 @@ import { ActivityBar } from "./ActivityBar";
 import { isDeskId, onDesk, withDeskCourses } from "./desk-id";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
+import { firstFiles } from "./solve-in";
 import { Splitter } from "./Splitter";
 import type { Pop } from "@/components/witty/WittyPop";
 import { useBankSet } from "./use-bank-set";
@@ -511,7 +512,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       setNotice({
         text: outcome.passed
           ? `Solved! ${outcome.score.points} points.`
-          : "Not yet. The tests and Replay show where it went wrong.",
+          : "Not yet. The tests and the simulation show where it went wrong.",
         at: Date.now(),
       });
       if (outcome.passed) {
@@ -1149,7 +1150,7 @@ function editorFor(content: Content): EditorState {
     const draft = content.progress.draft;
     return draft
       ? { files: draft.files, flowchart: draft.flowchart, given: false }
-      : { files: content.task.starter, flowchart: null, given: false };
+      : { files: firstFiles(content.task), flowchart: null, given: false };
   }
   return EMPTY;
 }

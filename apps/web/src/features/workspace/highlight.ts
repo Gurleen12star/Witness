@@ -297,7 +297,7 @@ function findTagEnd(code: string, from: number): number {
 }
 
 const WORDS = (text: string) => new Set(text.split(" "));
-const KEYWORDS: Record<"python" | "java" | "go" | "csharp", Set<string>> = {
+const KEYWORDS: Record<"python" | "java" | "go" | "csharp" | "cpp" | "c" | "shell", Set<string>> = {
   python: WORDS(
     "def class return if elif else for while in not and or is import from as with try except finally raise pass break continue lambda yield async await None True False self",
   ),
@@ -310,20 +310,48 @@ const KEYWORDS: Record<"python" | "java" | "go" | "csharp", Set<string>> = {
   csharp: WORDS(
     "using namespace public private protected internal static readonly class interface struct record enum new return if else for foreach while do switch case default break continue try catch finally throw void int long double float bool char string var async await null true false this base is as in out ref",
   ),
+  cpp: WORDS(
+    "using namespace public private protected static const constexpr class struct enum union template typename new delete return if else for while do switch case default break continue try catch throw void int long short unsigned signed double float bool char auto nullptr true false this virtual override final operator friend inline explicit noexcept sizeof volatile mutable typedef concept requires co_await co_yield co_return",
+  ),
+  c: WORDS(
+    "static const struct enum union return if else for while do switch case default break continue void int long short unsigned signed double float char sizeof typedef volatile extern register goto NULL",
+  ),
+  shell: WORDS(
+    "if then else elif fi for in do done while until case esac function return exit export local sudo echo",
+  ),
 };
+
+const TYPES = WORDS(
+  "string vector map set unordered_map unordered_set queue stack deque priority_queue pair array list size_t int64_t uint64_t int32_t uint32_t int8_t uint8_t FILE",
+);
 
 /** A plain, fast colouring for the server-side languages in a lesson: keywords, strings, numbers. */
 function generic(code: string, language: keyof typeof KEYWORDS): Token[] {
   const keywords = KEYWORDS[language];
-  const comment = language === "python" ? /^#[^\n]*/ : /^\/\/[^\n]*/;
+  const comment =
+    language === "python" || language === "shell"
+      ? /^#[^\n]*/
+      : language === "cpp" || language === "c"
+        ? /^(\/\/|#(?=\s*pragma))[^\n]*/
+        : /^\/\/[^\n]*/;
   const rules: [RegExp, TokenKind | ((match: string, rest: string) => TokenKind)][] = [
     [comment, "comment"],
     [/^\/\*[\s\S]*?(\*\/|$)/, "comment"],
+    ...((language === "cpp" || language === "c"
+      ? [[/^#\s*\w+(?:\s*<[^>\n]*>)?/, "keyword"]]
+      : []) as [RegExp, TokenKind][]),
     [/^("""[\s\S]*?("""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`[^`]*`?)/, "string"],
     [/^\d+(\.\d+)?/, "number"],
     [
       /^[A-Za-z_@][\w]*/,
-      (word, rest) => (keywords.has(word) ? "keyword" : /^\s*\(/.test(rest) ? "function" : "plain"),
+      (word, rest) =>
+        keywords.has(word)
+          ? "keyword"
+          : (language === "cpp" || language === "c") && TYPES.has(word)
+            ? "type"
+            : /^\s*\(/.test(rest)
+              ? "function"
+              : "plain",
     ],
     [/^[=+\-*/%<>!&|?:]+/, "operator"],
   ];
@@ -347,8 +375,7 @@ function generic(code: string, language: keyof typeof KEYWORDS): Token[] {
 }
 
 export function highlight(code: string, language: CodeLanguage): Token[] {
-  if (language === "python" || language === "java" || language === "go" || language === "csharp")
-    return generic(code, language);
+  if (language in KEYWORDS) return generic(code, language as keyof typeof KEYWORDS);
   if (language === "sql") return sql(code);
   if (language === "jsx") return jsx(code);
   if (language === "html") return html(code);

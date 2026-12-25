@@ -1,42 +1,5 @@
-import {
-  SOLVE_FILE,
-  SOLVE_IN,
-  solveLanguage,
-  solveStarter,
-  type Files,
-  type SolveFn,
-  type SolveIn,
-} from "@witness/shared";
-
-const NAMES: Record<SolveIn, string> = {
-  python: "Python",
-  java: "Java",
-  cpp: "C++",
-  javascript: "JavaScript",
-};
-const CHOICE = "witness-solve-in";
-const draftKey = (task: string, language: SolveIn) => `witness-solve-${task}-${language}`;
-
-const read = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-const write = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Private windows can refuse storage; the choice then lasts for this problem.
-  }
-};
-
-/** The language the student last solved in, for the next problem they open. */
-export function preferredLanguage(): SolveIn {
-  const saved = read(CHOICE);
-  return SOLVE_IN.find((language) => language === saved) ?? "python";
-}
+import { SOLVE_IN, solveLanguage, type Files, type SolveFn, type SolveIn } from "@witness/shared";
+import { keepDraft, openIn, preferLanguage, SOLVE_NAMES } from "./solve-in";
 
 /** Which language to solve this problem in. Each keeps its own draft, so nothing is lost. */
 export function SolvePicker({
@@ -55,10 +18,9 @@ export function SolvePicker({
   const now = solveLanguage(files);
   const change = (next: SolveIn) => {
     if (next === now) return;
-    write(draftKey(task, now), files[SOLVE_FILE[now]] ?? "");
-    write(CHOICE, next);
-    const kept = read(draftKey(task, next));
-    onFiles(kept ? { [SOLVE_FILE[next]]: kept } : solveStarter(fn, next));
+    keepDraft(task, now, files);
+    preferLanguage(next);
+    onFiles(openIn(task, fn, next));
   };
   return (
     <label className="flex shrink-0 items-center gap-2 border-l border-line px-2 text-[0.8125rem] text-muted">
@@ -71,7 +33,7 @@ export function SolvePicker({
       >
         {SOLVE_IN.map((language) => (
           <option key={language} value={language}>
-            {NAMES[language]}
+            {SOLVE_NAMES[language]}
           </option>
         ))}
       </select>

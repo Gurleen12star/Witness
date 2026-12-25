@@ -18,6 +18,7 @@ import { placementNote } from "../placement-state";
 import { LearnError, type LearnSource } from "../source";
 import type { EditorState } from "../Workspace";
 import { TestAnalysis } from "./TestAnalysis";
+import { firstFiles } from "../solve-in";
 
 type Props = {
   source: LearnSource;
@@ -360,7 +361,7 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
           <CodeArea
             key={question.id}
             editor={{
-              files: answer?.files ?? question.starter,
+              files: answer?.files ?? firstFiles(question),
               flowchart: answer?.flowchart ?? null,
               given: false,
             }}

@@ -42,10 +42,15 @@ import { OutputDock, type OutputTab } from "./output/OutputDock";
 import { ReplayLauncher } from "./replay/ReplayLauncher";
 
 // The studio loads when a student first opens a replay, not with the editor.
+const SimStudio = lazy(() =>
+  import("../simulate/SimStudio").then((module) => ({ default: module.SimStudio })),
+);
 const ReplayStudio = lazy(() =>
   import("./replay/ReplayStudio").then((module) => ({ default: module.ReplayStudio })),
 );
 import { SolvePicker } from "./SolvePicker";
+import { warmPython } from "../python/runtime";
+import { simLanguageOf } from "../simulate/sim-language";
 import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
 import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
@@ -147,6 +152,8 @@ export function CodeArea({
   // What the code is: a web page, a script, an Express server, a React app or SQL.
   const language = task?.solve ? solveLanguage(files) : (task?.language ?? languageOfFiles(files));
   const server = isServerLanguage(language);
+  /** Programs play in the simulation; pages and apps in the page replay. */
+  const plays = simLanguageOf(language, files);
   const framework = isFrameworkLanguage(language);
   const engine = isEngineLanguage(language);
   const stack = language === "node" || framework || language === "sql" || server || engine;
@@ -461,10 +468,15 @@ export function CodeArea({
       : language === "sql"
         ? false
         : editor.files[shownPage] !== undefined;
-  // SQL starts PostgreSQL as soon as the task opens, so the first Run isn't a wait.
+  // Each language gets ready as soon as the task opens, so the first Run isn't a wait.
+  const { local } = source;
   useEffect(() => {
     if (language === "sql") runner.warmSql();
-  }, [language, runner]);
+    else if (!local) return;
+    else if (language === "python") warmPython();
+    else if (language === "java" || language === "cpp")
+      void import("../simulate/engine").then((engine) => engine.warmMini());
+  }, [language, runner, local]);
   useEffect(() => {
     if (!hasShownPage || readOnly) return;
     const timer = setTimeout(() => void execute(editor.files, false), 700);
@@ -572,6 +584,12 @@ export function CodeArea({
     [execute, editor.files, readOnly, refreshHistory, openRun, setMinimised],
   );
 
+  const closeStudio = useCallback(() => setStudio(null), [setStudio]);
+  const firstFailed = replayed?.results.findIndex((entry) => !entry.passed) ?? -1;
+  // A script whose output differs opens beside what was expected, at the line that printed it.
+  const compares = Boolean(studio?.atMistake && replayed && replayed.steps.length > 0);
+  const failedAt = firstFailed < 0 ? null : firstFailed;
+
   function closeRun() {
     setViewing(null);
     setReplayed(result);
@@ -644,8 +662,8 @@ export function CodeArea({
     ...(showsTable(language) ? (["result"] as const) : []),
     "console",
     ...(task ? (["tests"] as const) : []),
-    // Replay follows a web page or script line by line; the other languages have no such trace.
-    ...(!stack && (replayed || history.length) ? (["replay"] as const) : []),
+    // Pages, scripts, Python, Java and C++ play line by line; queries and servers don't.
+    ...((!stack || plays) && (replayed || history.length) ? (["replay"] as const) : []),
   ];
   const lit = picked ? [picked.id] : [];
 
@@ -794,12 +812,35 @@ export function CodeArea({
           </button>
         )}
         {actions}
+        {refId !== null && (plays !== null || (replayed !== null && replayed.steps.length > 0)) && (
+          <button
+            type="button"
+            onClick={() => setStudio({ atMistake: false })}
+            disabled={running}
+            title="Play your code line by line"
+            className="order-[97] ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-semibold text-ink hover:border-ink disabled:opacity-50"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M2.5 3h5M2.5 8h3M2.5 13h5M9 5.500v5l4.500-2.500z" />
+            </svg>
+            Simulate
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void execute(editor.files, "run")}
           disabled={running || readOnly}
           aria-keyshortcuts="Control+Enter Meta+Enter"
-          className="group order-[98] ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition hover:bg-ink/85 active:translate-y-px disabled:opacity-50"
+          className="group order-[98] inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition hover:bg-ink/85 active:translate-y-px disabled:opacity-50"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
             <path d="M4.5 3v10l8-5z" />
@@ -1021,7 +1062,18 @@ export function CodeArea({
           />
         </div>
       </div>
-      {studio && replayed && (
+      {studio && plays && !compares && (
+        <Suspense fallback={null}>
+          <SimStudio
+            files={files}
+            language={plays}
+            task={task}
+            failed={failedAt}
+            onClose={closeStudio}
+          />
+        </Suspense>
+      )}
+      {studio && (!plays || compares) && replayed && (
         <Suspense fallback={null}>
           <ReplayStudio
             result={replayed}

@@ -143,6 +143,10 @@ export class Cls implements ClassInfo {
 }
 
 export type Limits = { ops: number; ms: number; output: number; steps: number };
+/** Types that never hold a container. */
+const PLAIN =
+  /^(int|long|short|byte|double|float|char|bool|boolean|size_t|u?int\d*_t|string|String|Integer|Long|Double|Character|Boolean)$/;
+
 export const LIMITS: Limits = { ops: 60_000_000, ms: 8_000, output: 200_000, steps: 1500 };
 
 /** The library of one language: its functions, constants and the methods of its own types. */
@@ -270,7 +274,10 @@ export class Machine {
     if (generic.includes(name)) return 1;
     if (type.move && stays) return -20;
     const extra = type.move && !stays ? 1 : 0;
-    if (type.ptr > 0)
+    if (type.ptr > 0) {
+      const to = value instanceof Pointer ? value.to?.v : undefined;
+      if (to instanceof Obj && to.cls instanceof Cls)
+        return to.cls.name === name ? 6 : to.cls.is(name) ? 5 : name === "void" ? 1 : -20;
       return value === null
         ? 2
         : value instanceof Pointer || (value instanceof Seq && value.kind === "array")
@@ -278,7 +285,15 @@ export class Machine {
           : typeof value === "string" && name === "char"
             ? 5
             : -20;
-    if (type.dims > 0) return value instanceof Seq || value === null ? 4 : -20;
+    }
+    if (type.dims > 0) {
+      if (value === null) return 4;
+      if (!(value instanceof Seq)) return -20;
+      // `int[]`, `String[]` and `int[][]` are told apart by what's inside.
+      const inside = value.a[0] ?? value.empty?.() ?? null;
+      const one = this.fit({ ...type, dims: type.dims - 1 }, inside, false, generic);
+      return one < 0 ? -20 : 3 + one / 10;
+    }
     if (typeof value === "number") {
       if (/^(int|Integer|int32_t)$/.test(name)) return 5;
       if (/^(long|int64_t|Long|size_t|uint32_t|short|byte)$/.test(name)) return 3;
@@ -334,7 +349,14 @@ export class Machine {
       return this.classes.has(name) ? -20 : 0;
     }
     if (value instanceof Fn) return /^(function|auto)$/.test(name) || this.java ? 2 : -5;
-    if (value instanceof Seq || value instanceof Dict) return this.classes.has(name) ? -20 : 2;
+    if (value instanceof Seq || value instanceof Dict) {
+      if (this.classes.has(name) || PLAIN.test(name)) return -20;
+      const inside = value instanceof Seq ? value.a[0] : undefined;
+      const item = type.args[0];
+      if (inside !== undefined && item && type.args.length === 1)
+        return this.fit(item, inside, false, generic) < 0 ? -20 : 3;
+      return 2;
+    }
     return 0;
   }
 
@@ -417,7 +439,10 @@ export class Machine {
   }
   private tellCall(m: Method, frame: Frame, args: readonly Arg[]) {
     const caller = this.stack.at(-1);
-    frame.label = `${m.cls && m.name !== m.cls.name && !this.java ? `${m.cls.name}::` : ""}${m.name}(${args.map((a) => this.brief(a.v)).join(", ")})`;
+    frame.label =
+      m.name === "main"
+        ? "main"
+        : `${m.cls && m.name !== m.cls.name && !this.java ? `${m.cls.name}::` : ""}${m.name}(${args.map((a) => this.brief(a.v)).join(", ")})`;
     if (caller?.pending && !caller.pending.told) {
       caller.pending.told = true;
       this.record(caller, caller.pending.line, `This line calls ${frame.label}.`);
@@ -499,20 +524,22 @@ export class Machine {
         .map((p) =>
           m.cls && (m.cls.decl.generic.includes(p.type.name) || p.type.name.length === 1)
             ? "*"
-            : p.type.name + "*".repeat(p.type.ptr) + (p.type.dims ? "[]" : ""),
+            : p.type.name +
+              "*".repeat(p.type.ptr) +
+              "[]".repeat(p.type.dims) +
+              (this.java ? "" : JSON.stringify(p.type.args)),
         )
         .join();
-      const key = this.java && m.cls !== cls ? sign : sign;
-      if (seen.has(key)) return false;
+      if (seen.has(sign)) return false;
       if (
         this.java &&
         [...seen].some(
           (s) =>
-            s.split(",").length === key.split(",").length && s.includes("*") && !s.includes(","),
+            s.split(",").length === sign.split(",").length && s.includes("*") && !s.includes(","),
         )
       )
         return false;
-      seen.add(key);
+      seen.add(sign);
       return true;
     });
   }

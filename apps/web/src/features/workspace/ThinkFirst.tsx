@@ -12,6 +12,7 @@ import { canListen, listenOnce } from "./coach/voice";
 import { CodeBlock } from "./blocks/CodeBlock";
 import { LearnError, WALKTHROUGH_AFTER, type Walkthrough } from "./source";
 import { readNote, writeNote } from "@/lib/notebook";
+import { firstFiles, preferredLanguage } from "./solve-in";
 
 type Tab = "logic" | "syntax" | "steps";
 
@@ -424,7 +425,9 @@ function LogicTab({
 }
 
 function SyntaxTab({ task }: { task: PublicTask }) {
-  const sheets = syntaxFor(task.language, Object.keys(task.starter));
+  const sheets = task.solve
+    ? syntaxFor(preferredLanguage(), Object.keys(firstFiles(task)))
+    : syntaxFor(task.language, Object.keys(task.starter));
   if (sheets.length === 0) {
     return <p className="text-[0.875rem] text-muted">No syntax cards for this language yet.</p>;
   }

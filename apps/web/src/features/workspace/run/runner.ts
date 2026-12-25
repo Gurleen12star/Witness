@@ -181,6 +181,35 @@ export class Runner {
     };
   }
 
+  /** Shows a page of Witness's own making and waits for the one message it sends when it's done. */
+  page(html: string, limitMs = RUN_TIMEOUT_MS): Promise<Message | null> {
+    const turn = this.busy.then(async () => {
+      await withTimeout(this.ready, 5_000);
+      const frame = this.frame?.contentWindow;
+      if (!frame) return null;
+      const id = this.nextId++;
+      this.current = id;
+      return new Promise<Message | null>((resolve) => {
+        const finish = (message: Message | null) => {
+          clearTimeout(timer);
+          this.listeners.delete(listen);
+          resolve(message);
+        };
+        const timer = setTimeout(() => {
+          this.reset();
+          finish(null);
+        }, limitMs);
+        const listen = (message: Message) => {
+          if (message.run === id && message.type === "done") finish(message);
+        };
+        this.listeners.add(listen);
+        frame.postMessage({ type: "run", id, html }, "*");
+      });
+    });
+    this.busy = turn.catch(() => undefined);
+    return turn;
+  }
+
   /** Runs an app whose requests go to a live server: its answers come through `answer`. */
   runLive(files: Files): Promise<RunResult> {
     const turn = this.busy.then(() =>

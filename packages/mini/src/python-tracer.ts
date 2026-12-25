@@ -48,6 +48,28 @@ def _shown(value, seen, depth=0):
         if len(items) > _MANY:
             out["more"] = len(items) - _MANY
         return out
+    if type(value).__name__ == "ndarray" or (type(value).__name__ == "Series" and hasattr(value, "tolist")):
+        number = _ids.setdefault(id(value), len(_ids) + 1)
+        _alive.append(value)
+        seen[id(value)] = number
+        size = int(getattr(value, "size", 0))
+        if getattr(value, "ndim", 1) > 2 or size > 400:
+            return {"k": "word", "w": "%s %s" % (type(value).__name__, tuple(value.shape))}
+        out = _shown(value.tolist(), seen, depth)
+        out["id"] = number
+        return out
+    if type(value).__name__ == "DataFrame" and hasattr(value, "columns"):
+        head = value.head(8)
+        rows = [[_shown(x, {}, 5) for x in row] for row in head.values.tolist()]
+        out = {"k": "table", "cols": [str(c) for c in value.columns][:10], "rows": [r[:10] for r in rows]}
+        if len(value) > 8:
+            out["more"] = len(value) - 8
+        return out
+    if hasattr(value, "item") and hasattr(value, "dtype"):
+        try:
+            return _shown(value.item(), seen, depth)
+        except Exception:
+            pass
     kind = type(value)
     if kind.__module__ in ("__main__", "main") and not isinstance(value, type):
         number = _ids.setdefault(id(value), len(_ids) + 1)
@@ -76,8 +98,8 @@ def _brief(v):
     return s if len(s) <= 40 else s[:39] + "…"
 
 
-def record(code, typed="", call=None, limit=1500):
-    """Runs main.py's code line by line. "call" is one more line to run after it, not recorded itself."""
+def record(code, typed="", call=None, limit=1500, given=""):
+    """Runs main.py's code line by line. "given" runs before it and "call" after it, not recorded themselves."""
     _ids.clear()
     _alive.clear()
     steps, state = [], {"cut": False}
@@ -202,6 +224,9 @@ def record(code, typed="", call=None, limit=1500):
     depth = sys.getrecursionlimit()
     sys.setrecursionlimit(600)
     try:
+        if given:
+            exec(compile(given, "given.py", "exec"), space)
+            hidden.update(space)
         compiled = compile(tree, "main.py", "exec")
         if call:
             exec(compiled, space)
@@ -228,5 +253,8 @@ def record(code, typed="", call=None, limit=1500):
         sys.settrace(None)
         sys.setrecursionlimit(depth)
         sys.stdin, sys.stdout, builtins.input = keep
-    return {"steps": steps, "out": out.getvalue(), "error": error, "cut": state["cut"]}
+    done = {"steps": steps, "out": out.getvalue(), "error": error, "cut": state["cut"]}
+    if call:
+        done["answer"] = space.get("_answer")
+    return done
 `;

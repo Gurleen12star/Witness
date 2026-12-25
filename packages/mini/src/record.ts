@@ -35,6 +35,8 @@ export type Shown =
   | { k: "ref"; id: number }
   /** A place in an array. */
   | { k: "at"; of?: number; i: number }
+  /** Rows and columns with names: a DataFrame. */
+  | { k: "table"; cols: string[]; rows: Shown[][]; more?: number }
   | { k: "word"; w: string };
 
 export type Step = {
@@ -176,6 +178,10 @@ function say(value: Shown): string {
       return "same object";
     case "at":
       return `index ${String((value as { i: number }).i)}`;
+    case "table": {
+      const { cols, rows, more } = value as { cols: string[]; rows: Shown[][]; more?: number };
+      return `a table of ${String(rows.length + (more ?? 0))} rows: ${cols.join(", ")}`;
+    }
     case "word":
       return (value as { w: string }).w;
     default: {

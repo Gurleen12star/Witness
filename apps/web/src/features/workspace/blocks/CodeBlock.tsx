@@ -11,6 +11,7 @@ const NAMES: Record<CodeLanguage, string> = {
   java: "Java",
   go: "Go",
   cpp: "C++",
+  c: "C",
   excel: "Excel",
   dax: "DAX",
   shell: "Terminal",

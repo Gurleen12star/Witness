@@ -40,6 +40,7 @@ export type CodeLanguage =
   | "go"
   | "csharp"
   | "cpp"
+  | "c"
   | "excel"
   | "dax"
   | "shell"

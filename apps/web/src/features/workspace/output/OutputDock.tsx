@@ -34,7 +34,7 @@ const NAMES: Record<OutputTab, string> = {
   result: "Result",
   console: "Console",
   tests: "Tests",
-  replay: "Replay",
+  replay: "Simulation",
 };
 
 /**

@@ -24,7 +24,7 @@ export function narrate(steps: readonly Step[], code: string): Step[] {
     void from;
     if (step.n) return step;
     const line = lines[step.l - 1] ?? "";
-    const changes = differences(before?.v ?? [], step.v);
+    const changes = differences(before?.v ?? [], step.v, objects(step));
     if (step.t !== undefined) return { ...step, n: tested(line, step, changes) };
     const said = changes.slice(0, 3);
     if (changes.length > 3)
@@ -49,9 +49,40 @@ const isMap = (v: Shown): v is { k: "map"; e: [Shown, Shown][] } =>
   v !== null && typeof v === "object" && "e" in v;
 const isObject = (v: Shown): v is { k: "obj"; c: string; f: [string, Shown][]; id: number } =>
   v !== null && typeof v === "object" && "f" in v;
-const same = (a: Shown, b: Shown) => JSON.stringify(a) === JSON.stringify(b);
+const isRef = (v: Shown): v is { k: "ref"; id: number } =>
+  v !== null && typeof v === "object" && "k" in v && v.k === "ref";
+/** Equal, where an object and a mention of the same object count as equal. */
+const same = (a: Shown, b: Shown): boolean => {
+  if ((isObject(a) || isRef(a)) && (isObject(b) || isRef(b)) && (isRef(a) || isRef(b)))
+    return a.id === b.id;
+  return JSON.stringify(a) === JSON.stringify(b);
+};
+/** An object in a few letters: `Node(7)`. */
+const short = (v: Shown, all: ReadonlyMap<number, Shown>): string => {
+  const o = isRef(v) ? (all.get(v.id) ?? v) : v;
+  if (!isObject(o)) return isRef(o) ? "an object" : brief(o);
+  const first = o.f.find(([, x]) => simple(x) && x !== null);
+  return `${o.c}(${first ? brief(first[1], 16) : ""})`;
+};
+/** Every object of a step, by its number. */
+function objects(step: Step): Map<number, Shown> {
+  const all = new Map<number, Shown>();
+  const visit = (v: Shown) => {
+    if (isObject(v)) {
+      all.set(v.id, v);
+      for (const [, x] of v.f) visit(x);
+    } else if (isItems(v)) v.v.forEach(visit);
+    else if (isMap(v))
+      for (const [k, x] of v.e) {
+        visit(k);
+        visit(x);
+      }
+  };
+  for (const [, v] of step.v) visit(v);
+  return all;
+}
 
-function differences(old: Step["v"], now: Step["v"]): string[] {
+function differences(old: Step["v"], now: Step["v"], all: ReadonlyMap<number, Shown>): string[] {
   const before = new Map(old);
   const out: string[] = [];
   const told = new Set<string>();
@@ -61,15 +92,17 @@ function differences(old: Step["v"], now: Step["v"]): string[] {
         out.push(`\`${name}\` is made, with no value yet`);
       else
         out.push(
-          simple(value)
-            ? `\`${name}\` starts at \`${brief(value)}\``
-            : `\`${name}\` is made: \`${brief(value)}\``,
+          isObject(value) || isRef(value)
+            ? `\`${name}\` points to \`${short(value, all)}\``
+            : simple(value)
+              ? `\`${name}\` starts at \`${brief(value)}\``
+              : `\`${name}\` is made: \`${brief(value)}\``,
         );
       continue;
     }
     const was = before.get(name) as Shown;
     if (same(was, value)) continue;
-    for (const line of change(name, was, value))
+    for (const line of change(name, was, value, all))
       if (!told.has(line)) {
         told.add(line);
         out.push(line);
@@ -78,7 +111,7 @@ function differences(old: Step["v"], now: Step["v"]): string[] {
   return out;
 }
 
-function change(name: string, was: Shown, now: Shown): string[] {
+function change(name: string, was: Shown, now: Shown, all: ReadonlyMap<number, Shown>): string[] {
   if (isItems(was) && isItems(now) && was.k === now.k) {
     const a = was.v;
     const b = now.v;
@@ -101,7 +134,7 @@ function change(name: string, was: Shown, now: Shown): string[] {
         return moved.flatMap((i) =>
           simple(b[i] as Shown)
             ? [`\`${name}[${String(i)}]\` becomes \`${brief(b[i] as Shown)}\``]
-            : change(`${name}[${String(i)}]`, a[i] as Shown, b[i] as Shown),
+            : change(`${name}[${String(i)}]`, a[i] as Shown, b[i] as Shown, all),
         );
     }
     return [`\`${name}\` is now \`${brief(now)}\``];
@@ -126,14 +159,18 @@ function change(name: string, was: Shown, now: Shown): string[] {
     const old = new Map(was.f);
     const said = now.f.flatMap(([key, value]) =>
       !old.has(key)
-        ? [`\`${name}.${key}\` becomes \`${brief(value)}\``]
+        ? [
+            `\`${name}.${key}\` becomes \`${isObject(value) || isRef(value) ? short(value, all) : brief(value)}\``,
+          ]
         : same(old.get(key) as Shown, value)
           ? []
-          : change(`${name}.${key}`, old.get(key) as Shown, value),
+          : change(`${name}.${key}`, old.get(key) as Shown, value, all),
     );
     return said.slice(0, 2);
   }
-  if (isObject(now)) return [`\`${name}\` now points to \`${brief(now)}\``];
+  if (now !== null && typeof now === "object" && "rows" in now)
+    return [`\`${name}\` is now ${brief(now)}`];
+  if (isObject(now) || isRef(now)) return [`\`${name}\` now points to \`${short(now, all)}\``];
   if (now === null && !simple(was)) return [`\`${name}\` now points to nothing`];
   return [`\`${name}\` becomes \`${brief(now)}\``];
 }

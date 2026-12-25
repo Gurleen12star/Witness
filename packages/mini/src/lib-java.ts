@@ -1029,9 +1029,13 @@ export function javaLibrary(m: Machine): Library {
 
   /* ------------------------------------------------------------------------ Everything */
 
+  /** A locale may come first; numbers are written the same way in every one here. */
+  const formatted = (given: Arg[]) => {
+    const args = given[0]?.v === LOCALE ? given.slice(1) : given;
+    return format(text(args[0]?.v), spread(args.slice(1)), str, true);
+  };
   const print = (to: Stream, name: string, args: Arg[]): Value => {
-    if (name === "printf" || name === "format")
-      m.print(format(text(args[0]?.v), spread(args.slice(1)), str, true), to);
+    if (name === "printf" || name === "format") m.print(formatted(args), to);
     else {
       const v = args[0]?.v;
       const shown =
@@ -1088,6 +1092,11 @@ export function javaLibrary(m: Machine): Library {
         return word().toLowerCase() === "true";
       case "next":
         return word();
+      case "readAllBytes": {
+        const rest = s.text.slice(s.at);
+        s.at = s.text.length;
+        return rest;
+      }
       case "nextLine":
       case "readLine": {
         if (s.at >= s.text.length)
@@ -1674,7 +1683,7 @@ export function javaLibrary(m: Machine): Library {
       valueOf: ([a]: Arg[]) =>
         a?.v instanceof Seq && a.v.kind === "array" ? a.v.a.map(str).join("") : str(a?.v),
       copyValueOf: ([a]) => (a?.v as Seq).a.map(str).join(""),
-      format: (args) => format(text(args[0]?.v), spread(args.slice(1)), str, true),
+      format: (args) => formatted(args),
       join: (args) =>
         (args.length === 2 && !(typeof args[1]?.v === "string")
           ? items(args[1]?.v)
@@ -2014,6 +2023,7 @@ export function javaLibrary(m: Machine): Library {
     },
     Character: { MAX_VALUE: ch(65535), MIN_VALUE: ch(0) },
     Byte: { MAX_VALUE: 127, MIN_VALUE: -128 },
+    StandardCharsets: { UTF_8: "UTF-8", US_ASCII: "US-ASCII" },
     Short: { MAX_VALUE: 32767, MIN_VALUE: -32768 },
     Float: { MAX_VALUE: real(3.4028234663852886e38, true), MIN_VALUE: real(1.4e-45, true) },
     System: { out: m.out, err: m.err, in: m.in },
@@ -2032,7 +2042,7 @@ export function javaLibrary(m: Machine): Library {
       ),
     },
     TimeUnit: { SECONDS: 1, MILLISECONDS: 1, MINUTES: 1 },
-    Locale: { ROOT: "", US: "", ENGLISH: "" },
+    Locale: { ROOT: LOCALE, US: LOCALE, ENGLISH: LOCALE },
     Boolean: { TRUE: true, FALSE: false },
   };
 
@@ -2198,8 +2208,16 @@ const performanceNow = () =>
 const error = (name: string, base: string) =>
   `class ${name} extends ${base} { ${name}() { super(); } ${name}(String m) { super(m); } ${name}(String m, Throwable c) { super(m, c); } ${name}(Throwable c) { super(c); } }`;
 /** Java's errors and Thread, written in Java itself. */
+const LOCALE = "\0locale";
+
 const PRELUDE = `
 class Object {}
+class StringJoiner { StringBuilder $b = new StringBuilder(); String $by, $from, $to, $none; int $n;
+  StringJoiner(CharSequence by) { this(by, "", ""); } StringJoiner(CharSequence by, CharSequence from, CharSequence to) { $by = by.toString(); $from = from.toString(); $to = to.toString(); }
+  public StringJoiner add(CharSequence s) { if ($n++ > 0) $b.append($by); $b.append(s); return this; }
+  public StringJoiner setEmptyValue(CharSequence s) { $none = s.toString(); return this; }
+  public int length() { return toString().length(); }
+  public String toString() { return $n == 0 && $none != null ? $none : $from + $b + $to; } }
 class Throwable { String $message; Throwable $cause; List<Throwable> $held = new ArrayList<>();
   Throwable() {} Throwable(String m) { this.$message = m; } Throwable(String m, Throwable c) { this.$message = m; this.$cause = c; } Throwable(Throwable c) { this.$cause = c; if (c != null) this.$message = c.toString(); }
   public String getMessage() { return $message; } public String getLocalizedMessage() { return $message; } public Throwable getCause() { return $cause; } public Throwable initCause(Throwable c) { $cause = c; return this; }

@@ -106,7 +106,31 @@ const POWER: Record<string, number> = {
 /** Reads a program into a tree. Throws a MiniSyntaxError with the line when it can't. */
 /** `known` names types that another part of the program made. */
 export function parse(code: string, language: MiniLanguage, known: string[] = []): Program {
-  return new Parser(lex(code, language), language, known).program();
+  const tokens = lex(code, language);
+  return new Parser(language === "java" ? shortNames(tokens) : tokens, language, known).program();
+}
+
+/** `java.util.List` is `List`: the library knows its classes by their own names. */
+function shortNames(tokens: Token[]): Token[] {
+  const out: Token[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i] as Token;
+    const before = tokens[i - 1]?.text ?? "";
+    if (
+      token.k === "name" &&
+      /^javax?$/.test(token.text) &&
+      !/^(import|static|package|\.)$/.test(before)
+    ) {
+      let at = i;
+      while (tokens[at + 1]?.text === "." && /^[a-z]\w*$/.test(tokens[at]?.text ?? "")) at += 2;
+      if (at > i && /^[A-Z]/.test(tokens[at]?.text ?? "")) {
+        i = at - 1;
+        continue;
+      }
+    }
+    out.push(token);
+  }
+  return out;
 }
 
 class Parser {

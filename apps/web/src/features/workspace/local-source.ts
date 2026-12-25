@@ -528,7 +528,7 @@ function previewProject(id: string): { spec: ProjectSpec; data: ProjectData } {
 }
 
 const NO_SERVER =
-  "Java, C++, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
+  "Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
 
 export function localSource(): LearnSource {
   return {
@@ -619,11 +619,14 @@ export function localSource(): LearnSource {
       const task = await openTask(taskId);
       if (!task) throw notFound("task");
       const { files, language, shown } = readyToRun(task, draft.files);
+      if (language === "java" || language === "cpp") return execCompiled(files, shown, language);
       if (language !== "python") throw new Error(NO_SERVER);
       return execPython(files, shown);
     },
     snippet(language, files) {
-      return language === "python" ? execPython(files, []) : Promise.reject(new Error(NO_SERVER));
+      if (language === "python") return execPython(files, []);
+      if (language === "java" || language === "cpp") return execCompiled(files, [], language);
+      return Promise.reject(new Error(NO_SERVER));
     },
     recordRun(run) {
       const runs = loadRuns();
@@ -712,7 +715,9 @@ export function localSource(): LearnSource {
       const graded =
         ready.language === "python"
           ? (await execPython(ready.files, ready.shown)).results
-          : browserResults;
+          : ready.language === "java" || ready.language === "cpp"
+            ? (await execCompiled(ready.files, ready.shown, ready.language)).results
+            : browserResults;
       const results = graded.map((result) => (result.hidden ? hideDetails(result) : result));
       const passed = results.length > 0 && results.every((result) => result.passed);
       const chart = draft.flowchart;
@@ -1288,6 +1293,10 @@ function testState(testId: string): TestState {
   };
 }
 
+/** C++ and Java, which the browser runs with an engine of Witness's own. */
+const execCompiled = async (files: Files, checks: readonly Check[], language: "java" | "cpp") =>
+  (await import("../simulate/exec-mini")).execMini(files, checks, language);
+
 /** The kinds of check that need the student's code to run, rather than just be read. */
 const RUNS_CODE = new Set(["call", "output", "scenario", "sql"]);
 
@@ -1306,7 +1315,10 @@ async function gradeInBrowser(sessionId: string): Promise<Record<string, CheckRe
     const files = session.answers[question.id]?.files ?? question.starter;
     const { shown: checks, language, ...ready } = readyToRun(question, files);
     if (language === "java" || language === "cpp")
-      graded[question.id] = checks.map(({ label }) => ({ label, passed: false, got: NO_SERVER }));
+      graded[question.id] = await execCompiled(ready.files, checks, language).then(
+        (done) => done.results,
+        () => checks.map(({ label }) => ({ label, passed: false, got: "It could not run" })),
+      );
     else if (language === "python")
       graded[question.id] = await execPython(ready.files, checks).then(
         (done) => done.results,

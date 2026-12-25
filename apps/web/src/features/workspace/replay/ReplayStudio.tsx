@@ -222,7 +222,7 @@ export function ReplayStudio({
         </button>
         <div className="min-w-0 flex-1">
           <h2 id={heading} className="truncate text-[1.0625rem] font-semibold">
-            Replay: {title}
+            Simulation: {title}
           </h2>
           <p className="text-[0.75rem] text-muted">{SUBTITLE[replay.kind]}</p>
         </div>

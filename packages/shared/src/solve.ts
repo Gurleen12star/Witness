@@ -286,6 +286,51 @@ const READ: Record<SolveType, string> = {
   tree: "Tree",
 };
 
+/** How an answer that is a list or a tree is printed: only the one a problem needs. */
+const JAVA_SHOW = {
+  list: `    static String showNodes(ListNode v) {
+        StringJoiner j = new StringJoiner(",", "[", "]");
+        int n = 0;
+        for (; v != null; v = v.next) { j.add(show(v.val)); if (++n > 20000) throw new IllegalStateException("This list never ends: a next points back"); }
+        return j.toString();
+    }
+`,
+  tree: `    static String showNodes(TreeNode root) {
+        List<String> out = new ArrayList<>();
+        List<TreeNode> row = new ArrayList<>();
+        row.add(root);
+        while (row.stream().anyMatch(Objects::nonNull)) {
+            List<TreeNode> after = new ArrayList<>();
+            for (TreeNode node : row) { out.add(node == null ? "null" : show(node.val)); if (node != null) { after.add(node.left); after.add(node.right); } }
+            row = after;
+        }
+        while (!out.isEmpty() && out.get(out.size() - 1).equals("null")) out.remove(out.size() - 1);
+        return "[" + String.join(",", out) + "]";
+    }
+`,
+};
+const CPP_SHOW = {
+  list: `static void showNodes(ListNode* v) { cout << '['; int n = 0; for (; v; v = v->next) { if (n) cout << ','; show(v->val); if (++n > 20000) { cerr << "This list never ends: a next points back"; exit(1); } } cout << ']'; }
+`,
+  tree: `static void showNodes(TreeNode* root) {
+    vector<string> out;
+    vector<TreeNode*> row{root};
+    while (any_of(row.begin(), row.end(), [](TreeNode* n) { return n != nullptr; })) {
+        vector<TreeNode*> after;
+        for (auto* node : row) { out.push_back(node ? to_string(node->val) : "null"); if (node) { after.push_back(node->left); after.push_back(node->right); } }
+        row = after;
+    }
+    while (!out.empty() && out.back() == "null") out.pop_back();
+    cout << '[';
+    for (size_t i = 0; i < out.size(); i++) cout << (i ? "," : "") << out[i];
+    cout << ']';
+}
+`,
+};
+
+const printer = (fn: SolveFn) =>
+  fn.returns === "list" || fn.returns === "tree" ? "showNodes" : "show";
+
 function javaAround(fn: SolveFn): string {
   const args = fn.params
     .map(([, type], i) => `        ${JAVA[type]} a${i} = read${READ[type]}();`)
@@ -361,30 +406,12 @@ public class Runner {
     static String show(int[] v) { if (v == null) return "null"; StringJoiner j = new StringJoiner(",", "[", "]"); for (int x : v) j.add(show(x)); return j.toString(); }
     static String show(String[] v) { if (v == null) return "null"; StringJoiner j = new StringJoiner(",", "[", "]"); for (String x : v) j.add(show(x)); return j.toString(); }
     static String show(int[][] v) { if (v == null) return "null"; StringJoiner j = new StringJoiner(",", "[", "]"); for (int[] x : v) j.add(show(x)); return j.toString(); }
-    static String show(ListNode v) {
-        StringJoiner j = new StringJoiner(",", "[", "]");
-        int n = 0;
-        for (; v != null; v = v.next) { j.add(show(v.val)); if (++n > 20000) throw new IllegalStateException("This list never ends: a next points back"); }
-        return j.toString();
-    }
-    static String show(TreeNode root) {
-        List<String> out = new ArrayList<>();
-        List<TreeNode> row = new ArrayList<>();
-        row.add(root);
-        while (row.stream().anyMatch(Objects::nonNull)) {
-            List<TreeNode> after = new ArrayList<>();
-            for (TreeNode node : row) { out.add(node == null ? "null" : show(node.val)); if (node != null) { after.add(node.left); after.add(node.right); } }
-            row = after;
-        }
-        while (!out.isEmpty() && out.get(out.size() - 1).equals("null")) out.remove(out.size() - 1);
-        return "[" + String.join(",", out) + "]";
-    }
-
+${fn.returns === "list" ? JAVA_SHOW.list : fn.returns === "tree" ? JAVA_SHOW.tree : ""}
     public static void main(String[] argv) throws Exception {
         in = new String(System.in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
 ${args}
         ${JAVA[fn.returns]} out = new Solution().${camel(fn.name)}(${names});
-${tidy}        System.out.println(show(out));
+${tidy}        System.out.println(${printer(fn)}(out));
     }
 }
 `;
@@ -406,7 +433,7 @@ static int readInt() { int v = 0; cin >> v; return v; }
 static long long readLong() { long long v = 0; cin >> v; return v; }
 static double readDouble() { double v = 0; cin >> v; return v; }
 static bool readBool() { int v = 0; cin >> v; return v == 1; }
-static string readText() { int n = readInt(); cin.get(); string s(n, ' '); cin.read(&s[0], n); return s; }
+static string readText() { int n = readInt(); cin.get(); string s; while (n-- > 0) s += (char)cin.get(); return s; }
 static vector<int> readInts() { int n = readInt(); vector<int> a(n); for (auto& x : a) x = readInt(); return a; }
 static vector<string> readTexts() { int n = readInt(); vector<string> a(n); for (auto& x : a) x = readText(); return a; }
 static vector<vector<int>> readRows() { int n = readInt(); vector<vector<int>> a(n); for (auto& x : a) x = readInts(); return a; }
@@ -435,25 +462,11 @@ static void show(bool v) { cout << (v ? "true" : "false"); }
 static void show(double v) { char b[64]; snprintf(b, sizeof b, "%.5f", v); string s(b); while (s.back() == '0') s.pop_back(); if (s.back() == '.') s.pop_back(); cout << (s == "-0" ? "0" : s); }
 static void show(const string& v) { cout << '"'; for (char c : v) { if (c == '"' || c == '\\\\') cout << '\\\\'; cout << c; } cout << '"'; }
 template <class T> static void show(const vector<T>& v) { cout << '['; bool first = true; for (const auto& x : v) { if (!first) cout << ','; first = false; show(x); } cout << ']'; }
-static void show(ListNode* v) { cout << '['; int n = 0; for (; v; v = v->next) { if (n) cout << ','; show(v->val); if (++n > 20000) { cerr << "This list never ends: a next points back"; exit(1); } } cout << ']'; }
-static void show(TreeNode* root) {
-    vector<string> out;
-    vector<TreeNode*> row{root};
-    while (any_of(row.begin(), row.end(), [](TreeNode* n) { return n != nullptr; })) {
-        vector<TreeNode*> after;
-        for (auto* node : row) { out.push_back(node ? to_string(node->val) : "null"); if (node) { after.push_back(node->left); after.push_back(node->right); } }
-        row = after;
-    }
-    while (!out.empty() && out.back() == "null") out.pop_back();
-    cout << '[';
-    for (size_t i = 0; i < out.size(); i++) cout << (i ? "," : "") << out[i];
-    cout << ']';
-}
-
+${fn.returns === "list" ? CPP_SHOW.list : fn.returns === "tree" ? CPP_SHOW.tree : ""}
 int main() {
 ${args}
     auto out = Solution().${camel(fn.name)}(${names});
-${tidy}    show(out);
+${tidy}    ${printer(fn)}(out);
     cout << endl;
 }
 `;

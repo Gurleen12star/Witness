@@ -242,7 +242,8 @@ export function SubmissionCard({
       <p className="mt-1 text-[0.875rem] text-ink/85">
         {passedVisible} of {visible.length} tests you can see passed
         {hidden.length > 0 ? `, and ${passedHidden} of ${hidden.length} hidden ones` : ""}.
-        {!submission.passed && " Open Replay to step through your run and jump to the difference."}
+        {!submission.passed &&
+          " Press Simulate to watch your code line by line and see where it goes wrong."}
       </p>
       {submission.passed && (
         <ul className="mt-3 grid gap-1 text-[0.875rem]">

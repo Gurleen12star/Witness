@@ -321,10 +321,10 @@ test.describe("writing and running code", () => {
     await judged.getByRole("button", { name: "Back to code" }).click();
     await expect(page.getByRole("heading", { name: "Not yet: some tests failed" })).toBeVisible();
 
-    await page.getByRole("tab", { name: "Replay" }).click();
+    await page.getByRole("tab", { name: "Simulation" }).click();
     await page.getByRole("button", { name: "Jump to the mistake" }).click();
     // The replay studio: code, what happened, and the output beside what was expected.
-    const studio = page.getByRole("dialog", { name: "Replay: Two lines" });
+    const studio = page.getByRole("dialog", { name: "Simulation: Two lines" });
     await expect(studio.getByRole("region", { name: "Code" })).toBeVisible();
     await expect(
       studio.getByText("Line 1 printed “Namaste, Witness” where “Namaste, Witness!” was expected."),
