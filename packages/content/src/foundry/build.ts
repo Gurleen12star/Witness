@@ -1,15 +1,6 @@
-import {
-  pythonLiteral,
-  solveCall,
-  solveStarter,
-  type Block,
-  type JsonValue,
-  type SolveCase,
-  type SolveFn,
-  type Task,
-  type TaskPrivate,
-} from "@witness/shared";
+import type { JsonValue, SolveCase, SolveFn, TaskPrivate } from "@witness/shared";
 import { cmp, Rng, type Problem } from "./kit.js";
+import type { PublicRow } from "./public.js";
 
 /** Tests a student sees, and how many more the grader runs. */
 const SHOWN = 3;
@@ -64,7 +55,8 @@ export function casesOf(from: Problem): { shown: SolveCase[]; hidden: SolveCase[
     const key = JSON.stringify(ready);
     if (seen.has(key) || key.length > LONGEST) return null;
     seen.add(key);
-    return { args: ready, expected: answer(from, ready) };
+    const expected = answer(from, ready);
+    return JSON.stringify(expected).length > LONGEST ? null : { args: ready, expected };
   };
   const small = () => make(from.params.map(([, , gen]) => gen.small(rng)));
   const some = (count: number, of: () => SolveCase | null) =>
@@ -100,6 +92,11 @@ export function casesOf(from: Problem): { shown: SolveCase[]; hidden: SolveCase[
     if (hidden.length >= HIDDEN - large.length) break;
     if (!hidden.includes(entry)) hidden.push(entry);
   }
+  // A question about one small number has few inputs: draw until there are enough different ones.
+  for (let i = 0; i < 60 && hidden.length + large.length < 5; i += 1) {
+    const more = make(from.params.map(([, , gen]) => gen.big(rng)));
+    if (more) hidden.push(more);
+  }
   hidden.push(...large);
   // The student sees which kind of test failed, never its numbers.
   return {
@@ -115,51 +112,26 @@ export function casesOf(from: Problem): { shown: SolveCase[]; hidden: SolveCase[
   };
 }
 
-const SAY: Record<string, string> = {
-  list: "The list arrives as its first node; examples write it as an array.",
-  tree: "The tree arrives as its root; examples write it row by row, with `null` for a missing child.",
-};
+/** A problem as the browser may have it. */
+export const publicRow = (from: Problem, shown = casesOf(from).shown): PublicRow => ({
+  slug: from.slug,
+  title: from.title,
+  level: from.level,
+  tags: from.tags,
+  text: from.text,
+  limits: [
+    ...from.params.map(([name, , gen]) => `\`${name}\`: ${gen.say}`),
+    ...(from.aim ? [`Aim for ${from.aim}.`] : []),
+  ],
+  hints: from.hints,
+  fn: fnOf(from),
+  cases: shown,
+});
 
-export function toTask(id: string, from: Problem): { task: Task; secret: TaskPrivate } {
-  const fn = fnOf(from);
-  const { shown, hidden } = casesOf(from);
-  const kinds = [...new Set([...from.params.map(([, type]) => type), from.returns])];
-  const statement: Block[] = [
-    ...from.text.map((text): Block => ({ type: "p", text })),
-    ...kinds.flatMap((type): Block[] => (SAY[type] ? [{ type: "p", text: SAY[type] }] : [])),
-    { type: "h", text: "Limits" },
-    {
-      type: "list",
-      items: [
-        ...from.params.map(([name, , gen]) => `\`${name}\`: ${gen.say}`),
-        ...(from.aim ? [`Aim for ${from.aim}.`] : []),
-      ],
-    },
-  ];
-  return {
-    task: {
-      id,
-      moduleId: "ai-bank",
-      difficulty: from.level,
-      title: from.title,
-      language: "python",
-      statement,
-      examples: shown.map(({ args, expected }) => ({
-        input: solveCall(fn, args),
-        output: pythonLiteral(expected),
-      })),
-      starter: solveStarter(fn, "python"),
-      visibleChecks: [],
-      hints: from.hints,
-      flowchartRequired: false,
-      tags: from.tags,
-      solve: { fn, cases: shown },
-    },
-    secret: {
-      hiddenChecks: [],
-      hiddenCases: hidden,
-      solution: {},
-      commonMistakes: from.mistake ? [from.mistake] : [],
-    },
-  };
-}
+/** What only the server has: the tests a student never sees, and the usual mistake. */
+export const secretOf = (from: Problem, hidden = casesOf(from).hidden): TaskPrivate => ({
+  hiddenChecks: [],
+  hiddenCases: hidden,
+  solution: {},
+  commonMistakes: from.mistake ? [from.mistake] : [],
+});

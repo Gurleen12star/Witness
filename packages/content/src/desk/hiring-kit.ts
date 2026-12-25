@@ -1,4 +1,6 @@
+import type { DeskCourseId } from "@witness/shared";
 import type { HiringJourney, HiringRound, HiringRoundKind } from "../hiring.js";
+import { BANK_CARDS } from "./bank/cards.js";
 
 /** Small builders for hiring journeys, so a track's file reads like the process it describes. */
 export const round = (
@@ -40,12 +42,36 @@ export const people = (name: string, about: string): string[] => [
   "What questions do you have for us?",
 ];
 
+/** Easy and medium problems of some sets, a few for each journey, to warm up on. */
+function warmUp(courses: readonly DeskCourseId[], turn: number): string[] {
+  const pool = BANK_CARDS.filter(
+    (card) => courses.includes(card.course) && card.difficulty !== "hard",
+  ).map((card) => card.id);
+  return pool.length ? rotate(pool, turn, 6) : [];
+}
+
 export type JourneySeed = Omit<HiringJourney, "oa"> & {
-  /** The course sets its practice problems come from, and the timed test's minutes. */
+  /** The timed test's minutes, and the practice sets its problems are drawn from. */
   oaMinutes: number;
-  practice: string[];
+  oaCourses: DeskCourseId[];
+  /** The practice sheet that prepares for it, where there's one. */
+  sheet?: string;
+  /** Its place in the list, so that no two journeys ask the same. */
+  turn: number;
 };
-export const journey = ({ oaMinutes, practice, ...rest }: JourneySeed): HiringJourney => ({
+export const journey = ({
+  oaMinutes: minutes,
+  oaCourses: courses,
+  sheet,
+  turn,
+  ...rest
+}: JourneySeed): HiringJourney => ({
   ...rest,
-  oa: { testId: `oa-${rest.id}`, minutes: oaMinutes, practice },
+  oa: {
+    testId: `oa-${rest.id}`,
+    minutes,
+    practice: sheet ? [] : warmUp(courses, turn),
+    courses,
+    ...(sheet ? { sheet } : {}),
+  },
 });

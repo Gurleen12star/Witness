@@ -681,6 +681,46 @@ const SEQUENCES: Seq[] = [
     hint: "Each number is the one before it plus the next square.",
   },
   {
+    id: "lucas",
+    name: "Lucas",
+    text: "It begins 2, 1. Every number after that is the sum of the two before it.",
+    run: walk([2, 1], (l) => (back(l, 1) + back(l, 2)) % M),
+    level: "easy",
+    hint: "Two variables are enough.",
+  },
+  {
+    id: "product-plus",
+    name: "Times Its Place, Plus One",
+    text: "It begins 1. Number i is number i - 1 times i, plus 1.",
+    run: walk([1], (l, i) => (back(l, 1) * i + 1) % M),
+    level: "easy",
+    hint: "Keep the number and its place.",
+  },
+  {
+    id: "square-steps",
+    name: "Steps of Squares",
+    text: "It begins 1. The step to the next number is 1, then 4, then 9, then 16 and so on.",
+    run: walk([1], (l, i) => (back(l, 1) + (i - 1) ** 2) % M),
+    level: "easy",
+    hint: "Keep the number and count the steps.",
+  },
+  {
+    id: "four-before",
+    name: "Four Before",
+    text: "It begins 1, 1, 1, 1. Every number after that is the sum of the four before it.",
+    run: walk([1, 1, 1, 1], (l) => (back(l, 1) + back(l, 2) + back(l, 3) + back(l, 4)) % M),
+    level: "easy",
+    hint: "Four variables that move along, or a list.",
+  },
+  {
+    id: "even-odd",
+    name: "Double or Add",
+    text: "It begins 1. Number i is twice the one before it if i is even, and the one before it plus 3 if i is odd.",
+    run: walk([1], (l, i) => (i % 2 ? back(l, 1) + 3 : 2 * back(l, 1)) % M),
+    level: "easy",
+    hint: "The place decides what happens.",
+  },
+  {
     id: "conway",
     name: "Counting Itself",
     text: "It begins 1, 1. Number i (from i = 3 on) is a(a(i - 1)) + a(i - a(i - 1)), where a(j) is number j of the sequence.",
@@ -703,6 +743,11 @@ const sequences = (): Problem[] =>
       "pow-minus",
       "fact",
       "squares-sum",
+      "lucas",
+      "product-plus",
+      "square-steps",
+      "four-before",
+      "even-odd",
     ].includes(seq.id);
     const rest = large
       ? " The numbers grow fast: return the answer's remainder by 1,000,003, and take the remainder of every number of the sequence too."

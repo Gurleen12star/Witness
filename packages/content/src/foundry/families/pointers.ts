@@ -686,7 +686,7 @@ const letters = (): Problem[] => {
   return [
     one(
       "no-repeat",
-      "Longest Stretch Without a Repeat",
+      "Longest Window Without a Repeat",
       "medium",
       "Return the length of the longest stretch of `s` in which no letter comes twice.",
       (s) => longest(parts(s).filter((p) => new Set(p).size === p.length)),

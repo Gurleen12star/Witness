@@ -1,30 +1,11 @@
-import type { Difficulty, JsonValue, SolveFn, SolveType } from "@witness/shared";
+import type { DeskCourseId, Difficulty, JsonValue, SolveFn, SolveType } from "@witness/shared";
 
 /**
- * The DSA bank is made of families. A family is one idea, such as “the longest window that keeps a
+ * The foundry's problems are made of families. A family is one idea, such as “the longest window that keeps a
  * rule”, written once with its reference answer; its problems are the ways the idea is asked. Every
  * test of every problem is made by running the reference, so an expected answer is never typed by
  * hand, and the unit tests check the clever references against slow, obvious ones.
  */
-export const DSA_COURSES = [
-  "dsa_basics",
-  "dsa_arrays",
-  "dsa_hashing",
-  "dsa_strings",
-  "dsa_pointers",
-  "dsa_search",
-  "dsa_lists",
-  "dsa_stacks",
-  "dsa_recursion",
-  "dsa_trees",
-  "dsa_heaps",
-  "dsa_greedy",
-  "dsa_graphs",
-  "dsa_dp",
-  "dsa_advanced",
-  "dsa_bits",
-] as const;
-export type DsaCourse = (typeof DSA_COURSES)[number];
 
 /* ------------------------------------------------------------------------ Repeatable chance */
 
@@ -212,7 +193,7 @@ export function tree(
     say: `a ${search ? "binary search tree" : "binary tree"} of ${least} to ${n(most)} nodes, ${search ? "all different, " : ""}values from ${n(low)} to ${n(high)}`,
     small: (rng) => make(rng, rng.int(...small)),
     big: (rng) => make(rng, Math.min(most, 200)),
-    edges: least === 0 ? [[], [high]] : [[high]],
+    edges: least === 0 ? [[], [high]] : least > 1 ? [[low, null, high]] : [[high]],
   };
 }
 /** A value that depends on nothing but the dice: for shapes no other maker covers. */
@@ -316,8 +297,8 @@ export function problem<A extends JsonValue[]>(spec: Spec<A>): Problem {
 }
 
 /** A family: a course's problems on one idea. Made only when somebody asks for them. */
-export type Family = { course: DsaCourse; pattern: string; make: () => Problem[] };
-export const family = (course: DsaCourse, pattern: string, make: () => Problem[]): Family => ({
+export type Family = { course: DeskCourseId; pattern: string; make: () => Problem[] };
+export const family = (course: DeskCourseId, pattern: string, make: () => Problem[]): Family => ({
   course,
   pattern,
   make,
@@ -523,6 +504,20 @@ export const RULES: readonly Rule[] = [
     "Work out the digit sum first. A number above zero never has the sum 0.",
   ),
 ];
+/** Lists in which about half of the numbers follow the rule, so that rare ones turn up too. */
+export function ruled(rule: Rule, low: number, high: number, shape: IntsShape = {}): Gen<number[]> {
+  const plain = ints(low, high, shape);
+  const fits: number[] = [];
+  for (let v = low; v <= high; v += 1) if (rule.test(v)) fits.push(v);
+  const swap = (rng: Rng, list: number[]) =>
+    fits.length ? list.map((v) => (rng.next() < 0.45 ? rng.pick(fits) : v)) : list;
+  return {
+    ...plain,
+    small: (rng) => swap(rng, plain.small(rng)),
+    big: (rng) => swap(rng, plain.big(rng)),
+    edges: fits.length ? [[fits[0] as number], [...(plain.edges[1] ?? [high])]] : plain.edges,
+  };
+}
 export const ruleOf = (id: string): Rule => {
   const found = RULES.find((entry) => entry.id === id);
   if (!found) throw new Error(`No rule ${id}`);

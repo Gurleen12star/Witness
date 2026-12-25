@@ -6,6 +6,7 @@ import {
   ints,
   problem,
   RULES,
+  ruled,
   sum,
   title,
   whole,
@@ -13,8 +14,6 @@ import {
   type Problem,
   type Rule,
 } from "../kit.js";
-
-const nums = ints(-60, 99, { small: [6, 10] });
 
 /* ---------------------------------------------------------------- One pass with a rule */
 
@@ -161,7 +160,7 @@ const onePass = (): Problem[] =>
         tags: ["arrays", rule.tag],
         text: take.text(rule),
         name: "solve",
-        params: [["nums", "int[]", nums]],
+        params: [["nums", "int[]", ruled(rule, -60, 99, { small: [6, 10] })]],
         returns: take.returns,
         solve: (list) => take.run(list, rule.test),
         hints: [
@@ -282,6 +281,38 @@ const LOOKS: Look[] = [
     hint: "Compare twice the number with the sum of its neighbours, so that no division is needed.",
   },
   {
+    id: "drop",
+    adj: "Steps Down",
+    text: "is less than the number right before it",
+    level: "easy",
+    test: (l, i) => i > 0 && (l[i] ?? 0) < (l[i - 1] ?? 0),
+    hint: "Start at index 1: the first number has nothing before it.",
+  },
+  {
+    id: "both-larger",
+    adj: "Overshadowed Numbers",
+    text: "is less than the sum of its neighbours (a missing neighbour counts as 0)",
+    level: "easy",
+    test: (l, i) => (l[i] ?? 0) < (l[i - 1] ?? 0) + (l[i + 1] ?? 0),
+    hint: "At either end only one neighbour exists.",
+  },
+  {
+    id: "above-before",
+    adj: "Numbers Above Their Past",
+    text: "is greater than the average of all numbers before it (the first one never is)",
+    level: "medium",
+    test: (l, i) => i > 0 && (l[i] ?? 0) * i > sum(before(l, i)),
+    hint: "Keep the sum so far and compare v × i with it.",
+  },
+  {
+    id: "unique",
+    adj: "Newcomers",
+    text: "hasn't stood anywhere before it",
+    level: "easy",
+    test: (l, i) => !before(l, i).includes(l[i] ?? 0),
+    hint: "Keep a set of what you've seen.",
+  },
+  {
     id: "repeat",
     adj: "Repeats",
     text: "equals the number right before it",
@@ -347,10 +378,14 @@ const neighbours = (): Problem[] =>
           [
             "nums",
             "int[]",
-            ["balance", "average", "repeat"].includes(look.id)
-              ? ints(look.id === "balance" ? -2 : 0, look.id === "repeat" ? 3 : 4, {
-                  small: [7, 11],
-                })
+            ["balance", "average", "repeat", "unique"].includes(look.id)
+              ? ints(
+                  look.id === "balance" ? -2 : 0,
+                  look.id === "repeat" ? 3 : look.id === "unique" ? 7 : 4,
+                  {
+                    small: [7, 11],
+                  },
+                )
               : ints(-20, 60, { small: [6, 10] }),
           ],
         ],
@@ -803,6 +838,30 @@ const PAIRS = [
     name: "Sign Changing",
     text: "each two neighbours have different signs (0 has no sign and ends the run)",
     ok: (a: number, b: number) => a * b < 0,
+  },
+  {
+    id: "divide",
+    name: "Dividing",
+    text: "each number can be divided by the one before it",
+    ok: (a: number, b: number) => a !== 0 && b % a === 0,
+  },
+  {
+    id: "kind",
+    name: "One-Kind",
+    text: "all numbers are odd or all are even",
+    ok: (a: number, b: number) => (a + b) % 2 === 0,
+  },
+  {
+    id: "sum-three",
+    name: "Threefold-Sum",
+    text: "every two neighbours have a sum that can be divided by 3",
+    ok: (a: number, b: number) => (a + b) % 3 === 0,
+  },
+  {
+    id: "jump",
+    name: "Jumpy",
+    text: "neighbours differ by at least 3",
+    ok: (a: number, b: number) => Math.abs(a - b) > 2,
   },
   {
     id: "near",

@@ -5,6 +5,7 @@ import {
   harder,
   ints,
   problem,
+  ruled,
   RULES,
   sum,
   title,
@@ -51,7 +52,7 @@ const DOES: {
   },
   {
     id: "count",
-    name: (a) => `Count ${a} nodes`,
+    name: (a) => `Count ${a} values in a list`,
     text: (t) => `Return how many nodes have values that ${t}.`,
     level: "easy",
     returns: "int",
@@ -60,7 +61,7 @@ const DOES: {
   },
   {
     id: "sum",
-    name: (a) => `Add up ${a} nodes`,
+    name: (a) => `Add up ${a} values in a list`,
     text: (t) => `Return the sum of all values that ${t}.`,
     level: "easy",
     returns: "int",
@@ -102,7 +103,17 @@ const byRule = (): Problem[] =>
         tags: ["linked list", rule.tag],
         text: `${HEAD} ${does.text(rule.that)}`,
         name: "solve",
-        params: [["head", "list", chain]],
+        params: [
+          [
+            "head",
+            "list",
+            {
+              ...ruled(rule, 1, 60, { small: [5, 8], most: 500 }),
+              edges: [[], [7]],
+              say: chain.say,
+            },
+          ],
+        ],
         returns: does.returns,
         solve: (l) => does.run(l, rule.test),
         hints: [
@@ -184,7 +195,7 @@ const MOVES: Move[] = [
   },
   {
     id: "dedupe",
-    name: "Merge Equal Neighbours",
+    name: "Drop Equal Neighbours",
     text: "wherever equal values stand side by side, keep only one of them",
     run: (l) => l.filter((v, i) => !i || v !== l[i - 1]),
     hint: "While the next node has the same value, jump over it.",
@@ -210,6 +221,30 @@ const MOVES: Move[] = [
     text: "remove the nodes at the places 2, 4, 6 and so on",
     run: (l) => l.filter((_, i) => i % 2 === 0),
     hint: "Jump over the next node, then step on.",
+  },
+  {
+    id: "swap-ends",
+    name: "Swap Both Ends",
+    text: "swap the first and the last node",
+    run: (l) => (l.length < 2 ? l : [l.at(-1) ?? 0, ...l.slice(1, -1), l[0] ?? 0]),
+    hint: "With two nodes the first one is also the one before the last.",
+  },
+  {
+    id: "biggest",
+    name: "Largest to the Front",
+    text: "move the node with the largest value (of several, the first) to the front",
+    run: (l) => {
+      const i = l.indexOf(Math.max(...l));
+      return l.length ? [l[i] ?? 0, ...l.filter((_, j) => j !== i)] : l;
+    },
+    hint: "Remember the node before the largest one.",
+  },
+  {
+    id: "differences",
+    name: "Steps to the Next",
+    text: "replace each value by the next value minus it, and the last one by 0",
+    run: (l) => l.map((v, i) => (i < l.length - 1 ? (l[i + 1] ?? 0) - v : 0)),
+    hint: "The next value must be read before it's changed: from the left that works by itself.",
   },
   {
     id: "add-one",
@@ -399,7 +434,7 @@ const withNumber = (): Problem[] => {
     ),
     mk(
       "groups-second",
-      "Reverse Every Second Group",
+      "Reverse Every Second Group of Nodes",
       "hard",
       "Cut the list into groups of `k` nodes. Reverse the first group, leave the second, reverse the third, and so on. Shorter last groups are treated the same. Return the first node.",
       "list",
@@ -642,7 +677,7 @@ const questions = (): Problem[] => {
     ),
     one(
       "next-greater",
-      "The Next Larger Value",
+      "The Next Larger Node",
       "medium",
       "Return for each node the value of the first later node that's larger, or 0.",
       "int[]",
@@ -900,7 +935,7 @@ const two = (): Problem[] => {
   return [
     mk(
       "merge",
-      "Merge Two Sorted Lists",
+      "Merge Two Sorted Chains",
       "easy",
       "Both are sorted. Join them into one sorted list and return its first node.",
       "list",

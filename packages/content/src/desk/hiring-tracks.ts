@@ -1,6 +1,5 @@
-import type { DeskCourseId, DeskTrackId } from "@witness/shared";
+import type { DeskTrackId } from "@witness/shared";
 import type { HiringJourney } from "../hiring.js";
-import { BANK_CARDS } from "./bank/cards.js";
 import { DSA_COMPANIES, HFT_COMPANIES } from "./companies.js";
 import { journey, people, project, rotate, round } from "./hiring-kit.js";
 import { COMPANY_SHEETS } from "./interview.js";
@@ -11,14 +10,6 @@ import { DESK_HIRING } from "./journeys.js";
  * level, from what candidates describe in public; every question is Witness's own. No page here
  * claims to know what a company asks.
  */
-
-/** Easy and medium problems of some sets, a few for each journey, for the assessment's warm-up. */
-function warmUp(courses: readonly DeskCourseId[], turn: number, count = 6): string[] {
-  const pool = BANK_CARDS.filter(
-    (card) => courses.includes(card.course) && card.difficulty !== "hard",
-  ).map((card) => card.id);
-  return pool.length ? rotate(pool, turn, count) : [];
-}
 
 /* ------------------------------------------------------------------ Data science, analytics */
 
@@ -125,7 +116,8 @@ const dataHiring: HiringJourney[] = COMPANY_SHEETS.map((sheet, turn) => {
       ),
     ],
     oaMinutes: 60,
-    practice: warmUp(["sql_ds", "excel", "stats_ml", "data_analysis", "power_bi"], turn),
+    oaCourses: ["sql_ds", "excel", "python_zero", "data_analysis"],
+    turn,
   });
 });
 
@@ -374,7 +366,8 @@ const roleHiring: HiringJourney[] = LEVELS.map(({ id, role, minutes, ...rest }, 
     kind: "product",
     ...rest,
     oaMinutes: minutes,
-    practice: warmUp(["dbms", "os", "oop", "cn"], turn),
+    oaCourses: ["oop", "dbms", "os", "cn"],
+    turn,
   }),
 );
 
@@ -458,7 +451,9 @@ const dsaHiring: HiringJourney[] = DSA_COMPANIES.map((company, turn) => {
         ]),
       ],
       oaMinutes: 60,
-      practice: warmUp(["dsa_arrays", "dsa_strings", "python_zero"], turn),
+      oaCourses: ["dsa_basics", "dsa_arrays", "dsa_strings"],
+      sheet: company.id,
+      turn,
     });
   const bank = company.group === "bank";
   return journey({
@@ -522,10 +517,9 @@ const dsaHiring: HiringJourney[] = DSA_COMPANIES.map((company, turn) => {
       ),
     ],
     oaMinutes: 90,
-    practice: warmUp(
-      ["dsa_arrays", "dsa_hashing", "dsa_pointers", "dsa_strings", "dsa_trees", "dsa_search"],
-      turn,
-    ),
+    oaCourses: ["dsa_arrays", "dsa_hashing", "dsa_pointers", "dsa_trees", "dsa_search"],
+    sheet: company.id,
+    turn,
   });
 });
 
@@ -674,10 +668,10 @@ const hftHiring: HiringJourney[] = HFT_COMPANIES.map((firm, turn) => {
       ),
     ],
     oaMinutes: engineer ? 90 : 60,
-    practice: warmUp(
-      engineer ? ["hft_cpp", "hft_lowlat", "hft_systems"] : ["hft_prob", "hft_mental", "hft_stats"],
-      turn,
-    ),
+    oaCourses: engineer
+      ? ["hft_cpp", "hft_lowlat", "hft_systems"]
+      : ["hft_prob", "hft_mental", "hft_stats"],
+    turn,
   });
 });
 

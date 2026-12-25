@@ -1179,6 +1179,25 @@ const KEYS: { id: string; name: string; text: string; of: (v: number) => number 
     text: "its largest digit",
     of: (v) => Math.max(...digits(v)),
   },
+  { id: "first-digit", name: "First Digit", text: "its first digit", of: (v) => digits(v)[0] ?? 0 },
+  {
+    id: "digit-product",
+    name: "Digit Product",
+    text: "the product of its digits",
+    of: (v) => digits(v).reduce((a, b) => a * b, 1),
+  },
+  {
+    id: "mirror",
+    name: "Mirror Number",
+    text: "its digits read backwards, as a number (the sign doesn't count)",
+    of: (v) => Number([...String(Math.abs(v))].reverse().join("")),
+  },
+  {
+    id: "square",
+    name: "Distance to a Square",
+    text: "its distance to the nearest square number (0, 1, 4, 9 and so on)",
+    of: (v) => Math.min(...span(0, 9).map((k) => Math.abs(v - k * k))),
+  },
   {
     id: "tens",
     name: "Tens",
@@ -1572,7 +1591,7 @@ const order = (): Problem[] => {
     ),
     one(
       "k-sum",
-      "The Largest Triangle",
+      "The Longest Way Round a Triangle",
       "easy",
       "Choose three numbers as sides of a triangle: each two together must be longer than the third. Return the largest possible sum of the sides, or 0.",
       "int",

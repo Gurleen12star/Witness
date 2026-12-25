@@ -45,7 +45,14 @@ export type HiringJourney = {
   skills: HiringSkill[];
   rounds: HiringRound[];
   /** The online assessment: its practice problems and the timed test built from the same pool. */
-  oa: { testId: string; minutes: number; practice: string[] };
+  oa: {
+    testId: string;
+    minutes: number;
+    practice: string[];
+    /** On a desk's track: the practice sets it draws on, and the sheet that prepares for it. */
+    courses?: string[];
+    sheet?: string;
+  };
 };
 
 /** Questions each kind of interview round asks, in our own words. Witty adds follow-ups. */

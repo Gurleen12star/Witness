@@ -163,8 +163,9 @@ export function judgeSql(check: Extract<Check, { kind: "sql" }>, outcome: SqlOut
 }
 
 /** A hidden check's result shows only whether it passed. */
-export const hideDetails = (result: CheckResult): CheckResult => ({
-  label: "Hidden test",
+/** A hidden test's result, without what it tried. `named` keeps labels that only say its kind. */
+export const hideDetails = (result: CheckResult, named = false): CheckResult => ({
+  label: named ? result.label : "Hidden test",
   passed: result.passed,
   hidden: true,
 });

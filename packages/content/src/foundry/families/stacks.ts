@@ -761,6 +761,22 @@ const vanish = (): Problem[] => {
       /aA|Aa|bB|Bb/,
       "aAbB",
     ],
+    ["ba", "BA Vanishes", "`ba` stands somewhere, both letters", /ba/, "ab"],
+    ["aab", "AAB Vanishes", "`aab` stands somewhere, all three letters", /aab/, "ab"],
+    [
+      "neighbours",
+      "Neighbours in the Alphabet Vanish",
+      "two letters that follow each other in the alphabet, in either order, such as `ab` or `cb`, stand side by side, both",
+      /ab|ba|bc|cb|cd|dc/,
+      "abcd",
+    ],
+    [
+      "vowel",
+      "A Vowel Eats a Letter",
+      "a vowel stands right behind another letter that isn't a vowel, both",
+      /[bc][ae]/,
+      "abce",
+    ],
     [
       "mirror",
       "ABA Vanishes",

@@ -45,6 +45,22 @@
       "types": "./dist/desk/bank/index.d.ts",
       "default": "./dist/desk/bank/index.js"
     },
+    "./foundry": {
+      "types": "./dist/foundry/index.d.ts",
+      "default": "./dist/foundry/index.js"
+    },
+    "./foundry/private": {
+      "types": "./dist/foundry/private.d.ts",
+      "default": "./dist/foundry/private.js"
+    },
+    "./tests": {
+      "types": "./dist/desk/desk-tests.d.ts",
+      "default": "./dist/desk/desk-tests.js"
+    },
+    "./find/private": {
+      "types": "./dist/find.private.d.ts",
+      "default": "./dist/find.private.js"
+    },
     "./journeys": {
       "types": "./dist/desk/hiring-tracks.d.ts",
       "default": "./dist/desk/hiring-tracks.js"
@@ -62,8 +78,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "prepare": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/write-foundry.mjs",
+    "prepare": "tsc -p tsconfig.build.json && node scripts/write-foundry.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "gen:desk": "tsx scripts/gen-desk.ts",

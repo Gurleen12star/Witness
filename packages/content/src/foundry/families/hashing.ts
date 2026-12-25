@@ -260,6 +260,24 @@ const OFTEN: {
     ok: (c, all) => c === Math.min(...all),
   },
   {
+    id: "three",
+    name: "Appear Three Times or More",
+    text: "appear at least three times",
+    ok: (c) => c > 2,
+  },
+  {
+    id: "even-times",
+    name: "Appear an Even Number of Times",
+    text: "appear an even number of times",
+    ok: (c) => c % 2 === 0,
+  },
+  {
+    id: "average",
+    name: "Appear More Than Usual",
+    text: "appear more often than the average of all different values",
+    ok: (c, all) => c * all.length > sum(all),
+  },
+  {
     id: "unique-count",
     name: "Have a Count of Their Own",
     text: "appear a number of times that no other value shares",
@@ -368,6 +386,31 @@ const KEYS: { id: string; name: string; text: string; of: (v: number) => number 
     name: "Number of 1 Bits",
     text: "how many 1s it has in binary",
     of: (v) => [...v.toString(2)].filter((b) => b === "1").length,
+  },
+  {
+    id: "largest-digit",
+    name: "Largest Digit",
+    text: "its largest digit",
+    of: (v) => Math.max(...digits(v)),
+  },
+  {
+    id: "product",
+    name: "Digit Product",
+    text: "the product of its digits",
+    of: (v) => digits(v).reduce((a, b) => a * b, 1),
+  },
+  { id: "mod7", name: "Remainder by 7", text: "its remainder when divided by 7", of: (v) => v % 7 },
+  {
+    id: "spread",
+    name: "Digit Spread",
+    text: "its largest digit minus its smallest one",
+    of: (v) => Math.max(...digits(v)) - Math.min(...digits(v)),
+  },
+  {
+    id: "square-floor",
+    name: "Whole Square Root",
+    text: "its square root, rounded down",
+    of: (v) => Math.floor(Math.sqrt(v)),
   },
   {
     id: "tens",
@@ -1109,7 +1152,7 @@ const classics = (): Problem[] => {
     ),
     one(
       "fewer",
-      "How Many Are Smaller?",
+      "How Many Are Smaller Than Each?",
       "easy",
       "Return, for each number, how many numbers in `nums` are smaller than it.",
       (l) => l.map((v) => l.filter((x) => x < v).length),

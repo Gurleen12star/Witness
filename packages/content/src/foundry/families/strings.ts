@@ -93,7 +93,7 @@ const DOES: {
 }[] = [
   {
     id: "count",
-    name: (n) => `Count the ${n}`,
+    name: (n) => `Count the ${n} in a Text`,
     text: (t) => `Return how many characters of \`s\` are ${t}.`,
     returns: "int",
     level: "easy",
@@ -265,6 +265,37 @@ const WORDS: { id: string; name: string; text: string; ok: (w: string) => boolea
     text: "begin and end with the same letter",
     ok: (w) => w[0] === w.at(-1),
   },
+  { id: "short", name: "Short Words", text: "have at most 3 letters", ok: (w) => w.length < 4 },
+  {
+    id: "vowel-end",
+    name: "Words That End With a Vowel",
+    text: "end with a vowel",
+    ok: (w) => vowel(w.at(-1) ?? ""),
+  },
+  {
+    id: "with-e",
+    name: "Words With an E",
+    text: "contain the letter e",
+    ok: (w) => w.includes("e"),
+  },
+  {
+    id: "more-consonants",
+    name: "Words With Few Vowels",
+    text: "have more than twice as many other letters as vowels",
+    ok: (w) => w.length > 3 * [...w].filter(vowel).length,
+  },
+  {
+    id: "ordered",
+    name: "Words in Alphabet Order",
+    text: "have letters that never go back in the alphabet",
+    ok: (w) => [...w].every((c, i) => !i || c >= (w[i - 1] ?? "")),
+  },
+  {
+    id: "early",
+    name: "Words From the First Half",
+    text: "begin with one of the letters a to m",
+    ok: (w) => (w[0] ?? "") < "n",
+  },
   {
     id: "two-vowels",
     name: "Words With Two Vowels",
@@ -322,6 +353,32 @@ const WORD_DOES: {
     returns: "string",
     run: (l, ok) => l.map((w) => (ok(w) ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" "),
     how: "First letter in capitals, plus the rest of the word.",
+  },
+  {
+    id: "shortest",
+    name: (n) => `The Shortest of the ${n}`,
+    text: (t) =>
+      `Among the words of \`s\` that ${t}, return the shortest. If several are equally short, return the first of them; if there are none, an empty text.`,
+    returns: "string",
+    run: (l, ok) => l.filter(ok).reduce((a, w) => (!a || w.length < a.length ? w : a), ""),
+    how: "The first match is the best so far; later ones must be **shorter**.",
+  },
+  {
+    id: "letters",
+    name: (n) => `Letters in ${n}`,
+    text: (t) => `Return how many letters the words of \`s\` have together that ${t}.`,
+    returns: "int",
+    run: (l, ok) => sum(l.filter(ok).map((w) => w.length)),
+    how: "Add up lengths, not words.",
+  },
+  {
+    id: "front",
+    name: (n) => `${n} First`,
+    text: (t) =>
+      `Return the text with the words that ${t} in front of all others. Inside both groups the order stays.`,
+    returns: "string",
+    run: (l, ok) => [...l.filter(ok), ...l.filter((w) => !ok(w))].join(" "),
+    how: "Two lists, joined at the end.",
   },
   {
     id: "place",
@@ -1799,7 +1856,7 @@ const layouts = (): Problem[] => {
     ),
     s1(
       "length-sort",
-      "Words by Length",
+      "Shortest Words First",
       "easy",
       "Return the words of `s` from the shortest to the longest. Words of the same length keep their order.",
       "string",
