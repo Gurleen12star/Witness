@@ -241,7 +241,7 @@ export function RoadmapWizard({ desk }: { desk: OwnDesk }) {
                   accept={
                     input === "shot"
                       ? "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-                      : ".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                      : ".pdf,.docx,.pptx,.txt,.md,application/pdf,text/plain,text/markdown"
                   }
                   onChange={(event) => {
                     const file = event.target.files?.[0];

@@ -152,9 +152,15 @@ const TOOLS: Tool[] = [
     {
       text: "Why MongoDB for your data and not a table database such as MySQL?",
       points: [
-        p("documents with a flexible shape", "document*|flexible|json|schema|nested|shape"),
-        p("what tables do better", "join*|relation*|transaction*|constraint*|sql"),
-        p("which fits your data", "my data|because|user*|order*|fits|our"),
+        p(
+          "documents with a flexible shape",
+          "is a document|document*|flexible|json|schema|nested|shape",
+        ),
+        p(
+          "what tables do better",
+          "tables are|consistent|join*|relation*|transaction*|constraint*|sql",
+        ),
+        p("which fits your data", "my own|my data|because|user*|order*|fits|our"),
       ],
       model:
         "Each record is a document that can hold lists and parts, and its shape may change. Tables are better when records point to each other and must stay consistent. I'd name my own records and say which of the two they are like.",

@@ -1,0 +1,587 @@
+=== java-class | Class, object and constructor | Java and OOP | java
+keys: class and object|constructor|constructor overloading|class with
+aim: To write a class with private fields, two constructors and methods, and use its objects.
+theory: A class is a plan; an object is built from it with new. Fields hold its state, methods what it can do. A constructor has the class's name and runs when the object is made. Two constructors with different parameters are overloaded. Private fields can only be changed through methods, which can refuse nonsense.
+steps: Start | Define the class Account with a name and a balance | Write a constructor for both values and one that starts with 0 | Write deposit and withdraw, which refuse impossible amounts | In main read a name and an amount, make objects and call the methods | Print the balances | Stop
+cost: O(1) for each method.
+try: Asha 500 ;; Ravi 50
+code:
+import java.util.Scanner;
+
+class Account {
+    private String name;
+    private double balance;
+
+    Account(String name, double balance) {
+        this.name = name;
+        this.balance = balance;
+    }
+
+    Account(String name) {
+        this(name, 0);
+    }
+
+    void deposit(double amount) {
+        if (amount > 0) balance += amount;
+    }
+
+    boolean withdraw(double amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        return true;
+    }
+
+    void show() {
+        System.out.println(name + ": " + balance);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        String name = in.next();
+        double amount = in.nextDouble();
+        Account first = new Account(name, amount);
+        Account second = new Account("New");
+        second.deposit(100);
+        System.out.println("Withdraw 200: " + first.withdraw(200));
+        first.show();
+        second.show();
+    }
+}
+end
+learn: Tell a class from an object | Overload a constructor | Protect fields with private
+? What does this.name = name mean?
+- this.name is the object's field: field|object|this
+- name is the parameter: parameter|given|argument
+> this.name is the field of the object being made; name alone is the parameter. Without this the parameter would be set to itself.
+? Why is balance private?
+- nobody can change it from outside: only change|only through|outside|directly|nobody|other class*
+- the methods check the amount: check*|valid*|refuse*|rule*|method*
+> So that it can only change through deposit and withdraw, which check the amount.
+
+=== java-inheritance | Inheritance and method overriding | Java and OOP | java
+keys: inheritance|overriding|polymorphism|abstract class|interface|dynamic
+aim: To derive classes from an abstract class and call their own versions of a method.
+theory: A child class gets everything its parent has and can replace methods (overriding). A variable of the parent's type can hold any child; which method runs is decided by the object, while the program runs. That's polymorphism. An abstract class has methods without code that every child must write.
+steps: Start | Define the abstract class Shape with area() | Derive Circle and Rectangle, each with its own area() | Read the sizes | Put both into an array of Shape | Go through the array and print each area | Stop
+cost: O(n) for n shapes.
+try: 2 3 4 ;; 1 1 1
+code:
+import java.util.Scanner;
+
+abstract class Shape {
+    abstract double area();
+
+    String name() {
+        return "Shape";
+    }
+}
+
+class Circle extends Shape {
+    double r;
+
+    Circle(double r) {
+        this.r = r;
+    }
+
+    @Override
+    double area() {
+        return 3.14159 * r * r;
+    }
+
+    @Override
+    String name() {
+        return "Circle";
+    }
+}
+
+class Rectangle extends Shape {
+    double w, h;
+
+    Rectangle(double w, double h) {
+        this.w = w;
+        this.h = h;
+    }
+
+    @Override
+    double area() {
+        return w * h;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        Shape[] shapes = {new Circle(in.nextDouble()), new Rectangle(in.nextDouble(), in.nextDouble())};
+        for (Shape s : shapes) {
+            System.out.printf("%s: %.2f%n", s.name(), s.area());
+        }
+    }
+}
+end
+learn: Reuse code by inheriting | Replace a method in a child | Let the object decide what runs
+? Why does the rectangle print Shape?
+- it doesn't override name(): override*|not written|no name|missing
+- so the parent's runs: parent|inherit*|shape's
+> Rectangle has no name() of its own, so it uses the one it inherited from Shape.
+? Can you write new Shape()?
+- no, it's abstract: no|abstract|cannot
+- area() has no code: no code|body|incomplete|area
+> No. An abstract class can't be made into an object, because area() has no code.
+
+=== java-exception | Exception handling | Java and OOP | java
+keys: exception|try catch|try and catch|user defined exception|error handling
+aim: To handle errors with try, catch and finally, and to throw an exception of your own.
+theory: An exception stops the normal flow and looks for a catch that fits. finally runs in every case. Checked exceptions must be caught or declared; unchecked ones, such as dividing by 0, come from mistakes in the program. An own exception class gives an error a name.
+steps: Start | Define the exception InvalidAge | Read two numbers and divide inside a try; catch the division by 0 | In finally print that the division is over | Read an age; throw InvalidAge if it's below 18, and catch it | Stop
+cost: O(1).
+try: 10 2 21 ;; 5 0 15
+code:
+import java.util.Scanner;
+
+class InvalidAge extends Exception {
+    InvalidAge(String message) {
+        super(message);
+    }
+}
+
+public class Main {
+    static void check(int age) throws InvalidAge {
+        if (age < 18) throw new InvalidAge("Age " + age + " is below 18");
+        System.out.println("Allowed to vote");
+    }
+
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int a = in.nextInt(), b = in.nextInt(), age = in.nextInt();
+        try {
+            System.out.println("Result: " + a / b);
+        } catch (ArithmeticException e) {
+            System.out.println("Cannot divide by zero");
+        } finally {
+            System.out.println("Division done");
+        }
+        try {
+            check(age);
+        } catch (InvalidAge e) {
+            System.out.println("Refused: " + e.getMessage());
+        }
+    }
+}
+end
+learn: Separate the normal way from the error | Tidy up in finally | Name your own error
+? When does finally run?
+- always, with or without an error: always|both|every|with or without
+- it's for closing and tidying: clos*|tidy*|release*|clean*|file*
+> Always, whether an exception came or not. It's the place to close files and connections.
+? What's the difference between throw and throws?
+- throw raises one now: throw|raises|now|inside
+- throws says that a method may: may|declar*|signature|method|warn*
+> throw raises an exception at that line. throws, in the head of a method, warns callers that it may happen.
+
+=== java-strings | String handling in Java | Java and OOP | java
+keys: string handling|string functions|string methods|string operations|count vowels|vowels
+aim: To count vowels and words in a sentence, reverse it and change its case with string methods.
+theory: A String in Java can't be changed; methods such as toUpperCase give back a new one. Building a text piece by piece should use StringBuilder, or each + copies everything so far. Strings are compared with equals; == asks whether they're the same object.
+steps: Start | Read a line | Split it at spaces and count the words | Go through its characters and count vowels, capitals too | Reverse it with a StringBuilder | Print all results | Stop
+cost: O(n).
+try: Learn Java by doing ;; Aeiou
+code:
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        String line = in.nextLine();
+        int vowels = 0;
+        for (char c : line.toLowerCase().toCharArray()) {
+            if ("aeiou".indexOf(c) >= 0) vowels++;
+        }
+        String back = new StringBuilder(line).reverse().toString();
+        System.out.println("Words: " + line.trim().split(" ").length);
+        System.out.println("Vowels: " + vowels);
+        System.out.println("Capitals: " + line.toUpperCase());
+        System.out.println("Reversed: " + back);
+    }
+}
+end
+learn: Use ready string methods | Build text with StringBuilder | Compare with equals
+? Why equals and not ==?
+- == compares the objects: object*|reference*|address*|same place
+- equals compares the letters: letter*|content*|character*|text
+> == asks whether both are the same object. equals compares the characters, which is what you mean.
+? Why use a StringBuilder?
+- a String can't change: cannot change|immutable|new one
+- + in a loop copies again and again: copy|copies|slow*|again|loop
+> A String can't change, so every + makes a new one and copies all characters. In a loop that gets slow.
+
+=== python-lists | List operations in Python | Python | python
+keys: list operations|lists in python|python list|list and tuple|list comprehension
+aim: To add, remove, sort and filter the elements of a list.
+theory: A Python list grows and shrinks and may hold anything. append adds at the end, insert at a place, remove takes out the first equal value, pop the last. sort() changes the list itself, sorted() gives a new one. A list comprehension builds a list in one line.
+steps: Start | Read numbers into a list | Print length, sum and largest | Sort a copy | Remove duplicates while keeping the order | Make a list of the squares of the even numbers | Print each | Stop
+cost: O(n log n) for sorting, O(n) for the rest.
+try: 4 7 2 7 9 4 ;; 1
+code:
+nums = list(map(int, input().split()))
+print("Length:", len(nums), "Sum:", sum(nums), "Largest:", max(nums))
+print("Sorted:", sorted(nums))
+
+unique = []
+for x in nums:
+    if x not in unique:
+        unique.append(x)
+print("Without repeats:", unique)
+
+squares = [x * x for x in nums if x % 2 == 0]
+print("Squares of even numbers:", squares)
+end
+learn: Use the methods of a list | Tell sort from sorted | Write a comprehension
+? What's the difference between sort() and sorted()?
+- sort changes the list and gives None: itself|changes|none|in place
+- sorted gives a new list: new|copy|keeps
+> nums.sort() changes the list itself and gives back None. sorted(nums) leaves it alone and gives a new list.
+? How would you remove repeats faster?
+- a set or dict of what was seen: set|dict*|seen
+- looking there takes one step: one step|constant|o(1)|fast*|at once
+> Keep a set of seen values: asking a set takes one step, while x not in unique walks through the list.
+
+=== python-dict | Word count with a dictionary | Python | python
+keys: dictionary|word count|frequency|count words|count of each
+aim: To count how often each word occurs in a text and print the most frequent first.
+theory: A dictionary maps keys to values and finds a key in one step on average. get(key, 0) gives 0 for a new word, so no check is needed. Sorting the pairs by count shows the most frequent words. Capitals and commas must be tidied first or "The" and "the," count apart.
+steps: Start | Read a line | Make it lower case and remove commas and full stops | Split it into words | For each word add 1 to its count | Sort by count, then by the word | Print word and count | Stop
+cost: O(n) to count, O(k log k) to sort k different words.
+try: The cat and the dog and the bird. ;; one
+code:
+text = input().lower()
+for mark in ",.!?":
+    text = text.replace(mark, "")
+
+count = {}
+for word in text.split():
+    count[word] = count.get(word, 0) + 1
+
+for word, n in sorted(count.items(), key=lambda pair: (-pair[1], pair[0])):
+    print(word, n)
+end
+learn: Count with a dictionary | Tidy text before counting | Sort by a rule of your own
+? What does count.get(word, 0) do?
+- the count so far, or 0: 0|zero|default|so far
+- no error for a new word: error|new|keyerror|missing
+> It gives the count so far, and 0 if the word is new. count[word] would raise a KeyError.
+? Why is there a minus before pair[1]?
+- to put large counts first: large*|descending|first|reverse*
+- while words stay in alphabetical order: alphabet*|word|tie*|same
+> Sorting goes upwards; the minus puts large counts first, while equal counts are still sorted by the word from a to z.
+
+=== python-files | Read and write a file | Python | python
+keys: file handling|files in python|read and write|file operations|text file|csv
+aim: To write lines to a file, read them back, and count lines, words and characters.
+theory: open gives a file object; "w" starts a new file and erases the old one, "a" adds at the end, "r" reads. with closes the file even when an error happens. Reading line by line keeps only one line in memory.
+steps: Start | Read how many lines and the lines | Open a file for writing and write them | Open it for reading and count lines, words and characters | Add one more line with "a" | Print the last line of the file | Stop
+cost: O(size of the file).
+try: 2 | Learn by doing | Read your code aloud ;; 1 | Hello
+code:
+n = int(input())
+lines = [input() for _ in range(n)]
+
+with open("notes.txt", "w") as f:
+    for line in lines:
+        f.write(line + "\n")
+
+words = chars = 0
+with open("notes.txt") as f:
+    for line in f:
+        words += len(line.split())
+        chars += len(line.rstrip("\n"))
+print("Lines:", n, "Words:", words, "Characters:", chars)
+
+with open("notes.txt", "a") as f:
+    f.write("The end\n")
+with open("notes.txt") as f:
+    print("Last line:", f.readlines()[-1].strip())
+end
+learn: Open, use and close a file | Know what "w" destroys | Read line by line
+? Why use with and not only open?
+- it closes the file: clos*
+- also after an error: error|exception|always|even
+> It closes the file at the end of the block, also when an error happens in between. An unclosed file may lose its last lines.
+? What happens to an old file with mode "w"?
+- it's emptied: empt*|erase*|lost|deleted|overwrit*
+- "a" would keep it: a|append|keep*
+> It's emptied at once, before anything is written. Mode "a" keeps it and adds at the end.
+
+=== linear-regression | Linear regression by hand | Machine learning | python
+keys: linear regression|line of best fit|least squares|regression
+aim: To find the straight line that fits a set of points best and predict a new value.
+theory: The best line makes the sum of the squared errors as small as possible. Its slope is the sum of (x - mean x)(y - mean y) divided by the sum of (x - mean x)², and it passes through the point of the two means. R² says how much of the spread the line explains: 1 is perfect, 0 no better than the mean.
+steps: Start | Read the x values, the y values and an x to predict | Find both means | Work out the slope and the intercept | Print the line | Work out R² from the errors | Print the prediction | Stop
+cost: O(n).
+try: 1 2 3 4 5 | 2 4 5 4 5 | 6 ;; 1 2 3 | 3 5 7 | 10
+code:
+xs = list(map(float, input().split()))
+ys = list(map(float, input().split()))
+new = float(input())
+
+mx = sum(xs) / len(xs)
+my = sum(ys) / len(ys)
+top = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+below = sum((x - mx) ** 2 for x in xs)
+slope = top / below
+start = my - slope * mx
+
+errors = sum((y - (start + slope * x)) ** 2 for x, y in zip(xs, ys))
+spread = sum((y - my) ** 2 for y in ys)
+print(f"y = {start:.2f} + {slope:.2f}x")
+print(f"R squared: {1 - errors / spread:.2f}")
+print(f"Prediction for {new:g}: {start + slope * new:.2f}")
+end
+learn: Turn a formula into code | Read slope, intercept and R² | Be careful outside the known range
+? Why are the errors squared?
+- plus and minus don't cancel: cancel*|negative|positive|sign*
+- large errors count more: large|more|bigger|penal*
+> So that errors above and below don't cancel, and large errors count more. It also gives an easy formula.
+? Is a prediction for x = 100 to be trusted here?
+- the data only goes to 5: only|range|outside|far|extrapolat*
+- the line may not go on: like that|nothing says|goes on|not go on|change*|unknown|curve
+> No. The data covers 1 to 5, and nothing says that the line goes on like that far outside.
+
+=== knn | k nearest neighbours | Machine learning | python
+keys: k nearest|knn|k-nn|nearest neighbo*
+aim: To classify a point by the classes of its k nearest neighbours.
+theory: k-NN keeps all training points and learns nothing beforehand. For a new point it measures the distance to each, takes the k nearest and lets them vote. A small k follows noise, a large one blurs the border. Features must be on a similar scale, or the largest one decides alone.
+steps: Start | Read the number of training points and each as x, y and class | Read k and the new point | Work out all distances | Sort by distance and take the first k | Count the classes among them | Print the neighbours and the class with most votes | Stop
+cost: O(n log n) for each new point.
+try: 5 | 1 1 A | 2 1 A | 4 4 B | 5 4 B | 5 5 B | 3 | 2 2 ;; 2 | 0 0 X | 9 9 Y | 1 | 8 8
+code:
+n = int(input())
+points = []
+for _ in range(n):
+    x, y, label = input().split()
+    points.append((float(x), float(y), label))
+k = int(input())
+px, py = map(float, input().split())
+
+near = sorted(points, key=lambda p: (p[0] - px) ** 2 + (p[1] - py) ** 2)[:k]
+votes = {}
+for x, y, label in near:
+    print(f"neighbour ({x:g}, {y:g}) is {label}")
+    votes[label] = votes.get(label, 0) + 1
+print("Class:", max(votes, key=votes.get))
+end
+learn: Measure distances | Let neighbours vote | Choose k with validation data
+? Why is k usually odd?
+- no tie between two classes: tie|equal|two classes|draw
+> With two classes an odd k can't end in a tie.
+- a clear majority: odd|end in|majority|more|win*|vote*
+? Why must the features be scaled?
+- a large scale decides the distance alone: decide*|everything|large|dominat*|decides|scale|bigger
+- an example such as salary and age: salary|age|income|example|height
+> Salary in rupees and age in years: the difference in salary would decide everything. Scaling gives both the same weight.
+
+=== kmeans | k-means clustering | Machine learning | python
+keys: k-means|k means|kmeans|clustering
+aim: To divide numbers into k groups by moving their centres step by step.
+theory: k-means repeats two steps: each point joins its nearest centre, then each centre moves to the mean of its points. The total distance falls every round, so it stops, though maybe not at the best answer; that depends on the start. k is chosen beforehand, for example with the elbow of the error curve.
+steps: Start | Read the values and k | Take the first k different values as centres | Repeat: put each value into the group of its nearest centre; move each centre to its group's mean | Stop when the centres no longer change | Print groups and centres | Stop
+cost: O(n x k) for each round.
+try: 1 2 3 10 11 12 | 2 ;; 5 6 20 | 2
+code:
+values = list(map(float, input().split()))
+k = int(input())
+centres = sorted(set(values))[:k]
+
+while True:
+    groups = [[] for _ in centres]
+    for v in values:
+        nearest = min(range(len(centres)), key=lambda i: abs(v - centres[i]))
+        groups[nearest].append(v)
+    new = [sum(g) / len(g) if g else c for g, c in zip(groups, centres)]
+    print("Centres:", [round(c, 2) for c in new])
+    if new == centres:
+        break
+    centres = new
+
+for c, g in zip(centres, groups):
+    print(f"Around {c:.2f}: {g}")
+end
+learn: Repeat until nothing changes | Tell clustering from classification | Know that the start matters
+? Why does k-means always stop?
+- the error falls every round: fall*|smaller|decreas*|lower
+- there are only so many groupings: finite|only so many|limited|no change
+> Both steps can only make the total distance smaller, and there's a limited number of groupings.
+? How is this different from k-NN?
+- no labels here: no label*|unsupervised|without
+- k-NN has known classes: known|supervised|class*|label*
+> k-means gets no labels and finds groups itself. k-NN knows the classes of its points and assigns a new one.
+
+=== naive-bayes | Naive Bayes classifier for text | Machine learning | python
+keys: naive bayes|bayes classifier|bayesian|spam
+aim: To classify a short message as spam or ham by the words in it.
+theory: Bayes' rule turns "how often do these words occur in spam" into "how likely is this spam". The method is naive because it treats words as independent. One is added to every count (Laplace) so that an unseen word doesn't make everything 0, and logarithms are added instead of multiplying tiny numbers.
+steps: Start | Read the training messages, each with its class first | Count messages and words in each class | Read a new message | For each class add log(share of the class) and log((count of the word + 1) / (words in the class + size of the vocabulary)) for each word | Print the class with the larger sum | Stop
+cost: O(words) to train and to classify.
+try: 4 | spam win money now | spam free money | ham see you at lunch | ham lunch now | free lunch money ;; 2 | spam win | ham hello friend | hello
+code:
+from math import log
+
+n = int(input())
+words, messages = {"spam": {}, "ham": {}}, {"spam": 0, "ham": 0}
+for _ in range(n):
+    label, *text = input().split()
+    messages[label] += 1
+    for w in text:
+        words[label][w] = words[label].get(w, 0) + 1
+
+vocabulary = set(words["spam"]) | set(words["ham"])
+new = input().split()
+scores = {}
+for label in words:
+    total = sum(words[label].values()) + len(vocabulary)
+    scores[label] = log(messages[label] / n)
+    for w in new:
+        scores[label] += log((words[label].get(w, 0) + 1) / total)
+    print(label, round(scores[label], 3))
+print("Class:", max(scores, key=scores.get))
+end
+learn: Count to get chances | Add one for unseen words | Work with logarithms
+? What would happen without adding one?
+- an unseen word has chance 0: 0|zero|unseen|new word
+- the whole product becomes 0: product|whole|everything|multipl*
+> A word never seen in a class has chance 0, and the product with all others is 0 too, whatever they say.
+? Why is it called naive?
+- words are treated as independent: independently|assumes|independent|separate*|no relation
+- in real text they aren't: clearly|don't|real*|not|depend*|together
+> It assumes that words occur independently. "Free" and "money" clearly don't, but the ranking is often right anyway.
+
+=== decision-tree | Entropy and information gain (ID3) | Machine learning | python
+keys: decision tree|id3|entropy|information gain
+aim: To work out the entropy of a data set and find the best attribute for the first split.
+theory: Entropy measures how mixed a set is: 0 if all have the same class, 1 bit for half and half. A split is good if the groups are purer than the whole: the gain is the entropy before minus the weighted entropy after. ID3 takes the attribute with the largest gain, then does the same in each group.
+steps: Start | Read the names of the attributes, then the rows, the class last | Work out the entropy of the classes | For each attribute group the rows by its value and work out the weighted entropy | Gain = before - after | Print each gain and the best attribute | Stop
+cost: O(rows x attributes).
+try: outlook wind | 6 | sun weak no | sun strong no | rain weak yes | rain strong no | cloud weak yes | cloud strong yes
+code:
+from math import log2
+
+
+def entropy(labels):
+    out = 0
+    for value in set(labels):
+        share = labels.count(value) / len(labels)
+        out -= share * log2(share)
+    return out
+
+
+names = input().split()
+rows = [input().split() for _ in range(int(input()))]
+whole = entropy([r[-1] for r in rows])
+print(f"Entropy: {whole:.3f}")
+
+gains = {}
+for i, name in enumerate(names):
+    after = 0
+    for value in sorted(set(r[i] for r in rows)):
+        group = [r[-1] for r in rows if r[i] == value]
+        after += len(group) / len(rows) * entropy(group)
+    gains[name] = whole - after
+    print(f"Gain of {name}: {gains[name]:.3f}")
+print("Split first on", max(gains, key=gains.get))
+end
+learn: Measure how mixed a set is | Choose a split by its gain | Know when to stop splitting
+? What is the entropy of a set where all are "yes"?
+- 0: 0|zero
+- nothing is uncertain: nothing uncertain|uncertain left|certain|sure|pure|same|no surprise
+> 0: there's nothing uncertain left. Half yes and half no gives 1 bit, the most for two classes.
+? Which attribute gets a large gain without helping?
+- one with a value for each row, like an id: id|unique|number|roll|date|each row
+- gain ratio corrects it: ratio|c4.5|correct*|not general*
+> A roll number: each group has one row and is pure, but it says nothing about new rows. The gain ratio in C4.5 corrects for it.
+
+=== perceptron | Perceptron for logic gates | Machine learning | python
+keys: perceptron|neural network|logic gate*|and gate|or gate
+aim: To train a single neuron to behave like an AND, OR or XOR gate.
+theory: A perceptron adds its weighted inputs and a bias and says 1 if the sum is above 0. After each mistake the weights move a little towards the right answer. It can only draw a straight line, so it learns AND and OR, but never XOR; that needs a hidden layer.
+steps: Start | Read the name of the gate | Take the four pairs of inputs with their wanted outputs | Set weights and bias to 0 | Repeat up to 20 rounds: for each pair work out the output; if it's wrong, change the weights by the error times the input | Stop when a round has no mistake | Print the weights, or that it can't be learnt | Stop
+cost: 4 steps for each round.
+try: AND ;; OR ;; XOR
+code:
+gate = input()
+wanted = {"AND": [0, 0, 0, 1], "OR": [0, 1, 1, 1], "XOR": [0, 1, 1, 0]}[gate]
+inputs = [(0, 0), (0, 1), (1, 0), (1, 1)]
+
+w1 = w2 = bias = 0
+for round_number in range(1, 21):
+    mistakes = 0
+    for (a, b), want in zip(inputs, wanted):
+        got = 1 if a * w1 + b * w2 + bias > 0 else 0
+        error = want - got
+        if error:
+            mistakes += 1
+            w1 += error * a
+            w2 += error * b
+            bias += error
+    if mistakes == 0:
+        print(f"{gate} learnt after {round_number} rounds: w1={w1} w2={w2} bias={bias}")
+        break
+else:
+    print(f"{gate} cannot be learnt by one neuron")
+end
+learn: Learn from mistakes | See what a straight line can't separate | Know why layers are needed
+? Why can't it learn XOR?
+- no straight line separates the classes: line|separat*|linear*
+- a hidden layer is needed: hidden|layer*|more neurons
+> The two 1s lie on opposite corners, so no straight line separates them from the 0s. A hidden layer bends the border.
+? What does the bias do?
+- it moves the line away from the origin: move*|shift*|origin|threshold
+- without it (0, 0) always gives 0: 0|zero|always
+> It shifts the border. Without it the line would always pass through (0, 0).
+
+=== water-jug | Water jug problem with breadth-first search | Artificial intelligence | python
+keys: water jug|state space|jug problem
+aim: To measure an amount of water with two jugs by searching through all states.
+theory: A state is the amount in both jugs. From each state there are six moves: fill one, empty one, pour one into the other. Breadth-first search tries all states with one move, then two, and so on, so the first solution is the shortest. Visited states are remembered, or the search goes round in circles.
+steps: Start | Read the two sizes and the goal | Put (0, 0) into a queue | Take a state out; if one jug holds the goal, print the way and stop | Add every new state that one move reaches, with the state it came from | If the queue is empty, print No solution | Stop
+cost: O(a x b) states.
+try: 4 3 2 ;; 2 6 5
+code:
+from collections import deque
+
+a, b, goal = map(int, input().split())
+came_from = {(0, 0): None}
+queue = deque([(0, 0)])
+end = None
+while queue:
+    x, y = queue.popleft()
+    if goal in (x, y):
+        end = (x, y)
+        break
+    to_b = min(x, b - y)
+    to_a = min(y, a - x)
+    moves = [(a, y), (x, b), (0, y), (x, 0), (x - to_b, y + to_b), (x + to_a, y - to_a)]
+    for state in moves:
+        if state not in came_from:
+            came_from[state] = (x, y)
+            queue.append(state)
+
+if end is None:
+    print("No solution")
+else:
+    path = []
+    while end is not None:
+        path.append(end)
+        end = came_from[end]
+    print(" -> ".join(map(str, reversed(path))))
+    print("Moves:", len(path) - 1)
+end
+learn: Describe a problem as states and moves | Find the shortest way with BFS | Rebuild the way backwards
+? Why does BFS give the fewest moves?
+- it tries all states with one move, then two: one move|then two|level|step by step
+- the first time is the shortest: first|shortest|earliest
+> It reaches all states that need one move before any that needs two, so the first solution has the fewest.
+? When is there no solution?
+- the goal isn't a multiple of the common divisor: gcd|divisor|multiple|divis*
+- or it's larger than both jugs: larger|bigger|both
+> When the goal isn't a multiple of the greatest common divisor of the sizes, such as 5 with jugs of 2 and 6, or larger than both.

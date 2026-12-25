@@ -2,6 +2,7 @@ import type { WrittenPoint } from "@witness/shared";
 import { CORE } from "./core.js";
 import { DATA } from "./data.js";
 import { GENERAL } from "./general.js";
+import { readQuestions } from "./read.js";
 
 /** What a good answer to an interview question holds, and one to compare with. */
 export type AnswerKey = { points: WrittenPoint[]; model: string };
@@ -12,40 +13,20 @@ const plain = (text: string) =>
   text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 
 function read(text: string): Entry[] {
-  return text
-    .split(/^\? /m)
-    .slice(1)
-    .map((part) => {
-      const [question = "", ...lines] = part.trim().split("\n");
-      const pattern = plain(question)
-        // `COUNT(*)` is SQL, not a gap.
-        .replaceAll("(*)", "(\u0000)")
-        .split("*")
-        .map((piece) => piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("\u0000", "\\*"))
-        .join(".*");
-      return {
-        test: new RegExp(`^${pattern}$`),
-        wild: question.replaceAll("*", "").length,
-        points: lines
-          .filter((line) => line.startsWith("- "))
-          .map((line) => {
-            // The words come after the last ": ", since an idea may hold one itself.
-            const cut = line.lastIndexOf(": ");
-            return {
-              label: line.slice(2, cut),
-              any: line
-                .slice(cut + 2)
-                .split("|")
-                .map((word) => word.trim())
-                .filter(Boolean),
-            };
-          }),
-        model: lines
-          .filter((line) => line.startsWith("> "))
-          .map((line) => line.slice(2))
-          .join(" "),
-      };
-    });
+  return readQuestions(text).map(({ question, points, model }) => {
+    const pattern = plain(question)
+      // `COUNT(*)` is SQL, not a gap.
+      .replaceAll("(*)", "(\u0000)")
+      .split("*")
+      .map((piece) => piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("\u0000", "\\*"))
+      .join(".*");
+    return {
+      test: new RegExp(`^${pattern}$`),
+      wild: question.replaceAll("*", "").length,
+      points,
+      model,
+    };
+  });
 }
 
 let entries: Entry[] | null = null;

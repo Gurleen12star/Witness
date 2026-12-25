@@ -49,6 +49,10 @@
       "types": "./dist/desk/fixes/index.d.ts",
       "default": "./dist/desk/fixes/index.js"
     },
+    "./college": {
+      "types": "./dist/desk/college/index.d.ts",
+      "default": "./dist/desk/college/index.js"
+    },
     "./answers": {
       "types": "./dist/desk/answers/index.d.ts",
       "default": "./dist/desk/answers/index.js"
@@ -100,6 +104,7 @@
     "test": "vitest run",
     "gen:desk": "tsx scripts/gen-desk.ts",
     "gen:fixes": "tsx scripts/gen-fixes.ts",
+    "gen:college": "tsx scripts/gen-college.ts && prettier --log-level warn --write src/desk/college/data.ts src/desk/college/topics.ts",
     "gen:series": "tsx scripts/gen-series.ts",
     "gen:titles": "tsx scripts/gen-titles.ts",
     "gen:sims": "tsx scripts/gen-sims.ts"

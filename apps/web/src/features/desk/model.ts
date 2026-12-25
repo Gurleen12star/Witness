@@ -32,6 +32,7 @@ export const DESK_TABS = [
   { id: "simulation", label: "Repo Rounds" },
   { id: "lab", label: "Visualization" },
   { id: "hiring", label: "Hiring" },
+  { id: "college", label: "College" },
   { id: "progress", label: "Progress" },
   { id: "profile", label: "Profile" },
 ] as const;

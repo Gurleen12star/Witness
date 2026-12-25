@@ -1,0 +1,723 @@
+=== fcfs | CPU scheduling: first come, first served | Operating systems | c
+keys: fcfs|first come first serve*|first-come
+aim: To work out waiting time and turnaround time of processes served in the order they arrive.
+theory: The processor is given to the first in the line until it's finished. It's simple and fair in order, but one long job makes all others wait: the convoy effect. Turnaround time is completion minus arrival; waiting time is turnaround minus burst.
+steps: Start | Read n and the burst time of each process (all arrive at 0) | The first waits 0 | Each further process waits as long as all before it take | Turnaround = waiting + burst | Print both for each process and the averages | Stop
+cost: O(n).
+try: 3 5 3 8 ;; 2 24 3
+code:
+#include <stdio.h>
+
+int main() {
+    int n, burst, wait = 0, totalWait = 0, totalTurn = 0;
+    scanf("%d", &n);
+    for (int i = 1; i <= n; i++) {
+        scanf("%d", &burst);
+        int turn = wait + burst;
+        printf("P%d: waits %d, turnaround %d\n", i, wait, turn);
+        totalWait += wait;
+        totalTurn += turn;
+        wait = turn;
+    }
+    printf("Average waiting: %.2f\n", (float)totalWait / n);
+    printf("Average turnaround: %.2f\n", (float)totalTurn / n);
+    return 0;
+}
+end
+learn: Work out waiting and turnaround time | See the convoy effect | Compare averages, not single jobs
+? What is the convoy effect?
+- short jobs wait behind a long one: short|long|behind|wait*
+- the average waiting time grows: average|grow*|high|bad
+> Short jobs stand behind a long one, as cars behind a tractor. The average waiting time gets large.
+? Is FCFS preemptive?
+- no: no|non
+- a process keeps the processor until it's done: until|finish*|keeps|done|waits
+> No. A process keeps the processor until it ends or waits for a device.
+
+=== sjf | CPU scheduling: shortest job first | Operating systems | c
+keys: sjf|shortest job
+aim: To schedule processes by burst time and compare the average waiting time with FCFS.
+theory: Running the shortest job first gives the smallest average waiting time of all orders, because a short job adds little to the waiting of those behind it. The real burst isn't known beforehand, so systems guess it from the past. Long jobs may starve if short ones keep coming.
+steps: Start | Read n and the burst times, remember the process numbers | Sort by burst time | Work out waiting and turnaround as for FCFS | Print them and the averages | Stop
+cost: O(n²) with this sort, O(n log n) with a better one.
+try: 4 6 8 7 3 ;; 2 24 3
+code:
+#include <stdio.h>
+
+int main() {
+    int n, b[20], p[20];
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) {
+        scanf("%d", &b[i]);
+        p[i] = i + 1;
+    }
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+            if (b[j] < b[i]) {
+                int t = b[i]; b[i] = b[j]; b[j] = t;
+                t = p[i]; p[i] = p[j]; p[j] = t;
+            }
+    int wait = 0, total = 0;
+    for (int i = 0; i < n; i++) {
+        printf("P%d: waits %d, turnaround %d\n", p[i], wait, wait + b[i]);
+        total += wait;
+        wait += b[i];
+    }
+    printf("Average waiting: %.2f\n", (float)total / n);
+    return 0;
+}
+end
+learn: Sort two arrays together | See why short jobs first is best on average | Name starvation
+? Why is the average waiting time smallest?
+- a short job delays the others little: short|little|less|delay*|behind
+- a long one at the front delays all: long|all|everybody|front
+> Whoever runs first delays everybody behind. A short job in front costs them little, a long one a lot.
+? What is starvation, and what helps?
+- a long job never gets its turn: never|long|wait* forever|turn
+- ageing, its rank rises while it waits: age*|aging|ageing|priority|rises
+> New short jobs keep overtaking a long one, so it never runs. Ageing helps: its priority rises the longer it waits.
+
+=== round-robin | CPU scheduling: round robin | Operating systems | c
+keys: round robin|time quantum|time slice
+aim: To give each process a time slice in turn and work out when each finishes.
+theory: Every process gets the processor for at most one quantum, then goes to the end of the line. Nobody waits long for the first answer, which suits people at a screen. A very small quantum wastes time in switching; a very large one turns it into FCFS.
+steps: Start | Read n, the quantum and the burst times | Go round the processes while any has work left: run it for the smaller of the quantum and what it still needs, add that to the time | When one has nothing left, its turnaround is the time now | Waiting = turnaround - burst | Print them | Stop
+cost: One step for each time slice given.
+try: 3 4 24 3 3 ;; 2 2 5 3
+code:
+#include <stdio.h>
+
+int main() {
+    int n, q, b[20], left[20], time = 0, done = 0, total = 0;
+    scanf("%d %d", &n, &q);
+    for (int i = 0; i < n; i++) {
+        scanf("%d", &b[i]);
+        left[i] = b[i];
+    }
+    while (done < n) {
+        for (int i = 0; i < n; i++) {
+            if (left[i] == 0) continue;
+            int run = left[i] < q ? left[i] : q;
+            time += run;
+            left[i] -= run;
+            if (left[i] == 0) {
+                done++;
+                printf("P%d ends at %d, waited %d\n", i + 1, time, time - b[i]);
+                total += time - b[i];
+            }
+        }
+    }
+    printf("Average waiting: %.2f\n", (float)total / n);
+    return 0;
+}
+end
+learn: Share time in slices | Choose a sensible quantum | Keep track of what's left
+? What happens with a very small and a very large quantum?
+- small: time is lost in switching: switch*|overhead|small|lost
+- large: it becomes FCFS: fcfs|first come|large
+> Very small: the processor is busy switching. Very large: every job finishes in one turn, which is FCFS.
+? Why is round robin good for people at a screen?
+- everybody gets an answer soon: soon|quick*|response|answer
+- no job holds the processor: hold*|block*|turn*|share*
+> Each program gets a turn within a short time, so all answer quickly, even when one has a lot to do.
+
+=== priority-scheduling | CPU scheduling by priority | Operating systems | c
+keys: priority scheduling|priority algorithm|priority
+aim: To run processes in the order of their priority and work out the waiting times.
+theory: Each process has a number that says how important it is; here a smaller number is more important. The most important one runs first. A less important one can starve; ageing raises its priority the longer it waits.
+steps: Start | Read n and for each process its burst and priority | Sort by priority, smaller numbers first | Work out waiting and turnaround | Print them and the average | Stop
+cost: O(n²) with this sort.
+try: 3 10 3 5 1 8 2
+code:
+#include <stdio.h>
+
+struct Process { int id, burst, prio; };
+
+int main() {
+    int n, wait = 0, total = 0;
+    struct Process p[20];
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) {
+        p[i].id = i + 1;
+        scanf("%d %d", &p[i].burst, &p[i].prio);
+    }
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+            if (p[j].prio < p[i].prio) {
+                struct Process t = p[i];
+                p[i] = p[j];
+                p[j] = t;
+            }
+    for (int i = 0; i < n; i++) {
+        printf("P%d (priority %d): waits %d\n", p[i].id, p[i].prio, wait);
+        total += wait;
+        wait += p[i].burst;
+    }
+    printf("Average waiting: %.2f\n", (float)total / n);
+    return 0;
+}
+end
+learn: Sort records by one part | Know starvation and ageing
+? How does ageing prevent starvation?
+- the priority rises with waiting time: longer|gets|higher|rise*|increase*|raise*|waiting
+- so it runs some day: front|in the end|some day|finally|eventually|turn|top
+> The longer a process waits, the higher its priority gets, so it reaches the front in the end.
+? Preemptive or not: what's the difference here?
+- preemptive: a more important arrival takes over: takes over|interrupt*|arriv*|stop*
+- otherwise it waits until the running one ends: until|end*|finish*|wait*
+> If preemptive, a more important process that arrives takes the processor at once. If not, it waits for the running one to end.
+
+=== bankers | Banker's algorithm for deadlock avoidance | Operating systems | c
+keys: banker*|deadlock avoid*|deadlock|safe state|safe sequence
+aim: To find out whether a system is in a safe state and print a safe order.
+theory: Every process states the most it will ever need. need = max - allocated. The state is safe if there is an order in which each process can get its need from what's free, finish, and give everything back. The banker only grants a request if the state stays safe.
+steps: Start | Read the number of processes and resources, what each holds, its maximum, and what's free | need = max - held | Repeat: find an unfinished process whose need fits into what's free; let it finish and add what it held to the free ones; note it | If none fits and some are left, the state is unsafe | Otherwise print the safe order | Stop
+cost: O(n² x m).
+try: 3 2 0 1 2 0 3 0 4 3 3 2 6 1 3 2 ;; 2 1 3 4 8 9 1
+code:
+#include <stdio.h>
+
+int main() {
+    int n, m, held[10][10], max[10][10], avail[10], done[10] = {0}, order[10], k = 0;
+    scanf("%d %d", &n, &m);
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < m; j++) scanf("%d", &held[i][j]);
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < m; j++) scanf("%d", &max[i][j]);
+    for (int j = 0; j < m; j++) scanf("%d", &avail[j]);
+    int found = 1;
+    while (found) {
+        found = 0;
+        for (int i = 0; i < n; i++) {
+            if (done[i]) continue;
+            int fits = 1;
+            for (int j = 0; j < m; j++)
+                if (max[i][j] - held[i][j] > avail[j]) fits = 0;
+            if (fits) {
+                for (int j = 0; j < m; j++) avail[j] += held[i][j];
+                done[i] = 1;
+                order[k++] = i;
+                found = 1;
+            }
+        }
+    }
+    if (k == n) {
+        printf("Safe:");
+        for (int i = 0; i < n; i++) printf(" P%d", order[i]);
+        printf("\n");
+    } else printf("Not safe\n");
+    return 0;
+}
+end
+learn: Work out what's still needed | Look for an order in which all can finish | Tell unsafe from deadlocked
+? Is an unsafe state a deadlock?
+- not yet, it can become one: not|can|may|might|could
+- it depends on what they ask for: ask*|request*|need*|depends
+> Not yet. If all ask for their maximum it will become one, but they may ask for less.
+? Name the four conditions of a deadlock.
+- mutual exclusion: mutual|exclusive|one at a time
+- hold and wait: hold and wait|hold*
+- no preemption: preempt*|taken away|cannot be taken
+- circular wait: circular|circle|cycle
+> Mutual exclusion, hold and wait, no preemption, and circular wait. Break one of them and there's no deadlock.
+
+=== page-replacement | Page replacement: FIFO and LRU | Operating systems | c
+keys: page replacement|page fault*|fifo|lru|least recently
+aim: To count page faults for the same requests with FIFO and with LRU.
+theory: When a page isn't in memory there's a page fault and a frame must be freed. FIFO throws out the page that came first, even if it's used all the time. LRU throws out the one not used for the longest time, because what was used lately will probably be used again.
+steps: Start | Read the number of frames, the number of requests and the pages | For each page: if it's in a frame it's a hit | Otherwise count a fault and replace the page with the oldest mark | FIFO sets the mark when a page comes in; LRU sets it anew at every use | Print the faults of both | Stop
+cost: O(requests x frames).
+try: 3 12 1 2 3 4 1 2 5 1 2 3 4 5 ;; 3 7 7 0 1 2 0 3 0
+code:
+#include <stdio.h>
+
+int faults(int frames, int n, int page[], int lru) {
+    int f[10], mark[10], count = 0;
+    for (int i = 0; i < frames; i++) { f[i] = -1; mark[i] = -1; }
+    for (int t = 0; t < n; t++) {
+        int at = -1;
+        for (int i = 0; i < frames; i++)
+            if (f[i] == page[t]) at = i;
+        if (at >= 0) {
+            if (lru) mark[at] = t;
+            continue;
+        }
+        count++;
+        at = 0;
+        for (int i = 1; i < frames; i++)
+            if (mark[i] < mark[at]) at = i;
+        f[at] = page[t];
+        mark[at] = t;
+    }
+    return count;
+}
+
+int main() {
+    int frames, n, page[50];
+    scanf("%d %d", &frames, &n);
+    for (int i = 0; i < n; i++) scanf("%d", &page[i]);
+    printf("FIFO faults: %d\n", faults(frames, n, page, 0));
+    printf("LRU faults: %d\n", faults(frames, n, page, 1));
+    return 0;
+}
+end
+learn: Count faults step by step | Change one line to change the rule | Know Belady's anomaly
+? What is Belady's anomaly?
+- more frames, yet more faults: more frames|more faults|increase*
+- it happens with FIFO: fifo
+> With FIFO, more frames can cause more faults, as with the requests 1 2 3 4 1 2 5 1 2 3 4 5. LRU never does that.
+? Why is LRU hard to do exactly in a real system?
+- every use would have to be noted: every|each|note*|record*|mark*
+- systems use a bit instead: bit|clock|approximat*|hardware|second chance
+> Each access to memory would have to update a time. Real systems use a bit that the hardware sets, and the clock algorithm.
+
+=== memory-allocation | Memory allocation: first fit, best fit and worst fit | Operating systems | c
+keys: first fit|best fit|worst fit|memory allocation|contiguous
+aim: To place processes into free blocks with three rules and compare them.
+theory: First fit takes the first block that's large enough and is quick. Best fit takes the smallest that's large enough and leaves tiny leftovers. Worst fit takes the largest so that the leftover stays useful. In all three, free space gets scattered: external fragmentation.
+steps: Start | Read the blocks and the processes | For each rule, with a fresh copy of the blocks: for each process choose a block by the rule, take the size off, or note that it doesn't fit | Print the block of each process | Stop
+cost: O(processes x blocks).
+try: 5 100 500 200 300 600 4 212 417 112 426
+code:
+#include <stdio.h>
+
+int main() {
+    int m, n, block[20], size[20];
+    char *name[] = {"First fit", "Best fit", "Worst fit"};
+    scanf("%d", &m);
+    for (int i = 0; i < m; i++) scanf("%d", &block[i]);
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &size[i]);
+    for (int rule = 0; rule < 3; rule++) {
+        int left[20];
+        for (int i = 0; i < m; i++) left[i] = block[i];
+        printf("%s:", name[rule]);
+        for (int p = 0; p < n; p++) {
+            int at = -1;
+            for (int i = 0; i < m; i++) {
+                if (left[i] < size[p]) continue;
+                if (at == -1 || (rule == 1 && left[i] < left[at]) || (rule == 2 && left[i] > left[at])) at = i;
+            }
+            if (at == -1) printf(" none");
+            else {
+                printf(" %d", at + 1);
+                left[at] -= size[p];
+            }
+        }
+        printf("\n");
+    }
+    return 0;
+}
+end
+learn: Turn three rules into one loop | Tell inner from outer fragmentation
+? What is external fragmentation, and what removes it?
+- enough free space, but in pieces: pieces|scattered|enough|not together
+- compaction or paging: compact*|paging|pages|together
+> There's enough free memory in all, but in pieces too small for the process. Moving everything together, or paging, removes it.
+? Why isn't best fit always the best?
+- it leaves tiny pieces: tiny|small|useless|piece*|leftover*
+- it looks through all blocks: every block|look at|all|slow*|search*
+> The pieces that are left are too small to use, and it must look at every block. First fit is often as good and quicker.
+
+=== disk-scheduling | Disk scheduling: FCFS and SSTF | Operating systems | c
+keys: disk scheduling|sstf|scan|elevator
+aim: To work out how far the head of a disk moves with two rules.
+theory: Moving the head takes the most time, so the order of the requests matters. FCFS serves them as they come and jumps about. SSTF always takes the nearest one and moves far less, but may leave distant requests waiting. SCAN sweeps like a lift and treats all fairly.
+steps: Start | Read the start position, the number of requests and the tracks | FCFS: go to each in turn and add up the distances | SSTF: from where the head is, choose the nearest request not yet served; add the distance | Print both sums | Stop
+cost: O(n) for FCFS, O(n²) for SSTF.
+try: 53 8 98 183 37 122 14 124 65 67
+code:
+#include <stdio.h>
+#include <stdlib.h>
+
+int main() {
+    int start, n, track[50], done[50] = {0};
+    scanf("%d %d", &start, &n);
+    for (int i = 0; i < n; i++) scanf("%d", &track[i]);
+    int at = start, moved = 0;
+    for (int i = 0; i < n; i++) {
+        moved += abs(track[i] - at);
+        at = track[i];
+    }
+    printf("FCFS: %d\n", moved);
+    at = start;
+    moved = 0;
+    printf("SSTF order:");
+    for (int k = 0; k < n; k++) {
+        int near = -1;
+        for (int i = 0; i < n; i++)
+            if (!done[i] && (near == -1 || abs(track[i] - at) < abs(track[near] - at))) near = i;
+        done[near] = 1;
+        moved += abs(track[near] - at);
+        at = track[near];
+        printf(" %d", at);
+    }
+    printf("\nSSTF: %d\n", moved);
+    return 0;
+}
+end
+learn: Measure head movement | Choose the nearest | Weigh speed against fairness
+? What is wrong with always taking the nearest?
+- a distant request may wait forever: distant|far|starv*|forever|never
+- SCAN is fairer: scan|lift|elevator|sweep*
+> New requests nearby keep being served and a distant one starves. SCAN sweeps over the disk and reaches everybody.
+? Does this matter for an SSD?
+- an SSD has no head: no head|no moving|electronic
+- any place takes the same time: same time|equal|anywhere|random
+> Hardly: it has no moving head, and every place takes about the same time.
+
+=== producer-consumer | Producer and consumer with a bounded buffer | Operating systems | c
+keys: producer|semaphore*|bounded buffer|process synchroni*
+aim: To simulate a producer and a consumer that share a buffer, with the counts of two semaphores.
+theory: The producer may not add to a full buffer, the consumer may not take from an empty one. Two semaphores count: empty = free places, full = items. wait() lowers a count or makes the process wait; signal() raises it. A third, mutex, lets only one of them touch the buffer at a time.
+steps: Start | Set empty = size, full = 0 | Read commands: 1 produce, 2 consume, 0 end | Produce: if empty is 0 the producer waits; otherwise lower empty, put the item in, raise full | Consume: if full is 0 the consumer waits; otherwise lower full, take the item out, raise empty | Stop
+cost: O(1) for each action.
+try: 1 1 2 1 1 1 2 2 2 2 0 ;; 2 1 2 0
+code:
+#include <stdio.h>
+#define SIZE 3
+
+int main() {
+    int buffer[SIZE], in = 0, out = 0, empty = SIZE, full = 0, item = 1, cmd;
+    while (scanf("%d", &cmd) == 1 && cmd != 0) {
+        if (cmd == 1) {
+            if (empty == 0) {
+                printf("Buffer full: the producer waits\n");
+                continue;
+            }
+            empty--;
+            buffer[in] = item;
+            printf("Produced item %d\n", item++);
+            in = (in + 1) % SIZE;
+            full++;
+        } else {
+            if (full == 0) {
+                printf("Buffer empty: the consumer waits\n");
+                continue;
+            }
+            full--;
+            printf("Consumed item %d\n", buffer[out]);
+            out = (out + 1) % SIZE;
+            empty++;
+        }
+    }
+    return 0;
+}
+end
+learn: Count free places and items | Know what wait and signal do | Protect shared data
+? What goes wrong if the producer waits for mutex before empty?
+- it holds the lock while it waits: hold*|lock|while
+- the consumer can't get in: deadlock|consumer|cannot|never
+> With a full buffer it would hold the lock and wait for a free place, which the consumer can't make because it needs the lock: a deadlock.
+? What does a semaphore do that a normal variable doesn't?
+- changing it is one step that can't be interrupted: atomic|one step|interrupt*
+- a process can sleep on it: sleep*|wait*|block*|wake*
+> Testing and changing it is one step that nobody can interrupt, and a process can sleep on it until another wakes it.
+
+=== crc | Error detection with CRC | Computer networks | c
+keys: crc|cyclic redundancy
+aim: To add a CRC remainder to a message and check it at the receiver.
+theory: Sender and receiver agree on a generator. The sender adds zeros to the message, one less than the generator has bits, divides without carrying (XOR), and sends the remainder in their place. The receiver divides what arrives: remainder 0 means no error was found. CRC catches all short bursts of errors.
+steps: Start | Read the message and the generator | Add as many zeros as the generator has bits, less one | Divide with XOR: wherever the leading bit is 1, XOR the generator there | The last bits are the remainder; print message and remainder together | Read the received bits, divide the same way | If all bits are 0 print No error, otherwise Error | Stop
+cost: O(message x generator).
+try: 1101011011 10011 11010110111110 ;; 1101 1011 1101011
+code:
+#include <stdio.h>
+#include <string.h>
+
+void divide(char s[], char g[]) {
+    int n = strlen(s), k = strlen(g);
+    for (int i = 0; i <= n - k; i++)
+        if (s[i] == '1')
+            for (int j = 0; j < k; j++) s[i + j] = s[i + j] == g[j] ? '0' : '1';
+}
+
+int main() {
+    char data[100], gen[20], work[120], got[120];
+    scanf("%s %s", data, gen);
+    int n = strlen(data), k = strlen(gen);
+    strcpy(work, data);
+    for (int i = 0; i < k - 1; i++) work[n + i] = '0';
+    work[n + k - 1] = '\0';
+    divide(work, gen);
+    printf("CRC: %s\n", work + n);
+    printf("Sent: %s%s\n", data, work + n);
+    scanf("%s", got);
+    divide(got, gen);
+    if (strchr(got, '1') == NULL) printf("Received: no error\n");
+    else printf("Received: error\n");
+    return 0;
+}
+end
+learn: Divide with XOR | Add a check at the sender and test it at the receiver | Know what a check can't find
+? Why does the receiver get remainder 0?
+- the sender put the remainder in place of the zeros: remainder|added|zeros|place
+- so the whole is divisible: divisible|divid*|multiple|exactly
+> The remainder was added to the message, which makes the whole exactly divisible by the generator.
+? Can CRC correct an error?
+- no, it only finds it: no|only|detect*|finds
+- the frame is sent again: again|resen*|retransmi*
+> No. It says that something is wrong, not where. The frame is dropped and sent again.
+
+=== checksum | Internet checksum | Computer networks | c
+keys: checksum
+aim: To add 8-bit words with their carries and use the complement to detect errors.
+theory: All words are added; a carry out of the top is added at the bottom (one's complement sum). The sender sends the complement of the sum. The receiver adds everything, the checksum included: only ones means no error was found. Two errors that cancel each other aren't noticed.
+steps: Start | Read n and the words (0 to 255) | Add them; whenever the sum passes 255, subtract 256 and add 1 | The checksum is 255 minus the sum | Print it | Read the words as received and add them with the checksum | If the result is 255 print Accepted, otherwise Rejected | Stop
+cost: O(n).
+try: 3 180 200 75 180 200 75 ;; 3 180 200 75 180 201 75
+code:
+#include <stdio.h>
+
+int add(int sum, int x) {
+    sum += x;
+    if (sum > 255) sum = sum - 256 + 1;
+    return sum;
+}
+
+int main() {
+    int n, x, sum = 0;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) {
+        scanf("%d", &x);
+        sum = add(sum, x);
+    }
+    int check = 255 - sum;
+    printf("Checksum: %d\n", check);
+    sum = check;
+    for (int i = 0; i < n; i++) {
+        scanf("%d", &x);
+        sum = add(sum, x);
+    }
+    if (sum == 255) printf("Accepted\n");
+    else printf("Rejected\n");
+    return 0;
+}
+end
+learn: Add with an end-around carry | Know why the result must be all ones
+? Which error does a checksum miss?
+- two changes that cancel: stays the same|shrinks|cancel*|two|one up|opposite
+- words in another order: order|swapped|exchanged
+> If one word grows by 1 and another shrinks by 1, the sum stays the same. It doesn't notice swapped words either.
+? Where is a checksum used?
+- in IP, TCP and UDP headers: ip|tcp|udp|header
+> In the headers of IP, TCP and UDP. Ethernet uses the stronger CRC below them.
+- because it's cheap: stronger|below|cheap|quick|fast|simple|software
+
+=== hamming | Hamming code (7,4): find and correct an error | Computer networks | c
+keys: hamming|error correct*
+aim: To protect four data bits with three parity bits and correct one wrong bit.
+theory: Parity bits stand at positions 1, 2 and 4; each checks the positions whose number contains that power of 2. At the receiver the three checks together give a number: 0 for no error, otherwise the position of the wrong bit. One error can be corrected, two are only noticed with an extra bit.
+steps: Start | Read four data bits into positions 3, 5, 6 and 7 | p1 checks 1, 3, 5, 7; p2 checks 2, 3, 6, 7; p4 checks 4, 5, 6, 7 | Print the code | Read the received code | Work out the three checks; error position = c1 + 2 * c2 + 4 * c4 | If it's 0 print No error, otherwise flip that bit and print the code | Stop
+cost: A fixed number of XORs.
+try: 1 0 1 1 0 1 1 0 0 1 1 ;; 1 0 1 1 0 1 1 0 1 1 1
+code:
+#include <stdio.h>
+
+int main() {
+    int h[8], r[8];
+    scanf("%d %d %d %d", &h[3], &h[5], &h[6], &h[7]);
+    h[1] = h[3] ^ h[5] ^ h[7];
+    h[2] = h[3] ^ h[6] ^ h[7];
+    h[4] = h[5] ^ h[6] ^ h[7];
+    printf("Code: ");
+    for (int i = 1; i <= 7; i++) printf("%d", h[i]);
+    printf("\n");
+    for (int i = 1; i <= 7; i++) scanf("%d", &r[i]);
+    int c1 = r[1] ^ r[3] ^ r[5] ^ r[7];
+    int c2 = r[2] ^ r[3] ^ r[6] ^ r[7];
+    int c4 = r[4] ^ r[5] ^ r[6] ^ r[7];
+    int at = c1 + 2 * c2 + 4 * c4;
+    if (at == 0) printf("No error\n");
+    else {
+        r[at] = r[at] ^ 1;
+        printf("Error at position %d, corrected: ", at);
+        for (int i = 1; i <= 7; i++) printf("%d", r[i]);
+        printf("\n");
+    }
+    return 0;
+}
+end
+learn: Place parity bits at powers of 2 | Read the error's position from the checks | Tell detection from correction
+? Why do the parity bits stand at 1, 2 and 4?
+- powers of 2: power*|2
+- each position is a sum of them: sum|binary|add*|combination
+> Every position is a sum of powers of 2, so each has its own set of checks, and the failing checks spell the position.
+? What does the code do with two wrong bits?
+- it corrects a wrong place: wrong|another|third
+- an extra parity bit notices it: extra|eighth|overall|secded|parity
+> The checks point to a third position, so it makes things worse. One more parity bit over everything shows that there were two.
+
+=== bit-stuffing | Bit stuffing | Computer networks | c
+keys: bit stuffing|framing|character stuffing|byte stuffing
+aim: To insert a 0 after five ones so that the data never looks like the flag, and take it out again.
+theory: A frame begins and ends with the flag 01111110. If the data held six ones in a row, the receiver would think the frame had ended. So the sender puts a 0 after every five ones, and the receiver removes the bit that follows five ones.
+steps: Start | Read the data bits | Copy each bit and count ones in a row; after five, add a 0 and start counting anew | Print the frame with its flags | At the receiver copy the bits and leave out the one after five ones | Print the data | Stop
+cost: O(n).
+try: 011111101111110 ;; 10101
+code:
+#include <stdio.h>
+
+int main() {
+    char in[100], out[200], back[100];
+    int n = 0, ones = 0, m = 0;
+    scanf("%99s", in);
+    for (int i = 0; in[i] != '\0'; i++) {
+        out[n++] = in[i];
+        ones = in[i] == '1' ? ones + 1 : 0;
+        if (ones == 5) {
+            out[n++] = '0';
+            ones = 0;
+        }
+    }
+    out[n] = '\0';
+    printf("Frame: 01111110 %s 01111110\n", out);
+    ones = 0;
+    for (int i = 0; i < n; i++) {
+        back[m++] = out[i];
+        ones = out[i] == '1' ? ones + 1 : 0;
+        if (ones == 5) {
+            i++;
+            ones = 0;
+        }
+    }
+    back[m] = '\0';
+    printf("Data again: %s\n", back);
+    return 0;
+}
+end
+learn: Mark where a frame begins and ends | Make data that can't be mistaken for a flag
+? Why after five ones and not after six?
+- the flag has six: six|flag
+- so six never appear in the data: can only|makes sure|never|appear|before
+> The flag has six ones. A 0 after five makes sure that six in a row can only be the flag.
+? How does the receiver know that the 0 isn't data?
+- after five ones it's always stuffed: always|five|rule|every
+> The sender always adds one after five ones, so the bit there never belongs to the data.
+- both follow the same rule: never belongs|sender always|both|same|agree*|protocol
+
+=== leaky-bucket | Leaky bucket and token bucket | Computer networks | c
+keys: leaky bucket|token bucket|congestion|traffic shaping
+aim: To simulate a leaky bucket that turns bursts of packets into a steady flow.
+theory: Packets fall into a bucket of fixed size and leave at a constant rate. What doesn't fit is dropped. So bursts are smoothed, but unused time can't be saved up. A token bucket allows short bursts: tokens gather while it's quiet, and each packet uses one.
+steps: Start | Read the bucket's size, the rate and the number of seconds | For each second read how many packets arrive | If they don't fit, drop the extra ones | Let at most rate packets leave | Print arrived, sent, waiting and dropped | Go on until the bucket is empty | Stop
+cost: One step for each second.
+try: 10 3 4 5 8 0 2 ;; 5 2 2 9 0
+code:
+#include <stdio.h>
+
+int main() {
+    int size, rate, secs, inside = 0;
+    scanf("%d %d %d", &size, &rate, &secs);
+    for (int t = 1; t <= secs || inside > 0; t++) {
+        int come = 0, drop = 0;
+        if (t <= secs) scanf("%d", &come);
+        inside += come;
+        if (inside > size) {
+            drop = inside - size;
+            inside = size;
+        }
+        int sent = inside < rate ? inside : rate;
+        inside -= sent;
+        printf("Second %d: came %d, sent %d, waiting %d, dropped %d\n", t, come, sent, inside, drop);
+    }
+    return 0;
+}
+end
+learn: Smooth a burst | Tell leaky from token bucket
+? How is a token bucket different?
+- it allows bursts: burst*|allow*
+- unused time is saved as tokens: token*|saved|collect*|gather*
+> While it's quiet, tokens gather, and a burst may use them at once. The leaky bucket always sends at the same rate.
+? Where would you use such a limit today?
+- in an API or a network link: api|server|rate limit*|link|provider
+- so that one user can't take everything: one user|protect*|fair*|overload*
+> In rate limits of an API, so that one user can't overload it, and at the edge of a network.
+
+=== distance-vector | Distance vector routing | Computer networks | c
+keys: distance vector|routing algorithm|bellman|routing table
+aim: To work out the routing tables of all nodes by exchanging distances with neighbours.
+theory: Every node knows only its neighbours and tells them its table. A node takes the way over a neighbour if that's shorter: d(x, y) = min over v of c(x, v) + d(v, y). After some rounds nothing changes. Bad news travels slowly: the count-to-infinity problem.
+steps: Start | Read n and the matrix of costs, 999 for no link | Copy it as the first table | Repeat until nothing changes: for all x, y and v, if cost(x, v) + d(v, y) is smaller, take it and note v as the next hop | Print the table of each node | Stop
+cost: O(n³) for each round.
+try: 3 0 2 7 2 0 1 7 1 0
+code:
+#include <stdio.h>
+
+int main() {
+    int n, c[10][10], d[10][10], via[10][10], change = 1;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++) {
+            scanf("%d", &c[i][j]);
+            d[i][j] = c[i][j];
+            via[i][j] = j;
+        }
+    while (change) {
+        change = 0;
+        for (int x = 0; x < n; x++)
+            for (int y = 0; y < n; y++)
+                for (int v = 0; v < n; v++)
+                    if (c[x][v] + d[v][y] < d[x][y]) {
+                        d[x][y] = c[x][v] + d[v][y];
+                        via[x][y] = v;
+                        change = 1;
+                    }
+    }
+    for (int x = 0; x < n; x++) {
+        printf("Node %d:", x + 1);
+        for (int y = 0; y < n; y++)
+            if (x != y) printf(" to %d costs %d via %d;", y + 1, d[x][y], via[x][y] + 1);
+        printf("\n");
+    }
+    return 0;
+}
+end
+learn: Improve step by step from neighbours | Read a routing table | Name count to infinity
+? What is the count-to-infinity problem?
+- after a link fails the distances rise slowly: fail*|breaks|rise*|slowly|increase*
+- two nodes rely on each other's old table: each other|old|loop|believe
+> When a link breaks, two neighbours keep trusting each other's old distance and raise it by one each round. RIP calls 16 infinite to stop that.
+? How does link state routing differ?
+- every node knows the whole map: whole|map|all|topology|everyone
+- it uses Dijkstra: dijkstra|ospf|flood*
+> Each node floods the state of its links, so all know the whole map and work out paths themselves with Dijkstra. OSPF does that.
+
+=== ip-class | Class, network and host part of an IP address | Computer networks | c
+keys: ip address|subnet*|class of ip|classes of ip|network address
+aim: To find the class of an IPv4 address and, for a given prefix, its network and broadcast address.
+theory: An IPv4 address has 32 bits, written as four numbers. The first number tells the old class: A up to 127, B up to 191, C up to 223, D for groups, E reserved. Today a prefix such as /26 says how many bits name the network; the rest name hosts. All host bits 0 is the network, all 1 the broadcast address.
+steps: Start | Read the four numbers and the prefix length | Find the class from the first number | Put the four numbers into one 32-bit value | The mask has as many leading ones as the prefix says | network = address AND mask; broadcast = network OR NOT mask | Usable hosts = 2 to the power (32 - prefix) - 2 | Print them | Stop
+cost: A fixed number of operations.
+try: 192 168 10 77 26 ;; 10 1 2 3 8
+code:
+#include <stdio.h>
+
+void show(char *name, unsigned int x) {
+    printf("%s: %u.%u.%u.%u\n", name, x >> 24, (x >> 16) & 255, (x >> 8) & 255, x & 255);
+}
+
+int main() {
+    unsigned int a, b, c, d;
+    int prefix;
+    scanf("%u %u %u %u %d", &a, &b, &c, &d, &prefix);
+    char cls = a < 128 ? 'A' : a < 192 ? 'B' : a < 224 ? 'C' : a < 240 ? 'D' : 'E';
+    printf("Class: %c\n", cls);
+    unsigned int ip = (a << 24) | (b << 16) | (c << 8) | d;
+    unsigned int mask = 0xFFFFFFFFu << (32 - prefix);
+    show("Mask", mask);
+    show("Network", ip & mask);
+    show("Broadcast", (ip & mask) | ~mask);
+    printf("Usable hosts: %u\n", (1u << (32 - prefix)) - 2);
+    return 0;
+}
+end
+learn: Work with bits | Split an address into network and host | Count usable hosts
+? Why are two addresses subtracted?
+- the network itself: network
+- the broadcast address: broadcast
+> All host bits 0 names the network and all 1 is the broadcast address; neither can be given to a computer.
+? How many /26 networks fit into a /24?
+- 4: 4|four
+- two more bits: two|2|bits
+> Two more bits for the network: 2 to the power 2, four networks with 62 hosts each.

@@ -386,9 +386,18 @@ export function cppLibrary(m: Machine): Library {
     from.at = to + 1;
   };
   const scanf = (from: Stream, args: Arg[]): Value => {
-    const kinds = [...text(args[0]?.v).matchAll(/%(\*)?\d*(?:ll|l|h)?([a-zA-Z])/g)];
+    const format = text(args[0]?.v);
+    const kinds = [...format.matchAll(/%(\*)?\d*(?:ll|l|h)?([a-zA-Z])/g)];
     let done = 0;
+    let read_ = 0;
     for (const [i, kind] of kinds.entries()) {
+      // What stands between: a space skips any white space, another sign must be typed as it is.
+      for (const sign of format.slice(read_, kind.index)) {
+        if (/\s/.test(sign)) while (/\s/.test(from.text[from.at] ?? "")) from.at += 1;
+        else if (from.text[from.at] === sign) from.at += 1;
+        else return done;
+      }
+      read_ = kind.index + kind[0].length;
       const target = args[i + 1]?.v;
       const ref = target instanceof Pointer ? target.ref : null;
       if (kind[2] === "s" && target instanceof Seq) {
@@ -958,6 +967,13 @@ export function cppLibrary(m: Machine): Library {
     strncpy: ([a, b, n]) => {
       store(a?.v, text(cText(b?.v)).slice(0, num(n?.v)));
       return a?.v;
+    },
+    strchr: ([a, c]) => {
+      const p = a?.v;
+      const seq = p instanceof Seq ? p : p instanceof Pointer ? p.seq : null;
+      const from = p instanceof Pointer ? p.i : 0;
+      const at = text(cText(p)).indexOf(String.fromCharCode(num(c?.v)));
+      return at < 0 || !seq ? null : new Pointer(null, seq, from + at);
     },
     strcat: ([a, b]) => {
       store(a?.v, text(cText(a?.v)) + text(cText(b?.v)));

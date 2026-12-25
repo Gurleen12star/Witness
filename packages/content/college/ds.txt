@@ -1,0 +1,821 @@
+=== linear-search | Linear search in an array | Data structures | c
+keys: linear search|sequential search
+aim: To find the position of a value in an array by looking at each element in turn.
+theory: Linear search compares the wanted value with each element until it's found or the array ends. It needs no order in the data. In the best case the first element is the one, in the worst all n are looked at.
+steps: Start | Read n and the elements | Read the value to find | For each position i: if a[i] equals the value, print i + 1 and stop | If the end was reached, print Not found | Stop
+cost: O(n) time, O(1) extra memory.
+try: 5 4 8 15 16 23 15 ;; 3 1 2 3 9
+code:
+#include <stdio.h>
+
+int main() {
+    int n, a[100], key, at = -1;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    scanf("%d", &key);
+    for (int i = 0; i < n; i++) {
+        if (a[i] == key) {
+            at = i;
+            break;
+        }
+    }
+    if (at >= 0) printf("Found at position %d\n", at + 1);
+    else printf("Not found\n");
+    return 0;
+}
+end
+learn: Search without any order | Stop as soon as the answer is known
+? When is linear search the better choice?
+- the data isn't sorted: isn't sorted|is not|not sorted|unsorted|order|sorting
+- the list is short: short|small|few|once
+> When the data isn't sorted and is searched only once, or when the list is short.
+? What are the best and the worst case?
+- best, the first element: first|1|one
+- worst, all n: all|n|last|not there
+> Best: one comparison, when it's the first. Worst: n, when it's the last or missing.
+
+=== binary-search | Binary search in a sorted array | Data structures | c
+keys: binary search
+aim: To find a value in a sorted array by halving the part still in question.
+theory: The middle element splits a sorted array. If the wanted value is smaller, it can only lie to the left, if larger to the right. Each comparison throws away half, so a million elements need about 20 comparisons.
+steps: Start | Read n and the sorted elements | Read the value to find | Set low = 0 and high = n - 1 | While low <= high: look at mid = (low + high) / 2; if it's the value, print the position and stop; if the value is larger, set low = mid + 1; otherwise high = mid - 1 | If nothing is left, print Not found | Stop
+cost: O(log n) time, O(1) extra memory.
+try: 6 2 5 9 14 21 30 21 ;; 5 1 3 5 7 9 4
+code:
+#include <stdio.h>
+
+int main() {
+    int n, a[100], key, at = -1;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    scanf("%d", &key);
+    int low = 0, high = n - 1;
+    while (low <= high) {
+        int mid = low + (high - low) / 2;
+        if (a[mid] == key) {
+            at = mid;
+            break;
+        }
+        if (a[mid] < key) low = mid + 1;
+        else high = mid - 1;
+    }
+    if (at >= 0) printf("Found at position %d\n", at + 1);
+    else printf("Not found\n");
+    return 0;
+}
+end
+learn: Halve a problem at every step | Move both limits correctly | Know that order is the price
+? What happens if the array isn't sorted?
+- the wrong half may be thrown away: throw away|nothing about|wrong half|thrown|miss*|wrong
+- a value that's there may not be found: not found|there|miss*
+> The comparison then says nothing about the halves, so it may throw away the half that holds the value and answer Not found.
+? Why low + (high - low) / 2 instead of (low + high) / 2?
+- the sum could be too large: overflow|large|sum|big
+- the result is the same: same|equal
+> For very large positions low + high may not fit into an int. The other form gives the same middle without that sum.
+
+=== bubble-sort | Bubble sort | Data structures | c
+keys: bubble sort
+aim: To sort an array by swapping neighbours that stand in the wrong order.
+theory: In each pass neighbours are compared and swapped if needed, so the largest remaining value moves to the end. After pass i the last i places are right. If a pass makes no swap, the array is sorted and the work can stop.
+steps: Start | Read n and the elements | For each pass: go through the unsorted part, compare neighbours, swap them if the left one is larger | If a pass made no swap, stop early | Print the sorted array | Stop
+cost: O(n²) in the worst case, O(n) if already sorted; O(1) extra memory.
+try: 5 5 1 4 2 8 ;; 3 1 2 3
+code:
+#include <stdio.h>
+
+int main() {
+    int n, a[100];
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    for (int pass = 0; pass < n - 1; pass++) {
+        int swapped = 0;
+        for (int j = 0; j < n - 1 - pass; j++) {
+            if (a[j] > a[j + 1]) {
+                int t = a[j];
+                a[j] = a[j + 1];
+                a[j + 1] = t;
+                swapped = 1;
+            }
+        }
+        if (!swapped) break;
+    }
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+    return 0;
+}
+end
+learn: Sort by comparing neighbours | Shorten a loop that's already done | See why n² is slow
+? Why does the inner loop end at n - 1 - pass?
+- the end is already sorted: end|sorted|last|largest|place*
+- no need to look there: nothing left|compare there|need|again|save*|skip
+> After each pass the largest value of the rest is in its place at the end, so there's nothing left to compare there.
+? What is the flag swapped for?
+- no swap means sorted: no swap*|sorted|done
+- it stops early, n steps for sorted data: early|stop*|n|linear|best
+> A pass without a swap means everything is in order. The program stops, so sorted data takes only n steps.
+
+=== selection-sort | Selection sort | Data structures | c
+keys: selection sort
+aim: To sort an array by choosing the smallest remaining element again and again.
+theory: The array has a sorted front and an unsorted rest. In each round the smallest element of the rest is found and swapped to the front of it. It always makes about n²/2 comparisons but never more than n swaps, which helps when moving data is expensive.
+steps: Start | Read n and the elements | For i from 0 to n - 2: take min = i, look for a smaller element in the rest, swap it with position i | Print the sorted array | Stop
+cost: O(n²) comparisons in every case, at most n - 1 swaps.
+try: 5 64 25 12 22 11 ;; 2 9 3
+code:
+#include <stdio.h>
+
+int main() {
+    int n, a[100];
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    for (int i = 0; i < n - 1; i++) {
+        int min = i;
+        for (int j = i + 1; j < n; j++)
+            if (a[j] < a[min]) min = j;
+        int t = a[i];
+        a[i] = a[min];
+        a[min] = t;
+    }
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+    return 0;
+}
+end
+learn: Keep a sorted front | Remember a position instead of a value
+? What does min hold: a value or a position?
+- a position: position|index|place
+- the swap needs to know where: where|swap|needs
+> A position. The swap has to know where the smallest element stands.
+? Does it get faster for sorted data?
+- no, all comparisons are made: no|all|same|always|every
+- bubble sort with a flag does: bubble|flag|insertion|early
+> No. It looks through the whole rest every time. Insertion sort, or bubble sort with a flag, would notice.
+
+=== insertion-sort | Insertion sort | Data structures | c
+keys: insertion sort
+aim: To sort an array the way cards are sorted in the hand.
+theory: The front of the array is sorted. The next element is taken out, larger ones move one place to the right, and it's put into the gap. It's quick for short or nearly sorted data and keeps equal elements in their order (stable).
+steps: Start | Read n and the elements | For i from 1 to n - 1: take key = a[i]; while the element before is larger, move it to the right; put key into the gap | Print the sorted array | Stop
+cost: O(n²) in the worst case, O(n) for sorted data; O(1) extra memory.
+try: 5 12 11 13 5 6 ;; 4 1 2 4 3
+code:
+#include <stdio.h>
+
+int main() {
+    int n, a[100];
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    for (int i = 1; i < n; i++) {
+        int key = a[i], j = i - 1;
+        while (j >= 0 && a[j] > key) {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = key;
+    }
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+    return 0;
+}
+end
+learn: Insert into a sorted part | Order the two halves of a condition | Know the word stable
+? Why is j >= 0 written before a[j] > key?
+- && stops at the first false part: first|stops|false|short|left
+- a[-1] would lie outside: -1|outside|before the array|bound*
+> && checks from the left and stops at the first false part, so a[-1] is never read.
+? What does stable mean, and is this sort stable?
+- equal elements keep their order: equal|same|keep*|order
+- yes, only larger ones move: yes|larger|greater|move*
+> Equal elements stay in the order they came. Yes: only strictly larger elements move past the key.
+
+=== merge-sort | Merge sort | Data structures | c
+keys: merge sort
+aim: To sort an array by splitting it into halves, sorting them, and merging.
+theory: Two sorted lists can be merged in one pass by always taking the smaller of the two front elements. Merge sort halves the array until single elements remain, which are sorted by nature, and merges on the way back. There are log n levels with n steps each.
+steps: Start | Read n and the elements | To sort a part: if it has one element, it's done; otherwise sort the left half, sort the right half, merge the two | To merge: copy the smaller front element each time, then what's left | Print the sorted array | Stop
+cost: O(n log n) in every case, O(n) extra memory.
+try: 6 38 27 43 3 9 82 ;; 1 5
+code:
+#include <stdio.h>
+
+int a[100], b[100];
+
+void sort(int l, int r) {
+    if (l >= r) return;
+    int m = (l + r) / 2;
+    sort(l, m);
+    sort(m + 1, r);
+    int i = l, j = m + 1, k = l;
+    while (i <= m && j <= r) {
+        if (a[i] <= a[j]) b[k++] = a[i++];
+        else b[k++] = a[j++];
+    }
+    while (i <= m) b[k++] = a[i++];
+    while (j <= r) b[k++] = a[j++];
+    for (k = l; k <= r; k++) a[k] = b[k];
+}
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    sort(0, n - 1);
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+    return 0;
+}
+end
+learn: Divide and conquer | Merge two sorted lists | Pay memory for speed
+? Where does n log n come from?
+- log n levels of halving: log|level*|halv*|half
+- n steps to merge on each: n|merge*|each level|every
+> Halving n reaches single elements after log n levels, and merging takes n steps on each level.
+? What is the disadvantage against quick sort?
+- a second array: memory|extra|array|space
+- more copying: copies|everything|copy*|slower|move*
+> It needs a second array of the same size, and copies everything on each level.
+
+=== quick-sort | Quick sort | Data structures | c
+keys: quick sort|quicksort
+aim: To sort an array by partitioning it around a pivot.
+theory: One element, the pivot, is put into its final place: smaller ones go to its left, larger ones to its right. Both sides are then sorted the same way. With good pivots it's n log n and works in place; with the last element as pivot, sorted data is the worst case.
+steps: Start | Read n and the elements | To sort a part: take the last element as the pivot | Move every smaller element to the front of the part | Put the pivot behind them | Sort the left part and the right part the same way | Print the sorted array | Stop
+cost: O(n log n) on average, O(n²) in the worst case; O(log n) stack.
+try: 6 10 7 8 9 1 5 ;; 4 4 4 2 4
+code:
+#include <stdio.h>
+
+int a[100];
+
+void swap(int i, int j) {
+    int t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+}
+
+void sort(int l, int r) {
+    if (l >= r) return;
+    int pivot = a[r], p = l;
+    for (int j = l; j < r; j++)
+        if (a[j] < pivot) swap(p++, j);
+    swap(p, r);
+    sort(l, p - 1);
+    sort(p + 1, r);
+}
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    sort(0, n - 1);
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+    return 0;
+}
+end
+learn: Partition around a pivot | Sort in place | Name the worst case and how to avoid it
+? When is quick sort slow, and what helps?
+- sorted data with the last as pivot: sorted|already|last|worst
+- a random or middle pivot: random|middle|median
+> When the pivot is always the smallest or largest, as with sorted data and the last element: n² steps. A random pivot makes that very unlikely.
+? What is true after one partition?
+- the pivot is in its final place: pivot|final|place|position
+- smaller left, larger right: smaller|larger|left|right
+> The pivot stands where it will stay; everything to its left is smaller, everything to its right isn't.
+
+=== stack-array | Stack with an array: push, pop and peek | Data structures | c
+keys: stack|push and pop|push pop
+aim: To implement a stack in an array with push, pop and display.
+theory: A stack gives back the last thing put in first (LIFO), like a pile of plates. One variable, top, is enough: push raises it and writes, pop reads and lowers it. A full stack overflows, an empty one underflows; both must be checked. Stacks run function calls, undo, and bracket checks.
+steps: Start | Set top = -1 | Read a command until 0 comes | For 1: if the stack isn't full, raise top and store the value | For 2: if it isn't empty, print the top and lower it | For 3: print all elements from the top | Stop
+cost: O(1) for push and pop.
+try: 1 10 1 20 1 30 3 2 3 0 ;; 2 0
+code:
+#include <stdio.h>
+#define MAX 5
+
+int stack[MAX], top = -1;
+
+int main() {
+    int cmd, x;
+    while (scanf("%d", &cmd) == 1 && cmd != 0) {
+        if (cmd == 1) {
+            scanf("%d", &x);
+            if (top == MAX - 1) printf("Overflow\n");
+            else stack[++top] = x;
+        } else if (cmd == 2) {
+            if (top == -1) printf("Underflow\n");
+            else printf("Popped %d\n", stack[top--]);
+        } else {
+            for (int i = top; i >= 0; i--) printf("%d ", stack[i]);
+            printf("\n");
+        }
+    }
+    return 0;
+}
+end
+learn: Last in, first out | Check for full and empty | Tell ++top from top++
+? What is the difference between stack[++top] and stack[top++]?
+- ++top raises first: first|before|raises
+- top++ uses the old value: old|after|then
+> ++top raises top first and uses the new place. top++ would use the old place and overwrite the top element.
+? Where does a computer use a stack?
+- function calls: call*|function*|recurs*|return
+- undo, brackets, going back: undo|bracket*|back|expression*|browser
+> For function calls: the last one called returns first. Also undo, the back button and checking brackets.
+
+=== queue-circular | Circular queue in an array | Data structures | c
+keys: circular queue|queue|enqueue|dequeue
+aim: To implement a queue in an array whose end is joined to its beginning.
+theory: A queue gives back the first thing put in first (FIFO), like people in a line. In a plain array the front moves on and the places before it are lost. A circular queue uses them again: the next place is (i + 1) % MAX. A count tells full from empty, since front and rear look the same in both cases.
+steps: Start | Set front = 0 and count = 0 | Read a command until 0 comes | For 1: if count is MAX, print Full; otherwise store the value at (front + count) % MAX and raise count | For 2: if count is 0, print Empty; otherwise print the element at front, move front on by one, lower count | For 3: print all from the front | Stop
+cost: O(1) for both operations.
+try: 1 1 1 2 1 3 2 1 4 3 0 ;; 1 5 1 6 1 7 1 8 0 ;; 2 0
+code:
+#include <stdio.h>
+#define MAX 3
+
+int q[MAX], front = 0, count = 0;
+
+int main() {
+    int cmd, x;
+    while (scanf("%d", &cmd) == 1 && cmd != 0) {
+        if (cmd == 1) {
+            scanf("%d", &x);
+            if (count == MAX) printf("Full\n");
+            else {
+                q[(front + count) % MAX] = x;
+                count++;
+            }
+        } else if (cmd == 2) {
+            if (count == 0) printf("Empty\n");
+            else {
+                printf("Removed %d\n", q[front]);
+                front = (front + 1) % MAX;
+                count--;
+            }
+        } else {
+            for (int i = 0; i < count; i++) printf("%d ", q[(front + i) % MAX]);
+            printf("\n");
+        }
+    }
+    return 0;
+}
+end
+learn: First in, first out | Join an array's end to its start with % | Tell full from empty
+? Why a circular queue and not a plain one?
+- places at the front are used again: again|reuse*|waste*|lost|front
+> In a plain array the places before the front stay empty forever, so it's "full" with free places. The circle uses them again.
+- the plain one seems full too early: full|early|empty places|free
+? How do you tell a full queue from an empty one?
+- a count, or one place left free: count|size|one place|free|empty slot
+- front and rear are equal in both cases: same|equal|both
+> With a count. Front and rear alone look the same in both cases, unless one place is always left free.
+
+=== linked-list | Singly linked list: insert, delete and display | Data structures | c
+keys: linked list|singly linked
+aim: To insert at the front and the end of a linked list, delete a value and display the list.
+theory: Each node holds a value and the address of the next node; the last one holds NULL. Nodes are made with malloc and may lie anywhere in memory. Inserting only changes links, nothing is moved, but reaching the k-th node means walking there.
+steps: Start | Set head = NULL | Read a command until 0 comes | For 1: make a node, let it point to head, make it the head | For 2: make a node, walk to the last one and link it there | For 3: find the value while keeping the node before it, link past it and free it | For 4: walk from head to NULL and print each value | Stop
+cost: O(1) at the front, O(n) at the end, for deleting and for printing.
+try: 1 20 1 10 2 30 4 3 20 4 0 ;; 3 5 4 0
+code:
+#include <stdio.h>
+#include <stdlib.h>
+
+struct Node {
+    int data;
+    struct Node *next;
+};
+
+int main() {
+    struct Node *head = NULL;
+    int cmd, x;
+    while (scanf("%d", &cmd) == 1 && cmd != 0) {
+        if (cmd == 1 || cmd == 2) {
+            scanf("%d", &x);
+            struct Node *n = malloc(sizeof(struct Node));
+            n->data = x;
+            n->next = NULL;
+            if (cmd == 1 || head == NULL) {
+                n->next = head;
+                head = n;
+            } else {
+                struct Node *p = head;
+                while (p->next != NULL) p = p->next;
+                p->next = n;
+            }
+        } else if (cmd == 3) {
+            scanf("%d", &x);
+            struct Node *p = head, *before = NULL;
+            while (p != NULL && p->data != x) {
+                before = p;
+                p = p->next;
+            }
+            if (p == NULL) printf("%d is not there\n", x);
+            else {
+                if (before == NULL) head = p->next;
+                else before->next = p->next;
+                free(p);
+            }
+        } else {
+            for (struct Node *p = head; p != NULL; p = p->next) printf("%d -> ", p->data);
+            printf("NULL\n");
+        }
+    }
+    return 0;
+}
+end
+learn: Link nodes with pointers | Keep the node before when deleting | Free what you've made
+? What goes wrong if you write head = n before n->next = head?
+- the rest of the list is lost: out of reach|reach|lost|rest|gone|unreachable
+- n points to itself: itself|circle|loop
+> head would already be n, so n would point to itself, and the old list would be out of reach.
+? What does an array do better than a linked list?
+- reaching any element at once: index|any|directly|random|at once
+- less memory, close together: memory|cache|pointer*|together|side
+> It reaches element 500 directly, needs no pointers, and its values lie side by side, which the processor likes.
+
+=== infix-postfix | Convert infix to postfix | Data structures | c
+keys: infix|postfix|reverse polish|expression conversion
+aim: To convert an expression such as a+b*c into postfix form with a stack.
+theory: In postfix the operator stands after its operands, so no brackets are needed and a machine can work it out from left to right. Operands go straight to the output. Operators wait on a stack; an operator pushes out those that bind at least as strongly. A closing bracket empties the stack down to its partner.
+steps: Start | Read the expression | For each character: a letter or digit goes to the output | An opening bracket is pushed | A closing bracket: pop to the output until the opening one | An operator: pop operators of the same or higher rank, then push it | At the end pop everything that's left | Print the output | Stop
+cost: O(n): each character is pushed and popped at most once.
+try: a+b*c ;; (a+b)*c ;; a-b-c
+code:
+#include <stdio.h>
+#include <ctype.h>
+
+int rank(char c) {
+    if (c == '*' || c == '/') return 2;
+    if (c == '+' || c == '-') return 1;
+    return 0;
+}
+
+int main() {
+    char in[100], stack[100];
+    int top = -1;
+    scanf("%99s", in);
+    for (int i = 0; in[i] != '\0'; i++) {
+        char c = in[i];
+        if (isalnum(c)) printf("%c", c);
+        else if (c == '(') stack[++top] = c;
+        else if (c == ')') {
+            while (stack[top] != '(') printf("%c", stack[top--]);
+            top--;
+        } else {
+            while (top >= 0 && rank(stack[top]) >= rank(c)) printf("%c", stack[top--]);
+            stack[++top] = c;
+        }
+    }
+    while (top >= 0) printf("%c", stack[top--]);
+    printf("\n");
+    return 0;
+}
+end
+learn: Use a stack for what must wait | Give operators a rank | Work an expression out without brackets
+? What is a-b-c in postfix, and why not abc--?
+- ab-c-: ab|a-b comes|ab-c-
+- minus goes from left to right: left|first|order
+> ab-c-. Minus works from the left, so a-b comes first; abc-- would mean a-(b-c).
+? Why does an opening bracket have rank 0?
+- operators inside don't push it out: push*|stay*|inside|pop*
+- only its partner removes it: partner|closing|removes|matching
+> So that no operator inside pushes it off the stack. Only the closing bracket takes it away.
+
+=== bst | Binary search tree: insert and traverse | Data structures | c
+keys: binary search tree|bst|tree traversal|inorder|preorder|binary tree
+aim: To build a binary search tree and print it in inorder, preorder and postorder.
+theory: In a binary search tree smaller values go left and larger ones right, at every node. So searching follows one path. Inorder (left, node, right) prints the values sorted. Preorder is used to copy a tree, postorder to delete one. Sorted input makes a tree that's only a line.
+steps: Start | Read n and insert each value: if the place is empty make a node there; if smaller go left, otherwise go right | Inorder: left, print, right | Preorder: print, left, right | Postorder: left, right, print | Stop
+cost: O(h) for an insertion, where h is the height: log n when balanced, n at worst.
+try: 5 50 30 70 20 40 ;; 3 1 2 3
+code:
+#include <stdio.h>
+#include <stdlib.h>
+
+struct Node {
+    int data;
+    struct Node *left, *right;
+};
+
+struct Node *insert(struct Node *t, int x) {
+    if (t == NULL) {
+        t = malloc(sizeof(struct Node));
+        t->data = x;
+        t->left = t->right = NULL;
+    } else if (x < t->data) t->left = insert(t->left, x);
+    else t->right = insert(t->right, x);
+    return t;
+}
+
+void show(struct Node *t, int order) {
+    if (t == NULL) return;
+    if (order == 0) printf("%d ", t->data);
+    show(t->left, order);
+    if (order == 1) printf("%d ", t->data);
+    show(t->right, order);
+    if (order == 2) printf("%d ", t->data);
+}
+
+int main() {
+    struct Node *root = NULL;
+    int n, x;
+    scanf("%d", &n);
+    while (n-- > 0) {
+        scanf("%d", &x);
+        root = insert(root, x);
+    }
+    printf("Inorder: ");
+    show(root, 1);
+    printf("\nPreorder: ");
+    show(root, 0);
+    printf("\nPostorder: ");
+    show(root, 2);
+    printf("\n");
+    return 0;
+}
+end
+learn: Keep order while inserting | Walk a tree in three ways | See when a tree becomes a line
+? Why does inorder print sorted values?
+- the left side is smaller: left|smaller
+- then the node, then the larger ones: then|right|larger|node
+> Everything on the left is smaller and printed first, then the node, then everything on the right, which is larger. That's true at every node.
+? What tree do you get from 1, 2, 3, 4, 5?
+- a line to the right: line|right|chain|list|skew*
+- searching takes n steps: n|linear|slow|all
+> Each value goes to the right of the last: a line. Searching is then as slow as in a list; balanced trees avoid that.
+
+=== bfs-dfs | Breadth-first and depth-first search in a graph | Data structures | c
+keys: bfs|dfs|breadth first|depth first|breadth-first|depth-first|graph traversal
+aim: To visit all vertices of a graph breadth first and depth first.
+theory: BFS visits all neighbours before going further and uses a queue; in a graph without weights it finds shortest paths. DFS follows one path as deep as it goes and then steps back; recursion does the remembering. Both mark visited vertices so that circles don't trap them.
+steps: Start | Read the number of vertices and edges and fill the matrix | BFS: put 0 into a queue and mark it; while the queue isn't empty take one out, print it, and add its unmarked neighbours | DFS: mark a vertex, print it, and visit each unmarked neighbour the same way | Stop
+cost: O(V²) with a matrix, O(V + E) with lists.
+try: 5 5 0 1 0 2 1 3 2 4 3 4 ;; 3 2 0 1 1 2
+code:
+#include <stdio.h>
+
+int n, g[20][20], seen[20];
+
+void dfs(int v) {
+    seen[v] = 1;
+    printf("%d ", v);
+    for (int w = 0; w < n; w++)
+        if (g[v][w] && !seen[w]) dfs(w);
+}
+
+int main() {
+    int e, a, b, q[20], front = 0, rear = 0;
+    scanf("%d %d", &n, &e);
+    while (e-- > 0) {
+        scanf("%d %d", &a, &b);
+        g[a][b] = g[b][a] = 1;
+    }
+    printf("BFS: ");
+    q[rear++] = 0;
+    seen[0] = 1;
+    while (front < rear) {
+        int v = q[front++];
+        printf("%d ", v);
+        for (int w = 0; w < n; w++) {
+            if (g[v][w] && !seen[w]) {
+                seen[w] = 1;
+                q[rear++] = w;
+            }
+        }
+    }
+    for (int i = 0; i < n; i++) seen[i] = 0;
+    printf("\nDFS: ");
+    dfs(0);
+    printf("\n");
+    return 0;
+}
+end
+learn: Queue for wide, recursion for deep | Mark what was visited | Choose the search that fits
+? Which one finds the shortest path, and why?
+- BFS: bfs|breadth
+- it goes out ring by ring: ring|level|distance|nearest|near
+> BFS, when all edges count the same: it reaches everything at distance 1 before anything at distance 2.
+? What happens without the array seen?
+- a circle never ends: never|forever|circle|cycle|loop*|infinite
+> In a graph with a circle the search would walk around forever.
+- vertices are visited again: walk around|forever|again|twice|many times|repeat*
+
+=== dijkstra | Shortest paths with Dijkstra's algorithm | Data structures | c
+keys: dijkstra*|shortest path
+aim: To find the shortest distance from one vertex to all others.
+theory: Every vertex has a distance, 0 for the start and infinity for the rest. The nearest vertex not yet settled is taken: its distance is final, because any detour would be longer. Then its neighbours are improved. Weights may not be negative, or "final" would be wrong.
+steps: Start | Read the matrix of weights, 0 for no edge | Set all distances to infinity and the start to 0 | Repeat n times: choose the unsettled vertex with the smallest distance, settle it, and for each neighbour keep the smaller of its distance and the way through this vertex | Print the distances | Stop
+cost: O(V²) with an array, O((V + E) log V) with a heap.
+try: 4 0 1 4 0 1 0 2 6 4 2 0 3 0 6 3 0
+code:
+#include <stdio.h>
+#define INF 9999
+
+int main() {
+    int n, g[10][10], dist[10], done[10] = {0};
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++) scanf("%d", &g[i][j]);
+    for (int i = 0; i < n; i++) dist[i] = INF;
+    dist[0] = 0;
+    for (int round = 0; round < n; round++) {
+        int u = -1;
+        for (int i = 0; i < n; i++)
+            if (!done[i] && (u == -1 || dist[i] < dist[u])) u = i;
+        done[u] = 1;
+        for (int v = 0; v < n; v++)
+            if (g[u][v] && dist[u] + g[u][v] < dist[v]) dist[v] = dist[u] + g[u][v];
+    }
+    for (int i = 0; i < n; i++) printf("0 to %d: %d\n", i, dist[i]);
+    return 0;
+}
+end
+learn: Settle the nearest first | Improve distances through a vertex | Know why weights can't be negative
+? Why may no weight be negative?
+- a settled distance would not be final: final|settled|shorter later|later|wrong
+- Bellman-Ford handles them: bellman*|handles|bellman
+> A vertex is settled because every other way is longer. With a negative edge a later way could be shorter. Bellman-Ford handles that.
+? Where is this used?
+- maps and routes: map*|route*|road*|navigation|gps
+- networks, routers: network*|router*|ospf|packet*
+> In navigation, and inside networks: routers with OSPF work out their tables with it.
+
+=== mst | Minimum spanning tree with Prim's algorithm | Data structures | c
+keys: spanning tree|prim*|kruskal*|mst
+aim: To connect all vertices with the smallest total weight.
+theory: A spanning tree joins n vertices with n - 1 edges and no circle. Prim starts with one vertex and always adds the cheapest edge that leads from the tree to a new vertex. Kruskal instead sorts all edges and takes each that makes no circle. Both give the smallest total.
+steps: Start | Read the matrix of weights, 0 for no edge | Put vertex 0 into the tree | Repeat n - 1 times: among edges from the tree to a vertex outside, choose the cheapest; print it, add its weight, take the vertex in | Print the total | Stop
+cost: O(V³) as written here, O(V²) with a list of best edges.
+try: 4 0 2 0 6 2 0 3 8 0 3 0 5 6 8 5 0
+code:
+#include <stdio.h>
+#define INF 9999
+
+int main() {
+    int n, g[10][10], in[10] = {0}, total = 0;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++) scanf("%d", &g[i][j]);
+    in[0] = 1;
+    for (int k = 1; k < n; k++) {
+        int best = INF, from = 0, to = 0;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+                if (in[i] && !in[j] && g[i][j] && g[i][j] < best) {
+                    best = g[i][j];
+                    from = i;
+                    to = j;
+                }
+        in[to] = 1;
+        total += best;
+        printf("%d - %d: %d\n", from, to, best);
+    }
+    printf("Total: %d\n", total);
+    return 0;
+}
+end
+learn: Choose greedily and be right | Tell Prim from Kruskal | Count the edges of a tree
+? How is Kruskal different from Prim?
+- Kruskal takes edges by weight: sort*|edge*|weight|cheapest
+- Prim grows one tree: grow*|one tree|vertex|from the tree
+> Prim grows one tree vertex by vertex. Kruskal goes through all edges by weight and joins pieces, skipping those that make a circle.
+? How many edges has the tree, and why?
+- n - 1: n - 1|n-1|one less
+- one more makes a circle: circle|cycle|loop|one more
+> n - 1: each edge brings in one new vertex after the first. One more would make a circle.
+
+=== knapsack | 0/1 knapsack with dynamic programming | Data structures | c
+keys: knapsack|dynamic programming
+aim: To choose items with the greatest total value that still fit into a bag.
+theory: For every item there are two choices: leave it or take it. best[w] is the greatest value for a bag of capacity w with the items seen so far. Going through w from the top down makes sure that each item is used at most once. Choosing by value per weight can be wrong here.
+steps: Start | Read n and the capacity | Read weight and value of each item | Set best[w] = 0 for every w | For each item, for w from the capacity down to its weight: best[w] is the larger of best[w] and best[w - weight] + value | Print best[capacity] | Stop
+cost: O(n x W) time, O(W) memory.
+try: 3 50 10 60 20 100 30 120 ;; 2 5 6 10 7 20
+code:
+#include <stdio.h>
+
+int main() {
+    int n, cap, best[1001] = {0};
+    scanf("%d %d", &n, &cap);
+    for (int i = 0; i < n; i++) {
+        int wt, val;
+        scanf("%d %d", &wt, &val);
+        for (int w = cap; w >= wt; w--) {
+            int with = best[w - wt] + val;
+            if (with > best[w]) best[w] = with;
+        }
+    }
+    printf("Best value: %d\n", best[cap]);
+    return 0;
+}
+end
+learn: Build a table of smaller answers | Take it or leave it | See why greedy fails
+? Why does w go downwards?
+- so that an item isn't taken twice: twice|once|again|same item
+- going up uses values that already hold it: up*|already|updated|new
+> best[w - weight] must still be the value without this item. Going upwards it could already hold it, and the item would be used twice.
+? Why isn't value per weight good enough?
+- items can't be cut: cut|whole|0/1|fraction*|part
+- the best ratio may waste space: worth more|together|waste*|space|room|combination|example
+> Items can't be cut. With weights 10, 20, 30 and values 60, 100, 120 for 50, the best ratio is the first, but the second and third together are worth more.
+
+=== hashing | Hash table with linear probing | Data structures | c
+keys: hash table|hashing|linear probing|collision*
+aim: To store numbers in a hash table and solve collisions by linear probing.
+theory: A hash function turns a key into a place, here key % SIZE. Two keys may want the same place: a collision. With linear probing the next free place is taken. Searching goes the same way and stops at an empty place. The table should stay clearly under full, or long runs form.
+steps: Start | Set all places to empty | Read n keys: start at key % SIZE and go on until a free place is found; store it | Print the table | Read a key to search: start at its place and go on until it's found or a place is empty | Print the result | Stop
+cost: O(1) on average, O(n) when the table is nearly full.
+try: 4 15 25 35 7 35 ;; 3 1 2 3 11
+code:
+#include <stdio.h>
+#define SIZE 10
+
+int main() {
+    int t[SIZE], n, x;
+    for (int i = 0; i < SIZE; i++) t[i] = -1;
+    scanf("%d", &n);
+    while (n-- > 0) {
+        scanf("%d", &x);
+        int at = x % SIZE;
+        while (t[at] != -1) at = (at + 1) % SIZE;
+        t[at] = x;
+    }
+    for (int i = 0; i < SIZE; i++)
+        if (t[i] != -1) printf("%d: %d\n", i, t[i]);
+    scanf("%d", &x);
+    int at = x % SIZE, tries = 1;
+    while (t[at] != -1 && t[at] != x) {
+        at = (at + 1) % SIZE;
+        tries++;
+    }
+    if (t[at] == x) printf("%d found at %d after %d looks\n", x, at, tries);
+    else printf("%d not found after %d looks\n", x, tries);
+    return 0;
+}
+end
+learn: Turn a key into a place | Handle collisions | Keep a table loosely filled
+? What is a collision, and which other way is there to solve it?
+- two keys want one place: two|same place|same index|both
+- a list at each place: chain*|list|linked|separate
+> Two keys get the same place. Besides taking the next free place, each place can hold a list: separate chaining.
+? Why can't you simply empty a place when you delete?
+- the search stops at an empty place: stop*|empty|search
+- later keys are no longer found: further on|be found|later|behind|after|not found|lost
+> A search stops at an empty place, so keys stored further on wouldn't be found. Deleted places get a special mark.
+
+=== n-queens | N-Queens with backtracking | Data structures | c
+keys: queens|backtracking
+aim: To place n queens on an n x n board so that none attacks another, and count the solutions.
+theory: Backtracking builds a solution step by step and goes back as soon as it can't succeed. One queen is placed in each row; a column is allowed if no earlier queen shares it or a diagonal. Two queens share a diagonal when the distance in rows equals the distance in columns.
+steps: Start | Read n | For a row: if all rows are filled, count a solution and print the first | Otherwise try each column: if it's safe, place the queen and go to the next row; afterwards try the next column | Print the number of solutions | Stop
+cost: At most n! tries; far fewer with the check.
+try: 4 ;; 6 ;; 3
+code:
+#include <stdio.h>
+#include <stdlib.h>
+
+int n, col[12], count = 0;
+
+int safe(int row, int c) {
+    for (int r = 0; r < row; r++)
+        if (col[r] == c || abs(col[r] - c) == row - r) return 0;
+    return 1;
+}
+
+void place(int row) {
+    if (row == n) {
+        count++;
+        if (count == 1) {
+            for (int r = 0; r < n; r++) printf("%d ", col[r] + 1);
+            printf("\n");
+        }
+        return;
+    }
+    for (int c = 0; c < n; c++) {
+        if (safe(row, c)) {
+            col[row] = c;
+            place(row + 1);
+        }
+    }
+}
+
+int main() {
+    scanf("%d", &n);
+    place(0);
+    printf("Solutions: %d\n", count);
+    return 0;
+}
+end
+learn: Try, check, go back | Cut a search early | Turn a rule into a test
+? What does backtracking save compared with trying everything?
+- it stops as soon as a rule is broken: at once|goes back|early|as soon|stop*|broken|cut*
+- all boards that begin like that are skipped: skip*|begin|rest|branch*
+> When two queens attack each other it goes back at once, so all boards that begin that way are never tried.
+? How do you see that two queens share a diagonal?
+- equal distance in rows and columns: distance|difference|equal|rows|columns
+> If they are as many rows apart as columns: |r1 - r2| = |c1 - c2|.
+- the absolute value: as many|apart|c1|abs*|both directions|either

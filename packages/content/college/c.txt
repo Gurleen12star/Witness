@@ -1,0 +1,750 @@
+=== largest-three | Find the largest of three numbers | C programming | c
+keys: largest of three|greatest of three|biggest of three|largest among three|greatest among three|maximum of three
+aim: To write a program that reads three numbers and prints the largest of them.
+theory: A decision compares values and chooses what runs next. With three numbers it's enough to compare each with the best one found so far: start with the first as the best, then let the second and the third replace it if they are larger. This works for equal numbers too, and the same idea finds the largest of any number of values.
+steps: Start | Read three numbers a, b and c | Take max = a | If b is larger than max, set max = b | If c is larger than max, set max = c | Print max | Stop
+cost: 2 comparisons, always; no extra memory.
+try: 12 45 30 ;; 7 7 7 ;; -5 -2 -9
+code:
+#include <stdio.h>
+
+int main() {
+    int a, b, c;
+    scanf("%d %d %d", &a, &b, &c);
+    int max = a;
+    if (b > max) max = b;
+    if (c > max) max = c;
+    printf("Largest: %d\n", max);
+    return 0;
+}
+end
+learn: Use if to choose between values | Keep the best value so far | Test equal and negative numbers
+? Why does your program start with max = a and not max = 0?
+- all numbers may be negative: negative|below zero|less than zero|minus
+- 0 might not be one of the numbers: nobody typed|typed it|not one|not in|wrong|never entered|isn't there
+> If all three are negative, 0 would win although nobody typed it. Starting with a real value is always safe.
+? What changes if there are 100 numbers instead of three?
+- a loop instead of more ifs: loop|for|while|repeat*
+- the same comparison inside: same|compare*|max|each
+> The comparison stays; it goes into a loop that reads each number and keeps the largest so far.
+
+=== even-odd | Check whether a number is even or odd | C programming | c
+keys: even or odd|odd or even|even odd|odd even
+aim: To write a program that reads a whole number and says whether it is even or odd.
+theory: A number is even when dividing it by 2 leaves nothing over. In C the operator % gives the remainder, so n % 2 is 0 for even numbers. For a negative odd number the remainder is -1, not 1; that's why the test compares with 0.
+steps: Start | Read a number n | Find the remainder of n divided by 2 | If the remainder is 0, print Even | Otherwise print Odd | Stop
+cost: One division; no extra memory.
+try: 8 ;; 15 ;; 0 ;; -7
+code:
+#include <stdio.h>
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    if (n % 2 == 0)
+        printf("%d is Even\n", n);
+    else
+        printf("%d is Odd\n", n);
+    return 0;
+}
+end
+learn: Use the remainder operator | Write an if with else | Know what happens with 0 and negatives
+? Is 0 even or odd, and what does your program say?
+- 0 is even: even
+- 0 divided by 2 leaves nothing: remainder|divide*|0|nothing
+> Even: 0 divided by 2 leaves no remainder, so the first branch prints Even.
+? Why do you compare with 0 and not with 1?
+- negative odd numbers give -1: negative|-1|minus
+- 0 is right in every case: all numbers|right for|always|every|safe|correct
+> In C, -7 % 2 is -1, so a test for 1 would call -7 even. Testing for 0 is right for all numbers.
+
+=== swap | Swap two numbers with and without a third variable | C programming | c
+keys: swap two|swapping|interchange two|exchange two|swap of two
+aim: To exchange the values of two variables, first with a helper variable and then without one.
+theory: A variable holds one value; writing a new one destroys the old. So one value must be kept somewhere before it's overwritten: in a third variable, or hidden in a sum. With a sum, a = a + b holds both values, and each can be taken out again. The sum can overflow for very large numbers, so programs normally use the helper.
+steps: Start | Read a and b | Put a into temp | Put b into a | Put temp into b | Print a and b | Now a = a + b, then b = a - b, then a = a - b | Print a and b | Stop
+cost: 3 assignments; one extra variable, or none.
+try: 10 20 ;; -3 8 ;; 5 5
+code:
+#include <stdio.h>
+
+int main() {
+    int a, b;
+    scanf("%d %d", &a, &b);
+    int temp = a;
+    a = b;
+    b = temp;
+    printf("With a helper: %d %d\n", a, b);
+    a = a + b;
+    b = a - b;
+    a = a - b;
+    printf("Swapped back: %d %d\n", a, b);
+    return 0;
+}
+end
+learn: Know that assignment overwrites | Trace values line by line | Weigh a trick against a clear way
+? What happens if you write a = b; b = a; without a helper?
+- the old a is lost: lost|overwrit*|gone|destroy*
+- both hold b: both|same|b
+> After a = b the old value of a is gone, so b = a gives b its own value. Both hold b.
+? What is the danger of swapping with a sum?
+- the sum may be too large for the type: overflow|too large|large|limit|range
+- a helper is clearer: clear*|helper|temp|safe*
+> For large numbers a + b doesn't fit into an int, which is undefined behaviour in C. A helper variable is safe and easier to read.
+
+=== simple-interest | Calculate simple interest | C programming | c
+keys: simple interest|calculate interest
+aim: To read principal, rate and time and calculate the simple interest and the total amount.
+theory: Simple interest is paid only on the money first deposited: SI = P x R x T / 100, with the rate in percent for a year and the time in years. The amounts have paise, so they're stored as float or double, and %.2f prints two digits after the point.
+steps: Start | Read principal p, rate r and time t | Work out si = p * r * t / 100 | Work out total = p + si | Print si and total | Stop
+cost: A fixed number of operations.
+try: 10000 7.5 2 ;; 500 10 1
+code:
+#include <stdio.h>
+
+int main() {
+    double p, r, t;
+    scanf("%lf %lf %lf", &p, &r, &t);
+    double si = p * r * t / 100;
+    printf("Interest: %.2f\n", si);
+    printf("Total: %.2f\n", p + si);
+    return 0;
+}
+end
+learn: Turn a formula into code | Choose a type for money | Print with two decimals
+? Why is p stored as a double and not as an int?
+- parts of a rupee: paise|decimal*|point|fraction*|part*
+- whole numbers cut them off: cut*|lose*|lost|truncat*|integer
+> Interest has parts of a rupee. With whole numbers C would cut everything after the point.
+? How is compound interest different?
+- interest on interest: interest on|added|grows|on the interest
+- a power or a loop over the years: power|pow|loop|year*
+> The interest of each year is added to the principal and earns interest too: P x (1 + R/100) to the power T.
+
+=== leap-year | Check whether a year is a leap year | C programming | c
+keys: leap year
+aim: To read a year and say whether it is a leap year.
+theory: The earth needs about 365.2422 days for a round, so a day is added every fourth year. That's slightly too much, so years divisible by 100 don't get it, except those divisible by 400. In code: (y % 4 == 0 && y % 100 != 0) || y % 400 == 0.
+steps: Start | Read the year y | If y is divisible by 400, it's a leap year | Otherwise, if it's divisible by 100, it isn't | Otherwise, if it's divisible by 4, it is | Otherwise it isn't | Print the answer | Stop
+cost: At most three divisions.
+try: 2024 ;; 1900 ;; 2000 ;; 2027
+code:
+#include <stdio.h>
+
+int main() {
+    int y;
+    scanf("%d", &y);
+    if ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)
+        printf("%d is a leap year\n", y);
+    else
+        printf("%d is not a leap year\n", y);
+    return 0;
+}
+end
+learn: Combine conditions with && and || | Test the exceptions, not only the rule
+? Why isn't 1900 a leap year although 4 divides it?
+- divisible by 100: 100|hundred|century
+- not by 400: 400
+> It's divisible by 100 but not by 400, and centuries only count when 400 divides them.
+? Which four years would you test, and why those?
+- one for each branch: each|branch*|case*|every
+- 2000 and 1900: 2000|1900
+> 2024 (divisible by 4), 2023 (not), 1900 (by 100) and 2000 (by 400): one for each way through the condition.
+
+=== factorial | Factorial of a number with a loop and with recursion | C programming | c
+keys: factorial
+aim: To calculate n! with a loop and with a function that calls itself.
+theory: n! is the product 1 x 2 x ... x n, and 0! is 1. A loop multiplies step by step. The recursive form uses n! = n x (n-1)! and needs a base case that stops it. Factorials grow quickly: 13! no longer fits into 32 bits, 21! not into 64.
+steps: Start | Read n | Set result = 1 | For i from 2 to n, multiply result by i | Print result | In the function: if n is 0 or 1, give back 1 | Otherwise give back n times the factorial of n - 1 | Print it | Stop
+cost: n steps; the recursion also needs n calls on the stack.
+try: 5 ;; 0 ;; 12
+code:
+#include <stdio.h>
+
+long long fact(int n) {
+    if (n <= 1) return 1;
+    return n * fact(n - 1);
+}
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    long long result = 1;
+    for (int i = 2; i <= n; i++)
+        result = result * i;
+    printf("Loop: %lld\n", result);
+    printf("Recursion: %lld\n", fact(n));
+    return 0;
+}
+end
+learn: Write a loop that builds a product | Write a recursive function with a base case | Know when a type is too small
+? What is the base case in your function, and what happens without it?
+- n is 0 or 1 gives 1: 0|1|one|zero
+- it never stops, the stack overflows: stack|never|overflow*|forever|crash*
+> For n <= 1 it gives back 1. Without it the function would call itself forever until the stack is full and the program crashes.
+? Why long long and not int?
+- it grows quickly: six billion|billion|grow*|large|big|quick*
+- 13! doesn't fit into an int: 13|overflow|fit*|32
+> 13! is over six billion and doesn't fit into 32 bits. long long holds up to 20!.
+
+=== fibonacci | Print the Fibonacci series | C programming | c
+keys: fibonacci
+aim: To print the first n numbers of the Fibonacci series.
+theory: Each number is the sum of the two before it: 0, 1, 1, 2, 3, 5, 8. Two variables are enough: after printing, the second becomes the first and their sum the second. The short recursive version works the same values out again and again and gets very slow after about n = 40.
+steps: Start | Read n | Set a = 0 and b = 1 | Repeat n times: print a, set next = a + b, set a = b, set b = next | Stop
+cost: n steps and three variables; the plain recursion needs about 1.6 to the power n calls.
+try: 8 ;; 1 ;; 12
+code:
+#include <stdio.h>
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    int a = 0, b = 1;
+    for (int i = 0; i < n; i++) {
+        printf("%d ", a);
+        int next = a + b;
+        a = b;
+        b = next;
+    }
+    printf("\n");
+    return 0;
+}
+end
+learn: Move values along in a loop | Compare a loop with recursion
+? Why must next be worked out before a changes?
+- it needs the old a: old|before|both|needs
+- otherwise the sum is wrong: b + b|would be|wrong|lost|overwrit*
+> The sum needs the old a and the old b. If a changed first, the sum would be b + b.
+? Why is the recursive version slow?
+- the same values again and again: twice|three times|again|repeat*|same|many times
+- the calls nearly double: double*|exponential|2^n|grow*
+> fib(5) asks for fib(3) twice, fib(2) three times and so on. The number of calls nearly doubles with each n.
+
+=== prime | Check whether a number is prime | C programming | c
+keys: prime number|prime or not|check prime|is prime|primes
+aim: To read a number and find out whether it is prime.
+theory: A prime has exactly two divisors, 1 and itself. If n = a x b, one of the two is at most the square root of n, so it's enough to try divisors up to there. 1 is not prime, 2 is the only even one.
+steps: Start | Read n | If n is less than 2, it isn't prime | For i from 2 while i * i <= n: if i divides n, it isn't prime, stop the loop | If no divisor was found, it is prime | Print the answer | Stop
+cost: At most the square root of n divisions.
+try: 29 ;; 1 ;; 91 ;; 2
+code:
+#include <stdio.h>
+
+int main() {
+    int n, prime = 1;
+    scanf("%d", &n);
+    if (n < 2) prime = 0;
+    for (int i = 2; i * i <= n; i++) {
+        if (n % i == 0) {
+            prime = 0;
+            break;
+        }
+    }
+    if (prime)
+        printf("%d is prime\n", n);
+    else
+        printf("%d is not prime\n", n);
+    return 0;
+}
+end
+learn: Stop a loop early with break | Shorten a search with a little maths | Use a flag
+? Why can the loop stop at the square root?
+- divisors come in pairs: pair*|other|partner|a x b|both
+- one of the pair is at most the root: root|smaller|at most
+> Divisors come in pairs whose product is n, so one of them is never above the root. If none is found by then, there is none.
+? What does break do, and what if you left it out?
+- it leaves the loop: leaves|stop*|end*|exit*
+- the answer stays right but it takes longer: for nothing|the same|slow*|longer|same answer|right|waste*
+> It ends the loop at the first divisor. Without it the answer would be the same, but the loop would go on for nothing.
+
+=== palindrome-number | Check whether a number is a palindrome | C programming | c
+keys: palindrome number|number is palindrome|palindrome or not|reverse of a number|reverse a number|sum of digits
+aim: To reverse the digits of a number, find their sum, and check whether the number reads the same backwards.
+theory: n % 10 is the last digit and n / 10 removes it. Building the reverse means shifting what's there one place to the left (times 10) and adding the new digit. The original must be kept in a second variable because the loop uses n up.
+steps: Start | Read n and keep a copy | Set rev = 0 and sum = 0 | While n is not 0: take digit = n % 10, set rev = rev * 10 + digit, add digit to sum, set n = n / 10 | Print rev and sum | If rev equals the copy, print Palindrome, otherwise Not a palindrome | Stop
+cost: One round for each digit.
+try: 1221 ;; 450 ;; 7
+code:
+#include <stdio.h>
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    int copy = n, rev = 0, sum = 0;
+    while (n != 0) {
+        int digit = n % 10;
+        rev = rev * 10 + digit;
+        sum = sum + digit;
+        n = n / 10;
+    }
+    printf("Reverse: %d\n", rev);
+    printf("Sum of digits: %d\n", sum);
+    if (rev == copy)
+        printf("Palindrome\n");
+    else
+        printf("Not a palindrome\n");
+    return 0;
+}
+end
+learn: Take a number apart with % and / | Build a number digit by digit | Keep a copy before you change a value
+? Why do you keep a copy of n?
+- the loop makes n 0: 0|zero|changes|used up|loop
+- the comparison needs the original: compar*|original|end
+> At the end of the loop n is 0. The comparison needs the number as it was typed.
+? What is the reverse of 450, and why does it print 54?
+- a leading zero has no value: zero|0|leading
+- numbers don't keep it: number*|int*|054|text|string
+> The digits backwards are 054, and as a number that's 54. To keep the zero you'd reverse it as text.
+
+=== armstrong | Check whether a number is an Armstrong number | C programming | c
+keys: armstrong
+aim: To check whether a number equals the sum of its digits, each raised to the number of digits.
+theory: 153 has three digits and 1 + 125 + 27 = 153, so it's an Armstrong number. The program needs two passes over the digits: one to count them, one to add the powers. The power is worked out with a loop, because pow() gives a double that may be off by a tiny bit.
+steps: Start | Read n | Count its digits d | Set sum = 0 | For each digit: raise it to the power d and add it to sum | If sum equals n, print Armstrong, otherwise Not Armstrong | Stop
+cost: d rounds, each with d multiplications.
+try: 153 ;; 9474 ;; 123
+code:
+#include <stdio.h>
+
+int main() {
+    int n, d = 0, sum = 0;
+    scanf("%d", &n);
+    for (int t = n; t > 0; t /= 10) d++;
+    for (int t = n; t > 0; t /= 10) {
+        int digit = t % 10, power = 1;
+        for (int i = 0; i < d; i++) power *= digit;
+        sum += power;
+    }
+    if (sum == n)
+        printf("%d is an Armstrong number\n", n);
+    else
+        printf("%d is not an Armstrong number\n", n);
+    return 0;
+}
+end
+learn: Put one loop inside another | Work on a copy of the number | Avoid pow for whole numbers
+? Why do you count the digits first?
+- the power depends on their number: power|depends|how many|exponent
+- 4 digits need the 4th power: 4|four|9474|not always 3
+> The power equals the number of digits: 3 for 153, 4 for 9474. So it must be known before the sum.
+? Why not use pow() here?
+- it works with decimals: double|float*|decimal*
+- the result may be slightly off: off|wrong|124|round*|exact
+> pow() gives a double, and 5 to the power 3 may come out as 124.999, which becomes 124 as a whole number.
+
+=== gcd-lcm | Find the GCD and LCM of two numbers | C programming | c
+keys: gcd|lcm|hcf|greatest common divisor|euclid*
+aim: To find the greatest common divisor and the least common multiple of two numbers.
+theory: Euclid's idea: whatever divides a and b also divides the remainder of a divided by b. So (a, b) can be replaced by (b, a % b) until the second is 0; the first is then the GCD. The LCM follows from a x b = GCD x LCM.
+steps: Start | Read a and b, keep copies | While b is not 0: set r = a % b, set a = b, set b = r | The GCD is a | The LCM is copy of a divided by the GCD, times copy of b | Print both | Stop
+cost: About as many rounds as the number has digits, times five at most.
+try: 36 60 ;; 17 5 ;; 100 25
+code:
+#include <stdio.h>
+
+int main() {
+    int a, b;
+    scanf("%d %d", &a, &b);
+    int x = a, y = b;
+    while (b != 0) {
+        int r = a % b;
+        a = b;
+        b = r;
+    }
+    printf("GCD: %d\n", a);
+    printf("LCM: %d\n", x / a * y);
+    return 0;
+}
+end
+learn: Turn a rule of maths into a loop | Reuse one result for another
+? What happens in the first round when a is smaller than b?
+- they change places: swap*|change places|exchange*|turn
+- because a % b is a: 36 % 60|60 is 36|remainder|a|itself
+> 36 % 60 is 36, so the pair becomes (60, 36). The first round only swaps them.
+? Why do you divide before multiplying in the LCM?
+- the product may be too large: not fit|may not|overflow|large|big|too
+- dividing first gives the same result: same|exact*|first|small*
+> x * y may not fit into an int. The GCD divides x exactly, so dividing first is safe and gives the same.
+
+=== quadratic | Roots of a quadratic equation | C programming | c
+keys: quadratic|roots of
+aim: To find the roots of ax² + bx + c = 0 for all three cases.
+theory: The discriminant d = b² - 4ac decides: above 0 there are two real roots, at 0 one, below 0 two complex ones. The roots are (-b ± √d) / 2a. a may not be 0, since then the equation isn't quadratic.
+steps: Start | Read a, b and c | Work out d = b * b - 4 * a * c | If d > 0, print both roots | If d is 0, print the one root -b / 2a | If d < 0, print the real part -b / 2a and the imaginary part √(-d) / 2a | Stop
+cost: A fixed number of operations.
+try: 1 -5 6 ;; 1 2 1 ;; 1 2 5
+code:
+#include <stdio.h>
+#include <math.h>
+
+int main() {
+    double a, b, c;
+    scanf("%lf %lf %lf", &a, &b, &c);
+    double d = b * b - 4 * a * c;
+    if (d > 0) {
+        printf("Two roots: %.2f and %.2f\n", (-b + sqrt(d)) / (2 * a), (-b - sqrt(d)) / (2 * a));
+    } else if (d == 0) {
+        printf("One root: %.2f\n", -b / (2 * a));
+    } else {
+        printf("Complex roots: %.2f +- %.2fi\n", -b / (2 * a), sqrt(-d) / (2 * a));
+    }
+    return 0;
+}
+end
+learn: Cover all cases with else if | Use the maths library | Put brackets where they belong
+? What does the discriminant tell you?
+- its sign gives the number of real roots: sign|positive|negative|zero|two|number of
+- below 0 the roots are complex: complex|imaginary|no real
+> Above 0 two real roots, at 0 one double root, below 0 a pair of complex roots.
+? Why are there brackets around 2 * a?
+- division and multiplication go from left to right: then multiplies|divides by 2|left to right|order|preceden*|first
+- without them you'd multiply by a: multipl*|times a|wrong
+> x / 2 * a divides by 2 and then multiplies by a. The brackets make it divide by the whole of 2a.
+
+=== calculator | Simple calculator with switch | C programming | c
+keys: calculator|switch case|switch statement|arithmetic operations
+aim: To read two numbers and an operator and print the result, using switch.
+theory: switch compares one value with several constants and jumps to the case that fits. Without break it runs on into the next case. default catches everything else. Dividing by 0 must be refused before it happens.
+steps: Start | Read a number, an operator and a second number | Depending on the operator: add, subtract, multiply or divide | For a division by 0 print an error | For another sign print Unknown operator | Stop
+cost: A fixed number of operations.
+try: 12 + 5 ;; 9 / 0 ;; 7 * 6 ;; 4 ? 4
+code:
+#include <stdio.h>
+
+int main() {
+    double a, b;
+    char op;
+    scanf("%lf %c %lf", &a, &op, &b);
+    switch (op) {
+        case '+': printf("%.2f\n", a + b); break;
+        case '-': printf("%.2f\n", a - b); break;
+        case '*': printf("%.2f\n", a * b); break;
+        case '/':
+            if (b == 0) printf("Cannot divide by 0\n");
+            else printf("%.2f\n", a / b);
+            break;
+        default: printf("Unknown operator\n");
+    }
+    return 0;
+}
+end
+learn: Choose between many cases | Remember break | Refuse a division by 0
+? What happens if you forget a break?
+- it runs into the next case: next|falls|fall through|continues|goes on
+- two results are printed: as well|difference|two|both|also|more
+> The program falls through: for + it would print the sum and then the difference as well.
+? When is if better than switch?
+- ranges or several conditions: range*|between|greater|several|condition*
+- switch compares with constants only: constant*|equal*|one value|exact
+> switch only compares one value with fixed constants. For ranges such as marks above 80, or conditions on two values, use if.
+
+=== pattern | Print a pyramid of stars | C programming | c
+keys: pattern|pyramid|triangle of stars|star*
+aim: To print a pyramid of n rows with nested loops.
+theory: The outer loop counts rows. Inside it one loop prints the spaces before the stars, another the stars. In row i there are n - i spaces and 2i - 1 stars. Writing both numbers for the first three rows on paper shows the rule.
+steps: Start | Read n | For each row i from 1 to n: print n - i spaces, print 2i - 1 stars, start a new line | Stop
+cost: About n² characters.
+try: 4 ;; 1
+code:
+#include <stdio.h>
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    for (int i = 1; i <= n; i++) {
+        for (int s = 0; s < n - i; s++) printf(" ");
+        for (int j = 0; j < 2 * i - 1; j++) printf("*");
+        printf("\n");
+    }
+    return 0;
+}
+end
+learn: Find the rule from the first rows | Nest loops | Count spaces as carefully as stars
+? How did you find 2i - 1?
+- 1, 3, 5 for the first rows: 1, 3, 5|1 3 5|odd|first rows|3
+- two more in each row: two more|adds 2|by 2|plus 2
+> The rows have 1, 3, 5 stars: two more each time, starting at 1. That's 2i - 1.
+? How many stars are printed in all for n rows?
+- n squared: n^2|n2|n squared|square|n * n
+> 1 + 3 + 5 + ... for n rows is n². Four rows have 16 stars.
+- the sum of odd numbers: odd|sum|1 + 3|add*
+
+=== array-stats | Sum, average, largest and smallest in an array | C programming | c
+keys: array|largest and smallest|maximum and minimum|sum and average|average of
+aim: To read n numbers into an array and find their sum, average, largest and smallest.
+theory: An array is a row of values of one type, side by side in memory, numbered from 0. One pass is enough for all four answers. The average needs a division with a decimal type, or the part after the point is lost.
+steps: Start | Read n | Read n numbers into the array | Set max and min to the first number, sum to 0 | For each number: add it to sum, compare it with max and min | Print sum, sum / n, max and min | Stop
+cost: One pass: n steps.
+try: 5 4 9 1 7 3 ;; 1 -6 ;; 4 2 2 2 2
+code:
+#include <stdio.h>
+
+int main() {
+    int n, a[100], sum = 0;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    int max = a[0], min = a[0];
+    for (int i = 0; i < n; i++) {
+        sum += a[i];
+        if (a[i] > max) max = a[i];
+        if (a[i] < min) min = a[i];
+    }
+    printf("Sum: %d\nAverage: %.2f\n", sum, (double)sum / n);
+    printf("Largest: %d\nSmallest: %d\n", max, min);
+    return 0;
+}
+end
+learn: Fill an array and walk through it | Answer several questions in one pass | Cast before dividing
+? Why (double)sum / n and not sum / n?
+- two whole numbers give a whole number: whole|integer*|int*
+- the part after the point is lost: lost|cut|truncat*|decimal*|point
+> Dividing two ints throws away everything after the point. Turning one into a double keeps it.
+? What happens if n is 150?
+- the array has 100 places: end of the array|check n|100|places|size|bound*
+- writing past the end is undefined: past|undefined|crash*|other memory|overflow
+> The program writes past the end of the array into memory that belongs to something else: a crash or silent nonsense. Check n first.
+
+=== matrix-add | Add two matrices | C programming | c
+keys: matrix addition|addition of two matrices|add two matrices|sum of matrices|transpose
+aim: To add two matrices of the same size and print the transpose of the result.
+theory: A matrix is an array of rows. Two can be added only when they have the same size, element by element. The transpose turns rows into columns: element (i, j) goes to (j, i).
+steps: Start | Read rows r and columns c | Read the first matrix, then the second | For each position add the two elements | Print the sum | Print the sum with rows and columns exchanged | Stop
+cost: r times c additions.
+try: 2 2 1 2 3 4 5 6 7 8 ;; 1 3 1 2 3 4 5 6
+code:
+#include <stdio.h>
+
+int main() {
+    int r, c, a[10][10], b[10][10], s[10][10];
+    scanf("%d %d", &r, &c);
+    for (int i = 0; i < r; i++)
+        for (int j = 0; j < c; j++) scanf("%d", &a[i][j]);
+    for (int i = 0; i < r; i++)
+        for (int j = 0; j < c; j++) scanf("%d", &b[i][j]);
+    printf("Sum:\n");
+    for (int i = 0; i < r; i++) {
+        for (int j = 0; j < c; j++) {
+            s[i][j] = a[i][j] + b[i][j];
+            printf("%d ", s[i][j]);
+        }
+        printf("\n");
+    }
+    printf("Transpose:\n");
+    for (int j = 0; j < c; j++) {
+        for (int i = 0; i < r; i++) printf("%d ", s[i][j]);
+        printf("\n");
+    }
+    return 0;
+}
+end
+learn: Walk through rows and columns | Know when two matrices can be added | Exchange rows and columns
+? When can two matrices be added?
+- the same number of rows and columns: same|rows and columns|size|order|equal
+> Only when both have the same number of rows and the same number of columns.
+- each element has a partner: only when|same number|partner|each|position|element*
+? How does C keep a[2][3] in memory?
+- row after row: row|rows
+- one block: one|block|side by side|contiguous|together
+> As one block, row after row: a[0][0], a[0][1], a[0][2], then a[1][0] and so on.
+
+=== matrix-multiply | Multiply two matrices | C programming | c
+keys: matrix multiplication|multiplication of two matrices|multiply two matrices|product of two matrices|product of matrices
+aim: To multiply two matrices after checking that they fit together.
+theory: Element (i, j) of the product is row i of the first times column j of the second, added up. So the first must have as many columns as the second has rows. An r x n matrix times an n x c matrix gives r x c. AB and BA are usually different.
+steps: Start | Read the size and the elements of the first matrix | Read the size and the elements of the second | If the columns of the first differ from the rows of the second, print Cannot multiply and stop | For each row i and column j: set the sum to 0, then add a[i][k] * b[k][j] for all k | Print the product | Stop
+cost: r x c x n multiplications: n³ for square matrices.
+try: 2 2 1 2 3 4 2 2 5 6 7 8 ;; 2 3 1 2 3 4 5 6 3 1 1 0 2 ;; 2 2 1 2 3 4 3 1 1 2 3
+code:
+#include <stdio.h>
+
+int main() {
+    int r1, c1, r2, c2, a[10][10], b[10][10];
+    scanf("%d %d", &r1, &c1);
+    for (int i = 0; i < r1; i++)
+        for (int j = 0; j < c1; j++) scanf("%d", &a[i][j]);
+    scanf("%d %d", &r2, &c2);
+    for (int i = 0; i < r2; i++)
+        for (int j = 0; j < c2; j++) scanf("%d", &b[i][j]);
+    if (c1 != r2) {
+        printf("Cannot multiply\n");
+        return 0;
+    }
+    for (int i = 0; i < r1; i++) {
+        for (int j = 0; j < c2; j++) {
+            int sum = 0;
+            for (int k = 0; k < c1; k++) sum += a[i][k] * b[k][j];
+            printf("%d ", sum);
+        }
+        printf("\n");
+    }
+    return 0;
+}
+end
+learn: Use three nested loops | Check the sizes first | Know the cost of a cubic algorithm
+? Why three loops?
+- rows and columns of the result: row*|column*|result|position
+- the third adds the products: third|k|add*|sum
+> Two choose the position in the result; the third goes along the row and the column and adds the products.
+? What must be true of the sizes?
+- columns of the first equal rows of the second: as many|columns of the first|c1|r2|equal|same
+> The first must have as many columns as the second has rows, so that each number has a partner.
+- the result has the outer sizes: partner|each number|outer|r1|rows of the first|result
+
+=== string-palindrome | Reverse a string and check for a palindrome | C programming | c
+keys: string palindrome|palindrome string|reverse a string|reverse of a string|string reverse|string is palindrome|length of a string
+aim: To find the length of a string without strlen, reverse it, and check whether it is a palindrome.
+theory: In C a string is an array of characters that ends with '\0'. Counting up to that mark gives the length. To reverse it in place, swap the first and last characters and move inwards. A word is a palindrome if every such pair is already equal.
+steps: Start | Read a word | Count characters until '\0' to get the length n | Compare character i with character n - 1 - i up to the middle | Print whether all pairs are equal | Swap the pairs to reverse the word | Print it | Stop
+cost: n steps to count, n / 2 to compare and to swap.
+try: level ;; witness ;; a
+code:
+#include <stdio.h>
+
+int main() {
+    char s[100];
+    scanf("%99s", s);
+    int n = 0, same = 1;
+    while (s[n] != '\0') n++;
+    for (int i = 0; i < n / 2; i++)
+        if (s[i] != s[n - 1 - i]) same = 0;
+    for (int i = 0; i < n / 2; i++) {
+        char t = s[i];
+        s[i] = s[n - 1 - i];
+        s[n - 1 - i] = t;
+    }
+    printf("Length: %d\nReverse: %s\n", n, s);
+    if (same) printf("Palindrome\n");
+    else printf("Not a palindrome\n");
+    return 0;
+}
+end
+learn: Know how C ends a string | Work from both ends to the middle | Limit what is read
+? What is '\0' for?
+- it marks the end: end*|mark*|stop*|terminat*
+- functions look for it: printf|strlen|function*|loop|until
+> It marks where the string ends. printf and strlen go on until they meet it; without it they'd read on into other memory.
+? Why %99s and not %s?
+- a long word would run over the array: long|overflow|past|bound*|100
+- one place is for the mark: \0|end|one place|mark
+> %s would write a longer word past the end of the array. 99 leaves one place for the mark at the end.
+
+=== structure | Student records with a structure | C programming | c
+keys: structure|struct |student record*|student detail*|employee record*
+aim: To keep records of students in an array of structures and find who has the highest marks.
+theory: A structure groups values of different types that belong together, such as a name, a roll number and marks. An array of structures is a table: each element is a row. The dot reaches a part: s[i].marks.
+steps: Start | Define a structure with name, roll and marks | Read n and the n records | Take the first as the best | Compare the marks of each with the best | Print all records and the best | Stop
+cost: n steps.
+try: 3 Asha 1 88.5 Ravi 2 92 Meena 3 79
+code:
+#include <stdio.h>
+
+struct Student {
+    char name[30];
+    int roll;
+    float marks;
+};
+
+int main() {
+    struct Student s[50];
+    int n, best = 0;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++)
+        scanf("%29s %d %f", s[i].name, &s[i].roll, &s[i].marks);
+    for (int i = 0; i < n; i++) {
+        printf("%d %s %.1f\n", s[i].roll, s[i].name, s[i].marks);
+        if (s[i].marks > s[best].marks) best = i;
+    }
+    printf("Highest: %s\n", s[best].name);
+    return 0;
+}
+end
+learn: Group values that belong together | Use an array of structures | Remember an index instead of a copy
+? How is a structure different from an array?
+- different types: different types|types|mixed|same type
+- parts have names, not numbers: name*|dot|index|number
+> An array holds many values of one type, found by number. A structure holds values of different types, found by name.
+? Why is there no & before s[i].name in scanf?
+- the name of an array is already an address: address|array|pointer
+- roll and marks need it: roll|marks|need*|int
+> The name of an array already stands for its address. roll and marks are single values, so scanf needs their address with &.
+
+=== pointer-swap | Swap two numbers with pointers (call by reference) | C programming | c
+keys: pointer*|call by reference|call by value|pass by reference
+aim: To show the difference between passing a value and passing an address to a function.
+theory: C hands a function copies of its arguments. Changing a copy changes nothing outside. If the function gets the address instead, it can reach the original through *p. That's how scanf puts values into your variables.
+steps: Start | Read a and b | Call a function that swaps copies, print a and b: unchanged | Call a function that gets the addresses and swaps what's there | Print a and b: swapped | Stop
+cost: A fixed number of operations.
+try: 3 8 ;; -1 1
+code:
+#include <stdio.h>
+
+void swapCopies(int x, int y) {
+    int t = x;
+    x = y;
+    y = t;
+}
+
+void swapReal(int *x, int *y) {
+    int t = *x;
+    *x = *y;
+    *y = t;
+}
+
+int main() {
+    int a, b;
+    scanf("%d %d", &a, &b);
+    swapCopies(a, b);
+    printf("By value: %d %d\n", a, b);
+    swapReal(&a, &b);
+    printf("By address: %d %d\n", a, b);
+    return 0;
+}
+end
+learn: Tell a value from its address | Change a variable from inside a function
+? Why does swapCopies change nothing outside?
+- it gets copies: copy|copies|value
+- they vanish at the end of the function: end*|vanish*|gone|local|disappear*
+> It works on copies of a and b, which vanish when the function ends. The originals were never touched.
+? What do & and * mean here?
+- & gives the address: address|where|&
+- * goes to what lies there: thing|lies at|value at|there|content*|points
+> &a is the address of a. *x is the thing that lies at the address in x.
+
+=== hanoi | Tower of Hanoi with recursion | C programming | c
+keys: hanoi
+aim: To move n discs from one rod to another with the help of a third, never placing a larger disc on a smaller one.
+theory: To move n discs from A to C: move the n - 1 upper ones to B, move the largest to C, then move the n - 1 from B to C. Each of the two smaller moves is the same problem again, so the function calls itself. The number of moves is 2ⁿ - 1.
+steps: Start | Read n | If n is 0 there is nothing to do | Move n - 1 discs from the source to the helper | Move the largest disc to the target and print the move | Move the n - 1 discs from the helper to the target | Print the number of moves | Stop
+cost: 2ⁿ - 1 moves; the stack is n calls deep.
+try: 2 ;; 3
+code:
+#include <stdio.h>
+
+int moves = 0;
+
+void hanoi(int n, char from, char to, char help) {
+    if (n == 0) return;
+    hanoi(n - 1, from, help, to);
+    printf("Disc %d: %c to %c\n", n, from, to);
+    moves++;
+    hanoi(n - 1, help, to, from);
+}
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    hanoi(n, 'A', 'C', 'B');
+    printf("Moves: %d\n", moves);
+    return 0;
+}
+end
+learn: Split a problem into smaller ones of the same kind | Trust the recursive call | See a cost that doubles
+? How many moves do 10 discs need?
+- 1023: 1023
+- 2 to the power n less 1: 2^n|power|minus 1|less 1|double*
+> 2 to the power 10 less 1: 1023. Each further disc doubles the moves and adds one.
+? What is the smaller problem inside the larger one?
+- moving n - 1 discs: n - 1|n-1|one less|smaller
+- to the helper and then to the target: helper|target|twice|two
+> Moving n - 1 discs: once out of the way onto the helper, and once from there onto the largest.

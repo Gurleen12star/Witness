@@ -24,11 +24,17 @@ export async function readDocument(
     text = await readImage(file, onProgress);
   } else if (isPdf) {
     text = await readPdf(file);
+  } else if (/\.(docx|pptx|odt)$/.test(name)) {
+    text = await readOffice(file);
+  } else if (name.endsWith(".doc")) {
+    throw new DocumentError(
+      "That's the old Word format. Save it as .docx or PDF, or paste the text.",
+    );
   } else if (/\.(txt|md|markdown|csv)$/.test(name) || file.type.startsWith("text/")) {
     text = await file.text();
   } else {
     throw new DocumentError(
-      "Choose a PDF, a text file or a screenshot (PNG, JPG or WebP), or paste the syllabus.",
+      "Choose a PDF, a Word file (.docx), a text file or a screenshot, or paste the text.",
     );
   }
   text = text.split(String.fromCharCode(0)).join("").trim();
@@ -87,6 +93,49 @@ async function readPdf(file: File): Promise<string> {
   }
   await pdf.destroy();
   return pages.join("\n");
+}
+
+/** The words of a Word, PowerPoint or OpenDocument file: a zip of XML, read paragraph by paragraph. */
+async function readOffice(file: File): Promise<string> {
+  const { unzip, ZipError } = await import("@/features/hiring/zip");
+  let parts: Record<string, string>;
+  try {
+    parts = await unzip(
+      await file.arrayBuffer(),
+      (name) => /^(word\/document\.xml|content\.xml|ppt\/slides\/slide\d+\.xml)$/.test(name),
+      { files: 200, bytes: 12 * 1024 * 1024 },
+    );
+  } catch (error) {
+    throw new DocumentError(
+      error instanceof ZipError
+        ? "That file couldn't be read. Save it as PDF, or paste the text."
+        : "That file couldn't be read.",
+    );
+  }
+  const order = (name: string) => Number(/slide(\d+)/.exec(name)?.[1] ?? 0);
+  return Object.keys(parts)
+    .sort((a, b) => order(a) - order(b))
+    .map((name) => {
+      const page = new DOMParser().parseFromString(parts[name] ?? "", "application/xml");
+      const lines: string[] = [];
+      // w:p in Word, a:p in PowerPoint, text:p and text:h in OpenDocument.
+      for (const block of Array.from(page.getElementsByTagName("*")).filter((node) =>
+        /^(p|h)$/.test(node.localName),
+      )) {
+        let line = "";
+        const visit = (node: Node) => {
+          for (const child of Array.from(node.childNodes)) {
+            if (child.nodeType === Node.TEXT_NODE) line += child.nodeValue ?? "";
+            else if (child instanceof Element && /^(tab|br)$/.test(child.localName)) line += " ";
+            else if (!(child instanceof Element) || !/^(p|h)$/.test(child.localName)) visit(child);
+          }
+        };
+        visit(block);
+        if (line.trim()) lines.push(line.replace(/\s+/g, " ").trim());
+      }
+      return lines.join("\n");
+    })
+    .join("\n");
 }
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];

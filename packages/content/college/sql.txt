@@ -1,0 +1,140 @@
+=== sql-ddl | Create tables with constraints and insert rows | Database systems | sql
+keys: ddl|dml|create table|constraint*|insert|alter table|sql commands
+aim: To create related tables with constraints, fill them, and change rows.
+theory: DDL commands (CREATE, ALTER, DROP) shape the tables; DML commands (INSERT, UPDATE, DELETE) change the rows. Constraints let the database refuse wrong data: PRIMARY KEY, NOT NULL, UNIQUE, CHECK, and FOREIGN KEY, which makes sure that a mark belongs to a student who exists.
+steps: Create the table students with a primary key | Create marks with a foreign key to students and a check from 0 to 100 | Insert students, then marks | Change one mark with UPDATE and a WHERE | Delete one row | Show both tables
+cost: One step for each row changed.
+code:
+CREATE TABLE students (
+  roll INT PRIMARY KEY,
+  name VARCHAR(40) NOT NULL,
+  city VARCHAR(30)
+);
+CREATE TABLE marks (
+  roll INT REFERENCES students(roll),
+  subject VARCHAR(30),
+  marks INT CHECK (marks BETWEEN 0 AND 100),
+  PRIMARY KEY (roll, subject)
+);
+INSERT INTO students VALUES (1, 'Asha', 'Pune'), (2, 'Ravi', 'Delhi'), (3, 'Meena', 'Pune');
+INSERT INTO marks VALUES (1, 'DBMS', 81), (1, 'OS', 67), (2, 'DBMS', 45);
+UPDATE marks SET marks = 50 WHERE roll = 2 AND subject = 'DBMS';
+SELECT * FROM marks ORDER BY roll, subject;
+end
+learn: Create tables that refuse wrong data | Connect tables with a key | Never forget WHERE in an UPDATE
+? What happens if you insert a mark for roll 9?
+- the foreign key refuses it: foreign|refuse*|error|reject*
+- student 9 doesn't exist: there is none|none|not exist|no student|missing
+> The database refuses it: the foreign key asks for a student with roll 9, and there is none.
+? What's the difference between DELETE, TRUNCATE and DROP?
+- DELETE removes rows, with a WHERE: row*|where|some
+- TRUNCATE empties the table: empt*|all rows|fast
+- DROP removes the table itself: table itself|structure|gone
+> DELETE removes the rows you name, TRUNCATE empties the whole table quickly, DROP removes the table itself.
+
+=== sql-joins | Joins, inner and outer | Database systems | sql
+keys: join*|inner join|outer join
+aim: To combine rows of two tables, with and without those that have no partner.
+theory: An inner join keeps only pairs that match. A left join keeps every row of the left table and fills the missing part with NULL. That finds what's missing: students without marks are the rows where the mark is NULL. If the right table has several matches, the left row appears several times.
+steps: Create and fill students and marks | Join them on roll and show name, subject and marks | Use a left join to show all students | Add WHERE marks.roll IS NULL to find those without marks
+cost: Close to the number of rows, with an index on the key.
+code:
+CREATE TABLE students (roll INT PRIMARY KEY, name VARCHAR(40));
+CREATE TABLE marks (roll INT REFERENCES students(roll), subject VARCHAR(30), marks INT);
+INSERT INTO students VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meena');
+INSERT INTO marks VALUES (1, 'DBMS', 81), (1, 'OS', 67), (2, 'DBMS', 45);
+SELECT s.name, m.subject, m.marks
+FROM students s
+LEFT JOIN marks m ON m.roll = s.roll
+ORDER BY s.name, m.subject;
+end
+learn: Choose the join that fits the question | Find what has no partner | Expect repeated rows
+? Why does Asha appear twice?
+- she has two marks: two|2|several|both
+- each match gives a row: each|every|match*|row
+> She has two marks, and a join gives one row for every match.
+? How do you find students without marks?
+- a left join: left
+- where the mark is NULL: null|not exists
+> Left join marks and keep the rows where the mark is NULL, or use NOT EXISTS.
+
+=== sql-aggregate | Aggregate functions with GROUP BY and HAVING | Database systems | sql
+keys: aggregate|group by|having|count, sum
+aim: To count, add and average for each group and keep only some groups.
+theory: GROUP BY makes one row for each value of a column; COUNT, SUM, AVG, MIN and MAX work within each group. WHERE filters rows before grouping, HAVING filters groups afterwards. Aggregates leave out NULL, except COUNT(*).
+steps: Create and fill the table orders | Count orders and add amounts for each city | Keep cities with a total above 500 using HAVING | Sort by the total, largest first
+cost: One pass over the rows and a sort.
+code:
+CREATE TABLE orders (id INT PRIMARY KEY, city VARCHAR(30), amount INT);
+INSERT INTO orders VALUES (1, 'Pune', 250), (2, 'Delhi', 400), (3, 'Pune', 300), (4, 'Kochi', 120), (5, 'Delhi', 350);
+SELECT city, COUNT(*) AS orders, SUM(amount) AS total, ROUND(AVG(amount), 1) AS average
+FROM orders
+GROUP BY city
+HAVING SUM(amount) > 500
+ORDER BY total DESC;
+end
+learn: Turn many rows into one per group | Put each filter in its place
+? Why can't SUM(amount) > 500 stand in WHERE?
+- WHERE runs before the groups exist: before|exist*|not yet
+- HAVING runs after: after|having
+> WHERE looks at single rows before grouping, when there is no sum yet. HAVING comes after the groups are made.
+? In which order does the database work a SELECT out?
+- FROM, WHERE, GROUP BY: from|where|group
+- HAVING, SELECT, ORDER BY: having|select|order
+> FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. That's why a name given in SELECT isn't known in WHERE.
+
+=== sql-subquery | Nested queries | Database systems | sql
+keys: subquer*|nested quer*|sub quer*|correlated
+aim: To use the result of one query inside another.
+theory: A subquery that gives one value can be compared with. One that gives a list goes with IN or EXISTS. A correlated subquery uses a column of the outer row, so it's worked out for each row anew: here the average of the employee's own department.
+steps: Create and fill employees | Find those who earn more than the average of all | Change it so that each is compared with the own department | Find the second highest salary
+cost: Up to rows x rows for the correlated one without an index.
+code:
+CREATE TABLE employees (id INT PRIMARY KEY, name VARCHAR(30), dept VARCHAR(20), salary INT);
+INSERT INTO employees VALUES (1, 'Asha', 'IT', 60), (2, 'Ravi', 'IT', 40), (3, 'Meena', 'HR', 35), (4, 'John', 'HR', 45), (5, 'Sara', 'IT', 80);
+SELECT name, dept, salary
+FROM employees e
+WHERE salary > (SELECT AVG(salary) FROM employees WHERE dept = e.dept)
+ORDER BY salary DESC;
+end
+learn: Use a query as a value | Tell a simple from a correlated subquery
+? What makes this subquery correlated?
+- it uses e.dept of the outer row: outer|e.dept|each row|row
+- it's worked out again for each row: again|each|every|anew
+> It uses e.dept from the outer query, so it has to be worked out for each employee's department.
+? How do you find the second highest salary?
+- the largest below the largest: below|less than|smaller than|max
+- or a rank: rank|dense_rank|limit|offset
+> SELECT MAX(salary) FROM employees WHERE salary < (SELECT MAX(salary) FROM employees). DENSE_RANK works too.
+
+=== sql-view-trigger | Views and triggers | Database systems | sql
+keys: view|views|trigger*|pl/sql|plsql|stored procedure|cursor*
+aim: To save a query as a view and let the database react to a change with a trigger.
+theory: A view is a saved query that's used like a table; it holds no data of its own and can hide columns. A trigger runs by itself when a row is inserted, changed or deleted, here to keep a log. Triggers are handy for logs and rules, but invisible to whoever reads the program.
+steps: Create accounts and a log table | Create a view that shows only id and balance | Write a function that adds old and new balance to the log | Attach it as a trigger after each UPDATE | Change a balance and look at the log
+cost: The trigger adds one insert to each update.
+code:
+CREATE TABLE accounts (id INT PRIMARY KEY, name VARCHAR(30), balance INT);
+CREATE TABLE log (account INT, was INT, now INT);
+INSERT INTO accounts VALUES (1, 'Asha', 500), (2, 'Ravi', 900);
+CREATE VIEW balances AS SELECT id, balance FROM accounts;
+CREATE FUNCTION note_change() RETURNS trigger AS $$
+BEGIN
+  INSERT INTO log VALUES (OLD.id, OLD.balance, NEW.balance);
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER on_change AFTER UPDATE ON accounts
+FOR EACH ROW EXECUTE FUNCTION note_change();
+UPDATE accounts SET balance = balance - 200 WHERE id = 1;
+SELECT * FROM log;
+end
+learn: Hide details behind a view | React to a change | Know what triggers hide
+? Does a view store data?
+- no, only the query: no|only|query|not
+- it's worked out when used: when|each time|used|fresh
+> No. It stores the query and works it out each time it's used, so it's always up to date. A materialized view stores the rows.
+? What are OLD and NEW?
+- the row before and after the change: before|after
+> The row as it was before the change and as it is afterwards. An INSERT has only NEW, a DELETE only OLD.
+- in the trigger's function: trigger|function|insert|delete

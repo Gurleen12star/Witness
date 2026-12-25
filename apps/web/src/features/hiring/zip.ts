@@ -10,8 +10,9 @@ const MAX_FILE_BYTES = 200 * 1024;
 const MAX_FILES = 400;
 
 const TEXT =
-  /\.(js|jsx|ts|tsx|mjs|cjs|json|md|txt|html|css|scss|py|java|go|cs|sql|yml|yaml|env\.example|toml|vue|svelte|prisma|graphql|sh)$/i;
-const SKIP = /(^|\/)(node_modules|\.git|dist|build|\.next|coverage|__pycache__|venv|\.venv)\//;
+  /\.(js|jsx|ts|tsx|mjs|cjs|json|md|txt|html?|css|scss|py|ipynb|java|kt|c|h|cc|cpp|hpp|go|cs|php|rb|r|sql|yml|yaml|env\.example|toml|xml|vue|svelte|prisma|graphql|sh)$|(^|\/)dockerfile$/i;
+const SKIP =
+  /(^|\/)(node_modules|\.git|dist|build|\.next|coverage|__pycache__|venv|\.venv|target|out|\.idea|\.vscode|__MACOSX|vendor)\//;
 
 export class ZipError extends Error {}
 
@@ -41,8 +42,12 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
   return out;
 }
 
-/** The project's text files by path, with the zip's single top folder taken off if it has one. */
-export async function readZip(buffer: ArrayBuffer): Promise<Record<string, string>> {
+/** Unzips the text files a test lets through, by their paths. */
+export async function unzip(
+  buffer: ArrayBuffer,
+  wanted: (name: string) => boolean,
+  most: { files: number; bytes: number } = { files: MAX_FILES, bytes: MAX_FILE_BYTES },
+): Promise<Record<string, string>> {
   if (buffer.byteLength > MAX_ZIP_BYTES)
     throw new ZipError("That zip is over 20 MB. Leave out node_modules and build folders.");
   const bytes = new Uint8Array(buffer);
@@ -73,10 +78,9 @@ export async function readZip(buffer: ArrayBuffer): Promise<Record<string, strin
     const local = view.getUint32(at + 42, true);
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength)).replace(/\\/g, "/");
     at += 46 + nameLength + extraLength + commentLength;
-    if (name.endsWith("/") || SKIP.test(name) || !TEXT.test(name) || size > MAX_FILE_BYTES)
-      continue;
+    if (name.endsWith("/") || !wanted(name) || size > most.bytes) continue;
     if (name.includes("..") || name.startsWith("/")) continue;
-    if (kept >= MAX_FILES) break;
+    if (kept >= most.files) break;
     const localName = view.getUint16(local + 26, true);
     const localExtra = view.getUint16(local + 28, true);
     const start = local + 30 + localName + localExtra;
@@ -88,6 +92,12 @@ export async function readZip(buffer: ArrayBuffer): Promise<Record<string, strin
     files[name] = decoder.decode(content);
     kept++;
   }
+  return files;
+}
+
+/** The project's text files by path, with the zip's single top folder taken off if it has one. */
+export async function readZip(buffer: ArrayBuffer): Promise<Record<string, string>> {
+  const files = await unzip(buffer, (name) => !SKIP.test(name) && TEXT.test(name));
   // Most zips hold one folder named after the project: drop it from every path.
   const paths = Object.keys(files);
   const top = paths[0]?.split("/")[0];

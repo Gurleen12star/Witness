@@ -381,7 +381,7 @@ export function JourneyPage({
                       />
                     )}
                   </span>
-                  <div className={`min-w-0 ${last ? "" : "pb-9"} ${locked ? "opacity-60" : ""}`}>
+                  <div className={`min-w-0 ${last ? "" : "pb-9"}`}>
                     <h3 className="pt-1.5 text-[1.125rem] font-semibold">{round.title}</h3>
                     <p className="mt-0.5 text-[0.8125rem] text-muted">
                       About {round.minutes} minutes

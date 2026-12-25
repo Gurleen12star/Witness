@@ -3,7 +3,7 @@ import type { CustomRoadmap, Stack } from "@witness/shared";
 import { lazy, startTransition, Suspense, useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
-import { storeTrack } from "@/features/desk/desk-home";
+import { deskHref, storeTrack, trackOfCourse } from "@/features/desk/desk-home";
 import { useIntentLoading } from "@/lib/intent";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
@@ -30,6 +30,9 @@ const SimRoom = lazy(() => import("../sim/SimRoom").then((m) => ({ default: m.Si
 const roomIdOf = (round: string) => (/^(?:fs|r)-/.test(round) ? round : `r-${round}`);
 const loadRoom = (id: string) => import("@witness/content/rooms").then((m) => m.loadRoom(id));
 const RepoTab = lazy(() => import("./RepoTab").then((module) => ({ default: module.RepoTab })));
+const CollegeTab = lazy(() =>
+  import("../college/CollegeTab").then((module) => ({ default: module.CollegeTab })),
+);
 const HiringTab = lazy(() =>
   import("./FullStackHiring").then((module) => ({ default: module.FullStackHiring })),
 );
@@ -47,6 +50,7 @@ const LOADERS = {
   practice: () => import("./PracticeTab"),
   repo: () => import("./RepoTab"),
   hiring: () => import("./FullStackHiring"),
+  college: () => import("../college/CollegeTab"),
   progress: () => import("./ProgressTab"),
   profile: () => import("./ProfileTab"),
 };
@@ -252,7 +256,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
       data={data}
     >
       <div
-        key={`${route.tab}-${route.course ?? ""}-${route.roadmap ?? ""}-${route.practiceCourse ?? ""}-${route.interview ?? ""}-${route.round ?? ""}`}
+        key={`${route.tab}-${route.course ?? ""}-${route.roadmap ?? ""}-${route.practiceCourse ?? ""}-${route.interview ?? ""}-${route.round ?? ""}-${route.view ?? ""}`}
       >
         <Suspense fallback={<TabLoading />}>
           {route.tab === "home" && <HomeTab data={data} onNavigate={navigate} />}
@@ -283,6 +287,34 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               source={source}
               journey={route.round ?? null}
               onNavigate={navigate}
+            />
+          )}
+          {route.tab === "college" && (
+            <CollegeTab
+              desk={{
+                source,
+                view: route.view ?? undefined,
+                href: (view) =>
+                  searchFor({
+                    tab: "college",
+                    course: null,
+                    practiceCourse: null,
+                    view: view ?? null,
+                  }),
+                onOpen: (view) =>
+                  navigate({
+                    tab: "college",
+                    course: null,
+                    practiceCourse: null,
+                    view: view ?? null,
+                  }),
+                lessonHref: (course, lesson) =>
+                  deskHref(
+                    trackOfCourse(course),
+                    "dashboard",
+                    `?tab=learn&course=${course}&lesson=${lesson}`,
+                  ),
+              }}
             />
           )}
           {route.tab === "repo" && <RepoTab data={data} onNavigate={navigate} />}
