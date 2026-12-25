@@ -1,14 +1,19 @@
+import { PGlite } from "@electric-sql/pglite";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ENGINE_FILE,
+  ENGINE_LANGUAGES,
+  ENTRY_FILE,
   LAB_IDS,
   markWritten,
   PY_HARNESS,
   pyJob,
   readPyAnswer,
+  runEngine,
   type Check,
   type Files,
   type PyAnswer,
@@ -213,9 +218,34 @@ describe("the full modules", () => {
 });
 
 describe("the starting file of an editor lesson", () => {
-  for (const lesson of DESK_LESSONS.filter((entry) => entry.practice))
-    it(`${lesson.id} runs as it's handed over`, () => {
-      const answer = runHarness(lesson.practice!.files, []);
-      expect(answer.error, lesson.id).toBeNull();
+  // Cards only say that there's something to write; the file comes with the lesson.
+  for (const { id } of DESK_LESSONS.filter((entry) => entry.practice))
+    it(`${id} runs as it's handed over`, async () => {
+      const files = (await openDeskLesson(id))?.practice?.files ?? {};
+      const [entry = ""] = Object.keys(files);
+      const engine = ENGINE_LANGUAGES.find((language) => ENGINE_FILE[language] === entry);
+      expect(entry, id).not.toBe("");
+      if (engine) {
+        const run = runEngine(files, [], engine);
+        expect(run.problems, id).toEqual([]);
+        expect(run.output.length + (run.table?.rows.length ?? 0), id).toBeGreaterThan(0);
+      } else if (entry === "main.py") expect(runHarness(files, []).error, id).toBeNull();
+      else if (entry === ENTRY_FILE.sql) {
+        const [found] = await runSqlFile(files[entry] ?? "");
+        expect(found, id).toBeUndefined();
+      } else expect.unreachable(`${id}: nothing here runs ${entry}`);
     }, 90_000);
 });
+
+/** The problems of a file of queries: none when every one runs. */
+async function runSqlFile(text: string): Promise<string[]> {
+  const db = new PGlite();
+  try {
+    await db.exec(text);
+    return [];
+  } catch (error) {
+    return [String(error)];
+  } finally {
+    await db.close();
+  }
+}

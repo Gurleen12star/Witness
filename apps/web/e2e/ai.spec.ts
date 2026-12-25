@@ -75,18 +75,12 @@ async function withPlan(page: Page) {
 test("the questionnaire builds a plan and lands on the AI home", async ({ page }) => {
   const problems = collectProblems(page);
   await page.goto("ai/");
-  await expect(page.getByRole("heading", { name: "Which track do you want?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are you working towards?" })).toBeVisible();
   await page.waitForTimeout(900); // The title writes itself in; check contrast once it has.
   await expectAccessible(page, "questionnaire");
   const next = page.getByRole("button", { name: "Continue" });
   await expect(next).toBeDisabled();
 
-  await page
-    .locator("label")
-    .filter({ hasText: /AI and machine learning/ })
-    .first()
-    .click();
-  await next.click();
   await page
     .locator("label")
     .filter({ hasText: /Crack a specific company/ })

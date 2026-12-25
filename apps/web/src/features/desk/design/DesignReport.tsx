@@ -74,15 +74,15 @@ export function DesignReport({
             </Go>
           </div>
         </div>
-        <dl className="grid min-w-0 gap-4">
+        <ul aria-label="Score by part" className="grid min-w-0 gap-4">
           {(Object.keys(DESIGN_WEIGHTS) as DesignPart[]).map((part, i) => (
-            <div key={part} className="min-w-0">
-              <div className="flex items-baseline justify-between gap-3 text-[0.875rem]">
-                <dt>{PART_NAMES[part]}</dt>
-                <dd className="font-mono text-[0.8125rem] text-muted tabular-nums">
+            <li key={part} className="min-w-0">
+              <p className="flex items-baseline justify-between gap-3 text-[0.875rem]">
+                <span>{PART_NAMES[part]}</span>
+                <span className="font-mono text-[0.8125rem] text-muted tabular-nums">
                   {Math.round(score.parts[part] * 100)}%
-                </dd>
-              </div>
+                </span>
+              </p>
               <span aria-hidden="true" className="mt-1.5 block h-2 rounded-full bg-surface-strong">
                 <span
                   className={`fx-grow-x block h-full rounded-full ${score.parts[part] >= 0.6 ? "bg-success" : "bg-signal"}`}
@@ -94,9 +94,9 @@ export function DesignReport({
                   }
                 />
               </span>
-            </div>
+            </li>
           ))}
-        </dl>
+        </ul>
       </section>
 
       <section aria-labelledby="report-drawing" className="grid min-w-0 gap-4">

@@ -224,6 +224,7 @@ export const LESSONS: Lesson[] = [
   ...nodeAdvancedLessons,
   ...DESK_LESSONS,
 ];
+import { DESK_TASK_CARDS } from "./desk/generated/cards.js";
 import { getRepoTask, REPO_TASKS } from "./repo/rounds.js";
 
 export const TASKS: Task[] = [
@@ -264,13 +265,16 @@ export const getLesson = (id: string): Lesson | undefined => lessonById.get(id);
 /** A lesson with its text: that of an AI course is downloaded with its course. */
 export const openLesson = async (id: string): Promise<Lesson | undefined> =>
   (await openDeskLesson(id)) ?? getLesson(id);
-const bankById = new Map(BANK_CARDS.map((card) => [card.id, card]));
+// Bank and foundry problems that a module has as its tasks: named here, opened elsewhere.
+const cardById = new Map(
+  [...DESK_TASK_CARDS, ...BANK_CARDS].map((card) => [card.id, card] as const),
+);
 export const getTask = (id: string): Task | undefined =>
   taskById.get(id) ?? (id.startsWith("r-") ? getRepoTask(id) : undefined);
 
 /** A course of any track as the drawer shows it. */
 export const outlineOf = outlinesFrom(
-  (id) => lessonById.get(id) ?? taskById.get(id) ?? bankById.get(id),
+  (id) => lessonById.get(id) ?? taskById.get(id) ?? cardById.get(id),
 );
 
 /** What the editor keeps for a task between visits. */

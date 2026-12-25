@@ -99,14 +99,14 @@ export function DesignShelf({
                   onNavigate={onNavigate}
                   className="inline-flex h-9 items-center rounded-lg bg-ink px-3.5 text-[0.8125rem] font-semibold text-canvas transition-colors hover:bg-ink/85"
                 >
-                  Practice<span className="sr-only">: {card.title}</span>
+                  Practice <span className="sr-only">{card.title}</span>
                 </Go>
                 <Go
                   to={to(card.id, true)}
                   onNavigate={onNavigate}
                   className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 text-[0.8125rem] font-medium transition-colors hover:border-ink"
                 >
-                  Timed, 45 min<span className="sr-only">: {card.title}</span>
+                  Timed, 45 min <span className="sr-only">{card.title}</span>
                 </Go>
               </div>
             </li>
