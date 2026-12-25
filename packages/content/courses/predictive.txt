@@ -1,0 +1,506 @@
+# 1 | Forecast Like a Sceptic | The simplest rules first, and an honest way to test them.
+tasks: ~fc-naive-next ~fc-ma3-mae ~fc-drift-rmse
+== start | Tomorrow Will Be Like Today
+Four kinds of analysis answer four questions: what happened (**descriptive**), why (**diagnostic**), what will happen (**predictive**), what should we do (**prescriptive**). This course is about the third, and it begins with rules you can do in your head.
+
+| Rule | Forecast |
+| Naive | As it was last time |
+| Seasonal naive | As it was on the same weekday last week |
+| Moving average | The mean of the last few |
+| Drift | Go on as before |
+
+```run Which rule wins here? Put a jump into the series and look again.
+sales = [20, 22, 21, 24, 23, 26, 25, 28]
+errors = {"naive": [], "mean of 3": [], "drift": []}
+for t in range(3, len(sales)):
+    past, truth = sales[:t], sales[t]
+    guess = {"naive": past[-1], "mean of 3": sum(past[-3:]) / 3, "drift": past[-1] + (past[-1] - past[0]) / (t - 1)}
+    for name, g in guess.items():
+        errors[name].append(abs(truth - g))
+for name, e in errors.items():
+    print(f"{name:10} wrong by {sum(e) / len(e):.2f} on average")
+```
+
+Whatever clever model you build later must beat these. Surprisingly often, it doesn't.
+
+@ Baseline | The simple rule that every model has to beat. | Before you buy a car, look at how long the walk takes.
+@ Backtest | Pretend it's last year, forecast, and compare with what really came. | A flight simulator for forecasts.
+
+? A model is off by 8% on average, the rule “as last week” by 7%. You use:
+* The rule
+- The model
+- The mean of both, always
+= It's better, cheaper, and everyone understands it.
+== deep | Time Goes One Way
+With other data, you hide a random part for testing. With time, that's cheating: the model would learn from Wednesday and Friday to “forecast” Thursday. So always train on the past and test on what came after, and do it several times, moving forward:
+
+```run Four tests, each on two months. Which months does the last one train on?
+n, folds, size = 12, 4, 2
+for f in range(folds):
+    end = n - (folds - f) * size
+    print("train", "■" * end + " " * (n - end - size), "test months", list(range(end + 1, end + size + 1)))
+```
+
+**Leakage** is the quiet killer: a column that wouldn't be known at the time of the forecast. “Number of returns” of an order, “average temperature of that day”, a mean that includes the future. Ask for every column: did I know this **then**?
+
+Which error?
+
+| Error | Says | Weak point |
+| MAE | Off by so many pieces | Can't compare large and small shops |
+| MAPE | Off by so many percent | Explodes near 0; prefers forecasts that are too low |
+| RMSE | Punishes large errors | One disaster decides |
+| MASE | Against the naive rule | Needs explaining |
+| Bias | Usually too high or too low? | Errors cancel out |
+
+! If the result looks too good, it is. 99% on next month's sales means leakage, not genius.
+
+? To forecast tomorrow's sales, a model uses “tomorrow's number of visitors”. That's:
+* Leakage: you won't know it
+- A good feature
+- A baseline
+= Use the visitors of today, or a forecast of them.
+== Lab: The Percentage Trap
+```run Two shops, the same absolute errors. What does MAPE say, and what does WAPE?
+shops = {"large": ([100, 120, 110], [110, 115, 100]), "small": ([1, 12, 2], [11, 7, 12])}
+for name, (truth, guess) in shops.items():
+    errors = [abs(t - g) for t, g in zip(truth, guess)]
+    mape = sum(e / t for e, t in zip(errors, truth)) / 3
+    print(f"{name}: errors {errors}, MAPE {100 * mape:.0f}%, WAPE {100 * sum(errors) / sum(truth):.0f}%")
+```
+1. Why is the small shop's MAPE so huge?
+2. WAPE divides the sum of errors by the sum of sales. Why is it calmer?
+3. A boss wants one number for 200 shops. What do you give?
+> A day with 1 sold and 11 forecast is 1,000% wrong. WAPE over all shops says what part of the goods was forecast wrongly. Give it together with the bias, and a list of the ten worst shops.
+== Questions
+? Which test is right for a monthly forecast?
+* Train on 2023 to 2025, test on 2026
+- A random 20% of the months
+- Train and test on everything
+- No test
+= The future is what you'll have to forecast.
+? The bias is +12 pieces a day. The forecast is:
+* Usually too high
+- Usually too low
+- Wrong by 12% 
+- Perfect
+= Forecast − truth. Somebody is throwing 12 pieces away.
+? The naive rule is hard to beat for:
+* Stock prices
+- Ice cream sales
+- Electricity use
+- Exam dates
+= Whatever is known is already in today's price.
+? A MASE of 0.8 means:
+* 20% less error than the naive rule
+- 80% right
+- 0.8 pieces off
+- Worse than naive
+= Above 1, the naive rule is better.
+? Which column is safe for forecasting next week's demand?
+* Whether next Friday is a holiday
+- Next week's returns
+- Next week's average price paid
+- The number of customers next week
+= The calendar is known in advance.
+?? You get a forecast model with 96% “accuracy”. What do you ask?
++ Compared with which simple rule? | baseline, naive, simple, compare
++ How was it tested: on later data? | test, backtest, later, future, split, time
++ Which columns, and were they known then? | leakage, feature, known, column
++ What does 96% mean here: which error? | metric, MAPE, error, define, accuracy
+= Ask what the rule “as last week” reaches: if it's 95%, the model is worth little. Ask whether it was tested on months after the training. Go through the columns and check that each was known at the time. And ask which error stands behind “96%”: 100 − MAPE hides the days with small sales.
+# 2 | Trend, Season and What's Left | Take a series apart, forecast the parts, and put them together.
+tasks: ~season ~fc-ses-next ~fc-line-rmse
+== start | Three Things in One Line
+Most series are made of a **trend** (where it's going), a **season** (what repeats) and a **rest** (what you can't explain).
+
+```run Take it apart: divide by the season, and look at what's left. Is there a trend?
+sales = [80, 100, 140, 88, 110, 154, 97, 121, 169]     # three seasons a year
+k = 3
+mean = sum(sales) / len(sales)
+season = [sum(sales[i::k]) / len(sales[i::k]) / mean for i in range(k)]
+print("season", [round(s, 2) for s in season])
+print("without it", [round(v / season[i % k]) for i, v in enumerate(sales)])
+```
+
+**Add or multiply?** If December is always 200 pieces more, the season is added. If it's always 40% more, it's multiplied. In a growing business it's usually the second.
+
+? Sales grow, and the December peak grows with them. The season is:
+* Multiplied
+- Added
+- Not there
+= The peak is a share, not a fixed number.
+== deep | Exponential Smoothing, and a Line With Memory
+**Simple exponential smoothing** keeps one number, the level. Each new value pulls it a little:
+
+$ level = α × value + (1 − α) × level | α near 1 forgets quickly, near 0 hardly moves
+
+```run Try α = 0.1 and 0.9. Which follows the jump, and which stays calm?
+sales = [20, 21, 19, 20, 35, 34, 36, 35]
+for alpha in (0.2, 0.6):
+    level, line = sales[0], []
+    for v in sales:
+        line.append(round(level, 1))
+        level = alpha * v + (1 - alpha) * level
+    print(alpha, line, "next:", round(level, 1))
+```
+
+**Holt** adds a second number for the trend, **Holt–Winters** a third set for the season. Three small memories, and they win against heavy models on a lot of business data.
+
+**ARIMA** looks at it from another side: it forecasts from the last values and the last errors, after taking differences to remove a trend. **Prophet** and similar tools fit a trend with bends, seasons and a list of holidays.
+
+A **regression** can hold it all: a column for time, one for each month, one for holidays, one for the price. Its advantage: it says how much each of them matters.
+
+! A straight trend, drawn on for three years, ends in the sky. Dampen it: growth rarely goes on for ever.
+
+? Sales jumped to a new level last month, and it will stay. Which α is better?
+* A large one
+- A small one
+- It doesn't matter
+= It gives the new values more weight.
+== Lab: Forecast a Week by Hand
+```run Forecast next week for each day: the mean of that weekday, moved by the trend.
+weeks = [[20, 22, 21, 25, 40, 60, 55], [22, 23, 24, 27, 44, 66, 60], [23, 26, 25, 30, 46, 70, 66]]
+totals = [sum(w) for w in weeks]
+growth = (totals[-1] / totals[0]) ** (1 / (len(weeks) - 1))
+shares = [sum(w[d] for w in weeks) / sum(totals) for d in range(7)]
+next_total = totals[-1] * growth
+print("weeks", totals, f"growth {100 * (growth - 1):.1f}% a week")
+print("next week", [round(next_total * s) for s in shares])
+```
+1. Which part is the trend, and which the season?
+2. Next Friday is a holiday. What do you change?
+3. How would you test this method?
+> First forecast the whole, then share it out by weekday: that's steadier than seven forecasts. For the holiday, look at what happened on such days before. And test it by forecasting week 3 from weeks 1 and 2.
+== Questions
+? The seasonal factor of July is 0.7. 140 pieces in July are like:
+* 200 in a normal month
+- 98
+- 70
+- 140
+= 140 / 0.7.
+? Differencing a series removes:
+* A straight trend
+- Noise
+- Outliers
+- Holidays
+= The changes no longer drift.
+? Which model has no memory at all beyond the last value?
+* Naive
+- Holt–Winters
+- ARIMA(2,1,1)
+- Moving average
+= It repeats what it saw last.
+? You have data for eight months and want to model the yearly season. You:
+* Can't: you haven't seen a full year
+- Use Prophet
+- Use α = 0.5
+- Double the data
+= Borrow the season from a similar product, and say so.
+? The rest, after trend and season are removed, still shows a weekly pattern. Then:
+* The model has missed something
+- That's normal
+- Delete it
+- Use a larger α
+= What's left should look like noise.
+?? Forecast demand for umbrellas in a new shop that opens next month. There's no history. What do you do?
++ Borrow from similar shops or products | similar, other shops, analog, borrow, existing
++ Use what drives it: monsoon, footfall, price | weather, rain, monsoon, footfall, driver
++ Give a range, start small, and learn quickly | range, uncertain, small, update, weekly
+= Take shops of the same size in places with similar weather and look at their first months, per visitor. Correct for the season: the monsoon matters more than anything else. Give a range instead of one number, order often and little, and replace the guess by the shop's own numbers week by week.
+# 3 | Drivers: Regression for Business | How much does each thing matter, and what if we change it?
+tasks: ~mape-trap ~fc-ses-mae ~elastic
+== start | What Moves the Number?
+A forecast that only looks at the past can't answer “what if we lower the price?”. For that you need the **drivers**: price, advertising, weather, holidays.
+
+```run Read the coefficients. How much does one rupee less bring?
+import numpy as np
+price = np.array([50, 48, 45, 50, 42, 40, 45, 38])
+ads = np.array([0, 1, 0, 2, 1, 0, 2, 1])
+sold = np.array([100, 112, 118, 122, 139, 141, 142, 162])
+X = np.column_stack([np.ones(8), price, ads])
+base, per_rupee, per_ad = np.linalg.lstsq(X, sold, rcond=None)[0]
+print(f"one rupee more: {per_rupee:+.1f} pieces, one more ad: {per_ad:+.1f}")
+print(f"price 44 and one ad: {base + 44 * per_rupee + per_ad:.0f} pieces")
+```
+
+Read it as: “with everything else the same, a rupee more goes with so many pieces fewer”. The words **everything else the same** do all the work.
+
+? The model says −4 pieces per rupee. Prices in the data went from 38 to 50. What about a price of 100?
+* The model knows nothing about that
+- 200 pieces fewer
+- 0 pieces
+= Outside what it has seen, a line is a guess.
+== deep | When Coefficients Lie
+| Trouble | What happens | What to do |
+| Two columns move together | Their coefficients become wild, and may change sign | Keep one, or use ridge |
+| Something is left out | Ads look great, because they run before Diwali | Add the holiday |
+| A curve | The first ad helps, the tenth doesn't | Take logs, or a step |
+| Outliers | One strike day turns the line | Look, and mark it with a column |
+
+```run Leave out the holiday and look at what the ads seem to do.
+import numpy as np
+ads = np.array([1, 0, 1, 5, 0, 1, 6, 0])
+holiday = np.array([0, 0, 0, 1, 0, 0, 1, 0])
+sold = np.array([103, 100, 102, 161, 99, 104, 163, 101])
+def fit(*columns):
+    X = np.column_stack([np.ones(len(sold)), *columns])
+    return np.linalg.lstsq(X, sold, rcond=None)[0].round(1)
+print("only ads:        ", fit(ads))
+print("ads and holiday: ", fit(ads, holiday))
+```
+
+**Elasticity** says it in percent: −1.5 means that a price 1% higher goes with 1.5% fewer pieces. Below −1, a higher price loses money; between −1 and 0, it earns. With logs of price and units, the coefficient **is** the elasticity.
+
+Correlation still isn't cause. If you lowered prices whenever sales were weak, the data will say that low prices make weak sales. An experiment is worth more than any regression.
+
+! A model may forecast well with coefficients that mean nothing. Decide first whether you want to **forecast** or to **explain**.
+
+? The elasticity is −0.5. The price rises by 10%. Sales in rupees:
+* Rise by about 4.5%
+- Fall by 5%
+- Stay
+= 1.10 × 0.95 = 1.045.
+== Lab: What Should the Price Be?
+```run The cost is 20. Which price brings the most profit? And with a cost of 30?
+def pieces(price):
+    return max(0, 300 - 4 * price)
+cost = 20
+best = max(range(20, 76), key=lambda p: (p - cost) * pieces(p))
+for p in (40, best, 60):
+    print(f"price {p}: {pieces(p)} pieces, profit {(p - cost) * pieces(p)}")
+```
+1. Why isn't the price with the most sales in rupees the best one?
+2. By how much does the best price move when the cost rises by 10?
+3. What does this model not know?
+> Sales don't pay the cost. The best price moves by 5: half of the change. The model doesn't know what competitors do, that customers remember yesterday's price, and that a buyer of tea also takes milk.
+== Questions
+? “Each ad brings 12 pieces” says the model without the holiday, 3 says the one with it. Which one do you believe?
+* The one with the holiday
+- The one without
+- The mean
+- Neither can be compared
+= The ads ran when people buy anyway.
+? Two columns are nearly copies of each other. Their coefficients:
+* Can't be trusted one by one
+- Are both exact
+- Are both 0
+- Are equal
+= The forecast may still be fine.
+? R² is 0.95 on the training data and 0.40 on new data. The model:
+* Has learnt the noise
+- Is excellent
+- Needs more columns
+- Is too simple
+= Judge on data it hasn't seen.
+? You double the price in the model, far beyond the data. The result is:
+* A guess, drawn with a ruler
+- Reliable
+- The elasticity
+- A baseline
+= That's extrapolation.
+? “With everything else the same” is needed because:
+* A coefficient describes changing one thing alone
+- Models are slow
+- Prices are constant
+- It sounds better
+= In real life, things rarely change alone.
+?? The data says: shops with more staff sell more. Should we hire more people?
++ Which causes which? Busy shops get more staff | reverse, cause, busy, because they sell
++ Something else, such as size or place, drives both | size, location, confounder, both
++ Try it: add staff in some shops, chosen at random | experiment, test, random, pilot
+= Shops that sell much are given more staff, so the arrow may point the other way. Size and place drive both. Compare the same shop in weeks with more and with less staff, or better, add one person in ten randomly chosen shops for two months and compare with ten others.
+# 4 | Who Will Leave? Scores and Decisions | From a probability to a phone call, counted in money.
+tasks: ~pr-counts ~pr-profit ~pr-best-cut
+== start | A Score for Each Customer
+A **churn model** gives every customer a number: how likely they are to leave next month. It learns from the past: customers of March with what was known then, and whether they left in April.
+
+```run Which signs count most here? Change the weights and see who moves up.
+from math import exp
+customers = [("asha", 2, 0, 24), ("ravi", 40, 3, 3), ("meera", 15, 1, 12), ("john", 60, 0, 30)]
+for name, days_quiet, complaints, months in customers:
+    z = -2 + 0.05 * days_quiet + 0.8 * complaints - 0.04 * months
+    print(f"{name:6} {100 / (1 + exp(-z)):3.0f}%")
+```
+
+The usual signs: comes less often than before, complaints, a failed payment, a contract that ends. The **change** says more than the state: from daily to weekly is worse than always weekly.
+
+? Which column mustn't be in a model that forecasts leaving in April?
+* “Called to cancel on April 3rd”
+- Complaints until March
+- Months as a customer
+= It's the answer, not a sign.
+== deep | Right, Wrong and What It Costs
+A model can be wrong in two ways, and they don't cost the same.
+
+| | Really leaves | Really stays |
+| We call | Saved, perhaps | A voucher for nothing |
+| We don't | A customer lost | Fine |
+
+If 5% leave, a model that says “nobody leaves” is 95% **accurate** and useless. **Precision**: of those we call, how many would leave? **Recall**: of those who leave, how many do we call?
+
+```run A voucher costs 100, a saved customer brings 800, and a voucher works half the time. Where's the best border?
+people = [(0.9, 1), (0.8, 1), (0.7, 0), (0.6, 1), (0.5, 0), (0.4, 0), (0.3, 1), (0.2, 0), (0.1, 0), (0.05, 0)]
+for border in (0.95, 0.75, 0.55, 0.25, 0):
+    called = [left for p, left in people if p >= border]
+    print(f"from {border}: {len(called):2} calls, {sum(called)} would leave, profit {sum(called) * 800 * 0.5 - len(called) * 100:6.0f}")
+```
+
+You can work out the border: call when p × 800 × 0.5 > 100, that is from p = 0.25. That only works if 25% really means 25%: the model must be **calibrated**. Check it: of all with a score around 30%, did about 30% leave?
+
+And the best target isn't who will leave, but **who will stay because of the call**. Some leave anyway, some stay anyway, and some leave because you reminded them. That's **uplift**, and you learn it only from an experiment.
+
+! Look at who gets high scores. If it's mostly people from one district, you've built an unfair machine, whatever its accuracy.
+
+? A disease test must miss nobody, a false alarm costs a second test. You set the border:
+* Low: more recall
+- High: more precision
+- At 50%
+= Missing somebody is much dearer.
+== Lab: The Lift
+```run You can call 4 of 12 people. How many more leavers do you reach than at random?
+scores = [(91, 1), (83, 1), (80, 0), (72, 1), (66, 0), (58, 0), (51, 1), (40, 0), (33, 0), (21, 0), (15, 0), (8, 0)]
+calls = 4
+top = sorted(scores, reverse=True)[:calls]
+found, everyone = sum(l for _, l in top), sum(l for _, l in scores)
+print(f"reached {found} of {everyone} with {calls} calls")
+print(f"at random: {calls * everyone / len(scores):.1f}, lift {found / (calls * everyone / len(scores)):.2f}")
+```
+1. What does a lift of 1 mean?
+2. With 12 calls, what's the lift? Why?
+3. The call centre can do 6 calls. Is a better model or more calls worth more here?
+> 1 is as good as chance, and if you call everybody, any order is equally good. With 6 calls, you'd still reach only 3, since the fourth is at place 7. A seventh call would find the last one.
+== Questions
+? 2% of payments are fraud. A model with 98% accuracy:
+* May have found nothing at all
+- Is excellent
+- Finds 98% of the frauds
+- Is calibrated
+= “No fraud” for all gives 98%.
+? You lower the border from 70% to 40%. What happens?
+* Recall rises, precision usually falls
+- Both rise
+- Precision rises
+- Nothing
+= More calls, more hits, more misses.
+? AUC = 0.5 means:
+* No better than guessing
+- Half right
+- Perfect
+- Always wrong
+= It can't tell those who leave from those who stay.
+? A calibrated model says 20% for 500 people. About how many leave?
+* 100
+- 20
+- 250
+- 0
+= That's what the word promises.
+? Whom do you call first with an uplift model?
+* Those whom the call changes most
+- Those most likely to leave
+- The most loyal
+- Those with the highest sales
+= Some would leave whatever you do.
+?? A churn model has been running for three months, and churn hasn't changed. What could be wrong?
++ Nobody acts on it, or too late | act, action, late, nobody, process
++ The offer doesn't work, or it goes to those who'd have stayed | offer, voucher, anyway, uplift, wrong people
++ The model is worse on new data | drift, new data, old, leak, performance
++ No comparison group, so you can't see what it did | control, compare, holdout, experiment
+= First look at what happens with the list: is anyone called, and how soon? Then at the offer: perhaps it's given to people who'd have stayed. Then at the model: does it still order people well on last month's data? And without a random group that isn't called, you can't tell whether churn would have risen without it.
+# 5 | Uncertainty, and Selling Your Forecast | A range instead of a point, stock and shortage, and models that grow old.
+tasks: ~bias ~order-stock ~interval
+== start | One Number Is a Promise You Can't Keep
+“We'll sell 120.” Will you? Past errors say how sure you can be. Sort them, cut off the lowest and highest 10%, and you have a range that would have held in 80% of the past.
+
+```run Make it a 90% range. How much wider does it get?
+errors = sorted([-22, -15, -12, -8, -5, -3, 0, 2, 4, 6, 9, 11, 14, 18, 25])
+forecast, keep = 120, 0.8
+cut = (1 - keep) / 2
+low = errors[round(cut * (len(errors) - 1))]
+high = errors[round((1 - cut) * (len(errors) - 1))]
+print(f"{100 * keep:.0f}% range: {forecast + low} to {forecast + high}")
+```
+
+The further ahead, the wider. A forecast for December, made in June, whose range is as narrow as the one for July, is wrong.
+
+? An 80% range held in 95 of 100 past weeks. It is:
+* Too wide
+- Too narrow
+- Perfect
+= It should fail in about 20 of 100. A range that never fails is useless for deciding.
+== deep | The Paper Seller's Problem
+How many newspapers should she buy? Too few: a lost sale. Too many: waste. If a missing one costs 3 (the profit) and one too many costs 1, she shouldn't order the mean but **more**: the quantity that's enough in 3 / (3 + 1) = 75% of all days.
+
+```run Which quantity costs least? Turn the two costs round.
+demand = [80, 95, 100, 105, 110, 120, 125, 140, 150, 175]
+short, over = 3, 1
+def cost(q):
+    return sum((d - q) * short if d > q else (q - d) * over for d in demand)
+best = min(demand, key=cost)
+print("mean", sum(demand) / len(demand), "best", best, "costs", cost(best))
+print(f"enough on {sum(d <= best for d in demand)} of {len(demand)} days")
+```
+
+So the right forecast depends on the **decision**. Fresh bread, spare parts of an aeroplane and T-shirts need three different points of the same distribution.
+
+**Scenarios** help with what the past can't tell: a new competitor, a tax. Three stories with numbers, and what you'd do in each. **Simulation** (Monte Carlo) lets chance play the game ten thousand times and counts the endings.
+
+Models grow old. **Drift** means that the world has moved: new products, new habits. So watch the error each week, set an alarm when it leaves its usual band, train again on fresh data, and keep the naive rule running beside it as a watchdog.
+
+! Write down who changed the forecast by hand, and why. People's corrections help when they know something, such as a planned campaign, and hurt when they only feel something.
+
+? Meat costs 50 to throw away and brings 50 profit. Compared with a T-shirt (waste 5, profit 95), you stock:
+* Less, at the median of demand
+- More
+- The same
+= 50 / 100 = 50% of days against 95%.
+== Lab: Let Chance Play
+```run What's the chance to run out if we stock 550? And 600?
+import random
+random.seed(5)
+stock, runs, empty = 520, 5000, 0
+for _ in range(runs):
+    week = sum(max(0, random.gauss(70, 18)) for _ in range(7))
+    empty += week > stock
+print(f"stock {stock}: empty in {100 * empty / runs:.0f}% of the weeks")
+```
+1. The mean week is 490. Why isn't 490 enough?
+2. Which assumption in the code would you check first?
+3. How do you find the stock for a chance of 2%?
+> With 490 you'd run out every other week. Check that the days are independent: a hot week is hot on all days, and then the total swings far more. For 2%, sort the simulated weeks and take the value at 98%.
+== Questions
+? A missing piece costs 9, one too many costs 1. The order should be enough on:
+* 90% of the days
+- 50%
+- 10%
+- 100%
+= 9 / (9 + 1).
+? The error of a model grows slowly from month to month. That's called:
+* Drift
+- Bias
+- Season
+- Leakage
+= Train again, and find out what has changed.
+? The range for next year is as narrow as that for next week. Then:
+* The model underestimates its uncertainty
+- It's very good
+- The data is large
+- That's normal
+= Errors add up along the way.
+? Which sentence can a manager act on?
+* “Between 400 and 560; if we order 540 we run out one week in ten”
+- “We expect 487.3”
+- “It depends”
+- “The model is 96% accurate”
+= It contains the risk and the choice.
+? A person may overrule the forecast if:
+* They know something the model can't, and it's written down
+- They feel it's too low
+- It's Friday
+- Never
+= Later you can check whose corrections helped.
+?? You have a good forecast, and the warehouse ignores it. What do you do?
++ Ask what they do instead and why; sit with them | ask, listen, why, watch, visit
++ Show it in their words: pieces to order, not errors | order, words, decision, simple, pieces
++ Compare both on past weeks, side by side | compare, side by side, past, both
++ Begin with one product or one shop | pilot, small, one shop, start
+= Go there and watch how they order today: perhaps they know about delivery days or a minimum pack the model ignores. Give them an order proposal instead of a forecast, with the range. Run both side by side for some weeks on one product group and count waste and empty shelves together. When it helps them, they'll ask for the next group.

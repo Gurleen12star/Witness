@@ -1,0 +1,40 @@
+# 2
+A funnel: visit 10,000, cart 2,500, address 1,000, payment 400. Which step has the worst conversion? | visit → cart (25%) | cart → address (40%) | address → payment (40%) | All are the same | Divide each step by the one before.
+A funnel: visit 10,000, cart 2,500, address 1,000, payment 400. What's the conversion from visit to payment? | 4% | 25% | 40% | 12.5% | 400 / 10,000. It's also the product of the three steps.
+A funnel: visit 8,000, cart 4,000, address 600, payment 300. Which step has the worst conversion? | cart → address (15%) | visit → cart (50%) | address → payment (50%) | All are the same | Divide each step by the one before.
+A funnel: visit 8,000, cart 4,000, address 600, payment 300. What's the conversion from visit to payment? | 3.75% | 50% | 15% | 25% | 300 / 8,000. It's also the product of the three steps.
+A funnel: visit 5,000, cart 1,000, address 800, payment 200. Which step has the worst conversion? | visit → cart (20%) | cart → address (80%) | address → payment (25%) | All are the same | Divide each step by the one before.
+A funnel: visit 5,000, cart 1,000, address 800, payment 200. What's the conversion from visit to payment? | 4% | 20% | 80% | 25% | 200 / 5,000. It's also the product of the three steps.
+A funnel: visit 20,000, cart 9,000, address 3,000, payment 2,400. Which step has the worst conversion? | cart → address (33.33%) | visit → cart (45%) | address → payment (80%) | All are the same | Divide each step by the one before.
+A funnel: visit 20,000, cart 9,000, address 3,000, payment 2,400. What's the conversion from visit to payment? | 12% | 45% | 33.33% | 80% | 2,400 / 20,000. It's also the product of the three steps.
+# 3
+Each month 2% of the customers leave. How long does a customer stay on average? | 50 months | 2 months | 98 months | 25 months | 1 / 0.02.
+Each month 4% of the customers leave. How long does a customer stay on average? | 25 months | 4 months | 96 months | 12.5 months | 1 / 0.04.
+Each month 5% of the customers leave. How long does a customer stay on average? | 20 months | 5 months | 95 months | 10 months | 1 / 0.05.
+Each month 8% of the customers leave. How long does a customer stay on average? | 12.5 months | 8 months | 92 months | 6.25 months | 1 / 0.08.
+Each month 10% of the customers leave. How long does a customer stay on average? | 10 months | 90 months | 5 months | 20 months | 1 / 0.1.
+Each month 20% of the customers leave. How long does a customer stay on average? | 5 months | 20 months | 80 months | 2.5 months | 1 / 0.2.
+1,000 customers, and 90% stay from each month to the next. How many are left after 3 months? | 729 | 700 | 656 | 900 | 1,000 × 0.9^3.
+500 customers, and 80% stay from each month to the next. How many are left after 2 months? | 320 | 300 | 256 | 400 | 500 × 0.8^2.
+2,000 customers, and 95% stay from each month to the next. How many are left after 2 months? | 1,805 | 1,800 | 1,715 | 1,900 | 2,000 × 0.95^2.
+1,000 customers, and 70% stay from each month to the next. How many are left after 3 months? | 343 | 100 | 240 | 700 | 1,000 × 0.7^3.
+# 4
+An advertisement for 60,000 brings 200 customers, each with 50 profit a month. After how many months is it paid back? | 6 | 300 | 4 | 12 | Each customer cost 300, and 300 / 50.
+An advertisement for 30,000 brings 100 customers, each with 25 profit a month. After how many months is it paid back? | 12 | 300 | 4 | 24 | Each customer cost 300, and 300 / 25.
+An advertisement for 90,000 brings 150 customers, each with 60 profit a month. After how many months is it paid back? | 10 | 600 | 2.5 | 20 | Each customer cost 600, and 600 / 60.
+An advertisement for 20,000 brings 80 customers, each with 50 profit a month. After how many months is it paid back? | 5 | 250 | 1.6 | 10 | Each customer cost 250, and 250 / 50.
+# 5
+A: 50 of 1,000 buy. B: 60 of 1,000. Is the difference significant at 5%? | No: it could well be chance | Yes: such a gap is rare by chance | It can't be tested | Only if B is cheaper | z = 0.98; the border is 1.96.
+A: 500 of 10,000 buy. B: 600 of 10,000. Is the difference significant at 5%? | Yes: such a gap is rare by chance | No: it could well be chance | It can't be tested | Only if B is cheaper | z = 3.10; the border is 1.96.
+A: 10 of 200 buy. B: 20 of 200. Is the difference significant at 5%? | No: it could well be chance | Yes: such a gap is rare by chance | It can't be tested | Only if B is cheaper | z = 1.90; the border is 1.96.
+A: 250 of 5,000 buy. B: 255 of 5,000. Is the difference significant at 5%? | No: it could well be chance | Yes: such a gap is rare by chance | It can't be tested | Only if B is cheaper | z = 0.23; the border is 1.96.
+The rate is 10%, and you want to notice 2 points more. By the rule 16·p·(1−p)/d², how many people does each group need? | about 3,600 | about 900 | about 14,400 | about 225 | Half the effect needs four times as many.
+The rate is 20%, and you want to notice 4 points more. By the rule 16·p·(1−p)/d², how many people does each group need? | about 1,600 | about 400 | about 6,400 | about 100 | Half the effect needs four times as many.
+The rate is 5%, and you want to notice 1 point more. By the rule 16·p·(1−p)/d², how many people does each group need? | about 7,600 | about 1,900 | about 30,400 | about 475 | Half the effect needs four times as many.
+The rate is 50%, and you want to notice 5 points more. By the rule 16·p·(1−p)/d², how many people does each group need? | about 1,600 | about 400 | about 6,400 | about 100 | Half the effect needs four times as many.
+The rate is 10%, and you want to notice 1 point more. By the rule 16·p·(1−p)/d², how many people does each group need? | about 14,400 | about 3,600 | about 57,600 | about 900 | Half the effect needs four times as many.
+# 6
+You look at 3 metrics that didn't really change, each at 5%. How likely is at least one false alarm? | about 14% | about 5% | about 16% | about 86% | 1 − 0.95^3.
+You look at 5 metrics that didn't really change, each at 5%. How likely is at least one false alarm? | about 23% | about 5% | about 26% | about 77% | 1 − 0.95^5.
+You look at 10 metrics that didn't really change, each at 5%. How likely is at least one false alarm? | about 40% | about 5% | about 51% | about 60% | 1 − 0.95^10.
+You look at 20 metrics that didn't really change, each at 5%. How likely is at least one false alarm? | about 64% | about 5% | about 101% | about 36% | 1 − 0.95^20.

@@ -605,6 +605,13 @@ export function evaluate(
         if (op === ">") return compare(a, b) > 0;
         if (op === "<=") return compare(a, b) <= 0;
         if (op === ">=") return compare(a, b) >= 0;
+        // Days are added to a date, and two dates are so many days apart.
+        if ((op === "+" || op === "-") && isDay(a)) {
+          const day = Date.parse(a) / DAY;
+          if (isDay(b) && op === "-") return day - Date.parse(b) / DAY;
+          const moved = op === "+" ? day + number(b) : day - number(b);
+          return new Date(moved * DAY).toISOString().slice(0, 10);
+        }
         // Blank plus blank stays blank; blank times anything is blank, as in Power BI.
         if (op === "+" || op === "-")
           return a === null && b === null

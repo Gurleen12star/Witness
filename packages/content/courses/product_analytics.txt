@@ -1,0 +1,613 @@
+# 1 | Metrics That Mean Something | One number to steer by, a few that explain it, and one that stops you from cheating.
+tasks: ~nps ~stick
+== start | What Does “Going Well” Mean?
+A million downloads sounds great. If 990,000 of them opened the app once, it isn't. A useful metric goes up **only** when people get something out of the product.
+
+| Vanity | Better |
+| Downloads | People who used it in week 4 |
+| Page views | People who finished what they came for |
+| Registered users | Weekly active users |
+| Total sales since 2015 | Sales per week, per active customer |
+
+```run Which month was better? Add “orders per active user”.
+months = {"May": {"downloads": 40_000, "active": 9_000, "orders": 12_000}, "June": {"downloads": 90_000, "active": 9_300, "orders": 11_100}}
+for name, m in months.items():
+    print(f"{name:5} downloads {m['downloads']:6,}  active {m['active']:6,}  orders per active {m['orders'] / m['active']:.2f}")
+```
+
+@ North star metric | The one number that says whether customers get what the product promises. | For a taxi app: rides completed per week.
+@ Guardrail | A number that mustn't get worse while you improve another. | Faster deliveries, but not more accidents.
+
+? Which is the best north star for a learning app?
+* Lessons finished per week by active learners
+- Installs
+- Time in the app
+= More time could mean that it's hard to use.
+== deep | A Tree of Metrics, and How Numbers Get Gamed
+A north star is an **outcome**. Nobody can work on it directly. So it's taken apart into numbers a team can move:
+
+```diagram From the goal to what a team can change
+Rides completed -> Riders active -> New riders
+Riders active -> Riders who come back
+Rides completed -> Rides per rider -> Waiting time
+Rides per rider -> Price
+```
+
+Good metrics are: **understandable**, **comparable** (rates, not totals), **timely** (you see a change within days), and **hard to cheat**.
+
+**Goodhart's law**: when a number becomes a target, it stops being a good number. Pay a support team by “tickets closed”, and tickets get closed, not solved. So each target gets a guardrail: tickets closed **and** tickets reopened.
+
+Define exactly. “Active user” needs an answer to: which action counts, in which period, in which time zone, do staff and bots count? Write it next to the number.
+
+```run Three definitions of “active”, three different numbers. Which one would you choose for a shop?
+events = [("a", "open"), ("a", "buy"), ("b", "open"), ("c", "open"), ("c", "search"), ("d", "push received")]
+for name, wanted in (("anything", None), ("opened", {"open"}), ("did something", {"search", "buy"})):
+    print(f"{name:14}", len({u for u, e in events if wanted is None or e in wanted}))
+```
+
+! A ratio can rise because its bottom falls. Orders per active user go up when half the users leave.
+
+? Support is measured by the time until the first answer. What will happen?
+* Quick, empty answers: “We've received your message”
+- Better solutions
+- Fewer questions
+= Add a guardrail: solved within a day, or satisfaction.
+== Lab: Stickiness
+```run DAU / MAU: on how many days of the month does a user come? Make one user come daily.
+visits = {"asha": range(1, 31), "ravi": [2, 9, 16, 23], "meera": [5], "john": [1, 2, 3]}
+dau = sum(len(days) for days in visits.values()) / 30
+mau = len(visits)
+print(f"DAU {dau:.2f}, MAU {mau}, stickiness {100 * dau / mau:.0f}%")
+print(f"a user comes on {30 * dau / mau:.1f} days on average")
+```
+1. Asha alone makes most of the DAU. What does the mean hide?
+2. Would 32% be good for a tax app? For a messenger?
+3. Which number would you show instead?
+> Show how many users came on 1, 2–5, 6–15 and more than 15 days. A tax app is used once a year and may still be excellent: the right rhythm depends on the job it does.
+== Questions
+? Which one is a guardrail for “more notifications to bring people back”?
+* The share of people who switch notifications off
+- Number of notifications
+- Daily visits
+- Downloads
+= If it rises, you're winning a week and losing the user.
+? “Sign-ups are up 40%!” Your first question:
+* From which channel, and do they stay?
+- Who did it?
+- Can we make it 80%?
+- Which chart?
+= A give-away brings many who never return.
+? A leading indicator is:
+* A number that moves early and predicts the outcome
+- The most important number
+- Last year's result
+- A slow number
+= Lessons finished in week 1 predicts who's still there in month 3.
+? DAU/MAU of 50% means:
+* A usual user comes every other day
+- Half the users left
+- 50 users a day
+- Half are new
+= On average, on 15 of 30 days.
+? Which metric is hardest to cheat?
+* Customers who buy again within 60 days
+- Clicks
+- Page views
+- Registrations
+= They pay with their own money.
+?? Choose a north star and two guardrails for a food delivery app, and explain.
++ North star: orders delivered well, per week | orders, delivered, on time, weekly, completed
++ Guardrails: refunds or complaints, delivery time, couriers' safety or pay | refund, complaint, late, courier, cancel, rating
++ Why: it counts value for the customer, not activity | value, customer, outcome, because
+= North star: orders per week that arrived on time and weren't refunded. It rises only when customers get what they wanted. Guardrails: cancelled orders and couriers' accidents or pay, since both would suffer first if someone pushed for speed alone.
+# 2 | Funnels | Where people stop, and whether it's worth repairing.
+tasks: ~fun-any ~fun-strict ~fun-worst
+== start | Four Steps to a Purchase
+A **funnel** is the list of steps on the way to something, with the number of people who reach each one.
+
+```run Where do we lose the largest share? Make the worst step 10 points better.
+steps = [("visit", 10_000), ("cart", 1_800), ("address", 1_200), ("paid", 420)]
+first = steps[0][1]
+for (name, n), (_, before) in zip(steps, [steps[0]] + steps):
+    print(f"{name:8} {n:6,}  {100 * n / before:4.0f}% of the step before  {100 * n / first:5.1f}% of all  {'#' * round(40 * n / first)}")
+```
+
+Two percentages belong to every step: from the one before (where is it broken?) and from the start (what's left?).
+
+? 10,000 visitors, 1,800 carts, 420 orders. The overall conversion is:
+* 4.2%
+- 23%
+- 18%
+= 420 / 10,000.
+== deep | Rules a Funnel Needs
+The same events give very different funnels. Decide and write down:
+
+| Question | Choices |
+| Who is counted? | People, visits, or devices |
+| Must the order be kept? | Strict, or “did it at some time” |
+| How long may it take? | Within a visit, within 7 days |
+| Can steps be skipped? | “Buy now” jumps over the cart |
+
+Then **split** it: phone and desktop, new and returning, browser, language. A funnel for everybody shows that there's a hole; the split shows where.
+
+**What's a repair worth?** Everything behind the step grows by the same factor:
+
+```run You can win 5 points at one step. Which one brings most orders?
+steps = [10_000, 1_800, 1_200, 420]
+for i in range(1, len(steps)):
+    rate = steps[i] / steps[i - 1]
+    better = steps[-1] * (rate + 0.05) / rate
+    print(f"step {i}: {100 * rate:.0f}% → {100 * rate + 5:.0f}%: {better:.0f} orders instead of {steps[-1]}")
+```
+
+Low rates react most: from 18% to 23% is a gain of 28%, from 67% to 72% only 7%. Whether 5 points are possible there is another question.
+
+! Steps that everybody passes don't belong in the funnel. And the first step decides the rest: “visited” counts bots and people who came by mistake.
+
+? A new form raises “address → paid” from 35% to 42%. Orders grow by:
+* 20%
+- 7%
+- 42%
+= 42 / 35 = 1.2.
+== Lab: Count It From Events
+```run Who reached which step in the right order? One of them paid without an address.
+events = [("a", "visit"), ("b", "visit"), ("a", "cart"), ("c", "visit"), ("b", "cart"), ("a", "address"), ("c", "pay"), ("a", "pay")]
+order = ["visit", "cart", "address", "pay"]
+at = {}
+for user, step in events:
+    if order[at.get(user, 0):][:1] == [step]:
+        at[user] = at.get(user, 0) + 1
+for i, step in enumerate(order):
+    print(step, sum(n > i for n in at.values()))
+```
+1. What did user c do? Is it an error in the data, or a shortcut?
+2. How would the numbers look if the order didn't matter?
+3. How would you allow at most one day between two steps?
+> Perhaps c used a saved address: then the strict funnel is wrong about your best customers. Talk to someone who knows the product before you call it an error. For the time limit, keep the time of the last step for each user.
+== Questions
+? Which pair belongs together?
+* A drop at one step, and a split by device
+- A drop, and a pie chart
+- A drop, and a new logo
+- A drop, and more visitors
+= Most drops sit in one part of the users.
+? Why count people and not events?
+* One person may click ten times
+- Events are secret
+- People are easier to count
+- It gives larger numbers
+= Otherwise a broken button looks like great interest.
+? The step “payment” takes three days for bank transfers. A funnel “within one visit”:
+* Loses these orders
+- Counts them twice
+- Is exact
+- Is faster
+= Choose the window from how people really behave.
+? Conversion rises, orders fall. How?
+* Fewer visitors came
+- That's impossible
+- A tracking error, always
+- Prices fell
+= A switched-off advertisement takes away the visitors who rarely bought.
+? The biggest loss is nearly always at the first step. So:
+* Compare it with what's usual before you act
+- Always repair it first
+- Ignore it
+- Remove the step
+= Many visitors only look around.
+?? Half the people who fill a cart never pay. How do you find out why?
++ Split by device, payment method, basket value, new and returning | split, device, method, value, new, returning
++ Look at errors and time at the payment page; try it yourself | error, time, slow, try, test, page
++ Ask people: a short question, or watch five of them | ask, survey, interview, watch, usability
++ Then test one change | test, A/B, change, experiment
+= Split first: if it's only one bank or one phone, it's a bug. Look at error messages and at how long people stay on the page, and buy something yourself on an old phone. Ask those who left: often it's a delivery fee that appears at the end. Then change one thing and test it against the old version.
+# 3 | Retention and Cohorts | Do they come back? The question that decides everything else.
+tasks: ~ret-week ~ret-churn ~ret-table
+== start | A Bucket With a Hole
+New users are water poured into a bucket. **Retention** is what stays. If the bucket has a large hole, more advertising only makes it more expensive.
+
+A **cohort** is a group that started at the same time. Follow it, week by week:
+
+```run Read a row, then a column. Are the later cohorts better?
+cohorts = {"Jan": [400, 160, 120, 108, 104], "Feb": [500, 215, 170, 155], "Mar": [450, 216, 176], "Apr": [600, 300]}
+for name, users in cohorts.items():
+    print(name, " ".join(f"{100 * n / users[0]:4.0f}%" for n in users))
+```
+
+Along a **row**, you see how one group fades. Down a **column**, you see whether the product gets better.
+
+? Why not simply show the share of all users who were active last month?
+* Many new users hide that the old ones leave
+- It's harder to compute
+- It's always 100%
+= Growth covers the hole for a while.
+== deep | The Curve That Flattens
+Two shapes of a retention curve decide the future of a product. One falls to zero: each user leaves sooner or later. The other **flattens**: some stay for good. Then advertising pays.
+
+| Kind | Counts | Good for |
+| Day N | Came exactly on day N | Games, news |
+| Within week N | Came at some time in week N | Shops, tools |
+| Unbounded | Came on day N or later | “Is the user lost?” |
+
+**Churn** is the other side: the share that leaves in a month. With a steady churn of c, a customer stays 1/c months on average: 5% churn, 20 months.
+
+```run Lifetime with 5% and with 4% churn. How much is one point worth?
+profit = 200            # per customer and month
+for churn in (0.05, 0.04, 0.02):
+    print(f"churn {100 * churn:.0f}%: stays {1 / churn:.0f} months, worth {profit / churn:,.0f}")
+```
+
+In the first days, most are lost, often because they never reached what the product is good for: the **aha moment**. Compare those who stayed with those who left: what did the first group do in week 1? Three friends added? A first lesson finished? That's a clue, not a proof: maybe eager people do both. Test it.
+
+! Don't compare the week 8 of an old cohort with the week 2 of a new one. Compare the same age.
+
+? Monthly churn is 10%. After a year, of 1,000 customers about:
+* 282 are left
+- None are left
+- 880 are left
+= 0.9¹² = 0.28.
+== Lab: Build a Cohort Table
+```run Weeks in which each user came. Print the triangle of the shares.
+visits = {"a": [0, 1, 2, 3], "b": [0, 2], "c": [0], "d": [1, 2, 3], "e": [1], "f": [1, 2], "g": [2, 3]}
+table = {}
+for weeks in visits.values():
+    start = min(weeks)
+    for w in weeks:
+        table.setdefault(start, {}).setdefault(w - start, 0)
+        table[start][w - start] += 1
+for start, row in sorted(table.items()):
+    print(f"week {start}:", [f"{100 * row.get(k, 0) / row[0]:.0f}%" for k in range(4 - start)])
+```
+1. Why is it a triangle?
+2. User b wasn't there in week 1, but came in week 2. How does each of the three kinds of retention count that?
+3. What would you need to say “the April change helped”?
+> The young cohorts haven't had time to grow old. Day N counts b only in week 2, unbounded counts b in week 1 as well. And for April: cohorts after the change that are better at the same age, with nothing else having changed.
+== Questions
+? Which picture says that a product has found its users?
+* The retention curve becomes flat above zero
+- Many sign-ups
+- The curve falls to zero slowly
+- The first day is at 100%
+= There's a group that stays.
+? A steady churn of 4% a month means an average stay of:
+* 25 months
+- 4 months
+- 96 months
+- 12 months
+= 1 / 0.04.
+? Customers acquired by a 50% coupon usually:
+* Leave sooner
+- Stay longer
+- Are the same
+- Buy more
+= They came for the price. Compare cohorts by channel.
+? Retention rises from 20% to 22%. For a bucket with 1,000 new users a week, that's:
+* 10% more who stay
+- 2% more
+- Nothing
+- 22% more
+= 220 instead of 200.
+? The “aha moment” is:
+* The first time a user gets what the product is good for
+- The registration
+- The first payment
+- A pop-up
+= Bring people there sooner.
+?? Week-1 retention fell from 35% to 28% for users who joined in May. How do you go on?
++ Split May by channel, country, platform | split, channel, country, platform, source
++ Did the mix change, for example a new campaign? | mix, campaign, share, more
++ Did onboarding or the app change in May? | onboarding, release, change, sign-up
++ Compare with cohorts at the same age | cohort, same age, before
+= Look at whether each channel fell, or whether May simply had more people from a channel that always stays less. If the mix explains it, the product didn't get worse. If all channels fell, look for what changed in May: a new sign-up, a slower start, a season. Then test a repair.
+# 4 | What a Customer Is Worth | Acquisition cost, lifetime value, and segments that lead to an action.
+tasks: ~payback ~ltv ~rfm
+== start | Buying Customers
+An advertisement for 50,000 rupees brought 100 customers: each **cost** 500 (CAC). Is that much? It depends on what a customer brings during their stay, the **lifetime value** (LTV).
+
+```run The profit margin falls to 15%. Is it still worth it?
+cost, customers = 50_000, 100
+order, per_year, margin, years = 400, 8, 0.25, 2
+cac = cost / customers
+ltv = order * per_year * margin * years
+print(f"cost {cac:.0f}, worth {ltv:.0f}, ratio {ltv / cac:.1f}")
+print(f"paid back after {cac / (order * per_year * margin / 12):.1f} months")
+```
+
+A usual rule: the ratio should be above 3, and the money back within a year. The second one matters more for a young company: it's bankruptcy that kills, not a low ratio.
+
+! LTV is made of **profit**, not of sales. And it's a forecast: write down how long you assume people stay.
+
+? CAC is 600, a customer brings 50 profit a month. Paid back after:
+* 12 months
+- 6 months
+- 30 months
+= 600 / 50.
+== deep | Channels, Attribution and RFM
+Averages hide here too. Split CAC and LTV by channel:
+
+| Channel | CAC | LTV | Ratio |
+| Search | 300 | 1,500 | 5.0 |
+| Influencer | 200 | 260 | 1.3 |
+| All | 240 | 756 | 3.2 |
+
+The mean looks healthy, and half the money is burnt.
+
+**Attribution**: she saw a video, searched later, clicked an advertisement, bought. Who gets the credit?
+
+| Model | Credit goes to |
+| Last click | The advertisement |
+| First click | The video |
+| Even | All the same |
+| Experiment | Whoever makes a difference when switched off |
+
+Only the last one measures a cause: switch the channel off in some cities, and see how sales differ.
+
+**RFM** sorts customers by three questions: how **recent**, how **frequent**, how much **money**.
+
+```run Name the four corners. What would you send to each?
+customers = [("asha", 5, 12), ("ravi", 200, 15), ("meera", 8, 1), ("john", 300, 1)]
+for name, days, orders in customers:
+    group = ("loyal" if orders >= 5 else "new") if days <= 30 else ("sleeping" if orders >= 5 else "lost")
+    print(f"{name:6} {days:3} days ago, {orders:2} orders: {group}")
+```
+
+A segment is only good if you'd **do** something different for it. “Loyal”: a thank-you, no discount. “Sleeping”: a reason to return. “New”: help. “Lost”: leave them alone.
+
+? “Sleeping” good customers get a 20% coupon, and many come back. Was it the coupon?
+* Only a group without a coupon can tell
+- Yes
+- No
+= Some would have come back anyway. Keep a random 10% without it.
+== Lab: Which Channel Deserves the Money?
+```run You have 100,000 more. Where does it go? What if search can't grow any more?
+channels = {"search": (90_000, 300, 1500), "influencer": (60_000, 300, 260), "friends": (20_000, 100, 1900)}
+for name, (spent, won, worth) in channels.items():
+    print(f"{name:11} CAC {spent / won:4.0f}  LTV {worth:5}  profit {won * worth - spent:8,}")
+```
+1. Which channel would you cut?
+2. Why isn't “friends” simply made ten times larger?
+3. What's the difference between the average and the **next** customer of a channel?
+> The next customer is dearer than the average one: the easy ones have come already. Move the budget step by step and watch the cost of the last hundred, not of all.
+== Questions
+? LTV / CAC = 1.2 means:
+* Each customer barely earns what they cost
+- Great growth
+- 20% profit in the first month
+- Nothing
+= And other costs aren't in it yet.
+? Last-click attribution overrates:
+* The channel right before the purchase, such as brand search
+- Videos
+- Friends
+- Everything equally
+= Those people were already on their way.
+? Which customer do you not send a discount?
+* One who buys every week at full price
+- One who hasn't come for months
+- A new one with a full cart
+- One who's comparing
+= You'd pay for something that happens anyway.
+? Halving churn does what to a steady LTV?
+* Doubles it
+- Halves it
+- Nothing
+- Adds 50%
+= Profit / churn.
+? A segment is useful if:
+* You'd treat it differently
+- It has a nice name
+- It has equal size
+- There are at least ten of them
+= Otherwise it's decoration.
+?? Marketing says: “Our CAC is 150, a record!” What do you check before you celebrate?
++ What counts as a customer: a sign-up or a purchase? | definition, sign-up, purchase, what counts
++ Do these customers stay and buy? | LTV, retention, stay, quality, repeat
++ Are all costs in it: discounts, agency, salaries? | cost, discount, agency, salary, all
++ Would they have come without the advertisement? | anyway, organic, incremental, holdout
+= Is a customer someone who paid, or who registered? Are discounts and the agency's fee part of the cost? Do these people buy a second time, compared with earlier cohorts at the same age? And would many have come anyway? A low CAC for people who leave after one order is an expensive way to lose money.
+# 5 | A/B Tests | The only cheap way to learn what causes what.
+tasks: ~ab-lift ~ab-verdict ~ab-size
+== start | Two Versions, One Coin
+You think a green button sells better. Show it to everyone, and sales rise: was it the button, or payday? Toss a coin for each visitor instead: half see A, half see B, **at the same time**. Everything else is equal on average, so a difference comes from the button.
+
+```run B looks better. Is it? Try ten times as many visitors with the same rates.
+from math import sqrt
+n1, c1, n2, c2 = 2000, 80, 2000, 98
+r1, r2 = c1 / n1, c2 / n2
+p = (c1 + c2) / (n1 + n2)
+z = (r2 - r1) / sqrt(p * (1 - p) * (1 / n1 + 1 / n2))
+print(f"A {100 * r1:.1f}%  B {100 * r2:.1f}%  lift {100 * (r2 / r1 - 1):+.0f}%  z = {z:.2f}")
+print("shown" if abs(z) > 1.96 else "could well be chance")
+```
+
+If z lies beyond ±1.96, a difference this large would come by pure chance in fewer than 5 of 100 tests. That's what **significant** means. Nothing more.
+
+@ Null hypothesis | “There's no difference.” The test asks how surprising the data would be if that were true. | Innocent until shown otherwise.
+
+? The p-value is 0.03. It means:
+* If there were no difference, data like this would come in 3% of tests
+- B is better with 97%
+- The effect is 3%
+= It says nothing about how likely it is that B is better.
+== deep | Before the Test: How Many, How Long, What For
+Write four things down **before** you start: the one metric that decides, the smallest effect worth having, the number of people, and the day it ends.
+
+```run How many for a rise from 4% to 5%? And to 4.4%?
+for base, better in ((0.04, 0.05), (0.04, 0.044), (0.20, 0.22)):
+    d = better - base
+    n = 16 * base * (1 - base) / d ** 2
+    print(f"{100 * base:.0f}% → {100 * better:.1f}%: about {n:,.0f} in each group")
+```
+
+Half the effect needs four times the people. Small companies can only find large effects, so they should test bold ideas.
+
+| Trap | What happens | Cure |
+| Peeking: stop as soon as it's significant | False alarms rise from 5% to 20% or more | Fix the end, or use a method made for looking |
+| Many metrics | One of twenty is “significant” by chance | One decides, the others explain |
+| Broken split: 50.8 to 49.2 with a million people | Something is wrong with the test itself | Check the ratio first |
+| Novelty | People click because it's new | Run it for whole weeks |
+| Neighbours | Drivers in A take rides from B | Split by city or by time |
+
+**Two kinds of errors**: a false alarm (5%, you choose it) and a missed effect (often 20%). The chance to find a real effect is the **power**.
+
+! “Not significant” isn't “no effect”. With too few people, you'd miss a large one as well. Look at the interval: “between −1% and +9%”.
+
+? You look each day and stop at the first p < 0.05. The false alarms:
+* Are far more than 5%
+- Stay at 5%
+- Disappear
+= Each look is another chance to be fooled.
+== Lab: Watch Chance at Work
+```run Both versions are the same! How many of 200 tests cry “significant”? Then peek ten times.
+import random
+from math import sqrt
+random.seed(3)
+def test(looks, n=1000, p=0.1):
+    a = b = 0
+    for look in range(1, looks + 1):
+        a += sum(random.random() < p for _ in range(n // looks))
+        b += sum(random.random() < p for _ in range(n // looks))
+        m = look * (n // looks)
+        q = (a + b) / (2 * m)
+        if q and abs(b - a) / m / sqrt(q * (1 - q) * 2 / m) > 1.96:
+            return True
+    return False
+print("one look: ", sum(test(1) for _ in range(200)) / 2, "%")
+print("ten looks:", sum(test(10) for _ in range(200)) / 2, "%")
+```
+1. How often should a false alarm come with one look?
+2. Why do ten looks make it so much worse?
+3. What do you tell a boss who wants to see the result every morning?
+> About 5%, and with ten looks three or four times that. Show the boss the guardrails daily (errors, crashes), and the result only on the last day.
+== Questions
+? Why must A and B run at the same time?
+* So that weekday, weather and advertising hit both
+- To save time
+- Because of the server
+- They needn't
+= Last week against this week isn't a test.
+? A test is significant with a lift of 0.02%. What do you do?
+* Ask whether it's worth the work
+- Ship it at once
+- Repeat it
+- Celebrate
+= Significant isn't the same as important.
+? The groups have 100,000 and 103,000 people instead of half and half. You:
+* Look for the error before you read the result
+- Read the result
+- Take 3,000 away
+- Switch the groups
+= Chance alone doesn't do that.
+? What does more traffic give a test?
+* The power to see smaller effects
+- A larger effect
+- Fewer false alarms than 5%
+- A better version
+= The false alarm rate is your choice, not the traffic's.
+? The interval of the lift is −1% to +9%. Best sentence:
+* Probably better, but we can't exclude that nothing changed
+- No effect
+- 4% better for sure
+- The test failed
+= Decide by what a mistake would cost.
+?? Design a test for a new checkout page.
++ Hypothesis and one deciding metric, such as orders per visitor | hypothesis, metric, conversion, orders per visitor
++ Random split by user, not by page view | random, user, split, half
++ Size and duration fixed beforehand, whole weeks | sample size, duration, weeks, power, before
++ Guardrails: errors, refunds, speed | guardrail, refund, error, speed
++ What you'll do for each outcome | decide, ship, outcome, plan
+= “Fewer fields raise orders per visitor by at least 5%.” Split by user at the first visit to the checkout, half and half. For a base of 4% and a lift of 0.2 points, that's about 150,000 people per group, so three full weeks. Guardrails: payment errors, refunds and loading time. If it wins, ship it; if it's flat, keep the simpler code; if a guardrail breaks, stop.
+# 6 | Deciding With Numbers | When a test isn't possible, when results disagree, and how to say it.
+tasks: ~first-touch ~ab-peek ~guardrail
+== start | From Result to Decision
+A result is a number. A decision needs three more things: what it costs, what happens if we're wrong, and whether we can go back.
+
+| Reversible and cheap | Try it, with less certainty |
+| Hard to undo, or expensive | Demand more evidence |
+
+```run Expected value of two choices. At which chance of success does it tip over?
+chance, win, lose = 0.6, 500_000, 400_000
+ship = chance * win - (1 - chance) * lose
+print(f"ship: {ship:,.0f}, don't: 0")
+print(f"it tips at {100 * lose / (win + lose):.0f}%")
+```
+
+? The test says +2% with p = 0.12. The change costs nothing and can be undone. You:
+* May well ship it and keep watching
+- Must not
+- Need p = 0.01
+= The 5% border is a habit, not a law of nature. But write the decision down as a bet.
+== deep | When You Can't Toss a Coin
+Prices for everyone, a new law, a television campaign: no random groups. Then look for a comparison that comes close.
+
+| Method | Idea | Must be true |
+| Before and after | What changed? | Nothing else changed: rarely so |
+| Difference in differences | Change in the test city − change in a similar one | Both would have moved alike |
+| Regression discontinuity | Just above and just below a limit | People can't choose their side |
+| Matching | Compare people who are alike in everything known | No hidden difference |
+
+```run Prices rose in Pune only. What did the price do, and what would have happened anyway?
+before = {"Pune": 1000, "Nagpur": 800}
+after = {"Pune": 940, "Nagpur": 840}
+change = {c: after[c] - before[c] for c in before}
+print(change, "→ the effect:", change["Pune"] - change["Nagpur"])
+```
+
+**When numbers disagree**: the test shows +3%, the dashboard shows nothing. Usual reasons: the test covered only a part of the users; the effect faded; another change went the other way at the same time.
+
+**Say it in this order**: what we should do; why, in one number; how sure we are; what could prove us wrong; details at the end. Nobody has ever asked for more slides.
+
+! Never hide a result you don't like. A team that only hears wins will trust none of them.
+
+? Pune falls by 60, a similar city without the change rises by 40. The effect is about:
+* −100
+- −60
+- −20
+= Without the change, Pune would probably have risen by about 40 as well.
+== Lab: One Page for the Decision
+```run Three experiments, one place on the roadmap. Rank them by value per week of work.
+ideas = [("shorter form", 0.03, 0.8, 2), ("new search", 0.08, 0.3, 10), ("faster page", 0.02, 0.9, 1)]
+yearly = 10_000_000
+for name, lift, chance, weeks in sorted(ideas, key=lambda i: -i[1] * i[2] / i[3]):
+    print(f"{name:13} expected {lift * chance * yearly:9,.0f} a year, {lift * chance * yearly / weeks:9,.0f} per week of work")
+```
+1. Which of the four numbers is the least certain?
+2. How would you make “new search” cheaper to find out about?
+3. Write the recommendation in two sentences.
+> The lifts and chances are guesses, so test the riskiest guess cheaply first: search by hand for 100 users and see whether they buy more. “Do the faster page now, one week; at the same time try the search idea on 100 people before we spend ten weeks.”
+== Questions
+? A change you can undo in a minute needs:
+* Less evidence than one you can't
+- More evidence
+- No evidence
+- The same
+= Save your certainty for doors that close behind you.
+? Difference in differences needs a comparison city that:
+* Would have moved in the same way
+- Has the same size
+- Is far away
+- Has the same prices
+= Look at both lines before the change: did they run side by side?
+? Twenty metrics are tested, and one is significant at 5%. You should:
+* Expect that by chance
+- Ship because of it
+- Test 20 more
+- Report only this one
+= One of twenty is what pure noise gives.
+? The first sentence of your summary should be:
+* What to do
+- How the test was built
+- The p-value
+- The history of the project
+= Those who want to know how will read on.
+? “Users love it!” from ten interviews tells you:
+* Why some people like it, not how many
+- 100% like it
+- Nothing
+- It will sell
+= Interviews find reasons, numbers find sizes. Use both.
+?? The test of your team's big project shows no effect. How do you present it?
++ Say it plainly and early | plainly, first, honest, no effect, clear
++ Give the interval: what's excluded | interval, exclude, at most, range
++ What was learnt, and what to do next | learnt, next, stop, try, because
+= “The new home page doesn't change orders: any effect lies between −1% and +1%. I recommend that we stop here and not build part two.” Then what was learnt: people go straight to the search, so the home page hardly matters; the next bet should be the search. A clear no after four weeks is worth more than a maybe after six months.

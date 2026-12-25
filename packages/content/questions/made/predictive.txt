@@ -1,0 +1,48 @@
+# 1
+Sales were 10, 12, 11, 15. What does the rule “naive” forecast? | 15 | 12.67 | 16.67 | 12 | As it was last time.
+Sales were 10, 12, 11, 15. What does the rule “mean of the last three” forecast? | 12.67 | 15 | 16.67 | 12 | Add the last three and divide by 3.
+Sales were 10, 12, 11, 15. What does the rule “drift” forecast? | 16.67 | 15 | 12.67 | 12 | The last value plus the mean step: (last − first) / 3.
+Sales were 20, 18, 22, 24. What does the rule “naive” forecast? | 24 | 21.33 | 25.33 | 21 | As it was last time.
+Sales were 20, 18, 22, 24. What does the rule “mean of the last three” forecast? | 21.33 | 24 | 25.33 | 21 | Add the last three and divide by 3.
+Sales were 20, 18, 22, 24. What does the rule “drift” forecast? | 25.33 | 24 | 21.33 | 21 | The last value plus the mean step: (last − first) / 3.
+Sales were 5, 9, 7, 8. What does the rule “naive” forecast? | 8 | 9 | 7.25 | 7 | As it was last time.
+Sales were 5, 9, 7, 8. What does the rule “mean of the last three” forecast? | 8 | 9 | 7.25 | 7 | Add the last three and divide by 3.
+Sales were 5, 9, 7, 8. What does the rule “drift” forecast? | 9 | 8 | 7.25 | 10 | The last value plus the mean step: (last − first) / 3.
+Sales were 100, 110, 105, 121. What does the rule “naive” forecast? | 121 | 112 | 128 | 109 | As it was last time.
+Sales were 100, 110, 105, 121. What does the rule “mean of the last three” forecast? | 112 | 121 | 128 | 109 | Add the last three and divide by 3.
+Sales were 100, 110, 105, 121. What does the rule “drift” forecast? | 128 | 121 | 112 | 109 | The last value plus the mean step: (last − first) / 3.
+# 2
+A month with the seasonal factor 1.5 sells 150 pieces. What is that without the season? | 100 | 225 | 135 | 150 | 150 / 1.5.
+A month with the seasonal factor 0.75 sells 90 pieces. What is that without the season? | 120 | 67.5 | 82.5 | 90 | 90 / 0.75.
+A month with the seasonal factor 1.2 sells 240 pieces. What is that without the season? | 200 | 288 | 228 | 240 | 240 / 1.2.
+A month with the seasonal factor 0.7 sells 70 pieces. What is that without the season? | 100 | 49 | 63 | 70 | 70 / 0.7.
+Exponential smoothing with α = 0.5: the level is 100, the new value 120. The new level is: | 110 | 110.5 | 120 | 100 | 0.5 × 120 + 0.5 × 100.
+Exponential smoothing with α = 0.1: the level is 50, the new value 80. The new level is: | 53 | 77 | 65.5 | 80 | 0.1 × 80 + 0.9 × 50.
+Exponential smoothing with α = 0.4: the level is 200, the new value 150. The new level is: | 180 | 170 | 175.5 | 150 | 0.4 × 150 + 0.6 × 200.
+Exponential smoothing with α = 0.3: the level is 30, the new value 40. The new level is: | 33 | 37 | 35.5 | 40 | 0.3 × 40 + 0.7 × 30.
+# 3
+True: 10, 20, 30; forecast: 12, 17, 30. What's the mean absolute error? | 1.67 | 2.08 | 0.44 | 5 | (2 + 3 + 0) / 3.
+True: 10, 20, 30; forecast: 12, 17, 30. Is the forecast usually too high or too low? | Too low | Too high | Neither | It can't be said | The mean of forecast − truth is -0.33.
+True: 5, 5, 10; forecast: 6, 4, 12. What's the mean absolute error? | 1.33 | 1.41 | 0.78 | 4 | (1 + 1 + 2) / 3.
+True: 5, 5, 10; forecast: 6, 4, 12. Is the forecast usually too high or too low? | Too high | Too low | Neither | It can't be said | The mean of forecast − truth is 0.67.
+True: 100, 80, 60; forecast: 90, 85, 75. What's the mean absolute error? | 10 | 10.8 | 3.44 | 30 | (10 + 5 + 15) / 3.
+True: 100, 80, 60; forecast: 90, 85, 75. Is the forecast usually too high or too low? | Too high | Too low | Neither | It can't be said | The mean of forecast − truth is 3.33.
+The price elasticity is -2. The price changes by +5%. The units sold change by about: | -10% | +10% | +5% | -2% | -2 × +5%.
+The price elasticity is -0.5. The price changes by +10%. The units sold change by about: | -5% | +5% | +10% | -0.5% | -0.5 × +10%.
+The price elasticity is -1.5. The price changes by -10%. The units sold change by about: | +15% | -15% | -10% | -1.5% | -1.5 × -10%.
+The price elasticity is -3. The price changes by +2%. The units sold change by about: | -6% | +6% | +2% | -3% | -3 × +2%.
+# 4
+The model warns about 40 customers. 30 of them leave, and 20 others leave without a warning. What's the precision? | 75% | 60% | 50% | 25% | 30 / 40: of those warned about.
+The model warns about 40 customers. 30 of them leave, and 20 others leave without a warning. What's the recall? | 60% | 75% | 50% | 40% | 30 / 50: of those who leave.
+The model warns about 10 customers. 8 of them leave, and 8 others leave without a warning. What's the precision? | 80% | 50% | 44.44% | 20% | 8 / 10: of those warned about.
+The model warns about 10 customers. 8 of them leave, and 8 others leave without a warning. What's the recall? | 50% | 80% | 44.44% | 25% | 8 / 16: of those who leave.
+The model warns about 100 customers. 45 of them leave, and 5 others leave without a warning. What's the precision? | 45% | 90% | 42.86% | 55% | 45 / 100: of those warned about.
+The model warns about 100 customers. 45 of them leave, and 5 others leave without a warning. What's the recall? | 90% | 45% | 42.86% | 10% | 45 / 50: of those who leave.
+The model warns about 16 customers. 12 of them leave, and 3 others leave without a warning. What's the precision? | 75% | 80% | 63.16% | 25% | 12 / 16: of those warned about.
+The model warns about 16 customers. 12 of them leave, and 3 others leave without a warning. What's the recall? | 80% | 75% | 63.16% | 20% | 12 / 15: of those who leave.
+# 5
+A missing piece costs 3, one too many costs 1. On how many percent of the days should the order be enough? | 75% | 25% | 50% | 100% | 3 / (3 + 1).
+A missing piece costs 1, one too many costs 1. On how many percent of the days should the order be enough? | 50% | 100% | 25% | 95% | 1 / (1 + 1).
+A missing piece costs 9, one too many costs 1. On how many percent of the days should the order be enough? | 90% | 10% | 50% | 100% | 9 / (9 + 1).
+A missing piece costs 1, one too many costs 4. On how many percent of the days should the order be enough? | 20% | 80% | 50% | 100% | 1 / (1 + 4).
+A missing piece costs 4, one too many costs 1. On how many percent of the days should the order be enough? | 80% | 20% | 50% | 100% | 4 / (4 + 1).

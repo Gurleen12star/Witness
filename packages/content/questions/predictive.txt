@@ -1,0 +1,41 @@
+# 1
+Which rule repeats the value of a year ago? | Seasonal naive | Naive | Drift | Moving average | For monthly data, look 12 back.
+Why must test data lie after training data? | A forecast can only know the past | It's faster | There's more of it | It needn't | Otherwise the model has peeked.
+A rolling forecast origin means: | Test several times, each time moving the end of the training data forward | Turn the chart | Forecast in circles | Use random splits | One single test month may be a lucky one.
+Which error is measured in the units of the data? | MAE | MAPE | R² | MASE | Pieces, rupees, minutes.
+MAPE can't be used when: | True values can be 0 | Values are large | There's a trend | There are two shops | Dividing by 0.
+A forecast's bias of −5 means that it's usually: | Too low by 5 | Too high by 5 | Right | 5% off | Forecast − truth.
+Prescriptive analytics answers: | What should we do? | What happened? | Why? | What will happen? | It joins a forecast with costs and choices.
+# 2
+A series that wanders without returning to a level is called: | Non-stationary | Seasonal | Constant | Balanced | Differences often make it stationary.
+Holt's method adds to simple smoothing: | A trend | A season | Holidays | Outliers | Holt–Winters adds the season as well.
+In ARIMA(p, d, q), d is: | How many times differences are taken | The number of days | The delay | The season | p looks at past values, q at past errors.
+Day-of-week effects are a season of length: | 7 | 12 | 24 | 52 | For daily data.
+A dampened trend: | Becomes flatter the further you look ahead | Falls | Rises faster | Is a season | It keeps long forecasts sensible.
+A new product has no history. The best start: | A similar product's launch | Zero | The mean of everything | A neural network | Borrow, then correct each week.
+Diwali falls on another date each year. A model with only a yearly season: | Puts the peak in the wrong week | Finds it by itself | Doesn't need it | Is best | Give it a column for the holiday.
+# 3
+A regression coefficient of 30 for “weekend” (0 or 1) means: | 30 more on weekends, with everything else the same | 30% more | 30 weekends | 30 in total | It's the step when the column goes from 0 to 1.
+Multicollinearity is: | Two or more columns that say nearly the same | Many rows | A curved line | A missing value | The single coefficients become unreliable.
+Why take the log of sales? | Effects then multiply, and large values don't rule everything | To make it slower | To remove zeros | It's required | A coefficient of 0.05 is then about 5%.
+Elasticity −2, price +5%. Units change by about: | −10% | −2% | −5% | +10% | −2 × 5%.
+For the categories “north, south, west” a regression needs: | Two columns of 0 and 1 | One column 1, 2, 3 | Three plus the constant | None | The third is the case in which both are 0.
+Advertising has diminishing returns. A straight line would: | Overrate the tenth ad and underrate the first | Be right | Underrate all | Fail to run | Use a curve such as log(1 + ads).
+Regularisation helps when: | There are many columns and few rows | There's one column | The data is perfect | Sales are zero | It keeps the coefficients small.
+# 4
+Which number says: of all who left, how many did we warn about? | Recall | Precision | Accuracy | Lift | Precision: of those we warned about, how many left.
+The ROC curve shows: | Hits against false alarms for every border | Costs | Time | Coefficients | The area under it is the AUC.
+A lift of 3 in the top 10% means: | Three times as many leavers there as on average | 3% leave | 30% leave | Three customers | It says how good the order is.
+Raising the border for “will leave” usually: | Raises precision and lowers recall | Raises both | Lowers both | Changes nothing | Fewer, but surer alarms.
+Class weights are used when: | One class is rare | There are many columns | Data is in text | The model is linear | Otherwise the rare class is ignored.
+Uplift is highest for people who: | Stay only because you called | Stay anyway | Leave anyway | Leave because you called | The “persuadables”.
+Survival analysis is made for: | How long until something happens, also for those where it hasn't yet | Medicine only | Yes or no | Averages | A customer who's still here isn't a missing value.
+SHAP values say: | How much each column moved this one prediction | How good the model is | Which rows are wrong | The p-value | They add up to the difference from the mean prediction.
+# 5
+A Monte Carlo simulation: | Plays the situation many times with random numbers and counts results | Is a casino game | Finds the exact answer | Needs no assumptions | Its answer is only as good as the distributions you put in.
+Safety stock is for: | Demand and delivery times that vary | The mean demand | Theft | Taxes | The more certain the forecast, the less you need.
+The service level 95% means: | No shortage in 95% of the periods | 95% of the goods are sold | 95% accuracy | 5% waste | The last few percent are the dearest.
+The pinball loss is used to train: | Quantile forecasts | Averages | Classifiers | Clusters | It punishes too low and too high differently.
+Model drift is noticed by: | Watching the error over time | Reading the code | Waiting for complaints | Counting columns | Compare it with the naive rule each week.
+A forecast's horizon is: | How far ahead it looks | Its error | Its start | Its chart | Choose it by how long a decision takes to work.
+“Order 540 and you run out one week in ten” is better than “487.3” because: | It names a decision and its risk | It's larger | It's rounder | It's certain | People act on choices, not on decimals.

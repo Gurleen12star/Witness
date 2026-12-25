@@ -1,0 +1,45 @@
+# 1
+The values are 2, 4, 4, 6, 14. What's the median? | 4 | 6 | 5 | 3 | The middle of the sorted list. The mean is 6.
+The values are 2, 4, 4, 6, 14. What's the mean? | 6 | 4 | 7 | 5 | 30 / 5.
+The largest of 2, 4, 4, 6, 14 is typed ten times too large. Which of these stays the same? | The median | The mean | The range | The standard deviation | It only looks at the middle of the order.
+The values are 10, 12, 15, 21, 40, 52. What's the median? | 18 | 25 | 22 | 14 | The middle of the sorted list. The mean is 25.
+The values are 10, 12, 15, 21, 40, 52. What's the mean? | 25 | 18 | 26 | 24 | 150 / 6.
+The largest of 10, 12, 15, 21, 40, 52 is typed ten times too large. Which of these stays the same? | The median | The mean | The range | The standard deviation | It only looks at the middle of the order.
+The values are 3, 3, 5, 9. What's the median? | 4 | 5 | 6 | 2 | The middle of the sorted list. The mean is 5.
+The values are 3, 3, 5, 9. What's the mean? | 5 | 4 | 6 | 7.5 | 20 / 4.
+The largest of 3, 3, 5, 9 is typed ten times too large. Which of these stays the same? | The median | The mean | The range | The standard deviation | It only looks at the middle of the order.
+The values are 1, 2, 3, 4, 100. What's the median? | 3 | 22 | 4 | 1 | The middle of the sorted list. The mean is 22.
+The values are 1, 2, 3, 4, 100. What's the mean? | 22 | 3 | 23 | 21 | 110 / 5.
+The largest of 1, 2, 3, 4, 100 is typed ten times too large. Which of these stays the same? | The median | The mean | The range | The standard deviation | It only looks at the middle of the order.
+The values are 7, 8, 8, 9, 10, 18. What's the median? | 8.5 | 10 | 7 | 9 | The middle of the sorted list. The mean is 10.
+The values are 7, 8, 8, 9, 10, 18. What's the mean? | 10 | 8.5 | 11 | 9 | 60 / 6.
+The largest of 7, 8, 8, 9, 10, 18 is typed ten times too large. Which of these stays the same? | The median | The mean | The range | The standard deviation | It only looks at the middle of the order.
+The values are 20, 30, 35, 45, 70. What's the median? | 35 | 40 | 36 | 29 | The middle of the sorted list. The mean is 40.
+The values are 20, 30, 35, 45, 70. What's the mean? | 40 | 35 | 41 | 39 | 200 / 5.
+The largest of 20, 30, 35, 45, 70 is typed ten times too large. Which of these stays the same? | The median | The mean | The range | The standard deviation | It only looks at the middle of the order.
+# 3
+Group A has 100 people and a rate of 10%, group B 900 people and 2%. What's the rate of both together? | 2.8% | 6% | 12% | 8% | Weigh each rate with the number of people, or add up the cases and divide.
+Group A has 200 people and a rate of 50%, group B 800 people and 25%. What's the rate of both together? | 30% | 37.5% | 75% | 25% | Weigh each rate with the number of people, or add up the cases and divide.
+Group A has 400 people and a rate of 5%, group B 100 people and 20%. What's the rate of both together? | 8% | 12.5% | 25% | 15% | Weigh each rate with the number of people, or add up the cases and divide.
+Group A has 300 people and a rate of 30%, group B 300 people and 10%. What's the rate of both together? | 20% | 40% | 21.5% | 10% | Weigh each rate with the number of people, or add up the cases and divide.
+A share rises from 20% to 25%. That's a rise of: | 5 percentage points, or 25% | 5% | 25 percentage points | 5 percentage points, or 20% | Points are the difference, percent is the change in relation to the start.
+A share rises from 40% to 50%. That's a rise of: | 10 percentage points, or 25% | 10% | 25 percentage points | 10 percentage points, or 20% | Points are the difference, percent is the change in relation to the start.
+A share rises from 10% to 12%. That's a rise of: | 2 percentage points, or 20% | 2% | 20 percentage points | 2 percentage points, or 16.67% | Points are the difference, percent is the change in relation to the start.
+A share rises from 50% to 60%. That's a rise of: | 10 percentage points, or 20% | 10% | 20 percentage points | 10 percentage points, or 16.67% | Points are the difference, percent is the change in relation to the start.
+# 4
+Sales go from 200 to 250. By how many percent do they change? | +25% | +20% | +50.5% | +12.5% | (250 − 200) / 200.
+Sales go from 80 to 60. By how many percent do they change? | -25% | -33.33% | -19.5% | -12.5% | (60 − 80) / 80.
+Sales go from 40 to 50. By how many percent do they change? | +25% | +20% | +10.5% | +12.5% | (50 − 40) / 40.
+Sales go from 500 to 450. By how many percent do they change? | -10% | -11.11% | -49.5% | -5% | (450 − 500) / 500.
+Sales go from 120 to 180. By how many percent do they change? | +50% | +33.33% | +60.5% | +25% | (180 − 120) / 120.
+Sales go from 64 to 80. By how many percent do they change? | +25% | +20% | +16.5% | +12.5% | (80 − 64) / 64.
+A price changes by +20% and then by -20%. How much is that altogether? | -4% | 0% | +1% | -9% | 1.2 × 0.8 = 0.96.
+A price changes by +50% and then by -50%. How much is that altogether? | -25% | 0% | -20% | -30% | 1.5 × 0.5 = 0.75.
+A price changes by +10% and then by +10%. How much is that altogether? | +21% | +20% | +26% | +16% | 1.1 × 1.1 = 1.21.
+A price changes by +25% and then by -20%. How much is that altogether? | 0% | +5% | +25% | +10% | 1.25 × 0.8 = 1.
+A price changes by -10% and then by +20%. How much is that altogether? | +8% | +10% | +13% | +3% | 0.9 × 1.2 = 1.08.
+A price changes by +100% and then by -50%. How much is that altogether? | 0% | +50% | +5% | +100% | 2 × 0.5 = 1.
+# 5
+Visitors +10%, conversion -10%, order value +5%. What happens to sales? | +4.0% | +5.0% | +9.0% | -1.0% | The three multiply.
+Visitors +20%, conversion +0%, order value -10%. What happens to sales? | +8.0% | +10.0% | +13.0% | +3.0% | The three multiply.
+Visitors -20%, conversion +30%, order value +10%. What happens to sales? | +14.4% | +20.0% | +19.4% | +9.4% | The three multiply.

@@ -1,0 +1,200 @@
+# 1
+@ easy bx-units-avg | Units per Order | average | dax
+Write `Units per Order`: the mean of Units over the orders.
+$ Units per Order = AVERAGE(Sales[Units])
+= Units per Order by Products[Category]
+= Units per Order by Stores[City]
+? One row of Sales is one order. | AVERAGE takes a column.
+! Dividing by the number of products.
+@ easy bx-discounted | How Many With a Discount? | calculate, countrows | dax
+Write `Discounted`: the number of orders with a Discount above 0; show 0 rather than nothing.
+$ Discounted = CALCULATE(COUNTROWS(Sales), Sales[Discount] > 0) + 0
+= Discounted by Products[Category]
+= Discounted by Stores[City]
+? CALCULATE with a condition. | + 0 turns an empty result into 0.
+! Counting the column Discount: it's filled in every row.
+@ medium bx-discount-cost | What Do Discounts Cost? | sumx, related | dax
+Write `Given Away`: units × list price (Products[Price]) minus the amount that was paid, added up over all orders.
+$ Given Away = SUMX(Sales, Sales[Units] * RELATED(Products[Price]) - Sales[Amount])
+= Given Away by Products[Category]
+= Given Away by Dates[Year]
+? Row by row: what it would have cost, minus what it did. | RELATED reaches the product.
+! Taking 10% of the amount: the amount is already after the discount.
+@ easy bx-largest | The Largest Order | max | dax
+Write `Largest Order` and `Smallest Order` by Amount.
+$ Largest Order = MAX(Sales[Amount])
+$ Smallest Order = MIN(Sales[Amount])
+= Largest Order, Smallest Order by Stores[City]
+? Two simple functions. | They work inside every filter.
+! Sorting a table by hand.
+# 2
+@ easy bx-share-active | Which Part of the Shelf Moves? | divide, distinctcount | dax
+Write `Active Share`: products sold / products we have (rows of Products), as a number between 0 and 1.
+$ Active Share = DIVIDE(DISTINCTCOUNT(Sales[ProductID]), COUNTROWS(Products))
+= Active Share by Products[Category]
+= Active Share by Stores[City]
+? One count from the facts, one from the dimension. | Divide with DIVIDE.
+! Counting rows of Sales.
+@ medium bx-stores-per-product | In How Many Shops? | iterators | dax
+Write `Stores per Product`: the mean, over the products, of the number of different stores that sold each (a product without sales counts as 0).
+$ Stores per Product = AVERAGEX(Products, CALCULATE(DISTINCTCOUNT(Sales[StoreID])) + 0)
+= Stores per Product by Products[Category]
+= Stores per Product by Dates[Year]
+? AVERAGEX goes through the products. | CALCULATE turns the row into a filter.
+! DISTINCTCOUNT over everything, divided by the number of products.
+@ medium bx-margin | Margin in Percent | sumx, divide | dax
+Write `Margin`: (amount − cost) / amount, where cost is units × Products[Cost], as a number such as 0.31.
+$ Margin = DIVIDE(SUM(Sales[Amount]) - SUMX(Sales, Sales[Units] * RELATED(Products[Cost])), SUM(Sales[Amount]))
+= Margin by Products[Category]
+= Margin by Stores[Region]
+? Add up both, then divide once. | The mean of margins would be wrong.
+! A margin for each row and their average: a pen then weighs as much as a chair.
+@ hard bx-new-products | First Sold This Year | calculate, all | dax
+Write `New This Year`: how many products were sold in 2026 but not in 2025. Show 0 rather than nothing.
+$ New This Year = COUNTROWS(FILTER(Products, CALCULATE(COUNTROWS(Sales), Dates[Year] = 2026) > 0 && ISBLANK(CALCULATE(COUNTROWS(Sales), Dates[Year] = 2025)))) + 0
+= New This Year by Stores[City]
+= New This Year by Products[Category]
+? Go through the products and ask two questions about each. | ISBLANK for “no sale”.
+! Comparing two counts of products: some may be new while others vanished.
+# 3
+@ easy bx-two-cats | Two Shelves Together | in | dax
+Write `Small Things`: the sales of the categories Grocery and Office together, whatever the row says.
+$ Small Things = CALCULATE(SUM(Sales[Amount]), Products[Category] IN {"Grocery", "Office"})
+= Small Things by Stores[City]
+= Small Things by Products[Category]
+? IN with a list in curly brackets. | One condition on one column.
+! Category = "Grocery" && Category = "Office": nothing is both.
+@ medium bx-keep | Only If It Fits | keepfilters | dax
+Write `Home Only`: the sales of Home, but empty in the rows of other categories.
+$ Home Only = CALCULATE(SUM(Sales[Amount]), KEEPFILTERS(Products[Category] = "Home"))
+= Home Only by Products[Category]
+= Home Only by Stores[City]
+? A normal condition replaces the row's filter. | KEEPFILTERS adds to it.
+! IF on SELECTEDVALUE: the total would be empty.
+@ medium bx-vs-average | Above the Average City? | averagex, all | dax
+Write `Against Average`: a city's sales minus the mean sales of all cities.
+$ Against Average = SUM(Sales[Amount]) - AVERAGEX(ALL(Stores[City]), CALCULATE(SUM(Sales[Amount])))
+= Against Average by Stores[City]
+= Against Average by Dates[Year], Stores[City]
+? The mean of totals, not of orders. | ALL lets the city see the others.
+! AVERAGE(Sales[Amount]): that's the mean order.
+@ hard bx-big-orders | Large for Its Category | context transition | dax
+Write `Above Usual`: the number of orders whose amount is above the mean amount of all orders of the present filter. Show 0 rather than nothing.
+$ Above Usual =
+$   VAR usual = AVERAGE(Sales[Amount])
+$   RETURN COUNTROWS(FILTER(Sales, Sales[Amount] > usual)) + 0
+= Above Usual by Products[Category]
+= Above Usual by Stores[City]
+? Work out the mean once, before the loop. | Then filter and count.
+! AVERAGE written inside FILTER with CALCULATE: each row is compared with itself.
+@ medium bx-without-chair | What If We Had No Chairs? | calculate, not equal | dax
+Write `Without Chairs`: all sales except those of the product “Chair”; other filters stay.
+$ Without Chairs = CALCULATE(SUM(Sales[Amount]), KEEPFILTERS(Products[Product] <> "Chair"))
+= Without Chairs by Products[Category]
+= Without Chairs by Stores[City]
+? <> means not equal. | KEEPFILTERS leaves a chosen product alone.
+! Subtracting typed numbers.
+# 4
+@ easy bx-last-year | Last Year's Number | sameperiodlastyear | dax
+Write `Last Year`: the sales of the same period one year earlier.
+$ Last Year = CALCULATE(SUM(Sales[Amount]), SAMEPERIODLASTYEAR(Dates[Date]))
+= Last Year by Dates[Year], Dates[Quarter]
+= Last Year by Dates[Year], Products[Category]
+? A ready function moves the dates. | It needs Dates[Date].
+! Year − 1 typed as a number.
+@ easy bx-prev-month | The Month Before | dateadd | dax
+Write `Month Before`: the sales one month earlier.
+$ Month Before = CALCULATE(SUM(Sales[Amount]), DATEADD(Dates[Date], -1, MONTH))
+= Month Before by Dates[Year], Dates[MonthNo]
+? DATEADD with −1 and MONTH. | January looks at December of the year before.
+! MonthNo − 1, which fails in January.
+@ medium bx-daily | Sales per Day | calendar | dax
+Write `Per Day`: sales divided by the number of days of the period shown, also those without a sale.
+$ Per Day = DIVIDE(SUM(Sales[Amount]), COUNTROWS(Dates))
+= Per Day by Dates[Year], Dates[Quarter]
+= Per Day by Dates[Year]
+? The calendar has a row for each day. | So count rows of Dates.
+! Counting the days on which something was sold.
+@ hard bx-ytd-growth | So Far Against So Far | totalytd, last year | dax
+Write `YTD Growth`: (this year so far − last year up to the same day) / last year up to the same day; empty where there's no last year.
+$ YTD Growth =
+$   VAR now = TOTALYTD(SUM(Sales[Amount]), Dates[Date])
+$   VAR before = CALCULATE(TOTALYTD(SUM(Sales[Amount]), Dates[Date]), SAMEPERIODLASTYEAR(Dates[Date]))
+$   RETURN IF(ISBLANK(before), BLANK(), DIVIDE(now - before, before))
+= YTD Growth by Dates[Year], Dates[Quarter]
+= YTD Growth by Dates[Year], Dates[MonthNo]
+? Two totals of the same kind, one moved by a year. | Variables keep it readable.
+! Comparing this year so far with the whole last year.
+@ medium bx-active-days | Days With a Sale | distinctcount | dax
+Write `Selling Days`: on how many different days something was sold, and `Quiet Days`: the days of the period without a sale.
+$ Selling Days = DISTINCTCOUNT(Sales[Date]) + 0
+$ Quiet Days = COUNTROWS(Dates) - DISTINCTCOUNT(Sales[Date])
+= Selling Days, Quiet Days by Dates[Year]
+= Selling Days, Quiet Days by Dates[Year], Dates[Quarter]
+? Count dates in Sales, days in the calendar. | Subtract.
+! Counting orders: two on one day are one day.
+# 5
+@ easy bx-top-product | The Best Seller by Name | topn, concatenatex | dax
+Write `Best Seller`: the name of the product with the largest sales in the present filter.
+$ Best Seller = CONCATENATEX(TOPN(1, VALUES(Products[Product]), CALCULATE(SUM(Sales[Amount]))), Products[Product], ", ")
+= Best Seller by Products[Category]
+= Best Seller by Stores[City]
+? TOPN gives a table, CONCATENATEX makes a text of it. | Order by the sales of each product.
+! MAX(Products[Product]), which is only the last in the alphabet.
+@ medium bx-top2-share | What the Best Two Bring | topn, share | dax
+Write `Top 2 Share`: the part of the sales that the two best-selling products of the present filter bring.
+$ Top 2 Share = DIVIDE(CALCULATE(SUM(Sales[Amount]), TOPN(2, VALUES(Products[Product]), CALCULATE(SUM(Sales[Amount])))), SUM(Sales[Amount]))
+= Top 2 Share by Stores[City]
+= Top 2 Share by Dates[Year]
+? The best two for this row: VALUES, not ALL. | TOPN inside CALCULATE is a filter.
+! The best two of the whole company in every row.
+@ medium bx-rank-gap | Many Units, Little Money | rankx | dax
+Write `Rank Gap`: a city's place by amount minus its place by units (1 is the largest). Above 0: it sells many cheap things.
+$ Rank Gap = RANKX(ALL(Stores[City]), CALCULATE(SUM(Sales[Amount]))) - RANKX(ALL(Stores[City]), CALCULATE(SUM(Sales[Units])))
+= Rank Gap by Stores[City]
+? Two ranks over the same cities. | Subtract one from the other.
+! Subtracting units from rupees.
+@ hard bx-abc | A, B or C | segments, pareto | dax
+Write `Class`: “A” if the products that sell strictly better than this one make less than 70% of all sales, “B” if less than 90%, else “C”.
+$ Class =
+$   VAR mine = SUM(Sales[Amount])
+$   VAR before = SUMX(FILTER(ALL(Products[Product]), CALCULATE(SUM(Sales[Amount])) > mine), CALCULATE(SUM(Sales[Amount])))
+$   VAR part = DIVIDE(before, CALCULATE(SUM(Sales[Amount]), ALL(Products)))
+$   RETURN SWITCH(TRUE(), part < 0.7, "A", part < 0.9, "B", "C")
+= Class by Products[Product]
+? Add up only what sells better. | The best product has 0 before it: always A.
+! Including the product itself.
+# 6
+@ easy bx-status | Green, Yellow, Red | switch | dax
+Write `Status`: “green” from 12000 sales on, “yellow” from 7000, else “red”.
+$ Status = SWITCH(TRUE(), SUM(Sales[Amount]) >= 12000, "green", SUM(Sales[Amount]) >= 7000, "yellow", "red")
+= Status by Stores[City]
+= Status by Products[Category]
+? SWITCH(TRUE(), …). | Always add a word: colours alone don't reach everyone.
+! The conditions in the wrong order.
+@ medium bx-zero | Nothing Isn't Zero | isblank | dax
+Write `Shown`: the sales, but the text “no sales” where there were none.
+$ Shown = IF(ISBLANK(SUM(Sales[Amount])), "no sales", SUM(Sales[Amount]))
+= Shown by Dates[Year], Dates[MonthNo]
+? ISBLANK tests for “nothing there”. | IF returns either.
+! Comparing with 0, which also catches a real zero.
+@ hard bx-mix | More Units or Better Prices? | decomposition | dax
+Write `Volume Effect`: (units 2026 − units 2025) × the average price per unit in 2025, for the present filter as a whole.
+$ Volume Effect =
+$   VAR u1 = CALCULATE(SUM(Sales[Units]), Dates[Year] = 2025)
+$   VAR u2 = CALCULATE(SUM(Sales[Units]), Dates[Year] = 2026)
+$   VAR p1 = DIVIDE(CALCULATE(SUM(Sales[Amount]), Dates[Year] = 2025), u1)
+$   RETURN (u2 - u1) * p1
+= Volume Effect by Products[Category]
+= Volume Effect by Stores[Region]
+? Four numbers, one after the other, as variables. | What's left of the change is price and mix.
+! Using the price of 2026.
+@ medium bx-coverage | Everywhere or Nowhere? | iterators, filter | dax
+Write `Sold Everywhere`: the number of products that were sold in every store of the present filter. Show 0 rather than nothing.
+$ Sold Everywhere =
+$   VAR shops = COUNTROWS(Stores)
+$   RETURN COUNTROWS(FILTER(Products, CALCULATE(DISTINCTCOUNT(Sales[StoreID])) = shops)) + 0
+= Sold Everywhere by Stores[Region]
+= Sold Everywhere by Products[Category]
+? How many stores are there? Remember it first. | Then count the stores of each product.
+! Counting stores inside the loop.

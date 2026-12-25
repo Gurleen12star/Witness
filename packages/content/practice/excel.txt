@@ -1,0 +1,269 @@
+# 1
+@ easy xe-total | The Bill at the Bottom | sum | excel
+Fill H2 to H13 with units × price, and H14 with the sum.
++ given orders
+$ H2:H13: =F2*G2
+$ H14: =SUM(H2:H13)
+? One formula, copied down. | SUM over the new column.
+! Adding H2+H3+… by hand.
+@ easy xe-share | A Part of the Whole | absolute references | excel
+Column H holds each salary's share of all salaries: fill H2 to H9.
++ given staff
+$ H2:H9: =D2/SUM($D$2:$D$9)
+? The sum must stay where it is. | $ pins a range.
+! Without the $, every row divides by another sum.
+@ medium xe-running | The Total So Far | mixed references | excel
+Fill H2 to H13 with the running sum of the units: H2 holds the units of row 2, H13 those of all rows.
++ given orders
+$ H2:H13: =SUM(F$2:F2)
+? Pin the start, let the end move. | F$2:F2 grows as it's copied.
+! F2:F2, which moves at both ends.
+@ easy xe-raise | Seven Percent More | percent, round | excel
+Everybody gets 7% more, rounded to whole rupees. Fill H2 to H9 with the new salaries, and H10 with what it costs altogether per month (the difference of the sums).
++ given staff
+$ H2:H9: =ROUND(D2*1.07,0)
+$ H10: =SUM(H2:H9)-SUM(D2:D9)
+? Times 1.07. | ROUND(value, 0).
+! Formatting without decimals: the hidden decimals still add up.
+# 2
+@ easy xe-band | Low, Middle, High | nested if | excel
+Salaries below 55,000 are “low”, from 80,000 on “high”, the others “middle”. Fill H2 to H9.
++ given staff
+$ H2:H9: =IF(D2<55000,"low",IF(D2>=80000,"high","middle"))
+? Two questions, one inside the other. | IFS does it without nesting.
+! Writing 55000<D2<80000: Excel can't chain comparisons.
+@ easy xe-counts | How Many in Each City? | countif | excel
+Put the cities Pune, Delhi and Chennai into I1 to I3 and the number of people of each into J1 to J3.
++ given staff
+$ I1: Pune
+$ I2: Delhi
+$ I3: Chennai
+$ J1:J3: =COUNTIF($F$2:$F$9,I1)
+= J1, J2, J3
+? COUNTIF(range, what). | Pin the range before you copy.
+! Typing each city into its own formula.
+@ medium xe-two-criteria | Sales of Tea in Pune | sumifs | excel
+Put into J1 the units of Grocery products sold in Pune, and into J2 the number of orders with at least 5 units outside Pune.
++ given orders
+$ J1: =SUMIFS(F2:F13,C2:C13,"Pune",E2:E13,"Grocery")
+$ J2: =COUNTIFS(F2:F13,">=5",C2:C13,"<>Pune")
+? SUMIFS: first what to add, then pairs of range and condition. | “<>” means not.
+! SUMIF's order of arguments is different.
+@ medium xe-avg-above | The Mean of the Good Ones | averageifs | excel
+Put into J1 the mean salary of people with a rating of at least 4, and into J2 how many of them earn above that mean.
++ given staff
+$ J1: =AVERAGEIFS(D2:D9,E2:E9,">=4")
+$ J2: =COUNTIFS(E2:E9,">=4",D2:D9,">"&J1)
+? AVERAGEIFS works like SUMIFS. | Join the sign and the cell: ">"&J1.
+! Writing ">J1", which looks for the text J1.
+@ hard xe-flags | Three Warnings in One Cell | and, or, if | excel
+Fill H2 to H9: “check” if the rating is below 3 or the salary is above 70,000 and the person joined after 2019-12-31; else “ok”.
++ given staff
+$ H2:H9: =IF(OR(E2<3,AND(D2>70000,C2>DATE(2019,12,31))),"check","ok")
+? AND binds what belongs together, OR joins the two reasons. | Write a date with DATE(year, month, day).
+! Mixing AND and OR without brackets in mind.
+# 3
+@ easy xe-find-city | Which City Is It? | xlookup | excel
+H1 holds an order's number (that of row 7). Put its city into H2 and its product into H3.
++ given orders
+$ H1: =A7
+$ H2: =XLOOKUP(H1,A2:A13,C2:C13)
+$ H3: =XLOOKUP(H1,A2:A13,D2:D13)
+? XLOOKUP(what, where, bring back). | Both ranges have the same length.
+! VLOOKUP with a wrong column number.
+@ medium xe-not-found | A Calm Answer | xlookup, missing | excel
+H1 to H3 hold three names: the first person's, “Nobody Known”, and the last person's. Put their teams into I1 to I3, and “not found” where there's no such person.
++ given staff
+$ H1: =A2
+$ H2: Nobody Known
+$ H3: =A9
+$ I1:I3: =XLOOKUP(H1,$A$2:$A$9,$B$2:$B$9,"not found")
+= I1, I2, I3
+? XLOOKUP has a place for “if not found”. | Pin the ranges.
+! IFERROR around everything also hides a mistyped formula.
+@ medium xe-two-way | Row and Column at Once | index, match | excel
+Prices by size and colour. G1 holds a size, G2 a colour. Put the price into G3 with one formula.
+<< data
+Size | Red | Blue | Green
+S | 100 | 110 | 120
+M | 130 | 140 | 150
+L | 160 | 170 | 180
+>>
+<< data
+Size | Red | Blue | Green
+S | 10 | 15 | 20
+M | 25 | 30 | 35
+L | 40 | 45 | 50
+>>
+$ G1: M
+$ G2: Green
+$ G3: =INDEX(B2:D4,MATCH(G1,A2:A4,0),MATCH(G2,B1:D1,0))
+= G3
+? MATCH gives a row number, another MATCH a column number. | INDEX(table, row, column).
+! Searching for the colour in the wrong row.
+@ hard xe-latest | The Last Order of a City | xlookup from the end | excel
+The orders are sorted by date. Put into J1 the number of the last order from Pune and into J2 its date's month as a number.
++ given orders
+$ J1: =XLOOKUP("Pune",C2:C13,A2:A13,"",0,-1)
+$ J2: =MONTH(XLOOKUP("Pune",C2:C13,B2:B13,"",0,-1))
+? The sixth argument −1 searches from the bottom. | MONTH takes a date.
+! The usual lookup finds the first one.
+# 4
+@ easy xe-initials | First Names and Initials | left, find | excel
+Put the first name into H2 to H9 and the initials (such as AR) into I2 to I9.
++ given staff
+$ H2:H9: =LEFT(A2,FIND(" ",A2)-1)
+$ I2:I9: =LEFT(A2,1)&MID(A2,FIND(" ",A2)+1,1)
+? Where's the space? FIND says. | MID takes from the middle.
+! A fixed number of letters.
+@ easy xe-years | How Long With Us? | datedif | excel
+Put into H2 to H9 the full years from joining to 1 July 2026.
++ given staff
+$ H2:H9: =DATEDIF(C2,DATE(2026,7,1),"Y")
+? DATEDIF counts full years with "Y". | Give the end date as a date.
+! 2026 − year of joining: wrong before the anniversary.
+@ medium xe-mail | Make the Addresses | text, lower | excel
+Fill H2 to H9 with addresses such as asha.rao@shop.in, all in small letters.
++ given staff
+$ H2:H9: =LOWER(SUBSTITUTE(A2," ","."))&"@shop.in"
+? SUBSTITUTE changes the space into a dot. | LOWER for the whole, & to join.
+! Forgetting that two people may get the same address.
+@ medium xe-quarter | Which Quarter? | dates | excel
+Fill H2 to H13 with texts such as “2026 Q1” from the order's date.
++ given orders
+$ H2:H13: =YEAR(B2)&" Q"&ROUNDUP(MONTH(B2)/3,0)
+? Month / 3, rounded up. | Join number and text with &.
+! A nested IF with twelve cases.
+@ hard xe-clean-codes | Repair the Codes | text functions | excel
+Codes should be capital letters, a dash and three digits, such as PN-007. Column A holds “pn 7”, “ DL-12”, “Goa 123” and the like: letters, a space or a dash, a number. Fill B2 to B6 with the first two letters in capitals, a dash, and the number with three digits.
+<< data
+Raw | Code
+pn 7
+DL-12
+Goa 123
+mu-45
+Ch 9
+>>
+<< data
+Raw | Code
+ab 100
+Cd-2
+ef 33
+Gh-404
+ij 8
+>>
+$ B2:B6: =UPPER(LEFT(TRIM(A2),2))&"-"&TEXT(VALUE(MID(SUBSTITUTE(TRIM(A2),"-"," "),FIND(" ",SUBSTITUTE(TRIM(A2),"-"," "))+1,9)),"000")
+? Turn the dash into a space first, then one FIND is enough. | TEXT(number, "000") adds the zeros.
+! Cutting at fixed places.
+# 5
+@ easy xe-top-three | The Three Largest | large | excel
+Put the three highest salaries into J1 to J3, the largest first.
++ given staff
+$ J1: =LARGE(D2:D9,1)
+$ J2: =LARGE(D2:D9,2)
+$ J3: =LARGE(D2:D9,3)
+? LARGE(range, k). | SMALL does the opposite.
+! Sorting the table and losing its order.
+@ medium xe-city-table | Sales by City and Category | sumproduct | excel
+Put Pune and Delhi into I2 and I3, Grocery and Home into J1 and K1, and fill J2:K3 with the amounts (units × price) using one formula.
++ given orders
+$ I2: Pune
+$ I3: Delhi
+$ J1: Grocery
+$ K1: Home
+$ J2:K3: =SUMPRODUCT(($C$2:$C$13=$I2)*($E$2:$E$13=J$1)*$F$2:$F$13*$G$2:$G$13)
+= J2, K2, J3, K3
+? SUMPRODUCT multiplies conditions and numbers. | $I2 pins the column, J$1 the row.
+! Building a help column and forgetting it later.
+@ medium xe-rank | Who's First? | rank | excel
+Fill H2 to H9 with each person's place by salary, the highest is 1, and I2 to I9 with the place within the team.
++ given staff
+$ H2:H9: =RANK(D2,$D$2:$D$9)
+$ I2:I9: =COUNTIFS($B$2:$B$9,B2,$D$2:$D$9,">"&D2)+1
+? RANK for the whole list. | Within a group: how many of my team earn more, plus 1.
+! RANK over a range that moves.
+@ hard xe-median-team | The Middle of a Team | median, filter | excel
+Put Tech, Sales and HR into I1 to I3 and the median salary of each team into J1 to J3.
++ given staff
+$ I1: Tech
+$ I2: Sales
+$ I3: HR
+$ J1:J3: =MEDIAN(FILTER($D$2:$D$9,$B$2:$B$9=I1))
+= J1, J2, J3
+? There's no MEDIANIFS. | FILTER gives the salaries of one team.
+! AVERAGEIFS, which one high salary pulls up.
+# 6
+@ easy xe-unique | Each Product Once | unique, sort | excel
+From J1 down, list the different products in alphabetical order with one formula, and put their number into K1.
++ given orders
+$ J1: =SORT(UNIQUE(D2:D13))
+$ K1: =COUNTA(UNIQUE(D2:D13))
+= J1, K1
+? One function inside the other. | The result spills into the cells below.
+! Remove duplicates by hand: tomorrow it's wrong.
+@ medium xe-filter-sort | The Large Orders, Sorted | filter, sortby | excel
+Put into J1 the number of the order with the most units among those outside Pune, and into K1 how many orders there are outside Pune.
++ given orders
+$ J1: =INDEX(SORTBY(FILTER(A2:A13,C2:C13<>"Pune"),FILTER(F2:F13,C2:C13<>"Pune"),-1),1)
+$ K1: =ROWS(FILTER(A2:A13,C2:C13<>"Pune"))
+? Filter, sort by another column, take the first. | −1 sorts from large to small.
+! Sorting only one of two columns.
+@ hard xe-words | Join What Belongs Together | textjoin, filter | excel
+Put Tech, Sales and HR into I1 to I3, and beside each, in J1 to J3, the names of its people in alphabetical order with “, ” between them.
++ given staff
+$ I1: Tech
+$ I2: Sales
+$ I3: HR
+$ J1:J3: =TEXTJOIN(", ",TRUE,SORT(FILTER($A$2:$A$9,$B$2:$B$9=I1)))
+= J1, J2, J3
+? FILTER, then SORT, then TEXTJOIN. | TRUE leaves out empty cells.
+! & between eight cells.
+# 7
+@ easy xe-emi | What Does the Loan Cost? | pmt | excel
+Put the monthly rate for a loan of 500000 over 5 years at 9% a year into B4 (a positive number, two decimals), and into B5 all the interest paid.
+<< data
+Loan | 500000
+Years | 5
+Rate | 9%
+>>
+<< data
+Loan | 1200000
+Years | 10
+Rate | 8%
+>>
+$ B4: =ROUND(-PMT(B3/12,B2*12,B1),2)
+$ B5: =ROUND(B4*B2*12-B1,2)
+? Months: divide the rate by 12, multiply the years. | PMT is negative: money goes out.
+! A yearly rate with monthly payments.
+@ medium xe-checks | A Sheet That Checks Itself | checks | excel
+Put into J1 “ok” if every order has more than 0 units and a price, else “error”; into J2 the number of repeated order numbers; into J3 “ok” if the dates never fall.
++ given orders
+$ J1: =IF(AND(COUNTIF(F2:F13,">0")=ROWS(F2:F13),COUNT(G2:G13)=ROWS(G2:G13)),"ok","error")
+$ J2: =ROWS(A2:A13)-ROWS(UNIQUE(A2:A13))
+$ J3: =IF(SUMPRODUCT(--(B3:B13<B2:B12))=0,"ok","error")
+? Count what's right and compare with the number of rows. | Compare two ranges shifted by one row.
+! Looking with your eyes.
+@ hard xe-trend | What Will Next Month Be? | forecast | excel
+Put into B8 the forecast for month 7 on a straight line through the six months, rounded to whole numbers, and into B9 the growth per month (the slope), with one decimal.
+<< data
+Month | Sales
+1 | 120
+2 | 132
+3 | 141
+4 | 155
+5 | 160
+6 | 174
+>>
+<< data
+Month | Sales
+1 | 90
+2 | 80
+3 | 85
+4 | 70
+5 | 66
+6 | 61
+>>
+$ B8: =ROUND(FORECAST(7,B2:B7,A2:A7),0)
+$ B9: =ROUND(SLOPE(B2:B7,A2:A7),1)
+? FORECAST(x, known y, known x). | SLOPE takes y first, too.
+! Turning x and y round.

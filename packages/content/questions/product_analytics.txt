@@ -1,0 +1,50 @@
+# 1
+Which is a vanity metric? | Total registered users since the start | Weekly paying users | Orders per active user | Share who come back | It can only go up.
+A metric tree helps to: | Connect a team's daily work with the main goal | Count trees | Store data | Hide bad numbers | Each branch is something a team can move.
+MAU counts: | Different people who were active in a month | Visits in a month | New users | Money | One person counts once, however often they come.
+A good definition of “active” names: | The action, the period and who is left out | Only the period | A target | A colour | Do bots, staff and people who only got a notification count?
+Time spent in an app is a doubtful goal because: | It also rises when people are lost or can't stop | It can't be measured | It's always the same | It's secret | For a tax form, less time is better.
+What does the HEART framework stand for? | Happiness, engagement, adoption, retention, task success | Health, energy, action, rest, time | Home, email, app, report, test | Help, error, answer, reply, ticket | A way to choose metrics for user experience.
+Net promoter score 40 can come from: | 60% promoters, 20% detractors | 40% promoters, 40% detractors | 40% detractors | A mean of 4 | Promoters minus detractors.
+A counter metric to “more posts per user”: | Share of posts that are reported or deleted | Number of posts | Number of users | Post length | Otherwise you're growing spam.
+# 2
+A funnel's step conversion of 100% suggests: | The step can't be missed, or it's logged automatically | A perfect page | An outlier | Happy users | It adds nothing: take it out.
+Users who pay without having a cart event were probably: | Using a shortcut, or the event was lost | Cheating | Not real | New | Check both before you change the funnel.
+“Time to convert” is useful to: | Choose how long a funnel should wait | Measure the loading time | Count visits | Compare prices | If most take two days, a one-visit funnel is wrong.
+Micro-conversions are: | Small steps towards the goal, such as saving an item | Small orders | Clicks by mistake | Conversions on phones | They react faster than sales.
+A form has 9 fields. You remove 4. What do you watch besides conversion? | Whether what you need is still there, and the quality of the leads | The colour | The number of fields | Nothing | More sign-ups of worse quality can be a loss.
+Mobile converts at 1%, desktop at 4%. First thought: | People may look on the phone and buy on the desktop | Mobile is broken | Switch mobile off | Mobile users are poor | Count people across devices if you can.
+A path analysis answers: | Which ways people really take, also the ones you didn't plan | How long the path is | How many servers there are | Which price is best | Funnels only show the way you expect.
+# 3
+Retention on day 1 is 40%, on day 7 20%, on day 30 19%. What do you see? | The curve has flattened | It's falling to zero | An error | Growth | Those who are still there on day 7 stay.
+Which product needs a yearly retention rather than a weekly one? | A tax filing service | A messenger | A game | A newspaper | Measure in the rhythm in which people need it.
+Negative net churn means: | Existing customers' growing spending is more than what the leavers took | Nobody leaves | Customers come back | An error | Income grows even without new customers.
+Resurrected users are: | Those who had stopped and came back | New ones | Bots | The most loyal | Count them apart from new and from continuing ones.
+Why follow cohorts by month of joining? | To see whether newer users stay better than older ones did | To have more tables | To hide churn | Because months are short | It separates age from calendar time.
+A user counted in the January cohort: | Stays in it for ever | Moves to February | Leaves it when inactive | Is counted twice | A cohort is fixed by its start.
+20% of users create 80% of the content. For retention this means: | Look after the 20% with special care | Ignore them | Remove the 80% | Nothing | If they leave, the others have nothing to read.
+# 4
+CAC should contain: | All costs of winning customers, also salaries and discounts | Only advertising | Only the first click | Server costs | Otherwise it looks better than it is.
+Payback time matters because: | The money is gone before it comes back | Customers forget | It's a law | Banks ask for it | Fast growth with a long payback needs a lot of cash.
+A holdout group is: | People who on purpose don't get the campaign | People who left | The control room | The best customers | Only they show what would have happened anyway.
+The word “organic” for a user means: | They came without paid advertising | They like vegetables | They're loyal | They pay | Word of mouth, search, press.
+Which segment would you call first? | Good customers who haven't been here for twice their usual gap | Those who came yesterday | Those who never bought | All | The silence is unusual for them, and they're worth it.
+Cannibalisation means: | A new product takes sales from your own old one | A competitor copies you | Prices fall | Users leave | Count what's added, not what the new one sells.
+Average revenue per user rises from 200 to 250 while users fall by 30%. Total revenue: | Falls by 12.5% | Rises by 25% | Rises by 5% | Stays | 1.25 × 0.7 = 0.875.
+# 5
+Randomising by page view instead of by user causes: | The same person sees both versions | Faster tests | More users | Nothing | It confuses people and mixes the groups.
+The minimum detectable effect is: | The smallest effect the test has a good chance to find | The smallest effect that exists | 5% | The p-value | Choose it by what would be worth the work.
+A type II error is: | Missing an effect that's there | Seeing one that isn't | A bug | A broken split | Its chance is 1 − power.
+The p-value is 0.20. The right sentence: | We haven't shown a difference | There's no difference | B is 80% better | A is better | Absence of proof isn't proof of absence.
+Why run a test for full weeks? | Weekdays and weekends behave differently | To save money | Statistics needs 7 days | To rest | Otherwise the result only holds for Tuesdays.
+CUPED reduces: | Noise, by using each user's behaviour before the test | The number of metrics | The effect | The time zone | Less noise means fewer people are needed.
+Testing A against A is good for: | Checking whether the test system itself is right | Finding a winner | Saving users | Nothing | It should cry “significant” in about 5% of runs.
+Bonferroni's correction for 10 tests at 5%: | Demand p < 0.005 from each | Demand p < 0.5 | Test 10 times longer | Take the best one | Strict, but simple.
+In a marketplace, a discount for half the buyers can: | Take the goods away from the other half and spoil the comparison | Not be tested at all | Never matter | Raise the power | Interference: split by city or time instead.
+# 6
+Difference in differences removes: | What would have changed anyway, if it's the same in both places | All bias | Outliers | The need for data | Check that both lines ran in parallel before.
+A regression discontinuity uses: | People just above and just below a limit | Two cities | Random groups | Old data only | A scholarship from 80 points on: compare 79 with 80.
+When is it right to decide without a test? | The change is cheap, can be undone, and nothing speaks against it | Never | When the boss likes it | When the test failed | Testing costs time as well.
+A recommendation begins with: | What should be done | The history | The method | The p-value | Then one number, then how sure you are.
+Which sentence is honest? | “Up 3%, somewhere between 0 and 6” | “Up 3%, guaranteed” | “Significant, so important” | “It worked” | Give the range with the number.
+The dashboard and the test disagree. A frequent reason: | The test ran on a part of the users only | Statistics is wrong | Dashboards lie | The test was random | 5% on a tenth of the users is 0.5% on all.

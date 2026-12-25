@@ -129,6 +129,17 @@ describe("measures", () => {
     });
   });
 
+  it("counts in days", () => {
+    expect(
+      by(
+        "\n  VAR last = MAX(Dates[Date])\n  RETURN CALCULATE([Total], FILTER(ALL(Dates), Dates[Date] <= last && Dates[Date] > last - 31))",
+        YEAR,
+        MONTH,
+      ),
+    ).toMatchObject({ "2025 12": 100, "2026 1": 300, "2026 2": 1100 });
+    expect(by("MAX(Dates[Date]) - MIN(Dates[Date])", YEAR)).toEqual({ "2025": 364, "2026": 364 });
+  });
+
   it("reads VAR, SWITCH, IF and RELATED", () => {
     expect(
       by(

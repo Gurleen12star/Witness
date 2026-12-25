@@ -26,6 +26,7 @@ export const BANK_FILES: Record<string, () => Promise<{ TASKS: Task[] }>> = {
   ml_design: () => import("./text/ml_design.js"),
   mlops: () => import("./text/mlops.js"),
   nlp: () => import("./text/nlp.js"),
+  power_bi: () => import("./text/power_bi.js"),
   python_ml: () => import("./text/python_ml.js"),
   python_zero: () => import("./text/python_zero.js"),
   recsys: () => import("./text/recsys.js"),

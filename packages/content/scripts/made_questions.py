@@ -359,6 +359,100 @@ def design():
         yield 4, f"{arrive} messages a second arrive, and {workers} workers handle {each} each a second. What does the queue do?", right, [x for x in (f"It grows by {abs(grow) or 5} a second", "It stays short", f"It grows by {arrive} a second", "It empties and then grows", f"It grows by {workers * each} a second") if x != right], f"{workers} × {each} = {workers * each} are handled."
 
 
+# ------------------------------------------------------------------------------- Data
+
+
+def trim(x, digits=2):
+    return f"{float(x):,.{digits}f}".rstrip("0").rstrip(".") if digits else f"{x:,.0f}"
+
+
+@course("descriptive")
+def describing():
+    lists = [[2, 4, 4, 6, 14], [10, 12, 15, 21, 40, 52], [3, 3, 5, 9], [1, 2, 3, 4, 100], [7, 8, 8, 9, 10, 18], [20, 30, 35, 45, 70]]
+    for v in lists:
+        listed, m = ", ".join(map(str, v)), sum(v) / len(v)
+        mid = len(v) // 2
+        med = v[mid] if len(v) % 2 else (v[mid - 1] + v[mid]) / 2
+        yield 1, f"The values are {listed}. What's the median?", trim(med), [trim(m), trim(v[mid] + 1), trim(v[mid - 1] - 1), trim(max(v) / 2), trim(med + 2)], f"The middle of the sorted list. The mean is {trim(m)}."
+        yield 1, f"The values are {listed}. What's the mean?", trim(m), [trim(med), trim(m + 1), trim(m - 1), trim((max(v) + min(v)) / 2), trim(m * 1.5)], f"{sum(v)} / {len(v)}."
+        yield 1, f"The largest of {listed} is typed ten times too large. Which of these stays the same?", "The median", ["The mean", "The range", "The standard deviation"], "It only looks at the middle of the order."
+    for before, after in [(200, 250), (80, 60), (40, 50), (500, 450), (120, 180), (64, 80)]:
+        p = 100 * (after - before) / before
+        yield 4, f"Sales go from {before} to {after}. By how many percent do they change?", f"{p:+.4g}%", [f"{x:+.4g}%" for x in (100 * (after - before) / after, after - before + 0.5, p / 2, -p, p * 2)], f"({after} − {before}) / {before}."
+    for a, b in [(20, -20), (50, -50), (10, 10), (25, -20), (-10, 20), (100, -50)]:
+        r = ((1 + a / 100) * (1 + b / 100) - 1) * 100
+        yield 4, f"A price changes by {a:+}% and then by {b:+}%. How much is that altogether?", f"{r:+.4g}%" if round(r, 6) else "0%", [f"{x:+.4g}%" if x else "0%" for x in (a + b, r + 5, r - 5, a, b, r + 10)], f"{1 + a / 100:g} × {1 + b / 100:g} = {(1 + a / 100) * (1 + b / 100):g}."
+    for (n1, r1), (n2, r2) in [((100, 10), (900, 2)), ((200, 50), (800, 25)), ((400, 5), (100, 20)), ((300, 30), (300, 10))]:
+        whole = (n1 * r1 + n2 * r2) / (n1 + n2)
+        yield 3, f"Group A has {n1} people and a rate of {r1}%, group B {n2} people and {r2}%. What's the rate of both together?", f"{trim(whole)}%", [f"{trim(x)}%" for x in ((r1 + r2) / 2, r1 + r2, abs(r1 - r2), whole + 1.5, whole / 2)], "Weigh each rate with the number of people, or add up the cases and divide."
+    for share_before, share_after in [(20, 25), (40, 50), (10, 12), (50, 60)]:
+        yield 3, f"A share rises from {share_before}% to {share_after}%. That's a rise of:", f"{share_after - share_before} percentage points, or {trim(100 * (share_after - share_before) / share_before)}%", [f"{share_after - share_before}%", f"{trim(100 * (share_after - share_before) / share_before)} percentage points", f"{share_after - share_before} percentage points, or {trim(100 * (share_after - share_before) / share_after)}%"], "Points are the difference, percent is the change in relation to the start."
+    for x, y, z in [(10, -10, 5), (20, 0, -10), (-20, 30, 10)]:
+        r = ((1 + x / 100) * (1 + y / 100) * (1 + z / 100) - 1) * 100
+        yield 5, f"Visitors {x:+}%, conversion {y:+}%, order value {z:+}%. What happens to sales?", f"{r:+.1f}%", [f"{v:+.1f}%" for v in (x + y + z, r + 5, r - 5, x, -r)], "The three multiply."
+
+
+@course("product_analytics")
+def products():
+    for steps in ([10000, 2500, 1000, 400], [8000, 4000, 600, 300], [5000, 1000, 800, 200], [20000, 9000, 3000, 2400]):
+        names = ["visit", "cart", "address", "payment"]
+        text = ", ".join(f"{n} {s:,}" for n, s in zip(names, steps))
+        rates = [steps[i] / steps[i - 1] for i in range(1, 4)]
+        worst = min(range(3), key=lambda i: rates[i])
+        yield 2, f"A funnel: {text}. Which step has the worst conversion?", f"{names[worst]} → {names[worst + 1]} ({trim(100 * rates[worst])}%)", [f"{names[i]} → {names[i + 1]} ({trim(100 * rates[i])}%)" for i in range(3) if i != worst] + ["All are the same"], "Divide each step by the one before."
+        yield 2, f"A funnel: {text}. What's the conversion from visit to payment?", f"{trim(100 * steps[3] / steps[0])}%", [f"{trim(100 * x)}%" for x in (*rates, steps[1] / steps[0] / 2, 2 * steps[3] / steps[0])], f"{steps[3]:,} / {steps[0]:,}. It's also the product of the three steps."
+    for churn in (2, 4, 5, 8, 10, 20):
+        yield 3, f"Each month {churn}% of the customers leave. How long does a customer stay on average?", f"{trim(100 / churn)} months", [f"{trim(x)} months" for x in (churn, 100 - churn, 50 / churn, 200 / churn, 12)], f"1 / {churn / 100:g}."
+    for start, keep, months in [(1000, 90, 3), (500, 80, 2), (2000, 95, 2), (1000, 70, 3)]:
+        left = start * (keep / 100) ** months
+        yield 3, f"{start:,} customers, and {keep}% stay from each month to the next. How many are left after {months} months?", trim(left, 0), [trim(x, 0) for x in (start * (1 - months * (100 - keep) / 100), left * keep / 100, start * keep / 100, left * 1.1)], f"{start:,} × {keep / 100:g}^{months}."
+    for spent, won, profit in [(60000, 200, 50), (30000, 100, 25), (90000, 150, 60), (20000, 80, 50)]:
+        yield 4, f"An advertisement for {spent:,} brings {won} customers, each with {profit} profit a month. After how many months is it paid back?", trim(spent / won / profit), [trim(x) for x in (spent / won, won / profit, spent / won / profit * 2, spent / won / profit / 2, 12)], f"Each customer cost {spent // won}, and {spent // won} / {profit}."
+    for n1, c1, n2, c2 in [(1000, 50, 1000, 60), (10000, 500, 10000, 600), (200, 10, 200, 20), (5000, 250, 5000, 255)]:
+        p = (c1 + c2) / (n1 + n2)
+        z = (c2 / n2 - c1 / n1) / math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2))
+        right = "Yes: such a gap is rare by chance" if abs(z) > 1.96 else "No: it could well be chance"
+        yield 5, f"A: {c1} of {n1:,} buy. B: {c2} of {n2:,}. Is the difference significant at 5%?", right, ["No: it could well be chance" if abs(z) > 1.96 else "Yes: such a gap is rare by chance", "It can't be tested", "Only if B is cheaper"], f"z = {z:.2f}; the border is 1.96."
+    for base, lift in [(10, 2), (20, 4), (5, 1), (50, 5), (10, 1)]:
+        n = 16 * base * (100 - base) / lift ** 2
+        yield 5, f"The rate is {base}%, and you want to notice {lift} point{'s' if lift > 1 else ''} more. By the rule 16·p·(1−p)/d², how many people does each group need?", f"about {trim(n, 0)}", [f"about {trim(x, 0)}" for x in (n / 4, n * 4, n / 16, n * 2)], "Half the effect needs four times as many."
+    for tests in (3, 5, 10, 20):
+        yield 6, f"You look at {tests} metrics that didn't really change, each at 5%. How likely is at least one false alarm?", f"about {100 * (1 - 0.95 ** tests):.0f}%", [f"about {x:.0f}%" for x in (5, 5 * tests + 1, 100 * 0.95 ** tests, 100 / tests)], f"1 − 0.95^{tests}."
+
+
+@course("predictive")
+def predicting():
+    for v in ([10, 12, 11, 15], [20, 18, 22, 24], [5, 9, 7, 8], [100, 110, 105, 121]):
+        listed = ", ".join(map(str, v))
+        naive, mean3, drift = v[-1], sum(v[-3:]) / 3, v[-1] + (v[-1] - v[0]) / 3
+        options = {"naive": naive, "mean of the last three": mean3, "drift": drift}
+        for name, right in options.items():
+            yield 1, f"Sales were {listed}. What does the rule “{name}” forecast?", trim(right), [trim(x) for x in (*options.values(), sum(v) / 4, right + 1, right - 1) if trim(x) != trim(right)], {"naive": "As it was last time.", "mean of the last three": "Add the last three and divide by 3.", "drift": "The last value plus the mean step: (last − first) / 3."}[name]
+    for truth, guess in [([10, 20, 30], [12, 17, 30]), ([5, 5, 10], [6, 4, 12]), ([100, 80, 60], [90, 85, 75])]:
+        e = [abs(a - b) for a, b in zip(truth, guess)]
+        mae = sum(e) / 3
+        rmse = math.sqrt(sum(x * x for x in e) / 3)
+        bias = sum(b - a for a, b in zip(truth, guess)) / 3
+        t = f"True: {', '.join(map(str, truth))}; forecast: {', '.join(map(str, guess))}."
+        yield 3, f"{t} What's the mean absolute error?", trim(mae), [trim(x) for x in (rmse, abs(bias) + 0.11, mae * 3, mae + 1, mae / 2)], f"({' + '.join(map(str, e))}) / 3."
+        yield 3, f"{t} Is the forecast usually too high or too low?", "Too high" if bias > 0 else "Too low" if bias < 0 else "Neither", ["Too low" if bias > 0 else "Too high", "Neither" if bias else "Too low", "It can't be said"], f"The mean of forecast − truth is {trim(bias)}."
+    for sales, season in [(150, 1.5), (90, 0.75), (240, 1.2), (70, 0.7)]:
+        yield 2, f"A month with the seasonal factor {season} sells {sales} pieces. What is that without the season?", trim(sales / season), [trim(x) for x in (sales * season, sales - season * 10, sales, sales / season + 20)], f"{sales} / {season}."
+    for level, value, a in [(100, 120, 0.5), (50, 80, 0.1), (200, 150, 0.4), (30, 40, 0.3)]:
+        r = a * value + (1 - a) * level
+        yield 2, f"Exponential smoothing with α = {a}: the level is {level}, the new value {value}. The new level is:", trim(r), [trim(x) for x in ((1 - a) * value + a * level, (level + value) / 2 + 0.5, value, level, r + 2)], f"{a} × {value} + {1 - a:g} × {level}."
+    for short, over in [(3, 1), (1, 1), (9, 1), (1, 4), (4, 1)]:
+        q = 100 * short / (short + over)
+        yield 5, f"A missing piece costs {short}, one too many costs {over}. On how many percent of the days should the order be enough?", f"{trim(q)}%", [f"{trim(x)}%" for x in (100 - q, 50, 100, q / 2, 95, 33)], f"{short} / ({short} + {over})."
+    for tp, fp, fn in [(30, 10, 20), (8, 2, 8), (45, 55, 5), (12, 4, 3)]:
+        p, r = 100 * tp / (tp + fp), 100 * tp / (tp + fn)
+        t = f"The model warns about {tp + fp} customers. {tp} of them leave, and {fn} others leave without a warning."
+        yield 4, f"{t} What's the precision?", f"{trim(p)}%", [f"{trim(x)}%" for x in (r, 100 * tp / (tp + fp + fn), 100 - p, p / 2, 100 * fn / (tp + fn) + 1)], f"{tp} / {tp + fp}: of those warned about."
+        yield 4, f"{t} What's the recall?", f"{trim(r)}%", [f"{trim(x)}%" for x in (p, 100 * tp / (tp + fp + fn), 100 - r, r / 2, 100 * fp / (tp + fp) + 1)], f"{tp} / {tp + fn}: of those who leave."
+    for e, change in [(-2, 5), (-0.5, 10), (-1.5, -10), (-3, 2)]:
+        yield 3, f"The price elasticity is {e}. The price changes by {change:+}%. The units sold change by about:", f"{e * change:+g}%", [f"{x:+g}%" for x in (-e * change, change, e, e * change / 2, e * change - 7)], f"{e} × {change:+}%."
+
+
 # ------------------------------------------------------------------------------ Writing
 
 
@@ -373,7 +467,7 @@ def main(only):
         for module, question, right, wrong, why in itertools.chain(*(make() for make in makers)):
             others = []
             for entry in map(str, wrong):
-                if entry != right and entry not in others and not entry.startswith("-"):
+                if entry != right and entry not in others and not (entry.startswith("-") and right[0].isdigit()):
                     others.append(entry)
             line = [question, right, *others[:3], why]
             assert len(line) == 6, (question, right, wrong)

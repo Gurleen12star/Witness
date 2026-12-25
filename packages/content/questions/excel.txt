@@ -1,0 +1,43 @@
+# 1
+What does F4 do while you type a reference? | It walks through $A$1, A$1, $A1, A1 | It saves | It sums | It deletes | Faster than typing the dollars.
+#REF! means: | A cell the formula used is gone | A text instead of a number | Division by 0 | Not found | Somebody deleted a row or column.
+#DIV/0! appears when: | You divide by 0 or by an empty cell | A name is wrong | The column is too narrow | A date is negative | Test the denominator first.
+###### in a cell means: | The column is too narrow, or a date is negative | An error in the formula | A secret | Missing data | Make it wider.
+Which is the safest way to keep a rate of 18%? | In one labelled cell that formulas point to | Typed into each formula | In a comment | In the file name | It changes in one place.
+SUBTOTAL(109, B2:B99) differs from SUM because it: | Leaves out rows that are hidden or filtered | Is faster | Rounds | Counts | Handy above a filtered list.
+# 2
+COUNTIFS with two conditions counts rows where: | Both are true | One of them is true | Neither is true | The first is true | For “or”, add two COUNTIFS and take away what's counted twice.
+=IF(A2="","",A2*2) is used to: | Show nothing while A2 is empty | Double every cell | Find errors | Count | Otherwise you'd see a column of zeros.
+"*pune*" as a criterion finds: | Texts that hold “pune” | Texts equal to *pune* | Numbers | Nothing | * stands for any characters.
+XOR(A, B) is true when: | Exactly one of the two is true | Both are | None is | A is | Seldom used, but good for “either, but not both”.
+AVERAGEIF ignores: | Cells that don't fit and empty ones | Zeros | Large values | The first row | A 0 does count.
+# 3
+VLOOKUP's fourth argument should mostly be: | FALSE | TRUE | 1 | Left out | Left out, it searches for the nearest value in a sorted list.
+INDEX/MATCH beats VLOOKUP because: | A new column in between doesn't break it, and it can look to the left | It's shorter | It sorts | It needs no range | XLOOKUP has both advantages.
+#N/A from a lookup means: | The value wasn't found | The table is empty | The file is old | The formula is too long | Look for spaces at the end of the key.
+“101” as text and 101 as a number: | Don't match in a lookup | Match | Match only in XLOOKUP | Are sorted alike | VALUE() or TEXT() brings them together.
+XLOOKUP(…, , , 0, -1) searches: | From the last row upwards | Backwards in the text | Negative numbers | One row before | Good for the latest entry.
+# 4
+Excel stores a date as: | A number of days | A text | Three numbers | A picture | So B2 − A2 gives days.
+=TEXT(A2,"yyyy-mm") gives: | A text such as 2026-03 | A date | A number | The month's name | Good for grouping, bad for calculating.
+EOMONTH(A2,0) is: | The last day of the month of A2 | The first day | Today | The number of days | EOMONTH(A2,-1)+1 is the first.
+NETWORKDAYS counts: | Working days, minus the holidays you list | All days | Weekends | Months | Both ends count.
+How do you split “Rao, Asha” into two columns once and for all? | TEXTSPLIT, or Text to Columns | Copy by hand | A pivot | Sorting | A formula stays right when the data changes.
+Dates that stand on the left of a cell are probably: | Texts | Wrong days | Holidays | Formulas | Real dates are numbers and stand on the right.
+# 5
+In a pivot table, a field dragged to “Values” is: | Summed up or counted | Filtered | Sorted | Hidden | Texts are counted, numbers are added.
+“Show values as % of column total” answers: | What share does each row have? | What's the growth? | What's the rank? | What's the mean? | No formula needed.
+After the data changes, a pivot table: | Has to be refreshed | Changes by itself | Is deleted | Must be built again | And its source should be a Table, so that new rows are in it.
+A slicer is: | A filter with buttons | A chart | A formula | A cut in the table | It can steer several pivots.
+Grouping dates in a pivot gives: | Months, quarters and years | Weeks only | Random groups | Formulas | Right-click, Group.
+# 6
+#SPILL! means: | Something stands in the way of the result's cells | The formula is wrong | Too much data | A circle | Empty the cells below.
+A2# refers to: | The whole result that spills from A2 | Cell A2 in bold | A number | An error | It grows and shrinks with it.
+LET is good for: | Giving names to parts of a formula | Allowing macros | Colours | Printing | Each part is worked out once, and it can be read.
+=SUMPRODUCT(A2:A9,B2:B9) gives: | The sum of the products row by row | The product of the sums | A list | An error | Units × price without a help column.
+# 7
+Goal Seek finds: | The input that leads to a wanted result | The largest value | Errors | The mean | Which price gives a profit of 0?
+Freeze panes: | Keeps the titles in sight while you scroll | Locks cells | Stops formulas | Saves | View, Freeze Panes.
+Data validation can: | Allow only values from a list | Correct typing | Encrypt | Sort | Prevents “Pune”, “pune” and “Poona”.
+A circular reference is: | A formula that needs its own result | A round chart | A link to another file | An absolute reference | Total in the range it adds up: a classic.
+Who should be able to understand your sheet? | A colleague who has never seen it | Only you | The computer | Nobody | Inputs in one place, one formula per column, notes beside it.

@@ -1,0 +1,716 @@
+# 1 | From Raw Files to a Report | What the parts of Power BI do, and cleaning data once instead of every Monday.
+== start | Five Rooms in One House
+Power BI Desktop is free, runs on Windows, and has five jobs, one after the other:
+
+```diagram The way of a number
+Files, databases, web -> Power Query: clean and shape -> Model: tables and arrows -> DAX: measures -> Report: charts and filters -> Service: share and refresh
+```
+
+| Part | You do there |
+| Power Query | Remove columns, repair types, join files: steps that are written down and run again |
+| Model view | Tables and the arrows between them |
+| DAX | Measures: “total sales”, “share of the year” |
+| Report view | Pages with charts, tables and slicers |
+| Service | Share, refresh at night, decide who sees what |
+
+The best part is the least visible: when next month's file arrives, you press **Refresh** and everything is done again, in the same way.
+
+```dax Two measures on a small chain of shops. Change SUM to AVERAGE, or add a third measure.
+Total Sales = SUM(Sales[Amount])
+Orders = COUNTROWS(Sales)
+```
+
+> This course has a small shop chain to try DAX on: `Sales` (OrderID, Date, ProductID, StoreID, Units, Amount, Discount), `Products` (Product, Category, Price, Cost), `Stores` (City, Region) and `Dates` (Date, Year, Quarter, MonthNo, Month).
+
+@ Measure | A formula that's worked out for whatever the report shows at that moment. | One recipe, a new result in each cell.
+
+? Next month's file has the same shape. What do you do?
+* Press Refresh
+- Clean it again by hand
+- Build a new report
+= Power Query has written down every step.
+== deep | Power Query: Steps, Types and Merges
+Every click in Power Query becomes a step in a language called **M**. The steps are listed on the right; you can delete, move or change one.
+
+| Problem | Move |
+| Titles in row 3 | Remove top rows, use first row as headers |
+| “1,200” is text | Change type, with the right locale |
+| One file each month | From folder: combine |
+| Months as twelve columns | **Unpivot** other columns |
+| The city's name is in another table | Merge queries (a join) |
+| Two tables with equal columns | Append queries (one under the other) |
+
+**Unpivot** is the one that beginners miss. A table with a column for each month is nice to read and useless to analyse. Long is right: one row for each month.
+
+```excel The wide table on the left. The long one that Power BI wants stands on the right: fill it with one formula.
+F2:F7: =INDEX($A$2:$A$4,INT((ROW()-2)/2)+1)
+G2:G7: =INDEX($B$1:$C$1,MOD(ROW()-2,2)+1)
+H2:H7: =INDEX($B$2:$C$4,INT((ROW()-2)/2)+1,MOD(ROW()-2,2)+1)
+---
+Shop | Jan | Feb | | | Shop | Month | Sales
+Pune | 120 | 90
+Delhi | 80 | 100
+Goa | 60 | 75
+```
+
+If the source is a database, simple steps are sent to it as SQL (**query folding**), so it does the filtering. One step it doesn't understand stops that, and from there on all rows are downloaded. So filter early.
+
+! Do the cleaning as close to the source as you can. What's repaired in one report is still broken in the next.
+
+? Sales are in one table, targets with the same columns in another. You want all rows in one list:
+* Append
+- Merge
+- Unpivot
+= Merge adds columns, append adds rows.
+== Lab: Before You Touch Anything
+A new data set. Look at it first, the way Power Query's column profile does.
+```dax How many orders, how many of them with a discount, and what's the smallest amount?
+Orders = COUNTROWS(Sales)
+With Discount = CALCULATE(COUNTROWS(Sales), Sales[Discount] > 0)
+Smallest = MIN(Sales[Amount])
+Largest = MAX(Sales[Amount])
+```
+1. Which category has the most orders with a discount?
+2. Which questions would you ask the person who gave you the data?
+3. What would you check after each refresh?
+> What does a row stand for? Are cancelled orders in it? Is the amount before or after tax? And after each refresh: the number of rows, the newest date, and one total you know from elsewhere.
+== Questions
+? Where are the cleaning steps kept?
+* In Power Query, as a list that runs at each refresh
+- In the charts
+- In the original file
+- Nowhere: they're done once
+= The source file is never changed.
+? “Unpivot” turns:
+* Many columns into rows
+- Rows into columns
+- Text into numbers
+- Two tables into one
+= Twelve month columns become two: month and value.
+? Import and DirectQuery differ in:
+* Where the data lives while you use the report
+- The colours
+- The number of charts
+- The price
+= Import keeps a compressed copy, which is fast. DirectQuery asks the source each time: fresh and slower.
+? A column of dates came in as text “05/01/2026”. The danger:
+* Day and month are swapped
+- It's too long
+- It can't be sorted
+- None
+= Tell Power Query which locale the text was written in.
+?? Every Monday you copy numbers from three Excel files into one and send a chart. How would you rebuild that?
++ Read the files from a folder with Power Query; the steps are kept | power query, folder, steps, refresh
++ One model with measures instead of copied sums | model, measure, DAX
++ A scheduled refresh and a shared report instead of a mail | schedule, refresh, service, share, publish
+= Let Power Query read all files of a folder and do the cleaning, so new files are taken in by themselves. Build a small model and measures for the sums. Put the report into the service, refresh it on Monday at 7, and send people a link instead of a picture.
+@ easy bi-first | Sales, Units, Orders | measures | dax
+Write three measures: `Total Sales` (sum of Amount), `Units Sold` (sum of Units) and `Orders` (number of rows of Sales).
+$ Total Sales = SUM(Sales[Amount])
+$ Units Sold = SUM(Sales[Units])
+$ Orders = COUNTROWS(Sales)
+= Total Sales, Units Sold, Orders by Products[Category]
+? SUM takes a column, COUNTROWS a table. | One line for each measure: name = formula.
+! COUNT on a column that may be empty.
+@ medium bi-average-order | The Average Order | divide | dax
+Write `Average Order`: total amount divided by the number of orders, without an error where there are none. Use DIVIDE.
+$ Average Order = DIVIDE(SUM(Sales[Amount]), COUNTROWS(Sales))
+= Average Order by Stores[City]
+= Average Order by Dates[Year]
+? DIVIDE gives an empty value instead of an error. | Don't round: that's the format's work.
+! Averaging the averages of the cities for the total.
+@ hard bi-profit | Profit Needs Two Tables | sumx, related | dax
+Write `Profit`: for each sale, the amount minus units × the product's cost, added up. The cost is in Products.
+$ Profit = SUMX(Sales, Sales[Amount] - Sales[Units] * RELATED(Products[Cost]))
+= Profit by Products[Category]
+= Profit by Stores[Region]
+? SUMX goes row by row through Sales. | RELATED fetches a value from the “one” side.
+! SUM(Units) × SUM(Cost): the sum of products isn't the product of sums.
+# 2 | A Model Like a Star | One table of events in the middle, descriptions around it.
+== start | Facts and Dimensions
+Two kinds of tables:
+
+| | Facts | Dimensions |
+| Hold | Events: sales, visits, payments | Things: products, shops, days |
+| Rows | Many, more every day | Few |
+| Columns | Keys and numbers | Texts to filter and group by |
+
+```board tables A chain of shops wants to see sales by product, category, city, region and month. Draw the star.
+need data: sales | A table of sales in the middle | The events that are counted
+need data: product | A table of products with their category | The category belongs to the product, not to the sale
+need data: store, shop | A table of shops with city and region | Filters go from here to the sales
+need data: date, calendar | A calendar with a row for each day | Months without sales must exist too
+Products: ProductID, Product, Category [data] -> Sales: Date, ProductID, StoreID, Units, Amount [data] : one to many
+Stores: StoreID, City, Region [data] -> Sales: Date, ProductID, StoreID, Units, Amount : one to many
+Dates: Date, Month, Year [data] -> Sales: Date, ProductID, StoreID, Units, Amount : one to many
+```
+
+A filter runs along the arrow: choose “Home” in Products, and only the sales of home products are left. It doesn't run back by itself.
+
+? You want to count products that were never sold in Goa. Why does a filter on Stores not reach Products?
+* Filters go from the one side to the many, not back
+- There's no arrow
+- Products has no city
+= Stores → Sales is one arrow, Products → Sales another. Between the two dimensions nothing flows.
+== deep | Why Not One Big Table?
+One wide table seems easier. It's larger, slower, and it lies: count the rows of products, and you count sales. A star answers “how many products do we have?” and “how many were sold?” with two different tables.
+
+| Trouble | What to do |
+| Many to many: a sale with several salespeople | A bridge table between |
+| Two dates: ordered and sent | Two arrows, one active; `USERELATIONSHIP` for the other |
+| Targets by month, sales by day | Join both to the calendar, at the level each has |
+| Filters in both directions | Avoid: slow, and the numbers become a riddle |
+
+**Your own calendar.** Don't rely on the dates in the sales. Days without a sale are missing there, and comparisons with last year break. One table with every day, marked as the date table.
+
+```dax The filter goes from Products to Sales, never back. What do the two measures count?
+Products We Have = COUNTROWS(Products)
+Products Sold = DISTINCTCOUNT(Sales[ProductID])
+```
+
+A **calculated column** is worked out once for each row when data is loaded, and takes memory. A **measure** is worked out when it's shown. If it should react to a filter, it must be a measure.
+
+! Never join two fact tables directly. Join both to the same dimensions.
+
+? “Profit margin in percent” should be:
+* A measure
+- A calculated column
+- Typed in
+= The margin of a group isn't the sum or the mean of the margins of its rows.
+== Lab: What Reaches What?
+```dax Which of these change with the category, and which don't? Guess before you run it.
+Sales Rows = COUNTROWS(Sales)
+All Stores = COUNTROWS(Stores)
+Stores With Sales = DISTINCTCOUNT(Sales[StoreID])
+```
+1. Why is `All Stores` the same in every row?
+2. Which table is the filter on Category in?
+3. What would change if the arrow ran both ways?
+> The category filters Products, and through the arrow Sales. Stores isn't behind an arrow from Sales. With an arrow in both directions, only shops that sold something of this category would be left: sometimes useful, often confusing.
+== Questions
+? In a star schema, the numbers to add up are in:
+* The fact table
+- The dimensions
+- The calendar
+- The report
+= Dimensions describe, facts count.
+? One product, many sales. The arrow's “1” stands at:
+* Products
+- Sales
+- Both
+- Neither
+= And the filter flows from the 1 to the many.
+? Why a separate calendar table?
+* It has every day, also those without sales
+- To save memory
+- Dates can't be filtered
+- It's prettier
+= “Same month last year” needs all days.
+? A snowflake differs from a star because:
+* A dimension is split further, such as product → category
+- It has no facts
+- It's always better
+- It's round
+= Power BI works best with the flat star.
+?? A report shows the same total for every month. What's wrong most likely?
++ There's no relationship between the calendar and the sales, or it's inactive | relationship, inactive, no arrow, missing
++ The date columns don't match, such as a time of day in one of them | type, time, match, format
++ The month comes from the wrong table | wrong table, other table, column
+= The filter on month doesn't reach the sales. Either the arrow is missing or inactive, or the keys don't match, because one column holds a date with a time or a text. Look at the model view first, then at the types.
+@ easy bi-range | How Many Different Things? | distinctcount | dax
+Write `Products Sold`: how many different products were sold, and `Stores Active`: in how many different stores something was sold.
+$ Products Sold = DISTINCTCOUNT(Sales[ProductID])
+$ Stores Active = DISTINCTCOUNT(Sales[StoreID])
+= Products Sold, Stores Active by Dates[Year]
+= Products Sold, Stores Active by Products[Category]
+? Count in the table of events. | DISTINCTCOUNT counts each value once.
+! COUNTROWS(Products) counts the shelf, not what was sold.
+@ medium bi-unsold | On the Shelf, Never Sold | blanks, filter | dax
+Write `Never Sold`: the number of products without a sale in the present filter.
+$ Never Sold = COUNTROWS(FILTER(Products, ISBLANK(CALCULATE(COUNTROWS(Sales))))) + 0
+= Never Sold by Stores[City]
+= Never Sold by Dates[Quarter]
+? Go through the products and ask each one for its sales. | COUNTROWS of nothing is empty: + 0 shows a 0.
+! Forgetting CALCULATE: then every product sees all sales.
+@ hard bi-basket | Average Price per Unit | weighted average | dax
+Write `Price per Unit`: what customers really paid per unit, and `List Price`: what they'd have paid without discounts, per unit (the product's Price, weighted by units).
+$ Price per Unit = DIVIDE(SUM(Sales[Amount]), SUM(Sales[Units]))
+$ List Price = DIVIDE(SUMX(Sales, Sales[Units] * RELATED(Products[Price])), SUM(Sales[Units]))
+= Price per Unit, List Price by Products[Category]
+= Price per Unit, List Price by Stores[Region]
+? Add up first, divide at the end. | The list price has to be fetched for each sale.
+! AVERAGE(Products[Price]), which ignores how much of each was sold.
+# 3 | Filter Context and CALCULATE | The one idea in DAX that everything else hangs on.
+== start | Every Cell Is a Question of Its Own
+You write a measure once. In a table with four rows and a total, it's worked out **five times**, each time on other rows of the data: those that the row, the column, the slicers and the page let through. That's the **filter context**.
+
+```dax One formula, a new answer in each row. What does the total row add up?
+Total Sales = SUM(Sales[Amount])
+Products Sold = DISTINCTCOUNT(Sales[ProductID])
+```
+
+`CALCULATE` works out a measure **in a changed context**: it adds or replaces filters.
+
+```dax Why does every row show the same number in the second column?
+Total Sales = SUM(Sales[Amount])
+Home Sales = CALCULATE([Total Sales], Products[Category] = "Home")
+```
+
+@ Filter context | The rows that are left when all filters of this cell have been applied. | The glasses through which the measure looks.
+@ CALCULATE | Take these other glasses, then compute. | The only function that changes the context.
+
+? A card shows the total of all products, and somebody chooses “Pune” in a slicer. The measure SUM(Sales[Amount]) now gives:
+* The sales in Pune
+- Still everything
+- An error
+= The slicer is part of the filter context.
+== deep | ALL, KEEPFILTERS and the Share of the Whole
+To show a share, you need two contexts at once: this row, and everything.
+
+```dax Change ALL(Products) to ALL(Products[Category]). When would that make a difference?
+Total Sales = SUM(Sales[Amount])
+All Products = CALCULATE([Total Sales], ALL(Products))
+Share = DIVIDE([Total Sales], [All Products])
+```
+
+| Inside CALCULATE | Does |
+| `Products[Category] = "Home"` | Replaces the filter on that column |
+| `KEEPFILTERS(…)` | Adds to it: only what both let through |
+| `ALL(Products)` | Removes all filters on that table |
+| `ALLEXCEPT(Products, Products[Category])` | Removes all but one |
+| `ALLSELECTED()` | Back to what the user has chosen outside |
+
+There's a second kind of context. Functions that go row by row (`SUMX`, `FILTER`, a calculated column) have a **row context**: they know which row they're in, but it filters nothing. A measure inside such a loop is wrapped in CALCULATE automatically, and then the row **becomes** a filter: the **context transition**.
+
+```dax Three ways to write the same thing. Which one is wrong?
+Total Sales = SUM(Sales[Amount])
+Right = SUMX(VALUES(Products[Product]), [Total Sales])
+Also Right = SUMX(VALUES(Products[Product]), CALCULATE(SUM(Sales[Amount])))
+Wrong = SUMX(VALUES(Products[Product]), SUM(Sales[Amount]))
+```
+
+! `FILTER(Sales, …)` over the whole table is slow. Filter columns, not tables, whenever you can.
+
+? In the row “Office”, what does CALCULATE([Total Sales], Products[Category] = "Home") give?
+* The sales of Home
+- Nothing
+- Office and Home
+= The filter on Category is replaced. With KEEPFILTERS it would be nothing.
+== Lab: Share of Its Region
+```dax The share of each city in the whole, and in its region. Add a filter on the year 2026.
+-- by Stores[Region], Stores[City]
+Total Sales = SUM(Sales[Amount])
+Of Everything = DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Stores)))
+Of the Region = DIVIDE([Total Sales], CALCULATE([Total Sales], ALLEXCEPT(Stores, Stores[Region])))
+```
+1. Which of the two adds up to 100% within a region?
+2. What does ALL(Stores[City]) do that ALL(Stores) doesn't?
+3. A slicer chooses only North. Which function gives the share of what's visible?
+> ALL(Stores[City]) removes the filter on the city and keeps the region, so it gives the same as ALLEXCEPT here. For “of what's visible”, take ALLSELECTED.
+== Questions
+? How many times is a measure worked out in a matrix with 3 rows, 4 columns and totals on both sides?
+* 20
+- 12
+- 1
+- 7
+= (3 + 1) × (4 + 1): each total is a cell with a context of its own.
+? Which function changes the filter context?
+* CALCULATE
+- SUMX
+- IF
+- RELATED
+= And CALCULATETABLE, for tables.
+? ALL(Products) inside CALCULATE:
+* Ignores every filter on Products
+- Selects the first product
+- Deletes the table
+- Counts products
+= That's how a cell sees the grand total.
+? Why isn't the total of DISTINCTCOUNT(customers) the sum of the rows?
+* A customer who bought in two categories counts once in the total
+- It's a bug
+- Totals are rounded
+- The total has no context
+= The total is worked out anew on all rows.
+? In SUMX(Sales, Sales[Units] * RELATED(Products[Price])), the row context belongs to:
+* Sales
+- Products
+- The report
+- Nothing
+= RELATED follows the arrow from the present sale to its product.
+?? A colleague's “% of total” shows 100% in every row. Explain why, and repair it.
++ Both parts are worked out in the same filter context: the row's | same context, filter, row, both
++ The whole needs CALCULATE with ALL to take the row's filter away | CALCULATE, ALL, remove
++ ALLSELECTED if the user's choice should count | ALLSELECTED, slicer, selection
+= They divide [Total Sales] by [Total Sales], and in the row “Home” both mean the sales of Home. The denominator has to leave the row's filter: CALCULATE([Total Sales], ALL(Products)). If the slicers on the page should still count, use ALLSELECTED instead.
+@ easy bi-home | Only the Home Shelf | calculate | dax
+Write `Total Sales` and `Home Sales`: the total of the category Home, whatever the row says.
+$ Total Sales = SUM(Sales[Amount])
+$ Home Sales = CALCULATE([Total Sales], Products[Category] = "Home")
+= Total Sales, Home Sales by Products[Category]
+= Total Sales, Home Sales by Stores[City]
+? CALCULATE(measure, filter). | Text needs double quotes in DAX.
+! FILTER over all of Sales when a simple condition does.
+@ medium bi-share | A Share of the Whole | all, divide | dax
+Write `Share`: each category's part of the total of all products, as a number between 0 and 1. Filters on other tables must still work.
+$ Share = DIVIDE(SUM(Sales[Amount]), CALCULATE(SUM(Sales[Amount]), ALL(Products)))
+= Share by Products[Category]
+= Share by Dates[Year], Products[Category]
+? The denominator has to forget the category. | ALL(Products), not ALL(Sales): the year must stay.
+! ALL(Sales) removes every filter, also that of the year.
+@ hard bi-region-share | The City in Its Region | allexcept | dax
+Write `Region Share`: each city's part of the sales of its region.
+$ Region Share = DIVIDE(SUM(Sales[Amount]), CALCULATE(SUM(Sales[Amount]), ALLEXCEPT(Stores, Stores[Region])))
+= Region Share by Stores[Region], Stores[City]
+= Region Share by Dates[Year], Stores[Region], Stores[City]
+? Keep the filter on the region, drop the one on the city. | ALLEXCEPT names what stays.
+! ALL(Stores): then it's the share of the whole country.
+# 4 | Time: This Year Against Last | Running totals, months before, and a year that isn't over yet.
+== start | The Same Period Last Year
+Is 40,000 good? Nobody knows. 40,000 against 32,000 a year ago says something. DAX has functions that **move** the dates of the context.
+
+```dax Which months fell? Add a measure with the difference.
+-- by Dates[Year], Dates[Quarter]
+Total Sales = SUM(Sales[Amount])
+Last Year = CALCULATE([Total Sales], SAMEPERIODLASTYEAR(Dates[Date]))
+Growth = DIVIDE([Total Sales] - [Last Year], [Last Year])
+```
+
+| Function | Gives the dates |
+| `SAMEPERIODLASTYEAR(Dates[Date])` | A year earlier |
+| `DATEADD(Dates[Date], -1, MONTH)` | A month earlier |
+| `DATESYTD(Dates[Date])` | From January 1st to the last day shown |
+| `PREVIOUSMONTH(Dates[Date])` | The whole month before |
+
+They all need the calendar with every day.
+
+? Why must the first argument be the calendar's date and not Sales[Date]?
+* Sales has gaps: days without a sale would be missing
+- Sales[Date] is a text
+- It's shorter
+= With gaps, moving the dates gives wrong periods.
+== deep | Year to Date, Moving Sums and an Unfinished Month
+**Year to date** begins anew each January:
+
+```dax Read the column from top to bottom: where does it start again?
+-- by Dates[Year], Dates[Quarter]
+Total Sales = SUM(Sales[Amount])
+So Far = TOTALYTD([Total Sales], Dates[Date])
+```
+
+A **moving sum** needs the days up to the last one shown, and no start of the year:
+
+```dax Make it a moving sum over 180 days.
+-- by Dates[Year], Dates[Quarter]
+Total Sales = SUM(Sales[Amount])
+Last 90 Days =
+  VAR last = MAX(Dates[Date])
+  RETURN CALCULATE([Total Sales], FILTER(ALL(Dates), Dates[Date] <= last && Dates[Date] > last - 90))
+```
+
+The trap of every dashboard: on the 10th of March, “March against March last year” compares ten days with thirty-one. Either compare up to the same day, or leave out the month that isn't over. And say which.
+
+`VAR` gives a name to an intermediate result. It's worked out **once, where it's written**, and doesn't change inside a later CALCULATE. That's a frequent surprise, and a useful one: `last` above keeps the last day of the cell although the filter on Dates is thrown away.
+
+! In a fiscal year from April to March, the usual functions need an extra argument: `TOTALYTD([Total Sales], Dates[Date], "3-31")`.
+
+? VAR x = [Total Sales] RETURN CALCULATE(x, ALL(Products)) gives:
+* The same as [Total Sales]
+- The total of all products
+- An error
+= x was already worked out. CALCULATE can't change a number.
+== Lab: A Page a Boss Opens on Monday
+```dax Three numbers for each month of 2026. Which month deserves a question?
+-- by Dates[Year], Dates[MonthNo]
+Total Sales = SUM(Sales[Amount])
+Month Before = CALCULATE([Total Sales], DATEADD(Dates[Date], -1, MONTH))
+Change = [Total Sales] - [Month Before]
+```
+1. Why does January 2025 have no “month before”?
+2. A month without sales: does it show 0, or nothing? Which is right?
+3. Sort by month name: April comes first. How do you repair that?
+> There's no data before 2025. An empty cell and a 0 say different things; `+ 0` makes it a 0. And the month's name must be **sorted by** the month's number, which is a setting of the column.
+== Questions
+? TOTALYTD on the row “2026, May” adds up:
+* January to May 2026
+- Only May
+- The last twelve months
+- All years
+= It begins anew each year.
+? What does DATEADD(Dates[Date], -1, YEAR) give in the row “March 2026”?
+* The days of March 2025
+- The year 2025
+- March 31st 2025
+- An empty value
+= The whole period is moved.
+? The growth of the first year is empty. Good or bad?
+* Good: there's nothing to compare with
+- Bad: it should be 100%
+- Bad: it should be 0
+- A bug
+= DIVIDE returns an empty value, and the chart leaves it out.
+? A calendar table must:
+* Have every day once, without gaps
+- Hold only working days
+- Be named “Date”
+- Come from the sales
+= Whole years, best from January to December.
+?? The report says “sales down 60% this month”, and the boss is alarmed. It's the 12th. What do you say, and how do you repair the measure?
++ The month isn't over: 12 days are compared with a whole month | not over, incomplete, 12 days, whole month
++ Compare up to the same day | same day, to date, MTD, until
++ Show the date of the data on the page | last refresh, date, label, note
+= Twelve days are compared with thirty. Compare the first twelve days of both months, for example with DATESMTD in both, or show only complete months in this chart. And write on the page up to which day the data goes, so that nobody has to guess.
+@ easy bi-ytd | The Year So Far | totalytd | dax
+Write `YTD Sales`: the sum from January 1st of the year up to the period shown.
+$ YTD Sales = TOTALYTD(SUM(Sales[Amount]), Dates[Date])
+= YTD Sales by Dates[Year], Dates[MonthNo]
+= YTD Sales by Dates[Year], Dates[Quarter]
+? There's a function with this name. | It needs the calendar's date column.
+! A running total over all years, which never starts again.
+@ medium bi-growth | Growth Over Last Year | sameperiodlastyear | dax
+Write `Growth`: (sales − sales in the same period last year) / sales last year; empty where there was nothing last year.
+$ Growth =
+$   VAR now = SUM(Sales[Amount])
+$   VAR before = CALCULATE(SUM(Sales[Amount]), SAMEPERIODLASTYEAR(Dates[Date]))
+$   RETURN IF(ISBLANK(before), BLANK(), DIVIDE(now - before, before))
+= Growth by Dates[Year]
+= Growth by Dates[Year], Products[Category]
+? Two variables make it readable. | DIVIDE is empty when the denominator is.
+! Showing −100% or infinity for the first year.
+@ hard bi-moving | The Last 90 Days | moving total, filter | dax
+Write `Last 90 Days`: the sales of the 90 days that end with the last day of the period shown.
+$ Last 90 Days =
+$   VAR last = MAX(Dates[Date])
+$   RETURN CALCULATE(SUM(Sales[Amount]), FILTER(ALL(Dates), Dates[Date] <= last && Dates[Date] > last - 90))
+= Last 90 Days by Dates[Year], Dates[MonthNo]
+= Last 90 Days by Dates[Year], Dates[Quarter]
+? Remember the last day before you throw the filter away. | 90 days: from last − 89 to last.
+! `>= last - 90`, which gives 91 days.
+# 5 | Ranks, Tops and Segments | Who's first, what the few best bring, and measures that answer in words.
+== start | Rank and Top N
+```dax Rank the categories. Then write a measure with the best product of each category.
+Total Sales = SUM(Sales[Amount])
+Place = RANKX(ALL(Products[Category]), [Total Sales])
+```
+
+`RANKX(table, measure)` works the measure out for each row of the table and says where the present one stands. The table must be **all** candidates: without `ALL`, each category is compared only with itself, and all are first.
+
+```dax The sales of the best two products, and their share.
+Total Sales = SUM(Sales[Amount])
+Best Two = CALCULATE([Total Sales], TOPN(2, ALL(Products[Product]), [Total Sales]))
+Their Share = DIVIDE([Best Two], CALCULATE([Total Sales], ALL(Products)))
+```
+
+? RANKX(VALUES(Products[Category]), [Total Sales]) in a table by category shows:
+* 1 in every row
+- The right places
+- An error
+= VALUES sees only the present category.
+== deep | Segments, SWITCH and Text That Speaks
+A measure may return a text. That makes headlines that change with the filter:
+
+```dax Add a third class for everything above 9,000.
+Total Sales = SUM(Sales[Amount])
+Class = SWITCH(TRUE(), [Total Sales] > 20000, "Star", [Total Sales] > 3000, "Solid", "Watch")
+Best Seller = CONCATENATEX(TOPN(1, VALUES(Products[Product]), [Total Sales]), Products[Product], ", ")
+```
+
+`SWITCH(TRUE(), …)` takes the first condition that holds: order them from strict to loose.
+
+**Pareto**: how many products make 80% of the sales? For each product, the sum of all that sell at least as well:
+
+```dax Which products belong to the first 80%?
+-- by Products[Product]
+Total Sales = SUM(Sales[Amount])
+Up To Here =
+  VAR mine = [Total Sales]
+  RETURN SUMX(FILTER(ALL(Products[Product]), [Total Sales] >= mine), [Total Sales])
+Pareto = DIVIDE([Up To Here], CALCULATE([Total Sales], ALL(Products)))
+```
+
+! `TOPN` returns **more** rows than asked when there's a tie. Add a second thing to sort by if exactly N is needed.
+
+? In SWITCH(TRUE(), x > 10, "A", x > 100, "B", "C") the answer for x = 500 is:
+* A
+- B
+- C
+= The first condition that holds wins. Put > 100 first.
+== Lab: Regulars and Rare Guests
+Which shops live from a few large orders, and which from many small ones?
+```dax Which city has the largest average order? Is it because of the products?
+-- by Stores[City]
+Orders = COUNTROWS(Sales)
+Average Order = AVERAGE(Sales[Amount])
+Large Orders = CALCULATE(COUNTROWS(Sales), Sales[Amount] >= 1000)
+Large Share = DIVIDE([Large Orders], [Orders])
+```
+1. Why does one chair change the average so much?
+2. Which number would you show the shop's manager?
+3. How could a user choose the 1,000 themselves?
+> Show the share of large orders beside the average, or the median. A **what-if parameter** is a small table with values and a slicer; the measure reads the choice with SELECTEDVALUE.
+== Questions
+? Why ALL inside RANKX?
+* So that every row is compared with all others
+- To remove empty values
+- To make it faster
+- It isn't needed
+= Otherwise the context has only the row itself.
+? CONCATENATEX is used to:
+* Join texts of several rows
+- Add up numbers
+- Merge tables
+- Compare texts
+= “Pune, Delhi, Goa” in one cell.
+? What does SELECTEDVALUE(Stores[City], "All cities") give if two cities are chosen?
+* All cities
+- The first of them
+- Both
+- An error
+= It has a value only when exactly one is left.
+? RANKX gives two products the place 2. With the default, the next one is:
+* 4
+- 3
+- 2
+- 1
+= As RANK in SQL. Add DENSE for 3.
+?? “Show me our top 10 customers and what share of sales they bring, for any region I choose.” How do you build it?
++ TOPN or RANKX over all customers by the sales measure | TOPN, RANKX, rank, top
++ The region's filter has to stay: remove only the customer's filter | keep, region, ALL customer, only
++ Share = top 10 / all customers in the same filter | DIVIDE, share, ALL, denominator
+= A measure with TOPN(10, ALL(Customers[Name]), [Sales]) inside CALCULATE gives the sales of the ten; because only the filter on the name is removed, the region of the slicer stays. The share divides it by CALCULATE([Sales], ALL(Customers[Name])). In the table itself, a filter “place ≤ 10” shows the names.
+@ easy bi-rank | Places by Sales | rankx | dax
+Write `Place`: the rank of each city by total amount, the largest is 1.
+$ Place = RANKX(ALL(Stores[City]), CALCULATE(SUM(Sales[Amount])))
+= Place by Stores[City]
+? Compare with all cities, not only with yourself. | A plain SUM inside RANKX needs CALCULATE around it.
+! Leaving out ALL: everyone is first.
+@ medium bi-class | Star, Solid or Watch | switch | dax
+Write `Class`: “Star” if the sales are at least 20000, “Solid” from 5000, else “Watch”.
+$ Class = SWITCH(TRUE(), SUM(Sales[Amount]) >= 20000, "Star", SUM(Sales[Amount]) >= 5000, "Solid", "Watch")
+= Class by Products[Category]
+= Class by Stores[City]
+? SWITCH(TRUE(), condition, answer, …, else). | From strict to loose.
+! The loose condition first: nobody ever becomes a star.
+@ hard bi-pareto | The Few That Bring the Most | cumulative share | dax
+Write `Pareto`: for each product, the share of all sales made by the products that sell at least as well as it does (itself included).
+$ Pareto =
+$   VAR mine = SUM(Sales[Amount])
+$   VAR upto = SUMX(FILTER(ALL(Products[Product]), CALCULATE(SUM(Sales[Amount])) >= mine), CALCULATE(SUM(Sales[Amount])))
+$   RETURN DIVIDE(upto, CALCULATE(SUM(Sales[Amount]), ALL(Products)))
+= Pareto by Products[Product]
+? Remember this product's sales in a variable. | Then filter all products by it and add them up.
+! Comparing inside the loop with a SUM that isn't wrapped in CALCULATE.
+# 6 | Reports People Open Twice | Pages that answer a question, speed, and who may see what.
+== start | One Page, One Question
+A page with fourteen charts answers nothing. Before you draw, write down: **Who** looks at it, **what do they decide**, and what are the three numbers they need for that?
+
+| Place | What belongs there |
+| Top left | The one number that matters, with its comparison |
+| Top row | Three to five more, with a small line |
+| Middle | The chart that explains the change |
+| Bottom | A table for those who want details |
+| Right or top | Few slicers: time, region |
+
+| To show | Take |
+| Change over time | Line |
+| Comparing things | Bars, sorted |
+| Share of a whole | One bar cut in pieces, or a number; seldom a pie |
+| Two numbers against each other | Dots |
+| One value against its goal | A number with the goal beside it |
+
+? The manager of twenty shops opens the page at 9 a.m. What should be largest?
+* How yesterday or this week compares with the plan
+- The total of all years
+- The logo
+= A number without a comparison doesn't lead to a decision.
+== deep | Speed, Rights and Trust
+**Speed.** A slow report is mostly a wide model. Remove columns nobody uses, especially long texts and times with seconds: they compress badly. Fewer visuals on a page: each one asks a question of its own. The **performance analyzer** shows which one takes the time.
+
+**Rights.** With **row-level security**, a role has a filter such as `Stores[Region] = "North"`. The manager of the North opens the same report and sees only his shops. A hidden page is no protection.
+
+| Who | Gets |
+| Builds with you | A workspace |
+| Reads | An app, or a shared link |
+| Wants to build on your model | The right to build, not a copy of the file |
+
+**Trust.** People stop using a report the first time two of its numbers disagree. So there's one definition for “active customer”, written where the measure is; one model that several reports use; the date of the last refresh on every page; and a check of the total against the accounts each month.
+
+! A scheduled refresh fails in silence. Let it send a mail, to more than one person.
+
+? A manager should see only their own region. You use:
+* Row-level security
+- A hidden slicer
+- A report for each region
+= One report, and the filter is applied on the server.
+== Lab: The Page for the Head of Sales
+```dax The numbers of one page: value, comparison, and a sentence that changes with the filter.
+-- by Stores[Region]
+Sales 2026 = CALCULATE(SUM(Sales[Amount]), Dates[Year] = 2026)
+Sales 2025 = CALCULATE(SUM(Sales[Amount]), Dates[Year] = 2025)
+Change = DIVIDE([Sales 2026] - [Sales 2025], [Sales 2025])
+Sentence = IF([Change] > 0, "Growing", "Shrinking")
+```
+1. Draw the page on paper: what stands top left?
+2. Which question comes next when a region shrinks, and which chart answers it?
+3. What do you leave out?
+> Next comes “which products, which shops?”: a bar chart of the change, sorted, that reacts to a click on the region. Left out: everything that nobody would act on.
+== Questions
+? What's a drill-through?
+* A page of details for the thing you clicked on
+- A kind of chart
+- A filter on all pages
+- A broken report
+= Right-click a shop, and its own page opens, filtered.
+? Two charts filter each other when you click. That's called:
+* Cross-filtering
+- Drill-through
+- Bookmarks
+- Row-level security
+= You can switch it off for single pairs.
+? Which column makes a model needlessly large?
+* A time stamp with seconds in ten million rows
+- A category
+- A year
+- A yes/no column
+= Nearly every value is different, so nothing can be compressed. Split it into date and hour.
+? Colours in a report should:
+* Mean the same thing on every page
+- Be as many as possible
+- Change each month
+- Be red and green only
+= And never be the only sign: many people can't tell red from green.
+? “Certified” on a data set means:
+* The organisation says: use this one
+- It's fast
+- It's from Microsoft
+- It has no errors
+= So that there aren't five versions of the truth.
+?? Your new dashboard was praised, and after three weeks nobody opens it. What went wrong, and what do you do?
++ It didn't belong to a decision or a meeting | decision, meeting, action, routine, question
++ Talk to those it's for; watch one of them use it | ask, talk, watch, user, interview
++ Remove, make it answer one question, send it where they already are | simplify, remove, one question, mail, teams, alert
+= Praise isn't use. Ask three of the people what they decided last week and with which number. Often the page shows what was easy to draw. Cut it down to the question of their weekly meeting, put the comparison on top, and send it into the channel or the mail they read anyway. Then look at the usage numbers again.
+@ easy bi-goal | Against the Goal | comparison | dax
+The goal is 10000 for each cell. Write `Gap`: sales minus the goal, and `Reached`: “yes” or “no”.
+$ Gap = SUM(Sales[Amount]) - 10000
+$ Reached = IF(SUM(Sales[Amount]) >= 10000, "yes", "no")
+= Gap, Reached by Stores[City]
+? An empty SUM counts as 0 in a subtraction. | At least the goal means reached.
+! Dividing the goal by the number of rows.
+@ medium bi-headline | A Headline That Changes | text, selectedvalue | dax
+Write `Headline`: the name of the one city that's chosen, or “All cities” if there's more than one, then “: ”, then the number of orders.
+$ Headline = SELECTEDVALUE(Stores[City], "All cities") & ": " & COUNTROWS(Sales)
+= Headline by Stores[City]
+= Headline by Stores[Region]
+? SELECTEDVALUE has a second argument for “not exactly one”. | & joins texts.
+! MAX(Stores[City]), which shows one of several as if it were the only one.
+@ hard bi-driver | Who Moved the Total? | contribution, all | dax
+Write `Contribution`: the change of a city's sales from 2025 to 2026, divided by the change of all cities together.
+$ Contribution =
+$   VAR mine = CALCULATE(SUM(Sales[Amount]), Dates[Year] = 2026) - CALCULATE(SUM(Sales[Amount]), Dates[Year] = 2025)
+$   VAR whole = CALCULATE(SUM(Sales[Amount]), Dates[Year] = 2026, ALL(Stores)) - CALCULATE(SUM(Sales[Amount]), Dates[Year] = 2025, ALL(Stores))
+$   RETURN DIVIDE(mine, whole)
+= Contribution by Stores[City]
+= Contribution by Stores[Region]
+? Two changes: this city's and everybody's. | ALL(Stores) takes the city's filter away.
+! Comparing growth in percent: a tiny city can double and move nothing.

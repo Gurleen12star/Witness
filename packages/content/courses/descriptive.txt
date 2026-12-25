@@ -1,0 +1,509 @@
+# 1 | One Number for Many | Mean, median and spread, and when each of them lies.
+tasks: ~one-median ~one-sd ~one-skew
+== start | The Usual Order
+A shop had seven orders: 200, 220, 240, 250, 260, 280 and 5,000 rupees. What's a usual one? The **mean** says 921. No order was anywhere near that. The **median**, the one in the middle, says 250.
+
+```run Take the 5,000 out. Which of the two changes more?
+from statistics import mean, median
+orders = [200, 220, 240, 250, 260, 280, 5000]
+print("mean", round(mean(orders)), "median", median(orders))
+```
+
+| Question | Take |
+| What does a usual customer pay? | Median |
+| How much money comes in for 1,000 orders? | Mean × 1,000 |
+| Which size sells most? | The most frequent one, the mode |
+
+@ Descriptive analytics | Saying what happened, in few numbers and pictures that don't mislead. | The first of four questions: what, why, what next, what to do.
+
+? The mean salary of a company rises, though nobody got a raise. How?
+* Someone with a low salary left
+- It can't happen
+- The median rose
+= Take away a value below the mean, and the mean goes up.
+== deep | Spread, Percentiles and the Shape
+Two teams deliver in 30 minutes on average. One always needs 28 to 32, the other 5 to 90. The average hides what the customer feels: the **spread**.
+
+| Measure | Says | Disturbed by extremes |
+| Range | Largest − smallest | Completely |
+| Standard deviation | Usual distance from the mean | Yes |
+| IQR | Width of the middle half | No |
+| MAD | Median distance from the median | No |
+| 90th percentile | Nine of ten are below | Little |
+
+```run Which team would you order from? Add the 90th percentile.
+from statistics import mean, pstdev, quantiles
+steady = [28, 29, 30, 30, 31, 32]
+wild = [5, 12, 18, 25, 30, 90]
+for name, team in (("steady", steady), ("wild", wild)):
+    q1, q2, q3 = quantiles(team, n=4, method="inclusive")
+    print(f"{name:6} mean {mean(team):.0f}  spread {pstdev(team):4.1f}  middle half {q1:.0f}–{q3:.0f}")
+```
+
+**Draw it first.** A histogram shows what no number does: two humps (two kinds of customers in one column), a long tail, a spike at 0 (missing values that somebody filled).
+
+A point is called an **outlier** if it lies more than 1.5 × IQR outside the middle half. That's a reason to **look**, not to delete. A typing error goes; the largest customer stays.
+
+! “Average” isn't a word for a report. Say mean or median, over which rows, and from when to when.
+
+? Waiting times are 1, 1, 2, 2, 3, 3, 4 and 60 minutes. What do you put on the dashboard?
+* The median and the 90th percentile
+- The mean
+- The largest
+= The usual visitor and the unlucky ones. The mean of 9.5 describes nobody.
+== Lab: Two Humps
+```run What's hidden in this column? Cut it at 50 and describe the two parts.
+from statistics import mean, median
+minutes = [4, 5, 5, 6, 6, 7, 7, 8, 91, 95, 96, 98, 99, 102]
+print("mean", round(mean(minutes)), "median", median(minutes))
+for low in range(0, 120, 20):
+    n = sum(low <= m < low + 20 for m in minutes)
+    print(f"{low:3}–{low + 19:3} {'#' * n}")
+```
+1. Is there a single visit that takes about 45 minutes?
+2. Who might the two groups be?
+3. Which two sentences would you write in the report?
+> People who look something up, and people who work with it. Describe them apart: “8 of 14 visits take about 6 minutes, 6 take about 97.”
+== Questions
+? The mean is far above the median. The distribution:
+* Has a long tail to the right
+- Has a long tail to the left
+- Is symmetric
+- Has two humps
+= Few large values pull the mean up. Incomes, order values and waiting times look like that.
+? Which one is not changed by making the largest value ten times larger?
+* The median
+- The mean
+- The range
+- The standard deviation
+= Only the order counts for it.
+? The 90th percentile of the loading time is 4 s. That means:
+* One of ten visits needs at least 4 s
+- 90% of visits need 4 s
+- The mean is 4 s
+- The longest is 4 s
+= Nine of ten are at or below it.
+? You multiply all values by 2. The standard deviation:
+* Doubles
+- Stays
+- Becomes 4 times as large
+- Is halved
+= The variance would become 4 times as large.
+? What does an outlier deserve first?
+* A look at where it comes from
+- Deleting
+- A larger chart
+- The median
+= It may be an error, or the most interesting row of all.
+?? Your boss reads “average delivery: 31 minutes” and is happy. Customers complain. What do you show?
++ The spread: percentiles, or how many are later than promised | percentile, spread, late, promise, share, 90
++ A split: by hour, area or shop | split, segment, hour, area, city, by
++ A picture: histogram | histogram, chart, distribution, picture
+= The mean hides the tail. Show the share of deliveries later than promised and the 90th percentile, then split by hour and area: perhaps lunch in one district takes an hour. A histogram makes it visible in one look.
+# 2 | Clean Before You Count | Missing, doubled and impossible values, and a check list for a new data set.
+tasks: ~index100 ~one-iqr ~one-clean-mean
+== start | Ten Minutes With a New Table
+Before any chart, ask a new table seven questions:
+
+| Question | What it uncovers |
+| What is one row? | An order, or a line of an order? |
+| How many rows? | Fewer than last month: a file is missing |
+| From when to when? | The last day is only half there |
+| What's missing? | And is it missing for a reason? |
+| What's there twice? | Repeated loads |
+| What can't be? | Age 250, a price below 0, a date in 2062 |
+| Does a total agree with a known one? | The accounts, last month's report |
+
+```run Which rows would you ask about? Add a test for the future.
+rows = [(1, "2026-01-05", 120), (2, "2026-01-06", -40), (2, "2026-01-06", -40), (3, "", 90), (4, "2062-01-07", 75)]
+seen = set()
+for id_, day, amount in rows:
+    notes = []
+    if id_ in seen: notes.append("twice")
+    if not day: notes.append("no date")
+    if amount < 0: notes.append("negative")
+    if day > "2027": notes.append("in the future")
+    seen.add(id_)
+    print(id_, day or "-", amount, notes or "fine")
+```
+
+? The table has 1,000 orders, but only 940 different order numbers. What first?
+* Find out what a row is: perhaps a line of an order
+- Delete 60 rows
+- Add numbers
+= If an order can have several lines, everything is right, and counting rows is wrong.
+== deep | Missing for a Reason
+A missing value isn't a 0, and the **reason** matters more than the method.
+
+| Kind | Example | What to do |
+| By chance | A sensor failed for a minute | Fill, or leave out |
+| Depends on something you know | Young people skip the question on income | Fill within groups |
+| Depends on the value itself | Those with a high income don't answer | No method repairs it: say so |
+
+Ways to fill: the median (of the group), the value before (in a series), a class of its own called “unknown”. Each time, keep a column that says that it was filled.
+
+```run Fill with 0, with the mean, and with the median. What happens to the mean of all?
+from statistics import mean, median
+ages = [22, 25, None, 24, 61, None, 23]
+known = [a for a in ages if a is not None]
+for name, fill in (("0", 0), ("mean", mean(known)), ("median", median(known))):
+    print(f"{name:6} → {mean(a if a is not None else fill for a in ages):.1f}")
+```
+
+**Survivorship**: you only see what's left. Reviews come from people who stayed long enough to write one. A list of “customers of the last five years who are still here” makes every product look good.
+
+! Write down each repair: how many rows, which rule, why. In a month somebody will ask why your total differs, and that somebody is you.
+
+? In a survey, 60% of those who cancelled didn't answer “Were you satisfied?”. The mean satisfaction is:
+* Too high
+- Right
+- Too low
+= The unhappy ones are missing. That's not missing by chance.
+== Lab: Two Files That Don't Agree
+```run Which orders are only in one of the files, and which differ? Print them.
+shop = {101: 250, 102: 90, 103: 400, 104: 60}
+bank = {101: 250, 103: 380, 104: 60, 105: 700}
+print("only shop:", sorted(shop.keys() - bank.keys()))
+print("only bank:", sorted(bank.keys() - shop.keys()))
+print("different:", [(k, shop[k], bank[k]) for k in shop.keys() & bank.keys() if shop[k] != bank[k]])
+print("totals:", sum(shop.values()), sum(bank.values()))
+```
+1. The totals differ by 590. Which three things explain it?
+2. Give a harmless reason for each of them.
+3. What would you ask, and whom?
+> 102 not paid yet (−90), 103 with 20 less (a fee or a refund), 105 paid before the shop's file was written (+700). A difference that's explained is worth more than two totals that happen to agree.
+== Questions
+? “n/a”, “-”, “0” and an empty cell in one column. You should:
+* Ask what each stands for before you treat them alike
+- Turn all into 0
+- Delete the column
+- Turn all into the mean
+= 0 may be a real measurement.
+? After a join, you have more rows than before. The likely reason:
+* The key isn't unique on the other side
+- Rows were lost
+- The join was a left join
+- The data grew
+= Each match becomes a row.
+? “Average rating: 4.7” from people who still use the app. Which trap is that?
+* Survivorship
+- Simpson
+- An outlier
+- A missing index
+= Those who were unhappy are gone.
+? Which check finds a file that was loaded twice?
+* Counting ids that occur more than once
+- The median
+- A pie chart
+- Sorting by date
+= And comparing the number of rows with last month.
+? You fill 30% missing values with the mean. The spread becomes:
+* Smaller than it really is
+- Larger
+- Correct
+- 0
+= A third of the values now lies exactly in the middle.
+?? You get a table with 200,000 rows and have one hour until a meeting. What do you do in the first fifteen minutes?
++ What is a row, how many, from when to when | row, rows, dates, period, grain
++ Missing, doubled, impossible values | missing, null, duplicate, impossible, negative
++ Compare a total with a number somebody trusts | total, compare, check, known, reconcile
++ Draw the main column | histogram, chart, distribution, plot
+= Find out what a row stands for and which period is covered. Count missing and repeated ids, look at smallest and largest values. Compare one total with a report people trust. Then draw a histogram of the main number. Whatever looks odd goes on a list for the meeting: it's better to say it than to be asked.
+# 3 | Compare: Segments and Shares | Whole numbers rarely surprise. Their parts do.
+tasks: ~seg-share ~seg-best-median ~simpson
+== start | Never Only the Total
+“Sales rose by 4%.” That's the total. Inside it, Pune rose by 30% and Delhi fell by 20%. The total is where the question starts.
+
+```run Which segment would you look at? Add the share of each one in the total.
+rows = [("Pune", 100, 130), ("Delhi", 120, 96), ("Goa", 80, 86)]
+for city, before, now in rows:
+    print(f"{city:6} {before:4} → {now:4}  {100 * (now / before - 1):+5.0f}%")
+b, n = sum(r[1] for r in rows), sum(r[2] for r in rows)
+print(f"all    {b:4} → {n:4}  {100 * (n / b - 1):+5.0f}%")
+```
+
+Useful cuts: by **time** (hour, weekday), **place**, **product**, **customer** (new and old), **channel** (web, app, shop). Two at once often show what one doesn't.
+
+| Compare | Not |
+| Rates: orders per 100 visits | Totals of places of different size |
+| The same period | A finished month with a running one |
+| Like with like | New customers with those of five years |
+
+? City A has 900 complaints, city B 300. Which is worse?
+* Nobody knows without the number of orders
+- A
+- B
+= 900 of 90,000 is 1%, 300 of 3,000 is 10%.
+== deep | Pareto, and the Paradox
+**Pareto**: in many shops, 20% of the products bring 80% of the sales. Sort, add up, and see where the curve bends. It tells you where care pays.
+
+```run How many products make 80%? Draw your own list with a longer tail.
+sales = sorted([500, 30, 20, 260, 15, 10, 90, 25, 40, 10], reverse=True)
+total, run = sum(sales), 0
+for i, s in enumerate(sales, 1):
+    run += s
+    print(f"{i:2} products: {100 * run / total:3.0f}% {'#' * round(30 * run / total)}")
+```
+
+**Simpson's paradox**: way A is better for small cases **and** better for large ones, and yet worse overall.
+
+| | Small cases | Large cases | Together |
+| A | 81 of 87 (93%) | 192 of 263 (73%) | 273 of 350 (78%) |
+| B | 234 of 270 (87%) | 55 of 80 (69%) | 289 of 350 (83%) |
+
+How? A was given most of the difficult cases. The mix decides the total. So, before you compare two totals, ask: do they consist of the same parts?
+
+! Averaging averages is nearly always wrong. Add up the numbers, then divide.
+
+? Shop 1 converts 10% of 100 visitors, shop 2 converts 2% of 10,000. Together they convert:
+* About 2.1%
+- 6%
+- 12%
+= (10 + 200) / 10,100. The mean of 10% and 2% would give both shops the same weight.
+== Lab: Which Campaign Was Better?
+```run Compare the two campaigns overall, then for new and for old customers.
+data = {("A", "new"): (20, 400), ("A", "old"): (90, 300), ("B", "new"): (6, 150), ("B", "old"): (154, 550)}
+for c in "AB":
+    good = sum(v[0] for k, v in data.items() if k[0] == c)
+    seen = sum(v[1] for k, v in data.items() if k[0] == c)
+    print(c, "overall", f"{100 * good / seen:.1f}%", {k[1]: f"{100 * v[0] / v[1]:.1f}%" for k, v in data.items() if k[0] == c})
+```
+1. Who wins overall, and who in each group?
+2. What's different about the people the two campaigns reached?
+3. Which one would you run next month?
+> A is better for new customers and for old ones. B looks better overall because it was shown mostly to old customers, who buy anyway. Run A.
+== Questions
+? The share of a segment grows from 20% to 25%. Its sales:
+* May even have fallen, if the others fell more
+- Have grown by 5%
+- Have grown by 25%
+- Are 25
+= Shares say nothing about size.
+? From 20% to 25% is a rise of:
+* 5 percentage points, or 25 percent
+- 5 percent
+- 25 percentage points
+- 1.25 percent
+= Say which one you mean. Headlines love the larger one.
+? A Pareto chart is sorted by:
+* Size, the largest first
+- Name
+- Time
+- Nothing
+= With a line that adds them up.
+? How can the total conversion fall although it rises in every channel?
+* The channel with the low rate grew most
+- It can't
+- Rounding
+- By an outlier
+= The mix has moved.
+? Which is the fairest comparison of two shops?
+* Sales per square metre or per visitor
+- Total sales
+- Number of products
+- Age of the shop
+= Divide by what makes them different in size.
+?? “Our app users spend twice as much as web users, so let's push everyone to the app.” What do you say?
++ The groups differ: loyal customers choose the app | self-selection, loyal, differ, already, bias
++ Compare like with like, or the same person before and after | like with like, before, after, same, segment
++ Only an experiment shows whether the app causes it | experiment, A/B, random, cause
+= People who install an app are already your best customers. The app may not make them spend more. Compare people with the same history, or the same person before and after, and best of all, invite a random half to the app and see whether they spend more than the others.
+# 4 | Compare: Then and Now | Growth, seasons, and the month that isn't over.
+tasks: ~mom ~cagr ~pareto
+== start | Better Than When?
+| Comparison | Answers | Trap |
+| With the month before | What changed just now? | Seasons, and months of different length |
+| With the same month last year | Are we growing? | Holidays move: Diwali in October or November |
+| With the plan | Are we where we wanted to be? | Was the plan any good? |
+
+```run Growth against the month before, and against last year. Which one frightens the boss for nothing?
+last = [80, 78, 90, 95, 99, 160]      # July to December
+this = [88, 85, 101, 103, 110, 175]
+for i in range(1, 6):
+    print(f"month {i + 7:2}: {100 * (this[i] / this[i - 1] - 1):+4.0f}% on the month, {100 * (this[i] / last[i] - 1):+4.0f}% on the year")
+```
+
+? Sales fall by 50% from December to January. Is that bad?
+* Look at January of last year first
+- Yes
+- No
+= For a gift shop it happens every year.
+== deep | Growth Multiplies
+Up 50% and then down 50% isn't back at the start: 100 → 150 → 75. Growth multiplies, so mean growth needs a **root**:
+
+```run From 100 to 200 in 5 years: how much per year? Then try 10 years.
+first, last, years = 100, 200, 5
+print("wrong:", (last / first - 1) / years * 100, "% a year")
+rate = (last / first) ** (1 / years) - 1
+print(f"right: {rate * 100:.2f}% a year")
+value = first
+for y in range(1, years + 1):
+    value *= 1 + rate
+    print(y, round(value, 1))
+```
+
+That's the **CAGR**, the compound annual growth rate. It hides how bumpy the way was.
+
+To see the direction through the noise: a **moving average** over a full season (7 days, 12 months) removes the rhythm. An **index** (first month = 100) lets you compare things of very different size in one chart.
+
+**Seasonal factors**: divide each month by the mean of its year. If December is usually 1.6, then 175 in December is like 109 in an ordinary month.
+
+! Working days matter. A February with 20 of them against a March with 23 is 13% shorter. Compare per day.
+
+? The price rises by 25%. By how much must it fall to be back?
+* 20%
+- 25%
+- 30%
+= 1 / 1.25 = 0.8.
+== Lab: Take the Season Out
+```run Which quarter was really the best, compared with what's usual for it?
+quarters = [100, 80, 90, 150, 112, 92, 99, 159]
+usual = [1.0, 0.8, 0.9, 1.3]
+for i, v in enumerate(quarters):
+    print(f"year {i // 4 + 1} Q{i % 4 + 1}: {v:4} → {v / usual[i % 4]:6.1f}")
+```
+1. The fourth quarter of year 2 is the largest number. Is it the best result?
+2. Where do the usual factors come from?
+3. What happened between year 1 and year 2?
+> With the season taken out, the first two quarters of year 2 stand at 112 and 115, the last at 122. The factors come from several years of the past, each quarter divided by its year's mean.
+== Questions
+? Sales: 100, 120, 90. The change of the last month is:
+* −25%
+- −30%
+- −10%
+- −33%
+= −30 of 120.
+? 10% growth each year for 7 years gives about:
+* Twice as much
+- 70% more
+- 7 times as much
+- 10 times as much
+= 1.1⁷ = 1.95. Rule of 72: 72 / 10 ≈ 7 years to double.
+? A moving average over 7 days on daily data removes:
+* The rhythm of the week
+- The trend
+- Outliers
+- The season of the year
+= Each window holds each weekday once.
+? You compare March (31 days) with February (28). Fairer is:
+* Sales per day
+- Sales per month
+- The difference
+- The median month
+= Or per working day.
+? An index chart sets all series to 100 at the start. It shows:
+* Which one grew most in relation to its start
+- Which one is the largest
+- The exact sales
+- Shares
+= And the choice of the start changes the picture: say it.
+?? It's the 20th. The dashboard shows this month 35% below last month. What do you change?
++ Compare equal periods: the first 20 days with the first 20 days | same period, to date, 20 days, equal
++ Or per day, or a forecast for the full month | per day, average, forecast, run rate
++ Say on the chart that the month isn't over | label, note, incomplete, grey
+= It compares 20 days with 30. Show month to date against the same days of last month, or sales per day. Draw the running month in a lighter colour and write “until the 20th” beside it.
+# 5 | Why Did It Change? | From a surprising number to its cause, in an order that saves time.
+tasks: ~streak ~driver ~mix-rate
+== start | Is It Real?
+Orders fell by 18% yesterday. Before you look for a reason, check that it happened:
+
+1. **Is the data complete?** Is the last hour there? Did a load fail?
+2. **Did the definition change?** Somebody removed test orders.
+3. **Is it unusual?** Compare with the last eight Tuesdays. Perhaps −18% comes every month.
+
+```run Is yesterday outside what's usual? Try 1,010.
+from statistics import mean, pstdev
+tuesdays = [1210, 1180, 1250, 1195, 1230, 1170, 1240, 1205]
+yesterday = 990
+m, s = mean(tuesdays), pstdev(tuesdays)
+print(f"usual {m:.0f} ± {2 * s:.0f}, yesterday {yesterday}: {(yesterday - m) / s:.1f} spreads away")
+```
+
+? The number of orders is 0 since 14:00. What's the first thing to check?
+* Whether the data still arrives
+- The prices
+- The competition
+= A flat zero is nearly always a broken pipe.
+== deep | A Tree of Causes
+Sales are a product: **visitors × conversion × order value**. One of the three fell. Then cut that one by channel, device, city, product, until the fall sits in one place.
+
+```diagram Halve the question at every step
+Sales fell -> {Visitors, conversion or value?} -> {Which channel or device?} : conversion -> {Since when?} : Android -> A release at 11:00 : Tuesday
+```
+
+```run Which of the three explains the fall? Change one number at a time.
+before = {"visitors": 50_000, "conversion": 0.030, "value": 420}
+after = {"visitors": 50_500, "conversion": 0.024, "value": 425}
+sales = lambda d: d["visitors"] * d["conversion"] * d["value"]
+print(f"{sales(before):,.0f} → {sales(after):,.0f}")
+for part in before:
+    only = {**before, part: after[part]}
+    print(f"only {part:10} changed: {sales(only) - sales(before):+10,.0f}")
+```
+
+**Contribution**: a region's change divided by the change of the total. −80 of −100 explains 80%. A tiny shop that fell by 90% explains nothing.
+
+And at the end, the hard word: **because**. Two things at the same time aren't cause and effect. Look for a place where the supposed cause was missing: iPhones didn't get the release, and they didn't fall.
+
+! Stop when you've found something that someone can act on. “It's Android since Tuesday 11:00” is an answer. “Conversion fell” is a question.
+
+? Total −200. Region A −150 (of 3,000), region B −50 (of 100). Which one explains most?
+* A
+- B
+- Both the same
+= A makes 75% of the fall. B is alarming for its size, and that's another finding.
+== Lab: Find the Broken Place
+```run Cut the conversion by device, then by browser. Where is the fall?
+rows = [("phone", "chrome", 900, 27, 880, 9), ("phone", "safari", 700, 21, 710, 22), ("desktop", "chrome", 500, 20, 505, 20), ("desktop", "safari", 200, 8, 190, 8)]
+def show(name, pick):
+    r = [x for x in rows if pick(x)]
+    b, a = sum(x[3] for x in r) / sum(x[2] for x in r), sum(x[5] for x in r) / sum(x[4] for x in r)
+    print(f"{name:15} {100 * b:.1f}% → {100 * a:.1f}%")
+show("all", lambda x: True)
+for d in ("phone", "desktop"):
+    show(d, lambda x: x[0] == d)
+for d, b in {(x[0], x[1]) for x in rows}:
+    show(f"{d} {b}", lambda x: (x[0], x[1]) == (d, b))
+```
+1. In which one cell did it happen?
+2. Which three people would you tell?
+3. What proves that it isn't chance?
+> Chrome on phones fell from 3.0% to 1.0%, everything else stayed. Tell those who released last, and try it on such a phone yourself. All others being unchanged is the best proof.
+== Questions
+? What's the first question about a surprising number?
+* Is the data right and complete?
+- Who's to blame?
+- What do we do?
+- Which chart fits?
+= Most surprises are broken data.
+? Sales = visitors × conversion × value. Visitors +10%, conversion −10%, value the same. Sales:
+* −1%
+- 0%
+- +1%
+- −10%
+= 1.1 × 0.9 = 0.99.
+? Which finding is ready for action?
+* Payment fails on Android since the release at 11:00
+- Conversion is lower
+- Something is wrong with the app
+- Sales fell by 18%
+= Where, since when, and what.
+? Ice cream sales and accidents at the pool rise together. The cause:
+* Hot days
+- Ice cream
+- Accidents
+- Chance
+= A third thing drives both.
+? When is a dip not worth a search?
+* When it's within the usual ups and downs
+- When it's a Monday
+- When the boss is away
+- Never
+= If you explain noise each week, nobody believes you when it matters.
+?? Tell the story of a root cause search: the weekly active users fell by 12%.
++ Check the data and the definition | data, tracking, definition, complete
++ Compare with usual weeks, holidays | usual, season, holiday, last year
++ Split: new and returning users, platform, country | split, segment, platform, new, returning, country
++ Find when it began, and what was changed then | when, release, date, change
++ Say what to do next | fix, action, next, recommend
+= First: does tracking still work, and is “active” still counted the same way? Then: is 12% unusual, or was last week a holiday? Split into new and returning users, platforms, countries. Say returning users on Android are down 40% since Wednesday, and version 5.2 came out on Wednesday. Check on a phone: notifications no longer arrive. Tell the team, propose rolling back, and write down how many users were lost.

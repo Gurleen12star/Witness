@@ -1126,18 +1126,17 @@ const inside = (): Problem[] => [
     ],
     "Halving, as in a binary tree.",
   ),
-  one<[number, number, number, number]>(
+  one<[number, number, number]>(
     "join-cost",
     "Two Ways to Join",
     "medium",
     6,
     ["query plans", "joins"],
-    "Table A has `a` pages, B has `b`. A nested loop reads A once and, for every `buffer` pages of A (the last group may be smaller), all of B. A hash join reads and writes both once to split them, then reads both again: 3 × (a + b). Return `[nested, hash]` page reads and writes. `rows` isn't needed for this.",
+    "Table A has `a` pages, B has `b`. A nested loop reads A once and, for every `buffer` pages of A (the last group may be smaller), all of B. A hash join reads and writes both once to split them, then reads both again: 3 × (a + b). Return `[nested, hash]` page reads and writes.",
     [
       ["a", "int", whole(1, 100, 5000)],
       ["b", "int", whole(1, 100, 5000)],
       ["buffer", "int", whole(1, 10, 200)],
-      ["rows", "int", whole(1, 1000, 100000)],
     ],
     "int[]",
     (a, b, m) => [a + Math.ceil(a / m) * b, 3 * (a + b)],

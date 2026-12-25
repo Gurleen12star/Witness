@@ -1,0 +1,44 @@
+# 1
+Which question does descriptive analytics answer? | What happened? | Why did it happen? | What will happen? | What should we do? | The others are diagnostic, predictive and prescriptive.
+Which measure fits “the usual income in a city”? | Median | Mean | Maximum | Sum | A few very rich people pull the mean up.
+The most frequent shoe size is the: | Mode | Median | Mean | Range | It's the only one of them that works for words and colours too.
+What does a standard deviation of 0 mean? | All values are the same | The mean is 0 | There are no values | The data is wrong | Nobody is away from the mean.
+In a symmetric bell shape, about how much lies within one standard deviation of the mean? | 68% | 50% | 95% | 99.7% | Two hold about 95%, three about 99.7%.
+Which picture shows two groups hidden in one column? | A histogram | A single number | A pie chart | A table of totals | Two humps.
+A box plot shows: | The middle half, the median and points far away | The mean and the sum | Each value | Changes over time | Good for comparing many groups at once.
+All prices rise by 10 rupees. The median and the IQR: | The median rises by 10, the IQR stays | Both rise by 10 | Both stay | The IQR rises by 10 | Moving everything doesn't change the spread.
+Which pair of numbers describes delivery times best? | Median and 90th percentile | Mean and sum | Minimum and maximum | Mode and range | The usual case and the bad one.
+The mean of 10 numbers is 20. An 11th number, 42, comes. The new mean is: | 22 | 31 | 21 | 20 | (200 + 42) / 11.
+# 2
+A column “age” has 14% zeros. Most likely they are: | Missing values in disguise | Babies | Correct | Outliers to keep | Check how the form behaves when the field is left empty.
+Which is the best key to look for doubled orders? | The order number | The customer's name | The amount | The date | Two people may buy for the same amount on the same day.
+“Unknown” as a class of its own is good when: | Being unknown may itself say something | There are few rows | The column is a number | Never | People who don't give a phone number may behave differently.
+A sensor reports 999. This is probably: | A code for an error | A hot day | The mean | A new record | Old devices have such codes. Ask for the manual.
+Two systems count “orders today” differently by 3%. The usual reason: | They use different time zones or cut-off times | One is broken | Rounding | Theft | Midnight in UTC is half past five in the morning in India.
+Which step comes last? | Drawing conclusions | Checking the period | Counting missing values | Asking what a row is | First the data, then the story.
+Changing a cleaning rule after you've seen the result is dangerous because: | You may choose the rule that gives the answer you like | It takes time | The file grows | It's forbidden | Decide the rules first and write them down.
+You remove 2% of the rows as errors. In the report you: | Say how many and why | Say nothing | Add them again | Double the others | Then anyone can check whether it matters.
+# 3
+Sales per shop fell, total sales rose. How? | There are more shops | It's impossible | Prices fell | The data is wrong | More shops with less each.
+Which chart compares the shares of two groups best? | Two 100% bars side by side | Two pie charts | A line | A map | Eyes compare lengths better than angles.
+Pareto's idea helps to: | Put effort where most of the effect is | Find the mean | Predict | Remove outliers | Repair the 3 causes behind 80% of the complaints first.
+Which comparison is unfair? | Accidents of all cars and of all aeroplanes, in total numbers | Accidents per million kilometres | Sales per visitor | Complaints per 100 orders | Divide by how much it's used.
+Segments should be made so that: | Each customer is in exactly one | All are of the same size | There are many | They have English names | Otherwise the parts don't add up to the whole.
+A shop's mean basket is 500, for members 800 and for others 400. The share of members is: | 25% | 50% | 20% | 33% | 800x + 400(1 − x) = 500.
+Simpson's paradox comes from: | A different mix in the two groups | A calculation error | Too little data | Outliers | Look inside before you compare totals.
+# 4
+A quarter has 90 days, the next one 92. Sales are the same. Per day they: | Fell slightly | Rose | Are the same | Can't be compared | Divided by more days.
+Which comparison removes the season? | The same month last year | The month before | The day before | The best month | Both months have the same weather and holidays, more or less.
+“Sales doubled from 2 to 4 pieces.” What's missing? | How small the numbers are | The percentage | The mean | The colour | 100% growth of nearly nothing.
+Growth of +20%, then −10%, altogether: | +8% | +10% | +12% | +5% | 1.2 × 0.9 = 1.08.
+An index of 130 means: | 30% above the starting point | 130 pieces | 130% growth | The best value | The start is 100.
+Which average fits yearly growth rates? | The geometric mean | The arithmetic mean | The median | The mode | Growth multiplies.
+Year to date on March 10th should be compared with: | January 1st to March 10th last year | The whole last year | March last year | February | The same stretch of time.
+A 12-month moving average reacts to a sudden change: | Slowly | At once | Never | Before it happens | Each new month is only a twelfth of it.
+# 5
+Which split would you try first when orders fall? | By platform and channel | By the customer's first letter | By price in paise | At random | Most breaks sit in one of them.
+Revenue = customers × orders per customer × value per order. All three rise by 10%. Revenue rises by: | 33% | 30% | 10% | 100% | 1.1³ = 1.331.
+An anomaly is found at 3 a.m. for one minute. You: | Check whether the data is late before you wake anyone | Call everybody | Delete it | Change the target | Late data looks like a crash.
+A control chart marks a point outside three standard deviations. It means: | Something unusual, worth a look | A mistake for sure | A trend | Nothing | By chance it comes about 3 times in 1,000.
+“Correlation isn't causation” because: | A third thing may drive both, or the arrow may point the other way | Correlation is always small | Causes can't be measured | It's a law | Storks and babies.
+A good root cause is one that: | Someone can act on, and that explains when and where | Sounds clever | Blames a team | Has a chart | Test it: would the problem vanish without it?

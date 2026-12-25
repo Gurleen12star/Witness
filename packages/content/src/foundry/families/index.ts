@@ -4,6 +4,9 @@ import { ARRAYS } from "./arrays.js";
 import { BASICS } from "./basics.js";
 import { BITS } from "./bits.js";
 import { CN_FAMILIES } from "./cn.js";
+import { DESCRIBE_FAMILIES } from "./data-describe.js";
+import { MORE_DATA_FAMILIES } from "./data-more.js";
+import { TOOL_FAMILIES } from "./data-tools.js";
 import { DBMS_FAMILIES } from "./dbms.js";
 import { DP } from "./dp.js";
 import { GRAPHS } from "./graphs.js";
@@ -62,4 +65,7 @@ export const FAMILIES: readonly Family[] = [
   CN_FAMILIES,
   DBMS_FAMILIES,
   SYS_FAMILIES,
+  DESCRIBE_FAMILIES,
+  TOOL_FAMILIES,
+  MORE_DATA_FAMILIES,
 ].flat();

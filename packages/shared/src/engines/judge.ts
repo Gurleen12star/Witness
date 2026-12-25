@@ -186,7 +186,12 @@ function freeRun(text: string, given: string, language: EngineLanguage): EngineR
     const measures = [...text.matchAll(/^([A-Za-z][\w %.#-]*?)\s*=(?!=)/gm)]
       .map((found) => found[1] ?? "")
       .filter((name) => !/^(VAR|RETURN)\b/i.test(name));
-    const by: [string, string][] = [["Products", "Category"]];
+    // “-- by Dates[Year], Stores[City]” on a line of its own chooses the report's rows.
+    const rows = /^--\s*by\s+(.+)$/m.exec(text)?.[1] ?? "Products[Category]";
+    const by = [...rows.matchAll(/(\w+)\[([^\]]+)\]/g)].map((found): [string, string] => [
+      found[1] ?? "",
+      found[2] ?? "",
+    ]);
     const found = judgeDax(text, {
       kind: "dax",
       label: "",
