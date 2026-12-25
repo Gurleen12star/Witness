@@ -666,7 +666,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             testPlace.placement ? "Placement" : (testPlace.level?.title ?? "Final"),
             testPlace.test.title,
           ]
-        : ["Witness"];
+        : content.kind === "test"
+          ? ["Practice", "Timed test"]
+          : ["Witness"];
   const course = place?.course ?? testPlace?.course;
   const share = course ? courseShare(course, data.progress) : 0;
   const mode = content.kind === "task" ? "task" : "lesson";

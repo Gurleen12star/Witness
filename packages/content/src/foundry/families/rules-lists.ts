@@ -205,7 +205,7 @@ const some = (): Problem[] => {
     {
       id: "reverse",
       name: "Reverse Only the",
-      text: "turn round the order of",
+      text: "turn their order round",
       run: (v) => [...v].reverse(),
       hint: "One index from each end; both stop at numbers that fit.",
       level: "medium",
@@ -214,7 +214,7 @@ const some = (): Problem[] => {
     {
       id: "rotate",
       name: "Pass On the",
-      text: "move each to the place of the next one, and the last to the place of the first, among",
+      text: "move each to the place of the next one of them, and the last to the place of the first",
       run: (v) => (v.length ? [v.at(-1) ?? 0, ...v.slice(0, -1)] : v),
       hint: "Collect them, turn the list by one, and put them back.",
       level: "medium",
@@ -223,7 +223,7 @@ const some = (): Problem[] => {
     {
       id: "running",
       name: "Running Sums of the",
-      text: "replace each by the sum of all of them up to it, among",
+      text: "replace each by the sum of those up to it, itself included",
       run: (v) => {
         let s = 0;
         return v.map((x) => (s += x));
@@ -235,7 +235,7 @@ const some = (): Problem[] => {
     {
       id: "sort",
       name: "Sort Only the",
-      text: "put in ascending order",
+      text: "put them in ascending order",
       run: (v) => [...v].sort((a, b) => a - b),
       hint: "Collect them, sort them, and put them back into the places they came from.",
       level: "medium",
@@ -244,7 +244,7 @@ const some = (): Problem[] => {
     {
       id: "sort-down",
       name: "Sort Downwards Only the",
-      text: "put in descending order",
+      text: "put them in descending order",
       run: (v) => [...v].sort((a, b) => b - a),
       hint: "Collect them, sort them, and put them back into the places they came from.",
       level: "medium",
@@ -259,7 +259,7 @@ const some = (): Problem[] => {
         level: harder(act.level, rule.level === "hard" ? "medium" : rule.level),
         module: 2,
         tags: [act.course === "search" ? "sorting" : "arrays", rule.tag],
-        text: `In \`nums\`, ${act.text} the numbers that ${rule.that}. All other numbers stay where they are. Return the new list.`,
+        text: `Take only the numbers of \`nums\` that ${rule.that}, and ${act.text}. All others stay where they are. Return the new list.`,
         name: "change",
         params: [["nums", "int[]", ruled(rule, 1, 60, { small: [6, 10] })]],
         returns: "int[]",

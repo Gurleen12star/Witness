@@ -33,6 +33,8 @@ export type HiringDesk = {
   /** The company to begin with, until the student chooses one. */
   suggested?: string;
   problem: (id: string) => { title: string; solved: boolean; href: string };
+  /** Practice that leads up to the assessment: a sheet, or the sets it draws on. */
+  prepare?: (journey: HiringJourney) => { label: string; href: string }[];
   testHref: (testId: string) => string;
   onOpen: (journey: string | null) => void;
   onLearn: (course: string) => void;
@@ -770,27 +772,38 @@ function JourneyPage({
                         >
                           Take the timed assessment
                         </a>
-                        <details className="group">
-                          <summary className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-line-strong px-3 text-[0.8125rem] font-medium hover:border-ink">
-                            Practise first ({solvedOa}/{journey.oa.practice.length})
-                          </summary>
-                          <ul className="mt-2 grid gap-1 text-[0.8125rem]">
-                            {journey.oa.practice.map((id) => {
-                              const { title, solved, href } = desk.problem(id);
-                              return (
-                                <li key={id}>
-                                  <a
-                                    href={href}
-                                    className="text-ink underline-offset-2 hover:underline"
-                                  >
-                                    {title}
-                                  </a>
-                                  {solved && <span className="ml-1.5 text-success">solved</span>}
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </details>
+                        {desk.prepare?.(journey).map(({ label, href }) => (
+                          <a
+                            key={href}
+                            href={href}
+                            className="inline-flex min-h-9 items-center rounded-lg border border-line-strong px-3 py-1.5 text-[0.8125rem] font-medium hover:border-ink"
+                          >
+                            {label}
+                          </a>
+                        ))}
+                        {journey.oa.practice.length > 0 && (
+                          <details className="group">
+                            <summary className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-line-strong px-3 text-[0.8125rem] font-medium hover:border-ink">
+                              Practise first ({solvedOa}/{journey.oa.practice.length})
+                            </summary>
+                            <ul className="mt-2 grid gap-1 text-[0.8125rem]">
+                              {journey.oa.practice.map((id) => {
+                                const { title, solved, href } = desk.problem(id);
+                                return (
+                                  <li key={id}>
+                                    <a
+                                      href={href}
+                                      className="text-ink underline-offset-2 hover:underline"
+                                    >
+                                      {title}
+                                    </a>
+                                    {solved && <span className="ml-1.5 text-success">solved</span>}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </details>
+                        )}
                       </>
                     ) : round.kind === "repo" ? (
                       <button

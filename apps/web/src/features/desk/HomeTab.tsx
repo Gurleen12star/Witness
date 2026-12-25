@@ -20,6 +20,7 @@ import {
   type DeskTab,
 } from "./model";
 import { Arrow, ViewHead } from "./parts";
+import { useProblems, type Problem } from "./problems";
 import { StepLink } from "./StepLink";
 import { DIFFICULTY_TONE } from "./styles";
 
@@ -59,7 +60,13 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
   }, [plan, done]);
   const today = attendance.today;
   const lab = LAB_CARDS[hash(`${today}-lab`) % LAB_CARDS.length];
-  const daily = useMemo(() => dailyTask(state, done.tasks, today), [state, done, today]);
+  const problems = useProblems(track);
+  const daily = useMemo(
+    () =>
+      dailyTask(state, done.tasks, today) ??
+      pickOfTheDay(problems ?? [], done.tasks, `${today} ${track}`),
+    [state, done, today, problems, track],
+  );
   if (!plan) return null;
 
   const streak = attendance.current;
@@ -362,6 +369,16 @@ function dailyTask(
   const pool = mine.length ? mine : open(courses);
   const pick = pool[hash(today) % Math.max(1, pool.length)];
   return pick ? tasksById.get(pick) : undefined;
+}
+
+/** With every task of the plan solved, the challenge comes from the practice sets. */
+function pickOfTheDay(
+  problems: readonly Problem[],
+  solved: ReadonlySet<string>,
+  seed: string,
+): TaskCard | undefined {
+  const open = problems.filter((problem) => !solved.has(problem.id));
+  return open[hash(seed) % Math.max(1, open.length)];
 }
 
 function Daily({ task }: { task: TaskCard | undefined }) {

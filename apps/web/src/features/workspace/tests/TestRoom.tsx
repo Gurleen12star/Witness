@@ -13,9 +13,11 @@ import { WorkReport } from "../WorkReport";
 import { WittyPanel } from "../coach/WittyPanel";
 import { Difficulty } from "../CourseDrawer";
 import { TestList } from "../output/OutputDock";
+import { ExampleCards } from "../statement/StatementParts";
 import { placementNote } from "../placement-state";
 import { LearnError, type LearnSource } from "../source";
 import type { EditorState } from "../Workspace";
+import { TestAnalysis } from "./TestAnalysis";
 
 type Props = {
   source: LearnSource;
@@ -303,14 +305,21 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
                 onTry={() => undefined}
               />
             </div>
-            <h2 className="mt-5 text-[0.875rem] font-semibold text-ink">Tests you can see</h2>
-            <ul className="mt-2 grid gap-1.5 text-[0.875rem] text-ink/90">
-              {question.visibleChecks.map((check) => (
-                <li key={check.label} className="break-words">
-                  · {check.label}
-                </li>
-              ))}
-            </ul>
+            {question.solve ? (
+              // Its examples are the tests a student can see.
+              <ExampleCards examples={question.examples} />
+            ) : (
+              <>
+                <h2 className="mt-5 text-[0.875rem] font-semibold text-ink">Tests you can see</h2>
+                <ul className="mt-2 grid gap-1.5 text-[0.875rem] text-ink/90">
+                  {question.visibleChecks.map((check) => (
+                    <li key={check.label} className="break-words">
+                      · {check.label}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setConfirming(true)}
@@ -387,7 +396,7 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
           mode={running || !resultQuestion ? "test" : "task"}
           submitted
           files={reviewed?.files ?? {}}
-          activeFile={reviewed?.files["script.js"] !== undefined ? "script.js" : "index.html"}
+          activeFile={Object.keys(reviewed?.files ?? {})[0] ?? "index.html"}
           cursorLine={1}
           run={
             resultQuestion
@@ -493,7 +502,9 @@ function Intro({
         `${test.passMark}% of the points to pass. Each test a question passes earns its share.`,
         "Full screen, and Witty is off: this one is all you.",
         "Pasting is off. Leaving the tab twice submits the test as it is.",
-        "A retake opens a day later, with different questions.",
+        /^(?:set|oa)-/.test(test.id) && !state.retakeAt
+          ? "Take it again whenever you like: the next one draws other problems."
+          : "A retake opens a day later, with different questions.",
         "Afterwards, replay every answer step by step.",
       ];
   return (
@@ -700,23 +711,7 @@ function Results({
         />
         <SavedToGitHub source={source} result={result} />
       </div>
-      <nav aria-label="Answers" className="mt-4 grid gap-1.5">
-        {result.questions.map((entry, index) => (
-          <button
-            key={entry.taskId}
-            type="button"
-            aria-current={index === current ? "step" : undefined}
-            onClick={() => onPick(index)}
-            className="flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 text-left text-[0.875rem] hover:border-ink aria-[current=step]:border-ink"
-          >
-            <span className="font-mono text-muted">Q{index + 1}</span>
-            <span className="min-w-0 flex-1 break-words text-ink">{entry.title}</span>
-            <span className="shrink-0 font-mono">
-              {entry.points}/{entry.max}
-            </span>
-          </button>
-        ))}
-      </nav>
+      <TestAnalysis result={result} current={current} onPick={onPick} />
       {question && (
         <section aria-label={`Tests for ${question.title}`} className="mt-4">
           <TestList results={question.results} />

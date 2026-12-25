@@ -175,28 +175,25 @@ const LEANS: Record<string, { focus: SheetPlan["focus"]; more: Weights }> = {
 };
 const GROUPS: Record<
   "product" | "bank" | "service",
-  Pick<SheetPlan, "size" | "mix" | "weights"> & { about: (name: string) => string }
+  Pick<SheetPlan, "size" | "mix" | "weights"> & { about: string }
 > = {
   product: {
     size: 150,
     mix: [15, 70, 15],
     weights: WHOLE,
-    about: (name) =>
-      `Mediums with a follow-up, the way product companies such as ${name} run their coding rounds.`,
+    about: "Mostly mediums, each worth a follow-up question.",
   },
   bank: {
     size: 120,
     mix: [32, 62, 6],
     weights: { ...WHOLE, dsa_advanced: 0, dsa_graphs: 2 },
-    about: (name) =>
-      `Correct first, then fast: the balance technology teams at banks such as ${name} look for.`,
+    about: "Correct first, then fast, with a few follow-ups on cost.",
   },
   service: {
     size: 110,
     mix: [66, 34, 0],
     weights: FIRST,
-    about: (name) =>
-      `Clean basics on a clock, as in the large campus drives of companies such as ${name}.`,
+    about: "Clean basics on a clock, as in a large campus drive.",
   },
 };
 const forCompany = ({ id, name, group }: TargetCompany): SheetPlan[] => {
@@ -208,7 +205,7 @@ const forCompany = ({ id, name, group }: TargetCompany): SheetPlan[] => {
       id,
       title: name,
       group,
-      about: about(name),
+      about: `Leans on ${lean.focus.join(", ").replace(/, ([^,]+)$/, " and $1")}. ${about}`,
       focus: lean.focus,
       ...rest,
       weights: { ...weights, ...lean.more },

@@ -48,6 +48,18 @@ const kindOf = (text: string): string => {
  * writes code: it points at where to look, the way a mentor at the next desk would.
  */
 export function diagnose(result: CheckResult): Diagnosis {
+  if (result.hidden && result.label === "A corner case")
+    return {
+      kind: "hidden",
+      title: "A corner case failed",
+      tip: "It's the smallest input or one at the edge: nothing in it, a single item, all the same. Walk through your code with each of them.",
+    };
+  if (result.hidden && result.label === "A long input")
+    return {
+      kind: "hidden",
+      title: "A long input failed",
+      tip: "Either the answer is wrong once the numbers get large, or the code is too slow. Count your loops: one inside another is the usual reason.",
+    };
   if (result.hidden) {
     return {
       kind: "hidden",

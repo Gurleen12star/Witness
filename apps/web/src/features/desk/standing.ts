@@ -2,10 +2,10 @@ import { deskOutlineOf, type DeskState, type Workspace } from "@witness/content"
 import type { DeskTrackId } from "@witness/shared";
 import type { ProblemList, Report } from "@/features/dashboard/model";
 import { coursesForTrack, placeOf } from "./model";
-import { problemsFor } from "./problems";
+import type { Problem } from "./problems";
 
 /** What the student has done on an AI track, in the shape the dashboard's own pages take. */
-export function standingOf(state: DeskState, track: DeskTrackId) {
+export function standingOf(state: DeskState, track: DeskTrackId, problems: Problem[]) {
   const entries = Object.entries(state.progress.tasks);
   const solved = entries.filter(([, entry]) => entry.solved);
   const progress: Workspace["progress"] = {
@@ -19,7 +19,6 @@ export function standingOf(state: DeskState, track: DeskTrackId) {
     practice: solved.filter(([id]) => !placeOf(id)).length,
     points: entries.reduce((sum, [, entry]) => sum + entry.points, 0),
   };
-  const problems = problemsFor(track);
   const practice: ProblemList = { problems, status: state.progress.tasks };
   const all = coursesForTrack(track);
   // The student's own roadmap when there is one, else every course of the track.

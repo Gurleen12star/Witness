@@ -440,6 +440,8 @@ export type TestResult = {
     max: number;
     results: CheckResult[];
     runId: string | null;
+    /** The skills the question tests, for the report. */
+    tags?: string[];
   }[];
 };
 export {

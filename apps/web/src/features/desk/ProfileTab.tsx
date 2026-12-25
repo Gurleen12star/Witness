@@ -70,7 +70,7 @@ export function ProfileTab({
     <ProfilePage
       profile={profile}
       attendance={attendance}
-      report={standingOf(state, track).report}
+      report={standingOf(state, track, []).report}
       onSave={async (changes) => onProfile(await source.dashboard.saveProfile(changes))}
       onProgress={() => onNavigate({ tab: "progress" })}
       plan={

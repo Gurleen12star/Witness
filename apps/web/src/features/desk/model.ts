@@ -1,4 +1,5 @@
 import { BANK_CARDS } from "@witness/content/bank";
+import { readFoundryId } from "@witness/content/foundry";
 import {
   DESK_COURSES,
   DESK_LESSONS,
@@ -213,6 +214,34 @@ export const tasksById = new Map<string, TaskCard>(
   [...DESK_TASK_CARDS, ...BANK_CARDS].map((task) => [task.id, task]),
 );
 export const lessonsById = new Map(DESK_LESSONS.map((lesson) => [lesson.id, lesson]));
+
+const bankCourse = new Map(BANK_CARDS.map((card) => [card.id, card.course as string]));
+/** The course a lesson, task or practice problem belongs to; none for a simulation. */
+export const courseOf = (id: string): string | undefined =>
+  readFoundryId(id)?.course ?? bankCourse.get(id) ?? placeOf(id)?.course.id;
+
+/** A student's progress on one track alone: work on another track counts there, not here. */
+const scoped = new WeakMap<DeskState, { track: DeskTrackId; state: DeskState }>();
+export function onTrack(state: DeskState, track: DeskTrackId): DeskState {
+  // The same object for the same state, so that nothing below is worked out again.
+  const known = scoped.get(state);
+  if (known?.track === track) return known.state;
+  const mine = new Set(coursesForTrack(track).map((course) => course.id as string));
+  const counts = (id: string) => {
+    const course = courseOf(id);
+    return course ? mine.has(course) : track === "ai_ml";
+  };
+  const mineOnly: DeskState = {
+    ...state,
+    progress: {
+      ...state.progress,
+      lessons: state.progress.lessons.filter(counts),
+      tasks: Object.fromEntries(Object.entries(state.progress.tasks).filter(([id]) => counts(id))),
+    },
+  };
+  scoped.set(state, { track, state: mineOnly });
+  return mineOnly;
+}
 
 /** Courses on a track, the required ones first, then the electives. */
 export function coursesForTrack(track: DeskTrackId) {

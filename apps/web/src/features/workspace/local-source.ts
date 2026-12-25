@@ -1,3 +1,4 @@
+import { drawnTest, readyTest } from "./drawn-tests";
 import {
   analyseSyllabus,
   findStackTest,
@@ -75,6 +76,8 @@ import {
   type Target,
   type Task,
   type WebLevel,
+  type Check,
+  type RunLanguage,
 } from "@witness/shared";
 import {
   DEMO_PLAN_KEY,
@@ -444,6 +447,7 @@ async function openTask(id: string): Promise<Task | undefined> {
   if (id.startsWith("sim-"))
     return (await (await import("@witness/content/sims")).loadSim(id))?.task ?? undefined;
   if (id.startsWith("pb-")) return (await import("@witness/content/bank")).loadBankTask(id);
+  if (id.startsWith("pf-")) return (await import("@witness/content/foundry")).loadFoundryTask(id);
   if (id.startsWith("fs-"))
     return (await (await import("@witness/content/rooms")).loadRoom(id))?.task ?? undefined;
   const { findModule, getTask, REPO_MODULE } = await courseText();
@@ -482,7 +486,7 @@ async function deskState(track: DeskTrackId): Promise<DeskState> {
   const progress = load();
   const tasks: DeskState["progress"]["tasks"] = {};
   for (const [id, entry] of Object.entries(progress.tasks)) {
-    if (DESK_TASK_IDS.has(id) || /^(aip|sim|pb|dsa)-/.test(id))
+    if (DESK_TASK_IDS.has(id) || /^(aip|sim|pb|pf)-/.test(id))
       tasks[id] = {
         points: entry.points,
         solved: entry.solved,
@@ -956,40 +960,40 @@ export function localSource(): LearnSource {
     },
     tests: {
       async state(testId) {
+        await readyTest(testId);
         await settleExpired(testId);
         return testState(testId);
       },
       async start(testId) {
+        await readyTest(testId);
         const state = testState(testId);
         if (state.session) return state.session;
         if (state.status === "locked")
           throw new LearnError("refused", "Finish the lessons before this test.");
         if (state.status === "waiting")
           throw new LearnError("refused", "You can retake this test a day after your last try.");
-        const found = findStackTest(testId);
-        if (!found) throw notFound("test");
+        const { test } = testOf(testId);
+        const ids = test.sets[state.attempts.length % test.sets.length] ?? [];
+        // A question is a course's own, or a practice problem that's downloaded when it's needed.
         const { getTask } = await courseText();
-        // A company assessment draws on the practice bank, which loads only when it's needed.
-        const bank = (
+        const tasks = new Map(
           await Promise.all(
-            found.test.sets.flat().some((id) => id.startsWith("p-")) ? [loadPracticeBank()] : [],
-          )
-        )[0];
-        const getQuestion = (id: string) => getTask(id) ?? bank?.getPracticeTask(id);
-        const ids = found.test.sets[state.attempts.length % found.test.sets.length] ?? [];
+            ids.map(async (id) => [id, getTask(id) ?? (await openTask(id))] as const),
+          ),
+        );
         const now = new Date();
         const session: TestSession = {
           id: `${now.getTime().toString(36)}-test`,
           testId,
           startedAt: now.toISOString(),
-          deadlineAt: new Date(now.getTime() + found.test.minutes * 60_000).toISOString(),
+          deadlineAt: new Date(now.getTime() + test.minutes * 60_000).toISOString(),
           tabLeaves: 0,
           questions: ids.flatMap((id) => {
-            const task = getQuestion(id);
+            const task = tasks.get(id);
             return task ? [toTestQuestion(task)] : [];
           }),
           answers: Object.fromEntries(
-            ids.map((id) => [id, { files: getQuestion(id)?.starter ?? {}, flowchart: null }]),
+            ids.map((id) => [id, { files: tasks.get(id)?.starter ?? {}, flowchart: null }]),
           ),
         };
         const tests = loadTests();
@@ -1231,9 +1235,17 @@ function storeTests(tests: SavedTests) {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** A test that's written down, or one drawn from practice (which may be taken again at once). */
+function testOf(id: string) {
+  const found = findStackTest(id);
+  if (found) return { test: found.test, placement: found.placement, again: false };
+  const test = drawnTest(id);
+  if (!test) throw notFound("test");
+  return { test, placement: undefined, again: true };
+}
+
 function testState(testId: string): TestState {
-  const found = findStackTest(testId);
-  if (!found) throw notFound("test");
+  const found = testOf(testId);
   const now = Date.now();
   const fresh = loadTests();
   const attempts = fresh.sessions
@@ -1248,7 +1260,7 @@ function testState(testId: string): TestState {
     ? placementsFor(webLevel()).some((test) => test.id === testId)
     : true;
   const last = attempts[0] ? new Date(attempts[0].submittedAt).getTime() : null;
-  const waiting = last !== null && last + DAY > now;
+  const waiting = !found.again && last !== null && last + DAY > now;
   return {
     test: summariseTest(found.test),
     status:
@@ -1285,23 +1297,33 @@ const RUNS_CODE = new Set(["call", "output", "scenario", "sql"]);
 async function gradeInBrowser(sessionId: string): Promise<Record<string, CheckResult[]>> {
   const session = loadTests().sessions.find((entry) => entry.id === sessionId);
   if (!session) return {};
-  const needed = session.questions.filter((question) =>
-    question.visibleChecks.some((check) => RUNS_CODE.has(check.kind)),
-  );
-  if (needed.length === 0) return {};
+  const graded: Record<string, CheckResult[]> = {};
+  const needed: { id: string; files: Files; checks: readonly Check[]; language: RunLanguage }[] =
+    [];
+  for (const question of session.questions) {
+    const files = session.answers[question.id]?.files ?? question.starter;
+    const { shown: checks, language, ...ready } = readyToRun(question, files);
+    if (language === "java" || language === "cpp")
+      graded[question.id] = checks.map(({ label }) => ({ label, passed: false, got: NO_SERVER }));
+    else if (language === "python")
+      graded[question.id] = await execPython(ready.files, checks).then(
+        (done) => done.results,
+        () => checks.map(({ label }) => ({ label, passed: false, got: "It could not run" })),
+      );
+    else if (checks.some((check) => RUNS_CODE.has(check.kind)))
+      needed.push({ id: question.id, files: ready.files, checks, language });
+  }
+  if (needed.length === 0) return graded;
   try {
     const { gradeHeadless } = await import("./run/headless");
-    const rows = await gradeHeadless(
-      needed.map((question) => ({
-        files: session.answers[question.id]?.files ?? question.starter,
-        checks: question.visibleChecks,
-        language: question.language,
-      })),
-    );
-    return Object.fromEntries(needed.map((question, index) => [question.id, rows[index] ?? []]));
+    const rows = await gradeHeadless(needed);
+    needed.forEach(({ id }, index) => {
+      graded[id] = rows[index] ?? [];
+    });
   } catch {
-    return {};
+    // The hidden runner didn't start: those questions are marked as not run.
   }
+  return graded;
 }
 
 /** A test left running past its time is submitted as it was, graded properly. */
@@ -1339,8 +1361,8 @@ function finishTest(
 ): TestResult {
   const tests = loadTests();
   const session = tests.sessions.find((entry) => entry.id === sessionId);
-  const found = session ? findStackTest(session.testId) : undefined;
-  if (!session || !found) throw notFound("test");
+  if (!session) throw notFound("test");
+  const found = testOf(session.testId);
   const now = new Date().toISOString();
   const runs = loadRuns();
   const questions = session.questions.map((question) => {
@@ -1369,7 +1391,15 @@ function finishTest(
       flowchart: answer.flowchart,
       results,
     });
-    return { taskId: question.id, title: question.title, points, max, results, runId };
+    return {
+      taskId: question.id,
+      title: question.title,
+      points,
+      max,
+      results,
+      runId,
+      tags: question.tags ?? [],
+    };
   });
   storeRuns(runs);
   const points = questions.reduce((sum, question) => sum + question.points, 0);

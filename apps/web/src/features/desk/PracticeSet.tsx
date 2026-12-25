@@ -5,16 +5,20 @@ import {
   type DeskTrackId,
   type Difficulty,
 } from "@witness/shared";
-import { useId, useMemo, useState, type CSSProperties } from "react";
+import { sheetPlan } from "@witness/content/foundry";
+import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import type { LearnSource } from "@/features/workspace/source";
 import { Monogram } from "./cards";
 import { dayText, LEVEL_NAME, LEVEL_TONE, LEVELS, timeText } from "./levels";
 import { colourOf } from "./look";
 import { placeOf, searchFor, plainClick, taskHref, type DeskRoute } from "./model";
 import { Arrow, DoneMark } from "./parts";
-import { problemsFor, questionsIn, type Problem } from "./problems";
+import { questionsIn, useProblems, useSheetIds, type Problem } from "./problems";
 import { answeredIn, clearQuestions, loadQuestions, noteQuestion } from "./questions-store";
 import { SetQuestions } from "./SetQuestions";
+import { sheetLook } from "./sheet-look";
+import { SetTest } from "./SetTest";
+import { openSheet } from "@/features/workspace/sheet-store";
 import { primaryButton, quietButton } from "./styles";
 
 const NONE: DeskTaskProgress = {
@@ -240,23 +244,36 @@ export function PracticeSet({
   onNavigate,
 }: {
   id: string;
-  /** The part of the set that's open: its problems in code, or its questions. */
-  part: "problems" | "questions";
+  /** The part of the set that's open: its problems, its questions, or both on a clock. */
+  part: "problems" | "questions" | "test";
   state: DeskState;
   track: DeskTrackId;
   source: LearnSource;
   onNavigate: (route: DeskRoute) => void;
 }) {
-  const all = useMemo(() => problemsFor(track), [track]);
-  const problems = useMemo(
-    () => (id === "all" ? all : all.filter((problem) => problem.courseId === id)),
-    [all, id],
-  );
-  const title =
-    id === "all" ? "All Problems" : isDeskCourseId(id) ? DESK_COURSES_INFO[id].title : "Practice";
-  const summary = isDeskCourseId(id)
-    ? DESK_COURSES_INFO[id].blurb
-    : "Every problem of your track in one list.";
+  const all = useProblems(track);
+  const sheet = id.startsWith("sheet-") ? sheetPlan(id.slice(6)) : undefined;
+  const sheetIds = useSheetIds(sheet?.id ?? "");
+  const loading = !all || !sheetIds;
+  const problems = useMemo(() => {
+    if (!all || !sheetIds) return [];
+    if (id === "all") return all;
+    if (!sheet) return all.filter((problem) => problem.courseId === id);
+    const byId = new Map(all.map((problem) => [problem.id, problem]));
+    return sheetIds.flatMap((entry) => byId.get(entry) ?? []);
+  }, [all, sheetIds, sheet, id]);
+  // The workspace's arrows then walk along the sheet, not along the course a problem is from.
+  useEffect(() => openSheet(sheet?.id ?? null), [sheet]);
+  const title = sheet
+    ? sheet.title
+    : isDeskCourseId(id)
+      ? DESK_COURSES_INFO[id].title
+      : "All Problems";
+  const summary = sheet
+    ? sheet.about
+    : isDeskCourseId(id)
+      ? DESK_COURSES_INFO[id].blurb
+      : "Every problem of your track in one list.";
   // A note shows at once; the page's own copy of the progress catches up on the next visit.
   const [notes, setNotes] = useState<Record<string, string>>({});
   const entryOf = (task: string): DeskTaskProgress => {
@@ -270,11 +287,14 @@ export function PracticeSet({
   const [answers, setAnswers] = useState(loadQuestions);
   const total = questionsIn(id);
   const answered = answeredIn(answers, id, total);
-  const open = total ? part : "problems";
   const parts = [
-    { id: "problems", label: "Code problems", count: problems.length },
-    { id: "questions", label: "Questions", count: total },
-  ] as const;
+    ...(problems.length || !total
+      ? [{ id: "problems", label: "Problems", count: problems.length } as const]
+      : []),
+    ...(total ? [{ id: "questions", label: "Questions", count: total } as const] : []),
+    ...(id === "all" ? [] : [{ id: "test", label: "Timed test", count: null } as const]),
+  ];
+  const open = parts.find((entry) => entry.id === part)?.id ?? parts[0]?.id ?? "problems";
 
   const solved = problems.filter((problem) => entryOf(problem.id).solved);
   const seconds = problems.reduce((sum, problem) => sum + entryOf(problem.id).seconds, 0);
@@ -299,7 +319,7 @@ export function PracticeSet({
   const [room, setRoom] = useState(PAGE);
   const rows = shown.slice(0, room);
 
-  const back: DeskRoute = { tab: "practice" };
+  const back: DeskRoute = { tab: "practice", ...(sheet ? { view: "sheets" } : {}) };
   return (
     <div className="grid min-w-0 gap-6">
       <a
@@ -323,18 +343,18 @@ export function PracticeSet({
         >
           <path d="M16 10H5M9 5.5 4.5 10 9 14.5" />
         </svg>
-        All practice sets
+        {sheet ? "All sheets" : "All practice sets"}
       </a>
 
       <section
         aria-labelledby="set-title"
         className="practice-banner dash-rise relative overflow-hidden rounded-2xl border border-line p-5 sm:p-7"
-        style={{ "--set-colour": colourOf(id) } as CSSProperties}
+        style={{ "--set-colour": sheet ? sheetLook(sheet).colour : colourOf(id) } as CSSProperties}
       >
         <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-4">
-              <Monogram id={id} size="md" />
+              <Monogram id={id} size="md" look={sheet && sheetLook(sheet)} />
               <h1
                 id="set-title"
                 tabIndex={-1}
@@ -347,7 +367,9 @@ export function PracticeSet({
             <p className="mt-3 max-w-[60ch] text-[0.9375rem] text-pretty text-muted">{summary}</p>
             <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-[0.8125rem]">
               {[
-                { name: "Solved", value: `${solved.length} of ${problems.length}` },
+                ...(problems.length
+                  ? [{ name: "Solved", value: `${solved.length} of ${problems.length}` }]
+                  : []),
                 ...(total ? [{ name: "Answered", value: `${answered} of ${total}` }] : []),
                 { name: "Time spent", value: seconds ? timeText(seconds) : "None yet" },
                 { name: "Last solved", value: latest ? dayText(latest) : "None yet" },
@@ -368,9 +390,11 @@ export function PracticeSet({
                 <Arrow />
               </a>
             ) : (
-              <p className="mt-5 text-[0.9375rem] font-medium text-success">
-                You've solved every problem here.
-              </p>
+              problems.length > 0 && (
+                <p className="mt-5 text-[0.9375rem] font-medium text-success">
+                  You've solved every problem here.
+                </p>
+              )
             )}
           </div>
           <LevelRings
@@ -381,16 +405,16 @@ export function PracticeSet({
         </div>
       </section>
 
-      {total > 0 && (
+      {parts.length > 1 && (
         <nav
           aria-label="Parts of this set"
-          className="dash-rise grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-surface p-1 [--dash-delay:80ms] sm:w-fit"
+          className="dash-rise grid min-w-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-surface p-1 [--dash-delay:80ms] sm:w-fit"
         >
           {parts.map((entry) => {
             const to: DeskRoute = {
               tab: "practice",
               set: id,
-              ...(entry.id === "questions" ? { view: "questions" } : {}),
+              ...(entry.id === "problems" ? {} : { view: entry.id }),
             };
             return (
               <a
@@ -405,16 +429,31 @@ export function PracticeSet({
                 className="flex min-h-10 min-w-0 flex-wrap items-center justify-center gap-x-2 rounded-lg px-3 py-1.5 text-center text-[0.875rem] font-medium text-muted transition-colors hover:text-ink aria-[current=page]:bg-canvas aria-[current=page]:text-ink aria-[current=page]:shadow-sm sm:px-5"
               >
                 {entry.label}
-                <span className="font-mono text-[0.75rem] text-muted tabular-nums">
-                  {entry.count}
-                </span>
+                {entry.count !== null && (
+                  <span className="font-mono text-[0.75rem] text-muted tabular-nums">
+                    {entry.count}
+                  </span>
+                )}
               </a>
             );
           })}
         </nav>
       )}
 
-      {open === "questions" && isDeskCourseId(id) ? (
+      {loading ? (
+        <div role="status" className="h-96 animate-pulse rounded-2xl bg-surface">
+          <span className="sr-only">Loading the problems</span>
+        </div>
+      ) : open === "test" ? (
+        <SetTest
+          id={sheet?.id ?? id}
+          title={title}
+          problems={problems.length}
+          questions={total}
+          minutes={sheet ? 60 : 45}
+          onNavigate={onNavigate}
+        />
+      ) : open === "questions" && isDeskCourseId(id) ? (
         <SetQuestions
           id={id}
           notes={answers[id] ?? {}}
@@ -516,7 +555,7 @@ export function PracticeSet({
                         {problem.title}
                       </a>
                       <p className="mt-0.5 truncate text-[0.75rem] text-muted">
-                        {id === "all"
+                        {id === "all" || sheet
                           ? problem.course
                           : place
                             ? `Module ${place.module.number}: ${place.module.title}`

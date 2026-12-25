@@ -35,6 +35,7 @@ import { deskName } from "./desk-home";
 import { HomeTab } from "./HomeTab";
 import {
   nextUp,
+  onTrack,
   opensInEditor,
   placeForStep,
   routeFromSearch,
@@ -245,7 +246,8 @@ export function DeskPage({
     );
   }
 
-  const { source, ai, attendance, profile, student, mine } = state;
+  const { source, ai: all, attendance, profile, student, mine } = state;
+  const ai = onTrack(all, track);
   const setDesk = (next: DeskState) => setState({ ...state, ai: next });
 
   if (revealing && ai.plan) {

@@ -1,6 +1,13 @@
 import type { DeskState } from "@witness/content";
+import { sheetPlan } from "@witness/content/foundry";
 import { hiringFor } from "@witness/content/journeys";
-import { isDeskCourseId, SIM_ROLES, type DeskTrackId, type SimRoleId } from "@witness/shared";
+import {
+  DESK_COURSES_INFO,
+  isDeskCourseId,
+  SIM_ROLES,
+  type DeskTrackId,
+  type SimRoleId,
+} from "@witness/shared";
 import type { LearnSource } from "@/features/workspace/source";
 import { useState, type CSSProperties } from "react";
 import { Ring } from "@/features/dashboard/parts";
@@ -75,6 +82,20 @@ export function HiringTab({
       solved: Boolean(state.progress.tasks[id]?.solved),
       href: taskHref(id),
     }),
+    prepare: ({ oa }) => {
+      const sheet = oa.sheet ? sheetPlan(oa.sheet) : undefined;
+      if (sheet)
+        return [
+          {
+            label: `Practise the ${sheet.title} sheet`,
+            href: searchFor({ tab: "practice", set: `sheet-${sheet.id}` }),
+          },
+        ];
+      return (oa.courses ?? []).filter(isDeskCourseId).map((course) => ({
+        label: `Practise ${DESK_COURSES_INFO[course].title}`,
+        href: searchFor({ tab: "practice", set: course }),
+      }));
+    },
     testHref: (test) =>
       test.startsWith("oa-")
         ? testPage(test)

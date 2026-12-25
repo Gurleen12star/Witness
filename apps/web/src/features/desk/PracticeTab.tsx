@@ -1,4 +1,5 @@
 import type { DeskState } from "@witness/content";
+import { sheetPlan } from "@witness/content/foundry";
 import {
   DESK_COURSES_INFO,
   isDeskCourseId,
@@ -9,24 +10,35 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import type { LearnSource } from "@/features/workspace/source";
 import { ShelfCard } from "./cards";
+import { DESKS } from "./desks";
 import { coursesForTrack, plainClick, searchFor, type DeskRoute } from "./model";
 import { ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
 import { LEVELS, timeText } from "./levels";
 import { LevelRings, PracticeSet } from "./PracticeSet";
-import { problemsFor, questionsIn } from "./problems";
+import { questionsIn, useProblems } from "./problems";
 import { answeredIn, loadQuestions } from "./questions-store";
 import { ProjectCards } from "./ProjectView";
 import { quietButton } from "./styles";
 
 const DrillsView = lazy(() => import("./DrillsView").then((m) => ({ default: m.DrillsView })));
+const SheetShelf = lazy(() => import("./SheetShelf").then((m) => ({ default: m.SheetShelf })));
 const PapersView = lazy(() => import("./PapersView").then((m) => ({ default: m.PapersView })));
 
-const PARTS = [
-  { view: undefined, label: "Problems" },
-  { view: "drills", label: "Drills" },
-  { view: "papers", label: "Papers" },
-] as const;
+type Part = { view: "sheets" | "drills" | "papers" | undefined; label: string };
+const PROBLEMS: Part = { view: undefined, label: "Problems" };
+/** What Practice holds on each track. A track with only problems shows no parts at all. */
+const PARTS: Record<DeskTrackId, readonly Part[]> = {
+  ai_ml: [PROBLEMS, { view: "drills", label: "Drills" }, { view: "papers", label: "Papers" }],
+  data_science: [
+    PROBLEMS,
+    { view: "drills", label: "Drills" },
+    { view: "papers", label: "Papers" },
+  ],
+  fundamentals: [PROBLEMS],
+  dsa: [PROBLEMS, { view: "sheets", label: "Sheets" }],
+  hft: [PROBLEMS],
+};
 
 /** Practice in three parts: problems in code, short drills, and timed papers. */
 export function PracticeTab({
@@ -39,32 +51,38 @@ export function PracticeTab({
   route: DeskRoute;
   onNavigate: (route: DeskRoute) => void;
 }) {
-  const view = PARTS.find((part) => part.view === route.view)?.view;
-  const set = route.set === "all" || isDeskCourseId(route.set) ? route.set : undefined;
+  const parts = PARTS[rest.track];
+  const view = parts.find((part) => part.view === route.view)?.view;
+  const sheet = route.set?.startsWith("sheet-") ? sheetPlan(route.set.slice(6)) : undefined;
+  const set = sheet || route.set === "all" || isDeskCourseId(route.set) ? route.set : undefined;
   if (!view && set)
     return (
       <PracticeSet
         key={set}
         id={set}
-        part={route.view === "questions" ? "questions" : "problems"}
+        part={route.view === "questions" || route.view === "test" ? route.view : "problems"}
         {...rest}
       />
     );
   return (
     <div className="grid min-w-0 gap-8">
-      <PartsNav
-        tab="practice"
-        label="Parts of Practice"
-        parts={PARTS}
-        view={view}
-        onNavigate={rest.onNavigate}
-      />
+      {parts.length > 1 && (
+        <PartsNav
+          tab="practice"
+          label="Parts of Practice"
+          parts={parts}
+          view={view}
+          onNavigate={rest.onNavigate}
+        />
+      )}
       <Suspense
         fallback={
           <div className="min-h-96 animate-pulse rounded-2xl bg-surface" aria-hidden="true" />
         }
       >
-        {view === "drills" ? (
+        {view === "sheets" ? (
+          <SheetShelf progress={rest.state.progress.tasks} onNavigate={rest.onNavigate} />
+        ) : view === "drills" ? (
           <DrillsView drill={route.drill} onNavigate={rest.onNavigate} />
         ) : view === "papers" ? (
           <PapersView open={route.paper} onNavigate={rest.onNavigate} />
@@ -75,6 +93,15 @@ export function PracticeTab({
     </div>
   );
 }
+
+/** Tracks with projects to train anywhere and upload the predictions of. */
+const PROJECT_TRACKS: ReadonlySet<DeskTrackId> = new Set(["ai_ml", "data_science"]);
+
+const contentOf = (problems: number, questions: number) =>
+  [
+    ...(problems ? [`${problems.toLocaleString("en-IN")} problems`] : []),
+    ...(questions ? [`${questions} questions`] : []),
+  ].join(", ");
 
 /** The shelf: how far you are over everything, a card for each set, and projects. */
 function Sets({
@@ -100,12 +127,13 @@ function Sets({
     };
   }, [source]);
   const progress = state.progress.tasks;
-  const problems = useMemo(() => problemsFor(track), [track]);
+  const loaded = useProblems(track);
+  const problems = useMemo(() => loaded ?? [], [loaded]);
   const sets = useMemo(
     () =>
       coursesForTrack(track).flatMap((course) => {
         const own = problems.filter((problem) => problem.courseId === course.id);
-        return own.length ? [{ course, own }] : [];
+        return own.length || questionsIn(course.id) ? [{ course, own }] : [];
       }),
     [track, problems],
   );
@@ -122,13 +150,19 @@ function Sets({
   );
   const solved = problems.filter((problem) => progress[problem.id]?.solved).length;
   const seconds = problems.reduce((sum, p) => sum + (progress[p.id]?.seconds ?? 0), 0);
+  if (!loaded)
+    return (
+      <div role="status" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <span className="sr-only">Loading the practice sets</span>
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} className="h-72 animate-pulse rounded-2xl bg-surface" />
+        ))}
+      </div>
+    );
   const open = (set: string) => ({ tab: "practice", set }) as const satisfies DeskRoute;
   return (
     <div className="grid min-w-0 gap-8">
-      <ViewHead
-        title="Practice"
-        lead="Each set has problems to solve in real Python, graded on hidden tests, and questions on the ideas behind them."
-      />
+      <ViewHead title="Practice" lead={DESKS[track].practice} />
       <section
         aria-label="Your progress"
         className="dash-rise grid min-w-0 gap-6 rounded-2xl border border-line p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
@@ -136,7 +170,10 @@ function Sets({
         <div className="min-w-0">
           <p className="font-mono text-[2.5rem] leading-none font-semibold tabular-nums">
             {solved}
-            <span className="text-[1.125rem] font-normal text-muted"> of {problems.length}</span>
+            <span className="text-[1.125rem] font-normal text-muted">
+              {" "}
+              of {problems.length.toLocaleString("en-IN")}
+            </span>
           </p>
           <p className="mt-2 text-[0.9375rem] text-muted">
             problems solved{seconds > 0 && ` in ${timeText(seconds)}`}, {questions.done} of{" "}
@@ -179,10 +216,10 @@ function Sets({
                   title={course.title}
                   summary={isDeskCourseId(course.id) ? DESK_COURSES_INFO[course.id].blurb : ""}
                   index={index}
-                  left={`${own.length} problems, ${asked} questions`}
+                  left={contentOf(own.length, asked)}
                   right={`${finished}/${size}`}
-                  meta={levels.join(", ")}
-                  share={finished / size}
+                  meta={own.length ? levels.join(", ") : "Practice, or a timed quiz"}
+                  share={size ? finished / size : 0}
                   href={searchFor(open(course.id))}
                   onOpen={() => onNavigate(open(course.id))}
                 />
@@ -191,21 +228,23 @@ function Sets({
           })}
         </ul>
       </section>
-      <section aria-labelledby="projects-h" className="grid min-w-0 gap-4">
-        <div className="min-w-0">
-          <HoverHeading id="projects-h" className="text-[1.25rem] font-semibold">
-            Projects on Real Data
-          </HoverHeading>
-          <p className="mt-1 text-[0.875rem] text-muted">
-            Train anywhere, even on a free GPU, and upload your predictions.
-          </p>
-        </div>
-        {projects ? (
-          <ProjectCards projects={projects} onNavigate={onNavigate} />
-        ) : (
-          <div className="h-36 animate-pulse rounded-2xl bg-surface" />
-        )}
-      </section>
+      {PROJECT_TRACKS.has(track) && (
+        <section aria-labelledby="projects-h" className="grid min-w-0 gap-4">
+          <div className="min-w-0">
+            <HoverHeading id="projects-h" className="text-[1.25rem] font-semibold">
+              Projects on Real Data
+            </HoverHeading>
+            <p className="mt-1 text-[0.875rem] text-muted">
+              Train anywhere, even on a free GPU, and upload your predictions.
+            </p>
+          </div>
+          {projects ? (
+            <ProjectCards projects={projects} onNavigate={onNavigate} />
+          ) : (
+            <div className="h-36 animate-pulse rounded-2xl bg-surface" />
+          )}
+        </section>
+      )}
     </div>
   );
 }

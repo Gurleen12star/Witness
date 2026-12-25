@@ -206,7 +206,7 @@ export function OutputDock({
             {logs.length === 0 && !result?.problems.length ? (
               <p className="p-2 font-sans text-muted">
                 {result
-                  ? "Nothing was printed. Use console.log(…) to print a value."
+                  ? "Your code ran and printed nothing."
                   : "Run your code to see what it prints."}
               </p>
             ) : (

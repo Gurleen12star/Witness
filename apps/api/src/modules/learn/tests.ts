@@ -269,7 +269,15 @@ async function finish(
       task.flowchartRequired && !placement
         ? Math.round(max * 0.8 * share + (flowchartCounts(answer.flowchart) ? max * 0.2 : 0))
         : Math.round(max * share);
-    questions.push({ taskId, title: task.title, points, max, results, runId: newId() });
+    questions.push({
+      taskId,
+      title: task.title,
+      points,
+      max,
+      results,
+      runId: newId(),
+      tags: task.tags ?? [],
+    });
   }
   const points = questions.reduce((sum, question) => sum + question.points, 0);
   const max = questions.reduce((sum, question) => sum + question.max, 0);
@@ -450,9 +458,11 @@ export async function resultOf(
     .execute();
   const questions = row.task_ids.map((taskId) => {
     const entry = (row.results ?? {})[taskId];
+    const task = findTask(taskId);
     return {
       taskId,
-      title: findTask(taskId)?.title ?? taskId,
+      title: task?.title ?? taskId,
+      tags: task?.tags ?? [],
       points: entry?.points ?? 0,
       max: entry?.max ?? 0,
       results: entry?.results ?? [],
