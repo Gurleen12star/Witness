@@ -1,4 +1,4 @@
-import { findTest, getTask } from "@witness/content";
+import { findAnyTest, findTask } from "@witness/content/find/private";
 import { z } from "zod";
 import type { Db } from "../../db/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
@@ -195,8 +195,9 @@ export async function pushTest(
   if (!link.repo_full_name || !link.repo_url || !link.repo_branch)
     throw conflict("github_no_repo", "Choose your GitHub repository first.");
 
-  const title = findTest(session.test_id)?.test.title ?? session.test_id;
-  const course = findTest(session.test_id)?.course.title ?? "";
+  const found = findAnyTest(session.test_id);
+  const title = found?.test.title ?? session.test_id;
+  const course = found?.course ?? "";
   const folder = `tests/${session.test_id}/${stamp(session.submitted_at)}`;
   const percent = session.max_points
     ? Math.round(((session.points ?? 0) / session.max_points) * 100)
@@ -216,7 +217,7 @@ export async function pushTest(
     const answer = session.answers[taskId];
     const result = session.results[taskId];
     lines.push(
-      `| [${getTask(taskId)?.title ?? taskId}](${taskId}/) | ${result?.points ?? 0} / ${result?.max ?? 0} |`,
+      `| [${findTask(taskId)?.title ?? taskId}](${taskId}/) | ${result?.points ?? 0} / ${result?.max ?? 0} |`,
     );
     for (const [path, text] of Object.entries(answer?.files ?? {}))
       if (text !== undefined) files[`${folder}/${taskId}/${path}`] = text;

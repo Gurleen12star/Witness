@@ -1,7 +1,6 @@
 import { type ExecResult, type HintResult, type SubmitResult } from "@witness/content";
-import { getTaskPrivate } from "@witness/content/private";
-import { getPracticePrivate } from "@witness/content/practice/private";
-import { getSimPrivate, getSimRound } from "@witness/content/sims/private";
+import { findSecret } from "@witness/content/find/private";
+import { getSimRound } from "@witness/content/sims/private";
 import {
   flowchartProblems,
   hideDetails,
@@ -145,7 +144,7 @@ export async function openWalkthrough(
   taskId: string,
 ): Promise<Walkthrough> {
   const task = await openTask(db, userId, taskId);
-  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId) ?? getSimPrivate(taskId);
+  const secret = findSecret(taskId);
   if (!secret) throw notFound("That task doesn't exist.");
   const progress = await db
     .selectFrom("task_progress")
@@ -204,7 +203,7 @@ export async function submitTask(
   now: Date,
 ): Promise<SubmitResult> {
   const task = await openTask(db, userId, taskId);
-  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId) ?? getSimPrivate(taskId);
+  const secret = findSecret(taskId);
   if (!secret) throw new Error(`No private data for ${taskId}`);
   const { files, flowchart } = readWork(input);
 
@@ -212,10 +211,9 @@ export async function submitTask(
   const graded = await grader.grade(ready.files, [...ready.shown, ...ready.hidden], ready.language);
   const visible = graded.slice(0, ready.shown.length);
   // A simulation's report names what each hidden test tried, so there's something to learn from.
-  const named = getSimRound(taskId) !== undefined;
-  const hidden = graded
-    .slice(ready.shown.length)
-    .map((result) => ({ ...hideDetails(result), ...(named ? { label: result.label } : {}) }));
+  // The labels of a problem solved in any language only say the kind of input: “A corner case”.
+  const named = getSimRound(taskId) !== undefined || Boolean(task.solve);
+  const hidden = graded.slice(ready.shown.length).map((result) => hideDetails(result, named));
   const results = [...visible, ...hidden];
   const passed = results.every((result) => result.passed);
   const problems =

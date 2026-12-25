@@ -15,8 +15,7 @@ import {
   type Workspace,
   NOTE_LIMIT,
 } from "@witness/content";
-import { getPracticeTask } from "@witness/content/practice";
-import { getSimTask } from "@witness/content/sims/private";
+import { findTask } from "@witness/content/find/private";
 import {
   MAX_TASK_SECONDS,
   readFiles,
@@ -154,15 +153,17 @@ export async function enrolledCourses(db: Db, userId: string): Promise<string[]>
  * questions are reached only through a test).
  */
 export function moduleTaskFor(taskId: string): Task {
-  const practice = getPracticeTask(taskId);
-  if (practice) return practice;
   const task = getTask(taskId);
-  const sim = getSimTask(taskId);
-  if (sim) return sim;
+  // A practice problem or a simulation's round belongs to no module, so nothing has to be ready.
+  if (!task) {
+    const found = findTask(taskId);
+    if (!found) throw notFound("That task doesn't exist.");
+    return found;
+  }
   // Repo rounds belong to no course: any signed-in student may take them.
-  if (task?.moduleId === REPO_MODULE) return task;
-  const place = task ? findModule(task.moduleId) : undefined;
-  if (!task || !place?.module.ready || !place.module.taskIds.includes(taskId)) {
+  if (task.moduleId === REPO_MODULE) return task;
+  const place = findModule(task.moduleId);
+  if (!place?.module.ready || !place.module.taskIds.includes(taskId)) {
     throw notFound("That task doesn't exist.");
   }
   return task;

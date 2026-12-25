@@ -1,6 +1,4 @@
 import {
-  findTest,
-  getTask,
   placementOutcome,
   summariseTest,
   toTestQuestion,
@@ -9,13 +7,12 @@ import {
   type TestSession,
   type TestState,
 } from "@witness/content";
-import { getTaskPrivate } from "@witness/content/private";
-import { getPracticeTask } from "@witness/content/practice";
-import { getPracticePrivate } from "@witness/content/practice/private";
+import { findAnyTest, findSecret, findTask } from "@witness/content/find/private";
 import {
   hideDetails,
   summariseIntegrity,
   readFiles,
+  readyToRun,
   readFlowchart,
   TASK_POINTS,
   type CheckResult,
@@ -42,12 +39,8 @@ const GRACE_SECONDS = 30;
 
 type Row = Selectable<TestSessionsTable>;
 
-/** A test's question: a course task, or a practice problem (a company assessment uses those). */
-const questionTask = (id: string) => getTask(id) ?? getPracticeTask(id);
-const questionSecret = (id: string) => getTaskPrivate(id) ?? getPracticePrivate(id);
-
 const testFor = (testId: string) => {
-  const found = findTest(testId);
+  const found = findAnyTest(testId);
   if (!found || found.test.sets.length === 0) throw notFound("That test doesn't exist.");
   return found;
 };
@@ -74,7 +67,7 @@ function sessionView(
     deadlineAt: row.deadline_at.toISOString(),
     tabLeaves: row.tab_leaves,
     questions: row.task_ids.flatMap((id) => {
-      const task = questionTask(id);
+      const task = findTask(id);
       return task ? [toTestQuestion(task)] : [];
     }),
     answers: row.answers,
@@ -99,7 +92,7 @@ export async function readTest(
   testId: string,
   now: Date,
 ): Promise<TestState> {
-  const { test } = testFor(testId);
+  const { test, again } = testFor(testId);
   await requireLearner(db, userId);
   await finishExpired(db, grader, userId, now);
   const [open, attempts, running] = await Promise.all([
@@ -114,7 +107,7 @@ export async function readTest(
       .executeTakeFirst(),
   ]);
   const last = attempts[0]?.submitted_at;
-  const retakeAt = last ? addSeconds(last, RETAKE_SECONDS) : null;
+  const retakeAt = last && !again ? addSeconds(last, RETAKE_SECONDS) : null;
   const status: TestState["status"] = running
     ? "running"
     : !open
@@ -176,7 +169,7 @@ export async function startTest(
         task_ids: taskIds,
         answers: jsonb(
           Object.fromEntries(
-            taskIds.map((id) => [id, { files: questionTask(id)?.starter ?? {}, flowchart: null }]),
+            taskIds.map((id) => [id, { files: findTask(id)?.starter ?? {}, flowchart: null }]),
           ),
         ),
         started_at: now,
@@ -253,19 +246,19 @@ async function finish(
   const { test, placement } = testFor(row.test_id);
   const questions: TestResult["questions"] = [];
   for (const taskId of row.task_ids) {
-    const task = questionTask(taskId);
-    const secret = questionSecret(taskId);
+    const task = findTask(taskId);
+    const secret = findSecret(taskId);
     if (!task || !secret) continue;
     const answer = row.answers[taskId] ?? { files: task.starter, flowchart: null };
+    const ready = readyToRun(task, answer.files, secret);
     const graded = await grader.grade(
-      answer.files,
-      [...task.visibleChecks, ...secret.hiddenChecks],
-      task.language,
+      ready.files,
+      [...ready.shown, ...ready.hidden],
+      ready.language,
     );
-    const results: CheckResult[] = [
-      ...graded.slice(0, task.visibleChecks.length),
-      ...graded.slice(task.visibleChecks.length).map(hideDetails),
-    ];
+    const results: CheckResult[] = graded.map((result, i) =>
+      i < ready.shown.length ? result : hideDetails(result, Boolean(task.solve)),
+    );
     const max = TASK_POINTS[task.difficulty];
     const share = graded.length
       ? graded.filter((result) => result.passed).length / graded.length
@@ -459,7 +452,7 @@ export async function resultOf(
     const entry = (row.results ?? {})[taskId];
     return {
       taskId,
-      title: questionTask(taskId)?.title ?? taskId,
+      title: findTask(taskId)?.title ?? taskId,
       points: entry?.points ?? 0,
       max: entry?.max ?? 0,
       results: entry?.results ?? [],
