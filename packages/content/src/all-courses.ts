@@ -1,5 +1,5 @@
 import type { Course, CourseId, CourseLevel, Module } from "@witness/shared";
-import { AI_COURSES } from "./ai/generated/cards.js";
+import { DESK_COURSES } from "./desk/generated/cards.js";
 import { COURSES } from "./outlines.js";
 
 /*
@@ -8,7 +8,7 @@ import { COURSES } from "./outlines.js";
  */
 
 /** Every course: the full stack track's, then the data and AI tracks'. */
-export const ALL_COURSES: Course[] = [...COURSES, ...AI_COURSES];
+export const ALL_COURSES: Course[] = [...COURSES, ...DESK_COURSES];
 
 const byId = new Map(ALL_COURSES.map((entry) => [entry.id, entry]));
 

@@ -61,9 +61,9 @@ import { vueTasks } from "./vue/tasks.js";
 import { mysqlTasks } from "./mysql/tasks.js";
 import { SERVER_COURSES } from "./server/courses.js";
 import { SERVER_LESSONS } from "./server/lessons.js";
-import { AI_LESSONS } from "./ai/generated/cards.js";
-import { openAiLesson } from "./ai/open.js";
-import { AI_TASKS } from "./ai/tasks.generated.js";
+import { DESK_LESSONS } from "./desk/generated/cards.js";
+import { openDeskLesson } from "./desk/open.js";
+import { DESK_TASKS } from "./desk/tasks.generated.js";
 
 import { ALL_COURSES } from "./all-courses.js";
 import {
@@ -85,7 +85,7 @@ export {
   splitSyllabus,
   type SyllabusReading,
 } from "./syllabus.js";
-export { analyseAiSyllabus, isAiModuleId, matchAiTopic } from "./ai/syllabus.js";
+export { analyseDeskSyllabus, isDeskModuleId, matchDeskTopic } from "./desk/syllabus.js";
 export { ALL_COURSES, findModule, getCourse } from "./all-courses.js";
 export { COURSES, coursePath, stackTrackCourse } from "./outlines.js";
 export {
@@ -101,18 +101,24 @@ export {
   type TestQuestion,
   type TestSummary,
 } from "./outline.js";
-export { aiOutlineOf } from "./ai/outline.js";
-import { BANK_CARDS } from "./ai/bank/cards.js";
-export { AI_COURSES, AI_LESSONS, AI_TASK_CARDS } from "./ai/generated/cards.js";
-export { AI_PREFIX } from "./ai/prefix.js";
-export { AI_TASKS } from "./ai/tasks.generated.js";
-export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
-export * from "./ai/interview.js";
-export * from "./ai/role-paths.js";
-export { ALONGSIDE } from "./ai/alongside.js";
-export { QUESTION_COUNTS } from "./ai/generated/question-counts.js";
-export { AI_TOOLS, AI_TOOL_GROUPS, aiTool, type AiTool, type AiToolGroupId } from "./ai/tools.js";
-export * from "./ai/company-check.js";
+export { deskOutlineOf } from "./desk/outline.js";
+import { BANK_CARDS } from "./desk/bank/cards.js";
+export { DESK_COURSES, DESK_LESSONS, DESK_TASK_CARDS } from "./desk/generated/cards.js";
+export { DESK_PREFIX } from "./desk/prefix.js";
+export { DESK_TASKS } from "./desk/tasks.generated.js";
+export { OUTLINES as DESK_OUTLINES } from "./desk/outlines.js";
+export * from "./desk/interview.js";
+export * from "./desk/role-paths.js";
+export { ALONGSIDE } from "./desk/alongside.js";
+export { QUESTION_COUNTS } from "./desk/generated/question-counts.js";
+export {
+  DESK_TOOLS,
+  DESK_TOOL_GROUPS,
+  aiTool,
+  type DeskTool,
+  type DeskToolGroupId,
+} from "./desk/tools.js";
+export * from "./desk/company-check.js";
 export {
   isLabModuleId,
   LAB_CARDS,
@@ -121,7 +127,7 @@ export {
   type LabCard,
   type LabShelfId,
   LAB_NEWER,
-} from "./ai/labs/cards.js";
+} from "./desk/labs/cards.js";
 export { SIM_CARDS } from "./sim/generated/cards.js";
 export { SIM_MODULE } from "./sim/kit.js";
 export { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeCourse } from "./practice/build.js";
@@ -216,7 +222,7 @@ export const LESSONS: Lesson[] = [
   ...nodeLessons,
   ...nodeIntermediateLessons,
   ...nodeAdvancedLessons,
-  ...AI_LESSONS,
+  ...DESK_LESSONS,
 ];
 import { getRepoTask, REPO_TASKS } from "./repo/rounds.js";
 
@@ -248,7 +254,7 @@ export const TASKS: Task[] = [
   ...nodeTasks,
   ...nodeIntermediateTasks,
   ...nodeAdvancedTasks,
-  ...AI_TASKS,
+  ...DESK_TASKS,
 ];
 
 const lessonById = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
@@ -257,7 +263,7 @@ const taskById = new Map(TASKS.map((task) => [task.id, task]));
 export const getLesson = (id: string): Lesson | undefined => lessonById.get(id);
 /** A lesson with its text: that of an AI course is downloaded with its course. */
 export const openLesson = async (id: string): Promise<Lesson | undefined> =>
-  (await openAiLesson(id)) ?? getLesson(id);
+  (await openDeskLesson(id)) ?? getLesson(id);
 const bankById = new Map(BANK_CARDS.map((card) => [card.id, card]));
 export const getTask = (id: string): Task | undefined =>
   taskById.get(id) ?? (id.startsWith("r-") ? getRepoTask(id) : undefined);
@@ -283,23 +289,23 @@ export type TaskProgress = {
 };
 
 /** The data science and AI/ML tracks for one student: questionnaire, plan and progress. */
-export type AiTrackState = {
+export type DeskState = {
   /** Whether this student's role has the questionnaire (college students, for now). */
   available: boolean;
-  answers: import("@witness/shared").AiDraft;
+  answers: import("@witness/shared").DeskDraft;
   completedAt: string | null;
   /** Built fresh from the answers, so it always follows today's rules. */
-  plan: import("@witness/shared").AiPlan | null;
+  plan: import("@witness/shared").DeskPlan | null;
   progress: {
     lessons: string[];
     /** Lab modules finished, by id. */
     labs: string[];
-    tasks: Record<string, AiTaskProgress>;
+    tasks: Record<string, DeskTaskProgress>;
   };
 };
 
 /** What a student has done on one problem, for lists and charts. */
-export type AiTaskProgress = {
+export type DeskTaskProgress = {
   points: number;
   solved: boolean;
   /** When it was first solved. */
@@ -476,3 +482,4 @@ export {
   type SyntaxCard,
   type SyntaxSheet,
 } from "./syntax.js";
+export * from "./desk/companies.js";

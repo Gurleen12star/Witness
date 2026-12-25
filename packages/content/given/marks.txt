@@ -1,0 +1,19 @@
+Roll | Student | Branch | Maths | DBMS | OS | Attendance
+1 | Aman | CSE | 78 | 85 | 69 | 91%
+2 | Bhavna | IT | 45 | 62 | 38 | 72%
+3 | Chirag | CSE | 91 | 88 | 95 | 96%
+4 | Deepa | ECE | 33 | 41 | 52 | 64%
+5 | Esha | IT | 67 | 74 | 81 | 88%
+6 | Farid | ECE | 58 | 39 | 40 | 79%
+7 | Gita | CSE | 82 | 90 | 77 | 83%
+8 | Harsh | IT | 29 | 55 | 61 | 58%
+--
+Roll | Student | Branch | Maths | DBMS | OS | Attendance
+1 | Isha | IT | 88 | 79 | 92 | 94%
+2 | Jatin | ECE | 51 | 36 | 44 | 70%
+3 | Kavya | CSE | 63 | 71 | 58 | 81%
+4 | Lokesh | IT | 38 | 47 | 35 | 77%
+5 | Manav | CSE | 95 | 93 | 89 | 98%
+6 | Nisha | ECE | 72 | 66 | 74 | 86%
+7 | Om | CSE | 41 | 58 | 63 | 61%
+8 | Priya | IT | 84 | 81 | 70 | 90%

@@ -1,4 +1,4 @@
-import { formula, h, list, p, py, warn } from "../ai/kit.js";
+import { formula, h, list, p, py, warn } from "../desk/kit.js";
 import { brief } from "./brief.js";
 import type { BuiltRound } from "./kit.js";
 

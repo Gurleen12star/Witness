@@ -8,7 +8,7 @@ import type {
   Task,
   TaskPrivate,
 } from "@witness/shared";
-import { titleCase } from "../ai/title-case.js";
+import { titleCase } from "../desk/title-case.js";
 
 /**
  * Builds a simulation from one description: the round the room shows, the task the editor opens,

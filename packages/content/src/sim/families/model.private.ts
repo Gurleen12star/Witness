@@ -1,4 +1,4 @@
-import { formula, h, list, p, warn } from "../../ai/kit.js";
+import { formula, h, list, p, warn } from "../../desk/kit.js";
 import { a, cap, family } from "./kit.js";
 
 /** ML Engineer and MLOps families. */

@@ -1,0 +1,13 @@
+Raw name | Email | Phone | Code | Amount
+ asha  RAO | Asha.Rao@Mail.com | +91-98200 11223 | PUN-2026-014 | 1,200
+ravi kumar  | ravi@shop.in | 9820055667 | DEL-2025-201 | 850
+MEENA   iyer | meena.iyer@uni.edu | +91 90000 12345 | CHE-2026-007 | 12,400
+ imran shaikh | imran@shop.in | 98-1111-2222 | PUN-2025-119 | 90
+divya NAIR | d.nair@uni.edu | +91-9777788888 | CHE-2024-330 | 3,075
+--
+Raw name | Email | Phone | Code | Amount
+karan  MEHTA | karan@mail.com | 98330 44556 | DEL-2026-045 | 640
+  Sara thomas | Sara.T@uni.edu | +91-90909 80808 | PUN-2024-512 | 7,310
+vikram das | vikram.das@shop.in | +91 9123456780 | DEL-2026-003 | 15,999
+NEHA gupta | neha@mail.com | 70-2020-3030 | JAI-2025-088 | 75
+ arjun   reddy | arjun@uni.edu | 9898989898 | CHE-2026-140 | 2,020

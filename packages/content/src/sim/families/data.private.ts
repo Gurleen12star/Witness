@@ -1,4 +1,4 @@
-import { formula, h, list, p, py, warn } from "../../ai/kit.js";
+import { formula, h, list, p, py, warn } from "../../desk/kit.js";
 import { cap, family } from "./kit.js";
 
 /** Data Analyst, Data Engineer, Research Engineer and AI Product Manager families. */

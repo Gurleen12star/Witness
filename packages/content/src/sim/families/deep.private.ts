@@ -1,4 +1,4 @@
-import { formula, h, list, p, py, warn } from "../../ai/kit.js";
+import { formula, h, list, p, py, warn } from "../../desk/kit.js";
 import { a, cap, family } from "./kit.js";
 
 /** Deep Learning Engineer and LLM Engineer families. */

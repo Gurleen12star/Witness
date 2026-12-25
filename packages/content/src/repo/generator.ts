@@ -1,4 +1,4 @@
-import { titleCase } from "../ai/title-case.js";
+import { titleCase } from "../desk/title-case.js";
 import type { Check, Difficulty, Files, JsonValue, Task } from "@witness/shared";
 import { h, list, p, request } from "../helpers.js";
 import { DOMAINS, type Domain } from "./domains.js";

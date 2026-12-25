@@ -1,5 +1,5 @@
 import type { Task } from "@witness/shared";
-import { titleCase } from "../ai/title-case.js";
+import { titleCase } from "../desk/title-case.js";
 import { h, list, p } from "../helpers.js";
 import type { RepoCard } from "../repo/types.js";
 import { brief } from "../sim/brief.js";

@@ -16,7 +16,7 @@ import { dataEngineerRounds } from "./data-engineer.private.js";
 import { researchRounds } from "./research.private.js";
 import { aiProductRounds } from "./ai-product.private.js";
 import { aiEngineerRounds } from "./ai-engineer.private.js";
-import { getBankPrivate, getBankTask } from "../ai/bank/private.js";
+import { getBankPrivate, getBankTask } from "../desk/bank/private.js";
 import { repoRoom } from "../repo/room.js";
 import { stackRoom, stackTask } from "../stack/index.js";
 import { stackSecret } from "../stack/private.js";

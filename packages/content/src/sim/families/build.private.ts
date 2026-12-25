@@ -1,4 +1,4 @@
-import { h, list, p, py, warn } from "../../ai/kit.js";
+import { h, list, p, py, warn } from "../../desk/kit.js";
 import { a, cap, family } from "./kit.js";
 
 /** AI Engineer and Agent Developer families. */

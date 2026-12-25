@@ -1,0 +1,154 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { DESK_COURSES_INFO } from "@witness/shared";
+import { BANK_CARDS } from "../bank/cards.js";
+import { DESK_COURSES, DESK_LESSONS, DESK_PREFIX, DESK_TASKS } from "../index.js";
+import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
+import { parseNotes } from "./parse.js";
+import { DESK_TASKS_BY_MODULE, levelsIn } from "../workbook/levels.js";
+import { readWorkbook, withWorkbook } from "../workbook/render.js";
+import { readNotes, renderNotes, withDeep } from "./render.js";
+
+const notes = readNotes((course) => {
+  const file = new URL(`../../../notes/${course}.txt`, import.meta.url);
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+});
+/** The notes with each module's lab, questions and missing problems from the workbook. */
+const book = readWorkbook((course) => {
+  const file = new URL(`../../../workbook/${course}.txt`, import.meta.url);
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+});
+/** And the longer lessons: an easy start, how it's used at work, and the research level. */
+const deep = withDeep(notes, (course) => {
+  const file = new URL(`../../../deep/${course}.txt`, import.meta.url);
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+});
+const levels = levelsIn(deep, DESK_TASKS_BY_MODULE);
+const full = withWorkbook(deep, book, (course, number) =>
+  levels(`${DESK_PREFIX[course]}-${number}`),
+);
+const everyLesson = full.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));
+const lessons = notes.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));
+
+describe("the courses", () => {
+  it("give every module a graded problem, and a course as many hours as its content needs", () => {
+    const minutes = new Map(DESK_LESSONS.map((lesson) => [lesson.id, lesson.minutes]));
+    const level = new Map([...DESK_TASKS, ...BANK_CARDS].map((task) => [task.id, task.difficulty]));
+    const problem = { easy: 15, medium: 30, hard: 48 };
+    for (const course of DESK_COURSES) {
+      let total = 0;
+      for (const module of course.levels.flatMap((entry) => entry.modules)) {
+        expect(module.taskIds?.length ?? 0, `${course.id}: ${module.title}`).toBeGreaterThan(0);
+        for (const id of module.lessonIds) total += minutes.get(id) ?? 0;
+        for (const id of module.taskIds ?? []) total += problem[level.get(id) ?? "medium"];
+      }
+      const told = DESK_COURSES_INFO[course.id as keyof typeof DESK_COURSES_INFO].hours;
+      expect(Math.abs(told - total / 60), `${course.id}: ${total / 60} hours`).toBeLessThan(2);
+    }
+  });
+});
+
+describe("the notes", () => {
+  it("match their text files: run `pnpm gen:desk` after changing one", () => {
+    for (const [path, text] of Object.entries(renderNotes(full)))
+      if (path !== "load.ts")
+        expect(readFileSync(new URL(path, import.meta.url), "utf8"), path).toBe(text);
+  });
+
+  it("open with their text, and list without it", async () => {
+    expect(NOTE_LESSONS.map((lesson) => lesson.id)).toEqual(everyLesson.map((lesson) => lesson.id));
+    for (const lesson of NOTE_LESSONS) {
+      expect(lesson.blocks).toEqual([]);
+      expect((await loadNoteLesson(lesson.id))?.blocks.length, lesson.id).toBeGreaterThan(2);
+    }
+    expect(await loadNoteLesson("ai-nothing")).toBeUndefined();
+    const ids = DESK_LESSONS.map((lesson) => lesson.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("fill each module once, with at least two lessons, and problems that exist", () => {
+    const bank = new Set(BANK_CARDS.map((card) => card.id));
+    const used: string[] = [];
+    for (const [course, modules] of full) {
+      const numbers = modules.map((module) => module.number);
+      expect(new Set(numbers).size, course).toBe(numbers.length);
+      const built = DESK_COURSES.find((entry) => entry.id === course)?.levels.flatMap(
+        (level) => level.modules,
+      );
+      for (const module of modules) {
+        const name = `${DESK_PREFIX[course]}-${module.number}`;
+
+        const found = built?.find((entry) => entry.id === name);
+        expect(found?.ready, name).toBe(true);
+        for (const lesson of module.lessons) expect(found?.lessonIds, name).toContain(lesson.id);
+        for (const task of module.tasks) expect(bank, `${name}: ${task}`).toContain(task);
+        used.push(...module.tasks);
+      }
+    }
+    expect(used.filter((id, i) => used.indexOf(id) !== i)).toEqual([]);
+  });
+
+  it("each hold enough to read, and a question with different options", () => {
+    for (const lesson of lessons) {
+      const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
+      expect(words, lesson.id).toBeGreaterThan(125);
+      const checks = lesson.blocks.flatMap((block) => (block.type === "check" ? [block] : []));
+      expect(checks.length, lesson.id).toBeGreaterThan(0);
+      for (const check of checks) {
+        expect(new Set(check.options).size, check.id).toBe(check.options.length);
+        expect(check.options[check.answer], check.id).toBeDefined();
+      }
+    }
+  });
+
+  it("have longer lessons that show and don't only tell: a table, a picture or code to run", () => {
+    const long = deep
+      .flatMap(([, modules]) => modules.flatMap((module) => module.lessons))
+      .filter((lesson) => /-(start|core|deep)$/.test(lesson.id));
+    expect(long.length).toBeGreaterThan(20);
+    for (const lesson of long) {
+      const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
+      expect(words, lesson.id).toBeGreaterThan(125);
+      const shown = ["table", "diagram", "tryit", "formula", "code", "define", "steps", "visual"];
+      expect(
+        lesson.blocks.some((block) => shown.includes(block.type)),
+        lesson.id,
+      ).toBe(true);
+    }
+  });
+
+  it("refuse text that's written wrongly, with the line it's on", () => {
+    expect(() => parseNotes("Hello", "ai-x")).toThrow(/line 1/);
+    expect(() => parseNotes("# 1\n## Title only", "ai-x")).toThrow(/line 2/);
+    expect(() => parseNotes("# 1\n## 5 | A\n~ nothing | a | b", "ai-x")).toThrow(/no lab/);
+  });
+});
+
+describe("the notes' cells", () => {
+  for (const lesson of everyLesson)
+    lesson.blocks.forEach((block, index) => {
+      if (block.type !== "tryit") return;
+      it(`${lesson.id} cell ${index} runs and prints something`, () => {
+        const dir = mkdtempSync(join(tmpdir(), "witness-notes-"));
+        try {
+          writeFileSync(join(dir, "main.py"), block.code);
+          const done = spawnSync("python3", ["-B", "main.py"], {
+            cwd: dir,
+            encoding: "utf8",
+            timeout: 60_000,
+            env: { ...process.env, MPLBACKEND: "Agg", MPLCONFIGDIR: dir },
+          });
+          expect(done.stderr.replace(/^.*Warning.*\n?.*\n?/gm, ""), done.stderr).toBe("");
+          expect(done.status).toBe(0);
+          // Training that blew up prints "error nan" and exits as if nothing were wrong.
+          expect(done.stdout).not.toMatch(/(error|loss|spread|mean) +nan/);
+          if (!/plt\./.test(block.code)) expect(done.stdout.trim()).not.toBe("");
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      }, 90_000);
+    });
+});

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AI_COURSES, aiOutlineOf, COURSES, outlineOf, stackOutlineOf } from "./index.js";
+import { DESK_COURSES, deskOutlineOf, COURSES, outlineOf, stackOutlineOf } from "./index.js";
 import { PRACTICE } from "./practice/index.js";
 import { PRACTICE_LIST } from "./practice/list.js";
 import { renderPracticeList, renderTitles } from "./render-titles.js";
@@ -17,6 +17,6 @@ describe("the outlines that load without the courses' text", () => {
   });
   it("say the same as the outlines made from the full courses", () => {
     for (const course of COURSES) expect(stackOutlineOf(course)).toEqual(outlineOf(course));
-    for (const course of AI_COURSES) expect(aiOutlineOf(course)).toEqual(outlineOf(course));
+    for (const course of DESK_COURSES) expect(deskOutlineOf(course)).toEqual(outlineOf(course));
   });
 });

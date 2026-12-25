@@ -1,0 +1,139 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { DESK_COURSE_IDS } from "@witness/shared";
+import { parseAsked } from "../src/desk/asked/parse.js";
+import { DESK_PREFIX } from "../src/desk/prefix.js";
+import { courseReader } from "../src/desk/course-file.js";
+import { cutGiven, type ReadGiven } from "../src/desk/workbook/engines.js";
+import { runAll } from "./run-engines.js";
+import { readNotes, renderNotes, withDeep } from "../src/desk/notes/render.js";
+import { renderStudioNotes } from "../src/desk/labs/studio-render.js";
+import {
+  noTwins,
+  problemsOf,
+  readWorkbook,
+  renderWorkbook,
+  unanswered,
+  withWorkbook,
+  type Answers,
+} from "../src/desk/workbook/render.js";
+
+/**
+ * Writes everything the AI courses generate: the public half of the tasks and the problem bank
+ * (solutions stay on the server), the notes, the workbook, and the lists the website opens with.
+ */
+const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const write = (path: string, text: string) => {
+  const target = at(path);
+  mkdirSync(fileURLToPath(new URL(".", new URL(path, import.meta.url))), { recursive: true });
+  if (existsSync(target) && readFileSync(target, "utf8") === text) return;
+  writeFileSync(target, text);
+  console.log(`Wrote ${path.replace("../", "")}`);
+};
+const text = (folder: string, course: string) => {
+  const file = at(`../${folder}/${course}.txt`);
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+};
+/** The three texts of a course: from its own file, or from the older folders. */
+const read = courseReader(text);
+/** A sheet, tables or a folder that several problems start from. */
+const given: ReadGiven = (name, language) => {
+  const file = at(`../given/${name}.txt`);
+  if (!existsSync(file)) throw new Error(`there's no given/${name}.txt`);
+  return cutGiven(readFileSync(file, "utf8"), language);
+};
+
+// The workbook first: its problems are part of the bank. Only new or changed ones are run.
+const book = readWorkbook(read("workbook"), given);
+// Problems that are only for practice: in the bank, and in no module.
+const extra = new Map(readWorkbook((course) => text("practice", course), given));
+const bankBook = [
+  ...book.map(([course, modules]) => [course, [...modules, ...(extra.get(course) ?? [])]] as const),
+  ...[...extra].filter(([course]) => !book.some(([known]) => known === course)),
+].map(([course, modules]): (typeof book)[number] => [course, [...modules]]);
+const answersFile = "../workbook/answers.json";
+const known: Answers = existsSync(at(answersFile))
+  ? (JSON.parse(readFileSync(at(answersFile), "utf8")) as Answers)
+  : {};
+noTwins(problemsOf(bankBook));
+const waiting = unanswered(bankBook, known);
+for (const problem of waiting)
+  if (problem.engine)
+    known[problem.slug] = { code: problem.code, answers: await runAll(problem.engine) };
+const todo = waiting.filter((problem) => !problem.engine);
+if (todo.length) {
+  const done = spawnSync("python3", ["-I", at("answers.py")], {
+    input: JSON.stringify(
+      todo.map(({ slug, code, shown, hidden }) => ({
+        slug,
+        code,
+        calls: [...shown, ...hidden].map(({ call, close }) => [call, close]),
+      })),
+    ),
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  });
+  const found = JSON.parse(done.stdout || "{}") as Record<string, Record<string, string>>;
+  for (const problem of todo) {
+    const answers = found[problem.slug];
+    if (answers) known[problem.slug] = { code: problem.code, answers };
+  }
+  if (done.status !== 0) {
+    console.error(done.stderr);
+    process.exit(1);
+  }
+}
+const slugs = new Set(problemsOf(bankBook).map((problem) => problem.slug));
+const kept = Object.fromEntries(
+  Object.entries(known)
+    .filter(([slug]) => slugs.has(slug))
+    .sort(([a], [b]) => a.localeCompare(b)),
+);
+write(answersFile, `${JSON.stringify(kept, null, 1)}\n`);
+for (const [path, text] of Object.entries(renderWorkbook(bankBook, kept)))
+  write(`../src/desk/workbook/${path}`, text);
+
+const { renderDeskTasks } = await import("../src/desk/render.js");
+write("../src/desk/tasks.generated.ts", renderDeskTasks());
+const { renderBank } = await import("../src/desk/bank/render.js");
+for (const [path, text] of Object.entries(renderBank())) write(`../src/desk/bank/${path}`, text);
+
+const { DESK_TASKS_BY_MODULE, levelsIn } = await import("../src/desk/workbook/levels.js");
+const notes = readNotes(read("notes"));
+const levels = levelsIn(notes, DESK_TASKS_BY_MODULE);
+const full = withWorkbook(withDeep(notes, read("deep")), book, (course, number) =>
+  levels(`${DESK_PREFIX[course]}-${number}`),
+);
+for (const [path, text] of Object.entries(renderNotes(full)))
+  write(`../src/desk/notes/${path}`, text);
+
+const studios = existsSync(at("../studios.txt")) ? readFileSync(at("../studios.txt"), "utf8") : "";
+write("../src/desk/labs/studio-notes.ts", renderStudioNotes(studios));
+
+// Last, because it reads the files above.
+const { renderDeskCards } = await import("../src/desk/generated-render.js");
+for (const [path, text] of Object.entries(renderDeskCards()))
+  write(`../src/desk/generated/${path}`, text);
+
+// The questions that are only in Practice, a file for each course.
+const asked = DESK_COURSE_IDS.flatMap((course) => {
+  const lines = text("questions", course);
+  return lines === null ? [] : [[course, parseAsked(course, lines)] as const];
+});
+const HEAD = "/** Written by `pnpm gen:desk`: don't edit. */\n";
+for (const [course, rows] of asked)
+  write(
+    `../src/desk/asked/text/${course}.ts`,
+    `import type { AskedRow } from "../parse.js";\n\n${HEAD}// prettier-ignore\nexport const ASKED: AskedRow[] = [\n${rows.map((row) => `  ${JSON.stringify(row)},`).join("\n")}\n];\n`,
+  );
+write(
+  "../src/desk/asked/load.ts",
+  `import type { DeskCourseId } from "@witness/shared";\nimport type { AskedRow } from "./parse.js";\n\n${HEAD}export const ASKED_FILES: Partial<\n  Record<DeskCourseId, () => Promise<{ ASKED: AskedRow[] }>>\n> = {\n${asked.map(([course]) => `  ${course}: () => import("./text/${course}.js"),`).join("\n")}\n};\n`,
+);
+
+// In a process of its own, so that it reads what was just written.
+const counted = spawnSync(process.execPath, [...process.execArgv, at("questions.mts")], {
+  stdio: "inherit",
+});
+if (counted.status !== 0) process.exit(counted.status ?? 1);
