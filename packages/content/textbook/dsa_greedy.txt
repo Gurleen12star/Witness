@@ -1,0 +1,256 @@
+order: 1 | 2 | 3
+
+# 1
+## 18 | The Theory of Greedy Algorithms
+@ Greedy algorithm | A greedy algorithm builds a solution step by step and in every step takes the choice that looks best at that moment, without ever taking a choice back. It gives the best overall result only if the problem has the greedy choice property and optimal substructure, which must be proved for each problem. | Always take the largest piece you can see. | Paying 80 rupees with notes of 50, 20 and 10: 50, 20, 10.
+
+| Property | Meaning |
+| Greedy choice | Some best solution contains the first greedy step |
+| Optimal substructure | After this step, the rest is the same problem, smaller, and must be solved best too |
+
+```compare Greedy | Dynamic programming | Backtracking
+Decides | At once, for ever | After comparing all sub-results | Tries, and takes back
+Right? | Only with a proof | Always, if the states are right | Always
+Speed | Fast: often n log n | Polynomial | Exponential
+Example | Activities, Huffman | Knapsack 0/1 | Queens
+same: All build a solution from smaller parts.
+```
+
+### Activity selection
+As many talks as possible in one room. Which first: the shortest, the one that starts first, or the one that **ends** first?
+```worked Two rules that fail
+given: talks (1–10), (2–3), (4–5) and in another case (1–5), (4–7), (6–10)
+find: What the rules give
+- “Starts first” in case 1 | (1–10): one talk instead of two
+- “Shortest” in case 2 | (4–7): one instead of two
+- “Ends first” | case 1: (2–3), (4–5); case 2: (1–5), (6–10)
+answer: Only the rule “ends first” is always right.
+```
+**Exchange argument.** Let A be the talk that ends first, and take any best plan. Replace its first talk by A. A ends no later, so nothing after it is disturbed, and the number stays the same. So there is a best plan with A. The rest is the same problem from the end of A.
+```sim As many talks as possible
+==> python
+talks = [(4, 7), (1, 3), (2, 5), (6, 8), (8, 9)]
+talks.sort(key=lambda t: t[1])
+end = 0
+chosen = []
+for start, finish in talks:
+    if start >= end:
+        chosen.append((start, finish))
+        end = finish
+print(chosen)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<pair<int, int>> talks = {{7, 4}, {3, 1}, {5, 2}, {8, 6}, {9, 8}};
+    sort(talks.begin(), talks.end());
+    int end = 0, count = 0;
+    for (auto& t : talks) {
+        if (t.second >= end) {
+            count++;
+            end = t.first;
+            cout << t.second << "-" << t.first << endl;
+        }
+    }
+    cout << count << endl;
+}
+==> java
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[][] talks = {{4, 7}, {1, 3}, {2, 5}, {6, 8}, {8, 9}};
+        Arrays.sort(talks, (a, b) -> Integer.compare(a[1], b[1]));
+        int end = 0, count = 0;
+        for (int[] t : talks) {
+            if (t[0] >= end) {
+                count++;
+                end = t[1];
+            }
+        }
+        System.out.println(count);
+    }
+}
+```
+### Knapsack: with parts yes, whole no
+```worked A bag for 50 kg
+given: 10 kg worth 60, 20 kg worth 100, 30 kg worth 120
+find: The best value if parts are allowed, and if not
+- Value for each kg | 6, 5, 4
+- With parts: 10 kg + 20 kg + 20 of 30 kg | 60 + 100 + 80 = 240
+- Whole, greedy | 60 + 100 = 160, 20 kg empty
+- Whole, best | 100 + 120 = 220
+answer: 240 with parts: greedy is right. For whole things greedy gives 160 instead of 220: use dynamic programming.
+```
+### Coins
+With 1, 2, 5, 10, 20, 50, 100, 200, 500 greedy is right. With 1, 3, 4 it is not: 6 = 4 + 1 + 1, but 3 + 3 is better.
+
+? Which rule is right for “as many talks as possible”?
+* The one that ends first
+- The shortest
+- The one that starts first
+- The one with the fewest clashes
+= It leaves the most time for the others.
+
+? How do you show quickly that a greedy rule is wrong?
+* One counterexample
+- A long test
+- A proof by induction
+- Running it twice
+= A single case with a better answer is enough.
+## 8 | Revision: Greedy
+```recap
+- Greedy choice + optimal substructure, shown by exchange.
+- Activities: sort by the end.
+- Knapsack with parts: value ÷ weight. Whole things: dynamic programming.
+```
+```exam
+2 | What is the greedy choice property?
+A best solution exists that contains the choice which looks best at the first step.
+
+5 | Jobs with deadline and profit: a (2, 100), b (1, 19), c (2, 27), d (1, 25), e (3, 15). One unit of time each. Find the best plan.
+Sort by profit: a 100, c 27, d 25, b 19, e 15. Put each into the latest free slot before its deadline: a → slot 2, c → slot 1, d: slot 1 taken, no; b: no; e → slot 3. Plan **c, a, e**, profit **142**.
+
+10 | Prove that “ends first” solves activity selection, and give algorithm and complexity.
+**Algorithm.** Sort by finishing time; take a talk if it starts no earlier than the last one taken ends.
+
+**Proof.** Let g₁, g₂, …, g_k be the greedy choice and o₁, …, o_m a best one, both in order. Claim: g_i ends no later than o_i for every i ≤ k. For i = 1 it is the rule. If g_i ends no later than o_i, then o_(i+1), which starts after o_i ends, was also open to the greedy algorithm; it chose the one that ends first, so g_(i+1) ends no later. Now suppose m > k. Then o_(k+1) starts after o_k ends, so after g_k ends, and the greedy algorithm would have taken it. Contradiction. So k = m.
+
+**Complexity.** O(n log n) for sorting, O(n) for the pass.
+```
+? Which of these is **not** solved by greedy?
+* Knapsack with whole things
+- Huffman codes
+- Minimum spanning tree
+- Knapsack with parts
+= The best ratio may leave an empty corner.
+
+# 2
+## 8 | Reach, Gaps and Petrol in Depth
+```sim Can I get to the end?
+==> python
+jump = [2, 0, 3, 1, 0, 4]
+reach = 0
+for i in range(len(jump)):
+    if i > reach:
+        break
+    reach = max(reach, i + jump[i])
+print(reach >= len(jump) - 1)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> jump = {2, 0, 3, 1, 0, 4};
+    int reach = 0;
+    for (int i = 0; i < (int)jump.size(); i++) {
+        if (i > reach) break;
+        reach = max(reach, i + jump[i]);
+    }
+    cout << (reach >= (int)jump.size() - 1 ? "yes" : "no") << endl;
+}
+```
+**Fewest jumps**: the places reachable with k jumps form a range. While walking through it, note the farthest place reachable from it; at the end of the range one more jump begins.
+
+**Petrol round.** Tank += gas − cost. If the tank falls below 0 at station i, no station from the start to i can be the right start: each of them would arrive at i with even less, because the first part of the way brought something ≥ 0. So start again at i + 1. One pass.
+
+? The tank falls below 0 at station 6 after starting at 2. Next try?
+* 7
+- 3
+- 2
+- 0
+= Stations 3 to 6 would fail as well.
+## 4 | Revision: Along a Line
+```recap
+- Keep the farthest reach.
+- One range for each jump.
+- If the total of gas is at least the total cost, a start exists.
+```
+```exam
+5 | Fewest jumps for 3 1 2 0 4 1.
+Range of jump 1: places 1 to 3. From them the farthest is max(1+1, 2+2, 3+0) = 4. Jump 2: place 4. From there 4 + 4 ≥ 5: jump 3. **3 jumps**: 0 → 2 → 4 → 5.
+
+10 | Children with ratings 2 4 3 3 1 get sweets: each at least one, a better one more than a worse neighbour. Find the smallest number and prove the method.
+**From the left**: if better than the left neighbour, one more than he has: 1 2 1 1 1.
+**From the right**: if better than the right neighbour, at least one more: 1: 1; 3 > 1: 2; 3 = 3: 1; 4 > 3: max(2, 2) = 2; 2: 1.
+Result 1 2 1 2 1 = **7**.
+
+**Proof.** Each child must have at least as many as the length of the falling run it starts to the left, and to the right; the two passes give exactly the larger of these two numbers. So it is necessary, and it satisfies both neighbours, so it is enough. O(n).
+```
+? “Overlapping intervals: remove as few as possible.” How is it related to the talks?
+* n minus the greatest number of compatible ones
+- It is the same number
+- It needs dynamic programming
+- It is unrelated
+= Keep as many as possible, remove the rest.
+
+# 3
+## 8 | Numbers, Texts and Huffman
+```sim Joining ropes as cheaply as possible
+==> python
+import heapq
+ropes = [4, 3, 2, 6]
+heapq.heapify(ropes)
+cost = 0
+while len(ropes) > 1:
+    a = heapq.heappop(ropes)
+    b = heapq.heappop(ropes)
+    cost += a + b
+    heapq.heappush(ropes, a + b)
+print(cost)
+==> cpp
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    priority_queue<int, vector<int>, greater<int>> ropes;
+    for (int r : {4, 3, 2, 6}) ropes.push(r);
+    int cost = 0;
+    while (ropes.size() > 1) {
+        int a = ropes.top(); ropes.pop();
+        int b = ropes.top(); ropes.pop();
+        cost += a + b;
+        ropes.push(a + b);
+    }
+    cout << cost << endl;
+}
+```
+It is Huffman's idea: what is joined early is paid for often, so join the small ones first.
+
+**Smallest number after removing k digits**: go from the left; while the last kept digit is larger than the new one and k > 0, drop it. The front digits weigh most, so a smaller one there wins against everything behind.
+
+? 7 5 9 2 with k = 2. The smallest number left?
+* 52
+- 59
+- 72
+- 92
+= Drop 7 (5 is smaller), then 9 (2 is smaller): 5 2.
+## 4 | Revision: Building Greedily
+```recap
+- Small ones first when a cost is paid again and again.
+- Early digits weigh most.
+- Always look for a counterexample first.
+```
+```exam
+5 | Why are the two rarest letters siblings in a Huffman tree?
+Take a best tree and the two deepest leaves with the same parent. If the rarest letters are not there, swap them with those: rare letters get longer codes, frequent ones shorter, so the total does not grow. So a best tree exists with the two rarest as siblings: the greedy choice property.
+
+10 | Give the largest product of parts with sum 14 and prove the rule.
+**Rule**: as many 3s as possible, but never a rest of 1: 14 = 3 + 3 + 3 + 3 + 2 → 3⁴ · 2 = **162**.
+
+**Proof.** A part p ≥ 5 can be cut: 3 · (p − 3) > p for p > 4.5. So all parts are ≤ 4. A 4 is as good as 2 · 2. A 1 is wasted: 1 + p → p + 1 is larger. So only 2s and 3s. Three 2s give 8, two 3s with the same sum give 9: at most two 2s. So: rest 0 → only 3s; rest 1 → two 2s (4 instead of 3 · 1); rest 2 → one 2.
+```
+? Sum 10: the largest product?
+* 36
+- 32
+- 27
+- 25
+= 3 · 3 · 4.

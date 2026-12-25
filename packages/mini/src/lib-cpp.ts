@@ -14,6 +14,7 @@ import {
   Long,
   lowerBound,
   MiniRuntimeError,
+  nodesOf,
   num,
   Obj,
   Pointer,
@@ -589,6 +590,7 @@ export function cppLibrary(m: Machine): Library {
     clamp: ([v, a, b]) =>
       m.compare(v?.v, a?.v) < 0 ? a?.v : m.compare(v?.v, b?.v) > 0 ? b?.v : v?.v,
     max_element: (args) => best(args, 1),
+    minmax_element: (args) => m.pair(best(args, -1), best(args, 1)),
     min_element: (args) => best(args, -1),
     accumulate: (args) => {
       const fn = args[3]?.v;
@@ -1353,10 +1355,15 @@ export function cppLibrary(m: Machine): Library {
       case "splice": {
         const other = b?.v as Seq;
         const from = args[2] ? position(args[2].v) : 0;
-        const taken = args[2]
-          ? other.a.splice(from, args[3] ? position(args[3].v) - from : 1)
-          : other.a.splice(0);
-        s.a.splice(position(a?.v), 0, ...taken);
+        const many = !args[2] ? other.a.length : args[3] ? position(args[3].v) - from : 1;
+        const nodes = nodesOf(other).slice(from, from + many);
+        // Before itself: nothing moves.
+        const at = a?.v instanceof Iter ? a.v.i : 0;
+        if (other === s && at >= from && at < from + many) return undefined;
+        const taken = other.a.splice(from, many);
+        const to = other === s && at > from ? at - many : at;
+        s.a.splice(to, 0, ...taken);
+        nodesOf(s).splice(to, many, ...nodes);
         return undefined;
       }
       case "swap": {
@@ -1460,6 +1467,10 @@ export function cppLibrary(m: Machine): Library {
           !(d.isSet && d.keyAs && d.empty instanceof Seq)
         ) {
           const { v } = a;
+          if (d.isSet && d.wide)
+            return v.a[0] instanceof Seq && v.a[0].raw
+              ? (v.a.forEach((x) => m.add(d, x, true)), undefined)
+              : added(m.add(d, v, true));
           if (!d.isSet && v.a.length === 2 && !(v.a[0] instanceof Seq) && !(v.a[0] instanceof Obj))
             return added(m.add(d, v.a[0], v.a[1]));
           if (
@@ -1549,6 +1560,7 @@ export function cppLibrary(m: Machine): Library {
     return k instanceof Obj ? m.pair(v.a[0], v.a[1]) : v;
   };
   const insertOne = (d: Dict, v: Value) => {
+    if (d.isSet && d.wide) return m.add(d, v, true);
     if (d.isSet)
       return m.add(
         d,

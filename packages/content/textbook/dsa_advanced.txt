@@ -1,0 +1,295 @@
+order: 1 | 2 | 3
+
+# 1
+## 14 | Tries and Union-Find in Depth
+```sim Insert three words and count prefixes
+==> python
+root = {}
+for word in ["car", "cat", "dog"]:
+    node = root
+    for ch in word:
+        if ch not in node:
+            node[ch] = {"n": 0}
+        node = node[ch]
+        node["n"] += 1
+
+node = root
+for ch in "ca":
+    node = node[ch]
+print("words with ca:", node["n"])
+==> cpp
+#include <iostream>
+#include <map>
+#include <string>
+using namespace std;
+
+struct Node {
+    map<char, Node*> next;
+    int words = 0;
+};
+
+int main() {
+    Node* root = new Node();
+    for (string word : {"car", "cat", "dog"}) {
+        Node* node = root;
+        for (char ch : word) {
+            if (node->next.count(ch) == 0) node->next[ch] = new Node();
+            node = node->next[ch];
+            node->words++;
+        }
+    }
+    Node* node = root;
+    for (char ch : string("ca")) node = node->next[ch];
+    cout << node->words << endl;
+}
+```
+```compare Trie | Hash table | Balanced tree
+Search a word of length m | O(m) | O(m) | O(m log n)
+All with a prefix | Easy | Not possible | Range query
+In alphabetical order | Yes | No | Yes
+Memory | Much: a table in each node | Medium | Medium
+same: All store a set of words.
+```
+@ Disjoint set union | A disjoint set union, or union-find, stores a partition of elements into groups that do not overlap. Each group is a tree whose root is its representative. `find` returns the root, `union` hangs one root below another. With path compression and union by size both take almost constant time, O(α(n)). | Clubs with one speaker each. | Are two computers in the same network?
+```algorithm Union-find with both improvements
+in: n elements
+out: groups that can be joined
+find(x): while parent[x] ≠ x
+    parent[x] ← parent[parent[x]]; x ← parent[x]
+  return x
+union(a, b): a ← find(a); b ← find(b)
+  if a = b: return no
+  if size[a] < size[b]: swap a and b
+  parent[b] ← a; size[a] ← size[a] + size[b]
+  return yes
+time: O(α(n)) | α(n) ≤ 4 for every n you will ever see
+```
+```worked Union by size for 1–2, 3–4, 1–3, 5–1
+given: five elements
+find: Parents and sizes
+- 1–2 | parent[2] = 1, size[1] = 2
+- 3–4 | parent[4] = 3, size[3] = 2
+- 1–3 | parent[3] = 1, size[1] = 4
+- 5–1 | size 1 < 4: parent[5] = 1, size[1] = 5
+answer: Height 2. Union without looking at sizes can build a chain of height 4.
+```
+? Union by size: how high can a tree with 1000 elements get?
+* 9
+- 999
+- 100
+- 1
+= Each time the height grows, the size at least doubles: ≤ log₂ 1000.
+## 6 | Revision: Tries and Groups
+```recap
+- Trie: a search costs the length of the word.
+- Union-find: path compression + union by size.
+- Groups can be joined, not split.
+```
+```exam
+5 | How would you store 10⁵ words for suggestions while typing?
+A trie; in each node keep the 5 most frequent words of its subtree. For each typed letter go one node further and show its list: O(1) for each key. Memory: at most total letters · size of a node; unused children are saved with a map.
+
+10 | Users are given with e-mail addresses; whoever shares an address is the same person. Find the persons.
+Each user is an element. A map address → first user with it. For each address of user u: if it is known, `union(u, map[address])`, else store it. At the end, group the users by `find(u)` and collect the addresses.
+
+**Example.** U1: a, b; U2: c; U3: b, d; U4: d. b joins U1 and U3, d joins U3 and U4 → {U1, U3, U4} with a, b, d and {U2} with c.
+
+**Cost.** O(A · α) for A addresses, plus sorting the output. BFS over a graph of users would do as well, but union-find also works while new data keep arriving.
+```
+? Which question can union-find **not** answer quickly?
+* What is the shortest way between two elements?
+- Are they in the same group?
+- How many groups are there?
+- How large is the group?
+= The tree inside has nothing to do with real edges.
+
+# 2
+## 16 | Fenwick and Segment Trees in Depth
+| Need | Structure | Change | Question |
+| No changes | Prefix sums | – | O(1) |
+| Sums with changes | Fenwick tree | O(log n) | O(log n) |
+| Sum, max, min with changes | Segment tree | O(log n) | O(log n) |
+| Range changes too | Segment tree with lazy marks | O(log n) | O(log n) |
+| Min, max without changes | Sparse table | – | O(1) |
+
+### Fenwick tree
+@ Fenwick tree | A Fenwick tree, or binary indexed tree, is an array in which place i, counted from 1, stores the sum of the last lowbit(i) elements up to i, where lowbit(i) = i & −i. Prefix sums and changes of single elements visit at most one place for each bit, that is O(log n). | Partial sums in lengths of powers of two. | Place 12 = 1100₂ holds the sum of elements 9 to 12.
+```sim Change one value, ask for a sum
+==> python
+n = 6
+tree = [0] * (n + 1)
+def add(i, x):
+    while i <= n:
+        tree[i] += x
+        i += i & -i
+
+def total(i):
+    s = 0
+    while i > 0:
+        s += tree[i]
+        i -= i & -i
+    return s
+
+for i, x in enumerate([5, 3, 8, 2, 6, 1], start=1):
+    add(i, x)
+print(total(5) - total(1))
+add(3, 10)
+print(total(5) - total(1))
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int n = 6;
+vector<int> tree(7, 0);
+
+void add(int i, int x) {
+    for (; i <= n; i += i & -i) tree[i] += x;
+}
+int total(int i) {
+    int s = 0;
+    for (; i > 0; i -= i & -i) s += tree[i];
+    return s;
+}
+
+int main() {
+    int a[] = {5, 3, 8, 2, 6, 1};
+    for (int i = 0; i < n; i++) add(i + 1, a[i]);
+    cout << total(5) - total(1) << endl;
+    add(3, 10);
+    cout << total(5) - total(1) << endl;
+}
+```
+### Segment tree
+```diagram A segment tree for sums of 5 3 8 2
+18: 0 to 3 -> 8: 0 to 1 -> [5]
+8: 0 to 1 -> [3]
+18: 0 to 3 -> 10: 2 to 3 -> [8]
+10: 2 to 3 -> [2]
+```
+```algorithm Question on a segment tree
+in: node with its range, wanted range l … r
+out: the sum (or max, min)
+if the node's range lies outside: return the neutral value
+if it lies completely inside: return the node's value
+return left answer combined with right answer
+time: O(log n) | at most four nodes on each level
+```
+**Lazy propagation**: “add 5 to 10 … 90”: mark the few nodes that cover the range and pass the mark down only when somebody looks below.
+
+$ sparse table: min(l, r) = min(M[k][l], M[k][r − 2ᵏ + 1]), k = ⌊log₂(r − l + 1)⌋ | two overlapping blocks: fine for min, wrong for sums
+
+? Which place does a Fenwick tree visit after 6 when it sums up?
+* 4
+- 5
+- 3
+- 8
+= 6 − lowbit 2.
+
+? Neutral value for “minimum” in a segment tree?
+* Infinity
+- 0
+- −1
+- The first element
+= min(x, ∞) = x.
+## 6 | Revision: Ranges
+```recap
+- Fenwick: short, for sums. i += i & −i up, i −= i & −i down.
+- Segment tree: anything that can be combined.
+- Lazy marks for range changes.
+```
+```exam
+5 | Build the Fenwick tree for 2 4 1 3 and find the sum of the first three.
+tree[1] = 2, tree[2] = 6, tree[3] = 1, tree[4] = 10. Sum(3): tree[3] + tree[2] = 1 + 6 = **7**.
+
+10 | Count the inversions of 3 1 4 2 with a Fenwick tree and compare with merge sort.
+Go from the right. For each value ask how many smaller ones were seen, then add it.
+| Value | Smaller seen | Sum |
+| 2 | 0 | 0 |
+| 4 | 1 (2) | 1 |
+| 1 | 0 | 1 |
+| 3 | 2 (1, 2) | 3 |
+
+**3** inversions: (3,1), (3,2), (4,2).
+
+Large values are first replaced by their rank. O(n log n). Merge sort counts while merging: when an element from the right is taken, all left ones that remain form inversions with it; also O(n log n), without extra ranks. The Fenwick tree also works while elements keep arriving.
+```
+? 10⁵ sums and 10⁵ changes on 10⁵ numbers. Best choice?
+* Fenwick tree
+- Prefix sums
+- A plain loop
+- Sorting
+= About 17 steps for each operation.
+
+# 3
+## 14 | Geometry, Z and Number Tables in Depth
+### Which way does it turn?
+$ cross(A, B, C) = (Bx − Ax)(Cy − Ay) − (By − Ay)(Cx − Ax) | > 0: left, < 0: right, 0: on one line
+```worked Does the way A(0,0), B(4,0), C(4,3) turn left?
+given: three points
+find: The turn and the area
+- (4 − 0)(3 − 0) − (0 − 0)(4 − 0) | 12
+- Positive | a left turn
+- Area of the triangle | 12 / 2 = 6
+answer: Left, area 6. No division, no angles, no rounding.
+```
+```sim The fence around the points
+==> python
+points = sorted([(0, 0), (4, 0), (4, 3), (2, 1), (0, 3)])
+def cross(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+def half(row):
+    out = []
+    for p in row:
+        while len(out) >= 2 and cross(out[-2], out[-1], p) <= 0:
+            out.pop()
+        out.append(p)
+    return out
+
+lower = half(points)
+upper = half(points[::-1])
+print(lower[:-1] + upper[:-1])
+```
+$ area of a polygon = ½ · ∣Σ (xᵢ·yᵢ₊₁ − xᵢ₊₁·yᵢ)∣ | the shoelace formula
+
+### The Z function
+z[i]: how many letters from place i agree with the beginning. For “aabxaab”: –, 1, 0, 0, 3, 1, 0. Search for p in t: calculate z for `p#t`; where z = length of p, there is a match. O(n + m), as with KMP.
+
+### Tables of numbers
+| Table | Built in | Gives |
+| Smallest prime factor | n log log n | Factors of any x in log x |
+| Factorials mod p | n | C(n, k) in O(1) |
+| Pascal's triangle | n² | C(n, k) for small n |
+
+$ C(n, k) mod p = n! · (k!)⁻¹ · ((n − k)!)⁻¹ | the inverse of x is xᵖ⁻² for a prime p
+
+? cross(A, B, C) = 0 means?
+* The three points lie on one line
+- A right angle
+- A left turn
+- Two points are equal in every case
+= The triangle has no area.
+## 6 | Revision: Shapes and Texts
+```recap
+- The cross product decides turns, areas and intersections.
+- Convex hull: sort, build two chains, O(n log n).
+- Smallest prime factors in one table: fast factoring.
+```
+```exam
+5 | Do the segments (0,0)–(4,4) and (0,4)–(4,0) cross?
+C and D must lie on different sides of AB, and A and B on different sides of CD. cross(A,B,C) = 4·4 − 4·0 = 16, cross(A,B,D) = 4·0 − 4·4 = −16: different. The same for the other pair. **Yes.** If a value is 0, test whether the point lies between the ends.
+
+10 | Find the closest pair of points in O(n log n).
+**Divide.** Sort by x, cut in the middle, solve both halves: smallest distance d.
+
+**Combine.** Only points within d of the cutting line can form a closer pair across it. Sort this strip by y. For each point only the next 7 need to be compared: in a rectangle of d × 2d there is no room for more points that are at least d apart.
+
+**Cost.** T(n) = 2T(n/2) + O(n) if the order by y is kept while merging: O(n log n). All pairs would be O(n²): for 10⁵ points 5 · 10⁹ against about 2 · 10⁶ steps.
+```
+? How is a match found with the Z function for `p#t`?
+* Where z equals the length of p
+- Where z is 0
+- At the largest z only
+- At the #
+= From there on, all letters of p agree.

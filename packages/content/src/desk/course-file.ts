@@ -32,7 +32,8 @@ export function cutCourse(course: DeskCourseId, text: string, bare = false): Cou
         to = "notes";
         return;
       }
-      if (!fenced && /^== (?:start|core|deep) \| /.test(line)) to = "deep";
+      if (!fenced && /^## \d+ \| /.test(line)) to = "notes";
+      else if (!fenced && /^== (?:start|core|deep) \| /.test(line)) to = "deep";
       else if (!fenced && /^(?:== (?:Lab: |Questions$)|@ (?:easy|medium|hard) )/.test(line))
         to = "workbook";
       // `tasks: ~arr-prefix-sum` names a problem of the foundry by its short name.

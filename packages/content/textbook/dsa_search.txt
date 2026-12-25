@@ -1,0 +1,1075 @@
+order: 4 1 | 2 5 | 3
+
+# 4 | Searching From Zero | Linear and binary search, their proofs and costs, and the library functions in three languages.
+tasks: ~bin-up-first ~bin-up-less ~bin-root-floor
+== start | Guess My Number
+I think of a number from 1 to 100. You may ask “is it larger than …?”. Who asks “larger than 1?”, “larger than 2?” may need 99 questions. Who asks “larger than 50?” throws away half with each answer and is done after 7.
+
+@ Binary search | Binary search is an algorithm that finds a value in a sorted array by comparing it with the middle element. If the middle is too small, the value can only lie in the right half, if it is too large, only in the left half. The search goes on in that half until the value is found or nothing is left. It needs at most ⌊log₂ n⌋ + 1 comparisons. | Open the book in the middle, throw one half away. | A name among a million sorted names: 20 looks.
+
+| n | Linear, at most | Binary, at most |
+| 100 | 100 | 7 |
+| 10,000 | 10,000 | 14 |
+| 1,000,000 | 1,000,000 | 20 |
+| 10⁹ | 10⁹ | 30 |
+
+? The number of elements doubles. How many more comparisons does binary search need?
+* One
+- Twice as many
+- Ten
+- None
+= One more halving.
+## 24 | Linear, Binary and Their Relatives
+### Linear search
+```algorithm Linear search
+in: array A with n elements, a value k
+out: the place, or −1
+for i ← 0 to n − 1
+  if A[i] = k: return i
+return −1
+time: best O(1), average n / 2, worst O(n)
+space: O(1)
+```
+It needs no order, works on lists and files, and for fewer than about 30 elements it is as fast as anything.
+
+### Binary search
+```algorithm Binary search
+in: sorted array A, a value k
+out: the place, or −1
+lo ← 0; hi ← n − 1
+while lo ≤ hi
+  mid ← lo + (hi − lo) div 2
+  if A[mid] = k: return mid
+  if A[mid] < k: lo ← mid + 1
+  else: hi ← mid − 1
+return −1
+time: O(log n)
+space: O(1)
+```
+```diagram One round
+{lo ≤ hi?} -> mid = middle : yes
+mid = middle -> {A[mid] = k?}
+{A[mid] = k?} -> (Found) : yes
+{A[mid] = k?} -> {A[mid] < k?} : no
+{A[mid] < k?} -> lo = mid + 1 : yes
+{A[mid] < k?} -> hi = mid − 1 : no
+{lo ≤ hi?} -> (Not there) : no
+```
+```sim Find 29
+==> python
+a = [4, 7, 11, 18, 23, 29, 41, 52]
+k = 29
+lo, hi = 0, len(a) - 1
+answer = -1
+while lo <= hi:
+    mid = (lo + hi) // 2
+    if a[mid] == k:
+        answer = mid
+        break
+    if a[mid] < k:
+        lo = mid + 1
+    else:
+        hi = mid - 1
+print(answer)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {4, 7, 11, 18, 23, 29, 41, 52};
+    int k = 29, lo = 0, hi = a.size() - 1, answer = -1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == k) {
+            answer = mid;
+            break;
+        }
+        if (a[mid] < k) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    cout << answer << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {4, 7, 11, 18, 23, 29, 41, 52};
+        int k = 29, lo = 0, hi = a.length - 1, answer = -1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (a[mid] == k) {
+                answer = mid;
+                break;
+            }
+            if (a[mid] < k) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        System.out.println(answer);
+    }
+}
+```
+**Why log n?** After j comparisons at most n / 2ʲ elements are left. When this is below 1, the search ends: 2ʲ > n, so j > log₂ n.
+
+! `(lo + hi) / 2` overflows in C++ and Java when both are above about 10⁹. Write `lo + (hi − lo) / 2`. This mistake stood in well-known libraries for years.
+
+### Three favourite mistakes
+| Mistake | Effect |
+| `lo = mid` with `lo <= hi` | Endless loop with two elements |
+| `while lo < hi` with `hi = mid − 1` | The last element is never tested |
+| The array is not sorted | Any answer may come out |
+
+### Related searches
+| Name | Idea | Steps |
+| Jump search | Steps of √n, then linear backwards | O(√n) |
+| Exponential | Test 1, 2, 4, 8 …, then binary | O(log i), i = place |
+| Interpolation | Guess the place from the value, like in a phone book | O(log log n) if evenly spread, else O(n) |
+| Ternary | For the top of a hill: compare two inner points | O(log n) |
+
+$ interpolation: mid = lo + (k − A[lo]) · (hi − lo) / (A[hi] − A[lo]) | guess by proportion
+```worked Where would interpolation look for 72?
+given: A = 10, 20, 30, …, 100 (places 0 to 9), k = 72
+find: The first place
+- (72 − 10) · 9 / (100 − 10) | 62 · 9 / 90 = 6.2
+answer: Place 6 (value 70), next to the goal at the first look. Binary search starts at place 4.
+```
+```compare Linear search | Binary search
+Order needed | No | Yes
+Works on | Everything, also linked lists | Arrays: needs access by index
+Steps | O(n) | O(log n)
+First use | At once | Sort first: O(n log n)
+same: Both say where the value is or that it is missing.
+```
+**One search only?** Linear is cheaper than sorting first. **Many searches?** Sort once.
+
+### In your language
+```tabs Do not write it yourself if you need not
+==> cpp
+bool there = binary_search(a.begin(), a.end(), 23);
+auto first = lower_bound(a.begin(), a.end(), 23);  // first element >= 23
+auto after = upper_bound(a.begin(), a.end(), 23);  // first element > 23
+int howMany = after - first;
+int place = first - a.begin();
+==> java
+int place = Arrays.binarySearch(a, 23);   // >= 0: found
+// not found: place = -(where it belongs) - 1
+int where = place < 0 ? -place - 1 : place;
+==> python
+from bisect import bisect_left, bisect_right
+first = bisect_left(a, 23)        # first place with a[i] >= 23
+after = bisect_right(a, 23)       # first place with a[i] > 23
+how_many = after - first
+there = first < len(a) and a[first] == 23
+```
+
+? How many comparisons does binary search need at most for 1000 elements?
+* 10
+- 9
+- 500
+- 100
+= 2¹⁰ = 1024 > 1000.
+
+? Why is binary search bad on a linked list?
+* Reaching the middle already costs n / 2 steps
+- Lists are never sorted
+- Lists have no end
+- It would be too fast
+= There is no access by index.
+## 8 | Revision: Searching
+```recap
+- Linear: no order needed, O(n). Binary: sorted, O(log n).
+- mid = lo + (hi − lo) / 2.
+- lower_bound: first ≥ k. upper_bound: first > k.
+$ comparisons ≤ ⌊log₂ n⌋ + 1 | binary search
+$ T(n) = T(n/2) + 1 = O(log n) | as a recurrence
+```
+```exam
+2 | State the condition for binary search.
+The data must be sorted by the key, and any element must be reachable by its index in constant time.
+
+5 | Trace binary search for 41 in 3 9 14 22 30 41 57 60 75.
+| lo | hi | mid | A[mid] | |
+| 0 | 8 | 4 | 30 | too small → lo = 5 |
+| 5 | 8 | 6 | 57 | too large → hi = 5 |
+| 5 | 5 | 5 | 41 | found |
+
+Three comparisons. Linear search would need six.
+
+10 | Compare linear and binary search and derive the complexity of both.
+**Linear.** Best: 1 comparison. Worst: n. Average, if each place is equally likely: (1 + 2 + … + n) / n = (n + 1) / 2. So O(n).
+
+**Binary.** T(n) = T(n/2) + c. Put in again and again: T(n) = T(n/2ᵏ) + k·c. It ends when n/2ᵏ = 1, that is k = log₂ n. So T(n) = O(log n).
+
+| Point | Linear | Binary |
+| Sorted input | Not needed | Needed |
+| Structure | Array, list, file | Array |
+| n = 10⁶ | 500,000 on average | 20 |
+| Code | Very easy | Borders are tricky |
+
+**When which.** One question on unsorted data: linear, since sorting costs n log n. Many questions: sort once, then binary search each time.
+```
+? A function first rises, then falls. Which search finds the top in O(log n)?
+* Ternary search (or binary search on the slope)
+- Linear search only
+- Interpolation
+- Hashing
+= Compare A[mid] with A[mid + 1]: are we going up or down?
+== Lab: Count the Looks
+```run Raise n to 1,000,000. How do both numbers grow?
+def linear(a, k):
+    looks = 0
+    for x in a:
+        looks += 1
+        if x == k:
+            break
+    return looks
+
+def binary(a, k):
+    lo, hi, looks = 0, len(a) - 1, 0
+    while lo <= hi:
+        looks += 1
+        mid = (lo + hi) // 2
+        if a[mid] == k:
+            break
+        if a[mid] < k:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return looks
+
+n = 1000
+a = list(range(n))
+print(linear(a, n - 1), binary(a, n - 1))
+```
+? For which value does the linear search win?
+* For the first ones in the array
+- For the last
+- For the middle
+- Never
+= Finding a[0] takes one look, binary about ten.
+== Questions
+? lo = 5, hi = 8. mid with whole numbers?
+* 6
+- 6.5
+- 7
+- 13
+= (5 + 8) div 2.
+
+? What does `lower_bound` give for 10 in 5 7 12 20?
+* The place of 12
+- The place of 7
+- The end
+- −1
+= The first element that is not smaller than 10.
+
+? A sorted array has the value 7 many times. How do you count it in O(log n)?
+* upper_bound − lower_bound
+- Walk from the first 7
+- Binary search once
+- With a map
+= Walking could take n steps.
+
+? Exponential search is useful when?
+* The size is unknown or the value is near the front
+- The array is unsorted
+- All values are equal
+- Memory is short
+= It costs O(log i) for place i.
+
+? `Arrays.binarySearch` returns −4. Where does the value belong?
+* Place 3
+- Place 4
+- Place −4
+- Nowhere
+= −(3) − 1 = −4.
+
+? How often can 1024 be halved until 1?
+* 10
+- 512
+- 1024
+- 11
+= 2¹⁰.
+
+# 5 | Sorting Algorithms, One by One | Bubble, selection, insertion, merge, quick, heap, counting and radix sort: steps, proofs, costs and when to use which.
+tasks: ~sort-order-inversions ~sort-order-bubble ~sort-last-digit-up-up
+== start | Cards in Your Hand
+You pick up cards one by one and put each at its right place among those you hold. That is **insertion sort**, and you did it long before you wrote a program. Someone else lays all cards on the table and takes the smallest again and again: **selection sort**. Two friends sort half of the pile each and then join the halves: **merge sort**.
+
+@ Sorting | Sorting is the arrangement of the elements of a list in a given order, usually rising, by a key such as a number, a name or a date. An algorithm is called stable if elements with the same key keep their order, and in place if it needs only a small, constant amount of extra memory. | Bringing order into a row. | Marks by size; with a stable sort, equal marks stay in the order of the names.
+
+? You sort by name first and then by class with a stable sort. What do you get?
+* Sorted by class, and by name inside each class
+- Sorted by name only
+- A random order
+- Sorted by class backwards
+= The second sort does not disturb the order of equal classes.
+## 34 | Eight Algorithms in Detail
+### Bubble sort
+Compare neighbours, swap if wrong. After round 1 the largest stands at the end.
+```sim Bubble sort with an early exit
+==> python
+a = [6, 2, 5, 1, 9]
+n = len(a)
+for end in range(n - 1, 0, -1):
+    swapped = False
+    for i in range(end):
+        if a[i] > a[i + 1]:
+            a[i], a[i + 1] = a[i + 1], a[i]
+            swapped = True
+    if not swapped:
+        break
+print(a)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {6, 2, 5, 1, 9};
+    int n = a.size();
+    for (int end = n - 1; end > 0; end--) {
+        bool swapped = false;
+        for (int i = 0; i < end; i++) {
+            if (a[i] > a[i + 1]) {
+                swap(a[i], a[i + 1]);
+                swapped = true;
+            }
+        }
+        if (!swapped) break;
+    }
+    for (int x : a) cout << x << " ";
+    cout << endl;
+}
+==> java
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {6, 2, 5, 1, 9};
+        for (int end = a.length - 1; end > 0; end--) {
+            boolean swapped = false;
+            for (int i = 0; i < end; i++) {
+                if (a[i] > a[i + 1]) {
+                    int kept = a[i];
+                    a[i] = a[i + 1];
+                    a[i + 1] = kept;
+                    swapped = true;
+                }
+            }
+            if (!swapped) break;
+        }
+        System.out.println(Arrays.toString(a));
+    }
+}
+```
+### Selection sort
+Find the smallest of the rest and swap it to the front. Only n − 1 swaps: good when writing is expensive.
+```sim Selection sort
+==> python
+a = [31, 12, 19, 40, 15]
+for i in range(len(a) - 1):
+    smallest = i
+    for j in range(i + 1, len(a)):
+        if a[j] < a[smallest]:
+            smallest = j
+    a[i], a[smallest] = a[smallest], a[i]
+print(a)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {31, 12, 19, 40, 15};
+    int n = a.size();
+    for (int i = 0; i < n - 1; i++) {
+        int smallest = i;
+        for (int j = i + 1; j < n; j++) {
+            if (a[j] < a[smallest]) smallest = j;
+        }
+        swap(a[i], a[smallest]);
+    }
+    for (int x : a) cout << x << " ";
+    cout << endl;
+}
+```
+### Insertion sort
+Take the next one, move the larger ones to the right, put it into the gap. For nearly sorted data it takes O(n).
+```sim Insertion sort
+==> python
+a = [14, 9, 17, 3, 6]
+for i in range(1, len(a)):
+    card = a[i]
+    j = i - 1
+    while j >= 0 and a[j] > card:
+        a[j + 1] = a[j]
+        j -= 1
+    a[j + 1] = card
+print(a)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {14, 9, 17, 3, 6};
+    for (int i = 1; i < (int)a.size(); i++) {
+        int card = a[i];
+        int j = i - 1;
+        while (j >= 0 && a[j] > card) {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = card;
+    }
+    for (int x : a) cout << x << " ";
+    cout << endl;
+}
+==> java
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {14, 9, 17, 3, 6};
+        for (int i = 1; i < a.length; i++) {
+            int card = a[i];
+            int j = i - 1;
+            while (j >= 0 && a[j] > card) {
+                a[j + 1] = a[j];
+                j--;
+            }
+            a[j + 1] = card;
+        }
+        System.out.println(Arrays.toString(a));
+    }
+}
+```
+### Merge sort: cut, sort, join
+```diagram Merge sort of 34 12 47 8
+34 12 47 8 -> 34 12 -> [34]
+34 12 -> [12]
+34 12 47 8 -> 47 8 -> [47]
+47 8 -> [8]
+[34] -> 12 34 : join
+[12] -> 12 34
+[47] -> 8 47 : join
+[8] -> 8 47
+12 34 -> (8 12 34 47) : join
+8 47 -> (8 12 34 47)
+```
+```sim Merge sort
+==> python
+def merge_sort(a):
+    if len(a) <= 1:
+        return a
+    mid = len(a) // 2
+    left = merge_sort(a[:mid])
+    right = merge_sort(a[mid:])
+    out = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:
+            out.append(left[i])
+            i += 1
+        else:
+            out.append(right[j])
+            j += 1
+    return out + left[i:] + right[j:]
+
+print(merge_sort([34, 12, 47, 8]))
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<int> mergeSort(vector<int> a) {
+    if (a.size() <= 1) return a;
+    int mid = a.size() / 2;
+    vector<int> left, right, out;
+    for (int i = 0; i < mid; i++) left.push_back(a[i]);
+    for (int i = mid; i < (int)a.size(); i++) right.push_back(a[i]);
+    left = mergeSort(left);
+    right = mergeSort(right);
+    int i = 0, j = 0;
+    while (i < (int)left.size() || j < (int)right.size()) {
+        if (j == (int)right.size() || (i < (int)left.size() && left[i] <= right[j])) {
+            out.push_back(left[i++]);
+        } else {
+            out.push_back(right[j++]);
+        }
+    }
+    return out;
+}
+
+int main() {
+    for (int x : mergeSort({34, 12, 47, 8})) cout << x << " ";
+    cout << endl;
+}
+```
+$ T(n) = 2T(n/2) + n = O(n log n) | in every case, best and worst
+`<=` in the comparison makes it stable: equal elements from the left go first.
+
+### Quick sort: choose a pivot
+```algorithm Partition by the last element
+in: A[lo … hi]
+out: the final place of the pivot
+p ← A[hi]; i ← lo
+for j ← lo to hi − 1
+  if A[j] < p: swap A[i] and A[j]; i ← i + 1
+swap A[i] and A[hi]
+return i
+time: O(hi − lo)
+space: O(1)
+```
+```sim Quick sort
+==> python
+def quick(a, lo, hi):
+    if lo >= hi:
+        return
+    pivot = a[hi]
+    i = lo
+    for j in range(lo, hi):
+        if a[j] < pivot:
+            a[i], a[j] = a[j], a[i]
+            i += 1
+    a[i], a[hi] = a[hi], a[i]
+    quick(a, lo, i - 1)
+    quick(a, i + 1, hi)
+
+a = [7, 2, 9, 4, 5]
+quick(a, 0, 4)
+print(a)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+void quick(vector<int>& a, int lo, int hi) {
+    if (lo >= hi) return;
+    int pivot = a[hi], i = lo;
+    for (int j = lo; j < hi; j++) {
+        if (a[j] < pivot) {
+            swap(a[i], a[j]);
+            i++;
+        }
+    }
+    swap(a[i], a[hi]);
+    quick(a, lo, i - 1);
+    quick(a, i + 1, hi);
+}
+
+int main() {
+    vector<int> a = {7, 2, 9, 4, 5};
+    quick(a, 0, 4);
+    for (int x : a) cout << x << " ";
+    cout << endl;
+}
+==> java
+import java.util.Arrays;
+
+public class Main {
+    static void quick(int[] a, int lo, int hi) {
+        if (lo >= hi) return;
+        int pivot = a[hi], i = lo;
+        for (int j = lo; j < hi; j++) {
+            if (a[j] < pivot) {
+                int kept = a[i];
+                a[i] = a[j];
+                a[j] = kept;
+                i++;
+            }
+        }
+        int kept = a[i];
+        a[i] = a[hi];
+        a[hi] = kept;
+        quick(a, lo, i - 1);
+        quick(a, i + 1, hi);
+    }
+    public static void main(String[] args) {
+        int[] a = {7, 2, 9, 4, 5};
+        quick(a, 0, a.length - 1);
+        System.out.println(Arrays.toString(a));
+    }
+}
+```
+Best and average O(n log n). Worst O(n²): already sorted input with the last element as pivot cuts off only one each time. **Cure**: a random pivot, or the middle one of three.
+
+### Without comparing
+Any algorithm that only compares needs at least log₂(n!) ≈ n log₂ n comparisons: there are n! orders, and each comparison halves them at best. Counting gets around this.
+```sim Counting sort for small numbers
+==> python
+a = [5, 2, 7, 2, 1, 5, 2]
+count = [0] * 9
+for x in a:
+    count[x] += 1
+out = []
+for value in range(9):
+    for _ in range(count[value]):
+        out.append(value)
+print(out)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {5, 2, 7, 2, 1, 5, 2};
+    vector<int> count(9, 0);
+    for (int x : a) count[x]++;
+    vector<int> out;
+    for (int value = 0; value < 9; value++) {
+        for (int k = 0; k < count[value]; k++) out.push_back(value);
+    }
+    for (int x : out) cout << x << " ";
+    cout << endl;
+}
+```
+**Radix sort**: sort by the last digit, then by the one before, and so on, each time with a stable counting sort. d digits: O(d · (n + 10)).
+```worked Radix sort by hand
+given: 361 58 24 907 113 40 6 72
+find: The order after each round
+- Ones | 40 361 72 113 24 6 907 58
+- Tens | 6 907 113 24 40 58 361 72
+- Hundreds | 6 24 40 58 72 113 361 907
+answer: Three rounds for three digits, without comparing two numbers once.
+```
+
+### The great table
+| Algorithm | Best | Average | Worst | Memory | Stable |
+| Bubble | n | n² | n² | 1 | Yes |
+| Selection | n² | n² | n² | 1 | No |
+| Insertion | n | n² | n² | 1 | Yes |
+| Merge | n log n | n log n | n log n | n | Yes |
+| Quick | n log n | n log n | n² | log n | No |
+| Heap | n log n | n log n | n log n | 1 | No |
+| Counting | n + k | n + k | n + k | n + k | Yes |
+| Radix | d(n + k) | d(n + k) | d(n + k) | n + k | Yes |
+
+| Situation | Take |
+| Fewer than 30 elements, or nearly sorted | Insertion sort |
+| Linked list, or sorting a file larger than memory | Merge sort |
+| Numbers in memory, average speed counts | Quick sort |
+| Guaranteed time, no extra memory | Heap sort |
+| Small whole numbers | Counting sort |
+
+**What libraries do.** Python and Java (objects): *Timsort*, merge sort that uses runs already in order, stable. C++ `sort`: *introsort*, quick sort that changes to heap sort when it goes too deep, not stable; `stable_sort` is.
+
+```compare Merge sort | Quick sort
+Work happens | While joining | While dividing
+Worst case | O(n log n) | O(n²)
+Extra memory | O(n) | O(log n)
+Stable | Yes | No
+Cache | Good | Very good
+same: Both divide and conquer; O(n log n) on average.
+```
+
+? Which algorithm does the fewest swaps?
+* Selection sort
+- Bubble sort
+- Insertion sort
+- Quick sort
+= At most one in each round: n − 1.
+
+? Quick sort with the last element as pivot gets a sorted array of n elements. How many comparisons?
+* About n² / 2
+- n log n
+- n
+- log n
+= The parts have size n − 1 and 0 each time.
+
+? Why can no comparison sort be faster than n log n in the worst case?
+* n! orders must be told apart with yes–no questions
+- Computers are too slow
+- Because of memory
+- It can
+= log₂(n!) is about n log₂ n − 1.44 n.
+## 10 | Revision: Sorting
+```recap
+- Bubble, selection, insertion: O(n²); insertion is O(n) for nearly sorted data.
+- Merge: always n log n, stable, O(n) memory. Quick: fast on average, worst n².
+- Counting and radix do not compare.
+- Stable: equal keys keep their order.
+$ T(n) = 2T(n/2) + n → n log n | merge sort, quick sort at its best
+$ T(n) = T(n − 1) + n → n² / 2 | quick sort at its worst
+```
+```exam
+2 | What does stable sorting mean? Name one stable and one unstable algorithm.
+Elements with equal keys keep their original order. Stable: merge sort. Not stable: quick sort, heap sort.
+
+5 | Sort 6 3 8 1 with insertion sort and count the moves.
+| Step | Card | Array | Moves |
+| 1 | 3 | 3 6 8 1 | 1 |
+| 2 | 8 | 3 6 8 1 | 0 |
+| 3 | 1 | 1 3 6 8 | 3 |
+
+4 moves. This is the number of **inversions**: pairs in the wrong order (6,3), (6,1), (3,1), (8,1).
+
+5 | Partition 9 4 6 2 8 5 with the last element as pivot.
+p = 5, i = 0. 9: no. 4 < 5: swap with place 0 → 4 9 6 2 8 5, i = 1. 6: no. 2 < 5: swap with place 1 → 4 2 6 9 8 5, i = 2. 8: no. At the end swap place 2 with the pivot → **4 2 5 9 8 6**. The 5 stands at its final place 2.
+
+10 | Explain merge sort with example, algorithm and analysis.
+**Idea.** Divide the array into halves until one element is left; one element is sorted. Then join two sorted halves again and again.
+
+**Example.** 8 3 5 1 → (8 3)(5 1) → 3 8 and 1 5 → 1 3 5 8.
+
+**Merging.** Compare the first of both halves, take the smaller. For 3 8 and 1 5: 1, 3, 5, 8.
+
+**Analysis.** Dividing goes log₂ n levels deep. On every level all n elements are merged once. T(n) = 2T(n/2) + n = n log₂ n + n: Θ(n log n) in every case.
+
+**Properties.** Stable, needs O(n) extra memory, reads its data in order: ideal for linked lists (then without extra memory) and for files on disk (*external sorting*).
+
+**Against quick sort.** Quick sort needs no second array and is usually faster in memory, but has the worst case O(n²).
+```
+? 10⁶ marks between 0 and 100 shall be sorted. What is fastest?
+* Counting sort
+- Quick sort
+- Bubble sort
+- Heap sort
+= n + 101 steps.
+== Lab: A Race
+```run Try n = 4000. Then give all of them a list that is sorted already.
+import random
+import time
+
+def bubble(a):
+    a = a[:]
+    for end in range(len(a) - 1, 0, -1):
+        swapped = False
+        for i in range(end):
+            if a[i] > a[i + 1]:
+                a[i], a[i + 1] = a[i + 1], a[i]
+                swapped = True
+        if not swapped:
+            break
+    return a
+
+def insertion(a):
+    a = a[:]
+    for i in range(1, len(a)):
+        card, j = a[i], i - 1
+        while j >= 0 and a[j] > card:
+            a[j + 1] = a[j]
+            j -= 1
+        a[j + 1] = card
+    return a
+
+n = 1000
+data = [random.randint(0, 9999) for _ in range(n)]
+for sort in [bubble, insertion, sorted]:
+    start = time.time()
+    result = sort(data)
+    print(sort.__name__, round((time.time() - start) * 1000, 1), "ms", result == sorted(data))
+```
+? n is doubled. How does the time of bubble sort change on random data?
+* About four times
+- Twice
+- Not at all
+- Eight times
+= O(n²): (2n)² = 4n².
+== Questions
+? After two rounds of bubble sort, what is certain?
+* The two largest stand at the end
+- The two smallest stand in front
+- Half of it is sorted
+- Nothing
+= Each round brings one to its final place.
+
+? Which sort suits a linked list best?
+* Merge sort
+- Quick sort with a random pivot
+- Heap sort
+- Binary search
+= It reads in order and needs no index.
+
+? The recurrence T(n) = T(n − 1) + n belongs to?
+* Quick sort in the worst case
+- Merge sort
+- Binary search
+- Counting sort
+= One part is empty, the other has n − 1.
+
+? How many inversions does a list of n elements in falling order have?
+* n(n − 1)/2
+- n
+- 0
+- n log n
+= Every pair is in the wrong order.
+
+? Radix sort must use what kind of sort for each digit?
+* A stable one
+- The fastest one
+- Quick sort
+- Any
+= Otherwise the order from the last round is lost.
+
+? What makes Timsort so good on real data?
+* It uses parts that are in order already
+- It never copies
+- It is written in C
+- It skips equal values
+= Real lists are often partly sorted.
+
+# 1
+## 10 | Borders in Depth: First, Last, and Turned Arrays
+Most bugs disappear with one template: search for the **first place where a condition is true**.
+```algorithm First true
+in: a condition that is false, …, false, true, …, true
+out: the first place where it is true (n if none)
+lo ← 0; hi ← n
+while lo < hi
+  mid ← (lo + hi) div 2
+  if condition(mid): hi ← mid
+  else: lo ← mid + 1
+return lo
+time: O(log n) | invariant: everything before lo is false, from hi on true
+```
+| Question | Condition |
+| First place ≥ k | A[i] ≥ k |
+| Last place ≤ k | first place with A[i] > k, minus 1 |
+| How many are k? | first(> k) − first(≥ k) |
+| Smallest of a turned array | A[i] ≤ A[n − 1] |
+| A top | A[i] > A[i + 1] |
+
+```sim The first place that is not smaller than 7
+==> python
+a = [1, 3, 7, 7, 7, 9]
+lo, hi = 0, len(a)
+while lo < hi:
+    mid = (lo + hi) // 2
+    if a[mid] >= 7:
+        hi = mid
+    else:
+        lo = mid + 1
+print(lo)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {1, 3, 7, 7, 7, 9};
+    int lo = 0, hi = a.size();
+    while (lo < hi) {
+        int mid = (lo + hi) / 2;
+        if (a[mid] >= 7) hi = mid;
+        else lo = mid + 1;
+    }
+    cout << lo << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {1, 3, 7, 7, 7, 9};
+        int lo = 0, hi = a.length;
+        while (lo < hi) {
+            int mid = (lo + hi) / 2;
+            if (a[mid] >= 7) hi = mid;
+            else lo = mid + 1;
+        }
+        System.out.println(lo);
+    }
+}
+```
+**A sorted array that was turned**, such as 6 8 9 1 3 5: one of the two halves around mid is always sorted. Test whether k lies in the sorted one; if not, go to the other.
+
+? Which value of `lo` comes out if no element satisfies the condition?
+* n
+- −1
+- 0
+- n − 1
+= lo moves right until it meets hi = n.
+## 5 | Revision: Borders
+```recap
+- One template: the first place where the condition is true.
+- lo < hi, hi = mid, lo = mid + 1.
+- Turned array: one half is always sorted.
+```
+```exam
+5 | Find the smallest element of a turned sorted array in O(log n).
+Compare A[mid] with A[hi]. If A[mid] > A[hi], the smallest lies right of mid: lo = mid + 1. Otherwise it is at mid or left of it: hi = mid. When lo = hi, that is the place. Example 6 8 9 1 3 5: mid = 2 (9 > 5) → lo = 3; mid = 4 (3 ≤ 5) → hi = 4; mid = 3 (1 ≤ 3) → hi = 3. Smallest: 1.
+
+10 | Write binary search for the first and last occurrence and prove that the loop ends.
+Take the template with A[i] ≥ k for the first occurrence f, and with A[i] > k for g. If f < n and A[f] = k, the value stands at f … g − 1, g − f times; otherwise it is missing.
+
+**It ends.** While lo < hi we have lo ≤ mid < hi. Either hi becomes mid, which is smaller than hi, or lo becomes mid + 1, which is larger than lo. So hi − lo shrinks by at least 1 in each round, in fact by half: at most ⌊log₂ n⌋ + 1 rounds.
+
+**It is right.** Invariant: the condition is false before lo and true from hi on. At the beginning both regions are empty. Each step keeps it, because the condition changes only once. At the end lo = hi is the border.
+```
+? Template with `hi = mid − 1` instead of `hi = mid`. What may go wrong?
+* The answer itself is thrown away
+- An endless loop
+- Nothing
+- Overflow
+= mid may be the first true place.
+
+# 2
+## 8 | Sorting With Your Own Order
+```tabs By marks falling, then by name rising
+==> python
+students = [("Asha", 81), ("Ravi", 92), ("Dev", 81)]
+students.sort(key=lambda s: (-s[1], s[0]))
+==> cpp
+vector<pair<string, int>> v = {{"Asha", 81}, {"Ravi", 92}, {"Dev", 81}};
+sort(v.begin(), v.end(), [](const auto& a, const auto& b) {
+    if (a.second != b.second) return a.second > b.second;
+    return a.first < b.first;
+});
+==> java
+record Student(String name, int marks) {}
+list.sort(Comparator.comparingInt(Student::marks).reversed()
+                    .thenComparing(Student::name));
+```
+! A comparator must be strict: `a < b`, never `a <= b`. With `<=` C++'s `sort` may run out of the array and crash.
+! In Java `(a, b) -> a - b` overflows for large values. Use `Integer.compare(a, b)`.
+
+**Sorting makes problems easy**: equal values stand together, the smallest difference is between neighbours, two pointers become possible, and intervals can be joined from left to right.
+```sim Join overlapping intervals after sorting
+==> python
+times = [(8, 10), (1, 3), (2, 6), (9, 12)]
+times.sort()
+joined = [list(times[0])]
+for start, end in times[1:]:
+    if start <= joined[-1][1]:
+        joined[-1][1] = max(joined[-1][1], end)
+    else:
+        joined.append([start, end])
+print(joined)
+```
+? Two numbers of a list with the smallest difference: what helps?
+* Sort, then compare neighbours
+- Compare all pairs
+- A hash table
+- Binary search for 0
+= In sorted order the closest partner of a number is next to it.
+## 5 | Revision: Your Own Order
+```recap
+- Key functions: a tuple gives several criteria.
+- Comparators: strict, never with ≤.
+- Sort first, and many problems need only one more pass.
+```
+```exam
+5 | How many meeting rooms are needed? Explain a method with sorting.
+Write an event +1 for each start and −1 for each end. Sort by time, at the same time ends first. Add up; the greatest value is the number of rooms. For (9,11), (10,12), (11,13): 9:+1 → 1, 10:+1 → 2, 11:−1 → 1, 11:+1 → 2, … → **2 rooms**. O(n log n).
+
+10 | The largest number from 9, 34, 3, 30: explain the comparison and prove that sorting works.
+Compare as text: a before b if a+b > b+a. 9 is first; "34"+"3" = 343 > 334, so 34 before 3; "3"+"30" = 330 > 303, so 3 before 30. Result **934330**.
+
+**Why sorting is allowed.** The relation must be transitive. a+b ≥ b+a means A·10^|b| + B ≥ B·10^|a| + A, that is A / (10^|a| − 1) ≥ B / (10^|b| − 1). So each number has a fixed value, and we compare these values: transitive.
+
+**Why the order is best.** If two neighbours stood in the other order, swapping them would make the number larger; so in the best arrangement no neighbours are in the wrong order.
+
+Take care of 0, 0: the result is "0", not "00".
+```
+? `sort(key=lambda s: (len(s), s))` sorts words how?
+* By length, equal lengths alphabetically
+- Alphabetically
+- By length only
+- Backwards
+= The second part of the tuple decides ties.
+
+# 3
+## 10 | Binary Search on the Answer in Depth
+@ Binary search on the answer | If the answer of a problem is a number x, and a test “is x enough?” is false for all small x and true for all large x, then the smallest sufficient x can be found by binary search over the range of possible answers. The cost is the number of halvings times the cost of one test. | Do not calculate the answer: guess it and check. | How large must a ship be so that all parcels are away in 5 days?
+
+```diagram From the question to the search
+Find the smallest x -> Is there an easy test for one x? -> Does yes stay yes for larger x? -> Lowest and highest possible x -> (Binary search)
+```
+```worked The slowest reading speed
+given: Books with 24, 9, 17 and 5 pages, 7 hours, one book an hour at most
+find: The smallest speed in pages an hour
+- Range | 1 to 24
+- Test 12 | 2 + 1 + 2 + 1 = 6 ✓ → at most 12
+- Test 6 | 4 + 2 + 3 + 1 = 10 ✗ → more than 6
+- Test 9 | 3 + 1 + 2 + 1 = 7 ✓ → at most 9
+- Test 8 | 3 + 2 + 3 + 1 = 9 ✗ → more than 8
+answer: 9, after 4 tests instead of 9.
+```
+```sim Guess, test, halve
+==> python
+pages = [24, 9, 17, 5]
+hours = 7
+lo, hi = 1, max(pages)
+while lo < hi:
+    speed = (lo + hi) // 2
+    needed = 0
+    for p in pages:
+        needed += (p + speed - 1) // speed
+    if needed <= hours:
+        hi = speed
+    else:
+        lo = speed + 1
+print(lo)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> pages = {24, 9, 17, 5};
+    int hours = 7, lo = 1, hi = 24;
+    while (lo < hi) {
+        int speed = (lo + hi) / 2;
+        int needed = 0;
+        for (int p : pages) needed += (p + speed - 1) / speed;
+        if (needed <= hours) hi = speed;
+        else lo = speed + 1;
+    }
+    cout << lo << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] pages = {24, 9, 17, 5};
+        int hours = 7, lo = 1, hi = 24;
+        while (lo < hi) {
+            int speed = (lo + hi) / 2;
+            int needed = 0;
+            for (int p : pages) needed += (p + speed - 1) / speed;
+            if (needed <= hours) hi = speed;
+            else lo = speed + 1;
+        }
+        System.out.println(lo);
+    }
+}
+```
+$ ⌈a / b⌉ = (a + b − 1) div b | rounding up with whole numbers
+
+| Words in the problem | Think of |
+| “smallest largest …” | Search on the answer |
+| “largest smallest …” | Search on the answer, first false |
+| “in at most k days / parts” | The test counts days or parts |
+
+? What must hold for the test so that this works?
+* Once true, it stays true for all larger x
+- It is true for x = 1
+- It takes O(1)
+- It is true exactly once
+= Otherwise halving would throw away the answer.
+## 5 | Revision: Search the Answer
+```recap
+- Range, test, one change from no to yes.
+- Cost = log(range) · cost of the test.
+- Round up with (a + b − 1) / b.
+```
+```exam
+5 | Books are given to students in order; the student with the most pages shall have as few as possible. Which test and which range?
+Range: from the thickest book to the sum of all pages. Test for x: go through the books and give them to a student until x would be passed, then begin with the next one. Are at most k students needed? If x is enough, every larger x is. Cost O(n log(sum)).
+
+10 | Place 3 cows in stalls at 1, 2, 5, 8, 9 so that the smallest distance is as large as possible.
+**Test for d.** Put the first cow at 1, each next one at the first stall at least d away.
+| d | Places | Cows | |
+| 4 | 1, 5, 9 | 3 | ✓ |
+| 6 | 1, 8 | 2 | ✗ |
+| 5 | 1, 8 | 2 | ✗ |
+
+The answer is **4**. Here true comes first, then false: search for the last true: `lo = mid` with `mid = (lo + hi + 1) / 2` – rounded up, or it never ends.
+
+**Why the greedy test is right.** Putting each cow as far left as possible leaves the most room for the others.
+
+**Cost.** Sorting n log n, then log(range) tests of n steps.
+```
+? ⌈17 / 5⌉ with whole numbers: which formula?
+* (17 + 4) / 5
+- 17 / 5
+- 17 / 5 + 5
+- (17 − 1) / 5
+= 21 div 5 = 4.

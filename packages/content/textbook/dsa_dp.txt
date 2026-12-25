@@ -1,0 +1,588 @@
+order: 1 | 2 | 3 4
+
+# 1
+## 20 | The Theory: Overlapping Parts, Memo and Table
+@ Dynamic programming | Dynamic programming is a method for problems whose solution can be put together from solutions of smaller problems of the same kind, when the same smaller problems appear many times. Each of them is solved once and its result is stored in a table, so that later it is only read. It needs optimal substructure and overlapping subproblems. | Remember what you have worked out already. | Fibonacci: fib(5) needs fib(3) twice; stored, it is calculated once.
+
+```diagram fib(5): the same work again and again
+fib(5) -> fib(4) -> fib(3) -> fib(2)
+fib(4) -> [fib(2) again]
+fib(5) -> [fib(3) again]
+```
+```compare Top-down (memo) | Bottom-up (table)
+Form | Recursion + dictionary | Loops
+Works out | Only what is needed | All states
+Order | Comes by itself | You must find it
+Danger | Deep recursion | Wrong order
+Less memory | Hard | Often one or two rows are enough
+same: Same states, same recurrence, same O(states · choices).
+```
+```sim From slow recursion to a memo to a table
+==> python
+memo = {}
+def ways(n):
+    if n <= 1:
+        return 1
+    if n in memo:
+        return memo[n]
+    memo[n] = ways(n - 1) + ways(n - 2)
+    return memo[n]
+
+print(ways(5))
+
+table = [1, 1]
+for n in range(2, 6):
+    table.append(table[n - 1] + table[n - 2])
+print(table)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n = 5;
+    vector<int> table(n + 1, 0);
+    table[0] = 1;
+    table[1] = 1;
+    for (int i = 2; i <= n; i++) {
+        table[i] = table[i - 1] + table[i - 2];
+    }
+    cout << table[n] << endl;
+}
+==> java
+public class Main {
+    static int[] memo = new int[6];
+
+    static int ways(int n) {
+        if (n <= 1) return 1;
+        if (memo[n] != 0) return memo[n];
+        memo[n] = ways(n - 1) + ways(n - 2);
+        return memo[n];
+    }
+    public static void main(String[] args) {
+        System.out.println(ways(5));
+    }
+}
+```
+### Five steps to every solution
+1. **State**: what does `dp[i]` mean, in one full sentence?
+2. **Recurrence**: what was the last decision, and what was before it?
+3. **Start**: the smallest states, known without calculation.
+4. **Order**: everything on the right side must be ready.
+5. **Answer**: where in the table does it stand?
+
+```worked The robber who never takes two neighbours
+given: houses with 6, 7, 1, 8, 2
+find: The largest sum
+- State | dp[i]: the best with the first i houses
+- Recurrence | dp[i] = max(dp[i − 1], dp[i − 2] + a[i])
+- Table | 0, 6, 7, 7, 15, 15
+answer: 15 = 7 + 8. The last decision was: leave house i, or take it.
+```
+$ cost = number of states · work for each | the complexity of every DP
+
+| Signs in the text | |
+| “How many ways …” | Add up |
+| “Largest / smallest …” | max / min |
+| “Is it possible …” | or |
+| Choices now change what is possible later | A greedy step would be wrong |
+
+? What are the two conditions for dynamic programming?
+* Optimal substructure and overlapping subproblems
+- Sorted input and no duplicates
+- A base case and a loop
+- Greedy choice and a heap
+= Without overlap, plain divide and conquer is enough.
+
+? dp has n · m states and each looks at 3 others. Time?
+* O(n · m)
+- O(3^(n·m))
+- O(n + m)
+- O((n · m)³)
+= Constant work for each state.
+## 8 | Revision: Dynamic Programming
+```recap
+- State, recurrence, start, order, answer.
+- Memo: recursion with memory. Table: loops from small to large.
+- Only the last two values needed? Keep two variables.
+```
+```exam
+2 | Compare divide and conquer with dynamic programming.
+Both solve smaller problems. In divide and conquer these are independent (merge sort); in dynamic programming they overlap, so results are stored.
+
+5 | In how many ways can a 2 × n board be covered with dominoes?
+The last column is covered by one upright domino (rest n − 1), or the last two by two lying ones (rest n − 2): f(n) = f(n − 1) + f(n − 2), f(0) = f(1) = 1. For n = 6: 1 1 2 3 5 8 **13**.
+
+10 | Explain memoization and tabulation with an example, complexity and memory.
+**Problem.** Cheapest climb: step i costs c[i], one or two steps at a time; c = 10, 15, 20.
+
+**Recurrence.** f(i) = min(f(i − 1) + c[i − 1], f(i − 2) + c[i − 2]), f(0) = f(1) = 0.
+
+**Memoization.** A recursive function that first looks into a dictionary. Calls f(3) → f(2), f(1) … each value once.
+
+**Tabulation.** f = [0, 0, min(0 + 15, 0 + 10) = 10, min(10 + 20, 0 + 15) = 15]. Answer **15**.
+
+| Point | Plain recursion | Memo | Table | Two variables |
+| Time | O(1.6ⁿ) | O(n) | O(n) | O(n) |
+| Memory | O(n) stack | O(n) + stack | O(n) | O(1) |
+
+**When which.** Memo if only a few states are needed or the order is unclear; table for speed and to save memory.
+```
+? A recurrence uses only dp[i − 1] and dp[i − 2]. How much memory is enough?
+* Two variables
+- The whole table
+- n / 2 places
+- A heap
+= Older values are never read again.
+
+# 2
+## 18 | Knapsack and Rising Rows in Depth
+```sim Knapsack: each thing once
+==> python
+weights = [1, 3, 4]
+values = [15, 20, 30]
+room = 4
+best = [0] * (room + 1)
+for i in range(3):
+    for w in range(room, weights[i] - 1, -1):
+        best[w] = max(best[w], best[w - weights[i]] + values[i])
+    print(best)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> weights = {1, 3, 4}, values = {15, 20, 30};
+    int room = 4;
+    vector<int> best(room + 1, 0);
+    for (int i = 0; i < 3; i++) {
+        for (int w = room; w >= weights[i]; w--) {
+            best[w] = max(best[w], best[w - weights[i]] + values[i]);
+        }
+    }
+    cout << best[room] << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] weights = {1, 3, 4}, values = {15, 20, 30};
+        int room = 4;
+        int[] best = new int[room + 1];
+        for (int i = 0; i < 3; i++) {
+            for (int w = room; w >= weights[i]; w--) {
+                best[w] = Math.max(best[w], best[w - weights[i]] + values[i]);
+            }
+        }
+        System.out.println(best[room]);
+    }
+}
+```
+**Why backwards?** `best[w − weight]` must still be the value **without** this thing. Forwards it might already contain it, and the thing would be taken twice. That is right only if things may be used again and again.
+
+| Variant | Inner loop | Recurrence |
+| Each once (0/1) | Down | max(best[w], best[w − g] + v) |
+| Any number | Up | the same |
+| Fewest coins | Up | min(few[s], few[s − c] + 1) |
+| Ways, order does not matter | Coins outside, sums inside | ways[s] += ways[s − c] |
+| Ways, order matters | Sums outside, coins inside | the same |
+
+```worked The knapsack table with rows
+given: things (2 kg, 3), (3 kg, 4), (4 kg, 5); room 5
+find: The best value
+- Nothing | 0 0 0 0 0 0
+- + (2, 3) | 0 0 3 3 3 3
+- + (3, 4) | 0 0 3 4 4 7
+- + (4, 5) | 0 0 3 4 5 7
+answer: 7 with the first two. To find which: walk back; where a row differs from the one above, the thing was taken.
+```
+The time O(n · W) looks polynomial, but W is a number, not a length: with twice as many digits it is squared. This is called **pseudo-polynomial**; knapsack is NP-complete.
+
+### The longest rising subsequence
+```sim In n² and in n log n
+==> python
+from bisect import bisect_left
+a = [4, 2, 6, 3, 7, 5, 8]
+length = [1] * len(a)
+for i in range(len(a)):
+    for j in range(i):
+        if a[j] < a[i]:
+            length[i] = max(length[i], length[j] + 1)
+print(max(length))
+
+ends = []
+for x in a:
+    place = bisect_left(ends, x)
+    if place == len(ends):
+        ends.append(x)
+    else:
+        ends[place] = x
+print(len(ends))
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {4, 2, 6, 3, 7, 5, 8};
+    vector<int> ends;
+    for (int x : a) {
+        auto place = lower_bound(ends.begin(), ends.end(), x);
+        if (place == ends.end()) ends.push_back(x);
+        else *place = x;
+    }
+    cout << ends.size() << endl;
+}
+```
+`ends[k]` is the smallest last value of a rising row of length k + 1. It stays sorted, so binary search works. (`ends` itself is not such a row.)
+
+? Coins 2 and 5 with unlimited use. Ways for 10 without regard to order?
+* 2
+- 3
+- 1
+- 5
+= 5·2 and 2·5.
+
+? The inner loop of the 0/1 knapsack runs upwards by mistake. What is calculated?
+* The version with unlimited use
+- The same
+- Always 0
+- The smallest value
+= The thing can be added to a sum that contains it already.
+## 6 | Revision: Knapsack and Rows
+```recap
+- Once: down. Again and again: up.
+- Order does not matter: coins outside.
+- LIS with binary search: n log n.
+```
+```exam
+5 | Fewest coins for 7 with 1, 3, 4. Fill the table.
+| s | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| few | 0 | 1 | 2 | 1 | 1 | 2 | 2 | 2 |
+
+few[7] = min(few[6], few[4], few[3]) + 1 = 2: 3 + 4. Greedy also finds 4 + 3 here, but for 6 it needs 3 coins instead of 2.
+
+10 | Can 3, 1, 5, 9, 12, 6 be split into two groups with the same sum? Derive the method.
+Sum 36, half 18 – if the sum is odd: no. So: is there a subset with sum 18? That is 0/1 knapsack with yes and no.
+
+can[0] = true; for each x: for s from 18 down to x: can[s] = can[s] or can[s − x].
+
+After 3, 1, 5: 0 1 3 4 5 6 8 9. After 9: also 10 12 13 14 15 17 18. So **yes**: 3 + 1 + 5 + 9 = 18 and 12 + 6 = 18.
+
+O(n · sum) time, O(sum) memory. With a bit set (`bits |= bits << x`) it runs 64 times faster.
+```
+? Which problem is a hidden knapsack?
+* Splitting into two equal groups
+- Finding the largest value
+- Sorting
+- Reversing a list
+= Reach half of the sum exactly.
+
+# 3
+## 16 | Two Texts, Grids and Stretches in Depth
+```sim The longest common subsequence as a table
+==> python
+a, b = "bdca", "abca"
+dp = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+for i in range(1, len(a) + 1):
+    for j in range(1, len(b) + 1):
+        if a[i - 1] == b[j - 1]:
+            dp[i][j] = dp[i - 1][j - 1] + 1
+        else:
+            dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+for row in dp:
+    print(row)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    string a = "bdca", b = "abca";
+    int n = a.size(), m = b.size();
+    vector<vector<int>> dp(n + 1, vector<int>(m + 1, 0));
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= m; j++) {
+            if (a[i - 1] == b[j - 1]) dp[i][j] = dp[i - 1][j - 1] + 1;
+            else dp[i][j] = max(dp[i - 1][j], dp[i][j - 1]);
+        }
+    }
+    cout << dp[n][m] << endl;
+}
+```
+| Problem | Equal letters | Different |
+| Common subsequence | ↖ + 1 | max(↑, ←) |
+| Common substring | ↖ + 1 | 0 |
+| Edit distance | ↖ | 1 + min(↖ change, ↑ delete, ← insert) |
+| Shortest common text | ↖ + 1 | 1 + min(↑, ←) |
+
+```worked Edit distance from “cat” to “cut” to “cute”
+given: change, insert, delete cost 1 each
+find: The table's last row
+- “cat” → “cut” | one change: 1
+- “cut” → “cute” | one insert: 1
+- “cat” → “cute” | 2
+answer: 2. Spelling checkers offer words with distance 1 or 2; `diff` and DNA comparison use the same table.
+```
+### Stretches: from short to long
+```algorithm Matrix chain
+in: sizes p₀, p₁, …, p_n; matrix i is p_(i−1) × p_i
+out: the fewest multiplications
+m[i][i] ← 0
+for length ← 2 to n
+  for each i, with j = i + length − 1
+    m[i][j] ← min over k of m[i][k] + m[k+1][j] + p_(i−1) · p_k · p_j
+time: O(n³)
+space: O(n²)
+```
+```worked Three matrices: 10×20, 20×5, 5×30
+given: p = 10, 20, 5, 30
+find: The better order
+- (A·B)·C | 10·20·5 + 10·5·30 = 1000 + 1500 = 2500
+- A·(B·C) | 20·5·30 + 10·20·30 = 3000 + 6000 = 9000
+answer: 2500 against 9000 – the same result, less than a third of the work.
+```
+? “ace” and “abcde”: length of the longest common subsequence?
+* 3
+- 1
+- 5
+- 2
+= a, c, e.
+
+? Why are stretches filled by growing length?
+* Longer ones need the shorter ones inside
+- It looks nice
+- To save memory
+- It is random
+= m[i][j] reads m[i][k] and m[k+1][j].
+## 6 | Revision: Two Dimensions
+```recap
+- Equal: go diagonally. Different: the best of the neighbours.
+- One row is enough if only the length is asked.
+- Intervals: outer loop over the length.
+$ lcs + deletions + insertions | distance without change = n + m − 2 · lcs
+```
+```exam
+5 | Edit distance between "sun" and "sand".
+| | – | s | a | n | d |
+| – | 0 | 1 | 2 | 3 | 4 |
+| s | 1 | 0 | 1 | 2 | 3 |
+| u | 2 | 1 | 1 | 2 | 3 |
+| n | 3 | 2 | 2 | 1 | 2 |
+
+Distance **2**: change u to a, insert d.
+
+10 | Derive the recurrence of the longest common subsequence, prove optimal substructure, and show how the text itself is found.
+**State.** L(i, j): length for the first i letters of A and j of B. L(0, j) = L(i, 0) = 0.
+
+**Recurrence.** If A[i] = B[j]: L(i−1, j−1) + 1. Otherwise: max(L(i−1, j), L(i, j−1)).
+
+**Proof.** Let Z be a longest one. *Equal last letters*: if Z did not end in this letter, it could be added. So Z ends in it, and the rest of Z is longest for (i−1, j−1), or a longer rest would make Z longer. *Different*: Z cannot use both last letters, so it is a solution for (i−1, j) or (i, j−1).
+
+**Finding the text.** Start at the bottom right. Equal letters: note it, go diagonally. Otherwise go to the larger neighbour. Turn the notes round. O(n + m).
+
+**Cost.** O(n · m) time and memory; two rows are enough for the length alone.
+```
+? For the length only, how much memory does LCS need?
+* Two rows
+- The full table
+- One number
+- n²
+= Row i reads only row i − 1.
+
+# 4 | Harder States | Trees, digits, sets as states, games, and how to make a table faster.
+tasks: ~dp-stairs-1-2-ways ~dp-pick-frog ~dp-num-domino-square
+== start | What Must the State Know?
+A state is a photo of the situation: it must hold everything that matters for the future, and nothing else. For the stairs it was the step. For a traveller who has seen some cities it is “where am I, and **which** cities have I seen”. That is a set, and sets fit into a number.
+
+? Which information does the traveller's state need?
+* Present city and the set of visited ones
+- Only the present city
+- The order of all visited cities
+- The date
+= The order does not change what is still possible.
+## 24 | Trees, Digits, Sets and Games
+### On trees
+Give two values up for each node: best **with** it and best **without** it.
+```sim Guests: no employee together with the direct boss
+==> python
+children = {"A": ["B", "C"], "B": ["D", "E"], "C": [], "D": [], "E": []}
+fun = {"A": 5, "B": 3, "C": 4, "D": 6, "E": 2}
+def best(node):
+    take = fun[node]
+    leave = 0
+    for child in children[node]:
+        t, l = best(child)
+        take += l
+        leave += max(t, l)
+    return take, leave
+
+print(best("A"))
+```
+### Sets as states: the traveling salesman
+$ dp[S][v] = min over u of dp[S without v][u] + w(u, v) | shortest way through all of S that ends at v
+```worked How much is saved?
+given: 15 cities
+find: Steps for all orders and with sets
+- All orders | 14! = 8.7 · 10¹⁰
+- States | 2¹⁵ · 15 = 491,520
+- Choices | 15 for each: 7.4 million
+answer: Ten thousand times fewer. For 60 cities both are hopeless.
+```
+### Digits
+“How many numbers up to N have no 4?” Go through the digits from the left with the state (place, still equal to N?). O(digits · 10).
+
+### Games
+The state is won if some move leads to a lost one.
+```sim Take 1, 3 or 4 stones: who wins?
+==> python
+won = [False]
+for n in range(1, 9):
+    result = False
+    for take in [1, 3, 4]:
+        if take <= n and not won[n - take]:
+            result = True
+    won.append(result)
+print([n for n in range(9) if not won[n]])
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<bool> won(9, false);
+    int moves[] = {1, 3, 4};
+    for (int n = 1; n < 9; n++) {
+        for (int take : moves) {
+            if (take <= n && !won[n - take]) won[n] = true;
+        }
+    }
+    for (int n = 0; n < 9; n++) {
+        if (!won[n]) cout << n << " ";
+    }
+    cout << endl;
+}
+```
+### Making it faster
+| Idea | From → to |
+| Rolling rows | n · m memory → m |
+| Prefix sums for “sum of the last k” | n · k → n |
+| Monotone queue for “max of the last k” | n · k → n |
+| Matrix power for fixed recurrences | n → log n |
+| Bit set for yes/no | n · W → n · W / 64 |
+
+$ [F(n+1) F(n); F(n) F(n−1)] = [1 1; 1 0]ⁿ | Fibonacci in log n steps
+
+? 20 cities: how many states has dp[S][v]?
+* About 21 million
+- 400
+- 20!
+- 40
+= 2²⁰ · 20.
+
+? A game state without any move is, by the usual rule?
+* Lost for the player to move
+- Won
+- A draw
+- Unknown
+= Who cannot move loses.
+## 8 | Revision: Harder States
+```recap
+- The state holds all that matters for the future.
+- Trees: with and without the node.
+- Sets as bit masks: up to about 20 things.
+- Games: won ⇔ some move leads to lost.
+```
+```exam
+5 | A graph is a tree. Find the largest set of vertices without neighbours (independent set).
+For each node: with(v) = 1 + sum of without(children); without(v) = sum of max(with, without) of the children. The answer is the larger value at the root. O(n). In general graphs the problem is NP-hard.
+
+10 | Two players take a number from the left or right end of 5 3 7 10. Both play best. What is the first player's result?
+**State.** D(i, j): the greatest lead of the player to move in the stretch i … j.
+**Recurrence.** D(i, j) = max(a[i] − D(i+1, j), a[j] − D(i, j−1)), D(i, i) = a[i].
+
+| Stretch | D |
+| 5 3 | max(5 − 3, 3 − 5) = 2 |
+| 3 7 | 4 |
+| 7 10 | 3 |
+| 5 3 7 | max(5 − 4, 7 − 2) = 5 |
+| 3 7 10 | max(3 − 3, 10 − 4) = 6 |
+| 5 3 7 10 | max(5 − 6, 10 − 5) = **5** |
+
+Sum 25, lead 5: first player 15, second 10. First move: take the 10. O(n²).
+```
+? Which speed-up fits dp[i] = max(dp[i−k … i−1]) + a[i]?
+* A monotone queue
+- A bit set
+- Sorting
+- A matrix power
+= Sliding window maximum.
+== Lab: The Traveller With Sets
+```run Change a distance and see how the route changes. Print the size of `best`.
+d = [[0, 4, 9, 7], [4, 0, 6, 3], [9, 6, 0, 5], [7, 3, 5, 0]]
+n = 4
+best = {(1, 0): (0, [0])}
+for size in range(2, n + 1):
+    fresh = {}
+    for (S, u), (cost, way) in best.items():
+        for v in range(n):
+            if not S & (1 << v):
+                key = (S | (1 << v), v)
+                new = (cost + d[u][v], way + [v])
+                if key not in fresh or new[0] < fresh[key][0]:
+                    fresh[key] = new
+    best = fresh
+print(min((cost + d[u][0], way + [0]) for (S, u), (cost, way) in best.items()))
+```
+? `S & (1 << v)` asks what?
+* Is city v in the set already?
+- Is S even?
+- Is v the last city?
+- Is S empty?
+= Bit v of S.
+== Questions
+? “Numbers up to 10¹⁸ with digit sum 20”: which kind of DP?
+* On digits
+- On trees
+- Knapsack with 10¹⁸ states
+- On intervals
+= 18 places times 21 sums.
+
+? Fibonacci number 10¹⁸, modulo a prime: which method?
+* Matrix power
+- Table
+- Memo
+- Recursion
+= About 60 squarings.
+
+? The first player wins with 1, 3, 4 stones as moves, unless n is?
+* 0, 2 or 7 (for n below 9)
+- Even
+- Divisible by 4
+- 1, 3 or 4
+= From these, every move leads to a won position.
+
+? What limits dp over sets?
+* 2ⁿ states: n up to about 20
+- The recursion depth
+- Sorting
+- Negative numbers
+= 2³⁰ states no longer fit into memory.
+
+? In tree DP, in which order are nodes worked out?
+* Children before parents
+- Parents first
+- By value
+- At random
+= A postorder walk.
+
+? If dp[i][…] reads only row i − 1, the memory can be reduced to?
+* One or two rows
+- A single number
+- Nothing
+- Half of the table
+= Older rows are never needed.

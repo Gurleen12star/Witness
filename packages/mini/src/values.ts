@@ -125,6 +125,8 @@ export class Seq {
   /** Turns a value into the kind this keeps: `vector<double>` turns 1 into 1.0. */
   as: Convert | null = null;
   empty: (() => Value) | null = null;
+  /** Written as `{1, 2}` where its type isn't known yet: the place it goes to decides. */
+  raw = false;
   constructor(
     public a: Value[],
     readonly kind: SeqKind,
@@ -158,6 +160,8 @@ export class Dict {
   as: Convert | null = null;
   keyAs: Convert | null = null;
   empty: (() => Value) | null = null;
+  /** Its keys are pairs, tuples, lists or objects, so `{1, 2}` may be one key. */
+  wide = false;
   constructor(readonly kind: DictKind) {}
   get isSet(): boolean {
     return /set$/i.test(this.kind);
@@ -197,14 +201,63 @@ export class ClassRef {
 }
 /** A place in a container, as C++'s iterators and Java's Iterator. */
 export class Iter {
+  /** An iterator into a std::list stays with its element when others come and go. */
+  private node = 0;
+  private at: number;
   constructor(
     readonly of: Seq | Dict | Text,
-    public i: number,
+    i: number,
     /** Counts backwards: rbegin(). */
     readonly back = false,
     /** Dicts that keep no order of their own: the order when it was made. */
     readonly order: Entry[] | null = null,
-  ) {}
+  ) {
+    this.at = i;
+    this.hold();
+  }
+  private hold() {
+    if (this.of instanceof Seq && this.of.kind === "list" && !this.back)
+      this.node = nodesOf(this.of)[this.at] ?? -1;
+  }
+  get i(): number {
+    if (this.node === 0) return this.at;
+    const nodes = nodesOf(this.of as Seq);
+    if (this.node === -1) return nodes.length;
+    if (nodes[this.at] !== this.node) this.at = nodes.indexOf(this.node);
+    return this.at;
+  }
+  set i(value: number) {
+    this.at = value;
+    this.hold();
+  }
+}
+/** A number for each element of a list; it moves with the element. Kept only once it's asked for. */
+const NODES = new WeakMap<Value[], number[]>();
+let lastNode = 0;
+export function nodesOf(list: Seq): number[] {
+  const { a } = list;
+  const known = NODES.get(a);
+  if (known && known.length === a.length) return known;
+  const nodes = a.map(() => (lastNode += 1));
+  NODES.set(a, nodes);
+  const fresh = (items: unknown[]) => items.map(() => (lastNode += 1));
+  const keep = (name: string, work: (...given: never[]) => unknown) =>
+    Object.defineProperty(a, name, { value: work, configurable: true, writable: true });
+  const plain = Array.prototype;
+  keep("push", (...items: Value[]) => (nodes.push(...fresh(items)), plain.push.apply(a, items)));
+  keep("unshift", (...items: Value[]) => {
+    nodes.unshift(...fresh(items));
+    return plain.unshift.apply(a, items);
+  });
+  keep("pop", () => (nodes.pop(), plain.pop.call(a)));
+  keep("shift", () => (nodes.shift(), plain.shift.call(a)));
+  keep("splice", (from: number, count?: number, ...items: Value[]) => {
+    const many = count === undefined ? a.length - from : count;
+    nodes.splice(from, many, ...fresh(items));
+    return plain.splice.call(a, from, many, ...(items as never[]));
+  });
+  keep("reverse", () => (nodes.reverse(), plain.reverse.call(a)));
+  return nodes;
 }
 /** cout, cin, stringstream, Scanner and System.out. */
 export class Stream {

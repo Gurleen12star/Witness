@@ -455,7 +455,7 @@ The table is joined with itself: `e` is the employee, `m` the manager.
 = `COUNT(DISTINCT marks)` would count different values.
 
 # 8 | Relational Algebra | The mathematics under SQL: a handful of operations that turn tables into tables.
-tasks: ~divide ~set-except ~join-inner-rows
+tasks: ~window-lag ~set-except ~join-inner-rows
 == start | Five Tools for Every Question
 Take a table and a pair of scissors. You can cut out **rows** that interest you. You can cut out **columns**. You can put two tables under each other, or next to each other, or take away from one what is in another. These few moves are enough for almost every question.
 

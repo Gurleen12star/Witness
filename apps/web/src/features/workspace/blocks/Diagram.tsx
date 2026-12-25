@@ -35,7 +35,10 @@ export function Diagram({ block }: { block: Extract<Block, { type: "diagram" }> 
   // Text under about 12 pixels can't be read, so a wide chain turns instead of shrinking.
   const drawn = across.width * 0.86 <= room ? across : down;
   const said = block.edges
-    .map((edge) => `${edge.from} leads to ${edge.to}${edge.label ? ` (${edge.label})` : ""}`)
+    .map(
+      (edge) =>
+        `${edge.from} ${edge.both ? "is joined with" : "leads to"} ${edge.to}${edge.label ? ` (${edge.label})` : ""}`,
+    )
     .join("; ");
   return (
     <figure ref={frame} className="min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4">
@@ -67,6 +70,7 @@ export function Diagram({ block }: { block: Extract<Block, { type: "diagram" }> 
               className="stroke-line-strong"
               strokeWidth="1.8"
               markerEnd={`url(#${arrow})`}
+              markerStart={line.both ? `url(#${arrow})` : undefined}
             />
             {line.label && (
               <text

@@ -1,0 +1,838 @@
+order: 4 1 | 2 | 3
+
+# 4 | From a Problem to a Program | What an algorithm is, flowcharts, pseudocode, variables and types in three languages, and how a program runs.
+tasks: ~bas-to-2 ~bas-from-2 ~bas-seq-pell
+== start | The Recipe
+You want to teach a friend on the phone to make tea. “Make tea” is not enough. You say: boil water, put leaves in the cup, pour, wait three minutes, take the leaves out. Every step is clear, the order matters, and at some point it is finished. That is an **algorithm**. A program is an algorithm written so that a computer can follow it.
+
+```diagram From an idea to a result
+A problem in words -> An algorithm: clear steps -> A program in some language -> Compiler or interpreter -> (Result)
+```
+@ Algorithm | An algorithm is a finite sequence of well-defined steps that takes some values as input, processes them, and produces the required result as output. Each step must be clear and possible to carry out, and the sequence must end after a finite number of steps for every allowed input. An algorithm does not depend on a programming language: the same one can be written in C++, Java or Python. | A recipe that a machine can follow. | Finding the largest of three numbers: take the first as largest, compare it with the second, then with the third.
+
+% Directions to a house | “Go straight, at the temple turn left, third door.” Input: where you stand. Steps: clear. Output: you are there. If a step says “turn somewhere near the shop”, the algorithm is broken.
+
+? Which of these is **not** a property every algorithm needs?
+* It must be written in Python
+- It ends
+- Each step is clear
+- It gives a result
+= The language is free. The steps are what counts.
+## 26 | Algorithms, Flowcharts, Variables and Loops From Zero
+### Five properties of an algorithm
+| Property | Question to ask | Broken example |
+| Input | What goes in? | “Sort” – sort what? |
+| Output | What comes out? | A loop that prints nothing |
+| Definite | Is each step clear? | “Add a little” |
+| Finite | Does it end? | `while true` without an exit |
+| Effective | Can each step really be done? | “Write down all primes” |
+
+### Three ways to write it down
+```compare Flowchart | Pseudocode | Program
+Made of | Shapes and arrows | Short lines, half English | Exact code
+Good for | Seeing the decisions | Thinking and exams | Running
+Mistakes in form | Do not matter | Do not matter | Stop everything
+Size | Grows quickly | Short | Short
+same: All three describe the same steps in the same order.
+```
+| Shape in a flowchart | Meaning |
+| Oval | Start and end |
+| Parallelogram | Input and output |
+| Rectangle | A calculation |
+| Diamond | A question with yes and no |
+| Arrow | What comes next |
+
+```diagram Is the number even?
+(Start) -> Read n -> {n mod 2 = 0?}
+{n mod 2 = 0?} -> Print even : yes
+{n mod 2 = 0?} -> Print odd : no
+Print even -> (End)
+Print odd -> (End)
+```
+```algorithm Even or odd
+in: a whole number n
+out: the word even or odd
+if n mod 2 = 0
+  print “even”
+else
+  print “odd”
+time: O(1) | one division, however large n is
+space: O(1)
+```
+
+### Variables and types
+@ Variable | A variable is a named place in memory that holds a value of some type. The name lets the program read and change the value, the type decides how much memory is used and which operations are allowed. In C++ and Java the type is written down and never changes; in Python the name can later stand for a value of another type. | A labelled box. | `int age = 19;` makes a box called age for whole numbers and puts 19 in.
+```syntax cpp Making a variable in C++ and Java
+int marks = 72;
+marks = marks + 5;
+---
+int | the type: a whole number, 4 bytes
+marks | the name: letters, digits, _ ; not starting with a digit
+= 72 | the first value
+marks + 5 | the right side is worked out first
+marks = | then the result is stored on the left
+; | ends the statement
+```
+| Type | C++ and Java | Size | Range | Python |
+| Whole number | `int` | 4 bytes | −2,147,483,648 to 2,147,483,647 | `int`, no limit |
+| Large whole number | `long long` / `long` | 8 bytes | about ± 9.2 · 10¹⁸ | `int` |
+| Decimal number | `double` | 8 bytes | about 15 digits | `float` |
+| One character | `char` | 1 / 2 bytes | 'a' | a `str` of length 1 |
+| Yes or no | `bool` / `boolean` | 1 byte | true, false | `True`, `False` |
+
+! **Overflow.** In C++ and Java `2,000,000,000 + 2,000,000,000` in an `int` gives −294,967,296. Look at the limits of a problem first: if a sum may pass 2 · 10⁹, use `long long` or `long`.
+
+### Operators
+| Kind | Signs | Example |
+| Arithmetic | + − * / % | 17 / 5 = 3 and 17 % 5 = 2 for whole numbers (Python: `17 // 5`) |
+| Comparison | == != < > <= >= | gives true or false |
+| Logic | `&&` (and), `∣∣` (or), `!` (not); Python writes the words | `age >= 18 && hasCard` |
+| Assignment | = += −= *= | `s += x` means `s = s + x` |
+
+### Decisions and loops in three languages
+```tabs Sum of all even numbers up to n
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    int total = 0;
+    for (int i = 1; i <= n; i++) {
+        if (i % 2 == 0) total += i;
+    }
+    cout << total << endl;
+}
+==> java
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int total = 0;
+        for (int i = 1; i <= n; i++) {
+            if (i % 2 == 0) total += i;
+        }
+        System.out.println(total);
+    }
+}
+==> python
+n = int(input())
+total = 0
+for i in range(1, n + 1):
+    if i % 2 == 0:
+        total += i
+print(total)
+==> c
+#include <stdio.h>
+
+int main(void) {
+    int n, total = 0;
+    scanf("%d", &n);
+    for (int i = 1; i <= n; i++) {
+        if (i % 2 == 0) total += i;
+    }
+    printf("%d\n", total);
+    return 0;
+}
+```
+```syntax cpp The four parts of a for loop
+for (int i = 1; i <= n; i++) { total += i; }
+---
+int i = 1; | runs once, before everything
+i <= n; | asked before every round; no → the loop ends
+i++ | runs after every round
+{ total += i; } | the body: runs in every round
+```
+```compare for | while | do … while
+Use when | The number of rounds is known | It is not known | At least one round is needed
+Question asked | Before each round | Before each round | After each round
+Rounds at least | 0 | 0 | 1
+Python | `for x in …` | `while …` | not there: `while True` with `break`
+same: Each can be turned into the others.
+```
+
+### Watch it run
+```sim The largest of a few numbers
+==> python
+numbers = [4, 9, 2, 7]
+largest = numbers[0]
+for value in numbers:
+    if value > largest:
+        largest = value
+print(largest)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int numbers[] = {4, 9, 2, 7};
+    int largest = numbers[0];
+    for (int i = 1; i < 4; i++) {
+        if (numbers[i] > largest) {
+            largest = numbers[i];
+        }
+    }
+    cout << largest << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] numbers = {4, 9, 2, 7};
+        int largest = numbers[0];
+        for (int i = 1; i < numbers.length; i++) {
+            if (numbers[i] > largest) {
+                largest = numbers[i];
+            }
+        }
+        System.out.println(largest);
+    }
+}
+```
+
+### What is a data structure?
+@ Data structure | A data structure is a way of organising and storing data in memory so that certain operations on it can be carried out efficiently. It fixes how the elements are related to each other and which operations are cheap and which are expensive. Choosing the right one is often more important than clever code. | The way you arrange things decides how fast you find them. | Books by author: finding an author is quick, finding all red books is slow.
+```diagram The family tree of data structures
+Data structures -> Primitive -> int, char, double, bool
+Data structures -> Linear -> Array, list, stack, queue
+Data structures -> Non-linear -> Tree, heap, graph
+Data structures -> By key -> Hash table
+```
+```compare Linear | Non-linear
+Order | One after another | Branches
+Neighbours | At most two | Any number
+Walking through | One pass | Needs a plan: depth or breadth first
+Examples | Array, stack, queue | Tree, graph
+same: Both store elements and how they belong together.
+```
+
+? What does `17 % 5` give?
+* 2
+- 3
+- 3.4
+- 12
+= 17 = 3 · 5 + 2. The rest is 2.
+
+? A loop must read numbers until a 0 comes. Which loop fits best?
+* while
+- for with a counter
+- none
+- two nested for loops
+= Nobody knows the number of rounds beforehand.
+## 10 | Revision: First Steps
+```recap
+- An algorithm has input, output, clear steps, an end, and steps that can be done.
+- Diamond = question, rectangle = work, parallelogram = input or output.
+- int holds up to about 2·10⁹; use long long / long above.
+- for: rounds known. while: rounds unknown. do-while: at least one.
+$ 17 = 5 · 3 + 2 | dividend = divisor · quotient + rest
+```
+```exam
+2 | What is an algorithm? Name two properties.
+A finite sequence of clear steps that turns an input into the required output. Properties: it must end (finite) and each step must be unambiguous (definite).
+
+2 | What is the difference between `=` and `==`?
+`=` stores the right side in the variable on the left. `==` compares two values and gives true or false.
+
+5 | Write an algorithm and draw the steps for finding the largest of three numbers.
+1. Read a, b, c.
+2. Set `largest = a`.
+3. If b > largest, set `largest = b`.
+4. If c > largest, set `largest = c`.
+5. Print `largest`.
+
+The flowchart has one parallelogram for reading, one rectangle, two diamonds one after the other, each with a rectangle on its yes side, and a parallelogram for printing. It needs two comparisons for three numbers, and n − 1 for n numbers.
+
+10 | Explain data structures: definition, types and operations, with examples.
+**Definition.** A way of storing data so that the needed operations are quick.
+
+**Types.**
+| Type | Members |
+| Primitive | int, char, float, bool |
+| Linear | array, linked list, stack, queue |
+| Non-linear | tree, graph |
+| Static | fixed size: array |
+| Dynamic | grows: linked list, vector |
+
+**Operations.** Traversing (visit all), searching, inserting, deleting, sorting, merging.
+
+**Why it matters.** A phone book with a million names: as an unsorted array a search takes up to a million steps, as a sorted array with binary search 20, as a hash table about one. The data are the same, the arrangement is not.
+
+**Choosing.** Write down which operations happen often, and take the structure in which those are cheap.
+```
+? Which data structure is non-linear?
+* Tree
+- Queue
+- Array
+- Stack
+= One node can have several children.
+== Lab: Speak Like a Computer
+Write the steps for a cash machine that pays an amount with as few notes as possible.
+```run Try 1340. Then add the 200 note. What happens with 1345?
+amount = 2780
+for note in [500, 100, 50, 10]:
+    pieces = amount // note
+    amount = amount % note
+    if pieces > 0:
+        print(note, "x", pieces)
+print("left:", amount)
+```
+? Why does the list of notes start with the largest?
+* So that few notes are used
+- Python wants it
+- To make the loop end
+- It does not matter
+= Large ones first use up the amount with the fewest pieces. With odd note values this can fail, as the greedy course shows.
+== Questions
+? How many times does the body of `for (int i = 0; i < 5; i++)` run?
+* 5
+- 4
+- 6
+- 0
+= For i = 0, 1, 2, 3, 4.
+
+? In C++ `7 / 2` with two whole numbers gives?
+* 3
+- 3.5
+- 4
+- An error
+= The part after the point is dropped. Write `7 / 2.0` for 3.5.
+
+? Which shape shows a question in a flowchart?
+* Diamond
+- Oval
+- Rectangle
+- Circle
+= Two arrows leave it: yes and no.
+
+? A loop starts with `i = 1` and has the condition `i != 10` with `i += 2`. What happens?
+* It never ends
+- 5 rounds
+- 9 rounds
+- An error
+= i becomes 1, 3, 5, 7, 9, 11 and never 10. Use `<` instead of `!=`.
+
+? Which language checks the types before the program starts?
+* Java
+- Python
+- JavaScript
+- None
+= C++ and Java find a wrong type while compiling.
+
+? 3 · 10⁹ is added into a sum in C++. Which type?
+* long long
+- int
+- char
+- bool
+= An `int` ends at about 2.1 · 10⁹.
+
+# 1
+## 20 | Asymptotic Analysis: O, Ω, Θ and How to Prove Them
+Why not simply take a stopwatch? Because the time depends on the computer, the language and what else is running. We count **steps** instead, and ask how the number **grows** when n grows.
+
+@ Time complexity | The time complexity of an algorithm is a function that describes how the number of elementary steps grows with the size n of the input. It is given in asymptotic notation, which keeps only the fastest growing term and drops constant factors, because for large inputs these decide nothing about which algorithm wins. | How much worse does it get when the input doubles? | Finding a name in an unsorted list of n names: up to n comparisons, so O(n).
+@ Space complexity | The space complexity is a function that describes how much extra memory an algorithm needs, depending on the size n of the input. Usually the input itself is not counted, but the depth of recursion is, because each open call takes a place on the call stack. | How much scrap paper do I need? | Reversing an array in place: O(1). Merge sort: O(n).
+
+### Three signs
+| Sign | Read | Meaning | Formal |
+| O(g) | big O | grows at most like g | f(n) ≤ c·g(n) for all n ≥ n₀ |
+| Ω(g) | big omega | grows at least like g | f(n) ≥ c·g(n) for all n ≥ n₀ |
+| Θ(g) | theta | grows exactly like g | both together |
+
+```worked Prove that 3n² + 5n + 2 is O(n²)
+given: f(n) = 3n² + 5n + 2
+find: Numbers c and n₀ with f(n) ≤ c·n² for all n ≥ n₀
+- For n ≥ 1 | 5n ≤ 5n² and 2 ≤ 2n²
+- Add up | f(n) ≤ 3n² + 5n² + 2n² = 10n²
+- Choose | c = 10, n₀ = 1
+answer: So f is O(n²). It is also Ω(n²), because f(n) ≥ 3n²; together Θ(n²).
+```
+```plot How the classes grow | n | steps
+log n: 1,0 2,1 4,2 8,3 12,3.6 16,4
+n: 1,1 2,2 4,4 8,8 12,12 16,16
+n log n: 1,0 2,2 4,8 8,24 12,43 16,64
+n²: 1,1 2,4 4,16 8,64 10,100
+```
+
+### Best, worst and average
+```compare Best case | Worst case | Average case
+Question | How lucky can I be? | How bad can it get? | What do I expect?
+Linear search | 1: it is the first | n: last or missing | about n / 2
+Used for | Hardly anything | Promises | Everyday use
+same: Each is a function of n and can be written with O, Ω or Θ.
+```
+! O does not mean “worst case”. The worst case is one function, the best case is another; O, Ω and Θ are ways to describe **any** function.
+
+### Reading it off the code
+| Code | Steps | Class |
+| One statement | 1 | O(1) |
+| `for i in 1..n` | n | O(n) |
+| Two loops, one after the other | n + m | O(n + m) |
+| Two loops, one inside the other | n · m | O(n·m) |
+| `for i: for j from i` | n(n + 1) / 2 | O(n²) |
+| `i = i * 2` until n | log₂ n | O(log n) |
+| `i = i * 2` with an inner loop to n | n · log n | O(n log n) |
+| Two calls with n − 1 | 2ⁿ | O(2ⁿ) |
+
+```worked How often does the inner line run?
+given: for i = 1 to n: for j = 1 to i: work
+find: The number of runs
+- i = 1 → 1, i = 2 → 2, …, i = n → n | 1 + 2 + … + n
+- Write the sum twice, once backwards | each pair gives n + 1, there are n pairs
+- Half of it | n(n + 1) / 2
+answer: For n = 100 that is 5050. The largest term is n² / 2, so O(n²).
+```
+```sim Count the steps of three loops
+==> python
+n = 8
+single = 0
+for i in range(n):
+    single += 1
+
+halves = 0
+size = n
+while size > 1:
+    size = size // 2
+    halves += 1
+
+pairs = 0
+for i in range(n):
+    for j in range(i):
+        pairs += 1
+
+print(single, halves, pairs)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n = 8;
+    int halves = 0, pairs = 0;
+    for (int size = n; size > 1; size /= 2) halves++;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < i; j++) pairs++;
+    }
+    cout << n << " " << halves << " " << pairs << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int n = 8;
+        int halves = 0, pairs = 0;
+        for (int size = n; size > 1; size /= 2) halves++;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < i; j++) pairs++;
+        }
+        System.out.println(n + " " + halves + " " + pairs);
+    }
+}
+```
+
+### What fits into one second?
+A computer does about 10⁸ simple steps in a second. The limit on n in a problem tells you which class is wanted.
+| n at most | Class that fits |
+| 10 | O(n!) |
+| 20 | O(2ⁿ) |
+| 500 | O(n³) |
+| 5,000 | O(n²) |
+| 10⁶ | O(n log n) |
+| 10⁸ | O(n) |
+| 10¹⁸ | O(log n) |
+
+### Amortised cost
+A `vector` or a Python list doubles its place when it is full, and copies everything. One append may cost n steps. But before that, n cheap ones happened.
+$ 1 + 2 + 4 + … + n < 2n | all copies together: so each append costs O(1) on average
+@ Amortised analysis | Amortised analysis gives the average cost of one operation over the worst possible sequence of operations. In contrast to the average case it uses no probability: it is a guarantee for the whole sequence, even if single operations are expensive. | One expensive day in a month of cheap ones. | n appends to a growing array cost less than 3n steps in total: O(1) amortised.
+
+### The master theorem
+For T(n) = a·T(n / b) + n^d, that is a calls on parts of size n / b, plus n^d work for cutting and joining:
+| If | then T(n) is | Example |
+| a < b^d | O(n^d) | T(n) = 2T(n/2) + n²: O(n²) |
+| a = b^d | O(n^d log n) | Merge sort: 2T(n/2) + n: O(n log n) |
+| a > b^d | O(n^(log_b a)) | Karatsuba: 3T(n/2) + n: O(n^1.58) |
+
+? `for (i = 1; i < n; i *= 3)` runs about how often?
+* log₃ n times
+- n / 3 times
+- n times
+- 3n times
+= After k rounds i is 3^k. It ends when that reaches n.
+
+? f(n) = 100n + 0.01n². Which class?
+* O(n²)
+- O(n)
+- O(100n)
+- O(n log n)
+= Above n = 10,000 the square term is larger, and then for ever.
+
+? T(n) = 4T(n/2) + n. Which class?
+* O(n²)
+- O(n log n)
+- O(n)
+- O(n⁴)
+= a = 4 > b^d = 2, so n^(log₂ 4) = n².
+## 8 | Revision: Complexity
+```recap
+- O: at most, Ω: at least, Θ: exactly.
+- Drop constants and smaller terms.
+- Loops after each other add, loops inside each other multiply, halving gives log n.
+$ 1 + 2 + … + n = n(n + 1) / 2 | the triangle sum
+$ 1 + 2 + 4 + … + 2ᵏ = 2ᵏ⁺¹ − 1 | doubling
+$ T(n) = a·T(n/b) + n^d | compare a with b^d
+```
+```exam
+2 | Define big-O notation.
+f(n) is O(g(n)) if there are constants c > 0 and n₀ such that 0 ≤ f(n) ≤ c·g(n) for all n ≥ n₀. It gives an upper bound for the growth.
+
+2 | Arrange by growth: n!, log n, n², n, 2ⁿ, n log n.
+log n < n < n log n < n² < 2ⁿ < n!
+
+5 | Find the complexity: for i = 1 to n; j = n; while j > 1: j = j / 2.
+The outer loop runs n times. In each round j is halved until 1, that is log₂ n times. Together n · log₂ n steps, so **O(n log n)**. Extra memory: two variables, O(1).
+
+10 | Solve T(n) = 2T(n/2) + n by the recursion tree and check with the master theorem.
+### Recursion tree
+| Level | Calls | Size | Work on the level |
+| 0 | 1 | n | n |
+| 1 | 2 | n/2 | n |
+| 2 | 4 | n/4 | n |
+| k | 2ᵏ | n/2ᵏ | n |
+
+The size becomes 1 when n/2ᵏ = 1, so k = log₂ n. There are log₂ n + 1 levels with work n each:
+$ T(n) = n (log₂ n + 1) | so T(n) is Θ(n log n)
+
+### Master theorem
+a = 2, b = 2, d = 1. b^d = 2 = a, the middle case: T(n) = Θ(n^d log n) = Θ(n log n). ✓
+
+This is merge sort: two halves, and one pass to join them.
+```
+? Which statement is right?
+* 5n is O(n²) as well, but not Θ(n²)
+- 5n is not O(n²)
+- 5n is Θ(n²)
+- O always means equal
+= O is an upper bound. It may be loose.
+
+# 2
+## 16 | Loop Patterns, Digits and Drawings in Depth
+### The invariant: why a loop is right
+@ Loop invariant | A loop invariant is a statement about the variables of a loop that is true before the first round and stays true after every round. When the loop ends, the invariant together with the end condition shows that the result is correct. It is proved like an induction: start, step, end. | A sentence that is always true at the top of the loop. | “`largest` is the largest of the first i values.”
+
+```worked Prove the loop for the largest value
+given: largest = a[0]; for i = 1 to n − 1: if a[i] > largest then largest = a[i]
+find: Why is the result right?
+- Before | largest is the largest of the first 1 values ✓
+- Step | true for i values; a[i] replaces it only if larger, so true for i + 1 ✓
+- End | i = n: largest of all n values
+answer: The loop is correct for every list with at least one value.
+```
+
+### The patterns
+| Pattern | Start | In each round |
+| Counter | `c = 0` | `if ok: c += 1` |
+| Total | `s = 0` | `s += x` |
+| Product | `p = 1` | `p *= x` |
+| Best so far | the first value | `if x > best: best = x` |
+| Found? | `found = false` | `if x == k: found = true; break` |
+| Second best | two variables | shift down when a new best comes |
+
+### Digits
+```algorithm Take a number apart
+in: n > 0
+out: its digits from right to left
+while n > 0
+  digit ← n mod 10
+  use the digit
+  n ← n div 10
+time: O(log n) | a number with 9 digits needs 9 rounds
+space: O(1)
+```
+```sim Turn a number round
+==> python
+n = 4072
+turned = 0
+while n > 0:
+    digit = n % 10
+    turned = turned * 10 + digit
+    n = n // 10
+print(turned)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n = 4072;
+    int turned = 0;
+    while (n > 0) {
+        int digit = n % 10;
+        turned = turned * 10 + digit;
+        n = n / 10;
+    }
+    cout << turned << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int n = 4072;
+        int turned = 0;
+        while (n > 0) {
+            int digit = n % 10;
+            turned = turned * 10 + digit;
+            n = n / 10;
+        }
+        System.out.println(turned);
+    }
+}
+```
+| Name | Rule | Example |
+| Palindrome number | same when turned | 1221 |
+| Armstrong number | sum of digits, each to the power of their count | 153 = 1 + 125 + 27 |
+| Harshad number | divisible by its digit sum | 18: 1 + 8 = 9 |
+| Perfect number | sum of its smaller divisors | 6 = 1 + 2 + 3 |
+
+### Drawing with two loops
+Three questions solve every picture: How many **lines**? How many **spaces** in line i? How many **stars** in line i?
+```worked A pyramid with n = 4 lines
+given: line i, counted from 1
+find: The spaces and stars
+- Spaces before the first star | 3, 2, 1, 0 → n − i
+- Stars | 1, 3, 5, 7 → 2i − 1
+answer: for i in 1..n: print (n − i) spaces, then (2i − 1) stars. Together n² stars.
+```
+```run Turn it upside down, then print a diamond.
+n = 4
+for i in range(1, n + 1):
+    print(" " * (n - i) + "*" * (2 * i - 1))
+```
+
+? How many rounds does the digit loop need for n = 1,000,000?
+* 7
+- 6
+- 1,000,000
+- 10
+= The number has seven digits.
+
+? Why does “best so far” start with the first value and not with 0?
+* All values may be negative
+- 0 is not a number
+- It is faster
+- The loop would not end
+= With −5, −3, −9 the answer 0 would be wrong.
+## 6 | Revision: Loops
+```recap
+- Invariant: true before, kept in each round, gives the result at the end.
+- n % 10 is the last digit, n / 10 removes it.
+- Pictures: lines, spaces, stars.
+$ digits of n = ⌊log₁₀ n⌋ + 1 | for n ≥ 1
+$ 1 + 3 + 5 + … + (2n − 1) = n² | odd numbers
+```
+```exam
+2 | What is a loop invariant?
+A statement that holds before the loop and after each round. With the end condition it proves the result.
+
+5 | Write a program that checks whether a number is an Armstrong number.
+~~~python
+n = int(input())
+size = len(str(n))
+left, total = n, 0
+while left > 0:
+    total += (left % 10) ** size
+    left //= 10
+print("yes" if total == n else "no")
+~~~
+For 153: 3³ + 5³ + 1³ = 27 + 125 + 1 = 153, so yes. It takes one round for each digit: O(log n).
+
+10 | Explain entry-controlled and exit-controlled loops, nested loops, break and continue.
+**Entry-controlled** (`for`, `while`): the condition is asked before the body, so the body may run 0 times. **Exit-controlled** (`do … while`): asked after it, so it runs at least once – good for menus and for reading until the input is valid.
+
+**Nested loops**: one loop inside another. The inner one runs completely for each round of the outer one: rounds multiply. Tables, pictures and pairs need them.
+
+**break** leaves the innermost loop at once: a search can stop when it has found the value. **continue** skips the rest of this round and goes on with the next.
+
+~~~cpp
+for (int i = 1; i <= 10; i++) {
+    if (i % 3 == 0) continue;   // skip 3, 6, 9
+    if (i == 8) break;          // stop before 8
+    cout << i << " ";           // 1 2 4 5 7
+}
+~~~
+```
+? What does the turned number of 1200 look like as an int?
+* 21
+- 0021
+- 1200
+- 12
+= Zeros in front vanish.
+
+# 3
+## 18 | Primes, GCD and Remainders in Depth
+@ Prime number | A prime number is a natural number greater than 1 that has exactly two divisors: 1 and itself. Every natural number greater than 1 can be written as a product of primes in exactly one way, apart from the order. This is called the fundamental theorem of arithmetic. | A number that cannot be cut into equal rows. | 13 is prime. 12 = 2 · 2 · 3 is not.
+
+### Is n prime? Three speeds
+| Way | Steps for n = 10⁹ |
+| Try all from 2 to n − 1 | 10⁹ |
+| Try up to n / 2 | 5 · 10⁸ |
+| Try up to √n | 31,623 |
+**Why √n is enough:** if n = a · b and both were larger than √n, the product would be larger than n. So one of the two is at most √n.
+
+```sim The sieve: cross out, and primes stay
+==> python
+n = 20
+prime = [True] * (n + 1)
+prime[0] = prime[1] = False
+p = 2
+while p * p <= n:
+    if prime[p]:
+        for k in range(p * p, n + 1, p):
+            prime[k] = False
+    p += 1
+print([i for i in range(n + 1) if prime[i]])
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n = 20;
+    vector<bool> prime(n + 1, true);
+    prime[0] = prime[1] = false;
+    for (int p = 2; p * p <= n; p++) {
+        if (prime[p]) {
+            for (int k = p * p; k <= n; k += p) prime[k] = false;
+        }
+    }
+    for (int i = 0; i <= n; i++) {
+        if (prime[i]) cout << i << " ";
+    }
+    cout << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int n = 20;
+        boolean[] cut = new boolean[n + 1];
+        for (int p = 2; p * p <= n; p++) {
+            if (!cut[p]) {
+                for (int k = p * p; k <= n; k += p) cut[k] = true;
+            }
+        }
+        for (int i = 2; i <= n; i++) {
+            if (!cut[i]) System.out.print(i + " ");
+        }
+        System.out.println();
+    }
+}
+```
+$ n/2 + n/3 + n/5 + … ≈ n · ln ln n | the steps of the sieve: nearly linear
+
+### Greatest common divisor
+@ Greatest common divisor | The greatest common divisor gcd(a, b) of two whole numbers, not both zero, is the largest whole number that divides both without a rest. If it is 1, the numbers are called coprime. With it the least common multiple is lcm(a, b) = a · b / gcd(a, b). | The largest square tile that covers a floor of a times b without cutting. | gcd(12, 18) = 6, lcm(12, 18) = 36.
+
+**Why Euclid's step is allowed:** let a = q·b + r. A number that divides a and b divides r = a − q·b as well; a number that divides b and r divides a. So both pairs have the same common divisors: gcd(a, b) = gcd(b, r).
+```worked gcd(336, 154) by hand
+given: a = 336, b = 154
+find: gcd and lcm
+- 336 = 2 · 154 + 28 | gcd(154, 28)
+- 154 = 5 · 28 + 14 | gcd(28, 14)
+- 28 = 2 · 14 + 0 | stop
+answer: gcd = 14, lcm = 336 · 154 / 14 = 3696. Three divisions instead of 154 tries.
+```
+
+### Counting with remainders
+$ (a + b) mod m = ((a mod m) + (b mod m)) mod m | the same holds for −, and for ·
+In contests answers are asked “mod 1,000,000,007”, because the real number would have thousands of digits. Take the remainder after every step.
+! In C++ and Java `-7 % 3` is −1, in Python 2. Write `((x % m) + m) % m` to be safe.
+
+**Fast power.** aⁿ needs n multiplications – or about 2 log₂ n: square the base, halve the exponent.
+```sim 3 to the power 13, in four rounds
+==> python
+base, power = 3, 13
+answer = 1
+while power > 0:
+    if power % 2 == 1:
+        answer = answer * base
+    base = base * base
+    power = power // 2
+print(answer)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    long long base = 3, answer = 1;
+    int power = 13;
+    while (power > 0) {
+        if (power % 2 == 1) answer = answer * base;
+        base = base * base;
+        power = power / 2;
+    }
+    cout << answer << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        long base = 3, answer = 1;
+        int power = 13;
+        while (power > 0) {
+            if (power % 2 == 1) answer = answer * base;
+            base = base * base;
+            power = power / 2;
+        }
+        System.out.println(answer);
+    }
+}
+```
+**Applications**: gcd in fractions and gear wheels, primes and powers mod m in RSA encryption, remainders in hash tables and check digits.
+
+? How many divisions prove that 97 is prime with the √n way?
+* 8 at most (2 to 9)
+- 95
+- 48
+- 97
+= √97 is about 9.8.
+
+? How many divisors does 72 = 2³ · 3² have?
+* 12
+- 6
+- 5
+- 72
+= (3 + 1)(2 + 1): 0 to 3 twos and 0 to 2 threes.
+## 6 | Revision: Number Theory
+```recap
+- Prime test up to √n; the sieve for all primes up to n.
+- gcd(a, b) = gcd(b, a mod b).
+- Take the remainder after each step.
+$ lcm(a, b) = a · b / gcd(a, b) | divide first to avoid overflow
+$ divisors of p^a · q^b = (a + 1)(b + 1) | from the prime factors
+```
+```exam
+2 | State Euclid's algorithm.
+gcd(a, b) = gcd(b, a mod b), and gcd(a, 0) = a.
+
+5 | Explain the sieve of Eratosthenes and its complexity.
+Write the numbers 2 to n. Take the smallest one that is not crossed out: it is prime. Cross out its multiples, beginning with its square, because smaller ones have a smaller prime factor and are gone already. Go on up to √n. What stays is prime. Time O(n log log n), memory O(n).
+
+10 | Explain fast exponentiation and use it for 7¹⁰ mod 13.
+**Idea.** Write the exponent in binary. Each bit doubles the power; the bits that are 1 are multiplied in.
+
+10 = 1010₂ = 8 + 2, so 7¹⁰ = 7⁸ · 7².
+| Power | mod 13 |
+| 7¹ | 7 |
+| 7² | 49 mod 13 = 10 |
+| 7⁴ | 100 mod 13 = 9 |
+| 7⁸ | 81 mod 13 = 3 |
+
+7¹⁰ mod 13 = 3 · 10 mod 13 = 30 mod 13 = **4**.
+
+**Complexity.** ⌊log₂ n⌋ squarings and at most as many multiplications: O(log n) instead of O(n). For n = 10¹⁸ that is 120 steps.
+
+**Use.** RSA computes powers with exponents of 2048 bits; without this idea it would take longer than the age of the universe.
+```
+? gcd(35, 64) is 1. What are the two numbers called?
+* Coprime
+- Prime
+- Perfect
+- Even
+= Neither has to be prime.

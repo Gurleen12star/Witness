@@ -1,0 +1,866 @@
+order: 4 1 | 2 | 3
+
+# 4 | Arrays From Zero | Definition, memory, addresses, one and two dimensions, inserting, deleting and searching, in C++, Java and Python.
+tasks: ~arr-count-even ~arr-move-left ~arr-place-majority
+== start | A Street of Houses
+In a street the houses stand side by side and have numbers. If you know where house 0 is and that each house is 10 metres wide, you know at once where house 7 stands: 70 metres further. Nobody has to walk along and count.
+
+An array is such a street in memory.
+```fields bytes Five whole numbers from address 1000, 4 bytes each
+10 at 1000:4 | 20 at 1004:4 | 30 at 1008:4 | 40 at 1012:4 | 50 at 1016:4
+```
+@ Array | An array is a linear data structure that stores a fixed number of elements of the same type in contiguous memory locations, that is, directly one after another. Each element is reached by its index, which starts at 0. Because all elements have the same size, the address of any element can be calculated directly, so reading and writing by index takes constant time. | A row of equal boxes with numbers. | `int marks[5]` has room for five marks: `marks[0]` to `marks[4]`.
+
+| Word | Meaning |
+| Linear | One after another |
+| Same type | All boxes are equally large |
+| Contiguous | No gaps between them |
+| Index | The number of the box, from 0 |
+| Length n | The last index is n − 1 |
+
+% Seats in a cinema row | Seat 14 is found without asking seats 1 to 13. But if someone wants to squeeze in between 3 and 4, everybody from 4 on has to move. That is exactly how an array behaves.
+
+? An array has 8 elements. What is its last valid index?
+* 7
+- 8
+- 9
+- 0
+= Counting starts at 0.
+## 30 | Memory, Operations and Two Dimensions
+### Making an array
+```syntax cpp Declaration and first values in C++
+int arr[5] = {10, 20, 30, 40, 50};
+---
+int | the type of every element
+arr | the name of the array
+[5] | how many: fixed when the program is compiled
+{10, 20, 30, 40, 50} | the first values; missing ones become 0
+```
+```tabs Arrays in the languages
+==> cpp | A plain array has a fixed size; a `vector` can grow. Use the vector.
+int a[5] = {10, 20, 30, 40, 50};
+int zero[100] = {};              // all 0
+vector<int> v = {10, 20, 30};    // can grow
+v.push_back(40);                 // add at the end
+cout << v.size() << " " << v[0]; // no check of the index
+cout << v.at(9);                 // checks: throws out_of_range
+==> java | Arrays are objects. The size is fixed at birth; `ArrayList` grows.
+int[] a = {10, 20, 30, 40, 50};
+int[] zero = new int[100];       // all 0
+System.out.println(a.length);    // no brackets
+List<Integer> list = new ArrayList<>(List.of(10, 20));
+list.add(30);
+System.out.println(list.get(0) + " " + list.size());
+==> python | A list grows by itself and may even mix types.
+a = [10, 20, 30, 40, 50]
+zero = [0] * 100
+a.append(60)
+print(len(a), a[0], a[-1])       # -1: the last one
+print(a[1:4])                    # a new list: 20, 30, 40
+==> c
+int a[5] = {10, 20, 30, 40, 50};
+int n = sizeof(a) / sizeof(a[0]);   /* 5, only where a was declared */
+int *b = malloc(n * sizeof(int));   /* size known at run time */
+free(b);
+```
+
+### The address formula
+$ address(A[i]) = base + i · w | w: bytes of one element
+```worked Where is A[7]?
+given: base 2000, int with 4 bytes
+find: The addresses of A[0], A[3] and A[7]
+- A[0] | 2000 + 0 · 4 = 2000
+- A[3] | 2000 + 3 · 4 = 2012
+- A[7] | 2000 + 7 · 4 = 2028
+answer: One multiplication and one addition, whatever the index is: O(1).
+```
+If the first index is L instead of 0: base + (i − L) · w. A favourite exam question.
+
+! Reading `A[5]` of an array with 5 elements: Java throws `ArrayIndexOutOfBoundsException`, Python `IndexError`. C and C++ calculate the address and read whatever is there. No message, a wrong result, and sometimes a security hole.
+
+### The operations and what they cost
+| Operation | Steps | Why |
+| Read or write A[i] | O(1) | The formula |
+| Traverse | O(n) | Each once |
+| Search, unsorted | O(n) | Look at each |
+| Search, sorted | O(log n) | Binary search |
+| Insert at the end | O(1) | If there is room; amortised if it grows |
+| Insert at place k | O(n − k) | All behind must move |
+| Delete at place k | O(n − k) | All behind close the gap |
+
+```algorithm Insert x at place k
+in: array A with n elements and free room, place k
+out: A with n + 1 elements
+for i ← n − 1 down to k
+  A[i + 1] ← A[i]
+A[k] ← x
+n ← n + 1
+time: O(n) | in the worst case, k = 0, all n move
+space: O(1)
+```
+**Why from the back?** From the front, A[k + 1] would be overwritten before it was saved.
+
+```sim Insert 25 at place 2
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int a[8] = {10, 20, 30, 40, 50};
+    int n = 5, k = 2, x = 25;
+
+    for (int i = n - 1; i >= k; i--) {
+        a[i + 1] = a[i];
+    }
+    a[k] = x;
+    n++;
+
+    for (int i = 0; i < n; i++) cout << a[i] << " ";
+    cout << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {10, 20, 30, 40, 50, 0, 0, 0};
+        int n = 5, k = 2, x = 25;
+
+        for (int i = n - 1; i >= k; i--) {
+            a[i + 1] = a[i];
+        }
+        a[k] = x;
+        n++;
+
+        for (int i = 0; i < n; i++) System.out.print(a[i] + " ");
+        System.out.println();
+    }
+}
+==> python
+a = [10, 20, 30, 40, 50, 0, 0, 0]
+n, k, x = 5, 2, 25
+
+for i in range(n - 1, k - 1, -1):
+    a[i + 1] = a[i]
+a[k] = x
+n += 1
+
+print(a[:n])
+```
+```sim Delete the element at place 1
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int a[] = {10, 20, 30, 40, 50};
+    int n = 5, k = 1;
+    for (int i = k; i < n - 1; i++) {
+        a[i] = a[i + 1];
+    }
+    n--;
+    for (int i = 0; i < n; i++) cout << a[i] << " ";
+    cout << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {10, 20, 30, 40, 50};
+        int n = 5, k = 1;
+        for (int i = k; i < n - 1; i++) {
+            a[i] = a[i + 1];
+        }
+        n--;
+        for (int i = 0; i < n; i++) System.out.print(a[i] + " ");
+        System.out.println();
+    }
+}
+==> python
+a = [10, 20, 30, 40, 50]
+n, k = 5, 1
+for i in range(k, n - 1):
+    a[i] = a[i + 1]
+n -= 1
+print(a[:n])
+```
+**If order does not matter**, deleting costs O(1): copy the last element into the gap and shorten the array by one.
+
+### Two dimensions
+A matrix with R rows and C columns is still **one** row in memory. C, C++ and NumPy write it row by row (*row-major*), Fortran and MATLAB column by column (*column-major*).
+$ row-major: address(A[i][j]) = base + (i · C + j) · w | C: number of columns
+$ column-major: address(A[i][j]) = base + (j · R + i) · w | R: number of rows
+```worked Find an element of a matrix
+given: A[4][5] of int (4 bytes), base 3000
+find: The address of A[2][3] in both orders
+- Row-major | 3000 + (2 · 5 + 3) · 4 = 3000 + 52 = 3052
+- Column-major | 3000 + (3 · 4 + 2) · 4 = 3000 + 56 = 3056
+answer: 3052 and 3056.
+```
+**Why it matters.** The processor loads 64 bytes at once. Walking row by row uses all of them; walking column by column in C++ can be five to ten times slower for a large matrix, with the same number of steps.
+
+```sim Walk through a matrix: row sums
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int g[2][3] = {{1, 2, 3}, {4, 5, 6}};
+    for (int r = 0; r < 2; r++) {
+        int sum = 0;
+        for (int c = 0; c < 3; c++) {
+            sum += g[r][c];
+        }
+        cout << "row " << r << ": " << sum << endl;
+    }
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[][] g = {{1, 2, 3}, {4, 5, 6}};
+        for (int r = 0; r < g.length; r++) {
+            int sum = 0;
+            for (int c = 0; c < g[r].length; c++) {
+                sum += g[r][c];
+            }
+            System.out.println("row " + r + ": " + sum);
+        }
+    }
+}
+==> python
+g = [[1, 2, 3], [4, 5, 6]]
+for r in range(len(g)):
+    total = 0
+    for c in range(len(g[r])):
+        total += g[r][c]
+    print("row", r, ":", total)
+```
+
+### How a growing array works
+```diagram Doubling when full
+Capacity 4, full: 7 3 9 1 -> A fifth value comes -> New place with capacity 8 -> Copy the four -> Add the fifth -> (3 places are free)
+```
+```compare Static array | Dynamic array | Linked list
+Size | Fixed | Grows by doubling | Grows by one
+Read place i | O(1) | O(1) | O(i)
+Add at the end | Not possible when full | O(1) amortised | O(1) with a tail
+Insert at the front | O(n) | O(n) | O(1)
+Memory | Only the data | Up to twice the data | A pointer for each element
+same: All three keep the elements in a fixed order.
+```
+
+### Where arrays are used
+| Field | Use |
+| Pictures | A matrix of colours |
+| Sound | 44,100 numbers for each second |
+| Databases | Pages of rows |
+| Machine learning | Tensors: arrays with many dimensions |
+| Other structures | Stack, queue, heap and hash table are built on arrays |
+
+? base 500, elements of 8 bytes. Where does A[6] begin?
+* 548
+- 506
+- 540
+- 556
+= 500 + 6 · 8.
+
+? 1000 elements, a new one is put at place 0. How many old ones move?
+* 1000
+- 1
+- 999
+- 0
+= Everyone moves one place.
+
+? Row-major, 10 columns, base 0, 4 bytes. Address of A[3][4]?
+* 136
+- 34
+- 28
+- 172
+= (3 · 10 + 4) · 4.
+## 10 | Revision: Arrays
+```recap
+- Same type, side by side, index from 0 to n − 1.
+- Read O(1), search O(n), insert and delete O(n).
+- Insert: move from the back. Delete: move from the front.
+- vector, ArrayList and list double when full: append is O(1) amortised.
+$ address(A[i]) = base + i · w | one dimension
+$ row-major = base + (i · C + j) · w | two dimensions
+```
+```exam
+2 | Why does an array index start at 0?
+The index is the distance from the start. The first element is 0 places away, so the address formula needs no correction: base + i · w.
+
+2 | Name two advantages and two disadvantages of arrays.
+Advantages: access by index in O(1), and good use of the processor's cache. Disadvantages: fixed size, and inserting or deleting in the middle costs O(n).
+
+5 | An array A[−5 … 20] has 4 bytes for each element and base 1000. Find the address of A[8] and the number of elements.
+Number: 20 − (−5) + 1 = 26 elements, 104 bytes.
+Address: base + (i − L) · w = 1000 + (8 − (−5)) · 4 = 1000 + 13 · 4 = **1052**.
+
+5 | Write a function that reverses an array in place.
+~~~cpp
+void turn(vector<int>& a) {
+    int left = 0, right = (int)a.size() - 1;
+    while (left < right) {
+        swap(a[left], a[right]);
+        left++;
+        right--;
+    }
+}
+~~~
+n / 2 swaps, so O(n) time and O(1) extra memory. With an odd number the middle one stays.
+
+10 | Explain insertion and deletion in an array with algorithm, example and complexity. When is a linked list better?
+### Insertion at place k
+Move the elements n − 1, n − 2, …, k one place to the right, beginning at the back, then write the new value into A[k].
+
+[10, 20, 30, 40] with 25 at place 2: → [10, 20, 30, 40, 40] → [10, 20, 30, 30, 40] → [10, 20, **25**, 30, 40]. Two moves.
+### Deletion at place k
+Move k + 1, …, n − 1 one place to the left, beginning at the front, then reduce n.
+### Complexity
+| Case | Insert | Delete |
+| Best: at the end | 0 moves, O(1) | 0 moves, O(1) |
+| Worst: at the front | n moves | n − 1 moves |
+| Average | n / 2 | (n − 1) / 2 |
+
+### Linked list
+Better if elements are often inserted and deleted at known places and hardly ever read by index. In practice arrays win more often than theory says, because memory side by side is loaded together into the cache.
+```
+? Which operation is **not** O(1) in a dynamic array?
+* Inserting at the front
+- Reading the last element
+- Changing A[5]
+- Asking for the length
+= All others have to move.
+== Lab: Watch the Capacity Grow
+```run At which lengths does the place in memory grow? How large are the jumps?
+import sys
+a = []
+before = 0
+for n in range(20):
+    size = sys.getsizeof(a)
+    if size != before:
+        print("length", n, "->", size, "bytes")
+        before = size
+    a.append(n)
+```
+? Python grows its lists by about an eighth plus a little, C++ by 1.5 or 2. What do all have in common?
+* They grow by a factor, not by a fixed number of places
+- They grow by one
+- They never copy
+- They shrink at once
+= With a fixed number, n appends would cost n² steps of copying.
+== Questions
+? Which declaration makes an array of 10 whole numbers in Java?
+* `int[] a = new int[10];`
+- `int a[10];`
+- `array a = 10;`
+- `int a = new int(10);`
+= The second form is C and C++.
+
+? What does C++ do with `a[10]` on an array with 10 elements?
+* Reads memory behind the array without a warning
+- Throws an exception
+- Returns 0
+- Makes the array longer
+= It is undefined behaviour. `vector::at` checks.
+
+? Order does not matter. How is A[k] deleted fastest?
+* Copy the last element to k and shorten
+- Move all behind it
+- Sort first
+- Make a new array
+= One copy: O(1).
+
+? A matrix has 1000 × 1000 numbers. Which walk is fast in C++?
+* Outer loop over rows, inner over columns
+- Outer loop over columns
+- Diagonals
+- At random
+= Neighbours in a row are neighbours in memory.
+
+? 26 elements with indexes −5 to 20: what is the index of the 10th element?
+* 4
+- 10
+- 5
+- 9
+= −5 + 9.
+
+? An array of 100 `double` values takes how many bytes?
+* 800
+- 400
+- 100
+- 1600
+= 8 bytes each.
+
+# 1
+## 14 | One-Pass Techniques in Depth
+```algorithm The shape of every one-pass solution
+in: array A with n ≥ 1 elements
+out: one answer
+state ← what is known from A[0]
+for i ← 1 to n − 1
+  answer ← better of answer and what A[i] gives together with state
+  state ← state updated with A[i]
+time: O(n) | each element once
+space: O(1)
+```
+```sim Best profit from one purchase and one sale
+==> python
+prices = [7, 2, 5, 9, 1, 6]
+cheapest = prices[0]
+best = 0
+for price in prices:
+    best = max(best, price - cheapest)
+    cheapest = min(cheapest, price)
+print(best)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> prices = {7, 2, 5, 9, 1, 6};
+    int cheapest = prices[0], best = 0;
+    for (int price : prices) {
+        best = max(best, price - cheapest);
+        cheapest = min(cheapest, price);
+    }
+    cout << best << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] prices = {7, 2, 5, 9, 1, 6};
+        int cheapest = prices[0], best = 0;
+        for (int price : prices) {
+            best = Math.max(best, price - cheapest);
+            cheapest = Math.min(cheapest, price);
+        }
+        System.out.println(best);
+    }
+}
+```
+### Majority by voting
+One value fills more than half of the array. Which one? **Boyer and Moore**: keep a candidate and a counter. Same value: +1, another value: −1. At 0 take a new candidate.
+*Why it works*: each −1 cancels one vote for the candidate with one against. The majority has more votes than all others together, so it cannot be cancelled completely.
+```sim The vote
+==> python
+votes = [3, 5, 3, 3, 9, 3, 5, 3]
+candidate, count = None, 0
+for vote in votes:
+    if count == 0:
+        candidate = vote
+    if vote == candidate:
+        count += 1
+    else:
+        count -= 1
+print(candidate)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> votes = {3, 5, 3, 3, 9, 3, 5, 3};
+    int candidate = 0, count = 0;
+    for (int vote : votes) {
+        if (count == 0) candidate = vote;
+        if (vote == candidate) count++;
+        else count--;
+    }
+    cout << candidate << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] votes = {3, 5, 3, 3, 9, 3, 5, 3};
+        int candidate = 0, count = 0;
+        for (int vote : votes) {
+            if (count == 0) candidate = vote;
+            if (vote == candidate) count++;
+            else count--;
+        }
+        System.out.println(candidate);
+    }
+}
+```
+```compare All pairs | One pass
+Idea | Try every pair of days | Remember the cheapest so far
+Steps for n = 10⁵ | 5 · 10⁹: a minute | 10⁵: under a millisecond
+Memory | O(1) | O(1)
+Danger | Too slow | Wrong order of the updates
+same: Both give the same answer.
+```
+! Boyer–Moore always gives a candidate, even if there is no majority. If the problem does not promise one, count it in a second pass.
+
+? In the vote, the counter ends at 2 with candidate 3. Is 3 surely the majority?
+* Only if a majority is promised or counted afterwards
+- Yes, always
+- No, never
+- Only for odd n
+= With 1, 2, 3, 3 the candidate 3 has just half.
+## 5 | Revision: One Pass
+```recap
+- Ask: what must I know about everything before me?
+- Update the answer before the state.
+- Majority: +1 for the candidate, −1 against, new one at 0.
+```
+```exam
+5 | Find the second largest element in one pass.
+Keep two values, `first` and `second`. For each x: if x > first, then second = first and first = x; else if x > second and x ≠ first, then second = x. Start both at minus infinity. If second is still minus infinity at the end, there is none. O(n) time, O(1) memory. Sorting would take O(n log n).
+
+10 | Explain the majority vote algorithm, trace it on 2 2 1 1 1 2 2 and prove it.
+| x | Before | After |
+| 2 | –, 0 | 2, 1 |
+| 2 | 2, 1 | 2, 2 |
+| 1 | 2, 2 | 2, 1 |
+| 1 | 2, 1 | 2, 0 |
+| 1 | 2, 0 | 1, 1 |
+| 2 | 1, 1 | 1, 0 |
+| 2 | 1, 0 | 2, 1 |
+
+Candidate **2**, which appears 4 times out of 7.
+
+**Proof.** Whenever the counter returns to 0, the values since the last 0 were paired: each occurrence of the candidate with a different value. Removing such pairs takes away at most as many majority values as others, so the majority value is still a majority of the rest. In the last stretch the counter does not return to 0, so its candidate is the majority.
+
+**Cost.** One pass, two variables. A dictionary would need O(n) memory, sorting O(n log n) time.
+```
+? How many comparisons does finding the largest of n values need at least?
+* n − 1
+- n / 2
+- log n
+- n²
+= Each of the other n − 1 values must lose at least once.
+
+# 2
+## 14 | Prefix Sums, Differences and In-Place Work in Depth
+$ sum(l … r) = P[r + 1] − P[l] | with P[0] = 0 and P[i + 1] = P[i] + A[i]
+```sim Build once, ask often
+==> python
+a = [5, 3, 8, 2, 6]
+p = [0]
+for value in a:
+    p.append(p[-1] + value)
+questions = [(1, 3), (0, 4), (2, 2)]
+for l, r in questions:
+    print(l, r, p[r + 1] - p[l])
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {5, 3, 8, 2, 6};
+    vector<int> p(a.size() + 1, 0);
+    for (int i = 0; i < (int)a.size(); i++) {
+        p[i + 1] = p[i] + a[i];
+    }
+    cout << p[4] - p[1] << endl;
+    cout << p[5] - p[0] << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {5, 3, 8, 2, 6};
+        int[] p = new int[a.length + 1];
+        for (int i = 0; i < a.length; i++) {
+            p[i + 1] = p[i] + a[i];
+        }
+        System.out.println(p[4] - p[1]);
+        System.out.println(p[5] - p[0]);
+    }
+}
+```
+### In two dimensions
+P[r][c] is the sum of everything above and to the left. A rectangle is then four numbers:
+$ sum = P[r₂+1][c₂+1] − P[r₁][c₂+1] − P[r₂+1][c₁] + P[r₁][c₁] | the corner was taken away twice, so it comes back once
+
+### The reverse: difference arrays
+Many times “add v to all places l to r”, and one look at the end. Write only two numbers for each order: D[l] += v, D[r + 1] −= v. One prefix pass gives the result.
+```worked Three price rises
+given: 6 products at 0; +5 on 1 to 3; +2 on 0 to 4; +1 on 3 to 5
+find: The final values
+- D after the orders | [2, 5, 0, 1, −5, −2, −1]
+- Running sum | 2, 7, 7, 8, 3, 1
+answer: [2, 7, 7, 8, 3, 1]. Each order cost 2 steps instead of up to 6.
+```
+
+### In place with two indexes
+```sim Zeros go to the end
+==> python
+a = [0, 4, 0, 7, 3, 0]
+write = 0
+for read in range(len(a)):
+    if a[read] != 0:
+        a[write], a[read] = a[read], a[write]
+        write += 1
+print(a)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {0, 4, 0, 7, 3, 0};
+    int write = 0;
+    for (int read = 0; read < (int)a.size(); read++) {
+        if (a[read] != 0) {
+            swap(a[write], a[read]);
+            write++;
+        }
+    }
+    for (int x : a) cout << x << " ";
+    cout << endl;
+}
+==> java
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {0, 4, 0, 7, 3, 0};
+        int write = 0;
+        for (int read = 0; read < a.length; read++) {
+            if (a[read] != 0) {
+                int kept = a[write];
+                a[write] = a[read];
+                a[read] = kept;
+                write++;
+            }
+        }
+        System.out.println(Arrays.toString(a));
+    }
+}
+```
+**Rotation by three reversals.** Right by k: reverse all, reverse the first k, reverse the rest. [1 2 3 4 5], k = 2 → [5 4 3 2 1] → [4 5 3 2 1] → [4 5 1 2 3]. Time O(n), memory O(1).
+
+**Three groups in one pass** (the Dutch flag): `low`, `mid`, `high`. A 0 goes to low, a 2 to high, a 1 stays. Everything before `low` is 0, everything behind `high` is 2.
+
+? 10⁵ questions about sums on 10⁵ numbers. Steps with and without prefix sums?
+* 2 · 10⁵ against 10¹⁰
+- The same
+- 10⁵ against 2 · 10⁵
+- 10¹⁰ against 10⁵
+= n to build and one subtraction each, against up to n for each question.
+
+? “Add 4 to places 2 to 5.” What is written into the difference array?
+* D[2] += 4, D[6] −= 4
+- D[2] to D[5] += 4
+- D[5] += 4
+- D[0] += 4
+= The effect begins at 2 and stops at 6.
+## 5 | Revision: Prefix Sums and In Place
+```recap
+- P has one place more than A, and P[0] = 0.
+- Many sums, no changes: prefix sums. Many range additions, one look: differences.
+- read runs ahead, write follows.
+- Rotate = three reversals.
+```
+```exam
+5 | Rotate an array to the right by k places in O(1) extra memory.
+k = k mod n. Reverse the whole array, then the first k elements, then the last n − k. Each element moves twice, so O(n) time. Example: [1,2,3,4,5,6], k = 2 → [6,5,4,3,2,1] → [5,6,4,3,2,1] → [5,6,1,2,3,4].
+
+10 | Sort an array of 0, 1 and 2 in one pass. Give the algorithm, its invariant and a trace.
+### Algorithm
+~~~python
+low, mid, high = 0, 0, len(a) - 1
+while mid <= high:
+    if a[mid] == 0:
+        a[low], a[mid] = a[mid], a[low]
+        low += 1; mid += 1
+    elif a[mid] == 1:
+        mid += 1
+    else:
+        a[mid], a[high] = a[high], a[mid]
+        high -= 1
+~~~
+### Invariant
+a[0 … low−1] = 0, a[low … mid−1] = 1, a[mid … high] unknown, a[high+1 … n−1] = 2.
+### Trace of 2 0 1 0
+| low, mid, high | Array | Done |
+| 0, 0, 3 | 2 0 1 0 | 2: swap with high → 0 0 1 2 |
+| 0, 0, 2 | 0 0 1 2 | 0: low and mid move |
+| 1, 1, 2 | 0 0 1 2 | 0: low and mid move |
+| 2, 2, 2 | 0 0 1 2 | 1: mid moves, end |
+
+### Why `mid` stays after a swap with high
+The value that comes from there has not been looked at. The one from `low` has: it is a 1.
+### Cost
+In each round mid grows or high shrinks: n rounds, O(1) memory.
+```
+? Rotating by k = 13 with n = 5 is the same as by?
+* 3
+- 13
+- 2
+- 8
+= 13 mod 5.
+
+# 3
+## 16 | Kadane's Proof and Matrix Techniques in Depth
+```algorithm Kadane: the largest sum of a stretch
+in: array A, n ≥ 1
+out: the largest sum of neighbouring elements
+here ← A[0]; best ← A[0]
+for i ← 1 to n − 1
+  here ← max(A[i], here + A[i])
+  best ← max(best, here)
+time: O(n)
+space: O(1)
+```
+**Proof.** Every stretch ends somewhere. Let E(i) be the best sum of a stretch that ends at i. Such a stretch is A[i] alone, or a stretch ending at i − 1 with A[i] added. So E(i) = max(A[i], E(i − 1) + A[i]), and the answer is the largest E(i). This is already dynamic programming.
+```sim Which stretch was best?
+==> python
+a = [4, -6, 3, 5, -2, 4, -9]
+here = best = a[0]
+start = 0
+borders = (0, 0)
+for i in range(1, len(a)):
+    if here < 0:
+        here = a[i]
+        start = i
+    else:
+        here += a[i]
+    if here > best:
+        best = here
+        borders = (start, i)
+print(best, borders)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {4, -6, 3, 5, -2, 4, -9};
+    int here = a[0], best = a[0];
+    for (int i = 1; i < (int)a.size(); i++) {
+        here = max(a[i], here + a[i]);
+        best = max(best, here);
+    }
+    cout << best << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {4, -6, 3, 5, -2, 4, -9};
+        int here = a[0], best = a[0];
+        for (int i = 1; i < a.length; i++) {
+            here = Math.max(a[i], here + a[i]);
+            best = Math.max(best, here);
+        }
+        System.out.println(best);
+    }
+}
+```
+### Matrix words
+| Word | Meaning | Test |
+| Square | R = C | |
+| Main diagonal | From the top left | i = j |
+| Second diagonal | From the top right | i + j = n − 1 |
+| Upper triangle | On and above the diagonal | i ≤ j |
+| Transpose | Rows become columns | B[j][i] = A[i][j] |
+| Symmetric | Same as its transpose | A[i][j] = A[j][i] |
+| Sparse | Mostly 0 | Store (row, column, value) only |
+
+```worked Multiply two matrices
+given: A = [1 2; 3 4], B = [5 6; 7 8]
+find: C = A · B
+- C[0][0] | 1·5 + 2·7 = 19
+- C[0][1] | 1·6 + 2·8 = 22
+- C[1][0] | 3·5 + 4·7 = 43
+- C[1][1] | 3·6 + 4·8 = 50
+answer: [19 22; 43 50]. An m×n times an n×p matrix needs m·n·p multiplications: O(n³) for squares.
+```
+```sim Turn a picture by 90 degrees, in place
+==> python
+g = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+n = 3
+for r in range(n):
+    for c in range(r + 1, n):
+        g[r][c], g[c][r] = g[c][r], g[r][c]
+for row in g:
+    row.reverse()
+print(g)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<vector<int>> g = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
+    int n = 3;
+    for (int r = 0; r < n; r++) {
+        for (int c = r + 1; c < n; c++) swap(g[r][c], g[c][r]);
+    }
+    for (int r = 0; r < n; r++) reverse(g[r].begin(), g[r].end());
+    cout << g[0][0] << g[0][1] << g[0][2] << endl;
+}
+```
+### Search in a matrix sorted by rows and columns
+Start at the **top right**. Too large? One column left. Too small? One row down. Each step removes a whole row or column: at most R + C steps instead of R · C.
+
+? In a 4 × 4 matrix, which elements lie on the second diagonal?
+* Those with i + j = 3
+- Those with i = j
+- Those with i + j = 4
+- Those with i − j = 1
+= (0,3), (1,2), (2,1), (3,0).
+
+? A is 2 × 3 and B is 3 × 5. How many multiplications does A · B need?
+* 30
+- 15
+- 10
+- 18
+= 2 · 3 · 5.
+## 5 | Revision: Stretches and Matrices
+```recap
+- Kadane: extend or start again.
+- Turn right = transpose + reverse each row. Turn left = transpose + reverse each column.
+- Sorted rows and columns: start in the top right corner.
+$ E(i) = max(A[i], E(i − 1) + A[i]) | best stretch that ends at i
+```
+```exam
+2 | What is a sparse matrix, and how is it stored?
+A matrix in which most elements are 0. Only the others are stored, as triples (row, column, value). With t such elements that takes 3t places instead of R · C.
+
+5 | Trace Kadane's algorithm on 3, −5, 4, −1, 2, −6, 5, 1.
+| i | A[i] | here | best |
+| 0 | 3 | 3 | 3 |
+| 1 | −5 | −2 | 3 |
+| 2 | 4 | 4 | 4 |
+| 3 | −1 | 3 | 4 |
+| 4 | 2 | 5 | 5 |
+| 5 | −6 | −1 | 5 |
+| 6 | 5 | 5 | 5 |
+| 7 | 1 | 6 | 6 |
+
+The best sum is **6**, from 5, 1.
+
+10 | Print a matrix in spiral order. Give the algorithm and explain the four borders.
+Keep `top`, `bottom`, `left`, `right`.
+~~~python
+out = []
+top, bottom, left, right = 0, R - 1, 0, C - 1
+while top <= bottom and left <= right:
+    for c in range(left, right + 1): out.append(g[top][c])
+    top += 1
+    for r in range(top, bottom + 1): out.append(g[r][right])
+    right -= 1
+    if top <= bottom:
+        for c in range(right, left - 1, -1): out.append(g[bottom][c])
+        bottom -= 1
+    if left <= right:
+        for r in range(bottom, top - 1, -1): out.append(g[r][left])
+        left += 1
+~~~
+Each border moves inwards after its side is printed. The two `if` lines are needed for a last single row or column, which would otherwise be printed twice.
+
+Every element is visited once: O(R · C) time, O(1) extra memory apart from the output.
+
+**Check** with 1 row, 1 column, and 1 element: these are the cases that break most solutions.
+```
+? What must hold so that a matrix can be turned in place?
+* It is square
+- It is symmetric
+- It has an even size
+- Nothing
+= Otherwise the result has another shape.

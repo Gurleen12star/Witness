@@ -82,6 +82,7 @@ export class Compiler {
   constructor(machine: Machine) {
     this.m = machine;
     this.java = machine.java;
+    machine.shapeList = (v, type, generic) => this.shapeAs(v, type, generic);
   }
 
   /* ------------------------------------------------------------------ Classes, functions */
@@ -867,11 +868,14 @@ export class Compiler {
       return (f) => (code.ref ? this.m.copy(code.run(f)) : code.run(f));
     }
     const items = e.items.map((item) => this.rawList(item, scope, around));
-    return (f) =>
-      new Seq(
+    return (f) => {
+      const made = new Seq(
         items.map((item) => item(f)),
         "vector",
       );
+      made.raw = true;
+      return made;
+    };
   }
   /** `{…}` where a type is known: a vector, a map, a pair, an object, a Java array. */
   private listFor(
@@ -1251,6 +1255,24 @@ export class Compiler {
       }
       case "super":
         return { run: (f) => f.self, ref: null };
+      case "comma": {
+        const all = e.list.map((one) => this.expr(one, scope, around));
+        const last = all.at(-1) as Code;
+        const before = all.slice(0, -1);
+        const { ref } = last;
+        return {
+          run: (f) => {
+            for (const one of before) one.run(f);
+            return last.run(f);
+          },
+          ref: ref
+            ? (f) => {
+                for (const one of before) one.run(f);
+                return ref(f);
+              }
+            : null,
+        };
+      }
       case "list":
         return { run: this.rawList(e, scope, around), ref: null };
       case "scoped":
@@ -1882,8 +1904,39 @@ export class Compiler {
     }
   }
 
+  /** `tie(a, b) = pair;` gives each name its part. */
+  private untie(names: Expr[], from: Expr, scope: Scope, around: Around): Code {
+    const places = names.map((name) =>
+      (name.k === "name" || name.k === "scoped") && name.name === "ignore"
+        ? null
+        : this.expr(name, scope, around).ref,
+    );
+    const value =
+      from.k === "list" ? this.rawList(from, scope, around) : this.value(from, scope, around);
+    return {
+      run: (f) => {
+        const v = this.m.copy(value(f));
+        const parts = v instanceof Obj ? [...v.f.values()].map((r) => r.v) : (v as Seq).a;
+        places.forEach((place, i) => {
+          const r = place?.(f);
+          if (r) r.v = r.as ? r.as(parts[i]) : parts[i];
+        });
+        return v;
+      },
+      ref: null,
+    };
+  }
+
   private assign(e: Extract<Expr, { k: "assign" }>, scope: Scope, around: Around): Code {
     const { m } = this;
+    if (
+      e.op === "=" &&
+      !this.java &&
+      e.to.k === "call" &&
+      (e.to.fn.k === "name" || e.to.fn.k === "scoped") &&
+      e.to.fn.name === "tie"
+    )
+      return this.untie(e.to.args, e.e, scope, around);
     const to = this.expr(e.to, scope, around);
     if (!to.ref)
       throw new MiniSyntaxError(
@@ -2372,6 +2425,21 @@ export class Compiler {
             LENDS.has(name),
           );
       }
+      if (this.java && around.cls?.kind === "enum" && (name === "values" || name === "valueOf"))
+        return this.call(
+          {
+            ...e,
+            fn: {
+              k: "member",
+              line,
+              e: { k: "name", line, name: around.cls.name },
+              name,
+              arrow: false,
+            },
+          },
+          scope,
+          around,
+        );
       // What every Java object has: getClass(), hashCode(), wait(), a record's own parts, name().
       if (this.java && around.cls && !around.fixed && !m.globals.has(name))
         return {

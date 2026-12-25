@@ -1,0 +1,571 @@
+order: 4 1 | 2 | 3
+
+# 4 | Strings From Zero | Characters and codes, how strings live in memory in C, C++, Java and Python, and what each operation costs.
+tasks: ~str-char-vowel-count ~str-text-reverse-words ~str-code-groups
+== start | Beads on a String
+A text is a row of characters, like beads. For the computer each bead is a number: 65 is A, 97 is a, 48 is the character 0. A table says which number means which sign.
+
+@ String | A string is a finite sequence of characters stored one after another in memory. Each character is kept as a number according to a character code such as ASCII or Unicode. Depending on the language the end is marked by a special character, as in C, or the length is stored together with the text, as in Java, C++ and Python. | An array of characters with a known end. | "cat" is the row 99, 97, 116.
+
+```fields bytes "Hello" in C: six bytes, because the end needs one as well
+H 72:1 | e 101:1 | l 108:1 | l 108:1 | o 111:1 | end 0:1
+```
+? How many bytes does the C string "code" need?
+* 5
+- 4
+- 8
+- 1
+= Four letters and the end mark `\\0`.
+## 24 | Codes, Memory, Operations and Costs
+### ASCII in one table
+| Signs | Codes |
+| '0' to '9' | 48 to 57 |
+| 'A' to 'Z' | 65 to 90 |
+| 'a' to 'z' | 97 to 122 |
+| Space | 32 |
+| End mark in C | 0 |
+
+$ digit = c − '0' | the character '7' (55) becomes the number 7
+$ place in the alphabet = c − 'a' | 'a' → 0, 'z' → 25
+$ small = capital + 32 | 'A' + 32 = 'a'
+
+**Unicode** has more than 150,000 signs: अ, த, 你, 😀. **UTF-8** stores them in 1 to 4 bytes: English letters in 1, Hindi letters in 3. So the number of bytes and the number of signs can differ.
+
+### Changeable or not
+```compare C char[] | C++ string | Java String | Python str
+Can be changed | Yes | Yes | No | No
+Length known | Must be counted: O(n) | O(1) | O(1) | O(1)
+End mark | Yes | Hidden | No | No
+Changing much | In place | In place | StringBuilder | list, then join
+Compare | strcmp | == | equals | ==
+same: All four are rows of characters with indexes from 0.
+```
+```tabs The same steps in four languages
+==> cpp
+string s = "witness";
+cout << s.size();          // 7
+cout << s[0];              // w
+cout << s.substr(0, 3);    // wit   (start, length)
+s[0] = 'W';                // allowed
+s += "!";
+size_t at = s.find("ness");   // string::npos if it isn't there
+reverse(s.begin(), s.end());
+==> java | `==` compares whether it is the same object. Use `equals`.
+String s = "witness";
+s.length();                // 7
+s.charAt(0);               // 'w'
+s.substring(0, 3);         // "wit"   (start, end)
+s.indexOf("ness");         // 3, or -1
+s.equals("witness");       // true
+StringBuilder b = new StringBuilder(s);
+b.append('!').reverse();
+String turned = b.toString();
+==> python
+s = "witness"
+len(s)                     # 7
+s[0], s[-1]                # 'w', 's'
+s[0:3]                     # 'wit'
+s[::-1]                    # turned round
+s.find("ness")             # 3, or -1
+"-".join(["a", "b"])       # 'a-b'
+"a b c".split()            # ['a', 'b', 'c']
+==> c
+char s[20] = "witness";
+strlen(s);                 /* 7: walks to the end mark */
+strcmp(s, "witness");      /* 0 means equal */
+strcpy(s, "new");          /* the target must be large enough */
+```
+```syntax java Building a text the right way in Java
+StringBuilder b = new StringBuilder();
+for (char c : word.toCharArray()) b.append(c);
+String result = b.toString();
+---
+StringBuilder | a text that may be changed
+toCharArray() | the characters as an array
+append(c) | O(1): puts it at the end
+toString() | makes the finished String, once
+```
+### The trap of `+=`
+In Java and Python a string cannot be changed. `s = s + c` makes a new one and copies everything.
+```worked What does += in a loop cost?
+given: 100,000 characters are added one by one
+find: Characters copied
+- 1 + 2 + … + n | n(n + 1)/2
+- n = 10⁵ | 5 · 10⁹ copies
+- With StringBuilder or a list and join | about 2 · 10⁵
+answer: O(n²) against O(n). (CPython sometimes saves you with a trick, Java does not.)
+```
+| Operation | Cost |
+| Read one character | O(1) |
+| Length | O(1), in C O(n) |
+| Compare two texts | O(n) |
+| Part of length k | O(k) |
+| Join a and b | O(a + b) |
+| Find a pattern, simply | O(n · m) |
+
+### Counting letters
+26 small letters fit into an array of 26 numbers. It is faster than a dictionary and just as easy.
+```sim Count the letters with an array
+==> python
+word = "banana"
+count = [0] * 26
+for ch in word:
+    count[ord(ch) - ord("a")] += 1
+for i in range(26):
+    if count[i] > 0:
+        print(chr(ord("a") + i), count[i])
+==> cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string word = "banana";
+    int count[26] = {0};
+    for (char ch : word) {
+        count[ch - 'a']++;
+    }
+    for (int i = 0; i < 26; i++) {
+        if (count[i] > 0) cout << char('a' + i) << " " << count[i] << endl;
+    }
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        String word = "banana";
+        int[] count = new int[26];
+        for (char ch : word.toCharArray()) {
+            count[ch - 'a']++;
+        }
+        for (int i = 0; i < 26; i++) {
+            if (count[i] > 0) System.out.println((char) ('a' + i) + " " + count[i]);
+        }
+    }
+}
+```
+```sim Turn the words of a sentence round
+==> python
+text = "learn by doing"
+words = []
+word = ""
+for ch in text + " ":
+    if ch == " ":
+        words.append(word)
+        word = ""
+    else:
+        word += ch
+answer = ""
+for w in reversed(words):
+    answer += w + " "
+print(answer.strip())
+==> java
+public class Main {
+    public static void main(String[] args) {
+        String text = "learn by doing";
+        String[] words = text.split(" ");
+        StringBuilder answer = new StringBuilder();
+        for (int i = words.length - 1; i >= 0; i--) {
+            answer.append(words[i]);
+            if (i > 0) answer.append(" ");
+        }
+        System.out.println(answer);
+    }
+}
+```
+### Words you must know
+| Word | Meaning | Of "abcd" |
+| Substring | Neighbours, in order | "bc" · n(n + 1)/2 = 10 of them |
+| Subsequence | In order, gaps allowed | "ad" · 2ⁿ = 16 |
+| Prefix | A piece from the start | "ab" |
+| Suffix | A piece from the end | "cd" |
+| Palindrome | Same from both sides | "abba" |
+| Anagram | Same letters, other order | "dcba" |
+
+% Where strings are | Passwords, searches, DNA (four letters, 3 billion of them), web addresses, source code itself. Half of all interview questions in the first round are about strings.
+
+? In Java, `a == b` for two strings is false, `a.equals(b)` is true. Why?
+* Two objects with the same text
+- The texts differ
+- A bug in Java
+- One is longer
+= `==` asks whether both names lead to the same object.
+
+? How many substrings does a text of 5 characters have (without the empty one)?
+* 15
+- 32
+- 10
+- 25
+= 5 · 6 / 2.
+
+? Which one is a subsequence of "stream", but not a substring?
+* "sam"
+- "tre"
+- "am"
+- "mas"
+= s, a, m come in this order, with gaps.
+## 8 | Revision: Strings
+```recap
+- Characters are numbers: 'a' = 97, 'A' = 65, '0' = 48.
+- Java and Python strings cannot be changed; build with StringBuilder or a list.
+- Substring: neighbours. Subsequence: gaps allowed.
+$ substrings = n(n + 1) / 2 | without the empty one
+$ subsequences = 2ⁿ | with the empty one
+```
+```exam
+2 | What is the difference between a substring and a subsequence?
+A substring consists of neighbouring characters. A subsequence keeps the order but may leave characters out. "ace" is a subsequence of "abcde", not a substring.
+
+2 | Why are strings immutable in Java?
+They can be shared safely between threads and in the string pool, their hash value can be stored, and a file name or password cannot be changed after it has been checked.
+
+5 | Write a C function that finds the length of a string without strlen.
+~~~c
+int length(const char *s) {
+    int n = 0;
+    while (s[n] != '\0') n++;
+    return n;
+}
+~~~
+It walks until the end mark: O(n). Without the end mark it would run on into foreign memory.
+
+10 | Check whether two strings are anagrams. Give three ways with their complexity.
+1. **Sort both** and compare: O(n log n) time.
+2. **Count letters**: +1 for each letter of the first, −1 for the second; all counts must be 0. O(n) time, 26 places.
+3. **Cross out**: for each letter of the first, find and remove it in the second: O(n²).
+
+~~~cpp
+bool anagram(string a, string b) {
+    if (a.size() != b.size()) return false;
+    int count[26] = {0};
+    for (char c : a) count[c - 'a']++;
+    for (char c : b) if (--count[c - 'a'] < 0) return false;
+    return true;
+}
+~~~
+For large alphabets (Unicode) take a hash map instead of the array. The length test first saves work and makes the final check unnecessary.
+```
+? What does `s.substr(2, 3)` give in C++ for "abcdef"?
+* "cde"
+- "bc"
+- "c"
+- "cdef"
+= Start at 2, three characters.
+== Lab: A Secret Message
+The Caesar cipher moves each letter by k places.
+```run Write the way back. Then break the message “khoor” by trying all 26 keys.
+def caesar(text, k):
+    out = []
+    for ch in text:
+        if ch.isalpha():
+            out.append(chr((ord(ch) - 97 + k) % 26 + 97))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+print(caesar("meet at ten", 3))
+```
+? Why is `% 26` needed?
+* After z it must go on with a
+- To make letters small
+- Because of spaces
+- For speed
+= z is place 25; 25 + 3 = 28 → 2 = c.
+== Questions
+? `'9' - '0'` in C++ gives?
+* 9
+- '9'
+- 57
+- 0
+= 57 − 48.
+
+? Which costs O(n) in C, but O(1) in Java?
+* Asking for the length
+- Reading s[3]
+- Comparing two characters
+- Declaring a string
+= C has to search the end mark.
+
+? A Hindi word of 5 letters may take 15 bytes. In which code?
+* UTF-8
+- ASCII
+- Binary
+- Base 64
+= ASCII has no Hindi letters.
+
+? What is the best way to join 10,000 words in Python?
+* `"".join(words)`
+- `s += w` in a loop
+- Nested loops
+- `sorted(words)`
+= It measures first and copies each word once.
+
+? "listen" and "silent" are?
+* Anagrams
+- Palindromes
+- Substrings
+- Prefixes
+= Same letters, other order.
+
+? In Python `s[0] = "x"` gives?
+* An error
+- A changed text
+- A new text
+- Nothing
+= A `str` cannot be changed.
+
+# 2
+## 14 | Palindromes in Depth
+@ Palindrome | A palindrome is a string that reads the same from left to right and from right to left, that is s[i] = s[n − 1 − i] for every i. Palindromes have a middle: one character if the length is odd, two equal characters if it is even. Whatever lies inside a palindrome around the same middle is a palindrome too. | A word with a mirror in the middle. | "level", "noon".
+
+```compare Check from both ends | Grow from the middle | Table
+Question | Is the whole text one? | The longest inside | All pairs (i, j)
+Time | O(n) | O(n²) | O(n²)
+Memory | O(1) | O(1) | O(n²)
+same: All compare characters at the same distance from a middle.
+```
+```sim The longest palindrome inside a text
+==> python
+text = "xabacy"
+best = ""
+for middle in range(len(text)):
+    for l, r in [(middle, middle), (middle, middle + 1)]:
+        while l >= 0 and r < len(text) and text[l] == text[r]:
+            l -= 1
+            r += 1
+        if r - l - 1 > len(best):
+            best = text[l + 1:r]
+print(best)
+==> cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string text = "xabacy";
+    int n = text.size(), start = 0, length = 0;
+    for (int middle = 0; middle < n; middle++) {
+        for (int even = 0; even < 2; even++) {
+            int l = middle, r = middle + even;
+            while (l >= 0 && r < n && text[l] == text[r]) {
+                l--;
+                r++;
+            }
+            if (r - l - 1 > length) {
+                length = r - l - 1;
+                start = l + 1;
+            }
+        }
+    }
+    cout << text.substr(start, length) << endl;
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        String text = "xabacy";
+        int n = text.length(), start = 0, length = 0;
+        for (int middle = 0; middle < n; middle++) {
+            for (int even = 0; even < 2; even++) {
+                int l = middle, r = middle + even;
+                while (l >= 0 && r < n && text.charAt(l) == text.charAt(r)) {
+                    l--;
+                    r++;
+                }
+                if (r - l - 1 > length) {
+                    length = r - l - 1;
+                    start = l + 1;
+                }
+            }
+        }
+        System.out.println(text.substring(start, start + length));
+    }
+}
+```
+There are 2n − 1 middles: n characters and n − 1 gaps. **Manacher's algorithm** finds all in O(n) by using the mirror inside a palindrome already found; name it in an interview, hardly anybody asks for the code.
+
+**One wrong letter allowed.** Walk from both ends. At the first difference try twice: leave out the left one, or the right one. The rest must be a palindrome. Still O(n).
+
+**Can the letters be arranged to a palindrome?** Only if at most one letter appears an odd number of times.
+
+? How many middles must be tried in a text of 6 characters?
+* 11
+- 6
+- 12
+- 36
+= 6 characters + 5 gaps.
+## 5 | Revision: Palindromes
+```recap
+- Middle: one character or a gap; 2n − 1 middles.
+- Rearranged to a palindrome: at most one odd count.
+- One deletion allowed: branch at the first difference only.
+```
+```exam
+5 | Check whether a sentence is a palindrome, ignoring spaces, signs and capitals.
+Two pointers. Skip characters that are neither letters nor digits; compare the others as small letters; stop at the first difference. O(n) time and O(1) memory, without building a cleaned copy.
+
+10 | Compare three ways of finding the longest palindromic substring.
+1. **All substrings**: n²/2 substrings, each checked in O(n): O(n³).
+2. **Table**: P[i][j] is true if s[i] = s[j] and P[i+1][j−1]. Filled by growing length: O(n²) time and memory.
+3. **Grow from the middle**: for each of 2n − 1 middles go outwards while the letters match: O(n²) time, O(1) memory. Best in practice: most middles stop at once.
+
+For "banana": middle at place 3 (a) gives a, nan → "anana" with length 5.
+
+**Manacher** reaches O(n): inside a known palindrome the lengths on the right are mirrored from the left, so they need not be compared again.
+```
+? Which letters can form a palindrome?
+* a a b b c
+- a b c
+- a a b c
+- a b b c
+= Only c appears an odd number of times.
+
+# 3
+## 18 | Finding a Pattern: KMP, Z, Hashing and Tries
+The simple way tries every place and compares: O(n · m). For "aaaaaaab" in a million a's, that is terrible: each try fails only at its last letter.
+
+### KMP: never go back in the text
+@ Prefix function | For a pattern p, the prefix function π[i] is the length of the longest proper prefix of p that is also a suffix of p[0 … i]. When a comparison fails after j matching characters, the Knuth–Morris–Pratt algorithm continues with j = π[j − 1], because these characters are known to match already, and the text pointer never moves back. | How much of what I just read is again a beginning. | For "ababc": 0 0 1 2 0.
+```worked The prefix function of a b a b a c
+given: p = a b a b a c
+find: π for each place
+- a | 0
+- ab | 0
+- aba | "a" → 1
+- abab | "ab" → 2
+- ababa | "aba" → 3
+- ababac | nothing ends in c and begins with a → 0
+answer: 0 0 1 2 3 0
+```
+```sim Find "aba" in "abcababa" without going back
+==> python
+text, p = "abcababa", "aba"
+pi = [0] * len(p)
+j = 0
+for i in range(1, len(p)):
+    while j > 0 and p[i] != p[j]:
+        j = pi[j - 1]
+    if p[i] == p[j]:
+        j += 1
+    pi[i] = j
+
+j = 0
+for i in range(len(text)):
+    while j > 0 and (j == len(p) or text[i] != p[j]):
+        j = pi[j - 1]
+    if text[i] == p[j]:
+        j += 1
+    if j == len(p):
+        print("found at", i - j + 1)
+==> cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    string text = "abcababa", p = "aba";
+    int m = p.size();
+    vector<int> pi(m, 0);
+    for (int i = 1, j = 0; i < m; i++) {
+        while (j > 0 && p[i] != p[j]) j = pi[j - 1];
+        if (p[i] == p[j]) j++;
+        pi[i] = j;
+    }
+    int j = 0;
+    for (int i = 0; i < (int)text.size(); i++) {
+        while (j > 0 && (j == m || text[i] != p[j])) j = pi[j - 1];
+        if (text[i] == p[j]) j++;
+        if (j == m) cout << "found at " << i - m + 1 << endl;
+    }
+}
+==> java
+public class Main {
+    public static void main(String[] args) {
+        String text = "abcababa", p = "aba";
+        int m = p.length();
+        int[] pi = new int[m];
+        for (int i = 1, j = 0; i < m; i++) {
+            while (j > 0 && p.charAt(i) != p.charAt(j)) j = pi[j - 1];
+            if (p.charAt(i) == p.charAt(j)) j++;
+            pi[i] = j;
+        }
+        int j = 0;
+        for (int i = 0; i < text.length(); i++) {
+            while (j > 0 && (j == m || text.charAt(i) != p.charAt(j))) j = pi[j - 1];
+            if (text.charAt(i) == p.charAt(j)) j++;
+            if (j == m) System.out.println("found at " + (i - m + 1));
+        }
+    }
+}
+```
+### Rabin–Karp: compare numbers instead of letters
+Read each window as a number in base B, modulo a prime. Sliding by one letter costs O(1):
+$ H' = ((H − s[i] · B^(m−1)) · B + s[i + m]) mod q | take the first out, shift, add the new one
+Equal numbers are only a hint: compare the letters then, because two texts may have the same number.
+
+### Trie: many words at once
+```diagram A trie with car, cat, dog
+(Root) -> c -> a -> [t: a word]
+a -> [r: a word]
+(Root) -> d -> o -> [g: a word]
+```
+@ Trie | A trie, or prefix tree, is a tree in which every edge carries a character and every node stands for the prefix spelled by the path from the root to it. Nodes that end a stored word are marked. Searching a word of length m takes O(m) steps, no matter how many words are stored. | A dictionary where words share their beginnings. | Suggestions while you type.
+
+```compare Simple search | KMP | Rabin–Karp | Trie
+Time | O(n·m) | O(n + m) | O(n + m) expected | O(m) for each word
+Preparation | None | π of the pattern | A hash | All words
+Best for | Short patterns | One pattern, hard cases | Many patterns of the same length | Dictionaries, prefixes
+same: All report the places where a pattern begins.
+```
+
+? What is π for the last place of "aabaa"?
+* 2
+- 1
+- 3
+- 0
+= "aa" is a prefix and a suffix.
+
+? 100,000 words are stored in a trie. How many steps does looking up "tree" take?
+* About 4
+- 100,000
+- 17
+- 400,000
+= One step for each letter.
+## 6 | Revision: Pattern Matching
+```recap
+- KMP: after a mismatch go on with π[j − 1]; the text pointer never goes back.
+- Rabin–Karp: rolling hash, check on a hit.
+- Trie: a search costs the length of the word.
+```
+```exam
+2 | What is a trie?
+A tree whose paths from the root spell words; words with the same beginning share nodes. Looking up a word of length m takes O(m).
+
+5 | Compute the KMP table for "aabaaab" and explain its use.
+| i | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+| p | a | a | b | a | a | a | b |
+| π | 0 | 1 | 0 | 1 | 2 | 2 | 3 |
+
+If a mismatch comes after 6 letters, π[5] = 2 says: the last two letters read are already a beginning of the pattern. Go on with j = 2 instead of starting again.
+
+10 | Explain Rabin–Karp with an example, its complexity and its weakness.
+**Idea.** Compare hash values of windows instead of letters.
+
+**Example with digits.** Pattern 26, q = 11: 26 mod 11 = 4. Text 3 1 2 6 5.
+| Window | mod 11 | |
+| 31 | 9 | |
+| 12 | 1 | |
+| 26 | 4 | same: compare → found |
+| 65 | 10 | |
+
+From 31 to 12: ((31 − 3·10)·10 + 2) mod 11 = 12 mod 11 = 1 – constant work.
+
+**Complexity.** O(n + m) expected. If every window has the same hash value (a spurious hit each time), O(n · m). A large prime and a random base make that improbable.
+
+**Use.** Several patterns of the same length: put their hash values into a set. Plagiarism detection works this way.
+```
+? Why does Rabin–Karp compare the letters after equal hash values?
+* Different texts can have the same value
+- To count them
+- To be faster
+- Hashes are always wrong
+= A hash is shorter than the text, so collisions must exist.

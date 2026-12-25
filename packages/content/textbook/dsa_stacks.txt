@@ -1,0 +1,733 @@
+order: 4 1 | 2 | 3
+
+# 4 | Stacks and Queues From Zero | Two rules for one row, built with arrays and links, overflow and underflow, circular queues, deques, and where they work.
+tasks: ~stk-run-stack ~stk-run-queue ~stk-brk-depth
+== start | Plates and Tickets
+A pile of plates: you put a new one on top and take from the top. The plate that came last goes first. A ticket counter: you join at the end, and whoever came first is served first. Two rules for adding and taking, and half of computer science runs on them.
+
+@ Stack | A stack is a linear data structure in which elements are inserted and removed only at one end, the top. The element inserted last is removed first, which is called last in, first out or LIFO. Its operations are push, pop, peek and isEmpty, and each takes constant time. | A pile where only the top can be reached. | The undo button: the last change is taken back first.
+@ Queue | A queue is a linear data structure in which elements are inserted at one end, the rear, and removed at the other end, the front. The element inserted first is removed first, which is called first in, first out or FIFO. Its operations are enqueue, dequeue, front and isEmpty, and each takes constant time. | A line of people. | Print jobs: who sent first gets the paper first.
+
+```compare Stack | Queue
+Rule | Last in, first out | First in, first out
+Ends used | One: top | Two: front and rear
+Insert | push | enqueue
+Remove | pop | dequeue
+Everyday picture | Pile of plates | Line at a counter
+Used in | Function calls, undo, brackets | Scheduling, buffers, breadth-first search
+same: Linear, all operations O(1), built from arrays or links.
+```
+? You push 1, 2, 3 and pop twice. What is on top?
+* 1
+- 2
+- 3
+- Nothing
+= 3 and 2 are gone.
+## 26 | Building Them, Circular Queues and Applications
+### A stack in an array
+```algorithm Push and pop
+in: array S with place for m elements, top = −1
+out: the changed stack
+push(x): if top = m − 1: report overflow
+  top ← top + 1; S[top] ← x
+pop(): if top = −1: report underflow
+  x ← S[top]; top ← top − 1; return x
+time: O(1) each
+space: O(m)
+```
+```sim A stack built by hand
+==> python
+stack = []
+for word in ["push 4", "push 9", "pop", "push 2", "push 7", "pop"]:
+    if word.startswith("push"):
+        stack.append(int(word.split()[1]))
+    else:
+        gone = stack.pop()
+        print("out:", gone)
+print(stack)
+==> cpp
+#include <iostream>
+using namespace std;
+
+class Stack {
+    int data[5];
+    int top = -1;
+public:
+    void push(int x) {
+        if (top == 4) { cout << "overflow" << endl; return; }
+        top++;
+        data[top] = x;
+    }
+    int pop() {
+        if (top == -1) { cout << "underflow" << endl; return -1; }
+        int x = data[top];
+        top--;
+        return x;
+    }
+};
+
+int main() {
+    Stack s;
+    s.push(4);
+    s.push(9);
+    cout << s.pop() << endl;
+    s.push(2);
+    cout << s.pop() << endl;
+    cout << s.pop() << endl;
+}
+==> java
+class Stack {
+    int[] data = new int[5];
+    int top = -1;
+
+    void push(int x) {
+        if (top == 4) { System.out.println("overflow"); return; }
+        top++;
+        data[top] = x;
+    }
+    int pop() {
+        if (top == -1) { System.out.println("underflow"); return -1; }
+        int x = data[top];
+        top--;
+        return x;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Stack s = new Stack();
+        s.push(4);
+        s.push(9);
+        System.out.println(s.pop());
+        s.push(2);
+        System.out.println(s.pop());
+        System.out.println(s.pop());
+    }
+}
+```
+### The queue's problem, and the ring
+In a plain array `front` and `rear` both move right. After a while rear stands at the end although the places in front are free: *false overflow*. The cure: join the end to the start.
+$ next place = (i + 1) mod m | after m − 1 comes 0
+| State | Test (one place stays free) |
+| Empty | front = rear |
+| Full | (rear + 1) mod m = front |
+| Number of elements | (rear − front + m) mod m |
+
+```sim A circular queue with four places
+==> python
+m = 4
+data = [None] * m
+front = rear = 0
+for step in ["in 5", "in 6", "in 7", "out", "out", "in 8", "in 9"]:
+    if step == "out":
+        print("out:", data[front])
+        data[front] = None
+        front = (front + 1) % m
+    elif (rear + 1) % m == front:
+        print("full")
+    else:
+        data[rear] = int(step.split()[1])
+        rear = (rear + 1) % m
+print(data, front, rear)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    const int m = 4;
+    int data[m] = {0, 0, 0, 0};
+    int front = 0, rear = 0;
+    int steps[] = {5, 6, 7, -1, -1, 8, 9};
+    for (int step : steps) {
+        if (step == -1) {
+            cout << "out: " << data[front] << endl;
+            data[front] = 0;
+            front = (front + 1) % m;
+        } else if ((rear + 1) % m == front) {
+            cout << "full" << endl;
+        } else {
+            data[rear] = step;
+            rear = (rear + 1) % m;
+        }
+    }
+    cout << front << " " << rear << endl;
+}
+```
+### The family
+| Name | Insert | Remove | Example |
+| Queue | Rear | Front | Printer |
+| Circular queue | Rear, as a ring | Front | Keyboard buffer |
+| Deque | Both ends | Both ends | Sliding window |
+| Priority queue | Anywhere | The most important | Emergency room |
+
+```tabs In your language
+==> cpp
+stack<int> s;  s.push(4);  s.top();  s.pop();     // pop returns nothing
+queue<int> q;  q.push(4);  q.front();  q.pop();
+deque<int> d;  d.push_front(1);  d.push_back(2);  d.pop_front();
+==> java | Not `Stack`: it is old and slow. `ArrayDeque` does both.
+Deque<Integer> s = new ArrayDeque<>();
+s.push(4);  s.peek();  s.pop();
+Queue<Integer> q = new ArrayDeque<>();
+q.offer(4);  q.peek();  q.poll();                 // null when empty
+==> python | Never `list.pop(0)`: it costs O(n).
+s = []
+s.append(4);  s[-1];  s.pop()
+from collections import deque
+q = deque()
+q.append(4);  q[0];  q.popleft()
+```
+### Array or links?
+```compare Array | Linked list
+Size | Fixed or doubling | Grows by one
+Memory | Free places | A pointer for each
+Overflow | When full | Only when memory ends
+Speed | Faster: cache | Slower
+same: push, pop, enqueue and dequeue in O(1).
+```
+### Where a stack works for you
+**Function calls.** Each call puts a *frame* on the call stack: its variables and the place to return to. That is why recursion without an end gives a “stack overflow”.
+```diagram main calls area, area calls square
+main -> area -> square -> (square returns first)
+(square returns first) -> area goes on -> main goes on
+```
+| Problem | What lies on the stack |
+| Brackets | Open ones that wait for their partner |
+| Undo and redo | The last states |
+| Back in the browser | Pages |
+| Depth-first search | Places still to visit |
+| Working out expressions | Numbers and operators |
+| Decimal to binary | The rests, read backwards |
+
+```sim A number in binary
+==> python
+n = 13
+rests = []
+while n > 0:
+    rests.append(n % 2)
+    n = n // 2
+text = ""
+while rests:
+    text += str(rests.pop())
+print(text)
+==> cpp
+#include <iostream>
+#include <stack>
+using namespace std;
+
+int main() {
+    int n = 13;
+    stack<int> rests;
+    while (n > 0) {
+        rests.push(n % 2);
+        n = n / 2;
+    }
+    while (!rests.empty()) {
+        cout << rests.top();
+        rests.pop();
+    }
+    cout << endl;
+}
+==> java
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+public class Main {
+    public static void main(String[] args) {
+        int n = 13;
+        Deque<Integer> rests = new ArrayDeque<>();
+        while (n > 0) {
+            rests.push(n % 2);
+            n = n / 2;
+        }
+        StringBuilder text = new StringBuilder();
+        while (!rests.isEmpty()) text.append(rests.pop());
+        System.out.println(text);
+    }
+}
+```
+### Two of them make the other
+**Queue from two stacks**: enqueue on stack A. For dequeue: if B is empty, pour all of A into B; then pop from B. Each element is moved at most once: O(1) amortised.
+
+? Circular queue with m = 8, front = 6, rear = 3. How many elements?
+* 5
+- 3
+- 9
+- 4
+= (3 − 6 + 8) mod 8.
+
+? Why is `list.pop(0)` in Python a bad queue?
+* All other elements move: O(n)
+- It removes the last
+- It is not allowed
+- It returns nothing
+= `deque.popleft()` costs O(1).
+## 10 | Revision: Stacks and Queues
+```recap
+- Stack: LIFO, one end. Queue: FIFO, two ends.
+- Overflow: put into a full one. Underflow: take from an empty one.
+- Circular queue: next = (i + 1) mod m, one place stays free.
+- C++ pop() returns nothing: read top() first.
+$ count = (rear − front + m) mod m | circular queue
+$ orders a stack can give from 1 … n = C(2n, n) / (n + 1) | Catalan numbers: 1, 2, 5, 14
+```
+```exam
+2 | What are overflow and underflow?
+Overflow: inserting into a full structure. Underflow: removing from an empty one.
+
+2 | Which data structure does recursion use, and why?
+A stack. The function called last returns first; its frame with variables and return address lies on top.
+
+5 | Which of these can come out if 1, 2, 3 are pushed in this order: 321, 213, 312?
+- 321: push 1 2 3, pop three times. **Possible.**
+- 213: push 1 2, pop, pop, push 3, pop. **Possible.**
+- 312: 3 first means 1 and 2 lie on the stack with 2 on top; next can only be 2. **Not possible.**
+
+Of 3! = 6 orders exactly 5 are possible.
+
+10 | Explain the circular queue: need, algorithm, conditions, example.
+**Need.** In a linear queue places at the front are never used again; the queue says “full” with free places left. Moving everything costs O(n).
+
+**Idea.** The array is a ring: after place m − 1 comes place 0.
+
+**Algorithm.**
+~~~cpp
+bool enqueue(int x) {
+    if ((rear + 1) % m == front) return false;   // full
+    data[rear] = x;
+    rear = (rear + 1) % m;
+    return true;
+}
+bool dequeue(int& x) {
+    if (front == rear) return false;             // empty
+    x = data[front];
+    front = (front + 1) % m;
+    return true;
+}
+~~~
+**Why one place stays free.** Otherwise front = rear would mean both empty and full. The other way is to keep a counter.
+
+**Example, m = 4.** in A, B, C (full: rear 3); out A (front 1); in D: rear = 0; now D stands at place 3 and place 0 is the free one.
+
+**Use.** Keyboard buffer, sound and video streaming, round-robin scheduling, messages between threads.
+```
+? Which structure does breadth-first search need?
+* A queue
+- A stack
+- A heap
+- A trie
+= Near nodes come before far ones.
+== Lab: Undo and Redo
+```run Add “clear”. What must happen to the redo stack when something new is typed?
+text, undo, redo = "", [], []
+
+def write(more):
+    global text
+    undo.append(text)
+    redo.clear()
+    text += more
+
+def back():
+    global text
+    if undo:
+        redo.append(text)
+        text = undo.pop()
+
+def again():
+    global text
+    if redo:
+        undo.append(text)
+        text = redo.pop()
+
+write("Hello"); write(" world"); back(); print(text)
+again(); print(text)
+back(); write("!"); again(); print(text)
+```
+? Why does typing empty the redo stack?
+* The undone future no longer fits
+- To save memory
+- Redo is not allowed twice
+- By accident
+= Redo would bring back a state that never followed from the present one.
+== Questions
+? What does `pop()` return in C++?
+* Nothing
+- The top element
+- true or false
+- The size
+= Read it with `top()` before.
+
+? Which one works best as a stack in Java?
+* ArrayDeque
+- Vector
+- TreeMap
+- PriorityQueue
+= `Stack` extends Vector and locks at each call.
+
+? Two stacks make a queue. The worst single dequeue costs?
+* O(n)
+- O(1)
+- O(log n)
+- O(n²)
+= When everything is poured over. On average it is O(1).
+
+? A printer with urgent jobs first needs?
+* A priority queue
+- A stack
+- A circular queue
+- An array
+= The most important one comes out, not the oldest.
+
+? Front = rear in a circular queue without a counter means?
+* Empty
+- Full
+- An error
+- One element
+= Full is (rear + 1) mod m = front.
+
+? How many orders can a stack give from 1, 2, 3, 4?
+* 14
+- 24
+- 5
+- 16
+= The Catalan number C₄.
+
+# 1
+## 8 | Brackets and Minimum in Depth
+```sim Do the brackets fit?
+==> python
+text = "{[()]}("
+pairs = {")": "(", "]": "[", "}": "{"}
+stack = []
+good = True
+for ch in text:
+    if ch in "([{":
+        stack.append(ch)
+    elif not stack or stack.pop() != pairs[ch]:
+        good = False
+        break
+print(good and not stack)
+==> cpp
+#include <iostream>
+#include <map>
+#include <stack>
+#include <string>
+using namespace std;
+
+int main() {
+    string text = "{[()]}(";
+    map<char, char> pairs = {{')', '('}, {']', '['}, {'}', '{'}};
+    stack<char> open;
+    bool good = true;
+    for (char ch : text) {
+        if (ch == '(' || ch == '[' || ch == '{') {
+            open.push(ch);
+        } else {
+            if (open.empty() || open.top() != pairs[ch]) {
+                good = false;
+                break;
+            }
+            open.pop();
+        }
+    }
+    cout << (good && open.empty() ? "yes" : "no") << endl;
+}
+==> java
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+public class Main {
+    public static void main(String[] args) {
+        String text = "{[()]}(";
+        Deque<Character> open = new ArrayDeque<>();
+        boolean good = true;
+        for (char ch : text.toCharArray()) {
+            if (ch == '(') open.push(')');
+            else if (ch == '[') open.push(']');
+            else if (ch == '{') open.push('}');
+            else if (open.isEmpty() || open.pop() != ch) {
+                good = false;
+                break;
+            }
+        }
+        System.out.println(good && open.isEmpty());
+    }
+}
+```
+| Three ways to be wrong | Example |
+| Closing without opening | `())` |
+| Wrong kind | `(]` |
+| Something stays open | `((` |
+
+**A stack that knows its smallest value** stores a pair for each element: (value, smallest up to here). push, pop and min are all O(1), because an element knows what was the smallest when it came.
+
+**The histogram problem.** Largest rectangle under bars: keep a stack of places with rising heights. When a lower bar comes, the higher ones on the stack are finished: their right border is here, their left border is the one below them on the stack. Each bar is pushed and popped once: O(n).
+
+? Text `([)]`. At which character does the check fail?
+* The third, `)`
+- The first
+- The fourth
+- Never
+= On top lies `[`, not `(`.
+## 4 | Revision: Stack Problems
+```recap
+- Brackets: push open ones, compare on closing, empty at the end.
+- Min stack: store the smallest beside each value.
+- A monotone stack finds borders in O(n).
+```
+```exam
+5 | Convert “undo the last matching neighbours” into a stack algorithm: remove equal neighbours from pqqpr.
+Push letters; if the next letter equals the top, pop instead. p → pq → (q = q) p → (p = p) empty → r. Result **r**. O(n), because each letter is pushed and popped at most once.
+
+10 | Largest rectangle in the bars 2 4 3 1 5. Trace the stack.
+Stack holds places with rising heights.
+| i | Height | Popped | Width | Area |
+| 0 | 2 | – | | |
+| 1 | 4 | – | | |
+| 2 | 3 | 4 (place 1) | 1 | 4 |
+| 3 | 1 | 3 (place 2), 2 (place 0) | 2, 3 | 6, 6 |
+| 4 | 5 | – | | |
+| end | 0 | 5 (place 4), 1 (place 3) | 1, 5 | 5, 5 |
+
+Largest: **6**. For a popped bar the width is i − (place below on the stack) − 1. A height 0 added at the end empties the stack.
+```
+? The min stack: what is stored with 7 when the smallest below is 3?
+* 3
+- 7
+- 10
+- 4
+= The smallest up to this element.
+
+# 2
+## 10 | Monotone Stacks and Queues in Depth
+@ Monotonic stack | A monotonic stack is a stack whose elements are kept in rising or falling order. Before a new element is pushed, all elements that would break the order are popped; for each of these the new element is the answer to “who is the next larger (or smaller) one?”. Every element is pushed and popped at most once, so n elements take O(n). | People in a line: a tall one hides the smaller ones before him. | The next warmer day for each day.
+```sim The next larger value for each one
+==> python
+a = [4, 2, 5, 1, 3]
+answer = [-1] * len(a)
+waiting = []
+for i in range(len(a)):
+    while waiting and a[waiting[-1]] < a[i]:
+        place = waiting.pop()
+        answer[place] = a[i]
+    waiting.append(i)
+print(answer)
+==> cpp
+#include <iostream>
+#include <stack>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {4, 2, 5, 1, 3};
+    vector<int> answer(a.size(), -1);
+    stack<int> waiting;
+    for (int i = 0; i < (int)a.size(); i++) {
+        while (!waiting.empty() && a[waiting.top()] < a[i]) {
+            answer[waiting.top()] = a[i];
+            waiting.pop();
+        }
+        waiting.push(i);
+    }
+    for (int x : answer) cout << x << " ";
+    cout << endl;
+}
+==> java
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {4, 2, 5, 1, 3};
+        int[] answer = new int[a.length];
+        Arrays.fill(answer, -1);
+        Deque<Integer> waiting = new ArrayDeque<>();
+        for (int i = 0; i < a.length; i++) {
+            while (!waiting.isEmpty() && a[waiting.peek()] < a[i]) {
+                answer[waiting.pop()] = a[i];
+            }
+            waiting.push(i);
+        }
+        System.out.println(Arrays.toString(answer));
+    }
+}
+```
+| Wanted | Stack keeps |
+| Next larger | Falling values |
+| Next smaller | Rising values |
+| Previous larger | Falling values; read the top before pushing |
+
+**Largest of each window** of size k: a deque with places of falling values. New element: remove smaller ones from the back. Front too old: remove it. The front is always the largest. O(n) instead of O(n·k).
+```sim The largest in each window of three
+==> python
+from collections import deque
+a = [2, 4, 1, 0, 6, 3]
+k = 3
+places = deque()
+out = []
+for i in range(len(a)):
+    while places and a[places[-1]] <= a[i]:
+        places.pop()
+    places.append(i)
+    if places[0] <= i - k:
+        places.popleft()
+    if i >= k - 1:
+        out.append(a[places[0]])
+print(out)
+```
+? Why do smaller values leave the deque when a larger one comes?
+* They are older and smaller, so they can never be the largest again
+- To save space
+- They are negative
+- The window is full
+= The new one stays longer and is larger.
+## 5 | Revision: Monotone Structures
+```recap
+- Next larger: stack with falling values.
+- Each element is pushed once and popped once.
+- Window maximum: deque of places, front = largest.
+```
+```exam
+5 | How many days until it gets warmer? 20 22 19 21 25.
+| Day | Popped | Answer |
+| 1 (22) | day 0 | 1 |
+| 3 (21) | day 2 | 1 |
+| 4 (25) | day 3, day 1 | 1, 3 |
+
+Result: 1, 3, 1, 1, 0.
+
+10 | Explain queue implementation with two stacks and prove O(1) amortised.
+**enqueue(x):** push x on `in`. **dequeue():** if `out` is empty, move everything from `in` to `out`; pop from `out`. Pouring reverses the order, so the oldest lies on top.
+
+**Trace.** in 1, 2, 3 → `in` 1 2 3. dequeue: `out` 3 2 1 → gives 1. in 4 → `in` 4. dequeue → 2, dequeue → 3, dequeue: pour 4 → gives 4.
+
+**Cost.** Each element is pushed on `in`, popped from it, pushed on `out`, popped: 4 steps in its whole life. n operations cost at most 4n steps: O(1) amortised, although one dequeue can cost O(n).
+```
+? A falling sequence 9 7 5 3: how many elements lie on the “next larger” stack at the end?
+* 4
+- 1
+- 0
+- 2
+= Nobody finds a larger one.
+
+# 3
+## 12 | Infix, Postfix and Prefix in Depth
+```compare Infix | Postfix | Prefix
+Operator stands | Between | After | Before
+A + B · C | A + B * C | A B C * + | + A * B C
+Brackets needed | Yes | No | No
+Read by | People | Machines, left to right | Machines, right to left
+same: The operands keep their order in all three.
+```
+| Operator | Rank | Bound |
+| ^ | 3 | From the right |
+| * / % | 2 | From the left |
+| + − | 1 | From the left |
+
+```algorithm Infix to postfix (shunting yard)
+in: an expression
+out: the same in postfix
+for each token
+  operand: write it
+  “(”: push it
+  “)”: pop and write until “(”, then drop that
+  operator: while the top has a higher rank (or the same, bound from the left): pop and write; then push
+pop and write the rest
+time: O(n)
+space: O(n)
+```
+```worked ( A + B ) * C − D
+given: the token row
+find: The postfix form
+- ( A + B | written: A B, stack: ( +
+- ) | pop + → A B +
+- * C | stack: *, written: A B + C
+- − | * has the higher rank → A B + C *, push −
+- D, end | A B + C * D −
+answer: A B + C * D −
+```
+```sim Working out 5 3 + 4 * 2 −
+==> python
+stack = []
+for token in "5 3 + 4 * 2 -".split():
+    if token.isdigit():
+        stack.append(int(token))
+    else:
+        b = stack.pop()
+        a = stack.pop()
+        if token == "+":
+            stack.append(a + b)
+        elif token == "-":
+            stack.append(a - b)
+        else:
+            stack.append(a * b)
+print(stack.pop())
+==> cpp
+#include <iostream>
+#include <stack>
+#include <string>
+using namespace std;
+
+int main() {
+    string text = "53+4*2-";
+    stack<int> s;
+    for (char ch : text) {
+        if (isdigit(ch)) {
+            s.push(ch - '0');
+        } else {
+            int b = s.top(); s.pop();
+            int a = s.top(); s.pop();
+            if (ch == '+') s.push(a + b);
+            else if (ch == '-') s.push(a - b);
+            else s.push(a * b);
+        }
+    }
+    cout << s.top() << endl;
+}
+```
+! The first one popped is the **right** operand. For − and / the order matters.
+
+? Postfix of A * (B + C)?
+* A B C + *
+- A B * C +
+- * A + B C
+- A B + C *
+= Inside the bracket first: B C +.
+## 6 | Revision: Expressions
+```recap
+- Postfix needs no brackets and one stack.
+- Equal rank, bound from the left: pop. ^ is bound from the right: do not pop.
+- Pop b first, then a; work out a op b.
+```
+```exam
+2 | Work out the postfix expression 8 2 3 * + 4 −.
+2·3 = 6; 8 + 6 = 14; 14 − 4 = **10**.
+
+5 | Convert A + B * (C − D) / E to postfix with the stack.
+| Token | Stack | Written |
+| A + | + | A |
+| B * | + * | A B |
+| ( C − D | + * ( − | A B C D |
+| ) | + * | A B C D − |
+| / | + / | A B C D − * |
+| E | + / | A B C D − * E |
+| end | | A B C D − * E / + |
+
+10 | Convert (A − B) * (C + D ^ E) to postfix and prefix, and evaluate for A = 9, B = 4, C = 1, D = 2, E = 3.
+**Postfix.** A B − for the first bracket; D E ^ first, then C … +: C D E ^ +. Together: **A B − C D E ^ + \***.
+
+**Prefix.** * − A B + C ^ D E.
+
+**Value.** 9 4 − = 5; 2 3 ^ = 8; 1 + 8 = 9; 5 · 9 = **45**.
+
+**Prefix with a stack.** Read from the right; at an operator the first one popped is the **left** operand.
+
+**Why compilers like postfix.** One pass, one stack, no ranks and no brackets: the JVM's bytecode works this way (`iload a, iload b, iadd`).
+```
+? 2 ^ 3 ^ 2 is, by the usual rule?
+* 512
+- 64
+- 36
+- 12
+= From the right: 2^(3²) = 2⁹.

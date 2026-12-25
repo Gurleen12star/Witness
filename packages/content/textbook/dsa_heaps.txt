@@ -1,0 +1,377 @@
+order: 1 | 2 | 3
+
+# 1
+## 24 | Heaps in Depth: Structure, Sifting, Building, Heap Sort
+@ Priority queue | A priority queue is an abstract data type in which every element has a priority and the element with the highest priority is removed first, no matter when it was inserted. Its operations are insert, look at the best, and remove the best. It can be built with a sorted list, but is usually built with a heap, because then both changes take O(log n). | A waiting room where the worst case is seen first. | The operating system picks the process with the highest priority.
+@ Heap | A binary heap is a complete binary tree in which every node is not larger than its children (min-heap) or not smaller than its children (max-heap). Because the tree is complete, it is stored in an array without links. The smallest, or largest, element always stands at the root; the rest is only partly ordered. | A pyramid where every boss beats those below. | [2, 5, 3, 9, 6] is a min-heap: 2 above 5 and 3, 5 above 9 and 6.
+
+```diagram The heap 2 5 3 9 6 as a tree
+2 -> 5 -> 9
+5 -> 6
+2 -> 3
+```
+$ parent(i) = (i − 1) div 2 | with the first place 0
+$ children(i) = 2i + 1 and 2i + 2 | with the first place 0
+
+```compare Heap | Search tree | Sorted array
+Smallest | O(1) | O(log n) | O(1)
+Insert | O(log n) | O(log n) | O(n)
+Remove the smallest | O(log n) | O(log n) | O(1) at the end
+Find any value | O(n) | O(log n) | O(log n)
+Build from n values | O(n) | O(n log n) | O(n log n)
+Memory | Array, no links | Two links each | Array
+same: All three can give out the elements in sorted order.
+```
+### Insert: sift up
+Put the new one at the end; while it is smaller than its parent, swap.
+```sim Insert 1 into the heap 2 5 3 9
+==> python
+heap = [2, 5, 3, 9]
+heap.append(1)
+i = len(heap) - 1
+while i > 0 and heap[(i - 1) // 2] > heap[i]:
+    p = (i - 1) // 2
+    heap[p], heap[i] = heap[i], heap[p]
+    i = p
+print(heap)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> heap = {2, 5, 3, 9};
+    heap.push_back(1);
+    int i = heap.size() - 1;
+    while (i > 0 && heap[(i - 1) / 2] > heap[i]) {
+        int p = (i - 1) / 2;
+        swap(heap[p], heap[i]);
+        i = p;
+    }
+    for (int x : heap) cout << x << " ";
+    cout << endl;
+}
+==> java
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] heap = {2, 5, 3, 9, 1};
+        int i = 4;
+        while (i > 0 && heap[(i - 1) / 2] > heap[i]) {
+            int p = (i - 1) / 2;
+            int kept = heap[p];
+            heap[p] = heap[i];
+            heap[i] = kept;
+            i = p;
+        }
+        System.out.println(Arrays.toString(heap));
+    }
+}
+```
+### Remove the root: sift down
+Take the last element to the root; while a child is smaller, swap with the **smaller** child.
+```sim Take the smallest out of 2 5 3 9 6
+==> python
+heap = [2, 5, 3, 9, 6]
+smallest = heap[0]
+heap[0] = heap.pop()
+i = 0
+n = len(heap)
+while 2 * i + 1 < n:
+    c = 2 * i + 1
+    if c + 1 < n and heap[c + 1] < heap[c]:
+        c += 1
+    if heap[i] <= heap[c]:
+        break
+    heap[i], heap[c] = heap[c], heap[i]
+    i = c
+print(smallest, heap)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> heap = {2, 5, 3, 9, 6};
+    int smallest = heap[0];
+    heap[0] = heap.back();
+    heap.pop_back();
+    int i = 0, n = heap.size();
+    while (2 * i + 1 < n) {
+        int c = 2 * i + 1;
+        if (c + 1 < n && heap[c + 1] < heap[c]) c++;
+        if (heap[i] <= heap[c]) break;
+        swap(heap[i], heap[c]);
+        i = c;
+    }
+    cout << smallest << ": ";
+    for (int x : heap) cout << x << " ";
+    cout << endl;
+}
+```
+### Building in O(n)
+Sift down from the last parent to the root. It looks like n log n, but most nodes are low and sink only a little:
+$ n/4 · 1 + n/8 · 2 + n/16 · 3 + … ≤ n | half are leaves and need nothing
+Inserting one by one instead costs O(n log n) in the worst case.
+
+### Heap sort
+```algorithm Heap sort
+in: array A
+out: A sorted, rising
+build a max-heap
+for end ← n − 1 down to 1
+  swap A[0] and A[end]
+  sift A[0] down within A[0 … end − 1]
+time: O(n log n) always
+space: O(1)
+```
+```worked Heap sort of the max-heap 9 6 5 2 3
+given: the heap is built
+find: The first two rounds
+- Swap 9 and 3 | 3 6 5 2 | 9 → sift: 6 3 5 2
+- Swap 6 and 2 | 2 3 5 | 6 9 → sift: 5 3 2
+answer: After five rounds: 2 3 5 6 9. The sorted part grows from the right.
+```
+```tabs Heaps in your language
+==> cpp | The default is a **max**-heap.
+priority_queue<int> large;
+priority_queue<int, vector<int>, greater<int>> small;
+small.push(5); small.top(); small.pop();
+==> java | The default is a **min**-heap.
+PriorityQueue<Integer> small = new PriorityQueue<>();
+PriorityQueue<Integer> large = new PriorityQueue<>(Comparator.reverseOrder());
+small.add(5); small.peek(); small.poll();
+==> python | Only a min-heap. For the largest, store −x.
+import heapq
+h = [5, 2, 9]
+heapq.heapify(h)          # O(n)
+heapq.heappush(h, 1)
+heapq.heappop(h)          # 1
+```
+**Where heaps work**: Dijkstra, Prim, Huffman, scheduling in operating systems, merging sorted files, the best k of many, event simulations.
+
+? In the heap array, the children of place 4 stand at?
+* 9 and 10
+- 8 and 9
+- 5 and 6
+- 2 and 3
+= 2 · 4 + 1 and + 2.
+
+? Is [1, 4, 2, 5, 3] a min-heap?
+* No: 3 stands below 4
+- Yes
+- Only if sorted
+- No: 2 is after 4
+= Place 4 has the parent at place 1, which holds 4.
+
+? Where can the largest value of a min-heap stand?
+* In any leaf
+- At the root
+- Always at the end
+- At place 1
+= It has no larger child, so it has no child.
+## 8 | Revision: Heaps
+```recap
+- Complete tree in an array, root = best.
+- Insert: sift up. Remove: last to the root, sift down with the better child.
+- Building costs O(n), heap sort O(n log n) without extra memory.
+- C++: max by default. Java, Python: min.
+$ parent = (i − 1) div 2 | children 2i + 1, 2i + 2
+```
+```exam
+2 | What are the two properties of a binary heap?
+Shape: a complete binary tree. Order: every parent is not larger (min-heap) or not smaller (max-heap) than its children.
+
+5 | Build a max-heap from 4 10 3 5 1 8 by sifting down.
+Last parent: place 2 (value 3), child 8 → swap: 4 10 8 5 1 3. Place 1 (10): fine. Place 0 (4): larger child 10 → swap: 10 4 8 5 1 3; then 4 has the child 5 → swap: **10 5 8 4 1 3**.
+
+5 | Prove that building a heap costs O(n).
+A node at height h sinks at most h steps, and there are at most n / 2ʰ⁺¹ nodes of height h. Sum over h of h · n / 2ʰ⁺¹ = n/2 · (1/2 + 2/4 + 3/8 + …) = n/2 · 2 = n.
+
+10 | Explain heap sort with an example and compare it with quick sort and merge sort.
+**Steps.** Build a max-heap in O(n). Then n − 1 times: swap the root with the last element of the heap, shorten the heap by one, sift the new root down in O(log n).
+
+**Example.** 4 1 3 → heap 4 1 3 → swap: 3 1 | 4 → swap: 1 | 3 4 → 1 3 4.
+
+| Point | Heap | Quick | Merge |
+| Worst case | n log n | n² | n log n |
+| Memory | 1 | log n | n |
+| Stable | No | No | Yes |
+| In practice | Slower: jumps through memory | Fastest | Good, reads in order |
+
+**Use.** When a guarantee and little memory are needed: embedded systems, and as the emergency brake of introsort.
+```
+? 1000 values become a heap. Which way is faster?
+* Build all at once: O(n)
+- Insert one by one
+- Sort first
+- All the same
+= Half of the values are leaves and do not move at all.
+
+# 2
+## 10 | The Best K in Depth
+“The 10 largest of a billion numbers.” Sorting: 30 billion steps and all in memory. Instead a **min**-heap with 10 places: its root is the weakest of the best ten. A new number is compared with it only.
+```sim The three largest of a stream
+==> python
+import heapq
+best = []
+for x in [5, 1, 9, 3, 7, 8]:
+    if len(best) < 3:
+        heapq.heappush(best, x)
+    elif x > best[0]:
+        heapq.heapreplace(best, x)
+print(sorted(best))
+==> cpp
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    priority_queue<int, vector<int>, greater<int>> best;
+    int stream[] = {5, 1, 9, 3, 7, 8};
+    for (int x : stream) {
+        best.push(x);
+        if (best.size() > 3) best.pop();
+    }
+    while (!best.empty()) {
+        cout << best.top() << " ";
+        best.pop();
+    }
+    cout << endl;
+}
+==> java
+import java.util.PriorityQueue;
+
+public class Main {
+    public static void main(String[] args) {
+        PriorityQueue<Integer> best = new PriorityQueue<>();
+        int[] stream = {5, 1, 9, 3, 7, 8};
+        for (int x : stream) {
+            best.add(x);
+            if (best.size() > 3) best.poll();
+        }
+        while (!best.isEmpty()) System.out.print(best.poll() + " ");
+        System.out.println();
+    }
+}
+```
+| Way | Time | Memory | Good when |
+| Sort | n log n | n | All are needed in order |
+| Heap of size k | n log k | k | Streams, small k |
+| Quickselect | n on average | 1 | All in memory |
+| Counting | n + range | range | Small numbers |
+
+**Quickselect**: partition as in quick sort, but go on only in the part that holds the k-th. n + n/2 + n/4 + … = 2n steps on average; worst case n².
+
+**Merging k sorted lists**: a heap with the first of each list. Take the smallest, put in the next from the same list. N elements in all: O(N log k).
+
+? For the k **smallest** values, which heap of size k?
+* A max-heap
+- A min-heap
+- Both
+- None
+= Its root is the worst of the kept ones, the one to replace.
+## 5 | Revision: Best K
+```recap
+- k largest: min-heap of size k. k smallest: max-heap.
+- Merge k lists: heap with one from each.
+- Quickselect: 2n on average.
+```
+```exam
+5 | Find the 2nd largest of 7 2 9 4 with quickselect.
+Wanted: place 2 in sorted order (0-based). Pivot 4: 2 | 4 | 9 7 → 4 stands at place 1. Go right with 9 7, pivot 7: 7 | 9 → 7 stands at place 2. **7**.
+
+10 | A log file of 200 GB has one word in each line. Find the 100 most frequent words with 4 GB of memory.
+1. **Split.** Read the file and write each word to file hash(word) mod 100: about 2 GB each. Equal words land in the same file.
+2. **Count.** For each file a hash map word → count; it fits into memory.
+3. **Keep the best.** One min-heap of 100 pairs over all files.
+
+Cost: reading and writing the file once each, O(N) for counting, O(U log 100) for the heap with U different words.
+
+If one file is too large, split it again with another hash function. On many machines this is MapReduce. If an estimate is enough, a *count–min sketch* needs a few MB.
+```
+? 8 sorted lists with 1000 values each are merged with a heap. Its size?
+* 8
+- 8000
+- 1000
+- 3
+= One value from each list.
+
+# 3
+## 8 | Two Heaps and Scheduling in Depth
+```sim The middle of a growing list
+==> python
+import heapq
+low, high = [], []
+for x in [5, 2, 8, 9]:
+    heapq.heappush(low, -x)
+    heapq.heappush(high, -heapq.heappop(low))
+    if len(high) > len(low):
+        heapq.heappush(low, -heapq.heappop(high))
+    if len(low) > len(high):
+        print(x, "->", -low[0])
+    else:
+        print(x, "->", (high[0] - low[0]) / 2)
+==> cpp
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    priority_queue<int> low;
+    priority_queue<int, vector<int>, greater<int>> high;
+    int numbers[] = {5, 2, 8, 9};
+    for (int x : numbers) {
+        low.push(x);
+        high.push(low.top());
+        low.pop();
+        if (high.size() > low.size()) {
+            low.push(high.top());
+            high.pop();
+        }
+        if (low.size() > high.size()) cout << low.top() << endl;
+        else cout << (low.top() + high.top()) / 2.0 << endl;
+    }
+}
+```
+**Rules**: everything in `low` ≤ everything in `high`, and the sizes differ by at most one. The middle stands on top. Each number costs O(log n), each question O(1).
+
+**Lazy deletion.** A heap cannot delete from the middle. Note the element as dead and throw it away when it comes to the top. Dijkstra and schedulers do this.
+
+? The median of 5, 2, 8, 9 is?
+* 6.5
+- 5
+- 8
+- 6
+= (5 + 8) / 2.
+## 4 | Revision: Two Heaps
+```recap
+- low: max-heap with the smaller half. high: min-heap with the larger.
+- Sizes differ by at most one.
+- Delete lazily.
+```
+```exam
+5 | Tasks A A A B B with a pause of 2 between equal ones. How long does it take?
+Always take the most frequent task that is allowed. A B – A B – A: **7**. Formula: (most − 1) · (pause + 1) + number of tasks with this frequency = 2 · 3 + 1 = 7, but at least the number of tasks.
+
+10 | Simulate a bank with 2 counters. Customers come at 0, 1, 2, 3 and need 5, 3, 2, 1 minutes. Explain the use of a heap.
+Heap: the times when the counters become free, at first [0, 0].
+| Customer | Comes | Free counter at | Starts | Ends | Waits |
+| 1 | 0 | 0 | 0 | 5 | 0 |
+| 2 | 1 | 0 | 1 | 4 | 0 |
+| 3 | 2 | 4 | 4 | 6 | 2 |
+| 4 | 3 | 5 | 5 | 6 | 2 |
+
+For each customer: take the earliest free time from the heap, start = max(arrival, free), put start + duration back. O(n log c) with c counters. Average waiting time: 1 minute. Such *event simulations* are how shops, networks and factories are planned.
+```
+? Why is the root of a heap not removed directly when an inner element dies?
+* Finding the inner element costs O(n); marking costs O(1)
+- It is forbidden
+- The heap would be sorted
+- It saves the root
+= It is thrown away when its turn comes.

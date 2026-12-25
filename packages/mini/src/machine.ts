@@ -699,6 +699,7 @@ export class Machine {
       made.as = value.as;
       made.before = value.before;
       made.empty = value.empty;
+      made.raw = value.raw;
       return made;
     }
     if (value instanceof Dict) {
@@ -707,6 +708,7 @@ export class Machine {
       made.as = value.as;
       made.keyAs = value.keyAs;
       made.empty = value.empty;
+      made.wide = value.wide;
       if (value.sorted)
         made.list = value.list.map((e) => ({ k: this.copy(e.k), v: this.copy(e.v) }));
       else
@@ -936,7 +938,26 @@ export class Machine {
   /* ------------------------------------------------------------------------------ Types */
 
   /** What turns a value into a type, as at `double x = 1;`. */
+  /** Set by the compiler: `{1, 2}` as the type it goes into. */
+  shapeList: ((v: Seq, type: TypeNode, generic: readonly string[]) => Value) | null = null;
+
   convert(type: TypeNode, generic: readonly string[] = []): Convert {
+    const as = this.converter(type, generic);
+    if (this.java || type.ptr > 0 || type.dims > 0 || !this.shaped(type, generic)) return as;
+    const whole: Convert = (v) =>
+      v instanceof Seq && v.raw && this.shapeList ? this.shapeList(v, type, generic) : as(v);
+    const cls = SLICES.get(as);
+    if (cls) SLICES.set(whole, cls);
+    return whole;
+  }
+  /** Types that can be written as a list in braces. */
+  private shaped(type: TypeNode, generic: readonly string[]): boolean {
+    if (generic.includes(type.name)) return false;
+    if (CONTAINERS[type.name] || LISTED[type.name]) return true;
+    const cls = this.classes.get(type.name);
+    return Boolean(cls && cls.kind !== "enum");
+  }
+  private converter(type: TypeNode, generic: readonly string[] = []): Convert {
     if (generic.includes(type.name) && type.dims === 0 && type.ptr === 0)
       return (v) => (typeof v === "string" && !this.java ? new Text(v) : v);
     if (type.dims > 0) return (v) => v;
@@ -1226,6 +1247,7 @@ export class Machine {
         const isSet = type.name.endsWith("set");
         const second = type.args[1];
         const keyAs = inner ? this.convert(inner, generic) : null;
+        const wide = Boolean(inner && inner.ptr === 0 && this.shaped(inner, generic));
         const as = !isSet && second ? this.convert(second, generic) : null;
         const empty = !isSet && second ? this.maker(second, generic) : null;
         const compare = type.args[isSet ? 1 : 2];
@@ -1234,6 +1256,7 @@ export class Machine {
         return () => {
           const made = new Dict(kind);
           made.keyAs = keyAs;
+          made.wide = wide;
           made.as = as;
           made.empty = empty;
           if (compare?.name === "greater") made.compare = (a, b) => this.compare(b, a);
@@ -1639,10 +1662,12 @@ export class Machine {
   }
   /** Where a key is, or would go, in a sorted map. */
   place(d: Dict, k: Value, after = false): number {
+    if (k instanceof Seq && k.raw && d.keyAs) k = d.keyAs(k);
     const compare = this.order(d);
     return lowerBound(d.list, (e) => (after ? compare(e.k, k) <= 0 : compare(e.k, k) < 0));
   }
   find(d: Dict, k: Value): Entry | null {
+    if (k instanceof Seq && k.raw && d.keyAs) k = d.keyAs(k);
     if (!d.sorted) return d.keys.get(this.key(k)) ?? null;
     const e = d.list[this.place(d, k)];
     return e && this.order(d)(e.k, k) === 0 ? e : null;
@@ -1901,6 +1926,16 @@ const CONTAINERS: Record<string, true> = {
   queue: true,
   priority_queue: true,
   array: true,
+};
+const LISTED: Record<string, true> = {
+  pair: true,
+  tuple: true,
+  map: true,
+  multimap: true,
+  unordered_map: true,
+  set: true,
+  multiset: true,
+  unordered_set: true,
 };
 /** A character of a string, when a loop takes it by reference. */
 class CharPlace implements Ref {

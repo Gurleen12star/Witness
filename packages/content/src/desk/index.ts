@@ -69,7 +69,10 @@ function thirds(id: DeskCourseId): Record<LevelId, ModuleSpec[]> {
   const toSpec = (card: NoteCard): ModuleSpec => [
     titleCase(card.title ?? ""),
     card.summary ?? "",
-    card.lessons.map(([lesson]) => lesson).sort((a, b) => rank(a) - rank(b)),
+    // With a textbook the lessons already stand in the order of the book.
+    NOTE_ORDER[id]
+      ? card.lessons.map(([lesson]) => lesson)
+      : card.lessons.map(([lesson]) => lesson).sort((a, b) => rank(a) - rank(b)),
     card.tasks,
     card.number,
   ];
@@ -119,8 +122,6 @@ function levelsOf(id: DeskCourseId): Record<LevelId, ModuleSpec[]> {
 }
 const ORDER = ["-start", "", "-core", "-deep", "-lab", "-check"];
 const rank = (id: string) => {
-  // A module's lessons already stand in the order of the book.
-  if (/-t\d+$/.test(id)) return 1;
   const at = ORDER.findIndex((end) => end && id.endsWith(end));
   return at < 0 ? 1 : at;
 };

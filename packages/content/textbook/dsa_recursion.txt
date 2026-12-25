@@ -1,0 +1,420 @@
+order: 1 | 2 | 3
+
+# 1
+## 20 | Recursion in Depth: Stack, Kinds and Recurrences
+@ Recursion | Recursion is a method of solving a problem in which a function calls itself with a smaller part of the same problem. It needs a base case, which is answered directly, and a recursive case, which brings the problem closer to the base case. Each open call keeps its own variables in a frame on the call stack until it returns. | Give the smaller rest to a copy of yourself. | 5! = 5 · 4!, and 0! = 1.
+
+```syntax python The parts of a recursive function
+def factorial(n):
+    if n == 0:
+        return 1
+    return n * factorial(n - 1)
+---
+if n == 0: | the base case: here it stops
+return 1 | the answer without another call
+factorial(n - 1) | the same question, smaller
+n * | what I add to the answer
+```
+```diagram What happens for factorial(3)
+factorial(3) -> factorial(2) -> factorial(1) -> factorial(0) -> (returns 1)
+(returns 1) -> 1 · 1 = 1 -> 2 · 1 = 2 -> 3 · 2 = 6
+```
+```sim Calls go down, answers come up
+==> python
+def factorial(n):
+    if n == 0:
+        return 1
+    smaller = factorial(n - 1)
+    return n * smaller
+
+print(factorial(4))
+==> cpp
+#include <iostream>
+using namespace std;
+
+int factorial(int n) {
+    if (n == 0) return 1;
+    int smaller = factorial(n - 1);
+    return n * smaller;
+}
+
+int main() {
+    cout << factorial(4) << endl;
+}
+==> java
+public class Main {
+    static int factorial(int n) {
+        if (n == 0) return 1;
+        int smaller = factorial(n - 1);
+        return n * smaller;
+    }
+    public static void main(String[] args) {
+        System.out.println(factorial(4));
+    }
+}
+```
+### Three rules
+1. There is a base case, and **every** path reaches it.
+2. Each call makes the problem smaller.
+3. Trust: suppose the smaller call is right. Is mine right then? That is a proof by induction.
+
+### Kinds
+| Kind | Meaning | Example |
+| Linear | One call in the body | Factorial |
+| Binary, tree | Two or more | Fibonacci, merge sort |
+| Tail | The call is the very last step | gcd |
+| Indirect | A calls B, B calls A | even / odd |
+| Nested | A call as argument | Ackermann |
+
+**Tail recursion** can be turned into a loop by the compiler. C++ often does it, Java and Python never do.
+
+```compare Recursion | Loop
+Memory | A frame for each open call | Constant
+Code for trees | Short and clear | Needs its own stack
+Danger | Stack overflow | Endless loop
+Speed | Calls cost a little | Faster
+same: Whatever one can do, the other can do too.
+```
+| Language | Depth before it breaks |
+| Python | 1000 by default, `sys.setrecursionlimit` |
+| Java | about 10,000 |
+| C++ | about 100,000 (8 MB stack) |
+
+### How much does it cost?
+Write a recurrence, then put it into itself or draw the tree.
+| Function | Recurrence | Result |
+| Factorial | T(n) = T(n − 1) + 1 | O(n) |
+| Binary search | T(n) = T(n/2) + 1 | O(log n) |
+| Merge sort | T(n) = 2T(n/2) + n | O(n log n) |
+| Towers of Hanoi | T(n) = 2T(n − 1) + 1 | 2ⁿ − 1 |
+| Fibonacci, plain | T(n) = T(n − 1) + T(n − 2) + 1 | about 1.618ⁿ |
+
+```worked Solve T(n) = 2T(n − 1) + 1, T(1) = 1
+given: the towers of Hanoi
+find: T(n)
+- Put in | T(n) = 2(2T(n − 2) + 1) + 1 = 4T(n − 2) + 3
+- Again | 8T(n − 3) + 7
+- After k steps | 2ᵏ T(n − k) + 2ᵏ − 1
+- k = n − 1 | 2ⁿ⁻¹ + 2ⁿ⁻¹ − 1
+answer: 2ⁿ − 1. With 64 discs and one move a second: 585 billion years.
+```
+```sim Hanoi with two discs
+==> python
+moves = []
+def hanoi(n, start, goal, spare):
+    if n == 0:
+        return
+    hanoi(n - 1, start, spare, goal)
+    moves.append(start + goal)
+    hanoi(n - 1, spare, goal, start)
+
+hanoi(2, "A", "C", "B")
+print(moves)
+==> cpp
+#include <iostream>
+using namespace std;
+
+void hanoi(int n, char start, char goal, char spare) {
+    if (n == 0) return;
+    hanoi(n - 1, start, spare, goal);
+    cout << n << ": " << start << " to " << goal << endl;
+    hanoi(n - 1, spare, goal, start);
+}
+
+int main() {
+    hanoi(2, 'A', 'C', 'B');
+}
+==> java
+public class Main {
+    static void hanoi(int n, char start, char goal, char spare) {
+        if (n == 0) return;
+        hanoi(n - 1, start, spare, goal);
+        System.out.println(n + ": " + start + " to " + goal);
+        hanoi(n - 1, spare, goal, start);
+    }
+    public static void main(String[] args) {
+        hanoi(2, 'A', 'C', 'B');
+    }
+}
+```
+% Russian dolls | To paint all dolls: open this one, paint the doll inside in the same way, close it, paint it. The smallest cannot be opened: base case.
+
+? `f(n) = f(n − 2) + 1` with base case `n == 0`. What happens for f(5)?
+* It never stops: 5, 3, 1, −1 …
+- It gives 3
+- It gives 2
+- An error in the code
+= The base case is jumped over. Use `n <= 0`.
+
+? How many moves do the towers of Hanoi need with 5 discs?
+* 31
+- 32
+- 25
+- 10
+= 2⁵ − 1.
+## 8 | Revision: Recursion
+```recap
+- Base case, smaller problem, trust.
+- Memory = greatest depth, not the number of calls.
+- Tail call: nothing is left to do after it.
+$ Hanoi: 2ⁿ − 1 moves | T(n) = 2T(n − 1) + 1
+```
+```exam
+2 | What is a base case? What happens without it?
+The case that is answered without another call. Without it the calls never end and the stack overflows.
+
+2 | What is tail recursion?
+The recursive call is the last action, nothing is done with its result. It can be replaced by a jump, so it needs no new frame.
+
+5 | Trace gcd(48, 18) recursively and convert it into a loop.
+gcd(48,18) → gcd(18,12) → gcd(12,6) → gcd(6,0) = 6.
+~~~python
+def gcd(a, b):
+    while b:
+        a, b = b, a % b
+    return a
+~~~
+It was tail recursive, so the arguments simply become the new values of the variables.
+
+10 | Compare recursion and iteration. Convert the recursive preorder walk of a tree into a loop with your own stack.
+**Comparison.** Recursion is short for self-similar problems (trees, divide and conquer), but each call costs a frame and time; iteration needs constant memory but may need its own stack.
+
+**Recursive.**
+~~~python
+def walk(node):
+    if node:
+        print(node.value)
+        walk(node.left)
+        walk(node.right)
+~~~
+**With a stack.**
+~~~python
+stack = [root]
+while stack:
+    node = stack.pop()
+    if node:
+        print(node.value)
+        stack.append(node.right)
+        stack.append(node.left)
+~~~
+Right is pushed first, so that left comes out first. The stack holds what the call stack held before. Both O(n) time and O(h) memory with h = height.
+```
+? Plain Fibonacci for n = 30 makes about 2.7 million calls. Why so many?
+* The same values are worked out again and again
+- 30 is large
+- Python is slow
+- The base case is missing
+= fib(28) is asked for twice, fib(27) three times, and so on.
+
+# 2
+## 14 | Backtracking in Depth
+@ Backtracking | Backtracking is a method that builds a solution step by step and gives up a partial solution as soon as it is clear that it cannot lead to a complete one. It then takes back the last step and tries the next possibility. In this way it walks through the tree of all choices in depth, without following branches that are known to fail. | In a maze: go on, and at a dead end return to the last crossing. | Placing queens on a chess board one row after another.
+
+```algorithm The template
+in: a partial solution
+out: all complete solutions
+if the solution is complete
+  store a copy; return
+for each possible next choice
+  if it is allowed
+    choose it
+    go on recursively
+    take it back
+time: number of nodes in the tree · work for each
+space: O(depth)
+```
+| Problem | Choices in each step | Results |
+| Subsets | Take or leave | 2ⁿ |
+| Orders | Any unused one | n! |
+| k out of n | A larger one than the last | n! / (k!(n − k)!) |
+| Phone letters | 3 or 4 letters | up to 4ⁿ |
+
+```sim All subsets of three numbers
+==> python
+items = [1, 2, 3]
+out = []
+chosen = []
+def go(i):
+    if i == len(items):
+        out.append(chosen[:])
+        return
+    chosen.append(items[i])
+    go(i + 1)
+    chosen.pop()
+    go(i + 1)
+
+go(0)
+print(len(out), out[0], out[1])
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<int> items = {1, 2, 3};
+vector<int> chosen;
+int found = 0;
+
+void go(int i) {
+    if (i == (int)items.size()) {
+        found++;
+        return;
+    }
+    chosen.push_back(items[i]);
+    go(i + 1);
+    chosen.pop_back();
+    go(i + 1);
+}
+
+int main() {
+    go(0);
+    cout << found << endl;
+}
+==> java
+import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+    static int[] items = {1, 2, 3};
+    static List<Integer> chosen = new ArrayList<>();
+    static int found = 0;
+
+    static void go(int i) {
+        if (i == items.length) {
+            found++;
+            return;
+        }
+        chosen.add(items[i]);
+        go(i + 1);
+        chosen.remove(chosen.size() - 1);
+        go(i + 1);
+    }
+    public static void main(String[] args) {
+        go(0);
+        System.out.println(found);
+    }
+}
+```
+! Store a **copy** of the choice. Otherwise all results are the same list, which is empty at the end.
+**Equal values.** Sort, and at each level skip a value that equals the one before: `if i > start and a[i] == a[i − 1]: continue`.
+
+? How many orders do 5 different letters have?
+* 120
+- 32
+- 25
+- 60
+= 5!
+
+? Subsets of [1, 2, 2]: how many different ones?
+* 6
+- 8
+- 4
+- 3
+= {}, 1, 2, 12, 22, 122.
+## 6 | Revision: Backtracking
+```recap
+- Choose, go on, take it back.
+- Subsets 2ⁿ, orders n!, combinations C(n, k).
+- Sort and skip to avoid equal results.
+$ C(n, k) = n! / (k! (n − k)!) | choices without order
+```
+```exam
+5 | Draw the tree for all orders of 1 2 3 and count its nodes.
+Level 0: 1 node (nothing chosen). Level 1: 3 nodes. Level 2: 6. Level 3: 6 leaves, the results 123 132 213 231 312 321. Together 16 nodes. Each result costs O(n) for copying: O(n · n!).
+
+10 | Find all combinations of 2, 3, 5 (each may be used again) with sum 8. Explain the tree and how it is cut.
+Go through the numbers in order; from place i on only the same or later ones may follow, so 2+3 and 3+2 are not both found. If the rest is smaller than the number, stop this branch: the later ones are larger still, because the list is sorted.
+
+2+2+2+2 = 8 ✓ · 2+2+2+3 = 9 ✗ · 2+3+3 = 8 ✓ · 2+2+3 → rest 1 ✗ · 3+5 = 8 ✓ · 5 → rest 3 ✗
+
+**Three results**: 2222, 233, 35.
+
+**Difference to “each once”**: call with i + 1 instead of i.
+
+**Complexity.** The depth is at most target / smallest number = 4; at most k branches in each node: O(k^depth) in the worst case, far less with cutting.
+```
+? In “combinations with repetition” the next call begins at?
+* The same place i
+- i + 1
+- 0
+- The end
+= The same number may be taken again.
+
+# 3
+## 12 | Cutting the Tree: Queens, Sudoku, Mazes
+**Pruning** decides whether a program runs for a second or a year. Test each choice **before** going on.
+```worked How much does pruning save with 8 queens?
+given: a board of 8 × 8
+find: Ways to look at
+- 8 free squares of 64 | 4.4 billion
+- One queen in each row | 8⁸ = 16.8 million
+- Also different columns | 8! = 40,320
+- Diagonals tested at once | about 2,000 nodes
+answer: 92 solutions, found in milliseconds.
+```
+$ same falling diagonal: r − c equal; same rising diagonal: r + c equal | so three sets are enough
+```sim Four queens
+==> python
+n = 4
+columns, down, up = set(), set(), set()
+places = []
+def put(r):
+    if r == n:
+        return True
+    for c in range(n):
+        if c in columns or r - c in down or r + c in up:
+            continue
+        columns.add(c)
+        down.add(r - c)
+        up.add(r + c)
+        places.append(c)
+        if put(r + 1):
+            return True
+        columns.remove(c)
+        down.remove(r - c)
+        up.remove(r + c)
+        places.pop()
+    return False
+
+put(0)
+print(places)
+```
+| Trick | Example |
+| Test early | Queens: before the next row |
+| Most limited first | Sudoku: the cell with the fewest possible digits |
+| Sorted input | Stop when the sum is passed |
+| Use symmetry | First queen only in the left half, results doubled |
+| Remember failed states | Word break: “no solution from place i” |
+
+? Two queens stand at (1, 2) and (3, 4). Do they attack each other?
+* Yes: r − c is −1 for both
+- No
+- Only in the same row
+- Only on a larger board
+= Same falling diagonal.
+## 6 | Revision: Pruning
+```recap
+- One row at a time, sets for columns and diagonals.
+- Most limited choice first.
+- Pruning changes the time, not the results.
+```
+```exam
+5 | Explain how Sudoku is solved with backtracking.
+Take an empty cell, try the digits 1 to 9 that do not appear in its row, column and block, go on with the next cell; if none fits, empty the cell and return. Choosing the cell with the fewest possible digits first makes the tree much narrower. Three tables of 9 × 9 yes/no values make each test O(1).
+
+10 | Compare backtracking, brute force, greedy and dynamic programming.
+| Method | Idea | Guarantee | Cost |
+| Brute force | Try everything completely | Right | Huge |
+| Backtracking | Try, but stop early | Right, all solutions | Exponential in the worst case |
+| Greedy | The best step now, never back | Only with a proof | O(n log n) or so |
+| Dynamic programming | Solve each part once and remember | Right, one best value | Number of states · choices |
+
+**Choosing.** All solutions or a hard puzzle: backtracking. Best value with repeated parts: dynamic programming. Exchange argument found: greedy.
+
+**Example.** Coins 1, 3, 4 for 6: greedy gives 4+1+1 (3 coins); dynamic programming gives 3+3 (2 coins); backtracking finds all four ways.
+```
+? What does pruning change?
+* Only the time
+- The number of solutions
+- The base case
+- The order of the digits
+= Branches without a solution are cut, nothing else.

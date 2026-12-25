@@ -1,0 +1,2496 @@
+order: 6 1 7 | 2 8 9 | 3 4 5 10
+
+# 6 | Why Objects? | Four ways to write a program, the four pillars, and your first class in C++, Java and Python.
+tasks: ~class-counter ~class-stock ~class-votes
+== start | A Thousand Loose Papers
+A shop program begins small: a variable for the price, one for the stock, a function that sells. After a year it has 300 variables and 500 functions, and any function may change any variable. One day the stock is −3. Who did it? Any of the 500.
+
+Object-oriented programming tidies this up. Things that belong together go into **one box**: the data and the functions that may touch it. The box is called an object.
+
+```diagram From loose papers to boxes
+Data and functions, all loose -> Which function broke the stock? -> 500 suspects
+Item: price, stock, sell() -> Which function broke the stock? -> 1 suspect
+```
+@ Object-oriented programming | Object-oriented programming is a programming paradigm in which a program is organised around objects that combine data, called attributes, with the operations on this data, called methods. Objects are created from classes, communicate by calling each other's methods, and hide their inner state. Its central principles are encapsulation, abstraction, inheritance and polymorphism. | Think in things and what they can do, not in steps. | A game has players, balls and goals. Each knows its place and can move itself.
+
+% The vending machine | You press a button and get a drink. You cannot reach inside and change the number of cans. The machine keeps its own count, and that is why the count is right.
+
+? What is the main gain of putting data and its functions together?
+* Only a few functions can change the data
+- The program needs no functions
+- Data takes no memory
+- Programs become shorter
+= When something is wrong, you know where to look.
+## 22 | Paradigms, the Four Pillars, and a First Class
+### Four ways to think
+| Paradigm | A program is | Languages |
+| Procedural | A list of steps, cut into functions | C, Pascal |
+| Object-oriented | Objects that send each other messages | Java, C++, Python |
+| Functional | Functions without side effects | Haskell, parts of JavaScript |
+| Declarative | A description of the wish | SQL, HTML |
+
+```compare Procedural | Object-oriented
+Built from | Functions | Objects
+Data | Moves freely between functions | Hidden in objects
+Design | Top-down: cut the task | Bottom-up: find the things
+A new kind of thing | Change many functions | Add a class
+Protection | Little | private, protected
+Example | C | Java
+same: Both use variables, conditions, loops and functions.
+```
+
+### The four pillars
+@ Encapsulation | Encapsulation is the bundling of data with the methods that operate on it in a single unit, the class, and the restriction of direct access to some of its parts. The inner state can be changed only through the methods the class offers, so that the class can guarantee that its data is always valid. | A capsule: the medicine is inside, you handle only the shell. | `account.withdraw(500)` checks the balance; nobody can write `account.balance = -1`.
+@ Abstraction | Abstraction is the process of showing only the essential features of an object to the outside and hiding the details of how they are carried out. It reduces complexity, because a user of the class needs to know what it does and not how. | You drive with a wheel and pedals and know nothing about the engine. | `list.sort()` sorts. Which algorithm it uses is not your concern.
+@ Inheritance | Inheritance is the mechanism by which a new class, the derived class, acquires the attributes and methods of an existing class, the base class, and can add to them or change them. It expresses an “is a” relationship and allows code to be reused. | A child has the parent's features, and some of its own. | A savings account *is an* account with interest.
+@ Polymorphism | Polymorphism is the ability of the same name or message to have different forms: the same call is carried out in different ways depending on the types of the arguments or on the class of the object that receives it. It exists at compile time as overloading and at run time as overriding. | One button, different machines, each does the right thing. | `shape.area()` gives π r² for a circle and a·b for a rectangle.
+
+```compare Encapsulation | Abstraction
+Question | Who may touch the data? | What does the user need to see?
+Level | Implementation | Design
+Done with | private, getters, setters | Interfaces, abstract classes
+Hides | Data | Complexity
+same: Both hide something, and both make later changes harmless.
+```
+
+### Class and object
+A **class** is the plan, an **object** is a thing built from it. The plan exists once and takes no memory for data; each object has its own values.
+```syntax cpp A class in C++
+class Account {
+private:
+    double balance;
+public:
+    Account(double start) : balance(start) {}
+    void deposit(double amount) { balance += amount; }
+};
+Account a(500);
+---
+class Account | the plan and its name, with a capital letter
+private: | from here on only the class itself has access
+double balance; | an attribute: each object has its own
+public: | from here on everybody may use it
+Account(double start) | the constructor: same name, no return type, runs at birth
+: balance(start) | the initialiser list sets the attribute
+void deposit(double amount) | a method: what the object can do
+}; | in C++ the class ends with a semicolon
+Account a(500); | an object named a is born with 500
+```
+```tabs The same class in three languages
+==> java | Each file has one public class with the file's name. Objects are always made with `new`.
+class Account {
+    private double balance;
+
+    Account(double start) { this.balance = start; }
+
+    void deposit(double amount) { balance += amount; }
+    boolean withdraw(double amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        return true;
+    }
+    double getBalance() { return balance; }
+}
+==> cpp
+class Account {
+    double balance;                    // private is the default in a class
+public:
+    explicit Account(double start) : balance(start) {}
+    void deposit(double amount) { balance += amount; }
+    bool withdraw(double amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        return true;
+    }
+    double getBalance() const { return balance; }
+};
+==> python | `self` is the object itself. One underscore says “please do not touch”.
+class Account:
+    def __init__(self, start):
+        self._balance = start
+
+    def deposit(self, amount):
+        self._balance += amount
+
+    def withdraw(self, amount):
+        if amount > self._balance:
+            return False
+        self._balance -= amount
+        return True
+```
+| Access | Same class | Derived class | Everyone |
+| private | Yes | No | No |
+| protected | Yes | Yes | No (in Java also the package) |
+| public | Yes | Yes | Yes |
+| (nothing, Java) | Yes | In the package | In the package |
+
+### Watch two objects live
+```sim Two accounts from one class
+==> java
+class Account {
+    private int balance;
+    Account(int start) { balance = start; }
+    void deposit(int amount) { balance += amount; }
+    boolean withdraw(int amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        return true;
+    }
+    int getBalance() { return balance; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Account asha = new Account(500);
+        Account ravi = new Account(100);
+        asha.deposit(50);
+        boolean ok = ravi.withdraw(300);
+        System.out.println(asha.getBalance() + " " + ravi.getBalance() + " " + ok);
+    }
+}
+==> cpp
+#include <iostream>
+using namespace std;
+
+class Account {
+    int balance;
+public:
+    Account(int start) : balance(start) {}
+    void deposit(int amount) { balance += amount; }
+    bool withdraw(int amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        return true;
+    }
+    int getBalance() { return balance; }
+};
+
+int main() {
+    Account asha(500);
+    Account ravi(100);
+    asha.deposit(50);
+    bool ok = ravi.withdraw(300);
+    cout << asha.getBalance() << " " << ravi.getBalance() << " " << ok << endl;
+}
+==> python
+class Account:
+    def __init__(self, start):
+        self.balance = start
+
+    def deposit(self, amount):
+        self.balance += amount
+
+    def withdraw(self, amount):
+        if amount > self.balance:
+            return False
+        self.balance -= amount
+        return True
+
+asha = Account(500)
+ravi = Account(100)
+asha.deposit(50)
+ok = ravi.withdraw(300)
+print(asha.balance, ravi.balance, ok)
+```
+
+### From source code to a running program
+```diagram Java and C++ take different roads
+Main.java -> javac -> Main.class: bytecode -> JVM on any system
+main.cpp -> g++ -> main: machine code for one system
+```
+| Name | What it is |
+| JDK | Tools for developers: `javac` and all below |
+| JRE | What is needed to run: JVM and libraries |
+| JVM | The virtual machine that runs bytecode |
+
+? What does abstraction hide?
+* How something is done
+- That something exists
+- The name of the class
+- The result
+= The user sees what a method does, not the steps inside.
+
+? Ten objects are made from one class with two attributes. How many copies of the attributes exist?
+* Ten of each
+- One of each
+- Two in total
+- None
+= The code of the methods exists once; the data belongs to each object.
+## 10 | Revision: Object-Oriented Basics
+```recap
+- Encapsulation protects data, abstraction hides complexity, inheritance reuses, polymorphism varies.
+- Class = plan, object = thing with its own values.
+- private: only the class. protected: also derived classes. public: all.
+- C++ compiles to machine code, Java to bytecode for the JVM.
+```
+```exam
+2 | Differentiate between a class and an object.
+A class is a template that describes attributes and methods. An object is an instance of it with its own values and its own place in memory. One class can have any number of objects.
+
+2 | What is data hiding?
+Making attributes private, so that they can be changed only through the methods of the class. It protects them from wrong values.
+
+5 | Compare procedural and object-oriented programming.
+| Point | Procedural | Object-oriented |
+| Focus | Functions | Objects |
+| Data | Global, moves freely | Hidden in objects |
+| Approach | Top-down | Bottom-up |
+| Reuse | By copying functions | By inheritance and composition |
+| Extending | Change old code | Add new classes |
+| Examples | C, Fortran | C++, Java |
+
+10 | Explain the features of object-oriented programming with examples.
+1. **Class and object.** `class Student { … }` is the plan, `Student asha` a thing.
+2. **Encapsulation.** Data and methods in one unit. `private int marks` with `setMarks()` that refuses values over 100.
+3. **Abstraction.** Only what is needed is shown. `car.start()` hides forty steps.
+4. **Inheritance.** `class SavingsAccount : public Account` takes over deposit and withdraw and adds interest.
+5. **Polymorphism.** The same call in many forms:
+~~~cpp
+class Shape { public: virtual double area() = 0; };
+class Circle : public Shape { double r; public: double area() { return 3.14159 * r * r; } };
+class Square : public Shape { double a; public: double area() { return a * a; } };
+~~~
+A loop over `Shape*` calls the right `area()` for each.
+6. **Dynamic binding.** Which method runs is decided when the program runs.
+7. **Message passing.** Objects work together by calling each other's methods.
+
+**Benefits**: fewer side effects, code that can be reused, and changes that stay in one place.
+```
+? In which access level can a derived class in another package reach an attribute in Java?
+* protected
+- private
+- Without a keyword
+- None
+= Without a keyword access ends at the border of the package.
+== Lab: A Box That Protects Itself
+Make a thermometer that cannot hold an impossible value.
+```run Try t.set(-300). Then add a method that gives the value in Fahrenheit: c * 9 / 5 + 32.
+class Thermometer:
+    LOWEST = -273.15
+
+    def __init__(self, celsius):
+        self._celsius = 0
+        self.set(celsius)
+
+    def set(self, celsius):
+        if celsius < self.LOWEST:
+            print("impossible:", celsius)
+            return
+        self._celsius = celsius
+
+    def get(self):
+        return self._celsius
+
+t = Thermometer(21)
+t.set(35)
+t.set(-500)
+print(t.get())
+```
+? Why does the constructor call `set` instead of writing the value directly?
+* So the check also holds at birth
+- It is shorter
+- Constructors cannot write attributes
+- To save memory
+= One rule in one place, for every way in.
+== Questions
+? Which pillar does “one interface, many implementations” describe?
+* Polymorphism
+- Encapsulation
+- Inheritance
+- Compilation
+= The caller sees one method; each class fills it in its own way.
+
+? What does the JVM run?
+* Bytecode
+- Java source code
+- C++ code
+- HTML
+= `javac` made it from the source. It is the same on every system.
+
+? A class has only private attributes and no methods. What can the outside do with its objects?
+* Almost nothing with their data
+- Read everything
+- Change everything
+- Delete the class
+= Without public methods the box has no opening.
+
+? Which relationship fits inheritance?
+* A dog is an animal
+- A car has an engine
+- A teacher knows a student
+- A program uses a file
+= “Is a” means inheritance, “has a” means composition.
+
+? In C++, what is the default access in a `class`?
+* private
+- public
+- protected
+- none
+= In a `struct` it is public.
+
+? Which paradigm does SQL belong to?
+* Declarative
+- Procedural
+- Object-oriented
+- Assembly
+= You say what you want, not how to get it.
+
+# 1
+## 22 | this, static, Overloading, References and Value Semantics
+### this
+Inside a method, **this** is the object on which the method was called. `asha.deposit(50)` means: run `deposit` with `this` = asha.
+```syntax java Three uses of this
+this.name = name;
+this(name, 0);
+return this;
+---
+this.name | the attribute, when a parameter has the same name
+this(name, 0) | call another constructor of the same class; must be the first line
+return this | give back the object itself, so calls can be chained: `p.setA(1).setB(2)`
+```
+
+### static: one for the whole class
+```compare Instance member | Static member
+Belongs to | Each object | The class
+Copies | One for each object | One in total
+Reached by | `asha.name` | `Student.count`
+Has this | Yes | No
+Can use | Both kinds | Only static members directly
+same: Both obey private and public.
+```
+```sim Counting objects with a static attribute
+==> java
+class Student {
+    static int count = 0;
+    int roll;
+    String name;
+    Student(String name) {
+        count++;
+        this.roll = count;
+        this.name = name;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Student a = new Student("Asha");
+        Student b = new Student("Ravi");
+        System.out.println(b.name + " has roll " + b.roll + " of " + Student.count);
+    }
+}
+==> cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+class Student {
+public:
+    static int count;
+    int roll;
+    string name;
+    Student(string n) : name(n) {
+        count++;
+        roll = count;
+    }
+};
+int Student::count = 0;
+
+int main() {
+    Student a("Asha");
+    Student b("Ravi");
+    cout << b.name << " has roll " << b.roll << " of " << Student::count << endl;
+}
+```
+
+### Three ways to hand something over
+```tabs Call by value, by pointer, by reference
+==> cpp
+void byValue(int x)      { x = 99; }    // works on a copy
+void byPointer(int *x)   { *x = 99; }   // follows the address
+void byReference(int &x) { x = 99; }    // another name for the original
+
+int a = 1, b = 1, c = 1;
+byValue(a);        // a is still 1
+byPointer(&b);     // b is 99
+byReference(c);    // c is 99
+==> java | Java copies the value always. For an object that value is a **reference**, so both names lead to the same object.
+static void change(int x)       { x = 99; }          // no effect outside
+static void rename(Student s)   { s.name = "Zoya"; } // changes the object
+static void replace(Student s)  { s = new Student("Dev"); } // no effect outside
+```
+! “Java passes objects by reference” is wrong, and a favourite trap. It passes the **reference by value**.
+
+### Overloading
+Several methods with one name and different **parameters**. The compiler chooses by number and types of the arguments. The return type alone does not count.
+```java
+int    area(int side)            { return side * side; }
+int    area(int a, int b)        { return a * b; }
+double area(double radius)       { return Math.PI * radius * radius; }
+```
+| Tool | Language | Does |
+| Default argument | C++, Python | `void greet(string n = "you")` |
+| Inline function | C++ | Suggests to paste the body at the call |
+| Friend | C++ | A function outside that may see private parts |
+| `const` method | C++ | Promises not to change the object |
+| `final` | Java | Variable: only once. Method: not overridden. Class: no children |
+
+### Equal or the same?
+| | Same object? | Same content? |
+| Java | `a == b` | `a.equals(b)` |
+| Python | `a is b` | `a == b` |
+| C++ | `&a == &b` | `a == b` with your operator |
+In Java, whoever overrides `equals` must override `hashCode` as well: equal objects need equal hash codes, or a HashSet loses them.
+
+? A static method wants to read the attribute `name`. What happens?
+* An error: there is no object
+- It reads the first object
+- It reads all objects
+- It works
+= `this` does not exist in a static method.
+
+? Which pair is a correct overload?
+* `f(int)` and `f(double)`
+- `int f()` and `double f()`
+- `f(int a)` and `f(int b)`
+- `f()` and `f()`
+= The parameters must differ in number or type.
+## 8 | Revision: Classes and Objects
+```recap
+- `this` is the object of the call. Static belongs to the class and has no `this`.
+- Overloading: same name, different parameters, chosen at compile time.
+- Java passes copies of references.
+- `==` compares references in Java, `equals` content; keep `hashCode` in step.
+```
+```exam
+2 | What is a static member?
+A member that belongs to the class and not to an object. It exists once and is reached through the class name, such as `Math.PI`.
+
+5 | Explain call by value and call by reference with an example in C++.
+**Call by value** copies the argument. Changes inside the function do not reach the caller.
+
+**Call by reference** gives the function another name for the original.
+~~~cpp
+void swapValue(int a, int b)   { int t = a; a = b; b = t; }  // no effect
+void swapRef(int &a, int &b)   { int t = a; a = b; b = t; }  // works
+~~~
+By reference is also faster for large objects. With `const T&` one gets the speed without the danger of a change.
+
+10 | Design a class for complex numbers in C++ with constructor, addition and output. Explain each part.
+~~~cpp
+#include <iostream>
+class Complex {
+    double re, im;
+public:
+    Complex(double r = 0, double i = 0) : re(r), im(i) {}
+    Complex operator+(const Complex &o) const { return Complex(re + o.re, im + o.im); }
+    friend std::ostream &operator<<(std::ostream &out, const Complex &c) {
+        return out << c.re << " + " << c.im << "i";
+    }
+};
+int main() {
+    Complex a(2, 3), b(1, 4);
+    std::cout << a + b;            // 3 + 7i
+}
+~~~
+- `re` and `im` are private: encapsulation.
+- The constructor has default values, so `Complex()` and `Complex(5)` work too.
+- `operator+` is `const`, because it does not change the left operand, and takes the other by reference to avoid a copy.
+- `operator<<` must be outside the class, since its left side is a stream. As a **friend** it may read the private parts.
+```
+? `String a = new String("hi"); String b = new String("hi");` What is `a == b` in Java?
+* false
+- true
+- An error
+- null
+= Two objects with equal content. `a.equals(b)` is true.
+
+# 7 | Birth, Life and Death of an Object | Constructors, copies, stack and heap, ownership, smart pointers and garbage collection.
+tasks: ~refcount ~equals-hash ~class-playlist
+== start | Who Cleans Up?
+You rent a flat, move in, live there, and move out. Somebody must hand the keys back. If nobody does, the flat stays empty and locked for ever. If two people do it twice, there is trouble as well.
+
+Objects are the same. They get memory when they are born. Somebody must return it when they are no longer needed. C++ says: **you decide, exactly**. Java and Python say: **leave it, a cleaner comes by**.
+
+```compare Stack | Heap
+Holds | Local variables | Objects made with `new`
+Cleaned up | By itself, at the closing brace | C++: `delete`. Java: the garbage collector
+Speed | Very fast | Slower
+Size | Small, about 8 MB | As large as the memory
+Typical error | Overflow by endless recursion | Leak: forgotten memory
+same: Both are parts of the memory of one process.
+```
+@ Memory leak | A memory leak occurs when a program allocates memory on the heap and loses every pointer to it without freeing it. The memory can neither be used nor returned until the program ends. | A room that is locked and whose key is lost. | A server that leaks 1 KB with each request is out of memory after some days.
+
+? A function makes an object with `new` and returns without `delete` or passing it on. What is left in C++?
+* A memory leak
+- Nothing, it is cleaned up
+- A compile error
+- A copy
+= The pointer was a local variable and is gone. The object is still there.
+## 24 | Constructors, Copies, Ownership and Garbage Collection
+@ Constructor | A constructor is a special member function that is called automatically when an object is created. It has the same name as the class and no return type, and its task is to put the object into a valid initial state. A class may have several constructors with different parameters. | The midwife: nothing of the object may be used before it has done its work. | `Student s("Asha", 21);`
+@ Destructor | A destructor is a special member function that is called automatically when an object is destroyed, that is when it leaves its scope or is deleted. It has the name of the class with a tilde in front, takes no parameters, cannot be overloaded, and releases the resources the object holds. | The last one out switches off the light. | `~File() { close(handle); }`
+
+| Constructor | Form | Runs when |
+| Default | `T()` | Nothing is given |
+| Parameterised | `T(int a)` | Values are given |
+| Copy | `T(const T &o)` | An object is made from another; passed by value |
+| Move | `T(T &&o)` | From an object that is about to die |
+| Delegating | `T() : T(0) {}` | One constructor uses another |
+
+**Order.** Birth: base class, then members in the order of declaration, then the body. Death: exactly the other way round.
+```sim Birth and death in order
+==> cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+class Room {
+    string name;
+public:
+    Room(string n) : name(n) { cout << "+ " << name << endl; }
+    ~Room() { cout << "- " << name << endl; }
+};
+
+int main() {
+    Room hall("hall");
+    {
+        Room kitchen("kitchen");
+        cout << "cooking" << endl;
+    }
+    Room bath("bath");
+    cout << "end of main" << endl;
+}
+```
+
+### Shallow and deep copy
+If a class holds a pointer, the copy the compiler writes copies only the **address**. Then two objects share one array: a change in one is seen in the other, and both delete it.
+```diagram Shallow: two objects, one array. Deep: each has its own
+a: shallow -> [[1 2 3]]
+b: copy of a -> [[1 2 3]]
+c: deep -> [[4 5 6]]
+d: copy of c -> [[4 5 6 again]]
+```
+```cpp The rule of three: whoever writes one of these needs all three
+class Marks {
+    int *data;
+    int n;
+public:
+    Marks(int size) : data(new int[size]), n(size) {}
+    ~Marks() { delete[] data; }                                  // 1
+    Marks(const Marks &o) : data(new int[o.n]), n(o.n) {         // 2
+        for (int i = 0; i < n; i++) data[i] = o.data[i];
+    }
+    Marks &operator=(const Marks &o) {                           // 3
+        if (this == &o) return *this;       // a = a must not destroy itself
+        int *fresh = new int[o.n];
+        for (int i = 0; i < o.n; i++) fresh[i] = o.data[i];
+        delete[] data;
+        data = fresh; n = o.n;
+        return *this;
+    }
+};
+```
+**Rule of five**: with move constructor and move assignment. **Rule of zero**: best of all, hold a `vector` and write none of them.
+
+```compare Copy constructor | Assignment operator
+Makes a new object | Yes | No, it exists already
+`T b = a;` | This one | No
+`b = a;` | No | This one
+Must free old memory | No | Yes
+Must check for itself | No | Yes
+same: Both make the left side equal to the right side.
+```
+
+### Moving
+A temporary object is about to die. Why copy a million numbers from it? **Moving** takes its pointer and leaves it empty.
+```cpp
+Marks(Marks &&o) noexcept : data(o.data), n(o.n) { o.data = nullptr; o.n = 0; }
+
+vector<int> big = makeBig();     // moved, not copied
+vector<int> other = std::move(big);  // big is empty now
+```
+An **lvalue** has a name and an address (`big`). An **rvalue** is a passing value (`makeBig()`, `5`).
+
+### RAII and smart pointers
+**RAII**: a resource belongs to an object. The constructor takes it, the destructor returns it, also when an exception flies. So nobody can forget it.
+| Pointer | Owners | Use |
+| `unique_ptr<T>` | Exactly one; can be moved, not copied | The normal case |
+| `shared_ptr<T>` | Several; a counter; the last one deletes | Shared parts |
+| `weak_ptr<T>` | None; looks without owning | Breaks circles |
+```sim Counting owners
+==> cpp
+#include <iostream>
+#include <memory>
+#include <string>
+using namespace std;
+
+struct Song {
+    string title;
+    Song(string t) : title(t) {}
+    ~Song() { cout << title << " is deleted" << endl; }
+};
+
+int main() {
+    shared_ptr<Song> a = make_shared<Song>("Vande");
+    {
+        shared_ptr<Song> b = a;
+        cout << "owners: " << a.use_count() << endl;
+    }
+    cout << "owners: " << a.use_count() << endl;
+    a.reset();
+    cout << "done" << endl;
+}
+```
+! Two objects that own each other with `shared_ptr` never reach zero. Make one of the directions a `weak_ptr`.
+
+| Error | What it is |
+| Dangling pointer | It points to something already deleted |
+| Double free | The same memory is deleted twice |
+| Leak | Nobody can reach it any more |
+| Wild pointer | It was never given a value |
+
+### The garbage collector
+Java and Python find objects that nobody can reach.
+: Reference counting | Each object counts who points to it. At 0 it goes. Python does this. Circles are not found.
+: Mark and sweep | Start at the roots (local variables, static ones), mark all that can be reached, throw the rest away. Circles are no problem.
+: Generational | Most objects die young. So look often at the young ones, seldom at the old. Java's way.
+
+```java try-with-resources: Java's RAII for files
+try (BufferedReader in = new BufferedReader(new FileReader("marks.txt"))) {
+    System.out.println(in.readLine());
+}   // closed here, whatever happened
+```
+
+? A class has a pointer to its own array and a destructor, but no copy constructor. What happens after `T b = a;` at the end of the scope?
+* The array is deleted twice
+- Nothing
+- A leak
+- b is empty
+= Both destructors free the same address.
+
+? In which order do the destructors of `A a; B b;` run?
+* b, then a
+- a, then b
+- At the same time
+- It is random
+= Last in, first out, as on a stack.
+## 8 | Revision: Object Lifetime
+```recap
+- Birth: base, members, body. Death: the reverse.
+- Pointer inside? Then rule of three, or better `vector`: rule of zero.
+- `T b = a;` constructs, `b = a;` assigns.
+- unique_ptr one owner, shared_ptr counts, weak_ptr watches.
+- Reference counting misses circles, mark and sweep does not.
+```
+```exam
+2 | When is a copy constructor called?
+When an object is initialised from another (`T b = a;`), when it is passed by value to a function, and when it is returned by value and the copy is not optimised away.
+
+5 | Distinguish between shallow copy and deep copy.
+| Point | Shallow | Deep |
+| Copies | The values of the attributes, also addresses | Also what the pointers point to |
+| Shared memory | Yes | No |
+| Change in the copy | Seen in the original | Not seen |
+| Deleting both | Double free | Safe |
+| Made by | The compiler | You |
+
+10 | What are constructors and destructors? Explain the types of constructors with a program.
+A **constructor** puts an object into a valid state when it is created. It has the name of the class and no return type. A **destructor** cleans up when the object ends.
+
+~~~cpp
+class Point {
+    int x, y;
+public:
+    Point() : x(0), y(0) {}                       // default
+    Point(int a, int b) : x(a), y(b) {}           // parameterised
+    Point(const Point &p) : x(p.x), y(p.y) {}     // copy
+    ~Point() { std::cout << "gone\n"; }           // destructor
+};
+Point a;            // default
+Point b(3, 4);      // parameterised
+Point c = b;        // copy
+~~~
+| Constructor | Destructor |
+| Several, with parameters | One, without |
+| Runs at creation | Runs at the end of life |
+| Base first | Base last |
+| Cannot be virtual | Should be virtual in a base class |
+
+**Why initialiser lists?** Constants, references and members without a default constructor can only be set there.
+```
+? Which smart pointer lets several parts of a program own one object?
+* shared_ptr
+- unique_ptr
+- weak_ptr
+- auto_ptr
+= It counts the owners and deletes at zero.
+== Lab: Two Names, One List
+Python gives lists by reference as well. See the shallow copy with your own eyes.
+```run Predict each line before you run it. Then use copy.deepcopy(plan) for `safe`.
+plan = [["Mon", 2], ["Tue", 3]]
+same = plan
+safe = list(plan)
+
+same[0][1] = 9
+safe[1][1] = 7
+safe.append(["Wed", 1])
+
+print(plan)
+print(same is plan, safe is plan)
+print(len(plan), len(safe))
+```
+? Why did `safe[1][1] = 7` change `plan` as well?
+* `list()` copies only the outer list; the inner ones are shared
+- `safe` is `plan`
+- Numbers cannot be copied
+- append changed both
+= A shallow copy goes one level deep.
+== Questions
+? What does `delete p;` do with the variable p?
+* Nothing: p still holds the old address
+- It sets p to nullptr
+- It removes p
+- It deletes the class
+= That is why p is now a dangling pointer. Set it to nullptr yourself.
+
+? Which class needs no destructor of its own?
+* One that holds only a vector and a string
+- One that opens a file with a raw handle
+- One that calls new[]
+- One that locks a mutex by hand
+= Its members clean up after themselves: the rule of zero.
+
+? An object can no longer be reached from any variable. When does Java free it?
+* At some later moment, when the collector runs
+- At once
+- At the closing brace
+- Never
+= You cannot rely on the time. So close files yourself.
+
+? Two Python objects point to each other and nobody else points to them. What finds them?
+* The cycle detector
+- Reference counting
+- The compiler
+- del
+= Their counters never reach zero.
+
+? What does `std::move(a)` do?
+* It only allows a's insides to be taken
+- It copies a
+- It deletes a
+- It changes a's address
+= It is a cast. The move constructor does the taking.
+
+? Which line calls a constructor and not the assignment operator?
+* `T b = a;`
+- `b = a;`
+- `b = T();`
+- `a = b = c;`
+= b is born in this line.
+
+# 2
+## 24 | Inheritance in Detail: Kinds, Order, Virtual and the Diamond
+```syntax cpp A derived class
+class Savings : public Account {
+public:
+    Savings(double start, double rate) : Account(start), rate(rate) {}
+    void addInterest() { deposit(getBalance() * rate); }
+private:
+    double rate;
+};
+---
+class Savings | the derived class, also subclass or child
+: public Account | “is an Account”: everything public there is public here
+Account(start) | the base part is built first, by its own constructor
+deposit(getBalance() * rate) | inherited methods are used like one's own
+double rate; | what is new here
+```
+In Java: `class Savings extends Account`, and `super(start);` as the first line of the constructor.
+
+### Kinds of inheritance
+```diagram Five shapes
+Single: A -> Single: B
+Multilevel: A -> Multilevel: B -> Multilevel: C
+Hierarchical: A -> Hierarchical: B
+Hierarchical: A -> Hierarchical: C
+Multiple: A -> Multiple: C
+Multiple: B -> Multiple: C
+```
+**Hybrid** mixes them. Java allows **one** superclass and any number of interfaces, so the trouble with multiple inheritance does not arise.
+
+| In the base | `: public` | `: protected` | `: private` |
+| public | public | protected | private |
+| protected | protected | protected | private |
+| private | not reachable | not reachable | not reachable |
+
+### Overriding and dynamic binding
+```compare Overloading | Overriding
+Where | In one class | In a derived class
+Parameters | Must differ | Must be the same
+Return type | May differ | Same, or a more special one
+Decided | At compile time (static binding) | At run time (dynamic binding)
+Keyword | None | C++ `virtual`, `override`; Java `@Override`
+Also called | Compile-time polymorphism | Run-time polymorphism
+same: One name, several bodies.
+```
+In C++ a method is bound at run time only if it is **virtual** in the base. In Java all are, except `static`, `final` and `private` ones.
+
+```sim Which area runs?
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+class Shape {
+public:
+    virtual int area() { return 0; }
+    virtual ~Shape() {}
+};
+class Square : public Shape {
+    int side;
+public:
+    Square(int s) : side(s) {}
+    int area() override { return side * side; }
+};
+class Rect : public Shape {
+    int a, b;
+public:
+    Rect(int x, int y) : a(x), b(y) {}
+    int area() override { return a * b; }
+};
+
+int main() {
+    vector<Shape*> shapes = {new Square(3), new Rect(2, 5)};
+    int total = 0;
+    for (Shape* s : shapes) total += s->area();
+    cout << total << endl;
+    for (Shape* s : shapes) delete s;
+}
+==> java
+import java.util.*;
+
+class Shape {
+    int area() { return 0; }
+}
+class Square extends Shape {
+    int side;
+    Square(int s) { side = s; }
+    @Override int area() { return side * side; }
+}
+class Rect extends Shape {
+    int a, b;
+    Rect(int x, int y) { a = x; b = y; }
+    @Override int area() { return a * b; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        List<Shape> shapes = List.of(new Square(3), new Rect(2, 5));
+        int total = 0;
+        for (Shape s : shapes) total += s.area();
+        System.out.println(total);
+    }
+}
+==> python
+class Shape:
+    def area(self):
+        return 0
+
+class Square(Shape):
+    def __init__(self, side):
+        self.side = side
+    def area(self):
+        return self.side * self.side
+
+class Rect(Shape):
+    def __init__(self, a, b):
+        self.a = a
+        self.b = b
+    def area(self):
+        return self.a * self.b
+
+total = 0
+for shape in [Square(3), Rect(2, 5)]:
+    total += shape.area()
+print(total)
+```
+
+### How it works inside: the virtual table
+Each class with virtual methods has a table of addresses, the **vtable**. Each object carries a hidden pointer to the table of its own class. `s->area()` means: follow the pointer, take entry number k, jump there. Cost: two memory accesses and 8 bytes in each object.
+```diagram From the pointer to the right method
+Shape* s -> Square object: vptr, side -> [[vtable of Square: area, ~Square]] -> Square::area
+```
+! A base class with virtual methods needs a **virtual destructor**. Otherwise `delete s` runs only the base part, and the derived part leaks.
+
+### Abstract class and interface
+@ Abstract class | An abstract class is a class that cannot be instantiated and is intended to be used only as a base class. It declares at least one method without a body, called a pure virtual function in C++ or an abstract method in Java, which every concrete derived class must implement. | A form with blank fields. You cannot live in the form of a house. | `class Shape { virtual double area() = 0; };`
+
+```compare Abstract class | Interface (Java)
+Attributes | Any | Only constants
+Methods with body | Yes | `default` and `static` ones
+Constructor | Yes | No
+A class may have | One | Many
+Says | What it **is** | What it **can do**
+Example | `Animal` | `Comparable`, `Runnable`
+same: Neither can be made into an object, and both promise methods to the caller.
+```
+
+### The diamond problem
+```diagram D gets two copies of A
+A -> B
+A -> C
+B -> D
+C -> D
+```
+If B and C each inherit A, D contains A twice, and `d.name` is ambiguous. C++ solves it with **virtual inheritance**: `class B : virtual public A`. Then there is one shared A, and D's constructor builds it. Python orders the classes (method resolution order: D, B, C, A). Java avoids it: only interfaces may be several.
+
+### Casts
+| Cast | Use | Safe? |
+| Upcast | `Shape *s = &square;` | Always |
+| `dynamic_cast<Square*>(s)` | Down, checked at run time | Gives nullptr if wrong |
+| `static_cast` | Between related types, unchecked | You must be sure |
+| `const_cast` | Removes const | Rarely right |
+| `reinterpret_cast` | Bits read differently | Almost never |
+In Java: `if (s instanceof Square q) System.out.println(q.side);`
+
+**Object slicing**: `Shape s = square;` copies only the Shape part, and the rest is cut off. Use references or pointers.
+
+### Operator overloading in C++
+```cpp
+class Money {
+    long paise;
+public:
+    explicit Money(long p) : paise(p) {}
+    Money operator+(const Money &o) const { return Money(paise + o.paise); }
+    bool operator<(const Money &o) const { return paise < o.paise; }
+    Money &operator++() { ++paise; return *this; }                    // ++m
+    Money operator++(int) { Money old = *this; ++paise; return old; } // m++
+};
+```
+Cannot be overloaded: `::`, `.`, `.*`, `?:`, `sizeof`. Neither priority nor number of operands can be changed.
+
+? A method in the C++ base is not virtual. `Base *p = new Derived; p->show();` Which one runs?
+* Base's
+- Derived's
+- Both
+- None, it is an error
+= Without virtual the type of the **pointer** decides, at compile time.
+
+? What does Python do when D(B, C) inherits `hello` from B and from C?
+* It takes B's, the first in the order
+- It takes C's
+- It reports an error
+- It runs both
+= The method resolution order is D, B, C, A.
+## 10 | Revision: Inheritance and Polymorphism
+```recap
+- Overloading: compile time, different parameters. Overriding: run time, the same ones.
+- C++ needs `virtual`; Java methods are virtual by default.
+- A base class with virtual methods needs a virtual destructor.
+- `= 0` makes a class abstract.
+- Diamond: virtual inheritance in C++, order in Python, only interfaces in Java.
+- Slicing: never copy a derived object into a base value.
+```
+```exam
+2 | What is a pure virtual function?
+A virtual function without a body, written `virtual void f() = 0;`. It makes the class abstract, and each concrete derived class must implement it.
+
+2 | What is function overriding?
+A derived class defines a method with the same name and parameters as one in the base class. The version of the object's class runs.
+
+5 | Differentiate between compile-time and run-time polymorphism.
+| Point | Compile time | Run time |
+| Made by | Overloading, templates | Virtual functions |
+| Binding | Static, early | Dynamic, late |
+| Speed | Fast | A little slower |
+| Flexibility | Less | More |
+| Example | `add(int,int)`, `add(double,double)` | `shape->area()` |
+
+10 | Explain the diamond problem and its solution with a C++ program.
+If two classes B and C inherit from A, and D from both, D contains two copies of A. An access to a member of A is then ambiguous.
+
+~~~cpp
+class A { public: int x = 1; };
+class B : public A {};
+class C : public A {};
+class D : public B, public C {};
+D d;
+// d.x = 5;        error: which x?
+d.B::x = 5;        // possible, but there are still two
+~~~
+### Solution
+~~~cpp
+class B : virtual public A {};
+class C : virtual public A {};
+class D : public B, public C {};
+D d;
+d.x = 5;           // one x
+~~~
+With virtual inheritance B and C share one part A. It is built by the most derived class, D, before all others. The order is A, B, C, D, and that of the destructors is the reverse.
+
+**Other languages.** Java allows several interfaces, but one superclass. If two interfaces have a default method with the same signature, the class must write its own. Python follows the method resolution order.
+```
+? Which method in Java cannot be overridden?
+* A final one
+- A public one
+- One with parameters
+- One that returns an object
+= `final` ends the chain. Static and private methods are not overridden either.
+
+# 8 | Exceptions, Generics, Collections and Files | Errors that do not get lost, code for every type, ready-made containers, and data that survives the program.
+tasks: ~class-cart ~overload ~class-library
+== start | When Something Goes Wrong
+You order a pizza by phone. The address does not exist. What should the driver do? Nothing, and you wait for ever? Throw the pizza away? He **calls back**: “There is a problem. You decide.”
+
+That is an exception. The place where the error is **noticed** is seldom the place that knows what to **do**. So the error travels upwards until someone catches it.
+
+```sim An error travels upwards
+==> java
+public class Main {
+    static int divide(int a, int b) {
+        if (b == 0) throw new ArithmeticException("b is zero");
+        return a / b;
+    }
+    static int share(int sweets, int children) {
+        int each = divide(sweets, children);
+        System.out.println("never reached");
+        return each;
+    }
+    public static void main(String[] args) {
+        try {
+            share(10, 0);
+        } catch (ArithmeticException e) {
+            System.out.println("caught: " + e.getMessage());
+        } finally {
+            System.out.println("always done");
+        }
+    }
+}
+==> cpp
+#include <iostream>
+#include <stdexcept>
+using namespace std;
+
+int divide(int a, int b) {
+    if (b == 0) throw runtime_error("b is zero");
+    return a / b;
+}
+int share(int sweets, int children) {
+    int each = divide(sweets, children);
+    cout << "never reached" << endl;
+    return each;
+}
+
+int main() {
+    try {
+        share(10, 0);
+    } catch (const exception &e) {
+        cout << "caught: " << e.what() << endl;
+    }
+    cout << "goes on" << endl;
+}
+==> python
+def divide(a, b):
+    if b == 0:
+        raise ValueError("b is zero")
+    return a // b
+
+def share(sweets, children):
+    each = divide(sweets, children)
+    print("never reached")
+    return each
+
+try:
+    share(10, 0)
+except ValueError as e:
+    print("caught:", e)
+finally:
+    print("always done")
+```
+@ Exception | An exception is an event that occurs during the execution of a program and disrupts its normal flow. When it is thrown, the normal order of statements ends, and the program looks upwards through the calling functions for a handler of a matching type. If none is found, the program ends. | The call back from the driver. | Opening a file that does not exist.
+
+? `share` does not catch the exception. What happens to it?
+* It ends at once, and the exception goes on to its caller
+- It continues in the next line
+- It starts again
+- It returns 0
+= Every function between throw and catch is left.
+## 24 | Exceptions, Generics, Containers and Streams
+### try, catch, throw, finally
+```syntax java All the parts
+try {
+    int marks = Integer.parseInt(text);
+} catch (NumberFormatException e) {
+    System.out.println("not a number: " + text);
+} finally {
+    in.close();
+}
+---
+try | what might fail
+Integer.parseInt(text) | throws if the text is no number
+catch (NumberFormatException e) | runs only for this type and its children
+finally | runs in every case, even after a return
+```
+```layers Java's family of errors
+Throwable | The root
+Error | The machine is in trouble: OutOfMemoryError. Do not catch
+Exception (checked) | IOException, SQLException: the compiler forces you to catch it or to write `throws`
+RuntimeException (unchecked) | NullPointerException, IndexOutOfBounds: mostly a mistake in the program
+```
+```compare throw | throws
+Where | In the body | In the head of the method
+Does | Throws one object | Warns the caller
+Example | `throw new IOException("no disk");` | `void read() throws IOException`
+same: Both belong to exceptions, and they are easily mixed up.
+```
+**Rules.** Catch the special type before the general one. Never leave a catch empty. Do not use exceptions for normal ends, such as the last element of a list. In C++ catch by reference: `catch (const exception &e)`.
+
+**Stack unwinding** (C++): on the way up all local objects are destroyed. With RAII everything is closed properly.
+
+```java Your own exception
+class NotEnoughMoney extends Exception {
+    final int missing;
+    NotEnoughMoney(int missing) {
+        super("missing: " + missing);
+        this.missing = missing;
+    }
+}
+```
+
+### Generic code: one text for all types
+@ Generic programming | Generic programming is a style in which algorithms and data structures are written in terms of types that are specified later. The code is written once with type parameters and used for many types, while the compiler still checks that the types fit. | A box with a label “for things of one kind”; you fill in which. | `List<String>`, `vector<int>`, `max(a, b)`.
+```tabs The larger of two, for every type
+==> cpp | The compiler writes a new function for each type it is used with.
+template <typename T>
+T larger(T a, T b) {
+    return a > b ? a : b;
+}
+larger(3, 7);            // T = int
+larger(2.5, 1.5);        // T = double
+
+template <typename T, int N>
+class Box {
+    T items[N];
+public:
+    T &operator[](int i) { return items[i]; }
+};
+==> java | `T extends Comparable<T>`: only types that can be compared. The types are erased after compiling.
+static <T extends Comparable<T>> T larger(T a, T b) {
+    return a.compareTo(b) > 0 ? a : b;
+}
+larger(3, 7);
+larger("pen", "ink");
+
+class Box<T> {
+    private T item;
+    void put(T item) { this.item = item; }
+    T take() { return item; }
+}
+```
+| Wildcard in Java | Means | Remember |
+| `List<?>` | A list of something | Only read as Object |
+| `List<? extends Number>` | Number or below | **P**roducer **e**xtends: you may read |
+| `List<? super Integer>` | Integer or above | **C**onsumer **s**uper: you may add |
+
+### Which container?
+| Need | C++ | Java | Access | Insert |
+| By number | `vector` | `ArrayList` | O(1) | O(n) in the middle |
+| At both ends | `deque` | `ArrayDeque` | O(1) ends | O(1) ends |
+| Linked | `list` | `LinkedList` | O(n) | O(1) at an iterator |
+| Unique, fast | `unordered_set` | `HashSet` | O(1) | O(1) |
+| Unique, sorted | `set` | `TreeSet` | O(log n) | O(log n) |
+| Key and value | `unordered_map` | `HashMap` | O(1) | O(1) |
+| Sorted by key | `map` | `TreeMap` | O(log n) | O(log n) |
+| Largest first | `priority_queue` | `PriorityQueue` (smallest first) | O(1) top | O(log n) |
+
+```tabs Sorting by your own rule, with a lambda
+==> cpp
+vector<Student> v = /* … */;
+sort(v.begin(), v.end(), [](const Student &a, const Student &b) {
+    return a.marks > b.marks;       // best first
+});
+==> java
+list.sort((a, b) -> Integer.compare(b.marks, a.marks));
+list.sort(Comparator.comparing((Student s) -> s.marks).reversed()
+                    .thenComparing(s -> s.name));
+==> python
+students.sort(key=lambda s: (-s.marks, s.name))
+```
+```java A stream: what, not how
+List<String> best = students.stream()
+    .filter(s -> s.marks >= 75)
+    .sorted(Comparator.comparing(s -> s.name))
+    .map(s -> s.name)
+    .toList();
+```
+
+### Files
+```tabs Writing and reading lines
+==> cpp
+#include <fstream>
+ofstream out("marks.txt");            // add ios::app to append
+out << "Asha 91\n";
+out.close();
+
+ifstream in("marks.txt");
+string name; int marks;
+while (in >> name >> marks) cout << name << ": " << marks << endl;
+==> java
+Files.writeString(Path.of("marks.txt"), "Asha 91\n");
+for (String line : Files.readAllLines(Path.of("marks.txt")))
+    System.out.println(line);
+==> python
+with open("marks.txt", "w") as f:
+    f.write("Asha 91\n")
+with open("marks.txt") as f:
+    for line in f:
+        print(line.strip())
+```
+**Serialisation** turns an object into bytes or text, so it can be stored or sent; deserialisation builds it again. Java: `implements Serializable`; `transient` leaves a field out. Today JSON is used most.
+
+? In which order must these be caught: `Exception`, `FileNotFoundException`, `IOException`?
+* FileNotFound, IO, Exception
+- Exception, IO, FileNotFound
+- Any order
+- IO, Exception, FileNotFound
+= The first that fits is taken, so the general one would hide the others.
+
+? You need unique names in alphabetical order. Which container?
+* TreeSet or `set`
+- HashSet
+- ArrayList
+- HashMap
+= A tree keeps the order all the time.
+## 8 | Revision: Exceptions and Generics
+```recap
+- throw throws, throws warns, finally always runs.
+- Checked: the compiler insists. Unchecked: RuntimeException.
+- Templates: C++ makes code for each type. Java erases the types.
+- PECS: producer extends, consumer super.
+- Hash: O(1), no order. Tree: O(log n), sorted.
+```
+```exam
+2 | What is the use of the finally block?
+It holds code that must run whether an exception was thrown or not, mostly to close files and connections.
+
+5 | Differentiate between checked and unchecked exceptions.
+| Point | Checked | Unchecked |
+| Checked by | The compiler | Nobody before run time |
+| Base class | Exception | RuntimeException |
+| Must be handled | Yes: catch or throws | No |
+| Cause | Outside: files, network | Mistakes in the program |
+| Examples | IOException, SQLException | NullPointerException, ArithmeticException |
+
+10 | Explain exception handling in C++ with a program that divides two numbers.
+Exception handling separates the normal path from the treatment of errors.
+
+~~~cpp
+#include <iostream>
+#include <stdexcept>
+double divide(double a, double b) {
+    if (b == 0) throw std::invalid_argument("division by zero");
+    return a / b;
+}
+int main() {
+    double a, b;
+    std::cin >> a >> b;
+    try {
+        std::cout << divide(a, b) << '\n';
+    } catch (const std::invalid_argument &e) {
+        std::cout << "Error: " << e.what() << '\n';
+    } catch (...) {
+        std::cout << "Something else went wrong\n";
+    }
+}
+~~~
+- **throw** creates the exception and leaves the function.
+- **Stack unwinding** destroys the local objects on the way.
+- The first **catch** with a matching type runs. `catch (...)` takes everything.
+- After the catch the program goes on behind it.
+
+**Advantages over return codes**: an error cannot be overlooked, normal code stays readable, and constructors can report failure too.
+```
+? `vector<int>` and `vector<string>` come from one text. What is this called?
+* A class template
+- Overriding
+- An interface
+- Serialisation
+= The compiler makes a class for each type used.
+== Lab: The Safe Reader
+Read marks from messy text. Bad lines must not stop the program, but nobody may lose them either.
+```run Add a rule: marks above 100 are bad as well. Raise a ValueError for them.
+lines = ["Asha 91", "Ravi abc", "Meera", "Kabir 67"]
+good, bad = {}, []
+
+for line in lines:
+    try:
+        name, marks = line.split()
+        good[name] = int(marks)
+    except ValueError as error:
+        bad.append((line, str(error)))
+
+print(good)
+for line, why in bad:
+    print("skipped:", line, "|", why)
+```
+? Why is `except:` without a type a bad idea?
+* It also swallows mistakes you did not think of
+- It is slower
+- It is forbidden
+- It catches nothing
+= A wrongly spelled variable would look like a bad line.
+== Questions
+? What does `e.printStackTrace()` show?
+* The chain of calls that led to the error
+- Only the message
+- The source code
+- The memory
+= Read it from the top: the first line of your own code is usually the place.
+
+? Which exception is unchecked?
+* NullPointerException
+- IOException
+- SQLException
+- FileNotFoundException
+= It is a child of RuntimeException.
+
+? A HashMap gets two different keys with the same hash. What happens?
+* Both are kept in one bucket
+- The second replaces the first
+- An exception
+- The map doubles
+= Only an **equal** key replaces the old one.
+
+? `List<Object> a = new ArrayList<String>();` in Java. Is it allowed?
+* No
+- Yes
+- Only with a cast
+- Only for final lists
+= Otherwise one could put a number into a list of texts.
+
+? Which file mode adds at the end in C++?
+* `ios::app`
+- `ios::out`
+- `ios::trunc`
+- `ios::in`
+= `ios::out` alone empties the file.
+
+? What does `transient` do in Java?
+* Leaves the field out when the object is serialised
+- Makes it constant
+- Makes it static
+- Encrypts it
+= Good for passwords and for things that can be computed again.
+
+# 9 | Drawing Classes: UML and Relationships | Class, sequence, state and use-case diagrams, and the difference between has, owns and uses.
+tasks: ~dep-cycle ~class-seats ~class-tickets
+== start | A Plan Before the Walls
+Nobody builds a house by laying the first brick somewhere. There is a drawing first, and everybody on the site can read it. For software this drawing is called UML.
+
+A class is a box with three parts: name, attributes, methods.
+```layers A class in UML
+Account | the name; in italics if it is abstract
+− balance: double | attributes: − private, + public, # protected
++ deposit(amount: double): void | methods, with their types after a colon
+```
+@ Unified Modeling Language | The Unified Modeling Language is a standardised graphical language for specifying, visualising, constructing and documenting the parts of a software system. It offers structure diagrams, such as the class diagram, and behaviour diagrams, such as the sequence and the state diagram. It is a language for drawings and not a method or a programming language. | The common drawing language of programmers. | A class diagram on the whiteboard of a design interview.
+
+? What does a minus sign before an attribute mean?
+* It is private
+- It is negative
+- It was deleted
+- It is static
+= Static members are underlined.
+## 20 | Six Relationships and the Diagrams You Need
+```compare Association | Aggregation | Composition
+Says | Knows, works with | Has, but the part can live alone | Owns: the part dies with the whole
+Line | Plain | Empty diamond at the whole | Filled diamond at the whole
+Example | Teacher – Student | Team – Player | House – Room
+In code | A reference | A reference handed in from outside | Created inside
+same: All three say that objects of two classes are connected, and carry numbers at their ends.
+```
+| Other relationship | Line | Example |
+| Generalisation (is a) | Empty triangle at the parent | Savings → Account |
+| Realisation (implements) | Dashed, empty triangle | Circle → Drawable |
+| Dependency (uses for a moment) | Dashed arrow | Report → Printer |
+
+**Multiplicity** stands at the ends: `1`, `0..1`, `*` (any number), `1..*` (at least one). “A department has 1..* employees, each employee has 1 department.”
+
+```tabs Composition and aggregation in code
+==> java
+class Engine { }
+class Driver { }
+
+class Car {
+    private final Engine engine = new Engine();   // composition: made here, dies here
+    private Driver driver;                         // aggregation: comes from outside
+    void setDriver(Driver d) { driver = d; }
+}
+==> cpp
+class Car {
+    Engine engine;        // composition: a part of the object itself
+    Driver *driver;       // aggregation: only an address
+public:
+    void setDriver(Driver *d) { driver = d; }
+};
+```
+> Ask: if I delete the whole, does it still make sense to keep the part? A room without a house: no, so composition. A player without a team: yes, so aggregation.
+
+### The four diagrams of every exam
+**Use-case diagram**: who wants what. Stick figures (actors) outside, ovals (use cases) inside the system. `«include»`: always part of it (withdraw includes “check PIN”). `«extend»`: sometimes (withdraw may be extended by “print receipt”).
+
+**Sequence diagram**: who calls whom, from top to bottom.
+```sequence Taking money from a cash machine
+Customer -> ATM : insert card, PIN
+ATM -> Bank : verify(card, PIN)
+Bank --> ATM : ok
+Customer -> ATM : withdraw 2000
+ATM -> Bank : debit(2000)
+Bank --> ATM : done
+ATM --> Customer : money and card
+```
+**State diagram**: the life of one object.
+```diagram The states of an order
+(New) -> Paid : payment arrives
+Paid -> Shipped : packed
+Shipped -> (Delivered) : received
+Paid -> (Cancelled) : customer cancels
+(New) -> (Cancelled) : 30 minutes pass
+```
+**Activity diagram**: a flowchart with parallel paths.
+```diagram Borrowing a book
+(Start) -> {Member?} -> {Book free?} : yes
+{Member?} -> Register -> {Book free?} : no
+{Book free?} -> Lend it -> (End) : yes
+{Book free?} -> Reserve it -> (End) : no
+```
+
+### From a text to classes
+```algorithm Finding the classes
+in: A description in words
+out: A class diagram
+Underline the nouns: candidates for classes and attributes
+Underline the verbs: candidates for methods and relationships
+Drop what is only a value (name, date): these are attributes
+Drop what is outside the system or means the same twice
+Draw the relationships with their numbers
+Put each method where the data is that it needs
+time: the first drawing is never the last | change it while you go through the use cases
+```
+```worked A library in words
+given: “A member can borrow up to 5 books. A book has a title and several copies. Each loan has a due date.”
+find: Classes, attributes and relationships
+- Nouns | member, book, title, copy, loan, due date
+- Values only | title, due date → attributes
+- Classes | Member, Book, Copy, Loan
+- Book – Copy: a copy without its book makes no sense | composition 1 to 1..*
+- Member – Loan 1 to 0..5, Copy – Loan 1 to 0..1 active | associations
+answer: Loan is a class of its own, because the date belongs neither to the member nor to the copy but to the **connection** of the two.
+```
+
+```sim Composition: the rooms go with the house
+==> cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Room {
+    string name;
+    Room(string n) : name(n) {}
+};
+struct Owner {
+    string name;
+    Owner(string n) : name(n) {}
+};
+struct House {
+    vector<Room> rooms;
+    Owner* owner;
+    House(Owner* o) : owner(o) {
+        rooms.push_back(Room("kitchen"));
+        rooms.push_back(Room("bath"));
+    }
+};
+
+int main() {
+    Owner asha("Asha");
+    {
+        House house(&asha);
+        cout << house.rooms.size() << " rooms" << endl;
+    }
+    cout << asha.name << " is still here" << endl;
+}
+==> python
+class Room:
+    def __init__(self, name):
+        self.name = name
+
+class Owner:
+    def __init__(self, name):
+        self.name = name
+
+class House:
+    def __init__(self, owner):
+        self.owner = owner
+        self.rooms = [Room("kitchen"), Room("bath")]
+
+asha = Owner("Asha")
+house = House(asha)
+print(len(house.rooms), "rooms")
+house = None
+print(asha.name, "is still here")
+```
+
+? An order has order lines. When the order is deleted, the lines are too. Which relationship is it?
+* Composition
+- Aggregation
+- Dependency
+- Generalisation
+= The lines have no life of their own.
+
+? A method gets a `Printer` as a parameter and uses it once. What is drawn?
+* A dependency: dashed arrow
+- A filled diamond
+- An empty triangle
+- Nothing at all
+= The class does not keep the printer.
+## 8 | Revision: UML
+```recap
+- Filled diamond: owns. Empty diamond: has. Triangle: is a. Dashed arrow: uses.
+- include: always. extend: sometimes.
+- Sequence: over time. State: one object. Activity: a flow. Use case: who wants what.
+- Nouns become classes, verbs methods.
+```
+```exam
+2 | Differentiate between aggregation and composition.
+In both a whole has parts. In aggregation the part can exist without the whole (team, player). In composition it cannot (house, room). UML: empty and filled diamond.
+
+5 | List the types of UML diagrams and the use of four of them.
+**Structure**: class, object, component, deployment, package. **Behaviour**: use case, sequence, activity, state, communication.
+- **Class**: classes, attributes, methods, relationships.
+- **Use case**: what the users want from the system.
+- **Sequence**: messages between objects in time.
+- **State**: how one object changes by events.
+
+10 | Draw a class diagram for an online shop and explain the relationships.
+### Classes
+| Class | Attributes | Methods |
+| Customer | id, name, email | register(), placeOrder() |
+| Order | id, date, status | total(), cancel() |
+| OrderLine | quantity, price | subtotal() |
+| Product | id, name, price, stock | reserve() |
+| Payment (abstract) | amount, date | pay() |
+| CardPayment, UpiPayment | number / upiId | pay() |
+
+### Relationships
+- Customer 1 – 0..* Order: association
+- Order 1 – 1..* OrderLine: **composition**, lines die with the order
+- OrderLine * – 1 Product: association
+- Order 1 – 1 Payment: association
+- CardPayment and UpiPayment → Payment: **generalisation**
+
+### Why OrderLine has its own price
+The price of a product changes later, but the old order must keep what the customer paid.
+
+### Why Payment is abstract
+Nobody pays “in general”. New ways to pay are added as new classes, and Order is not touched: the open/closed principle.
+```
+? Which diagram fits “what happens to a ticket from booking to cancellation”?
+* State diagram
+- Class diagram
+- Deployment diagram
+- Use-case diagram
+= One object and its changes.
+== Lab: Draw the Hostel
+A hostel has rooms, a room has beds, a student sleeps in one bed, a warden looks after the hostel.
+```board classes Draw the classes Hostel, Room, Bed, Student and Warden, and connect them with has, sleeps in and looks after.
+need app: hostel | A hostel | The whole that everything belongs to
+need app: room | A room | A hostel has many, and none without a hostel
+need app: bed | A bed | A student does not get a room but a bed in it
+need app, user: student | A student | Who sleeps in the bed
+need app, user: warden | A warden | Somebody looks after the hostel
+Warden: name [app] -> Hostel: name [app] : looks after
+Hostel: name -> Room: number [app] : has many
+Room: number -> Bed: number [app] : has many
+Student: roll, name [app] -> Bed: number : sleeps in
+```
+1. Which of these lines are compositions?
+2. A student moves to another bed. Which lines change?
+3. Where would you store the day on which the student moved in?
+> Hostel to Room and Room to Bed are compositions: without the hostel there is no room of it. The day of moving in belongs to the connection, so it deserves a class of its own, such as Stay.
+== Questions
+? “A university has departments; close it, and they are gone.” Which relationship?
+* Composition
+- Aggregation
+- Dependency
+- Realisation
+= The part does not outlive the whole.
+
+? `0..1` at one end of a line means?
+* None or one
+- From zero to one hundred
+- Exactly one
+- Any number
+= An optional partner.
+
+? “Pay” always includes “check the card”. Which arrow joins the use cases?
+* «include»
+- «extend»
+- Generalisation
+- Composition
+= Extend would be for something that happens only sometimes.
+
+? A class implements an interface. How is it drawn?
+* Dashed line with an empty triangle
+- Plain line
+- Filled diamond
+- Dashed line without an end
+= Realisation: the dashed form of “is a”.
+
+? What do the vertical lines in a sequence diagram show?
+* The life of each object, time going down
+- Inheritance
+- Attributes
+- The network
+= Higher up means earlier.
+
+? “Due date” appears in a description of a library. What is it most likely?
+* An attribute of a loan
+- A class
+- A method
+- An actor
+= It is only a value and does nothing itself.
+
+# 3
+## 20 | Creational and Structural Patterns, One by One
+@ Design pattern | A design pattern is a general, reusable solution to a problem that occurs again and again in software design within a certain context. It is not finished code but a description of how classes and objects work together, with a name, the problem, the solution and its consequences. The best known collection has 23 patterns in three groups: creational, structural and behavioural. | A proven recipe with a name, so two words save a long explanation. | “Use a decorator here” tells the whole team what is meant.
+
+| Group | About | Patterns |
+| Creational | How objects are made | Singleton, Factory Method, Abstract Factory, Builder, Prototype |
+| Structural | How they are put together | Adapter, Bridge, Composite, Decorator, Facade, Flyweight, Proxy |
+| Behavioural | How they talk | Strategy, Observer, State, Command, Iterator, Template Method, Chain of Responsibility, Mediator, Memento, Visitor, Interpreter |
+
+### Creational
+**Singleton**: one object for the whole program.
+```tabs Singleton, safe with threads
+==> java | The JVM loads an enum once, so this is short and safe. The second form shows the idea.
+enum Settings { INSTANCE; String language = "en"; }
+
+class Log {
+    private static volatile Log only;
+    private Log() {}                       // nobody else can build one
+    static Log get() {
+        if (only == null) {
+            synchronized (Log.class) {
+                if (only == null) only = new Log();
+            }
+        }
+        return only;
+    }
+}
+==> cpp | Since C++11 a local static is made exactly once, also with threads.
+class Log {
+    Log() {}
+public:
+    Log(const Log &) = delete;
+    static Log &get() {
+        static Log only;
+        return only;
+    }
+};
+```
+! A singleton is a global variable in a good suit. It hides who depends on it and makes testing hard. Better: make one object at the start and hand it to those who need it.
+
+**Factory method**: a method decides which class to build. The caller knows only the interface.
+**Abstract factory**: a family of matching products, such as button and menu for Windows or for macOS.
+**Builder**: many optional parts, step by step: `new Pizza.Builder("large").cheese().olives().build()`.
+**Prototype**: copy a finished object instead of building a new one.
+
+```sim A factory hides the choice
+==> java
+interface Ship { int days(); }
+class Truck implements Ship { public int days() { return 3; } }
+class Plane implements Ship { public int days() { return 1; } }
+
+class ShipFactory {
+    static Ship of(int km) {
+        if (km > 1000) return new Plane();
+        return new Truck();
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        int[] distances = {200, 1800};
+        for (int km : distances) {
+            Ship ship = ShipFactory.of(km);
+            System.out.println(km + " km: " + ship.days() + " days");
+        }
+    }
+}
+==> cpp
+#include <iostream>
+#include <memory>
+using namespace std;
+
+struct Ship {
+    virtual int days() = 0;
+    virtual ~Ship() {}
+};
+struct Truck : Ship { int days() override { return 3; } };
+struct Plane : Ship { int days() override { return 1; } };
+
+unique_ptr<Ship> make(int km) {
+    if (km > 1000) return make_unique<Plane>();
+    return make_unique<Truck>();
+}
+
+int main() {
+    int distances[] = {200, 1800};
+    for (int km : distances) {
+        unique_ptr<Ship> ship = make(km);
+        cout << km << " km: " << ship->days() << " days" << endl;
+    }
+}
+```
+
+### Structural
+| Pattern | Problem | Idea | Seen in |
+| Adapter | Two interfaces do not fit | A class in between translates | Card reader for a new payment provider |
+| Decorator | Add abilities without subclasses for each mix | Wrap an object in one with the same interface | `new BufferedReader(new FileReader(f))` |
+| Facade | A system with twenty classes | One simple front door | `videoConverter.convert(file)` |
+| Proxy | Access must be controlled, delayed or counted | A stand-in with the same interface | Lazy loading, caches, remote calls |
+| Composite | Trees: parts and wholes treated alike | Both have the same interface | Files and folders |
+| Bridge | Two things vary independently | Two hierarchies, joined by a reference | Shape × Colour |
+| Flyweight | Millions of equal small objects | Share what is the same | Letters in an editor |
+
+```compare Adapter | Decorator | Proxy | Facade
+Interface | Changes it | Keeps it | Keeps it | Makes a new, simpler one
+Purpose | Make it fit | Add abilities | Control access | Hide complexity
+Wraps | One object | One object, again and again | One object | Many classes
+same: All stand between a caller and something else.
+```
+```sim A decorator wraps a decorator
+==> java
+interface Coffee { int price(); String name(); }
+class Plain implements Coffee {
+    public int price() { return 40; }
+    public String name() { return "coffee"; }
+}
+class Milk implements Coffee {
+    private Coffee inner;
+    Milk(Coffee inner) { this.inner = inner; }
+    public int price() { return inner.price() + 10; }
+    public String name() { return inner.name() + " + milk"; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Coffee cup = new Milk(new Milk(new Plain()));
+        System.out.println(cup.name() + ": " + cup.price());
+    }
+}
+==> python
+class Plain:
+    def price(self):
+        return 40
+    def name(self):
+        return "coffee"
+
+class Milk:
+    def __init__(self, inner):
+        self.inner = inner
+    def price(self):
+        return self.inner.price() + 10
+    def name(self):
+        return self.inner.name() + " + milk"
+
+cup = Milk(Milk(Plain()))
+print(cup.name(), cup.price())
+```
+
+? A library offers `sendSms(text, number)`, your code expects `notify(user, message)`. Which pattern?
+* Adapter
+- Decorator
+- Singleton
+- Composite
+= The interfaces do not fit; a class in between translates.
+
+? 5 toppings can be combined freely. How many subclasses would inheritance need, and how many classes does the decorator need?
+* 32 against 6
+- 5 against 5
+- 10 against 1
+- 25 against 5
+= 2⁵ mixes. With decorators: the plain one and one for each topping.
+## 8 | Revision: Creational and Structural Patterns
+```recap
+- Creational: how it is made. Structural: how it is joined. Behavioural: how it talks.
+- Factory: the caller does not name the class. Builder: many optional parts.
+- Adapter changes the interface, decorator and proxy keep it, facade simplifies.
+- Composite: a part and a whole have the same interface.
+```
+```exam
+2 | What is a design pattern?
+A named, proven solution to a design problem that occurs often. It describes the roles of classes and how they work together, not finished code.
+
+5 | Explain the singleton pattern and its drawbacks.
+It makes sure that a class has only one object and gives a global way to it. The constructor is private, and a static method returns the only instance.
+
+Drawbacks: hidden dependencies, hard to test because it cannot be replaced, and care is needed with threads.
+
+10 | Explain factory method and abstract factory with an example, and compare them.
+### Factory method
+A creator class has a method that returns a product by its interface. Subclasses or parameters decide which one.
+~~~java
+interface Button { void draw(); }
+abstract class Dialog {
+    abstract Button createButton();            // the factory method
+    void show() { createButton().draw(); }
+}
+class WebDialog extends Dialog { Button createButton() { return new HtmlButton(); } }
+~~~
+### Abstract factory
+An interface with several factory methods for products that belong together.
+~~~java
+interface Kit { Button button(); Menu menu(); }
+class DarkKit implements Kit { /* dark button, dark menu */ }
+class LightKit implements Kit { /* light button, light menu */ }
+~~~
+| Point | Factory method | Abstract factory |
+| Makes | One product | A family |
+| Uses | Inheritance | Composition: the kit is handed in |
+| New product kind | Easy | Every kit must change |
+| New family | – | One new class |
+
+**Gain of both**: the code that uses the products never names a concrete class.
+```
+? Java's `Collections.unmodifiableList(list)` returns an object with the same interface that refuses changes. Which pattern is closest?
+* Proxy
+- Adapter
+- Builder
+- Factory
+= A stand-in with the same interface that controls access.
+
+# 4
+## 20 | Behavioural Patterns, One by One
+| Pattern | In one sentence | Example |
+| Strategy | Exchange an algorithm while the program runs | Ways to pay, to sort, to find a route |
+| Observer | Many are told when one changes | Followers, spreadsheets, buttons |
+| State | The behaviour changes with the state | Vending machine, order |
+| Command | A request becomes an object | Undo, queues, macros |
+| Template method | The steps are fixed, some are filled in by subclasses | Report: read, compute, print |
+| Iterator | Walk through without knowing the inside | `for (x : list)` |
+| Chain of responsibility | Pass it on until someone takes it | Support levels, web filters |
+| Mediator | All talk to one instead of to each other | Control tower, chat room |
+| Memento | Keep a snapshot to go back to | Save games |
+| Visitor | Add an operation to many classes from outside | Compilers |
+
+```compare Strategy | State | Template method
+Changes | The algorithm | The behaviour with the state | Single steps
+Who chooses | The caller | The object itself, by events | The subclass
+Tool | Composition | Composition | Inheritance
+Do the parts know each other | No | Yes, the next state | –
+same: All three replace long chains of if and else.
+```
+```sim An observer: one change, many readers
+==> java
+import java.util.*;
+
+interface Reader { void news(String text); }
+
+class Phone implements Reader {
+    private String owner;
+    Phone(String owner) { this.owner = owner; }
+    public void news(String text) { System.out.println(owner + " reads: " + text); }
+}
+class Channel {
+    private List<Reader> readers = new ArrayList<>();
+    void follow(Reader r) { readers.add(r); }
+    void leave(Reader r) { readers.remove(r); }
+    void post(String text) {
+        for (Reader r : readers) r.news(text);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Channel channel = new Channel();
+        Reader asha = new Phone("Asha");
+        channel.follow(asha);
+        channel.follow(new Phone("Ravi"));
+        channel.post("Exam moved");
+        channel.leave(asha);
+        channel.post("Room 12");
+    }
+}
+==> python
+class Channel:
+    def __init__(self):
+        self.readers = []
+    def follow(self, name):
+        self.readers.append(name)
+    def leave(self, name):
+        self.readers.remove(name)
+    def post(self, text):
+        for name in self.readers:
+            print(name, "reads:", text)
+
+channel = Channel()
+channel.follow("Asha")
+channel.follow("Ravi")
+channel.post("Exam moved")
+channel.leave("Asha")
+channel.post("Room 12")
+```
+
+### Command: undo for nothing
+```sim Each change knows how to take itself back
+==> cpp
+#include <iostream>
+#include <stack>
+#include <string>
+using namespace std;
+
+int main() {
+    string text = "";
+    stack<string> done;
+    string typed[] = {"Hel", "lo", " world"};
+
+    for (string part : typed) {
+        text += part;
+        done.push(part);
+    }
+    cout << text << endl;
+
+    for (int i = 0; i < 2; i++) {
+        string last = done.top();
+        done.pop();
+        text = text.substr(0, text.size() - last.size());
+        cout << "undo: " << text << endl;
+    }
+}
+==> python
+text = ""
+done = []
+for part in ["Hel", "lo", " world"]:
+    text += part
+    done.append(part)
+print(text)
+for i in range(2):
+    last = done.pop()
+    text = text[: len(text) - len(last)]
+    print("undo:", text)
+```
+
+### MVC and its relatives
+```diagram Model, view, controller
+(User) -> Controller -> Model -> View -> (User)
+```
+The **model** holds data and rules, the **view** shows it, the **controller** takes input. The model tells the view about changes: an observer. So the same data can be shown as a table and as a chart.
+
+? A game character walks, runs or swims, and each key does something else in each case. Which pattern?
+* State
+- Strategy
+- Iterator
+- Facade
+= The object itself changes its behaviour when its state changes.
+
+? An online shop offers the cheapest, the fastest and the greenest route; the user picks one. Which pattern?
+* Strategy
+- State
+- Memento
+- Singleton
+= The caller chooses the algorithm.
+## 8 | Revision: Behavioural Patterns
+```recap
+- Strategy: chosen from outside. State: changes from inside.
+- Observer: subscribe, unsubscribe, notify.
+- Command: request as an object, with undo.
+- Template method: inheritance; strategy: composition.
+```
+```exam
+2 | What is the intent of the iterator pattern?
+To go through the elements of a collection one after another without showing how they are stored.
+
+5 | Explain the observer pattern with an example.
+A **subject** keeps a list of **observers**. When its state changes, it calls a method on each. Observers can join and leave at run time.
+
+Example: a stock price is the subject; a chart, a table and an alarm observe it. The subject knows only the interface, so a new display needs no change in it.
+
+Care: forgotten observers keep objects alive, and the order of the calls should not matter.
+
+10 | Compare strategy and state with class structures and examples.
+Both have a context that holds a reference to an interface, with several classes behind it. The drawing is the same, the purpose is not.
+
+### Strategy
+~~~java
+interface Sorter { void sort(int[] a); }
+class List { Sorter s; void setSorter(Sorter s) { this.s = s; } }
+~~~
+The caller chooses. Strategies do not know each other.
+
+### State
+~~~java
+interface State { State coin(); State button(); }
+class Locked implements State {
+    public State coin()   { return new Open(); }
+    public State button() { return this; }
+}
+~~~
+The object goes from state to state by events, and each state names the next one.
+
+| Point | Strategy | State |
+| Purpose | Exchange an algorithm | Change behaviour with the situation |
+| Who changes it | The caller | The states themselves |
+| Knowledge of each other | None | They know their successors |
+| Example | Payment, sorting | Turnstile, vending machine |
+
+Both follow the open/closed principle: a new class instead of a longer `switch`.
+```
+? Which pattern lets several handlers look at a request one after another?
+* Chain of responsibility
+- Observer
+- Builder
+- Bridge
+= The first one that can handle it ends the chain.
+
+# 5
+## 20 | SOLID Without Slogans, and a Design Round Step by Step
+```layers SOLID, each with the smell it cures
+S Single responsibility | One reason to change. Smell: a class named Manager with 40 methods
+O Open/closed | New behaviour by new classes. Smell: a `switch` that grows with each request
+L Liskov substitution | A child must work wherever the parent does. Smell: a method that throws “not supported”
+I Interface segregation | Small interfaces. Smell: empty methods because the interface demands them
+D Dependency inversion | Depend on interfaces, not on details. Smell: `new MySqlDatabase()` in the middle of the rules
+```
+```tabs Dependency inversion: before and after
+==> java | After: in a test you hand in a false sender and send no real mail.
+// before
+class Shop {
+    private EmailSender sender = new EmailSender();   // nailed down
+    void sell() { /* … */ sender.send("Sold"); }
+}
+// after
+interface Sender { void send(String text); }
+class Shop {
+    private final Sender sender;
+    Shop(Sender sender) { this.sender = sender; }     // handed in
+    void sell() { /* … */ sender.send("Sold"); }
+}
+==> cpp
+struct Sender { virtual void send(const string &) = 0; virtual ~Sender() = default; };
+class Shop {
+    Sender &sender;
+public:
+    explicit Shop(Sender &s) : sender(s) {}
+    void sell() { sender.send("Sold"); }
+};
+```
+```compare Cohesion | Coupling
+Question | Do the parts of a class belong together? | How much do classes depend on each other?
+Wanted | High | Low
+Good sign | All methods use the same attributes | Only interfaces cross the border
+Bad sign | Two groups of methods that never meet | A change here breaks tests there
+same: Both measure how easily a program can be changed.
+```
+**Composition over inheritance.** Inheritance ties the child to all details of the parent, for ever. A reference to an interface can be exchanged at run time. Inherit only when the child really **is a** parent in every situation.
+
+### The design round
+```algorithm Forty-five minutes for “design a parking lot”
+in: One sentence from the interviewer
+out: Classes, their work together, and the code of one important part
+Ask: which vehicles, how many floors, how is the price made? (5 minutes)
+List the use cases: enter, park, pay, leave (3 minutes)
+Find the classes and draw them with their relationships (10 minutes)
+Say who creates whom, and where patterns help (5 minutes)
+Write the code of one use case, completely (15 minutes)
+Test it aloud: full lot, wrong ticket, two cars at one place (5 minutes)
+time: ask before you draw | the interviewer listens to how you think
+```
+```sim The heart of the parking lot: the first free place that fits
+==> java
+import java.util.*;
+
+class Spot {
+    int number; String size; boolean free = true;
+    Spot(int number, String size) { this.number = number; this.size = size; }
+    boolean fits(String car) { return free && size.equals(car); }
+}
+class Lot {
+    private List<Spot> spots = new ArrayList<>();
+    void add(Spot s) { spots.add(s); }
+    int park(String car) {
+        for (Spot s : spots) {
+            if (s.fits(car)) {
+                s.free = false;
+                return s.number;
+            }
+        }
+        return -1;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Lot lot = new Lot();
+        lot.add(new Spot(1, "bike"));
+        lot.add(new Spot(2, "car"));
+        lot.add(new Spot(3, "car"));
+        System.out.println(lot.park("car"));
+        System.out.println(lot.park("car"));
+        System.out.println(lot.park("car"));
+    }
+}
+==> cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Spot {
+    int number;
+    string size;
+    bool isFree;
+};
+
+int park(vector<Spot>& spots, string car) {
+    for (Spot& s : spots) {
+        if (s.isFree && s.size == car) {
+            s.isFree = false;
+            return s.number;
+        }
+    }
+    return -1;
+}
+
+int main() {
+    vector<Spot> spots = {{1, "bike", true}, {2, "car", true}, {3, "car", true}};
+    cout << park(spots, "car") << endl;
+    cout << park(spots, "car") << endl;
+    cout << park(spots, "car") << endl;
+}
+```
+| Question | Key idea |
+| Lift | Queue of requests, state, strategy for the next floor |
+| Cash machine | State, chain of responsibility for the notes |
+| Chess | Piece as an interface, a move as a command with undo |
+| Cinema booking | Seat with a lock that expires, observer for updates |
+| Splitting bills | Strategies for equal, exact, percent |
+| Cache | Map and doubly linked list, strategy for eviction |
+
+? `class Penguin extends Bird` must implement `fly()` and throws an exception there. Which principle is broken?
+* Liskov substitution
+- Single responsibility
+- Dependency inversion
+- None
+= Code that works with any Bird fails with a Penguin.
+
+? A class reads a file, computes a tax and prints a page. Which principle is broken first?
+* Single responsibility
+- Liskov substitution
+- Interface segregation
+- Open/closed
+= Three reasons to change: format, law, layout.
+## 8 | Revision: Design Principles
+```recap
+- S one reason to change, O extend by adding, L children keep promises, I small interfaces, D depend on interfaces.
+- High cohesion, low coupling.
+- Composition over inheritance.
+- Design round: ask, use cases, classes, code, test aloud.
+```
+```exam
+2 | State the open/closed principle.
+Software should be open for extension but closed for modification: new behaviour is added by new code, without changing code that already works.
+
+5 | Explain cohesion and coupling.
+**Cohesion** says how closely the parts of one module belong together. High cohesion is good: the class does one thing.
+
+**Coupling** says how strongly modules depend on each other. Low coupling is good: one can be changed without the others.
+
+Example: an `Invoice` that computes its own total has high cohesion. If it also opens the database itself, cohesion falls and coupling rises.
+
+10 | Explain the SOLID principles with examples.
+1. **Single responsibility.** Split `Report` into `Report` (data), `ReportFormatter` and `ReportFile`. Each changes for one reason only.
+2. **Open/closed.** Instead of `if (type == CIRCLE) … else if …`, each `Shape` has its own `area()`. A new shape is a new class.
+3. **Liskov substitution.** A `Square` that inherits `setWidth` and `setHeight` from `Rectangle` surprises code that sets them separately. So a square is no subtype of a changeable rectangle.
+4. **Interface segregation.** Not one `Machine` with print, scan and fax, but `Printer`, `Scanner`, `Fax`. A simple printer implements only the first.
+5. **Dependency inversion.** `OrderService` gets a `PaymentGateway` interface in its constructor, not a concrete provider.
+
+**Effect.** Changes stay local, parts can be tested alone, and new features do not break old ones. The price is more classes, so use them where change is likely and not everywhere.
+```
+? Handing an object its helpers through the constructor is called?
+* Dependency injection
+- Overloading
+- Slicing
+- Reflection
+= The object no longer builds them itself.
+
+# 10 | Threads, Tests and Modern Style | Several things at once without chaos, code that proves itself, and immutable objects.
+tasks: ~class-timer ~cohesion ~class-elevator
+== start | Two Cooks, One Kitchen
+One cook makes one dish after another. Two cooks are faster, until both reach for the same pan. Threads are cooks: they share the kitchen (the objects) and must agree on who uses what.
+
+The simplest way to stay safe is surprising: **do not change anything**. An object that never changes can be shared by a thousand threads without a single lock.
+
+```tabs An object that cannot change
+==> java | A record is final, its fields are too, and equals, hashCode and toString come for free.
+record Point(int x, int y) {
+    Point moved(int dx, int dy) { return new Point(x + dx, y + dy); }
+}
+==> python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Point:
+    x: int
+    y: int
+    def moved(self, dx, dy):
+        return Point(self.x + dx, self.y + dy)
+==> cpp
+struct Point {
+    const int x, y;
+    Point moved(int dx, int dy) const { return {x + dx, y + dy}; }
+};
+```
+@ Immutable object | An immutable object is an object whose state cannot be modified after it has been created. Every operation that seems to change it returns a new object instead. Such objects are automatically safe for use by several threads and can be used as keys in hash tables without danger. | A printed photo. To change it you print a new one. | Java's `String`: `s.toUpperCase()` gives a new string and leaves s alone.
+
+? Why may a `String` in Java be shared by all threads without a lock?
+* Nobody can change it
+- Strings are copied for each thread
+- It has a hidden lock
+- Threads cannot read strings
+= Without writing there is no race.
+## 20 | Safe Threads, Good Tests, and Lambdas
+### Protecting shared data
+```tabs A counter that does not lose anything
+==> java | Three ways. The last one is the fastest for a single number.
+class Counter {
+    private int count = 0;
+    synchronized void add() { count++; }          // one thread at a time
+}
+class Counter2 {
+    private final ReentrantLock lock = new ReentrantLock();
+    private int count = 0;
+    void add() { lock.lock(); try { count++; } finally { lock.unlock(); } }
+}
+AtomicInteger count = new AtomicInteger();
+count.incrementAndGet();
+==> cpp
+#include <atomic>
+#include <mutex>
+
+std::mutex m;
+int count = 0;
+void add() {
+    std::lock_guard<std::mutex> guard(m);   // unlocks itself: RAII
+    ++count;
+}
+std::atomic<int> quick{0};                  // ++quick is one step
+==> python
+import threading
+lock = threading.Lock()
+count = 0
+def add():
+    global count
+    with lock:
+        count += 1
+```
+| Tool in Java | For |
+| `ExecutorService` | A pool of threads that takes tasks |
+| `Future`, `CompletableFuture` | A result that comes later |
+| `ConcurrentHashMap` | A map for many threads |
+| `CountDownLatch` | Wait until n others are ready |
+
+### Lambdas and functions as values
+A **lambda** is a function without a name. In Java it stands for an interface with exactly one abstract method.
+```sim A list of functions
+==> python
+steps = [lambda x: x + 1, lambda x: x * 2, lambda x: x - 3]
+value = 5
+for step in steps:
+    value = step(value)
+    print(value)
+==> cpp
+#include <functional>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int bonus = 1;
+    vector<function<int(int)>> steps = {
+        [bonus](int x) { return x + bonus; },
+        [](int x) { return x * 2; },
+        [](int x) { return x - 3; },
+    };
+    int value = 5;
+    for (auto& step : steps) {
+        value = step(value);
+        cout << value << endl;
+    }
+}
+```
+In C++ the brackets say what the lambda takes from outside: `[x]` a copy, `[&x]` a reference.
+
+### Code that proves itself
+@ Unit test | A unit test is a small automatic program that checks one unit of code, usually one method, in isolation and compares its result with the expected one. It runs in milliseconds, needs no database or network, and is repeated after every change. | A smoke detector for each room. | `assertEquals(25, square(5));`
+```tabs Arrange, act, assert
+==> java
+@Test
+void refusesTooMuch() {
+    Account a = new Account(100);          // arrange
+    boolean ok = a.withdraw(300);          // act
+    assertFalse(ok);                       // assert
+    assertEquals(100, a.getBalance());
+}
+==> python
+def test_refuses_too_much():
+    a = Account(100)
+    assert not a.withdraw(300)
+    assert a.balance == 100
+```
+```layers The test pyramid: many small ones, few large ones
+System tests | The whole program, as a user sees it. Slow, few
+Integration tests | Several parts together, with a real database
+Unit tests | One class. Thousands, in seconds
+```
+**Test-driven**: write a test that fails, write the least code that passes, tidy up. **Mock**: a false object that notes how it was called. **Coverage** says which lines ran, not whether the checks were good.
+
+| What to test | For “the largest in a list” |
+| Normal | 3, 9, 4 |
+| Border | One element; the largest first; last |
+| Empty | An empty list |
+| Special | All equal; negative numbers |
+
+**Refactoring** changes the structure and not the behaviour. Do it in small steps, with green tests after each.
+
+? Two threads call `count++` 1000 times each without protection. What may the result be?
+* Anything from 2 to 2000
+- Always 2000
+- Always 1000
+- An error
+= Each lost update costs one. With bad luck nearly all are lost.
+
+? 100% coverage and still a bug. How can that be?
+* The lines ran, but nobody checked the right result
+- Coverage was measured wrongly
+- That is impossible
+- The tests were too fast
+= Coverage finds what was not tested at all. It cannot judge the tests.
+## 8 | Revision: Concurrency, Testing, Modern Style
+```recap
+- Immutable objects need no locks.
+- synchronized, lock, atomic: one at a time.
+- Lambda: function as a value.
+- Arrange, act, assert. Many unit tests, few system tests.
+- Refactoring keeps the behaviour.
+```
+```exam
+2 | What is thread safety?
+A class is thread-safe if it works correctly when several threads use its objects at the same time, without extra care by the caller.
+
+5 | What are immutable objects? List their advantages and the rules for writing one.
+Their state never changes after construction.
+
+**Advantages**: safe between threads, good keys in maps, can be shared and cached, easy to understand.
+
+**Rules in Java**
+1. Declare the class `final`.
+2. Make all fields `private final`.
+3. Offer no setters.
+4. Copy changeable objects on the way in and out.
+
+10 | Explain unit testing, integration testing and system testing, and write unit tests for a stack.
+| Level | Tests | Speed | Finds |
+| Unit | One class alone | Milliseconds | Mistakes in logic |
+| Integration | Parts together | Seconds | Wrong assumptions between them |
+| System | The whole program | Minutes | Missing or misunderstood wishes |
+
+~~~java
+class StackTest {
+    Stack<Integer> s = new Stack<>();
+
+    @Test void newStackIsEmpty() { assertTrue(s.isEmpty()); }
+
+    @Test void lastInFirstOut() {
+        s.push(1); s.push(2);
+        assertEquals(2, s.pop());
+        assertEquals(1, s.pop());
+    }
+    @Test void popOnEmptyThrows() {
+        assertThrows(EmptyStackException.class, () -> s.pop());
+    }
+    @Test void peekDoesNotRemove() {
+        s.push(7);
+        assertEquals(7, s.peek());
+        assertEquals(1, s.size());
+    }
+}
+~~~
+Each test checks one behaviour, has a name that says it, and does not depend on the others. The empty stack is the most important border case.
+```
+? Which test runs without a database and in milliseconds?
+* A unit test
+- A system test
+- An acceptance test
+- A load test
+= Its unit is isolated, if needed with mocks.
+== Lab: Break It Before They Do
+Someone wrote a function for the average. Find the inputs that break it, then repair it.
+```run Add checks for an empty list and for one number. Which one fails first?
+def average(numbers):
+    return sum(numbers) / len(numbers)
+
+checks = [([2, 4], 3), ([5], 5), ([-1, 1], 0), ([1, 2], 1.5)]
+for numbers, expected in checks:
+    got = average(numbers)
+    print("ok " if got == expected else "BAD", numbers, got)
+```
+? What should `average([])` do?
+* Say clearly that it is not defined, for example with a ValueError
+- Return 0
+- Return −1
+- Run for ever
+= A quiet 0 would look like a real result.
+== Questions
+? What does `synchronized` on a method do?
+* Only one thread at a time runs it on the same object
+- It makes the method faster
+- It starts a thread
+- It copies the object
+= The object itself is the lock.
+
+? Which of these is immutable in Java?
+* String
+- StringBuilder
+- ArrayList
+- int[]
+= A StringBuilder is made for changing.
+
+? What does TDD begin with?
+* A failing test
+- A class diagram
+- The finished code
+- A release
+= Red, green, refactor.
+
+? A mock object is used to…
+* stand in for something slow or far away and note the calls
+- make tests slower
+- replace the class under test
+- draw diagrams
+= The class under test itself must be the real one.
+
+? `[&total](int x) { total += x; }` in C++: what does `&total` mean?
+* The lambda uses the original variable
+- It copies total
+- It takes the address as a number
+- It is an error
+= The brackets say what is captured and how.
+
+? Which test finds that two services disagree about a date format?
+* An integration test
+- A unit test with mocks
+- A spelling check
+- None
+= Each works alone. The mistake sits between them.

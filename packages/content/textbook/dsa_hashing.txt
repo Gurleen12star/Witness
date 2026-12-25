@@ -1,0 +1,599 @@
+order: 4 1 | 2 | 3
+
+# 4 | Hash Tables From Zero | Hash functions, collisions, chaining and open addressing, load factor and rehashing, with numbers to work by hand.
+tasks: ~hash-often-once-list ~hash-two-both-list ~hash-idea-rank
+== start | The Cloakroom
+At a theatre you hand in your coat. The attendant looks at your ticket, 47, and hangs the coat on hook 7. When you come back, nobody searches through 300 coats: ticket 47, hook 7. The rule “last digit” turned a ticket into a place.
+
+That rule is a **hash function**, and the row of hooks a **hash table**. And if ticket 27 comes too? Two coats on one hook: a **collision**.
+
+@ Hash table | A hash table is a data structure that stores pairs of key and value in an array and calculates the place of a pair from its key with a hash function. Searching, inserting and deleting take O(1) time on average. When two keys get the same place, a collision, a fixed procedure decides where the second one goes. | An array that you can ask with a name instead of a number. | `phone["Asha"]` finds the number without looking at the other names.
+
+? What does the hash function give back?
+* A place in the array
+- The value
+- The number of keys
+- A sorted list
+= The value lies at this place.
+## 26 | Hash Functions and Collisions, Worked by Hand
+### What makes a good hash function
+| It must | Why |
+| Give the same result for the same key every time | Or nothing is found again |
+| Be quick | It runs with every operation |
+| Spread the keys evenly | Few collisions |
+| Use the whole key | "ab" and "ba" should differ |
+
+| Method | How | Example with m = 10 |
+| Division | h(k) = k mod m | 347 → 7 |
+| Multiplication | ⌊m · (k·A mod 1)⌋, A ≈ 0.618 | m may be any size |
+| Middle of the square | k², take digits from the middle | 47² = 2209 → 20 |
+| Folding | Cut into pieces and add | 123456 → 123 + 456 = 579 → 9 |
+| For texts | h = h · 31 + code, for each letter | "ab" → 97·31 + 98 = 3105 |
+
+! Choose m as a **prime** for the division method. With m = 100, all keys that end in 00 land on 0; with m = 97 they spread.
+
+### Load factor
+$ α = n / m | n keys in m places
+With chaining α may be above 1; with open addressing it must stay below 1. Java's `HashMap` doubles at 0.75.
+
+### Collision, way 1: chaining
+Each place holds a small list.
+```diagram Keys 12, 25, 32, 47, 5 with h(k) = k mod 10
+Place 2 -> 12 -> 32
+Place 5 -> 25 -> 5
+Place 7 -> 47
+```
+$ steps of a search ≈ 1 + α | on average, with evenly spread keys
+
+### Collision, way 2: open addressing
+Everything lies in the array itself. If a place is taken, try others in a fixed order:
+| Way | i-th try | Trouble |
+| Linear probing | (h + i) mod m | Long blocks grow (*primary clustering*) |
+| Quadratic probing | (h + i²) mod m | Same start, same path; may miss free places |
+| Double hashing | (h₁ + i · h₂) mod m | Hardly any; h₂ must never be 0 |
+
+```worked Linear probing by hand
+given: m = 7, h(k) = k mod 7, keys 50 · 21 · 58 · 17 · 15 · 49
+find: The table
+- 50 mod 7 = 1 | place 1
+- 21 mod 7 = 0 | place 0
+- 58 mod 7 = 2 | place 2
+- 17 mod 7 = 3 | place 3
+- 15 mod 7 = 1 | taken: 2, 3 taken → place 4
+- 49 mod 7 = 0 | taken: 1, 2, 3, 4 taken → place 5
+answer: 21 50 58 17 15 49 –. The last key needed 6 looks: a block has grown.
+```
+```worked The same keys with double hashing
+given: h₂(k) = 5 − (k mod 5)
+find: The places of 15 and 49
+- 15: h₁ = 1 taken, h₂ = 5 − 0 = 5 | (1 + 5) mod 7 = 6, free
+- 49: h₁ = 0 taken, h₂ = 5 − 4 = 1 | 1, 2, 3 taken → place 4
+answer: 15 needs 2 looks instead of 4, 49 needs 5.
+```
+```sim Linear probing, step by step
+==> python
+m = 7
+table = [None] * m
+looks = 0
+for key in [50, 21, 58, 15, 49]:
+    place = key % m
+    looks += 1
+    while table[place] is not None:
+        place = (place + 1) % m
+        looks += 1
+    table[place] = key
+print(table)
+print("looks:", looks)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int m = 7;
+    vector<int> table(m, -1);
+    int looks = 0;
+    int keys[] = {50, 21, 58, 15, 49};
+    for (int key : keys) {
+        int place = key % m;
+        looks++;
+        while (table[place] != -1) {
+            place = (place + 1) % m;
+            looks++;
+        }
+        table[place] = key;
+    }
+    for (int x : table) cout << x << " ";
+    cout << endl << "looks: " << looks << endl;
+}
+==> java
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int m = 7;
+        int[] table = new int[m];
+        Arrays.fill(table, -1);
+        int looks = 0;
+        int[] keys = {50, 21, 58, 15, 49};
+        for (int key : keys) {
+            int place = key % m;
+            looks++;
+            while (table[place] != -1) {
+                place = (place + 1) % m;
+                looks++;
+            }
+            table[place] = key;
+        }
+        System.out.println(Arrays.toString(table));
+        System.out.println("looks: " + looks);
+    }
+}
+```
+### Deleting with open addressing
+Emptying a place would break the path to keys behind it. So the place is marked as **deleted** (a tombstone): searches go on past it, new keys may use it.
+
+```compare Chaining | Open addressing
+Keys lie | In lists outside the array | In the array
+α above 1 | Possible | Impossible
+Deleting | Easy | Tombstones
+Memory | Pointers | None extra, but free places
+Cache | Worse | Better
+Used by | Java HashMap, C++ unordered_map | Python dict
+same: Both take O(1) on average and O(n) in the worst case.
+```
+### Rehashing
+When α passes the limit: new array about twice as large, and **every key is placed anew**, because m has changed. One insert costs O(n), but on average it stays O(1).
+
+### In your language
+```tabs Dictionaries and sets
+==> cpp | `unordered_map` is a hash table, `map` a balanced tree: sorted, O(log n).
+unordered_map<string, int> age;
+age["Asha"] = 19;
+if (age.count("Ravi")) { }        // does not create the key
+age["Ravi"]++;                    // creates it with 0, then 1
+unordered_set<int> seen;
+seen.insert(5);
+==> java | `HashMap` has no order, `LinkedHashMap` that of insertion, `TreeMap` is sorted.
+Map<String, Integer> age = new HashMap<>();
+age.put("Asha", 19);
+age.getOrDefault("Ravi", 0);
+age.merge("Ravi", 1, Integer::sum);
+Set<Integer> seen = new HashSet<>();
+seen.add(5);
+==> python | A dict keeps the order of insertion.
+age = {"Asha": 19}
+age.get("Ravi", 0)
+age["Ravi"] = age.get("Ravi", 0) + 1
+seen = set()
+seen.add(5)
+from collections import Counter
+Counter("banana")                 # {'a': 3, 'n': 2, 'b': 1}
+```
+! A key must not change while it is in the table. That is why Python allows tuples but not lists as keys, and why Java classes need `equals` **and** `hashCode`.
+
+% Where hash tables work | The symbol table of a compiler, indexes in databases, caches such as Redis, checking passwords, finding double files, Git: every commit is found by its hash.
+
+? m = 11, k = 100. Place with the division method?
+* 1
+- 9
+- 100
+- 10
+= 100 = 9 · 11 + 1.
+
+? 60 keys lie in 80 places. The load factor is?
+* 0.75
+- 1.33
+- 20
+- 0.6
+= 60 / 80.
+
+? Which way of handling collisions makes long blocks of neighbours?
+* Linear probing
+- Chaining
+- Double hashing
+- None
+= A long block is hit more often, and then grows further.
+## 10 | Revision: Hash Tables
+```recap
+- Place = hash of the key, modulo the size.
+- Chaining: lists. Open addressing: linear, quadratic, double hashing.
+- α = n/m; above a limit the table doubles and all keys move.
+- Average O(1), worst case O(n).
+$ search with chaining ≈ 1 + α | not found
+$ linear probing, not found ≈ ½(1 + 1/(1 − α)²) | α = 0.9: about 50 looks
+```
+```exam
+2 | What is a collision?
+Two different keys get the same place from the hash function.
+
+2 | What is the load factor, and why does it matter?
+α = n / m, keys divided by places. The higher it is, the more collisions. Above a limit such as 0.75 the table is enlarged.
+
+5 | Insert 19, 40, 22, 45, 59, 33, 32, 72 into a table with m = 13, h(k) = k mod 13, linear probing.
+| Key | h | Place |
+| 19 | 6 | 6 |
+| 40 | 1 | 1 |
+| 22 | 9 | 9 |
+| 45 | 6 | 7 (6 taken) |
+| 59 | 7 | 8 (7 taken) |
+| 33 | 7 | 10 (7 to 9 taken) |
+| 32 | 6 | 11 (6 to 10 taken) |
+| 72 | 7 | 12 (7 to 11 taken) |
+
+Three keys had to walk 3 to 5 places: the block 6 to 12 is primary clustering.
+
+10 | Explain hashing, hash functions and collision resolution with examples. Compare the methods.
+**Hashing** maps a key to a place in an array, so that access takes O(1) on average.
+
+**Hash functions**: division (k mod m, m prime), multiplication, middle of the square, folding. Demands: fast, always the same, evenly spread.
+
+**Collisions** cannot be avoided when there are more possible keys than places.
+- **Chaining**: each place holds a list. Simple, α may pass 1, deleting is easy; needs pointers.
+- **Linear probing**: the next free place. Good for the cache; primary clustering.
+- **Quadratic probing**: distances 1, 4, 9 …; no primary, but secondary clustering (same start, same path). Finds a free place for sure only if m is prime and α ≤ ½.
+- **Double hashing**: the step size is a second hash value; nearly ideal.
+
+| α | Linear, not found | Double hashing, not found |
+| 0.5 | 2.5 | 2 |
+| 0.75 | 8.5 | 4 |
+| 0.9 | 50.5 | 10 |
+
+**Conclusion.** Keep α below about 0.7 with open addressing, and enlarge in time.
+```
+? A place is freed by deleting with linear probing. Why the mark “deleted”?
+* So that searches for keys behind it do not stop too early
+- To save memory
+- For sorting
+- To count deletions
+= An empty place means “not in the table”.
+== Lab: Good and Bad Hash Functions
+```run Which function spreads worst? Invent a better one.
+words = ["listen", "silent", "enlist", "tinsel", "stone", "notes", "onset", "tones"]
+m = 11
+
+def by_sum(w):
+    return sum(ord(c) for c in w) % m
+
+def by_order(w):
+    h = 0
+    for c in w:
+        h = (h * 31 + ord(c)) % m
+    return h
+
+for f in [by_sum, by_order]:
+    places = [f(w) for w in words]
+    print(f.__name__, places, "different:", len(set(places)))
+```
+? Why do all anagrams collide with `by_sum`?
+* A sum does not depend on the order
+- They have the same length
+- m is prime
+- Python sorts them
+= Multiplying by 31 before each letter brings the order in.
+== Questions
+? A set contains 1 million numbers. How many steps does `x in s` take on average?
+* About one
+- 1 million
+- 20
+- 500,000
+= In a list it would be up to a million.
+
+? Which map keeps its keys sorted?
+* C++ map, Java TreeMap
+- unordered_map
+- HashMap
+- Python dict
+= They are balanced trees with O(log n).
+
+? What happens at rehashing?
+* A larger array, and each key gets a new place
+- The keys are sorted
+- The oldest are deleted
+- Only α changes
+= k mod m changes with m.
+
+? h₂(k) = 0 in double hashing would mean?
+* The same place is tried again and again
+- A free place at once
+- An error in h₁
+- Perfect spreading
+= The step size would be 0.
+
+? Which cannot be a key in a Python dict?
+* A list
+- A tuple of numbers
+- A text
+- A number
+= Lists can change, so their hash would change.
+
+? Worst case for a search in a chained table with n keys?
+* O(n)
+- O(1)
+- O(log n)
+- O(n²)
+= All keys in one list. (Java turns long lists into trees: O(log n).)
+
+# 1
+## 10 | Counting Patterns in Depth
+| Question | What to keep |
+| How often? | value → count |
+| First place that appears once | count, then a second pass |
+| Same letters? | sorted word or tuple of counts → list |
+| Seen within the last k places? | value → last place |
+| Longest run of following numbers | a set: start only where x − 1 is missing |
+
+```sim The longest chain of following numbers, in O(n)
+==> python
+numbers = {8, 1, 9, 3, 10, 2}
+best = 0
+for x in sorted(numbers):
+    if x - 1 not in numbers:
+        length = 1
+        while x + length in numbers:
+            length += 1
+        best = max(best, length)
+print(best)
+==> cpp
+#include <algorithm>
+#include <iostream>
+#include <set>
+using namespace std;
+
+int main() {
+    set<int> numbers = {8, 1, 9, 3, 10, 2};
+    int best = 0;
+    for (int x : numbers) {
+        if (numbers.count(x - 1) == 0) {
+            int length = 1;
+            while (numbers.count(x + length)) length++;
+            best = max(best, length);
+        }
+    }
+    cout << best << endl;
+}
+```
+**Why O(n)?** The inner loop starts only at the beginning of a chain. So each number is counted in one chain only.
+
+```compare Dictionary | Sorting | Array of counts
+Time | O(n) | O(n log n) | O(n)
+Memory | O(n) | O(1) or O(n) | Size of the range
+Good if | Any keys | Order is needed too | Small numbers, letters
+same: All three can count equal values.
+```
+? Group words that are anagrams. Which key fits?
+* The sorted letters
+- The first letter
+- The length
+- The word itself
+= All anagrams have the same sorted letters.
+## 5 | Revision: Counting
+```recap
+- count = count.get(x, 0) + 1.
+- Two passes: count first, ask then.
+- Anagram key: sorted letters or 26 counts.
+```
+```exam
+5 | Find the first character of a text that appears only once.
+First pass: count each character. Second pass over the text: the first with count 1 is the answer. O(n) time; at most 26 or 256 counts, so O(1) memory. A single pass is not enough, because a later letter can still repeat.
+
+10 | Compare hash table, balanced tree and sorted array for storing 10⁶ keys.
+| Operation | Hash table | Balanced tree | Sorted array |
+| Search | O(1) average | O(log n) | O(log n) |
+| Insert | O(1) amortised | O(log n) | O(n) |
+| Smallest, largest | O(n) | O(log n) | O(1) |
+| All from a to b | O(n) | O(log n + k) | O(log n + k) |
+| In order | Not possible | Yes | Yes |
+| Worst case search | O(n) | O(log n) | O(log n) |
+| Memory | Free places | Two pointers each | Only the keys |
+
+**Choice.** Only “is it there?”: hash table. Ranges and order: tree. No changes: sorted array.
+```
+? “All keys between 100 and 200” is asked often. Which structure is wrong?
+* A hash table
+- A balanced tree
+- A sorted array
+- A B+ tree
+= Its neighbours in value lie anywhere.
+
+# 2
+## 10 | Pairs in Depth
+```algorithm Pairs with a given relation, in one pass
+in: array A, a relation between two values
+out: the number of pairs
+seen ← empty map; count ← 0
+for each x in A
+  y ← the partner that x needs
+  count ← count + seen[y]
+  seen[x] ← seen[x] + 1
+time: O(n) | average
+space: O(n)
+```
+| Relation | Partner of x |
+| a + b = k | k − x |
+| a − b = k | x − k and x + k |
+| (a + b) mod m = 0 | (m − x mod m) mod m |
+| a · b = k | k / x, if x divides k |
+| a[i] − i = a[j] − j | the same value of a[i] − i |
+
+**Ask first, then store.** Otherwise x = 5 with k = 10 pairs with itself.
+```sim How many pairs have sum 10?
+==> python
+a = [5, 3, 7, 5, 5, 7]
+seen = {}
+pairs = 0
+for x in a:
+    pairs += seen.get(10 - x, 0)
+    seen[x] = seen.get(x, 0) + 1
+print(pairs)
+==> cpp
+#include <iostream>
+#include <unordered_map>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {5, 3, 7, 5, 5, 7};
+    unordered_map<int, int> seen;
+    int pairs = 0;
+    for (int x : a) {
+        pairs += seen[10 - x];
+        seen[x]++;
+    }
+    cout << pairs << endl;
+}
+==> java
+import java.util.HashMap;
+import java.util.Map;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {5, 3, 7, 5, 5, 7};
+        Map<Integer, Integer> seen = new HashMap<>();
+        int pairs = 0;
+        for (int x : a) {
+            pairs += seen.getOrDefault(10 - x, 0);
+            seen.put(x, seen.getOrDefault(x, 0) + 1);
+        }
+        System.out.println(pairs);
+    }
+}
+```
+**Four numbers from four lists** with sum 0: n⁴ tries. Better: store all sums of the first two lists (n²), ask for the negative sums of the others (n²). *Meet in the middle.*
+
+? Pairs with a sum divisible by 60; x = 130. Which rest is looked up?
+* 50
+- 10
+- 130
+- 60
+= 130 mod 60 = 10; 60 − 10 = 50.
+## 5 | Revision: Pairs
+```recap
+- Write the relation as “partner = f(x)”.
+- Ask before you store.
+- Four lists: two and two.
+$ pairs of c equal values = c(c − 1) / 2 | each two of them
+```
+```exam
+5 | Two Sum: compare three solutions.
+| Way | Time | Memory |
+| All pairs | O(n²) | O(1) |
+| Sort, two pointers | O(n log n) | O(n) for the places |
+| Hash map | O(n) average | O(n) |
+
+The hash map wins for unsorted input; two pointers for sorted input or when memory is short.
+
+10 | Count pairs of songs whose total length is divisible by 60 seconds. Explain with 45, 75, 130, 50, 15.
+Only the rest matters: 45, 15, 10, 50, 15.
+| Song | Rest | Needed | Found so far | Pairs |
+| 45 | 45 | 15 | 0 | 0 |
+| 75 | 15 | 45 | 1 | 1 |
+| 130 | 10 | 50 | 0 | 1 |
+| 50 | 50 | 10 | 1 | 2 |
+| 15 | 15 | 45 | 1 | 3 |
+
+**3** pairs: (45,75), (130,50), (45,15). Rest 0 needs rest 0: hence the second mod in (60 − r) mod 60. O(n) time and only 60 counters.
+```
+? 4 equal numbers make how many pairs?
+* 6
+- 4
+- 12
+- 16
+= 4 · 3 / 2.
+
+# 3
+## 10 | Prefix Sums With a Map in Depth
+$ sum(l … r) = k ⇔ P[l] = P[r + 1] − k | so ask: how often was the balance P − k before?
+```sim Stretches with sum 5
+==> python
+a = [2, 3, -3, 3, 5]
+seen = {0: 1}
+balance = 0
+count = 0
+for x in a:
+    balance += x
+    count += seen.get(balance - 5, 0)
+    seen[balance] = seen.get(balance, 0) + 1
+print(count)
+==> cpp
+#include <iostream>
+#include <map>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {2, 3, -3, 3, 5};
+    map<int, int> seen;
+    seen[0] = 1;
+    int balance = 0, count = 0;
+    for (int x : a) {
+        balance += x;
+        if (seen.count(balance - 5)) count += seen[balance - 5];
+        seen[balance]++;
+    }
+    cout << count << endl;
+}
+==> java
+import java.util.HashMap;
+import java.util.Map;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {2, 3, -3, 3, 5};
+        Map<Integer, Integer> seen = new HashMap<>();
+        seen.put(0, 1);
+        int balance = 0, count = 0;
+        for (int x : a) {
+            balance += x;
+            count += seen.getOrDefault(balance - 5, 0);
+            seen.put(balance, seen.getOrDefault(balance, 0) + 1);
+        }
+        System.out.println(count);
+    }
+}
+```
+| Question | Store | Ask |
+| How many with sum k | balance → count | P − k |
+| Longest with sum k | balance → **first** place | P − k |
+| Divisible by m | rest → count | the same rest |
+| As many 0 as 1 | write 0 as −1 | the same balance |
+| XOR = k | XOR so far → count | P ⊕ k |
+
+**Why {0: 1} at the start?** The empty beginning has balance 0. Without it, stretches that start at place 0 are missed.
+
+? Longest stretch with sum k: what is stored for a balance that appears again?
+* Nothing: the first place stays
+- The new place
+- Both
+- The count
+= The earliest start gives the longest stretch.
+## 5 | Revision: Balances
+```recap
+- Two equal balances: the stretch between has sum 0.
+- Count: store how often. Longest: store the first place.
+- Start with balance 0 before the first element.
+```
+```exam
+5 | Why does a sliding window fail for “sum = k” with negative numbers, while this method works?
+A window relies on the sum growing when it gets longer. With negative numbers that is false. The method with prefix sums tests an equation, P[r+1] − P[l] = k, and does not need any order.
+
+10 | Longest stretch with equally many 0 and 1 in 0 0 1 0 1 1 1. Trace the method.
+Write 0 as −1.
+| i | Value | Balance | First seen at | Length |
+| – | | 0 | −1 | |
+| 0 | −1 | −1 | 0 | |
+| 1 | −1 | −2 | 1 | |
+| 2 | +1 | −1 | 0 | 2 |
+| 3 | −1 | −2 | 1 | 2 |
+| 4 | +1 | −1 | 0 | 4 |
+| 5 | +1 | 0 | −1 | 6 |
+| 6 | +1 | 1 | 6 | |
+
+The longest has length **6**, places 0 to 5. One pass, O(n) time and memory.
+```
+? Balances so far: 0, 4, 7, 4, 7. How many stretches have sum 0?
+* 2
+- 1
+- 5
+- 0
+= One between the two 4s, one between the two 7s.

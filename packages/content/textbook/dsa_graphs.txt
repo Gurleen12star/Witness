@@ -1,0 +1,915 @@
+order: 4 1 | 2 | 3 5
+
+# 4 | Graphs From Zero | Points and lines, kinds of graphs, matrix and list, degrees, and the two walks side by side.
+tasks: ~gra-net-degree ~gra-net-connected ~gra-land-single
+== start | Seven Friends
+Draw a dot for each friend and a line between two who know each other. That is a graph. Cities and roads, computers and cables, pages and links, tasks that must wait for others: whenever things are **connected**, there is a graph.
+
+@ Graph | A graph G = (V, E) is a non-linear data structure that consists of a set V of vertices, also called nodes, and a set E of edges, each of which connects two vertices. Edges can have a direction and a weight. Unlike a tree, a graph may contain cycles, may fall into several parts, and has no root. | Points and lines between them. | V = {A, B, C}, E = {AB, BC}: B is connected with both.
+
+```diagram Six cities, not all connected
+Delhi <-> Jaipur <-> Mumbai
+Delhi <-> Lucknow <-> Jaipur
+Chennai <-> Madurai
+```
+? Is every tree a graph?
+* Yes: connected and without cycles
+- No
+- Only binary trees
+- Only if it has weights
+= But not every graph is a tree.
+## 28 | Kinds, Storage and the Two Walks
+### Kinds
+| Kind | Meaning | Example |
+| Undirected | Lines work both ways | Friends |
+| Directed | Arrows | Following somebody |
+| Weighted | Each edge has a number | Kilometres |
+| Cyclic, acyclic | With or without a round trip | Roads, prerequisites |
+| DAG | Directed, no cycle | Build steps |
+| Connected | A way between any two | One road net |
+| Complete | Each with each: n(n − 1)/2 edges | A round-robin tournament |
+| Bipartite | Two groups, edges only between them | Students and courses |
+| Sparse, dense | Few or nearly all edges | Roads, a chat of ten |
+
+### Degrees
+The degree of a vertex is the number of its edges; in directed graphs in-degree and out-degree.
+$ sum of all degrees = 2 · m | m edges: each edge is counted at both ends
+```worked Can 7 people each know exactly 3 others?
+given: 7 vertices with degree 3
+find: The number of edges
+- Sum of degrees | 7 · 3 = 21
+- Edges | 21 / 2 = 10.5
+answer: Impossible. The number of vertices with odd degree is always even (*handshaking lemma*).
+```
+
+### Two ways to store it
+```compare Adjacency matrix | Adjacency list
+Is | An n × n table of 0 and 1 | For each vertex the list of its neighbours
+Memory | O(n²) | O(n + m)
+Is there an edge u–v? | O(1) | O(degree)
+All neighbours of u | O(n) | O(degree)
+Good for | Dense, small graphs | Sparse graphs: nearly all
+1 million users, 100 friends each | 10¹² places | 10⁸ places
+same: For an undirected graph each edge is stored twice.
+```
+```tabs Building the list from edges
+==> cpp
+int n = 5;
+vector<pair<int,int>> edges = {{0,1},{0,2},{1,3},{2,3},{3,4}};
+vector<vector<int>> next(n);
+for (auto [u, v] : edges) {
+    next[u].push_back(v);
+    next[v].push_back(u);      // leave out if directed
+}
+==> java
+List<List<Integer>> next = new ArrayList<>();
+for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+for (int[] e : edges) {
+    next.get(e[0]).add(e[1]);
+    next.get(e[1]).add(e[0]);
+}
+==> python
+from collections import defaultdict
+graph = defaultdict(list)
+for u, v in edges:
+    graph[u].append(v)
+    graph[v].append(u)
+```
+### Breadth first: in rings
+```algorithm Breadth-first search
+in: graph, start s
+out: the distance of each vertex, in edges
+dist[s] ← 0; put s into a queue
+while the queue is not empty
+  u ← take from the front
+  for each neighbour v of u
+    if v is not visited: dist[v] ← dist[u] + 1; put v into the queue
+time: O(V + E)
+space: O(V)
+```
+```sim Distances from vertex 0
+==> python
+from collections import deque
+graph = {0: [1, 2], 1: [0, 3], 2: [0, 3], 3: [1, 2, 4], 4: [3]}
+dist = {0: 0}
+queue = deque([0])
+while queue:
+    u = queue.popleft()
+    for v in graph[u]:
+        if v not in dist:
+            dist[v] = dist[u] + 1
+            queue.append(v)
+print(dist)
+==> cpp
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<vector<int>> graph = {{1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3}};
+    vector<int> dist(5, -1);
+    queue<int> line;
+    dist[0] = 0;
+    line.push(0);
+    while (!line.empty()) {
+        int u = line.front();
+        line.pop();
+        for (int v : graph[u]) {
+            if (dist[v] == -1) {
+                dist[v] = dist[u] + 1;
+                line.push(v);
+            }
+        }
+    }
+    for (int d : dist) cout << d << " ";
+    cout << endl;
+}
+==> java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        int[][] graph = {{1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3}};
+        int[] dist = {0, -1, -1, -1, -1};
+        Deque<Integer> line = new ArrayDeque<>();
+        line.add(0);
+        while (!line.isEmpty()) {
+            int u = line.poll();
+            for (int v : graph[u]) {
+                if (dist[v] == -1) {
+                    dist[v] = dist[u] + 1;
+                    line.add(v);
+                }
+            }
+        }
+        System.out.println(Arrays.toString(dist));
+    }
+}
+```
+### Depth first: as far as it goes
+```sim Depth-first order from vertex 0
+==> python
+graph = {0: [1, 2], 1: [0, 3], 2: [0, 3], 3: [1, 2, 4], 4: [3]}
+seen = set()
+order = []
+def visit(u):
+    seen.add(u)
+    order.append(u)
+    for v in graph[u]:
+        if v not in seen:
+            visit(v)
+
+visit(0)
+print(order)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<vector<int>> graph = {{1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3}};
+vector<bool> seen(5, false);
+
+void visit(int u) {
+    seen[u] = true;
+    cout << u << " ";
+    for (int v : graph[u]) {
+        if (!seen[v]) visit(v);
+    }
+}
+
+int main() {
+    visit(0);
+    cout << endl;
+}
+==> java
+public class Main {
+    static int[][] graph = {{1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3}};
+    static boolean[] seen = new boolean[5];
+
+    static void visit(int u) {
+        seen[u] = true;
+        System.out.print(u + " ");
+        for (int v : graph[u]) {
+            if (!seen[v]) visit(v);
+        }
+    }
+    public static void main(String[] args) {
+        visit(0);
+        System.out.println();
+    }
+}
+```
+```compare Breadth first | Depth first
+Structure | Queue | Stack or recursion
+Goes | In rings | Down one way to its end
+Shortest way (edges) | Yes | No
+Memory | Width | Depth
+Finds | Distances, levels | Cycles, order, components, bridges
+same: O(V + E) with lists, O(V²) with a matrix; each vertex once.
+```
+! Mark a vertex when you **put it into** the queue, not when you take it out. Otherwise it goes in several times.
+
+? A graph has 5 vertices and 7 edges. The sum of the degrees?
+* 14
+- 7
+- 12
+- 35
+= 2 · 7.
+
+? 10,000 cities, each with about 4 roads. Which storage?
+* Adjacency lists
+- Adjacency matrix
+- A heap
+- A sorted array
+= 40,000 entries instead of 100 million.
+## 10 | Revision: Graphs
+```recap
+- Directed or not, weighted or not, cyclic or not.
+- Matrix: n² places, edge test O(1). List: n + m places.
+- BFS: queue, shortest in edges. DFS: stack, structure.
+$ Σ degree = 2 · E | handshaking
+$ complete graph: E = n(n − 1) / 2 | undirected
+```
+```exam
+2 | What is a bipartite graph? How do you test it?
+Its vertices can be split into two groups so that every edge goes from one to the other. Test: colour with two colours during BFS; if two neighbours get the same colour, it is not bipartite. Equivalent: no cycle of odd length.
+
+2 | Give the adjacency matrix of A→B, B→C, C→A.
+Rows from, columns to (A B C): A: 0 1 0, B: 0 0 1, C: 1 0 0. It is not symmetric, because the graph is directed.
+
+5 | Give BFS and DFS from A for A:B,C B:D C:D,E D:F E:F (directed, neighbours in alphabetical order).
+- BFS: A, then B C, then D E, then F → **A B C D E F**.
+- DFS: A, B, D, F, back to A, C, E → **A B D F C E**.
+
+10 | Compare DFS and BFS. Classify the edges that DFS finds, and show how a cycle is detected.
+**Comparison**: see structure, order, use and memory in the table of this chapter.
+
+**Edges in DFS of a directed graph**
+| Edge u→v | State of v |
+| Tree edge | Not visited yet |
+| Back edge | In progress (an ancestor) |
+| Forward edge | Finished, a descendant |
+| Cross edge | Finished, elsewhere |
+
+**Cycle.** A directed graph has a cycle exactly if DFS finds a back edge: from u one can go to the ancestor v and from there down to u again. So keep three colours: white (new), grey (in progress), black (finished). Meeting grey means a cycle. O(V + E).
+
+**Undirected graphs**: a visited neighbour that is not the parent means a cycle.
+```
+? DFS in a directed graph meets a grey vertex. This means?
+* A cycle
+- The goal is reached
+- Two components
+- A bipartite graph
+= It is still open, so it lies on the present way.
+== Lab: Who Are the Connectors?
+```run Find the number of groups. Then remove Dev: how many groups are left?
+friends = {
+    "Asha": ["Dev", "Ravi"], "Ravi": ["Asha", "Dev"], "Dev": ["Asha", "Ravi", "Lea"],
+    "Lea": ["Dev", "Tom"], "Tom": ["Lea"], "Uma": [],
+}
+
+def groups(graph):
+    seen, count = set(), 0
+    for start in graph:
+        if start in seen:
+            continue
+        count += 1
+        stack = [start]
+        while stack:
+            u = stack.pop()
+            if u not in seen:
+                seen.add(u)
+                stack.extend(v for v in graph[u] if v in graph)
+    return count
+
+print(groups(friends))
+for name in friends:
+    print(name, len(friends[name]))
+```
+? Removing Dev splits a group. What is such a vertex called?
+* An articulation point
+- A leaf
+- A root
+- A sink
+= Networks avoid them: one failure would cut the net.
+== Questions
+? A complete graph with 6 vertices has how many edges?
+* 15
+- 30
+- 36
+- 12
+= 6 · 5 / 2.
+
+? “Tasks and what must be done before them” is what kind of graph?
+* A DAG
+- A tree
+- Undirected
+- Complete
+= With a cycle nobody could begin.
+
+? Which walk finds the fewest clicks between two web pages?
+* Breadth first
+- Depth first
+- Dijkstra with random weights
+- Inorder
+= Each click counts the same.
+
+? The in-degree of a vertex is 0. In a task graph this means?
+* It can be done at once
+- It is the last
+- It is in a cycle
+- It is not needed
+= Nothing comes before it.
+
+? DFS with a matrix costs?
+* O(V²)
+- O(V + E)
+- O(E)
+- O(V log V)
+= For each vertex a whole row is read.
+
+? How many trees does a forest with 12 vertices and 9 edges have?
+* 3
+- 9
+- 12
+- 1
+= Each tree has one edge fewer than vertices.
+
+# 1
+## 8 | Components and Flood Fill in Depth
+A grid is a graph without a list: neighbours are up, down, left and right.
+```sim How many islands?
+==> python
+grid = ["110", "001", "101"]
+R, C = 3, 3
+seen = set()
+islands = 0
+for r in range(R):
+    for c in range(C):
+        if grid[r][c] == "1" and (r, c) not in seen:
+            islands += 1
+            stack = [(r, c)]
+            seen.add((r, c))
+            while stack:
+                y, x = stack.pop()
+                for ny, nx in [(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)]:
+                    if 0 <= ny < R and 0 <= nx < C and grid[ny][nx] == "1" and (ny, nx) not in seen:
+                        seen.add((ny, nx))
+                        stack.append((ny, nx))
+print(islands)
+==> cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+vector<string> grid = {"110", "001", "101"};
+
+void sink(int r, int c) {
+    if (r < 0 || c < 0 || r >= 3 || c >= 3) return;
+    if (grid[r][c] != '1') return;
+    grid[r][c] = '0';
+    sink(r + 1, c);
+    sink(r - 1, c);
+    sink(r, c + 1);
+    sink(r, c - 1);
+}
+
+int main() {
+    int islands = 0;
+    for (int r = 0; r < 3; r++) {
+        for (int c = 0; c < 3; c++) {
+            if (grid[r][c] == '1') {
+                islands++;
+                sink(r, c);
+            }
+        }
+    }
+    cout << islands << endl;
+}
+```
+| Trick | Use |
+| Start at the border | Closed lakes, regions that touch the sea |
+| Mark by changing the grid | No extra memory, but the input is lost |
+| Own stack | A grid of 1000 × 1000 would break the recursion |
+
+? A grid of 1000 × 1000: how many vertices and about how many edges?
+* 10⁶ and 2 · 10⁶
+- 1000 and 1000
+- 10⁶ and 10¹²
+- 2000 and 4000
+= One edge to the right and one down for each cell.
+## 4 | Revision: Components
+```recap
+- One start for each unvisited cell: the number of starts is the number of components.
+- Check the borders before reading.
+- Mark at once.
+```
+```exam
+5 | Count the closed lakes of a grid (water cells that do not touch the border).
+First flood all water from the border cells and mark it. Then count the components of the water that is left. Each cell is visited once: O(R · C).
+
+10 | How can a graph's bridges be found?
+A bridge is an edge whose removal splits a component. Run DFS and give each vertex a number `in[u]` in order of discovery. `low[u]` is the smallest number that can be reached from u's subtree with at most one back edge.
+
+For a tree edge u → v: if low[v] > in[u], nothing below v reaches u or higher without this edge: **bridge**.
+
+low[u] = min(in[u], in[w] for back edges to w, low[v] for children v). One DFS: O(V + E). With `low[v] ≥ in[u]` articulation points are found in the same way (the root counts if it has two or more children in the tree).
+
+**Use**: single cables whose cut would split a network.
+```
+? Which start cells find regions that touch the sea?
+* All cells on the border
+- The middle
+- The corners only
+- A random one
+= Whatever they reach is not closed in.
+
+# 2
+## 12 | Waves and Topological Order in Depth
+**Many starts at once**: put all of them into the queue with distance 0. The wave then gives each cell its distance to the nearest start. One BFS instead of one for each start.
+
+@ Topological order | A topological order of a directed graph is an order of its vertices in which, for every edge u → v, u comes before v. It exists exactly if the graph has no cycle. A graph may have several topological orders. | Socks before shoes. | Course 1 before course 2 before the project.
+```algorithm Kahn's algorithm
+in: directed graph
+out: an order, or “cycle”
+count for each vertex the arrows that come in
+put all with 0 into a queue
+while the queue is not empty
+  u ← take; write it down
+  for each arrow u → v: in[v] ← in[v] − 1; if 0: put v into the queue
+if fewer than n were written: cycle
+time: O(V + E)
+```
+```sim Getting dressed in the right order
+==> python
+from collections import deque
+after = {"socks": ["shoes"], "trousers": ["shoes", "belt"], "shoes": [], "belt": []}
+wait = {name: 0 for name in after}
+for name in after:
+    for other in after[name]:
+        wait[other] += 1
+queue = deque([name for name in after if wait[name] == 0])
+order = []
+while queue:
+    name = queue.popleft()
+    order.append(name)
+    for other in after[name]:
+        wait[other] -= 1
+        if wait[other] == 0:
+            queue.append(other)
+print(order)
+==> cpp
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<vector<int>> after = {{2}, {2, 3}, {}, {}};
+    vector<int> wait(4, 0);
+    for (auto& list : after) {
+        for (int v : list) wait[v]++;
+    }
+    queue<int> ready;
+    for (int u = 0; u < 4; u++) {
+        if (wait[u] == 0) ready.push(u);
+    }
+    while (!ready.empty()) {
+        int u = ready.front();
+        ready.pop();
+        cout << u << " ";
+        for (int v : after[u]) {
+            wait[v]--;
+            if (wait[v] == 0) ready.push(v);
+        }
+    }
+    cout << endl;
+}
+```
+```compare Kahn (BFS) | DFS order
+Idea | Take what waits for nothing | Write down when finished, then reverse
+Cycle found | Too few written | A grey vertex is met
+Smallest order | With a heap instead of the queue | Hard
+same: O(V + E).
+```
+**Longest way in a DAG**: go through the topological order and relax. That gives the shortest time for a project (*critical path*).
+
+? A graph has 4 tasks without any arrows. How many topological orders?
+* 24
+- 1
+- 4
+- 0
+= Every order is allowed: 4!
+## 5 | Revision: Order
+```recap
+- Several starts: all with distance 0 in one queue.
+- Topological order exists ⇔ no cycle.
+- Kahn: take what has no arrow coming in.
+```
+```exam
+5 | Give a topological order of A→C, B→C, B→D, C→E, D→E.
+In-degrees: A 0, B 0, C 2, D 1, E 2. Take A (C 1), B (C 0, D 0), C (E 1), D (E 0), E: **A B C D E**. Also right: B D A C E.
+
+10 | A project: A 3 days, B 2, C 4 (after A and B), D 5 (after B), E 1 (after C and D). Find the shortest duration and the critical path.
+Earliest end = own duration + latest end of those before.
+| Task | Earliest start | Earliest end | Latest start | Slack |
+| A | 0 | 3 | 0 | 0 |
+| B | 0 | 2 | 0 | 0 |
+| C | 3 | 7 | 3 | 0 |
+| D | 2 | 7 | 2 | 0 |
+| E | 7 | 8 | 7 | 0 |
+
+**8 days.** Both ways, A–C–E (3 + 4 + 1) and B–D–E (2 + 5 + 1), are critical: a delay in any task delays the project. Found by one pass forwards and one backwards through the topological order.
+```
+? Kahn's algorithm writes only 5 of 8 vertices. What follows?
+* There is a cycle
+- Three are isolated
+- The graph is a tree
+- The queue was too small
+= The other three wait for each other.
+
+# 3
+## 22 | Shortest Ways and Spanning Trees in Depth
+| Weights | Algorithm | Time |
+| All equal | BFS | V + E |
+| 0 and 1 | BFS with a deque | V + E |
+| Not negative | Dijkstra | (V + E) log V |
+| Negative allowed | Bellman–Ford | V · E |
+| All pairs | Floyd–Warshall | V³ |
+| DAG | Along the topological order | V + E |
+
+### Dijkstra
+```algorithm Dijkstra with a heap
+in: graph with weights ≥ 0, start s
+out: the shortest distance to each vertex
+dist[s] ← 0, all others ∞; heap ← {(0, s)}
+while the heap is not empty
+  (d, u) ← take the smallest
+  if d > dist[u]: skip it
+  for each edge u → v with weight w
+    if d + w < dist[v]: dist[v] ← d + w; put (dist[v], v) into the heap
+time: O((V + E) log V)
+space: O(V + E)
+```
+```worked Dijkstra as a table
+given: A–B 4, A–C 1, C–B 2, B–D 5, C–D 8
+find: Distances from A
+- Take A (0) | B 4, C 1
+- Take C (1) | B min(4, 1 + 2) = 3, D 9
+- Take B (3) | D min(9, 3 + 5) = 8
+- Take D (8) | finished
+answer: A 0, C 1, B 3, D 8. The way to D: A – C – B – D.
+```
+```sim Dijkstra with a heap
+==> python
+import heapq
+graph = {"A": [("B", 4), ("C", 1)], "B": [("D", 5)], "C": [("B", 2), ("D", 8)], "D": []}
+dist = {"A": 0}
+heap = [(0, "A")]
+while heap:
+    d, u = heapq.heappop(heap)
+    if d > dist[u]:
+        continue
+    for v, w in graph[u]:
+        if d + w < dist.get(v, 999):
+            dist[v] = d + w
+            heapq.heappush(heap, (d + w, v))
+print(dist)
+==> cpp
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<vector<pair<int, int>>> graph = {{{1, 4}, {2, 1}}, {{3, 5}}, {{1, 2}, {3, 8}}, {}};
+    vector<int> dist(4, 999);
+    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> heap;
+    dist[0] = 0;
+    heap.push({0, 0});
+    while (!heap.empty()) {
+        pair<int, int> best = heap.top();
+        heap.pop();
+        int d = best.first, u = best.second;
+        if (d > dist[u]) continue;
+        for (auto& edge : graph[u]) {
+            int v = edge.first, w = edge.second;
+            if (d + w < dist[v]) {
+                dist[v] = d + w;
+                heap.push({dist[v], v});
+            }
+        }
+    }
+    for (int d : dist) cout << d << " ";
+    cout << endl;
+}
+```
+**Why it is right.** When u is taken, its distance is final: any other way would have to leave the finished part through a vertex that is at least as far, and weights are not negative. With a negative edge this argument breaks.
+
+### Bellman–Ford
+Relax all edges, V − 1 times. A shortest way has at most V − 1 edges, and after round k all best ways with k edges are found. If something still gets shorter in round V, there is a **negative cycle**.
+
+### Floyd–Warshall
+```sim All pairs in three loops
+==> python
+INF = 99
+d = [[0, 4, 1], [INF, 0, INF], [INF, 2, 0]]
+n = 3
+for k in range(n):
+    for i in range(n):
+        for j in range(n):
+            if d[i][k] + d[k][j] < d[i][j]:
+                d[i][j] = d[i][k] + d[k][j]
+print(d)
+==> cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    const int INF = 99;
+    int d[3][3] = {{0, 4, 1}, {INF, 0, INF}, {INF, 2, 0}};
+    for (int k = 0; k < 3; k++) {
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                if (d[i][k] + d[k][j] < d[i][j]) d[i][j] = d[i][k] + d[k][j];
+            }
+        }
+    }
+    cout << d[0][1] << endl;
+}
+```
+k is the **outer** loop: after round k only the vertices 0 … k are allowed in between.
+
+### Minimum spanning tree
+@ Minimum spanning tree | A spanning tree of a connected undirected graph is a set of edges that connects all vertices without a cycle; it has n − 1 edges. A minimum spanning tree is a spanning tree whose sum of weights is as small as possible. | The cheapest cable net that reaches every house. | Four villages need three cables.
+```compare Kruskal | Prim
+Idea | Cheapest edge that closes no cycle | Grow one tree by its cheapest edge
+Structure | Sorting + union-find | Heap
+Time | E log E | E log V
+Good for | Sparse graphs | Dense graphs
+same: Both are greedy, and both are right by the cut property.
+```
+$ cut property: the cheapest edge between two parts of the vertices belongs to a minimum spanning tree | the reason why greedy works
+
+? Dijkstra meets an edge with weight −3. What may happen?
+* A wrong distance
+- An endless loop in any case
+- It becomes Bellman–Ford
+- Nothing
+= A finished vertex could still become nearer.
+
+? A graph has 50 vertices. Edges of its spanning tree?
+* 49
+- 50
+- 1225
+- 25
+= n − 1.
+## 8 | Revision: Ways and Trees
+```recap
+- Weights ≥ 0: Dijkstra. Negative: Bellman–Ford. All pairs: Floyd–Warshall.
+- Skip old heap entries: d > dist[u].
+- Kruskal: sort + union-find. Prim: heap.
+$ Bellman–Ford: V − 1 rounds | round V still changes: negative cycle
+```
+```exam
+2 | What does relaxing an edge mean?
+Testing whether the way to v over u is shorter than the best known: if dist[u] + w < dist[v], replace it.
+
+5 | Find a minimum spanning tree with Kruskal: AB 3, AC 1, BC 7, BD 5, CD 2, DE 4, BE 6.
+Sorted: AC 1 ✓, CD 2 ✓, AB 3 ✓, DE 4 ✓ – now 4 edges for 5 vertices, finished. Sum **10**. BD, BE and BC would close cycles.
+
+10 | Explain Bellman–Ford with the edges A→B 4, A→C 5, C→B −3, B→D 2 and compare it with Dijkstra.
+Start: A 0, others ∞. Order of the edges as given.
+| Round | B | C | D |
+| 1 | 4, then 5 − 3 = 2 | 5 | 2 + 2 = 4 |
+| 2 | 2 | 5 | 4 |
+
+No change in round 2: finished. Distances A 0, B 2, C 5, D 4.
+
+**Dijkstra** would take B with 4 first, calculate D = 6 and declare B finished. Later C makes B = 2, but B is not looked at again in the version with a finished set: D = 6 is wrong.
+
+| Point | Dijkstra | Bellman–Ford |
+| Negative edges | No | Yes |
+| Negative cycle | Not found | Found |
+| Time | (V + E) log V | V · E |
+| Used in | Maps, OSPF | Distance-vector routing (RIP), exchange rates |
+```
+? Exchange rates as a graph with weights −log(rate): a negative cycle means?
+* A round trip that makes money
+- An error in the data
+- The shortest way
+- A loss
+= The product of the rates is above 1: arbitrage.
+
+# 5 | Harder Graphs | Union-find in graphs, strongly connected parts, bridges, Euler and Hamilton ways, colouring and flows.
+tasks: ~gra-arrow-short ~gra-road-last ~gra-net-largest
+== start | One-Way Streets
+In a town with two-way streets you can always go back the way you came. With one-way streets you may drive somewhere and not find a way home. Planners want every place to be reachable from every other: the whole town should be **strongly connected**.
+
+? A→B→C→A and C→D. Can you return from D?
+* No
+- Yes, over C
+- Yes, over A
+- Only at night
+= D has no arrow going out.
+## 24 | Strong Components, Special Ways, Colouring and Flow
+### Strongly connected components
+@ Strongly connected component | A strongly connected component of a directed graph is a largest possible set of vertices in which every vertex can be reached from every other. If each component is shrunk to one point, the remaining graph has no cycle. | A group in which everybody can visit everybody and return. | A→B→C→A, C→D: the components are {A, B, C} and {D}.
+```algorithm Kosaraju
+in: directed graph
+out: the components
+DFS over all vertices, write each down when it is finished
+turn all arrows round
+go through the list backwards; each DFS in the turned graph finds one component
+time: O(V + E) | two walks
+```
+**Tarjan** does it in one walk with `in` and `low` numbers and a stack: when low[u] = in[u], everything above u on the stack is one component.
+
+### Union-find in graphs
+```sim Do these cables close a circle?
+==> python
+parent = list(range(5))
+def find(x):
+    while parent[x] != x:
+        parent[x] = parent[parent[x]]
+        x = parent[x]
+    return x
+
+for a, b in [(0, 1), (2, 3), (1, 3), (0, 2), (3, 4)]:
+    ra, rb = find(a), find(b)
+    if ra == rb:
+        print(a, b, "closes a circle")
+    else:
+        parent[rb] = ra
+print(parent)
+==> cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<int> parent = {0, 1, 2, 3, 4};
+
+int find(int x) {
+    while (parent[x] != x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+    }
+    return x;
+}
+
+int main() {
+    int edges[5][2] = {{0, 1}, {2, 3}, {1, 3}, {0, 2}, {3, 4}};
+    for (auto& e : edges) {
+        int a = find(e[0]), b = find(e[1]);
+        if (a == b) cout << e[0] << " " << e[1] << " closes a circle" << endl;
+        else parent[b] = a;
+    }
+}
+```
+### Two famous walks
+```compare Euler | Hamilton
+Uses once | Every edge | Every vertex
+Closed walk exists if | Connected and all degrees even | No simple rule is known
+Time | O(E) | Exponential: NP-complete
+Example | Post round through all streets | Round trip through all cities
+same: Both ask for one walk through the whole graph.
+```
+**Euler path** (not closed): exactly two vertices with odd degree; start at one, end at the other.
+
+### Colouring
+Give neighbours different colours with as few colours as possible. Two colours: BFS decides in O(V + E). Three or more: NP-complete, so greedy is used. Uses: exam timetables (vertices = exams, edge = a common student), registers in compilers, radio channels. Maps never need more than four.
+$ colours ≤ greatest degree + 1 | greedy colouring always manages this
+
+### Flow in networks
+How much water can run from s to t through pipes of limited width?
+$ maximum flow = minimum cut | the narrowest place decides
+**Ford–Fulkerson**: find a way with free capacity, fill it, allow flowing back, repeat. With BFS for the ways (Edmonds–Karp): O(V · E²). **Matching** students with projects is a flow problem too.
+```worked A small flow
+given: s→a 3, s→b 2, a→b 1, a→t 2, b→t 3
+find: The maximum flow
+- s–a–t | 2
+- s–b–t | 2
+- s–a–b–t | 1 (s→a has 1 left, a→b 1, b→t 1)
+- Together | 5
+- Cut around s | 3 + 2 = 5
+answer: 5. The cut has the same value, so it cannot be more.
+```
+### A*: Dijkstra with an idea of the direction
+Take the vertex with the smallest dist + estimate, for example the straight line to the goal. If the estimate is never too large, the result is right, and far fewer vertices are visited. Games and maps use it.
+
+? Degrees 2, 2, 4, 3, 3. What exists?
+* An Euler path, not a closed one
+- A closed Euler walk
+- Neither
+- Only a Hamilton path
+= Exactly two odd degrees.
+
+? A directed graph without cycles and with 7 vertices has how many strong components?
+* 7
+- 1
+- 0
+- 6
+= No two can reach each other in both directions.
+## 8 | Revision: Harder Graphs
+```recap
+- Strong components: Kosaraju (two walks) or Tarjan (one).
+- Euler: all degrees even. Hamilton: NP-complete.
+- Two colours: BFS. More: hard.
+- Maximum flow = minimum cut.
+```
+```exam
+5 | State the conditions for an Euler path and an Euler circuit.
+Undirected, connected (apart from isolated vertices). **Circuit**: every degree is even. **Path**: exactly two vertices have an odd degree. Reason: whoever comes to a vertex must leave it again, so edges are used in pairs, except at start and end.
+
+5 | Plan exams: Maths–Physics, Maths–Chemistry, Physics–Chemistry and Chemistry–Biology have common students. How many days?
+Maths, Physics and Chemistry are connected in pairs: 3 colours at least. Biology can share a day with Maths or Physics. **3 days**: {Maths, Biology}, {Physics}, {Chemistry}.
+
+10 | Find the strong components of 0→1, 1→2, 2→0, 2→3, 3→4, 4→3 with Kosaraju.
+**First walk** from 0: 0, 1, 2, 3, 4. Finished in the order 4, 3, 2, 1, 0.
+
+**Turned graph**: 1→0, 2→1, 0→2, 3→2, 4→3, 3→4.
+
+**Second walk**, in the order 0, 1, 2, 3, 4:
+- from 0: 0→2→1 → {0, 1, 2}
+- from 3: 3→2 is visited already; 3→4 → {3, 4}
+
+**Two components.** Shrunk: {0,1,2} → {3,4}, no cycle.
+
+**Why it works.** The last finished vertex lies in a component without arrows coming in from others. In the turned graph no arrow leads out of it, so the walk stays inside.
+```
+? The estimate in A* is always 0. What does A* become?
+* Dijkstra
+- BFS in every case
+- DFS
+- Greedy search
+= Only the distance decides then.
+== Lab: The Cheapest Net
+```run Add a cable between 1 and 4 with price 2. Which old one is thrown out?
+cables = [(4, 0, 1), (1, 1, 2), (3, 0, 2), (6, 3, 4), (5, 2, 3), (7, 0, 4)]
+parent = list(range(5))
+
+def find(x):
+    while parent[x] != x:
+        x = parent[x]
+    return x
+
+total = 0
+for price, a, b in sorted(cables):
+    ra, rb = find(a), find(b)
+    if ra != rb:
+        parent[ra] = rb
+        total += price
+        print("take", a, b, "for", price)
+print("total", total)
+```
+? Why is the cable 0–1 for 4 not taken?
+* 0 and 1 are already joined over 2
+- It is the dearest
+- It is broken
+- 4 cables are the limit
+= Another cable would only close a circle.
+== Questions
+? What does path compression do in union-find?
+* It makes later searches shorter
+- It sorts the edges
+- It saves memory
+- It counts the groups
+= The nodes on the way are hung higher.
+
+? The traveling salesman problem asks for?
+* The shortest closed walk through all vertices
+- The shortest way between two
+- The cheapest net
+- The largest flow
+= A Hamilton circuit with weights.
+
+? Two components in a directed graph can be joined into one by?
+* Arrows in both directions between them
+- One arrow
+- Turning all arrows
+- A colour
+= Otherwise there is no way back.
+
+? A timetable without clashes is which graph problem?
+* Colouring
+- Shortest way
+- Spanning tree
+- Topological order
+= Colours are the time slots.
+
+? In a flow network, which edges form the minimum cut?
+* The narrow place that separates s from t
+- The longest edges
+- All edges at t
+- Those with flow 0
+= Its width limits everything behind it.
+
+? Which algorithm would a navigation app use as a base?
+* A* or Dijkstra
+- Floyd–Warshall on all roads
+- Kruskal
+- DFS
+= With millions of crossings V³ is hopeless.

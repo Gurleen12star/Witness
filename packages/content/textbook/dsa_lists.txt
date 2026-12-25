@@ -1,0 +1,734 @@
+order: 4 1 | 2 | 3
+
+# 4 | Linked Lists From Zero | Nodes, pointers and references, inserting and deleting by hand, doubly and circular lists, against arrays.
+tasks: ~ll-sum-even ~ll-k-nth ~ll-k-insert-sorted
+== start | A Treasure Hunt in Memory
+The first note says: “Look under the bench.” There lies a second one: “Behind the clock.” Each note holds something for you and the place of the next note. The notes may lie anywhere. But to reach the seventh you must read the six before it.
+
+@ Linked list | A linked list is a linear data structure made of nodes, where each node stores a value and a reference to the next node. The nodes need not lie side by side in memory; the order is given only by the references. The list is known by its first node, the head, and the last node refers to nothing (null). | A chain of notes, each with the place of the next. | 7 → 3 → 9 → null: head is the node with 7.
+
+```fields bytes One node in C++ on a 64-bit system: 16 bytes
+Value (int):4 | Unused:4 | Address of the next node:8
+```
+? What do you need to know to reach every element of a singly linked list?
+* The head
+- The last node
+- The length
+- The middle
+= From the head all others can be reached.
+## 26 | Nodes, Links and All Operations
+### Pointers and references first
+@ Pointer | A pointer is a variable whose value is the address of another object in memory. Following it is called dereferencing. In C and C++ pointers are written openly with * and &; in Java and Python every variable of a class type is a reference, that is a pointer you cannot calculate with. | A house number instead of the house. | `Node* p = &n;` p holds the address of n; `p->value` reads the value there.
+```syntax cpp A node and its links in C++
+struct Node {
+    int value;
+    Node* next;
+};
+Node* head = new Node{7, nullptr};
+head->next = new Node{3, nullptr};
+---
+struct Node | the plan for one link of the chain
+int value; | what it stores
+Node* next; | the address of the next node
+new Node{7, nullptr} | makes a node in the heap and gives its address
+nullptr | “nothing follows”
+head->next | go to the node, then take its field next
+```
+```tabs A node in the other languages
+==> java
+class Node {
+    int value;
+    Node next;
+    Node(int value) { this.value = value; }
+}
+Node head = new Node(7);
+head.next = new Node(3);
+==> python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+head = Node(7, Node(3))
+==> c
+struct Node { int value; struct Node *next; };
+struct Node *head = malloc(sizeof(struct Node));
+head->value = 7;
+head->next = NULL;
+free(head);
+```
+### Walk, search, count
+```sim Build three nodes and walk along
+==> python
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.next = None
+
+head = Node(7)
+head.next = Node(3)
+head.next.next = Node(9)
+
+total = 0
+now = head
+while now is not None:
+    total += now.value
+    now = now.next
+print(total)
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* next;
+    Node(int v) : value(v), next(nullptr) {}
+};
+
+int main() {
+    Node* head = new Node(7);
+    head->next = new Node(3);
+    head->next->next = new Node(9);
+
+    int total = 0;
+    Node* now = head;
+    while (now != nullptr) {
+        total += now->value;
+        now = now->next;
+    }
+    cout << total << endl;
+}
+==> java
+class Node {
+    int value;
+    Node next;
+    Node(int value) { this.value = value; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Node head = new Node(7);
+        head.next = new Node(3);
+        head.next.next = new Node(9);
+
+        int total = 0;
+        Node now = head;
+        while (now != null) {
+            total += now.value;
+            now = now.next;
+        }
+        System.out.println(total);
+    }
+}
+```
+### Insert
+```algorithm Insert a new node after node p
+in: node p, a value x
+out: the list with x behind p
+fresh ← new node with x
+fresh.next ← p.next
+p.next ← fresh
+time: O(1) | no element moves
+space: O(1)
+```
+! The order of the two links matters. If `p.next ← fresh` comes first, the rest of the list is lost: nobody knows its address any more.
+```sim Insert 5 between 3 and 9
+==> python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+head = Node(3, Node(9))
+p = head
+fresh = Node(5)
+fresh.next = p.next
+p.next = fresh
+
+now = head
+while now:
+    print(now.value)
+    now = now.next
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* next;
+    Node(int v, Node* n = nullptr) : value(v), next(n) {}
+};
+
+int main() {
+    Node* head = new Node(3, new Node(9));
+    Node* p = head;
+    Node* fresh = new Node(5);
+    fresh->next = p->next;
+    p->next = fresh;
+
+    for (Node* now = head; now != nullptr; now = now->next) {
+        cout << now->value << " ";
+    }
+    cout << endl;
+}
+==> java
+class Node {
+    int value;
+    Node next;
+    Node(int value, Node next) { this.value = value; this.next = next; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Node head = new Node(3, new Node(9, null));
+        Node p = head;
+        Node fresh = new Node(5, null);
+        fresh.next = p.next;
+        p.next = fresh;
+
+        for (Node now = head; now != null; now = now.next) {
+            System.out.println(now.value);
+        }
+    }
+}
+```
+### Delete
+To delete a node you need the one **before** it: `before.next = before.next.next`. In C and C++ give the memory back with `delete`; Java and Python do it themselves.
+
+**The dummy node.** The head has no node before it, so it needs an extra case. Put an invisible node in front, and every node has one before it.
+```sim Remove all nodes with 4
+==> python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+head = Node(4, Node(6, Node(4, Node(1))))
+dummy = Node(0, head)
+before = dummy
+while before.next:
+    if before.next.value == 4:
+        before.next = before.next.next
+    else:
+        before = before.next
+head = dummy.next
+print(head.value, head.next.value, head.next.next)
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* next;
+    Node(int v, Node* n = nullptr) : value(v), next(n) {}
+};
+
+int main() {
+    Node* head = new Node(4, new Node(6, new Node(4, new Node(1))));
+    Node* dummy = new Node(0, head);
+    Node* before = dummy;
+    while (before->next != nullptr) {
+        if (before->next->value == 4) {
+            Node* gone = before->next;
+            before->next = gone->next;
+            delete gone;
+        } else {
+            before = before->next;
+        }
+    }
+    head = dummy->next;
+    cout << head->value << " " << head->next->value << endl;
+}
+```
+### The family
+| Kind | Links | Good for |
+| Singly linked | next | Stacks, hash chains |
+| Doubly linked | next and prev | Browser history, LRU cache |
+| Circular | the last one points to the first | Turns in a game, round robin |
+| Skip list | several levels of next | Sorted data with search in O(log n) |
+
+```diagram A doubly linked list
+Head -> 7 <-> 3 <-> 9
+9 -> null
+```
+```compare Singly linked | Doubly linked
+Memory for each node | One link | Two links
+Walk backwards | No | Yes
+Delete a known node | O(n): find the one before | O(1)
+Insert | 2 links to set | 4 links to set
+same: Reading the i-th element costs O(i).
+```
+```compare Array | Linked list
+In memory | Side by side | Anywhere
+Read the i-th | O(1) | O(i)
+Insert at the front | O(n) | O(1)
+Insert in the middle | O(n) | O(1), once you are there
+Memory | Only data | Data and links
+Cache | Excellent | Poor
+Binary search | Yes | No
+same: Linear order, walking through costs O(n).
+```
+% A chain of people holding hands | To let a new person in, only two let go for a moment. In an array, everybody would have to step aside. But to find the fifth person you must walk along the chain.
+
+**Polynomials** are a classic use: 3x⁴ + 2x becomes (3,4) → (2,1). Adding two works like merging sorted lists.
+
+? What happens after `head = head.next` in Java if nobody else knows the first node?
+* It is deleted by the garbage collector
+- It stays for ever
+- The program stops
+- The list becomes circular
+= Unreachable objects are collected. In C++ it would be a memory leak.
+
+? How many links change when a node is inserted in the middle of a doubly linked list?
+* 4
+- 2
+- 1
+- 3
+= Two of the new node, and one of each neighbour.
+## 10 | Revision: Linked Lists
+```recap
+- A node holds a value and the address of the next.
+- Insert: first the new link, then the old one.
+- Delete: you need the node before; a dummy saves the special case.
+- Reading i costs O(i), inserting at a known place O(1).
+```
+```exam
+2 | What is a self-referential structure?
+A structure that contains a pointer to its own type, such as `struct Node { int value; struct Node *next; };`.
+
+2 | Name two advantages of a linked list over an array.
+It grows and shrinks one element at a time without copying, and inserting or deleting at a known place costs O(1).
+
+5 | Write a function that inserts a value into a sorted list.
+~~~cpp
+Node* insertSorted(Node* head, int x) {
+    Node dummy(0, head);
+    Node* p = &dummy;
+    while (p->next && p->next->value < x) p = p->next;
+    p->next = new Node(x, p->next);
+    return dummy.next;
+}
+~~~
+The dummy covers the empty list and the smallest value. O(n) for the search, O(1) for the insertion.
+
+10 | Explain singly, doubly and circular linked lists with operations and applications.
+### Singly linked
+Each node: value, next. Insert at the front: `fresh.next = head; head = fresh`, O(1). Insert at the end: walk to the last, O(n), or O(1) with a tail pointer. Delete: `before.next = node.next`.
+### Doubly linked
+Each node: prev, value, next. Delete a known node:
+~~~text
+node.prev.next = node.next
+node.next.prev = node.prev
+~~~
+O(1). Costs one more link for each node. Used in browser history, music lists and LRU caches.
+### Circular
+The last node points to the first; there is no null. The end is reached when the walk is back at the start. Keep a pointer to the **last** node: then both ends are one step away. Used for round-robin scheduling and for games where players take turns.
+### Comparison
+| Point | Singly | Doubly | Circular |
+| Backwards | No | Yes | Only by going round |
+| Memory | Least | Most | Like singly |
+| Danger | Losing the rest | Forgetting one of four links | Endless loop |
+```
+? You have only a pointer to a node in a singly linked list, not to the head. How can it be “deleted”?
+* Copy the next node's value into it and delete the next
+- It is impossible in every case
+- Set it to null
+- Walk backwards
+= Works for every node but the last one.
+== Lab: Draw the Links
+```run Move the line “fresh.next = p.next” below “p.next = fresh”. What is printed, and why must you stop it?
+class Node:
+    def __init__(self, value, next=None):
+        self.value, self.next = value, next
+
+def show(head, most=8):
+    out = []
+    while head and len(out) < most:
+        out.append(str(head.value))
+        head = head.next
+    print(" -> ".join(out))
+
+head = Node(1, Node(2, Node(4)))
+p = head.next
+fresh = Node(3)
+fresh.next = p.next
+p.next = fresh
+show(head)
+```
+? In the wrong order the list shows 1 → 2 → 3 → 3 → 3 … Why?
+* `fresh.next` becomes fresh itself
+- p is null
+- Python copies nodes
+- The values are equal
+= p.next is already fresh, so fresh points to itself.
+== Questions
+? How long does it take to find the last node without a tail pointer?
+* O(n)
+- O(1)
+- O(log n)
+- O(n²)
+= Follow every link.
+
+? What is a dummy node good for?
+* The head needs no special case
+- It stores the length
+- It makes the list circular
+- It saves memory
+= Every real node then has one before it.
+
+? Which use is a bad choice for a linked list?
+* Reading elements by index very often
+- A stack
+- Inserting at the front
+- Chains of a hash table
+= Each access walks from the head.
+
+? In C++ a node is taken out of the list but not deleted. This is called?
+* A memory leak
+- A dangling pointer
+- Overflow
+- A copy
+= The memory is lost until the program ends.
+
+? A circular list is walked with `while (now != nullptr)`. What happens?
+* It never ends
+- It stops at the last
+- An error at once
+- It walks backwards
+= There is no null. Compare with the start.
+
+? How many bytes of links do 1000 nodes of a doubly linked list need (64 bits)?
+* 16,000
+- 8,000
+- 1,000
+- 4,000
+= Two addresses of 8 bytes each.
+
+# 1
+## 10 | Reversing in Depth
+Three helpers: `before`, `now`, `after`. In each round: remember the rest, turn one link, move on.
+```algorithm Reverse a list
+in: the head
+out: the new head
+before ← null; now ← head
+while now ≠ null
+  after ← now.next
+  now.next ← before
+  before ← now; now ← after
+return before
+time: O(n)
+space: O(1)
+```
+```sim Turn 1 → 2 → 3 round
+==> python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+head = Node(1, Node(2, Node(3)))
+before = None
+now = head
+while now:
+    after = now.next
+    now.next = before
+    before = now
+    now = after
+print(before.value, before.next.value, before.next.next.value)
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* next;
+    Node(int v, Node* n = nullptr) : value(v), next(n) {}
+};
+
+int main() {
+    Node* head = new Node(1, new Node(2, new Node(3)));
+    Node* before = nullptr;
+    Node* now = head;
+    while (now != nullptr) {
+        Node* after = now->next;
+        now->next = before;
+        before = now;
+        now = after;
+    }
+    cout << before->value << before->next->value << endl;
+}
+==> java
+class Node {
+    int value;
+    Node next;
+    Node(int value, Node next) { this.value = value; this.next = next; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Node head = new Node(1, new Node(2, new Node(3, null)));
+        Node before = null;
+        Node now = head;
+        while (now != null) {
+            Node after = now.next;
+            now.next = before;
+            before = now;
+            now = after;
+        }
+        System.out.println(before.value + " " + before.next.value);
+    }
+}
+```
+```compare Loop | Recursion
+Memory | O(1) | O(n) on the call stack
+Long lists | No problem | Stack overflow
+Idea | Turn link after link | Turn the rest, then hang me behind it
+same: O(n) time, each link is changed once.
+```
+? After the loop, what does `now` hold?
+* null
+- The new head
+- The old head
+- The middle
+= That ends the loop. The new head is `before`.
+## 5 | Revision: Reversing
+```recap
+- Save after, turn the link, move both on.
+- Return before, not head.
+- In groups of k: reverse k, join with the previous group.
+```
+```exam
+5 | Reverse only the nodes from place l to r.
+Go with a dummy to the node before place l. Then r − l times: take the node after the current one and put it right behind the “before” node (*head insertion*). 1 2 3 4 5 with l = 2, r = 4: → 1 3 2 4 5 → 1 4 3 2 5. One pass, O(1) memory.
+
+10 | Compare iterative and recursive reversal with code and memory.
+**Iterative**: the algorithm with before, now, after. O(n) time, O(1) memory.
+**Recursive**:
+~~~python
+def turn(head):
+    if head is None or head.next is None:
+        return head
+    new_head = turn(head.next)
+    head.next.next = head
+    head.next = None
+    return new_head
+~~~
+After the call, `head.next` is the last node of the turned rest, so `head.next.next = head` hangs the present node behind it. `head.next = None` prevents a loop between the first two nodes. O(n) calls lie on the stack; with 100,000 nodes most systems give up.
+```
+? What if `head.next = None` is forgotten in the recursive version?
+* The first two nodes point at each other
+- Nothing
+- The list is empty
+- The last node is lost
+= 1 → 2 and 2 → 1: an endless loop.
+
+# 2
+## 10 | Fast and Slow in Depth
+| Task | How |
+| Middle | Fast takes two steps; when it is at the end, slow is in the middle |
+| n-th from the end | One pointer starts n steps earlier |
+| Is there a loop? | They meet inside it |
+| Where does it begin? | One goes back to the head, both go one step at a time |
+
+```sim Floyd: the hare catches the tortoise
+==> python
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.next = None
+
+a, b, c, d = Node("a"), Node("b"), Node("c"), Node("d")
+a.next = b
+b.next = c
+c.next = d
+d.next = b
+
+slow = fast = a
+while True:
+    slow = slow.next
+    fast = fast.next.next
+    if slow is fast:
+        break
+print("meet at", slow.value)
+start = a
+while start is not slow:
+    start = start.next
+    slow = slow.next
+print("loop begins at", start.value)
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    char value;
+    Node* next;
+    Node(char v) : value(v), next(nullptr) {}
+};
+
+int main() {
+    Node* a = new Node('a');
+    Node* b = new Node('b');
+    Node* c = new Node('c');
+    Node* d = new Node('d');
+    a->next = b;
+    b->next = c;
+    c->next = d;
+    d->next = b;
+
+    Node* slow = a;
+    Node* fast = a;
+    do {
+        slow = slow->next;
+        fast = fast->next->next;
+    } while (slow != fast);
+    Node* start = a;
+    while (start != slow) {
+        start = start->next;
+        slow = slow->next;
+    }
+    cout << start->value << endl;
+}
+```
+**Why they meet.** Inside the loop the distance shrinks by 1 with each step, so it becomes 0 after at most one round.
+**Why the second walk finds the beginning.** Let F be the way to the loop, a the way from there to the meeting point, C the length of the loop. Slow went F + a, fast twice as much. The difference F + a is a multiple of C. So from the meeting point, F more steps lead to the beginning – as many as from the head.
+
+? A loop has 5 nodes. When slow enters, fast is 3 nodes behind it in the loop's direction. After how many steps do they meet?
+* 3
+- 5
+- 2
+- 15
+= Fast gains 1 with each step.
+## 5 | Revision: Two Speeds
+```recap
+- Middle: slow, when fast is at the end.
+- Meeting means loop; null means no loop.
+- Second walk from the head finds the beginning.
+$ F + a = k · C | way of the slow one is a multiple of the loop
+```
+```exam
+5 | Is a list a palindrome? O(n) time, O(1) memory.
+Find the middle with two speeds, turn the second half, compare both halves node by node, and turn the half back. 1 2 3 2 1: middle 3, turned half 1 2, compared with 1 2: yes.
+
+10 | Prove Floyd's cycle finding and give its complexity. What is the length of the loop?
+**Meeting.** If there is no loop, fast reaches null after n/2 steps. If there is one, both are inside after F steps of slow. In each step the distance from fast to slow falls by one, so they meet after at most C steps. Together at most F + C ≤ n steps of slow: O(n) time, O(1) memory.
+
+**Beginning.** As shown: F + a = k·C. Starting one pointer at the head and leaving the other at the meeting point, after F steps the first stands at the beginning; the second has moved a + F = k·C from the beginning, so it stands there too.
+
+**Length.** Leave one pointer standing and walk the other round until they meet again: C steps.
+
+**Use.** Finding a duplicate number among 1 … n in an array of n + 1 places by reading `i → A[i]` as a list.
+```
+? What does it mean if fast reaches null?
+* There is no loop
+- The loop is short
+- The list is empty
+- An error
+= A loop has no end.
+
+# 3
+## 10 | Merging, Adding and the LRU Cache
+```sim Merge two sorted lists with a dummy
+==> python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+a = Node(1, Node(4))
+b = Node(2, Node(3))
+dummy = Node(0)
+tail = dummy
+while a and b:
+    if a.value <= b.value:
+        tail.next = a
+        a = a.next
+    else:
+        tail.next = b
+        b = b.next
+    tail = tail.next
+tail.next = a or b
+
+now = dummy.next
+while now:
+    print(now.value)
+    now = now.next
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* next;
+    Node(int v, Node* n = nullptr) : value(v), next(n) {}
+};
+
+int main() {
+    Node* a = new Node(1, new Node(4));
+    Node* b = new Node(2, new Node(3));
+    Node* dummy = new Node(0);
+    Node* tail = dummy;
+    while (a != nullptr && b != nullptr) {
+        if (a->value <= b->value) {
+            tail->next = a;
+            a = a->next;
+        } else {
+            tail->next = b;
+            b = b->next;
+        }
+        tail = tail->next;
+    }
+    tail->next = (a != nullptr) ? a : b;
+    for (Node* now = dummy->next; now != nullptr; now = now->next) {
+        cout << now->value << " ";
+    }
+    cout << endl;
+}
+```
+### An LRU cache
+“Throw out what was not used for the longest time”, everything in O(1):
+```diagram Two structures work together
+Hash map: key → node -> Doubly linked list, newest in front
+get(k) -> Hash map: key → node
+get(k) -> Move the node to the front
+put when full -> Remove the last node -> Delete its key from the map
+```
+| Alone | Fails at |
+| Only a hash map | Which one is the oldest? |
+| Only a list | Finding a key: O(n) |
+
+? Why must the list of an LRU cache be doubly linked?
+* A node in the middle must be taken out in O(1)
+- To store two values
+- To walk backwards through all
+- It need not be
+= Its neighbour before it must be known.
+## 5 | Revision: Lists at Work
+```recap
+- Merge: dummy + tail, then hang on the rest.
+- LRU = hash map + doubly linked list.
+- Merge sort on a list needs no second array.
+```
+```exam
+5 | Two lists join at a node and go on together. Find it in O(1) memory.
+Pointer p walks through list A and then B, pointer q through B and then A. Both walk a + b + c steps, so they arrive at the joint at the same time – or both at null, if there is none.
+
+10 | Design an LRU cache with capacity 2 and trace put(1), put(2), get(1), put(3), get(2).
+| Step | List, newest first | Result |
+| put(1) | 1 | |
+| put(2) | 2 1 | |
+| get(1) | 1 2 | found |
+| put(3) | 3 1 | 2 is thrown out |
+| get(2) | 3 1 | not found |
+
+**Structures.** Map: key → node; doubly linked list with two dummy nodes at the ends, so there are no special cases.
+
+**get**: look into the map; take the node out of the list (two links) and put it in front (four links). **put**: if it exists, change and move it; else if full, remove the node before the end dummy and its key from the map; then insert in front. All O(1).
+
+**Why the node stores the key too.** When the last node is thrown out, its key must be deleted from the map.
+```
+? Merging two sorted lists with m and n nodes costs?
+* O(m + n)
+- O(m · n)
+- O(log m)
+- O(n²)
+= Each node is hung on once.

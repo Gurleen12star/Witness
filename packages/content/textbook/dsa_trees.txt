@@ -1,0 +1,916 @@
+order: 4 1 | 2 3 | 5
+
+# 4 | Trees From Zero | Words, kinds, formulas, storage and walks, with every number derived.
+tasks: ~tree-fit-leaf-count ~tree-walk-pre ~tree-is-full
+== start | The Family Tree
+At the top one person, below the children, below them the grandchildren. Everybody but the first has exactly one parent, and nobody is their own ancestor. That is a tree: a structure with levels and without loops. Folders on your computer, the parts of a web page, the departments of a company: all trees.
+
+@ Tree | A tree is a non-linear data structure made of nodes joined by edges. One node is the root; every other node has exactly one parent, and there is exactly one path from the root to each node. A tree with n nodes therefore has n − 1 edges and no cycles. | An upside-down tree: root on top, leaves below. | A folder with subfolders and files.
+@ Binary tree | A binary tree is a tree in which every node has at most two children, called the left and the right child. The two are told apart, so a node with only a left child is different from one with only a right child. | Each node may fork once. | An expression such as (3 + 4) · 2: operators inside, numbers at the leaves.
+
+```diagram A binary tree
+8 -> 3 -> 1
+3 -> 6
+8 -> 10 -> 14
+```
+? A tree has 20 nodes. How many edges?
+* 19
+- 20
+- 21
+- 10
+= Every node except the root has one edge to its parent.
+## 26 | Words, Kinds, Formulas and Storage
+### The words
+| Word | Meaning | In the picture above |
+| Root | No parent | 8 |
+| Leaf | No child | 1, 6, 14 |
+| Inner node | At least one child | 8, 3, 10 |
+| Siblings | Same parent | 3 and 10 |
+| Depth of a node | Edges up to the root | 6 has 2 |
+| Height | Edges on the longest way down | 2 |
+| Level | All nodes of one depth | Level 1: 3, 10 |
+| Subtree | A node with everything below | 3, 1, 6 |
+| Degree | Number of children | 10 has 1 |
+
+### Kinds of binary trees
+| Kind | Rule |
+| Full | Each node has 0 or 2 children |
+| Complete | All levels full, the last one filled from the left |
+| Perfect | All inner nodes have 2 children, all leaves on one level |
+| Balanced | Heights of left and right differ by at most 1 everywhere |
+| Degenerate | Each node has one child: a list |
+
+### Formulas, derived
+Level 0 has 1 node, each level at most twice as many as the one above:
+$ nodes on level d ≤ 2ᵈ | doubling
+$ nodes with height h ≤ 2ʰ⁺¹ − 1 | 1 + 2 + 4 + … + 2ʰ
+$ height ≥ ⌈log₂(n + 1)⌉ − 1 | turned round
+$ leaves = nodes with two children + 1 | n₀ = n₂ + 1
+```worked Why n₀ = n₂ + 1
+given: n₀ leaves, n₁ nodes with one child, n₂ with two
+find: How leaves and forks belong together
+- All nodes | n = n₀ + n₁ + n₂
+- Edges, counted from below | n − 1
+- Edges, counted from above | n₁ + 2·n₂
+- Equal | n₀ + n₁ + n₂ − 1 = n₁ + 2·n₂
+answer: n₀ = n₂ + 1. A tournament with 16 players (leaves) has 15 matches (forks).
+```
+$ different shapes with n nodes = C(2n, n) / (n + 1) | 1, 2, 5, 14, 42 …
+
+### Two ways to store a tree
+```tabs Nodes with links
+==> cpp
+struct Node {
+    int value;
+    Node* left;
+    Node* right;
+    Node(int v) : value(v), left(nullptr), right(nullptr) {}
+};
+==> java
+class Node {
+    int value;
+    Node left, right;
+    Node(int value) { this.value = value; }
+}
+==> python
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+```
+**In an array**, level by level: children of i stand at 2i + 1 and 2i + 2, the parent at (i − 1) div 2. Wonderful for complete trees (heaps), wasteful for thin ones: a chain of 20 nodes would need a million places.
+```compare Links | Array
+Memory | Two links for each node | None extra, but gaps
+Thin trees | Fine | Up to 2ⁿ places
+Parent | Only with a third link | By a formula
+Used for | Search trees | Heaps
+same: Both can hold any binary tree.
+```
+### Four walks
+| Walk | Order | Good for |
+| Preorder | Node, left, right | Copying, saving |
+| Inorder | Left, node, right | Search trees: sorted order |
+| Postorder | Left, right, node | Deleting, sizes, working out expressions |
+| Level order | Level by level | Shortest ways, printing |
+
+```sim Inorder walk of a small tree
+==> python
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+
+root = Node(8, Node(3, Node(1), Node(6)), Node(10))
+out = []
+def walk(node):
+    if node is None:
+        return
+    walk(node.left)
+    out.append(node.value)
+    walk(node.right)
+
+walk(root)
+print(out)
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* left;
+    Node* right;
+    Node(int v, Node* l = nullptr, Node* r = nullptr) : value(v), left(l), right(r) {}
+};
+
+void walk(Node* node) {
+    if (node == nullptr) return;
+    walk(node->left);
+    cout << node->value << " ";
+    walk(node->right);
+}
+
+int main() {
+    Node* root = new Node(8, new Node(3, new Node(1), new Node(6)), new Node(10));
+    walk(root);
+    cout << endl;
+}
+==> java
+class Node {
+    int value;
+    Node left, right;
+    Node(int value, Node left, Node right) {
+        this.value = value;
+        this.left = left;
+        this.right = right;
+    }
+}
+
+public class Main {
+    static void walk(Node node) {
+        if (node == null) return;
+        walk(node.left);
+        System.out.print(node.value + " ");
+        walk(node.right);
+    }
+    public static void main(String[] args) {
+        Node root = new Node(8,
+            new Node(3, new Node(1, null, null), new Node(6, null, null)),
+            new Node(10, null, null));
+        walk(root);
+        System.out.println();
+    }
+}
+```
+```sim Level by level with a queue
+==> python
+from collections import deque
+
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+
+root = Node(8, Node(3, Node(1), Node(6)), Node(10))
+queue = deque([root])
+out = []
+while queue:
+    node = queue.popleft()
+    out.append(node.value)
+    if node.left:
+        queue.append(node.left)
+    if node.right:
+        queue.append(node.right)
+print(out)
+==> cpp
+#include <iostream>
+#include <queue>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* left;
+    Node* right;
+    Node(int v, Node* l = nullptr, Node* r = nullptr) : value(v), left(l), right(r) {}
+};
+
+int main() {
+    Node* root = new Node(8, new Node(3, new Node(1), new Node(6)), new Node(10));
+    queue<Node*> line;
+    line.push(root);
+    while (!line.empty()) {
+        Node* node = line.front();
+        line.pop();
+        cout << node->value << " ";
+        if (node->left != nullptr) line.push(node->left);
+        if (node->right != nullptr) line.push(node->right);
+    }
+    cout << endl;
+}
+```
+### Where trees work
+| Tree | Where |
+| File system | Folders |
+| DOM | Every web page |
+| Syntax tree | Compilers |
+| B+ tree | Database indexes |
+| Huffman tree | ZIP, JPEG |
+| Decision tree | Machine learning |
+
+? A perfect binary tree has height 4. How many nodes?
+* 31
+- 16
+- 32
+- 15
+= 2⁵ − 1.
+
+? Which walk gives a search tree's values in rising order?
+* Inorder
+- Preorder
+- Postorder
+- Level order
+= Everything smaller lies left.
+## 10 | Revision: Trees
+```recap
+- n nodes, n − 1 edges, one path to each node.
+- Pre: node first. In: node in the middle. Post: node last.
+- Array: children 2i + 1, 2i + 2, parent (i − 1) div 2.
+$ n ≤ 2ʰ⁺¹ − 1 | nodes with height h
+$ n₀ = n₂ + 1 | leaves and forks
+$ C(2n, n) / (n + 1) | shapes with n nodes
+```
+```exam
+2 | What is the difference between a full and a complete binary tree?
+Full: each node has 0 or 2 children. Complete: all levels are filled, and the last one from the left without gaps. A complete tree may have one node with a single child.
+
+2 | What are the least and the greatest height of a binary tree with 15 nodes?
+Least: ⌈log₂ 16⌉ − 1 = 3 (perfect tree). Greatest: 14 (a chain).
+
+5 | Give preorder, inorder and postorder of the tree 5(2(1,4),9(7,-)).
+- Preorder: 5 2 1 4 9 7
+- Inorder: 1 2 4 5 7 9
+- Postorder: 1 4 2 7 9 5
+
+10 | Build the tree from preorder A B D E C F and inorder D B E A F C. Explain the method and its cost.
+**Method.** The first in preorder is the root: **A**. In inorder everything left of A is the left subtree: D B E; right: F C.
+
+**Left**, preorder B D E: root **B**, inorder D | B | E: children D and E.
+**Right**, preorder C F: root **C**, inorder F | C: F is the left child.
+
+Result: A(B(D, E), C(F, –)). Postorder as a check: D E B F C A.
+
+**Cost.** Finding the root in inorder costs O(n) each time: O(n²) for a chain. With a map value → place it is O(1): O(n) in all.
+
+**Which pairs are enough?** Inorder with preorder, or with postorder. Preorder and postorder alone are not enough: a node with one child could have it left or right. The values must be different.
+```
+? Which two walks do **not** always fix a binary tree?
+* Preorder and postorder
+- Inorder and preorder
+- Inorder and postorder
+- Inorder and level order
+= A single child could stand on either side.
+== Lab: An Expression as a Tree
+```run Add “-” and draw the tree for (3 + 4) * (6 - 1).
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+def work_out(node):
+    if node.left is None:
+        return node.value
+    a, b = work_out(node.left), work_out(node.right)
+    return a + b if node.value == "+" else a * b
+
+def text(node):
+    if node.left is None:
+        return str(node.value)
+    return "(" + text(node.left) + node.value + text(node.right) + ")"
+
+tree = Node("*", Node("+", Node(3), Node(4)), Node(2))
+print(text(tree), "=", work_out(tree))
+```
+? Which walk works the expression out?
+* Postorder
+- Preorder
+- Level order
+- Inorder
+= Both sides must be known before the operator can work.
+== Questions
+? A binary tree has 12 leaves. How many nodes have two children?
+* 11
+- 12
+- 13
+- 6
+= n₂ = n₀ − 1.
+
+? Node 7 in the array of a complete tree (from 0). Its parent stands at?
+* 3
+- 4
+- 14
+- 6
+= (7 − 1) div 2.
+
+? How many binary trees of different shape have 3 nodes?
+* 5
+- 3
+- 6
+- 8
+= The Catalan number C₃.
+
+? What is the height of a tree with one node, counted in edges?
+* 0
+- 1
+- −1
+- 2
+= Some books count nodes instead and say 1. Look at the definition used.
+
+? Which structure does a level order walk need?
+* A queue
+- A stack
+- A heap
+- Two stacks
+= Who is found first is visited first.
+
+? How much memory does the inorder walk of a balanced tree need on the call stack?
+* O(log n)
+- O(1)
+- O(n)
+- O(n log n)
+= As many frames as the tree is high.
+
+# 1
+## 8 | Walks Without Recursion
+```sim Inorder with your own stack
+==> python
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+
+root = Node(5, Node(2, Node(1), Node(4)), Node(9))
+stack = []
+now = root
+out = []
+while now or stack:
+    while now:
+        stack.append(now)
+        now = now.left
+    now = stack.pop()
+    out.append(now.value)
+    now = now.right
+print(out)
+==> cpp
+#include <iostream>
+#include <stack>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* left;
+    Node* right;
+    Node(int v, Node* l = nullptr, Node* r = nullptr) : value(v), left(l), right(r) {}
+};
+
+int main() {
+    Node* root = new Node(5, new Node(2, new Node(1), new Node(4)), new Node(9));
+    stack<Node*> waiting;
+    Node* now = root;
+    while (now != nullptr || !waiting.empty()) {
+        while (now != nullptr) {
+            waiting.push(now);
+            now = now->left;
+        }
+        now = waiting.top();
+        waiting.pop();
+        cout << now->value << " ";
+        now = now->right;
+    }
+    cout << endl;
+}
+```
+**Morris walk**: O(1) memory. From each node find its predecessor (rightmost in the left subtree) and hang a temporary link back to the node there. Each edge is walked at most three times: O(n).
+
+? In the loop above, what waits on the stack?
+* Nodes whose left side is being visited
+- Finished nodes
+- Leaves only
+- Right children
+= When the left side is done, the node itself comes, then its right side.
+## 4 | Revision: Walks
+```recap
+- Go left as far as possible, take one, go right.
+- Memory is the height, not n.
+- Morris: threads instead of a stack.
+```
+```exam
+5 | Write level order that returns one list for each level.
+Before each level take `size = len(queue)`; remove exactly this many nodes and append their children. The list of the removed values is one level. O(n) time, O(width) memory.
+
+10 | Compare depth-first and breadth-first walks of a tree.
+| Point | Depth first | Breadth first |
+| Structure | Stack or recursion | Queue |
+| Memory | O(height) | O(width) |
+| Perfect tree with n nodes | log n | n/2 |
+| Chain | n | 1 |
+| Nearest leaf | Must see all | Found first |
+| Natural for | Sizes, paths, sorted output | Levels, shortest way |
+
+Both visit each node once: O(n).
+```
+? Which walk uses less memory on a long chain?
+* Breadth first
+- Depth first
+- Both the same
+- Inorder
+= Its queue holds one node at a time.
+
+# 2
+## 10 | Heights, Diameters and Path Sums in Depth
+Nearly every tree problem: **what do I need from my children, and what do I give to my parent?**
+```algorithm Diameter: the longest way between two nodes
+in: the root
+out: the number of edges
+best ← 0
+height(node): if node is empty: return −1
+  l ← height(node.left); r ← height(node.right)
+  best ← max(best, l + r + 2)
+  return max(l, r) + 1
+time: O(n) | each node once
+space: O(height)
+```
+| Problem | Return to the parent | Keep aside |
+| Height | max(l, r) + 1 | |
+| Diameter | height | best l + r + 2 |
+| Best path sum | value + max(l, r, 0) | value + max(l,0) + max(r,0) |
+| Balanced? | height, or “no” | |
+| Size | l + r + 1 | |
+
+```sim The diameter
+==> python
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+
+root = Node(1, Node(2, Node(4, Node(7)), Node(5)), Node(3))
+best = 0
+def height(node):
+    global best
+    if node is None:
+        return -1
+    l = height(node.left)
+    r = height(node.right)
+    best = max(best, l + r + 2)
+    return max(l, r) + 1
+
+print(height(root), best)
+==> cpp
+#include <algorithm>
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* left;
+    Node* right;
+    Node(int v, Node* l = nullptr, Node* r = nullptr) : value(v), left(l), right(r) {}
+};
+
+int best = 0;
+
+int height(Node* node) {
+    if (node == nullptr) return -1;
+    int l = height(node->left);
+    int r = height(node->right);
+    best = max(best, l + r + 2);
+    return max(l, r) + 1;
+}
+
+int main() {
+    Node* root = new Node(1, new Node(2, new Node(4), new Node(5)), new Node(3));
+    int h = height(root);
+    cout << h << " " << best << endl;
+}
+```
+? Why can a node give only **one** of its sides to its parent for a path?
+* A path cannot fork
+- Memory is short
+- The other side is always smaller
+- It may give both
+= Up through the node there is room for only one way.
+## 5 | Revision: Shapes and Paths
+```recap
+- Return one thing, keep another aside.
+- Balanced check in one pass: return −2 as “no”.
+- A path can fork at one node only: the one where you measure it.
+```
+```exam
+5 | Check in O(n) whether a tree is balanced.
+The function returns the height, or a sign for “not balanced”. For each node: ask left, ask right; if one says “no” or the heights differ by more than 1, return “no”; else return max + 1. Calling a separate height function at each node would cost O(n²) for a chain.
+
+10 | Find the largest sum of a path between any two nodes, with negative values. Trace −5(4(6,−2),7).
+For each node: l = max(0, best of left), r = max(0, best of right). Through the node: value + l + r. Upwards: value + max(l, r).
+| Node | l | r | Through | Up |
+| 6 | 0 | 0 | 6 | 6 |
+| −2 | 0 | 0 | −2 | −2 |
+| 4 | 6 | 0 | 10 | 10 |
+| 7 | 0 | 0 | 7 | 7 |
+| −5 | 10 | 7 | 12 | 5 |
+
+Best: **12**, the path 6 – 4 – (−5) – 7. The max(0, …) leaves out sides that would only lose. O(n).
+```
+? Start value of “best path sum” if all values may be negative?
+* Minus infinity
+- 0
+- The number of nodes
+- 1
+= With 0 an all-negative tree would give a wrong answer.
+
+# 3
+## 14 | Search Trees in Depth: Search, Insert, Delete
+@ Binary search tree | A binary search tree is a binary tree in which, for every node, all values in the left subtree are smaller and all values in the right subtree are larger than the value of the node. Searching, inserting and deleting follow one path from the root downwards and take O(h) steps, where h is the height: log n if the tree is balanced, n in the worst case. | A sorted list that can be cut in the middle again and again. | Insert 8, 3, 10, 1, 6: 6 goes left of 8 and right of 3.
+```sim Insert 6, 2, 9, 4 and search 4
+==> python
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.left = None
+        self.right = None
+
+root = Node(6)
+for x in [2, 9, 4]:
+    now = root
+    while True:
+        if x < now.value:
+            if now.left is None:
+                now.left = Node(x)
+                break
+            now = now.left
+        else:
+            if now.right is None:
+                now.right = Node(x)
+                break
+            now = now.right
+
+steps = 0
+now = root
+while now and now.value != 4:
+    steps += 1
+    now = now.left if 4 < now.value else now.right
+print(steps)
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* left;
+    Node* right;
+    Node(int v) : value(v), left(nullptr), right(nullptr) {}
+};
+
+Node* insert(Node* node, int x) {
+    if (node == nullptr) return new Node(x);
+    if (x < node->value) node->left = insert(node->left, x);
+    else node->right = insert(node->right, x);
+    return node;
+}
+
+int main() {
+    Node* root = nullptr;
+    int values[] = {6, 2, 9, 4};
+    for (int x : values) root = insert(root, x);
+    Node* now = root;
+    int steps = 0;
+    while (now != nullptr && now->value != 4) {
+        steps++;
+        now = 4 < now->value ? now->left : now->right;
+    }
+    cout << steps << endl;
+}
+==> java
+class Node {
+    int value;
+    Node left, right;
+    Node(int value) { this.value = value; }
+}
+
+public class Main {
+    static Node insert(Node node, int x) {
+        if (node == null) return new Node(x);
+        if (x < node.value) node.left = insert(node.left, x);
+        else node.right = insert(node.right, x);
+        return node;
+    }
+    public static void main(String[] args) {
+        Node root = null;
+        int[] values = {6, 2, 9, 4};
+        for (int x : values) root = insert(root, x);
+        Node now = root;
+        int steps = 0;
+        while (now != null && now.value != 4) {
+            steps++;
+            now = 4 < now.value ? now.left : now.right;
+        }
+        System.out.println(steps);
+    }
+}
+```
+### Deleting: three cases
+| Children | What to do |
+| None | Take it away |
+| One | The child takes its place |
+| Two | Copy the smallest value of the right side (the *inorder successor*) into the node, and delete that one: it has at most one child |
+
+```compare Sorted array | Binary search tree | Hash table
+Search | O(log n) | O(h) | O(1) average
+Insert | O(n) | O(h) | O(1) average
+In order | Yes | Yes, inorder | No
+Next larger | O(log n) | O(h) | O(n)
+same: All find by key.
+```
+! Testing only `left < node < right` for the direct children is not enough. A deep node may break the rule for a far ancestor. Give a range down: left (low, value), right (value, high).
+
+? Values 1 to 7 are inserted in rising order. What is the height?
+* 6
+- 2
+- 3
+- 7
+= Each goes to the right: a chain.
+
+? The successor of a node with two children never has?
+* A left child
+- A right child
+- A parent
+- A value
+= It is the leftmost one in the right side.
+## 6 | Revision: Search Trees
+```recap
+- Smaller left, larger right, for whole subtrees.
+- Search, insert, delete: O(height).
+- Two children: replace by the inorder successor.
+```
+```exam
+5 | Insert 50 30 70 20 40 60 80 and delete 30, then 50.
+After inserting: 50(30(20,40),70(60,80)). **Delete 30**: two children; successor 40 replaces it: 50(40(20,–),70(60,80)). **Delete 50**: successor 60 replaces it: 60(40(20,–),70(–,80)). Inorder: 20 40 60 70 80 ✓.
+
+10 | Prove that inorder of a search tree is sorted, and explain how to find the k-th smallest value and the lowest common ancestor.
+**Proof** by induction over the size. Empty: sorted. Otherwise inorder gives left, node, right; by assumption both sides are sorted; all left values are smaller than the node and all right ones larger. So the whole is sorted.
+
+**k-th smallest.** Walk inorder and stop at the k-th: O(h + k). If it is asked often, store the size of each subtree: with s = size of the left side, go left if k ≤ s, take the node if k = s + 1, else go right with k − s − 1: O(h).
+
+**Lowest common ancestor** of a and b: start at the root. Both smaller: go left. Both larger: go right. Otherwise this node is it. O(h), without extra memory.
+```
+? Which insertion order of 1 … 7 gives a perfect tree?
+* 4 2 6 1 3 5 7
+- 1 2 3 4 5 6 7
+- 7 6 5 4 3 2 1
+- 1 7 2 6 3 5 4
+= The middle first, then the middles of both halves.
+
+# 5 | Balanced and Special Trees | AVL rotations, red-black trees, B and B+ trees, Huffman codes, threaded trees and segment trees.
+tasks: ~tree-across-diameter ~bst-steps ~tree-is-shape
+== start | A Mobile Over the Bed
+A mobile hangs straight only if both sides weigh about the same. Hang everything on one side and it tips over. A search tree tips over too: insert sorted values, and it becomes a list with O(n) steps. Balanced trees notice this at once and **turn** a few nodes until it hangs straight again.
+
+? Why are sorted values bad for a plain search tree?
+* It becomes a chain of height n − 1
+- They are refused
+- They take more memory
+- Nothing happens
+= Each new value goes to the far right.
+## 28 | AVL, Red-Black, B-Trees and Huffman
+### AVL trees
+@ AVL tree | An AVL tree is a binary search tree in which the heights of the left and right subtree of every node differ by at most one. After inserting or deleting, the balance factors on the way up are checked, and a rotation restores the condition where it is broken. The height stays below 1.44 · log₂ n, so all operations take O(log n). | A search tree that straightens itself. | Inserting 1, 2, 3 turns into 2 with children 1 and 3.
+$ balance factor = height(left) − height(right) | allowed: −1, 0, 1
+
+| Case | Picture | Cure |
+| Left left | Too heavy on the left of the left child | Rotate right |
+| Right right | Mirror of it | Rotate left |
+| Left right | Heavy on the right of the left child | Rotate the child left, then the node right |
+| Right left | Mirror of it | Rotate the child right, then the node left |
+
+```diagram A right rotation (left left case)
+30: factor 2 -> 20: factor 1 -> 10
+20 becomes the root -> 10 stays left
+20 becomes the root -> 30 goes right
+```
+```worked Insert 10 20 30 40 50 25 into an AVL tree
+given: an empty tree
+find: The tree after each rotation
+- 10 20 30 | 10 has factor −2: rotate left → 20(10,30)
+- 40 | 20(10,30(–,40)): fine
+- 50 | 30 has factor −2: rotate left → 20(10,40(30,50))
+- 25 | goes left of 30; 20 has factor −2, its right child 40 has +1: right left case
+- 40 rotates right | 20(10,30(25,40(–,50)))
+- 20 rotates left | 30(20(10,25),40(–,50))
+answer: 30(20(10,25),40(–,50)), height 2 instead of 4 for a plain tree.
+```
+```sim One rotation changes three links
+==> python
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+
+def rotate_right(top):
+    fresh = top.left
+    top.left = fresh.right
+    fresh.right = top
+    return fresh
+
+root = Node(30, Node(20, Node(10), Node(25)))
+root = rotate_right(root)
+print(root.value, root.left.value, root.right.value, root.right.left.value)
+==> cpp
+#include <iostream>
+using namespace std;
+
+struct Node {
+    int value;
+    Node* left;
+    Node* right;
+    Node(int v, Node* l = nullptr, Node* r = nullptr) : value(v), left(l), right(r) {}
+};
+
+Node* rotateRight(Node* top) {
+    Node* fresh = top->left;
+    top->left = fresh->right;
+    fresh->right = top;
+    return fresh;
+}
+
+int main() {
+    Node* root = new Node(30, new Node(20, new Node(10), new Node(25)));
+    root = rotateRight(root);
+    cout << root->value << " " << root->left->value << " " << root->right->value << endl;
+}
+```
+### Red-black trees
+Five rules: each node is red or black; the root is black; empty leaves are black; a red node has no red child; all ways from a node to its leaves have the same number of black nodes. So the longest way is at most twice the shortest: height ≤ 2·log₂(n + 1).
+```compare AVL | Red-black
+Balance | Strict | Looser
+Height | ≤ 1.44 log₂ n | ≤ 2 log₂ n
+Searching | A little faster | A little slower
+Inserting, deleting | More rotations | At most 2 or 3 rotations
+Used in | Read-heavy tables | C++ map, Java TreeMap, Linux scheduler
+same: Search trees with O(log n) for everything.
+```
+### B-trees: many keys in a node
+A disk reads whole pages of 8 KB. So put hundreds of keys into one node.
+@ B-tree | A B-tree of order m is a balanced search tree in which every node has at most m children and at most m − 1 keys, every node except the root has at least ⌈m/2⌉ children, and all leaves lie on the same level. It grows at the root: a full node is split and its middle key moves up. | A search tree made flat for disks. | With m = 200 a tree of height 3 holds over a billion keys.
+| | B-tree | B+ tree |
+| Data lies | In all nodes | Only in the leaves |
+| Leaves joined | No | Yes, as a list: range queries |
+| Used by | Some file systems | MySQL, PostgreSQL, NTFS |
+
+### Huffman: short codes for frequent letters
+```algorithm Huffman code
+in: letters with their frequencies
+out: a tree of codes
+put each letter as a node into a min-heap
+while more than one node is left
+  take the two smallest
+  join them under a new node with the sum
+  put it back
+left = 0, right = 1; a letter's code is the way to it
+time: O(n log n)
+```
+```worked Letters a 45, b 13, c 12, d 16, e 14 (in thousands)
+given: 100,000 letters; with fixed codes 3 bits each: 300,000 bits
+find: The length with Huffman
+- c 12 + b 13 | 25
+- e 14 + d 16 | 30
+- 25 + 30 | 55
+- 45 + 55 | 100
+- Lengths | a 1, b c d e 3 each
+- Bits | 45·1 + (13 + 12 + 16 + 14)·3 = 45 + 165 = 210
+answer: 210,000 bits, 30% less. No code is the beginning of another, so no separators are needed.
+```
+### Threaded and segment trees
+A **threaded** tree uses the empty right links to point to the inorder successor: walking without a stack. A **segment tree** stores in each node the sum (or largest) of a range: changes and range questions in O(log n); the last course of this track builds one.
+
+? A node has factor +2 and its left child −1. Which rotation?
+* Left right: two rotations
+- One right rotation
+- One left rotation
+- None
+= The weight hangs in the inner corner. Straighten the child first.
+
+? Why do databases use B+ trees and not AVL trees?
+* Few, wide levels mean few disk accesses
+- AVL trees are not sorted
+- AVL trees are patented
+- B+ trees need no memory
+= 30 levels of an AVL tree against 3 or 4.
+## 10 | Revision: Balanced Trees
+```recap
+- AVL: factors −1, 0, 1; four cases; height ≤ 1.44 log₂ n.
+- Red-black: no two reds in a row, equal black heights.
+- B+ tree: data in joined leaves, made for pages on a disk.
+- Huffman: join the two smallest, no code begins another.
+$ keys in a B-tree of order m ≤ mʰ⁺¹ − 1 | height h in edges
+```
+```exam
+2 | What is the balance factor?
+Height of the left subtree minus height of the right one. In an AVL tree it is −1, 0 or 1.
+
+5 | Insert 5, 10, 15, 20, 25 into a B-tree of order 3.
+At most 2 keys in a node. [5 10] → 15: split, 10 goes up: 10([5],[15]). → 20: 10([5],[15 20]). → 25: [15 20 25] split, 20 goes up: [10 20]([5],[15],[25]).
+
+10 | Compare binary search tree, AVL, red-black and B+ tree.
+| Point | BST | AVL | Red-black | B+ |
+| Height, worst | n | 1.44 log₂ n | 2 log₂ n | log_m n |
+| Search | O(n) worst | O(log n) | O(log n) | O(log n), 3 to 4 pages |
+| Work after a change | None | Rotations up to the root on deletion | Few rotations, recolouring | Split and join |
+| Extra for each node | – | Height or factor | One bit | Half-full pages |
+| Range queries | Inorder | Inorder | Inorder | Along the leaf list |
+| Used for | Teaching, random data | Many searches | Maps in libraries | Databases, file systems |
+
+**Conclusion.** In memory with many changes: red-black. In memory, mostly reading: AVL. On a disk: B+ tree.
+```
+? A red node in a red-black tree has?
+* Only black children
+- Only red children
+- No children
+- At least one red child
+= Two reds in a row are forbidden.
+== Lab: Sorted Against Shuffled
+```run Raise n to 5000 for the shuffled one only. How far is it from log₂ n?
+import random
+
+def height_after(values):
+    left, right, depth = {}, {}, {}
+    root = values[0]
+    depth[root] = 0
+    for x in values[1:]:
+        now, d = root, 0
+        while True:
+            side = left if x < now else right
+            d += 1
+            if now not in side:
+                side[now] = x
+                depth[x] = d
+                break
+            now = side[now]
+    return max(depth.values())
+
+n = 500
+values = list(range(n))
+print("sorted  ", height_after(values))
+random.shuffle(values)
+print("shuffled", height_after(values))
+```
+? What do balanced trees add to the shuffled case?
+* A guarantee, whatever the order is
+- Speed in the average case only
+- Sorted output
+- Less code
+= Random order is good on average, but nobody promises random input.
+== Questions
+? Which library type is usually a red-black tree?
+* std::map
+- std::unordered_map
+- std::vector
+- HashMap
+= Sorted keys with O(log n).
+
+? The code of a letter in a Huffman tree is long if?
+* It is rare
+- It is frequent
+- It is a vowel
+- It comes late in the alphabet
+= Rare ones are joined first and end up deep.
+
+? AVL tree with height 3 (edges) has at least how many nodes?
+* 7
+- 15
+- 4
+- 8
+= N(h) = N(h−1) + N(h−2) + 1: 1, 2, 4, 7.
+
+? In a B-tree of order 5, each inner node except the root has at least how many children?
+* 3
+- 2
+- 5
+- 4
+= ⌈5/2⌉.
+
+? How many links change in one rotation (with the link from above)?
+* 3
+- 1
+- 2
+- 6
+= Two inside, one from the parent.
+
+? Where does a B-tree grow in height?
+* At the root
+- At the leaves
+- In the middle
+- Never
+= That is why all leaves stay on one level.

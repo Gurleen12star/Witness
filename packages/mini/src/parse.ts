@@ -760,7 +760,7 @@ class Parser {
       let next = 0;
       while (!this.take("}")) {
         const name = this.name();
-        if (this.take("=")) next = this.number(this.expression(2));
+        if (this.take("=")) next = this.number(this.expression());
         c.values.push({ name, args: [], body: null, at: next });
         next += 1;
         if (!this.take(",") && !this.is("}")) this.fail("A “,” is missing between these names.");
@@ -900,7 +900,7 @@ class Parser {
     do {
       while (this.take("*")) type.ptr += 1;
       const d = this.declarator({ ...type }, this.name("a member's name"));
-      if (this.take(":")) this.expression(2);
+      if (this.take(":")) this.expression();
       c.fields.push({ ...d, line, fixed: marks.has("static"), access });
     } while (this.take(","));
     this.need(";");
@@ -1083,7 +1083,7 @@ class Parser {
         if (this.java) type.dims += 1;
         else type.ptr += 1;
       }
-      const init = this.take("=") ? this.expression(2) : null;
+      const init = this.take("=") ? this.expression() : null;
       list.push({ type, name, init, ...(rest ? { rest } : {}) });
       if (!this.take(",") && !this.is(")"))
         this.fail(`A “,” or “)” is missing before “${this.now.text}”.`);
@@ -1121,7 +1121,7 @@ class Parser {
       const declared = this.declaration(line);
       if (declared) return declared;
     }
-    const e = this.expression();
+    const e = this.whole();
     this.need(";");
     return { k: "expr", line, e };
   }
@@ -1173,7 +1173,7 @@ class Parser {
         const end = this.now.line;
         this.need("while");
         this.need("(");
-        const test = this.expression();
+        const test = this.whole();
         this.need(")");
         this.need(";");
         return { k: "do", line, body, test, end };
@@ -1183,7 +1183,7 @@ class Parser {
         return this.loop(line);
       case "return": {
         this.at += 1;
-        const e = this.is(";") ? null : this.is("{") ? this.list() : this.expression();
+        const e = this.is(";") ? null : this.is("{") ? this.list() : this.whole();
         this.need(";");
         return { k: "return", line, e };
       }
@@ -1268,7 +1268,7 @@ class Parser {
   }
   /** What stands in `if (…)` and `while (…)`: C++ also allows `if (auto p = f())`. */
   private condition(): Expr {
-    return this.expression();
+    return this.whole();
   }
 
   private loop(line: number): Stmt {
@@ -1306,11 +1306,11 @@ class Parser {
         };
       }
     }
-    const test = this.is(";") ? null : this.expression();
+    const test = this.is(";") ? null : this.whole();
     this.need(";");
     const step: Expr[] = [];
     while (!this.is(")")) {
-      step.push(this.expression(2));
+      step.push(this.expression());
       if (!this.take(",") && !this.is(")")) this.need(")");
     }
     this.need(")");
@@ -1333,7 +1333,7 @@ class Parser {
         else {
           this.at += 1;
           this.inCase = true;
-          do tests.push(this.expression(2));
+          do tests.push(this.expression());
           while (this.take(","));
           this.inCase = false;
         }
@@ -1463,7 +1463,7 @@ class Parser {
       this.need("]");
     }
     const d: Declarator = { name, type, sizes, init: null, args: null, braces: false };
-    if (this.take("=")) d.init = this.is("{") ? this.list() : this.expression(2);
+    if (this.take("=")) d.init = this.is("{") ? this.list() : this.expression();
     else if (!this.java && this.take("(")) d.args = this.args(")");
     else if (!this.java && this.is("{")) {
       if (sizes.length > 0) d.init = this.list();
@@ -1483,7 +1483,7 @@ class Parser {
     while (!this.take(end)) {
       if (this.now.k === "end" || this.is(";"))
         this.fail(`A “${end}” is missing on this line.`, this.tokens[this.at - 1]?.line);
-      list.push(this.is("{") ? this.list() : this.expression(2));
+      list.push(this.is("{") ? this.list() : this.expression());
       if (!this.take(",") && !this.is(end))
         this.fail(`A “,” or “${end}” is missing before “${this.now.text}”.`);
     }
@@ -1495,9 +1495,17 @@ class Parser {
     return { k: "list", line, items: this.args("}") };
   }
 
-  /** `level` 1 allows the comma of `a, b`; 2 doesn't. */
-  private expression(level = 1): Expr {
-    void level;
+  /** An expression, or several with commas between them, which C and C++ allow. */
+  private whole(): Expr {
+    const line = this.now.line;
+    const first = this.expression();
+    if (this.java || !this.is(",")) return first;
+    const list = [first];
+    while (this.take(",")) list.push(this.expression());
+    return { k: "comma", line, list };
+  }
+
+  private expression(): Expr {
     const line = this.now.line;
     const lambda = this.lambda(line);
     if (lambda) return lambda;
@@ -1508,20 +1516,20 @@ class Parser {
     const left = this.binary(1);
     if (this.is("?")) {
       this.at += 1;
-      const a = this.expression(2);
+      const a = this.expression();
       this.need(":");
-      const b = this.expression(2);
+      const b = this.expression();
       return { k: "cond", line, test: left, a, b };
     }
     if (this.now.k === "op" && ASSIGN.has(this.now.text)) {
       const op = this.now.text;
       this.at += 1;
-      const e = this.is("{") ? this.list() : this.expression(2);
+      const e = this.is("{") ? this.list() : this.expression();
       return { k: "assign", line, op, to: left, e };
     }
     if (this.is(">") && this.is(">=", 1) && !this.peek().gap) {
       this.at += 2;
-      return { k: "assign", line, op: ">>=", to: left, e: this.expression(2) };
+      return { k: "assign", line, op: ">>=", to: left, e: this.expression() };
     }
     return left;
   }
@@ -1601,12 +1609,12 @@ class Parser {
       else if (this.take("&")) {
         if (this.now.k === "name") {
           const name = this.name();
-          if (this.take("=")) own.push({ name, init: this.expression(2) });
+          if (this.take("=")) own.push({ name, init: this.expression() });
         }
       } else if (this.is("this") || this.is("*")) this.at += this.is("*") ? 2 : 1;
       else {
         const name = this.name();
-        if (this.take("=")) own.push({ name, init: this.expression(2) });
+        if (this.take("=")) own.push({ name, init: this.expression() });
         else if (copies !== "all") copies.push(name);
       }
       this.take(",");
@@ -1730,11 +1738,9 @@ class Parser {
       return { k: "lit", line, value: literal({ ...token, text }) };
     }
     if (this.take("(")) {
-      const e = this.expression();
-      let last = e;
-      while (this.take(",")) last = this.expression();
+      const e = this.whole();
       this.need(")");
-      return last;
+      return e;
     }
     if (token.k === "op") {
       if (token.text === "[" && !this.java) return this.lambda(line) as Expr;

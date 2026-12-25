@@ -41,6 +41,8 @@ export type Expr = At &
     | { k: "step"; op: "++" | "--"; prefix: boolean; e: Expr }
     | { k: "binary"; op: string; a: Expr; b: Expr }
     | { k: "assign"; op: string; to: Expr; e: Expr }
+    /** `a = 1, b = 2`: one after another; the value is the last one's. */
+    | { k: "comma"; list: Expr[] }
     | { k: "cond"; test: Expr; a: Expr; b: Expr }
     | { k: "call"; fn: Expr; args: Expr[]; targs: TypeNode[] }
     | { k: "member"; e: Expr; name: string; arrow: boolean }

@@ -69,6 +69,7 @@ const SHAPES: [RegExp, DiagramNode["shape"]][] = [
   [/^\((.+)\)$/, "round"],
   [/^\{(.+)\}$/, "choice"],
   [/^\[\[(.+)\]\]$/, "store"],
+  [/^\[(.+)\]$/, "box"],
 ];
 
 /** `(Start) -> Clean -> {Enough data?} : yes` becomes boxes and arrows; a box is named by its text. */
@@ -85,10 +86,17 @@ export function parseDiagram(lines: string[], caption: string): Block {
   };
   for (const line of lines.map((entry) => entry.trim()).filter(Boolean)) {
     const [chain = "", label] = line.split(/ : (?=[^>]*$)/);
-    const stops = chain.split(" -> ").map((entry) => box(entry.trim()));
-    stops.slice(1).forEach((to, at) => {
-      const last = at === stops.length - 2;
-      edges.push({ from: stops[at] ?? "", to, ...(label && last ? { label: label.trim() } : {}) });
+    const [first = "", ...rest] = chain.split(/ (?=<?-> )/);
+    let from = box(first.trim());
+    rest.forEach((entry, at) => {
+      const to = box(entry.replace(/^<?-> /, "").trim());
+      edges.push({
+        from,
+        to,
+        ...(label && at === rest.length - 1 ? { label: label.trim() } : {}),
+        ...(entry.startsWith("<") ? { both: true as const } : {}),
+      });
+      from = to;
     });
   }
   if (nodes.size < 2 || !edges.length || !caption)

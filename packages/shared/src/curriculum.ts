@@ -393,7 +393,8 @@ export type TextbookBlock =
 
 export const DIAGRAM_SHAPES = ["box", "round", "choice", "store"] as const;
 export type DiagramNode = { id: string; text: string; shape: (typeof DIAGRAM_SHAPES)[number] };
-export type DiagramEdge = { from: string; to: string; label?: string };
+/** `both`: the line works in both directions, as between friends. */
+export type DiagramEdge = { from: string; to: string; label?: string; both?: true };
 
 /** Who a lesson is written for: everybody, someone at work, or someone who reads papers. */
 export const LESSON_DEPTHS = ["start", "core", "deep"] as const;
