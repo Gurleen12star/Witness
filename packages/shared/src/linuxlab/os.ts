@@ -219,7 +219,7 @@ export function runCpu(jobs: readonly Job[], rule: CpuRule, quantum = 2): CpuRun
 }
 
 /* ------------------------------------------------------------------------------- Pages */
-export type PageRule = "fifo" | "lru" | "optimal" | "clock";
+export type PageRule = "fifo" | "lru" | "lfu" | "optimal" | "clock";
 export const PAGE_RULES: Record<PageRule, { name: string; idea: string }> = {
   fifo: {
     name: "FIFO",
@@ -228,6 +228,10 @@ export const PAGE_RULES: Record<PageRule, { name: string; idea: string }> = {
   lru: {
     name: "LRU, least recently used",
     idea: "The page that wasn't used for the longest time goes. What was used lately will probably be used again.",
+  },
+  lfu: {
+    name: "LFU, least frequently used",
+    idea: "The page that was used the fewest times goes; among equals, the one that came in first. A page that was busy long ago can stay for ever.",
   },
   optimal: {
     name: "Optimal",
@@ -256,6 +260,7 @@ export function runPages(
   const frames: (number | null)[] = Array.from({ length: size }, () => null);
   const came: number[] = Array.from({ length: size }, () => -1);
   const used: number[] = Array.from({ length: size }, () => -1);
+  const often: number[] = Array.from({ length: size }, () => 0);
   const bits: boolean[] = Array.from({ length: size }, () => false);
   let hand = 0;
   const steps: PageStep[] = [];
@@ -266,6 +271,7 @@ export function runPages(
     const extra = () => (rule === "clock" ? { bits: [...bits], hand } : {});
     if (seat >= 0) {
       used[seat] = at;
+      often[seat] = (often[seat] ?? 0) + 1;
       bits[seat] = true;
       steps.push({
         page,
@@ -289,6 +295,11 @@ export function runPages(
       } else if (rule === "lru") {
         target = used.indexOf(Math.min(...used));
         why = `Page ${String(frames[target])} wasn't used since step ${String((used[target] ?? 0) + 1)}, longer than the others. It goes.`;
+      } else if (rule === "lfu") {
+        const least = Math.min(...often);
+        const seats = often.flatMap((n, i) => (n === least ? [i] : []));
+        target = seats.reduce((a, b) => ((came[b] ?? 0) < (came[a] ?? 0) ? b : a));
+        why = `Page ${String(frames[target])} was used ${least === 1 ? "once" : `${String(least)} times`}, ${seats.length > 1 ? "like others, but it came in first" : "less often than the others"}. It goes.`;
       } else if (rule === "optimal") {
         const next = frames.map((one) => {
           const found = pages.indexOf(one ?? -1, at + 1);
@@ -314,6 +325,7 @@ export function runPages(
     frames[target] = page;
     came[target] = at;
     used[target] = at;
+    often[target] = 1;
     bits[target] = true;
     if (rule === "clock") hand = (target + 1) % size;
     const question: PageStep["ask"] =
@@ -327,6 +339,7 @@ export function runPages(
                 "It came in first",
                 "It has the largest number",
               ],
+              lfu: ["It was used the fewest times", "It came in last", "It has the largest number"],
               optimal: [
                 "It's needed latest, or never again",
                 "It came in first",
@@ -522,4 +535,149 @@ export function runBanker(
       : `With ${tuple(work)} free, none of the others can get all it may still ask for: ${need.flatMap((row, i) => (finished[i] ? [] : [`P${String(i)} needs ${tuple(row)}`])).join("; ")}. A deadlock is possible, so the system wouldn't grant the last request.`,
   });
   return { safe, order, need, steps };
+}
+
+/* ------------------------------------------------------------- Producers and consumers */
+/** One line of a thread's loop, and what it does to the shared things. */
+export const SYNC_LINES = {
+  producer: ["wait(empty)", "wait(mutex)", "buffer[in] = item", "signal(mutex)", "signal(full)"],
+  consumer: ["wait(full)", "wait(mutex)", "item = buffer[out]", "signal(mutex)", "signal(empty)"],
+} as const;
+export type SyncThread = {
+  name: string;
+  kind: "producer" | "consumer";
+  /** The line it runs next. */
+  line: number;
+  /** The semaphore it sleeps at. */
+  waits: "empty" | "full" | "mutex" | null;
+  made: number;
+};
+export type SyncState = {
+  size: number;
+  mutex: number;
+  empty: number;
+  full: number;
+  useMutex: boolean;
+  buffer: (string | null)[];
+  in: number;
+  out: number;
+  threads: SyncThread[];
+  taken: string[];
+  lost: string[];
+  /** What just happened, in words. */
+  says: string;
+  tone: "ok" | "sleep" | "bad";
+};
+export function startSync(size: number, useMutex = true): SyncState {
+  const thread = (name: string, kind: SyncThread["kind"]): SyncThread => ({
+    name,
+    kind,
+    line: 0,
+    waits: null,
+    made: 0,
+  });
+  return {
+    size,
+    mutex: 1,
+    empty: size,
+    full: 0,
+    useMutex,
+    buffer: Array.from({ length: size }, () => null),
+    in: 0,
+    out: 0,
+    threads: [thread("P1", "producer"), thread("P2", "producer"), thread("C1", "consumer")],
+    taken: [],
+    lost: [],
+    says: "Nobody has run yet. The buffer is empty, so “empty” counts all places and “full” none.",
+    tone: "ok",
+  };
+}
+/** Whether a thread is between its two mutex lines. */
+export const insideSync = (thread: SyncThread) => thread.line === 2 || thread.line === 3;
+
+/** Lets one thread run its next line, as a scheduler might at any moment. */
+export function stepSync(state: SyncState, name: string): SyncState {
+  const next: SyncState = {
+    ...state,
+    buffer: [...state.buffer],
+    threads: state.threads.map((thread) => ({ ...thread })),
+    taken: [...state.taken],
+    lost: [...state.lost],
+    tone: "ok",
+  };
+  const me = next.threads.find((thread) => thread.name === name);
+  if (!me) return state;
+  const line = SYNC_LINES[me.kind][me.line] ?? "";
+  const down = (what: "empty" | "full" | "mutex", why: string) => {
+    if (next[what] === 0) {
+      me.waits = what;
+      next.tone = "sleep";
+      next.says = `${name}: ${line}. “${what}” is 0, so ${name} goes to sleep here. ${why}`;
+      return;
+    }
+    next[what] -= 1;
+    me.waits = null;
+    me.line += 1;
+    next.says = `${name}: ${line}. “${what}” goes down to ${String(next[what])}, and ${name} goes on.`;
+  };
+  const up = (what: "empty" | "full" | "mutex") => {
+    next[what] += 1;
+    const sleeper = next.threads.find((thread) => thread.waits === what);
+    if (sleeper) sleeper.waits = null;
+    next.says = `${name}: ${line}. “${what}” goes up to ${String(next[what])}${sleeper ? `, and ${sleeper.name} wakes up: it may try again` : ""}.`;
+  };
+  switch (me.line) {
+    case 0:
+      down(
+        me.kind === "producer" ? "empty" : "full",
+        me.kind === "producer"
+          ? "It wakes when a consumer makes room."
+          : "It wakes when there's something to take.",
+      );
+      break;
+    case 1:
+      if (!next.useMutex) {
+        me.line += 1;
+        next.says = `${name}: there's no mutex in this run, so it walks straight in.`;
+      } else down("mutex", "Only one may touch the buffer at a time.");
+      break;
+    case 2: {
+      const others = next.threads.filter((thread) => thread !== me && insideSync(thread));
+      if (me.kind === "producer") {
+        me.made += 1;
+        const item = `${name}.${String(me.made)}`;
+        // Without the mutex both producers may have read the same place: the second one writes over it.
+        const clash = others.find((thread) => thread.kind === "producer" && thread.line === 3);
+        const place = clash ? (next.in - 1 + next.size) % next.size : next.in;
+        const old = clash ? next.buffer[place] : null;
+        next.buffer[place] = item;
+        if (!clash) next.in = (next.in + 1) % next.size;
+        if (old) {
+          next.lost.push(old);
+          next.tone = "bad";
+          next.says = `${name}: ${line}. ${clash?.name ?? ""} is inside too and hasn't left yet. Both used the same place, so ${old} is lost: a race condition.`;
+        } else next.says = `${name}: ${line}. ${item} lies in place ${String(place + 1)}.`;
+      } else {
+        const item = next.buffer[next.out] ?? null;
+        next.buffer[next.out] = null;
+        if (item) next.taken.push(item);
+        else next.tone = "bad";
+        next.says = item
+          ? `${name}: ${line}. It takes ${item} out of place ${String(next.out + 1)}.`
+          : `${name}: ${line}. The place is empty: “full” counted an item that was lost. The program goes on with rubbish.`;
+        next.out = (next.out + 1) % next.size;
+      }
+      me.line += 1;
+      break;
+    }
+    case 3:
+      if (next.useMutex) up("mutex");
+      else next.says = `${name} leaves the buffer.`;
+      me.line += 1;
+      break;
+    default:
+      up(me.kind === "producer" ? "full" : "empty");
+      me.line = 0;
+  }
+  return next;
 }

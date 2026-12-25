@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { runShell, startShell } from "../engines/shell.js";
 import {
+  startSync,
+  stepSync,
   changesOf,
   copyShell,
   explainCommand,
@@ -90,6 +92,7 @@ describe("operating system algorithms", () => {
     expect(runPages(pages, 3, "lru").faults).toBe(10);
     expect(runPages(pages, 4, "lru").faults).toBe(8);
     expect(runPages(pages, 3, "optimal").faults).toBe(7);
+    expect(runPages([7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2], 3, "lfu").faults).toBe(8);
     expect(runPages(pages, 3, "clock").faults).toBeGreaterThanOrEqual(7);
   });
   it("moves the arm of a disk", () => {
@@ -119,5 +122,20 @@ describe("operating system algorithms", () => {
     expect(run.order).toEqual([1]);
     expect(run.safe).toBe(false);
     expect(runBanker([5, 3], max, held).order).toEqual([1, 0, 2]);
+  });
+  it("keeps a buffer right with semaphores, and loses items without the mutex", () => {
+    let state = startSync(2);
+    // Any order the scheduler likes: nothing is lost, and nobody takes from an empty buffer.
+    const order = "P1 C1 P2 P2 C1 P1 P1 P2 P1 C1 P2 P1 C1 P2 C1 C1 P2 C1 P1 C1".split(" ");
+    for (let i = 0; i < 200; i += 1) state = stepSync(state, order[(i * 7) % order.length] ?? "P1");
+    expect(state.lost).toEqual([]);
+    expect(state.taken.length).toBeGreaterThan(5);
+    expect(state.tone).not.toBe("bad");
+    let bare = startSync(3, false);
+    for (const name of ["P1", "P2", "P1", "P2", "P1", "P2"]) bare = stepSync(bare, name);
+    expect(bare.lost).toEqual(["P1.1"]);
+    let sleepy = startSync(1);
+    sleepy = stepSync(sleepy, "C1");
+    expect(sleepy.threads[2]?.waits).toBe("full");
   });
 });

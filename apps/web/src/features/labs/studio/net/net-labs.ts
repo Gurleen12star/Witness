@@ -571,6 +571,104 @@ export const NET_LABS: NetLabGuide[] = [
     ],
   },
   {
+    id: "rip",
+    title: "RIP: Routers That Tell Each Other",
+    aim: "Switch on a routing protocol, and watch the network repair itself when a cable is cut.",
+    theory: [
+      "Static routes are fine for two offices. With twenty nobody wants to type them, and when a line breaks they stay wrong until a person comes. A **routing protocol** does the work: routers tell each other which networks they reach.",
+      "**RIP** is the oldest and simplest. Every router tells its neighbours its table every 30 seconds. They add **1 hop** and keep the shortest way. That's the **distance vector** idea, and the Bellman-Ford algorithm behind it.",
+      "15 hops is the most, 16 means unreachable. Larger networks use **OSPF**: every router knows the whole map and works out the cheapest ways with Dijkstra's algorithm.",
+    ],
+    start: [
+      "add pc pc1 6 82 PC 1",
+      "add router r1 24 54 R1",
+      "add router r3 50 20 R3",
+      "add router r2 76 54 R2",
+      "add pc pc2 94 82 PC 2",
+      "cable pc1 r1",
+      "cable r1 r2",
+      "cable r2 pc2",
+      "cable r1 r3",
+      "cable r3 r2",
+      "pc1: ipconfig 192.168.1.10 255.255.255.0 192.168.1.1",
+      "pc2: ipconfig 192.168.2.10 255.255.255.0 192.168.2.1",
+      "r1: enable; configure terminal; interface g0; ip address 192.168.1.1 255.255.255.0; interface g1; ip address 10.0.12.1 255.255.255.252; interface g2; ip address 10.0.13.1 255.255.255.252",
+      "r2: enable; configure terminal; interface g0; ip address 10.0.12.2 255.255.255.252; interface g1; ip address 192.168.2.1 255.255.255.0; interface g2; ip address 10.0.23.2 255.255.255.252",
+      "r3: enable; configure terminal; interface g0; ip address 10.0.13.2 255.255.255.252; interface g1; ip address 10.0.23.1 255.255.255.252",
+    ],
+    steps: [
+      {
+        text: "Switch RIP on at **R1**: `enable`, `configure terminal`, `router rip`, then `network 192.168.1.0` and `network 10.0.0.0`.",
+        why: "network means two things: talk RIP on the ports inside it, and tell others about it. 10.0.0.0 covers all ports that begin with 10.",
+        how: [
+          "r1: enable; configure terminal; router rip; network 192.168.1.0; network 10.0.0.0; end",
+        ],
+        done: (world) => (deviceIn(world.network, "r1")?.rip?.length ?? 0) >= 2,
+      },
+      {
+        text: "Do the same on **R2** with `192.168.2.0` and `10.0.0.0`, and on **R3** with `10.0.0.0`.",
+        why: "Each router announces only what lies at its own ports. The rest they learn from each other.",
+        how: [
+          "r2: enable; configure terminal; router rip; network 192.168.2.0; network 10.0.0.0; end",
+          "r3: enable; configure terminal; router rip; network 10.0.0.0; end",
+        ],
+        done: (world) =>
+          Boolean(
+            deviceIn(world.network, "r1")?.learned?.some((one) => one.network === "192.168.2.0"),
+          ) && (deviceIn(world.network, "r3")?.learned?.length ?? 0) >= 2,
+      },
+      {
+        text: "Watch them talk: `debug ip rip` on **R1**. Then look at `show ip route`.",
+        why: "Lines marked R were learned. 192.168.2.0 is 1 hop away over R2, and would be 2 over R3, so the short way is kept.",
+        how: ["r1: enable; debug ip rip", "r1: enable; show ip route"],
+        done: all(ran("r1", "debug ip rip"), ran("r1", "show ip route")),
+      },
+      {
+        text: "Ping `192.168.2.10` from **PC 1**, then find the way with `tracert`.",
+        why: "Nobody typed a route, and the ping works both ways.",
+        how: ["pc1: ping 192.168.2.10", "pc1: tracert 192.168.2.10"],
+        done: all(ran("pc1", "ping 192.168.2.10", "ok"), ran("pc1", "tracert 192.168.2.10", "ok")),
+      },
+      {
+        text: "Now **unplug** the cable between R1 and R2: choose R1, open its settings, and press Unplug.",
+        why: "In real life RIP needs a while to notice: up to three minutes. OSPF does it in seconds.",
+        how: ["cut r1 r2"],
+        done: (world) =>
+          !joined("r1", "r2")(world) &&
+          Boolean(
+            deviceIn(world.network, "r1")?.learned?.some(
+              (one) => one.network === "192.168.2.0" && one.hops === 2,
+            ),
+          ),
+      },
+      {
+        text: "Trace the way once more from **PC 1**.",
+        why: "It goes over R3 now: one hop more, and nobody had to come in at night.",
+        how: ["pc1: tracert 192.168.2.10"],
+        done: (world) =>
+          !joined("r1", "r2")(world) &&
+          world.log.filter((entry) => entry === "pc1 tracert 192.168.2.10 ok").length >= 2,
+      },
+    ],
+    viva: [
+      {
+        question: "Distance vector or link state: what's the difference?",
+        answer:
+          "With distance vector a router knows only what its neighbours say. With link state every router knows the whole map and works out the ways itself.",
+      },
+      {
+        question: "What is counting to infinity?",
+        answer:
+          "After a failure two routers can keep believing each other and raise the count step by step. RIP ends it at 16, and split horizon avoids the simple case: never tell a neighbour what you learned from it.",
+      },
+      {
+        question: "Why does nobody use RIP in a large network?",
+        answer:
+          "At most 15 hops, slow to notice failures, and it ignores the speed of the lines. OSPF and BGP took its place.",
+      },
+    ],
+  },
+  {
     id: "vlan",
     title: "VLANs: Two Networks on One Switch",
     aim: "Separate staff and students on the same switch, then let a router join them.",

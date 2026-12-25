@@ -1,0 +1,45 @@
+==> hosts.txt
+192.168.1.1 router 02:00:00:00:00:01
+192.168.1.10 lab-pc-1 02:00:00:00:00:0a
+192.168.1.11 lab-pc-2 02:00:00:00:00:0b
+192.168.1.20 printer 02:00:00:00:00:14
+10.0.0.5 mail 02:00:00:00:00:05
+==> ping.txt
+64 bytes from 192.168.1.1: icmp_seq=1 ttl=64 time=1.2 ms
+64 bytes from 192.168.1.1: icmp_seq=2 ttl=64 time=0.9 ms
+64 bytes from 192.168.1.1: icmp_seq=4 ttl=64 time=3.8 ms
+64 bytes from 192.168.1.1: icmp_seq=5 ttl=64 time=1.1 ms
+==> packets.csv
+time,source,target,protocol,port,bytes
+1,192.168.1.10,10.0.0.5,TCP,25,540
+2,192.168.1.11,192.168.1.1,UDP,53,70
+3,192.168.1.10,192.168.1.1,UDP,53,72
+4,192.168.1.11,93.184.216.34,TCP,443,1500
+5,192.168.1.10,93.184.216.34,TCP,443,1500
+6,192.168.1.11,93.184.216.34,TCP,443,900
+7,192.168.1.20,192.168.1.10,TCP,9100,300
+==> resolv.conf
+# set by DHCP
+nameserver 192.168.1.1
+nameserver 8.8.8.8
+search college.in
+--
+==> hosts.txt
+10.1.0.1 router 02:00:00:00:01:01
+10.1.0.7 desk-7 02:00:00:00:01:07
+10.1.0.9 desk-9 02:00:00:00:01:09
+172.16.0.4 files 02:00:00:00:02:04
+==> ping.txt
+64 bytes from 10.1.0.1: icmp_seq=1 ttl=63 time=12.5 ms
+64 bytes from 10.1.0.1: icmp_seq=3 ttl=63 time=10.0 ms
+64 bytes from 10.1.0.1: icmp_seq=4 ttl=63 time=45.5 ms
+==> packets.csv
+time,source,target,protocol,port,bytes
+1,10.1.0.7,172.16.0.4,TCP,445,1400
+2,10.1.0.9,10.1.0.1,UDP,53,66
+3,10.1.0.9,172.16.0.4,TCP,445,1400
+4,10.1.0.7,10.1.0.1,UDP,53,68
+5,10.1.0.9,151.101.1.1,TCP,443,200
+==> resolv.conf
+nameserver 10.1.0.1
+search hostel.in

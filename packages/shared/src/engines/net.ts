@@ -17,6 +17,9 @@ export type NetDevice = {
   ports: Record<string, NetPort>;
   gateway?: string;
   routes?: NetRoute[];
+  /** The networks a router tells others about with RIP, and what it has learned that way. */
+  rip?: string[];
+  learned?: (NetRoute & { hops: number })[];
   /** A computer's name server, and what a server offers: names, a page, addresses to lend. */
   dns?: string;
   names?: Record<string, string>;
@@ -147,7 +150,8 @@ export function wayFrom(
     return { port: own[0], next: device.gateway };
   }
   const goal = ipToNumber(target);
-  const best = (device.routes ?? [])
+  // A route a person gave comes before one that was learned, when both fit equally well.
+  const best = [...(device.routes ?? []), ...(device.learned ?? [])]
     .filter((route) => {
       const start = ipToNumber(route.network);
       return (

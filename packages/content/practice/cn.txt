@@ -1,0 +1,92 @@
+# 3
+@ easy nl-private | Our Own Network Only | grep | shell
+`hosts.txt` lists address, name and MAC address. Print the names of the devices whose address begins with `192.168.` or `10.1.`, in the order of the file.
++ given netlog
+$ grep -E '^(192\.168|10\.1)\.' hosts.txt | cut -d' ' -f2
+? -E allows (a|b) in a pattern. | A dot means any sign: write \. for a real one.
+! Forgetting ^: 110.1.0.4 would match as well.
+@ easy nl-mac | The Card of the Router | awk | shell
+Print the MAC address of the device called `router`.
++ given netlog
+$ awk '$2 == "router" { print $3 }' hosts.txt
+? The name is the second column. | A condition, then what to print.
+! grep router prints the whole line.
+@ medium nl-count-24 | How Many in Each /24? | cut, uniq | shell
+Print every /24 network in `hosts.txt` with the number of its devices, as `192.168.1.0/24 4`, in the order of `sort`.
++ given netlog
+$ cut -d. -f1-3 hosts.txt | sort | uniq -c | awk '{ print $2 ".0/24", $1 }'
+? The first three numbers name a /24. | cut -d. -f1-3 keeps them.
+! Counting by the first two numbers: that's a /16.
+# 2
+@ easy nl-loss | Which One Got Lost? | ping, grep | shell
+`ping.txt` has a line for every answer. Print the number of answers, then the highest `icmp_seq`.
++ given netlog
+$ wc -l < ping.txt
+$ tail -n 1 ping.txt | sed 's/.*icmp_seq=\([0-9]*\) .*/\1/'
+? Every line is one answer. | The last line has the highest number.
+! Taking the number of lines for the number of pings: some got no answer.
+@ medium nl-average | The Average Round Trip | awk | shell
+Print the average time in `ping.txt` with two places after the point, for example `1.75`.
++ given netlog
+$ sed 's/.*time=\([0-9.]*\) ms/\1/' ping.txt | awk '{ s += $1 } END { printf "%.2f\n", s / NR }'
+? Cut the number out first. | NR is the number of lines at the end.
+! Averaging with whole numbers.
+@ medium nl-worst | The Slowest Answer | sort | shell
+Print the largest time in `ping.txt`, only the number.
++ given netlog
+$ sed 's/.*time=\([0-9.]*\) ms/\1/' ping.txt | sort -n | tail -n 1
+? Cut the numbers out, then sort them as numbers. | The largest stands last.
+! sort without -n: 9.1 comes after 45.5.
+# 5
+@ easy nl-udp | Only UDP | awk, csv | shell
+Print source and target of every UDP packet in `packets.csv`, as `192.168.1.11 192.168.1.1`.
++ given netlog
+$ awk -F, '$4 == "UDP" { print $2, $3 }' packets.csv
+? -F, divides at commas. | The protocol is the fourth column.
+! Spaces as columns: the file has none.
+@ easy nl-ports | Which Ports Are Used? | sort | shell
+Print every port in `packets.csv` once, as numbers in rising order, without the header.
++ given netlog
+$ tail -n +2 packets.csv | cut -d, -f5 | sort -nu
+? Leave the first line out. | sort -n for numbers, -u for each once.
+! Sorted as text, 443 stands before 53.
+@ medium nl-top-talker | Who Sends the Most? | awk, sort | shell
+Print the source address with the most bytes in all, followed by the sum.
++ given netlog
+$ tail -n +2 packets.csv | awk -F, '{ b[$2] += $6 } END { for (s in b) print s, b[s] }' | sort -k2,2nr | head -n 1
+? Add up in an array with the address as key. | Sort by the second column as a number, turned round.
+! Counting packets instead of bytes.
+@ medium nl-protocol-share | How Much Is TCP? | awk | shell
+Print the share of TCP among all bytes in `packets.csv` in whole percent, rounded down, as `97%`.
++ given netlog
+$ tail -n +2 packets.csv | awk -F, '{ all += $6 } $4 == "TCP" { tcp += $6 } END { print int(100 * tcp / all) "%" }'
+? Two sums: all, and those of TCP. | Several rules may run for the same line.
+! Counting the header as a packet.
+@ hard nl-pairs | Who Talks to Whom? | awk, sort | shell
+Print each pair of source and target with the number of its packets, as `192.168.1.10 10.0.0.5 1`, the most first. Equal ones in the order of `sort`.
++ given netlog
+$ tail -n +2 packets.csv | awk -F, '{ n[$2 " " $3]++ } END { for (p in n) print p, n[p] }' | sort -k3,3nr -k1,1 -k2,2
+? The key of the array can be both addresses with a space between. | Three keys for sort: the count first.
+! Sorting by the whole line: the count comes last there.
+# 6
+@ easy nl-dns | Which Name Servers? | awk | shell
+Print the addresses of the name servers in `resolv.conf`.
++ given netlog
+$ awk '$1 == "nameserver" { print $2 }' resolv.conf
+? The lines begin with the word nameserver. | Print the second column.
+! Printing the comment and the search line too.
+@ medium nl-add-dns | A Server of Our Own First | redirect | shell
+Put the line `nameserver 192.168.1.53` at the very top of `resolv.conf`. The rest stays as it is.
++ given netlog
+$ echo 'nameserver 192.168.1.53' > new.conf
+$ cat resolv.conf >> new.conf
+$ mv new.conf resolv.conf
+? Write a new file: the line first, then the old content. | Then move it to the old name.
+! `cat resolv.conf > resolv.conf`: the shell empties the file before cat reads it.
+@ medium nl-https | HTTPS and the Rest | grep | shell
+Port 443 is HTTPS. Print two lines: `https N` and `other N`, the number of packets of each kind.
++ given netlog
+$ echo "https $(tail -n +2 packets.csv | awk -F, '$5 == 443' | wc -l)"
+$ echo "other $(tail -n +2 packets.csv | awk -F, '$5 != 443' | wc -l)"
+? An awk condition without braces prints the line; wc counts them. | != means not equal.
+! grep 443 also finds a packet of 443 bytes.

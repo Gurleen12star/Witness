@@ -67,6 +67,60 @@ Show the names of the customers with an “a” inside the name: the first and t
 $ SELECT name FROM customer WHERE name ILIKE '_%a%_' ORDER BY name;
 ? `_` stands for exactly one character. | ILIKE ignores the case.
 ! '%a%' also finds Asha's first letter.
+@ easy hos-unpaid | Bills Still Open | boolean, where | sql
+Show id, day and fee of all visits that aren't paid, the oldest first.
++ given hospital
+$ SELECT id, day::TEXT, fee FROM visit WHERE NOT paid ORDER BY day, id;
+? A true or false column is a condition by itself. | NOT turns it round.
+! `paid = 'false'` works, but a boolean needs no comparison.
+@ easy hos-distinct | Every Ward Once | distinct | sql
+Show every ward that has a doctor, each once, in alphabetical order.
++ given hospital
+$ SELECT DISTINCT ward FROM doctor ORDER BY ward;
+? DISTINCT leaves out equal rows. | It stands right after SELECT.
+! GROUP BY works as well, but says something else to the reader.
+@ easy hos-top-fees | The Three Highest Fees | order by, limit | sql
+Show id and fee of the three visits with the highest fee. Equal ones by id.
++ given hospital
+$ SELECT id, fee FROM visit ORDER BY fee DESC, id LIMIT 3;
+? Sort first, then cut. | LIMIT takes the number of rows.
+! LIMIT without ORDER BY: any three rows.
+@ easy hos-initial | Names From A to M | like, comparison | sql
+Show the names of the patients whose name begins with a letter from A to M, in alphabetical order.
++ given hospital
+$ SELECT name FROM patient WHERE name < 'N' ORDER BY name;
+? Texts can be compared like numbers. | Everything before 'N' begins with A to M.
+! `name <= 'M'` leaves out Meera: it comes after 'M'.
+@ medium hos-age | How Old Are They? | dates, age | sql
+Show each patient's name and age in full years on 1 April 2026, the oldest first.
++ given hospital
+$ SELECT name, EXTRACT(YEAR FROM AGE(DATE '2026-04-01', born))::INT AS years FROM patient ORDER BY born;
+? AGE gives years, months and days between two dates. | EXTRACT takes the years out of it.
+! Subtracting the years only: somebody born in December isn't a year older in April.
+@ medium hos-month | Takings of Each Month | group by, dates | sql
+Show month (as 2026-01), number of visits and sum of fees, only for months with more than two visits, by month.
++ given hospital
+$ SELECT TO_CHAR(day, 'YYYY-MM') AS month, COUNT(*), SUM(fee) FROM visit GROUP BY month HAVING COUNT(*) > 2 ORDER BY month;
+? The condition is about a group, not about a row. | HAVING comes after GROUP BY.
+! Putting COUNT(*) > 2 into WHERE.
+@ medium hos-filter | Paid and Open Side by Side | filter, sum | sql
+Show in one row: the sum of the paid fees and the sum of the open ones. An empty sum counts as 0.
++ given hospital
+$ SELECT COALESCE(SUM(fee) FILTER (WHERE paid), 0), COALESCE(SUM(fee) FILTER (WHERE NOT paid), 0) FROM visit;
+? Two sums over the same rows, each with a condition of its own. | FILTER or CASE inside SUM.
+! Two queries: one is enough.
+@ medium shp-weekend | Weekend Orders | dates, extract | sql
+Show the ids of the orders placed on a Saturday or a Sunday, by id.
++ given shop
+$ SELECT id FROM orders WHERE EXTRACT(ISODOW FROM day) >= 6 ORDER BY id;
+? EXTRACT can give the day of the week. | ISODOW counts Monday as 1 and Sunday as 7.
+! DOW begins with Sunday as 0: then 6 and 0 are the weekend.
+@ hard hos-median | The Fee in the Middle | percentile, ordered | sql
+Show the median of all fees as a number with one place after the point.
++ given hospital
+$ SELECT ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY fee)::NUMERIC, 1)::FLOAT FROM visit;
+? The median has as many above it as below. | PERCENTILE_CONT(0.5) with WITHIN GROUP (ORDER BY …).
+! AVG gives the mean: one very high fee pulls it up.
 # 2
 @ easy sch-who-takes | Who Takes What? | joins | sql
 Show the name of the student and the title of the course for each enrolment, by name, then title.
@@ -192,6 +246,66 @@ $ FROM line x JOIN line y ON x.order_id = y.order_id AND x.product_id < y.produc
 $ GROUP BY one, two ORDER BY times DESC, one, two;
 ? Join the lines with themselves. | `<` shows each pair once.
 ! Counting tea with tea.
+@ easy hos-visits | Who Saw Whom? | joins | sql
+Show for each visit its day, the patient's name and the doctor's name, by the visit's id.
++ given hospital
+$ SELECT v.day::TEXT, p.name, d.name FROM visit v JOIN patient p ON p.id = v.patient_id JOIN doctor d ON d.id = v.doctor_id ORDER BY v.id;
+? One join for the patient, one for the doctor. | Short names keep the two columns called name apart.
+! Joining patient and doctor directly: they have nothing in common but the visit.
+@ easy hos-no-visit | Never Seen by Anybody | anti join | sql
+Show the names of the patients without a visit, in alphabetical order.
++ given hospital
+$ SELECT name FROM patient p WHERE NOT EXISTS (SELECT 1 FROM visit v WHERE v.patient_id = p.id) ORDER BY name;
+? Look for the visit and turn the answer round. | NOT EXISTS is the safest way.
+! NOT IN with a list that holds NULL finds nobody at all.
+@ medium hos-boss | Everybody and Their Boss | self join | sql
+Show each doctor's name and the name of the boss, or `nobody`, by the doctor's id.
++ given hospital
+$ SELECT d.name, COALESCE(b.name, 'nobody') FROM doctor d LEFT JOIN doctor b ON b.id = d.boss_id ORDER BY d.id;
+? The table is joined with itself. | Whoever has no boss must stay in the list.
+! JOIN instead of LEFT JOIN: the one at the top disappears.
+@ medium hos-busy | More Than the Others | having, average | sql
+Show the names of the doctors with more visits than the average doctor who has any, by name.
++ given hospital
+$ WITH n AS (SELECT doctor_id, COUNT(*) AS c FROM visit GROUP BY doctor_id)
+$ SELECT d.name FROM n JOIN doctor d ON d.id = n.doctor_id WHERE n.c > (SELECT AVG(c) FROM n) ORDER BY d.name;
+? First count for each doctor, then compare with the mean of those counts. | WITH gives the first step a name.
+! AVG(COUNT(*)) in one go isn't allowed.
+@ medium hos-first-visit | The First Visit of Each Patient | distinct on, window functions | sql
+Show for every patient with a visit the name, and day and fee of the first visit, by name.
++ given hospital
+$ SELECT p.name, f.day::TEXT, f.fee FROM (SELECT DISTINCT ON (patient_id) * FROM visit ORDER BY patient_id, day, id) f JOIN patient p ON p.id = f.patient_id ORDER BY p.name;
+? One row for each patient: the earliest. | DISTINCT ON, or ROW_NUMBER and then only number 1.
+! MIN(day) and MIN(fee): the lowest fee may belong to another visit.
+@ medium hos-share | Each Ward's Part | joins, percent | sql
+Show each ward with visits and its share of all fees in whole percent, the largest first, equal ones by ward.
++ given hospital
+$ SELECT d.ward, ROUND(100.0 * SUM(v.fee) / SUM(SUM(v.fee)) OVER ())::INT AS share FROM visit v JOIN doctor d ON d.id = v.doctor_id GROUP BY d.ward ORDER BY share DESC, d.ward;
+? You need the sum of a ward and the sum of all at once. | A window over the groups, or a small query for the total.
+! Whole-number division gives 0.
+@ hard hos-return | Back Within Thirty Days | lag, dates | sql
+Show the names of the patients who came back within 30 days after an earlier visit, each once, by name.
++ given hospital
+$ WITH v AS (SELECT patient_id, day - LAG(day) OVER (PARTITION BY patient_id ORDER BY day) AS gap FROM visit)
+$ SELECT DISTINCT p.name FROM v JOIN patient p ON p.id = v.patient_id WHERE v.gap <= 30 ORDER BY p.name;
+? LAG looks at the row before, inside each patient. | One date minus another gives days.
+! Comparing the first with the last visit only.
+@ hard hos-chain | Up to the Top | recursive cte | sql
+Show each doctor's name and how many bosses stand above, counting the boss's boss too, by the number, then by name.
++ given hospital
+$ WITH RECURSIVE up AS (SELECT id, name, boss_id, 0 AS steps FROM doctor UNION ALL
+$ SELECT u.id, u.name, d.boss_id, u.steps + 1 FROM up u JOIN doctor d ON d.id = u.boss_id)
+$ SELECT name, MAX(steps) AS above FROM up GROUP BY id, name ORDER BY above, name;
+? Begin with every doctor at 0 and climb one boss at a time. | At the end keep the highest number of each.
+! One self join for each level: you don't know how many levels there are.
+@ hard shp-best-day | The Best Day So Far | window functions, max | sql
+For every day with paid orders show the day and its takings (units × price), but only if they beat every earlier day, by day.
++ given shop
+$ WITH t AS (SELECT o.day, SUM(l.units * l.price) AS taken FROM orders o JOIN line l ON l.order_id = o.id WHERE o.status = 'paid' GROUP BY o.day),
+$ m AS (SELECT day, taken, MAX(taken) OVER (ORDER BY day ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS before FROM t)
+$ SELECT day::TEXT, taken FROM m WHERE before IS NULL OR taken > before ORDER BY day;
+? Keep the largest of all days before this one. | A window can end one row before the current one.
+! MAX over the whole table: then only one day is left.
 # 3
 @ easy key-dup | Is It Really a Key? | having, duplicates | sql
 Show every city that more than one student has, with the number, by city: city can't be a key.
@@ -218,6 +332,20 @@ $ INSERT INTO booking VALUES (1, 5, 'Asha'), (1, 6, 'Ravi'), (2, 5, 'Meera');
 $ SELECT show_id, seat, name FROM booking ORDER BY show_id, seat;
 ? A key may have several columns. | NOT NULL keeps the name from being empty.
 ! Making `seat` alone the key: then seat 5 exists once for all shows.
+@ easy hos-orphans | A Visit to Nobody | foreign keys | sql
+The table `visit` has no foreign key yet. First add visit 99 of patient 77 with doctor 1 on 2026-04-01, fee 100, not paid. Then show the ids of all visits whose patient isn't in `patient`, by id.
++ given hospital
+$ INSERT INTO visit VALUES (99, 77, 1, '2026-04-01', 100, false);
+$ SELECT v.id FROM visit v LEFT JOIN patient p ON p.id = v.patient_id WHERE p.id IS NULL ORDER BY v.id;
+? A left join keeps the visit and leaves the patient empty. | Then ask for the empty ones.
+! With a foreign key the database would refuse such a row at once.
+@ medium hos-check | A Rule for the Fee | constraints, alter table | sql
+Add a rule named `fee_ok` to `visit`: a fee is at least 0. Then show how many rules named `fee_ok` there are in `pg_constraint`.
++ given hospital
+$ ALTER TABLE visit ADD CONSTRAINT fee_ok CHECK (fee >= 0);
+$ SELECT COUNT(*) FROM pg_constraint WHERE conname = 'fee_ok';
+? ALTER TABLE … ADD CONSTRAINT name CHECK (…). | pg_constraint has a row for each rule.
+! Checking it only in the program: another program may write to the table too.
 # 4
 @ medium nf-fd | Does the City Fix the Name? | functional dependencies | sql
 The rule “city → year” holds if no city has students of two different years. Show the cities that break it, by city.
@@ -238,6 +366,12 @@ INSERT INTO big VALUES (7,'2026-03-02','Zoya','Goa','Tea',2),(8,'2026-01-02','Zo
 $ SELECT DISTINCT ON (customer) customer, city FROM big ORDER BY customer, day DESC;
 ? DISTINCT ON keeps the first row of each group in the order you give. | ROW_NUMBER() works in every database.
 ! SELECT DISTINCT customer, city, which gives Asha twice.
+@ medium hos-repeat | How Often Is It Written Twice? | normal forms, duplicates | sql
+Somebody wants to store the doctor's ward in every visit. Show each ward and how many times it would be written once too often: the number of its visits minus its number of doctors with visits. By ward.
++ given hospital
+$ SELECT d.ward, COUNT(*) - COUNT(DISTINCT d.id) FROM visit v JOIN doctor d ON d.id = v.doctor_id GROUP BY d.ward ORDER BY d.ward;
+? The ward belongs to the doctor, so one entry for each doctor is enough. | COUNT(DISTINCT …) counts each doctor once.
+! What's written twice can differ one day: that's why normal forms take it apart.
 # 5
 @ medium tx-move | Move the Money | transactions, update | sql
 In one transaction, move 100 from account 1 to account 2, then show id and balance of all, by id.
@@ -284,6 +418,21 @@ $ INSERT INTO stock VALUES ('pen', 5), ('lamp', 2) ON CONFLICT (name) DO UPDATE 
 $ SELECT name, units FROM stock ORDER BY name;
 ? ON CONFLICT … DO UPDATE does both in one step. | EXCLUDED is the row that couldn't be inserted.
 ! First looking and then inserting: two at once both see nothing.
+@ medium hos-pay | Pay and Tell Me | update, returning | sql
+Mark all open visits of patient 1 as paid, and let the same statement show their ids and fees.
++ given hospital
+$ UPDATE visit SET paid = true WHERE patient_id = 1 AND NOT paid RETURNING id, fee;
+? UPDATE can answer with the rows it changed. | RETURNING stands at the end.
+! A SELECT afterwards can't tell which ones were open before.
+@ medium hos-rollback | Try It, Then Forget It | transactions, rollback | sql
+Inside a transaction raise all fees by 100, then take it back with ROLLBACK. Afterwards show the sum of all fees: it must be as before.
++ given hospital
+$ BEGIN;
+$ UPDATE visit SET fee = fee + 100;
+$ ROLLBACK;
+$ SELECT SUM(fee) FROM visit;
+? BEGIN opens the transaction. | ROLLBACK forgets all that happened since.
+! Lowering the fees by 100 again: somebody could have read the wrong ones in between.
 # 6
 @ medium idx-recursive | All Folders Below | recursive cte | sql
 Show the names of all folders below “home”, however deep, by name.
@@ -325,3 +474,16 @@ $   COALESCE(SUM(l.units * l.price) FILTER (WHERE EXTRACT(MONTH FROM o.day) = 3)
 $ FROM customer c JOIN orders o ON o.customer_id = c.id JOIN line l ON l.order_id = o.id WHERE o.status = 'paid' GROUP BY c.id, c.name ORDER BY c.name;
 ? SUM with a FILTER for each month. | SUM(CASE WHEN …) does the same in every database.
 ! A row for each month instead of a column.
+@ medium hos-index | An Index for the Question | create index | sql
+The question “visits of one patient, newest first” is asked all day. Create the index `visit_by_patient` for it, then show its name and table from `pg_indexes`.
++ given hospital
+$ CREATE INDEX visit_by_patient ON visit (patient_id, day DESC);
+$ SELECT indexname, tablename FROM pg_indexes WHERE indexname = 'visit_by_patient';
+? The column of the condition comes first, the one for sorting second. | pg_indexes lists them all.
+! Two indexes, one for each column: the database can hardly use both at once here.
+@ hard hos-calendar | Days Without a Visit | generate_series | sql
+Show how many days from 1 January to 31 March 2026 had no visit at all.
++ given hospital
+$ SELECT COUNT(*) FROM generate_series(DATE '2026-01-01', DATE '2026-03-31', INTERVAL '1 day') AS d(day) WHERE NOT EXISTS (SELECT 1 FROM visit v WHERE v.day = d.day::DATE);
+? What isn't in the table can't be counted from it: make the list of days first. | generate_series writes the calendar.
+! 90 minus the number of visits: two visits can be on the same day.

@@ -167,4 +167,32 @@ describe("the network lab", () => {
     );
     expect(applyLine(world, "cable pc1 pc2").output).toMatch(/one network card/);
   });
+
+  it("lets routers learn from each other, and find another way when a cable is cut", () => {
+    const { world } = run([
+      "add pc pc1 5 80 PC 1",
+      "add router r1 20 40 R1",
+      "add router r2 80 40 R2",
+      "add router r3 50 10 R3",
+      "add pc pc2 95 80 PC 2",
+      "cable pc1 r1",
+      "cable r1 r2",
+      "cable r2 pc2",
+      "cable r1 r3",
+      "cable r3 r2",
+      "pc1: ipconfig 192.168.1.10/24 192.168.1.1",
+      "pc2: ipconfig 192.168.2.10/24 192.168.2.1",
+      "r1: en; conf t; int g0; ip address 192.168.1.1 255.255.255.0; int g1; ip address 10.0.12.1 255.255.255.252; int g2; ip address 10.0.13.1 255.255.255.252; exit; router rip; network 192.168.1.0; network 10.0.0.0",
+      "r2: en; conf t; int g0; ip address 10.0.12.2 255.255.255.252; int g1; ip address 192.168.2.1 255.255.255.0; int g2; ip address 10.0.23.2 255.255.255.252; exit; router rip; network 192.168.2.0; network 10.0.0.0",
+      "r3: en; conf t; int g0; ip address 10.0.13.2 255.255.255.252; int g1; ip address 10.0.23.1 255.255.255.252; exit; router rip; network 10.0.0.0",
+    ]);
+    expect(applyLine(world, "r1: en; show ip route").output).toMatch(
+      /R\s+192\.168\.2\.0\/24\s+via 10\.0\.12\.2, 1 hop/,
+    );
+    expect(tracePing(world.network, "pc1", "192.168.2.10").hops).toEqual(["r1", "r2", "pc2"]);
+    const cut = run(["cut r1 r2"], world).world;
+    expect(tracePing(cut.network, "pc1", "192.168.2.10").hops).toEqual(["r1", "r3", "r2", "pc2"]);
+    const debug = applyLine(cut, "r1: en; debug ip rip").trace;
+    expect(debug?.steps.at(-1)?.title).toBe("Nothing new any more");
+  });
 });

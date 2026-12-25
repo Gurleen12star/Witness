@@ -93,4 +93,16 @@ describe("the terminal", () => {
   it("stops a loop that never ends", () => {
     expect(sh("while true; do x=1; done").output).toMatch(/never end/);
   });
+  it("goes on after a failure with ||, whatever was passed over", () => {
+    const run = (line: string) => runShell(startShell({ files: { a: "x\n" } }), line).output;
+    expect(run("grep y a && echo found || echo missing")).toBe("missing\n");
+    expect(run("grep x a > /dev/null && echo found || echo missing")).toBe("found\n");
+    expect(run("true || echo no && echo yes")).toBe("yes\n");
+  });
+  it("prints numbers with awk's printf", () => {
+    const state = startShell({ files: { n: "1\n2\n4\n" } });
+    expect(runShell(state, `awk '{ s += $1 } END { printf "%.2f\\n", s / NR }' n`).output).toBe(
+      "2.33\n",
+    );
+  });
 });

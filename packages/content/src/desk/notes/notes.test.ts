@@ -133,7 +133,7 @@ describe("the notes", () => {
     for (const lesson of long) {
       const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
       expect(words, lesson.id).toBeGreaterThan(70);
-      const shown = ["table", "diagram", "tryit", "formula", "code", "define", "steps", "visual"];
+      const shown = "table diagram tryit formula code define steps visual sim worked".split(" ");
       expect(
         lesson.blocks.some((block) => shown.includes(block.type)),
         lesson.id,

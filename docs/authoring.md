@@ -18,6 +18,9 @@ npx vitest run src/desk src/foundry
 | `notes/`, `deep/`, `workbook/` | The same for the AI courses, in three files each                               | `src/desk/notes/parse.ts`    |
 | `practice/<course>.txt`        | Problems in a tool: SQL, sheets, DAX, a shell                                  | `src/desk/workbook/parse.ts` |
 | `given/*.txt`                  | Tables those problems share                                                    | the same                     |
+| `textbook/<course>.txt`        | The long chapters: theory, solved problems, exam answers, simulations          | `src/desk/book/`             |
+| `studios.txt`                  | The theory under each lab and studio, on three levels                          | `src/desk/labs/`             |
+| `college/*.txt`                | Classic lab experiments with programs that run                                 | `scripts/gen-college.ts`     |
 | `questions/<course>.txt`       | Questions that are only in Practice                                            | `src/desk/asked/parse.ts`    |
 | `questions/made/`              | Questions with computed answers. Written by `scripts/made_questions.py`        | the script                   |
 | `designs/*.txt`                | Systems to design: the drawing, the sheet, the questions at the end            | `src/desk/designs/parse.ts`  |
@@ -57,6 +60,24 @@ test comes from running the reference, and slow, obvious solutions check the cle
 
 Add a family in `src/foundry/families/`, list it in `index.ts`, and use its problems in a course as
 `~slug`. Ids are for ever: a student's progress hangs on them.
+
+## What's built from it
+
+| Command            | Writes                                                                        |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `pnpm gen:fixes`   | Quick Fixes: short programs with one mistake, run by the real engines         |
+| `pnpm gen:series`  | Placement and interview sheets, over a hundred items each, none in two sheets |
+| `pnpm gen:college` | The College tab's labs: every program is run with gcc, javac and Python       |
+| `pnpm gen:titles`  | The list of titles that search and the menus read                             |
+
+Interview questions have their answers in `src/desk/answers/`: the ideas a good answer holds, and a
+model answer. The tests check that each model answer passes its own key, and that no question is
+without one.
+
+The guided labs live with their studio in `apps/web/src/features/labs/studio/`: `net/net-labs.ts`
+and `linux/linux-labs.ts`. A step says what to do, why, the lines that do it, and how to see that
+it's done. The tests play every lab: no step may be done before its turn, and its own lines must
+finish it.
 
 ## Rules
 

@@ -7,6 +7,7 @@ import {
   noTables,
   promptOf,
   removeDevice,
+  settle,
   type NetSession,
   type NetStep,
   type NetTrace,
@@ -131,7 +132,8 @@ function Desk({
     if (step === lab.steps.length) onFinished(lab.id);
   };
   /** A change by hand. What devices learned belongs to the old network, so it's forgotten. */
-  const rebuild = (network: LabWorld["network"]) => {
+  const rebuild = (changed: LabWorld["network"]) => {
+    const network = settle(changed);
     setTrip(null);
     setNow(undefined);
     commit({ ...world, network, tables: noTables() });

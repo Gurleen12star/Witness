@@ -26,7 +26,7 @@ export function plainLine(line: string): string {
   if (words[0] === "do") words.shift();
   words[0] =
     { traceroute: "tracert", open: "curl", start: "curl", ifconfig: "ipconfig" }[words[0] ?? ""] ??
-    full(words[0], "show", "ping");
+    full(words[0], "show", "ping", "debug");
   if (words[0] === "show") {
     words[1] = full(words[1], "mac", "vlan", "arp", "interfaces");
     if (words[1] === "ip") words[2] = full(words[2], "route", "interface");

@@ -1,0 +1,63 @@
+==> access.log
+10.0.0.4 GET /home 200 120
+10.0.0.9 GET /login 200 80
+10.0.0.4 POST /login 500 940
+10.0.0.7 GET /home 200 110
+10.0.0.4 GET /marks 200 310
+10.0.0.9 GET /marks 404 15
+10.0.0.4 POST /login 500 870
+10.0.0.7 POST /login 200 95
+10.0.0.2 GET /home 200 130
+10.0.0.9 GET /home 304 20
+==> app.log
+09:01 INFO server started
+09:04 WARN slow query: marks
+09:07 ERROR database closed the connection
+09:07 INFO trying again
+09:12 ERROR login failed for asha
+09:15 WARN disk at 91%
+09:20 ERROR login failed for ravi
+09:31 INFO backup finished
+==> config.env
+PORT=3000
+HOST=localhost
+# the database
+DB_NAME=college
+DB_USER=admin
+DEBUG=true
+==> users.csv
+id,name,role,city
+1,Asha,student,Pune
+2,Ravi,teacher,Delhi
+3,Meera,student,Pune
+4,John,admin,Goa
+5,Sara,student,Delhi
+--
+==> access.log
+172.16.0.3 GET /home 200 90
+172.16.0.8 POST /login 500 1200
+172.16.0.3 GET /fees 403 12
+172.16.0.8 POST /login 200 70
+172.16.0.5 GET /home 200 105
+172.16.0.8 GET /home 200 98
+172.16.0.8 GET /fees 200 450
+172.16.0.5 GET /marks 500 600
+==> app.log
+22:00 INFO server started
+22:03 ERROR login failed for uma
+22:09 WARN slow query: fees
+22:14 ERROR out of memory
+22:15 INFO server started
+==> config.env
+PORT=8080
+HOST=localhost
+DB_NAME=hostel
+# only on this machine
+DEBUG=false
+CACHE=redis
+==> users.csv
+id,name,role,city
+7,Uma,admin,Pune
+8,Omar,student,Goa
+9,Tara,teacher,Goa
+10,Vik,student,Pune

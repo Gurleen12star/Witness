@@ -399,6 +399,14 @@ tasks: ~dp-stairs-1-2-few ~dp-pick-frog ~dp-num-domino-square
 == start | What Must the State Know?
 A state is a photo of the situation: it must hold everything that matters for the future, and nothing else. For the stairs it was the step. For a traveller who has seen some cities it is “where am I, and **which** cities have I seen”. That is a set, and sets fit into a number.
 
+| Problem | What the state holds | How many states |
+| Stairs | the step | n |
+| Bag of size W | item, room left | n × W |
+| Two texts | a place in each | n × m |
+| Largest set in a tree | node, taken or not | 2n |
+| Numbers without two equal digits side by side | place, last digit, still equal to the limit? | 20 for each place |
+| A traveller | city, set of visited cities | n × 2ⁿ |
+
 ? Which information does the traveller's state need?
 * Present city and the set of visited ones
 - Only the present city

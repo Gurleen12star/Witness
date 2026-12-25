@@ -1,0 +1,294 @@
+# 9
+@ easy sh-count-lines | How Long Is the Log? | wc | shell
+Print only the number of lines in `access.log`, without the file's name.
++ given server
+$ wc -l < access.log
+? wc -l counts lines. | When it reads from its input it doesn't know a file's name.
+! `wc -l access.log` prints the name as well.
+@ easy sh-errors | Only the Errors | grep | shell
+Print the lines of `app.log` with the word ERROR.
++ given server
+$ grep ERROR app.log
+? grep keeps the lines with a pattern. | Big and small letters matter.
+! Searching for “error”: the log writes it in capitals.
+@ easy sh-not-info | Everything but INFO | grep -v | shell
+Print the lines of `app.log` that don't contain INFO.
++ given server
+$ grep -v INFO app.log
+? One flag turns grep round. | -v keeps what doesn't match.
+! Looking for WARN and ERROR one after the other: the order of the log is lost.
+@ easy sh-last-two | The Last Two Lines | tail | shell
+Print the last two lines of `app.log`.
++ given server
+$ tail -n 2 app.log
+? The opposite of head. | -n takes the number of lines.
+! Counting lines first and printing by number: tail does it alone.
+@ easy sh-first-column | Who Came? | cut, sort | shell
+Print every address in `access.log` once, in the order of `sort`.
++ given server
+$ cut -d' ' -f1 access.log | sort -u
+? The address is the first column. | sort has a flag for “each once”.
+! uniq without sort: it only joins equal lines that stand together.
+@ easy sh-comments | Settings Without the Comments | grep | shell
+Print the lines of `config.env` that aren't comments. A comment begins with `#`.
++ given server
+$ grep -v '^#' config.env
+? ^ stands for the start of a line. | Turn the search round with -v.
+! Leaving out ^: then a # in the middle of a line counts too.
+@ easy sh-port | Which Port? | grep, cut | shell
+Print only the value of PORT from `config.env`.
++ given server
+$ grep '^PORT=' config.env | cut -d= -f2
+? First the line, then the part after the = sign. | cut needs -d for the sign and -f for the part.
+! Printing the third line: in another file PORT stands elsewhere.
+@ easy sh-students | The Students' Names | csv, grep, cut | shell
+Print the names of all students in `users.csv`, in alphabetical order.
++ given server
+$ grep ',student,' users.csv | cut -d, -f2 | sort
+? Keep the lines first, then the column. | The commas in the pattern make sure it's the role.
+! Searching for “student” alone: a name or a city could contain it.
+@ easy sh-header | Without the Header | tail | shell
+Print `users.csv` without its first line.
++ given server
+$ tail -n +2 users.csv
+? tail can also begin at a line. | -n +2 means: from line 2 on.
+! `tail -n 5` fits only this file.
+@ easy sh-find-c | All C Files | find | shell
+List all files ending in `.c` below `src`, in the order of `sort`, as paths such as `src/main.c`.
++ given project
+$ find src -name '*.c' | sort
+? find looks through all folders below. | Quote the star, so that the shell leaves it alone.
+! `-name *.c` without quotes: the shell may replace it before find sees it.
+@ easy sh-make-folders | Three Folders at Once | mkdir | shell
+Make the folders `docs/api`, `docs/guide` and `tests` with one command. `docs` isn't there yet.
++ given project
+$ mkdir -p docs/api docs/guide tests
+? mkdir takes several names. | One flag makes the folders on the way.
+! Without -p it fails, because docs doesn't exist.
+@ easy sh-clean-tmp | Sweep Up | find, rm | shell
+Delete every file ending in `.tmp` below this folder, wherever it lies. Leave everything else.
++ given project
+$ rm $(find . -name '*.tmp')
+? find gives the list, rm takes it. | `$( … )` puts the output of a command into the line.
+! `rm *.tmp` finds only those in this folder.
+@ easy sh-append | One More Line | echo, redirect | shell
+Add the line `CACHE_SIZE=64` at the end of `config.env`. Nothing else may change.
++ given server
+$ echo 'CACHE_SIZE=64' >> config.env
+? Two signs add, one replaces. | echo prints a line.
+! A single > empties the file first.
+@ easy sh-copy | A Copy Before You Change It | cp | shell
+Copy `config.env` to `config.env.bak`, then print how many files there are now whose name begins with `config`.
++ given server
+$ cp config.env config.env.bak
+$ ls config* | wc -l
+? cp takes the old and the new name. | ls with a star, piped into wc.
+! mv instead of cp: the first file would be gone.
+@ medium sh-busiest | The Busiest Address | sort, uniq | shell
+Print the address with the most lines in `access.log`: only the address, nothing else.
++ given server
+$ cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -1 | awk '{ print $2 }'
+? Count equal lines with sort and uniq -c. | Then sort by the number and keep the first.
+! Sorting as text: 9 would come after 10. Use -n.
+@ medium sh-status-table | A Table of Status Codes | awk, sort | shell
+Print each status code of `access.log` with its count, as `200 5`, ordered by the code.
++ given server
+$ awk '{ n[$4]++ } END { for (s in n) print s, n[s] }' access.log | sort
+? The status is the fourth column. | awk has arrays: n[$4]++ counts.
+! uniq -c puts the count first, with spaces before it.
+@ medium sh-bytes | How Much Did We Send? | awk | shell
+The last column of `access.log` is the size of the answer. Print the sum of all.
++ given server
+$ awk '{ sum += $NF } END { print sum }' access.log
+? $NF is the last column. | END runs once, after the last line.
+! Printing inside the braces: you'd get a sum after every line.
+@ medium sh-slow-pages | Pages That Fail | awk, sort | shell
+Print every page that answered with a status of 500 or more, each once, in alphabetical order.
++ given server
+$ awk '$4 >= 500 { print $3 }' access.log | sort -u
+? A condition before the braces chooses the lines. | The page is the third column.
+! grep 500 finds sizes and addresses as well.
+@ medium sh-average | The Average Size of Each Page | awk | shell
+For every page of `access.log` print the page and the average size of its answers, rounded down to a whole number, ordered by page.
++ given server
+$ awk '{ n[$3]++; s[$3] += $5 } END { for (p in n) print p, int(s[p] / n[p]) }' access.log | sort
+? Two arrays: how many, and how much. | int() cuts off what stands after the point.
+! Dividing by the number of all lines.
+@ medium sh-hour | Errors by Hour | cut, uniq | shell
+Print how many ERROR lines `app.log` has in each hour, as `09 3`, ordered by the hour.
++ given server
+$ grep ERROR app.log | cut -d: -f1 | sort | uniq -c | awk '{ print $2, $1 }'
+? The hour is what stands before the first colon. | uniq -c puts the number first: awk can turn it round.
+! Counting all lines of the hour, not only the errors.
+@ medium sh-setting | Change One Setting | sed | shell
+Set `DEBUG` to `false` in `config.env`, whatever it is now. Leave all other lines as they are.
++ given server
+$ sed -i 's/^DEBUG=.*/DEBUG=false/' config.env
+$ grep DEBUG config.env
+? sed -i changes the file. | .* stands for whatever comes after the = sign.
+! `s/true/false/` could change another setting that is true.
+@ medium sh-todo-count | How Much Is Left to Do? | grep -r | shell
+Print how many lines with `TODO` there are in all files below `src` together.
++ given project
+$ grep -r TODO src | wc -l
+? grep -r goes through all files of a folder. | Every hit is one line.
+! `grep -rc` gives a number for each file, not their sum.
+@ medium sh-rights | Only I May Run It | chmod | shell
+Write a script `hello.sh` with the two lines `#!/bin/bash` and `echo "Hello $1"`. Give it the rights `rwx------` and run it with the word `Asha`.
++ given project
+$ echo '#!/bin/bash' > hello.sh
+$ echo 'echo "Hello $1"' >> hello.sh
+$ chmod 700 hello.sh
+$ ./hello.sh Asha
+? Single quotes keep $1 as it is while you write the file. | rwx is 7, nothing is 0.
+! Double quotes while writing: the shell replaces $1 at once, by nothing.
+@ medium sh-rename | A New Ending for All | loop, mv | shell
+Rename every `.o` file in `build` so that it ends in `.obj` instead: `main.o` becomes `main.obj`.
++ given project
+$ for f in build/*.o; do mv "$f" "${f}bj"; done
+$ ls build
+? A loop over build/*.o. | .o and bj make .obj.
+! `mv *.o *.obj`: mv can't do several at once, and *.obj means nothing yet.
+@ medium sh-if-file | Is It There? | if, test | shell
+If the file `notes.txt` exists, print `yes` and the number of its lines, as `yes 2`. Otherwise print `no`.
++ given project
+$ if [ -f notes.txt ]; then echo "yes $(wc -l < notes.txt)"; else echo no; fi
+? [ -f name ] asks for a file. | `$( … )` puts a command's output into a text.
+! Forgetting the spaces inside [ ]: they're needed, because [ is a command.
+@ medium sh-ps-user | Whose Processes? | ps, awk | shell
+Print how many processes the user `student` has. Use `ps aux`.
++ process 900 student 12.0 1.0 python app.py
++ process 901 root 0.1 0.4 /usr/sbin/cron
++ process 902 student 3.0 2.2 node server.js
+--
++ process 950 student 1.0 0.3 vim notes.txt
+$ ps aux | awk '$1 == "student"' | wc -l
+? The user is the first column of ps aux. | An awk condition without braces prints the line.
+! grep student also finds a command with that word in it.
+@ medium sh-kill-hog | Stop the Hungry One | ps, kill | shell
+One process uses more than 80 % of the CPU. Find it with a command and stop it, without typing its number.
++ process 610 student 97.5 1.2 python loop.py
++ process 611 student 2.0 0.5 bash backup.sh
+--
++ process 612 student 91.0 0.5 node spin.js
+$ kill $(ps aux | awk '$3 > 80 && $1 != "USER" { print $2 }')
+? The CPU is the third column, the PID the second. | The header has text in that column: leave it out.
+! Typing the PID: the next time it's another one.
+@ hard sh-largest | The Largest Answer of Each Page | awk, sort | shell
+For every page of `access.log` print the page and its largest size, the largest first. Equal ones by page.
++ given server
+$ awk '$5 > m[$3] { m[$3] = $5 } END { for (p in m) print p, m[p] }' access.log | sort -k2,2nr -k1,1
+? Keep the largest so far in an array. | sort can take two keys: -k2 as a number and turned round, then -k1.
+! Sorting the lines first and taking the first of each: possible, but then the pages need a second step.
+@ hard sh-by-city | How Many From Each City? | uniq, sort | shell
+The file `users.csv` has a header. For every city print the city and the number of its users, the most first, equal ones by name of the city.
++ given server
+$ tail -n +2 users.csv | cut -d, -f4 | sort | uniq -c | sort -k1,1nr -k2,2 | awk '{ print $2, $1 }'
+? Leave out the header first. | Sort by the number turned round, then by the city.
+! Counting the header as a city.
+@ hard sh-rotate | Put the Log Away | mv, redirect | shell
+Move `app.log` to `app.log.1`, make a new empty `app.log`, and print the number of lines of both, first the new one, then the old one.
++ given server
+$ mv app.log app.log.1
+$ > app.log
+$ wc -l < app.log
+$ wc -l < app.log.1
+? > with a file name and no command makes an empty file. | Order matters: move first.
+! Copying and deleting: between the two, new lines get lost.
+@ hard sh-report | A Report in One Go | variables | shell
+Print three lines: `visits: N`, `errors: N` and `share: P%`. Visits are all lines of `access.log`, errors those with a status of 500 or more, and P their share in whole percent, rounded down.
++ given server
+$ v=$(wc -l < access.log)
+$ e=$(awk '$4 >= 500' access.log | wc -l)
+$ echo "visits: $v"
+$ echo "errors: $e"
+$ echo "share: $((100 * e / v))%"
+? Keep both numbers in variables. | `$(( … ))` works out whole numbers: multiply before you divide.
+! e / v * 100: whole numbers give 0.
+# 6
+@ easy fs-link | A Second Way In | ln -s | shell
+Make a soft link `latest` that points to `src/main.c`. Then print what the link leads to with `cat latest | head -1`.
++ given project
+$ ln -s src/main.c latest
+$ cat latest | head -1
+? ln -s takes the target first, then the new name. | Reading a link reads its target.
+! Turning the two names round.
+@ easy fs-private | Nobody Else Reads This | chmod | shell
+Give `notes.txt` the rights `rw-------` and make `src/main.c` readable for everybody but writable for nobody.
++ given project
+$ chmod 600 notes.txt
+$ chmod 444 src/main.c
+? r is 4, w is 2, x is 1. | Three digits: owner, group, others.
+! 644 for “writable for nobody”: the 6 lets the owner write.
+@ medium fs-no-group | Take It Back | chmod | shell
+`run.sh` has the rights `rwxrwxrwx`. Take writing away from the group and from others, with letters or with numbers. Then print the line of `ls -l run.sh` up to the first space.
+<< file run.sh
+echo hi
+>>
++ mode run.sh 777
+--
++ mode run.sh 767
+$ chmod go-w run.sh
+$ ls -l run.sh | cut -d' ' -f1
+? Letters: who, then + or -, then what. | go-w takes one right from two kinds of people.
+! chmod 644: that takes running away as well.
+@ medium fs-biggest | The Fattest File | ls, sort | shell
+Print the name of the largest file in the folder `data`, only the name.
+<< file data/a.txt
+short
+>>
+<< file data/b.txt
+this one is a good deal longer than the others are
+>>
+<< file data/c.txt
+middle sized
+>>
+--
+<< file data/c.txt
+now this one is by far the longest of them all, longer than b in every way
+>>
+$ wc -c data/* | sort -rn | sed -n 2p | awk '{ print $2 }' | xargs basename
+? wc -c counts letters for every file, and adds a total. | After sorting the total comes first, so take the second line.
+! Taking the first line: that's the total.
+@ hard fs-same | Find the Twin | diff, loop | shell
+One file in `backup` has the same content as `original.txt`. Print its path, such as `backup/x.txt`.
+<< file original.txt
+alpha
+beta
+>>
+<< file backup/one.txt
+alpha
+>>
+<< file backup/two.txt
+alpha
+beta
+>>
+<< file backup/three.txt
+beta
+alpha
+>>
+--
+<< file backup/two.txt
+gamma
+>>
+<< file backup/one.txt
+alpha
+beta
+>>
+$ for f in backup/*; do diff original.txt "$f" > /dev/null && echo "$f"; done
+? diff ends with status 0 when two files are equal. | && runs the next command only after a 0.
+! Comparing sizes only: different texts can be equally long.
+# 1
+@ easy pr-env | Pass It On | export | shell
+Set the variable `COURSE` to `os` so that programs you start can see it. Then print it with a new shell: `bash -c 'echo $COURSE'`, or with `env` and `grep`.
++ given project
+$ export COURSE=os
+$ env | grep '^COURSE='
+? A plain variable stays in this shell. | One word before it passes it on to children.
+! Setting it without export: a child process doesn't get it.
+@ medium pr-status | Did It Work? | exit status | shell
+Search `notes.txt` for the word `tests` without printing the lines (send them to `/dev/null`). Then print `found` if grep found something, else `missing`.
++ given project
+$ grep tests notes.txt > /dev/null && echo found || echo missing
+? grep ends with 0 when it found something. | && for yes, || for no.
+! Comparing the output with a text: the status says it already.

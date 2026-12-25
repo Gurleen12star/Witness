@@ -1,0 +1,13 @@
+CREATE TABLE doctor (id INT PRIMARY KEY, name TEXT, ward TEXT, boss_id INT);
+CREATE TABLE patient (id INT PRIMARY KEY, name TEXT, born DATE, city TEXT);
+CREATE TABLE visit (id INT PRIMARY KEY, patient_id INT, doctor_id INT, day DATE, fee INT, paid BOOLEAN);
+INSERT INTO doctor VALUES (1,'Rao','Heart',NULL),(2,'Bose','Heart',1),(3,'Khan','Eye',1),(4,'Iyer','Skin',3),(5,'Das','Eye',3);
+INSERT INTO patient VALUES (1,'Asha','1990-05-01','Pune'),(2,'Ravi','2012-08-15','Delhi'),(3,'Meera','1975-01-30','Pune'),(4,'John','2001-11-11',NULL),(5,'Sara','1968-07-07','Goa');
+INSERT INTO visit VALUES (1,1,1,'2026-01-05',800,true),(2,1,3,'2026-01-20',500,false),(3,2,3,'2026-02-02',500,true),(4,3,1,'2026-02-03',800,true),(5,3,2,'2026-02-10',600,false),(6,3,1,'2026-03-01',800,false),(7,4,4,'2026-03-04',400,true),(8,1,1,'2026-03-20',900,true);
+--
+CREATE TABLE doctor (id INT PRIMARY KEY, name TEXT, ward TEXT, boss_id INT);
+CREATE TABLE patient (id INT PRIMARY KEY, name TEXT, born DATE, city TEXT);
+CREATE TABLE visit (id INT PRIMARY KEY, patient_id INT, doctor_id INT, day DATE, fee INT, paid BOOLEAN);
+INSERT INTO doctor VALUES (1,'Paul','Eye',NULL),(2,'Sen','Bones',1),(3,'Nair','Bones',2),(4,'Shah','Heart',1);
+INSERT INTO patient VALUES (1,'Uma','1955-02-02','Goa'),(2,'Vik','2010-10-10','Pune'),(3,'Tara','1999-09-09','Goa'),(4,'Omar','1980-12-01','Delhi'),(5,'Lata','2015-03-03','Pune'),(6,'Zoya','1988-08-08',NULL);
+INSERT INTO visit VALUES (1,2,2,'2026-01-02',700,true),(2,2,3,'2026-01-09',650,true),(3,1,1,'2026-01-15',500,false),(4,4,4,'2026-02-01',900,true),(5,1,1,'2026-02-20',550,true),(6,5,3,'2026-03-03',650,false),(7,4,2,'2026-03-09',700,false),(8,1,4,'2026-03-10',950,false),(9,2,2,'2026-03-30',700,true);

@@ -9,6 +9,7 @@ import {
   type NetPort,
   type Network,
 } from "../engines/net.js";
+import { settle, traceRip } from "./rip.js";
 import {
   macOf,
   noTables,
@@ -23,7 +24,7 @@ import {
 export type NetWorld = { network: Network; tables: NetTables };
 /** Where a router's or a switch's command line is: like in the real one, settings have levels. */
 export type NetSession = {
-  mode: "user" | "admin" | "config" | "port";
+  mode: "user" | "admin" | "config" | "port" | "rip";
   port?: string;
   vlan?: number;
 };
@@ -186,7 +187,7 @@ const arpRows = (world: NetWorld, id: string) =>
   Object.entries(world.tables.arp[id] ?? {}).map(([ip, mac]) => [ip, mac, "dynamic"]);
 
 /** The routes a router works with: its own networks, and those it was given. */
-export function routesOf(device: NetDevice): { kind: "C" | "S"; to: string; via: string }[] {
+export function routesOf(device: NetDevice): { kind: "C" | "S" | "R"; to: string; via: string }[] {
   const own = Object.entries(device.ports).flatMap(([name, port]) =>
     port && !portProblem(port)
       ? [
@@ -203,7 +204,12 @@ export function routesOf(device: NetDevice): { kind: "C" | "S"; to: string; via:
     to: `${route.network}/${String(route.prefix)}`,
     via: route.via,
   }));
-  return [...own, ...given];
+  const learned = (device.learned ?? []).map((route) => ({
+    kind: "R" as const,
+    to: `${route.network}/${String(route.prefix)}`,
+    via: `${route.via}, ${String(route.hops)} ${route.hops === 1 ? "hop" : "hops"}`,
+  }));
+  return [...own, ...given, ...learned];
 }
 
 const PC_HELP = [
@@ -225,6 +231,7 @@ const IOS_HELP: Record<NetSession["mode"], string[][]> = {
     ["show arp", "MAC addresses learned so far"],
     ["show mac address-table", "a switch: who is behind which port"],
     ["show vlan brief", "a switch: which port is in which VLAN"],
+    ["debug ip rip", "watch what routers tell each other"],
     ["ping 10.0.0.2", "test the way to an address"],
     ["configure terminal", "change the settings"],
   ],
@@ -232,7 +239,13 @@ const IOS_HELP: Record<NetSession["mode"], string[][]> = {
     ["interface g0", "choose a port (a switch: f1, f2 …)"],
     ["ip route 192.168.2.0 255.255.255.0 10.0.0.2", "a way to another network"],
     ["no ip route 192.168.2.0 255.255.255.0", "take it away"],
+    ["router rip", "let routers tell each other their networks"],
     ["hostname R1", "a name for the device"],
+    ["exit", "back"],
+  ],
+  rip: [
+    ["network 192.168.1.0", "announce this network, and talk on its port"],
+    ["no network 192.168.1.0", "stop it"],
     ["exit", "back"],
   ],
   port: [
@@ -252,6 +265,7 @@ export function promptOf(device: NetDevice, session: NetSession): string {
     admin: `${name}#`,
     config: `${name}(config)#`,
     port: `${name}(config-if)#`,
+    rip: `${name}(config-router)#`,
   }[session.mode];
 }
 
@@ -267,9 +281,14 @@ export function runNet(world: NetWorld, id: string, session: NetSession, line: s
   });
   if (!device) return say("There's no such device.");
   if (!words.length) return say("");
-  return device.kind === "pc" || device.kind === "server"
-    ? computer(world, device, words, say)
-    : ios(world, device, session, words, say);
+  const reply =
+    device.kind === "pc" || device.kind === "server"
+      ? computer(world, device, words, say)
+      : ios(world, device, session, words, say);
+  // A change here may change what routers learn from each other.
+  return reply.world.network === world.network
+    ? reply
+    : { ...reply, world: { ...reply.world, network: settle(reply.world.network) } };
 }
 
 type Say = (output: string, more?: Partial<NetReply>) => NetReply;
@@ -450,7 +469,7 @@ function ios(
   if (is(a, "end", 3) && session.mode !== "user") return to({ mode: "admin" });
   if (is(a, "exit", 2) || is(a, "quit", 1))
     return to(
-      session.mode === "port"
+      session.mode === "port" || session.mode === "rip"
         ? { mode: "config" }
         : session.mode === "config"
           ? { mode: "admin" }
@@ -472,6 +491,10 @@ function ios(
     if (is(x, "write", 2) || is(x, "copy", 3)) return say("Building configuration…\n[OK]");
     if (is(x, "ping", 1) && y) return pinged(world, device, y, say);
     if ((is(x, "traceroute", 2) || x === "tracert") && y) return traced(world, device, y, say);
+    if (is(x, "debug", 3)) {
+      const trace = traceRip(network, device.id, world.tables);
+      return say(trace.ok ? "RIP: sending updates to all neighbours." : `${trace.why}.`, { trace });
+    }
     if (is(x, "show", 2)) {
       if (y === "?") return say(table(IOS_HELP.admin.filter(([line]) => line?.startsWith("show"))));
       if (y === "ip" && is(z, "interface", 3)) {
@@ -493,7 +516,7 @@ function ios(
         if (!router) return say("A switch has no routing table: it stays inside one network.");
         const rows = routesOf(device);
         return say(
-          `Codes: C - connected, S - static\n\n${
+          `Codes: C - connected, S - static, R - RIP\n\n${
             rows.length
               ? table(
                   rows.map((row) => [
@@ -575,6 +598,9 @@ function ios(
             ([name, port]) =>
               `!\ninterface ${name}\n ${port ? `ip address ${port.ip} ${maskOf(port.prefix)}` : "no ip address"}`,
           ),
+          ...(device.rip?.length
+            ? [`!\nrouter rip\n${device.rip.map((entry) => ` network ${entry}`).join("\n")}`]
+            : []),
           ...(device.routes ?? []).map(
             (route) => `ip route ${route.network} ${maskOf(route.prefix)} ${route.via}`,
           ),
@@ -609,6 +635,26 @@ function ios(
     return to({ mode: "port", port });
   }
   if (is(a, "hostname", 4) && b) return set((one) => ({ ...one, label: b.slice(0, 20) }));
+  if (is(a, "router", 3) && b) {
+    if (!router) return say("Routing belongs on a router.");
+    if (b !== "rip") return say("This router speaks RIP: write router rip.");
+    return to({ mode: "rip" });
+  }
+  if (session.mode === "rip") {
+    if (a === "version" || (a === "no" && is(b, "auto-summary", 2))) return say("");
+    const off = a === "no";
+    const wanted = off ? c : b;
+    if (is(off ? b : a, "network", 3)) {
+      if (!wanted || ipToNumber(wanted) === null)
+        return say("Write the network: network 192.168.1.0");
+      return set((one) => ({
+        ...one,
+        rip: off
+          ? (one.rip ?? []).filter((entry) => entry !== wanted)
+          : [...new Set([...(one.rip ?? []), wanted])],
+      }));
+    }
+  }
   if (a === "vlan" && b && !router) return to({ mode: "config", vlan: Number(b) || 1 });
   if (a === "name" && session.vlan) return say("");
   if (a === "ip" && is(b, "route", 2)) {
@@ -716,7 +762,7 @@ export function applyLine(world: NetWorld, line: string): NetReply & { device?: 
   }
   const [verb, a = "", b = "", x, y, ...label] = line.trim().split(/\s+/);
   const done = (network: Network): NetReply => ({
-    world: { tables: noTables(), network },
+    world: { tables: noTables(), network: settle(network) },
     session: NEW_SESSION,
     output: "",
   });

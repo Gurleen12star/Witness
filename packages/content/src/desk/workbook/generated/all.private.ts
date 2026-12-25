@@ -28,6 +28,8 @@ import { ROWS as ai_pm } from "./ai_pm.private.js";
 import { ROWS as ai_coding } from "./ai_coding.private.js";
 import { ROWS as excel } from "./excel.private.js";
 import { ROWS as power_bi } from "./power_bi.private.js";
+import { ROWS as os } from "./os.private.js";
+import { ROWS as cn } from "./cn.private.js";
 import { ROWS as dbms } from "./dbms.private.js";
 import type { WorkRow } from "../build.js";
 
@@ -63,5 +65,7 @@ export const WORK_ROWS: WorkRow[] = [
   ...ai_coding,
   ...excel,
   ...power_bi,
+  ...os,
+  ...cn,
   ...dbms,
 ];

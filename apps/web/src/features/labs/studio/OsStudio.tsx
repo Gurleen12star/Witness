@@ -6,20 +6,26 @@ import {
   runCpu,
   runDisk,
   runPages,
+  insideSync,
+  startSync,
+  stepSync,
+  SYNC_LINES,
   type CpuRule,
   type CpuRun,
   type CpuStep,
   type DiskRule,
   type Job,
   type PageRule,
+  type SyncState,
 } from "@witness/shared/linuxlab";
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useWalk } from "./use-walk";
 import { Walk } from "./Walk";
 
 const TOPICS = [
   { id: "cpu", title: "CPU scheduling", line: "Who runs next?" },
   { id: "pages", title: "Page replacement", line: "Which page has to go?" },
+  { id: "sync", title: "Semaphores", line: "Who may go in?" },
   { id: "banker", title: "Deadlock", line: "Can everybody finish?" },
   { id: "disk", title: "Disk scheduling", line: "Where does the arm go?" },
 ] as const;
@@ -44,7 +50,7 @@ export function OsStudio() {
         ref={tabs}
         role="tablist"
         aria-label="Topic"
-        className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4"
+        className="grid min-w-0 grid-cols-2 gap-2 max-lg:[&>:last-child]:col-span-2 lg:grid-cols-5"
       >
         {TOPICS.map((one) => (
           <button
@@ -74,6 +80,8 @@ export function OsStudio() {
           <Cpu />
         ) : topic === "pages" ? (
           <Pages />
+        ) : topic === "sync" ? (
+          <Sync />
         ) : topic === "banker" ? (
           <Banker />
         ) : (
@@ -643,6 +651,172 @@ function PageWalk({ pages, size, rule }: { pages: number[]; size: number; rule: 
           you&apos;ve found Belady&apos;s anomaly. LRU and Optimal never show it.
         </p>
       </div>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- Semaphores */
+function Sync() {
+  const [size, setSize] = useState(3);
+  const [mutex, setMutex] = useState(true);
+  return (
+    <Split
+      set={
+        <div className="grid min-w-0 gap-4">
+          <p className="text-[0.875rem] text-pretty text-muted">
+            Two producers fill a buffer, one consumer empties it. Three semaphores keep order:
+            “empty” counts free places, “full” counts items, “mutex” lets one in at a time. Below,
+            you&apos;re the scheduler: any thread may run its next line at any moment.
+          </p>
+          <div className="flex items-center gap-3 text-[0.875rem] font-medium">
+            Places in the buffer
+            <span className="w-20">
+              <NumberCell label="Places" value={size} min={1} max={6} onChange={setSize} />
+            </span>
+          </div>
+          <label className="flex min-h-8 cursor-pointer items-center gap-2.5 text-[0.9375rem] font-medium">
+            <input
+              type="checkbox"
+              checked={mutex}
+              onChange={(event) => setMutex(event.currentTarget.checked)}
+              className="size-6 accent-[var(--signal)]"
+            />
+            Use the mutex
+          </label>
+          <p className="text-[0.8125rem] text-pretty text-muted">
+            {mutex
+              ? "Try to make two of them stand in the buffer at once. You can't."
+              : "Now let P1 and P2 both go in before either writes, and watch an item vanish."}
+          </p>
+        </div>
+      }
+    >
+      <SyncRun key={`${String(size)}-${String(mutex)}`} size={size} mutex={mutex} />
+    </Split>
+  );
+}
+
+function SyncRun({ size, mutex }: { size: number; mutex: boolean }) {
+  const [past, setPast] = useState<SyncState[]>(() => [startSync(size, mutex)]);
+  const state = past[past.length - 1] ?? startSync(size, mutex);
+  const [auto, setAuto] = useState(false);
+  const run = (name: string) => setPast((all) => [...all, stepSync(state, name)].slice(-200));
+  useEffect(() => {
+    if (!auto) return;
+    const awake = state.threads.filter((thread) => !thread.waits);
+    const timer = window.setTimeout(() => {
+      const next = awake[(past.length * 7 + past.length) % Math.max(1, awake.length)];
+      if (next) setPast((all) => [...all, stepSync(state, next.name)].slice(-200));
+      else setAuto(false);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [auto, state, past.length]);
+  return (
+    <>
+      <div className={card}>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
+          {(["empty", "full", "mutex"] as const).map((name) => (
+            <p key={name} className="text-[0.875rem] text-muted">
+              {name}
+              <span className="ml-2 font-mono text-[1.375rem] font-semibold text-ink tabular-nums">
+                {name === "mutex" && !mutex ? "–" : state[name]}
+              </span>
+            </p>
+          ))}
+          <p className="ml-auto text-[0.875rem] text-muted">
+            Taken {state.taken.length}, lost{" "}
+            <span className={state.lost.length ? "font-semibold text-signal" : ""}>
+              {state.lost.length}
+            </span>
+          </p>
+        </div>
+        <ol aria-label="The buffer" className="mt-3 flex min-w-0 flex-wrap gap-2">
+          {state.buffer.map((item, i) => (
+            <li
+              key={i}
+              className={`grid h-16 min-w-16 flex-1 place-content-center rounded-xl border-2 text-center font-mono text-[0.9375rem] font-semibold transition-colors ${item ? "border-signal bg-signal-soft" : "border-dashed border-line-strong text-muted"}`}
+            >
+              {item ?? "free"}
+              <span className="font-sans text-[0.7rem] font-normal text-muted">
+                {[i === state.in ? "in" : "", i === state.out ? "out" : ""]
+                  .filter(Boolean)
+                  .join(", ") || `${String(i + 1)}`}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p
+          aria-live="polite"
+          className={`mt-4 min-h-[3.25rem] rounded-xl px-4 py-3 text-[0.9375rem] text-pretty ${state.tone === "bad" ? "bg-signal-soft font-medium" : "bg-surface"}`}
+        >
+          {state.says}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={small}
+            disabled={past.length <= 1}
+            onClick={() => {
+              setAuto(false);
+              setPast((all) => all.slice(0, -1));
+            }}
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            className={small}
+            aria-pressed={auto}
+            onClick={() => setAuto(!auto)}
+          >
+            {auto ? "Pause" : "Let the scheduler choose"}
+          </button>
+          <button
+            type="button"
+            className={small}
+            onClick={() => {
+              setAuto(false);
+              setPast([startSync(size, mutex)]);
+            }}
+          >
+            Start again
+          </button>
+        </div>
+      </div>
+      <ul className="grid min-w-0 gap-4 md:grid-cols-3">
+        {state.threads.map((thread) => (
+          <li key={thread.name} className={`${card} ${insideSync(thread) ? "border-signal" : ""}`}>
+            <p className="flex items-baseline justify-between gap-2">
+              <span className="text-[1rem] font-semibold">{thread.name}</span>
+              <span className="text-[0.8125rem] text-muted">
+                {thread.waits ? `sleeps at ${thread.waits}` : thread.kind}
+              </span>
+            </p>
+            <ol className="mt-2.5 grid gap-0.5 font-mono text-[0.8125rem]">
+              {SYNC_LINES[thread.kind].map((line, i) => (
+                <li
+                  key={line}
+                  aria-current={i === thread.line ? "step" : undefined}
+                  className={`rounded-md px-2 py-1 ${i === thread.line ? "bg-signal-soft font-semibold" : ""} ${!mutex && line.includes("mutex") ? "text-muted line-through" : ""}`}
+                >
+                  {line}
+                </li>
+              ))}
+            </ol>
+            <button
+              type="button"
+              disabled={thread.waits !== null}
+              onClick={() => {
+                setAuto(false);
+                run(thread.name);
+              }}
+              className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-lg bg-ink px-3 text-[0.8125rem] font-semibold text-canvas disabled:opacity-50"
+            >
+              {thread.waits ? `${thread.name} sleeps` : `Let ${thread.name} run one line`}
+            </button>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

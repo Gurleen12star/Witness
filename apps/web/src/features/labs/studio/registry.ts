@@ -155,7 +155,7 @@ export const STUDIOS: Studio[] = [
   {
     id: "os",
     title: "Operating Systems Lab",
-    hook: "Scheduling, pages, deadlock and disks, step by step with the numbers from your exam paper.",
+    hook: "Scheduling, pages, semaphores, deadlock and disks, step by step with the numbers from your exam paper.",
     first: "Choose a topic, put in your numbers, and walk through it. It stops to ask you why.",
     dares: [
       "Find three jobs for which round robin is worse than first come, first served.",
@@ -171,7 +171,7 @@ export const STUDIOS: Studio[] = [
     title: "Network Lab",
     hook: "Build networks with switches, routers and servers, and watch every packet travel.",
     first:
-      "Eleven guided labs, from two computers to a network with four faults. Or build your own.",
+      "Twelve guided labs, from two computers to a network with four faults. Or build your own.",
     dares: [
       "Join three offices with three routers, using six static routes.",
       "Build one switch with four VLANs and a router that joins only two of them.",

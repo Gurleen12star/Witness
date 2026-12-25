@@ -1,0 +1,42 @@
+==> src/main.c
+#include <stdio.h>
+int main(void) {
+    // TODO: read the input
+    return 0;
+}
+==> src/list.c
+// TODO: free the nodes
+void add(void) {}
+==> src/list.h
+void add(void);
+==> build/main.o
+object
+==> build/list.o
+object
+==> notes.txt
+Finish the list first.
+Then the tests.
+==> old.tmp
+x
+==> src/cache.tmp
+y
+--
+==> src/main.c
+#include <stdio.h>
+int main(void) { return 0; }
+==> src/tree.c
+// TODO: balance it
+// TODO: write a test
+int height(void) { return 0; }
+==> src/list.h
+void add(void);
+==> build/main.o
+object
+==> build/tree.o
+object
+==> notes.txt
+Trees are next.
+==> src/a.tmp
+z
+==> old.tmp
+x

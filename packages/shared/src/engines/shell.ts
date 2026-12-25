@@ -1645,15 +1645,9 @@ export function runShell(state: ShellState, source: string): ShellRun {
         });
         state.status = pipeline.not ? Number(status === 0) : status;
       }
-      go =
-        next === ";"
-          ? true
-          : next === "&&"
-            ? go && state.status === 0
-            : go
-              ? state.status !== 0
-              : false;
-      if (next === "||" && !go && state.status === 0) go = false;
+      // A command that was passed over leaves the status as it was, so “a && b || c” runs c
+      // when a fails.
+      go = next === ";" || (next === "&&") === (state.status === 0);
     }
     return state.status;
   };
@@ -1699,20 +1693,21 @@ function awk(program: string, rows: string[], vars: Map<string, string | number>
     rest = rest.trimStart();
     const before = toks.at(-1);
     const operand = before && (before.kind !== "op" || before.text === ")" || before.text === "]");
-    const m = /^(\d+\.?\d*)/.exec(rest)
-      ? (["num", RegExp.$1, RegExp.$1.length] as const)
-      : /^"((?:[^"\\]|\\.)*)"/.exec(rest)
-        ? ([
-            "str",
-            RegExp.$1.replace(/\\n/g, "\n").replace(/\\t/g, "\t"),
-            RegExp.$1.length + 2,
-          ] as const)
-        : !operand && /^\/((?:[^/\\]|\\.)*)\//.exec(rest)
-          ? (["re", RegExp.$1, RegExp.$1.length + 2] as const)
-          : /^([A-Za-z_]\w*)/.exec(rest)
-            ? (["id", RegExp.$1, RegExp.$1.length] as const)
-            : /^(\+\+|--|\+=|-=|\*=|==|!=|<=|>=|&&|\|\||!~|[-+*/%<>=!~(){}[\],;$])/.exec(rest)
-              ? (["op", RegExp.$1, RegExp.$1.length] as const)
+    const number = /^\d+\.?\d*/.exec(rest);
+    const text = /^"((?:[^"\\]|\\.)*)"/.exec(rest);
+    const pattern = operand ? null : /^\/((?:[^/\\]|\\.)*)\//.exec(rest);
+    const name = /^[A-Za-z_]\w*/.exec(rest);
+    const sign = /^(\+\+|--|\+=|-=|\*=|==|!=|<=|>=|&&|\|\||!~|[-+*/%<>=!~(){}[\],;$])/.exec(rest);
+    const m: readonly [Tok["kind"], string, number] | null = number
+      ? ["num", number[0], number[0].length]
+      : text
+        ? ["str", (text[1] ?? "").replace(/\\n/g, "\n").replace(/\\t/g, "\t"), text[0].length]
+        : pattern
+          ? ["re", pattern[1] ?? "", pattern[0].length]
+          : name
+            ? ["id", name[0], name[0].length]
+            : sign
+              ? ["op", sign[0], sign[0].length]
               : null;
     if (!m) throw new ShellError(`awk: can't read “${rest.slice(0, 12)}”`, 2);
     toks.push({ kind: m[0], text: m[1] });

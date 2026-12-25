@@ -65,7 +65,8 @@ describe("the generated lists of the AI courses", () => {
     const notes = new Set(NOTE_LESSONS.map((lesson) => lesson.id));
     for (const lesson of DESK_LESSONS) {
       const opened = await openDeskLesson(lesson.id);
-      expect(opened?.blocks.length, lesson.id).toBeGreaterThan(2);
+      // A lab may be one question before its exercise, which stands beside the blocks.
+      expect(opened?.blocks.length, lesson.id).toBeGreaterThan(1);
       if (!notes.has(lesson.id)) expect(opened, lesson.id).toEqual(lesson);
     }
     expect(await openDeskLesson("ai-nothing")).toBeUndefined();
