@@ -568,6 +568,10 @@ test("Python runs in the page: a lesson's program with scikit-learn, and a grade
   await page.getByRole("button", { name: "Run", exact: true }).first().click();
   await expect(page.getByText("3 groups, silhouette 0.78")).toBeVisible({ timeout: 120_000 });
   await page.goto("learn/?task=ai-zero-1-easy");
+  await expect(page.locator("#task-title")).toBeVisible();
+  // On a phone the editor and its Run button are under the Code tab.
+  const codeTab = page.getByRole("button", { name: "Code", exact: true });
+  if (await codeTab.isVisible()) await codeTab.click();
   await page
     .locator(".monaco-editor textarea, .monaco-editor .native-edit-context")
     .first()
@@ -577,7 +581,7 @@ test("Python runs in the page: a lesson's program with scikit-learn, and a grade
     'print("Namaste, world!")\nprint("I can code.")\nprint("Day 1 of many")\n',
   );
   await page.getByRole("button", { name: /^Run/ }).first().click();
-  await expect(page.getByText("Ran cleanly")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("Ran cleanly").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("2/2").first()).toBeVisible();
   expect(outside, "nothing comes from another site").toEqual([]);
 });

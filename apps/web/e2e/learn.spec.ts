@@ -133,7 +133,8 @@ test("a task can be tried before its lessons, and the lessons are suggested firs
 test("an unknown lesson says so and offers to try again", async ({ page }) => {
   await skipTour(page);
   await page.goto("/learn/?lesson=html-9-9");
-  await expect(page.getByRole("alert")).toContainText("doesn't exist");
+  // The editor has empty alerts of its own once it has loaded.
+  await expect(page.getByRole("alert").filter({ hasText: "doesn't exist" })).toBeVisible();
 });
 
 /** Types into the code editor at a person's pace (Monaco drops keys typed faster than anyone can). */
