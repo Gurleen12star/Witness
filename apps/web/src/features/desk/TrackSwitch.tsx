@@ -1,8 +1,9 @@
 import { DESK_TRACK_IDS, type DeskTrackId } from "@witness/shared";
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { use, useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { pageHref } from "@/config/site";
 import { DESK_PAGE } from "./desk-home";
 import { DESKS } from "./desks";
+import { OpenTrack } from "./open-track";
 
 const plainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -37,6 +38,7 @@ const TRACK_ITEMS: { id: TrackChoice; label: string; short: string; line: string
  * them. Choosing one opens that track's own dashboard. Arrow keys move, Escape closes.
  */
 export function TrackSwitch({ current, from }: { current: TrackChoice; from: "ai" | "dashboard" }) {
+  const openTrack = use(OpenTrack);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -126,9 +128,14 @@ export function TrackSwitch({ current, from }: { current: TrackChoice; from: "ai
                 href={href}
                 aria-current={here ? "true" : undefined}
                 onClick={(event) => {
-                  if (!here || !plainClick(event)) return;
-                  event.preventDefault();
-                  close(true);
+                  if (!plainClick(event)) return;
+                  if (here) {
+                    event.preventDefault();
+                    close(true);
+                  } else if (openTrack && item.id !== "full_stack") {
+                    event.preventDefault();
+                    openTrack(item.id, href);
+                  }
                 }}
                 className="group/item flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface aria-[current=true]:bg-signal-soft"
               >
