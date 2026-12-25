@@ -17,7 +17,7 @@ import {
 import { converse, run, type Conversation } from "./sandbox.js";
 
 /**
- * Runs and grades programs in Python, Java, Go and C#. A task is one of two kinds:
+ * Runs and grades programs in Python, Java, Go, C# and C++. A task is one of two kinds:
  *
  * - a program that reads standard input and prints (checks `__run`: input in, text out), or
  * - a server (checks `__request`: a request in, a status and body out), which a harness boots
@@ -270,6 +270,21 @@ const PREPARE: Record<NativeLanguage, Prepare> = {
     };
   },
 
+  cpp: async (dir, entries, _server, clean) => {
+    const sources = entries.map(([name]) => name).filter((name) => name.endsWith(".cpp"));
+    // A problem's runner includes the student's file, so that one is compiled through it.
+    const units = sources.includes("runner.cpp") ? ["runner.cpp"] : sources;
+    if (!units.length) return { ...NONE, problem: "There is no .cpp file." };
+    const problem = await build(
+      dir,
+      "g++",
+      ["-std=c++20", "-O1", "-Wall", "-Wno-unused", "-pthread", "-o", "prog", ...units],
+      {},
+      clean,
+    );
+    return problem ? { ...NONE, problem } : { command: "./prog", args: [], env: {}, memoryMb: 512 };
+  },
+
   csharp: async (dir, entries, server, clean) => {
     const names = entries.map(([name]) => name);
     if (!names.some((name) => name.endsWith(".cs")))
@@ -345,7 +360,10 @@ function mainClass(entries: [string, string][]): string {
   const withMain = entries.filter(
     ([name, text]) => name.endsWith(".java") && /static\s+void\s+main\s*\(/.test(text),
   );
-  const named = withMain.find(([name]) => name === "Main.java") ?? withMain[0];
+  const named =
+    withMain.find(([name]) => name === "Runner.java") ??
+    withMain.find(([name]) => name === "Main.java") ??
+    withMain[0];
   const name = named?.[0] ?? "Main.java";
   const text = named?.[1] ?? "";
   const pkg = /^\s*package\s+([\w.]+)\s*;/m.exec(text)?.[1];

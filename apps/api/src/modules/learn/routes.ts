@@ -1,6 +1,7 @@
 import { aiFor } from "../coach/budget.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { DESK_TRACK_IDS } from "@witness/shared";
 import { AppError, forbidden } from "../../lib/errors.js";
 import { pushTest } from "../github/service.js";
 import { limit } from "../../lib/rate-limit.js";
@@ -19,8 +20,8 @@ import {
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
 import { customizeMyRoadmap, deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
-import { completeAiTrack, readAiTrack, resetAiTrack, saveAiDraft } from "./ai-track.js";
-import { leaderboard, listProjects, projectFile, submitProject } from "./ai-projects.js";
+import { completeDesk, readDesk, resetDesk, saveDeskDraft } from "./desk.js";
+import { leaderboard, listProjects, projectFile, submitProject } from "./projects.js";
 import {
   execTask,
   openWalkthrough,
@@ -34,7 +35,8 @@ import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from 
 /** Content ids are short lowercase slugs; anything else is rejected before it reaches a query. */
 export const contentId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "Unknown id.");
 const params = z.object({ id: contentId });
-const roadmapTrack = z.object({ track: z.enum(["web", "ai"]).default("web") });
+const roadmapTrack = z.object({ track: z.enum(["web", ...DESK_TRACK_IDS]).default("web") });
+const deskParams = z.object({ track: z.enum(DESK_TRACK_IDS) });
 
 /** Code and a flowchart fit comfortably: three files of 64 KB at most, and the boxes. */
 export const WORK_BODY_LIMIT = 256 * 1024;
@@ -213,7 +215,7 @@ export function learnRoutes(app: FastifyInstance) {
     return enrol(deps.db, user.id, courses, deps.clock.now());
   });
 
-  /** The roadmap the student made from their syllabus or by hand; `?track=ai` for the AI one. */
+  /** The roadmap the student made from their syllabus or by hand; `?track=dsa` for another track. */
   const trackOf = (request: { query: unknown }) => roadmapTrack.parse(request.query).track;
   app.get("/my-roadmap", { preHandler: authenticate }, async (request) => ({
     roadmap: await readMyRoadmap(deps.db, signedIn(request).user.id, trackOf(request)),
@@ -250,40 +252,43 @@ export function learnRoutes(app: FastifyInstance) {
     return { roadmap: null };
   });
 
-  /* ---------------------------------------------------------- Data science and AI/ML */
+  /* ------------------------------------------------------ The desk: every other track */
 
-  /** The AI tracks' questionnaire, plan and progress. */
-  app.get("/ai", { preHandler: authenticate }, async (request) =>
-    readAiTrack(deps.db, signedIn(request).user.id),
+  /** One track's questionnaire, plan and progress. */
+  const deskOf = (request: { params: unknown }) => deskParams.parse(request.params).track;
+  app.get("/desk/:track", { preHandler: authenticate }, async (request) =>
+    readDesk(deps.db, signedIn(request).user.id, deskOf(request)),
   );
 
-  app.put("/ai/answers", { preHandler: authenticate }, async (request) => {
+  app.put("/desk/:track/answers", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
-    return { answers: await saveAiDraft(deps.db, user.id, request.body) };
+    return { answers: await saveDeskDraft(deps.db, user.id, deskOf(request), request.body) };
   });
 
-  app.post("/ai/complete", { preHandler: authenticate }, async (request) => {
+  app.post("/desk/:track/complete", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
+    const track = deskOf(request);
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
-    await completeAiTrack(deps.db, user.id, request.body, deps.clock.now());
-    return readAiTrack(deps.db, user.id);
+    await completeDesk(deps.db, user.id, track, request.body, deps.clock.now());
+    return readDesk(deps.db, user.id, track);
   });
 
-  app.delete("/ai", { preHandler: authenticate }, async (request) => {
+  app.delete("/desk/:track", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
+    const track = deskOf(request);
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
-    await resetAiTrack(deps.db, user.id);
-    return readAiTrack(deps.db, user.id);
+    await resetDesk(deps.db, user.id, track);
+    return readDesk(deps.db, user.id, track);
   });
 
   /** Projects: download data, train anywhere, upload predictions, climb the leaderboard. */
   const projectParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/) });
-  app.get("/ai/projects", { preHandler: authenticate }, async (request) => ({
+  app.get("/projects", { preHandler: authenticate }, async (request) => ({
     projects: await listProjects(deps.db, signedIn(request).user.id),
   }));
 
-  app.get("/ai/projects/:id/:part", { preHandler: authenticate }, async (request, reply) => {
+  app.get("/projects/:id/:part", { preHandler: authenticate }, async (request, reply) => {
     const { id } = projectParams.parse(request.params);
     const part = z.object({ part: z.enum(["train.csv", "test.csv"]) }).parse(request.params).part;
     const text = projectFile(id, part.replace(".csv", ""), deps.config.PROJECT_SEED);
@@ -294,7 +299,7 @@ export function learnRoutes(app: FastifyInstance) {
   });
 
   app.post(
-    "/ai/projects/:id/submit",
+    "/projects/:id/submit",
     { preHandler: authenticate, bodyLimit: 300 * 1024 },
     async (request) => {
       const { user } = signedIn(request);
@@ -306,7 +311,7 @@ export function learnRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get("/ai/projects/:id/leaderboard", { preHandler: authenticate }, async (request) => ({
+  app.get("/projects/:id/leaderboard", { preHandler: authenticate }, async (request) => ({
     leaderboard: await leaderboard(
       deps.db,
       signedIn(request).user.id,

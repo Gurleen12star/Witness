@@ -199,7 +199,7 @@ describe("Witty", () => {
       (await c.post("/coach/messages", ask("nope-1", "hi", { "index.html": "" }))).statusCode,
     ).toBe(404);
     expect(
-      (await c.post("/coach/messages", ask("html-1-1", "hi", { "x.sh": "" }))).statusCode,
+      (await c.post("/coach/messages", ask("html-1-1", "hi", { "x.exe": "" }))).statusCode,
     ).toBe(400);
     expect(
       (await c.post("/coach/messages", ask("html-1-1", "", { "index.html": "" }))).statusCode,

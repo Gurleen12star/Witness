@@ -35,40 +35,40 @@ def mean(values):
 
 describe("the AI tracks", () => {
   it("needs a signed-in student", async () => {
-    expect((await client(h).get("/learn/ai")).statusCode).toBe(401);
-    expect((await client(h).put("/learn/ai/answers", answers)).statusCode).toBe(401);
-    expect((await client(h).post("/learn/ai/complete", answers)).statusCode).toBe(401);
+    expect((await client(h).get("/learn/desk/ai_ml")).statusCode).toBe(401);
+    expect((await client(h).put("/learn/desk/ai_ml/answers", answers)).statusCode).toBe(401);
+    expect((await client(h).post("/learn/desk/ai_ml/complete", answers)).statusCode).toBe(401);
   });
 
   it("saves a draft, finishes it into a plan, and starts over", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "ml@college.edu" });
-    const empty = (await c.get("/learn/ai")).json();
+    const empty = (await c.get("/learn/desk/ai_ml")).json();
     expect(empty).toMatchObject({ available: true, answers: {}, completedAt: null, plan: null });
 
-    const draft = await c.put("/learn/ai/answers", { track: "ai_ml", knows: ["python"] });
+    const draft = await c.put("/learn/desk/ai_ml/answers", { track: "ai_ml", knows: ["python"] });
     expect(draft.statusCode).toBe(200);
-    expect((await c.get("/learn/ai")).json().answers).toEqual({
+    expect((await c.get("/learn/desk/ai_ml")).json().answers).toEqual({
       track: "ai_ml",
       knows: ["python"],
     });
 
-    const done = await c.post("/learn/ai/complete", answers);
+    const done = await c.post("/learn/desk/ai_ml/complete", answers);
     expect(done.statusCode).toBe(200);
     const state = done.json();
     expect(state.completedAt).not.toBeNull();
     expect(state.plan.role).toBe("ml_engineer");
     expect(state.plan.courses[0]).toMatchObject({ id: "python_ml", pace: "check" });
 
-    expect((await c.delete("/learn/ai")).json()).toMatchObject({ plan: null, answers: {} });
+    expect((await c.delete("/learn/desk/ai_ml")).json()).toMatchObject({ plan: null, answers: {} });
   });
 
   it("refuses bad answers and an unfinished questionnaire", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "bad@college.edu" });
-    expect((await c.put("/learn/ai/answers", { role: "astronaut" })).statusCode).toBe(400);
-    expect((await c.put("/learn/ai/answers", [])).statusCode).toBe(400);
-    const missing = await c.post("/learn/ai/complete", { ...answers, hours: undefined });
+    expect((await c.put("/learn/desk/ai_ml/answers", { role: "astronaut" })).statusCode).toBe(400);
+    expect((await c.put("/learn/desk/ai_ml/answers", [])).statusCode).toBe(400);
+    const missing = await c.post("/learn/desk/ai_ml/complete", { ...answers, hours: undefined });
     expect(missing.statusCode).toBe(400);
     expect(missing.json().error.fields).toHaveProperty("hours");
   });
@@ -77,7 +77,7 @@ describe("the AI tracks", () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "learner@college.edu" });
     expect((await c.get("/learn/tasks/ai-py-1-easy")).statusCode).toBe(409);
-    await c.post("/learn/ai/complete", answers);
+    await c.post("/learn/desk/ai_ml/complete", answers);
 
     const lesson = await c.post("/learn/lessons/ai-py-1-l1/complete");
     expect(lesson.statusCode).toBe(200);
@@ -94,7 +94,7 @@ describe("the AI tracks", () => {
     expect(submitted.statusCode).toBe(200);
     expect(submitted.json().submission.passed).toBe(true);
 
-    const state = (await c.get("/learn/ai")).json();
+    const state = (await c.get("/learn/desk/ai_ml")).json();
     expect(state.progress.lessons).toContain("ai-py-1-l1");
     expect(state.progress.tasks["ai-py-1-easy"]).toMatchObject({ solved: true });
   }, 60_000);
@@ -102,17 +102,17 @@ describe("the AI tracks", () => {
   it("keeps each student's answers to themselves", async () => {
     const a = client(h);
     await signUpAndVerify(h, a, { email: "a@college.edu" });
-    await a.post("/learn/ai/complete", answers);
+    await a.post("/learn/desk/ai_ml/complete", answers);
     const b = client(h);
     await signUpAndVerify(h, b, { email: "b@college.edu" });
-    expect((await b.get("/learn/ai")).json().plan).toBeNull();
+    expect((await b.get("/learn/desk/ai_ml")).json().plan).toBeNull();
   });
 
   it("opens the workspace for a student whose only plan is an AI one", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "only-ai@college.edu" });
     expect((await c.get("/learn/workspace")).statusCode).toBe(409);
-    await c.post("/learn/ai/complete", answers);
+    await c.post("/learn/desk/ai_ml/complete", answers);
     const workspace = await c.get("/learn/workspace");
     expect(workspace.statusCode).toBe(200);
     expect(workspace.json().workspace.courses.map((course: { id: string }) => course.id)).toContain(
@@ -123,10 +123,10 @@ describe("the AI tracks", () => {
   it("keeps finished Lab modules, and refuses ones that don't exist", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "lab@college.edu" });
-    await c.post("/learn/ai/complete", answers);
+    await c.post("/learn/desk/ai_ml/complete", answers);
     expect((await c.post("/learn/lessons/lab-tokenizer/complete")).statusCode).toBe(200);
     expect((await c.post("/learn/lessons/lab-nothing/complete")).statusCode).toBe(404);
-    const { progress } = (await c.get("/learn/ai")).json();
+    const { progress } = (await c.get("/learn/desk/ai_ml")).json();
     expect(progress.labs).toEqual(["lab-tokenizer"]);
     expect(progress.lessons).toEqual([]);
   });
@@ -134,11 +134,11 @@ describe("the AI tracks", () => {
   it("keeps a note on a problem, with its tries, time and the day it was solved", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "note@college.edu" });
-    await c.post("/learn/ai/complete", answers);
+    await c.post("/learn/desk/ai_ml/complete", answers);
     const id = "pb-running-total";
     const saved = await c.put(`/learn/tasks/${id}/note`, { note: "  Keep the sum  " });
     expect(saved.statusCode).toBe(204);
-    const task = async () => (await c.get("/learn/ai")).json().progress.tasks[id];
+    const task = async () => (await c.get("/learn/desk/ai_ml")).json().progress.tasks[id];
     expect(await task()).toMatchObject({ note: "Keep the sum", solved: false, tries: 0 });
 
     const secret = getSimPrivate(id);
@@ -159,7 +159,7 @@ describe("the AI tracks", () => {
   it("grades a simulation on the server, with the given files as they were given", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "sim@college.edu" });
-    await c.post("/learn/ai/complete", answers);
+    await c.post("/learn/desk/ai_ml/complete", answers);
     const id = "sim-refund-agent";
     const secret = getSimPrivate(id);
     const starter = getSimTask(id)?.starter;
@@ -182,13 +182,15 @@ describe("the AI tracks", () => {
     });
     expect(cheat.json().submission.passed).toBe(false);
     expect(cheat.json().submission.results[0].got ?? "").not.toContain("SystemExit");
-    expect((await c.get("/learn/ai")).json().progress.tasks[id]).toMatchObject({ solved: true });
+    expect((await c.get("/learn/desk/ai_ml")).json().progress.tasks[id]).toMatchObject({
+      solved: true,
+    });
   });
 
   it("opens and grades a problem of the bank, and hides its tests", async () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "bank@college.edu" });
-    await c.post("/learn/ai/complete", answers);
+    await c.post("/learn/desk/ai_ml/complete", answers);
     const id = "pb-running-total";
     const secret = getSimPrivate(id);
     const starter = getSimTask(id)?.starter;
@@ -203,7 +205,9 @@ describe("the AI tracks", () => {
       flowchart: null,
     });
     expect(good.json().submission).toMatchObject({ passed: true });
-    expect((await c.get("/learn/ai")).json().progress.tasks[id]).toMatchObject({ solved: true });
+    expect((await c.get("/learn/desk/ai_ml")).json().progress.tasks[id]).toMatchObject({
+      solved: true,
+    });
     expect((await c.get("/learn/tasks/pb-nothing")).statusCode).toBe(404);
   });
 });

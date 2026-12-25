@@ -156,7 +156,7 @@ describe("drafts and runs", () => {
     expect(progress.draft).toEqual({ files: { "script.js": "console.log(1);" }, flowchart: chart });
 
     expect(
-      (await c.put("/learn/tasks/js-1-easy/draft", { files: { "run.sh": "x" } })).statusCode,
+      (await c.put("/learn/tasks/js-1-easy/draft", { files: { "run.exe": "x" } })).statusCode,
     ).toBe(400);
     expect(
       (await c.put("/learn/tasks/js-1-easy/draft", { files: {}, flowchart: { nodes: "no" } }))

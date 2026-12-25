@@ -1,4 +1,4 @@
-import { analyseAiSyllabus, analyseSyllabus, isAiModuleId, isModuleId } from "@witness/content";
+import { analyseDeskSyllabus, analyseSyllabus, isDeskModuleId, isModuleId } from "@witness/content";
 import {
   CUSTOM_LIMITS,
   customizeRoadmap,
@@ -7,6 +7,7 @@ import {
   readCustomRoadmap,
   readPrefs,
   type CustomRoadmap,
+  type DeskTrackId,
 } from "@witness/shared";
 import { z } from "zod";
 import type { Db } from "../../db/db.js";
@@ -15,8 +16,8 @@ import type { CoachAi } from "../coach/azure.js";
 import { readOnboarding } from "../onboarding/service.js";
 
 /** Which track a roadmap of the student's own belongs to; each has its own modules. */
-export type RoadmapTrack = "web" | "ai";
-const checker = (track: RoadmapTrack) => (track === "ai" ? isAiModuleId : isModuleId);
+export type RoadmapTrack = "web" | DeskTrackId;
+const checker = (track: RoadmapTrack) => (track === "web" ? isModuleId : isDeskModuleId);
 
 /** The student's own roadmap, or null if they haven't made one. */
 export async function readMyRoadmap(
@@ -107,9 +108,9 @@ export async function customizeMyRoadmap(
   const stack = (await readOnboarding(db, userId)).plan?.stack;
   const title = parsed.data.title?.trim() || undefined;
   const reading =
-    track === "ai"
-      ? analyseAiSyllabus(parsed.data.text, title)
-      : analyseSyllabus(parsed.data.text, stack, title);
+    track === "web"
+      ? analyseSyllabus(parsed.data.text, stack, title)
+      : analyseDeskSyllabus(parsed.data.text, title, track);
   if (reading.topics === 0 || reading.roadmap.steps.length === 0) {
     throw new AppError(
       400,

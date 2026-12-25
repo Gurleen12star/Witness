@@ -34,7 +34,7 @@ import { badRequest, conflict, notFound } from "../../lib/errors.js";
 import { isUuid, newId } from "../../lib/ids.js";
 import { readOnboarding } from "../onboarding/service.js";
 import { readPlacements, skippedModules } from "./placement.js";
-import { aiPlanCourses, hasAiPlan } from "./ai-track.js";
+import { deskPlanCourses, hasDeskPlan } from "./desk.js";
 
 /** A value stored as JSON. Arrays need this: the driver would otherwise send a Postgres array. */
 export const jsonb = <T>(value: T) => sql<T>`${JSON.stringify(value)}::jsonb`;
@@ -50,12 +50,12 @@ export async function stackOf(db: Db, userId: string): Promise<Stack> {
 
 /**
  * Lessons, tasks, tests and Witty open once a student has a plan, from either questionnaire:
- * the full stack track's or the data and AI tracks'.
+ * the full stack track's or the desk's.
  */
 export async function requireLearner(db: Db, userId: string): Promise<void> {
   const onboarding = await readOnboarding(db, userId);
   if (onboarding.plan) return;
-  if (await hasAiPlan(db, userId)) return;
+  if (await hasDeskPlan(db, userId)) return;
   throw conflict("onboarding_required", "Finish setting up your plan first.");
 }
 
@@ -96,7 +96,7 @@ export async function readWorkspace(db: Db, userId: string, now = new Date()): P
  * progress, with nothing from the full stack track suggested.
  */
 async function aiWorkspace(db: Db, userId: string): Promise<Workspace> {
-  const courses = await aiPlanCourses(db, userId);
+  const courses = await deskPlanCourses(db, userId);
   if (!courses) throw conflict("onboarding_required", "Finish setting up your plan first.");
   const [lessonRows, taskRows] = await Promise.all([
     db.selectFrom("lesson_progress").select("lesson_id").where("user_id", "=", userId).execute(),

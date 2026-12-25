@@ -1,7 +1,7 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import type { Check, CheckResult, Files, RunLanguage } from "@witness/shared";
-import { isNativeLanguage, judgeSql } from "@witness/shared";
+import { isEngineLanguage, isNativeLanguage, judgeSql, runEngine } from "@witness/shared";
 import type { Grader } from "./grader.js";
 import { runSql } from "./sql-runner.js";
 import { runMysql } from "./native/mysql.js";
@@ -150,6 +150,8 @@ export function createWorkerGrader({
       if (closed) throw new Error("The grader is closed");
       if (queue.length >= maxQueue) throw new GraderBusyError();
       // Programs in Python, Java, Go and C# run in their own sandboxed processes.
+      // A sheet, DAX and a terminal are plain functions with limits of their own.
+      if (language && isEngineLanguage(language)) return runEngine(files, checks, language).results;
       if (language && isNativeLanguage(language))
         return (await runNative(files, checks, language)).results;
       // PostgreSQL checks run in a process of their own, one engine for each submission; the

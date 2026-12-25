@@ -9,6 +9,8 @@ import {
   INTEGRITY_KINDS,
   summariseIntegrity,
   isNativeLanguage,
+  NATIVE_LANGUAGES,
+  readyToRun,
   scoreTask,
   type Files,
   type Flowchart,
@@ -52,9 +54,9 @@ export async function execTask(
   input: unknown,
 ): Promise<ExecResult> {
   const task = await openTask(db, userId, taskId);
-  const { files } = readWork(input);
-  if (isNativeLanguage(task.language)) {
-    const done = await runNative(files, task.visibleChecks, task.language);
+  const { files, language, shown } = readyToRun(task, readWork(input).files);
+  if (isNativeLanguage(language)) {
+    const done = await runNative(files, shown, language);
     return {
       results: done.results,
       printed: done.printed,
@@ -63,8 +65,8 @@ export async function execTask(
       ...(done.figures?.length ? { figures: done.figures } : {}),
     };
   }
-  const results = await grader.grade(files, task.visibleChecks, task.language);
-  if (task.language !== "mysql") return { results, printed: [], problems: [], table: null };
+  const results = await grader.grade(files, shown, language);
+  if (language !== "mysql") return { results, printed: [], problems: [], table: null };
   const [own] = await runMysql(files, [{ kind: "sql", label: "Your query", rows: [] }]);
   return {
     results,
@@ -76,9 +78,7 @@ export async function execTask(
 
 /** Runs a lesson's snippet in a server-side language, with no checks: for "Open in editor" then Run. */
 export async function runSnippet(input: unknown): Promise<ExecResult> {
-  const { language } = z
-    .object({ language: z.enum(["python", "java", "go", "csharp", "mysql"]) })
-    .parse(input);
+  const { language } = z.object({ language: z.enum([...NATIVE_LANGUAGES, "mysql"]) }).parse(input);
   const { files } = readWork(input);
   if (language === "mysql") {
     const [own] = await runMysql(files, [{ kind: "sql", label: "Your query", rows: [] }]);
@@ -208,16 +208,13 @@ export async function submitTask(
   if (!secret) throw new Error(`No private data for ${taskId}`);
   const { files, flowchart } = readWork(input);
 
-  const graded = await grader.grade(
-    withGivenFiles(taskId, task.starter, files),
-    [...task.visibleChecks, ...secret.hiddenChecks],
-    task.language,
-  );
-  const visible = graded.slice(0, task.visibleChecks.length);
+  const ready = readyToRun(task, withGivenFiles(taskId, task.starter, files), secret);
+  const graded = await grader.grade(ready.files, [...ready.shown, ...ready.hidden], ready.language);
+  const visible = graded.slice(0, ready.shown.length);
   // A simulation's report names what each hidden test tried, so there's something to learn from.
   const named = getSimRound(taskId) !== undefined;
   const hidden = graded
-    .slice(task.visibleChecks.length)
+    .slice(ready.shown.length)
     .map((result) => ({ ...hideDetails(result), ...(named ? { label: result.label } : {}) }));
   const results = [...visible, ...hidden];
   const passed = results.every((result) => result.passed);

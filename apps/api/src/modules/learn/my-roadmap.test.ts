@@ -54,21 +54,21 @@ describe("my roadmap", () => {
     const c = client(h);
     await signUpAndVerify(h, c, { email: "both@college.edu" });
     await c.put("/learn/my-roadmap", roadmap);
-    const made = await c.post("/learn/my-roadmap/customize?track=ai", {
+    const made = await c.post("/learn/my-roadmap/customize?track=ai_ml", {
       text: "Machine Learning Lab\nUnit 1: Linear regression, decision trees\nUnit 2: K-means clustering",
       prefs: { examDate: null, hoursPerWeek: 6, goal: "top", focus: [1], done: [], notes: "" },
     });
     expect(made.statusCode).toBe(200);
     expect(made.json().roadmap.steps[0].moduleIds).toContain("ai-ml-2");
     expect((await c.get("/learn/my-roadmap")).json().roadmap.title).toBe("FSD lab");
-    expect((await c.get("/learn/my-roadmap?track=ai")).json().roadmap.title).toBe(
+    expect((await c.get("/learn/my-roadmap?track=ai_ml")).json().roadmap.title).toBe(
       "Machine Learning Lab",
     );
     // Each track accepts only its own modules, and only the two tracks exist.
-    expect((await c.put("/learn/my-roadmap?track=ai", roadmap)).statusCode).toBe(400);
+    expect((await c.put("/learn/my-roadmap?track=ai_ml", roadmap)).statusCode).toBe(400);
     expect((await c.get("/learn/my-roadmap?track=maths")).statusCode).toBe(400);
-    await c.delete("/learn/my-roadmap?track=ai");
-    expect((await c.get("/learn/my-roadmap?track=ai")).json()).toEqual({ roadmap: null });
+    await c.delete("/learn/my-roadmap?track=ai_ml");
+    expect((await c.get("/learn/my-roadmap?track=ai_ml")).json()).toEqual({ roadmap: null });
     expect((await c.get("/learn/my-roadmap")).json().roadmap.title).toBe("FSD lab");
   });
 

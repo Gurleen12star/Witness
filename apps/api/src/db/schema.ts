@@ -1,4 +1,4 @@
-import type { IntegrityKind } from "@witness/shared";
+import type { DeskTrackId, IntegrityKind } from "@witness/shared";
 import type {
   CheckResult,
   Files,
@@ -282,23 +282,24 @@ export interface ProfileDetailsTable {
 
 export interface CustomRoadmapsTable {
   user_id: string;
-  /** "web" for full stack, "ai" for data science and AI/ML. */
-  track: Generated<"web" | "ai">;
+  /** "web" for full stack, else a track of the shared desk. */
+  track: Generated<"web" | DeskTrackId>;
   /** The roadmap as `readCustomRoadmap` returns it. */
   roadmap: ColumnType<unknown, string, string>;
   updated_at: UpdatedAt;
 }
 
-export interface AiOnboardingTable {
+export interface DeskPlansTable {
   user_id: string;
+  track: DeskTrackId;
   version: number;
-  /** The draft as `readAiDraft` returns it. */
+  /** The draft as `readDeskDraft` returns it. */
   answers: ColumnType<unknown, string | undefined, string>;
   completed_at: Date | null;
   updated_at: UpdatedAt;
 }
 
-export interface AiProjectScoresTable {
+export interface DeskProjectScoresTable {
   user_id: string;
   project_id: string;
   best: number;
@@ -333,8 +334,8 @@ export interface Database {
   course_enrolments: CourseEnrolmentsTable;
   profile_details: ProfileDetailsTable;
   custom_roadmaps: CustomRoadmapsTable;
-  ai_onboarding: AiOnboardingTable;
-  ai_project_scores: AiProjectScoresTable;
+  desk_plans: DeskPlansTable;
+  ai_project_scores: DeskProjectScoresTable;
 }
 
 export type User = Selectable<UsersTable>;
