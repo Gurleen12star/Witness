@@ -182,7 +182,7 @@ function Tabs({
                   tab.id === "learn" ? "pr-1 xl:pr-1" : ""
                 } ${open ? "text-ink" : "text-muted hover:text-ink"}`}
               >
-                {tab.label}
+                {tab.id === "lab" ? (DESKS[track].labs?.name ?? tab.label) : tab.label}
               </a>
               {tab.id === "learn" && (
                 <button

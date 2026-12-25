@@ -36,12 +36,14 @@ import {
   memo,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
 import { primaryButton, quietButton } from "../desk/styles";
+import { runBoard, type FlowRun } from "./flow-run";
 import { freshId } from "./session";
 
 /** The whiteboard: boxes of nine kinds, joined with arrows, checked for the parts a design needs. */
@@ -201,7 +203,7 @@ const SubjectOfBoard = createContext<BoardSubject>("ai");
 /** What a kind of box is called on this board. */
 function useLabels() {
   const subject = SUBJECTS[useContext(SubjectOfBoard)];
-  return (kind: BoardKind) => subject.labels[kind] ?? KINDS[kind].label;
+  return useCallback((kind: BoardKind) => subject.labels[kind] ?? KINDS[kind].label, [subject]);
 }
 
 /** Places around the middle of the board, nearest first. */
@@ -209,7 +211,14 @@ const SLOTS = [0, -1, 1, -2, 2]
   .flatMap((dy) => [0, -1, 1, -2, 2].map((dx) => [dx, dy] as const))
   .sort((a, b) => Math.hypot(a[0], a[1] * 1.2) - Math.hypot(b[0], b[1] * 1.2));
 
-type Data = { node: BoardNode; readOnly: boolean; onText: (id: string, text: string) => void };
+/** Whether the run is at this box, has been there, or the box is switched off. */
+type Glow = "now" | "been" | "off" | undefined;
+type Data = {
+  node: BoardNode;
+  readOnly: boolean;
+  glow: Glow;
+  onText: (id: string, text: string) => void;
+};
 type BoxNode = Node<Data, "part">;
 
 function KindIcon({ kind, className = "size-4" }: { kind: BoardKind; className?: string }) {
@@ -230,7 +239,7 @@ function KindIcon({ kind, className = "size-4" }: { kind: BoardKind; className?:
 }
 
 const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) {
-  const { node, readOnly, onText } = data;
+  const { node, readOnly, glow, onText } = data;
   const labelOf = useLabels();
   return (
     <div
@@ -239,6 +248,7 @@ const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) 
       data-shape={node.shape ?? "card"}
       data-colour={node.colour}
       data-selected={selected || undefined}
+      data-glow={glow}
     >
       <Handle type="source" position={Position.Top} id="t" isConnectable={!readOnly} />
       <Handle type="source" position={Position.Left} id="l" isConnectable={!readOnly} />
@@ -269,6 +279,122 @@ const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) 
   );
 });
 const nodeTypes = { part: PartView };
+/** Where a run is: the step shown, whether it moves by itself, and a box that's switched off. */
+type Playing = { at: number; playing: boolean; off: string | null };
+
+/** The drawing at work: one step at a time, said in words, with a box to switch off. */
+function RunBar({
+  run,
+  flow,
+  boxes,
+  onChange,
+}: {
+  run: Playing;
+  flow: FlowRun;
+  boxes: readonly BoardNode[];
+  onChange: (run: Playing | null) => void;
+}) {
+  const step = flow.steps[run.at];
+  const done = run.at >= flow.steps.length;
+  // Long enough to read what the step says.
+  const wait = 1800 + ((step?.text.length ?? 0) + (step?.why.length ?? 0)) * 32;
+  useEffect(() => {
+    if (!run.playing || done) return;
+    const timer = window.setTimeout(() => onChange({ ...run, at: run.at + 1 }), wait);
+    return () => window.clearTimeout(timer);
+  }, [run, done, wait, onChange]);
+  const go = (at: number) =>
+    onChange({ ...run, playing: false, at: Math.max(0, Math.min(flow.steps.length, at)) });
+  return (
+    <section
+      aria-label="The flow, step by step"
+      className="min-w-0 rounded-xl border border-signal/50 bg-signal-soft p-3 sm:p-4"
+    >
+      <div aria-live="polite" className="min-h-[4.5rem] min-w-0">
+        <p className="text-[0.75rem] font-medium text-muted">
+          {done ? "The end" : `Step ${String(run.at + 1)} of ${String(flow.steps.length)}`}
+        </p>
+        {step ? (
+          <>
+            <p className="mt-0.5 text-[1rem] font-semibold text-pretty break-words">{step.text}</p>
+            <p className="mt-1 text-[0.875rem] text-pretty">{step.why}</p>
+          </>
+        ) : (
+          <>
+            <p className="mt-0.5 text-[1rem] font-semibold text-pretty break-words">{flow.end}</p>
+            {flow.missed.length > 0 && (
+              <p className="mt-1 text-[0.875rem] text-pretty">
+                Never reached: {flow.missed.join(", ")}. An arrow is missing, or they aren't needed.
+              </p>
+            )}
+            {flow.single.length > 0 && !run.off && (
+              <p className="mt-1 text-[0.875rem] text-pretty">
+                Most of it depends on {flow.single.join(" and ")}. Switch one off below and run it
+                again.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={quietButton}
+          disabled={run.at === 0}
+          onClick={() => go(run.at - 1)}
+        >
+          Back
+        </button>
+        <button
+          type="button"
+          className={primaryButton}
+          onClick={() =>
+            onChange(done ? { ...run, at: 0, playing: true } : { ...run, playing: !run.playing })
+          }
+        >
+          {done ? "Run it again" : run.playing ? "Pause" : "Play"}
+        </button>
+        <button
+          type="button"
+          className={quietButton}
+          disabled={done}
+          onClick={() => go(run.at + 1)}
+        >
+          Next
+        </button>
+        <button
+          type="button"
+          className={quietButton}
+          disabled={done}
+          onClick={() => go(flow.steps.length)}
+        >
+          Skip to the end
+        </button>
+        <label className="flex min-w-0 items-center gap-2 text-[0.8125rem]">
+          What if this fails?
+          <select
+            value={run.off ?? ""}
+            onChange={(event) =>
+              onChange({ at: 0, playing: true, off: event.currentTarget.value || null })
+            }
+            className="h-10 max-w-44 min-w-0 rounded-lg border border-line-strong bg-canvas px-2"
+          >
+            <option value="">Everything works</option>
+            {boxes.map((box) => (
+              <option key={box.id} value={box.id}>
+                {box.text.trim().slice(0, 40) || "A box without a name"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className={`${quietButton} ml-auto`} onClick={() => onChange(null)}>
+          Back to drawing
+        </button>
+      </div>
+    </section>
+  );
+}
+
 const HEAD = { type: MarkerType.ArrowClosed, color: "var(--muted)" };
 
 const getServerTheme = () => "light" as const;
@@ -281,6 +407,8 @@ export function BoardEditor(props: {
   needs?: BoardNeed[] | undefined;
   model?: Board | undefined;
   subject?: BoardSubject;
+  /** Between two other columns: the parts lie above the board, not beside it. */
+  narrow?: boolean;
 }) {
   return (
     <SubjectOfBoard value={props.subject ?? "ai"}>
@@ -298,6 +426,7 @@ function Canvas({
   needs,
   model,
   subject: about = "ai",
+  narrow = false,
 }: Parameters<typeof BoardEditor>[0]) {
   const labelOf = useLabels();
   const subject = SUBJECTS[about];
@@ -306,8 +435,18 @@ function Canvas({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [review, setReview] = useState(false);
   const [example, setExample] = useState(false);
+  const [run, setRun] = useState<Playing | null>(null);
   const shown = example && model ? model : board;
-  const locked = readOnly || example;
+  const locked = readOnly || example || run !== null;
+  const flowRun = useMemo<FlowRun | null>(
+    () => (run ? runBoard(shown, run.off, labelOf) : null),
+    [run, shown, labelOf],
+  );
+  const step = run && flowRun ? flowRun.steps[run.at] : undefined;
+  const been = useMemo(
+    () => new Set(flowRun?.steps.slice(0, run?.at ?? 0).flatMap((one) => [one.from, one.to])),
+    [flowRun, run?.at],
+  );
 
   const onText = useCallback(
     (id: string, text: string) =>
@@ -323,11 +462,23 @@ function Canvas({
         id: node.id,
         type: "part",
         position: { x: node.x, y: node.y },
-        data: { node, readOnly: locked, onText },
+        data: {
+          node,
+          readOnly: locked,
+          onText,
+          glow:
+            run?.off === node.id
+              ? "off"
+              : step?.to === node.id
+                ? "now"
+                : been.has(node.id) || step?.from === node.id
+                  ? "been"
+                  : undefined,
+        },
         selected: selected.has(node.id),
         draggable: !locked,
       })),
-    [shown.nodes, locked, onText, selected],
+    [shown.nodes, locked, onText, selected, run?.off, step, been],
   );
   const edges = useMemo<Edge[]>(
     () =>
@@ -345,6 +496,9 @@ function Canvas({
           targetHandle: across ? (forward ? "l" : "r") : forward ? "t" : "b",
           ...(edge.label ? { label: edge.label } : {}),
           type: PATH_TYPES[edge.path ?? "curve"],
+          ...(step?.edge === edge.id
+            ? { animated: true, className: `board-live${step.back ? " board-live-back" : ""}` }
+            : {}),
           style: {
             strokeDasharray: DASHES[edge.line ?? "solid"],
             strokeWidth: 1.8,
@@ -357,7 +511,7 @@ function Canvas({
           selected: selected.has(edge.id),
         };
       }),
-    [shown, selected],
+    [shown, selected, step],
   );
 
   const onNodesChange = (changeset: NodeChangeset<BoxNode>) => {
@@ -495,11 +649,13 @@ function Canvas({
       {!readOnly && (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <p className="text-[0.875rem] text-muted">
-            {selected.size === 0
-              ? "Add a box, name it, then drag from its edge to the next box."
-              : picked.length === 2
-                ? "Two boxes chosen: join them with an arrow."
-                : "Hold Shift and choose a second box to join the two."}
+            {run
+              ? "Your drawing at work."
+              : selected.size === 0
+                ? "Add a box, name it, then drag from its edge to the next box."
+                : picked.length === 2
+                  ? "Two boxes chosen: join them with an arrow."
+                  : "Hold Shift and choose a second box to join the two."}
           </p>
           <div className="ml-auto flex flex-wrap gap-2">
             {picked.length === 2 && (
@@ -528,6 +684,29 @@ function Canvas({
                 Delete
               </button>
             )}
+            {!run && (
+              <button
+                type="button"
+                className={quietButton}
+                disabled={board.edges.length === 0}
+                title={board.edges.length === 0 ? "Join two boxes first" : undefined}
+                onClick={() => {
+                  setSelected(new Set());
+                  setRun({ at: 0, playing: true, off: null });
+                  window.setTimeout(() => void flow.fitView({ maxZoom: 1, padding: "9%" }), 30);
+                }}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="size-3.5"
+                  fill="currentColor"
+                >
+                  <path d="M4 2.500v11l9-5.500z" />
+                </svg>
+                Run the flow
+              </button>
+            )}
             {needs && (
               <button type="button" className={primaryButton} onClick={() => setReview(true)}>
                 Check my design
@@ -536,14 +715,22 @@ function Canvas({
           </div>
         </div>
       )}
+      {run && flowRun && (
+        <RunBar
+          run={run}
+          flow={flowRun}
+          boxes={shown.nodes.filter((node) => node.kind !== "note" && node.kind !== "user")}
+          onChange={setRun}
+        />
+      )}
       <div
-        className={`grid min-w-0 flex-none gap-3 lg:min-h-0 lg:flex-1 ${readOnly ? "" : needs ? "lg:grid-cols-[13rem_minmax(0,1fr)_15rem]" : "lg:grid-cols-[13rem_minmax(0,1fr)]"}`}
+        className={`grid min-w-0 flex-none gap-3 lg:min-h-0 lg:flex-1 ${readOnly || run ? "" : narrow ? "grid-rows-[auto_minmax(0,1fr)]" : needs ? "lg:grid-cols-[13rem_minmax(0,1fr)_15rem]" : "lg:grid-cols-[13rem_minmax(0,1fr)]"}`}
       >
-        {!readOnly && (
+        {!readOnly && !run && (
           <div
             role="group"
             aria-label="Add a part"
-            className="flex min-w-0 gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-y-auto lg:pb-0"
+            className={`flex min-w-0 gap-2 overflow-x-auto pb-1 ${narrow ? "" : "lg:flex-col lg:overflow-y-auto lg:pb-0"}`}
           >
             {ORDER.filter((kind) => !subject.without.includes(kind)).map((kind) => (
               <button
@@ -551,7 +738,8 @@ function Canvas({
                 type="button"
                 disabled={example}
                 onClick={() => add(kind)}
-                className="board-add flex w-44 shrink-0 items-start gap-2.5 rounded-xl border border-line bg-canvas px-3 py-2 text-left transition-colors hover:border-ink disabled:opacity-50 lg:w-auto"
+                title={subject.means[kind] ?? MEANS[kind]}
+                className={`board-add flex shrink-0 items-start gap-2.5 rounded-xl border border-line bg-canvas px-3 py-2 text-left transition-colors hover:border-ink disabled:opacity-50 ${narrow ? "" : "w-44 lg:w-auto"}`}
                 data-kind={kind}
               >
                 <KindIcon kind={kind} className="mt-0.5 size-4 shrink-0" />
@@ -559,7 +747,9 @@ function Canvas({
                   <span className="block text-[0.8125rem] leading-tight font-semibold">
                     {labelOf(kind)}
                   </span>
-                  <span className="mt-0.5 block text-[0.75rem] leading-tight text-muted">
+                  <span
+                    className={`mt-0.5 block text-[0.75rem] leading-tight text-muted ${narrow ? "sr-only" : ""}`}
+                  >
                     {subject.means[kind] ?? MEANS[kind]}
                   </span>
                 </span>
@@ -568,7 +758,7 @@ function Canvas({
           </div>
         )}
         <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-2">
-          {!readOnly && (
+          {!readOnly && !run && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2">
               {theEdge ? (
                 <>
@@ -692,7 +882,7 @@ function Canvas({
                   <p className="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] text-pretty text-muted">
                     {subject.lead}
                   </p>
-                  {!readOnly && (
+                  {!readOnly && !run && (
                     <button
                       type="button"
                       onClick={sketch}

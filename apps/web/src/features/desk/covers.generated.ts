@@ -109,4 +109,8 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "studio-network": ["studio", 1, 1, 4, 2],
   "studio-filters": ["studio", 2, 1, 4, 2],
   "studio-flowcharts": ["studio", 3, 1, 4, 2],
+  "lab-linux": ["labs", 0, 0, 4, 1],
+  "lab-os": ["labs", 1, 0, 4, 1],
+  "lab-net": ["labs", 2, 0, 4, 1],
+  "lab-design": ["labs", 3, 0, 4, 1],
 };

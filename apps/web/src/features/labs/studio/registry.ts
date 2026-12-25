@@ -1,9 +1,19 @@
-import type { LabId } from "@witness/shared";
+import type { DeskTrackId, LabId } from "@witness/shared";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 /** The studios: larger pages where the student brings the data. Each is its own download. */
 export type StudioId =
-  "regression" | "descent" | "classify" | "network" | "clusters" | "pca" | "filters" | "flowcharts";
+  | "regression"
+  | "descent"
+  | "classify"
+  | "network"
+  | "clusters"
+  | "pca"
+  | "filters"
+  | "flowcharts"
+  | "linux"
+  | "os"
+  | "netlab";
 
 export type Studio = {
   id: StudioId;
@@ -16,6 +26,10 @@ export type Studio = {
   dares: string[];
   /** The module that teaches it, with theory, code and a check. */
   module?: LabId;
+  /** The tracks that show it: AI and data when nothing is said. */
+  tracks?: readonly DeskTrackId[];
+  /** Its picture, when it isn't named after the studio. */
+  cover?: string;
   view: LazyExoticComponent<ComponentType>;
 };
 
@@ -123,8 +137,55 @@ export const STUDIOS: Studio[] = [
     ],
     view: lazy(() => import("./FlowStudio").then((m) => ({ default: m.FlowStudio }))),
   },
+  {
+    id: "linux",
+    title: "Linux Lab",
+    hook: "A real shell in the page: files, rights, pipes, processes and scripts, in nine guided labs.",
+    first:
+      "Follow the steps on the left, or type whatever you like. Every line is explained as it runs.",
+    dares: [
+      "Which address made the most errors in access.log? One line is enough.",
+      "Make a file that you can write but not read. Can you still delete it?",
+      "Write a script that prints a times table for the number you give it.",
+    ],
+    tracks: ["fundamentals"],
+    cover: "lab-linux",
+    view: lazy(() => import("./LinuxStudio").then((m) => ({ default: m.LinuxStudio }))),
+  },
+  {
+    id: "os",
+    title: "Operating Systems Lab",
+    hook: "Scheduling, pages, deadlock and disks, step by step with the numbers from your exam paper.",
+    first: "Choose a topic, put in your numbers, and walk through it. It stops to ask you why.",
+    dares: [
+      "Find three jobs for which round robin is worse than first come, first served.",
+      "Show Belady's anomaly with a page order of your own.",
+      "Change one number so that the banker says “unsafe”.",
+    ],
+    tracks: ["fundamentals"],
+    cover: "lab-os",
+    view: lazy(() => import("./OsStudio").then((m) => ({ default: m.OsStudio }))),
+  },
+  {
+    id: "netlab",
+    title: "Network Lab",
+    hook: "Build networks with switches, routers and servers, and watch every packet travel.",
+    first:
+      "Eleven guided labs, from two computers to a network with four faults. Or build your own.",
+    dares: [
+      "Join three offices with three routers, using six static routes.",
+      "Build one switch with four VLANs and a router that joins only two of them.",
+      "Let a laptop get its address by DHCP, look up a name and open a page, all in your own network.",
+    ],
+    tracks: ["fundamentals"],
+    cover: "lab-net",
+    view: lazy(() => import("./NetLabStudio").then((m) => ({ default: m.NetLabStudio }))),
+  },
 ];
 
+export const studiosFor = (track: DeskTrackId) =>
+  STUDIOS.filter((studio) => (studio.tracks ?? ["ai_ml", "data_science"]).includes(track));
+export const coverOf = (studio: Studio) => studio.cover ?? `studio-${studio.id}`;
 export const studioById = (id: string | undefined) => STUDIOS.find((studio) => studio.id === id);
 /** The studio that goes with a lab module, when there is one. */
 export const studioFor = (lab: LabId) => STUDIOS.find((studio) => studio.module === lab);

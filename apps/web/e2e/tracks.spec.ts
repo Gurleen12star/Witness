@@ -82,6 +82,11 @@ for (const desk of DESKS)
       "practice",
       "roadmaps",
       "hiring",
+      "college",
+      "college&view=labs",
+      "college&view=marks",
+      "college&view=project",
+      "college&view=viva",
       "progress",
       "profile",
       ...desk.tabs,
@@ -93,29 +98,59 @@ for (const desk of DESKS)
     expect(problems).toEqual([]);
   });
 
-test("a system is drawn, written down, defended and marked", async ({ page }) => {
+test("a system is drawn, run, written down, defended and marked", async ({ page }, info) => {
   await withPlans(page);
   await page.goto("/fundamentals/?tab=practice&set=sys_design");
   await page.getByRole("link", { name: "Practice A Rate Limiter" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "A Rate Limiter" })).toBeVisible();
+  // A small screen shows one of the three columns at a time.
+  const show = async (name: string) => {
+    if (info.project.name.startsWith("mobile"))
+      await page.getByRole("button", { name, exact: true }).click();
+  };
+  await show("Whiteboard");
   await page.getByRole("button", { name: "Start me off with four boxes" }).click();
+  // Run follows the arrows one step at a time, forwards and back, and with a part switched off.
+  await page.getByRole("button", { name: "Run the flow" }).click();
+  const flow = page.getByRole("region", { name: "The flow, step by step" });
+  await expect(flow.getByText("Step 1 of 3")).toBeVisible();
+  await flow.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(flow.getByText("Step 2 of 3")).toBeVisible();
+  await flow.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(flow.getByText("Step 1 of 3")).toBeVisible();
+  await expectSound(page, "the running flow");
+  await flow.getByRole("button", { name: "Skip to the end" }).click();
+  await expect(flow.getByText(/The request has been everywhere/)).toBeVisible();
+  await flow.getByLabel("What if this fails?").selectOption({ index: 1 });
+  await expect(flow.getByText(/nothing answers/)).toBeVisible();
+  await flow.getByRole("button", { name: "Back to drawing" }).click();
+  await show("Problem");
   await page.getByRole("button", { name: "Check my drawing" }).click();
   await expect(page.getByText(/^\d of 5 parts$/)).toBeVisible();
-  await page.getByRole("button", { name: "Next: Write" }).click();
+  await show("Steps");
   await page
-    .getByLabel("What It Must Do")
+    .getByRole("textbox", { name: "What It Must Do" })
     .fill("Refuse calls above the plan with status 429 and tell the customer when to retry.");
-  await page.getByRole("button", { name: "Check this part" }).first().click();
+  await page.getByRole("button", { name: "Check this part" }).click();
   await expect(page.getByText("There: Refuse calls above the plan")).toBeVisible();
-  await expectSound(page, "the sheet");
-  await page.getByRole("button", { name: "Next: Defend" }).click();
+  await expectSound(page, "the steps");
+  await page.getByRole("button", { name: "Next: Witty asks" }).click();
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+  await expect(page.getByText("Hint 1.")).toBeVisible();
+  await page
+    .getByRole("textbox")
+    .first()
+    .fill("I would count every call for a customer in memory.");
+  await page.getByRole("button", { name: "Answer Witty" }).click();
+  await expect(page.getByRole("region", { name: "Witty's reply" })).toBeVisible();
+  await expectSound(page, "Witty's questions");
   await page.getByRole("button", { name: "Hand in and see the report" }).click();
   await expect(page.getByRole("img", { name: /^Score/ })).toBeVisible();
   await expectSound(page, "the report");
   // What was written survives a reload.
   await page.reload();
-  await page.getByRole("button", { name: "Write", exact: false }).first().click();
-  await expect(page.getByLabel("What It Must Do")).toHaveValue(/429/);
+  await show("Steps");
+  await expect(page.getByRole("textbox", { name: "What It Must Do" })).toHaveValue(/429/);
 });
 
 test("a network is repaired in a lesson, and a ping gets through", async ({ page }) => {

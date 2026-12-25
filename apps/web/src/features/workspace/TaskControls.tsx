@@ -56,7 +56,7 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
           {busy === "hint" ? "Getting a hint…" : task.hintsLeft === 0 ? "No hints" : "Hint"}
           {/* In a narrow column the count gives way, so that Submit always fits. */}
           {!busy && (
-            <span className="@max-[26rem]/code:hidden">
+            <span className="@max-[34rem]/code:hidden">
               {task.hintsLeft ? ` (${task.hintsLeft} left)` : " left"}
             </span>
           )}
@@ -100,7 +100,7 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
         >
           <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />
         </svg>
-        <span className="hidden 2xl:inline">Submissions</span>
+        <span className="hidden @[46rem]/code:inline">Submissions</span>
       </button>
       <Confirm
         open={asking === "hint"}

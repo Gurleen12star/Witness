@@ -795,3 +795,297 @@ for n in (400, 800, 1600):
 About four times the time for twice the rows means n². At small sizes the overhead hides it.
 
 Read further: Cormen et al., *Introduction to Algorithms*, chapters 2 and 3.
+
+# 9
+== start | Your First Hour With a Terminal
+A terminal is a conversation: you type one line, the computer does it and answers. The program that listens is called the **shell**. On most Linux machines it's **bash**.
+
+| You see | Its name | In plain words |
+| `~ $` | the **prompt** | The shell waits for you. `~` is the folder you're in: your home |
+| `ls -l notes` | a **command** | First the program, then its options, then what it works on |
+| `-l` | an **option**, or *flag* | A switch that changes how the program works |
+| `notes` | an **argument** | The thing it works on |
+| `/home/student` | an **absolute path** | Read from the root `/` downwards |
+| `../notes` | a **relative path** | Read from where you stand: one up, then down |
+
+### Read a line aloud
+`cp report.txt backup/` says: copy report.txt into the folder backup. Before you press Enter, say your line like that. If you can't, look it up first.
+
+### Three keys that save hours
+- **Tab** completes a name. If nothing happens, there are several, or none.
+- **Arrow up** brings back the line before.
+- **Ctrl + C** stops the program that's running.
+
+? You're in `/home/student/notes/os`. Where does `cd ../dbms` lead?
+* `/home/student/notes/dbms`
+- `/home/student/dbms`
+- `/home/dbms`
+= `..` is the folder above, notes. From there it goes down into dbms.
+
+== core | What the Shell Really Does
+### From a line to a process
+For `grep error log.txt > out.txt` the shell does this:
+
+1. It cuts the line into words, and replaces variables and stars.
+2. It makes a copy of itself with **fork**.
+3. In the copy it opens out.txt and puts it in the place of channel 1 with **dup2**.
+4. It replaces the copy by the program grep with **exec**.
+5. The shell itself **waits** until the child has ended, and keeps its status in `$?`.
+
+### A pipe is a buffer in the kernel
+| Command | Its input | Its output |
+| `cat log.txt` | the file | the pipe |
+| `sort` | the first pipe | the second pipe |
+| `uniq -c` | the second pipe | the screen |
+
+All three run **at the same time**. When a pipe is full, the writer sleeps. When it's empty, the reader does. That's the producer and consumer problem of your operating systems course, solved by the kernel.
+
+### Rights in numbers
+| Letters | Sum | Number |
+| `rwx` | 4 + 2 + 1 | 7 |
+| `rw-` | 4 + 2 | 6 |
+| `r-x` | 4 + 1 | 5 |
+| `r--` | 4 | 4 |
+
+So `rwxr-x---` is 750: all for the owner, look and run for the group, nothing for others.
+
+```run Which rights does 640 give? Change the number and see.
+def letters(number):
+    out = ""
+    for digit in number:
+        n = int(digit)
+        out += ("r" if n & 4 else "-") + ("w" if n & 2 else "-") + ("x" if n & 1 else "-")
+    return out
+
+
+for number in ["755", "644", "600"]:
+    print(number, letters(number))
+```
+
+### Mistakes everybody makes once
+1. `rm -rf $DIR/` with an empty variable deletes from the root. Write `"${DIR:?}"`: it stops when DIR is empty.
+2. `sort file > file` empties the file, because the shell opens it first. Write into another one and move it.
+3. A name with a space falls into two words. Put quotes round every variable.
+
+== deep | Processes, Signals and the File System Beneath
+### What fork copies, and what it doesn't
+fork doesn't copy the memory at once. Parent and child share the same frames, marked read-only. Only when one of them writes, that page is copied: **copy on write**. A process of 8 GB can fork in under a millisecond, because only the page table is copied.
+
+### Inodes and blocks
+A folder is a table of names and inode numbers. The inode holds the owner, the rights, the times, the number of links, and pointers to blocks. For a block size of 4 KB, 12 direct pointers and pointers of 4 bytes:
+
+$ largest file = (12 + 1024 + 1024² + 1024³) · 4 KB
+
+The direct blocks reach 48 KB. One indirect block adds 4 MB, a double one 4 GB, a triple one 4 TB.
+
+```run How large may a file be with blocks of 1 KB? Change the first line.
+block = 4096
+per_block = block // 4
+sizes = [12 * block]
+for level in (1, 2, 3):
+    sizes.append(per_block**level * block)
+for name, size in zip(["direct", "single", "double", "triple"], sizes):
+    print(f"{name:7} {size / 2**20:14.2f} MB")
+```
+
+### Why a deleted file can still fill the disk
+rm removes a name. The inode is freed when its link count **and** the number of open descriptors are both 0. A server that writes to a deleted log keeps the blocks. That's why logs are emptied, or the program is told to open a new one.
+
+### Signals aren't messages
+A signal is one bit in a mask. Two TERM signals that arrive before the first is handled count as one. And a handler may interrupt any instruction, so it may call only functions that are safe there. The usual way: the handler sets a flag, and the main loop looks at it.
+
+? A process has a zombie child. What removes the zombie?
+* The parent calls wait, or the parent ends
+- kill -9 on the zombie
+- Freeing memory in the child
+= The zombie is dead already: only its entry with the result is left, for the parent to read. When the parent ends, process 1 takes it over and reads the result.
+
+# 10
+== start | Four Questions a System Asks All Day
+An operating system shares things that are too few: one processor for many programs, little memory for large ones, one disk for everybody.
+
+| Question | The studio shows it as | In plain words |
+| Who runs next? | **CPU scheduling** | Jobs stand in a queue, and a rule picks one |
+| Which page has to go? | **Page replacement** | Memory is full, and something must move out to make room |
+| Can all of them finish? | **Deadlock**, the banker | Before lending the last thing, look whether everybody could still finish |
+| Where does the arm go? | **Disk scheduling** | Requests lie far apart, and moving takes time |
+
+### Words for scheduling
+- **Arrival**: when the job appears. **Burst**: how long it needs the CPU.
+- **Turnaround**: from arriving to finishing.
+- **Waiting**: turnaround minus burst, the time it stood in the queue.
+- **Response**: until it runs for the first time. That's what you feel at a keyboard.
+
+### One by hand
+A arrives at 0 and needs 5, B arrives at 1 and needs 2. First come, first served: A runs from 0 to 5, B from 5 to 7. B's turnaround is 7 − 1 = 6, and its waiting is 6 − 2 = **4**. Put the two jobs into the table above and check it.
+
+? Which rule feels quickest to somebody who types?
+* Round robin with a short slice
+- First come, first served
+- Longest job first
+= Everybody gets a turn soon, so the first response comes quickly, even if long jobs finish later.
+
+== core | How to Do These in an Exam
+### Scheduling in four moves
+1. Draw the time line and mark the arrivals.
+2. At every moment when the CPU gets free, or at every arrival if the rule interrupts, write down who's ready.
+3. Pick by the rule. Equal ones: the earlier arrival.
+4. Fill in the table: finish, turnaround, waiting. Check: the waiting times can't be negative.
+
+### Rules side by side
+| Rule | Interrupts? | Good at | Danger |
+| FCFS | no | simple | the convoy effect |
+| SJF | no | least average waiting | needs the burst in advance |
+| SRTF | yes | even less waiting | long jobs starve |
+| Priority | both kinds | important work first | starving; ageing helps |
+| Round robin | yes | quick response | many switches when the slice is short |
+
+### Choosing the slice
+A context switch costs time s. With slice q, the share lost is
+
+$ lost = s / (q + s)
+
+```run What if a switch takes 0.1 ms? Try slices of 1, 10 and 100 ms.
+switch = 0.05
+for slice_ms in (1, 4, 10, 100):
+    lost = switch / (slice_ms + switch)
+    print(f"slice {slice_ms:>3} ms: {lost:.2%} of the time is lost")
+```
+
+### Pages: the average that matters
+$ average time = (1 − p) · memory + p · disk
+
+With 100 ns for memory and 8 ms for the disk, one fault in 1000 accesses already gives 8 100 ns: **81 times slower**. That's why every fault counts.
+
+### The four conditions of a deadlock
+Mutual exclusion, hold and wait, no taking away, and a circle of waiting. Break **one** and a deadlock can't happen. The usual way in programs: everybody takes locks in the same order, so there's no circle.
+
+== deep | Proofs, Limits and What Linux Does
+### Why shortest job first is optimal
+Take any order in which a longer job a runs right before a shorter one b. Swap them. b now waits a less, a waits b more, and nobody else changes. The sum falls by a − b > 0. So an order with such a pair can't be the best one, and only the sorted order is left.
+
+### Why LRU has no anomaly
+With LRU the pages in n frames are the n used last. They're always a part of the n + 1 used last. So whatever hits with n frames hits with n + 1 as well: LRU is a **stack algorithm**. FIFO isn't: what's in 3 frames needn't be in 4.
+
+### Nobody builds true LRU
+It would need a time stamp at every memory access. Hardware gives one bit instead, set when a page is used. The clock algorithm walks round and clears it: a second chance. Linux keeps two lists, active and inactive, and moves pages between them.
+
+### What Linux schedules with
+Since 2007 it was CFS, the Completely Fair Scheduler: each task has a virtual run time, kept in a red-black tree, and the one with the least runs next. Since version 6.6 it's **EEVDF**: of the tasks that are owed time, the one with the earliest virtual deadline runs. Both weigh a task by its nice value.
+
+```run Give the second task a weight of 512. How is the CPU shared then?
+tasks = {"editor": 1024, "compiler": 1024, "backup": 256}
+run = {name: 0.0 for name in tasks}
+got = {name: 0 for name in tasks}
+for _ in range(900):
+    name = min(run, key=run.get)
+    got[name] += 1
+    run[name] += 1024 / tasks[name]
+for name, slices in got.items():
+    print(f"{name:9} {slices / 900:.1%}")
+```
+
+? The banker's algorithm says “unsafe”. Is there a deadlock?
+* Not yet, but it can't be ruled out any more
+- Yes, always
+- No, never
+= Unsafe means: if everybody now asks for its maximum, some can't finish. If they ask for less, all may end well. The banker simply refuses to take the risk.
+
+# 11
+== start | Letters, Envelopes and Post Offices
+Sending data through a network is like post. The message goes into an envelope, and that goes into another one.
+
+| In the network | In the post | What it carries |
+| **Message** | the letter | What the program says: `GET /` |
+| **Segment** | the envelope with a flat number | Ports: which program on the computer |
+| **Packet** | the envelope with the street address | IP addresses: which computer in the world |
+| **Frame** | the mail bag to the next post office | MAC addresses: which card on this wire |
+
+The packet keeps its address for the whole way. The frame is new on every wire.
+
+### Four devices
+- A **computer** or **server** is where messages begin and end.
+- A **switch** joins devices in one network. It reads frames.
+- A **router** joins networks. It opens the frame, reads the packet, and packs it into a new frame.
+- A **cable** joins two ports. In real life it may be radio.
+
+### What an address says
+`192.168.1.10/24` has two parts: `192.168.1` names the network, `10` the device in it. `/24` says where the cut is: after 24 of the 32 bits.
+
+? Which address stays the same from your laptop to a server abroad?
+* The IP address of the server
+- The MAC address on the frame
+- The number of the switch port
+= Routers write new MAC addresses on every wire. The packet inside keeps its IP addresses, unless a router at home translates yours: that's NAT.
+
+== core | Subnets, Tables and a Way to Find Faults
+### Subnetting in your head
+The last number of the mask gives the block size: 256 minus it.
+
+| Prefix | Mask ends in | Block | Usable |
+| /25 | 128 | 128 | 126 |
+| /26 | 192 | 64 | 62 |
+| /27 | 224 | 32 | 30 |
+| /28 | 240 | 16 | 14 |
+| /30 | 252 | 4 | 2 |
+
+For 10.0.5.77/27: blocks of 32 begin at 0, 32, 64, 96. So it's in **10.0.5.64/27**, usable .65 to .94, broadcast .95.
+
+```run Put in an address from your exam paper and check your answer.
+import ipaddress
+
+net = ipaddress.ip_interface("10.0.5.77/27").network
+hosts = list(net.hosts())
+print("network  ", net)
+print("usable   ", hosts[0], "to", hosts[-1], f"({len(hosts)} devices)")
+print("broadcast", net.broadcast_address)
+```
+
+### Three tables, three questions
+| Table | Who has it | Answers | Filled by |
+| MAC address table | switch | Which port for this card? | watching senders |
+| ARP table | computer, router | Which card for this IP address? | asking everybody |
+| Routing table | router, computer | Which way to this network? | own ports, people, protocols |
+
+### Find a fault from below
+1. Is the cable in, is the light on?
+2. Does the device have an address, and the right mask? An address with 169.254 means DHCP failed.
+3. Does the gateway answer a ping?
+4. Does an address outside answer? If not: routing.
+5. Does a name work? If not: DNS.
+
+The first step that fails shows the layer.
+
+== deep | Numbers That Decide the Speed
+### Sending isn't arriving
+$ time = size / bandwidth + distance / speed of light in glass
+
+Light in glass makes about 200 000 km a second. From Delhi to Frankfurt, roughly 6 000 km, one way takes at least 30 ms, there and back 60 ms. No faster line changes that, only a shorter way: that's why content networks put copies near the users.
+
+### The window fills the pipe
+TCP sends a window of data and waits for the answers. To keep a line busy the window has to be at least
+
+$ bandwidth × round trip time
+
+```run How large must the window be at 1 Gbit/s? And with 20 ms?
+mbit, rtt_ms = 100, 60
+window = mbit * 1e6 / 8 * rtt_ms / 1000
+print(f"window needed: {window / 1024:.0f} KB")
+old = 64 * 1024
+print(f"with 64 KB: {old / (rtt_ms / 1000) * 8 / 1e6:.1f} Mbit/s at most")
+```
+
+### How the internet finds its ways
+Inside a company **OSPF** knows the whole map, and every router works out the shortest paths with Dijkstra's algorithm. Between companies **BGP** passes on lists of networks: “to reach this block, go through me, then him”. It chooses by contracts first and by length second.
+
+### Loops, twice
+A packet in a loop dies of its TTL. An Ethernet frame has no TTL: a circle of switches would send one broadcast round for ever, and the network stops within seconds. The **spanning tree protocol** switches off just enough cables to leave a tree.
+
+### Three things this lab leaves out
+**NAT**: your router at home writes its own address on your packets and remembers the port. **IPv6**: 128 bits, no broadcast, neighbour discovery instead of ARP. **Wireless**: everybody hears everybody, so cards wait for a quiet moment instead of noticing collisions.
+
+? A switch gets a frame for a MAC address that isn't in its table. What does it do?
+* It sends it out of every other port
+- It throws it away
+- It asks the router
+= That's flooding. The right device answers, and by its answer the switch learns the port.

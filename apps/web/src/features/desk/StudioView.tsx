@@ -1,12 +1,13 @@
-import type { Files } from "@witness/shared";
+import type { DeskTrackId, Files } from "@witness/shared";
 import { Suspense, useState } from "react";
 import type { LearnSource } from "@/features/workspace/source";
 import { ShareCode } from "../labs/studio/share";
 import { StudioNotes } from "../labs/studio/StudioNotes";
 import { StudioProgram } from "../labs/studio/StudioProgram";
-import { STUDIOS, type Studio } from "../labs/studio/registry";
+import { coverOf, studiosFor, type Studio } from "../labs/studio/registry";
 import type { DeskRoute } from "./model";
 import { Cover } from "./Cover";
+import { DESKS } from "./desks";
 import { ViewHead } from "./parts";
 
 /**
@@ -15,17 +16,19 @@ import { ViewHead } from "./parts";
  */
 export function StudioView({
   studio,
+  track,
   source,
   onNavigate,
 }: {
   studio: Studio;
+  track: DeskTrackId;
   source: LearnSource;
   onNavigate: (route: DeskRoute) => void;
 }) {
   const View = studio.view;
   const [code, setCode] = useState("");
   const run = source.local ? undefined : (files: Files) => source.snippet("python", files);
-  const others = STUDIOS.filter((entry) => entry.id !== studio.id);
+  const others = studiosFor(track).filter((entry) => entry.id !== studio.id);
   return (
     <div className="grid min-w-0 gap-6">
       <ViewHead
@@ -35,7 +38,7 @@ export function StudioView({
             className="font-medium hover:text-ink"
             onClick={() => onNavigate({ tab: "lab" })}
           >
-            ← All visualizations
+            {`← All ${(DESKS[track].labs?.name ?? "Visualizations").toLowerCase()}`}
           </button>
         }
         title={studio.title}
@@ -80,7 +83,7 @@ export function StudioView({
       <StudioNotes id={studio.id} serverRun={run} />
       <section aria-labelledby="studio-more" className="min-w-0">
         <h2 id="studio-more" className="mb-3 text-[1.0625rem] font-semibold">
-          Other studios
+          {DESKS[track].labs ? "Other labs" : "Other studios"}
         </h2>
         <ul className="flex min-w-0 gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]">
           {others.map((entry) => (
@@ -90,7 +93,7 @@ export function StudioView({
                 onClick={() => onNavigate({ tab: "lab", lab: `studio-${entry.id}` })}
                 className="cover-card group flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-canvas text-left transition-colors hover:border-ink"
               >
-                <Cover name={`studio-${entry.id}`} />
+                <Cover name={coverOf(entry)} />
                 <span className="block px-3 py-2.5 text-[0.875rem] leading-snug font-semibold">
                   {entry.title}
                 </span>

@@ -10,6 +10,9 @@ export const STUDIO_ORDER = [
   "pca",
   "filters",
   "flowcharts",
+  "linux",
+  "os",
+  "netlab",
 ] as const;
 
 /** The text of studio-notes.ts: each studio's theory on three levels, from studios.txt. */

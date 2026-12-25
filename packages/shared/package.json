@@ -18,9 +18,13 @@
       "types": "./dist/viva.d.ts",
       "default": "./dist/viva.js"
     },
-    "./college": {
-      "types": "./dist/college/index.d.ts",
-      "default": "./dist/college/index.js"
+    "./netlab": {
+      "types": "./dist/netlab/index.d.ts",
+      "default": "./dist/netlab/index.js"
+    },
+    "./linuxlab": {
+      "types": "./dist/linuxlab/index.d.ts",
+      "default": "./dist/linuxlab/index.js"
     }
   },
   "files": [

@@ -17,10 +17,22 @@ export type NetDevice = {
   ports: Record<string, NetPort>;
   gateway?: string;
   routes?: NetRoute[];
+  /** A computer's name server, and what a server offers: names, a page, addresses to lend. */
+  dns?: string;
+  names?: Record<string, string>;
+  page?: string;
+  pool?: { from: string; prefix: number; gateway?: string; dns?: string };
   /** Whether the student may change it. */
   locked?: boolean;
 };
-export type NetCable = { a: string; aPort?: string; b: string; bPort?: string };
+export type NetCable = {
+  a: string;
+  aPort?: string;
+  b: string;
+  bPort?: string;
+  /** The VLAN of a switch port with a device on it: 1 when nothing is said. Between switches all pass. */
+  vlan?: number;
+};
 export type Network = { devices: NetDevice[]; cables: NetCable[] };
 export type NetGoal =
   | { kind: "ping"; from: string; to: string; works: boolean; label: string }
@@ -83,8 +95,8 @@ export type PingResult = {
   why: string;
 };
 
-/** The ports that share a wire with this one, through any switches between. */
-function neighbours(
+/** The ports that share a wire with this one, through any switches between, in the same VLAN. */
+export function neighbours(
   network: Network,
   device: string,
   port: string,
@@ -92,7 +104,7 @@ function neighbours(
   const byId = new Map(network.devices.map((d) => [d.id, d]));
   const found: { device: NetDevice; port: string; through: string[] }[] = [];
   const seen = new Set<string>([device]);
-  const visit = (id: string, own: string | null, through: string[]) => {
+  const visit = (id: string, own: string | null, through: string[], vlan: number | null) => {
     for (const cable of network.cables) {
       for (const [me, myPort, other, otherPort] of [
         [cable.a, cable.aPort, cable.b, cable.bPort],
@@ -101,19 +113,26 @@ function neighbours(
         if (me !== id || (own !== null && (myPort ?? "eth0") !== own)) continue;
         const next = byId.get(other);
         if (!next || seen.has(other)) continue;
+        // Frames keep their VLAN on the cable between two switches; any other port has just one.
+        const trunk = next.kind === "switch" && byId.get(me)?.kind === "switch";
+        const tag = trunk ? vlan : (cable.vlan ?? 1);
+        if (vlan !== null && tag !== vlan) continue;
         if (next.kind === "switch") {
           seen.add(other);
-          visit(other, null, [...through, other]);
+          visit(other, null, [...through, other], tag);
         } else found.push({ device: next, port: otherPort ?? "eth0", through });
       }
     }
   };
-  visit(device, port, []);
+  visit(device, port, [], null);
   return found;
 }
 
 /** The way a device sends to an address: straight, or through the next router. */
-function wayFrom(device: NetDevice, target: string): { port: string; next: string } | string {
+export function wayFrom(
+  device: NetDevice,
+  target: string,
+): { port: string; next: string } | string {
   for (const [name, port] of Object.entries(device.ports))
     if (port && !portProblem(port) && sameNetwork(port.ip, target, port.prefix))
       return { port: name, next: target };

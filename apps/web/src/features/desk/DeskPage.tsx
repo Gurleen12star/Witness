@@ -29,9 +29,9 @@ import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import { LearnError, sourceFor, type LearnSource } from "@/features/workspace/source";
 import { Stopped } from "@/features/workspace/Stopped";
-import { studioById } from "../labs/studio/registry";
+import { studioById, studiosFor } from "../labs/studio/registry";
 import { DeskShell } from "./DeskShell";
-import { deskName } from "./desk-home";
+import { DESK_PAGE, deskHref, deskName, trackOfCourse } from "./desk-home";
 import { HomeTab } from "./HomeTab";
 import {
   nextUp,
@@ -66,6 +66,9 @@ const RoadmapsTab = lazy(() => import("./RoadmapsTab").then((m) => ({ default: m
 const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m.ProjectView })));
 const ProgressTab = lazy(() => import("./ProgressTab").then((m) => ({ default: m.ProgressTab })));
 const ProfileTab = lazy(() => import("./ProfileTab").then((m) => ({ default: m.ProfileTab })));
+const CollegeTab = lazy(() =>
+  import("../college/CollegeTab").then((m) => ({ default: m.CollegeTab })),
+);
 const HiringTab = lazy(() => import("./HiringTab").then((m) => ({ default: m.HiringTab })));
 
 const OPENING = (
@@ -82,6 +85,7 @@ const LOADERS = {
   practice: () => import("./PracticeTab"),
   roadmaps: () => import("./RoadmapsTab"),
   hiring: () => import("./HiringTab"),
+  college: () => import("../college/CollegeTab"),
   progress: () => import("./ProgressTab"),
   profile: () => import("./ProfileTab"),
 };
@@ -348,7 +352,8 @@ export function DeskPage({
       </Suspense>
     );
 
-  const studio = route.lab?.startsWith("studio-") ? studioById(route.lab.slice(7)) : undefined;
+  const wanted = route.lab?.startsWith("studio-") ? studioById(route.lab.slice(7)) : undefined;
+  const studio = wanted && studiosFor(track).includes(wanted) ? wanted : undefined;
   const upNext = nextUp(ai);
   const writeNext =
     upNext && (upNext.kind === "task" || opensInEditor(upNext.id))
@@ -455,7 +460,13 @@ export function DeskPage({
             />
           ) : route.tab === "lab" ? (
             studio ? (
-              <StudioView key={studio.id} studio={studio} source={source} onNavigate={navigate} />
+              <StudioView
+                key={studio.id}
+                studio={studio}
+                track={track}
+                source={source}
+                onNavigate={navigate}
+              />
             ) : route.lab ? (
               <LabModuleView
                 key={route.lab}
@@ -471,6 +482,21 @@ export function DeskPage({
             ) : (
               <LabTab track={track} state={ai} onNavigate={navigate} />
             )
+          ) : route.tab === "college" ? (
+            <CollegeTab
+              desk={{
+                source,
+                view: route.view,
+                href: (view) => searchFor({ tab: "college", view }),
+                onOpen: (view) => navigate({ tab: "college", view }),
+                lessonHref: (course, lesson) =>
+                  deskHref(
+                    trackOfCourse(course),
+                    DESK_PAGE[track],
+                    `?tab=learn&course=${course}&lesson=${lesson}`,
+                  ),
+              }}
+            />
           ) : (
             <HiringTab
               state={ai}

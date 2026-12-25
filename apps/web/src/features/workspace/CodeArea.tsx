@@ -832,7 +832,7 @@ export function CodeArea({
             >
               <path d="M2.5 3h5M2.5 8h3M2.5 13h5M9 5.500v5l4.500-2.500z" />
             </svg>
-            Simulate
+            <span className="@max-[30rem]/code:sr-only">Simulate</span>
           </button>
         )}
         <button

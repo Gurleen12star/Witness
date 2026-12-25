@@ -8,6 +8,8 @@ export type Desk = {
   without: readonly DeskTab[];
   /** The shelves of visualizations that fit; all of them when it isn't said. */
   shelves?: readonly LabShelfId[];
+  /** What its Visualization tab is called, when it holds labs instead. */
+  labs?: { name: string; lead: string };
   /** The line under the track's name in the switch. */
   line: string;
   learn: { title: string; lead: string };
@@ -48,7 +50,12 @@ export const DESKS: Record<DeskTrackId, Desk> = {
     },
   },
   fundamentals: {
-    without: ["simulation", "lab"],
+    without: ["simulation"],
+    shelves: [],
+    labs: {
+      name: "Labs",
+      lead: "Do it, don't only read it. A Linux machine, a network to build, the algorithms of an operating system, and a whiteboard for systems, each with guided steps.",
+    },
     line: "OS, OOP, networks, databases and system design",
     learn: {
       title: "Learn the Fundamentals",

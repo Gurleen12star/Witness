@@ -24,3 +24,155 @@
 :root[data-motion="off"] .studio-ask {
   animation: none;
 }
+
+/* College: sheets of paper that lift when a file is held over them, and the tools' little scenes. */
+.college-sheets {
+  position: relative;
+}
+.college-sheets > span {
+  position: absolute;
+  inset: 0 26% 0 26%;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 50% 28% / 60% 2px no-repeat,
+    linear-gradient(var(--line-strong), var(--line-strong)) 50% 46% / 60% 2px no-repeat,
+    linear-gradient(var(--line-strong), var(--line-strong)) 50% 64% / 60% 2px no-repeat,
+    var(--canvas);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.college-sheets > span:nth-child(1) {
+  transform: rotate(-9deg) translate(-16px, 2px);
+}
+.college-sheets > span:nth-child(2) {
+  transform: rotate(8deg) translate(16px, 2px);
+}
+.college-sheets > span:nth-child(3) {
+  border-color: var(--signal);
+}
+.college-drop:hover .college-sheets > span:nth-child(1) {
+  transform: rotate(-15deg) translate(-24px, 0);
+}
+.college-drop:hover .college-sheets > span:nth-child(2) {
+  transform: rotate(14deg) translate(24px, 0);
+}
+.college-drop:hover .college-sheets > span:nth-child(3) {
+  transform: translateY(-6px);
+}
+.college-scene {
+  background: var(--signal-soft);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.college-card:hover .college-scene {
+  transform: rotate(-4deg) scale(1.05);
+}
+@media (prefers-reduced-motion: reduce) {
+  .college-sheets > span,
+  .college-scene {
+    transition: none;
+  }
+}
+
+/* A drawing that runs: the box it's at glows, the arrow it takes moves. */
+.board-part[data-glow="now"] {
+  outline: 3px solid var(--signal);
+  outline-offset: 3px;
+  animation: board-now 1.1s ease-out;
+}
+.board-part[data-glow="been"] {
+  outline: 2px solid color-mix(in oklab, var(--signal) 45%, transparent);
+  outline-offset: 2px;
+}
+.board-part[data-glow="off"] {
+  opacity: 0.45;
+  outline: 2px dashed var(--muted);
+  outline-offset: 2px;
+}
+.react-flow__edge.board-live .react-flow__edge-path {
+  stroke: var(--signal);
+  stroke-width: 3.5;
+  stroke-dasharray: 9 7;
+}
+.react-flow__edge.board-live-back .react-flow__edge-path {
+  animation-direction: reverse;
+}
+@keyframes board-now {
+  from {
+    outline-offset: 16px;
+    outline-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-part[data-glow="now"] {
+    animation: none;
+  }
+}
+
+/* The labs: a device that's busy glows, the arm of a disk draws its way. */
+.net-now {
+  animation: net-now 1.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes net-now {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+.net-device:focus-visible rect:not(.net-touch, .net-now) {
+  stroke: var(--signal);
+  stroke-width: 4;
+}
+.os-draw {
+  stroke-dasharray: 1;
+  animation: os-draw 0.8s ease-in-out;
+}
+@keyframes os-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .net-now,
+  .os-draw {
+    animation: none;
+  }
+}
+:root[data-motion="off"] :is(.net-now, .os-draw, .board-part) {
+  animation: none;
+}
+
+/* A profile: its skyline rises once, and it prints as a CV without the page around it. */
+.cover-tower {
+  transform-origin: bottom;
+  transform-box: fill-box;
+  animation: cover-tower 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes cover-tower {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-tower {
+    animation: none;
+  }
+}
+:root[data-motion="off"] .cover-tower {
+  animation: none;
+}
+@media print {
+  body:has(.profile-sheet) :is(header, footer, nav, [data-noprint]),
+  .profile-part[data-empty] {
+    display: none !important;
+  }
+  .profile-sheet {
+    print-color-adjust: exact;
+  }
+  .profile-sheet :is(section, li) {
+    break-inside: avoid;
+  }
+}

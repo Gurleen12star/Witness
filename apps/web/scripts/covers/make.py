@@ -3,7 +3,7 @@ algorithm it stands for (scikit-learn, numpy and matplotlib), in the light and t
 
     node shelves.mjs > /tmp/shelves.json && python3 make.py /tmp/shelves.json
 
-writes src/assets/covers/<shelf>-<theme>.webp and src/features/ai/covers.generated.ts.
+writes src/assets/covers/<shelf>-<theme>.webp and src/features/desk/covers.generated.ts.
 
 Each shelf is one sheet of tiles, so a page of ninety cards loads a handful of files."""
 import io, json, re, sys
@@ -619,6 +619,42 @@ def _(fig, ax):
     paper(ax); r = rng(3); x = r.gamma(2, 1.2, 260); y = 1 - np.exp(-x * .8) + r.normal(0, .07, 260); ax.scatter(x, y, c=x, cmap=HEAT, s=38, ec="white", lw=.7, zorder=3); ax.axvline(3, color=T["ink"], lw=3, ls="--"); ax.set_xlim(0, 8.5); ax.set_ylim(0, 1.25)
 
 
+# ---------------------------------------------------------------- labs for the fundamentals
+@cover("lab-linux")
+def _(fig, ax):
+    r = rng(5); ax.set_xlim(0, 16); ax.set_ylim(0, 9); pal = [G, B, O, Y, P, C]
+    ax.add_patch(FancyBboxPatch((.7, .7), 14.6, 7.6, boxstyle="round,pad=0,rounding_size=.45", fc="#11131a", ec=T["soft"], lw=1.6))
+    for i, c in enumerate(["#ff5f57", "#febc2e", "#28c840"]): ax.scatter([1.5 + i * .62], [7.6], s=90, c=c, zorder=4)
+    for row in range(7):
+        x = 1.5; y = 6.55 - row * .86; prompt = row in (0, 3, 6)
+        if prompt: ax.plot([x, x + .5], [y, y], color=G, lw=8, solid_capstyle="round"); x += 1.05
+        for k in range(int(r.integers(2, 5)) if row < 6 else 1):
+            w = r.uniform(.7, 2.5)
+            if x + w > 14.4: break
+            ax.plot([x, x + w], [y, y], color=pal[(row + k) % 6] if prompt else "#6b7280", lw=8, solid_capstyle="round", alpha=.95 if prompt else .8); x += w + .62
+@cover("lab-os")
+def _(fig, ax):
+    order = [0, 1, 0, 2, 3, 1, 3, 0, 2, 3]; wide = [2, 2, 1, 2, 2, 2, 1, 2, 1, 2]; pal = [O, B, G, P]; x = 0
+    for lane in range(4): ax.plot([0, 17], [3 - lane + .5] * 2, color=T["grid"], lw=2, zorder=0)
+    for job, w in zip(order, wide):
+        ax.add_patch(FancyBboxPatch((x + .06, 3 - job + .16), w - .12, .68, boxstyle="round,pad=0,rounding_size=.13", fc=pal[job], ec="none"))
+        ax.plot([x + w] * 2, [0, 4], color=T["soft"], lw=1, ls=":", alpha=.6); x += w
+    ax.set_xlim(-.5, 17.5); ax.set_ylim(-.25, 4.25)
+@cover("lab-net")
+def _(fig, ax):
+    ax.set_xlim(0, 16); ax.set_ylim(0, 9); n = {"r1": (5.6, 6.6), "r2": (10.4, 6.6), "s1": (3.6, 4.1), "s2": (12.4, 4.1), "a": (1.5, 1.7), "b": (5.2, 1.7), "c": (10.8, 1.7), "d": (14.5, 1.7)}
+    for u, v in [("a", "s1"), ("b", "s1"), ("s1", "r1"), ("r1", "r2"), ("r2", "s2"), ("s2", "c"), ("s2", "d")]:
+        live = (u, v) in [("a", "s1"), ("s1", "r1"), ("r1", "r2")]
+        ax.plot(*zip(n[u], n[v]), color=O if live else T["soft"], lw=6 if live else 3, zorder=1, solid_capstyle="round", alpha=1 if live else .7)
+    for k, (x, y) in n.items():
+        c = {"r": P, "s": G}.get(k[0], B)
+        if k[0] == "r": ax.scatter([x], [y], s=1500, c=c, ec=T["bg"], lw=3, zorder=3)
+        else: ax.add_patch(FancyBboxPatch((x - .82, y - .52), 1.64, 1.04, boxstyle="round,pad=0,rounding_size=.24", fc=c, ec=T["bg"], lw=3, zorder=3))
+    ax.add_patch(Rectangle((7.4, 6.2), 1.2, .8, fc=Y, ec="#713f12", lw=2, zorder=5)); ax.plot([7.4, 8, 8.6], [7, 6.55, 7], color="#713f12", lw=2, zorder=6)
+@cover("lab-design")
+def _(fig, ax): flow(ax, [1, 1, 3, 2])
+
+
 def draw(name):
     fig = plt.figure(figsize=(W / 100, H / 100), dpi=200); fig.patch.set_facecolor(T["bg"])
     ax = fig.add_axes([0, 0, 1, 1]); ax.set_facecolor(T["bg"]); ax.set_xticks([]); ax.set_yticks([])
@@ -637,6 +673,7 @@ def main():
     global T
     shelves = json.loads(Path(sys.argv[1]).read_text())
     shelves["studio"] = [n for n in COVERS if n.startswith("studio-")]
+    shelves["labs"] = [n for n in COVERS if n.startswith("lab-")]
     missing = [n for names in shelves.values() for n in names if n not in COVERS]
     if missing: sys.exit(f"No picture for: {', '.join(missing)}")
     out = ROOT / "src/assets/covers"; out.mkdir(parents=True, exist_ok=True)
@@ -651,7 +688,7 @@ def main():
             sheet.save(out / f"{shelf}-{theme}.webp", quality=80, method=6)
     lines = ["// Written by scripts/covers/make.py: where each picture is on its sheet.", "export type Place = readonly [sheet: string, column: number, row: number, columns: number, rows: number];", "export const PLACES: Readonly<Record<string, Place>> = {"]
     lines += [f'  "{n}": ["{p[0]}", {p[1]}, {p[2]}, {p[3]}, {p[4]}],' for n, p in place.items()] + ["};", ""]
-    (ROOT / "src/features/ai/covers.generated.ts").write_text("\n".join(lines))
+    (ROOT / "src/features/desk/covers.generated.ts").write_text("\n".join(lines))
 
 
 if __name__ == "__main__":

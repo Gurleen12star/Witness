@@ -7,6 +7,7 @@ import { count, firstName, greeting } from "@/features/dashboard/model";
 import { Bar, Figure, Heatmap, Panel } from "@/features/dashboard/parts";
 import { DeskPlanPanel } from "./DeskPlanPanel";
 import { DESKS, labsFor } from "./desks";
+import { StudioCards } from "./StudioCards";
 import {
   courseById,
   courseProgress,
@@ -213,7 +214,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
               value={(done.tasks.size - sims).toLocaleString("en-IN")}
               label="Problems solved"
             />
-            {has("lab") && (
+            {labs.length > 0 && (
               <Figure
                 value={state.progress.labs.length.toLocaleString("en-IN")}
                 label="Visualizations"
@@ -236,7 +237,18 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
         </Panel>
         <Daily task={daily} />
 
-        {lab && has("lab") && (
+        {DESKS[track].labs && (
+          <section
+            aria-labelledby="desk-labs"
+            className="dash-rise min-w-0 [--dash-delay:360ms] lg:col-span-12"
+          >
+            <h2 id="desk-labs" className="mb-3 text-[1.0625rem] font-semibold">
+              Do it yourself
+            </h2>
+            <StudioCards track={track} onNavigate={onNavigate} />
+          </section>
+        )}
+        {lab && (
           <section
             aria-labelledby="ai-lab"
             className="dash-rise min-w-0 [--dash-delay:360ms] lg:col-span-7"
@@ -266,7 +278,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
           </section>
         )}
         <div
-          className={`grid min-w-0 content-start gap-4 lg:gap-5 ${has("lab") ? "lg:col-span-5" : "lg:col-span-12 lg:grid-cols-2"}`}
+          className={`grid min-w-0 content-start gap-4 lg:gap-5 ${lab ? "lg:col-span-5" : "lg:col-span-12 lg:grid-cols-2"}`}
         >
           {has("simulation") ? (
             <SimPanel state={state} onNavigate={onNavigate} />

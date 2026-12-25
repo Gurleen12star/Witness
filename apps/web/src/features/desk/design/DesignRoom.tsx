@@ -1,12 +1,6 @@
-import {
-  DESIGN_SECTIONS,
-  DESIGN_SECTION_IDS,
-  loadDesign,
-  type Design,
-  type DesignAnswer,
-} from "@witness/content/designs";
-import { markWritten, reviewBoard, WRITTEN_MAX } from "@witness/shared";
-import { useEffect, useId, useRef, useState } from "react";
+import { loadDesign, type Design } from "@witness/content/designs";
+import { reviewBoard } from "@witness/shared";
+import { useEffect, useRef, useState } from "react";
 import { BoardEditor } from "@/features/sim/BoardEditor";
 import { RichText } from "@/features/workspace/blocks/RichText";
 import { LEVEL_NAME, LEVEL_TONE } from "../levels";
@@ -16,16 +10,24 @@ import { Go } from "../RolePathView";
 import { primaryButton, quietButton } from "../styles";
 import { DesignReport } from "./DesignReport";
 import { Found } from "./Found";
+import { Steps } from "./Steps";
+import { WittyAsks } from "./WittyAsks";
 import { scoreDesign, type DesignScore } from "./design-score";
 import { DESIGN_MINUTES, useDesignWork, type DesignDesk } from "./use-design-work";
 
 const STAGES = [
-  { id: "draw", label: "Draw" },
-  { id: "write", label: "Write" },
-  { id: "defend", label: "Defend" },
+  { id: "design", label: "Design" },
+  { id: "defend", label: "Witty asks" },
   { id: "report", label: "Report" },
 ] as const;
 type Stage = (typeof STAGES)[number]["id"];
+/** What a small screen shows of the three columns. */
+const PANES = [
+  { id: "problem", label: "Problem" },
+  { id: "board", label: "Whiteboard" },
+  { id: "steps", label: "Steps" },
+] as const;
+type Pane = (typeof PANES)[number]["id"];
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -105,7 +107,8 @@ function Room({
   onNavigate: (route: DeskRoute) => void;
 }) {
   const desk = useDesignWork(design.id, timed);
-  const [stage, setStage] = useState<Stage>("draw");
+  const [stage, setStage] = useState<Stage>("design");
+  const [pane, setPane] = useState<Pane>("problem");
   const [score, setScore] = useState<DesignScore | null>(null);
   const main = useRef<HTMLElement>(null);
   const open = (next: Stage) => {
@@ -155,7 +158,7 @@ function Room({
         </p>
         <nav
           aria-label="Steps"
-          className="grid w-full min-w-0 grid-cols-4 gap-1 rounded-lg bg-surface p-1 sm:mx-auto sm:w-auto"
+          className="grid w-full min-w-0 grid-cols-3 gap-1 rounded-lg bg-surface p-1 sm:mx-auto sm:w-auto"
         >
           {STAGES.map((entry, i) => (
             <button
@@ -175,11 +178,30 @@ function Room({
         </nav>
       </header>
 
+      {stage === "design" && (
+        <div
+          role="group"
+          aria-label="Show"
+          className="grid grid-cols-3 border-b border-line lg:hidden"
+        >
+          {PANES.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              aria-pressed={pane === entry.id}
+              onClick={() => setPane(entry.id)}
+              className="h-11 min-w-0 border-b-2 border-transparent px-2 text-[0.875rem] font-medium text-muted aria-pressed:border-signal aria-pressed:text-ink"
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      )}
       <main
         ref={main}
         tabIndex={-1}
         aria-label={STAGES[at]?.label ?? "Design"}
-        className={`min-h-0 min-w-0 flex-1 overflow-y-auto outline-none ${stage === "report" ? "" : "lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:overflow-hidden"}`}
+        className={`min-h-0 min-w-0 flex-1 overflow-y-auto outline-none ${stage === "report" ? "" : stage === "design" ? "lg:grid lg:grid-cols-[16rem_minmax(0,1fr)_19rem] lg:overflow-hidden xl:grid-cols-[19rem_minmax(0,1fr)_23rem]" : "lg:grid lg:grid-cols-[19rem_minmax(0,1fr)] lg:overflow-hidden"}`}
       >
         {stage === "report" && score ? (
           <DesignReport
@@ -190,25 +212,36 @@ function Room({
             onAgain={() => {
               setScore(null);
               desk.goOn();
-              open("draw");
+              open("design");
             }}
             back={back}
             onNavigate={onNavigate}
           />
         ) : (
           <>
-            <Problem design={design} desk={desk} checks={!timed && stage === "draw"} />
-            <div className="min-h-0 min-w-0 lg:overflow-y-auto">
-              {stage === "draw" ? (
-                <div className="flex min-h-[42rem] min-w-0 flex-col p-3 sm:p-4 lg:h-full lg:min-h-0">
-                  <BoardEditor board={desk.board} onChange={desk.setBoard} subject="system" />
+            <Problem
+              design={design}
+              desk={desk}
+              checks={!timed && stage === "design"}
+              shown={stage !== "design" || pane === "problem"}
+            />
+            {stage === "design" ? (
+              <>
+                <div
+                  className={`min-h-[40rem] min-w-0 flex-col p-3 sm:p-4 lg:flex lg:h-full lg:min-h-0 ${pane === "board" ? "flex" : "hidden"}`}
+                >
+                  <BoardEditor
+                    board={desk.board}
+                    onChange={desk.setBoard}
+                    subject="system"
+                    narrow
+                  />
                 </div>
-              ) : stage === "write" ? (
-                <Sheet design={design} desk={desk} checks={!timed} />
-              ) : (
-                <Defence design={design} desk={desk} checks={!timed} />
-              )}
-            </div>
+                <Steps design={design} desk={desk} checks={!timed} shown={pane === "steps"} />
+              </>
+            ) : (
+              <WittyAsks design={design} desk={desk} timed={timed} onDone={handIn} />
+            )}
           </>
         )}
       </main>
@@ -219,13 +252,14 @@ function Room({
             type="button"
             className={quietButton}
             disabled={at === 0}
-            onClick={() => open(STAGES[at - 1]?.id ?? "draw")}
+            onClick={() => open(STAGES[at - 1]?.id ?? "design")}
           >
             Back
           </button>
           {timed && (
             <span className="text-[0.8125rem] text-muted max-sm:hidden">
-              {DESIGN_MINUTES} minutes for all three. Nothing is marked until you hand in.
+              {DESIGN_MINUTES} minutes for the drawing, the steps and Witty. Nothing is marked until
+              you hand in.
             </span>
           )}
           {next && next.id !== "report" ? (
@@ -249,13 +283,23 @@ function Room({
 }
 
 /** The problem, always in reach on the left; in practice the drawing can be checked from here. */
-function Problem({ design, desk, checks }: { design: Design; desk: DesignDesk; checks: boolean }) {
+function Problem({
+  design,
+  desk,
+  checks,
+  shown,
+}: {
+  design: Design;
+  desk: DesignDesk;
+  checks: boolean;
+  shown: boolean;
+}) {
   const [checked, setChecked] = useState(false);
   const review = checked ? reviewBoard(desk.board, design.needs) : null;
   return (
     <aside
       aria-label="The problem"
-      className="min-w-0 border-b border-line bg-surface p-4 sm:p-5 lg:overflow-y-auto lg:border-r lg:border-b-0"
+      className={`${shown ? "" : "max-lg:hidden"} min-w-0 border-b border-line bg-surface p-4 sm:p-5 lg:overflow-y-auto lg:border-r lg:border-b-0`}
     >
       <p className={`text-[0.8125rem] font-semibold ${LEVEL_TONE[design.level]}`}>
         {LEVEL_NAME[design.level]}
@@ -304,131 +348,5 @@ function Problem({ design, desk, checks }: { design: Design; desk: DesignDesk; c
         </div>
       )}
     </aside>
-  );
-}
-
-/** A box to write in, with a check on the ideas in it when the round allows one. */
-function Answer({
-  label,
-  ask,
-  value,
-  onChange,
-  answer,
-  checks,
-  rows = 5,
-}: {
-  label: string;
-  ask?: string;
-  value: string;
-  onChange: (text: string) => void;
-  answer: DesignAnswer;
-  checks: boolean;
-  rows?: number;
-}) {
-  const id = useId();
-  const [checked, setChecked] = useState<string | null>(null);
-  const mark = checked === null ? null : markWritten(checked, answer.points);
-  return (
-    <div className="min-w-0">
-      <label htmlFor={id} className="block text-[1.0625rem] font-semibold text-pretty">
-        {label}
-      </label>
-      {ask && (
-        <p id={`${id}-ask`} className="mt-1 text-[0.875rem] text-pretty text-muted">
-          {ask}
-        </p>
-      )}
-      <textarea
-        id={id}
-        aria-describedby={ask ? `${id}-ask` : undefined}
-        value={value}
-        rows={rows}
-        maxLength={WRITTEN_MAX}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        placeholder="Write in full sentences, short ones."
-        className="design-lines mt-3 block w-full min-w-0 resize-y rounded-lg border border-line-strong bg-canvas px-3.5 text-[0.9375rem] text-ink outline-none placeholder:text-muted focus:border-ink"
-      />
-      {checks && (
-        <div className="mt-3">
-          <button
-            type="button"
-            disabled={!value.trim()}
-            onClick={() => setChecked(value)}
-            className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3 text-[0.8125rem] font-medium transition-colors hover:border-ink disabled:opacity-50"
-          >
-            Check this part
-          </button>
-          <div aria-live="polite">
-            {mark?.tooShort && (
-              <p className="mt-3 text-[0.875rem] text-muted">
-                Too short to check. Say it in a full sentence or two.
-              </p>
-            )}
-            {mark && !mark.tooShort && (
-              <ul className="ai-rise mt-3 grid gap-2">
-                {mark.points.map((point) => (
-                  <Found key={point.label} found={point.found} label={point.label} />
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The sheet: five sections, in the order an interviewer expects them. */
-function Sheet({ design, desk, checks }: { design: Design; desk: DesignDesk; checks: boolean }) {
-  return (
-    <div className="mx-auto grid w-full max-w-[52rem] min-w-0 gap-9 px-4 py-6 sm:px-8 sm:py-8">
-      <div className="min-w-0">
-        <h2 className="text-[1.5rem] font-semibold tracking-[-0.01em]">
-          Your design, written down
-        </h2>
-        <p className="mt-1.5 text-[0.9375rem] text-pretty text-muted">
-          Five short sections. Say what you'd do and why: numbers beat adjectives.
-        </p>
-      </div>
-      <ol className="grid min-w-0 gap-9">
-        {DESIGN_SECTION_IDS.map((section) => (
-          <li key={section} className="min-w-0">
-            <Answer
-              label={DESIGN_SECTIONS[section].title}
-              ask={DESIGN_SECTIONS[section].ask}
-              value={desk.work.sheet[section] ?? ""}
-              onChange={(text) => desk.write(section, text)}
-              answer={design.sheet[section]}
-              checks={checks}
-            />
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/** The questions that come after every design round: why this, and why not that? */
-function Defence({ design, desk, checks }: { design: Design; desk: DesignDesk; checks: boolean }) {
-  return (
-    <div className="mx-auto grid w-full max-w-[52rem] min-w-0 gap-9 px-4 py-6 sm:px-8 sm:py-8">
-      <div className="min-w-0">
-        <h2 className="text-[1.5rem] font-semibold tracking-[-0.01em]">Now defend it</h2>
-        <p className="mt-1.5 text-[0.9375rem] text-pretty text-muted">
-          The interviewer has looked at your drawing and asks. Name the reason, and the price.
-        </p>
-      </div>
-      {design.whys.map((why, i) => (
-        <Answer
-          key={why.question}
-          label={why.question}
-          value={desk.work.whys[i] ?? ""}
-          onChange={(text) => desk.answer(i, text)}
-          answer={why}
-          checks={checks}
-          rows={6}
-        />
-      ))}
-    </div>
   );
 }
