@@ -130,6 +130,10 @@ test("a network is repaired in a lesson, and a ping gets through", async ({ page
 test("a sheet lab shows its result as a table", async ({ page }) => {
   await withPlans(page);
   await page.goto("/learn/?lesson=ai-pbi-3-lab");
+  // On a phone the editor and its Run button are under the Code tab.
+  const code = page.getByRole("button", { name: "Code", exact: true });
+  await expect(page.getByRole("heading", { name: "Share of Its Region" })).toBeVisible();
+  if (await code.isVisible()) await code.click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Result" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("cell", { name: "Pune" })).toBeVisible();

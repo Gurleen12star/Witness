@@ -32,6 +32,13 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
         type="button"
         onClick={() => setAsking("hint")}
         disabled={task.hintsLeft === 0 || busy !== null}
+        aria-label={
+          busy === "hint"
+            ? undefined
+            : task.hintsLeft
+              ? `Hint (${task.hintsLeft} left)`
+              : "No hints left"
+        }
         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] font-medium text-ink hover:bg-surface disabled:opacity-45"
       >
         <svg
@@ -46,11 +53,13 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
           <path d="M6 13h4M6.5 15h3M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.2V11h4v-.1c0-.5.2-.9.6-1.2A4.5 4.5 0 0 0 8 1.5Z" />
         </svg>
         <span>
-          {busy === "hint"
-            ? "Getting a hint…"
-            : task.hintsLeft === 0
-              ? "No hints left"
-              : `Hint (${task.hintsLeft} left)`}
+          {busy === "hint" ? "Getting a hint…" : task.hintsLeft === 0 ? "No hints" : "Hint"}
+          {/* In a narrow column the count gives way, so that Submit always fits. */}
+          {!busy && (
+            <span className="@max-[26rem]/code:hidden">
+              {task.hintsLeft ? ` (${task.hintsLeft} left)` : " left"}
+            </span>
+          )}
         </span>
       </button>
       <button

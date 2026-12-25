@@ -48,11 +48,11 @@ export function ProgressTab({
       {(track === "ai_ml" || track === "data_science") && (
         <Panel className="p-5 sm:p-6" delay={5} label="Projects">
           <h2 className="mb-4 text-[1.0625rem] font-semibold">Projects</h2>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {PROJECTS.map((spec) => {
               const mine = projects?.find((p) => p.id === spec.id);
               return (
-                <li key={spec.id}>
+                <li key={spec.id} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => onNavigate({ tab: "practice", project: spec.id })}

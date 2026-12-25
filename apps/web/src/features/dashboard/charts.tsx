@@ -227,7 +227,7 @@ export function DifficultyRings({ slices }: { slices: Slice[] }) {
           </div>
         </div>
       </div>
-      <ul className="grid min-w-0 flex-1 gap-2.5">
+      <ul className="grid min-w-0 flex-1 basis-44 gap-2.5">
         {slices.map((slice) => (
           <li key={slice.label} className="flex min-w-0 items-center gap-2.5 text-[0.875rem]">
             <span

@@ -53,17 +53,22 @@ export function DesignRoom({
       live = false;
     };
   }, [id]);
-  // The page behind mustn't scroll while the room is open.
+  // A modal dialog: the page behind can't be scrolled into, clicked or tabbed to.
+  const room = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const before = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = before;
-    };
+    const dialog = room.current;
+    dialog?.showModal();
+    return () => dialog?.close();
   }, []);
   const back: DeskRoute = { tab: "practice", set, view: "design" };
   return (
-    <div className="fixed inset-0 z-40 flex min-w-0 flex-col bg-canvas text-ink">
+    <dialog
+      ref={room}
+      aria-label="Design room"
+      // Escape lets go of a box on the whiteboard; leaving is what the Leave link is for.
+      onCancel={(event) => event.preventDefault()}
+      className="m-0 h-dvh max-h-none w-screen max-w-none min-w-0 flex-col bg-canvas p-0 text-ink open:flex"
+    >
       {design ? (
         <Room
           key={`${id}-${timed}`}
@@ -84,7 +89,7 @@ export function DesignRoom({
           <span className="sr-only">Opening the design room</span>
         </div>
       )}
-    </div>
+    </dialog>
   );
 }
 

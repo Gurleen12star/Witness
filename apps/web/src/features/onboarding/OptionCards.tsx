@@ -29,7 +29,7 @@ type Props = {
  */
 const LAYOUTS = {
   list: "grid gap-3",
-  grid: "grid gap-3 @lg:grid-cols-2",
+  grid: "grid gap-3 @[36rem]:grid-cols-2",
   tiles: "grid gap-3 @xs:grid-cols-2 @2xl:grid-cols-4",
   compact: "grid gap-2.5 @xl:grid-cols-3",
 } as const;

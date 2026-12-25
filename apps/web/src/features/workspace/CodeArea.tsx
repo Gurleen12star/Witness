@@ -1098,12 +1098,14 @@ function StatusBar({
             : "Ready"}
       </span>
       {readOnly && <span>Read only</span>}
-      <span className="ml-auto hidden sm:inline">{file ? `Ln ${line}` : ""}</span>
+      <span className="ml-auto hidden @[18rem]/code:inline">{file ? `Ln ${line}` : ""}</span>
       {file && !/\.go$/i.test(file) && (
-        <span className="hidden sm:inline">Spaces: {/\.(py|java|cs)$/i.test(file) ? 4 : 2}</span>
+        <span className="hidden @[24rem]/code:inline">
+          Spaces: {/\.(py|java|cs)$/i.test(file) ? 4 : 2}
+        </span>
       )}
-      <span className="hidden md:inline">UTF-8</span>
-      <span className="text-ink">{LANGUAGE_NAMES[language] ?? language}</span>
+      <span className="hidden @[28rem]/code:inline">UTF-8</span>
+      <span className="shrink-0 text-ink">{LANGUAGE_NAMES[language] ?? language}</span>
     </div>
   );
 }

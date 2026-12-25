@@ -284,7 +284,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
                   key={id}
                   type="button"
                   onClick={() => onNavigate({ tab: "learn", course: id })}
-                  className="inline-flex h-9 items-center rounded-full border border-line-strong px-3.5 text-[0.875rem] font-medium transition-colors hover:border-ink hover:bg-surface"
+                  className="inline-flex min-h-9 items-center rounded-full border border-line-strong px-3.5 py-1.5 text-left text-[0.875rem] font-medium transition-colors hover:border-ink hover:bg-surface"
                 >
                   {courseById(id)?.title}
                 </button>
