@@ -41,7 +41,7 @@ Everything is plain text in `packages/content`:
 | `studios.txt`           | The theory beside the big visualizations                                    |
 
 The format of lessons is described at the top of `src/ai/notes/parse.ts`, that of problems at the top
-of `src/ai/workbook/parse.ts`. After a change run `pnpm gen:ai` and `pnpm gen:titles`, then
+of `src/ai/workbook/parse.ts`. After a change run `pnpm gen:desk` and `pnpm gen:titles`, then
 `pnpm test`: every program in a lesson is run, and every problem's solution is graded.
 
 Agent rounds are written in `src/sim/agent-rounds-*.private.ts`; run `pnpm gen:sims` after a change.

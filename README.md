@@ -4,7 +4,7 @@
 
 Witness records every run of your code, explains why it broke from real evidence, and makes sure
 you understand the code you ship. Students learn, prepare and build across five tracks: web
-development, AI/ML, system design, HFT and low-level, and data analyst.
+development, AI/ML, data analytics, DSA, CS fundamentals and HFT.
 
 > Status: early development. The landing page is the first part being built.
 
