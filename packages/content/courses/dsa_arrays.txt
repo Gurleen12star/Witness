@@ -1,0 +1,251 @@
+# 1 | One Pass | Walk along a list once, and remember only what you need.
+tasks: ~arr-near-rise-count ~arr-gap-even ~arr-stretches-semi
+== start | A Row of Boxes
+An array is a row of boxes side by side in memory, numbered from 0. Because they're side by side, the computer finds box 5,000 as fast as box 0: it works out the place and goes there. That's why reading or changing `a[i]` costs one step.
+
+Putting something in at the **front** is different: every other box has to move one place. That costs n steps.
+
+| What | Cost |
+| Read or change `a[i]` | O(1) |
+| Add at the end | O(1), nearly always |
+| Insert or delete at the front or in the middle | O(n) |
+| Look for a value | O(n) |
+
+```run Which of the two takes longer? Try 40,000.
+import time
+n = 20_000
+t = time.time(); a = []
+for i in range(n): a.append(i)
+print("at the end  ", round(time.time() - t, 4))
+t = time.time(); b = []
+for i in range(n): b.insert(0, i)
+print("at the front", round(time.time() - t, 4))
+```
+
+? Why is `a[4000]` as fast as `a[0]`?
+* Its place in memory is worked out directly
+- The list is sorted
+- Python remembers it
+= The boxes are equally wide, so place = start + 4000 × width.
+== deep | What Must I Remember?
+A one-pass solution asks one question at every place: **what do I need to know about everything before me?** Usually it's one or two numbers.
+
+Take “best profit from one buy and one later sale”. At each day you need only the **cheapest price so far**.
+
+```run Find the days as well, not only the profit.
+prices = [7, 2, 5, 9, 1, 6]
+low, best = prices[0], 0
+for p in prices:
+    best = max(best, p - low)
+    low = min(low, p)
+print(best)
+```
+
+The slow way compares every pair of days: O(n²). The pass is O(n), and it needs two variables however long the list is.
+
+| Question | Remember |
+| Longest rising run | the length of the run that ends here |
+| Best profit | the cheapest so far |
+| Is it sorted? | the value before |
+| Second largest | the two largest so far |
+
+! Update in the right order. If `low` changed before `best`, a sale on the same day would count as a trade; here it gives 0, but in other problems it breaks the answer.
+
+? Longest rising run: at a value that isn't larger than the one before, the length of the current run becomes:
+* 1
+- 0
+- It stays
+= The run that starts here has this one value.
+== Lab: The Longest Climb
+Steps up a mountain, one height for each kilometre. How long is the longest climb without a flat or falling piece?
+```run Return the start of the climb as well.
+def climb(h):
+    best = now = 1
+    for i in range(1, len(h)):
+        now = now + 1 if h[i] > h[i - 1] else 1
+        best = max(best, now)
+    return best
+
+print(climb([3, 4, 6, 6, 7, 9, 12, 5]))
+```
+1. What does it give for one height? For an empty list? Fix what breaks.
+2. Allow flat pieces. Which character changes?
+3. Allow one single drop of any size. What do you have to remember now?
+> The third one is a real interview follow-up. Two numbers are enough: the run with no drop used, and the run with one used.
+== Questions
+? Deleting the first item of an array with n items costs:
+* O(n)
+- O(1)
+- O(log n)
+= Every item behind it moves one place forward.
+? In a one-pass solution for the best profit, what's kept?
+* The cheapest price so far
+- All earlier prices
+- The dearest price so far
+= Whatever the day, the best partner is the cheapest earlier one.
+? A list has one item. The longest rising run is:
+* 1
+- 0
+- Not defined
+= A single value is a run of one.
+?? How do you find out whether a list is sorted, and what does it cost?
++ Compare each value with the one before | neighbour, before, previous, next
++ One pass, O(n), no extra memory | one pass, O(n), linear, once
+= Walk along once and compare each value with the one before it. Stop at the first that's smaller. It costs at most n steps and one variable.
+# 2 | Prefix Sums and Moving in Place | Answer sums at once, and change a list without a second one.
+tasks: ~arr-running-sum-prefix ~arr-running-sum-except ~arr-place-first-missing
+== start | Sums You Prepare Once
+A shop asks a hundred questions: “how much did we sell from day 12 to day 40?” Adding up each time is slow. Prepare instead: write for each day the total **up to** that day. Then any stretch is one subtraction.
+
+```run Ask for days 2 to 4. Then for days 0 to 2: what do you subtract?
+sales = [5, 3, 8, 2, 6]
+total = [0]
+for s in sales:
+    total.append(total[-1] + s)
+print(total)
+print("days 1 to 3:", total[4] - total[1])
+```
+
+The extra 0 at the front is the trick: `total[i]` is the sum of the first i values, so the sum from l to r is `total[r + 1] - total[l]`, also for l = 0.
+
+@ Prefix sum | The array p with p[i] = a[0] + … + a[i - 1]. | A running total, written down. | Your bank balance after every transaction.
+
+? The sum of `a[2]` to `a[5]` is:
+* `p[6] - p[2]`
+- `p[5] - p[2]`
+- `p[5] - p[1]`
+= The first six minus the first two leaves places 2, 3, 4 and 5.
+== deep | Two Indexes in One List
+“Move all zeros to the end, without a second list.” Use two indexes: one **reads** every place, the other **writes** where the next kept value goes.
+
+```run Now keep only values that differ from the one before.
+a = [0, 4, 0, 7, 3, 0]
+write = 0
+for read in range(len(a)):
+    if a[read] != 0:
+        a[write], a[read] = a[read], a[write]
+        write += 1
+print(a)
+```
+
+`write` never overtakes `read`, so nothing is lost. The same shape removes, compacts and groups.
+
+Turning a list by k places has a pretty in-place answer: reverse all of it, then the first k, then the rest. `[1,2,3,4,5]` by 2 becomes `[5,4,3,2,1]`, then `[4,5,1,2,3]`.
+
+**Product of all others** is a prefix idea too: for each place, the product of everything before it times the product of everything after it. Two passes, no division, and zeros do no harm.
+
+! `a = a[k:] + a[:k]` makes a new list. If the question says “in place”, the caller still holds the old one and sees no change.
+
+? Two indexes, read and write. Which holds at all times?
+* write ≤ read
+- write > read
+- write = read
+= Each value is written at most once for each one that's read.
+== Lab: Questions About a Row of Shops
+```run Add a function that answers in one step how many days were above 5 between l and r.
+sales = [5, 3, 8, 2, 6, 9, 1, 7]
+p = [0]
+for s in sales: p.append(p[-1] + s)
+
+def between(l, r):
+    return p[r + 1] - p[l]
+
+print(between(0, 7), between(2, 4))
+```
+1. How many steps for one question? For a thousand?
+2. Sales on day 3 are corrected. What has to be worked out again?
+3. When are prefix sums a bad idea?
+> Prefix sums are for lists that don't change. For lists that do, there are Fenwick and segment trees, later in this track.
+== Questions
+? A list never changes and gets 10,000 sum questions. The best plan is:
+* Prefix sums
+- A loop for each question
+- Sort it first
+= One pass to prepare, then one subtraction for each question.
+? What's `p[0]` in a prefix sum list?
+* 0
+- a[0]
+- a[1]
+= The sum of no values at all.
+? Rotate `[1,2,3,4,5]` right by 7. That's the same as by:
+* 2
+- 7
+- 5
+= Every five turns bring it back: take k % n.
+?? How do you get “the product of all numbers except this one” without dividing?
++ Products from the left and from the right | left, right, before, after, prefix, suffix
++ Multiply the two for each place | multiply, times, both
+= One pass from the left writes the product of everything before each place, one from the right multiplies in everything after. Zeros need no special care.
+# 3 | Kadane, and Grids | The best stretch in one pass, and lists of lists.
+tasks: ~arr-grid-row-sum ~arr-best-sum ~arr-best-product
+== start | Keep It or Start Again
+Daily profit and loss: which stretch of days was best? There are n² stretches. Kadane's idea needs one pass. At each day ask: is it better to **extend** the best stretch that ended yesterday, or to **start again** today?
+
+```run Change the list so that every number is negative. What should come out?
+a = [4, -6, 3, 5, -2, 4, -9, 2]
+here = best = a[0]
+for v in a[1:]:
+    here = max(v, here + v)
+    best = max(best, here)
+print(best)
+```
+
+A past that adds up to less than nothing only drags you down, so you drop it.
+
+? The best stretch ending yesterday sums to -3. Today is 5. The best stretch ending today is:
+* 5
+- 2
+- -3
+= Starting again gives 5; extending gives only 2.
+== deep | Grids Are Lists of Lists
+`g[r][c]` is row r, column c. Four things trip people up:
+
+| Trap | Do this |
+| Rows and columns mixed up | Say it aloud: row first, then column |
+| Rows that share memory | `[[0] * c for _ in range(r)]`, never `[[0] * c] * r` |
+| Neighbours outside | Check `0 <= r < R and 0 <= c < C` first |
+| A square assumed | R and C may differ |
+
+```run Why does this change three rows at once?
+g = [[0] * 3] * 3
+g[0][1] = 7
+print(g)
+```
+
+Turning a grid by 90 degrees is two easy steps: swap rows and columns, then reverse each row. Walking in a spiral means four borders that move towards the middle: top row, right column, bottom row, left column, each border one step closer after it's used.
+
+? On a falling diagonal (down and to the right), what stays the same?
+* r - c
+- r + c
+- r × c
+= Both grow by one at every step. On a rising diagonal it's r + c.
+== Lab: Rotate a Picture
+```run Turn it left instead of right.
+g = [[1, 2, 3], [4, 5, 6]]
+turned = [[g[r][c] for r in range(len(g) - 1, -1, -1)] for c in range(len(g[0]))]
+for row in turned: print(row)
+```
+1. What size does the result have?
+2. Do it in place for a square: swap across the diagonal, then reverse each row.
+3. Four turns must give the picture you started with. Check it with code.
+> The third step is how you test code whose answer you can't see at a glance: find something that must hold, and check that.
+== Questions
+? In Kadane's pass, `here` is:
+* The best sum of a stretch that ends at this place
+- The best sum so far
+- The sum of all values
+= The best so far is kept apart.
+? All numbers are negative. The best stretch (at least one number) is:
+* The largest single number
+- Empty, with sum 0
+- The whole list
+= Adding another negative number only makes it worse.
+? `[[0] * 2] * 3` is dangerous because:
+* All rows are one and the same list
+- It has no rows
+- It's slow
+= Changing one row changes every row.
+?? How would you find the best stretch in a list that is a ring, where the end joins the start?
++ Either it doesn't cross the end: plain Kadane | kadane, normal, usual, cross
++ Or it does: the total minus the worst stretch | total, minus, worst, minimum, smallest
+= A stretch over the seam leaves out one stretch in the middle. So the answer is the better of Kadane's result and the total minus the smallest stretch; if every number is negative, take Kadane's.

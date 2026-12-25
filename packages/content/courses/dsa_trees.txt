@@ -1,0 +1,296 @@
+# 1 | Walking a Tree | Three orders, one level at a time, and trust in the children.
+tasks: ~tree-change-depth ~tree-level-sum-list ~tree-walk-border
+== start | A Family Without Loops
+A tree has one **root**, and every node has children. In a **binary** tree there are at most two: left and right. Nodes without children are leaves. Folders on your disk form a tree, and so does an HTML page.
+
+The magic is that each child is the root of a smaller tree. So nearly every function says: ask the left, ask the right, put the answers together.
+
+```run Write a function that counts the leaves.
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = Node(1, Node(2, Node(4), Node(5)), Node(3))
+def depth(node):
+    if not node: return 0
+    return 1 + max(depth(node.left), depth(node.right))
+
+print(depth(root))
+```
+
+? What does `depth(None)` give, and why?
+* 0, since an empty tree has no level
+- 1
+- An error
+= With this end the leaves come out as 1, as they should.
+== deep | Four Ways to Walk
+| Order | When is the node itself handled? | Used for |
+| Pre-order | Before its children | Copying, writing it down |
+| In-order | Between them | A search tree in sorted order |
+| Post-order | After them | Sizes, deleting, working out |
+| Level order | Row by row | Views, shortest depth |
+
+The first three are the same recursion with one line moved. Level order needs a **queue**: take a node, add its children at the end.
+
+```run Turn every second row round.
+from collections import deque
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = Node(1, Node(2, Node(4), Node(5)), Node(3, None, Node(6)))
+line, rows = deque([root]), []
+while line:
+    row = []
+    for _ in range(len(line)):
+        node = line.popleft()
+        row.append(node.val)
+        for child in (node.left, node.right):
+            if child: line.append(child)
+    rows.append(row)
+print(rows)
+```
+
+`range(len(line))` is worked out once, before the row begins, so exactly one row is taken.
+
+! A walk costs O(n) time. Memory is the depth for the recursion, and the widest row for the queue. A tree that's one long chain has a depth of n.
+
+? Which order gives the values of a search tree sorted?
+* In-order
+- Pre-order
+- Level order
+= Left are the smaller ones, then the node, then the larger ones.
+== Lab: What You See From the Right
+```run Show the left side as well, and the leaves from left to right.
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = Node(1, Node(2, None, Node(5)), Node(3, Node(4, Node(7))))
+seen = []
+def go(node, level):
+    if not node: return
+    if level == len(seen): seen.append(node.val)
+    go(node.right, level + 1)
+    go(node.left, level + 1)
+go(root, 0)
+print(seen)
+```
+1. Draw this tree. Why is 7 visible although it's on the left?
+2. Do the same with the queue.
+3. Which nodes are visible from above?
+> Passing something **down** (here the level) and bringing something **back up** (like the depth) are the two directions of every tree function.
+== Questions
+? A binary tree with 3 full levels has how many nodes?
+* 7
+- 6
+- 9
+= 1 + 2 + 4.
+? The queue in level order holds at most:
+* The widest row, and part of the next
+- Every node
+- Two nodes
+= Older rows have been taken out.
+? To delete a tree safely in C++, use:
+* Post-order
+- Pre-order
+- Level order
+= Children first; afterwards nobody needs the node any more.
+?? How do you decide between recursion and a queue for a tree problem?
++ Rows, nearest or shortest: queue | row, level, near, shortest, queue
++ Whole subtrees, sums, depth: recursion | subtree, depth, recursion, sum, below
+= If the question is about rows, distance from the root or the nearest something, go row by row with a queue. If a node's answer is made from the answers of its children, use recursion.
+# 2 | Paths and Shapes | Bring one thing back up, keep another aside.
+tasks: ~tree-way-sum-has ~tree-is-search ~tree-across-max-sum
+== start | From the Root to a Leaf
+Is there a way from the root to a leaf that adds up to 22? Pass down what's **still missing**. At a leaf, it has to be exactly its value.
+
+```run Return the way itself instead of True.
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = Node(5, Node(4, Node(11, Node(7), Node(2))), Node(8))
+def has(node, missing):
+    if not node: return False
+    if not node.left and not node.right:
+        return node.val == missing
+    return has(node.left, missing - node.val) or has(node.right, missing - node.val)
+
+print(has(root, 22), has(root, 9))
+```
+
+? Why test for a leaf, and not for “missing is 0 at None”?
+* A node with one child would count as an end
+- It's faster
+- None has a value
+= At its empty side the way isn't finished: the node isn't a leaf.
+== deep | Return One Thing, Keep Another
+The longest way between **any** two nodes. Through a node it's the depth on the left plus the depth on the right. But what a parent needs from you is only your **deeper** side. So the function returns the depth, and notes the best sum on the side.
+
+```run Print left and right at every node. Where's the longest way?
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = Node(1, Node(2, Node(4, Node(8)), Node(5, None, Node(9))), Node(3))
+best = 0
+def depth(node):
+    global best
+    if not node: return 0
+    left, right = depth(node.left), depth(node.right)
+    best = max(best, left + right)
+    return 1 + max(left, right)
+
+depth(root)
+print(best, "steps")
+```
+
+The same shape solves the best sum of any path (drop a side whose sum is negative), balance (return the depth, or -1 when broken), and the longest path of equal values.
+
+**Is it a search tree?** Comparing each node with its two children isn't enough. A node deep on the left must be smaller than the **root** too. Pass down the limits: everything on the left lies between low and the node.
+
+! `left + right` without `best`, or returning `left + right` to the parent, are the two usual mistakes. A path can't fork twice.
+
+? In “longest way between two nodes”, the function returns to its parent:
+* 1 + the deeper side
+- left + right
+- The best so far
+= Only one side can go on upwards.
+== Lab: Is It Balanced?
+```run Rewrite it so that every node is visited only once.
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def depth(n): return 0 if not n else 1 + max(depth(n.left), depth(n.right))
+def balanced(n):
+    return not n or (abs(depth(n.left) - depth(n.right)) < 2
+                     and balanced(n.left) and balanced(n.right))
+
+print(balanced(Node(1, Node(2, Node(3)))), balanced(Node(1, Node(2), Node(3))))
+```
+1. How often is the lowest node visited by `depth` in a chain of 100?
+2. Return -1 as soon as something is out of balance. What's the cost now?
+3. Can a tree be balanced at the root, but not below?
+> Doing two things in one walk is the usual step from a right answer to a good one.
+== Questions
+? A path in a tree may turn:
+* At most once, at its highest node
+- As often as it likes
+- Never
+= After going down it can't come up again without repeating a node.
+? For the best path sum, a side with sum -4 is:
+* Left out
+- Added
+- Doubled
+= Not using it is better than losing 4.
+? To check a search tree, each call needs:
+* A lower and an upper limit
+- Its parent only
+- The depth
+= The limits hold what all ancestors demand.
+?? Why does comparing each node only with its children miss a broken search tree?
++ A deeper node can be on the wrong side of an ancestor | ancestor, root, deeper, grandparent, above
++ Give an example | example, 5, 6, 10, larger, right
+= Root 10, left child 5, and 5 has a right child 12. Every pair of neighbours looks right, but 12 lies to the left of 10. Each node must respect all its ancestors.
+# 3 | Search Trees, and Building | Find in log n, and make a tree from its walks.
+tasks: ~bst-find ~tree-build-pre-in ~bst-delete
+== start | Left Is Smaller, Right Is Larger
+A search tree is binary search made of nodes. At each one you go left or right, and never look at the other side.
+
+```run Insert 6. Where does it go?
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = Node(8, Node(3, Node(1), Node(5)), Node(12))
+def find(node, goal):
+    steps = 0
+    while node:
+        steps += 1
+        if node.val == goal: return steps
+        node = node.left if goal < node.val else node.right
+    return None
+
+print(find(root, 5), find(root, 7))
+```
+
+When the tree is balanced, a million values are 20 steps deep. Insert 1, 2, 3, 4 … in order and it becomes a chain: every search takes n steps. **Balanced** trees (AVL, red-black) turn nodes after each change to prevent that. You needn't write one in an interview; know that `TreeMap` in Java and `std::map` in C++ are such trees.
+
+? Values are inserted in sorted order into a plain search tree. Finding the last costs:
+* O(n)
+- O(log n)
+- O(1)
+= Each one hangs to the right of the one before.
+== deep | Common Ancestors, and Building From Walks
+**The lowest common ancestor** of p and q: ask both sides whether they hold one of them. If both say yes, you're standing on it. In a search tree it's easier still: go down while both lie on the same side.
+
+**Building a tree from two walks.** Pre-order gives the root first. In in-order, everything before the root is its left side. That tells you how long the left part is in both lists. Then do the same for each side.
+
+```run Print the tree level by level to check it.
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+pre, ino = [3, 9, 20, 15, 7], [9, 3, 15, 20, 7]
+place = {v: i for i, v in enumerate(ino)}
+def build(p, lo, hi):
+    if lo > hi: return None
+    mid = place[pre[p]]
+    return Node(pre[p], build(p + 1, lo, mid - 1), build(p + 1 + mid - lo, mid + 1, hi))
+
+root = build(0, 0, len(ino) - 1)
+print(root.val, root.left.val, root.right.val, root.right.left.val)
+```
+
+**Deleting from a search tree** has three cases: a leaf goes; with one child, the child moves up; with two, copy the smallest value of the right side and delete that one there.
+
+! Pre-order and post-order together don't fix a tree: a node with one child could have it on either side.
+
+? In the in-order list, the values before the root are:
+* The left side
+- The right side
+- The ancestors
+= In-order visits the whole left side first.
+== Lab: The K-th Smallest
+```run Stop as soon as it's found, instead of making the whole list.
+class Node:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = Node(8, Node(3, Node(1), Node(5, Node(4), Node(6))), Node(12))
+def walk(node):
+    if node:
+        yield from walk(node.left)
+        yield node.val
+        yield from walk(node.right)
+
+k = 4
+for i, v in enumerate(walk(root), 1):
+    if i == k: print(v); break
+```
+1. Write it with a stack of your own.
+2. The tree changes often, and the question comes often. What would you store in each node?
+3. How do you find the k-th largest?
+> With the size of its subtree in each node you go down directly: is k in the left part, is it me, or is it in the right part?
+== Questions
+? Two values lie on different sides of a search tree's node. Their lowest common ancestor is:
+* This node
+- The root
+- The smaller one's parent
+= From here their ways part.
+? A node with two children is deleted. Its value is replaced by:
+* The smallest of its right side
+- Its left child
+- The root
+= It's larger than everything on the left and smaller than the rest on the right.
+? `std::map` in C++ finds a key in:
+* O(log n)
+- O(1)
+- O(n)
+= It's a balanced search tree; `unordered_map` is the hash table.
+?? Hash table or search tree: when do you want the tree?
++ When order matters: next larger, ranges, smallest | order, range, next, smallest, sorted
++ When the worst case matters | worst, guarantee, always
+= When you need order: the next larger key, all keys between two values, the smallest one, or walking in sorted order. A balanced tree also promises O(log n) always, while a hash table is only fast on average.

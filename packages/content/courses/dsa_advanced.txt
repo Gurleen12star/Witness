@@ -1,0 +1,304 @@
+# 1 | Tries and Union-Find | Words that share beginnings, and groups that merge.
+tasks: ~adv-trie-starts ~adv-trie-complete ~adv-trie-both
+== start | A Tree of Letters
+You type “wi” and the phone suggests “with” and “witness”. It doesn't look through every word. The words are stored as a tree of letters: words with the same beginning share the way.
+
+```run Add “wit”. Then list all words below “wi”.
+trie = {}
+for word in ["with", "witness", "wall", "tea"]:
+    node = trie
+    for c in word:
+        node = node.setdefault(c, {})
+    node["end"] = True
+
+def starts(prefix):
+    node = trie
+    for c in prefix:
+        if c not in node: return False
+        node = node[c]
+    return True
+
+print(starts("wit"), starts("wo"))
+```
+
+Finding a word costs as many steps as it has letters, however many words there are.
+
+? Why mark the end of a word?
+* “wit” may be only the beginning of “witness”
+- To save memory
+- Words need a length
+= Without the mark you couldn't tell words from beginnings.
+== deep | Where They Shine
+| Problem | Tool | Why |
+| Suggest words | Trie | All answers hang below one node |
+| Many words in one grid | Trie and DFS | One walk looks for all words at once |
+| Largest XOR of two numbers | Trie of bits | At each bit try the opposite way |
+| Are they connected, while lines are added | Union-find | Nearly one step for each question |
+| Groups of equal e-mail addresses | Union-find | Merging is one link |
+
+```run Print how many groups are left after each pair.
+parent = {}
+def top(x):
+    parent.setdefault(x, x)
+    if parent[x] != x:
+        parent[x] = top(parent[x])
+    return parent[x]
+
+for a, b in [("asha", "ravi"), ("meena", "zoya"), ("ravi", "meena"), ("asha", "zoya")]:
+    same = top(a) == top(b)
+    parent[top(a)] = top(b)
+    print(a, b, "were joined already" if same else "joined now")
+```
+
+Union-find can't separate again. If lines are **removed**, go through time backwards: then they're added.
+
+! A trie of a million words in Python dictionaries needs a lot of memory. A sorted list with binary search finds the words with a beginning too, and is much smaller.
+
+? For the largest XOR you walk at each bit:
+* To the opposite bit, if it exists
+- To the same bit
+- To the left
+= Different bits give a 1, and a 1 further left is worth more than all to its right.
+== Lab: Shorten the Words
+Replace each word by the shortest root it begins with.
+```run Which root wins when both “ca” and “cat” are given?
+roots, text = ["cat", "bat", "rat"], "the cattle was rattled by the battery"
+trie = {}
+for r in roots:
+    node = trie
+    for c in r: node = node.setdefault(c, {})
+    node["end"] = r
+def short(word):
+    node = trie
+    for c in word:
+        if "end" in node: return node["end"]
+        if c not in node: return word
+        node = node[c]
+    return word
+
+print(" ".join(short(w) for w in text.split()))
+```
+1. What happens to “cat” itself, and why is it right?
+2. Solve it with a set and slices. When is that good enough?
+3. How many nodes does the trie have?
+> Choose the simplest tool that's fast enough for the limits, and say why.
+== Questions
+? Looking for a word of 7 letters among a million words in a trie costs:
+* 7 steps
+- 20 steps
+- A million steps
+= One step for each letter.
+? Union-find with path shortening costs per question:
+* Almost one step
+- n steps
+- log n steps exactly
+= After a few questions everybody points straight to the top.
+? Which can union-find not do?
+* Split a group
+- Join groups
+- Count groups
+= Links are only ever added.
+?? When is a trie better than a hash set of words?
++ For questions about beginnings | prefix, beginning, start, suggest, autocomplete
++ For looking for many words at once, letter by letter | grid, letter by letter, many, wildcard
+= A hash set only knows whole words. A trie answers questions about beginnings (suggestions, “does any word start with”), allows wildcards, and lets one walk through a grid look for thousands of words at once.
+# 2 | Ranges That Change | Sums and minimums while the list is edited.
+tasks: ~adv-ranges-list ~adv-live-sum-set ~adv-lazy-min
+== start | When Prefix Sums Aren't Enough
+Prefix sums answer in one step, but one change means working out everything again. If changes and questions alternate, you want something in between: a **tree of sums**. Each leaf is a value, each node the sum of its two children.
+
+```run Change place 2 to 10 and watch which nodes change.
+a = [5, 3, 8, 2]
+n = len(a)
+tree = [0] * n + a
+for i in range(n - 1, 0, -1):
+    tree[i] = tree[2 * i] + tree[2 * i + 1]
+print(tree[1:])
+
+def change(i, v):
+    i += n
+    tree[i] = v
+    while i > 1:
+        i //= 2
+        tree[i] = tree[2 * i] + tree[2 * i + 1]
+change(2, 10)
+print(tree[1:])
+```
+
+A change touches only the way to the root: log n nodes.
+
+? A list of 1,000,000 values. One change in the tree touches about:
+* 20 nodes
+- A million nodes
+- 1 node
+= The tree is 20 levels high.
+== deep | Asking for a Range
+A range is made of a few whole nodes: at most two on each level. Walk from both ends upwards and pick up a node whenever it sticks out.
+
+```run Turn it into a tree of minimums. Three places change.
+a = [5, 3, 8, 2, 7, 1]
+n = len(a)
+tree = [0] * n + a
+for i in range(n - 1, 0, -1): tree[i] = tree[2 * i] + tree[2 * i + 1]
+def total(l, r):
+    s, l, r = 0, l + n, r + n + 1
+    while l < r:
+        if l & 1: s += tree[l]; l += 1
+        if r & 1: r -= 1; s += tree[r]
+        l //= 2; r //= 2
+    return s
+
+print(total(1, 4), sum(a[1:5]))
+```
+
+| Tool | Change one | Ask a range | Add to a range |
+| Plain list | 1 | n | n |
+| Prefix sums | n | 1 | n |
+| Fenwick tree | log n | log n (sums) | with a trick |
+| Segment tree | log n | log n (sum, min, max, gcd) | log n with lazy marks |
+
+**Lazy marks**: to add 5 to a whole range, write “+5 for everything below” on the nodes that cover it, and hand the note down only when somebody looks below.
+
+! With a range that only ever **grows** by whole-range additions and is asked once at the end, you need no tree: +v at the start, -v behind the end, then one running sum.
+
+? The list never changes and you need range minimums. A tree gives log n. Even quicker is:
+* A table of minimums for lengths 1, 2, 4, 8 …
+- Prefix minimums
+- Sorting
+= Two overlapping pieces cover any range, and for a minimum the overlap does no harm.
+== Lab: Bookings
+```run Read off the busiest hour, too.
+hours = [0] * 25
+for start, end, people in [(9, 12, 3), (10, 11, 5), (11, 15, 2)]:
+    hours[start] += people
+    hours[end] -= people
+now, busy = 0, []
+for h in range(24):
+    now += hours[h]
+    if now: busy.append((h, now))
+print(busy)
+```
+1. Why is the end subtracted at `end`, and not at `end + 1`, here?
+2. A thousand million seconds and a hundred bookings: use a dictionary and sort its keys.
+3. When would you need a real segment tree for bookings?
+> Most interview questions about ranges are solved by marks at the ends or by sorting. Reach for a tree only when changes and questions really alternate.
+== Questions
+? A segment tree can hold:
+* Anything that can be put together from two halves
+- Only sums
+- Only sorted values
+= Sum, minimum, gcd, best stretch: each follows from the left and the right part.
+? Marks at the ends of a range (+v and -v) are right when:
+* All changes come first, then the questions
+- Changes and questions alternate
+- The list is sorted
+= The running sum is made once, at the end.
+? What does a lazy mark on a node say?
+* Everything below still has to get this change
+- The node is wrong
+- Nothing changed
+= It's handed down only when it's needed.
+?? Choose a tool: a live scoreboard where scores change all the time and people ask “what's my rank”?
++ Counts per score, in a Fenwick or segment tree | fenwick, segment, tree, count, balanced
++ The rank is how many have more: a sum over a range | sum, range, more, higher, above
+= Keep how many players have each score in a Fenwick tree. A change takes one away and adds one, and a rank is one plus the number of players with a higher score: a range sum. Both cost log n.
+# 3 | Texts, Numbers and Shapes | Borders, sieves and a little geometry.
+tasks: ~adv-num-factor-list ~adv-text-border ~adv-text-again
+== start | Factors in One Table
+Break one number into primes by dividing by 2, 3, 5 and so on. For **many** numbers, prepare a table with the smallest prime factor of each. Then break any number in a few steps.
+
+```run Print the factors of 84, 97 and 100.
+n = 100
+smallest = list(range(n + 1))
+for p in range(2, int(n ** 0.5) + 1):
+    if smallest[p] == p:
+        for k in range(p * p, n + 1, p):
+            if smallest[k] == k: smallest[k] = p
+
+def factors(v):
+    out = []
+    while v > 1:
+        out.append(smallest[v])
+        v //= smallest[v]
+    return out
+
+print(factors(84))
+```
+
+? How do you know from the table that 97 is prime?
+* Its smallest factor is itself
+- It's odd
+- It isn't in the table
+= Nobody smaller divides it.
+== deep | A Border Tells How Far to Go Back
+A **border** is a beginning that's also the ending: “ab” in “abcab”. The table of longest borders for each prefix is the heart of KMP. When a match breaks, you don't start again: the border tells how much is still right.
+
+```run What does the last entry say about "abababab"?
+def borders(s):
+    b = [0] * len(s)
+    k = 0
+    for i in range(1, len(s)):
+        while k and s[i] != s[k]:
+            k = b[k - 1]
+        if s[i] == s[k]:
+            k += 1
+        b[i] = k
+    return b
+
+print(borders("abcabcd"), borders("abababab"))
+```
+
+If n - b[n - 1] divides n, the text is one piece repeated. For “abababab” that's 8 - 6 = 2.
+
+**Geometry without pain**: for points a, b, c work out `(b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)`. Positive: a left turn. Negative: a right turn. Zero: one line. With whole numbers there's no rounding. Same side, area, crossing lines and the outer hull all come from this one line.
+
+**Large powers modulo m**: square and take the remainder at each step. To “divide” by a when m is a prime, multiply by a^(m - 2).
+
+! Never compare slopes as decimals: 1/3 and 2/6 may differ in the last digit. Multiply crosswise, or reduce the fraction.
+
+? Points (0, 0), (2, 2), (5, 5). The turn is:
+* 0: they lie on one line
+- Positive
+- Negative
+= 2 × 5 - 2 × 5 = 0.
+== Lab: The Fence Around the Trees
+```run Print the points in the order you walk round them.
+trees = [(1, 1), (2, 2), (2, 0), (2, 4), (3, 3), (4, 2)]
+def turn(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+def half(points):
+    out = []
+    for p in points:
+        while len(out) > 1 and turn(out[-2], out[-1], p) <= 0:
+            out.pop()
+        out.append(p)
+    return out
+
+points = sorted(trees)
+fence = half(points)[:-1] + half(points[::-1])[:-1]
+print(fence)
+```
+1. Why is a stack used here?
+2. Trees that stand on the fence line are left out. Which sign keeps them?
+3. What costs more, the sort or the walk?
+> The same pile as for “next larger”: a new point throws out those it makes useless.
+== Questions
+? The longest border of “aaaa” (not the whole text) is:
+* 3
+- 1
+- 4
+= “aaa” is at the front and at the end.
+? A sieve up to 10,000,000 is done once. After that a number is broken up in:
+* A few steps
+- √n steps
+- n steps
+= Each step at least halves it.
+? Why use whole numbers in geometry?
+* No rounding errors
+- They're smaller
+- They look better
+= “Is it exactly zero?” is only safe with whole numbers.
+?? How would you find out whether a text is one piece repeated?
++ Its longest border b, and whether n - b divides n | border, divide, n - b, length
++ Or look for it inside itself written twice, without the ends | twice, double, inside, ends
+= Work out the longest border b. If b is more than 0 and n - b divides n, the text is a piece of length n - b, repeated. A short trick: s stands inside s + s with the first and last letter removed, exactly when it's a repeat.

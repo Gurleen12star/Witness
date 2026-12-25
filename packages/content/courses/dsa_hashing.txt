@@ -1,0 +1,259 @@
+# 1 | Counting With a Dictionary | Trade memory for time, one key at a time.
+tasks: ~hash-often-most-first ~hash-often-unique-count-list ~hash-rule-even-more
+== start | A Desk That Knows Where Everything Is
+Looking for a name in a pile of papers means turning over every sheet. A desk with labelled drawers is better: the name tells you the drawer. That's a **hash table**: a function turns the key into a drawer number, and you go straight there.
+
+In Python it's the `dict` (key and value) and the `set` (only keys).
+
+```run Which letter comes most often? Find it without another loop inside.
+text = "mississippi"
+count = {}
+for c in text:
+    count[c] = count.get(c, 0) + 1
+print(count)
+```
+
+| What | List | Dictionary or set |
+| Is x there? | O(n) | O(1) on average |
+| Add x | O(1) | O(1) on average |
+| Keep an order | yes | order of insertion only |
+
+? You check 10,000 names against a guest list of 10,000. With a set instead of a list you do about:
+* 10,000 steps instead of 100 million
+- Half as many
+- The same
+= Every question costs one step instead of up to 10,000.
+== deep | What Can Go Wrong in a Drawer
+Two keys can land in the same drawer: a **collision**. The table then keeps a short list in that drawer, or tries the next free one. With enough drawers this stays rare, so a table grows (and moves everything) when it's about two thirds full. One insert is then slow, but over many inserts the average is still O(1).
+
+A key must not change while it's in the table, or it would be in the wrong drawer. That's why lists can't be keys in Python, and tuples can.
+
+```run Use the sorted letters as a key. Which words belong together?
+words = ["tea", "ate", "tan", "eat", "nat", "bat"]
+groups = {}
+for w in words:
+    groups.setdefault("".join(sorted(w)), []).append(w)
+print(list(groups.values()))
+```
+
+**Choosing the key is the whole problem.** For words made of the same letters it's the sorted letters. For points on one line through the origin it's the reduced fraction. For shifted words it's the differences between neighbours.
+
+! “O(1)” is an average. With keys chosen by an enemy, everything can land in one drawer. Languages add a random number to the hash for that reason.
+
+? Why can't a list be a key?
+* It can change, and its hash with it
+- It's too long
+- It has no order
+= The table would look in a drawer where the key no longer is.
+== Lab: Who Came Twice?
+```run Report each name once, in the order of the second visit.
+visits = ["asha", "ravi", "asha", "meena", "ravi", "asha"]
+seen, twice = set(), []
+for v in visits:
+    if v in seen and v not in twice:
+        twice.append(v)
+    seen.add(v)
+print(twice)
+```
+1. `v not in twice` walks a list. When does that hurt? Replace it.
+2. Report who came exactly once.
+3. Report the first name that never comes back.
+> Two passes are fine. Counting first and asking afterwards is still O(n), and easier to read.
+== Questions
+? What does a dictionary give up for its speed?
+* Memory, and sorted order
+- Correctness
+- Repeated values
+= It keeps more drawers than it needs, in no sorted order.
+? The best key to group words with the same letters is:
+* The sorted letters
+- The first letter
+- The length
+= Words made of the same letters give the same key, and others don't.
+? A set is the right choice when you want to know:
+* Whether something was seen
+- How often it was seen
+- Where it was seen last
+= For counts and places you need a dictionary.
+?? Why is adding to a hash table O(1) “on average” and not always?
++ Collisions put several keys in one drawer | collision, same, drawer, bucket, clash
++ Sometimes it grows and moves everything | grow, resize, rehash, bigger, move
+= Several keys can share a drawer, and once in a while the table grows and every key moves. Spread over many inserts, it still comes to about one step each.
+# 2 | Finding a Partner | Pairs in one pass: ask for what's missing.
+tasks: ~hash-pair-sum-any ~hash-pair-sum-count ~hash-rule-prime-more
+== start | Ask for What's Missing
+Which two prices add up to exactly 100? Trying all pairs is O(n²). Instead, stand at one price and ask: **what would my partner have to be?** 100 minus me. Has it already come by? A set knows at once.
+
+```run Return the two places, not only the values.
+prices, goal = [40, 15, 85, 60, 25], 100
+seen = set()
+for p in prices:
+    if goal - p in seen:
+        print(goal - p, "+", p)
+    seen.add(p)
+```
+
+Look first, then add yourself. The other way round, 50 would find itself as its own partner.
+
+? Why look into the set before adding the current value?
+* So that a value isn't paired with itself
+- It's faster
+- Sets can't hold two equal values
+= With goal 100 and one single 50, adding first would find 50 + 50.
+== deep | Counting Pairs Without Meeting Them
+“How many pairs have the same colour?” Each new item pairs with **every equal one before it**. So add the count so far, then raise it.
+
+```run Check it: with 4 equal items there must be 6 pairs.
+items = ["red", "blue", "red", "red", "blue", "red"]
+count, pairs = {}, 0
+for x in items:
+    pairs += count.get(x, 0)
+    count[x] = count.get(x, 0) + 1
+print(pairs)
+```
+
+The same trick works for any pair rule you can solve for the partner:
+
+| Rule | The partner you ask for |
+| a + b = k | k - b |
+| a - b = k | b + k and b - k |
+| a XOR b = k | k XOR b |
+| (a + b) can be divided by k | the remainder (k - b % k) % k |
+
+Sometimes both sides must be rearranged first. `i - a[i] = j - a[j]` says: group by `i - a[i]`, and count pairs inside the groups.
+
+! If the pairs must be of **different values**, collect them in a set as `(smaller, larger)`. Otherwise [1, 1, 3] with goal 4 is counted twice.
+
+? You need pairs with a sum that can be divided by 60. The value is 100. Which remainder do you ask for?
+* 20
+- 40
+- 60
+= 100 leaves 40, and 40 + 20 = 60.
+== Lab: Songs That Fill a Minute
+Pairs of songs whose lengths add up to full minutes.
+```run Fill in the partner. What about a song of exactly 60 seconds?
+songs = [30, 20, 150, 100, 40, 60, 60]
+count, pairs = [0] * 60, 0
+for s in songs:
+    r = s % 60
+    pairs += count[(60 - r) % 60]
+    count[r] += 1
+print(pairs)
+```
+1. What does the second `% 60` do for a remainder of 0?
+2. Write the slow version with two loops, and compare both on 200 random songs.
+3. Which of the two would you write first in an interview?
+> Say the slow one, write the fast one, and use the slow one to test it.
+== Questions
+? Two numbers must differ by 4. The current one is 10. Which partners do you look for?
+* 6 and 14
+- 6 only
+- 4 and 10
+= It may be the larger or the smaller of the two.
+? There are 5 equal items. How many pairs do they make?
+* 10
+- 5
+- 20
+= 5 × 4 / 2.
+? The pair idea with a set costs:
+* O(n) time and O(n) memory
+- O(n²) time
+- O(n) time and O(1) memory
+= One pass; at worst every value is stored.
+?? The list is already sorted. Is there a way to find the pair without the set?
++ One index at each end | two, end, left, right, pointer
++ Move inward: too small moves the left one, too large the right one | small, large, move, sum
+= Yes: one index at each end. If the sum is too small, move the left one up; if too large, move the right one down. That needs no extra memory.
+# 3 | Prefix Sums Meet Dictionaries | Count stretches in one pass.
+tasks: ~hash-piece-sum-any ~hash-piece-sum-count ~hash-rule-two-digit-more
+== start | The Same Balance Twice
+Write down your bank balance after each transaction. If it shows 500 on Monday and 500 again on Friday, everything in between adds up to **zero**. You know that without looking at one transaction.
+
+That's the idea: a stretch from after i up to j sums to `total[j] - total[i]`. So a stretch with sum k ends at j exactly when `total[j] - k` was a balance before.
+
+```run Which stretches are they? Print them.
+a, k = [3, 4, -7, 3, 1, 3], 7
+seen, total, found = {0: 1}, 0, 0
+for v in a:
+    total += v
+    found += seen.get(total - k, 0)
+    seen[total] = seen.get(total, 0) + 1
+print(found)
+```
+
+? Why does `seen` begin with `{0: 1}`?
+* So that stretches from the very start count
+- A dictionary can't be empty
+- To count empty stretches
+= Before the first value the balance is 0, and it has been seen once.
+== deep | Turn the Question Into Balances
+Many stretch questions become “the same balance twice” after a small change of the values.
+
+| Question | Turn each value into | Then look for |
+| As many 0 as 1 | -1 and +1 | the same balance |
+| Sum can be divided by k | total % k | the same remainder |
+| Exactly k odd numbers | 1 if odd, else 0 | balance - k |
+| More A than B | +1 and -1 | a smaller balance before |
+
+For the **longest** stretch, store the first place of each balance and never overwrite it. For the **number** of stretches, store how often each balance came. For the **shortest**, store the last place.
+
+```run The longest stretch with as many 0 as 1.
+a = [0, 1, 1, 0, 1, 1, 1, 0]
+first, balance, best = {0: -1}, 0, 0
+for i, v in enumerate(a):
+    balance += 1 if v else -1
+    if balance in first:
+        best = max(best, i - first[balance])
+    else:
+        first[balance] = i
+print(best)
+```
+
+! A sliding window only works when all numbers are positive, since then a longer stretch has a larger sum. With negative numbers you need this lesson.
+
+? For the longest stretch you store of each balance:
+* The first place
+- The last place
+- How often it came
+= The earlier it starts, the longer the stretch.
+== Lab: Sum of K, Slow and Fast
+```run Make both agree on lists with zeros and negative numbers.
+import random
+def slow(a, k):
+    return sum(sum(a[i:j]) == k for i in range(len(a)) for j in range(i + 1, len(a) + 1))
+def fast(a, k):
+    seen, t, n = {0: 1}, 0, 0
+    for v in a:
+        t += v
+        n += seen.get(t - k, 0)
+        seen[t] = seen.get(t, 0) + 1
+    return n
+for _ in range(200):
+    a = [random.randint(-3, 3) for _ in range(8)]
+    assert slow(a, 2) == fast(a, 2), a
+print("they agree")
+```
+1. Move the line that fills `seen` above the one that counts. Which k breaks?
+2. Return the longest such stretch instead of the count.
+3. How long may the list be before `slow` takes a second?
+> Two hundred small random lists find more mistakes than an hour of staring.
+== Questions
+? `total` is 12 now, and k is 5. Which earlier balance do you look for?
+* 7
+- 5
+- 17
+= 12 - 7 = 5.
+? The remainder of the running total by 6 is 4 at two places. The stretch between them:
+* Can be divided by 6
+- Sums to 4
+- Has 6 numbers
+= The two remainders cancel out.
+? Positive numbers only, longest stretch with a sum of at most k. The simplest tool is:
+* A sliding window
+- A dictionary of balances
+- Sorting
+= The sum grows with the length, so a window can grow and shrink.
+?? How do you count stretches with more ones than zeros?
++ Turn them into +1 and -1 and keep the balance | +1, -1, balance, plus, minus
++ Count earlier balances that are smaller | smaller, less, earlier, before
+= With +1 and -1, a stretch has more ones when its sum is positive, that is, when an earlier balance is smaller than the current one. Keep counts of the balances and carry along how many are smaller; each step changes that number by one group only.

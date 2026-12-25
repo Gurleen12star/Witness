@@ -1,0 +1,266 @@
+# 1 | Last In, First Out | Stacks: undo, brackets and what vanishes.
+tasks: ~stk-brk-valid ~stk-run-min-stack ~stk-brk-longest
+== start | A Pile of Plates
+You put a plate on top and take one from the top. The last in is the first out. That's a **stack**, and it's what you need whenever the **most recent open thing** has to be finished first: brackets, undo, functions that call functions.
+
+```run Report the place of the first bracket that's wrong.
+pairs = {")": "(", "]": "[", "}": "{"}
+def balanced(s):
+    open_ones = []
+    for c in s:
+        if c in "([{":
+            open_ones.append(c)
+        elif c in pairs:
+            if not open_ones or open_ones.pop() != pairs[c]:
+                return False
+    return not open_ones
+
+print(balanced("{[()]}"), balanced("(]"), balanced("(("))
+```
+
+? Why is `return not open_ones` needed at the end?
+* Something may still be open
+- To save memory
+- To empty the pile
+= “((” has no wrong closing bracket, but it isn't finished.
+== deep | A Stack That Knows Its Smallest
+“Build a stack that also gives its smallest value in one step.” Keep a second pile: with every value, store the smallest **up to here**. When the value goes, its note goes too.
+
+```run Push 5, 3, 8, 2, then pop twice. What's the smallest each time?
+class MinStack:
+    def __init__(self): self.items = []
+    def push(self, v):
+        low = min(v, self.items[-1][1]) if self.items else v
+        self.items.append((v, low))
+    def pop(self): return self.items.pop()[0]
+    def smallest(self): return self.items[-1][1]
+
+s = MinStack()
+for v in (5, 3, 8, 2): s.push(v)
+print(s.smallest()); s.pop(); s.pop(); print(s.smallest())
+```
+
+Your programs run on a stack too: each function call puts a plate with its variables on the **call stack**. A function that calls itself without an end fills it up: a stack overflow. And any recursion can be written with a loop and a stack of your own.
+
+! Popping from an empty stack is the classic crash. Ask “is it empty?” before every pop.
+
+? The stack is 4, 7, 2 with the notes 4, 4, 2. After one pop the smallest is:
+* 4
+- 7
+- 2
+= The note next to 7 says 4.
+== Lab: Neighbours That Vanish
+In “abbaca”, equal neighbours vanish until none are left.
+```run Let them vanish only when three equal ones stand together.
+s = "abbaca"
+pile = []
+for c in s:
+    if pile and pile[-1] == c:
+        pile.pop()
+    else:
+        pile.append(c)
+print("".join(pile))
+```
+1. Follow it by hand. When does “aa” appear although it isn't in the text?
+2. Why is one pass enough, though vanishing makes new neighbours?
+3. For three in a row, store a count with each letter.
+> The top of the pile is always the left neighbour of what comes next, whatever has vanished between them.
+== Questions
+? Push 1, push 2, pop, push 3, pop, pop. The order that comes out:
+* 2, 3, 1
+- 1, 2, 3
+- 3, 2, 1
+= 2 goes first, then 3, and 1 was at the bottom all along.
+? Which one is a stack?
+* The undo of an editor
+- A queue at a counter
+- A printer's waiting list
+= The last change is undone first.
+? Why isn't counting enough for “([)]”?
+* The counts are right, but the order isn't
+- It's too long
+- Counting works
+= The most recent open bracket must be closed first.
+?? How would you check an HTML page for tags that are closed in the wrong order?
++ Push each opening tag | push, open, stack, pile
++ At a closing tag, the top must be the same tag | top, match, same, pop
++ Skip tags that have no end, and check that nothing stays open | br, img, void, empty, remain, end
+= Push every opening tag. At a closing tag, pop and compare the names. Tags without an end such as `<br>` are skipped, and at the end the stack must be empty.
+# 2 | Queues, and the Next Larger One | First in, first out; and a pile kept in order.
+tasks: ~stk-line-recent ~stk-next-greater-value ~stk-part-sum-min
+== start | A Line at the Counter
+The first in is the first out. A list is bad at that: taking from the front moves everyone. Use a `deque`: both ends cost one step.
+
+```run How many requests came in the last 10 seconds, at each request?
+from collections import deque
+times = [1, 4, 9, 12, 13, 25]
+line = deque()
+for t in times:
+    line.append(t)
+    while line[0] < t - 10:
+        line.popleft()
+    print(t, "->", len(line))
+```
+
+? Why not `list.pop(0)`?
+* Every other item moves one place: O(n)
+- It doesn't exist
+- It takes the last one
+= In a deque the front simply moves on.
+== deep | Who Is the Next Taller One?
+For each person in a line: who's the next taller person behind them? Comparing all pairs is O(n²). Keep a pile of people who **still wait** for an answer. When a tall one comes, everybody shorter on top of the pile has just found their answer.
+
+```run Change it to the next smaller one. Which sign changes?
+h = [5, 3, 4, 8, 2, 6]
+answer, wait = [0] * len(h), []
+for i, v in enumerate(h):
+    while wait and h[wait[-1]] < v:
+        answer[wait.pop()] = v
+    wait.append(i)
+print(answer)
+```
+
+The pile is always in order, from tall at the bottom to short on top: a **monotonic stack**. Everyone is pushed once and popped at most once: O(n).
+
+| Question | What the pile holds |
+| Next greater | Falling values |
+| Next smaller | Rising values |
+| Largest rectangle under bars | Rising bars; a lower bar closes the ones above |
+| Largest in each window of k | A deque with falling values, the front leaves when it's too old |
+
+! Store **indexes**, not values. From an index you get the value, the distance and the width.
+
+? The pile holds the heights 9, 6, 4 and a 7 comes. What happens?
+* 4 and 6 get their answer, and 7 is put on 9
+- All three get their answer
+- 7 is put on 4
+= Only those that are shorter than 7 were waiting for it.
+== Lab: Warmer Days
+For each day: how many days until it's warmer?
+```run Read it from the back instead, with the pile of candidates.
+t = [73, 74, 75, 71, 69, 72, 76, 73]
+wait, days = [], [0] * len(t)
+for i, v in enumerate(t):
+    while wait and t[wait[-1]] < v:
+        j = wait.pop()
+        days[j] = i - j
+    wait.append(i)
+print(days)
+```
+1. Who's left in the pile at the end, and why is 0 right for them?
+2. What changes for “at least as warm”?
+3. When the days are a ring, go round twice.
+> “Next larger”, “previous smaller”, “how far can I see”: hear one of these, and try a pile kept in order.
+== Questions
+? A deque gives in one step:
+* Adding and taking at both ends
+- The middle item
+- The smallest item
+= That's what it's built for.
+? In the next-greater pass, how often is each index popped?
+* At most once
+- Exactly twice
+- Up to n times
+= After that it's gone. So the inner loop costs O(n) in all.
+? Bars of heights 2, 1, 5, 6, 2, 3. The largest rectangle has the area:
+* 10
+- 12
+- 6
+= Height 5 over the bars 5 and 6.
+?? Build a queue from two stacks. What does it cost?
++ One stack takes in, the other gives out; pour over when the second is empty | pour, move, second, empty, in, out
++ Each item is moved once, so it's O(1) on average | once, average, amortized, O(1)
+= Push onto the first. To take, use the second; if it's empty, pour everything over, which turns the order round. Each item is poured at most once, so on average every step costs O(1), though a single one may cost n.
+# 3 | Working Out Expressions | Calculators, nested texts and the best that's left.
+tasks: ~stk-sum-plus-minus ~stk-sum-postfix ~stk-rest-small-number
+== start | 2 3 4 * +
+How does a machine work out 2 + 3 × 4? Writing the sign **after** its numbers makes it simple: 2 3 4 * +. Numbers go on the pile, a sign takes the two on top and puts the result back.
+
+```run Work out 5 1 2 + 4 * + 3 - by hand first.
+import operator
+ops = {"+": operator.add, "-": operator.sub, "*": operator.mul}
+pile = []
+for part in "2 3 4 * +".split():
+    if part in ops:
+        b, a = pile.pop(), pile.pop()
+        pile.append(ops[part](a, b))
+    else:
+        pile.append(int(part))
+print(pile[0])
+```
+
+? Why is b popped first?
+* The second number was put on last
+- It's larger
+- The order never matters
+= For minus and divide the order matters: 5 3 - is 5 - 3.
+== deep | A Calculator in One Pass
+For 3 + 2 * 4 - 1 without brackets: keep a pile of parts to add. A plus puts the number, a minus puts its negative, a times takes the top and multiplies it. At the end add everything.
+
+```run Add division, rounded towards zero.
+def value(s):
+    pile, number, sign = [], 0, "+"
+    for c in s.replace(" ", "") + "+":
+        if c.isdigit():
+            number = number * 10 + int(c)
+            continue
+        if sign == "+": pile.append(number)
+        elif sign == "-": pile.append(-number)
+        elif sign == "*": pile.append(pile.pop() * number)
+        sign, number = c, 0
+    return sum(pile)
+
+print(value("3 + 2 * 4 - 1"))
+```
+
+The sign is used **one step late**: when a sign is read, the number that just ended belongs to the sign before it.
+
+**Brackets** are a pile of unfinished sums: at “(” put away the sum and the sign so far, at “)” finish the inner one and carry on. The same shape unpacks “3[a2[b]]” into abbabbabb.
+
+! In Python, `-7 // 2` is -4, not -3. Interview calculators usually round towards zero: `int(a / b)`.
+
+? In “3 + 2 * 4”, what's on the pile just before the 4 is used?
+* 3 and 2
+- 5
+- 3 and 8
+= The times waits until its second number is complete.
+== Lab: Unpack a Text
+```run Trace the pile for 2[a3[b]].
+def unpack(s):
+    pile, text, n = [], "", 0
+    for c in s:
+        if c.isdigit(): n = n * 10 + int(c)
+        elif c == "[":
+            pile.append((text, n)); text, n = "", 0
+        elif c == "]":
+            before, times = pile.pop()
+            text = before + text * times
+        else: text += c
+    return text
+
+print(unpack("2[a3[b]]c"))
+```
+1. What's stored at each “[”, and why both things?
+2. How long can the result of 30 characters be?
+3. Write it with a function that calls itself. Where's the pile now?
+> Whenever something is inside something of the same kind, there's a stack: yours or the one of the calls.
+== Questions
+? 4 2 - means:
+* 2
+- -2
+- 6
+= 4 - 2: the first number stays on the left.
+? Remove k digits so that the number is as small as possible. While the digit before is larger, you:
+* Remove it
+- Keep it
+- Swap them
+= A large digit further to the front costs the most.
+? Why add a “+” at the end of the text in the calculator?
+* So that the last number is worked in
+- To make it valid
+- To round
+= A number is only used when the next sign is read.
+?? Why does * come before + in your calculator, though you read from left to right?
++ Sums wait on the pile until the end | wait, later, pile, end, stack
++ A product is worked out at once with the top | once, immediately, top, now
+= Parts of a sum only wait on the pile and are added at the end. A product is worked out right away with the top of the pile, so it's finished before anything is added.

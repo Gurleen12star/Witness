@@ -1,0 +1,265 @@
+# 1 | Remember the Answer | From a slow recursion to a small table.
+tasks: ~dp-stairs-1-2-ways ~dp-pick-gap-1 ~dp-num-three-wide
+== start | Never Solve the Same Thing Twice
+You climb stairs with steps of 1 or 2. In how many ways can you climb 5? Your **last** step was a 1 or a 2. So the ways to 5 are the ways to 4 plus the ways to 3. A recursion says exactly that, and then asks for 3 again and again.
+
+Write answers down the first time. That's all **dynamic programming** is.
+
+```run Take the line with @cache away and try 35.
+from functools import cache
+
+@cache
+def ways(n):
+    if n < 2: return 1
+    return ways(n - 1) + ways(n - 2)
+
+print(ways(5), ways(80))
+```
+
+? What makes a problem fit for this?
+* Its smaller questions repeat
+- It has numbers
+- It can be sorted
+= If each smaller question came only once, remembering would save nothing.
+== deep | Four Questions Before Any Code
+| Ask | Stairs | Robbing houses, never two neighbours |
+| What does `best[i]` mean? | Ways to reach stair i | The most money from the first i houses |
+| How does it follow from smaller ones? | `best[i-1] + best[i-2]` | `max(best[i-1], best[i-2] + money)` |
+| Where does it begin? | 1 way to stand at the bottom | 0 with no house |
+| In which order? | Upwards | Left to right |
+
+```run Which houses are robbed? Walk back through the table to find out.
+money = [6, 7, 1, 30, 8, 2, 4]
+before, best = 0, 0
+for m in money:
+    before, best = best, max(best, before + m)
+print(best)
+```
+
+Only the last two entries are ever used, so two variables replace the table.
+
+**From the top** (a recursion with memory) is easiest to write and visits only what's needed. **From the bottom** (a table and loops) has no deep recursion and lets you save memory. Interviewers accept both. Begin with the sentence, not with the table.
+
+! Say the meaning of `best[i]` aloud in one full sentence. Nearly all wrong solutions have a meaning that changes halfway.
+
+? For houses in a ring, first and last are neighbours. You:
+* Solve it twice: without the first, and without the last
+- Start in the middle
+- Take the larger half
+= One of the two is surely left out.
+== Lab: The Cheapest Climb
+```run Allow a jump of 3 as well.
+cost = [10, 15, 20, 5, 30]
+def climb(c):
+    table = [0] * (len(c) + 1)
+    for i in range(2, len(c) + 1):
+        table[i] = min(table[i - 1] + c[i - 1], table[i - 2] + c[i - 2])
+    return table
+
+print(climb(cost))
+```
+1. Say what `table[i]` means.
+2. Follow the table back from the end: which stairs are used?
+3. Do it with two variables.
+> If you can't say where the last step came from, the table isn't ready yet.
+== Questions
+? `ways(n) = ways(n-1) + ways(n-2)` without memory costs about:
+* 2ⁿ at worst
+- n
+- n²
+= Each call makes two more.
+? With memory it costs:
+* O(n)
+- O(n²)
+- O(log n)
+= Each n is worked out once.
+? What does `best[0] = 0` say for the houses?
+* No house gives no money
+- The first house is poor
+- An error
+= It's the answer to the empty question.
+?? How do you turn a slow recursion into dynamic programming?
++ See which arguments change: that's the state | argument, state, parameter, change
++ Remember the answer for each state | remember, store, cache, table, memo
+= Look at what changes between the calls; that's the state. Store the answer for each state the first time it's worked out, and look it up afterwards. If you like, turn it round and fill a table from the smallest state up.
+# 2 | Bags, Coins and Rows | Take it or leave it, with a table.
+tasks: ~dp-sum-once-can ~dp-row-rise-length ~dp-row-rise-ways
+== start | Can You Pay Exactly?
+Coins 3, 5 and 7, each as often as you like. Which amounts can you pay with the fewest coins? For each amount try every coin as the **last** one: `fewest[a] = 1 + fewest[a - coin]`.
+
+```run Print which coins are used for 13.
+coins, goal = [3, 5, 7], 13
+fewest = [0] + [None] * goal
+for a in range(1, goal + 1):
+    options = [fewest[a - c] for c in coins if a >= c and fewest[a - c] is not None]
+    if options:
+        fewest[a] = 1 + min(options)
+print(fewest)
+```
+
+? `fewest[4]` with coins 3, 5, 7 is:
+* None: it can't be paid
+- 1
+- 2
+= 4 - 3 = 1, and 1 can't be paid either.
+== deep | Once, or Again and Again
+The bag problem: things with a weight and a value, a bag with a limit. For each thing: leave it, or take it and have less room.
+
+One row of a table is enough, and the **direction** of the loop decides the meaning:
+
+| Loop over the room | Each thing |
+| From large to small | At most once |
+| From small to large | As often as you like |
+
+```run Turn the inner loop round. What changes, and why?
+things, limit = [(3, 4), (4, 5), (2, 3)], 6
+best = [0] * (limit + 1)
+for weight, value in things:
+    for room in range(limit, weight - 1, -1):
+        best[room] = max(best[room], best[room - weight] + value)
+print(best)
+```
+
+Going down, `best[room - weight]` is still from before this thing. Going up, it may already hold the thing.
+
+Many questions are bags in disguise: can the list be split into two halves of equal sum? Is there a subset with sum k? In how many ways can + and - give a target?
+
+**Order matters or not**: coins outside, amounts inside counts {1, 2} once. Amounts outside, coins inside counts 1 + 2 and 2 + 1.
+
+! The table has limit + 1 places. For a limit of a thousand million it doesn't fit: then the size of the numbers matters, and you need another idea.
+
+? You count ways to pay, and 1 + 2 is the same as 2 + 1. The outer loop goes over:
+* The coins
+- The amounts
+- Either
+= Then each coin is dealt with once, in a fixed order.
+== Lab: The Longest Rise
+The longest row of rising numbers, leaving out as many as you like.
+```run Print one of the longest rows as well.
+from bisect import bisect_left
+a = [10, 9, 2, 5, 3, 7, 101, 18]
+slow = [1] * len(a)
+for i in range(len(a)):
+    for j in range(i):
+        if a[j] < a[i]: slow[i] = max(slow[i], slow[j] + 1)
+ends = []
+for v in a:
+    at = bisect_left(ends, v)
+    ends[at:at + 1] = [v]
+print(max(slow), len(ends), ends)
+```
+1. What does `slow[i]` mean?
+2. `ends[k]` is the smallest end of a row of length k + 1. Is `ends` itself one of the rows?
+3. Which change allows equal numbers?
+> Boxes inside boxes, bridges that don't cross and words that chain are all this problem, after a sort.
+== Questions
+? For “each thing at most once”, the room loop goes:
+* Downwards
+- Upwards
+- Either way
+= So that no thing is taken twice in one round.
+? Can [1, 5, 11, 5] be split into two equal halves?
+* Yes: 11 and 1 + 5 + 5
+- No
+- Only if sorted
+= The sum is 22; you look for a subset with 11.
+? The table of the bag costs:
+* things × limit
+- 2^things
+- things²
+= One step for each thing and each amount of room.
+?? Why doesn't “take the best value per kilo” solve the bag with whole things?
++ A thing that looks good can leave room unused | room, unused, waste, gap, left
++ So two others together can be better; give an example | example, together, two, better
+= Because the bag may be left half empty. Limit 6, things (4 kg, 9), (3 kg, 6), (3 kg, 6): per kilo the first is best and gives 9, but the two others give 12.
+# 3 | Tables With Two Sides | Two texts, a grid, and stretches from small to large.
+tasks: ~dp-two-lcs ~dp-range-fold ~dp-range-balloons
+== start | What Two Texts Share
+How alike are “kitten” and “sitting”? Count the fewest changes: replace, insert or delete one letter. Look at the last letters. Equal: nothing to do, go on with the rest. Different: try all three changes, take the cheapest, add one.
+
+```run Print the whole table as rows.
+a, b = "kitten", "sitting"
+table = [[i + j for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+for i in range(1, len(a) + 1):
+    for j in range(1, len(b) + 1):
+        if a[i - 1] == b[j - 1]:
+            table[i][j] = table[i - 1][j - 1]
+        else:
+            table[i][j] = 1 + min(table[i - 1][j - 1], table[i - 1][j], table[i][j - 1])
+print(table[-1][-1])
+```
+
+`table[i][j]` answers for the first i letters of a and the first j of b. The first row and column are easy: from nothing, you insert everything.
+
+? In the table, coming from the left (`table[i][j - 1]`) means:
+* Insert a letter of b
+- Delete a letter of a
+- Replace
+= One more letter of b is covered, none of a.
+== deep | Stretches From Small to Large
+Some questions are about stretches: the longest palindrome you get by deleting letters, the cheapest order to multiply matrices, the balloons. Here `best[l][r]` answers for the stretch from l to r, and it's made of **shorter** stretches. So the outer loop runs over the length.
+
+```run Follow the cells for "bbab" in the order they're filled.
+s = "bbbab"
+n = len(s)
+best = [[0] * n for _ in range(n)]
+for i in range(n): best[i][i] = 1
+for size in range(2, n + 1):
+    for l in range(n - size + 1):
+        r = l + size - 1
+        if s[l] == s[r]:
+            best[l][r] = 2 + (best[l + 1][r - 1] if size > 2 else 0)
+        else:
+            best[l][r] = max(best[l + 1][r], best[l][r - 1])
+print(best[0][n - 1])
+```
+
+For balloons, ask which one bursts **last** in the stretch, not first. Then left and right are independent. Turning the question round is often what makes a table possible.
+
+| State | Examples |
+| One index | Stairs, houses, words in a text |
+| Index and room | Bags, coins, at most k trades |
+| Two indexes in two texts | Common part, edit distance, patterns |
+| Left and right | Palindromes, brackets, balloons |
+| A set as bits | Visit all places once, up to about 20 |
+
+! Filling row by row from the top fails here: `best[l + 1][r]` isn't ready yet. Go by length, or let l run from the back.
+
+? Why the outer loop over the length?
+* A stretch needs the answers of shorter ones
+- It's faster
+- It saves memory
+= Every shorter stretch is then ready.
+== Lab: Draw the Table
+```run Mark the cells that lead to the answer with a star.
+a, b = "stone", "longest"
+t = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+for i, x in enumerate(a, 1):
+    for j, y in enumerate(b, 1):
+        t[i][j] = t[i - 1][j - 1] + 1 if x == y else max(t[i - 1][j], t[i][j - 1])
+for row in t: print(*row)
+```
+1. Say what a cell means, and check three of them by hand.
+2. Walk back from the corner and read off the common letters.
+3. Which rows do you really need at one time? Save the memory.
+> Filling a small table by hand once is worth more than reading ten solutions.
+== Questions
+? Two texts of lengths m and n: the table costs:
+* m × n
+- m + n
+- 2^(m + n)
+= One step for each cell.
+? The edit distance of “cat” and “cut” is:
+* 1
+- 0
+- 2
+= Replace a by u.
+? For the balloons you think about the one that bursts:
+* Last
+- First
+- In the middle
+= Its neighbours are then known: the borders of the stretch.
+?? Name two products that use edit distance, and what they do with it.
++ One named, such as spell checking, search or version control | spell, search, diff, git, dna, autocorrect
++ What it's for | closest, similar, suggest, compare, match
+= A spell checker suggests the words with the smallest distance to what you typed. Version control shows the fewest lines to add and delete between two files. Biologists compare DNA the same way.

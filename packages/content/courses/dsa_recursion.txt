@@ -1,0 +1,279 @@
+# 1 | A Function That Calls Itself | Trust the smaller answer, and know when to stop.
+tasks: ~rec-fn-sum ~rec-fn-power ~rec-fn-stick
+== start | Ask Somebody Smaller
+How many people stand in front of you in a queue? Ask the person before you, and add one. They do the same. The first person says “none”, and the answers travel back.
+
+Every recursion has these two parts: an **end** that's answered at once, and a **step** that uses the answer for something smaller.
+
+```run Print n on the way in and the result on the way back.
+def fact(n):
+    if n == 0:
+        return 1
+    return n * fact(n - 1)
+
+print(fact(5))
+```
+
+> Don't follow every call in your head. Assume the smaller call is right, and check only two things: is the end right, and does the step use it correctly?
+
+? `fact(n - 1)` is used but there's no `if n == 0`. What happens?
+* It calls itself until Python stops it
+- It returns 0
+- It returns n
+= n goes on to -1, -2, … until the call stack is full.
+== deep | How Much Does It Cost?
+Draw the calls as a tree. The work is the number of nodes times the work in each.
+
+| Function | Calls | Cost |
+| `f(n - 1)` once | a line | O(n) |
+| `f(n // 2)` once | a short line | O(log n) |
+| `f(n // 2)` twice, and n work | log n levels of n | O(n log n) |
+| `f(n - 1)` twice | doubles each level | O(2ⁿ) |
+
+```run How many calls for fib(25)? And for fib(26)?
+calls = 0
+def fib(n):
+    global calls
+    calls += 1
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+
+print(fib(20), "with", calls, "calls")
+```
+
+Most of these calls ask the same thing again. Remembering answers turns it into O(n); that's the beginning of dynamic programming.
+
+**Fast powers**: x¹⁰ = (x⁵)², and x⁵ = x · (x²)². Halving n each time takes only log n steps.
+
+! Python allows about 1,000 calls inside each other. For a list of 100,000 items a loop is the right tool.
+
+? x³² with fast powers needs how many squarings?
+* 5
+- 31
+- 16
+= 1, 2, 4, 8, 16, 32: five doublings.
+== Lab: The Towers of Hanoi
+Move a tower from A to C, one disk at a time, never a larger one on a smaller one.
+```run Count the moves for 1 to 10 disks. What's the rule?
+def move(n, a, b, c):
+    if n == 0: return 0
+    before = move(n - 1, a, c, b)
+    print("disk", n, a, "->", c)
+    return before + 1 + move(n - 1, b, a, c)
+
+print(move(3, "A", "B", "C"), "moves")
+```
+1. Say the step in one sentence, without speaking of the smallest disks.
+2. How long would 64 disks take at one move a second?
+3. Where's the end of this recursion?
+> “Move the n - 1 above out of the way, move the big one, move them back on top.” That sentence is the program.
+== Questions
+? The two parts of every recursion are:
+* An end, and a step to something smaller
+- A loop and a list
+- Two calls
+= Without the end it never stops; without getting smaller it never reaches it.
+? `f(n)` calls `f(n - 1)` twice. For n = 20 there are about:
+* A million calls
+- 40 calls
+- 400 calls
+= 2²⁰.
+? What's kept in memory while `fact(5)` runs?
+* One waiting call for each number from 5 down
+- Only the last number
+- All results
+= Each one waits for the one below it.
+?? How can you be sure that a recursion ends?
++ Each call gets something smaller | smaller, less, shrink, closer
++ And the end is reached and answered without a call | end, base, reach, stop
+= Find a number that gets smaller with every call and can't go below a limit, such as the length of the list, and check that the smallest case is answered without another call.
+# 2 | Subsets and Orders | Choose, go on, take it back.
+tasks: ~rec-sub-all-count ~rec-perm-all-list ~rec-perm-kth
+== start | Take It or Leave It
+Which sets can you make from three toppings? For each one there are two choices: take it or leave it. That gives 2 × 2 × 2 = 8. A recursion makes one choice for each call.
+
+```run Print only the sets with exactly two toppings.
+def subsets(items, i=0, chosen=()):
+    if i == len(items):
+        print(chosen)
+        return
+    subsets(items, i + 1, chosen)
+    subsets(items, i + 1, chosen + (items[i],))
+
+subsets(["paneer", "corn", "olives"])
+```
+
+? A set of 10 items has how many subsets?
+* 1,024
+- 100
+- 20
+= Ten yes-or-no choices: 2¹⁰.
+== deep | Choose, Go On, Take It Back
+Copying the choice at every call costs time. Use **one** list: put the choice in, go on, take it out again. That's backtracking.
+
+```run Make all orders of [1, 1, 2] and see the repeats. Then skip them.
+def orders(items):
+    out, now, used = [], [], [False] * len(items)
+    def go():
+        if len(now) == len(items):
+            out.append(now[:])
+            return
+        for i, v in enumerate(items):
+            if used[i]: continue
+            used[i] = True; now.append(v)
+            go()
+            now.pop(); used[i] = False
+    go()
+    return out
+
+print(orders([1, 2, 3]))
+```
+
+| To make | At each call |
+| Subsets | Take or leave item i |
+| Combinations of k | Choose the next one from those **after** the last |
+| Orders | Choose any that isn't used |
+
+With equal items, sort first and **skip an item that equals the one before it when that one isn't used**. Then each result is made once.
+
+! `out.append(now)` stores the same list again and again, and in the end they're all empty. Store a copy: `now[:]`.
+
+? Why must every choice be taken back?
+* The next branch starts from the same place
+- To save memory
+- Python needs it
+= One list is shared by all branches.
+== Lab: The Letters on a Phone
+```run Use the digits of your own phone number's end.
+keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl", "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+def words(digits, now=""):
+    if len(now) == len(digits):
+        return [now]
+    return [w for c in keys[digits[len(now)]] for w in words(digits, now + c)]
+
+print(len(words("234")), words("23"))
+```
+1. How many words for “79”? For ten digits?
+2. Print only those that are in a small list of real words.
+3. What does it give for no digits at all, and what should it?
+> Counting the leaves of the tree before you run it tells you whether it will ever finish.
+== Questions
+? How many orders do 5 different items have?
+* 120
+- 25
+- 32
+= 5 × 4 × 3 × 2 × 1.
+? For combinations, why choose only from items after the last one?
+* So that {1, 2} and {2, 1} aren't both made
+- It's sorted
+- To make it longer
+= One fixed order for each set.
+? The limit says n ≤ 20. That hints at:
+* About 2ⁿ, a million steps
+- n² only
+- n! steps
+= 2²⁰ is a million; 20! is far too many.
+?? What is backtracking, in your own words?
++ Make a choice and go on with it | choice, choose, try, go on
++ When it doesn't work or is finished, undo it and try the next | undo, back, take back, next
+= Build an answer step by step. At each step try a choice and go on; when it fails or is complete, take the choice back and try the next one, until everything has been tried.
+# 3 | Boards and Pruning | Stop early, where it can't work any more.
+tasks: ~rec-maze-straight-count ~rec-sum-once-long ~rec-board-queens
+== start | Don't Walk Into a Dead End
+Find numbers from the list that add up to 10. If the sum is already 12 and all numbers are positive, going on is useless. Stopping there is called **pruning**: cutting a branch before it grows.
+
+```run Count the calls with and without the line that says break.
+def sums(nums, goal):
+    nums.sort()
+    out = []
+    def go(start, left, now):
+        if left == 0:
+            out.append(now)
+            return
+        for i in range(start, len(nums)):
+            if nums[i] > left:
+                break
+            go(i, left - nums[i], now + [nums[i]])
+    go(0, goal, [])
+    return out
+
+print(sums([2, 3, 6, 7], 7))
+```
+
+? Why sort first?
+* Then one number that's too large stops the whole loop
+- The answer must be sorted
+- Recursion needs it
+= Everything after it is larger still.
+== deep | Queens on a Board
+Place n queens so that none attacks another. One queen per row, so the question is only: which column? For each earlier queen three things are blocked: its column and its two diagonals.
+
+```run Print one of the boards for n = 6.
+def queens(n):
+    columns, down, up = set(), set(), set()
+    def go(r):
+        if r == n: return 1
+        found = 0
+        for c in range(n):
+            if c in columns or r - c in down or r + c in up:
+                continue
+            columns.add(c); down.add(r - c); up.add(r + c)
+            found += go(r + 1)
+            columns.remove(c); down.remove(r - c); up.remove(r + c)
+        return found
+    return go(0)
+
+print([queens(n) for n in range(1, 9)])
+```
+
+Three sets make “is this square free?” one step. The same idea solves Sudoku: sets for rows, columns and boxes; and go to the cell with the **fewest choices** first, since that cuts most.
+
+**Words in a grid**: start at each cell, go on to neighbours, and mark a cell while it's on the path. Unmark it on the way back.
+
+! Forgetting to unmark is the usual mistake: the first word is found, the later ones never.
+
+? Two squares lie on the same falling diagonal when they have the same:
+* r - c
+- r + c
+- r × c
+= Going down and right, both grow by one.
+== Lab: Out of the Maze
+```run Mark the path with stars and print the grid.
+grid = ["S.#.", "..#.", "#...", "#.#E"]
+R, C = len(grid), len(grid[0])
+def go(r, c, seen):
+    if not (0 <= r < R and 0 <= c < C) or grid[r][c] == "#" or (r, c) in seen:
+        return None
+    if grid[r][c] == "E":
+        return [(r, c)]
+    for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        rest = go(r + dr, c + dc, seen | {(r, c)})
+        if rest: return [(r, c)] + rest
+    return None
+
+print(go(0, 0, frozenset()))
+```
+1. Is it the shortest way? Make a maze where it isn't.
+2. Count all ways that visit no cell twice.
+3. Why does the shortest way need another method?
+> Depth-first finds **a** way. For the shortest one, go in waves: that's breadth-first search, in the graph lessons.
+== Questions
+? Pruning means:
+* Stopping a branch that can't lead to an answer
+- Removing equal items
+- Sorting the results
+= The earlier it's cut, the more is saved.
+? For the queens, why one row per call?
+* Two queens in a row always attack each other
+- Rows are shorter
+- To print it
+= So each row gets exactly one, and only the column is open.
+? In Sudoku, which cell do you fill first?
+* The one with the fewest possible digits
+- The top left one
+- Any
+= A cell with one choice has no wrong branch at all.
+?? Your backtracking is right but too slow. What do you try?
++ Prune earlier: check while building | prune, early, cut, stop, check
++ Better order: the tightest choice first | order, fewest, tight, first, sort
++ Remember states that failed before | remember, memo, cache, store
+= Check each choice as soon as it's made and cut what can't work. Change the order so that the tightest choices come first. And when the same state is reached in several ways, remember its answer.

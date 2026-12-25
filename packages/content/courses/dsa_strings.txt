@@ -1,0 +1,260 @@
+# 1 | Characters and Counts | A text is a list of characters, with a small alphabet.
+tasks: ~str-char-vowel-count ~str-char-vowel-reverse ~str-find-multiply
+== start | A Text Is a Row of Characters
+A string is an array of characters. Everything you know about arrays works: `s[0]` is the first, `s[-1]` the last, a loop walks along.
+
+Two things are special. First, in Python, Java and JavaScript a string **can't be changed**: every “change” makes a new one. Second, the alphabet is small: 26 small letters mean that a counter needs 26 numbers, however long the text is.
+
+```run Turn the word round without [::-1].
+s = "witness"
+out = []
+for c in s:
+    out.append(c.upper())
+print("".join(out), len(s), s[0], s[-1])
+```
+
+> Building a text with `result += c` in a loop copies everything so far each time: O(n²) at worst. Collect the parts in a list and join once at the end.
+
+? Why is `"".join(parts)` better than adding letters one by one?
+* Everything is copied once, not again and again
+- It uses less code
+- Strings can't be added
+= Each `+=` may copy the whole text so far.
+== deep | Letters Are Numbers
+Every character has a number: `ord("a")` is 97, `ord("b")` is 98. So `ord(c) - ord("a")` is a place from 0 to 25, and a list of 26 numbers replaces a dictionary.
+
+```run Shift every letter by three places. What happens to x, y and z?
+def shift(s, k):
+    out = []
+    for c in s:
+        out.append(chr((ord(c) - 97 + k) % 26 + 97))
+    return "".join(out)
+
+print(shift("attack", 3), shift("xyz", 3))
+```
+
+Two words are **anagrams** when their counts are equal. Three ways to check:
+
+| Way | Cost |
+| Sort both and compare | O(n log n) |
+| Count both, compare 26 numbers | O(n) |
+| Count one up and the other down | O(n), one list |
+
+! Read what the text may hold. Capitals, digits, spaces and é are all characters. `c.isalpha()` and `c.lower()` save you, if the question wants that.
+
+? `ord("d") - ord("a")` is:
+* 3
+- 4
+- 100
+= a is 0, b is 1, c is 2, d is 3.
+== Lab: Can You Cut This Letter Out?
+A note is made by cutting letters from a magazine. Is the magazine enough?
+```run Report which letters are missing, and how many of each.
+note, magazine = "seeds", "desk used"
+have = {}
+for c in magazine:
+    have[c] = have.get(c, 0) + 1
+ok = True
+for c in note:
+    if have.get(c, 0) == 0:
+        ok = False
+        break
+    have[c] -= 1
+print(ok)
+```
+1. Why does a set of the magazine's letters not do?
+2. What's the cost, in terms of both lengths?
+3. How often could you write the note from one magazine?
+> Question 3 is a division: for each letter, how many the magazine has by how many the note needs, and the smallest of these.
+== Questions
+? A text of a million small letters. How much memory does its letter count need?
+* 26 numbers
+- A million numbers
+- 1,000 numbers
+= The count depends on the alphabet, not on the length.
+? Strings that can't be changed mean that `s[0] = "A"` in Python:
+* Is an error
+- Changes the first letter
+- Makes a copy
+= You build a new string instead.
+? Two words are anagrams. What's surely equal?
+* The number of each letter
+- The first letter
+- The number of vowels in the first half
+= The same letters, in another order.
+?? How do you find the first letter that occurs only once, and what does it cost?
++ Count all letters first | count, dictionary, first pass, frequency
++ Then walk along again and take the first with count 1 | second, again, walk, once
+= Two passes: count every letter, then walk along the text again and stop at the first with count one. O(n) time and 26 counters.
+# 2 | Palindromes, Windows and Ones | Work from the middle, and slide.
+tasks: ~str-pal-check ~str-pal-longest ~str-kind-vowel-majority
+== start | From Both Ends
+“racecar” reads the same backwards. To check, compare the first with the last, the second with the second last, and so on until the indexes meet.
+
+```run Make it ignore capitals and everything that isn't a letter.
+def palindrome(s):
+    i, j = 0, len(s) - 1
+    while i < j:
+        if s[i] != s[j]:
+            return False
+        i += 1
+        j -= 1
+    return True
+
+print(palindrome("racecar"), palindrome("Never odd or even"))
+```
+
+`s == s[::-1]` is right too, but it makes a copy. Two indexes need no extra memory, and they can do more: skip characters, or allow one mistake.
+
+? “You may delete one character. Can it be a palindrome?” What do you do at the first pair that differs?
+* Try without the left one, and without the right one
+- Give up
+- Delete both
+= One of the two must go; then the rest has to match exactly.
+== deep | Grow From the Middle
+The longest palindrome **inside** a text: checking all stretches costs O(n³). But every palindrome has a middle, and there are only 2n - 1 middles: each letter, and each gap between two letters. Grow outwards from each one.
+
+```run Count how many palindromes there are in all, not only the longest.
+def longest(s):
+    best = ""
+    for mid in range(len(s)):
+        for i, j in ((mid, mid), (mid, mid + 1)):
+            while i >= 0 and j < len(s) and s[i] == s[j]:
+                i -= 1
+                j += 1
+            if j - i - 1 > len(best):
+                best = s[i + 1:j]
+    return best
+
+print(longest("forgeeksskeegfor"))
+```
+
+This is O(n²) time and no extra memory, and it's the answer interviewers expect. A cleverer one in O(n) exists (Manacher), and nobody expects you to write it.
+
+! The gap middles are easy to forget. Without them “abba” has no palindrome longer than one letter.
+
+? How many middles does a text of 5 letters have?
+* 9
+- 5
+- 10
+= Five letters and four gaps.
+== Lab: Fewest Flips
+A row of 0 and 1 should become alternating, such as 0101. How many flips?
+```run Allow the row to be turned first: which rotation needs the fewest flips?
+def flips(s):
+    wrong = sum(c != "01"[i % 2] for i, c in enumerate(s))
+    return min(wrong, len(s) - wrong)
+
+print(flips("0001"), flips("1111"))
+```
+1. Why is the other pattern's count `len(s) - wrong`?
+2. For rotations, write the text twice in a row and slide a window over it.
+3. What does it cost for a length of 100,000?
+> “Write it twice and slide” turns every question about rotations into one about windows.
+== Questions
+? A palindrome of even length has its middle:
+* Between two letters
+- On a letter
+- Nowhere
+= “abba” has its middle between the two b.
+? At most how many letters may have an odd count, so that the letters can form a palindrome?
+* One
+- None
+- Half
+= The odd one goes into the middle.
+? Growing from every middle costs in all:
+* O(n²)
+- O(n)
+- O(n³)
+= About 2n middles, each growing up to n/2 steps.
+?? How do you tell whether one word is a rotation of another?
++ They must be equally long | length, long, same size
++ The one is found inside the other written twice | twice, double, itself, inside, concat
+= If both have the same length and the second stands inside the first written twice, it's a rotation: every rotation of “abcd” is part of “abcdabcd”.
+# 3 | Parsing and Matching | Read a text by rules, and find one in another.
+tasks: ~str-code-pack ~str-text-parse ~str-find-wild
+== start | Read, Decide, Move On
+Many tasks read a text piece by piece: numbers in “3a12b”, words with spaces, codes. The pattern is always the same: an index, and at each stop a decision about what begins here and where it ends.
+
+```run Unpack 3a12b into aaabbbbbbbbbbbb.
+s = "3a12b"
+i, parts = 0, []
+while i < len(s):
+    n = 0
+    while s[i].isdigit():
+        n = n * 10 + int(s[i])
+        i += 1
+    parts.append((n, s[i]))
+    i += 1
+print(parts)
+```
+
+> `n = n * 10 + digit` again. Reading “12” as 1 and then 2 is the most common mistake here.
+
+? In “3a12b”, how many b come out?
+* 12
+- 2
+- 3
+= The digits before a letter belong together.
+== deep | Finding a Pattern
+Look for a pattern of length m in a text of length n. Trying every start costs up to n × m steps. For most texts that's fast, since the first letter already differs.
+
+It's slow for “aaaa…ab” in “aaaa…a”. Two ideas fix that:
+
+| Idea | How | Cost |
+| Rolling hash | Give each window a number; slide it by one letter in one step; compare texts only when the numbers match | O(n + m) on average |
+| Border table (KMP) | After a mismatch, the part that matched tells how far to move | O(n + m) always |
+
+```run Slide the window's number along without adding everything up again.
+text, m, base = "banana", 3, 31
+value = 0
+for c in text[:m]:
+    value = value * base + ord(c)
+print(text[:m], value)
+top = base ** (m - 1)
+for i in range(m, len(text)):
+    value = (value - ord(text[i - m]) * top) * base + ord(text[i])
+    print(text[i - m + 1:i + 1], value)
+```
+
+“ana” shows the same number both times: that's how the repeat is found.
+
+! Two different windows can have the same number when it's kept small with a remainder. After a match of numbers, compare the letters once.
+
+? In a rolling hash, moving the window by one costs:
+* One step
+- m steps
+- n steps
+= One letter leaves and one comes in.
+== Lab: The Prefix They Share
+```run Find the longest beginning that all words share.
+words = ["flower", "flow", "flight"]
+end = 0
+while all(end < len(w) for w in words) and len({w[end] for w in words}) == 1:
+    end += 1
+print(repr(words[0][:end]))
+```
+1. What happens with one word? With no word at all?
+2. Sort the words. Why is it then enough to compare the first with the last?
+3. Find the longest ending they share.
+> Test a parser with the empty text, one character, and something broken such as “3” with nothing after it.
+== Questions
+? Turning “007” into a number with `n = n * 10 + digit` gives:
+* 7
+- 007
+- 700
+= Leading zeros add nothing.
+? Trying every start for a pattern is slowest when:
+* Text and pattern repeat one letter
+- All letters differ
+- The pattern is long
+= Then each start matches nearly to its end before it fails.
+? Two windows have the same hash. They are:
+* Probably equal; compare to be sure
+- Surely equal
+- Surely different
+= Different texts can share a number.
+?? You must read a date such as “7 March 2026” from user input. What can go wrong?
++ Extra spaces, other orders or other spellings | space, order, spelling, format, lower
++ Parts missing or impossible values | missing, empty, impossible, 31, invalid
+= Extra spaces, small letters, “Mar” instead of “March”, day and month swapped, parts missing, or a day that doesn't exist such as 31 February. Decide what you accept, and say clearly what you refuse.

@@ -1,0 +1,314 @@
+# 1 | Islands and Neighbours | Flood fill, and how to store who knows whom.
+tasks: ~gra-land-count ~gra-land-largest ~gra-map-bridge
+== start | Spill the Paint
+A map of 1 (land) and 0 (water). How many islands are there? Walk over all cells. When you find land you haven't seen, count one island, and **pour paint**: colour everything that's joined to it, so you never count it again.
+
+```run Also print the size of the largest island.
+grid = [[1, 1, 0, 0], [0, 1, 0, 1], [0, 0, 0, 1], [1, 0, 0, 0]]
+R, C, islands = len(grid), len(grid[0]), 0
+def paint(r, c):
+    if 0 <= r < R and 0 <= c < C and grid[r][c] == 1:
+        grid[r][c] = 2
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            paint(r + dr, c + dc)
+
+for r in range(R):
+    for c in range(C):
+        if grid[r][c] == 1:
+            islands += 1
+            paint(r, c)
+print(islands)
+```
+
+Each cell is painted once and looked at a few times: O(rows × columns).
+
+? Why are painted cells changed to 2?
+* So that they're never counted or painted again
+- To show them
+- 1 isn't allowed twice
+= Without a mark the painting would go back and forth forever.
+== deep | Points and Lines
+A **graph** is points (nodes) and lines (edges): people who know each other, cities with roads, pages with links. Lines can have a direction (follows) or a length (distance). A grid is a graph too: the cells are the points.
+
+| Store it as | Memory | Good for |
+| Lists of neighbours | points + lines | Nearly always |
+| A table yes/no | points² | Few points, many lines |
+| Nothing: work it out | none | Grids |
+
+Two ways to walk:
+
+| | Depth first (DFS) | Breadth first (BFS) |
+| Uses | Recursion or a stack | A queue |
+| Goes | As deep as it can | In waves |
+| Good for | Groups, loops, order | Fewest steps |
+
+```run Add a person who knows nobody. How many groups now?
+friends = [(0, 1), (1, 2), (3, 4)]
+n = 5
+near = [[] for _ in range(n)]
+for a, b in friends:
+    near[a].append(b)
+    near[b].append(a)
+seen, groups = set(), 0
+for start in range(n):
+    if start in seen: continue
+    groups += 1
+    stack = [start]
+    seen.add(start)
+    while stack:
+        for b in near[stack.pop()]:
+            if b not in seen:
+                seen.add(b)
+                stack.append(b)
+print(groups, near)
+```
+
+! Mark a point when you **put it in**, not when you take it out. Otherwise the same point can be waiting many times.
+
+? A graph has 1,000 points and 3,000 lines. Lists of neighbours hold:
+* 6,000 entries
+- 1,000,000 entries
+- 3,000 entries
+= Each line is noted at both of its ends.
+== Lab: Which Lakes Are Closed In?
+Water that touches the border flows out. Count the lakes that don't.
+```run Do it without the first step. Which lake is counted wrongly?
+g = ["11111", "10101", "11111", "10111", "10111"]
+R, C = len(g), len(g[0])
+seen = set()
+def fill(r, c):
+    if 0 <= r < R and 0 <= c < C and g[r][c] == "0" and (r, c) not in seen:
+        seen.add((r, c))
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)): fill(r + dr, c + dc)
+for r in range(R):
+    for c in range(C):
+        if r in (0, R - 1) or c in (0, C - 1): fill(r, c)
+lakes = 0
+for r in range(R):
+    for c in range(C):
+        if g[r][c] == "0" and (r, c) not in seen:
+            lakes += 1
+            fill(r, c)
+print(lakes)
+```
+1. Why start from the border?
+2. How would you do “water from two oceans” with the same trick?
+3. How large may the grid be before Python's recursion gives up?
+> Turning the question round, from “can I get out” to “who's reached from outside”, saves a search from every cell.
+== Questions
+? DFS uses:
+* A stack, or recursion
+- A queue
+- A heap
+= The last point found is explored first.
+? In a graph with n points and m lines, a full walk costs:
+* O(n + m)
+- O(n × m)
+- O(n²) always
+= Each point once, each line once or twice.
+? Two people are in the same group when:
+* There's a way of lines between them
+- They're direct friends
+- They have as many friends
+= Friends of friends count.
+?? Name two problems from daily life that are graphs, with their points and lines.
++ Points named | city, person, page, station, account, course
++ Lines named | road, friend, link, train, payment, needs
+= Metro: stations are points, tracks are lines with a travel time. College: courses are points, and “needs” is a line with a direction.
+# 2 | Waves, and Things in Order | Fewest steps, and what comes before what.
+tasks: ~gra-step-straight-goal ~gra-arrow-order ~gra-word-ladder
+== start | Ripples in Water
+Drop a stone: after one second the ring is one step wide, then two. Breadth-first search does the same, and so the first time it reaches a point, it came the **shortest** way.
+
+```run Print the distance of every cell as a grid.
+from collections import deque
+maze = ["S.#", "..#", "#.E"]
+R, C = len(maze), len(maze[0])
+line, steps = deque([(0, 0)]), {(0, 0): 0}
+while line:
+    r, c = line.popleft()
+    if maze[r][c] == "E":
+        print(steps[(r, c)], "steps")
+    for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+        if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and (nr, nc) not in steps:
+            steps[(nr, nc)] = steps[(r, c)] + 1
+            line.append((nr, nc))
+```
+
+**Many stones at once**: rotten oranges, nearest exit, fire. Put all starts into the queue in the beginning.
+
+? Why does DFS not give the fewest steps?
+* It may reach the goal by a detour first
+- It visits too few points
+- It's slower
+= It goes deep along one way without comparing.
+== deep | What Must Come First
+“Databases needs Python; Python needs nothing.” Find an order in which every course comes after what it needs. Count for each point how many arrows **come in**. Points with zero can be taken now. Taking one removes its arrows, and new zeros appear.
+
+```run Add the arrow from “projects” to “python”. What happens?
+from collections import deque
+needs = [("python", "databases"), ("python", "ml"), ("maths", "ml"), ("ml", "projects"), ("databases", "projects")]
+after, waiting = {}, {}
+for a, b in needs:
+    after.setdefault(a, []).append(b)
+    waiting[b] = waiting.get(b, 0) + 1
+    waiting.setdefault(a, 0)
+line = deque(c for c, n in waiting.items() if n == 0)
+order = []
+while line:
+    c = line.popleft()
+    order.append(c)
+    for d in after.get(c, []):
+        waiting[d] -= 1
+        if waiting[d] == 0: line.append(d)
+print(order if len(order) == len(waiting) else "a circle")
+```
+
+If points are left over, they wait for each other: there's a **circle**, and no order exists. Build tools, spreadsheets and package managers work this way.
+
+**The graph you don't see**: from word to word by changing one letter; from number to number by one operation. The points are states, the lines are moves. BFS finds the fewest moves.
+
+! In a word ladder, don't compare all pairs of words. Change each letter to each of 26 and look the result up in a set.
+
+? An order from the arrows exists exactly when:
+* There's no circle
+- There are few arrows
+- Every point has an arrow
+= In a circle everyone waits for someone.
+== Lab: How Many Waves?
+```run Which orange is the last one? Return its place.
+from collections import deque
+grid = [[2, 1, 1], [1, 1, 0], [0, 1, 1]]
+line = deque((r, c, 0) for r in range(3) for c in range(3) if grid[r][c] == 2)
+fresh = sum(row.count(1) for row in grid)
+time = 0
+while line:
+    r, c, time = line.popleft()
+    for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+        if 0 <= nr < 3 and 0 <= nc < 3 and grid[nr][nc] == 1:
+            grid[nr][nc] = 2
+            fresh -= 1
+            line.append((nr, nc, time + 1))
+print(time if not fresh else "some stay fresh")
+```
+1. Why do all rotten ones begin in the queue?
+2. For each fresh one a search of its own: what would that cost?
+3. What should come out when nothing is fresh from the start?
+> One search from many starts costs as much as one search from one.
+== Questions
+? BFS gives the shortest way when:
+* Every step costs the same
+- Always
+- The graph is small
+= With different lengths you need Dijkstra.
+? In the ordering of courses, the queue holds:
+* Courses that wait for nothing any more
+- All courses
+- The hardest courses
+= Any of them may come next, so there can be many right orders.
+? 4 of 9 points are never taken. It means:
+* They're in a circle, or behind one
+- They're alone
+- The code is slow
+= Points without arrows would have been taken at once.
+?? How do you find the way itself, and not only its length?
++ Remember for each point where you came from | parent, from, previous, came
++ Walk back from the goal and turn it round | back, reverse, goal, turn
+= When a point is found, store the point you came from. At the goal, follow these notes back to the start and turn the list round.
+# 3 | Roads With a Length | Dijkstra, the cheapest net, and who's joined.
+tasks: ~gra-net-groups ~gra-road-each ~gra-road-half
+== start | Always the Nearest Next
+Now each road has a length. Dijkstra's idea: among all places you've heard of, visit the **nearest** next. Its distance is final, for any other way would go through a place that's farther already.
+
+```run Which way does it take to d? Store where you came from.
+import heapq
+roads = {"a": [("b", 4), ("c", 1)], "c": [("b", 2), ("d", 7)], "b": [("d", 1)], "d": []}
+far, heap = {"a": 0}, [(0, "a")]
+while heap:
+    d, p = heapq.heappop(heap)
+    if d > far[p]: continue
+    for q, w in roads[p]:
+        if d + w < far.get(q, 10 ** 9):
+            far[q] = d + w
+            heapq.heappush(heap, (d + w, q))
+print(far)
+```
+
+? The way from a to b costs:
+* 3, by way of c
+- 4, directly
+- 1
+= 1 + 2 is less than 4.
+== deep | Which Tool for Which Road?
+| Roads | Tool | Cost |
+| All equal | BFS | O(n + m) |
+| Not negative | Dijkstra | O(m log n) |
+| Some negative | Bellman-Ford: relax all roads n - 1 times | O(n × m) |
+| All pairs, few points | Floyd-Warshall: three loops | O(n³) |
+
+**The cheapest net** that joins all places (a minimum spanning tree): sort the roads by length, and take a road if it joins two groups that aren't joined yet. For “are they joined?” there's a small, wonderful tool:
+
+```run Print the groups after each road.
+parent = list(range(5))
+def top(x):
+    while parent[x] != x:
+        parent[x] = parent[parent[x]]
+        x = parent[x]
+    return x
+
+total = 0
+for w, a, b in sorted([(4, 0, 1), (1, 1, 2), (3, 0, 2), (7, 2, 3), (2, 3, 4)]):
+    if top(a) != top(b):
+        parent[top(a)] = top(b)
+        total += w
+print(total)
+```
+
+That's **union-find**: everyone points to someone in the group, and the one who points to itself speaks for all. With the shortening in the loop, a question costs almost one step.
+
+! Dijkstra is wrong with negative roads: a place counted as final could still get cheaper.
+
+? Why skip an entry when `d > far[p]`?
+* A shorter way to p was found after it was put in
+- It's too far
+- p has no roads
+= Old entries stay in the heap: lazy deletion again.
+== Lab: Cheapest Flight With Few Stops
+```run Allow one more stop. Does the price change?
+flights = [("DEL", "BOM", 100), ("BOM", "BLR", 100), ("DEL", "BLR", 500), ("BOM", "HYD", 40), ("HYD", "BLR", 30)]
+def cheapest(a, b, stops):
+    price = {a: 0}
+    for _ in range(stops + 1):
+        now = dict(price)
+        for x, y, w in flights:
+            if x in price:
+                now[y] = min(now.get(y, 10 ** 9), price[x] + w)
+        price = now
+    return price.get(b)
+
+print([cheapest("DEL", "BLR", s) for s in range(4)])
+```
+1. Why does each round work on a copy?
+2. Why isn't plain Dijkstra enough when stops are limited?
+3. What does it cost for n cities and m flights?
+> A place can be worth visiting again if you come with fewer stops, though you paid more. So the state is (city, stops), not only the city.
+== Questions
+? Dijkstra takes from the heap:
+* The nearest place that isn't final
+- Any place
+- The place with most roads
+= That's why its distance can't get better.
+? A cheapest net for n places has how many roads?
+* n - 1
+- n
+- n²
+= Fewer leave somebody out; one more makes a circle.
+? Union-find answers:
+* Whether two points are in the same group
+- The shortest way
+- The order of points
+= It only knows groups, but almost for free.
+?? Your map app must avoid toll roads if the detour is under 10 minutes. How would you model it?
++ Put the wish into the length or into the state | cost, penalty, weight, state, add
++ Then run a shortest path search | dijkstra, shortest, search
+= Add a penalty of 10 minutes for each toll road (or once, by keeping “has paid” in the state), and run Dijkstra on these costs. A toll road is then only taken if it saves more than the penalty.

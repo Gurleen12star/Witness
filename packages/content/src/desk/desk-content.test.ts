@@ -91,6 +91,7 @@ describe("the AI courses", () => {
 
   const lessonIds = new Set(DESK_LESSONS.map((lesson) => lesson.id));
   const taskIds = new Set([...DESK_TASKS, ...BANK_CARDS].map((task) => task.id));
+  const placeable = new Set([...taskIds, ...generated.DESK_TASK_CARDS.map((card) => card.id)]);
 
   it("has unique lesson and task ids", () => {
     expect(lessonIds.size).toBe(DESK_LESSONS.length);
@@ -102,7 +103,7 @@ describe("the AI courses", () => {
       for (const level of course.levels)
         for (const module of level.modules) {
           for (const id of module.lessonIds) expect(lessonIds, `${module.id}: ${id}`).toContain(id);
-          for (const id of module.taskIds) expect(taskIds, `${module.id}: ${id}`).toContain(id);
+          for (const id of module.taskIds) expect(placeable, `${module.id}: ${id}`).toContain(id);
           if (!module.ready) expect(module.lessonIds).toEqual([]);
         }
   });

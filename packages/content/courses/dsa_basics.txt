@@ -1,0 +1,277 @@
+# 1 | Counting Steps | What Big-O measures, and how to read it off a loop.
+tasks: ~bas-count-three ~bas-count-prime ~bas-widest-harshad
+== start | How Much Work Is That?
+Two programs give the same answer. One takes a blink, the other takes an hour. What's the difference? Not the computer: the **number of steps**.
+
+Take a list of n numbers. Looking at each one costs n steps. Comparing each one with each other one costs about n × n steps. With ten numbers nobody notices. With a million, the first does a million steps and the second a million million.
+
+```run Change n to 100, then to 1000. Which count explodes?
+n = 10
+one = 0
+for i in range(n):
+    one += 1
+two = 0
+for i in range(n):
+    for j in range(n):
+        two += 1
+print("one loop:", one)
+print("loop in a loop:", two)
+```
+
+> We don't count seconds, because seconds depend on the machine. We count how the work **grows** when the input grows.
+
+@ Big-O | An upper limit on how the number of steps grows with the size n of the input. | If the list doubles, how much more work is it? | O(n): double the list, double the work.
+
+? A loop runs over the list once, and inside it runs over the whole list again. How does the work grow?
+* With n × n
+- With n + n
+- With 2 × n
+= For each of the n rounds outside there are n rounds inside.
+== deep | The Six Growths You Will Meet
+| Growth | Name | A computer does this in a second for n up to | Where you see it |
+| O(1) | constant | any n | Reading `a[5]`, a dictionary look-up |
+| O(log n) | logarithmic | any n | Halving: binary search |
+| O(n) | linear | 10,000,000 | One pass |
+| O(n log n) | almost linear | 1,000,000 | Sorting |
+| O(n²) | square | 5,000 | Every pair |
+| O(2ⁿ) | exponential | 20 | Every subset |
+
+Two rules make reading easy. **Drop constants**: 3n and n grow the same way. **Keep the biggest part**: n² + 100n is O(n²), since for a large n the rest hardly counts.
+
+An interviewer gives you limits for a reason. If n goes up to 100,000, a loop in a loop would take ten thousand million steps, so the answer they want is O(n) or O(n log n). Read the limits before you think about the code.
+
+```run How often can a number be halved before it reaches 1? That's log n.
+for n in [8, 1000, 1_000_000]:
+    steps, v = 0, n
+    while v > 1:
+        v //= 2
+        steps += 1
+    print(n, "halves", steps, "times")
+```
+
+! `x in some_list` looks like one step, but it walks the list: O(n). In a set it really is about one step.
+
+? The limit says n ≤ 200,000. Which plan is too slow?
+* Compare every pair
+- Sort, then one pass
+- One pass with a set
+= 200,000 × 200,000 is forty thousand million steps.
+== Lab: Weigh Two Answers
+Two functions tell whether a list has a repeated value. Both are right. Count their steps.
+```run Predict each count for 2,000 values before you run it.
+def pairs(a):
+    steps = 0
+    for i in range(len(a)):
+        for j in range(i + 1, len(a)):
+            steps += 1
+            if a[i] == a[j]:
+                return True, steps
+    return False, steps
+
+def with_set(a):
+    seen, steps = set(), 0
+    for v in a:
+        steps += 1
+        if v in seen:
+            return True, steps
+        seen.add(v)
+    return False, steps
+
+a = list(range(2000))
+print("pairs   ", pairs(a))
+print("with set", with_set(a))
+```
+1. Put a repeated value at the very front. Which function gains more?
+2. The second one is faster. What does it pay with?
+3. For which size would you not care which one you use?
+> Time is often bought with memory. The set holds up to n values so that each question costs one step.
+== Questions
+? What is the growth of 5n + 20?
+* O(n)
+- O(5n + 20)
+- O(1)
+= Constants and the smaller part are dropped.
+? A loop halves n until it reaches 1. How many rounds are there?
+* About log₂ n
+- n / 2
+- √n
+= Every round throws half away; 1,000,000 needs only about 20.
+? Two loops, one after the other, each over n items. The work is:
+* O(n)
+- O(n²)
+- O(log n)
+= One after the other adds: 2n. Only one inside the other multiplies.
+?? Your friend says “my O(n²) program took 0.01 seconds, so it's fine”. What do you ask?
++ How large the input was | size, large, input, n, small
++ What happens when it grows | grow, double, bigger, limit, million
+= For which n, and what is the largest n it will ever see? At a hundred items everything is fast. At a hundred times more, the same code takes ten thousand times longer.
+# 2 | Patterns in Loops | Counters, totals, best so far, and digits.
+tasks: ~bas-digits-even-sum ~bas-digits-happy ~bas-star-onion
+== start | Three Variables That Solve Most Loops
+Nearly every first problem is one loop and one variable that remembers something.
+
+| You want | Start with | In the loop |
+| How many | `count = 0` | add 1 when it fits |
+| How much | `total = 0` | add the value |
+| The best | the first value | replace it when you see a better one |
+
+```run Add a line that counts the even marks.
+marks = [62, 81, 45, 90, 77]
+total, best = 0, marks[0]
+for m in marks:
+    total += m
+    if m > best:
+        best = m
+print("total", total, "best", best)
+```
+
+> Start “best” with the **first value**, not with 0. In a list of negative numbers, 0 would win and it isn't even there.
+
+? The list is `[-7, -3, -9]` and best starts at 0. What comes out?
+* 0, which is wrong
+- -3
+- -9
+= No value beats 0, so 0 stays, though it isn't in the list.
+== deep | Taking a Number Apart
+A number's digits come off from the right: `n % 10` is the last digit, `n // 10` is the rest. Repeat until nothing is left.
+
+```run Follow n and s by hand for 482 before you run it.
+def digit_sum(n):
+    s = 0
+    while n > 0:
+        s += n % 10
+        n //= 10
+    return s
+
+print(digit_sum(482))
+```
+
+The loop runs once for each digit. A number with d digits is about 10 to the power d, so this is O(log n): a number of a million millions has only thirteen digits.
+
+Building a number works the other way round: `result = result * 10 + digit`. Together, the two turn a number round.
+
+! `while n > 0` never runs for n = 0, though 0 has one digit. Ask what your function gives for 0.
+
+? What does `result = result * 10 + d` do when d is 4 and result is 71?
+* It becomes 714
+- It becomes 75
+- It becomes 471
+= The old digits move one place to the left and make room.
+== Lab: Draw With Loops
+Pictures show at once whether a loop's limits are right.
+```run Make it a pyramid: each row needs spaces in front.
+n = 5
+for row in range(1, n + 1):
+    print("*" * row)
+```
+1. Turn the triangle upside down.
+2. Put `n - row` spaces in front of each row. What appears?
+3. Print only the frame of a square of n stars.
+> Write down for row 1, 2 and 3 how many stars and spaces there are. The rule shows itself, and the code is that rule.
+== Questions
+? Why start `best` with the first value?
+* It's surely one of the values
+- It's faster
+- 0 isn't a number
+= Any made-up start may win against the real ones.
+? `n % 10` for n = 507 is:
+* 7
+- 5
+- 50
+= The remainder after dividing by ten is the last digit.
+? How often does `while n > 0: n //= 10` run for a number with 9 digits?
+* 9 times
+- 10 times
+- 90 times
+= One digit is cut off each time.
+?? How would you find the second largest number of a list in one pass?
++ Remember two values, the best and the second | two, second, both, best
++ When a new best comes, the old best becomes the second | becomes, moves, old, shift
+= Keep two variables. When a value beats the best, the old best becomes the second. When it only beats the second, it replaces that one.
+# 3 | A Little Number Theory | Divisors, primes, gcd, and sequences.
+tasks: ~bas-two-gcd ~bas-div-prime-largest ~bas-seq-conway
+== start | Divisors Come in Pairs
+Which numbers divide 36? 1 and 36, 2 and 18, 3 and 12, 4 and 9, 6 and 6. They come in pairs, and in each pair the smaller one is at most the square root. So it's enough to look up to 6.
+
+```run Try 1,000,007. How many rounds does the loop need?
+def divisors(n):
+    out, d = [], 1
+    while d * d <= n:
+        if n % d == 0:
+            out.append(d)
+            if d != n // d:
+                out.append(n // d)
+        d += 1
+    return sorted(out)
+
+print(divisors(36))
+```
+
+A **prime** has exactly two divisors: 1 and itself. To test it, look for a divisor from 2 up to the square root. For a million that's a thousand steps, not a million.
+
+? Why is 1 not a prime?
+* It has only one divisor
+- It's odd
+- It's too small to test
+= A prime has exactly two different divisors.
+== deep | Euclid's Trick
+What's the largest number that divides both 84 and 36? Trying them all works, but Euclid had a better idea 2,300 years ago: whatever divides both also divides the remainder. So gcd(84, 36) = gcd(36, 12) = gcd(12, 0) = 12.
+
+```run Print a and b in every round. How fast do they shrink?
+def gcd(a, b):
+    while b:
+        a, b = b, a % b
+    return a
+
+print(gcd(84, 36), gcd(1_000_000, 999_999))
+```
+
+After two rounds the number is at most half of what it was, so this is O(log n).
+
+The smallest number both divide is then `a * b // gcd(a, b)`. Two gears with 84 and 36 teeth meet again after 252 teeth.
+
+> Large answers are often asked “modulo 1,000,000,007”. You may take the remainder after every addition and multiplication; the result stays right and the numbers stay small.
+
+? What is gcd(48, 18)?
+* 6
+- 3
+- 12
+= 48 → 18, 12 → 12, 6 → 6, 0.
+== Lab: All Primes up to N
+Testing each number costs a square root each. The sieve of Eratosthenes crosses out instead.
+```run Print how many primes there are below 100, 1,000 and 10,000.
+def primes(n):
+    alive = [True] * (n + 1)
+    alive[0:2] = [False, False]
+    for p in range(2, int(n ** 0.5) + 1):
+        if alive[p]:
+            for k in range(p * p, n + 1, p):
+                alive[k] = False
+    return [i for i, ok in enumerate(alive) if ok]
+
+print(primes(60))
+```
+1. Why may the inner loop start at p × p and not at 2 × p?
+2. Why does the outer loop stop at the square root?
+3. How much memory does it need for n = 1,000,000?
+> Every number that isn't prime is crossed out by its smallest prime. That's the whole proof.
+== Questions
+? To test whether n is prime, how far must you look?
+* Up to √n
+- Up to n / 2
+- Up to n - 1
+= If there's a divisor above the root, its partner is below it.
+? gcd(17, 5) is:
+* 1
+- 5
+- 2
+= They share no divisor but 1.
+? The product of two numbers is 120 and their gcd is 2. The smallest number both divide is:
+* 60
+- 240
+- 30
+= It's the product divided by the gcd.
+?? Explain to a friend why Euclid's trick is right.
++ A common divisor also divides the remainder | remainder, divides, both, common
++ The numbers get smaller, so it ends | smaller, shrink, ends, zero, stop
+= If d divides a and b, it also divides what's left when b is taken away from a as often as possible. So the pair (b, a % b) has the same common divisors, only smaller, until the remainder is 0.

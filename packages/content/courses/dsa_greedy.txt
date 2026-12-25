@@ -1,0 +1,263 @@
+# 1 | Take the Best Now | When the step that looks best really is.
+tasks: ~gre-pick-cheap ~gre-pick-robots ~gre-pick-patch
+== start | The Snack Counter
+You have 100 rupees and want as **many** snacks as possible. Take the cheapest, then the next cheapest, until the money is gone. That's greedy: always the step that looks best now, and never take it back.
+
+```run Print which snacks you got.
+prices, money = [30, 10, 45, 20, 25], 100
+got = 0
+for p in sorted(prices):
+    if p > money: break
+    money -= p
+    got += 1
+print(got, "snacks,", money, "left")
+```
+
+It's short and fast. The only question is: **is it right?**
+
+? You want to give 30 rupees with coins of 1, 15 and 25, and as few coins as possible. Greedy takes 25 first and needs:
+* 6 coins, though 2 would do
+- 2 coins
+- 30 coins
+= 25 + five times 1, but 15 + 15 is better.
+== deep | How to Know That It's Right
+Two ways to be sure:
+
+**The swap argument.** Take any best answer. Show that you can swap its first choice for the greedy one without making it worse. Repeat, and it becomes the greedy answer. For the snacks: if the best answer has a dearer snack where you have the cheapest, swap them. There are as many snacks as before, and more money left.
+
+**Look for a counterexample.** Write a slow answer that tries everything, and compare both on small random inputs. Do this first: it takes two minutes.
+
+```run Which rule fails: most value, or most value per kilo?
+from itertools import combinations
+items, limit = [(60, 10), (100, 20), (120, 30)], 50
+def greedy(key):
+    left, value = limit, 0
+    for v, w in sorted(items, key=key, reverse=True):
+        if w <= left: left -= w; value += v
+    return value
+
+best = max(sum(v for v, _ in c) for r in range(4) for c in combinations(items, r)
+           if sum(w for _, w in c) <= limit)
+print("best", best, "| by value", greedy(lambda i: i[0]), "| per kilo", greedy(lambda i: i[0] / i[1]))
+```
+
+For whole items neither rule is always right; that's a problem for dynamic programming. If you may take a **part** of an item, value per kilo is right.
+
+! “It worked for the examples” proves nothing about a greedy rule. The examples were chosen so that several wrong ideas pass.
+
+? What does the swap argument show?
+* A best answer can be turned into the greedy one without loss
+- Greedy is fast
+- Every answer is equal
+= So the greedy one is a best answer too.
+== Lab: Boats for Everyone
+Each boat takes two people at most, and at most 100 kg. How few boats?
+```run Print who sits together.
+people, limit = [70, 50, 80, 50, 30, 65], 100
+people.sort()
+i, j, boats = 0, len(people) - 1, 0
+while i <= j:
+    if people[i] + people[j] <= limit:
+        i += 1
+    j -= 1
+    boats += 1
+print(boats)
+```
+1. Say in one sentence why the heaviest should sit with the lightest.
+2. Where would pairing the heaviest with the heaviest that still fits differ?
+3. What changes with three seats?
+> The heaviest person needs a boat anyway. If even the lightest doesn't fit beside them, nobody does.
+== Questions
+? Greedy means:
+* Take the best step now and never go back
+- Try everything
+- Take the largest number
+= What “best” means is the rule you have to find.
+? One counterexample shows that a greedy rule is:
+* Wrong
+- Slow
+- Nearly right
+= A single failing input is enough.
+? With Indian coins 1, 2, 5, 10, taking the largest first gives:
+* The fewest coins
+- Too many coins
+- No answer for 7
+= These values are made so that it works; 1, 15, 25 aren't.
+?? You have a greedy idea in an interview. What do you say next?
++ Try to break it with a small example | example, break, counter, small, test
++ Give a reason why it can't be worse: swap | swap, exchange, reason, prove, why
+= “Let me try to break it with a small case.” If it holds, give the reason: whatever the best answer does first, I can swap it for my choice and it doesn't get worse. If it breaks, say that you'd use dynamic programming.
+# 2 | Along the Line | Reach, gaps, and one pass with a promise.
+tasks: ~gre-walk-jump-far ~gre-walk-jump ~gre-walk-candy
+== start | How Far Can I Get?
+Each place tells how far you may jump from it. Can you reach the end? Don't try the jumps. Keep one number: **the farthest place I can reach**. If you ever stand beyond it, you're stuck.
+
+```run Try [3, 2, 1, 0, 4].
+a = [2, 3, 1, 1, 4]
+far = 0
+for i, jump in enumerate(a):
+    if i > far:
+        print("stuck before", i)
+        break
+    far = max(far, i + jump)
+else:
+    print("the end is reached")
+```
+
+? The farthest reach is 5 and you stand at 3, where 1 is written. The new reach is:
+* 5
+- 4
+- 6
+= 3 + 1 is only 4; the larger one stays.
+== deep | Fewest Jumps, and Candy From Both Sides
+**Fewest jumps**: think in waves. With one jump you can be anywhere up to some border. While you walk to that border, note how far a second jump could go. At the border you must jump, and the new border is what you noted.
+
+```run Print the border after each jump.
+a = [2, 3, 1, 1, 4]
+jumps = border = far = 0
+for i in range(len(a) - 1):
+    far = max(far, i + a[i])
+    if i == border:
+        jumps += 1
+        border = far
+print(jumps)
+```
+
+**Candy**: children in a row, each has a rating. Everyone gets at least one, and a child with a better rating than a neighbour gets more than that neighbour. One pass from the left makes it right towards the left neighbour, one from the right towards the right one. Take the larger of the two.
+
+```run Why isn't one pass enough? Try falling ratings.
+r = [1, 3, 4, 2, 1]
+left, right = [1] * len(r), [1] * len(r)
+for i in range(1, len(r)):
+    if r[i] > r[i - 1]: left[i] = left[i - 1] + 1
+for i in range(len(r) - 2, -1, -1):
+    if r[i] > r[i + 1]: right[i] = right[i + 1] + 1
+print([max(a, b) for a, b in zip(left, right)])
+```
+
+! Rules about both neighbours nearly always need two passes. Trying to do it in one makes a mess of special cases.
+
+? The petrol pump round trip: the total of fuel minus use is not negative. Then:
+* There's a start from which it works
+- Every start works
+- No start works
+= Begin right after the place where the running total is lowest.
+== Lab: The Petrol Round
+```run Print the tank at each pump from the start you found.
+fuel, use = [1, 2, 3, 4, 5], [3, 4, 5, 1, 2]
+start = tank = total = 0
+for i in range(len(fuel)):
+    d = fuel[i] - use[i]
+    tank += d
+    total += d
+    if tank < 0:
+        start, tank = i + 1, 0
+print(start if total >= 0 else "impossible")
+```
+1. The tank is negative at pump 7 after starting at 3. Why can't 4, 5 or 6 be a start?
+2. When is the answer not unique?
+3. What does it cost to try every start instead?
+> When a start fails at a place, every start in between fails as well: it would arrive there with even less.
+== Questions
+? In “fewest jumps”, a new jump is counted when:
+* You arrive at the border of the last one
+- At every place
+- When the reach grows
+= Until then the last jump could have brought you here.
+? Three children with ratings 1, 2, 2. The fewest candies:
+* 4
+- 5
+- 6
+= 1, 2, 1: equal ratings make no demand.
+? The jump pass costs:
+* O(n)
+- O(n²)
+- O(2ⁿ)
+= One look at each place.
+?? Why may you skip all starts between the old one and the place where the tank ran dry?
++ From the old start you arrived there with something in the tank, or nothing | arrive, tank, more, least, not negative
++ Starting there means less, so it runs dry too | less, dry, fail, earlier
+= When you started earlier, you came to each of these pumps with a tank that wasn't negative. Starting there means starting with zero, which is no better, so you run dry at the same place or before.
+# 3 | Numbers and Texts | Build the best result piece by piece.
+tasks: ~gre-num-coins-rupees ~gre-text-labels ~gre-text-moves
+== start | The Longest Even Text
+Put letters in any order to make a palindrome that's as long as possible. Each pair of equal letters gives two places, one left and one right. One single letter may stand in the middle.
+
+```run Build one of the palindromes, not only its length.
+from collections import Counter
+s = "abccccdd"
+pairs = sum(n // 2 for n in Counter(s).values())
+print(2 * pairs + (1 if 2 * pairs < len(s) else 0))
+```
+
+? “aaabb” gives a palindrome of length:
+* 5
+- 4
+- 3
+= One pair of a, one pair of b, and the third a in the middle: for example “ababa”.
+== deep | Cut a Text Into Closed Parts
+Cut a text into as many parts as possible, so that each letter lives in only one part. For each letter note its **last** place. Walk along and stretch the current part to the last place of every letter you meet. When you arrive at its end, cut.
+
+```run Print the parts themselves.
+s = "ababcbacadefegdehijhklij"
+last = {c: i for i, c in enumerate(s)}
+start = end = 0
+sizes = []
+for i, c in enumerate(s):
+    end = max(end, last[c])
+    if i == end:
+        sizes.append(i - start + 1)
+        start = i + 1
+print(sizes)
+```
+
+**Greedy with digits**: to make a number as large as possible, the digits in front count most. So decide from the front, and give each place the best digit you can still afford.
+
+| Task | Greedy step |
+| Largest number after one swap | The first digit that has a larger one behind it, with the last such |
+| Remove k digits, smallest result | While the digit before is larger, remove it |
+| Tasks with a pause between equal ones | The most frequent first |
+
+! For numbers of equal length, comparing them as texts is the same as comparing them as numbers. For different lengths it's not: "9" > "10" as text.
+
+? Why does each part have to reach the last place of all its letters?
+* Otherwise a letter would be in two parts
+- To make parts equal
+- To sort them
+= A letter that comes again behind the cut would break the rule.
+== Lab: Break a Number for the Largest Product
+Write 10 as a sum of at least two numbers so that their product is largest.
+```run Check it for 2 to 12 against trying everything.
+def product(n):
+    if n <= 3: return n - 1
+    threes, rest = divmod(n, 3)
+    if rest == 0: return 3 ** threes
+    if rest == 1: return 3 ** (threes - 1) * 4
+    return 3 ** threes * 2
+
+print([product(n) for n in range(2, 13)])
+```
+1. Why is a 6 better written as 3 × 3 than 2 × 2 × 2?
+2. Why is a 5 or more always worth breaking?
+3. What's special about 4?
+> A few small cases on paper show the rule. Then prove the rule, and only then write the formula.
+== Questions
+? In a palindrome, letters with an odd count give:
+* Their pairs, and at most one middle letter in all
+- Nothing
+- All their letters
+= Only one letter can stand in the middle.
+? To make a number as large as possible with one swap, you look:
+* From the front
+- From the back
+- Only at the largest digit
+= The first place counts most.
+? Which one can't be solved by taking the best now?
+* Choosing whole items for a bag of limited weight
+- Most meetings in a day
+- Fewest coins with 1, 2, 5, 10
+= There a good looking item can block two better ones.
+?? Greedy or dynamic programming: how do you decide?
++ Greedy if one choice is provably safe | safe, prove, swap, never regret
++ DP if a choice now can spoil better ones later | later, block, regret, compare, all choices
+= If you can show that some choice is always part of a best answer, take it and go on: greedy. If a choice that looks good can block something better later, compare the choices with dynamic programming.

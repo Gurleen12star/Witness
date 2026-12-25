@@ -1,9 +1,11 @@
 import type { DeskCourseId } from "@witness/shared";
+import { foundryId } from "../foundry/public.js";
 
 /**
  * A whole course in one file, `packages/content/courses/<course>.txt`: what a new course is written
  * in. Under each module's `# 1 | Title | Summary` come its parts, in any of the marks of the older
  * folders: `== start | Title`, `== deep | Title`, `== Lab: Title`, `== Questions` and `@` problems.
+ * A module's problems may also come from the foundry: `tasks: ~slug ~slug ~slug` under its title.
  * This cuts it into the three texts those folders would hold, so there is one reader for both.
  */
 export type CourseTexts = { notes: string; deep: string; workbook: string };
@@ -32,7 +34,12 @@ export function cutCourse(course: DeskCourseId, text: string): CourseTexts {
       if (!fenced && /^== (?:start|core|deep) \| /.test(line)) to = "deep";
       else if (!fenced && /^(?:== (?:Lab: |Questions$)|@ (?:easy|medium|hard) )/.test(line))
         to = "workbook";
-      out[to].push(line);
+      // `tasks: ~arr-prefix-sum` names a problem of the foundry by its short name.
+      out[to].push(
+        /^tasks: /.test(line)
+          ? line.replace(/~([a-z0-9-]+)/g, (_, slug: string) => foundryId(course, slug))
+          : line,
+      );
     });
   return {
     notes: out.notes.join("\n"),

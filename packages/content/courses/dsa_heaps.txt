@@ -1,0 +1,268 @@
+# 1 | Always the Smallest on Top | A heap inside an array.
+tasks: ~heap-job-tills ~heap-play-smash ~heap-job-courses
+== start | The Emergency Room
+Patients aren't treated in the order they come, but by how urgent it is. You need a line that always gives you the most urgent one: a **priority queue**. Its usual form is a **heap**.
+
+```run Always join the two shortest ropes. What does it cost in all?
+import heapq
+ropes = [4, 3, 2, 6]
+heapq.heapify(ropes)
+cost = 0
+while len(ropes) > 1:
+    a, b = heapq.heappop(ropes), heapq.heappop(ropes)
+    cost += a + b
+    heapq.heappush(ropes, a + b)
+print(cost)
+```
+
+| What | Cost |
+| Look at the smallest | O(1) |
+| Add one | O(log n) |
+| Take the smallest | O(log n) |
+| Make a heap of n values | O(n) |
+
+? Why not keep the list sorted instead?
+* Putting one in costs O(n)
+- Sorting is wrong
+- It uses more memory
+= The heap keeps only as much order as it needs.
+== deep | A Tree Without Links
+A heap is a binary tree in which every parent is at most as large as its children. It's filled row by row without gaps, so it fits into an array: the children of place i are at 2i + 1 and 2i + 2.
+
+**Adding**: put it at the end and let it rise while it's smaller than its parent. **Taking the top**: put the last one on top and let it sink, always towards the smaller child.
+
+```run Print the array after each push.
+heap = []
+def push(v):
+    heap.append(v)
+    i = len(heap) - 1
+    while i and heap[(i - 1) // 2] > heap[i]:
+        p = (i - 1) // 2
+        heap[i], heap[p] = heap[p], heap[i]
+        i = p
+
+for v in [7, 3, 9, 1, 5]:
+    push(v)
+print(heap)
+```
+
+Only the way from a leaf to the root is touched, so log n steps.
+
+! Python's `heapq` has only the smallest on top. For the largest, push `-v`, and take the minus off again. The array isn't sorted: only `heap[0]` is sure.
+
+? In the array of a heap, the parent of place 9 is at:
+* 4
+- 5
+- 3
+= (9 - 1) // 2.
+== Lab: Two Tills
+Customers come one after the other and go to the till that's free first.
+```run Also report how long each customer waits.
+import heapq
+minutes, tills = [5, 3, 4, 2, 6], 2
+free = [0] * tills
+for m in minutes:
+    t = heapq.heappop(free)
+    heapq.heappush(free, t + m)
+print("all done after", max(free))
+```
+1. What's the time with three tills? With as many as customers?
+2. Serve the quickest first. Who gains, who loses?
+3. Which computer part does exactly this?
+> The operating system gives processes to processor cores the same way.
+== Questions
+? The second smallest value of a heap is:
+* One of the two children of the top
+- At place 1 for sure
+- At the end
+= Every value has a smaller parent; only the top's children can be second.
+? Taking the top out of a heap with a million values costs about:
+* 20 steps
+- A million steps
+- 1 step
+= One way down the tree.
+? To always get the largest with `heapq`, you store:
+* The negative values
+- The values twice
+- Them sorted
+= The smallest negative is the largest value.
+?? Why can a heap live in a plain array, while a search tree usually can't?
++ A heap has no gaps: rows are full from the left | gap, full, row, complete, left
++ So the places of children follow from a formula | formula, 2i, place, index, compute
+= A heap is always filled row by row, so there are never gaps and each child's place is computed: 2i + 1 and 2i + 2. A search tree can lean to one side and would leave most of the array empty.
+# 2 | Top K | A small heap for a long list.
+tasks: ~heap-text-top ~heap-top-value-large-list ~heap-text-code
+== start | Keep Only the Best Ten
+The 10 best scores of a million. Sorting all of them is too much work. Keep a heap of 10: the **worst of the best** is on top. A new score only gets in if it beats that one.
+
+```run Find the three cheapest instead.
+import heapq
+scores, k = [71, 95, 48, 88, 99, 60, 91], 3
+best = []
+for s in scores:
+    heapq.heappush(best, s)
+    if len(best) > k:
+        heapq.heappop(best)
+print(sorted(best, reverse=True))
+```
+
+It costs O(n log k) time and only k places. It even works when the scores never stop coming.
+
+? For the k **largest**, the heap has on top:
+* The smallest of them
+- The largest
+- The newest
+= That's the one that must leave next.
+== deep | By Frequency, by Distance, by Anything
+A heap compares tuples from left to right, so put what matters first.
+
+| Question | Push |
+| K nearest points | (-distance, x, y), keep k |
+| K most frequent words, ties by alphabet | (-count, word), take k |
+| Merge k sorted lists | (value, which list, place) |
+
+```run What if two words come equally often? Check the order.
+import heapq
+from collections import Counter
+words = "tea milk tea sugar milk tea salt".split()
+heap = [(-n, w) for w, n in Counter(words).items()]
+heapq.heapify(heap)
+print([heapq.heappop(heap) for _ in range(2)])
+```
+
+**Letters apart**: arrange a text so that equal letters never stand side by side. Always take the most frequent letter that isn't the last one: hold back the one just used, and put it into the heap a step later.
+
+There's a third way, **quickselect**: like quick sort, but go on only on the side that holds the k-th. O(n) on average, and O(n²) at worst.
+
+! If two tuples are equal in the first place, the second is compared. Nodes can't be compared, so add a counter: `(value, i, node)`.
+
+? You need the 5 most frequent of a million words once. A good way is:
+* Count, then a heap of 5
+- Sort the million words
+- Compare all pairs
+= Counting is O(n), and the heap stays tiny.
+== Lab: Merge Sorted Files
+```run Add a fourth list, and an empty one.
+import heapq
+lists = [[1, 5, 9], [2, 3, 8], [4, 6, 7]]
+heap = [(row[0], i, 0) for i, row in enumerate(lists)]
+heapq.heapify(heap)
+out = []
+while heap:
+    v, i, j = heapq.heappop(heap)
+    out.append(v)
+    if j + 1 < len(lists[i]):
+        heapq.heappush(heap, (lists[i][j + 1], i, j + 1))
+print(out)
+```
+1. How many values are in the heap at most?
+2. Why is this how a database sorts more than fits into memory?
+3. Drop equal values while you merge.
+> Sort pieces that fit, write them to disk, then merge them with a heap that holds one value of each.
+== Questions
+? Top k of n values with a heap costs:
+* O(n log k)
+- O(k log n) always
+- O(n²)
+= Each value goes into a heap of k at most once.
+? n = 1,000,000 and k = 999,990. Better is:
+* Find the 10 smallest and leave them out
+- A heap of 999,990
+- Compare all pairs
+= The other side of the question is far smaller.
+? Merging 4 sorted lists, the heap holds at most:
+* 4 entries
+- All values
+- 2 entries
+= One front from each.
+?? When do you sort, when do you use a heap, and when quickselect?
++ Sort for small data or when you need the full order | sort, order, small, simple
++ A heap when values keep coming or k is small | stream, coming, small k, heap
++ Quickselect once, for a k-th value in memory | quickselect, once, average, k-th
+= Sorting is simplest and fine for small lists, or if the order is needed anyway. A heap is right for a small k and for values that keep coming. Quickselect finds one k-th value in O(n) on average, when everything is in memory and you ask once.
+# 3 | Numbers That Keep Coming | The middle of a stream, and pairs in order.
+tasks: ~heap-stream-second ~heap-pair-sum ~heap-stream-median-low
+== start | Two Halves
+What's the median of all prices so far, after each new one? Split the values into a **lower half** and an **upper half**. You only need the border: the largest of the lower half and the smallest of the upper half. Two heaps, back to back.
+
+```run Print both heaps after each value.
+import heapq
+low, high = [], []
+for v in [5, 2, 9, 4, 7]:
+    heapq.heappush(low, -v)
+    heapq.heappush(high, -heapq.heappop(low))
+    if len(high) > len(low):
+        heapq.heappush(low, -heapq.heappop(high))
+    middle = -low[0] if len(low) > len(high) else (-low[0] + high[0]) / 2
+    print(v, "->", middle)
+```
+
+? Each new value first goes through the lower heap and then to the upper one. Why?
+* So that the upper half really gets the larger value
+- To count it twice
+- To sort the heaps
+= The value handed on is the largest of the lower half, whatever came in.
+== deep | Pairs in Order, Without Making Them All
+Two sorted lists of 100,000 numbers: the k pairs with the smallest sums. There are ten thousand million pairs. But the smallest is surely (0, 0), and after (i, j) the next candidates are (i + 1, j) and (i, j + 1). Let a heap hold only the **edge** of what's been taken.
+
+```run Take 5 pairs and draw which cells of the grid were touched.
+import heapq
+a, b, k = [1, 7, 11], [2, 4, 6], 4
+heap = [(x + b[0], i, 0) for i, x in enumerate(a[:k])]
+while heap and k:
+    s, i, j = heapq.heappop(heap)
+    print(a[i], "+", b[j], "=", s)
+    k -= 1
+    if j + 1 < len(b):
+        heapq.heappush(heap, (a[i] + b[j + 1], i, j + 1))
+```
+
+“The smallest so far, then its neighbours” is a pattern you'll meet again as Dijkstra's algorithm for the shortest way.
+
+**A window that slides**: heaps can't delete in the middle. Leave old values inside, and throw them out only when they reach the top. That's called lazy deletion.
+
+! After lazy deletion the length of the heap isn't the number of living values. Count those apart.
+
+? Why is it enough to look at (i, j + 1) after (i, j)?
+* Every row's front is in the heap from the beginning
+- The lists are equal
+- Columns don't matter
+= Each row is a sorted list of its own: it's the merge of k lists.
+== Lab: The Busiest Moment
+How many rooms do these meetings need?
+```run Say which room each meeting gets.
+import heapq
+meetings = sorted([(9, 12), (10, 11), (11, 13), (12, 14), (9, 10)])
+ends = []
+most = 0
+for a, b in meetings:
+    while ends and ends[0] <= a:
+        heapq.heappop(ends)
+    heapq.heappush(ends, b)
+    most = max(most, len(ends))
+print(most, "rooms")
+```
+1. A meeting ends at 12 and one begins at 12. Does that need two rooms here?
+2. Solve it with two sorted lists, starts and ends, and no heap.
+3. Which part of this could you use for taxis and rides?
+> Sort by the start; the heap tells who's free first. Rooms, tills, servers and taxis are the same problem.
+== Questions
+? In the two heaps of the median, their sizes differ by at most:
+* 1
+- 0
+- 2
+= Otherwise the border wouldn't be in the middle.
+? Adding a value to a stream of n and getting the median costs:
+* O(log n)
+- O(n log n)
+- O(n)
+= A few pushes and pops.
+? Lazy deletion means:
+* Old values stay until they're on top
+- Nothing is ever deleted
+- Deleting twice
+= Removing from the middle of a heap would first mean finding it.
+?? How would you show the median delivery time of the last hour, live?
++ Two heaps for the halves | two heaps, half, lower, upper
++ Old values must leave: lazy deletion, or a sorted structure | old, leave, expire, lazy, window, remove
+= Keep a lower and an upper heap, and a queue with the times in order of arrival. When a value is older than an hour, mark it and adjust the sizes; it's thrown out once it reaches the top. For millions of values, counts in small buckets of minutes are good enough and much cheaper.

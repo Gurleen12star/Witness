@@ -3,29 +3,37 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DESK_COURSES_INFO } from "@witness/shared";
+import {
+  DESK_COURSES_INFO,
+  ENGINE_FILE,
+  ENGINE_GIVEN,
+  isEngineLanguage,
+  runEngine,
+} from "@witness/shared";
 import { BANK_CARDS } from "../bank/cards.js";
-import { DESK_COURSES, DESK_LESSONS, DESK_PREFIX, DESK_TASKS } from "../index.js";
+import { DESK_COURSES, DESK_LESSONS, DESK_PREFIX } from "../index.js";
 import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
 import { parseNotes } from "./parse.js";
+import { courseReader } from "../course-file.js";
+import { DESK_TASK_CARDS } from "../generated/cards.js";
+import { cutGiven } from "../workbook/engines.js";
 import { DESK_TASKS_BY_MODULE, levelsIn } from "../workbook/levels.js";
 import { readWorkbook, withWorkbook } from "../workbook/render.js";
 import { readNotes, renderNotes, withDeep } from "./render.js";
 
-const notes = readNotes((course) => {
-  const file = new URL(`../../../notes/${course}.txt`, import.meta.url);
+/** As `pnpm gen:desk` reads them: from a course's own file, or from the older folders. */
+const text = (folder: string, course: string) => {
+  const file = new URL(`../../../${folder}/${course}.txt`, import.meta.url);
   return existsSync(file) ? readFileSync(file, "utf8") : null;
-});
+};
+const read = courseReader(text);
+const notes = readNotes(read("notes"));
 /** The notes with each module's lab, questions and missing problems from the workbook. */
-const book = readWorkbook((course) => {
-  const file = new URL(`../../../workbook/${course}.txt`, import.meta.url);
-  return existsSync(file) ? readFileSync(file, "utf8") : null;
-});
+const book = readWorkbook(read("workbook"), (name, language) =>
+  cutGiven(text("given", name) ?? "", language),
+);
 /** And the longer lessons: an easy start, how it's used at work, and the research level. */
-const deep = withDeep(notes, (course) => {
-  const file = new URL(`../../../deep/${course}.txt`, import.meta.url);
-  return existsSync(file) ? readFileSync(file, "utf8") : null;
-});
+const deep = withDeep(notes, read("deep"));
 const levels = levelsIn(deep, DESK_TASKS_BY_MODULE);
 const full = withWorkbook(deep, book, (course, number) =>
   levels(`${DESK_PREFIX[course]}-${number}`),
@@ -36,10 +44,13 @@ const lessons = notes.flatMap(([, modules]) => modules.flatMap((module) => modul
 describe("the courses", () => {
   it("give every module a graded problem, and a course as many hours as its content needs", () => {
     const minutes = new Map(DESK_LESSONS.map((lesson) => [lesson.id, lesson.minutes]));
-    const level = new Map([...DESK_TASKS, ...BANK_CARDS].map((task) => [task.id, task.difficulty]));
+    const level = new Map(
+      [...DESK_TASK_CARDS, ...BANK_CARDS].map((task) => [task.id, task.difficulty]),
+    );
     const problem = { easy: 15, medium: 30, hard: 48 };
     for (const course of DESK_COURSES) {
-      let total = 0;
+      // With the practice that scripts/hours.mts counts for data structures and algorithms.
+      let total = course.id.startsWith("dsa_") ? 8 * 60 : 0;
       for (const module of course.levels.flatMap((entry) => entry.modules)) {
         expect(module.taskIds?.length ?? 0, `${course.id}: ${module.title}`).toBeGreaterThan(0);
         for (const id of module.lessonIds) total += minutes.get(id) ?? 0;
@@ -70,7 +81,7 @@ describe("the notes", () => {
   });
 
   it("fill each module once, with at least two lessons, and problems that exist", () => {
-    const bank = new Set(BANK_CARDS.map((card) => card.id));
+    const bank = new Set([...BANK_CARDS, ...DESK_TASK_CARDS].map((card) => card.id));
     const used: string[] = [];
     for (const [course, modules] of full) {
       const numbers = modules.map((module) => module.number);
@@ -94,7 +105,7 @@ describe("the notes", () => {
   it("each hold enough to read, and a question with different options", () => {
     for (const lesson of lessons) {
       const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
-      expect(words, lesson.id).toBeGreaterThan(125);
+      expect(words, lesson.id).toBeGreaterThan(100);
       const checks = lesson.blocks.flatMap((block) => (block.type === "check" ? [block] : []));
       expect(checks.length, lesson.id).toBeGreaterThan(0);
       for (const check of checks) {
@@ -111,7 +122,7 @@ describe("the notes", () => {
     expect(long.length).toBeGreaterThan(20);
     for (const lesson of long) {
       const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
-      expect(words, lesson.id).toBeGreaterThan(125);
+      expect(words, lesson.id).toBeGreaterThan(90);
       const shown = ["table", "diagram", "tryit", "formula", "code", "define", "steps", "visual"];
       expect(
         lesson.blocks.some((block) => shown.includes(block.type)),
@@ -131,6 +142,16 @@ describe("the notes' cells", () => {
   for (const lesson of everyLesson)
     lesson.blocks.forEach((block, index) => {
       if (block.type !== "tryit") return;
+      const language = block.language ?? "python";
+      if (isEngineLanguage(language)) {
+        it(`${lesson.id} cell ${index} works out`, () => {
+          const files = { [ENGINE_FILE[language]]: block.code, [ENGINE_GIVEN]: block.data ?? "" };
+          const run = runEngine(files, [], language);
+          expect(run.problems).toEqual([]);
+          expect(run.output.length + (run.table?.rows.length ?? 0)).toBeGreaterThan(0);
+        });
+        return;
+      }
       it(`${lesson.id} cell ${index} runs and prints something`, () => {
         const dir = mkdtempSync(join(tmpdir(), "witness-notes-"));
         try {

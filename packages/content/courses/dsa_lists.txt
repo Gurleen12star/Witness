@@ -1,0 +1,298 @@
+# 1 | Nodes and Links | A chain in memory, and the three-step turn.
+tasks: ~ll-move-reverse ~ll-move-swap ~ll-k-groups
+== start | A Treasure Hunt
+A linked list is a treasure hunt: each note holds a value and says where the next note is. To reach the fifth note you must follow all the ones before.
+
+| What | Array | Linked list |
+| The i-th item | O(1) | O(n) |
+| Insert at the front | O(n) | O(1) |
+| Insert behind a node you hold | O(n) | O(1) |
+
+```run Insert 15 behind 10 by changing two links.
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+head = Node(5, Node(10, Node(20)))
+node = head
+while node:
+    print(node.val, end=" -> ")
+    node = node.next
+print("end")
+```
+
+? To insert a new node behind `a`, which link is set first?
+* new.next = a.next
+- a.next = new
+- It doesn't matter
+= Otherwise the rest of the list is lost: nobody points at it any more.
+== deep | Turning a List Round
+Three names and one loop. At each node: remember the next one, turn the link round, move on.
+
+```run Draw it for three nodes. Where are before, node and after when the loop ends?
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def turn(head):
+    before, node = None, head
+    while node:
+        after = node.next
+        node.next = before
+        before, node = node, after
+    return before
+
+n = turn(Node(1, Node(2, Node(3))))
+while n:
+    print(n.val); n = n.next
+```
+
+**The helper node.** Many functions need a special case for the first node: what if it's removed? Put a made-up node in front and give back `helper.next` at the end. The special case is gone.
+
+! After `node.next = before` the way forward is lost unless you saved it. This is the most common bug with lists; it shows as a list that suddenly ends.
+
+? When the turning loop ends, the new first node is:
+* before
+- node
+- head
+= node is None then, and before stands on the last one.
+== Lab: Remove Every Three
+```run Remove every node with the value 3, also at the front.
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+head = Node(3, Node(1, Node(3, Node(3, Node(2)))))
+helper = Node(0, head)
+node = helper
+while node.next:
+    if node.next.val == 3:
+        node.next = node.next.next
+    else:
+        node = node.next
+n = helper.next
+while n:
+    print(n.val); n = n.next
+```
+1. Why does `node` stay where it is after a removal?
+2. Do it without the helper node. How many extra lines?
+3. Remove only the values that occur more than once.
+> Draw boxes and arrows for two nodes, for one node and for none. Those three pictures catch nearly every mistake.
+== Questions
+? Reaching the last node of a list with n nodes costs:
+* O(n)
+- O(1)
+- O(log n)
+= You can only follow the links.
+? The helper node is useful because:
+* The first node is no longer a special case
+- It makes the list shorter
+- It stores the length
+= Every real node then has one before it.
+? Turning a list round needs how much extra memory?
+* O(1)
+- O(n)
+- O(log n)
+= Three names, however long the list is.
+?? When would you choose a linked list over an array?
++ Inserting and removing in the middle or front, when you hold the place | insert, remove, delete, front, middle
++ You rarely need the i-th item | index, random, i-th, access, jump
+= When items are put in or taken out at places you already hold, and nobody asks for “the i-th item”. An LRU cache is the classic case. For most other things an array is faster, because its items lie side by side in memory.
+# 2 | Fast and Slow | Two speeds find the middle, the end and a loop.
+tasks: ~ll-ask-middle ~ll-move-fold ~ll-ask-cancel
+== start | The Runner With Twice the Speed
+Two runners start together, one twice as fast. When the fast one is at the end, the slow one is in the **middle**. One pass, no counting.
+
+```run With an even number of nodes there are two middles. Which one do you get?
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+head = None
+for v in [6, 5, 4, 3, 2, 1]:
+    head = Node(v, head)
+slow = fast = head
+while fast and fast.next:
+    slow, fast = slow.next, fast.next.next
+print(slow.val)
+```
+
+The k-th node **from the end** is the same trick with a gap: let the first runner go k steps ahead, then both walk at the same speed.
+
+? Why does the loop test `fast and fast.next`?
+* fast jumps two nodes, so both must exist
+- To stop early
+- To find the length
+= Otherwise `fast.next.next` asks for something that isn't there.
+== deep | Is There a Loop?
+If a link points back, a simple walk never ends. Let the two runners go: in a loop, the fast one comes closer to the slow one by one step per round, so it must catch it. Without a loop it reaches the end.
+
+Where does the loop **begin**? After they meet, put one runner back at the start and let both walk one step at a time. They meet again exactly at the beginning of the loop.
+
+```run Change where the loop starts and check the answer.
+class Node:
+    def __init__(self, val): self.val, self.next = val, None
+
+nodes = [Node(i) for i in range(8)]
+for a, b in zip(nodes, nodes[1:]): a.next = b
+nodes[-1].next = nodes[3]
+slow = fast = nodes[0]
+while True:
+    slow, fast = slow.next, fast.next.next
+    if slow is fast: break
+slow = nodes[0]
+while slow is not fast:
+    slow, fast = slow.next, fast.next
+print("the loop begins at", slow.val)
+```
+
+Why? Say it's F steps to the loop and they meet M steps inside it. The fast one ran twice as far, so F + M is a whole number of rounds. So F more steps from the meeting point end at the loop's beginning, and F steps from the start do too.
+
+! Compare nodes with `is`, not by value. Two different nodes may hold the same number.
+
+? In a loop of 6 nodes the fast runner is 4 behind the slow one. They meet after:
+* 4 rounds
+- 6 rounds
+- Never
+= The gap shrinks by one in each round.
+== Lab: Fold a List
+1 → 2 → 3 → 4 → 5 becomes 1 → 5 → 2 → 4 → 3.
+```run Three known steps: find the middle, turn the second half, zip them.
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+head = Node(1, Node(2, Node(3, Node(4, Node(5)))))
+slow = fast = head
+while fast.next and fast.next.next:
+    slow, fast = slow.next, fast.next.next
+second, slow.next = slow.next, None
+before = None
+while second:
+    second.next, before, second = before, second, second.next
+a, b = head, before
+while b:
+    a.next, b.next, a, b = b, a.next, a.next, b.next
+n = head
+while n: print(n.val); n = n.next
+```
+1. Why is the link in the middle cut?
+2. Write the last loop with names instead of one long line.
+3. Which of the three steps do you need to test whether a list is a palindrome?
+> Hard list problems are easy ones in a row. Name the steps before you write a line.
+== Questions
+? Fast and slow, 7 nodes. The slow one ends on node:
+* 4
+- 3
+- 7
+= The middle of seven.
+? To remove the 3rd node from the end, the first runner starts:
+* 3 steps ahead, with a helper node in front
+- At the end
+- 3 steps behind
+= When it reaches the end, the other stands before the node to remove.
+? Finding a loop with a set of seen nodes costs:
+* O(n) memory
+- O(1) memory
+- O(n²) time
+= The two runners need none; that's why they're asked for.
+?? Why does the fast runner never jump over the slow one inside a loop?
++ The gap changes by exactly one each round | one, gap, distance, each round, shrinks
++ So it reaches zero | zero, meet, catch, must
+= The fast one takes two steps and the slow one takes one, so the gap between them gets smaller by exactly one per round. Counting down by ones can't skip zero.
+# 3 | Two Lists and Beyond | Merge, add, and lists with more links.
+tasks: ~ll-pair-merge ~ll-pair-add ~ll-pair-minus
+== start | Zip Two Sorted Lists
+Take the smaller front node, hang it at the end of the result, move on. No new nodes are made: only links change.
+
+```run Merge them in descending order instead.
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+a, b = Node(1, Node(4, Node(6))), Node(2, Node(3, Node(9)))
+end = helper = Node(0)
+while a and b:
+    if a.val <= b.val: end.next, a = a, a.next
+    else: end.next, b = b, b.next
+    end = end.next
+end.next = a or b
+n = helper.next
+while n: print(n.val); n = n.next
+```
+
+? One of the lists is used up. What about the rest of the other?
+* Hang it on as it is
+- Copy it node by node
+- Sort it
+= It's sorted and larger than everything so far, and its links are fine.
+== deep | Numbers as Lists, and Two Lists That Join
+**Adding numbers** stored digit by digit, the last digit first: walk along both, add the digits and what's carried. Don't forget the carry after the last digit: 5 + 5 is 10.
+
+**Two lists that join**: from some node on, they share the rest. Find that node without extra memory. Let one runner walk list A then list B, the other B then A. Both walk the same distance, so they meet at the joint, or both reach the end together.
+
+```run How many steps does each runner take?
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+shared = Node(8, Node(9))
+a, b = Node(1, Node(2, Node(3, shared))), Node(7, shared)
+p, q = a, b
+while p is not q:
+    p = p.next if p else b
+    q = q.next if q else a
+print(p.val if p else None)
+```
+
+**Lists with a second link**, such as a “random” one: copy each node, keep a dictionary from old to new, then set both links by looking them up.
+
+! Merging k lists one after the other costs O(n × k). Pair them up like in merge sort, or use a heap: O(n log k).
+
+? List A has 3 nodes before the joint, list B has 1. Both runners reach it after:
+* The same number of steps
+- 3 and 1 steps
+- Never
+= Each has walked its own part, the shared part and the other's part.
+== Lab: Undo and Redo
+A list with links both ways is what an editor's undo is made of.
+```run Add redo. What happens to it after something new is typed?
+class Step:
+    def __init__(self, text, back=None): self.text, self.back, self.on = text, back, None
+
+now = Step("")
+def type_in(text):
+    global now
+    new = Step(now.text + text, now)
+    now.on = new
+    now = new
+def undo():
+    global now
+    now = now.back or now
+type_in("Hello"); type_in(" world"); undo()
+print(now.text); type_in(" there"); print(now.text)
+```
+1. Why does redo disappear after typing?
+2. A thousand steps each hold the whole text. What would you store instead?
+3. Which other apps work like that?
+> Browsers go back and forward with exactly this structure.
+== Questions
+? Merging two sorted lists of lengths m and n costs:
+* O(m + n)
+- O(m × n)
+- O(log(m + n))
+= Every step places one node for good.
+? Adding 99 and 1 stored as lists gives how many nodes?
+* 3
+- 2
+- 4
+= The last carry needs a node of its own.
+? Removing a node you hold from a list with links both ways costs:
+* O(1)
+- O(n)
+- O(log n)
+= Its neighbours are known, so two links are changed.
+?? How does an LRU cache find, move and drop entries in one step each?
++ A dictionary finds the node | dictionary, map, hash, find, key
++ A list with links both ways keeps the order, so moving and dropping change a few links | list, doubly, linked, order, both ways
+= A dictionary leads from the key to its node. The nodes sit in a list with links both ways, the newest first. Using an entry unhooks it and puts it at the front; when it's full, the last one is dropped. Each is a fixed number of link changes.

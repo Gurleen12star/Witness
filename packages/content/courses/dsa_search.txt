@@ -1,0 +1,279 @@
+# 1 | Binary Search | Halve what's left, and get the borders right.
+tasks: ~bin-up-find ~bin-turned-find ~bin-grid-kth
+== start | The Dictionary Trick
+To find “otter” in a paper dictionary you open it in the middle. “M”? Then the first half is out. Again in the middle of the rest. A dictionary with a million words needs only twenty looks.
+
+That works because it's **sorted**: one look throws away half.
+
+```run Look for 24 and for 25. How many looks each?
+a = [3, 7, 11, 15, 19, 24, 31, 40]
+goal, lo, hi = 24, 0, len(a) - 1
+while lo <= hi:
+    mid = (lo + hi) // 2
+    print("look at", mid, a[mid])
+    if a[mid] == goal:
+        print("found"); break
+    if a[mid] < goal: lo = mid + 1
+    else: hi = mid - 1
+```
+
+? 1,000,000 sorted values. About how many looks at worst?
+* 20
+- 1,000
+- 500,000
+= 2²⁰ is a little more than a million.
+== deep | Find the Border, Not the Value
+Most real questions aren't “where is x” but “**where does it begin**”: the first value ≥ x, the first bad version, the first day that's warm enough. Think of a row of no, no, no, yes, yes, yes. You look for the first yes.
+
+```run Change the test to a[mid] > goal. What does the result mean now?
+def first_at_least(a, goal):
+    lo, hi = 0, len(a)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if a[mid] >= goal:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+a = [2, 4, 4, 4, 9]
+print(first_at_least(a, 4), first_at_least(a, 5), first_at_least(a, 99))
+```
+
+One shape is enough for all of them:
+
+| Part | Why |
+| `hi = len(a)` | “Nowhere” is a possible answer |
+| `while lo < hi` | Stop when one place is left |
+| `hi = mid` on yes | mid may be the first yes, so keep it |
+| `lo = mid + 1` on no | mid is surely not |
+
+How many times does x occur? First place of ≥ x + 1 minus first place of ≥ x.
+
+! With `lo = mid` and mid rounded down, two places are left forever: lo never moves. Whenever a search hangs, look there.
+
+? In “first yes”, mid says yes. What happens?
+* hi = mid
+- hi = mid - 1
+- lo = mid
+= It might be the first one, so it stays inside.
+== Lab: A Sorted List That Was Turned
+`[15, 19, 24, 3, 7, 11]`: sorted, then cut and swapped. Find a value in O(log n).
+```run One half is always in order. Which one, and how do you know?
+a, goal = [15, 19, 24, 3, 7, 11], 7
+lo, hi = 0, len(a) - 1
+while lo <= hi:
+    mid = (lo + hi) // 2
+    if a[mid] == goal:
+        print("at", mid); break
+    if a[lo] <= a[mid]:
+        if a[lo] <= goal < a[mid]: hi = mid - 1
+        else: lo = mid + 1
+    else:
+        if a[mid] < goal <= a[hi]: lo = mid + 1
+        else: hi = mid - 1
+```
+1. Find the smallest value with the same idea.
+2. What goes wrong when equal values are allowed, such as [1, 1, 1, 0, 1]?
+3. How many places was the list turned by?
+> You trust the half that's in order: only there can you say for sure whether the value is inside.
+== Questions
+? Binary search needs:
+* An order that lets you drop half
+- Numbers
+- A list without repeats
+= Any test that goes from no to yes once is enough.
+? `first_at_least(a, x)` returns len(a). That means:
+* No value is ≥ x
+- x is at the end
+- The list is empty
+= The border lies behind the last place.
+? What's `mid` for lo = 4 and hi = 5?
+* 4
+- 5
+- 4.5
+= It's rounded down.
+?? Your binary search runs forever on a list with two values. What do you check?
++ Whether lo or hi moves in every round | move, change, progress, shrink, same
++ mid is rounded down, so lo = mid can stand still | mid, round, lo = mid, stuck
+= That the range really gets smaller each round. With mid rounded down, `lo = mid` leaves lo where it is when two places are left. Use `lo = mid + 1`, or round up.
+# 2 | Sorting, and Sorting by a Key | What a sort does, and how to use one well.
+tasks: ~sort-abs-up-up ~sort-some-sort-prime ~sort-order-double-inversions
+== start | Merge: Sorting Made Easy
+Two sorted piles are easy to join: always take the smaller front card. That's **merge sort**: cut the list into halves until each has one card (sorted by itself), then join piles.
+
+```run Print the two piles each time they're joined.
+def merge_sort(a):
+    if len(a) < 2:
+        return a
+    mid = len(a) // 2
+    left, right = merge_sort(a[:mid]), merge_sort(a[mid:])
+    out, i, j = [], 0, 0
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:
+            out.append(left[i]); i += 1
+        else:
+            out.append(right[j]); j += 1
+    return out + left[i:] + right[j:]
+
+print(merge_sort([5, 2, 9, 1, 5, 6]))
+```
+
+There are log n levels of halving, and each level handles n cards: O(n log n). No sort that only compares can beat that.
+
+? Why `<=` and not `<` when the fronts are equal?
+* Equal cards keep their order: the sort is stable
+- It's faster
+- It doesn't matter at all
+= The left pile came first in the list, so its card goes first.
+== deep | The Sorts Worth Knowing
+| Sort | Time | Extra memory | Stable | Good to know |
+| Insertion | O(n²) | none | yes | Quick when nearly sorted |
+| Merge | O(n log n) | O(n) | yes | Always the same speed |
+| Quick | O(n log n) on average, O(n²) at worst | a little | no | Fast in practice |
+| Heap | O(n log n) | none | no | From the heap lessons |
+| Counting | O(n + range) | O(range) | yes | Small whole numbers only |
+
+In practice you call the built-in sort and choose the **key**.
+
+```run Sort by length, and equal lengths backwards by alphabet.
+people = [("Asha", 31), ("Ravi", 25), ("Meena", 31), ("Zoya", 25)]
+print(sorted(people, key=lambda p: (p[1], p[0])))
+print(sorted(people, key=lambda p: (-p[1], p[0])))
+```
+
+A tuple as key means “first by this, then by that”. A minus turns numbers round. Because Python's sort is stable, you can also sort twice: by the less important thing first.
+
+! `sorted(["10", "9", "2"])` gives 10, 2, 9: these are texts. Use `key=int`.
+
+? You sort by name first, then (stable) by age. The result is ordered by:
+* Age, and equal ages by name
+- Name, and equal names by age
+- Age only
+= The second sort keeps the earlier order inside equal ages.
+== Lab: The Largest Number
+Join the numbers so that the result is as large as possible: [3, 30, 34, 5, 9] gives 9534330.
+```run Which one belongs first: 3 or 30? Compare 330 with 303.
+from functools import cmp_to_key
+a = ["3", "30", "34", "5", "9"]
+a.sort(key=cmp_to_key(lambda x, y: 1 if x + y < y + x else -1))
+print("".join(a))
+```
+1. Why isn't sorting by number enough? And as texts?
+2. What should come out for [0, 0]?
+3. Build the smallest number instead.
+> When two neighbours in the right order can't be improved by a swap, the whole list is right. Many greedy proofs work like that.
+== Questions
+? Sorting n values by comparing costs at best:
+* O(n log n)
+- O(n)
+- O(n²)
+= There are n! orders, and each comparison answers one yes-or-no question.
+? Ages of a million people, 0 to 120. The quickest sort is:
+* Counting
+- Merge
+- Quick
+= Count how often each age occurs: one pass and 121 counters.
+? A stable sort:
+* Keeps the order of equal items
+- Never fails
+- Uses no memory
+= That matters as soon as items hold more than the key.
+?? When is quick sort slow, and what's done about it?
++ When the pivot is always the smallest or largest, such as on a sorted list | sorted, smallest, largest, pivot, bad
++ Choose a random pivot, or the middle of three | random, median, middle, shuffle
+= When every pivot lands at an end, one side stays empty and it takes n rounds: O(n²), for example with the first item as pivot on a sorted list. A random pivot, or the middle of three, makes that very unlikely.
+# 3 | Search the Answer | Guess, check, halve; and intervals.
+tasks: ~iv-attend ~bin-answer-ship ~bin-answer-largest-sum
+== start | Guess the Speed
+Koko has piles of bananas and 8 hours. What's the slowest speed that still finishes? You can't compute it directly. But for any **guess** you can check quickly whether it's enough. And if speed 6 is enough, so is 7. No, no, no, yes, yes: search the border.
+
+```run How many guesses are needed when the largest pile has a million?
+piles, hours = [3, 6, 7, 11], 8
+def enough(speed):
+    return sum((p + speed - 1) // speed for p in piles) <= hours
+
+lo, hi = 1, max(piles)
+while lo < hi:
+    mid = (lo + hi) // 2
+    if enough(mid): hi = mid
+    else: lo = mid + 1
+print(lo)
+```
+
+? What must be true so that you may search the answer?
+* Once a guess works, every larger one works too
+- The piles are sorted
+- The answer is small
+= There has to be one border between no and yes.
+== deep | Smallest Largest, Largest Smallest
+Whenever a question says “the **smallest** possible **largest** …” or “the largest possible smallest …”, think of this.
+
+| Question | Guess | Check, in one greedy pass |
+| Ship all parcels in d days | the ship's size | Load until full, count the days |
+| Split into k parts, largest sum small | that sum | Cut when it would be passed |
+| Place cows far apart | the distance | Put each at the first place far enough |
+
+The cost is (checks) × (one check): about 30 × n for answers up to a thousand million.
+
+```run Split the list into 3 parts so that the largest sum is as small as possible.
+a, k = [7, 2, 5, 10, 8], 3
+def fits(limit):
+    parts, now = 1, 0
+    for v in a:
+        if now + v > limit:
+            parts, now = parts + 1, 0
+        now += v
+    return parts <= k
+lo, hi = max(a), sum(a)
+while lo < hi:
+    mid = (lo + hi) // 2
+    if fits(mid): hi = mid
+    else: lo = mid + 1
+print(lo)
+```
+
+! Choose `lo` with care. With lo = 0 a single number may be larger than the limit, and the check would lie.
+
+? Why does `lo` start at max(a)?
+* The part with the largest number has at least that sum
+- It's faster
+- Sums can't be zero
+= No smaller limit can ever work.
+== Lab: Merge Busy Times
+```run Print the free times between them as well.
+busy = [(9, 11), (15, 16), (10, 12), (12, 13)]
+busy.sort()
+out = [list(busy[0])]
+for a, b in busy[1:]:
+    if a <= out[-1][1]:
+        out[-1][1] = max(out[-1][1], b)
+    else:
+        out.append([a, b])
+print(out)
+```
+1. Why is `max` needed? Find two times that show it.
+2. Does (10, 12) and (12, 13) overlap? Who decides that?
+3. How many meetings can one person attend? Sort by the end, not by the start.
+> Nearly every question about intervals begins with a sort. What you sort by is the idea.
+== Questions
+? “The smallest possible largest load” should make you think of:
+* Searching the answer
+- A dictionary
+- Recursion
+= Guess the load and check it.
+? The answer lies between 1 and 1,000,000,000. How many checks?
+* About 30
+- About 1,000
+- A thousand million
+= 2³⁰ is a little more than a thousand million.
+? To attend as many meetings as possible, take first the one that:
+* Ends first
+- Starts first
+- Is shortest
+= It leaves the most time for the rest.
+?? What are the three things you need before you can search the answer?
++ A range that surely holds the answer | range, low, high, lo, hi, between
++ A check for one guess | check, test, enough, possible, feasible
++ One border: from no to yes only once | border, monotonic, once, then all, larger
+= A range that surely contains the answer, a quick check that tells whether a guess is good enough, and the certainty that beyond the first good guess every guess is good.

@@ -1,10 +1,23 @@
-import type { Lesson } from "@witness/shared";
+import type { Lesson, Task } from "@witness/shared";
+import { getFoundryTask } from "../foundry/private.js";
 import { DESK_COURSES, DESK_LESSONS, DESK_TASKS } from "./index.js";
 import { NOTE_LESSONS } from "./notes/index.js";
 
 const HEAD = "/** Written by `pnpm gen:desk`: don't edit. */\n// prettier-ignore\n";
 const rows = (list: readonly unknown[]) =>
   list.map((row) => `  ${JSON.stringify(row)},`).join("\n");
+
+/** The foundry's problems that a module has as its own tasks. Stops at a name that's wrong. */
+const fromFoundry = (): Task[] =>
+  DESK_COURSES.flatMap((course) => course.levels)
+    .flatMap((level) => level.modules)
+    .flatMap((module) => module.taskIds.map((id) => ({ id, module: module.id })))
+    .filter(({ id }) => id.startsWith("pf-"))
+    .map(({ id, module }) => {
+      const task = getFoundryTask(id);
+      if (!task) throw new Error(`${module}: there's no problem called ${id}`);
+      return task;
+    });
 
 /**
  * The AI courses as lists show them: names, minutes and levels, with the text of each lesson in a
@@ -44,7 +57,12 @@ export function renderDeskCards(): Record<string, string> {
     `export const DESK_LESSONS: Lesson[] = [\n${rows(DESK_LESSONS.map(card))}\n];\n\n` +
     `/** The modules' problems as lists show them. */\n// prettier-ignore\n` +
     `export const DESK_TASK_CARDS: Pick<Task, "id" | "title" | "difficulty" | "tags">[] = [\n${rows(
-      DESK_TASKS.map(({ id, title, difficulty, tags }) => ({ id, title, difficulty, tags })),
+      [...DESK_TASKS, ...fromFoundry()].map(({ id, title, difficulty, tags }) => ({
+        id,
+        title,
+        difficulty,
+        tags,
+      })),
     )}\n];\n`;
   files["load.ts"] =
     `import type { Lesson } from "@witness/shared";\n\n${HEAD}export const LESSON_FILES: Record<string, () => Promise<{ LESSONS: Lesson[] }>> = {\n${loads.join("\n")}\n};\n`;
