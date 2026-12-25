@@ -951,7 +951,7 @@ export function DeskPreviewScene({
       {/* The whiteboard: every answer so far, written up. */}
       <rect x="16" y="12" width="300" height="86" rx="8" className={paper} />
       <Label x={28} y={31} size={11} anchor="start">
-        My AI plan
+        My plan
       </Label>
       <path d="M28 37h66" className={accent} strokeWidth="2" />
       {lines.length === 0 && (

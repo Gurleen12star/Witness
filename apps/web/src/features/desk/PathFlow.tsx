@@ -36,6 +36,7 @@ export function PathFlow({
   onPick,
   goal,
   label,
+  building = false,
   children,
 }: {
   courses: FlowCourse[];
@@ -44,6 +45,8 @@ export function PathFlow({
   onPick: (id: DeskCourseId | null) => void;
   goal: { title: string; note: string; onOpen: () => void };
   label: string;
+  /** Puts the path together before the student's eyes: each course, then the arrows to it. */
+  building?: boolean;
   children?: ReactNode;
 }) {
   const still = useReducedMotion();
@@ -55,6 +58,10 @@ export function PathFlow({
 
   const ids = useMemo(() => courses.map((course) => course.id), [courses]);
   const layers = useMemo(() => layersOf(ids), [ids]);
+  const beat = building ? 260 : 80;
+  /** When a box arrives; the goal is the last one. */
+  const arrives = (id: string) =>
+    120 + (id === GOAL ? ids.length : ids.indexOf(id as DeskCourseId)) * beat;
   const nodes = useMemo(() => layers.flat(), [layers]);
   const byId = useMemo(() => new Map(courses.map((course) => [course.id, course])), [courses]);
   const narrow = width > 0 && width < 600;
@@ -161,7 +168,7 @@ export function PathFlow({
                 ? "pt-6 pb-4"
                 : "py-4"
         } ${quiet ? "opacity-35" : ""}`}
-        style={{ animationDelay: `${120 + order * 80}ms` }}
+        style={{ animationDelay: `${120 + order * beat}ms` }}
       >
         <span className="flex items-center gap-1.5" style={{ color: STAGE_TONE[node.stage] }}>
           <Glyph path={STAGE_ICON[node.stage]} />
@@ -195,7 +202,7 @@ export function PathFlow({
       data-flow={GOAL}
       onClick={goal.onOpen}
       className="flow-box relative flex min-h-[6.25rem] w-full flex-col items-center justify-center rounded-2xl bg-ink px-4 py-4 text-center text-canvas transition-transform hover:-translate-y-0.5"
-      style={{ animationDelay: `${160 + courses.length * 80}ms` }}
+      style={{ animationDelay: `${arrives(GOAL)}ms` }}
     >
       <span className="flow-flag text-signal">
         <Glyph path="M5 21V4M5 4h11l-2 4 2 4H5" />
@@ -272,7 +279,9 @@ export function PathFlow({
               <g
                 key={`${from}-${to}`}
                 className="flow-edge"
-                style={{ animationDelay: `${260 + index * 90}ms` }}
+                style={{
+                  animationDelay: `${building ? arrives(to) + 200 : 260 + index * 90}ms`,
+                }}
                 opacity={line && !live ? 0.3 : 1}
               >
                 <path
@@ -285,7 +294,13 @@ export function PathFlow({
                   className={live ? "" : "flow-dash"}
                 />
                 {!still && (
-                  <circle r={live ? 4 : 2.75} fill={live ? "var(--signal)" : "var(--muted)"}>
+                  // Hidden until it sets off: before that it would sit in the corner.
+                  <circle
+                    r={live ? 4 : 2.75}
+                    fill={live ? "var(--signal)" : "var(--muted)"}
+                    opacity="0"
+                  >
+                    <set attributeName="opacity" to="1" begin={`${(index % 7) * 0.45}s`} />
                     <animateMotion
                       dur={live ? "1.8s" : "3.6s"}
                       begin={`${(index % 7) * 0.45}s`}
@@ -313,7 +328,8 @@ export function PathFlow({
               <g
                 key={node.id}
                 opacity={quiet ? 0.4 : 1}
-                className="transition-opacity duration-300"
+                className={`transition-opacity duration-300 ${building ? "flow-edge" : ""}`}
+                style={building ? { animationDelay: `${arrives(node.id)}ms` } : undefined}
               >
                 {detail && (
                   <path

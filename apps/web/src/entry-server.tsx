@@ -10,7 +10,12 @@ import { StartPage } from "./features/onboarding/StartPage";
 import { WorkspacePage } from "./features/workspace/WorkspacePage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { DeskPage } from "./features/desk/DeskPage";
-import type { PageId } from "./config/site";
+import { pageHref, pageMeta, type PageId } from "./config/site";
+import { catalogPages } from "./features/catalog/catalog";
+import { CatalogPage, type Linker } from "./features/catalog/CatalogPage";
+import { pageFacts } from "./features/catalog/facts";
+import { catalogData } from "./seo/catalog-data";
+import { headTags, normalizeSiteUrl } from "./seo/head";
 
 export { buildHeadTags, normalizeSiteUrl } from "./seo/head";
 
@@ -53,4 +58,44 @@ export async function render(page: PageId): Promise<string> {
     progressiveChunkSize: Number.POSITIVE_INFINITY,
   });
   return new Response(prelude).text();
+}
+
+/** Pages of the app that search engines should list, besides the catalogue. */
+export const indexedPaths = () =>
+  Object.values(pageMeta).flatMap((meta) => (meta.indexed ? [meta.path] : []));
+
+/**
+ * The public pages about tracks and courses, ready to write: they need no script, so this is all
+ * there is of them. `only` leaves out course pages where the files of a build are limited.
+ */
+export async function renderCatalog({
+  siteUrl,
+  only,
+}: {
+  siteUrl?: string | undefined;
+  only?: "tracks";
+}): Promise<{ path: string; html: string; head: string }[]> {
+  const origin = normalizeSiteUrl(siteUrl);
+  const pages = catalogPages().filter((page) => only !== "tracks" || page.kind !== "course");
+  const built = new Set(pages.map((page) => page.path));
+  const app = new Map(
+    (Object.keys(pageMeta) as PageId[]).map((id) => [pageMeta[id].path, id] as const),
+  );
+  return Promise.all(
+    pages.map(async (page) => {
+      const up = "../".repeat(page.path.split("/").filter(Boolean).length);
+      const link: Linker = (path) => {
+        const id = app.get(path);
+        if (id) return `${up}${pageHref(id)}`.replace(/\/\.\/$/, "/");
+        return built.has(path) ? `${up}${path.slice(1)}${pageHref("legal").slice(6)}` : null;
+      };
+      const facts = await pageFacts(page);
+      const { prelude } = await prerender(<CatalogPage page={page} link={link} {...facts} />);
+      return {
+        path: page.path,
+        html: await new Response(prelude).text(),
+        head: headTags({ ...page, indexed: true }, origin, catalogData(page, facts, origin)),
+      };
+    }),
+  );
 }

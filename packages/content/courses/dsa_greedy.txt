@@ -181,7 +181,7 @@ print(start if total >= 0 else "impossible")
 # 3 | Numbers and Texts | Build the best result piece by piece.
 tasks: ~gre-num-coins-rupees ~gre-text-labels ~gre-text-moves
 == start | The Longest Even Text
-Put letters in any order to make a palindrome that's as long as possible. Each pair of equal letters gives two places, one left and one right. One single letter may stand in the middle.
+Put letters in any order to make a palindrome that's as long as possible. Each pair of equal letters gives two places, one left and one right. One single letter may stand in the middle. Greedy means here: take every pair you can get, since a pair never harms another.
 
 ```run Build one of the palindromes, not only its length.
 from collections import Counter

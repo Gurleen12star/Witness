@@ -1093,3 +1093,14 @@ button.bug-row:focus-visible {
   stroke-width: 5px;
   stroke-linejoin: round;
 }
+
+/* ---------- The public pages about tracks and courses ---------- */
+.catalog-hero {
+  background:
+    radial-gradient(
+      60rem 30rem at 85% -20%,
+      color-mix(in srgb, var(--signal) 16%, transparent),
+      transparent 70%
+    ),
+    var(--canvas);
+}

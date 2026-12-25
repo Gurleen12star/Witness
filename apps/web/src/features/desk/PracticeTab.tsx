@@ -1,4 +1,5 @@
 import type { DeskState } from "@witness/content";
+import { DESIGN_CARDS } from "@witness/content/designs";
 import { sheetPlan } from "@witness/content/foundry";
 import {
   DESK_COURSES_INFO,
@@ -117,8 +118,9 @@ export function PracticeTab({
 /** Tracks with projects to train anywhere and upload the predictions of. */
 const PROJECT_TRACKS: ReadonlySet<DeskTrackId> = new Set(["ai_ml", "data_science"]);
 
-const contentOf = (problems: number, questions: number) =>
+const contentOf = (set: string, problems: number, questions: number) =>
   [
+    ...(set === DESIGN_SET ? [`${DESIGN_CARDS.length} designs`] : []),
     ...(problems ? [`${problems.toLocaleString("en-IN")} problems`] : []),
     ...(questions ? [`${questions} questions`] : []),
   ].join(", ");
@@ -236,7 +238,7 @@ function Sets({
                   title={course.title}
                   summary={isDeskCourseId(course.id) ? DESK_COURSES_INFO[course.id].blurb : ""}
                   index={index}
-                  left={contentOf(own.length, asked)}
+                  left={contentOf(course.id, own.length, asked)}
                   right={`${finished}/${size}`}
                   meta={own.length ? levels.join(", ") : "Practice, or a timed quiz"}
                   share={size ? finished / size : 0}

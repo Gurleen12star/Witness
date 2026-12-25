@@ -1,15 +1,11 @@
-import {
-  LAB_CARDS,
-  LAB_NEWER,
-  LAB_SHELVES,
-  type DeskState,
-  type LabShelfId,
-} from "@witness/content";
+import { LAB_NEWER, labCard, type DeskState, type LabShelfId } from "@witness/content";
+import type { DeskTrackId } from "@witness/shared";
 import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Ring } from "@/features/dashboard/parts";
 import { STUDIOS } from "../labs/studio/registry";
 import { Cover } from "./Cover";
+import { DESKS, labsFor, shelvesFor } from "./desks";
 import { plainClick, searchFor, type DeskRoute } from "./model";
 import { Arrow, ViewHead } from "./parts";
 import { primaryButton } from "./styles";
@@ -17,20 +13,26 @@ import { primaryButton } from "./styles";
 /** Visualization: studios where the student brings the data, then shelves of small modules. */
 export function LabTab({
   state,
+  track,
   onNavigate,
 }: {
   state: DeskState;
+  track: DeskTrackId;
   onNavigate: (route: DeskRoute) => void;
 }) {
+  const cards = labsFor(track);
+  const shelves = shelvesFor(track);
   const [shelf, setShelf] = useState<LabShelfId | "all">("all");
   const [query, setQuery] = useState("");
   const search = useDeferredValue(query.trim().toLowerCase());
   const done = useMemo(() => new Set(state.progress.labs), [state.progress.labs]);
-  const next = LAB_CARDS.find((card) => !done.has(card.id));
-  const shown = LAB_SHELVES.filter((entry) => shelf === "all" || entry.id === shelf)
+  const seen = cards.filter((card) => done.has(card.id)).length;
+  const next = cards.find((card) => !done.has(card.id));
+  const shown = shelves
+    .filter((entry) => shelf === "all" || entry.id === shelf)
     .map((entry) => ({
       ...entry,
-      cards: LAB_CARDS.filter(
+      cards: cards.filter(
         (card) =>
           card.shelf === entry.id &&
           (!search || `${card.title} ${card.blurb} ${entry.title}`.toLowerCase().includes(search)),
@@ -45,10 +47,10 @@ export function LabTab({
         lead="See how machine learning works by touching it. Place the points, turn the landscape, train the network, and watch every number move with you."
         action={
           <div className="flex items-center gap-4">
-            <Ring share={done.size / LAB_CARDS.length} size={84} label="Modules finished" />
+            <Ring share={seen / cards.length} size={84} label="Modules finished" />
             <p className="text-[0.875rem] text-muted">
               <span className="block font-mono text-[1.25rem] font-semibold text-ink tabular-nums">
-                {done.size} of {LAB_CARDS.length}
+                {seen} of {cards.length}
               </span>
               modules finished
             </p>
@@ -98,7 +100,7 @@ export function LabTab({
         aria-label="Shelves"
         className="-mt-3 flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-wrap"
       >
-        {[{ id: "all" as const, title: "All" }, ...LAB_SHELVES].map((entry) => (
+        {[{ id: "all" as const, title: "All" }, ...shelves].map((entry) => (
           <button
             key={entry.id}
             type="button"
@@ -119,7 +121,9 @@ export function LabTab({
           Nothing matches “{query.trim()}”. Try a shorter word, or pick another shelf.
         </p>
       )}
-      {shelf === "all" && !search && <Newer done={done} onNavigate={onNavigate} />}
+      {shelf === "all" && !search && !DESKS[track].shelves && (
+        <Newer done={done} onNavigate={onNavigate} />
+      )}
       {shown.map((entry) => (
         <section key={entry.id} aria-label={entry.title} className="grid min-w-0 gap-4">
           <div>
@@ -255,7 +259,7 @@ function Newer({
       </div>
       <ul className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {LAB_NEWER.map(({ id, why }) => {
-          const card = LAB_CARDS.find((entry) => entry.id === id);
+          const card = labCard(id);
           return card ? (
             <li key={id} className="min-w-0">
               <a

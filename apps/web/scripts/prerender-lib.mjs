@@ -30,15 +30,30 @@ export function buildRobots(siteUrl) {
   return `${lines.join("\n")}\n`;
 }
 
-export function buildSitemap(siteUrl, lastModified) {
+export function buildSitemap(siteUrl, lastModified, paths = ["/"]) {
+  const urls = paths.map(
+    (path) =>
+      `  <url>\n    <loc>${siteUrl}${path}</loc>\n    <lastmod>${lastModified}</lastmod>\n  </url>\n`,
+  );
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${siteUrl}/</loc>
-    <lastmod>${lastModified}</lastmod>
-  </url>
-</urlset>
+${urls.join("")}</urlset>
 `;
+}
+
+/**
+ * A built page's HTML for pages that need no script: its styles, its inline theme script and the
+ * two placeholders, without the modules that would start the app.
+ */
+export function staticTemplate(template) {
+  return template
+    .replace(/\s*<script type="module"[^>]*><\/script>/g, "")
+    .replace(/\s*<link rel="modulepreload"[^>]*>/g, "");
+}
+
+/** Points `./assets/…` and `../assets/…` of a page's styles at the right place from `depth` folders down. */
+export function atDepth(html, depth) {
+  return html.replace(/((?:href|src)=")(?:\.\.?\/)+(assets\/)/g, `$1${"../".repeat(depth)}$2`);
 }
 
 /** Fonts the first screen needs, preloaded so the headline never reflows when they arrive. */

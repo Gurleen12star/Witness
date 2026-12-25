@@ -19,7 +19,6 @@ import {
   judgeScenario,
   judgeSql,
   MONGO_RUNTIME,
-  runEngine,
   scenarioArgs,
   stackParts,
   usesModules,
@@ -207,6 +206,7 @@ export class Runner {
     const id = this.nextId++;
     if (language === "sql") return this.runSql(id, files, checks);
     if (isEngineLanguage(language)) {
+      const { runEngine } = await import("./engines");
       const done = runEngine(files, checks, language);
       const say =
         (level: "log" | "error") =>

@@ -2394,7 +2394,7 @@ export const DESK_LESSONS: Lesson[] = [
   {"id":"ai-bits-2-deep","title":"Two Lonely Ones, and Threes","minutes":5,"blocks":[]},
   {"id":"ai-bits-2-lab","title":"Largest XOR of Two Numbers","minutes":10,"practice":{"goal":"","files":{}},"blocks":[]},
   {"id":"ai-bits-2-check","title":"Check Yourself","minutes":6,"blocks":[]},
-  {"id":"ai-bits-3-start","title":"A Number That Is a Set","minutes":4,"blocks":[]},
+  {"id":"ai-bits-3-start","title":"A Number That Is a Set","minutes":5,"blocks":[]},
   {"id":"ai-bits-3-deep","title":"The Set Is the State","minutes":5,"blocks":[]},
   {"id":"ai-bits-3-lab","title":"Split the Bill of Things","minutes":10,"practice":{"goal":"","files":{}},"blocks":[]},
   {"id":"ai-bits-3-check","title":"Check Yourself","minutes":5,"blocks":[]},

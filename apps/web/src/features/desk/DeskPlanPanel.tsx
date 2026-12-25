@@ -12,6 +12,7 @@ import {
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Tabs } from "@/components/ui/Tabs";
 import { Panel, Ring } from "@/features/dashboard/parts";
+import { DESKS } from "./desks";
 import { linksOf } from "./flow";
 import { PathFlow } from "./PathFlow";
 import { courseById, planWeeks, type DeskRoute } from "./model";
@@ -177,7 +178,10 @@ export function DeskPlanPanel({
               goal={{
                 title: `Ready to apply by week ${last}`,
                 note: "A project, then timed rounds",
-                onOpen: () => onNavigate({ tab: "simulation" }),
+                onOpen: () =>
+                  onNavigate({
+                    tab: DESKS[plan.track].without.includes("simulation") ? "hiring" : "simulation",
+                  }),
               }}
             >
               <Chosen

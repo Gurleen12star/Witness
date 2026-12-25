@@ -10,7 +10,7 @@
 import type { ApiMock, DomExpect, ScenarioStep, SentRequest } from "./runtime/scenario.js";
 import type { Flowchart } from "./flowchart.js";
 import type { DeskCourseId } from "./desk/index.js";
-import { ENGINE_FILE, ENGINE_LANGUAGES, type EngineLanguage } from "./engines/judge.js";
+import { ENGINE_FILE, ENGINE_LANGUAGES, type EngineLanguage } from "./engines/language.js";
 import type { DaxModelId } from "./engines/models.js";
 import type { SolveCase, SolveFn } from "./solve.js";
 import type { ShellSetup } from "./engines/shell.js";

@@ -1,5 +1,6 @@
-import type { Check, CheckResult, Files, JsonValue, RunLanguage } from "../curriculum.js";
+import type { Check, CheckResult, Files, JsonValue } from "../curriculum.js";
 import { evaluate, type DaxCell } from "./dax.js";
+import { ENGINE_FILE, ENGINE_GIVEN, type EngineLanguage } from "./language.js";
 import { daxModel } from "./models.js";
 import {
   columnName,
@@ -12,24 +13,7 @@ import {
 } from "./sheet.js";
 import { runShell, shellFacts, startShell } from "./shell.js";
 
-/**
- * Languages that need no compiler and no database: a spreadsheet's formulas, DAX measures and a
- * Linux terminal. One function runs them and judges their checks, in the browser and on the server.
- */
-export const ENGINE_LANGUAGES = ["excel", "dax", "shell"] as const;
-export type EngineLanguage = (typeof ENGINE_LANGUAGES)[number];
-export const isEngineLanguage = (language: RunLanguage): language is EngineLanguage =>
-  (ENGINE_LANGUAGES as readonly string[]).includes(language);
-
-export const ENGINE_FILE: Record<EngineLanguage, string> = {
-  excel: "formulas.xl",
-  dax: "measures.dax",
-  shell: "script.sh",
-};
-
-/** Beside a lesson's cell or lab: the sheet or the files it starts from. No test reads it. */
-export const ENGINE_GIVEN = "given.txt";
-
+/** What one run gave, on either side: the browser and the server run and judge the same way. */
 export type EngineRun = {
   results: CheckResult[];
   /** What a terminal printed, and what couldn't be read. */

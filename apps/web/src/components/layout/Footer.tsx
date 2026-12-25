@@ -1,4 +1,4 @@
-import { navigation, pageHref, site } from "@/config/site";
+import { navigation, pageHref, site, trackHref, TRACK_PAGES } from "@/config/site";
 import { Container } from "@/components/ui/Container";
 import { Logo } from "./Logo";
 
@@ -16,6 +16,19 @@ export function Footer() {
               <li key={item.href}>
                 <a href={item.href} className="transition-colors hover:text-ink">
                   {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </Container>
+      <Container className="border-t border-line py-8">
+        <nav aria-label="Tracks" className="text-sm text-muted">
+          <ul className="flex flex-wrap gap-x-7 gap-y-3">
+            {TRACK_PAGES.map((track) => (
+              <li key={track.slug}>
+                <a href={trackHref(track.slug)} className="transition-colors hover:text-ink">
+                  {track.label}
                 </a>
               </li>
             ))}

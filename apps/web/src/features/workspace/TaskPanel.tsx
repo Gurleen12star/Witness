@@ -1,7 +1,7 @@
 import type { PublicTask, TaskProgress } from "@witness/content";
 import type { ReactNode } from "react";
 import { LessonBlocks } from "./blocks/LessonBlocks";
-import { Difficulty } from "./CourseDrawer";
+import { Difficulty } from "./Difficulty";
 import { ExampleCards, TestCases } from "./statement/StatementParts";
 
 type Props = {

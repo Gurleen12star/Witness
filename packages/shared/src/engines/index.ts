@@ -1,3 +1,4 @@
+export * from "./language.js";
 export * from "./sheet.js";
 export * from "./dax.js";
 export * from "./shell.js";

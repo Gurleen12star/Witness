@@ -11,7 +11,7 @@ import { CodeArea, type CodeAreaControls } from "../CodeArea";
 import { useIntegrityWatch } from "../watch";
 import { WorkReport } from "../WorkReport";
 import { WittyPanel } from "../coach/WittyPanel";
-import { Difficulty } from "../CourseDrawer";
+import { Difficulty } from "../Difficulty";
 import { TestList } from "../output/OutputDock";
 import { ExampleCards } from "../statement/StatementParts";
 import { placementNote } from "../placement-state";

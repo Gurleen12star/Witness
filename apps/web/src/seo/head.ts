@@ -7,6 +7,8 @@ type HeadOptions = {
   /** Which page the tags are for. */
   page?: PageId;
 };
+/** What a page tells search engines and link previews, wherever it comes from. */
+export type HeadMeta = { path: string; title: string; description: string; indexed: boolean };
 
 const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -53,8 +55,13 @@ export function structuredData(siteUrl?: string) {
 /** Builds the <head> tags for a page. Values are escaped. */
 export function buildHeadTags({ siteUrl, page = "home" }: HeadOptions = {}): string {
   const origin = normalizeSiteUrl(siteUrl);
+  // Structured data describes the product and its FAQ, which only the landing page shows.
+  return headTags(pageMeta[page], origin, page === "home" ? structuredData(origin) : undefined);
+}
+
+/** The tags for any page: its words, its canonical address and its structured data. */
+export function headTags(meta: HeadMeta, origin: string | undefined, data?: unknown): string {
   const absolute = (path: string) => (origin ? `${origin}${path}` : path);
-  const meta = pageMeta[page];
   const title = escapeHtml(meta.title);
   const description = escapeHtml(meta.description);
 
@@ -82,10 +89,7 @@ export function buildHeadTags({ siteUrl, page = "home" }: HeadOptions = {}): str
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${escapeHtml(absolute("/og-image.png"))}" />`,
-    // Structured data describes the product and its FAQ, which only the landing page shows.
-    page === "home"
-      ? `<script type="application/ld+json">${safeJson(structuredData(origin))}</script>`
-      : "",
+    data ? `<script type="application/ld+json">${safeJson(data)}</script>` : "",
   ];
 
   return tags.filter(Boolean).join("\n    ");

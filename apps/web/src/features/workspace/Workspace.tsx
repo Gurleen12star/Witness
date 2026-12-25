@@ -54,7 +54,6 @@ import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
 import { ThinkFirst } from "./ThinkFirst";
 import { TaskClock } from "./TaskClock";
-import { SubmissionPage } from "./SubmissionPage";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
 import { useIntegrityWatch } from "./watch";
 import { TopBar } from "./TopBar";
@@ -67,6 +66,9 @@ const TestRoom = lazy(() =>
 );
 const PlacementOffer = lazy(() =>
   import("./PlacementOffer").then((module) => ({ default: module.PlacementOffer })),
+);
+const SubmissionPage = lazy(() =>
+  import("./SubmissionPage").then((module) => ({ default: module.SubmissionPage })),
 );
 // The side panels and Witty's reactions start loading as the workspace opens, without holding up
 // its first paint: they're closed or empty until someone asks for them.
@@ -775,52 +777,54 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         onTour={() => setTour(true)}
         onShortcuts={() => setShortcuts(true)}
       />
-      {content.kind === "task" && (
-        <SubmissionPage
-          key={content.task.id}
-          open={submissionsOpen}
-          onClose={() => setSubmissionsOpen(false)}
-          source={source}
-          taskId={content.task.id}
-          title={content.task.title}
-          maxPoints={content.task.points}
-          latest={submission}
-          difficulty={content.task.difficulty}
-          next={
-            practice
-              ? nextProblem
-                ? { title: nextProblem.title, onOpen: () => openProblem(nextProblem.id) }
-                : undefined
-              : near.next
+      {content.kind === "task" && (submissionsOpen || submission) && (
+        <Suspense fallback={null}>
+          <SubmissionPage
+            key={content.task.id}
+            open={submissionsOpen}
+            onClose={() => setSubmissionsOpen(false)}
+            source={source}
+            taskId={content.task.id}
+            title={content.task.title}
+            maxPoints={content.task.points}
+            latest={submission}
+            difficulty={content.task.difficulty}
+            next={
+              practice
+                ? nextProblem
+                  ? { title: nextProblem.title, onOpen: () => openProblem(nextProblem.id) }
+                  : undefined
+                : near.next
+                  ? {
+                      title: place?.course.titles[near.next.id] ?? "Next",
+                      onOpen: () => near.next && open(near.next),
+                    }
+                  : undefined
+            }
+            progress={
+              practice && practiceSet
                 ? {
-                    title: place?.course.titles[near.next.id] ?? "Next",
-                    onOpen: () => near.next && open(near.next),
-                  }
-                : undefined
-          }
-          progress={
-            practice && practiceSet
-              ? {
-                  label: practiceSet.title,
-                  done: practiceSet.problems.filter(
-                    (problem) =>
-                      practiceSet.status[problem.id]?.solved ||
-                      (problem.id === practice.id && solvedNow),
-                  ).length,
-                  total: practiceSet.problems.length,
-                }
-              : place
-                ? {
-                    label: `${place.module.title} tasks`,
-                    done: place.module.taskIds.filter(
-                      (id) =>
-                        data.progress.tasks[id]?.solved || (id === content.task.id && solvedNow),
+                    label: practiceSet.title,
+                    done: practiceSet.problems.filter(
+                      (problem) =>
+                        practiceSet.status[problem.id]?.solved ||
+                        (problem.id === practice.id && solvedNow),
                     ).length,
-                    total: place.module.taskIds.length,
+                    total: practiceSet.problems.length,
                   }
-                : undefined
-          }
-        />
+                : place
+                  ? {
+                      label: `${place.module.title} tasks`,
+                      done: place.module.taskIds.filter(
+                        (id) =>
+                          data.progress.tasks[id]?.solved || (id === content.task.id && solvedNow),
+                      ).length,
+                      total: place.module.taskIds.length,
+                    }
+                  : undefined
+            }
+          />
+        </Suspense>
       )}
       <Suspense fallback={null}>
         {practice ? (

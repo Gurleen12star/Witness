@@ -1,3 +1,4 @@
+import { LAB_CARDS, LAB_SHELVES, type LabShelfId } from "@witness/content";
 import type { DeskTrackId } from "@witness/shared";
 import type { DeskTab } from "./model";
 
@@ -5,6 +6,8 @@ import type { DeskTab } from "./model";
 export type Desk = {
   /** Tabs left out: a track without repo rounds or visualizations doesn't show an empty one. */
   without: readonly DeskTab[];
+  /** The shelves of visualizations that fit; all of them when it isn't said. */
+  shelves?: readonly LabShelfId[];
   /** The line under the track's name in the switch. */
   line: string;
   learn: { title: string; lead: string };
@@ -30,6 +33,7 @@ export const DESKS: Record<DeskTrackId, Desk> = {
   },
   data_science: {
     without: ["simulation"],
+    shelves: ["maths", "learning", "classic"],
     line: "Excel, SQL, Power BI, Python and prediction",
     learn: {
       title: "Learn Data Science and Analytics",
@@ -88,4 +92,14 @@ export const DESKS: Record<DeskTrackId, Desk> = {
       example: "Tower Research, C++ developer",
     },
   },
+};
+
+/** The visualizations of a track, in the order of their shelves, and the shelves themselves. */
+export const shelvesFor = (track: DeskTrackId) => {
+  const fit = DESKS[track].shelves;
+  return LAB_SHELVES.filter((shelf) => !fit || fit.includes(shelf.id));
+};
+export const labsFor = (track: DeskTrackId) => {
+  const fit = DESKS[track].shelves;
+  return LAB_CARDS.filter((card) => !fit || fit.includes(card.shelf));
 };

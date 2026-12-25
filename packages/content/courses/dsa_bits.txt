@@ -89,7 +89,7 @@ print(format(out, "08b"))
 # 2 | XOR and Pairs | Things that cancel out.
 tasks: ~bit-alone-twice ~bit-list-missing ~bit-list-pair-xor-max
 == start | The Sock Without a Partner
-Every number comes twice, one comes once. XOR all of them: equal ones cancel out (a ^ a = 0), and the lonely one is left. No memory, one pass.
+Every number comes twice, one comes once. XOR all of them: equal ones cancel out (a ^ a = 0), and the lonely one is left. No memory, one pass. The order doesn't matter either, because XOR may be done in any order, just like adding.
 
 ```run Which number is missing from 0 to n? XOR the list with 0 … n.
 socks = [4, 1, 2, 1, 2]
@@ -172,7 +172,7 @@ print(best, max(x ^ y for x in a for y in a))
 # 3 | Bits as Sets | Subsets in one loop, and small sets as states.
 tasks: ~bit-mask-sum ~bit-mask-split ~bit-mask-assign-max
 == start | A Number That Is a Set
-For three friends, 101 means: the first and the third come. The numbers from 0 to 7 are then all the possible parties. One loop, no recursion.
+For three friends, 101 means: the first and the third come. The numbers from 0 to 7 are then all the possible parties. One loop, no recursion. Whoever stands at place i is in the party when bit i is 1, and that's a single test: `mask >> i & 1`.
 
 ```run Print only the parties with exactly two people.
 friends = ["Asha", "Ravi", "Meena"]

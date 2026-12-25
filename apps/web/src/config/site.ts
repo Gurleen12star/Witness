@@ -164,6 +164,18 @@ export function pageHref(
   return `${up}${target}${query}${hash}`;
 }
 
+/** The public pages about the tracks, written at build time (see features/catalog). */
+export const TRACK_PAGES = [
+  { slug: "full-stack", label: "Full stack development" },
+  { slug: "ai-ml", label: "AI and machine learning" },
+  { slug: "data-science", label: "Data science and analytics" },
+  { slug: "dsa", label: "Data structures and algorithms" },
+  { slug: "fundamentals", label: "CS fundamentals" },
+  { slug: "hft", label: "High-frequency trading" },
+] as const;
+export const trackHref = (slug: (typeof TRACK_PAGES)[number]["slug"]) =>
+  `tracks/${slug}/${explicitIndex ? "index.html" : ""}`;
+
 /** The steps the "continue" page handles; each arrives from an email or a provider. */
 export type ContinueStep = "verify" | "reset" | "forgot" | "finish";
 

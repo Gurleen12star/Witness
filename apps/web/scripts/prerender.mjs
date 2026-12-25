@@ -2,7 +2,7 @@
  * Prerenders every page into dist and writes robots.txt, sitemap.xml and the hosts' header files.
  * Set SITE_URL (for example https://witness.example) to emit canonical URLs and a sitemap.
  */
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadEnv } from "vite";
 import {
@@ -14,11 +14,13 @@ import {
 } from "./headers-lib.mjs";
 import {
   assertInOrder,
+  atDepth,
   buildFontPreloads,
   buildRobots,
   buildSitemap,
   injectIntoTemplate,
   relativeToPage,
+  staticTemplate,
 } from "./prerender-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -35,6 +37,10 @@ const PAGES = [
   { id: "learn", file: "learn/index.html" },
   { id: "dashboard", file: "dashboard/index.html" },
   { id: "ai", file: "ai/index.html" },
+  { id: "data", file: "data/index.html" },
+  { id: "fundamentals", file: "fundamentals/index.html" },
+  { id: "dsa", file: "dsa/index.html" },
+  { id: "hft", file: "hft/index.html" },
 ];
 
 const server = await import(pathToFileURL(`${ssrDir}/entry-server.js`).href);
@@ -44,6 +50,8 @@ const fontPreloads = buildFontPreloads(await readdir(`${distDir}/assets`));
 const relativeBase = process.env.VITE_BASE === "./";
 
 const scriptHashes = new Set();
+// Read before the pages below fill it in: the pages about tracks and courses share its styles.
+const plain = staticTemplate(await readFile(`${distDir}/legal/index.html`, "utf8"));
 
 for (const page of PAGES) {
   const path = `${distDir}/${page.file}`;
@@ -61,10 +69,34 @@ for (const page of PAGES) {
   console.log(`Prerendered dist/${page.file}`);
 }
 
+// The public pages about each track and each course. A preview has room for the tracks only.
+const catalog = await server.renderCatalog({
+  siteUrl,
+  ...(relativeBase ? { only: "tracks" } : {}),
+});
+for (const page of catalog) {
+  const file = `${page.path.slice(1)}index.html`;
+  const injected = injectIntoTemplate(plain, {
+    appHtml: page.html,
+    headTags: [page.head, fontPreloads].filter(Boolean).join("\n    "),
+  });
+  const html = relativeBase
+    ? atDepth(relativeToPage(injected, file), file.split("/").length - 1)
+    : injected;
+  assertInOrder(html, `dist/${file}`);
+  for (const hash of inlineScriptHashes(html)) scriptHashes.add(hash);
+  await mkdir(`${distDir}/${page.path.slice(1)}`, { recursive: true });
+  await writeFile(`${distDir}/${file}`, html);
+}
+console.log(`Prerendered ${catalog.length} pages about tracks and courses`);
+
 await writeFile(`${distDir}/robots.txt`, buildRobots(siteUrl));
 if (siteUrl) {
   const today = new Date().toISOString().slice(0, 10);
-  await writeFile(`${distDir}/sitemap.xml`, buildSitemap(siteUrl, today));
+  await writeFile(
+    `${distDir}/sitemap.xml`,
+    buildSitemap(siteUrl, today, [...server.indexedPaths(), ...catalog.map((page) => page.path)]),
+  );
 } else {
   console.warn("SITE_URL is not set: skipping sitemap.xml and canonical URLs.");
 }

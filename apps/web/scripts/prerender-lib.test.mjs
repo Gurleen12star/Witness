@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildFontPreloads,
   buildRobots,
+  atDepth,
   buildSitemap,
   assertInOrder,
   injectIntoTemplate,
   relativeToPage,
+  staticTemplate,
 } from "./prerender-lib.mjs";
 
 describe("injectIntoTemplate", () => {
@@ -56,6 +58,25 @@ describe("robots and sitemap", () => {
     const xml = buildSitemap("https://witness.example", "2026-12-06");
     expect(xml).toContain("<loc>https://witness.example/</loc>");
     expect(xml).toContain("<lastmod>2026-12-06</lastmod>");
+  });
+  it("lists every page it's given", () => {
+    const xml = buildSitemap("https://witness.example", "2026-12-06", ["/", "/courses/os/"]);
+    expect(xml.match(/<loc>/g)).toHaveLength(2);
+    expect(xml).toContain("<loc>https://witness.example/courses/os/</loc>");
+  });
+});
+
+describe("staticTemplate", () => {
+  const page =
+    '<head>\n<script>theme()</script>\n<script type="module" crossorigin src="/assets/a.js"></script>\n<link rel="modulepreload" href="/assets/b.js">\n<link rel="stylesheet" href="../assets/c.css"></head>';
+  it("keeps the styles and the theme, and starts no app", () => {
+    const out = staticTemplate(page);
+    expect(out).toContain("theme()");
+    expect(out).toContain("c.css");
+    expect(out).not.toContain(".js");
+  });
+  it("finds the assets from any depth", () => {
+    expect(atDepth(page, 2)).toContain('href="../../assets/c.css"');
   });
 });
 

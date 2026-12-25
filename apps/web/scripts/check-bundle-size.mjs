@@ -18,7 +18,9 @@ const legal = pageAssets(manifest, "legal/index.html");
 const start = pageAssets(manifest, "start/index.html");
 const learn = pageAssets(manifest, "learn/index.html");
 const dashboard = pageAssets(manifest, "dashboard/index.html");
-const ai = pageAssets(manifest, "ai/index.html");
+// One desk serves five tracks from five pages, all with the same entry chunk.
+const DESK = Object.keys(manifest).find((key) => key.startsWith("_main-desk")) ?? "ai/index.html";
+const desk = pageAssets(manifest, DESK);
 const lazy = lazyChunks(manifest, [
   "index.html",
   "auth/index.html",
@@ -27,7 +29,7 @@ const lazy = lazyChunks(manifest, [
   "start/index.html",
   "learn/index.html",
   "dashboard/index.html",
-  "ai/index.html",
+  DESK,
 ]);
 // The background carries brand outlines from brand/line-art.pdf. It loads after the page is
 // interactive, so it never delays the first screen, and it has a budget of its own.
@@ -59,6 +61,8 @@ const COURSE_IDS = [
   "ai_basics|python_zero|dev_tools|python_ml|maths_ml|stats_ml|sql_ds|data_analysis|data_viz",
   "ml|dl|nlp|cv|genai|agents|mlops|time_series|recsys|rl|data_eng|llm_scratch|llm_eval",
   "ml_design|ai_safety|cloud_devops|dl_ops|ai_pm|ai_coding",
+  "excel|power_bi|descriptive|product_analytics|predictive|os|oop|cn|dbms|sys_design",
+  "dsa_\\w+|hft_\\w+|designs",
 ].join("|");
 const isCourse = (file) => new RegExp(`/(${COURSE_IDS})-[\\w-]{8}\\.js$`).test(file);
 const isRole = (file) =>
@@ -85,8 +89,9 @@ const BUDGETS = [
   { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 93 * KB },
   { label: "Legal page JavaScript", files: legal.js, maxBytes: 82 * KB },
   // The questionnaire carries its questions, the plan rules, the interactive cards and the
-  // desk scene that fills in as the student answers.
-  { label: "Start page JavaScript", files: start.js, maxBytes: 109 * KB },
+  // desk scene that fills in as the student answers. Six tracks' courses and questions took it
+  // past 109 KB.
+  { label: "Start page JavaScript", files: start.js, maxBytes: 116 * KB },
   // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
   // React and React DOM are about 60 KB of it. The workspace runs five kinds of task now (web
   // page, script, Express server, React app, SQL), so it also carries their run glue and the SQL
@@ -97,12 +102,13 @@ const BUDGETS = [
   // 134 KB; the AI courses' list and the course text no longer load with it.
   { label: "Workspace JavaScript", files: learn.js, maxBytes: 215 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
-  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 122 * KB },
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 131 * KB },
   { label: "Dashboard CSS", files: dashboard.css, maxBytes: 38 * KB },
-  // The AI track: its frame and first tab, and the list of every course, problem and round, which
+  // The desk of every track but full stack: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
-  // The titles of 550 long lessons and 150 more practice problems took it past 260 KB.
-  { label: "AI page JavaScript", files: ai.js, maxBytes: 274 * KB },
+  // It lists five tracks: 56 courses, some 2,000 lessons and 1,500 problems by title. The next step,
+  // if it grows again, is a list for each track.
+  { label: "Desk JavaScript", files: desk.js, maxBytes: 306 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },

@@ -1,15 +1,18 @@
 import { COMPANY_SHEETS } from "@witness/content";
-import { TRACKS, type DeskAnswers, type DeskPlan } from "@witness/shared";
+import { TRACKS, type DeskAnswers, type DeskCourseId, type DeskPlan } from "@witness/shared";
+import { useMemo, useState } from "react";
 import { CountUp } from "@/features/dashboard/charts";
 import { Panel, Words } from "@/features/dashboard/parts";
 import { Robot } from "@/components/witty/WittyPop";
+import { planWeeks } from "./model";
+import { PathFlow } from "./PathFlow";
 import { PlanCourses } from "./PlanView";
 import { Tag } from "./parts";
 import { primaryButton } from "./styles";
 
 /**
- * The roadmap the questionnaire made, shown once before the dashboard: what's in it, why, how
- * long it takes at the student's pace, and the companies it's aimed at.
+ * The roadmap the questionnaire made, shown once before the dashboard: the path puts itself
+ * together, and below it stands why each course is in it and how long it takes.
  */
 export function RoadmapReveal({
   plan,
@@ -23,6 +26,8 @@ export function RoadmapReveal({
   const companies = answers.companies
     .map((id) => COMPANY_SHEETS.find((sheet) => sheet.id === id)?.name)
     .filter((name): name is string => Boolean(name));
+  const steps = useMemo(() => planWeeks(plan), [plan]);
+  const [picked, setPicked] = useState<DeskCourseId | null>(null);
   const checks = plan.courses.filter((c) => c.pace === "check").length;
   return (
     <div className="mx-auto grid w-full max-w-[60rem] min-w-0 gap-6">
@@ -63,7 +68,35 @@ export function RoadmapReveal({
         </p>
       )}
 
-      <Panel className="p-5 sm:p-6" delay={5} label="The courses">
+      <Panel className="p-5 sm:p-6" delay={5} label="Your path">
+        <h2 className="mb-4 text-[1.125rem] font-semibold">Your path, step by step</h2>
+        <PathFlow
+          building
+          label="Your courses as a workflow"
+          courses={steps.map((step) => ({
+            id: step.id,
+            title: step.title,
+            note: step.from === step.to ? `Week ${step.from}` : `Weeks ${step.from} to ${step.to}`,
+            tag:
+              step.pace === "check"
+                ? "Quick check"
+                : step.pace === "refresher"
+                  ? "Refresher"
+                  : null,
+            share: 0,
+          }))}
+          start={plan.startCourse}
+          picked={picked}
+          onPick={setPicked}
+          goal={{
+            title: `Ready to apply by week ${steps.at(-1)?.to ?? plan.weeks}`,
+            note: "A project, then timed rounds",
+            onOpen: onContinue,
+          }}
+        />
+      </Panel>
+
+      <Panel className="p-5 sm:p-6" delay={6} label="The courses">
         <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
           <h2 className="text-[1.125rem] font-semibold">In order, with the reason for each</h2>
           {companies.length > 0 && (

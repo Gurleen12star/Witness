@@ -1,4 +1,4 @@
-import { LAB_CARDS, SIM_CARDS, type DeskState, type Attendance } from "@witness/content";
+import { SIM_CARDS, type DeskState, type Attendance } from "@witness/content";
 import type { Course, DeskAnswers, DeskCourseId, DeskTrackId } from "@witness/shared";
 import { lazy, Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
 import { Robot } from "@/components/witty/WittyPop";
@@ -6,7 +6,7 @@ import { ActivityChart } from "@/features/dashboard/charts";
 import { count, firstName, greeting } from "@/features/dashboard/model";
 import { Bar, Figure, Heatmap, Panel } from "@/features/dashboard/parts";
 import { DeskPlanPanel } from "./DeskPlanPanel";
-import { DESKS } from "./desks";
+import { DESKS, labsFor } from "./desks";
 import {
   courseById,
   courseProgress,
@@ -59,7 +59,8 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
     return out;
   }, [plan, done]);
   const today = attendance.today;
-  const lab = LAB_CARDS[hash(`${today}-lab`) % LAB_CARDS.length];
+  const labs = labsFor(track);
+  const lab = labs[hash(`${today}-lab`) % labs.length];
   const problems = useProblems(track);
   const daily = useMemo(
     () =>
@@ -216,7 +217,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
               <Figure
                 value={state.progress.labs.length.toLocaleString("en-IN")}
                 label="Visualizations"
-                hint={`of ${LAB_CARDS.length}`}
+                hint={`of ${labs.length}`}
               />
             )}
             {has("simulation") && (

@@ -44,9 +44,12 @@ import {
   taskHref,
   type DeskRoute,
 } from "./model";
-import { Onboarding } from "./Onboarding";
-import { RoadmapReveal } from "./RoadmapReveal";
 
+// Seen once, on the first visit: most visits never need them.
+const Onboarding = lazy(() => import("./Onboarding").then((m) => ({ default: m.Onboarding })));
+const RoadmapReveal = lazy(() =>
+  import("./RoadmapReveal").then((m) => ({ default: m.RoadmapReveal })),
+);
 const LearnTab = lazy(() => import("./LearnTab").then((m) => ({ default: m.LearnTab })));
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
 const LabTab = lazy(() => import("./LabTab").then((m) => ({ default: m.LabTab })));
@@ -64,6 +67,12 @@ const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m
 const ProgressTab = lazy(() => import("./ProgressTab").then((m) => ({ default: m.ProgressTab })));
 const ProfileTab = lazy(() => import("./ProfileTab").then((m) => ({ default: m.ProfileTab })));
 const HiringTab = lazy(() => import("./HiringTab").then((m) => ({ default: m.HiringTab })));
+
+const OPENING = (
+  <div role="status" className="mx-auto h-96 w-full max-w-3xl animate-pulse rounded-2xl bg-surface">
+    <span className="sr-only">Opening…</span>
+  </div>
+);
 
 /** Each tab's code, loaded when the student points at a link to it. */
 const LOADERS = {
@@ -259,14 +268,16 @@ export function DeskPage({
             <Logo href={pageHref("home", { from: "ai" })} />
           </header>
           <main id="ai-main" className="flex-1 px-4 py-8 sm:px-6 sm:py-12">
-            <RoadmapReveal
-              plan={ai.plan}
-              answers={read.answers}
-              onContinue={() => {
-                setRevealing(false);
-                navigate({ tab: "home" });
-              }}
-            />
+            <Suspense fallback={OPENING}>
+              <RoadmapReveal
+                plan={ai.plan}
+                answers={read.answers}
+                onContinue={() => {
+                  setRevealing(false);
+                  navigate({ tab: "home" });
+                }}
+              />
+            </Suspense>
           </main>
         </div>
       );
@@ -281,29 +292,31 @@ export function DeskPage({
           <span className="text-[0.8125rem] text-muted">{deskName(track)}</span>
         </header>
         <main id="ai-main" className="flex-1 px-4 py-8 sm:px-6 sm:py-12">
-          <Onboarding
-            key={preset ? JSON.stringify(preset) : "answers"}
-            initial={initial}
-            track={track}
-            onSave={(draft) => source.desk.saveAnswers(track, draft)}
-            onCancel={
-              ai.plan
-                ? () => {
-                    setPreset(null);
-                    navigate({ tab: "home" });
-                  }
-                : undefined
-            }
-            onDone={async (draft) => {
-              const read = readDeskAnswers(draft);
-              if (!read.ok) throw new Error(read.message);
-              const next = await source.desk.complete(read.answers);
-              setDesk(next);
-              setPreset(null);
-              setRevealing(true);
-              navigate({ tab: "home" });
-            }}
-          />
+          <Suspense fallback={OPENING}>
+            <Onboarding
+              key={preset ? JSON.stringify(preset) : "answers"}
+              initial={initial}
+              track={track}
+              onSave={(draft) => source.desk.saveAnswers(track, draft)}
+              onCancel={
+                ai.plan
+                  ? () => {
+                      setPreset(null);
+                      navigate({ tab: "home" });
+                    }
+                  : undefined
+              }
+              onDone={async (draft) => {
+                const read = readDeskAnswers(draft);
+                if (!read.ok) throw new Error(read.message);
+                const next = await source.desk.complete(read.answers);
+                setDesk(next);
+                setPreset(null);
+                setRevealing(true);
+                navigate({ tab: "home" });
+              }}
+            />
+          </Suspense>
         </main>
       </div>
     );
@@ -455,7 +468,7 @@ export function DeskPage({
                 onNavigate={navigate}
               />
             ) : (
-              <LabTab state={ai} onNavigate={navigate} />
+              <LabTab track={track} state={ai} onNavigate={navigate} />
             )
           ) : (
             <HiringTab
