@@ -217,6 +217,8 @@ async function signIn(page: Page) {
   await page.addInitScript(() => {
     try {
       localStorage.setItem("witness-tour-done", "1");
+      // After the HFT track, problems would open in C++: these answers are in Python.
+      localStorage.setItem("witness-solve-in", "python");
     } catch {
       // The sandboxed frames that run a student's page have no storage.
     }
@@ -226,7 +228,10 @@ async function signIn(page: Page) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL((url) => url.pathname === "/dashboard/");
+  // Logging in opens the track the student used last, whichever it was.
+  await page.waitForURL((url) =>
+    /^\/(?:dashboard|ai|data|dsa|fundamentals|hft)\/$/.test(url.pathname),
+  );
   return problems;
 }
 
@@ -282,7 +287,7 @@ async function verdict(
   attempts: number,
 ) {
   const judged = page.getByRole("dialog", { name: title });
-  await expect(judged.getByText(word).first()).toBeVisible({ timeout: 120_000 });
+  await expect(judged.getByText(word, { exact: true }).first()).toBeVisible({ timeout: 120_000 });
   await expect(judged.getByRole("button", { name: /^Submission \d+:/ })).toHaveCount(attempts);
   await expect(judged.getByRole("heading", { name: "Submitted code" })).toBeVisible();
   await expect(judged.locator("pre")).not.toBeEmpty();
