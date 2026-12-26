@@ -1176,7 +1176,7 @@ function SaveState({ state }: { state: "idle" | "saving" | "saved" | "offline" }
   return (
     <span
       aria-live="polite"
-      className={`sr-only shrink-0 px-1 text-[0.75rem] @[36rem]/code:not-sr-only ${state === "offline" ? "text-signal" : "text-muted"}`}
+      className={`sr-only shrink-0 px-1 text-[0.75rem] @[42rem]/code:not-sr-only ${state === "offline" ? "text-signal" : "text-muted"}`}
     >
       {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Not saved: offline"}
     </span>

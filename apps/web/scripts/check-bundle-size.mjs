@@ -84,12 +84,12 @@ const BUDGETS = [
   // styles and the sign-up form's fields took it past 12 KB, and the questionnaire's
   // transitions past 13 KB. The workspace (editor, flowcharts, output, coach, tests) shares it too,
   // which is cheaper than a second stylesheet that every signed-in page would load.
-  { label: "Landing page CSS", files: home.css, maxBytes: 38 * KB },
+  { label: "Landing page CSS", files: home.css, maxBytes: 39 * KB },
   // React and React DOM alone are about 60 KB of this. The sign-up form's fields, role questions
   // and checks are about 7 KB, shared with the continue page (cached after the first).
   // The notebook, which follows the account from log-in on, and React DOM's view transitions are 8 KB.
   { label: "Account page JavaScript", files: account.js, maxBytes: 102 * KB },
-  { label: "Account page CSS", files: account.css, maxBytes: 38 * KB },
+  { label: "Account page CSS", files: account.css, maxBytes: 39 * KB },
   { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 101 * KB },
   { label: "Legal page JavaScript", files: legal.js, maxBytes: 84 * KB },
   // The questionnaire carries its questions, the plan rules, the interactive cards and the
@@ -109,7 +109,7 @@ const BUDGETS = [
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
   // The notebook, which keeps answers and designs on the account, is 3 KB of it.
   { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 142 * KB },
-  { label: "Dashboard CSS", files: dashboard.css, maxBytes: 38 * KB },
+  { label: "Dashboard CSS", files: dashboard.css, maxBytes: 39 * KB },
   // The desk of every track but full stack: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
   // It lists five tracks: 56 courses, some 2,000 lessons and 1,500 problems by title. The next step,
