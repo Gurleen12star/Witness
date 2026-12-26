@@ -6,7 +6,7 @@ import { AppError } from "../../lib/errors.js";
 /**
  * A student's notebook: their answers to questions, timed tests, designs and drawings, and hiring
  * scores, so they follow the account to any device. The website keeps a copy in the browser and
- * saves each note under its key; the server never reads what a note says.
+ * saves each note under its key. The server reads only which track was open last, for the next log-in.
  */
 export const NOTE_LIMIT = 300_000;
 /** A note's text as JSON, where every quote may take two characters. */

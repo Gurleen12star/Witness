@@ -156,10 +156,12 @@ export function DeskPage({
     };
   }, [config, attempt, track]);
 
-  // Links from the editor and other pages come back to the track the student was on.
-  useEffect(() => storeTrack(track), [track]);
-
   const ready = state.name === "ready";
+  // The editor and the next log-in come back to the track the student was on, once it's set up.
+  const planned = state.name === "ready" && state.ai.plan !== null;
+  useEffect(() => {
+    if (planned) storeTrack(track);
+  }, [planned, track]);
   useIntentLoading(LOADERS, ready);
 
   useEffect(() => {
@@ -168,11 +170,12 @@ export function DeskPage({
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const navigate = useCallback((next: DeskRoute) => {
+  const navigate = useCallback((next: DeskRoute, instead = false) => {
     // The old view stays on the screen until the new one's code is there: no flash of nothing.
     startTransition(() => setRoute(next));
     try {
-      window.history.pushState(null, "", searchFor(next));
+      if (instead) window.history.replaceState(null, "", searchFor(next));
+      else window.history.pushState(null, "", searchFor(next));
     } catch {
       // Some embedded views refuse history changes; the view still changes.
     }
@@ -279,7 +282,7 @@ export function DeskPage({
                 answers={read.answers}
                 onContinue={() => {
                   setRevealing(false);
-                  navigate({ tab: "home" });
+                  navigate({ tab: "home" }, true);
                 }}
               />
             </Suspense>
@@ -318,7 +321,8 @@ export function DeskPage({
                 setDesk(next);
                 setPreset(null);
                 setRevealing(true);
-                navigate({ tab: "home" });
+                // In place of the questions, so Back never asks them again.
+                navigate({ tab: "home" }, true);
               }}
             />
           </Suspense>

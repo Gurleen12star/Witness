@@ -19,11 +19,12 @@ import { Container } from "@/components/ui/Container";
 import { pageHref } from "@/config/site";
 import { deskHref } from "@/features/desk/desk-home";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
-import { readDemoStudent, rememberDemoPlan, rememberDemoStack } from "@/features/auth/demo";
+import { readDemoStudent, rememberDemoStack } from "@/features/auth/demo";
 import { Spinner } from "@/features/auth/ui";
 import { prefersReducedMotion } from "@/lib/motion";
 import { completeAnswers, loadOnboarding, saveAnswers } from "./api";
 import { OptionCards, type PickedBy } from "./OptionCards";
+import { readDemoPlan, rememberDemoPlan } from "./demo-plan";
 import { DeskCard } from "./DeskCard";
 import { PlanSoFar } from "./PlanSoFar";
 import { reactionFor } from "./reactions";
@@ -50,6 +51,12 @@ const home = pageHref("home", { from: "start" });
 /** Where a finished plan goes: the dashboard, which shows it, and from there the editor. */
 const dashboard = pageHref("dashboard", { from: "start" });
 const logIn = pageHref("auth", { from: "start", query: "?mode=login" });
+
+/** The answers a link has given already: changing to full stack from another track names it. */
+const chosenTrack = (): OnboardingDraft =>
+  new URLSearchParams(window.location.search).get("track") === "full_stack"
+    ? { intent: "learn", track: "full_stack" }
+    : {};
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -94,6 +101,15 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
         const student = readDemoStudent();
         if (student) setFirstName(student.name.split(/\s+/)[0] ?? "");
         const available = !student || student.role === "college_student";
+        const finishedPlan = readDemoPlan();
+        if (available && finishedPlan) {
+          finished.current = true;
+          setAnswers(finishedPlan.answers);
+          return setPhase({ name: "planned", plan: finishedPlan.plan });
+        }
+        const chosen = chosenTrack();
+        setAnswers(chosen);
+        setStepIndex(resumeAt(chosen));
         setPhase(available ? { name: "asking" } : { name: "unavailable" });
       }, 0);
       return () => clearTimeout(timer);
@@ -105,12 +121,13 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
         if (loaded.kind === "signed-out") return setPhase({ name: "signed-out" });
         setFirstName(loaded.firstName);
         if (!loaded.state.available) return setPhase({ name: "unavailable" });
-        setAnswers(loaded.state.answers);
+        const known = { ...chosenTrack(), ...loaded.state.answers };
+        setAnswers(known);
         if (loaded.state.plan) {
           finished.current = true;
           return setPhase({ name: "planned", plan: loaded.state.plan });
         }
-        setStepIndex(resumeAt(loaded.state.answers));
+        setStepIndex(resumeAt(known));
         setPhase({ name: "asking" });
       })
       .catch(() => {
@@ -188,7 +205,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
         setSaving("idle");
         if (preview) {
           rememberDemoStack(plan.stack, complete.webLevel);
-          rememberDemoPlan(plan, complete.target);
+          rememberDemoPlan(plan, complete);
         }
         setPhase({ name: "planned", plan });
       } catch (error) {
@@ -209,7 +226,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
   const next = useCallback(
     (from: StepId, current: OnboardingDraft) => {
       if (from === "track" && deskPick) {
-        window.location.assign(deskPageFor(deskPick));
+        window.location.replace(deskPageFor(deskPick));
         return;
       }
       if (!isAnswered(from, current)) {
@@ -251,7 +268,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
           if (by === "pointer") {
             clearTimeout(advance.current);
             advance.current = setTimeout(
-              () => window.location.assign(deskPageFor(id)),
+              () => window.location.replace(deskPageFor(id)),
               prefersReducedMotion() ? 0 : ADVANCE_MS,
             );
           }
@@ -319,7 +336,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
         : await completeAnswers(config, complete.answers);
       if (preview) {
         rememberDemoStack(plan.stack, complete.answers.webLevel);
-        rememberDemoPlan(plan, complete.answers.target);
+        rememberDemoPlan(plan, complete.answers);
       }
       setPhase({ name: "planned", plan });
     } catch {

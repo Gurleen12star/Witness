@@ -156,6 +156,22 @@ describe("the questionnaire", () => {
       password: adult.password,
     });
     expect(login.json().redirect).toBe("/hft/");
+
+    // Full stack too, planned later but opened last on HFT: the log-in goes where they left off.
+    const c2 = client(h);
+    await c2.post("/auth/login", { email: adult.email, password: adult.password });
+    await c2.post("/me/onboarding/complete", { answers: complete });
+    expect((await c2.get("/auth/home")).json()).toEqual({ redirect: "/dashboard/" });
+    const keep = (track: string, base: number) =>
+      c2.put("/learn/notebook/ai-view", { value: track, base });
+    const saved = await keep("hft", 0);
+    expect(saved.statusCode).toBe(200);
+    expect((await c2.get("/auth/home")).json()).toEqual({ redirect: "/hft/" });
+
+    // A track that was opened but never set up is no home.
+    await keep("dsa", saved.json().rev);
+    expect((await c2.get("/auth/home")).json()).toEqual({ redirect: "/dashboard/" });
+    expect((await client(h).get("/auth/home")).json()).toEqual({ redirect: null });
   });
 
   it("is for college students for now; others are told it's coming", async () => {

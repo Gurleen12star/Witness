@@ -38,7 +38,6 @@ import {
 } from "./ui";
 import { isStrongEnough, PASSWORD_MESSAGE } from "@witness/shared";
 
-const home = pageHref("home", { from: "continue" });
 // A new account goes on to set up its learning; the page shows the plan if that's done already.
 const setUp = pageHref("start", { from: "continue" });
 const signUpPage = pageHref("auth", { from: "continue" });
@@ -332,7 +331,7 @@ function ResetStep({ config, token }: { config: AuthConfig; token: string }) {
       <ResultCard
         kind="done"
         title="Your password is changed"
-        action={{ label: "Continue to Witness", href: home }}
+        action={{ label: "Continue to Witness", href: done }}
       >
         You're signed in on this device, and signed out everywhere else.
       </ResultCard>

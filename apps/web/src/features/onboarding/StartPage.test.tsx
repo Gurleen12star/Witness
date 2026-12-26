@@ -48,6 +48,9 @@ const answers: OnboardingAnswers = {
 const question = () => screen.getByRole("heading", { level: 1 });
 const card = (name: RegExp) => screen.getByRole("radio", { name });
 
+// The preview keeps a finished questionnaire in this browser: each test starts as a new student.
+beforeEach(() => localStorage.clear());
+
 describe("OptionCards", () => {
   const options = [
     { id: "a", label: "Alpha", description: "First" },
@@ -414,6 +417,18 @@ describe("StartPage (with the accounts API)", () => {
     render(<StartPage config={config} />);
     expect(await screen.findByText("We couldn't reach Witness.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+});
+
+describe("StartPage for full stack chosen from another track", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("starts after the track question", async () => {
+    window.history.replaceState(null, "", "/start/?track=full_stack");
+    render(<StartPage config={{}} />);
+    expect(
+      await screen.findByRole("heading", { name: "How much code have you written?" }),
+    ).toBeInTheDocument();
   });
 });
 

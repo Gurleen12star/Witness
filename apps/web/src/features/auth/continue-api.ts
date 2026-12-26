@@ -4,6 +4,7 @@ import {
   legalBody,
   profileBody,
   readError,
+  redirectIn,
   type ApiError,
   type AuthConfig,
   type SignUpInput,
@@ -70,14 +71,17 @@ export async function requestReset(config: AuthConfig, email: string): Promise<S
   return settle(await post(config, "password/forgot", { email: email.trim() }), () => undefined);
 }
 
-/** Sets a new password from a reset link and signs this browser in. */
+/** Sets a new password from a reset link, signs this browser in and says which page is next. */
 export async function resetPassword(
   config: AuthConfig,
   token: string,
   password: string,
 ): Promise<StepResult<string>> {
   if (!config.authEndpoint) return { ok: false, error: NOT_OPEN };
-  return settle(await post(config, "password/reset", { token, password }), firstName);
+  return settle(
+    await post(config, "password/reset", { token, password }),
+    (body) => redirectIn(body) ?? "/",
+  );
 }
 
 export type PendingSignUp = { provider: Provider; email: string; name: string };

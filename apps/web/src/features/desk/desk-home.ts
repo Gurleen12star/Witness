@@ -8,6 +8,7 @@ import {
   type TrackId,
 } from "@witness/shared";
 import { pageHref, type PageId } from "@/config/site";
+import { writeNote } from "@/lib/notebook";
 
 /** The page of each track's desk. Kept apart from the desks' words, so any page can link there. */
 export const DESK_PAGE: Record<DeskTrackId, PageId> = {
@@ -20,7 +21,10 @@ export const DESK_PAGE: Record<DeskTrackId, PageId> = {
 
 const TRACK_KEY = "witness-ai-view";
 
-/** The track whose dashboard was open last, in this browser: full stack or a desk's. */
+/**
+ * The track whose dashboard was open last: full stack or a desk's. It follows the account, so the
+ * next log-in opens it on any device.
+ */
 export function lastTrack(): TrackId | null {
   try {
     const value = window.localStorage.getItem(TRACK_KEY);
@@ -34,12 +38,9 @@ export function storedTrack(): DeskTrackId | null {
   const last = lastTrack();
   return isDeskTrack(last) ? last : null;
 }
+/** Only for a dashboard that opened: a track whose questions aren't answered is nobody's home. */
 export function storeTrack(track: TrackId) {
-  try {
-    window.localStorage.setItem(TRACK_KEY, track);
-  } catch {
-    // Private windows can refuse storage; the switch still works for this visit.
-  }
+  if (lastTrack() !== track) writeNote(TRACK_KEY, track);
 }
 
 /**

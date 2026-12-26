@@ -72,6 +72,7 @@ import {
   TASK_POINTS,
   type CheckResult,
   type Files,
+  type OnboardingAnswers,
   type Plan,
   type Stack,
   type Target,
@@ -84,6 +85,8 @@ import {
   DEMO_PLAN_KEY,
   DEMO_STACK_KEY,
   DEMO_WEB_LEVEL_KEY,
+  keepDemo,
+  readDemo,
   readDemoStudent,
   rememberDemoStack,
 } from "@/features/auth/demo";
@@ -191,10 +194,10 @@ function store(saved: Saved) {
   }
 }
 
-/** The stack from this tab's questionnaire, or the one most students get. */
+/** The stack from the questionnaire, or the one most students get. */
 function stack(): Stack {
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(DEMO_STACK_KEY) ?? "null");
+    const value: unknown = JSON.parse(readDemo(DEMO_STACK_KEY) ?? "null");
     if (
       value &&
       typeof value === "object" &&
@@ -227,10 +230,10 @@ function firstTimePlan(): Plan {
   });
 }
 
-/** The plan this tab's questionnaire made, if it made one. */
+/** The plan the questionnaire made, if it made one. */
 function savedPlan(): { plan: Plan; target: Target } | null {
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null");
+    const value: unknown = JSON.parse(readDemo(DEMO_PLAN_KEY) ?? "null");
     if (value && typeof value === "object" && "plan" in value && "target" in value) {
       const found = value as { plan: Plan; target: Target };
       if (Array.isArray(found.plan.modules)) return found;
@@ -242,7 +245,7 @@ function savedPlan(): { plan: Plan; target: Target } | null {
 }
 
 /**
- * How this tab's questionnaire set the courses up: the plan it got, or the plan of a first-time
+ * How the questionnaire set the courses up: the plan it got, or the plan of a first-time
  * student aiming for the most common stack when the preview is opened without one.
  */
 function setup(): Setup {
@@ -252,10 +255,10 @@ function setup(): Setup {
     : setupFromPlan(firstTimePlan(), "not_sure");
 }
 
-/** What this tab's questionnaire said about the web, for the placement tests it offers. */
+/** What the questionnaire said about the web, for the placement tests it offers. */
 function webLevel(): WebLevel | null {
   try {
-    const value = sessionStorage.getItem(DEMO_WEB_LEVEL_KEY);
+    const value = readDemo(DEMO_WEB_LEVEL_KEY);
     if (value === "new" || value === "html_css" || value === "javascript" || value === "frameworks")
       return value;
   } catch {
@@ -422,7 +425,7 @@ function profileView(): ProfileView {
     typeof value === "string" && value.trim() ? value.trim() : null;
   const made = savedPlan();
   return {
-    name: text(saved.name) ?? readDemoStudent()?.name ?? "Preview student",
+    name: text(saved.name) ?? (readDemoStudent()?.name || "Preview student"),
     email: "you@preview.witness",
     joinedAt: joinedAt(),
     role: "College student",
@@ -941,13 +944,16 @@ export function localSource(): LearnSource {
       changeStack(next) {
         rememberDemoStack(next, webLevel() ?? undefined);
         try {
-          const value = JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null") as {
+          const value = JSON.parse(readDemo(DEMO_PLAN_KEY) ?? "null") as {
             plan?: Plan;
             target?: Target;
+            answers?: OnboardingAnswers;
           } | null;
           if (value?.plan) {
             value.plan = { ...value.plan, stack: next, decided: false };
-            sessionStorage.setItem(DEMO_PLAN_KEY, JSON.stringify(value));
+            if (value.answers)
+              value.answers = { ...value.answers, stackMode: "choose", stack: next };
+            keepDemo(DEMO_PLAN_KEY, JSON.stringify(value));
           }
         } catch {
           // No questionnaire in this tab: the stack alone decides the courses.

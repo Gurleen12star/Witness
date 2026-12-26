@@ -29,6 +29,7 @@ import {
   setSessionCookie,
 } from "./sessions.js";
 import { requireSession, signedIn } from "./guard.js";
+import { homeOf } from "./profile.js";
 import { accountResponse } from "./users.js";
 
 /** Account routes, under /auth. */
@@ -69,6 +70,13 @@ export function authRoutes(app: FastifyInstance) {
   app.get("/session", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
     return { user: (await accountResponse(deps.db, user)).user };
+  });
+
+  /** Where a signed-in student belongs, or null: the account page asks before showing its form. */
+  app.get("/home", async (request) => {
+    const token = sessionToken(request, config);
+    const session = token ? await readSession(deps.db, token, deps.clock.now()) : null;
+    return { redirect: session ? await homeOf(deps.db, session.user.id) : null };
   });
 
   app.post("/logout", async (request, reply) => {

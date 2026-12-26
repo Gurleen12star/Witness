@@ -6,6 +6,7 @@ import { useSearchParam } from "@/hooks/useSearchParam";
 import {
   defaultAuthConfig,
   focusField,
+  homeWhenSignedIn,
   PROVIDERS,
   providerUrl,
   type AuthConfig,
@@ -95,6 +96,17 @@ export function AuthCard({ config = defaultAuthConfig }: { config?: AuthConfig }
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
+
+  // A student who is signed in already goes on to their dashboard instead of logging in again.
+  useEffect(() => {
+    let live = true;
+    void homeWhenSignedIn(config).then((home) => {
+      if (live && home) window.location.replace(home);
+    });
+    return () => {
+      live = false;
+    };
+  }, [config]);
 
   const spec = MODES[mode];
   const accountType: AccountType = mode === "institution" ? "college" : "personal";

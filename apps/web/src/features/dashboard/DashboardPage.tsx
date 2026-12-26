@@ -3,6 +3,7 @@ import type { CustomRoadmap, Stack } from "@witness/shared";
 import { lazy, startTransition, Suspense, useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
+import { demoNeedsWebPlan, demoWebOpened } from "@/features/auth/demo";
 import { deskHref, storeTrack, trackOfCourse } from "@/features/desk/desk-home";
 import { useIntentLoading } from "@/lib/intent";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
@@ -71,6 +72,9 @@ type State =
   | { name: "ready"; source: LearnSource; data: DashboardData }
   | { name: "stopped"; error: LearnError };
 
+/** Full stack's questionnaire, with the track chosen already. */
+const questions = pageHref("start", { from: "dashboard", query: "?track=full_stack" });
+
 async function loadAll(source: LearnSource): Promise<DashboardData> {
   const [workspace, catalog, attendance, practice, profile, myRoadmap] = await Promise.all([
     source.workspace(),
@@ -105,6 +109,8 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
     let live = true;
     sourceFor(config)
       .then(async (source) => {
+        if (source.local && demoNeedsWebPlan())
+          throw new LearnError("needs-plan", "Answer a few questions to set up full stack.");
         const [data] = await Promise.all([loadAll(source), source.notebook()]);
         return { source, data };
       })
@@ -113,6 +119,11 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
       })
       .catch((error: unknown) => {
         if (!live) return;
+        // Full stack is new to this student: its questions come first, as on every other track.
+        if (error instanceof LearnError && error.kind === "needs-plan") {
+          window.location.replace(questions);
+          return;
+        }
         setState({
           name: "stopped",
           error:
@@ -127,7 +138,11 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
   }, [config, attempt]);
 
   // The editor and the next log-in come back to the track that was open last.
-  useEffect(() => storeTrack("full_stack"), []);
+  useEffect(() => {
+    if (!ready) return;
+    storeTrack("full_stack");
+    if (state.source.local) demoWebOpened();
+  }, [ready, state]);
 
   // Back and forward move between tabs.
   useEffect(() => {

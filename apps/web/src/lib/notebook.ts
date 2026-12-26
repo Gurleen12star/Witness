@@ -140,6 +140,15 @@ function clear() {
       if (key.startsWith(PREFIX) && !DEVICE.has(key)) store.removeItem(key);
 }
 
+/** The same, for a new student in this browser. */
+export function forgetStudent() {
+  try {
+    clear();
+  } catch {
+    // Storage is off: there's nothing to clear.
+  }
+}
+
 let listening = false;
 function sendOnLeaving() {
   if (listening) return;

@@ -12,7 +12,7 @@ import {
   type ProfileAnswers,
 } from "@witness/shared";
 import { isValidEmail, requestEarlyAccess } from "@/lib/early-access";
-import { demoRedirect, forgetDemoStudent, rememberDemoStudent } from "./demo";
+import { demoLogIn, demoLogOut, demoSignedInHome, demoSignUp } from "./demo";
 import { postJson, sameSitePath } from "@/lib/http";
 import { closeNotebook } from "@/lib/notebook";
 
@@ -58,13 +58,6 @@ export const defaultAuthConfig: AuthConfig = {
   earlyAccessEndpoint: import.meta.env.VITE_EARLY_ACCESS_ENDPOINT,
   demo: import.meta.env.VITE_DEMO === "true",
 };
-
-/** A pretend sign-in, for a demo build with no accounts API. */
-function demoSignIn(name: string, role: string, returning = false): AuthOutcome {
-  // Logging in keeps the name from sign-up, if this browser signed up before.
-  if (!returning || name.trim()) rememberDemoStudent({ name: name.trim(), role });
-  return { kind: "signed-in", redirect: demoRedirect(returning) };
-}
 
 /**
  * What came of a request:
@@ -198,23 +191,33 @@ export async function readError(response: Response): Promise<ApiError | null> {
 
 const post = (url: string, body: unknown) => postJson(url, body, { credentials: "include" });
 
-/** Where a signed-in student goes next: a path on this site, never somewhere else. */
+/** Where the API sends a signed-in student: a path on this site, never somewhere else. */
+export const redirectIn = (body: unknown): string | null =>
+  body && typeof body === "object" && "redirect" in body && typeof body.redirect === "string"
+    ? sameSitePath(body.redirect)
+    : null;
+
 async function signedIn(response: Response): Promise<AuthOutcome> {
-  let redirect = "/";
+  const body: unknown = await response.json().catch(() => null);
+  return { kind: "signed-in", redirect: redirectIn(body) ?? "/" };
+}
+
+/**
+ * The dashboard of a student who is signed in already, so the account page never asks them to log
+ * in again. Null for everyone else, and when the API can't be reached: the form then shows.
+ */
+export async function homeWhenSignedIn(config: AuthConfig): Promise<string | null> {
+  if (!config.authEndpoint) return config.demo ? demoSignedInHome() : null;
   try {
-    const body: unknown = await response.json();
-    if (
-      body &&
-      typeof body === "object" &&
-      "redirect" in body &&
-      typeof body.redirect === "string"
-    ) {
-      redirect = sameSitePath(body.redirect) ?? redirect;
-    }
+    const response = await fetch(endpoint(config.authEndpoint, "home"), {
+      credentials: "include",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    return response.ok ? redirectIn(await response.json()) : null;
   } catch {
-    // No body: go to the site's home.
+    return null;
   }
-  return { kind: "signed-in", redirect };
 }
 
 export const endpoint = (base: string, path: string) => `${base.replace(/\/+$/, "")}/${path}`;
@@ -273,7 +276,11 @@ export async function signUp(input: SignUpInput, config: AuthConfig): Promise<Au
     if (response.status === 202) return { kind: "check-email" };
     return refusal(response, "Sign-up");
   }
-  if (config.demo) return demoSignIn(input.name, input.role);
+  if (config.demo)
+    return {
+      kind: "signed-in",
+      redirect: demoSignUp({ name: input.name.trim(), role: input.role }),
+    };
   if (config.earlyAccessEndpoint) {
     await requestEarlyAccess(config.earlyAccessEndpoint, input.email);
     return { kind: "waitlisted" };
@@ -286,7 +293,7 @@ const WRONG_DETAILS = "That email and password don't match. Check them and try a
 /** Logs in. Throws when the request can't be completed, so the form can offer to try again. */
 export async function logIn(input: LogInInput, config: AuthConfig): Promise<AuthOutcome> {
   if (!config.authEndpoint) {
-    return config.demo ? demoSignIn("", "college_student", true) : { kind: "not-open" };
+    return config.demo ? { kind: "signed-in", redirect: demoLogIn() } : { kind: "not-open" };
   }
   const response = await post(endpoint(config.authEndpoint, "login"), {
     email: input.email.trim(),
@@ -302,7 +309,7 @@ export async function logIn(input: LogInInput, config: AuthConfig): Promise<Auth
  * Resolves even when the network is down, so the student is never stuck signed in on screen.
  */
 export async function logOut(config: AuthConfig = defaultAuthConfig): Promise<void> {
-  forgetDemoStudent();
+  demoLogOut();
   if (!config.authEndpoint) return;
   await closeNotebook();
   try {
@@ -320,7 +327,8 @@ export async function institutionLogIn(
   input: InstitutionInput,
   config: AuthConfig,
 ): Promise<AuthOutcome> {
-  if (!config.authEndpoint) return { kind: "not-open" };
+  if (!config.authEndpoint)
+    return config.demo ? { kind: "signed-in", redirect: demoLogIn() } : { kind: "not-open" };
   const response = await post(endpoint(config.authEndpoint, "institution/login"), {
     email: input.email.trim().toLowerCase(),
     password: input.password,

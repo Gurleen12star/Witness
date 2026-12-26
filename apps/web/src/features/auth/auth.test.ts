@@ -160,11 +160,11 @@ describe("signUp", () => {
       redirect: "../start/",
     });
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(JSON.parse(sessionStorage.getItem("witness-demo-student") ?? "null")).toEqual({
+    expect(JSON.parse(localStorage.getItem("witness-demo-student") ?? "null")).toEqual({
       name: student.name,
       role: student.role,
     });
-    sessionStorage.clear();
+    localStorage.clear();
   });
 
   it("uses the real accounts API even when demo is set", async () => {
@@ -373,11 +373,11 @@ describe("logOut", () => {
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST", credentials: "include" });
   });
 
-  it("forgets the demo student and needs no network", async () => {
-    sessionStorage.setItem("witness-demo-student", JSON.stringify({ name: "Asha", role: "x" }));
+  it("ends the demo session and needs no network", async () => {
+    localStorage.setItem("witness-demo-signed-in", "1");
     const fetchMock = respond(204);
     await logOut({ demo: true });
-    expect(sessionStorage.getItem("witness-demo-student")).toBeNull();
+    expect(localStorage.getItem("witness-demo-signed-in")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

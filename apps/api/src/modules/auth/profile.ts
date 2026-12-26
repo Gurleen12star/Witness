@@ -6,6 +6,7 @@ import {
   readProfile,
   TRACK_PATHS,
   type Profile,
+  type TrackId,
 } from "@witness/shared";
 import type { Selectable } from "kysely";
 import type { Db } from "../../db/db.js";
@@ -65,13 +66,16 @@ export async function isOnboarded(db: Db, userId: string): Promise<boolean> {
   return row?.completed_at != null && row.version === ONBOARDING_VERSION;
 }
 
+/** The note the website keeps of the dashboard opened last. */
+const LAST_TRACK_NOTE = "ai-view";
+
 /**
- * Where a signed-in student belongs: the dashboard of the track they planned last, or the
- * questionnaire when they have no plan at all. A plan on any track counts: nobody who set up AI or
- * DSA is sent to the full stack questions.
+ * Where a signed-in student belongs: the dashboard they had open last, or else the one they planned
+ * last. Only a track whose questions are done counts, so logging in never asks them again. With no
+ * plan at all, it's the questionnaire a sign-up starts with.
  */
 export async function homeOf(db: Db, userId: string): Promise<string> {
-  const [web, desk] = await Promise.all([
+  const [web, desks, note] = await Promise.all([
     db
       .selectFrom("onboarding")
       .select(["updated_at"])
@@ -84,11 +88,20 @@ export async function homeOf(db: Db, userId: string): Promise<string> {
       .select(["track", "updated_at"])
       .where("user_id", "=", userId)
       .where("completed_at", "is not", null)
-      .orderBy("updated_at", "desc")
+      .execute(),
+    db
+      .selectFrom("notebook_notes")
+      .select("value")
+      .where("user_id", "=", userId)
+      .where("key", "=", LAST_TRACK_NOTE)
       .executeTakeFirst(),
   ]);
-  if (desk && (!web || desk.updated_at > web.updated_at)) return TRACK_PATHS[desk.track];
-  return web ? TRACK_PATHS.full_stack : "/start/";
+  const planned: { track: TrackId; updated_at: Date }[] = [
+    ...(web ? [{ track: "full_stack" as const, ...web }] : []),
+    ...desks,
+  ].sort((a, b) => b.updated_at.getTime() - a.updated_at.getTime());
+  const home = planned.find(({ track }) => track === note?.value) ?? planned[0];
+  return home ? TRACK_PATHS[home.track] : "/start/";
 }
 
 /**

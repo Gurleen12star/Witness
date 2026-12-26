@@ -361,6 +361,29 @@ async function planEveryTrack(page: Page) {
   expect(failed).toEqual([]);
 }
 
+test("questions come once for each new track, and never at a log-in", async ({ page }) => {
+  test.slow();
+  await signIn(page);
+  // Full stack was set up at sign-up: the log-in opened its dashboard.
+  await page.waitForURL((url) => url.pathname === "/dashboard/");
+  await expect(page.getByRole("button", { name: "Track: Full Stack. Change track" })).toBeVisible();
+
+  // The log-in page sends a signed-in student straight on.
+  await page.goto("/auth/?mode=login");
+  await page.waitForURL((url) => url.pathname === "/dashboard/");
+
+  // A new track asks its questions first.
+  await page.getByRole("button", { name: "Track: Full Stack. Change track" }).click();
+  await page.getByRole("link", { name: /^HFT/ }).click();
+  await page.waitForURL((url) => url.pathname === "/hft/");
+  await expect(page.getByText(/^Step 1 of/)).toBeVisible();
+
+  // Left unanswered, it isn't where the next log-in goes.
+  await page.context().clearCookies();
+  await signIn(page);
+  await page.waitForURL((url) => url.pathname === "/dashboard/");
+});
+
 test("every tab of every other track loads the student's own data", async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await signIn(page);
