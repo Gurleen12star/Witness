@@ -88,7 +88,8 @@ function ocrAssets(): Plugin {
  * are one file, and smaller files of a kind are joined. A real deployment keeps them apart: a page then
  * downloads only what it shows.
  */
-const COURSE_TEXT = /content\/dist\/desk\/(?:notes|generated|bank)\/text\/(\w+)\.js$/;
+const COURSE_TEXT =
+  /content\/dist\/desk\/(?:(?:notes|generated|bank|asked)\/text|fixes\/data)\/(?!load\.)(\w+)\.js$/;
 const fewerFiles = [
   {
     name: (id: string) => `course-${COURSE_TEXT.exec(id)?.[1] ?? "text"}`,
@@ -100,6 +101,23 @@ const fewerFiles = [
   { name: "problems", test: /content\/dist\/foundry\/data\/rows-(?!dsa_)[\w-]+\.js$/, priority: 1 },
   { name: "sim-agents", test: /content\/dist\/sim\/generated\/sim-agent-[\w-]+\.js$/, priority: 1 },
   { name: "studios", test: /features\/labs\/studio\/\w+Studio\.tsx$/, priority: 1 },
+  { name: "sheets-of-a-hundred", test: /content\/dist\/desk\/series\/data\/(?!load)/, priority: 1 },
+  // Small helpers that many pages share: one file is quicker than forty requests.
+  { name: "site-parts", test: /\/web(?:fs)?\/src\/(?:lib|components|config)\//, priority: 1 },
+  {
+    name: "editor-languages",
+    test: /monaco-editor.*basic-languages/,
+    includeDependenciesRecursively: false,
+    priority: 1,
+  },
+  {
+    name: "desk-parts",
+    test: /\/web(?:fs)?\/src\/features\/(?:desk|dashboard|hiring|profile|workspace)\/[\w-]+\.ts$/,
+    // Only these small files: with what they import, it would be every course's list.
+    includeDependenciesRecursively: false,
+    maxModuleSize: 12_000,
+    priority: 1,
+  },
 ];
 
 export default defineConfig({
