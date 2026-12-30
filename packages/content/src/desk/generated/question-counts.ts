@@ -4,7 +4,7 @@ import type { DeskCourseId } from "@witness/shared";
 export const QUESTION_COUNTS: Record<DeskCourseId, number> = {
   ai_basics: 67,
   python_zero: 116,
-  dev_tools: 70,
+  dev_tools: 80,
   python_ml: 75,
   maths_ml: 82,
   stats_ml: 83,
@@ -17,7 +17,7 @@ export const QUESTION_COUNTS: Record<DeskCourseId, number> = {
   cv: 83,
   genai: 113,
   agents: 128,
-  mlops: 87,
+  mlops: 100,
   time_series: 71,
   recsys: 70,
   rl: 70,

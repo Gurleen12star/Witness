@@ -1,0 +1,740 @@
+# 1
+## 20 | The Terminal Without Fear
+A black window with a blinking line. In films, hackers sit in front of it. In reality it's the most polite conversation you can have with a computer: you say a word, it does it, and answers. No menus, no searching. And what you've said once, you can say again, write down, send to a friend. No mouse click in the world can do that.
+
+@ Shell | A shell is a program that reads commands as text, starts the corresponding programs and returns their output. | You speak, it does. | `ls` → the list of files.
+
+```picture flow Command, options, on what
+speaking | Command | ls
+wrench | Option | -l
+folder | On what | photos
+page | Answer | the list
+```
+
+| Where am I? | `pwd` |
+| What's here? | `ls -lh` |
+| Go in, go up | `cd photos`, `cd ..` |
+| Make a folder | `mkdir -p a/b` |
+| Copy, move, rename | `cp a b`, `mv a b` |
+| Look into a file | `less log.txt`, `head`, `tail -f` |
+| Search in files | `grep -rn "error" .` |
+| Find a file | `find . -name "*.csv"` |
+| Delete, for ever | `rm file` |
+
+### The pipe
+Small programs that can do *one* thing, connected by `|`: the output of one is the input of the next. An idea of 1973, and still the best for quick questions to a file.
+
+```bash The five most frequent errors in a log of 2 GB
+grep "ERROR" app.log | cut -d' ' -f4- | sort | uniq -c | sort -rn | head -5
+```
+
+```worked Read the chain
+given: The line above
+find: What each part contributes
+- grep | only lines with ERROR
+- cut | from the 4th word: without date and time
+- sort, uniq -c | equal ones together, counted
+- sort -rn, head | largest first, five
+answer: Six small steps, a few seconds, no program written. In a spreadsheet the file wouldn't even open.
+```
+
+```compare Mouse | Terminal
+Rename one file | Quicker | –
+Rename 500 | An hour | `for f in *.JPG; do mv "$f" "${f%.JPG}.jpg"; done`
+Tell a colleague how | 12 screenshots | One line
+same: Both change the same files.
+```
+
+```diagram “command not found”
+(command not found) -> {Typing mistake?} : yes -> [Tab key completes]
+{Typing mistake?} : no -> {Installed?} : no -> [Install]
+{Installed?} : yes -> [Not in the PATH: which, echo $PATH]
+```
+
+> Tab completes, arrow up brings back the last command, Ctrl + R searches in the history, Ctrl + C stops. These four save you half of the typing.
+
+! There's no wastebasket. `rm -rf folder` is gone at once. Put `ls` in front first to see what would be hit, and never copy commands from the web that you can't read.
+
+```exam
+2 | What does `>` do as compared with `>>`?
+`>` writes the output into a file and overwrites it; `>>` appends to it.
+
+5 | Count the number of different IP addresses in `access.log` (first column).
+`cut -d' ' -f1 access.log | sort -u | wc -l`. `uniq` alone isn't enough, since it only compares neighbouring lines.
+
+10 | Explain paths, permissions and environment variables with a script that doesn't start.
+`./backup.sh` → “Permission denied”: `ls -l` shows `-rw-r--r--`: no x. `chmod +x backup.sh`. Next: “bad interpreter: ^M”: Windows line ends: `dos2unix`. Next: “No such file: data/in.csv”: the script was started from another folder: relative paths count from where one *stands*; at the top `cd "$(dirname "$0")"`. Next: “DB_URL: unbound variable”: variable set in another window: `export DB_URL=…` is valid only for this shell and its children; permanently in `~/.bashrc` or a `.env` that's loaded. **Permissions**: r = 4, w = 2, x = 1 for owner, group, others: 754 = rwx r-x r--. **PATH**: list of folders in which commands are searched; the current one isn't in it: hence `./`. **Good beginning** of each script: `#!/usr/bin/env bash` and `set -euo pipefail`: stops at the first error instead of continuing with half of the data. **sudo** is no solution for “Permission denied” before one knows why.
+```
+? You want to append a line to `notes.txt` without losing the content. Which one?
+* `echo "tea" >> notes.txt`
+- `echo "tea" > notes.txt`
+- `rm notes.txt`
+- `cat notes.txt`
+= Two arrows append, one overwrites.
+
+# 2
+## 20 | Virtual Environments and Packages
+Project A needs pandas 1.5, project B pandas 3. Both on one computer, one Python. If you update for B, A breaks. The solution is an old one: everyone gets his own cupboard. A virtual environment is a folder with its own set of packages, and nobody rummages in anyone else's.
+
+@ Virtual environment | A virtual environment is an isolated directory with its own Python interpreter link and installed packages, independent of other projects. | A cupboard for each project. | `.venv/` in the project folder.
+
+```bash With uv, the quick way
+uv init weather && cd weather      # project with pyproject.toml
+uv add pandas requests             # installs and notes it
+uv run python main.py              # runs in the project's environment
+uv sync --frozen                   # a colleague gets exactly the same
+```
+```bash With what Python brings along
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install pandas requests
+python -m pip freeze > requirements.txt
+```
+
+```compare pyproject.toml | Lock file
+Says | “I need pandas ≥ 2.2” | “pandas 2.2.3 with this hash, numpy 2.1.1 …”
+Written by | You | The tool
+Good for | Wishes | The same everywhere, in a year too
+same: Both belong in Git. The folder `.venv` doesn't.
+```
+
+```worked How versions work
+given: `pandas>=2.1,<3`; available 2.0.3, 2.1.4, 2.2.3, 3.0.0
+find: Which one is taken, and what the three numbers mean
+- Allowed | 2.1.4, 2.2.3
+- Taken | the newest: 2.2.3
+- Major.minor.patch | breaks things . new functions . corrections
+answer: 2.2.3. The upper limit protects you from the day on which 3 changes something.
+```
+
+| Trouble | Reason |
+| “ModuleNotFoundError”, though installed | Installed into another Python: `python -m pip`, `which python` |
+| Works in the terminal, not in the notebook | The notebook has another kernel |
+| “externally-managed-environment” | The system protects its Python: use a venv |
+| “No matching distribution” | Python version too new or too old |
+
+```diagram Which Python is this?
+[which python] -> {In .venv?} : yes -> (Good)
+{In .venv?} : no -> [activate, or uv run]
+```
+
+> `python -m pip` instead of `pip`: then you know *whose* pip it is.
+
+! Look at the name before you install. `reqeusts` could be a trap: programs with names like typing mistakes exist, and they run code on installation.
+
+```exam
+2 | What is the purpose of a lock file?
+It records the exact versions (and hashes) of all direct and indirect packages so that installations are identical everywhere.
+
+5 | A colleague gets another result with the same code. How do you check the environment?
+Compare Python version, `pip freeze` of both (`diff`), operating system; then create a fresh environment from the lock file on both sides and run again.
+
+10 | Bring order into a laptop on which “nothing works any more” after a year, and set up rules for the future.
+**Inventory**: `which -a python` shows 4: system, Homebrew, Anaconda, python.org; 312 packages installed globally; projects without a list. **Don't delete the system Python.** **Per project**: find imports (`grep -h "^import\|^from"` or `pipreqs`), create `pyproject.toml`, `uv lock`, new `.venv`, run tests or the main script; 7 of 9 run at once; one needs pandas 1.5: `uv python pin 3.10`, fixed; one is dead: archived. **Then** Anaconda removed (backup of environments by `conda env export`), PATH tidied in `.zshrc`; 14 GB free. **Tools** such as ruff globally isolated: `uv tool install ruff`. **Rules**: 1. no installation outside a project; 2. `.venv` in `.gitignore`, lock file in Git; 3. README with one command; 4. update deliberately: `uv lock --upgrade`, tests, commit on its own. **Test**: clone the repository into a new folder, `uv sync`, run: under a minute. If that works, the laptop may also fall into the sea.
+```
+? What belongs in Git?
+* `pyproject.toml` and the lock file, not `.venv`
+- `.venv`
+- Everything
+- Nothing about packages
+= The environment can be rebuilt from the two files at any time.
+
+# 3
+## 20 | Notebooks and Scripts
+A notebook is a workbench: tools lying about, half-finished things, notes, a cup of tea. Wonderful for trying things out. A script is a machine: switch on, runs through, same result. Trouble starts when somebody puts the workbench into the factory hall, and it happens every week, in every company.
+
+@ Jupyter notebook | A notebook is a document of executable code cells, text and outputs that share one running kernel. | A page on which you can calculate. | Cell, chart, note, cell.
+
+```compare Notebook | Script
+Good for | Looking, drawing, explaining | Repeating, testing, at night
+Order | Whatever you click | From the top down
+In Git | Hard to compare | Easy
+same: Both are Python. Things move from the left to the right when they've grown up.
+```
+
+```worked The invisible trap
+given: Cell 1: `x = 5`. Cell 2: `x = x * 2`. Cell 2 is run twice, then cell 1 is deleted. Cell 3: `print(x)`
+find: What it shows now, and after “Restart and run all”
+- Now | 5 → 10 → 20
+- After the restart | NameError
+answer: 20, and then an error. The notebook shows a result that its own text can't produce. The numbers in brackets, `[7]`, `[3]`, `[9]`, give it away: not in order.
+```
+
+```diagram From the notebook to the project
+[Try in the notebook] -> [Works] -> [Copy into a function in src/clean.py] -> [from src.clean import clean] -> [Test] -> [Notebook only shows]
+```
+
+```python At the top of every notebook: changed files are loaded again
+%load_ext autoreload
+%autoreload 2
+from src.clean import clean
+```
+
+| Useful | |
+| `Shift + Enter` | Run, next cell |
+| `Esc`, then `a`/`b`, `dd` | New cell above/below, delete |
+| `?name`, `name??` | Help, source text |
+| `%timeit f()` | How quick? |
+| `!ls` | Terminal command |
+
+> Before you send a notebook: *Kernel → Restart & Run All*. If it goes through, it's a document. If not, it's a memory.
+
+! Outputs are stored too: tables with names and salaries, keys. Delete them before committing (`nbstripout` does it automatically).
+
+```exam
+2 | What does the kernel of a notebook do?
+It's the running Python process that executes the cells and keeps all variables until it's restarted.
+
+5 | Name four signs that a notebook should become a script.
+It's to run regularly; others depend on the result; cells are being copied; it takes longer than a few minutes; you want to test it.
+
+10 | Turn a notebook of 70 cells (monthly evaluation) into a small project, step by step, without changing the result.
+**1.** Copy, *restart & run all*: fails at cell 31 (variable from a deleted cell): repaired by going through the history. **2.** Fix the result: save the final table as `expected.parquet`. **3.** Sort cells into four piles: load, clean, calculate, show; 19 were dead ends: out. **4.** `src/report/load.py` etc.: one function after the other, each time compared with `expected`. **5.** Constants to the top/parameters: month, paths. **6.** `main.py --month 2026-02`; charts are saved instead of shown. **7.** 6 tests: cleaning (3 strange rows), calculation (hand example), empty month. **8.** The notebook shrinks to 8 cells: imports, runs, explains the charts: this remains the place for discussion. **9.** Git: notebook without output. **10.** A colleague runs it for March: finds that March contains a holiday that was hard-coded: into a list. **Duration**: a day. **Gain**: 3 hours → 2 minutes a month; and the question “how was this calculated?” now has an address.
+```
+? A notebook shows a result, but “Restart and run all” gives an error. What does it mean?
+* The result depended on a state that no longer stands in the text
+- Python is broken
+- The result is certainly wrong
+- The notebook is too long
+= Cells were run in another order or deleted.
+
+# 4
+## 20 | Git: Saving Properly
+`essay.docx`, `essay_new.docx`, `essay_new_final.docx`, `essay_final_REALLY.docx`. Everybody knows this folder. Git is the grown-up answer: *one* file, and behind it the whole history, each step with date and reason, and a time machine to go back to any of them. Once you've got used to it, writing without it feels like climbing without a rope.
+
+@ Version control | A version control system records snapshots of a set of files with author, time and message, and lets you compare, restore and combine them. | Save points in a game. | “fix: total ignored returns”, yesterday, 16:20.
+
+```diagram Three places
+[Working folder: you write] : git add -> [Staging: chosen] : git commit -> [History: stored for ever]
+[History: stored for ever] : git restore -> [Working folder: you write]
+```
+
+```bash A day with Git
+git switch -c feature/export       # own branch
+git status                         # what's changed? (always, constantly)
+git diff                           # what precisely?
+git add src/export.py
+git commit -m "feat: export report as csv"
+git push -u origin feature/export
+```
+
+| Want | Command |
+| Throw away a change in a file | `git restore file` |
+| Take out of the staging | `git restore --staged file` |
+| Correct the last message | `git commit --amend` (only if not pushed) |
+| Undo a pushed commit | `git revert abc123` |
+| Who wrote this line, why? | `git blame file`, then `git show` |
+| Lost something? | `git reflog` |
+
+```compare revert | reset --hard
+Does | A new commit that undoes the old one | Forgets commits and changes
+For shared branches | Yes | Never
+same: Afterwards the files look the same.
+```
+
+```worked Which commit broke it?
+given: 200 commits since last week, the error is in one of them; a test takes 1 min
+find: The number of tests with `git bisect`
+- Halve: 200 → 100 → 50 → 25 → 13 → 7 → 4 → 2 → 1 | 8
+answer: 8 minutes instead of 200. It only works if commits are small and each one runs. That's the true reason for small commits.
+```
+
+### A good message
+First line under 60 characters, says *what it does*: “fix: count returned items only once”. Below it, if needed, *why*. “changes” helps nobody, not even you in May.
+
+```picture parts Stays out of Git
+key | Passwords | .env
+box | Large data | DVC
+gear | What's generated | .venv, __pycache__
+```
+
+> Commit when a sentence fits: “Now it can …”. If you need an “and”, make two.
+
+! A password that's been committed is public, even after deleting: it's in the history. *Change* it at the provider, at once.
+
+```exam
+2 | What is the staging area good for?
+To choose which changes go into the next commit, so that each commit contains one coherent change.
+
+5 | You've committed on `main` instead of on a branch (not pushed). Repair it.
+`git switch -c feature/x` (branch with the commit); `git switch main`; `git reset --hard origin/main`. The commit now lives only on the branch.
+
+10 | Explain merge and rebase with a drawing, resolve a conflict, and give a rule for when to use which.
+**Situation**: main: A–B–C; branch from B: D–E. **Merge**: new commit M with two parents: A–B–C–M, D–E also lead to M: history as it was, with branches. **Rebase**: D and E are *written anew* on top of C: A–B–C–D′–E′: a straight line; new hashes. **Conflict**: both changed line 12:
+~~~text Conflict
+<<<<<<< HEAD
+rate = 0.18
+=======
+rate = 0.12
+>>>>>>> feature/tax
+~~~
+Not “choose one of them”, but understand: why did each change it? Perhaps both are needed: `rate = 0.12 if reduced else 0.18`. Remove marks, run *tests*, `git add`, `git commit` or `git rebase --continue`. If lost: `git merge --abort`. **Rule**: rebase your *own*, unshared branch to bring it up to date; merge for bringing together what others have already seen. Never rebase a branch that others work on: they have the old commits and get everything twice. **Fewer conflicts**: small branches, daily `git pull --rebase`, separate tidying up from changes, formatting by tool.
+```
+? A commit that has already been pushed is wrong. What's the safe way?
+* `git revert`
+- `git reset --hard` and force push
+- Delete the repository
+- Do nothing
+= It adds a correcting commit without changing the shared history.
+
+# 5
+## 20 | GitHub: Working Together
+Git remembers. GitHub is the place where people meet: here lies the common copy, here you say “I'd like to change this”, here someone else looks over it before it counts. This looking-over, the review, isn't mistrust. It's the reason why one becomes a better programmer in a team than alone.
+
+@ Pull request | A pull request proposes merging one branch into another and provides a place for discussion, review and automated checks. | “I've got something here, would you look at it?” | Branch `feature/export` → `main`, 84 lines, 2 comments.
+
+```diagram The common way
+[Issue: what and why] -> [Branch] -> [Commits] -> [Pull request] -> [Checks run] -> [Review] -> {Good?} : no -> [Commits]
+{Good?} : yes -> [Merge] -> (Branch deleted)
+```
+
+```worked Why small?
+given: A reviewer finds 70% of mistakes in 100 lines, 30% in 1,000 (attention falls); one mistake for each 50 lines
+find: The mistakes that slip through in 1,000 lines, as one PR and as ten
+- One | 20 × 0.7 = 14
+- Ten | 20 × 0.3 = 6
+answer: Less than half. The well-known joke is true: 10 lines, 10 comments; 500 lines: “looks good to me”.
+```
+
+### Write one that's read
+| Part | Example |
+| Title | Export report as CSV |
+| Why | Accounts copies numbers by hand (#42) |
+| What | New button; `export.py`; no change to the calculation |
+| How to test | Open report, click, open in Excel |
+| Please look at | Line 40: dates in the local or UTC format? |
+
+### Review as a colleague
+```compare Hurts | Helps
+A bug | “This is wrong.” | “With an empty list this divides by zero, doesn't it?”
+A simpler way | “Why so complicated?” | “Would `max(…, default=0)` do here?”
+same: Both see the same problem. After the second, people like to come back.
+```
+Distinguish: *must* (bug, security), *suggestion*, *question*. And say what's good.
+
+```picture parts The first contribution to other people's projects
+magnifier | Find | “good first issue”
+pages | Copy | fork → clone → branch
+chat | Ask | “I'd like to do this. OK?”
+handshake | Small | one thing, with a test
+```
+
+> Protect `main`: no direct pushing, checks must be green, one review. Five clicks in the settings, and a whole class of accidents is over.
+
+! Public means public, for ever, with everything in the history. Look through before switching over: keys, customer data, comments about the boss.
+
+```exam
+2 | What is a fork?
+A copy of someone else's repository under your own account in which you can work without write access to the original.
+
+5 | Write three helpful review comments on `def avg(l): return sum(l)/len(l)`.
+“What should happen with an empty list? At the moment it's a ZeroDivisionError.” “Could we call it `mean(values)`? `l` looks like 1.” “Nice and short! `statistics.mean` exists as well, in case you want to use it.”
+
+10 | You organise a four-person student project on GitHub for six weeks. Rules, first week, a conflict, end.
+**Day 1**: repository with README (goal in 3 sentences, start in 3 commands), licence, `.gitignore`, protected `main`, CI (lint + tests). **Issues**: 25, each ≤ half a day, with “done when …”; board: next, in work (max. 2 per person), review, done. **Rules** (10 lines in CONTRIBUTING): branch `name/topic`; PR ≤ 200 lines; review within 24 h; whoever wrote it merges it. **Week 1**: a thin slice through everything: a page that shows *one* number from the database: finds the integration problems at once. **Conflict**: two rewrote `models.py` differently. Not solved in the comments but in 15 min on the phone; decision with a reason written into the issue; afterwards: large changes get a draft PR early. **Somebody does nothing** (week 3): spoken to privately: was stuck and hadn't dared to say so: worked in pairs on two afternoons. **Week 5**: only corrections; a stranger tests with the README. **Week 6**: tag `v1.0`, demo; look back: what would we do again? (small PRs) what not? (deciding by chat at night). **Visible for applications**: each one has PRs *and* reviews to show.
+```
+? Your change has 1,200 lines. What do you do before asking for a review?
+* Divide it into several smaller pull requests
+- Write “urgent”
+- Merge it yourself
+- Remove the tests so it's shorter
+= Reviewers find far more in small portions.
+
+# 6
+## 20 | How the Web Talks: HTTP and JSON
+You type an address and a page appears. In between a small exchange of letters has taken place: “Dear server, please give me /weather?city=Goa. Kind regards.” – “200, here it is.” These letters are plain text, you can read them, write them, and once you've understood them, the whole web is open to your programs.
+
+@ HTTP | HTTP is a request–response protocol in which a client sends a method, path, headers and optional body, and the server answers with a status code, headers and body. | Letters with fixed form. | `GET /weather?city=Goa` → `200 OK`
+
+```text A real exchange
+GET /v1/weather?city=Goa HTTP/1.1
+Host: api.example.com
+Accept: application/json
+Authorization: Bearer 8f3…
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: max-age=600
+
+{"city": "Goa", "temp_c": 31, "rain": false}
+```
+
+| Method | Means | Twice does harm? |
+| GET | Give me | No |
+| POST | Create, do | Possibly! |
+| PUT | Replace completely | No |
+| PATCH | Change partly | Depends |
+| DELETE | Away with it | No |
+
+| Status | Who's to blame? |
+| 2xx | Nobody: worked |
+| 3xx | Elsewhere |
+| 400, 422 | You: wrong input |
+| 401, 403 | You: who are you? / you may not |
+| 404 | Doesn't exist |
+| 429 | You: too fast |
+| 5xx | The server |
+
+```diagram What happens after Enter
+[Address] -> [DNS: name → IP] -> [TCP + TLS: handshake] -> [Request] -> [Server] -> [Response] -> (Shown)
+```
+
+```worked Take an address apart
+given: `https://api.shop.in:443/v1/orders?status=open&page=2#top`
+find: The parts
+- https | encrypted
+- api.shop.in, 443 | host, door
+- /v1/orders | what
+- status=open, page=2 | how exactly
+- #top | stays in the browser, is never sent
+answer: Spaces and & in values must be coded: `Goa & Co` → `Goa%20%26%20Co`. Let the library do it.
+```
+
+```compare JSON | A Python dictionary
+Quotation marks | Only " | ' or "
+True, None | true, null | True, None
+Comments, date | None | Yes
+same: `json.loads` and `json.dumps` translate.
+```
+
+> Watch it live: browser, F12, tab *Network*, reload. Click on a request: everything's there.
+
+! GET addresses end up in histories and logs. Passwords never belong into the address, but into headers or body, and only over https.
+
+```exam
+2 | What is the difference between 401 and 403?
+401: not (validly) authenticated, sign in; 403: authenticated but not allowed.
+
+5 | Which method and status for: create an order; order doesn't exist; quantity is negative; list of open orders?
+POST /orders → 201 (with Location); GET /orders/99 → 404; POST → 422 with the field; GET /orders?status=open → 200 (an empty list as well!).
+
+10 | Design an API for a school library (books, loans) and explain five decisions.
+`GET /books?query=&page=` 200; `GET /books/{id}` 200/404; `POST /loans {book_id, member_id}` 201, 409 if lent; `GET /members/{id}/loans?open=true`; `POST /loans/{id}/return` 200. **1. Nouns** in the path, the verb is the method; “return” is the exception: an action with rules, clearer than PATCH. **2. 409** instead of 400: the request is well-formed, but the *state* forbids it; body: `{"error": "already_lent", "until": "2026-03-14"}`: machine-readable code + text. **3. Paging** from the beginning: `next` as a link; adding it later breaks callers. **4. Idempotency**: network breaks off after POST: `Idempotency-Key` header: repeated → same answer, not two loans. **5. Version** in the path `/v1`; additional fields are allowed at any time, removing only in v2. **Dates** ISO 8601 with zone. **Rights**: a member sees only his own loans: 404 rather than 403 for others', so that nobody learns they exist. **Documentation**: OpenAPI, generated by FastAPI. **Test**: `curl` examples in the README that run in CI.
+```
+? The server answers 429. What does it want from you?
+* Fewer requests: wait before trying again
+- Another password
+- Another address
+- Nothing, everything's fine
+= Too many requests. Often `Retry-After` says how long.
+
+# 7
+## 20 | Calling an API From Python
+Weather, trains, translations, exchange rates: thousands of services wait for your program to ask them something. Three lines are enough for the first answer. But the net isn't a cable, it's weather: sometimes there's nothing, sometimes half, sometimes it takes forever. The difference between a toy and a tool lies in what your program does *then*.
+
+@ API client | An API client is code that builds requests to a service, handles authentication, errors, retries and paging, and returns usable data. | A messenger who doesn't give up at the first closed door, and also knows when to give up. | `get_weather("Goa")` → 31.
+
+```python The three lines, and what's missing
+import requests
+
+r = requests.get("https://api.example.com/v1/weather", params={"city": "Goa"}, timeout=10)
+r.raise_for_status()
+print(r.json()["temp_c"])
+```
+`params` codes special characters. `timeout`: without it, your program waits *for ever*. `raise_for_status`: otherwise you'd read an error page as data.
+
+```python The grown-up version
+import os, time
+import requests
+
+session = requests.Session()
+session.headers["Authorization"] = f"Bearer {os.environ['WEATHER_KEY']}"
+
+def get(path, **params):
+    for attempt in range(5):
+        try:
+            r = session.get(f"https://api.example.com/v1/{path}", params=params, timeout=(5, 30))
+        except (requests.ConnectionError, requests.Timeout):
+            r = None
+        if r is not None and r.status_code not in (429, 500, 502, 503, 504):
+            r.raise_for_status()
+            return r.json()
+        time.sleep(float(r.headers.get("Retry-After", 2 ** attempt)) if r is not None else 2 ** attempt)
+    raise RuntimeError(f"{path}: gave up after 5 attempts")
+```
+
+```diagram Try again?
+(Error) -> {4xx except 429?} : yes -> [No: the request is wrong, correct it]
+{4xx except 429?} : no -> {GET, or with an idempotency key?} : yes -> [Yes: 1, 2, 4, 8 s]
+{GET, or with an idempotency key?} : no -> [Careful: perhaps it was done already]
+```
+
+### Page by page
+```python Everything, without knowing how much
+def all_orders():
+    cursor = None
+    while True:
+        page = get("orders", limit=100, **({"cursor": cursor} if cursor else {}))
+        yield from page["items"]
+        cursor = page.get("next_cursor")
+        if not cursor:
+            return
+```
+
+```worked How long does it take?
+given: 50,000 orders, 100 for each page, 0.4 s each; limit 120 requests a minute
+find: The time one after the other, and with 8 at the same time
+- Pages | 500
+- One after another | 200 s
+- 8 at a time | 25 s by speed, but the limit permits 120 a minute: 250 s
+answer: The limit decides: 250 s. Even one after the other (150 a minute) is too fast. Read the documentation before you program threads.
+```
+
+```compare Real network in the test | Faked
+Speed | Seconds | Milliseconds
+Fails if | Their server is down | Your code is wrong
+same: Record a real answer once as a file, and test against it (`responses`, `respx`).
+```
+
+> Save raw answers before you process them. If you find a mistake in the processing, you needn't ask again.
+
+! The key belongs in the environment, not in the code. Bots find keys on GitHub within minutes.
+
+```exam
+2 | Why always set a timeout?
+Without one, a request may wait indefinitely if the server doesn't answer, and the program hangs.
+
+5 | An API returns `{"items": []}` for a page although more follow. What's your loop doing if it stops on an empty list?
+It stops too early and loses data. The end is only announced by the missing `next_cursor` (or as documented), not by an empty page.
+
+10 | Write the plan for a daily program that fetches exchange rates for 30 currencies and stores them reliably.
+**Fetch**: one call for all, if the API offers it, instead of 30. Timeout, retries as above. **Check**: 30 currencies there? Each > 0? Change to yesterday < 15%, otherwise mark; date in the answer = today? (at weekends it's Friday!) **Store**: raw JSON as `raw/2026-02-03.json`; then SQLite/Postgres table `(day, currency, rate, source, fetched_at)`, primary key (day, currency), `INSERT … ON CONFLICT DO UPDATE`: twice run does no harm. **Fill gaps**: program looks which days of the last 10 are missing and fetches them: so it heals itself after a failure. **Start**: daily 7:10 by scheduler; not at the full hour, when everybody comes. **Report**: exit code; a mail only for errors; a dead man's switch if it doesn't run at all. **Second source** if the first is missing for 2 days: marked as such. **Tests**: recorded normal answer; missing currency; 503 twice then ok; HTML instead of JSON (happens during maintenance: check `Content-Type`). **Licence**: may I store the data and show it? Read. **After 3 months**: 91 days, 0 gaps, 4 retries that nobody noticed.
+```
+? The API answers 400. Should you simply send the same request again?
+* No, correct the request first
+- Yes, up to 5 times
+- Yes, faster
+- Only at night
+= 4xx says that the request is wrong. The same request stays wrong.
+
+# 8
+## 20 | Testing With pytest
+You change one line, and somewhere else something breaks. You'll notice it in three weeks, or your user will. A test is a small robot that sits beside you and says after each change: “Everything as before”, or “Look, here”. Writing it takes five minutes. Not having it costs evenings.
+
+@ Automated test | An automated test runs code with known inputs and fails if the result differs from the expected one. | An example that checks itself. | `assert price(2, 40) == 80`
+
+```python Three tests, one file: test_bill.py
+import pytest
+from bill import total
+
+def test_adds_up():
+    assert total([(40, 2), (15, 1)]) == 95
+
+def test_empty_is_zero():
+    assert total([]) == 0
+
+@pytest.mark.parametrize("price, count", [(-1, 1), (1, -1)])
+def test_negative_is_refused(price, count):
+    with pytest.raises(ValueError):
+        total([(price, count)])
+```
+`uv run pytest -q`: files `test_*.py`, functions `test_*`, simple `assert`. That's all.
+
+```diagram The rhythm
+[Red: write a test that fails] -> [Green: the simplest code that fulfils it] -> [Tidy up, tests stay green] -> [Red: write a test that fails]
+```
+
+| What do I test? | Example |
+| Normal | Two things in the cart |
+| Edge | None, one, exactly the limit |
+| Wrong | Negative, text, missing |
+| Bug found | First the test that shows it |
+
+### Fixtures: a laid table
+```python Prepared once, fresh for each test
+@pytest.fixture
+def shop(tmp_path):
+    s = Shop(tmp_path / "shop.db")
+    s.add("pen", 40)
+    yield s
+    s.close()
+
+def test_sale_reduces_stock(shop):
+    shop.sell("pen", 3)
+    assert shop.stock("pen") == 37
+```
+`tmp_path` is a folder that belongs only to this test. `monkeypatch` sets environment variables and replaces functions, and tidies up afterwards.
+
+```compare Unit test | Test of the whole
+Checks | One function | Many together
+Quick | Milliseconds | Seconds
+If red | You know where | You search
+same: Many of the first, some of the second: the *test pyramid*.
+```
+
+```worked A flickering test
+given: Fails in 1 of 50 runs; 40 people start it 10 times a day
+find: The false alarms a day
+- 400 ÷ 50 | 8
+answer: Eight times a day someone looks for a mistake that isn't there. Soon nobody believes red any more. Typical reasons: the time, chance, order, network. Repair or delete, but don't tolerate.
+```
+
+> Test *what* comes out, not *how*. If tests break when you tidy up the inside, they were tied to the wrong thing.
+
+! A test that's never been red proves nothing. Break the code on purpose once, and look.
+
+```exam
+2 | What is a fixture in pytest?
+A function that prepares (and tidies up) something tests need, passed to them as an argument.
+
+5 | Test a function `greeting()` that says “Good morning” before 12, otherwise “Good day”. What must be changed first?
+The time must come from outside: `greeting(now)`. Then: 11:59 → morning, 12:00 → day, 0:00 → morning. With the clock inside, the test would depend on when it's run.
+
+10 | A program without tests, 2,000 lines, is to be extended. How do you proceed?
+**Not** test everything: only what you'll touch. **1. Characterise**: run the affected function with 20 real inputs, save the outputs as expected (*golden tests*): they say “as today”, not “right”. **2. Seams**: function reads the file, calculates and mails in one: separate without changing: `calculate(data)` pure; file and mail outside; checked by the golden tests. **3. Fast tests** for `calculate`: normal, edges; one of them finds an old bug: discount over 100% → *decision* with the user, own commit. **4. New function** with red–green. **5. CI** so that it stays so; coverage displayed, not prescribed: 0 → 34%, for the *changed* files 90%. **6. Rule**: each bug gets a test before it's repaired. **After 3 months**: 61%, grown by itself where people work. **Slow tests** (database) marked with `@pytest.mark.slow`, run in CI and not at each saving. **What isn't tested**: libraries of others, simple getters, layout. **Time**: +20% for the first change, from the third one on a gain.
+```
+? You've found a bug. What do you do before repairing it?
+* Write a test that fails because of it
+- Delete the old tests
+- Restart the computer
+- Add a comment
+= Then you know that it's repaired, and that it never comes back unnoticed.
+
+# 9
+## 20 | Reading Other People's Code
+At university you write code on a blank page. At work you open a project with 80,000 lines from people who've left, and are to change one thing by Thursday. Nobody has taught you *reading*, though you'll do it for the most part of your time. It isn't reading like a novel, from front to back. It's more like finding your way in a strange city.
+
+@ Code comprehension | Code comprehension is building a mental model of an existing program sufficient to use, change or review it. | Orient yourself in a strange city. | Main roads first, then the one house.
+
+```picture flow From the map to the door
+map | Overview | README, folders
+door | Entrance | where does it start?
+road | One way | follow one request
+magnifier | The place | 30 lines, precisely
+```
+
+```diagram “Change what happens when an order is cancelled”
+[Search for a visible text: “Order cancelled”] -> [The place that shows it] -> [Who calls it?] -> [The rule] -> [Its tests] -> (Now you know enough)
+```
+The best entrance is something you can *see*: a text on the button, an address, an error message. `grep -rn "Order cancelled"` beats any documentation.
+
+| Question | Tool |
+| Where's this defined? | “Go to definition” (F12) |
+| Who uses it? | “Find references” |
+| Since when, and why? | `git blame` → `git show` → the pull request |
+| What changes often? | `git log --format= --name-only`, then sort and count |
+| What really happens? | Debugger, a breakpoint |
+
+```worked What must one read?
+given: 80,000 lines in 600 files; a request passes 9 functions with 25 lines on average
+find: The share
+- 9 × 25 | 225 lines
+- 225 ÷ 80,000 | 0.3%
+answer: 0.3%. The skill lies in not reading the other 99.7%.
+```
+
+```compare Reading only | Trying out
+“I think `status` is …” | A guess | –
+Breakpoint: `status == 3` | – | A fact
+same: Both belong together. Guess first, then look: that's how you learn how the project ticks.
+```
+
+### Chesterton's fence
+You find a strange line, `time.sleep(0.2)`, without a comment. Take it out? Someone built this fence. *First find out why*, then tear it down. `git blame` often says: “Fix: printer loses the first page”.
+
+> Draw while reading: boxes and arrows, on paper. After ten minutes you've got a map that no documentation contains.
+
+! Don't rewrite because it looks old. Ugly code that's run for ten years knows edge cases that you haven't met yet.
+
+```exam
+2 | What is a good starting point for finding a feature in an unknown code base?
+Something visible from outside, such as a text, URL or error message, and then a full-text search for it.
+
+5 | Name five things you look at in the first hour in a new repository.
+README and how to start it; folder structure; dependencies (which framework?); entrance/main or routes; tests as examples of use. In addition: last 20 commits.
+
+10 | You're to change the VAT rate for books in a strange shop system. Show your way, including what could go wrong.
+**Run it** and buy a book: 18%. **Search** `0.18`, `18`, `gst`, `tax`: 41 hits. **Sort**: tests 12, documentation 5, translations 3; remaining: `tax.py: rate_for(product)`, `invoice.js: * 1.18` (!), an SQL report with `/ 1.18`. So the rate sits in three places. **Blame** of invoice.js: “quick fix for preview”, 2021. **Callers** of `rate_for`: cart, invoice, refund. **Refund**: old orders must be refunded with the *old* rate: is the rate stored with the order? Yes, `order_line.tax_rate`: good; the report ignores it: a mistake that only now becomes visible. **Test first**: book → 12%, pen → 18%, refund of an old order → 18%. **Change**: category `books` in `rate_for`; preview gets the rate from the server; report uses the stored rate. **From when?** Valid from 1 April: date as a parameter, test for 31 March 23:59. **PR** 90 lines with a table “where the rate was”. **Asked** a colleague: “Are there others?” – “The accounts export!”: not in this repository. **Without** searching for all places, the preview would have shown another price than the bill.
+```
+? You find a strange line without a comment. What do you do first?
+* Find out with `git blame` why it's there
+- Delete it
+- Rewrite the file
+- Ignore it for ever
+= Perhaps it protects against something you don't know yet.
+
+# 10
+## 20 | A Small Web Service of Your Own
+Up to now your programs have lived on your computer, and only you could use them. A web service changes that: your function gets an address, and anyone may knock, a phone, a colleague's program, your grandmother's browser. It's fewer than twenty lines. And it's the moment when a script becomes something others rely on.
+
+@ Web service | A web service makes a program's functionality available to other programs over HTTP at defined addresses. | Your function gets a front door. | `GET /convert?amount=5&to=usd`
+
+```python main.py
+from fastapi import FastAPI, HTTPException, Query
+
+app = FastAPI(title="Converter")
+RATES = {"usd": 0.0119, "eur": 0.0102}
+
+@app.get("/convert")
+def convert(amount: float = Query(gt=0, le=1e9), to: str = "usd"):
+    """Rupees into another currency."""
+    rate = RATES.get(to.lower())
+    if rate is None:
+        raise HTTPException(404, f"unknown currency {to!r}; known: {sorted(RATES)}")
+    return {"amount": amount, "to": to.lower(), "result": round(amount * rate, 2)}
+```
+`uv run fastapi dev main.py`, then open `http://localhost:8000/docs`: a page to try it out, written by the types.
+
+```diagram What does FastAPI do for you?
+[Request: ?amount=abc] -> [Type float? > 0?] -> {Fits?} : no -> (422: “amount: not a number”)
+{Fits?} : yes -> [Your function] -> [Dictionary → JSON] -> (200)
+```
+
+| Test it | |
+| Browser | `/docs` |
+| Terminal | `curl "localhost:8000/convert?amount=500&to=eur"` |
+| Python | `TestClient(app).get("/convert", params={"amount": 500})` |
+
+```compare Global list as storage | Database
+After a restart | Empty | Everything there
+Two processes | Each its own | Shared
+Two at the same time | Can overwrite each other | Transactions
+same: For the first hour the list is fine. SQLite is only 5 lines more.
+```
+
+### Into the world
+```picture flow From your computer to an address
+page | Code | in Git
+box | Container | or a host's builder
+cloud | Host | many have a free level
+globe | https://… | for everybody
+```
+The host gives the port by the variable `PORT`, and the service must listen on `0.0.0.0`, not only on `localhost`: the two most frequent reasons for “it doesn't start”.
+
+```worked Is the free level enough?
+given: 300 calls a day, 40 ms each; falls asleep after 15 min, waking takes 30 s
+find: The computing time a day, and what users notice
+- 300 × 0.04 | 12 s
+- After pauses | the first one waits half a minute
+answer: By computing time a joke. The *waking* is the problem: show “waking up …”, or call `/health` every 10 minutes, if the rules permit it.
+```
+
+> Log each call with time, path, status, duration. On the second day you'll want to know who's calling.
+
+! Whatever is on the internet is tried by strangers, within minutes. Check inputs, limit sizes and number, no `debug=True`, and never put user input into `eval`, SQL or a file path.
+
+```exam
+2 | What does status 422 mean in FastAPI?
+The request was understood but the input doesn't fit the declared types or limits.
+
+5 | Write a POST address that stores a note (title 1 to 80 characters, text) and returns it with an id.
+~~~python Notes
+class Note(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    text: str = ""
+
+@app.post("/notes", status_code=201)
+def create(note: Note):
+    note_id = db.insert(note.title, note.text)
+    return {"id": note_id, **note.model_dump()}
+~~~
+
+10 | Build and publish a service that shortens links. Data model, addresses, edge cases, security, operation.
+**Table** `links(code PRIMARY KEY, url, created_at, clicks)`. **Addresses**: `POST /links {url}` → 201 `{code, short}`; `GET /{code}` → 307 to the target, clicks + 1; `GET /links/{code}/stats`. **Code**: 7 characters from 58 (without 0, O, l, I): 58⁷ = 2.2 × 10¹²; random by `secrets`, on collision again (unique key decides, not a query beforehand). **Not consecutive**: otherwise everybody can look through all links. **307/302**, not 301: browsers remember 301 for ever, and clicks are no longer counted. **Check**: only http/https (no `javascript:`), ≤ 2,000 characters, not our own domain (loops). **Abuse**: shorteners are loved by swindlers: list of known bad domains, preview page `/{code}+`, a report button, 20 links an hour for each IP. **Same URL twice**: a new code each time: simpler, and statistics separate. **Clicks** `UPDATE … SET clicks = clicks + 1`: atomic. **Tests**: 14, among them collision (random replaced), unknown code 404, `https://goa.example/ä?x=1&y=2`. **Operation**: container, SQLite on a volume is enough for 1,000 a second reading; daily backup; `/health`. **Privacy**: no IPs stored, only numbers. **Published** in an afternoon; the tests took longer than the code.
+```
+? The service runs on your computer, but at the host it can't be reached. A frequent reason?
+* It listens only on localhost instead of 0.0.0.0
+- Python is too new
+- The name is too long
+- It has too few functions
+= In the container, localhost is reachable only from inside. The port must fit as well.
