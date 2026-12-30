@@ -1,0 +1,671 @@
+# 1
+## 20 | Inside a GPU
+A CPU is a professor: solves any problem, one after the other, brilliantly. A GPU is a stadium full of pupils, each of whom can only multiply and add, but all at the same time, on command. For neural networks, which consist of nothing else, the stadium wins. *If* you keep it busy. Most GPUs in the world spend half of their time waiting.
+
+@ GPU | A graphics processing unit is a processor with thousands of simple arithmetic units working in parallel, attached to high-bandwidth memory. | A stadium of calculators. | 10,000 × 10,000 matrix product: under a second.
+
+```diagram The way of the data
+[Disk] : 3–7 GB/s -> [CPU memory] : PCIe 16–64 GB/s -> [GPU memory] : 1,000–3,000 GB/s -> [Caches] -> [Calculators]
+```
+At every station it gets faster by a factor of 20 to 100. So the bottleneck is nearly always *bringing*, not calculating.
+
+| Number | Tells |
+| Memory (GB) | Does the model fit? |
+| Bandwidth (GB/s) | How quickly does a language model write? |
+| FLOPS | How quickly do large matrices go? |
+
+```worked Calculating or fetching?
+given: Card with 80 × 10¹² operations and 2 × 10¹² bytes a second
+find: Which work keeps it busy
+- Balance | 40 operations for each byte fetched
+- Adding two vectors | 1 operation for 12 bytes: 0.2% of the power
+- Matrix product 4,096³ | hundreds for each byte: 100%
+answer: Large matrix products use the card, small operations only the memory. It's called the *roofline*.
+```
+
+```compare CPU | GPU
+Cores | 8 to 128 strong ones | Thousands of simple ones
+Branching, small tasks | Excellent | Poor
+Same thing a million times | Slow | Excellent
+same: Both do the same arithmetic.
+```
+
+```picture parts Why is it waiting?
+folder | For data | loader too slow
+people | Batch too small | seats empty
+eye | `.item()` | the CPU asks each time
+bridge | To and fro | cpu() ↔ cuda()
+```
+
+> `nvidia-smi` showing 100% only means “something's running”. Look at power (watts near the maximum?) and at examples a second.
+
+! The GPU works asynchronously. Whoever measures time without `torch.cuda.synchronize()` measures how quickly the order was *placed*.
+
+```exam
+2 | Why does calling `loss.item()` in every step slow down training?
+It forces the CPU to wait until the GPU has finished, so no work can be prepared in advance.
+
+5 | A card with 1,500 GB/s, model 14 GB (fp16). Upper limit for tokens a second for one user? What does a batch change?
+≈ 107. In a batch, the weights are read once for all, so total throughput rises nearly in proportion until computing becomes the limit.
+
+10 | Training runs at 35% of the expected speed. Find the reason systematically.
+**Expected**: known value for ResNet-50 on this card 2,800 pictures/s; measured 980. **1. Fake data** (random tensors on the GPU): 2,700: so the *loader* is the brake. **2. Loader alone**: 1,010/s: JPEG decoding with 4 workers. **3.** 16 workers: 2,300; pictures stored beforehand at 256 px: 5,900. **4. Transfer**: `pin_memory`, `non_blocking`: +3%. **5. Now** 2,620. Profile: 8% gaps: `loss.item()` in each step → every 50: 2,710. **6. Precision** bf16, `channels_last`, `compile`: 4,100: beyond the “expected” value, which was fp32. **7. Batch** 256 → 512: 4,250: hardly: full. **Order**: first separate whether data or model; then the largest item. **Costs**: from 9.1 to 2.1 h for each training. **Watching**: examples/s and share of waiting for data in the log for each run: falls below 90% → message.
+```
+? With random data on the card, training is three times as fast as with real data. What's the bottleneck?
+* Loading and preparing the data
+- The GPU
+- The loss function
+- The number of layers
+= The model alone can do it. The data arrives too slowly.
+
+# 2
+## 20 | Counting Memory
+“CUDA out of memory.” The best-known sentence in the field. Most people halve the batch, and halve it again, until it runs. That's groping in the dark. The memory isn't a mystery: it consists of four items, you can calculate each in your head, and then you know *which* one to reduce.
+
+@ Training memory | GPU memory in training is made up of parameters, gradients, optimiser states and activations stored for the backward pass. | Four items on a bill. | 7 B with AdamW in fp32: 112 GB, before any data.
+
+```worked The bill for 1 billion parameters
+given: fp32, AdamW
+find: The fixed part
+- Weights | 4 GB
+- Gradients | 4 GB
+- Adam: two values | 8 GB
+answer: 16 bytes for each parameter: 16 GB. In fp16 with fp32 copies in the optimiser about the same. *Activations* come on top, and they grow with batch × length × layers.
+```
+
+| Too large is | Remedy | Price |
+| Activations | Smaller batch + accumulate | Time equal |
+| Activations | Checkpointing | +30% time |
+| Activations | bf16 | Hardly any |
+| Optimiser | 8-bit Adam | Hardly any |
+| Everything fixed | LoRA/QLoRA | A bit of quality |
+| Everything | Several cards | Money |
+
+```diagram Over time in one step
+[Weights + Adam: constant] -> [Forward: activations grow] -> [Peak: beginning of the backward pass] -> [Backward: activations go, gradients come] -> [Step]
+```
+
+```compare Training | Using
+Activations | All layers | Only the current one
+Optimiser | Yes | No
+Language model | – | + KV cache
+same: The weights are the same.
+```
+
+```worked Attention without tricks
+given: Length 8,192, 32 heads, batch 2, fp16
+find: The memory of the score matrix in one layer
+- 2 × 32 × 8,192² × 2 bytes | 8.6 GB
+answer: For *one* layer. Flash attention calculates it in pieces and never stores it: 0. That's why long contexts became possible.
+```
+
+```picture parts Look, don't guess
+eye | memory_allocated | really used
+box | memory_reserved | held by PyTorch
+magnifier | memory_summary | list
+film | snapshot | film over time
+```
+
+> Test with the *longest* batch first. If that fits, it won't burst after three hours.
+
+! `del x` and `empty_cache()` don't help if something still holds a reference: a list of losses, an exception in the notebook.
+
+```exam
+2 | Why does inference need much less memory than training?
+No gradients, no optimiser states, and activations can be discarded layer by layer.
+
+5 | 3 B parameters, bf16 weights, fp32 AdamW states (2) + fp32 master copy, bf16 gradients. Fixed memory?
+6 + 6 + 24 + 12 = **48 GB**.
+
+10 | A 1.3 B model must be trained on a 24 GB card (batch 8 × 2,048). Calculate and make it fit.
+**Fixed** fp32: 1.3 × 16 = 20.8 GB. **Activations**: rule of thumb for each layer ~ (attention + MLP) ≈ 34 values·d for each token… measured with batch 1: 3.1 GB in bf16 → batch 8: 25 GB. Total 46. **1.** bf16 autocast already counted. **2. Flash attention**: 25 → 17. **3. Checkpointing** each block: 17 → 4 (√ rule; +28% time). Sum 25: close. **4. 8-bit AdamW**: states 10.4 → 2.6: 17 GB. ✓ with 7 GB of reserve. **5.** Instead of checkpointing: micro-batch 2 × accumulate 4: 4.2 GB, no recalculation: 3% slower: better! → 17.2 GB with normal activations. **Check**: peak 18.9 GB (fragmentation, CUDA context 0.6). **Loss curve** compared with an 80 GB card for 500 steps: same. **expandable_segments** against fragmentation. **Not needed**: a second card. **In the log**: peak memory for each run.
+```
+? The memory just doesn't suffice, and the batch is already 1. What saves activations without changing the result?
+* Gradient checkpointing
+- A larger learning rate
+- More epochs
+- Dropout
+= Activations are recalculated in the backward pass instead of stored.
+
+# 3
+## 20 | Mixed Precision
+Do you measure the way to school to the millimetre? No. “About 1.2 km” is enough. Networks are the same: most numbers needn't have seven digits, three are enough. Half as many digits mean half the memory, half the transport, and twice to three times the speed. You only have to know at which few places the seventh digit *does* matter.
+
+@ Mixed precision training | Mixed precision training performs most computations in 16-bit floating point while keeping weights' master copies and sensitive operations in 32 bits. | Calculate roughly, keep accounts exactly. | bf16: 2 to 3 × as fast.
+
+| Format | Digits | Largest number |
+| fp32 | 7 | 10³⁸ |
+| fp16 | 3 to 4 | **65,504** |
+| bf16 | 2 to 3 | 10³⁸ |
+
+```worked What gets lost
+given: Weight 1.0 in fp16 (step near 1: 0.00098), update 0.0003
+find: The result
+- 1.0003 | rounded to 1.0
+answer: Nothing happens, for ever. So the *accounts* (weights) are kept in fp32 and only calculated with in 16 bits.
+```
+
+```python Two lines are enough
+with torch.autocast("cuda", dtype=torch.bfloat16):
+    loss = model(x, y)
+loss.backward()          # outside; bf16 needs no scaler
+```
+
+```compare fp16 | bf16
+Small gradients | Become 0: need a loss scaler | Survive
+Exactness | A little better | A little less
+Needs | Any card | Newer ones (from about 2020)
+same: The same memory, the same speed.
+```
+
+```diagram The scaler for fp16
+[Loss × 65,536] -> [Backward: gradients large enough] -> [÷ 65,536] -> {Inf or NaN?} : yes -> [Leave out the step, halve the factor]
+{Inf or NaN?} : no -> [Step; double after 2,000 good ones]
+```
+
+```run Rounding has consequences: sum up in 16 bits
+import numpy as np
+
+x = np.full(10_000, 0.1, dtype=np.float16)
+s = np.float16(0)
+for v in x:
+    s = np.float16(s + v)
+print("one after the other in fp16:", s, " right: 1000")
+print("accumulated in fp32:", x.sum(dtype=np.float32))
+print("largest fp16:", np.finfo(np.float16).max, " 300*300 =", np.float16(300) * np.float16(300))
+```
+
+> The place at which it stops: from 64 on, adding 0.1 is less than half of the distance to the next number. That's why sums are formed in fp32.
+
+! NaN after hours? Search in this order: learning rate, log(0), fp16 overflow in attention scores, a broken batch.
+
+```exam
+2 | Why does fp16 need loss scaling and bf16 not?
+fp16 has a small exponent range, so small gradients underflow to zero; bf16 has the range of fp32.
+
+5 | Which operations should stay in fp32, and why?
+Softmax/log-softmax, loss, sums and means over many values, norms: small and large numbers meet, exactness is lost. Autocast does this by itself.
+
+10 | Convert a training from fp32 to bf16 and prove that nothing got worse.
+**Before**: 3 seeds fp32: 76.4 ± 0.2; 11 h. **Change**: autocast around forward + loss; weights stay fp32; clipping afterwards; validation also under autocast. **Speed**: 11 → 4.6 h; memory 21 → 12 GB → batch doubled, rate × 2: 4.1 h. **Curves** laid over each other: within the spread. **Result** 3 seeds: 76.3 ± 0.2. **Own operations** examined: a self-written distance function (‖x‖² − 2xy + ‖y‖²) loses digits at small distances: forced to fp32: without it −0.9! **Norm layers** in fp32. **EMA** of the weights in fp32: with decay 0.9999 the update is 10⁻⁴: would disappear in bf16. **Export**: weights bf16 for use: 76.3. **Test in CI**: 200 steps fp32 against bf16: loss difference < 1%. **Not done**: `torch.set_default_dtype(bf16)`: would've put everything incl. optimiser into 16 bits: stands still after a while. **Documented** in the model card.
+```
+? What's the largest number in fp16?
+* About 65,500
+- 255
+- 10³⁸
+- 2 billion
+= A single activation of 70,000 becomes infinite.
+
+# 4
+## 20 | Loading Data Faster
+You've rented a racing car, and it's standing at the petrol station. That's how it looks when a GPU for ₹200 an hour waits for photos to be unpacked. Loading isn't exciting. But it's the place where most trainings lose half of their time, and where the repair often takes only an afternoon.
+
+@ Data loader | A data loader reads, decodes, transforms, shuffles and batches examples in parallel with training, so the accelerator never waits. | A kitchen that cooks ahead. | 12 workers, 2 batches in advance.
+
+```diagram Two people at the same time
+[Workers: read → decode → change → batch] -> [Queue] -> [GPU: calculates batch 7]
+[Workers: read → decode → change → batch] : preparing 8, 9, 10 -> [Queue]
+```
+
+```worked How many workers?
+given: GPU: a batch of 256 in 90 ms; one worker: 9 ms for each picture
+find: The number of workers
+- Needed | 256 ÷ 0.09 = 2,844 pictures a second
+- One worker | 111
+- Workers | 26
+answer: 26 cores: too many? Then make the picture cheaper: store it scaled beforehand (9 → 3 ms): 9 workers.
+```
+
+| Brake | Remedy |
+| A million small files | Pack into shards (tar, Parquet) |
+| Network storage | Copy to the local disk; read in one go |
+| Large JPEGs | Scale down once beforehand |
+| Decoding | On the GPU (DALI, nvJPEG) |
+| Transfer | `pin_memory=True`, `non_blocking=True` |
+| New start each epoch | `persistent_workers=True` |
+
+```compare Random access | Reading in one go
+100 KB each, network | 200 a second | 5,000 a second
+Shuffling | Perfect | Order of shards + buffer
+same: Every example comes once in each epoch.
+```
+
+```python A quick measurement: who's the brake?
+import time
+it = iter(loader); next(it)
+t = time.time()
+for _ in range(50): next(it)
+print("loader alone:", 50 * loader.batch_size / (time.time() - t), "examples/s")
+```
+Compare with the GPU on *one* batch again and again. The smaller number is your bottleneck.
+
+```picture parts Traps
+dice | Same chance | NumPy seed equal in all workers
+people | Streams | each worker reads everything
+warning | Memory | lists copied into each worker
+```
+
+> Overfit a single batch and measure: that's the top speed. Then the real run. If it's under 90%, the kitchen's too slow.
+
+! In a stream data set, each worker gets the *whole* list. Divide by `get_worker_info()`, or everything comes eight times.
+
+```exam
+2 | What does `num_workers` control?
+The number of processes that load and prepare batches in parallel to training.
+
+5 | Batch time 200 ms with data, 120 ms with a fixed batch. Loss, and gain by repair?
+40% waiting; repaired 1.67 times as fast.
+
+10 | Speed up training on 4 million photos (1.1 TB) in object storage.
+**Now**: 420 pictures/s, GPU could do 3,100. **Reasons**: each photo a request of its own (35 ms); 12 MP JPEG decoding 70 ms. **Once beforehand**: 40 machines × 30 min: shorter side 384, quality 90: 1.1 TB → 140 GB; in 1,400 tar shards of 100 MB. Costs ₹900. **Loading**: WebDataset: order of shards shuffled, 24 open at the same time, buffer 5,000; 16 workers; shards cached on the local NVMe: 2nd epoch from there. **Dividing**: shards by GPU × worker; number for each epoch fixed (resampled) so that no GPU waits at the end. **Augmentation**: crop, mirror on the CPU, colour on the GPU: −2 ms. **Result**: 3,050/s; wait share 2%. Epoch 2.6 h → 22 min. **Quality** same (384 enough for crops of 224). **Shuffled enough?** Class distribution for each batch: chi² normal. **Test**: every id exactly once in an epoch in "exact" mode. **Watching**: `data_wait` in the log. **Learned**: ₹900 of preparation saved ₹31,000 in the first training.
+```
+? GPU 40% busy, loader alone gives 1,000/s, GPU alone 2,500/s. What do you improve?
+* The loader
+- The GPU
+- The learning rate
+- The model
+= The smaller of the two numbers decides.
+
+# 5
+## 20 | Training on Several GPUs
+Two people paint a fence twice as fast as one. Eight, nearly eight times. A hundred get in each other's way, look for brushes, and hold meetings. With GPUs it's the same: the calculating divides easily, the *agreeing* doesn't. After every step all of them have to exchange what they've learned, and the art is to make this exchange small and quick.
+
+@ Data parallelism | In data parallelism each device holds a copy of the model, processes a different part of the batch and averages gradients with the others at every step. | Same model, different pages, then compare notes. | 8 GPUs, batch 8 × 32.
+
+```diagram A step with DDP
+[GPU 0: batch part 0] -> [Gradients] -> [All-reduce: mean] -> [Same step everywhere]
+[GPU 1: batch part 1] -> [Gradients ] -> [All-reduce: mean]
+[GPU 2: batch part 2] -> [Gradients  ] -> [All-reduce: mean]
+```
+
+```worked What does agreeing cost?
+given: 1 billion parameters, bf16: 2 GB; ring over 8 GPUs; connection 200 GB/s or network 12 GB/s; step 0.5 s of calculating
+find: The time and the efficiency
+- Each sends about 2 × 2 GB × 7/8 | 3.5 GB
+- 200 GB/s | 18 ms: mostly hidden behind the calculating
+- 12 GB/s | 290 ms: efficiency 63%
+answer: The *connection* decides whether eight are worth it.
+```
+
+| Doesn't fit on one card? | Idea |
+| FSDP / ZeRO | Weights, gradients, optimiser divided |
+| Tensor parallel | One matrix over several cards |
+| Pipeline | Layers 1–10 here, 11–20 there |
+
+```compare DDP | FSDP
+Each holds | Everything | 1/n
+Exchange | Gradients | Also weights
+For | Up to a few billion parameters | Beyond
+same: The result of a step is the same.
+```
+
+```python Five lines more
+dist.init_process_group("nccl"); rank = int(os.environ["LOCAL_RANK"]); torch.cuda.set_device(rank)
+model = DDP(build().cuda(rank), device_ids=[rank])
+sampler = DistributedSampler(data, shuffle=True)
+for epoch in range(E):
+    sampler.set_epoch(epoch)          # otherwise the same order each time
+    ...
+```
+Started with `torchrun --nproc_per_node=8 train.py`.
+
+```picture parts What goes wrong
+snail | The slowest one | all wait for it
+stop | Hangs | one goes another way
+ruler | Learning rate | batch × 8!
+folder | Everyone saves | only rank 0
+```
+
+> Before eight cards: is *one* used 95%? Otherwise you multiply the waste by eight.
+
+! Add up metrics over all GPUs. Rank 0 only sees an eighth of the validation.
+
+```exam
+2 | What does all-reduce do?
+It combines (e.g. sums) tensors from all devices and gives every device the result.
+
+5 | 8 GPUs, step 0.6 s of computing + 0.1 s waiting for exchange; one alone 0.6 s for the same share. Speed-up and efficiency?
+8 × 0.6 ÷ 0.7 = 6.9; 86%.
+
+10 | Scale the training of a 13 B model to 32 GPUs (4 machines × 8, 80 GB each). Choose, calculate, test.
+**Fixed**: 13 × 16 = 208 GB: not on one: FSDP. Divided by 32: 6.5 GB each + activations 30 GB (batch 4 × 4,096, checkpointing in every second block). **Alternative**: tensor parallel 8 within the machine (fast connection), data parallel 4 over machines: less traffic between machines: gradients 1/8 each. **Traffic** with FSDP over 100 Gbit/s × 4: weights + gradients ~52 GB for each step and GPU group: 1.1 s against 2.4 s of calculating: partly overlapped: efficiency 74%. Hybrid: 0.3 s: 91%. → hybrid. **Batch** 128 × 4,096 = 524,000 tokens; rate by warm-up 2,000. **Test**: loss of the first 100 steps equal to a small model on 1 GPU (same data order) to 1%; checksum of the weights across copies every 1,000 steps. **Checkpoints** divided, asynchronous, every 30 min. **Failure**: `torchrun` elastic; a slow card (−20%) found by step times by rank: exchanged: +18% for everybody! **NCCL debug** on for hangs, time limit 10 min. **Costs**: 32 × ₹220 × h: 1% efficiency = ₹17,000 a week: so measured daily.
+```
+? DDP on 8 cards, `sampler.set_epoch` forgotten. What happens?
+* The same order of data in every epoch
+- An error message
+- Only one card calculates
+- The model doubles
+= It runs, but shuffles identically each time, which harms quality.
+
+# 6
+## 20 | Checkpoints and Failures
+At 80 hours of training, on a Saturday, a memory error in card 5. If you've a checkpoint from 20 minutes ago, it's a shrug. If you don't, it's a week and a lot of money. With large runs, failure isn't bad luck, it's part of the plan: with 1,000 cards, something breaks every few hours.
+
+@ Checkpoint | A checkpoint stores all state needed to resume training exactly: weights, optimiser, scheduler, step, data position and random states. | A save point with *everything*. | step 41,200, 14:20.
+
+```picture parts What belongs in it
+brain | Weights | + averaged ones
+gear | Optimiser | without it: a jump
+clock | Step, learning rate | otherwise warm-up again
+book | Position in the data | otherwise some twice
+dice | Random states | exact repetition
+```
+
+```worked How often?
+given: Saving costs 1 min, failure every 24 h on average
+find: The best interval (Young): √(2 · cost · time between failures)
+- √(2 × 1 × 1,440) | 54 min
+- Loss | 1/54 + 27/1,440 = 3.7%
+answer: About every hour. With 1,000 cards (failure every 3 h): 19 min, and then saving *must* get faster.
+```
+
+```python Never half a file
+def save(state, path):
+    tmp = path.with_suffix(".tmp")
+    torch.save(state, tmp)
+    with open(tmp, "rb") as f: os.fsync(f.fileno())
+    os.replace(tmp, path)
+    for old in sorted(path.parent.glob("step-*.pt"))[:-3]: old.unlink()
+```
+A crash *while saving* must not destroy the last good one. Keep three, and one for each day.
+
+```diagram Start = continue
+[Program starts] -> {Checkpoint there and readable?} : yes -> [Load, go on]
+{Checkpoint there and readable?} : no -> {Older one?} : yes -> [Load that]
+{Older one?} : no -> [Begin]
+```
+One single command for beginning and continuing. Then a scheduler can restart it by itself.
+
+```compare Rented by the hour | Spot
+Price | 100% | 30%
+Is taken away | Never | At any time, 2 min warning
+same: With good checkpoints the result is the same.
+```
+
+> Test: train 200 steps. Train 100, stop, continue 100. Are the losses *equal*? If not, something's missing in the save.
+
+! A loss spike after continuing nearly always means: optimiser or learning rate state not loaded.
+
+```exam
+2 | Why must the optimiser state be saved?
+AdamW's moments determine step sizes; with empty ones the first steps are wrong and the loss jumps.
+
+5 | 70 hours of computing, spot at 30% price, withdrawn on average every 5 h, 12 min lost each time. Time and cost against on demand (100)?
+14 interruptions × 12 min = 2.8 h: 72.8 h × 0.3 = 21.8 against 70: **−69%** at 4% more time.
+
+10 | Make a training robust that has broken off three times (NaN, full disk, node failure).
+**NaN** at step 18,300: guard: if loss or gradient norm isn't finite or > 10 × median: leave out the step, note the batch ids; 3 in a row → back to the last checkpoint with half the rate. Cause found by the ids: a document with 4,000 identical characters: filter. **Full disk**: 60 checkpoints × 48 GB: rule: last 3, best, every 10,000; free space checked before saving (> 2 ×); upload to object storage asynchronously. **Node**: SIGTERM handler: finishes the step, saves (25 s), exit 0; scheduler restarts; `torchrun --max-restarts`. Heartbeat: no step for 5 min → kill (hangs are worse than crashes). **Resume test** in CI with a tiny model: 100 + 100 = 200: losses equal bitwise on the CPU. **Data position**: shard + offset for each worker; buffer lost: up to 5,000 repeated: accepted. **Validation of a checkpoint**: checksum; load on another machine weekly. **Alarm** to the phone: no progress for 10 min; loss > EMA + 5σ. **Afterwards**: 4 interruptions in 9 days, 1.1% time lost, nobody woken.
+```
+? After resuming, the loss jumps up sharply. What was probably not restored?
+* The optimiser and scheduler state
+- The name of the run
+- The number of workers
+- The log file
+= Weights alone aren't enough.
+
+# 7
+## 20 | Quantising and Distilling
+A photo on your phone isn't as large as the raw picture of the camera, and you don't see it. JPEG has thrown away what you'd never have noticed. With networks there are two such arts: write the numbers more coarsely (quantise), and let a small network learn from a large one (distil). Together they often make 100 MB into 5.
+
+@ Quantisation-aware training | Quantisation-aware training simulates low-precision arithmetic during fine-tuning so that the model adapts to rounding. | Practise in the shoes you'll run in. | int8 −1.4 points → −0.2.
+
+```worked One number in int8
+given: Values −1.2 to 3.0, value 0.77
+find: Scale, zero point, code, back
+- Scale | 4.2 ÷ 255 = 0.01647
+- Zero point | round(1.2 ÷ 0.01647) = 73
+- Code | round(0.77 ÷ 0.01647) + 73 = 47 + 73 = 120
+- Back | 47 × 0.01647 = 0.774
+answer: Error 0.004. An outlier of 30 would stretch the scale tenfold, and *all* others would get ten times as coarse: hence a scale for each channel, and cutting off outliers.
+```
+
+| Way | Effort | Loss |
+| Dynamic (weights only) | Minutes | Small |
+| Static with 500 examples | An hour | 0.3 to 2 |
+| Aware training | A few epochs | 0 to 0.5 |
+| 4 bits (GPTQ, AWQ) | Hours | Small for LLMs |
+
+### Distillation
+```diagram Teacher and pupil
+[Picture] -> [Teacher] -> [Soft answer: cat 0.7, lynx 0.25]
+[Picture] -> [Pupil] -> [Answer]
+[Soft answer: cat 0.7, lynx 0.25] -> [Loss: be similar + be right]
+[Answer] -> [Loss: be similar + be right]
+```
+
+```worked Temperature
+given: Logits 5, 2, 0; T = 1 and T = 4
+find: The soft answer
+- T = 1 | 0.946, 0.047, 0.006
+- T = 4 | 0.55, 0.26, 0.16
+answer: With T = 4 you see *which wrong ones are nearly right*. That's the knowledge you want. (Loss × T², so that the gradient keeps its size.)
+```
+
+```compare Quantise | Distil
+Changes | The numbers | The architecture
+Needs | A few examples | Much (unlabelled) data
+Gain | 2 to 8 × | Any
+same: They can be combined: distil, then quantise.
+```
+
+> The best teacher for unlabelled data is your own large model. 100,000 unlabelled pictures often bring more than any trick.
+
+! Measure *after* conversion, on the target device, by class. The mean hides that one class has collapsed.
+
+```exam
+2 | What is a calibration set in quantisation?
+A small representative sample run through the model to determine the value ranges of activations.
+
+5 | Why is a scale for each channel better than one for the whole layer?
+Channels have very different ranges; one common scale makes those with small values coarse.
+
+10 | Bring a speech recognition model (180 MB, real-time factor 1.9 on a cheap phone) to < 0.5 and < 30 MB, WER from 9.8 to at most 11.
+**Profile**: encoder 78%, 12 layers. **Distil** to 6 layers, 256 instead of 384: 41 MB; hard labels only: 13.1; + soft (T = 2) + matching of intermediate layers: 11.6; + 2,000 h unlabelled phone audio labelled by the teacher (filtered by certainty > 0.9): **10.4**. **int8** static: 10.5 MB; WER 11.9: which layer? One after another: first convolution +0.7, last projection +0.4: left in fp16: 11.0; aware training 2 epochs: **10.6**. **Factor**: 1.9 → 0.62 (layers) → 0.31 (int8, NEON). **By group**: women 10.1, men 10.4, over 60: 14.9 (before 12.8): the pupil forgot rare ones: weighted sampling: 13.3. **Noise**: 5 dB: 21 → 23. **Device test** 6 phones, 20 min: heats up, factor 0.44: ok. **Same results** phone/PyTorch: 99.6% of the words. **Size** 14 MB. **Released** to 5% with the way back; words corrected by users unchanged. **Costs**: 60 GPU h. **Order**: architecture before bits.
+```
+? A single outlier stretches the value range tenfold. What happens to int8 quantisation?
+* All other values get ten times coarser
+- Nothing
+- It gets more exact
+- The outlier disappears
+= 256 levels must now cover a range ten times as wide.
+
+# 8
+## 20 | Exporting and Serving
+In the training workshop your engine stands on a bench, with cables and instruments. To put it into a car, it needs a housing with standard connections. ONNX, TorchScript, TensorRT: they're housings. The conversion takes a minute. The question whether the engine in the housing still does *the same* takes a day, and it's the more important one.
+
+@ Model export | Model export converts a trained network into a portable or optimised graph format that can run without the training framework. | Engine into a housing. | model.onnx: runs in C++, Java, the browser.
+
+```python Export, and prove it
+import numpy as np, onnxruntime as ort, torch
+
+model.eval()
+x = torch.randn(2, 3, 224, 224)
+batch = torch.export.Dim("batch", min=1, max=64)
+torch.onnx.export(model, (x,), "model.onnx", dynamo=True, input_names=["x"], output_names=["y"], dynamic_shapes={"x": {0: batch}})
+session = ort.InferenceSession("model.onnx", providers=["CPUExecutionProvider"])
+for n in (1, 2, 7):
+    x = torch.randn(n, 3, 224, 224)
+    a, b = model(x).detach().numpy(), session.run(None, {"x": x.numpy()})[0]
+    print(n, np.abs(a - b).max())
+```
+Test with *other* batch sizes than the one exported: a fixed 2 somewhere in the graph is the classical mistake.
+
+| Runtime | For |
+| ONNX Runtime | Everywhere, CPU |
+| TensorRT | NVIDIA, 2 to 5 × |
+| OpenVINO | Intel |
+| Core ML, LiteRT | iPhone, Android |
+| `torch.compile` | Stay in PyTorch |
+
+```worked Waiting for a batch
+given: 1 picture 6 ms, 16 pictures 14 ms; 900 requests a second
+find: Whether one card manages it, alone and in batches
+- Alone | 167 a second: no
+- Batches of 16 | 1,143 a second: yes, 79% busy
+- Filling | 16 ÷ 900 = 18 ms
+answer: One card instead of six, for up to 18 ms of waiting. Limit it: “16 or 8 ms, whichever comes first”.
+```
+
+```diagram Dynamic batching
+[Requests] -> [Queue] -> {16 there, or 8 ms over?} : yes -> [One batch] -> [Divide the answers]
+{16 there, or 8 ms over?} : no -> [Queue]
+```
+
+```compare Same architecture | Same results?
+Conversion without an error | Yes | Not proven
+Preprocessing copied | – | Most frequent mistake
+same: Therefore golden examples from the raw file to the answer.
+```
+
+> Put the preprocessing into the model. Then nobody can do it differently.
+
+! `if x.sum() > 0:` in the forward pass is decided at export *once*, for ever. Use `torch.where`, or `torch.cond`.
+
+```exam
+2 | What are dynamic axes in an exported model?
+Dimensions, such as batch size, that are left variable at run time.
+
+5 | p99 is 180 ms, mean 25. Batches up to 32 with a 100 ms wait. What do you change?
+Wait time to 5–10 ms, batch limit 16; look at queue time separately from computing; warm up after start; possibly a second instance.
+
+10 | Serve a detector (YOLO, 640 px) at 400 pictures/s, p95 < 80 ms, cost-optimised. Compare 4 ways.
+**A PyTorch, one at a time**: 11 ms GPU: 90/s: 5 cards. **B compile + bf16 + batch 8**: 24 ms: 330/s: 2 cards. **C TensorRT fp16 batch 8**: 11 ms: 720/s: 1 card. **D TensorRT int8**: 7 ms: mAP −0.9 (small objects −2.3): rejected. **Around it**: JPEG decoding + letterbox on the CPU: 14 ms × 400 = 5.6 cores; moved to the GPU: 1.5 ms. NMS in the graph: −4 ms. **Service**: queue, batch ≤ 8 or 6 ms; p95: 6 + 11 + 6 = 31 ms at 60% load. **Reserve**: 2 cards (failure), autoscaling by queue length. **Check**: 500 pictures raw → boxes: mAP 0.412/0.411; deviating boxes 0.3%, all near the threshold. **Trap found**: letterbox grey 114 against 0: −1.2 mAP: put into the graph. **Warm-up**: first TensorRT call 40 s of building: cached engine for each driver version. **Costs**: ₹2 × 90/h instead of 5 × 90. **Load test** with real mix of sizes; bend at 640/s. **Way back**: B as a second image, tested weekly.
+```
+? The export ran without an error. What do you do next?
+* Compare its outputs with the original on several inputs and batch sizes
+- Delete the original
+- Deploy at once
+- Train again
+= A successful conversion doesn't yet prove equal results.
+
+# 9
+## 20 | Serving Language Models With vLLM
+A restaurant in which each guest eats alone and the next one waits outside. That's how a language model works if you serve it naively. vLLM turns this into a real restaurant: whoever finishes gets up, the next one sits down, the tables are divided so that no space remains, and those who order the same starter share the pot.
+
+@ Continuous batching | Continuous batching schedules requests at the level of single generation steps, letting new requests join and finished ones leave a running batch. | Seats are filled at once. | 5 to 20 times the throughput.
+
+```python A server with an OpenAI-compatible interface
+# terminal: vllm serve Qwen/Qwen2.5-7B-Instruct --max-model-len 16384 --gpu-memory-utilization 0.9
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="none")
+stream = client.chat.completions.create(model="Qwen/Qwen2.5-7B-Instruct", stream=True, max_tokens=200,
+                                        messages=[{"role": "user", "content": "Explain paging in two sentences."}])
+for part in stream:
+    print(part.choices[0].delta.content or "", end="")
+```
+
+### Paged memory
+Before, one reserved for each conversation the *maximum* length: 60 to 80% was empty. Paged attention gives out blocks of, say, 16 tokens, when needed, just as an operating system does with memory pages. And equal beginnings point to the same blocks.
+
+& paging
+
+```worked How many guests?
+given: 24 GB card, 7 B in 8 bits (7 GB), 90% used; cache 0.12 MB for each token; 2,500 tokens a conversation
+find: The number at the same time
+- For the cache | 21.6 − 7 = 14.6 GB
+- For each | 300 MB
+- Together | 48
+answer: 48 conversations. With 8,000 tokens each only 15. So *length* costs more than the number of people.
+```
+
+| Screw | Effect |
+| `max-model-len` | Smaller: more guests |
+| `max-num-seqs` | Upper limit of the batch |
+| Prefix caching | Same system prompt once |
+| Quantised (AWQ, fp8) | More room, quicker |
+| `tensor-parallel-size` | Model over several cards |
+
+```compare Time to the first word | Words a second
+Rises with | Long questions, queue | Large batch
+Users feel | “Is it dead?” | “Is it slow?”
+same: More throughput costs both. Find the point at which both are still pleasant.
+```
+
+```diagram When memory runs out
+[Cache full] -> [Newest conversation pushed out] -> [Calculated again later] -> (Slow, no error)
+```
+If you see many preemptions in the log, lower `max-num-seqs`.
+
+> Test with *your* lengths and arrival times, not with 1,000 equal requests. Raise the rate until p95 of the first word goes over your limit. That's your capacity.
+
+! Limits for each user in front of it. A single one with 200 long requests occupies the whole house.
+
+```exam
+2 | What does prefix caching save?
+Recomputing keys and values for prompt beginnings shared by several requests, e.g. a common system prompt.
+
+5 | Prefill 4,000 tokens/s for each… system: 40 requests a second with 1,500 tokens input, 1,200 of them a common prefix. Input tokens to be computed with and without the prefix cache?
+60,000 against 12,000 a second: a fifth.
+
+10 | Serve an internal assistant: 30 requests/s at peak, 2,000 in, 300 out, first word p95 < 1 s, ≥ 25 tokens/s. Choose model size, cards, settings, tests.
+**Need**: 9,000 output tokens/s, 60,000 input/s. At 30 tokens/s each answer lasts 10 s: 300 conversations at the same time. **Memory**: 8 B with grouped heads: 0.13 MB for each token × 2,300 = 300 MB → 90 GB cache → 48 GB cards: (43 − 8.5) = 34 GB = 115 each → 3 cards. **Speed**: card in the batch of 100: 3,400 tokens/s: 3 = 10,200: just enough. Prefill: 20,000/s each without cache: at the limit; 1,500 of 2,000 tokens are the same: prefix cache → 5,000/s: relaxed. **→ 4 cards** (one may fail). **Routing** by hash of the prefix/session so that the cache is hit. **Settings**: max-len 8,192, max-seqs 128, chunked prefill, so that long questions don't make others stutter. **Test** with recorded traffic: 30/s: first word p95 0.6 s, 31 tokens/s; 42/s: 1.8 s: capacity ~36. **Overload**: queue > 2 s → smaller model or 429. **Update**: rolling, warm-up 20 requests. **Costs** ₹4 × 150 × 730 = ₹4.4 lakh against API ₹6.1 lakh at this load; below 20/s the API is cheaper.
+```
+? Why does a restaurant with continuous batching serve so many more guests?
+* Finished requests leave and new ones join at every step
+- The answers get shorter
+- The model is smaller
+- Guests wait longer
+= No seat stays empty until the longest answer is finished.
+
+# 10
+## 20 | A Training Run From Plan to Report
+An expedition isn't decided on the mountain, but beforehand, over maps and lists. A large training run is an expedition: expensive, long, with weather that you don't control. This chapter goes through one from the first sum to the last page. Not a heroic one. One in which nothing dramatic happens, because someone thought of it before.
+
+@ Training run plan | A training run plan specifies goal, data, model, compute budget, schedule, monitoring, abort criteria and evaluation before the run begins. | Map, provisions, turning point. | “If the loss > 2.6 at step 5,000, we stop.”
+
+```diagram The order
+[Question + measure] -> [Sums: time, memory, money] -> [Small runs: 1%] -> [Predict the large one] -> [Run, watched] -> [Evaluate] -> [Report]
+```
+
+```worked Is the budget enough?
+given: 1 B parameters, 20 B tokens; card manages 45,000 tokens/s; 8 cards at 88%; ₹180 an hour each
+find: Time and money
+- Speed | 8 × 45,000 × 0.88 = 317,000/s
+- Time | 63,000 s = 17.5 h
+- Money | 17.5 × 8 × 180 = ₹25,200
+answer: ₹25,000. Plan + 30% for trials and failures: ₹33,000. If you've 20,000, reduce tokens, not care.
+```
+
+### Small ones predict large ones
+```worked A line through three points
+given: Loss at 1/64, 1/16, 1/4 of the size: 3.20, 2.90, 2.63
+find: The expectation for the full size
+- Ratios | 0.906, 0.907: falls by the same factor for each fourfold
+- Next | 2.63 × 0.907 = 2.385
+answer: 2.39. If the large one stands at 2.6, *something's broken*, though 2.6 looks fine. Without the prediction nobody would notice.
+```
+
+```picture parts Watched while it runs
+chart-down | Loss | against the prediction
+gear | Gradient norm | spikes?
+stopwatch | Tokens a second | slower?
+page | Samples | read by eye
+```
+
+```compare Abort | Hold out
+Loss 5% above the forecast for 2,000 steps | Yes, look | “It'll come” costs money
+One spike, back after 50 steps | – | Yes, note it
+same: The rule was written before the start.
+```
+
+> Write the report's headings before the start: question, set-up, result, what went wrong, what we'd do next. Then you'll know what has to be recorded.
+
+! Don't change several settings during the run “because it looks better”. Then nobody can say later what worked.
+
+```exam
+2 | Why run small-scale experiments before a large training run?
+They're cheap, find errors, tune settings and let you predict the large run's result as a check.
+
+5 | A run is 6% slower than planned. Effect on 17.5 h × ₹1,440, and three suspects?
++1.1 h, ₹1,500. A slow card/node, data loading, thermal throttling. Compare step times by rank.
+
+10 | Write the final report (one page) for the run above.
+**Question**: does filtering our corpus (−35% of the text) improve a 1 B model at equal cost? **Set-up**: two runs, 20 B tokens each, same architecture, seeds; only the data differ; 8 cards. **Prediction** from small ones: filtered −0.06 loss on *clean* validation. **Result**: 2.41 → 2.34; reading comprehension 48.1 → 51.6; arithmetic equal; colloquial Hindi 41.0 → **38.2**: worse: the filter threw out forum texts. **Certainty**: two seeds at 1/4 size: spread 0.008; large ones once each. **Course**: 18.1 and 18.9 h; one node failure (22 min lost), one spike at step 31,000: batch with a hex dump: filter extended. **Costs** ₹53,800 of 60,000. **What went wrong**: validation contained 1.3% duplicates of the training: found on day 2: recalculated. **Recommendation**: use the filter, but with an exception for forum texts in Indian languages; then a test at 1/4 size (₹6,000). **Reproduce**: commit, data hash, config, weights: links. **For non-experts**: “Less, but cleaner text makes the model better at the same price. For everyday Hindi we threw away too much.”
+```
+? Your large run has a loss of 2.6, small runs had predicted 2.39. What do you do?
+* Stop and look for an error
+- Celebrate
+- Wait until the end
+- Change the learning rate, batch and data at once
+= The deviation from the prediction is the alarm.

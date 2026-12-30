@@ -1,0 +1,872 @@
+# 1
+## 20 | Arrays and Hashing: The First Ten Minutes
+“Given a list of numbers, find two that add up to a target.” You know it, everyone knows it, and still people fail at it, because they begin to type before they've understood. Four out of ten interview tasks are arrays with a dictionary. If these sit, you have peace of mind for the other six.
+
+@ Hash-based lookup | A hash map stores key–value pairs so that membership and retrieval take constant time on average, replacing an inner loop. | Don't search again, remember. | O(n²) → O(n).
+
+& hashing
+
+```picture flow The six steps, always
+question | Ask | empty? doubles?
+pencil | Example | by hand
+snail | Simple way | say its cost
+bulb | Better | what's repeated?
+keyboard | Write | speak along
+check | Test | edges
+```
+
+| You hear | Think of |
+| “How often …?” | Counter |
+| “Have I seen it already?” | Set |
+| “Pair with sum k” | Dictionary: k − x |
+| “Sum of a section” | Prefix sums |
+| “Group by …” | Dictionary of lists |
+
+```run Sections with the sum k: why does it begin with {0: 1}?
+from collections import Counter
+
+def sections(nums, k):
+    seen, total, count = Counter({0: 1}), 0, 0
+    for x in nums:
+        total += x
+        count += seen[total - k]
+        seen[total] += 1
+    return count
+print(sections([1, 2, 3, -3, 3], 3), sections([], 0), sections([0, 0], 0))
+```
+
+```worked Follow it for [1, 2, 3], k = 3
+given: seen = {0: 1}
+find: The count
+- x = 1 | total 1; seen[−2] = 0; seen {0, 1}
+- x = 2 | total 3; seen[0] = 1 → 1 (the section 1, 2)
+- x = 3 | total 6; seen[3] = 1 → 2 (the section 3)
+answer: 2. The start value 0 stands for “nothing taken yet”. Without it, sections from the beginning are missing.
+```
+
+```compare Sorting + two pointers | Dictionary
+Time | O(n log n) | O(n)
+Extra memory | O(1) | O(n)
+Positions wanted? | Lost | There
+same: Both find the pair. Say *why* you choose one.
+```
+
+```diagram What's repeated?
+(Two loops) -> {Does the inner one search for something?} : yes -> [Dictionary]
+{Does the inner one search for something?} : no -> {Does it add up a section?} : yes -> [Prefix sums]
+{Does it add up a section?} : no -> [Sort first?]
+```
+
+> Say the simple solution aloud, even if it's slow: “n², works. The inner search is repeated, so …”. That's already half of the points.
+
+! `if d.get(x):` is wrong if the stored value may be 0 (position 0!). Use `if x in d`.
+
+```exam
+2 | What are the average and worst-case costs of a dictionary lookup?
+Average O(1), worst O(n) if all keys collide.
+
+5 | Longest run of consecutive numbers in an unsorted list in O(n).
+Set s; for x with x − 1 not in s count x, x + 1, … Each number is visited at most twice: O(n). [100, 4, 200, 1, 3, 2] → 4.
+
+10 | “Top k most frequent words”, input a stream of 10 GB. Discuss solutions.
+**In memory**: Counter O(n), heap of size k: O(m log k); ties: alphabetically: key (−count, word). **10 GB**: count while streaming; memory = number of *different* words m: natural language ~10 million × 80 bytes = 800 MB: usually fine. **Too many** (URLs): divide by hash(word) % 100 into files: equal words land in the same file; count each, keep its top k, merge. Exact, two passes. **Approximate**: count-min sketch (a few MB) + heap: never underestimates; or Misra-Gries: k counters: everything with share > 1/k is contained. **Several machines**: same idea: partition by hash, not by position. **Tests**: k > m; k = 0; all equal; upper/lower case agreed. **What they want to hear**: question about memory, the reason why local top k by *position* would be wrong, ties.
+```
+? Why does `seen` begin with {0: 1} when counting sections with sum k?
+* So that sections starting at the first element are counted
+- To avoid an error
+- Because k may be 0
+- It's a habit
+= The prefix before the first element has the sum 0.
+
+# 2
+## 20 | Strings and Parsing
+In AI jobs you don't get “reverse a string”. You get: “Parse this log line”, “Repair this JSON”, “Cut this text into passages of at most 500 characters without cutting words.” Dull? This is precisely what one does every day. And it's full of small traps on which clean thinking shows better than on any trick question.
+
+@ Parsing | Parsing turns a sequence of characters into structured data according to a grammar, detecting malformed input. | From a row of characters to meaning. | `a=1;b="x;y"` → {a: 1, b: "x;y"}
+
+```diagram Which tool?
+(Text) -> {Fixed separators?} : yes -> {May they occur inside quotes?} : no -> [split]
+{May they occur inside quotes?} : yes -> [Go through by character, remember the state]
+{Fixed separators?} : no -> {Nested brackets?} : yes -> [Stack or recursion]
+{Nested brackets?} : no -> [Regular expression]
+```
+
+```run A small parser with a state: break it with your own input
+def parse(line):
+    out, key, buf, quoted = {}, None, "", False
+    for c in line + ";":
+        if c == '"':
+            quoted = not quoted
+        elif c == "=" and key is None and not quoted:
+            key, buf = buf.strip(), ""
+        elif c == ";" and not quoted:
+            if key:
+                out[key] = buf
+            elif buf.strip():
+                raise ValueError(f"no '=' in {buf!r}")
+            key, buf = None, ""
+        else:
+            buf += c
+    if quoted:
+        raise ValueError("quote not closed")
+    return out
+print(parse('user=asha;msg="hi; all = well";n=3'))
+```
+The added `;` at the end saves the special case “last piece”. A trick that you'll use again and again.
+
+| Regex | Reads |
+| `^(\S+) \[(.*?)\] (\w+): (.*)$` | host [time] level: text |
+| `.*?` | As little as possible |
+| `(?P<year>\d{4})` | With a name |
+| `\b` | Edge of a word |
+
+```worked Cut into passages
+given: Maximum 20 characters, overlap 1 word: “the quick brown fox jumps over”
+find: The passages
+- the quick brown fox | 19
+- fox jumps over | 14
+answer: Two passages, “fox” in both. Questions to ask: what about a word longer than 20? Do blanks count? Is the overlap in words or characters?
+```
+
+```compare Sliding window | Try all substrings
+Longest without repetition | O(n) | O(n³)
+Idea | Right end goes on, left one follows | –
+same: The result.
+```
+
+> Test always: empty, one character, only separators, separator at the end, umlaut or emoji.
+
+! `s += c` in a loop over a million characters can become slow. Collect in a list, `"".join` at the end.
+
+```exam
+2 | What does the lazy quantifier `*?` do?
+It matches as few characters as possible, extending only if the rest of the pattern requires it.
+
+5 | Extract the first valid JSON object from “Sure! {"a": {"b": 1}} Hope that helps”.
+From the first `{` try `json.JSONDecoder().raw_decode(text[i:])`; on an error the next `{`. Counting brackets alone fails for braces inside strings.
+
+10 | Write `chunk(text, size, overlap)` for a RAG system properly, and discuss.
+~~~python By sentences
+import re
+def chunk(text, size=500, overlap=80):
+    if not 0 <= overlap < size:
+        raise ValueError("0 <= overlap < size")
+    sentences = [s for s in re.split(r"(?<=[.!?।])\s+|\n{2,}", text) if s.strip()]
+    pieces = [s[i:i + size] for s in sentences for i in range(0, len(s), size)]
+    out, now = [], []
+    for p in pieces:
+        if now and sum(len(x) + 1 for x in now) + len(p) > size:
+            out.append(" ".join(now))
+            while now and (sum(len(x) + 1 for x in now) > overlap or sum(len(x) + 1 for x in now) + len(p) > size):
+                now.pop(0)
+        now.append(p)
+    return out + ([" ".join(now)] if now else [])
+~~~
+**Properties to test**: each chunk ≤ size; all sentences contained; order kept; empty → []; one sentence of 2,000 characters is divided; overlap 0. **Loop ends**, because each round appends p. **Discussion**: “Dr. Rao” cuts wrongly: list of abbreviations or a library; danda (।) for Hindi ✓; tokens instead of characters: pass a `length` function; headings: put the path in front. **Cost**: sums anew each time: O(n · sentences for each chunk): fine; for huge texts keep a running length. **Interview**: say that you'd write property tests first: random texts, check the four properties.
+```
+? `a="x;y";b=1` should be separated at semicolons. Why isn't `split(";")` enough?
+* The semicolon inside the quotes isn't a separator
+- split only works with commas
+- The text is too short
+- split is too slow
+= One must know at each character whether one is inside quotes.
+
+# 3
+## 20 | “What Does This Print?”
+Five lines of Python, and the question: what comes out? It isn't mean. It's the quickest way of seeing whether somebody has understood the language or only used it. Nearly all these riddles go back to *six* rules. Whoever knows the rules needn't learn riddles by heart.
+
+@ Language semantics | Language semantics define what programs mean: when expressions are evaluated, what names refer to, and which objects are shared. | The small print. | Default lists live on.
+
+| Rule | Riddle |
+| Names are labels on objects | `b = a; b.append(1)` changes a |
+| Default values are created once | `def f(x, l=[])` |
+| Functions look up variables *later* | `[lambda: i for i in range(3)]` |
+| `is` = same object, `==` = equal | `[1] is [1]` |
+| Assigning in a function makes it local | UnboundLocalError |
+| Generators are used up | `sum(g); sum(g)` |
+
+```run Guess each line, then run it
+def add(x, items=[]):
+    items.append(x); return items
+print(add(1), add(2))
+f = [lambda: i for i in range(3)]
+print([g() for g in f])
+a = [[0] * 2] * 2; a[0][0] = 1
+print(a)
+g = (x for x in [1, 2, 3])
+print(sum(g), sum(g))
+print(0.1 + 0.2 == 0.3, round(2.5), round(3.5), -7 // 2, -7 % 3)
+print([] == False, bool([]), "a" "b", 1 < 3 > 2)
+```
+
+```worked Why [2, 2, 2]?
+given: `f = [lambda: i for i in range(3)]`
+find: What each lambda remembers
+- Not the value | but the *variable* i
+- At the time of the call | i is 2
+- Repair | `lambda i=i: i`
+answer: The default value is evaluated at the time of definition, so it freezes i. The same rule that harms you with lists helps you here.
+```
+
+```compare print(add(1), add(2)) | One after the other
+Output | [1, 2] [1, 2] | [1], then [1, 2]
+Because | Both arguments are the *same* list, printed at the end | Printed in between
+same: The function is identical.
+```
+
+```diagram Your procedure
+[Which objects are created?] -> [Which names point to them?] -> [When is it evaluated?] -> [Then say the output] -> [Name the rule]
+```
+
+> Say it in the form: “It prints …, because default values are evaluated once.” The rule is worth more than the right output.
+
+! `x = x + [1]` makes a new list, `x += [1]` changes the old one. In a function with a list passed to it that's the difference between harmless and harmful.
+
+```exam
+2 | What does `print("a" "b")` output, and why?
+ab: neighbouring string literals are concatenated. A forgotten comma in a list of strings is thus a silent bug.
+
+5 | `t = ([1], 2); t[0] += [3]`. What happens?
+TypeError, *and* t is ([1, 3], 2): += first changes the list in place, then the assignment to the tuple fails.
+
+10 | Explain the output and order of a decorator, class attributes and `finally`.
+~~~python Three in one
+def loud(f):
+    print("decorating", f.__name__)
+    def g(*a):
+        try:
+            return f(*a)
+        finally:
+            print("done")
+    return g
+
+class A:
+    seen = []
+    @loud
+    def add(self, x):
+        self.seen.append(x)
+        return self.seen
+print("start")
+print(A().add(1), A().add(2))
+~~~
+**Output**: `decorating add` (when the class body is run, before “start”!), `start`, `done`, `done`, `[1, 2] [1, 2]`. **Why**: the decorator runs at definition; `finally` runs *after* the return value has been calculated and before returning; both `done` before the print, since arguments are evaluated first; `seen` belongs to the class: shared by all objects; both return the same list. **Changing**: `self.seen = []` in `__init__` → [1] [2]. `return` in the `finally` would swallow result and exceptions. `functools.wraps` is missing: `A.add.__name__` = "g". **Rules named**: 5: each explains one line.
+```
+? `x = [1, 2]; y = x; y += [3]`. What is x?
+* `[1, 2, 3]`
+- `[1, 2]`
+- An error
+- `[3]`
+= += changes the common list in place. With `y = y + [3]`, x would stay as it was.
+
+# 4
+## 20 | Pandas and SQL Exercises
+“Here's a table of orders. Which customers have bought in three months in a row?” Ten minutes, live, someone watching. The task isn't hard, if you know the five patterns from which nearly all of them are made. What makes the difference is the sentence you say *before* the first line: “One row in the result is one customer.”
+
+@ Analytical query pattern | An analytical query pattern is a reusable solution scheme, such as top-n per group, running totals, gaps and islands, or cohorting. | Five moulds for a hundred cakes. | Top 1 for each group: `ROW_NUMBER() = 1`
+
+| Pattern | SQL | pandas |
+| Top n for each group | `ROW_NUMBER()` | `sort_values` + `groupby.head(n)` |
+| Share of the group | `SUM() OVER (PARTITION BY)` | `transform("sum")` |
+| Against the previous | `LAG` | `groupby.shift` |
+| Never bought | `NOT EXISTS` | `merge(indicator=True)` |
+| Series without gaps | date − number | the same |
+
+```query Bought in three months in a row: read from the inside out
+CREATE TABLE orders (customer TEXT, day DATE);
+INSERT INTO orders VALUES ('asha','2026-01-03'),('asha','2026-02-10'),('asha','2026-02-20'),('asha','2026-03-05'),('ravi','2026-01-09'),('ravi','2026-03-02'),('ravi','2026-04-01');
+WITH months AS (
+  SELECT DISTINCT customer, (EXTRACT(YEAR FROM day) * 12 + EXTRACT(MONTH FROM day))::int AS m FROM orders
+), islands AS (
+  SELECT customer, m - ROW_NUMBER() OVER (PARTITION BY customer ORDER BY m) AS island FROM months
+)
+SELECT customer, COUNT(*) AS months_in_a_row FROM islands GROUP BY customer, island HAVING COUNT(*) >= 3;
+```
+
+```worked Why does the difference stay equal?
+given: asha: months 1, 2, 3; ravi: 1, 3, 4
+find: m − number
+- asha | 0, 0, 0: one island of 3
+- ravi | 0, 1, 1: islands of 1 and 2
+answer: Where the months run on without a gap, both grow by one. `DISTINCT` is needed, or asha's two orders in February disturb the count.
+```
+
+```diagram Speak before you write
+[What is one row in the result?] -> [Which rows count?] -> [Can a join multiply?] -> [Which pattern?] -> [Write] -> [Check with 5 rows by hand]
+```
+
+```compare SQL | pandas
+NULL in the group | A group | Dropped
+Integer ÷ integer | Whole | Decimal
+Sorted result | Only with ORDER BY | By the key
+same: The thought.
+```
+
+> Make yourself a tiny table with the nasty cases: double, missing, tie. Test your query on it, aloud.
+
+! “Second highest salary” with ties: `ROW_NUMBER`, `RANK` or `DENSE_RANK`? *Ask*. The question itself is the point.
+
+```exam
+2 | When do you use DENSE_RANK instead of ROW_NUMBER?
+When equal values should share a place and no place is skipped, for example “the three highest different salaries”.
+
+5 | pandas: for each customer the days between consecutive orders, mean by customer.
+`d = df.sort_values(["customer", "day"]); d["gap"] = d.groupby("customer").day.diff().dt.days; d.groupby("customer").gap.mean()`. Customers with one order: NaN: say so.
+
+10 | “Compute 7-day retention by signup week in SQL and pandas.” Define, write, check.
+**Define**: retained = any activity on days 1 to 7 after signing up (day 0 doesn't count); only users who signed up ≥ 7 days ago.
+~~~sql Retention
+SELECT DATE_TRUNC('week', u.signup)::date AS week, COUNT(*) AS users,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE EXISTS (
+         SELECT 1 FROM events e WHERE e.user_id = u.id
+           AND e.day > u.signup AND e.day <= u.signup + 7)) / COUNT(*), 1) AS d7
+FROM users u WHERE u.signup <= CURRENT_DATE - 7 GROUP BY 1 ORDER BY 1;
+~~~
+`EXISTS`: no multiplication. **pandas**: `m = events.merge(users); ok = m[(m.day > m.signup) & (m.day <= m.signup + pd.Timedelta(days=7))].id.unique(); users["back"] = users.id.isin(ok); users[old].groupby(pd.Grouper(key="signup", freq="W-MON", label="left", closed="left")).back.agg(["size", "mean"])`. **Traps**: week borders differ (Monday against Sunday): checked with one date; inner merge loses inactive users: therefore `isin` on *all* users; time zone. **Check by hand**: 4 users: day 0 only → no; day 7 → yes; day 8 → no; signed up yesterday → excluded. **Comparison** of both on 10,000 random rows: equal.
+```
+? What do you say first when you get a query task?
+* What one row of the result stands for
+- “Easy!”
+- The name of the database
+- Nothing, start typing
+= The grain decides about grouping, joins and counting.
+
+# 5
+## 20 | Machine Learning From Scratch
+“Implement k-means. Without scikit-learn.” Thirty minutes. Nobody wants to have the fastest code. They want to see whether you know what's *inside* the box you use daily. There are about eight such tasks, and each fits on a page. If you've written each three times with your own hands, you've finished with this part.
+
+@ From-scratch implementation | A from-scratch implementation writes a learning algorithm with basic array operations to demonstrate understanding of its mathematics and edge cases. | Build the box yourself. | k-means in 15 lines.
+
+| Task | Heart of it | Edge they ask about |
+| Linear regression | `w -= lr * X.T @ (X @ w - y) / n` | Scaling, bias |
+| Logistic | Same with σ | log(0) |
+| k-NN | Distances, `argpartition` | Ties |
+| k-means | Assign, average | Empty group |
+| Tree | Best split by Gini | When to stop? |
+| Naive Bayes | Count, logarithms | Zero counts |
+| PCA | Centre, SVD | Sign |
+| AUC, F1 | Ranks, counting | No positives |
+
+```run k-means with everything they ask about: change k
+import numpy as np
+
+def kmeans(X, k, rounds=100, seed=0):
+    rng = np.random.default_rng(seed)
+    C = [X[rng.integers(len(X))]]
+    for _ in range(k - 1):                                   # k-means++: far points preferred
+        d = ((X[:, None] - np.array(C)[None]) ** 2).sum(-1).min(1)
+        C.append(X[rng.choice(len(X), p=d / d.sum())])
+    C = np.array(C, float)
+    for _ in range(rounds):
+        label = ((X[:, None] - C[None]) ** 2).sum(-1).argmin(1)
+        new = np.array([X[label == j].mean(0) if (label == j).any() else X[rng.integers(len(X))] for j in range(k)])
+        if np.allclose(new, C):
+            break
+        C = new
+    return C, label
+X = np.r_[np.random.default_rng(1).normal(0, 1, (50, 2)), np.random.default_rng(2).normal(6, 1, (50, 2))]
+C, label = kmeans(X, 2)
+print(C.round(1), np.bincount(label))
+```
+
+```worked AUC by ranks
+given: Scores 0.1 (0), 0.4 (0), 0.35 (1), 0.8 (1)
+find: AUC = (sum of the ranks of positives − n₊(n₊ + 1)/2) ÷ (n₊ · n₋)
+- Ranks | 1, 3, 2, 4
+- Positives | 2 + 4 = 6; − 3 = 3
+- ÷ 4 | 0.75
+answer: 0.75: three of four pairs are right. O(n log n) instead of n².
+```
+
+```diagram Write in this order
+[Shapes as a comment] -> [One step] -> [Loop] -> [Stop condition] -> [Edge case] -> [Test on data where you know the answer]
+```
+
+```compare Loop over rows | Vectorised
+Written | At once | Think of shapes
+Interview | Fine as the first version | Afterwards, if time is left
+same: Say aloud that you know the second one.
+```
+
+> Test with data you've made yourself: y = 3x + 1 without noise must give 3 and 1. That convinces more than any explanation.
+
+! Standardise with the values of the *training* data. Whoever does this unasked in the interview has shown experience.
+
+```exam
+2 | How do you avoid log(0) in logistic regression?
+Compute the loss from logits (log1p/exp form) or clip probabilities to [1e-12, 1 − 1e-12].
+
+5 | Write Gini and the best threshold for one feature in O(n log n).
+Sort by x; go through, moving one row at a time from right to left counts; at each change of x: weighted Gini from the counts; threshold = mean of neighbours. No recount, so after sorting O(n·classes).
+
+10 | Implement logistic regression with L2, mini-batches and early stopping; explain each choice.
+~~~python Complete
+def fit(X, y, lr=0.1, lam=1e-3, epochs=200, batch=64, patience=10, seed=0):
+    rng = np.random.default_rng(seed)
+    idx = rng.permutation(len(X)); cut = int(0.8 * len(X)); tr, va = idx[:cut], idx[cut:]
+    mu, sd = X[tr].mean(0), X[tr].std(0) + 1e-12
+    Z = (X - mu) / sd
+    w, b = np.zeros(X.shape[1]), np.log((y[tr].mean() + 1e-6) / (1 - y[tr].mean() + 1e-6))
+    best = (np.inf, w, b); wait = 0
+    for _ in range(epochs):
+        for s in np.array_split(rng.permutation(tr), max(1, cut // batch)):
+            p = 1 / (1 + np.exp(-np.clip(Z[s] @ w + b, -30, 30)))
+            g = p - y[s]
+            w = w - lr * (Z[s].T @ g / len(s) + lam * w); b -= lr * g.mean()
+        z = Z[va] @ w + b
+        loss = np.mean(np.logaddexp(0, z) - y[va] * z)
+        if loss < best[0] - 1e-5: best, wait = (loss, w, b), 0
+        else:
+            wait += 1
+            if wait == patience: break
+    return best[1], best[2], mu, sd
+~~~
+**Choices**: bias not regularised; starts at the log odds of the share: first epochs aren't wasted; `logaddexp` stable; `w = w − …` makes a new array, otherwise `best` would be changed along (alias!); permutation new each epoch; standardising with training values. **Tests**: separable data → accuracy 1, |w| limited by lam; random labels → loss ~ln 2; comparison with scikit-learn to 0.02; gradient numerically. **Complexity** O(epochs·n·d).
+```
+? In k-means, a group becomes empty. What do you do?
+* Give it a new centre, for example a random or distant point
+- Divide by zero
+- Ignore the error
+- Stop with a crash
+= Otherwise the mean of nothing gives NaN, and it spreads.
+
+# 6
+## 20 | Deep Learning From Scratch
+“Write self-attention.” Twenty minutes, a blank editor, NumPy or PyTorch. For AI posts this has become what FizzBuzz used to be. Five building blocks come up again and again. They're short, and each contains precisely one place at which nearly all candidates stumble. This chapter shows you the five, and the places.
+
+@ Building-block implementation | Implementing building blocks means coding layers such as softmax, attention, normalisation or convolution with correct shapes, stability and gradients. | Five small machines. | attention: 8 lines, one trap.
+
+| Block | The trap |
+| Softmax | Subtract the maximum; `keepdims` |
+| Cross-entropy | From logits, not from probabilities |
+| Attention | −∞ *before* the softmax; √d |
+| LayerNorm | Over the last axis; γ, β |
+| Dropout | ÷ (1 − p); off when testing |
+| Conv2d | Output size; stride |
+
+```run Attention with test: does the future leak?
+import numpy as np
+
+def softmax(x):
+    e = np.exp(x - x.max(-1, keepdims=True))
+    return e / e.sum(-1, keepdims=True)
+
+def attention(x, Wq, Wk, Wv, heads):
+    B, T, D = x.shape
+    split = lambda m: (x @ m).reshape(B, T, heads, D // heads).transpose(0, 2, 1, 3)   # (B, h, T, d)
+    q, k, v = split(Wq), split(Wk), split(Wv)
+    s = q @ k.transpose(0, 1, 3, 2) / np.sqrt(D // heads)
+    s = np.where(np.tril(np.ones((T, T), bool)), s, -np.inf)
+    return (softmax(s) @ v).transpose(0, 2, 1, 3).reshape(B, T, D)
+
+rng = np.random.default_rng(0)
+x, W = rng.normal(size=(2, 5, 8)), [rng.normal(size=(8, 8)) for _ in range(3)]
+a = attention(x, *W, heads=2)
+x2 = x.copy(); x2[:, 4] += 100
+b = attention(x2, *W, heads=2)
+print(a.shape, " earlier places unchanged:", np.allclose(a[:, :4], b[:, :4]))
+```
+Writing the last three lines *by yourself* in an interview is worth more than flawless code.
+
+```worked Check shapes aloud
+given: B = 2, T = 5, D = 8, h = 2
+find: Every intermediate shape
+- q after dividing | (2, 5, 2, 4) → (2, 2, 5, 4)
+- s | (2, 2, 5, 5)
+- s @ v | (2, 2, 5, 4) → (2, 5, 8)
+answer: Write them beside each line. Whoever does this rarely needs a debugger.
+```
+
+```compare LayerNorm | BatchNorm
+Mean over | Features of one token | Batch, for each channel
+Test = training? | Yes | No: stored values
+same: (x − mean) ÷ spread, then γ·x + β.
+```
+
+```diagram What next, if you've time?
+[Attention] -> [KV cache] -> [Block with residual] -> [Backward pass of one of them]
+```
+
+> Practise in a plain editor without completion. In the interview there's no Copilot, or it's switched off at the most unpleasant moment.
+
+! `x.reshape(B, heads, T, d)` directly has the right shape and the wrong content. First (B, T, heads, d), *then* swap.
+
+```exam
+2 | Why subtract the maximum before the softmax?
+It prevents overflow of the exponential without changing the result.
+
+5 | Implement LayerNorm with learnable parameters and state its shapes for (B, T, D).
+`m = x.mean(-1, keepdims=True); v = x.var(-1, keepdims=True); return g * (x - m) / np.sqrt(v + 1e-5) + b`; m, v: (B, T, 1); g, b: (D,). Biased variance (÷ D) as in PyTorch.
+
+10 | Implement Conv2d forward and backward in NumPy (stride, padding), and test it.
+~~~python By windows
+def conv(x, w, s=1, p=0):                          # x (N, C, H, W), w (K, C, h, w)
+    x = np.pad(x, ((0, 0), (0, 0), (p, p), (p, p)))
+    win = np.lib.stride_tricks.sliding_window_view(x, w.shape[2:], axis=(2, 3))[:, :, ::s, ::s]
+    return np.einsum("ncijhw,kchw->nkij", win, w), (x.shape, win)
+
+def back(g, w, cache, s=1, p=0):                   # g (N, K, I, J)
+    shape, win = cache
+    dw = np.einsum("nkij,ncijhw->kchw", g, win)
+    dx = np.zeros(shape)
+    h, ww = w.shape[2:]
+    for i in range(g.shape[2]):
+        for j in range(g.shape[3]):
+            dx[:, :, i * s:i * s + h, j * s:j * s + ww] += np.einsum("nk,kchw->nchw", g[:, :, i, j], w)
+    return (dx[:, :, p:-p, p:-p] if p else dx), dw
+~~~
+**Idea**: output = dot product of window and kernel; backwards each output spreads its blame over its window (+=, since windows overlap). **Size** (H + 2p − h)//s + 1. **Tests**: against `torch.nn.functional.conv2d` for s ∈ {1, 2}, p ∈ {0, 1}, H ≠ W; numerical gradient for 5 random entries of w and x. **Trap**: `p:-p` with p = 0 gives an empty array. **Effort** O(N·K·C·h·w·I·J). **Say**: it's cross-correlation, the kernel isn't flipped.
+```
+? You reshape (B, T, D) directly into (B, heads, T, d). What's wrong?
+* The shape is right, but features and positions get mixed up
+- It raises an error
+- Nothing
+- It's only slower
+= Divide the last axis first, then swap the axes.
+
+# 7
+## 20 | Repair the Training Loop
+You get 40 lines of PyTorch. “It runs, but it only reaches 60%. There are five mistakes in it.” No error message, nothing red. That's the most honest question in this field, since it *is* the daily work. And it's a grateful one: the same dozen of mistakes come round again and again. Go through the code with a list, like a pilot.
+
+@ Silent training bug | A silent training bug is an error in a training program that raises no exception but degrades learning or evaluation. | It runs, and it's wrong. | `zero_grad` missing.
+
+```python Find five
+model = Net()
+opt = torch.optim.Adam(model.parameters(), lr=0.1)
+for epoch in range(10):
+    for x, y in train_loader:                    # shuffle=False, sorted by class
+        p = model(x).softmax(-1)
+        loss = F.cross_entropy(p, y)
+        loss.backward()
+        opt.step()
+    acc = 0
+    for x, y in val_loader:
+        acc += (model(x).argmax(0) == y).float().mean()
+    print(acc / len(val_loader))
+```
+
+```worked The solution
+given: The code above
+find: The mistakes, in the order in which you should name them
+- `zero_grad` missing | gradients add up
+- softmax before cross_entropy | applied twice
+- lr = 0.1 for Adam | 100 times too large
+- shuffle=False, sorted | forgets class after class
+- argmax(0) | along the batch instead of the classes
+- eval() and no_grad missing | dropout active, memory
+answer: Six, in fact. Say for each: *symptom, reason, repair*.
+```
+
+```picture parts Go through it like a pilot
+folder | Data | shuffled, scaled, right pair?
+brain | Model | train/eval, device
+target | Loss | logits or probabilities?
+wrench | Step | zero, backward, step
+ruler | Measuring | right axis, right mean?
+```
+
+```diagram If you don't see it
+[Overfit one batch] -> {Loss → 0?} : no -> [Mistake in model, loss or step]
+{Loss → 0?} : yes -> [Mistake in data or evaluation]
+```
+
+| Symptom | Look for |
+| Loss at ln(k) | Not learning: rate, gradient, labels |
+| Loss < 0 | Wrong function or sign |
+| 100% at once | Leak |
+| Validation wobbles | eval() missing |
+| Slower with every step | Graph kept: `total += loss` |
+
+```compare Mean of batch means | Mean over all examples
+Last batch has 3 | Counts like 128 | Counts as 3
+Reported value | Slightly off | Right
+same: With equal batches they're equal.
+```
+
+> Speak as you search: “First the data … shuffled? No, that's number one. Now the loss …” The order impresses, even if you miss one.
+
+! After a repair, don't stop. “Now I'd overfit a batch, to see whether something else is hidden.”
+
+```exam
+2 | Why must `model.eval()` be called for validation?
+It switches dropout off and makes BatchNorm use its running statistics, so results are deterministic and representative.
+
+5 | `total_loss += loss` in every step; memory grows. Explain and repair it.
+total_loss is a tensor with a history that keeps every graph alive. `total_loss += loss.item() * len(x)`.
+
+10 | A fine-tuning of an LLM gives “loss 0.02 after 50 steps”, but the model answers nonsense. Find the mistakes in this set-up: labels = input_ids; padding token = end token, loss on padding; attention mask not passed; learning rate 5e-3; template differs in use.
+**Too good to be true**: 0.02 after 50 steps: the loss consists mostly of *padding*: 85% of the tokens are the end token, trivially predicted. → labels −100 for padding (by the attention mask, not by the id, since the real end token must be learned!). Then 1.9. **Labels = input_ids**: right (the model shifts by itself), but the prompt should be masked: −100 up to the answer. **Shifted twice?** If somebody shifts by hand as well: the model learns the token after next: check: print pairs. **Mask missing**: with right padding harmless for the loss with a causal mask, in *generating with left padding* harmful. **5e-3** for full fine-tuning 100 times too large: destroys; 2e-5; LoRA 2e-4. **Template**: `apply_chat_template` in both; compare token ids of a training example and a request: must be equal up to the answer. **Tests**: overfit 8 examples: answers word for word; decode the labels ≠ −100: exactly the answer + end. **After repair**: loss 1.9 → 0.9 in 600 steps, answers sensible. **Lesson**: a loss needs an expected value *before* the start.
+```
+? The loss stays at 2.30 with 10 classes from the first to the last step. What does it mean?
+* The network isn't learning at all, it guesses evenly
+- It's nearly finished
+- It's overfitting
+- The data is perfect
+= ln 10 = 2.30. Look at the step, learning rate, gradients, labels.
+
+# 8
+## 20 | LLM Utility Code
+“Write a function that calls a model, with retry.” “Cut the history to 4,000 tokens.” “Read a stream.” No algorithm with a name, no trick. Just the small, honest utility code on which each AI app rests. What's examined is whether you've done it before: do you think of the timeout, of the half JSON, of the bill?
+
+@ LLM utility code | LLM utility code is the glue around model calls: retries, token budgeting, streaming, parsing, caching, concurrency and cost tracking. | The pipes behind the wall. | 30 lines, five edge cases.
+
+```run Shorten the history: which messages remain? Change the budget
+def trim(messages, budget, count=lambda t: len(t.split())):
+    system = [m for m in messages if m["role"] == "system"]
+    rest = [m for m in messages if m["role"] != "system"]
+    left = budget - sum(count(m["content"]) for m in system)
+    if left < 0:
+        raise ValueError("system prompt alone is over the budget")
+    kept = []
+    for m in reversed(rest):
+        n = count(m["content"])
+        if n > left:
+            break
+        kept.append(m); left -= n
+    kept.reverse()
+    while kept and kept[0]["role"] != "user":         # don't begin with an answer
+        kept.pop(0)
+    return system + kept
+h = [{"role": "system", "content": "be brief"}, {"role": "user", "content": "one two three"}, {"role": "assistant", "content": "a b c d"},
+     {"role": "user", "content": "and then"}, {"role": "assistant", "content": "x y"}, {"role": "user", "content": "last question here"}]
+for m in trim(h, 10):
+    print(m)
+```
+
+| They ask | Think of |
+| Retry | Only 429/5xx/timeouts; jitter; limit |
+| In parallel | Semaphore; order; one failing |
+| Stream | Half lines, half characters, `[DONE]` |
+| JSON | ```` ``` ```` around it, text before it |
+| Cache | Key: model + *all* parameters + text |
+
+```python At most 8 at the same time, order kept
+import asyncio
+
+async def many(prompts, call, limit=8):
+    gate = asyncio.Semaphore(limit)
+    async def one(p):
+        async with gate:
+            try:
+                return await asyncio.wait_for(call(p), timeout=60)
+            except Exception as error:
+                return error
+    return await asyncio.gather(*(one(p) for p in prompts))
+```
+
+```worked How long for 1,000 calls?
+given: 3 s each, 8 at the same time; limit 200 a minute
+find: The time
+- By parallelism | 1,000 × 3 ÷ 8 = 375 s
+- By the limit | 300 s
+answer: 375 s. With 20 at the same time it'd be 150 s, but then the limit holds at 300 s. The larger number wins.
+```
+
+```diagram Read a stream
+[Bytes] -> [Buffer] -> {Line complete?} : no -> [Bytes]
+{Line complete?} : yes -> {data: …?} : [DONE] -> (End)
+{data: …?} : json -> [Append delta] -> [Bytes]
+```
+
+```compare Cache at temperature 0 | At 0.8
+Makes sense | Yes | Only if the same answer is wanted
+Same question twice | Same answer anyway | Would have varied
+same: The key must contain the exact model version.
+```
+
+> Take the model as an argument: `call`. Then the test runs with a dummy, without network, in a millisecond. Say precisely this sentence.
+
+! Mark which exceptions you swallow. A failed call that becomes an empty text is worse than an error.
+
+```exam
+2 | What belongs in the cache key for an LLM call?
+Model with version, all messages, temperature and other parameters, tools/schema; hashed.
+
+5 | Write `backoff(attempt)` with full jitter and a cap of 30 s, and explain the jitter.
+`random.uniform(0, min(30, 2 ** attempt))`. Many clients that fail at the same time would otherwise all come back at the same time.
+
+10 | Implement a token bucket for “60 requests and 40,000 tokens a minute”, usable by several tasks.
+~~~python Two buckets at once
+import asyncio, time
+class Limiter:
+    def __init__(self, rpm=60, tpm=40_000, clock=time.monotonic):
+        self.cap, self.rate = (rpm, tpm), (rpm / 60, tpm / 60)
+        self.level, self.clock, self.last = [rpm, tpm], clock, clock()
+        self.lock = asyncio.Lock()
+    async def take(self, tokens):
+        need = (1, tokens)
+        if tokens > self.cap[1]:
+            raise ValueError("request larger than the minute budget")
+        async with self.lock:
+            while True:
+                now = self.clock()
+                for i in (0, 1):
+                    self.level[i] = min(self.cap[i], self.level[i] + (now - self.last) * self.rate[i])
+                self.last = now
+                wait = max((need[i] - self.level[i]) / self.rate[i] for i in (0, 1))
+                if wait <= 0:
+                    for i in (0, 1): self.level[i] -= need[i]
+                    return
+                await asyncio.sleep(wait)
+~~~
+**Why the lock during sleep?** Fair: whoever came first gets first; nobody overtakes with small requests. **Output tokens** unknown beforehand: reserve max_tokens, give back the difference afterwards. **Burst**: a full bucket permits 60 at once: some providers count by the second: smaller cap. **Several processes**: Redis + Lua. **Test** with a false clock and `asyncio.sleep` replaced: 61st request waits 1 s; 30,000 + 20,000 tokens: second one 15 s. **Nevertheless** handle 429: the provider's clock isn't yours.
+```
+? What makes utility code around an LLM easy to test?
+* The model call is passed in and can be replaced by a dummy
+- A large model
+- Real calls in every test
+- No tests are needed
+= Then errors, timeouts and odd answers can be played through at will.
+
+# 9
+## 20 | Build an Agent in an Hour
+“Build a small agent that answers questions on these CSV files. You've 60 minutes.” Now everything comes together: tools, loop, limits, tests, and above all: dividing up your time. Most don't fail because of the difficulty. They fail because after 50 minutes they've a wonderful half and nothing that runs. Build the thinnest thing that works, then make it thicker.
+
+@ Machine coding round | A machine coding round asks for a small, working, extensible program in limited time, judged on structure, correctness, robustness and communication. | A small working thing beats a large half one. | 25 min: runs. 60 min: good.
+
+```diagram Sixty minutes
+[5: ask, example] -> [5: outline: 4 parts] -> [15: thin, end to end] -> [15: tools, errors] -> [10: tests] -> [10: show, weak points]
+```
+
+```python Four parts, each exchangeable
+@dataclass
+class Tool:
+    name: str
+    description: str
+    run: Callable[..., str]
+    schema: dict
+
+class Agent:
+    def __init__(self, model, tools, max_steps=8):
+        self.model, self.tools, self.max_steps = model, {t.name: t for t in tools}, max_steps
+
+    def ask(self, question):
+        history = [{"role": "user", "content": question}]
+        for _ in range(self.max_steps):
+            reply = self.model(history, [t.schema for t in self.tools.values()])
+            history.append(reply)
+            if not reply.get("tool_calls"):
+                return reply["content"], history
+            for call in reply["tool_calls"]:
+                history.append({"role": "tool", "id": call["id"], "content": self._run(call)})
+        return "I couldn't finish within the step limit.", history
+
+    def _run(self, call):
+        tool = self.tools.get(call["name"])
+        if tool is None:
+            return f"unknown tool; available: {sorted(self.tools)}"
+        try:
+            return tool.run(**call["arguments"])[:4000]
+        except Exception as error:
+            return f"error: {error}. Correct the arguments."
+```
+
+```worked A dummy as a model
+given: `script = iter([{tool_calls: total("Goa")}, {content: "₹300"}])`, model = lambda …: next(script)
+find: What can be tested with it, without network
+- Normal | tool is called, result in the history
+- Endless | always a tool call → limit holds
+- Wrong name | message goes back, no crash
+answer: Three tests in five minutes. Hardly any candidate does this, and all interviewers notice it.
+```
+
+| Judged | Shown by |
+| Runs | After 25 min first answer |
+| Structure | New tool = one entry |
+| Errors | Tool fails → agent goes on |
+| Safety | No free `eval`; read-only |
+| Honesty | “This is missing: …” |
+
+```compare run_python(code) | total(city, month)
+Can do | Everything, bad things too | Exactly this
+In an hour | Dangerous, needs a sandbox | Safe
+same: For an open task you say: “with more time a sandbox”.
+```
+
+```picture parts Leave out, but say it
+lock | Sign-in | not in 60 min
+eye | Pretty interface | terminal is enough
+box | Database | dictionary
+```
+
+> At minute 25 it *must* run, however little it can do. From then on you always have something to show.
+
+! Don't let the coding assistant write 300 lines that you can't explain. The second half of the conversation is about them.
+
+```exam
+2 | Why build end to end first?
+A thin working version proves the structure, always leaves something to show, and reveals integration problems early.
+
+5 | Which three extensions might the interviewer ask for after 40 minutes, and how does your structure permit them?
+New tool (entry in the list); confirmation before acting (hook in `_run`); memory/persisting history (history is data: save as JSON). Also streaming, cost limit.
+
+10 | Work out the CSV agent: tools, prompt, tests, protocol of the hour.
+**0–5** Questions: files up to? (10 MB) Only reading? Yes. Language? **5–10** Outline on paper. **10–25** `list_tables()` → names, columns, types, 3 example rows; `query(sql)` with DuckDB read-only on views, max. 50 rows, 5 s; agent; first question works: “How many orders from Goa?” **25–40** SQL errors go back with the message: second attempt mostly right; LIMIT added; `SELECT` only: checked by the parser, not by text; `enable_external_access=false`: otherwise SQL can read files! Prompt: “First look at the tables. State the number and the filter used.” **40–50** Tests with dummy: loop, limit, error; `query` rejects DELETE. **50–60** Demo: a question with a trap (NULL city): counts without them: agent says “12 rows without a city left out” because the prompt demands it. **Weak points said by myself**: ambiguous questions aren't asked back; no evaluation: I'd write 20 questions with SQL answers next. **Lines** 140. **Not done**: charts. **Feedback** (typical): structure and tests convinced, not the prompt.
+```
+? You're at minute 25 of 60. What must exist by now?
+* A thin version that runs from question to answer
+- A perfect prompt
+- All the tests
+- The user interface
+= From then on improve step by step, always with something that works.
+
+# 10
+## 20 | The Interview Itself
+You've practised for weeks. Now you sit opposite a stranger who types while you're thinking. Your head is empty. This happens to *everybody*, including the person opposite, at the time. The good news: what's measured isn't how brilliant you are at the best moment, but how you deal with not knowing. And that can be practised.
+
+@ Interview performance | Interview performance is the demonstrated ability to clarify, reason aloud, code, test and respond to hints under observation. | How you think when you don't know. | “I'm stuck. What I know is …”
+
+```diagram 45 minutes
+[Repeat the task in your own words] -> [Example by hand] -> [Simple solution + cost] -> [Better] -> [“Shall I write this?”] -> [Write, speak] -> [Test] -> [Cost, what's missing]
+```
+
+| Stuck? Say | It helps, because |
+| “What I know is …” | Order comes back |
+| “For a smaller input …” | Pattern becomes visible |
+| “The simple way would be …” | You've got something |
+| “I'm hesitating between A and B” | Now they can help |
+| “May I have 30 seconds?” | Yes, always |
+
+```compare Silent for 4 minutes | Thinking aloud
+Interviewer sees | Nothing | The way
+Can help | No | Yes
+same: You need the same time.
+```
+
+```worked How much should you practise?
+given: 30 days, 90 min a day; 35 min for a task, 15 min of looking back
+find: Tasks, and a sensible mixture
+- 90 ÷ 50 | nearly 2 a day: 54
+- Mixture | 30 new ones, 24 *again* after 3 and 10 days
+answer: Repeating beats collecting. If you can write a task a second time without help, you've learned the pattern and not the task.
+```
+
+```picture parts The day itself
+clock | 15 min early | test sound, camera
+page | Paper and pen | thoughts need room
+cup | Water | an honest pause
+question | Two questions | for them
+```
+
+### After it
+Write down within an hour: what was asked, where you got stuck, what you'd say now. A refusal says little about you: often it's the third candidate who fitted a little better. Ask for one sentence of feedback, politely, once.
+
+> Record yourself once, solving a task. It's horrible. And it removes more bad habits in twenty minutes than a week of practice.
+
+! Don't pretend not to know a task that you know. Say it: “I've seen this one.” Honesty is noticed, and so is acting.
+
+```exam
+2 | What do you do right after hearing the task?
+Repeat it in your own words, clarify inputs, edge cases and size, and work one example by hand.
+
+5 | The interviewer says: “Are you sure about that line?” How do you react?
+Take it as a hint, not an attack: go through the line with a small example aloud; if it's wrong: “Right, with an empty list it fails; I'd change it so.” If right: show it with the example.
+
+10 | Draw up a four-week plan for an AI engineer interview, with a mock interview and evaluation.
+**Rounds** to be expected: coding, ML from scratch, LLM utility/agent, system design, project talk. **Week 1**: 12 arrays/strings; softmax, logistic, k-means each twice; one page on each own project: problem, my part, a number, what went wrong. **Week 2**: 10 tasks (6 new, 4 repeated); attention, k-NN, AUC; trim, retry, stream; 2 designs with a clock. **Week 3**: agent in 60 min twice (on day 2 and 6); debug a training loop; 3 mock interviews with *people*; list of my weaknesses: silence, forget edge cases. **Week 4**: only weaknesses + repetitions; 2 mocks; company: read what they build, two real questions; two days before: easy tasks; evening before: nothing. **Mock**: 45 min, recorded; judged 1–4: clarified? spoken? right? tested? cost? reaction to a hint? **My course**: clarified 2 → 4, tested 1 → 3. **Measure**: share of tasks solved *without help within 30 min*: 35% → 70%. **On the day**: sentence on the paper: “Repeat, example, simple, better, write, test.” **Whatever comes out**: notes within an hour, go for a walk.
+```
+? You're stuck in the interview. What's best?
+* Say aloud what you know and where exactly it's going wrong
+- Stay silent until you have it
+- Change the subject
+- Give up
+= Then you order your thoughts, and the other person can give a hint.

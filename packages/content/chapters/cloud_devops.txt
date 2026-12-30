@@ -1,0 +1,708 @@
+# 1
+## 20 | Linux for Servers
+The server stands somewhere near Mumbai, has no screen, no mouse, and it's three in the morning. You've a black window and a connection. Most of the internet runs on such machines, and nearly all of them on Linux. After this chapter you can walk around in one without a lamp: look who's there, what's burning, and what's blocking the way.
+
+@ Server administration | Server administration is operating a remote machine: users, processes, services, storage, network and logs. | Caretaker of a house you've never seen. | `ssh`, look, repair, leave.
+
+| Question | Command |
+| Who's using CPU, memory? | `htop`, `free -h` |
+| Disk full? | `df -h`, then `ncdu` |
+| Does the service run? | `systemctl status shop` |
+| What did it say? | `journalctl -u shop -n 100 -f` |
+| Who listens on a port? | `ss -tlnp` |
+| Does it answer? | `curl -i localhost:8000/health` |
+
+```diagram “The website doesn't work”
+[curl from outside] -> {Answer?} : timeout -> [Firewall, DNS, machine on?]
+{Answer?} : 502 -> [Proxy runs, app doesn't: systemctl, journalctl]
+{Answer?} : 500 -> [App runs, error inside: log]
+{Answer?} : slow -> [htop, database, disk]
+```
+
+```text /etc/systemd/system/shop.service
+[Unit]
+After=network-online.target
+[Service]
+User=shop
+WorkingDirectory=/srv/shop
+EnvironmentFile=/etc/shop.env
+ExecStart=/srv/shop/.venv/bin/uvicorn main:app --port 8000
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+```
+Now it starts by itself, after a crash and after a power cut. `nohup … &` is a joke in comparison.
+
+```worked The disk is full, though I deleted
+given: `df` says 100%, log of 20 GB deleted, still 100%
+find: The reason
+- The process holds the file open | the name is gone, the space isn't
+- `lsof +L1` | shows it
+answer: Restart the service, or `truncate -s 0` next time. And set up `logrotate`.
+```
+
+```compare Password | SSH key
+Can be guessed | Yes, bots try all day | No
+Shared | “everyone knows it” | One for each person
+same: Both open the door. Switch the first off.
+```
+
+> Before every change: `cp file file.bak`. And with firewall and SSH, keep a second session open until the new one works.
+
+! `chmod 777` “solves” every permission problem and creates a larger one. Find out *which user* the service runs as.
+
+```exam
+2 | What does `Restart=on-failure` do in a systemd unit?
+systemd restarts the service automatically if it ends with an error.
+
+5 | Load average 12 on 4 cores, CPU only 10% used. What's going on?
+Processes are waiting for the disk (state D): `iostat -x`, `iotop`; slow disk, swapping or network storage.
+
+10 | You take over a server that nobody knows any more. The first two hours.
+**Look, change nothing**: `uptime`, `cat /etc/os-release`, `last`. **Services**: `systemctl list-units --type=service --state=running`; `ss -tlnp`: a database listens on 0.0.0.0:5432 (!). **Timed jobs**: `crontab -l` for all users, `systemctl list-timers`. **Storage**: 91%: 40 GB old backups on the *same* disk. **Users**: 9 with a login, 5 have left: keys removed after asking. **Updates**: 214 open, 31 security. **Backups**: job runs, restore never tested: tried on another machine: fails: wrong format: repaired: *before* anything else is touched. **Then**: database only on localhost + firewall (`ufw allow 22,80,443`); password login off (second session open!); updates in the maintenance window with snapshot. **Written down**: one page: what runs, where, why, how to restart. **Next**: configuration into Git (Ansible), so that the next one doesn't find a riddle.
+```
+? A service crashes at night and should come back by itself. What do you use?
+* A systemd unit with Restart
+- A sticky note
+- nohup
+- A second server without a reason
+= systemd watches it, restarts it and collects its log.
+
+# 2
+## 20 | Docker Images: Small, Quick, Safe
+An image is a suitcase. Beginners pack the whole wardrobe: 3 GB, an hour on the way, and the diary with all the passwords lies on top. Professionals travel with hand luggage. Everything needed is in it, nothing else, and nobody finds anything compromising when it's opened.
+
+@ Container image | A container image is a layered, content-addressed package of files and metadata from which containers are started. | A packed suitcase. | 3.1 GB → 180 MB.
+
+```text A Dockerfile with reasons
+FROM node:22-slim AS build
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm build && pnpm prune --prod
+
+FROM gcr.io/distroless/nodejs22-debian12
+WORKDIR /app
+COPY --from=build /app/dist dist
+COPY --from=build /app/node_modules node_modules
+USER 1000
+CMD ["dist/server.js"]
+```
+First the list of packages, then the code: so installing is only repeated when the *list* changes.
+
+```worked Layers in the cache
+given: Build: base 5 s, install 90 s, copy 1 s, build 20 s. Only code changed
+find: The time with good and bad order
+- Good | 1 + 20 = 21 s
+- `COPY . .` first | 111 s
+answer: 90 s for each change, for everybody in the team, every day.
+```
+
+| Rule | Because |
+| `.dockerignore` with .git, .env, node_modules | Smaller, no secrets |
+| Exact versions | Same tomorrow |
+| One process | Logs, signals, restart |
+| Exec form `["…"]` | Receives SIGTERM: shuts down cleanly |
+| Not root | Less damage |
+
+```compare Delete a secret in the next layer | Build secret
+In the image? | Yes, in the old layer | Never
+How | `RUN rm key` | `RUN --mount=type=secret,id=npm …`
+same: In the finished container, both are invisible. Only one is in the suitcase.
+```
+
+```diagram From the suitcase to the server
+[Build] -> [Scan: known holes] -> [Test in the image] -> [Tag: commit] -> [Registry] -> [Server fetches missing layers]
+```
+
+> `docker run --rm -it --entrypoint sh image` and look round. You'll be surprised what's lying about.
+
+! `latest` isn't a version. If two servers have `latest`, they may have two different things.
+
+```exam
+2 | Why does an image become smaller by multi-stage builds?
+Only the results of the build stage are copied into a small final image; compilers and caches stay behind.
+
+5 | The container needs 10 s to stop and is then killed. Why?
+The process doesn't receive or handle SIGTERM (shell form: `sh -c` is PID 1 and doesn't pass it on). Use the exec form, handle the signal, finish requests; otherwise after 10 s SIGKILL.
+
+10 | Write rules for images in a company with 40 services, and measure the effect.
+**Base**: 3 approved ones (Node, Python, Go), rebuilt weekly, signed. **Template** with multi-stage; CI refuses: root, `latest`, > 500 MB without a reason, critical holes with a fix older than 14 days, secrets (scanner on all layers). **Tag** = commit; deployed by digest. **SBOM** for each image: “who has library X?” in seconds: with the last large hole 2 days, now 5 minutes. **Cache** in the registry (`--cache-from`): builds 6:40 → 1:50. **Size** median 1.4 GB → 210 MB: scaling 95 s → 14 s; storage −80%. **Signals**: test in CI: `docker stop` < 5 s. **Clean-up**: images without a tag > 30 days; the last 10 versions remain. **Exceptions** by a file with an expiry date. **Introduced** service by service, by an example and not by a decree: 40 in 9 weeks. **What was underestimated**: native modules on Alpine (musl): slim instead.
+```
+? Why do you copy the package list before the source code?
+* So installing stays cached when only code changes
+- It looks tidier
+- Docker demands it
+- It makes the image safer
+= Everything after the first changed layer is built anew.
+
+# 3
+## 20 | Running Several Containers Together
+Hardly any program lives alone. The shop needs a database, a cache, a worker, a mail box for testing. You could start five terminals and remember in which order. Or write *one* file that describes all of them, and say “up”. Docker Compose is this file. For a new colleague it's the difference between two days and two minutes.
+
+@ Docker Compose | Docker Compose defines and runs multi-container applications from a declarative YAML file with services, networks and volumes. | An orchestra on one sheet of paper. | `docker compose up`
+
+```yaml compose.yaml
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgres://shop:${DB_PASSWORD}@db:5432/shop
+    depends_on:
+      db: {condition: service_healthy}
+  worker:
+    build: .
+    command: python -m worker
+    depends_on:
+      db: {condition: service_healthy}
+  db:
+    image: postgres:17
+    environment: {POSTGRES_USER: shop, POSTGRES_PASSWORD: "${DB_PASSWORD}"}
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop"]
+      interval: 3s
+volumes: {data: {}}
+```
+
+```diagram Who sees whom?
+[Your browser] : localhost:8000 -> [app]
+[app] : db:5432 -> [db]
+[worker] : db:5432 -> [db]
+[db] -> [volume “data”: survives]
+```
+Within the network, containers call each other **by name**. `localhost` is always the container itself.
+
+| Command | Does |
+| `up -d --build` | Everything, in the background |
+| `logs -f app` | Read along |
+| `exec db psql -U shop` | Go inside |
+| `down` | Stop; data remains |
+| `down -v` | Data gone too! |
+
+```worked Started isn't ready
+given: Postgres needs 4 s to start; app connects after 1 s
+find: What `depends_on` alone does, and with a health check
+- Alone | waits only for the *start*: connection refused
+- With `service_healthy` | waits for `pg_isready`
+answer: And in the app itself nevertheless: try again. In production nobody waits for you.
+```
+
+```compare Volume | Bind mount
+Lies | With Docker | In your folder
+For | Databases | Live code while developing
+same: Both survive the container.
+```
+
+> A second file, `compose.test.yaml`, gives you a fresh database for each test run. No more “works only on my data”.
+
+! Compose is for *one* machine. If it falls over, everything's gone. For several: Kubernetes or a managed service.
+
+```exam
+2 | How does the app container reach the database container in Compose?
+By the service name as the host name, on the container's internal port, e.g. `db:5432`.
+
+5 | “Port is already allocated”: cause and two solutions.
+The host port is used by another process/container: change the left number (`8001:8000`) or stop the other one (`ss -tlnp`, `docker ps`).
+
+10 | Turn a README with 23 installation steps into a Compose set-up for eight developers.
+**Services**: app (with live code by bind mount, `uvicorn --reload`), worker, db, redis, mailpit (catches mails, page on 8025), minio as S3. **Images** same versions as in production. **Init**: migrations as a one-off service `migrate`, app waits for `service_completed_successfully`; sample data by `make seed`. **.env.example** in Git, `.env` not. **node_modules** in a volume of its own, or the Mac's overwrite Linux's. **Mac file access** slow: only `src/` mounted. **Profiles**: `--profile search` starts the search engine only when needed: 4 GB of memory saved. **Makefile**: `make up`, `test`, `reset`. **Test**: new laptop: 6 min to the first page (4 of them download); before 1.5 days. **CI** uses the same file. **Trouble**: port conflicts → ports by variables; ARM/Intel: multi-arch images. **README** now: 3 lines. **Kept honest**: weekly CI job: clone, up, health.
+```
+? `docker compose down -v` was run. What's gone?
+* Containers and the volumes with the data
+- Only the logs
+- The images
+- Nothing
+= Without -v, the volumes stay.
+
+# 4
+## 20 | Kubernetes: The Basics
+You have 60 containers on 10 machines. At night, machine 4 dies. Who starts its six containers elsewhere? Who sends the visitors there? Who notices that one hangs? You could stay awake. Or you tell a system *how it should be*, “three of these, always”, and it works day and night on making reality fit. That's the whole idea of Kubernetes.
+
+@ Kubernetes | Kubernetes is a system that continuously reconciles the actual state of containerised workloads with a declared desired state across a cluster of machines. | A thermostat for containers. | Should be 3, is 2 → start one.
+
+```diagram The thermostat
+[You: “3 copies”] -> [Desired state] -> [Controller compares] -> {Is it so?} : no -> [Start, stop, move] -> [Controller compares]
+{Is it so?} : yes -> [Controller compares]
+```
+
+| Thing | Is |
+| Pod | One or a few containers together; mortal |
+| Deployment | “N copies of it, exchange them gently” |
+| Service | A fixed name and address in front of changing pods |
+| Ingress / Gateway | The door to the outside |
+| ConfigMap, Secret | Settings, passwords |
+| StatefulSet | With identity and disk of its own |
+
+```yaml Enough for a web service
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: shop}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: shop}}
+  template:
+    metadata: {labels: {app: shop}}
+    spec:
+      containers:
+        - name: shop
+          image: registry.example/shop:a1b2c3
+          ports: [{containerPort: 8000}]
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          readinessProbe: {httpGet: {path: /ready, port: 8000}}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 20}
+```
+
+```compare Readiness | Liveness
+Asks | May it get visitors? | Is it still alive?
+If no | Gets none for now | Is restarted
+Mistake | – | Checks the database: DB down → *all* restart
+same: Both are small HTTP questions.
+```
+
+```picture parts When it doesn't run
+eye | get pods | which state?
+book | describe pod | the events at the bottom
+page | logs --previous | what did it say before dying?
+```
+
+| State | Meaning |
+| Pending | No room: requests too high |
+| ImagePullBackOff | Name or access wrong |
+| CrashLoopBackOff | Starts and dies |
+| OOMKilled | Memory limit |
+
+> Ask first: do I need it? For three services, one machine with Compose or a managed container service is simpler, cheaper, and you'll sleep better.
+
+! Without `requests`, the scheduler plans blindly, and one greedy pod takes the air from the others.
+
+```exam
+2 | What does a Service do in Kubernetes?
+It gives a set of pods, selected by labels, a stable name and address and distributes traffic among the ready ones.
+
+5 | Pods run, but the Service returns nothing. What do you check?
+`kubectl get endpoints`: empty → labels of selector and pods don't match, or readiness fails; `targetPort` = container port? Does the app listen on 0.0.0.0?
+
+10 | Move a small shop (web, worker, Postgres, Redis) to Kubernetes. Decisions and pitfalls.
+**Postgres**: *not* in the cluster: managed service: backup, failover are bought. **Web**: Deployment 3, spread over zones, readiness checks model/config not DB; PodDisruptionBudget min 2. **Worker**: Deployment 2; takes jobs idempotently; `terminationGracePeriod` 60 s: finishes. **Redis** as cache: Deployment 1, may be lost; as a queue: managed. **Migrations**: Job before the rollout, backwards compatible. **Settings**: ConfigMap; secrets from an external store. **Resources** measured for a week: p95 + 20%: memory limit = request (no surprises), CPU without a limit (throttling!). **Ingress** + certificates automatically. **Autoscaling** 3–10 at 65% CPU; worker by queue length (KEDA). **Monitoring** before the move. **Move**: DNS weight 5 → 100%. **Pitfalls met**: liveness with DB check: a short DB pause restarted everything: changed; 1 pod = 1 process, 4 workers inside confused autoscaling; logs to stdout. **Costs** +₹14,000 a month and half a person: worth it from about 8 services: honest result: with 4 it would have been enough to take a managed container service.
+```
+? The database is briefly unreachable, and all web pods restart. What was built wrongly?
+* The liveness probe checks the database
+- Too few pods
+- The image is too large
+- The Service is missing
+= Liveness should only ask whether the process itself is alive.
+
+# 5
+## 20 | Scaling and Rolling Out
+Friday, 20:00, a famous person mentions your shop. Within two minutes, twenty times as many visitors. Three things can happen: it stands firm; it grows; it dies. What decides isn't this evening, but whether you knew beforehand *where it's narrow*. Mostly it isn't the web server. It's the database behind it.
+
+@ Horizontal scaling | Horizontal scaling adds more instances of a component to share load, in contrast to vertical scaling, which enlarges a single instance. | More tills instead of a faster cashier. | 3 → 12 pods at 65% CPU.
+
+```diagram Where's it narrow?
+[Visitors × 20] -> [CDN: pictures] -> [Web: grows easily] -> [Database: doesn't grow] -> (Here!)
+```
+
+```worked How does the autoscaler calculate?
+given: 4 pods, 90% CPU, target 60%
+find: The new number
+- 4 × 90 ÷ 60 | 6
+- New pods ready after | 30 to 90 s
+answer: 6. In these 90 s the others are at their limit: so the target is 60% and not 90%: it's the reserve for the way there.
+```
+
+```worked Scaling that kills
+given: Database permits 200 connections; each pod opens 20; from 6 to 15 pods
+find: What happens
+- 15 × 20 | 300 > 200: refused, errors everywhere
+answer: More web servers made it worse. A connection pooler (PgBouncer) in front, 5 for each pod.
+```
+
+### Gentle exchange
+```compare Rolling | Blue-green
+How | A few new, a few old out | Complete second set, then a switch
+Way back | Minutes | Seconds
+same: Both versions are alive at the same time for a while: database changes must bear both.
+```
+
+| Change a column safely | |
+| 1 | New column added, code writes both |
+| 2 | Old data copied |
+| 3 | Code reads the new one |
+| 4 | Old one removed, a week later |
+
+```picture parts When it's too much
+shield | Refuse early | 503 instead of dying slowly
+box | Queue | mails can wait
+bulb | Simplify | without recommendations
+clock | Time limits | nobody waits for ever
+```
+
+> Test beforehand: raise the load until it breaks, and look *what* breaks first. An hour on Tuesday saves Friday night.
+
+! Retries multiply an avalanche: 3 attempts in each of 3 layers = 27 times the load on the weakest one. Only in one layer, with pauses and a budget.
+
+```exam
+2 | What is the difference between horizontal and vertical scaling?
+Horizontal: more machines/instances; vertical: a larger machine.
+
+5 | 9 s are needed until a pod is ready; the load doubles in 5 s. What helps?
+Reserve (target 50%), more minimum instances before known events, queue or 503 with Retry-After, cache/CDN; smaller image and quicker start. Autoscaling alone comes too late.
+
+10 | Prepare a ticket shop for a concert sale: 200,000 people at 10:00 for 8,000 tickets.
+**Peak**: 200,000 × 5 requests in the first minute = 17,000/s. **Static page** on the CDN; countdown by server time. **Waiting room**: from 9:45 everyone gets a random number *at 10:00* (not by speed: fairer, takes away the reason to reload); let in 500 a minute, as many as the payment can bear; status by a small file on the CDN, updated every 5 s: 0 load on the shop. **Reserve**: tickets as rows; `UPDATE … WHERE id = (SELECT … WHERE free LIMIT 1 FOR UPDATE SKIP LOCKED)`; held for 8 min; no overselling. **Database**: 500 people a minute = 40 writes/s: nothing. **Bots**: 4 for each account, account older than a day, captcha at entrance. **Payment slow** → fewer let in (feedback). **Load test** at 1.5 ×: found: session store: 1 Redis core at 100%: tokens signed instead. **Fallback**: stop letting in, everyone keeps his number. **Team**: 9:30–12:00, roles, texts ready. **Afterwards**: sold out in 19 min, 0 double, p99 380 ms; complaint: status text unclear on phones.
+```
+? You add web servers and the site gets slower. What do you check?
+* Whether the database or its connections are the bottleneck
+- The colour of the site
+- Whether there are enough web servers
+- DNS
+= More front ends increase the pressure on what stands behind them.
+
+# 6
+## 20 | CI/CD With GitHub Actions
+“Did you run the tests?” – “Er, nearly.” A robot never says nearly. It takes every change, builds it on a fresh machine, checks it, and only if everything's green does the way to production open. In good teams this happens ten times a day, and it's completely boring. Boring is the highest praise for a deployment.
+
+@ CI/CD | Continuous integration automatically builds and tests every change; continuous delivery automatically brings passing changes to a releasable or released state. | A robot at the door. | push → 4 min → live.
+
+```yaml .github/workflows/ci.yml
+name: ci
+on:
+  pull_request:
+  push: {branches: [main]}
+concurrency: {group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db: {image: "postgres:17", env: {POSTGRES_PASSWORD: x}, ports: ["5432:5432"], options: "--health-cmd pg_isready"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: pnpm}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck
+      - run: pnpm test
+```
+
+```diagram From the change to the user
+[Pull request] -> [Lint, types: 40 s] -> [Tests: 2 min] -> [Build image] -> (Merge) -> [Staging + smoke test] -> [Production 10% → 100%] -> {Errors?} : yes -> [Back]
+```
+
+```worked Is a cache worth it?
+given: Installation 70 s, from the cache 9 s; 60 runs a day
+find: The minutes saved a month (22 days)
+- 61 s × 60 × 22 | 1,342 min
+answer: 22 hours of waiting, and of money.
+```
+
+| Secure | |
+| Fix foreign actions by commit | A tag can be moved |
+| `permissions` minimal | The token can otherwise write |
+| OIDC instead of keys | Nothing to steal |
+| Forks don't get secrets | `pull_request`, not `_target` |
+
+```compare Build for each stage | Build once
+Staging = production? | Probably | Certainly: same image
+Time | Three builds | One
+same: Only settings may differ between the stages.
+```
+
+```picture parts Quick feedback
+stopwatch | Under 5 min | or people do something else
+train | Parallel | divide tests
+bell | Fail early | lint before tests
+```
+
+> If main is red, repairing it is everyone's first task. A red light that's always on is no longer a light.
+
+! `${{ github.event.pull_request.title }}` directly in `run:` lets strangers execute code by their title. Pass it by `env:`.
+
+```exam
+2 | What does “build once, deploy many” mean?
+The same tested artefact is promoted through all environments instead of being rebuilt for each.
+
+5 | A test fails in CI but not locally. Five suspicions.
+Other version/lock file; time zone or language; order/parallel; missing environment variable; a file ignored by Git or upper/lower case in names. Also: slower machine → timeouts.
+
+10 | Take a project from “deploy on Fridays by hand, 2 hours” to several times a day.
+**Starting point**: 14 manual steps, 1 in 5 goes wrong. **Week 1**: script does exactly the 14 steps; run by hand. **Week 2**: CI: lint, 60 most important tests, image; main protected. **Week 3**: staging automatically after merge; smoke test: 6 requests incl. a purchase with a test card. **Week 4**: production by button; rolling, readiness; way back = previous image, 40 s, practised. **Week 5**: migrations separated, backwards compatible, linter for `ALTER … DROP`. **Week 6**: feature flags: *delivering* ≠ *switching on*: unfinished things may go live, switched off. **Week 8**: button away: 10% → 5 min watching error rate and p95 → 100%, automatically back. **Numbers**: deployments 1 a week → 7 a day; lead time 9 days → 3 h; failed 20 → 4%; restored 70 min → 4 min. **People**: Friday is no longer a day of fear; smaller changes, smaller mistakes. **Resistance**: “too risky”: convinced by the way back, not by arguments. **Costs** of CI: ₹6,000 a month.
+```
+? Why do you build the image only once and use it for staging and production?
+* So that what was tested is exactly what goes live
+- To save disk space only
+- Because builds are forbidden twice
+- For the logs
+= A second build could contain other versions.
+
+# 7
+## 20 | Infrastructure as Code
+Who set up this server? With which settings? Can you build it again if it burns? If the answer is “Ravi, two years ago, by clicking”, then you don't have an infrastructure, you have a memory. If it's written in files, you can read it, discuss it, undo it, and build it a second time in ten minutes, on another continent.
+
+@ Infrastructure as code | Infrastructure as code describes servers, networks and services in versioned files from which a tool creates and updates them. | A building plan instead of a memory. | `terraform apply`
+
+```text main.tf (HCL)
+terraform {
+  required_providers { aws = { source = "hashicorp/aws", version = "~> 5.0" } }
+  backend "s3" { bucket = "shop-tf-state", key = "prod.tfstate", region = "ap-south-1", use_lockfile = true }
+}
+variable "env" { type = string }
+resource "aws_s3_bucket" "photos" {
+  bucket = "shop-photos-${var.env}"
+  lifecycle { prevent_destroy = true }
+}
+resource "aws_s3_bucket_public_access_block" "photos" {
+  bucket                  = aws_s3_bucket.photos.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+```
+
+```diagram plan before apply
+[Files: how it should be] -> [plan]
+[State: what I made] -> [plan]
+[Reality: ask the cloud] -> [plan]
+[plan] -> [+ 2 new, ~ 1 changed, − 0 destroyed] -> {Really?} : yes -> [apply]
+```
+
+```worked Read a plan
+given: `-/+ aws_db_instance.main (forces replacement)`
+find: What will happen
+- Minus, plus | destroyed and created anew
+- A database | data gone
+answer: Stop! Some changes (a name, a zone) can't be made to a living thing. `prevent_destroy` would have refused. Always look for the minus.
+```
+
+```compare Declarative (Terraform) | Imperative (script)
+Says | “3 servers” | “Create a server”, three times
+Run twice | Still 3 | 6
+same: Both call the same interfaces.
+```
+
+| Rule | |
+| State in shared storage with a lock | Two at the same time destroy it |
+| State contains secrets | Protect it |
+| Nobody clicks any more | Otherwise *drift* |
+| Small states | Network, data, app separately |
+
+```picture parts What for?
+plus | Second environment | in 10 min
+eye | Review | four eyes
+left | Way back | git revert
+book | Documentation | that's true
+```
+
+> Begin with the next new thing, not with everything old. `terraform import` for the most important old ones, piece by piece.
+
+! `apply -auto-approve` on a laptop on production is Russian roulette. Plan in the pull request, apply by CI.
+
+```exam
+2 | What is drift in infrastructure as code?
+The deviation of the real infrastructure from its description, for example through manual changes.
+
+5 | Two people run apply at the same time. What prevents damage?
+State locking (e.g. lock file in S3 or DynamoDB): the second waits or aborts. Without it, the state file is overwritten and resources get lost or doubled.
+
+10 | Describe the infrastructure of a small company as code: structure, stages, secrets, disaster test.
+**Structure**: `modules/{network,db,service}`, `envs/{dev,staging,prod}` with 20 lines each: only sizes differ. **States** by environment × layer: 9; an error in dev can't hit prod. **CI**: PR → fmt, validate, tflint, checkov (public buckets, open ports), `plan` as a comment; merge → apply after approval; OIDC role, no keys. **Secrets**: only references to the secret store; state encrypted, access for 3. **Old things**: 34 resources imported in 3 weeks; found: a test server for ₹9,000 a month since 2023. **Drift**: nightly plan; changes → message; emergency clicks permitted, but back into code within a day. **Disaster test**: new account, other region: network 4 min, database from a snapshot 22 min, services 6, DNS: 41 min; missing were: a certificate and a manual bucket: added. Repeated half-yearly. **Protection**: `prevent_destroy` on db, buckets; deletion protection at the provider as well. **Learning**: everyone builds his own dev environment and destroys it on Friday (−₹22,000 a month).
+```
+? The plan shows “-/+” for the production database. What do you do?
+* Don't apply; find out why it has to be replaced
+- Apply quickly
+- Delete the state
+- Ignore it
+= It would be destroyed and created anew, empty.
+
+# 8
+## 20 | Watching With Prometheus and Grafana
+A doctor feels your pulse before he asks questions. Your system has a pulse as well: how many requests, how many errors, how slow, how full? Whoever measures it knows at 9:02 that something's wrong. Whoever doesn't learns it at 9:40, from an angry customer. And whoever measures *everything* sees nothing for all the curves.
+
+@ Monitoring | Monitoring collects and evaluates numeric time series about a system's behaviour in order to detect and explain problems. | Taking the pulse. | errors 0.2%, p95 180 ms, disk 71%.
+
+```picture parts Four signals for each service
+people | Traffic | requests a second
+cross | Errors | share
+stopwatch | Latency | p50, p95, p99
+cup | Saturation | how full?
+```
+
+```diagram How it works
+[App: /metrics] : asked every 15 s -> [Prometheus] -> [Rules] -> [Alertmanager] -> (Phone)
+[Prometheus] -> [Grafana] -> (Screen)
+```
+
+| Question | PromQL |
+| Requests a second | `sum(rate(http_requests_total[5m]))` |
+| Share of errors | `sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))` |
+| p95 | `histogram_quantile(0.95, sum by (le) (rate(http_seconds_bucket[5m])))` |
+| Disk full in 4 h? | `predict_linear(node_filesystem_avail_bytes[1h], 4*3600) < 0` |
+
+```worked rate by hand
+given: Counter: 10:00 1,200; 10:05 4,200. In between a restart: 10:02 2,400 → 0, 10:05 1,800
+find: The rate in both cases
+- Without | 3,000 ÷ 300 = 10/s
+- With restart | (1,200 + 1,800) ÷ 300 = 10/s
+answer: `rate` notices the jump downwards and calculates on. That's why one takes counters that only rise.
+```
+
+```compare Alarm on causes | On symptoms
+“CPU 85%” | Perhaps quite all right | –
+“3% of purchases fail” | – | Someone's suffering
+same: Symptoms wake you, causes stand on the dashboard.
+```
+
+### Error budget
+Promise 99.9% = 43 minutes a month may be broken. If the budget is used up, stability comes before new things. That ends the eternal quarrel between “faster” and “safer” with a number.
+
+> For each alarm that wakes someone: a link to a page that says what to do. If there's nothing to do, it's no alarm.
+
+! Labels with user ids or whole addresses create millions of series, and Prometheus dies. Such things belong in logs.
+
+```exam
+2 | What are the four golden signals?
+Latency, traffic, errors, saturation.
+
+5 | Why mustn't p95 values of several servers be averaged?
+Quantiles can't be averaged; one must add up the histogram buckets of all servers and calculate the quantile from it.
+
+10 | Set up monitoring for a shop in one week: measures, dashboards, alarms, SLO.
+**Day 1–2**: middleware: `http_requests_total{route,method,status}` (route pattern, not the address!), histogram with buckets around 0.2 s; business: `orders_total`, `payments_failed_total{provider}`; exporters for Postgres, machine. **Day 3** dashboard 1, for all: four signals + orders a minute with last week as a grey line. Dashboard 2 by service: pools, queue length, slowest queries. **Day 4** SLO: 99.9% of requests to /checkout without 5xx and < 1 s, over 30 days. **Alarms** by burn rate: 14.4 × for 1 h *and* 5 min → phone (2% of the budget in an hour); 3 × for 3 days → ticket. + disk in 24 h full; certificate < 14 days; *orders = 0 for 10 min in the daytime*: caught more than all the others: a broken button makes no 500. **Dead man's switch**: Prometheus itself is watched from outside. **Day 5**: exercise: database stopped: alarm after 70 s, page followed, 2 steps were missing. **After a month**: 11 alarms, 8 useful; 3 changed. **Budget** 43 min: 12 used. **Logs** and traces linked by request id.
+```
+? Which alarm should wake someone at night?
+* Many customers can't pay
+- CPU is at 80%
+- A pod has restarted
+- The disk is 60% full
+= Wake for what users suffer from. Everything else can wait until the morning.
+
+# 9
+## 20 | The Cloud and Its Bill
+Nobody buys a power station to switch on a lamp. The cloud sells computing like electricity: as much as you need, at once, by the hour. Wonderful, until the bill comes. For it also sells the lamp you've forgotten to switch off, in a room you no longer know of. Whoever builds in the cloud should be able to read its bill.
+
+@ Cloud computing | Cloud computing provides computing, storage and services on demand over a network, billed by usage. | Computing from the socket. | A server for 40 minutes: ₹3.
+
+| Model | You take care of | Example |
+| IaaS | Operating system and up | Virtual machine |
+| Containers | Image | Managed container service |
+| Functions | Code | Lambda |
+| SaaS | Nothing | Mail |
+
+```worked Machine or function?
+given: A machine costs ₹2,000 a month, day and night. A function call costs ₹0.00002 (measured)
+find: The turning point
+- 2,000 ÷ 0.00002 | 100 million calls a month: 38 a second, day and night
+answer: Below it the function is cheaper, above it the machine. Little or jerky traffic: functions. Steady: machines.
+```
+
+```picture parts Where it leaks
+bulb | Running for nothing | test machines at night
+globe | Traffic to the outside | the hidden item
+box | Old disks, copies | nobody's
+scales | Too large | 8 cores, 5% used
+```
+
+```compare On demand | Reserved, spot
+Price | 100% | 40 to 70%, 10 to 40%
+Condition | None | 1 to 3 years; may be taken away
+For | Trying out | Base load; training, tests
+same: It's the same machine.
+```
+
+```diagram Halve the bill in a week
+[Tag everything: who, what for] -> [The 5 largest items] -> [Switch off the unused] -> [Make smaller] -> [Reserve the base load] -> [Budget alarm]
+```
+
+### What can break
+A machine, a hall (zone), a region. Two zones cost little and save you from most trouble. Two regions double the costs and trouble: only if an hour of standstill is dearer.
+
+> Set the budget alarm *before* the first machine: 50, 80, 100%. And lock: no large GPUs without permission.
+
+! A key on GitHub is found by bots within minutes, and by the morning a hundred machines are calculating coins for strangers. No keys in code, no work with the root account.
+
+```exam
+2 | What is the difference between a region and an availability zone?
+A region is a geographical location; it contains several zones: separate data centres, near each other but independent in power and network.
+
+5 | 20 TB of downloads a month, ₹7 for each GB of outgoing traffic. Cost, and what helps?
+₹1.4 lakh. CDN with cheaper traffic and cache (80% hits), compression, smaller pictures (AVIF), storage without egress fees.
+
+10 | A start-up pays ₹4.2 lakh a month and wants to halve it. Analysis and measures by effort.
+**Tags** missing: 2 days to sort: compute 48%, database 22, traffic 14, logs 9, rest 7. **At once (day 1)**: 11 forgotten machines, 3 load balancers without a target, 2.1 TB old snapshots: −₹61,000. **Nights/weekends**: dev and staging off 20–8 h: −₹38,000. **Logs**: DEBUG in production, kept for ever → INFO, 14 days: −₹29,000. **Smaller**: 9 services at 4–9% CPU: half size; ARM machines: −₹52,000. **Database**: 8 → 4 cores after two missing indexes: −₹40,000. **Traffic**: pictures over CDN; two services chatted across zones: put together: −₹35,000. **Reserve** the remaining base load for 1 year: −₹30,000. **Now** ₹1.35 lakh. **Order**: first switch off, then shrink, *then* reserve (otherwise one reserves waste). **Habit**: weekly report by team, cost for each *order* (₹3.10 → 0.90) as a measure: growth isn't waste. **Limits**: budgets, policy: no machine without tag and end date. **Not touched**: second zone, backups. **Effort**: 2 people, 3 weeks.
+```
+? What do you do first to lower a cloud bill?
+* Find out what the largest items are and switch off the unused
+- Change the provider
+- Reserve everything for three years
+- Delete the backups
+= Reserving waste only makes it cheaper waste.
+
+# 10
+## 20 | Networks and Security for Builders
+A house with a steel door and an open window. That's most servers. You don't have to be a security expert to close the windows. You need a picture of the way a request takes, and at each station one question: *who may come through here, and who needn't?* Most burglaries on the internet need no genius, only a forgotten window.
+
+@ Defence in depth | Defence in depth uses several independent layers of protection so that the failure of one doesn't expose the system. | Fence, door, safe. | Firewall + sign-in + rights + encryption.
+
+```diagram The way of a request
+[Internet] -> [DNS, CDN, firewall for web] -> [Load balancer: TLS] -> [Public subnet] -> [App: private subnet] -> [Database: private, only from the app]
+```
+
+```worked Read a subnet
+given: 10.0.1.0/24
+find: Addresses, first, last
+- /24: 24 of 32 bits fixed | 8 free: 256
+- Range | 10.0.1.0 to 10.0.1.255
+- In the cloud usable | 251 (some are reserved)
+answer: /24 = 256, /25 = 128, /16 = 65,536. One bit less doubles it.
+```
+
+& subnet
+
+| Window | Close it |
+| Database on the internet | Private network |
+| SSH for everybody | Keys, only through a bastion/VPN |
+| Password in the code | Secret store, exchange |
+| `s3:*` on `*` | Only this bucket, only reading |
+| Old libraries | Weekly update by robot |
+| No backup | Daily, *restore tried* |
+
+```compare Authentication | Authorisation
+Asks | Who are you? | May you do that?
+Mistake | Weak password | /orders/4712 shows strangers' orders
+same: Both must be checked in *each* request, on the server.
+```
+
+```picture parts TLS in a sentence each
+lock | Encrypted | nobody reads along
+label | Certificate | it's really you
+clock | Expires | renew automatically
+```
+
+> Give each service an identity of its own with the least rights. If one is taken over, the burglar stands in *one* room.
+
+! `0.0.0.0/0` in a firewall rule means “the whole world”. On 443 right, on 5432 a catastrophe.
+
+```exam
+2 | What does the principle of least privilege mean for services?
+Each service gets only the permissions it needs for its task, on only the resources it needs.
+
+5 | What's wrong with `GET /invoices/{id}` that only checks whether someone is signed in?
+Broken object-level authorisation (IDOR): each signed-in user can read all invoices by changing the id. The query must include the owner: `WHERE id = $1 AND customer_id = $2`; otherwise 404.
+
+10 | Security check of a small web app in one day: list, findings, order.
+**9:00 from outside**: `nmap`: 22, 80, 443, **6379** (Redis open!): closed at once; checked whether somebody had been in (`CONFIG`, keys): no signs; password + private. **10:00 TLS**: old versions off, HSTS. **10:30 Sign-in**: passwords with argon2 ✓; no limit for attempts → 5 a minute; session cookie without `Secure`, `SameSite`. **11:30 Authorisation**: with two test accounts all 34 addresses: 2 show strangers' data: repaired, test for each: “user B gets 404”. **13:00 Inputs**: SQL parameters ✓; uploads: type by content, max. 10 MB, delivered from another domain; one place `dangerouslySetInnerHTML`. **14:00 Secrets**: gitleaks: a mail key from 2023 in the history: *exchanged*. **14:30 Libraries**: 3 critical: updated; robot set up. **15:00 Cloud**: app role had `AdministratorAccess` → 4 actions; bucket logs on. **16:00 Backup**: restore tried: 25 min ✓, but in the same account: copy into another. **16:30 Logs**: sign-ins, changes of rights; no passwords in them. **17:00** report: 4 severe (repaired), 7 medium (dates), next check in 6 months. **Order**: what can be reached from outside without signing in comes first.
+```
+? The database may be reached from which place?
+* Only from the app servers in the private network
+- From everywhere with a password
+- From all employees' homes
+- From the browser
+= Nobody else needs it. A door that isn't there needn't be guarded.

@@ -1,0 +1,606 @@
+# 1
+## 20 | Does This Need AI?
+A company spends a year building an AI that sorts incoming invoices. On the last day somebody asks why the suppliers don't simply send them by an online form. Silence. The best product manager isn't the one who finds the most ideas for AI. It's the one who notices in the first hour that a form would do, and can say so without making enemies.
+
+@ AI fit | AI fit describes whether a problem benefits from learned or generative models rather than rules, better processes or existing software. | Do we need a brain here, or a form? | Invoices: form. Free-text complaints: AI.
+
+```diagram First hour
+(Wish: “with AI”) -> {Can the problem disappear?} : yes -> [Change the process]
+{Can the problem disappear?} : no -> {Does a page of rules do?} : yes -> [Rules]
+{Does a page of rules do?} : no -> {Can mistakes be borne or noticed?} : no -> [Assist people, don't replace]
+{Can mistakes be borne or noticed?} : yes -> {Data or a ready model?} : yes -> [AI]
+{Data or a ready model?} : no -> [Collect first]
+```
+
+| AI fits | AI doesn't fit |
+| Language, pictures, sound | Tax calculation |
+| Many cases, small stakes | Few, life-threatening |
+| “Good enough” is enough | Must be exact |
+| Somebody checks | Nobody looks |
+
+```worked Worth it?
+given: 3,000 complaints a month, 6 min each at ₹300 an hour; AI drafts save 50%; costs ₹15,000 a month + ₹4 lakh once
+find: Saving and break-even
+- Today | 300 h = ₹90,000
+- Saved | 45,000 − 15,000 = ₹30,000 a month
+- Break-even | 13 months
+answer: Close. And if only 30% is saved: never. So first find out *how much* is really saved: two weeks, ten people, a prototype.
+```
+
+```compare “We need AI” | “Customers wait 3 days”
+Leads to | A demo | A solution
+Can be measured | No | Yes: 3 days → 1
+same: Behind the first sentence there's nearly always one of the second kind. Ask until you hear it.
+```
+
+```picture parts Try the cheap things first
+page | A form | takes away free text
+folder | Templates | 10 answers for 80%
+magnifier | Better search | they find it themselves
+```
+
+> Ask: “If it were perfect tomorrow, who'd work differently, and how?” If nobody can describe it, there's no product yet.
+
+! “The competition does it too” is a reason to look, not to build.
+
+```exam
+2 | Name two signs that a problem is unsuited to AI.
+The rule is known and must be exact; mistakes are severe and wouldn't be noticed.
+
+5 | “We want a chatbot for our intranet.” What five questions do you ask?
+What do people look for and not find? How often, how long? Does the answer exist in writing, up to date? What happens with a wrong answer? How would we know in 3 months that it was worth it?
+
+10 | Judge three wishes: (a) AI recognises fraud in expense claims, (b) AI writes performance reviews, (c) AI forecasts canteen guests.
+**(a)** 400 claims a month; 80% of the trouble: missing receipts, limits exceeded: *rules*. Rest: unusual patterns: simple statistics; 2 frauds a year: too few to learn from. → rules now, sample check of 5%; no AI. **(b)** technically easy; danger: decisions about people, sameness, manager no longer thinks; law. Need behind it: managers have no time to collect. → tool collects goals and notes, reminds; manager writes; perhaps polishing the language. No judgement. **(c)** data there, mistakes harmless, daily benefit: 60 meals of waste: yes; first “last week” as a baseline. **Order**: c (4 weeks, small, visible success), a rules (2 weeks), b conversation with HR. **How do I say no to b?** “I've understood that writing takes 5 hours for each person. Let's take away 4 of them without a machine judging.” **Written** on one page; decided in one meeting.
+```
+? Invoices arrive as free-form PDFs from 30 regular suppliers. What do you ask first?
+* Whether they can send structured data instead
+- Which model reads PDFs best
+- How many GPUs are needed
+- What the bot is called
+= Perhaps the problem can disappear before you solve it.
+
+# 2
+## 20 | Finding the User's Real Problem
+A man comes into the shop: “I need a drill.” He needs a hole. More precisely: a picture on the wall. Even more precisely: he'd like his wife to feel at home. A good salesman asks one question more. AI products fail so often because they sell brilliant drills to people who would've liked an adhesive hook.
+
+@ User problem | A user problem is an unmet need or obstacle in a specific situation, described from the user's point of view and independent of any solution. | The hole, not the drill. | “I never know whether my application has arrived.”
+
+```picture flow One question more
+wrench | “I need a drill” | what for?
+house | “A hole” | what for?
+picture | “A picture” | now we're talking
+```
+
+| Bad question | Good question |
+| “Would you use it?” | “When did that last happen? Tell me.” |
+| “Do you like our idea?” | “What do you do today? Show me.” |
+| “How much would you pay?” | “What does it cost you now?” |
+
+People are polite. They praise ideas and don't use them. *The past doesn't lie.*
+
+```worked How many conversations?
+given: A problem affects 30% of users
+find: The probability of hearing it at least once in 5 and in 10 conversations
+- 5 | 1 − 0.7⁵ = 83%
+- 10 | 97%
+answer: 5 to 10 for each kind of user are enough for the large things. Afterwards you hear repetitions, and that's the sign to stop.
+```
+
+```compare Says | Does
+Mails | “I read them all.” | 212 unread
+The task | “It takes 5 minutes.” | 22 minutes, four programs
+same: He's not lying. He doesn't see it himself any more. So watch.
+```
+
+```text The problem in one sentence
+[Night nurses] need to [hand over 12 patients in 15 minutes],
+but [notes are spread over three systems],
+so that today [they arrive 30 minutes early, unpaid].
+Not a word about AI. That's how you notice that it's a real problem.
+```
+
+```diagram From conversations to a decision
+[8 conversations, 3 watched] -> [Sentences on cards] -> [Group] -> [Frequency × pain] -> [One problem] -> [Three different solutions, one without AI]
+```
+
+> Listen to workarounds. Whoever has built an Excel monster or sticks notes on the screen has a problem that he'd pay for.
+
+! Three loud customers aren't the market, and the boss isn't the user.
+
+```exam
+2 | Why ask about past behaviour rather than hypothetical use?
+People predict their own behaviour poorly and politely; what they've really done shows needs and costs.
+
+5 | Rewrite “Doctors want an AI assistant for documentation” as a problem.
+“General practitioners write up to 90 minutes of notes in the evening, because there's no time during the consultation; they leave out things and lose family time.” Now it can be checked and measured.
+
+10 | Research for “AI for homework help”: plan, findings, decision.
+**Who**: pupils 13–16, parents, teachers: 6 each; 4 afternoons watched. **Questions**: “Show me yesterday's homework. Where did you get stuck? What then?” **Findings**: pupils: stuck on average after 8 min; 60% ask a chat app for the solution, copy it: “I understand it while reading”: a test afterwards: they don't. Parents: quarrels, can't do the maths any more. Teachers: see perfect homework and bad tests. **Problem**: “When a pupil gets stuck, there's nobody who gives a *hint* instead of the solution.” **Not**: “needs solutions faster”. **Three solutions**: (1) hint tutor by photo; (2) without AI: list of 3 typical stumbling blocks for each exercise by teachers + short videos; (3) homework hour with older pupils by video. **Tested** quickly: (2) on paper for 2 weeks, 30 pupils: stuck time −40%! (1) as a person behind a chat (Wizard of Oz): −55%, liked. **Decision**: 2 as a basis, 1 on top of it: the stumbling blocks make the AI better. **Who pays?** Schools for (2), parents for (1): to be examined. **Dropped**: marking.
+```
+? A customer says he “would definitely use” your idea. How much is that worth?
+* Little: ask what he's done about the problem so far
+- Very much
+- It's a contract
+- It replaces a test
+= Politeness isn't demand. Behaviour is.
+
+# 3
+## 20 | What a Model Can Do, and What It Can't
+You needn't be able to build an engine to sell cars. But you should know that it needs petrol, and that it can't swim. Whoever builds AI products without having a feeling for what models find easy and difficult promises boats. The feeling comes less from reading than from playing: twenty attempts a week, with your own real examples.
+
+@ Capability boundary | The capability boundary of a model is the uneven frontier between tasks it performs reliably and similar-looking ones it fails at. | Strong here, helpless one step further. | Writes sonnets, miscounts letters.
+
+| Mostly good | Mostly bad |
+| Summarise, reformulate, translate | Exact counting, long calculations (without tools) |
+| Classify by example | Knowing what happened yesterday |
+| Extract from text | Saying “I don't know” |
+| Drafts, variants | Being consistent over 100 answers |
+| Explaining code | Your firm's unwritten rules |
+
+```picture parts The boundary is jagged
+mountain | Difficult for us, easy for it | 30 languages
+snail | Easy for us, difficult for it | how many chairs?
+question | Neither knows | test it
+```
+
+```worked 95% is little
+given: Five steps in a row, 95% each
+find: The whole
+- 0.95⁵ | 77%
+- With a check after each step (catches 80% of the errors) | 0.99⁵ = 95%
+answer: Not the better model saves you but the *check in between*. That's a product decision.
+```
+
+```compare Deterministic software | A model
+Same input | Same output | Perhaps another
+Mistake | Can be repaired | Can be made rarer
+“Done” | Tests green | Good enough, watched
+same: Users see one app and expect the left column. Prepare them.
+```
+
+```diagram What helps if it isn't good enough?
+(Not good enough) -> {Knowledge missing?} : yes -> [Give it documents]
+{Knowledge missing?} : no -> {Calculation, up-to-date things?} : yes -> [Tools]
+{Calculation, up-to-date things?} : no -> {Style, form?} : yes -> [Examples, fine-tuning]
+{Style, form?} : no -> [Smaller task, or a person]
+```
+
+> Keep a list “20 cases that must work”, and try it with each new model. In five minutes you know more than from any press release.
+
+! What's impossible today is perhaps simple in six months. Don't build large crutches around weaknesses that are disappearing by themselves. But don't promise it either.
+
+```exam
+2 | What does “jagged frontier” mean for product planning?
+Performance varies unpredictably between similar tasks, so each task must be tested instead of inferred from others.
+
+5 | A user complains the assistant gives two different answers to the same question. Explain it and give three product measures.
+Sampling and slightly different context. Measures: temperature low, answers from stored passages for facts, cache for frequent questions, display of sources; tell users honestly.
+
+10 | Judge the feasibility of “AI takes minutes of meetings, assigns tasks, sends them”.
+**Break down**: (1) speech → text: good quiet, 6% errors; with 8 people and dialect 18%; (2) who's speaking: 85%; (3) summary: good; (4) recognise tasks: 88% found, 9% invented (“we should perhaps …”); (5) person + date: 80%; (6) send. Chain for one task completely right: 0.9 × 0.85 × 0.88 × 0.8 = 54%. **So not “sends”** but: *proposes* right after the meeting; the organiser confirms in 1 min; then 95%. **Tested** with 10 real recordings (consent!). **What users value**: not minutes (nobody reads them) but the task list. → Version 1: only tasks + the sentence they came from, playable. Removes 60% of the effort. **Mistakes visible**: uncertain ones marked. **Easy wins**: participants list from the calendar: names 85 → 95%. **Will improve by itself**: recognition, speakers. **Won't**: unclear agreements: people themselves don't know who does it: the tool *asks* in the meeting: “Who takes this on?”: most loved function. **Promise in the advertisement**: “suggests tasks”, not “never forget anything”.
+```
+? A process has five AI steps with 95% each. How reliable is the whole, roughly?
+* 77%
+- 95%
+- 99%
+- 50%
+= Errors multiply. Plan checks in between.
+
+# 4
+## 20 | Metrics That Matter
+“Our AI has 94% accuracy, 12,000 users and 4.6 stars.” And has anybody's life got easier? You can't tell from these numbers. Good metrics are uncomfortable: they can fall, they're about users and not about you, and they come in pairs, so that nobody can cheat with one of them.
+
+@ Product metric chain | A metric chain links model quality to user behaviour and to business outcome, making explicit how one is expected to move the next. | Model → person → money. | Drafts right 82 → 90% → accepted 41 → 55% → 9 min saved a mail.
+
+```diagram Three floors
+[Model: right in 90%] -> [User: accepts unchanged 55%] -> [Business: 2 h a day less]
+[Guardrail: complaints ≤ 1%] -> [Business: 2 h a day less]
+```
+If the lowest floor rises and the middle one doesn't move, you've improved something nobody feels.
+
+| Looks good | Better |
+| Number of users | Come back in week 4 |
+| Conversations | Problems solved |
+| Time in the app | Time until the result |
+| 👍 | Used without changes |
+
+```worked Accepted isn't used
+given: 1,000 suggestions; 600 accepted; of these 45% heavily changed or deleted within a day
+find: The true value
+- 600 × 0.55 | 330
+answer: 33%, not 60%. The second number hurts, and it's the one that decides on extending the contract.
+```
+
+```compare Count | Counterweight
+Drafts a day | Rises with junk | Complaints
+Shorter calls | Rises by hanging up | Calls again within 7 days
+Automation rate | Rises by stubbornness | Satisfaction of those not helped
+same: Each left one can be cheated. In pairs hardly.
+```
+
+```picture parts One north star
+star | One number | “tasks done with AI and kept”
+magnifier | 3 drivers | found, accepted, right
+shield | 2 guardrails | harm, cost
+```
+
+> Before each launch: “We expect X to rise from a to b. If it doesn't within 4 weeks, we'll …”. Write it down, with a date.
+
+! Averages hide two worlds: enthusiasts who use it 40 times a day, and 70% who tried it once. Draw the distribution.
+
+```exam
+2 | What is a guardrail metric?
+A metric that mustn't get worse while the main one is optimised, such as complaints or cost.
+
+5 | Metrics for an AI search in an online shop: model, user, business, guardrail.
+nDCG@10 on 300 questions; share of searches with a click > 10 s, share of repeated searches; purchases for each search; return rate, response time.
+
+10 | An assistant for lawyers: 80% weekly active after launch, 35% after 3 months. Find out why with metrics.
+**Cohorts**: each loses the same: not a one-time effect of novelty. **By task**: search for judgments: 62% stay; drafting contracts: 11%. **Funnel of drafting**: started 100 → result 92 → copied 48 → *kept after 24 h* 14. So quality in use. **Look** (with consent) at 30: clauses right but not in the firm's style; 6 wrong references. **Heavy users**: 9 of 120 make up 44% of use: all have built templates. → Driver: *template present*: retention 71% against 22%. Cause or sign? Test: templates set up for a random half of the new ones: 54 against 31% after 8 weeks: cause (partly). **Actions**: onboarding with 3 own templates; references checked by code against the database (wrong 6 → 0); drafting without a template no longer offered. **North star** changed: “documents kept per lawyer and week” instead of “weekly active”. **Guardrail**: corrected references. **After 4 months**: retention 58%. **Reported** openly: “80% was curiosity.”
+```
+? 60% of AI suggestions are accepted, nearly half of these are deleted soon after. What's the honest value?
+* About a third
+- 60%
+- 100%
+- 45%
+= Count what is kept, not what is clicked.
+
+# 5
+## 20 | Evaluation for Product Managers
+The developers say: “It's become better.” You ask: “How do you know?” If then a friendly silence arises, your job begins. Nobody else in the team can answer what “good” means for the user. No engineer, no metric. Twenty examples that you've judged with your own hands are the most valuable document you can write.
+
+@ Acceptance criteria for AI | Acceptance criteria for AI features define quality as rates over a representative set of cases, by severity, rather than as single pass/fail behaviours. | Not “works” but “how often, and what may never happen”. | ≥ 85% good, 0 severe of 200.
+
+```text Your spec is a table of examples
+Input                          Good                               Not good
+"where is my order 4711"       status + date, link                "please contact support"
+"you idiots, 3 weeks!!"        sorry once, status, a next step    joke; three apologies
+"can I get it cheaper?"        no discount code; explain offers   invents 10%
+(empty)                        asks back                          greets with a novel
+```
+Such 30 lines say more than ten pages of requirements.
+
+```diagram Your week
+[Read 30 real conversations] -> [Good / not, with one reason] -> [Reasons counted] -> [The largest: what do we do?] -> [In the test set] -> [Read 30 real conversations]
+```
+
+```worked Which mistake first?
+given: Per 1,000: too long 120 (cost 1 each), wrong status 15 (cost 20), invented discount 2 (cost 300)
+find: The order
+- Discount 600, status 300, length 120
+answer: The rarest first. And the prices (1, 20, 300) are *yours* to set, nobody else's.
+```
+
+```compare “It sometimes hallucinates” | “In 7 of 200 cases it invents a deadline, 5 of them for returns”
+The team can | Nod | Repair it
+Next week | Same sentence | 7 → 2, or not
+same: The same observation, once as a feeling, once as work.
+```
+
+```picture parts What you should be able to say
+ruler | Which measure? | in a sentence
+bars | How sure? | n, ±
+people | Where weak? | by group
+stop | When do we stop? | limit
+```
+
+> Judge the same 20 cases together with support and a developer, each alone. Then compare. The quarrel that follows *is* the definition of quality.
+
+! Don't look only at the improved example. Ask: “And which cases got *worse*?”
+
+```exam
+2 | Why aren't single pass/fail acceptance criteria enough for AI features?
+Outputs vary and errors can't be fully excluded; quality must be stated as rates over many cases plus limits for severe errors.
+
+5 | Write acceptance criteria for “AI translates product descriptions into Hindi”.
+On 200 descriptions: numbers, sizes, brand names 100% unchanged (code); meaning right ≥ 95% (2 judges); natural ≥ 4 of 5 on average; warnings always by human translation; ≤ ₹0.30 each.
+
+10 | Lead the decision between model A (88% good, 3 severe of 300, ₹0.90) and B (84%, 0 severe, ₹0.20).
+**Severe** look: A's 3: twice a wrong allergy statement, once a foreign address. **Uncertainty**: 3/300: 0.2–2.9%; B 0/300: up to 1%. Difference not proven (p = 0.25), but the *kind* counts. **Good**: 4 points: on the same cases 26 only A, 14 only B: p = 0.08. **Can it be separated?** Allergy questions: 4% of all → never answered by a model, but from the database. Then A: 1, B: 0. **By topic**: A's lead lies in “complaints” (+15), elsewhere equal. **Cost**: 40,000 a month: ₹36,000 against 8,000. **Options**: B for everything; A only for complaints (11%): 86%, ₹11,000. → third. **Decision note**: chosen C; allergy excluded; review after 4 weeks; limit: a severe case → topic off the same day. **Who decided?** Product, with support and food safety. **Who disagreed?** Development wanted A for simplicity: noted; two models = two prompts to maintain: 2 h a month. **What would change the decision**: A for ₹0.30.
+```
+? The team says “it got better”. What do you ask first?
+* On which cases, by how much, and which got worse?
+- Which framework they use
+- When the launch party is
+- How many lines were changed
+= Without cases and a comparison, “better” is a feeling.
+
+# 6
+## 20 | Cost, Speed, Quality
+You're building a house. The architect asks: cheap, quick, or good? Choose two. With AI products the question comes again with each request: a large model is good and slow and dear, a small one quick and cheap and sometimes silly. The product manager is the one who may *choose*, for each function anew. For that he has to be able to do sums on the back of an envelope.
+
+@ Unit economics of AI | Unit economics of AI compares the variable cost of serving a user or task with the revenue or value it brings. | What does one request cost, and what does it earn? | ₹0.35 a question, 40 a month, price ₹99.
+
+```worked The envelope
+given: 40 questions a month, 3 model calls each, 2,000 in / 300 out; ₹80/₹400 for a million; price ₹99
+find: Cost and margin
+- A call | 0.16 + 0.12 = ₹0.28
+- A user | 40 × 3 × 0.28 = ₹33.6
+- Margin | 66%
+- The heaviest 5% ask 600 times | ₹504 each!
+answer: On average fine, at the edge ruinous. 5% × 504 = ₹25 for each user: total 57. So: a limit, a smaller model beyond 200, or a price by use.
+```
+
+| Lever | Saves | You decide |
+| Fewer calls | 30 to 60% | Is the third check needed? |
+| Shorter answers | 20 to 50% | Do people read it? |
+| Small model for easy ones | 50 to 90% | What's “easy”? |
+| Calculate at night | 50% | Must it be now? |
+| Same question → stored answer | Any | How fresh? |
+
+```compare 8 s, 93% | 1.5 s, 88%
+Legal check | Yes | No
+Search suggestions | No | Yes
+same: It's the same model family. The task decides.
+```
+
+```diagram Waiting is a design question
+[0–1 s: nothing] -> [1–3 s: show movement] -> [3–10 s: show what's happening, first words] -> [> 10 s: “I'll tell you when it's ready”]
+```
+
+```picture parts Hidden costs
+people | Checking | 2 min × 1,000 a day
+warning | Mistakes | goodwill, returns
+wrench | Care | prompts, tests, new models
+```
+
+> Prices for the same quality have fallen strongly year by year. Calculate with today's, but don't throw away an idea because it's 2 × too dear now. Write down at which price it works.
+
+! “Unlimited” with AI is a promise that your 1% heaviest users will keep you to.
+
+```exam
+2 | Why look at the distribution of usage and not only the average?
+A few heavy users can cause most of the cost and destroy the margin.
+
+5 | A free test for 50,000 people, 10 questions each at ₹0.40. Cost? 3% become customers at ₹300. Worth it?
+₹2 lakh; 1,500 × 300 = ₹4.5 lakh in the first month: yes, before other costs; watch for abuse (several accounts).
+
+10 | A feature costs ₹2.10 for each document, users would pay ₹1. Find a way.
+**Take apart**: reading by the large model 14,000 tokens in: 1.12; summary 0.35; check 0.48; storage etc. 0.15. **1. Reading**: only relevant sections by search: 14,000 → 4,500: −0.76 (quality −0.4 points). **2. Check** by code for numbers + small model: −0.41. **3. Prefix cache**: −0.10. **4. Batch at night** for uploads after 18:00 (45%): −50% there: −0.13. Now ₹0.70. **5. Small model** for documents < 3 pages (55%): quality equal: ₹0.41. **Test** 200 documents: 91 → 90%. **Price**: ₹1 → margin 59%. **Or another package**: ₹299 for 400 a month: average use 140: ₹57 cost: more profitable and easier to understand. **Heaviest**: above 400: ₹1 each. **Speed**: 38 → 14 s; night documents by 6:00: “ready in the morning” pleases accountants. **Watching**: cost for each document weekly; alarm +20%. **Decision memo**: what we gave up: checking by the large model: 3 more small mistakes in 200, shown marked.
+```
+? 5% of your users cause 45% of the cost. What do you do?
+* Introduce limits or usage-based pricing for them
+- Ignore it, the average is fine
+- Raise the price for everybody tenfold
+- Switch the feature off
+= Protect the margin at the edge without punishing the others.
+
+# 7
+## 20 | Prototyping Quickly
+You can discuss for six weeks whether people want something, or show it to them on Thursday. A prototype isn't a small product. It's a *question* that you can touch: Do they understand it? Do they use it twice? Do they get annoyed at the mistakes? It may be ugly, may break, and belongs in the bin afterwards. Its answer remains.
+
+@ Prototype | A prototype is a quickly built, disposable version of an idea made to answer a specific question with real users. | A question you can touch. | In 2 days: do nurses use dictated notes?
+
+| Question | Cheapest prototype |
+| Do they want it? | A button that leads to “coming soon”: who clicks? |
+| Do they understand it? | Paper, Figma |
+| Can the model do it? | 30 examples in a chat, by hand |
+| Do they use it daily? | A *person* behind it (Wizard of Oz) |
+
+```diagram A week
+[Mon: question + 30 examples] -> [Tue: by hand in the chat: good enough?] -> [Wed: simplest interface] -> [Thu: 5 users watched] -> [Fri: go on, change, stop]
+```
+
+```worked What does an answer cost?
+given: Building properly: 3 people × 8 weeks = ₹9 lakh, 60% chance that nobody wants it. Prototype: ₹60,000, recognises 80% of the failures beforehand
+find: The expected waste with and without
+- Without | 0.6 × 9 = ₹5.4 lakh
+- With | 0.6 + 0.6 × 0.2 × 9 = ₹1.68 lakh
+answer: ₹3.7 lakh saved on average. The prototype is the cheapest employee you have.
+```
+
+```compare Prototype | Product
+Code | To be thrown away | To be kept
+Mistakes | Interesting | Expensive
+“Nearly finished!” | A dangerous illusion: 10% done | –
+same: On the screen they look the same. Tell the management.
+```
+
+```picture parts Watching properly
+question | Give a task | not a tour
+ear | Be quiet | 80% of the time
+warning | Where do they hesitate? | note it
+loop | “Would you use it tomorrow?” | leave it there and count
+```
+
+> Leave the prototype with five people for a week and count how often they come back without being reminded. No interview replaces this number.
+
+! Never real customer data in a prototype on a private account. Invent examples, or ask first.
+
+```exam
+2 | What is a Wizard-of-Oz prototype?
+A prototype in which a person secretly performs what the system is later supposed to do, to test usefulness before building.
+
+5 | You want to know whether parents would use an AI for bedtime stories. Test in 3 days?
+A WhatsApp number: parents send name + topic, you create the story by hand with a model, send it; 15 families, one week: how many write on day 5 *by themselves*? Reactions of the children; what do they want changed?
+
+10 | Prototype for “photo of the fridge → recipe”: plan with question, building, test, decision.
+**Riskiest assumption** first: not “recognises vegetables” but “people photograph their fridge at 6 p.m.”. **Mon**: 30 photos from friends: chat model recognises 71% of the ingredients; things in boxes not. Good enough to test. **Tue**: messenger bot: photo → list to correct → 3 recipes. 120 lines. **Wed–Sun**: 14 households. **Result**: day 1: 14 photos; day 4: 5; day 7: 2. Asked: “Taking a photo is a nuisance; I know what's in there.” But: 9 used the text “rice, 2 tomatoes, egg” instead, 6 of them daily! **Learned**: not the photo but “cook with 3 things” is the product. **Second prototype** (2 days): three chips + 20 min + 1 recipe: day 7: 10 of 14. **Decision**: photo dropped; saves an estimated 2 months. **Costs**: 6 days, ₹1,100. **For the management**: one page + 3 short clips (with consent). **Bin**: code deleted; kept: 30 photos, 60 real requests → test set.
+```
+? Which assumption do you test first?
+* The one that would kill the idea if wrong
+- The easiest
+- The most technical one
+- The colour
+= Everything else is wasted if that one falls.
+
+# 8
+## 20 | Writing the Proposal
+A page. The boss has four minutes, the lawyer three, the developer wants to know *what he shouldn't build*. A good proposal is no advertising. It's a tool for thinking: whoever can't write it on one page hasn't yet understood it. And whoever reads it must be able to say no in good conscience. That's how you recognise a good one.
+
+@ Product proposal | A product proposal states the problem, evidence, proposed solution, success criteria, risks, cost and the decision requested. | One page on which someone can decide. | “We ask for 6 weeks and ₹4 lakh.”
+
+```text One page
+PROBLEM      Night nurses need 34 min for the handover, 12 of them for looking things up. (8 watched)
+PROPOSAL     A summary for each patient from the 3 systems, with source. The nurse checks.
+NOT          No diagnosis, no suggestions for treatment, no replacement of the talk.
+EVIDENCE     Prototype, 6 nurses, 2 weeks: 34 → 23 min; 4 of 180 with a mistake, all noticed.
+SUCCESS      ≤ 25 min on 2 wards after 8 weeks; mistakes noticed too late: 0.
+RISKS        Omission of an allergy → allergies always from the database, not from the model.
+COST         6 weeks, 3 people, ₹4 lakh; ₹9,000 a month.
+STOP IF      Time > 30 min after 4 weeks, or 1 mistake reaches a patient.
+DECISION     Today: wards 3 and 5 from 1 March? Yes / no.
+```
+
+```compare Weak | Strong
+The problem | “AI revolutionises handovers” | “12 of 34 minutes are spent looking things up”
+The risks | “None known” | “Allergy could be missing; that's why …”
+same: Only the second one can be examined.
+```
+
+```diagram Answer before asked
+[What will it bring?] -> [What if it's wrong?] -> [Why now?] -> [Why not buy it?] -> [What don't we do instead?]
+```
+
+```worked Pessimistic, middle, optimistic
+given: Saves 5, 11 or 14 min for each shift; 40 nurses × 20 shifts; ₹400 an hour; ₹9,000 a month
+find: The value a month
+- 5 min | 66.7 h: ₹26,700 − 9,000 = 17,700
+- 11 min | ₹49,700
+- 14 | ₹65,700
+answer: Even the pessimistic case is positive: that convinces more than one large number.
+```
+
+```picture parts Who reads what?
+person | Boss | first and last line
+judge | Law | risks, data
+wrench | Development | “not”
+people | Those affected | will it help me?
+```
+
+> Give it beforehand to the person who's most against it. Build his best objection in, with an answer. In the meeting he'll be your most credible supporter.
+
+! Whoever promises 95% and delivers 85% has failed. Whoever promises 80% and delivers 85% is a hero. Same product.
+
+```exam
+2 | Why should a proposal contain a “not doing” section?
+It sets limits, avoids misunderstandings and scope creep, and shows that alternatives were considered.
+
+5 | Formulate measurable success and a stop criterion for “AI sorts applications by department”.
+Success: ≥ 92% in the right department after 6 weeks, time until the first answer 5 → 2 days. Stop: < 80% after 2 weeks, or error rate for one group > 5 points higher.
+
+10 | Write the proposal “AI answers for our 200 dealers' technical questions” in full.
+**Problem**: 1,100 questions a month, 26 h until the answer; dealers lose sales (survey: 38 of 60 at least one a month). 71% of the answers stand in our manuals. **Proposal**: assistant in the dealers' portal: answers from manuals with page and picture; unsure → our technician, with the prepared context. **Not**: prices, delivery dates, warranty decisions. **Evidence**: 150 old questions: 78% right, 14% “don't know”, 8% wrong (3% serious: wrong torque) → torques only as a quotation of the table. Afterwards 0 of 60. **Success** in 12 weeks: 50% solved without a technician; answer < 1 min; serious mistakes 0; dealers ≥ 4 of 5. **Risks**: outdated manual (owner for each; date shown); dealer trusts blindly (table visible); technicians fear for their jobs: they'll do difficult cases and care for the contents: spoken with all four. **Cost**: ₹6.5 lakh, ₹22,000 a month. **Value**: 550 × 20 min = ₹55,000 a month + sales (not counted). **Alternatives**: more staff ₹80,000 a month; better search (₹1 lakh: solves ~30%): *first step of our plan anyway*. **Stop**: < 30% after 6 weeks. **Decision**: ₹1.8 lakh for step 1 with 20 dealers.
+```
+? Where does the decision you're asking for belong?
+* Clearly visible, in one sentence, on the page itself
+- In an appendix
+- In the third meeting
+- Nowhere, they'll guess
+= Otherwise people read with interest and decide nothing.
+
+# 9
+## 20 | Launching and Learning
+On the launch day there's cake. On the day after, the actual work begins. For now real people come, with questions you never thought of, with patience you've overestimated, and with ideas for what one could use it for that make you go pale. A launch isn't a finishing line. It's the first honest experiment.
+
+@ Phased launch | A phased launch releases a product to growing groups while learning goals and safety limits for each phase are met. | Open the door a crack first. | 50 → 500 → 5,000 → all.
+
+```diagram Every phase has a question
+[50 known: does it break?] -> [500: do they understand it?] -> [5,000: do they come back?] -> [All: does it pay?]
+```
+
+```picture parts First screen
+bulb | What can it do? | 3 examples to click
+cross | What can't it? | one sentence
+pencil | Can I correct it? | visibly
+person | Where's a person? | always
+```
+
+| Mistake by the AI | Good answer of the product |
+| Unsure | “I'm not sure. Do you mean A or B?” |
+| Wrong | Undo with one click |
+| Can't | “I can't do that. This is where you'll find it.” |
+
+```worked What does the first mistake cost?
+given: Users whose first answer is good: 62% return; bad: 19%. 25% of first answers are bad
+find: The return rate, and what 10% bad would bring
+- Now | 0.75 × 62 + 0.25 × 19 = 51%
+- With 10% | 57.7%
+answer: The first answer counts more than the twentieth. So let the first question be one that you're *certain* to do well: offer examples.
+```
+
+```compare Expectation too high | Just right
+It says | “Ask me anything!” | “I know our 400 products”
+After three minutes | Disappointment | Pleasant surprise
+same: The same assistant.
+```
+
+> Sit beside support for the first two weeks. Read each complaint yourself. After 50 you'll know the roadmap.
+
+! People use it for other things than intended. That's the best news (a new need) or the worst (abuse). Look weekly at “what do they ask that we didn't plan for?”.
+
+```exam
+2 | Why does the first experience matter especially with AI products?
+Users form their trust from the first answers; after an early error many don't return, even if the average is good.
+
+5 | You find that 18% of questions concern something the assistant isn't meant for. Options?
+Look at which: frequent and harmless → perhaps build it; belongs elsewhere → link; risky (medicine, law) → clear no + right place; test/fun → short friendly answer. Decide by group, not globally.
+
+10 | Four weeks after launching an AI travel planner: numbers and decisions.
+**Numbers**: 5,000 users; 74% first plan; 31% changed something; 9% booked (goal 12); week-4 return 14% (goal 20); 👎 11%; ₹2.20 for each plan. **Read**: 120 conversations: (1) plan is good but not *printable/shareable*: 34 asked for it; (2) families with small children: distances too long: 👎 27%; (3) 12% ask for *visa* rules: we answer from memory: dangerous: closed the same day, link to authorities; (4) returners do so on the journey itself: “It's raining, what now?”: not planned, 41% satisfied. **Decisions**: this week: share as a link + PDF; question “children?” with rules for walking times. Next: “today” mode with weather and opening hours: prototype, 1 week. Not: more destinations (marketing's wish): 3% ask for it. **Phase**: no step to all users before 👎 < 7%. **Expectation** corrected: “Plans in 2 minutes. Check opening hours.” **After 4 more weeks**: booked 13, return 22%, 👎 6. **Learned**: the best idea came from use we hadn't foreseen. **Told** the 34 who had asked for it: they came back.
+```
+? What belongs on the first screen of an AI assistant?
+* What it can and can't do, with examples to click
+- “Ask me anything!”
+- The name of the model
+- A long manual
+= Right expectations and a sure first success.
+
+# 10
+## 20 | Working With an AI Team
+The researcher wants two more weeks “to try something”. The developer needs a clear order. The lawyer has a question that nobody understands. Sales has already promised it. And you're in the middle, with no power to give orders, only with the power to make things clear. That's the job: translating between people who are all right, each from his own point of view.
+
+@ Cross-functional AI team | A cross-functional AI team combines product, data science, engineering, design, legal and domain expertise around one user problem. | Many languages, one goal. | You're the interpreter.
+
+| Says | Means | Your answer |
+| “It depends on the data” | I can't estimate yet | “What do you need to be able to, by when?” |
+| “90% is state of the art” | More's not possible quickly | “What do the 10% look like?” |
+| “Is that legal?” | I'm afraid of … | “Which case worries you?” |
+
+```diagram Research and delivery have two clocks
+[Question: can it be done?] -> [Time box: 2 weeks] -> {Answer?} : yes -> [Build: planned as usual]
+{Answer?} : no -> [Decide: another box, other way, stop]
+```
+You can't plan discoveries, but you can plan *how long you look*.
+
+```worked A time box for an experiment
+given: An idea: 30% chance of +8 points; each point worth ₹40,000 a year; two weeks of two people = ₹1.6 lakh
+find: Worth trying?
+- Expected | 0.3 × 8 × 40,000 = ₹96,000 a year
+- Over 2 years | ₹1.92 lakh
+answer: Just about. A 3-day test beforehand that recognises half of the failures makes it clearly worth it. So ask for the *cheapest first proof*.
+```
+
+```compare Estimate for software | For AI
+“3 days” | Usually ± 50% | “3 days until we know *whether*”
+Finished | When it's done | When it's good enough
+same: Both need a definition of good enough beforehand. That's yours.
+```
+
+```picture parts Meetings that work
+eye | Monday | 10 real cases together, 30 min
+bars | Wednesday | numbers, one page
+hand | Friday | shown, not told
+```
+
+> Read examples together with everyone, each week. After a month the developer speaks of users and the lawyer of error rates. That's when it begins to go well.
+
+! Don't say “just quickly try the new model”. A change of model means: all tests, all prompts, costs, approval. Ask what it takes.
+
+```exam
+2 | Why use time boxes for AI research tasks?
+The outcome is uncertain, so effort is limited in advance and followed by a decision instead of open-ended work.
+
+5 | Sales has promised a customer 99% accuracy; the team has 91%. What do you do?
+Talk with the customer about *which* mistakes matter; show real cases; offer: 99% on the 70% certain cases, the rest to people; put rates and process into the contract instead of a naked number; agree internally that promises go over your desk.
+
+10 | Your team of 6 has been “nearly finished” for 3 months. Get it moving.
+**Listen** individually, 30 min each: researcher: always new ideas, never told what's enough; developers: waiting for the “final” model; designer: hasn't seen any real output; domain expert: asked twice in 3 months. **Look at 40 outputs together**: surprise: 80% are good enough *for a draft function*. **Decide**: goal: 85% good, 0 severe, in 4 weeks with 20 users; written on the wall. **Cut**: 3 of 7 functions. **Decouple**: interface between app and model fixed; developers build with today's model; improvements are exchanged behind it. **Research**: one question for each fortnight, ordered by the table of errors, not by papers. **Rhythm**: Monday 10 cases; Friday live demo with whatever is there. **Expert** 2 h a week fixed, paid. **Week 4**: 83%; severe 0; launched for the 20 nevertheless? The rule said 85: discussed: the missing 2 points are length: launched with a note, decided *openly*. **Week 6**: learned more than in the 3 months. **Look back**: “We'd confused *better* with *finished*.” **For next time**: definition of good enough in week 1.
+```
+? The researcher can't say how long it'll take. What do you agree on?
+* A time box with a question and a decision at the end
+- An exact delivery date
+- Nothing
+- Unlimited time
+= You plan how long to look, not what will be found.
