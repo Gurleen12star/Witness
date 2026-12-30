@@ -1,0 +1,389 @@
+# 5
+## 20 | Financial Markets From Zero
+Two farmers meet every Tuesday under a tree. One has too much rice, the other too much money. That's a market. A stock exchange is the same tree, only that a billion people stand under it, and that instead of rice, pieces of companies change hands. Everything that follows, spreads, order books, microseconds, serves only one question from the first day: *what's it worth, and who takes it at this price?*
+
+@ Financial market | A financial market is an organised system in which claims such as shares, bonds, currencies and derivatives are traded and priced. | A meeting place for buyers and sellers of promises. | One share: a small piece of a company.
+
+```picture parts What's traded there
+cake | Share | a piece of a company
+note | Bond | a loan with interest
+coin | Currency | rupees for dollars
+page | Derivative | a bet on one of these
+```
+
+| Who | Wants |
+| Company | Money for a new factory |
+| Saver | More than on the account |
+| Fund | For thousands of savers |
+| Hedger | Get rid of a risk |
+| Market maker | Earn a little from each trade |
+
+### Why do prices move?
+A price isn't what something *is* worth. It's what the last two people agreed on. If news arrives, everybody estimates anew, and the price jumps to where buyers and sellers are balanced again.
+
+```worked Company value and return
+given: 50 million shares at ₹240; a year later ₹258, dividend ₹6
+find: The market value, and the return
+- Value | 50 M × 240 = ₹1,200 crore
+- Return | (258 − 240 + 6) ÷ 240 = 10%
+answer: ₹1,200 crore; 10%. The price of *one* share says nothing about size: ₹50 can be a giant, ₹5,000 a dwarf.
+```
+
+```compare Primary market | Secondary market
+Who gets the money? | The company | Whoever sells the share
+Example | First sale (IPO) | Every day on the exchange
+same: The same shares.
+```
+
+```diagram The way of your order
+[You] -> [Broker] -> [Exchange: matches] -> [Clearing house: guarantees] -> [Depository: share changes owner, a day later]
+```
+The clearing house steps between both: if one goes bankrupt before delivery, the other still gets his share. That's why strangers can trade with each other.
+
+> Read a price chart with a question: “What did people learn at this moment?”, and not “What will the line do now?”.
+
+! Trading for beginners mostly costs money. India's regulator found that about nine of ten private traders in equity derivatives lost. This course teaches how markets *work*; it isn't investment advice.
+
+```exam
+2 | What does a clearing house do?
+It becomes the buyer to every seller and the seller to every buyer, and guarantees settlement.
+
+5 | Someone sells a borrowed share at ₹500 and buys it back at ₹430; fees ₹4. Gain? What's the largest possible loss?
+₹66. A short seller's loss is unlimited, since the price can rise without limit; a buyer can lose at most his stake.
+
+10 | Explain to a layperson what high-frequency traders do, and both sides of the argument.
+**What**: programs that quote buying and selling prices all day and cancel or change them within microseconds when something happens. They mostly hold positions for seconds and are flat in the evening. **Earning**: a tiny bit for each share × millions. **For**: spreads have narrowed; whoever wants to sell always finds a buyer; prices agree across places. **Against**: an expensive race for microseconds that is of no use to society; in panics they can withdraw; advantage over slower ones. **Facts instead of feelings**: small investors pay less than 25 years ago; large ones complain that prices move away as they buy. **Proposals**: speed bumps (350 µs), auctions many times a second instead of continuous trading. **Judgement** is left to the reader; good arguments exist on both sides.
+```
+? A share costs ₹50, another ₹5,000. Which company is larger?
+* That can't be said without the number of shares
+- The second
+- The first
+- Both are equal
+= Value = price × number of shares.
+
+# 1
+## 20 | The Exchange and Its Book
+Everything that happens at the exchange happens in a list. On the left all who want to buy, on the right all who want to sell, each with a price and a quantity, and at the top the best of each. Whoever comes too late stands behind. This list is called the order book, and if you can read it, you see the market think.
+
+@ Limit order book | A limit order book holds all resting buy and sell orders, sorted by price and then by time of arrival. | A queue for each price. | Bid 99 × 300, ask 101 × 200.
+
+& order-book
+
+```text A book
+      BUY                      SELL
+  300 @ 99.00              101.00 @ 200
+  500 @ 98.00              102.00 @ 400
+  200 @ 97.00              103.00 @ 900
+  best bid 99, best ask 101, spread 2, mid 100
+```
+
+```worked A large order eats its way through
+given: Market order to buy 700
+find: What it pays on average, and the book afterwards
+- 200 at 101, 400 at 102, 100 at 103 | 20,200 + 40,800 + 10,300 = 71,300
+- ÷ 700 | 101.86
+- New best ask | 103 × 800
+answer: 101.86 instead of the 101 displayed. The difference is called slippage. Large ones therefore divide their order.
+```
+
+| Order | Says | Price of it |
+| Limit | “At most 100” | Perhaps never executed |
+| Market | “Now, whatever it costs” | Slippage |
+| IOC | What's possible at once, delete the rest | – |
+| Post-only | Only wait, never take | Might be refused |
+| Iceberg | Shows only the tip | Loses its place |
+
+### Price, then time
+```compare Better price | Same price
+Who's first? | The better one | Whoever came first
+Therefore | Improve by a tick | Be quick!
+same: This rule is the reason for the race for microseconds.
+```
+
+```diagram What happens on arrival
+(Buy 100 @ 101) -> {Best ask ≤ 101?} : yes -> [Trade at the price of the *waiting* order] -> {Anything left?} : yes -> {Best ask ≤ 101?}
+{Best ask ≤ 101?} : no -> [Join the queue at 101]
+{Anything left?} : no -> (Done)
+```
+
+> Calculate a *weighted* mid: (bid × ask quantity + ask × bid quantity) ÷ sum. If 900 want to buy and 100 to sell, the price probably goes up next.
+
+! A quantity in the book is a promise with an expiry of microseconds. Before your order arrives it may be gone.
+
+```exam
+2 | What is price–time priority?
+Orders with better prices are executed first; among equal prices, the earlier one.
+
+5 | Bid 99 × 900, ask 101 × 100. Mid and weighted mid?
+100; (99·100 + 101·900) ÷ 1,000 = **100.8**: buying pressure pulls it towards the ask.
+
+10 | Play it through: empty book; A sells 100 @ 101; B sells 50 @ 100; C buys 120 @ 101; D buys 60 @ 99; A cancels; E sells 100 market. State trades and book after each.
+A: ask 101 × 100. B: ask 100 × 50 | 101 × 100. **C**: takes 50 @ 100 (B), 70 @ 101 (A): trades at the waiting prices; C finished; ask 101 × 30. **D**: bid 99 × 60. **A cancels** the remaining 30: no asks. **E**: sells 60 @ 99 to D; 40 left: market order without counterparties: is deleted (exchanges differ: converted into a limit at the last price; so protective limits). **Observations**: C pays 50 × 100 + 70 × 101 = 12,070, better than his limit; price improvement goes to the *arriving* one. A sold 70, not 100: partial fills are normal: every program must keep the *remaining* quantity. The last price is 99, though nobody has any news: a single impatient seller moved it: that's noise, not information. **Tick size** 1 here: with a finer tick, B's advantage by “one tick better” would be cheaper to get.
+```
+? Someone waits to sell at 101, you send “buy at up to 103”. At which price do you trade?
+* 101
+- 103
+- 102
+- The mean of both
+= The resting order's price counts. Your limit was only the worst you'd accept.
+
+# 2
+## 20 | Reading the Tape
+A market is never silent. Every microsecond someone comes, goes, changes his mind. On the tape stand only two things: *what was traded* and *how the book changed*. From that, good traders hear whether somebody large is in the room, just as you hear in a pub from the noise that a quarrel's beginning. Today programs listen, but to the same sounds.
+
+@ Order flow | Order flow is the sequence of arriving, cancelled and executed orders, in particular the balance of buyer- and seller-initiated trades. | Who's pushing? | 8,000 bought at the ask, 2,000 sold at the bid.
+
+| Sign | Reads |
+| Trades at the ask | Buyers are impatient |
+| Quantity at the bid grows | Support, or a trick |
+| Spread widens | Uncertainty |
+| Many cancellations | Something's coming |
+| Volume without movement | A large one absorbs |
+
+```worked Order flow imbalance
+given: Bid 99 × 500 → 99 × 800; ask 101 × 400 → 101 × 250
+find: OFI = change of bid quantity − change of ask quantity
+- Bid | +300
+- Ask | −150
+- OFI | +450
+answer: +450: pressure upwards. Over short times the price change is nearly proportional to it: a simple line explains surprisingly much, *at the same time*. For forecasting much less remains.
+```
+
+```compare Trades | Quotes
+Cost | Real money | Nothing: can be withdrawn
+Believed | More | Less
+same: Both arrive in one stream of messages.
+```
+
+### VWAP: were you good?
+The mean price of the day, weighted by quantity. Whoever buys for a fund is measured by it.
+
+```run VWAP and pressure: change a trade
+trades = [(100.0, 300, "buy"), (100.5, 200, "buy"), (100.0, 500, "sell"), (101.0, 1000, "buy")]
+volume = sum(q for _, q, _ in trades)
+print("VWAP", sum(p * q for p, q, _ in trades) / volume)
+print("pressure", sum(q if s == "buy" else -q for _, q, s in trades) / volume)
+```
+
+```diagram Is a movement noise or news?
+(Price jumps) -> {Did other markets move too?} : yes -> [News: everybody estimates anew]
+{Did other markets move too?} : no -> {Does it come back?} : yes -> [A large order: noise]
+{Does it come back?} : no -> [Somebody knew something]
+```
+
+> Use *event time*: per 1,000 trades instead of per minute. The market sleeps at noon, and a minute isn't a minute.
+
+! Sampling at the traded price makes prices jump between bid and ask, though nothing happened: *bid–ask bounce*. Take the mid.
+
+```exam
+2 | What does it mean when a trade takes place at the ask?
+A buyer was willing to pay the seller's price at once; the trade was initiated by the buyer.
+
+5 | Trades 100, 101, 100, 101, 100 with constant bid 100/ask 101. Correlation of successive changes? What's the reason?
+Changes +1, −1, +1, −1: −1: pure bounce, no information. (Roll's model estimates the spread from this negative covariance: 2·√(−cov).)
+
+10 | Investigate whether order flow imbalance predicts the next 5 seconds. Design and honest result.
+**Data**: 40 days, 1 share, book at level 1; mid. **Variables**: OFI over 5 s ÷ mean depth; target mid change of the *next* 5 s. **Simultaneous**: R² 0.55: impressive, useless: already happened. **Next** 5 s: R² 0.012, t = 9: real, tiny: coefficient 0.08 ticks for one spread of OFI. **Cost**: spread 1 tick: crossing costs half a tick + fees: only 1.4% of the signals exceed it, and after 200 µs of delay half of that. **So not** a strategy for taking, but useful for *market makers*: lean quotes by 0.08 ticks, avoid being run over. **Robust?** by day: positive 34 of 40; by time of day: strongest at the opening. **Overlap**: windows of 5 s without overlap; standard errors by day. **Traps**: time stamps of trades and quotes in another order: a “prediction” R² 0.09 came from trades reported *later* than their effect on the book: use exchange sequence numbers. **Conclusion** in a sentence: predictable, but smaller than the costs, unless you're the one who's waiting.
+```
+? The traded price jumps between 100 and 101 while bid and ask stay the same. What is it?
+* Bid–ask bounce, no real movement
+- A trend
+- News
+- An error of the exchange
+= Buyers and sellers simply alternate. The mid hasn't changed.
+
+# 3
+## 20 | Making a Market
+A bureau de change at the airport buys dollars at 82 and sells them at 86. It doesn't care whether the dollar rises. It wants two customers: one who brings, one who fetches. A market maker does the same, a million times a day, with a spread of paise. It sounds like money for nothing. The catch is called: *who's coming to you right now, and why?*
+
+@ Market maker | A market maker continuously quotes prices at which it will buy and sell, earning the spread while bearing inventory and adverse-selection risk. | An exchange office at lightning speed. | 99.99 / 100.01.
+
+```worked Good customers, clever customers
+given: Spread ±1 tick around the mid. 80% trade at random, 20% know that the price is just about to move by 3 ticks
+find: The mean profit for each trade
+- Random ones | +1
+- Those who know | +1 − 3 = −2
+- Mean | 0.8 × 1 + 0.2 × (−2) = +0.4
+- With 40% knowing | 0.6 − 0.8 = −0.2
+answer: +0.4 or −0.2. That's **adverse selection**: you get exactly what you didn't want. The more clever ones there are, the wider the spread must be.
+```
+
+### Stock presses
+Bought too much? Then lower *both* prices a little: selling gets easier, buying rarer. This is called *skewing*.
+
+$ centre = fair value − k · stock | Stock 500, k = 0.002: centre 1 lower.
+
+```run A market maker over a day: change spread and k
+import random
+
+random.seed(3)
+def day(half, k, informed=0.2):
+    fair, stock, cash = 100.0, 0, 0.0
+    for _ in range(5000):
+        centre = fair - k * stock
+        move = random.choice((-0.03, 0.03))
+        if random.random() < informed:
+            side = 1 if move > 0 else -1
+            hit = fair + move * 3 > centre + half if side > 0 else fair + move * 3 < centre - half
+        else:
+            side = random.choice((1, -1)); hit = random.random() < 2.0 ** (-(half + side * (centre - fair)) / 0.05)
+        if hit:
+            cash += side * (centre + side * half); stock -= side
+        fair += move
+    return round(cash + stock * fair, 1), stock
+for half in (0.01, 0.03, 0.06, 0.12):
+    print("half spread", half, " k=0", day(half, 0), " k=0.002", day(half, 0.002))
+```
+
+```compare Wide spread | Narrow spread
+For each trade | Much | Little
+Number of trades | Few | Many
+Clever customers | Hurt less | Hurt more
+same: In between lies a best one, and it changes every second.
+```
+
+```diagram When does he withdraw?
+(News, jump, fault) -> [Cancel all quotes: microseconds] -> [Wait] -> [Wide, small quantities] -> [Normal]
+```
+
+> Measure the *markout*: where's the mid 1, 10, 60 s after your trade? If it systematically runs against you, you're the slow one.
+
+! Profits come in paise, losses in lakhs. Limits for stock, loss for the day, number of orders belong in the code, *before* the first quote.
+
+```exam
+2 | What is adverse selection for a market maker?
+Being traded with mainly by better-informed counterparties, after whose trades the price moves against him.
+
+5 | Spread 4 paise, 10,000 round trips a day, 30% of trades cost on average 5 paise by adverse movement; fees 0.2 paise for each side. Daily result?
+A round trip: 4 − 0.4 − 2 × 0.3 × 5 = 0.6 paise… × 10,000 = ₹60 for one share each; × 100 shares: ₹6,000.
+
+10 | Derive why the optimal quotes depend on stock and volatility (idea by Avellaneda and Stoikov).
+**Model**: mid as a random walk with σ; orders arrive with intensity A·e^{−κδ} at a distance δ; utility with risk aversion γ; end T. **Reservation price**: value at which one is indifferent to holding one more: with stock q: **r = s − q·γσ²(T − t)**. Reason: holding q pieces costs risk ½γσ²q²(T − t); derivative by q. So: long → r below the mid: both quotes shift down. **Spread** around r: δ_a + δ_b = **γσ²(T − t) + (2/γ)·ln(1 + γ/κ)**: first part: compensation for risk; second: monopoly part from how sensitive orders are to the distance. **Reading**: σ double → shift × 4; towards the end of the day the shift disappears (in reality one wants to be flat: penalty at the end). κ large (much competition) → narrower. **Missing**: adverse selection (δ grows with the share of the informed: Glosten–Milgrom), fees, tick size (quotes must lie on the grid: then the *place in the queue* counts more than the price). **Use**: form of the rule (linear shift in q) holds, constants are measured. **Numbers**: s = 100, q = 10, γ = 0.1, σ = 0.02 for √s, T − t = 100 s: r = 100 − 10·0.1·0.0004·100 = 99.96.
+```
+? A market maker has bought far too much. What does he do with his quotes?
+* Lowers both, so others buy from him and sell less to him
+- Raises both
+- Nothing
+- Only makes them wider for ever
+= That brings the stock back towards zero.
+
+# 6
+## 20 | Strategies of Fast Traders
+Mumbai and Chicago trade the same thing under other names. If the price jumps in one place, there's a blink in which the other hasn't noticed yet. Whoever is quick buys here, sells there, and the prices are equal again. Most strategies of fast traders are variations of this one theme: *two things that belong together have separated for a moment.*
+
+@ Arbitrage | Arbitrage is the simultaneous purchase and sale of equivalent claims at different prices to earn a riskless profit. | Same thing, two prices. | Buy at 100.00, sell at 100.03.
+
+| Strategy | Idea | Risk |
+| Between exchanges | Same share, two places | Too slow: one half gets filled |
+| Index | 50 shares against their future | 50 orders at the same time |
+| Statistical | Two similar shares part | They stay apart |
+| Market making | Earn the spread | Clever customers |
+| News | Read quicker | Misread |
+
+```worked Is the future too expensive?
+given: Index 24,000; interest 6.5%, dividends 1.2% a year; 30 days; future 24,140; costs 20 points
+find: The fair value, and whether it's worth it
+- 24,000 × (1 + 0.053 × 30/365) | 24,104.5
+- Too dear by | 35.5; after costs 15.5
+answer: Sell the future, buy the 50 shares: 15.5 points, whatever the market does. *If* all 51 orders are filled at once.
+```
+
+```compare True arbitrage | Statistical
+Certain | Yes, if both halves succeed | No: on average
+Lasts | Microseconds | Hours to days
+Won by | Speed | Mathematics, discipline
+same: Both pull prices back to where they belong.
+```
+
+```diagram The danger: one leg
+[Buy A ✓] -> {Sell B ✓?} : yes -> [Profit]
+{Sell B ✓?} : no -> [Unwanted position: sell A at once, small loss]
+```
+
+```picture parts What's forbidden
+fox | Spoofing | orders only for show
+people | Trading with oneself | false volume
+ear | Insider knowledge | known beforehand
+runner | Front running | ahead of a customer's order
+```
+
+> For each strategy ask: “Who's losing, and why is he doing it nevertheless?” If you don't find an answer, it's you.
+
+! A strategy that shines in a simulation usually forgets one of three things: costs, its own delay, or that others see the same.
+
+```exam
+2 | What is leg risk?
+The danger that only one part of a multi-part trade is executed, leaving an unwanted position.
+
+5 | Pair: ratio normally 2.00 ± 0.02; now 2.06. Position? When out? When was the idea wrong?
+Sell the dearer (numerator), buy the cheaper at a ratio of 2:1 in value. Out at ~2.00–2.01. Wrong if there's a reason (merger, news): stop at e.g. 2.12 or after n days.
+
+10 | Judge latency arbitrage between two exchanges with numbers: opportunities, winning chance, value of a microsecond.
+**Opportunities**: 1,800 a day; mean 1.4 paise × 300 shares = ₹4.2 gross; costs ₹1.1. **Chance**: whoever is first gets everything. Own reaction 6 µs ± 1, best competitor 5 ± 1: P(first) = Φ(−1/√2) = 24%. If too late: 8% of the attempts fill one half: −₹6. **Daily**: 1,800 × (0.24 × 3.1 − 0.76 × 0.08 × 6) = 1,800 × (0.744 − 0.365) = ₹680: hardly pays the data line. **1 µs quicker**: 50%: 1,800 × (1.55 − 0.24) = ₹2,360. **2 µs**: 76%: ₹4,030. So a microsecond is worth ~₹1,700 a day *here* = ₹4 lakh a year for one pair; × 200 instruments ₹8 crore. **Race**: competitor also gets quicker: back to 24%. All pay, nobody gains: the criticism of the arms race. **Falling**: opportunities shrink from year to year. **Decision**: only with many instruments and infrastructure that's there already. **Alternative**: use one's knowledge of the other place for *better quotes* instead of taking: less dependent on being first.
+```
+? Two halves of an arbitrage are sent, only one is filled. What do you have?
+* An unwanted position with risk
+- A certain profit
+- Nothing
+- Twice the profit
+= Close it at once, even at a small loss.
+
+# 4
+## 20 | The Firm and the Rules
+In a trading firm of 150 people sit mathematicians, programmers, traders, and one person who may say no to all of them. On 1 August 2012, an American company made four million trades in 45 minutes because of an old piece of program. 440 million dollars, and the firm was finished. Since then everyone has known why the person who may say no is there.
+
+@ Pre-trade risk control | Pre-trade risk controls are automatic checks applied to every order before it reaches the exchange, such as price bands, size, position and rate limits. | A gate that no order goes round. | More than 5% beside the market price: refused.
+
+```picture parts Who does what
+calculator | Researcher | finds signals
+keyboard | Developer | builds, makes it quick
+chart-up | Trader | leads, watches
+shield | Risk | may switch off
+```
+
+| Gate | Stops |
+| Price within ±x% | Typing mistakes |
+| Maximum quantity | Three zeros too many |
+| Position, loss for the day | Runaways |
+| Orders a second | Endless loops |
+| Red button | Everything, at once |
+
+```diagram No order goes round it
+[Strategy] -> [Gate: 100 ns] -> {All right?} : yes -> [Exchange]
+{All right?} : no -> [Refuse, count, alarm] -> {Several in a row?} : yes -> [Switch strategy off]
+```
+
+```worked The Knight case in numbers
+given: 440 million dollars in 45 minutes
+find: The loss for each second, and what a limit of 5 million would have saved
+- For each second | 163,000
+- 5 million reached after | 31 s
+answer: 31 seconds instead of 45 minutes. A line of code, and a firm would still be in existence. The deeper cause: on one of eight servers the new program hadn't been installed, and an old switch had been given a new meaning.
+```
+
+```compare Rules of the exchange | Rules of the state
+Example | At most x orders for each trade | No market manipulation
+If broken | Fee, exclusion | Fine, prison
+same: In India SEBI sets the frame: algorithms need approval and an audit trail.
+```
+
+> Whoever applies there: show a project with *measured* numbers, and tell of a mistake you've found. Both are rarer than good marks.
+
+! “We'll build in the limits later” is the most expensive sentence in this industry.
+
+```exam
+2 | What is a kill switch?
+A mechanism that immediately cancels all open orders and stops new ones, manually or automatically.
+
+5 | Define five limits for a new strategy on its first day.
+Position ±100 shares; order ≤ 10; price ±0.5% of the mid; ≤ 20 orders/s; loss ₹5,000 → off, only a person switches it on again. In addition: data older than 50 ms → no quoting.
+
+10 | Write the procedure for bringing a changed strategy into live trading, and the behaviour in an incident.
+**Before**: tests, replay of 20 days (difference to the old: explained trade by trade); review by a second person; version number = commit; config separately versioned, limits *not* changeable by the developer. **Installing**: script, all machines; afterwards each reports its version; not equal → no trading. No reuse of old switches; dead code removed. **Start**: simulation connected to live data (1 day), then 1% size with narrow limits; a trader watches; comparison expected/actual fills. **Increase** after 3, 10 days. **Incident**: signs: position ≠ expectation, orders/s, loss. 1. Red button (anyone may press it; nobody is blamed for a false alarm). 2. Are the orders really gone? Ask the exchange, not the own program. 3. Position by the clearing report; close calmly by a person. 4. Inform risk, exchange. 5. Logs secured, nobody restarts. **Afterwards**: course, cause, three measures. **Practice** monthly: button pressed in the test: 0.4 s until the last cancellation. **From Knight**: version check, limit by account, alarm mails that someone reads (97 warnings had been sent before the opening).
+```
+? Where must risk limits be checked?
+* In a gate that every order has to pass, independent of the strategy
+- In the strategy itself, if there's time
+- In a report the next day
+- By the exchange only
+= The strategy may be precisely the thing that's gone mad.

@@ -1,0 +1,486 @@
+# 7
+## 20 | The Mathematics You Need
+Before you build a house, you look at your tools. For probability you need fewer than you'd fear: a handful of sums, logarithms, a little differentiating and integrating, and the skill of counting without counting everything twice. If you did well at school until class 12, most of it's there already. It only needs sharpening.
+
+@ Mathematical toolkit for probability | The toolkit comprises finite and infinite series, logarithms and exponentials, basic calculus, and combinatorics. | Hammer, saw, spirit level. | 1 + ½ + ¼ + … = 2.
+
+| Sum | Value | Where |
+| 1 + 2 + … + n | n(n + 1)/2 | Pairs |
+| 1 + r + r² + … (∣r∣ < 1) | 1/(1 − r) | Waiting |
+| 1 + 2r + 3r² + … | 1/(1 − r)² | Mean waiting time |
+| 1 + ½ + ⅓ + … + 1/n | ≈ ln n + 0.577 | Collecting pictures |
+| Σ xᵏ/k! | eˣ | Poisson |
+
+```worked How long until the first six?
+given: P(six) = 1/6; mean = Σ k · (5/6)^(k−1) · 1/6
+find: The value by the third sum
+- r = 5/6 | 1/(1/6)² = 36
+- × 1/6 | 6
+answer: 6 throws. In general 1/p. This small result is needed in every second interview.
+```
+
+### e, where chance and time meet
+(1 − 1/n)ⁿ → 1/e = 0.368. If something has a chance of 1 in 100 and you try 100 times, in 37% of cases it *never* happens. Rule of 72: at 8% something doubles in 72 ÷ 8 = 9 years.
+
+```compare Order matters | Doesn't matter
+Choose 3 of 10 | 10·9·8 = 720 | 720 ÷ 6 = 120
+Example | Gold, silver, bronze | Three representatives
+same: Divide by 3!, for each group was counted six times.
+```
+
+```run e out of nowhere: change the number of tries
+import random
+
+random.seed(0)
+for n in (10, 100, 1000):
+    never = sum(all(random.random() > 1 / n for _ in range(n)) for _ in range(4000)) / 4000
+    print(n, "tries at 1 in", n, "-> never:", never, " formula", round((1 - 1 / n) ** n, 4))
+```
+
+```diagram Counting without mistakes
+(How many …?) -> {Easier to count the opposite?} : yes -> [All − opposite]
+{Easier to count the opposite?} : no -> {Step by step?} : yes -> [Multiply]
+{Step by step?} : no -> {Separate cases?} : yes -> [Add]
+```
+
+> Expectation = sum of the tail: E(X) = P(X ≥ 1) + P(X ≥ 2) + …. Often quicker than the definition.
+
+! ln(1 + x) ≈ x only for small x: at 5% the error is 0.1 points, at 50% it's 10.
+
+```exam
+2 | What is the value of 1 + 1/3 + 1/9 + 1/27 + …?
+1 ÷ (1 − 1/3) = 1.5.
+
+5 | How many ways to seat 5 people round a round table (rotations equal)? And if two want to sit together?
+4! = 24. Pair as one: 3! × 2 = 12.
+
+10 | Derive ∫x·λe^{−λx}dx = 1/λ in two ways, and the variance.
+**By parts**: u = x, dv = λe^{−λx}dx: [−xe^{−λx}]₀^∞ + ∫e^{−λx}dx = 0 + 1/λ. **By the tail**: E(X) = ∫₀^∞P(X > x)dx = ∫e^{−λx}dx = 1/λ: immediately. **Differentiating under the integral**: ∫e^{−λx}dx = 1/λ; d/dλ: −∫xe^{−λx}dx = −1/λ² → ∫xλe^{−λx} = 1/λ. Again: ∫x²e^{−λx} = 2/λ³ → E(X²) = 2/λ². **Variance** 2/λ² − 1/λ² = **1/λ²**; so spread = mean: waiting times are enormously uneven. **Memory**: P(X > s + t ∣ X > s) = e^{−λt}: past waiting doesn't count. **Discrete sister**: geometric: mean 1/p, variance (1 − p)/p². **Connection**: n small intervals of length 1/n with p = λ/n: (1 − λ/n)^{nt} → e^{−λt}. **Use**: orders arrive at 200/s: mean gap 5 ms, but P(gap < 1 ms) = 18%: they come in clusters although nobody clusters them.
+```
+? Something happens with 1% probability. How probable is it that it never happens in 100 tries?
+* About 37%
+- 0%
+- 1%
+- 50%
+= 0.99¹⁰⁰ ≈ 1/e.
+
+# 1
+## 20 | Counting, and First Probabilities
+In a class of 23, two have the same birthday with a probability of more than half. Hardly anyone believes it, because everybody thinks of *his own* birthday. But the question was about any pair, and there are 253 of these. Most mistakes in probability aren't mistakes in calculating. One has counted something other than what was asked.
+
+@ Classical probability | If all outcomes are equally likely, the probability of an event is the number of favourable outcomes divided by the number of all outcomes. | Favourable by possible, *if* all are equally probable. | Sum 7 with two dice: 6/36.
+
+```worked Birthdays
+given: 23 people, 365 days
+find: P(at least two equal), by the opposite
+- All different | 364/365 · 363/365 · … · 343/365 = 0.493
+- Opposite | 0.507
+- Shortcut: 253 pairs | 1 − e^(−253/365) = 0.500
+answer: 51%. The shortcut *number of pairs × chance of each* often gives the answer in the head.
+```
+
+| Trick | When you hear |
+| Opposite | “at least one” |
+| Symmetry | “before”, “the last one” |
+| Pairs | “any two” |
+| Choose places | “exactly k of n” |
+
+```worked Symmetry instead of calculating
+given: A shuffled pack; probability that the ace of hearts lies *before* all four kings
+find: P
+- Look only at these 5 cards | each is equally often the first
+- P | 1/5
+answer: 1/5, without a single fraction. When you're about to write a long product, look for symmetry first.
+```
+
+```compare P(A or B) added | Right
+Two dice, at least one six | 1/6 + 1/6 = 12/36 | 11/36
+Why? | The double six counted twice | Subtracted once
+same: Adding only works if both can't happen at the same time.
+```
+
+```run Check with chance: 20,000 classes. Change 23
+import random
+
+random.seed(1)
+n = 23
+print(sum(len({random.randrange(365) for _ in range(n)}) < n for _ in range(20000)) / 20000)
+```
+
+```diagram Before you calculate
+[What is *one* outcome?] -> {All equally probable?} : no -> [Choose finer ones]
+{All equally probable?} : yes -> [Count] -> [Plausible? Between 0 and 1?]
+```
+
+> Test with extremes: with 1 person 0, with 366 it must be 1. If your formula doesn't do this, it's wrong.
+
+! “Heads/heads, heads/tails, tails/tails”: three outcomes, so 1/3? No: heads/tails has two ways. Always distinguish the coins.
+
+```exam
+2 | P(no six in 4 throws)?
+(5/6)⁴ = 48.2%.
+
+5 | 5 cards from 52: P(exactly one pair)?
+13·C(4,2)·C(12,3)·4³ ÷ C(52,5) = 1,098,240 ÷ 2,598,960 = **42.3%**.
+
+10 | 100 people get on a plane; the first has lost his boarding card and sits down at random; everyone after him takes his own seat if free, otherwise a random one. P(the last sits in his own)?
+**Small**: 2 people: 1/2. 3: first sits at 1 (1/3): good; at 3 (1/3): bad; at 2 (1/3): person 2 chooses between 1 and 3: half good: 1/3 + 1/6 = 1/2. Suspicion: always 1/2. **Proof by symmetry**: as long as neither seat 1 nor seat 100 is occupied, the confusion goes on; as soon as someone (forced to choose) takes seat 1, everybody else sits rightly; if he takes 100, the last loses. At *each* random choice, 1 and 100 are both still free and equally probable. So which of the two goes first is 50:50. The last finds only seat 1 or 100: never any other: since seat k (2 to 99) is taken at the latest by person k. **1/2**, for any n ≥ 2. **Afterwards**: P(person k sits rightly) = (n − k + 1)/(n − k + 2): for k = n: 1/2 ✓. **Method**: smallest cases → guess → find the symmetry. That's the order they want to see.
+```
+? How probable is at least one six with two dice?
+* 11/36
+- 12/36
+- 1/6
+- 1/36
+= Opposite: 25/36 without a six.
+
+# 2
+## 20 | Expected Value
+You may throw a die and get the number in rupees. What do you pay for it? Not one, not six. ₹3.50, since that's what remains on average if you play for a long time. The expected value is the most important number in the whole of trading. Everything there is a bet, and the only question is: *is the price below or above it?*
+
+@ Expected value | The expected value of a random variable is the probability-weighted average of its values. | What remains on average. | (1 + … + 6)/6 = 3.5.
+
+& expected-value
+
+$ E(X + Y) = E(X) + E(Y) | *Always*. Also if the two depend on each other. The strongest tool of all.
+
+```worked Hats
+given: 100 people take a hat at random. How many get their own, on average?
+find: The expected value, without a distribution
+- For each person | 1/100
+- Sum over 100 | 1
+answer: 1. Whether it's 10 or 10 million people. The hats depend on each other, and it doesn't matter: linearity.
+```
+
+### Once more?
+```worked Die with a second throw
+given: You may throw a second time, but then the second counts
+find: The strategy and the value
+- Second throw is worth | 3.5
+- So keep 4, 5, 6 | otherwise again
+- Value | ½ · 5 + ½ · 3.5 = 4.25
+- With three throws: keep 5, 6 | ⅓ · 5.5 + ⅔ · 4.25 = 4.67
+answer: 4.25 and 4.67. *Backwards*: first the last decision. It's just how an option is valued.
+```
+
+```compare Fair price | What you'd pay
+Die in rupees | 3.50 | About that
+Die in lakhs | 3.5 lakh | Less: a loss would hurt
+same: The expected value. It doesn't know how much you can bear.
+```
+
+```run Collecting pictures: how many packets until all 50 are there?
+import random
+
+random.seed(0)
+def packets(n):
+    have, k = set(), 0
+    while len(have) < n:
+        have.add(random.randrange(n)); k += 1
+    return k
+n = 50
+print("tried", sum(packets(n) for _ in range(2000)) / 2000, " formula", round(n * sum(1 / i for i in range(1, n + 1)), 1))
+```
+
+```diagram Difficult expected value?
+(E(X)?) -> {Sum of small yes/no?} : yes -> [Linearity: add up the probabilities]
+{Sum of small yes/no?} : no -> {Does it repeat itself?} : yes -> [Equation: E = 1 + p·0 + (1 − p)·E]
+{Does it repeat itself?} : no -> {Decisions?} : yes -> [Backwards]
+{Decisions?} : no -> [Definition]
+```
+
+> If a formula with E on both sides appears, be glad: solve for E, done.
+
+! E(1/X) ≠ 1/E(X), E(X²) ≠ E(X)². At 50 km/h there and 100 back, the mean is 66.7 and not 75.
+
+```exam
+2 | A bet: 40% win ₹30, 60% lose ₹15. Expected value?
+12 − 9 = +₹3.
+
+5 | How many throws on average until heads comes twice in a row?
+E = 6: E = 1 + ½·E₁ + ½·E; E₁ = 1 + ½·0 + ½·E → E₁ = 1 + E/2; E = 1 + ½ + E/4 + E/2 → E = 6.
+
+10 | St Petersburg game: tails until the first heads; heads in round k: 2ᵏ rupees. What's it worth, what would you pay?
+**E** = Σ 2ᵏ·2⁻ᵏ = 1 + 1 + 1 + … = **∞**. Nobody pays ₹1,000. **Why?** 1. *Limited bank*: with ₹1 crore (2^23.3) at most 23 rounds pay: 23 + rest 2^{-23}·10⁷ ≈ 1.2 → **₹24**. With all the money of the world (~2^53 rupees) ₹54! 2. *Utility*: log(wealth): somebody with ₹10,000: w with E ln(10,000 − w + 2ᵏ) = ln 10,000: w ≈ ₹14 to 15. 3. *Few games*: the mean of n games grows like log₂ n: with 100 games typically ~₹7–10 each. So “infinite” comes only from amounts nobody can pay with probabilities nobody lives to see. **Trading**: selling far-out options is the reverse of this game: small income nearly always, and once an enormous loss: E looks positive in the backtest since the event isn't in it. **Answer in the interview**: “With your bank of X, log₂ X rupees; I'd bid a bit less.”
+```
+? 100 people draw the 100 hats at random. How many get their own on average?
+* 1
+- 0
+- 50
+- 1/100
+= 100 × 1/100, although the draws depend on each other.
+
+# 3
+## 20 | Conditional Probability and Bayes
+“I've two children. At least one is a girl.” What's the probability of two girls? One third. “The *elder* is a girl.” One half. The same family, the same children, one word different. Conditional probability means: throw away all worlds that no longer fit, and count anew among the rest. It's simple. One only has to know which ones to throw away.
+
+@ Conditional probability | P(A ∣ B) = P(A and B) ÷ P(B): the probability of A among the outcomes in which B occurred. | Only the worlds still possible count. | Two girls among GG, GB, BG: 1/3.
+
+```worked Two coins, one is false
+given: Coin F fair, coin D has two heads; one is drawn at random, thrown 3 times: 3 × heads
+find: P(D), and P(heads next)
+- F | ½ · ⅛ = 1/16
+- D | ½ · 1 = 8/16
+- P(D) | 8/9
+- Next heads | 8/9 · 1 + 1/9 · ½ = 17/18
+answer: 8/9; 94%. In odds: each head doubles in favour of D: 1 : 1 → 2 → 4 → 8 : 1. Quicker than any formula.
+```
+
+$ odds afterwards = odds before × P(clue ∣ A) ÷ P(clue ∣ B) | Learn this form. It's made for the head.
+
+```compare “At least one is a girl” | “I met one of the children: a girl”
+Worlds | GG, GB, BG equally | GG twice as probable to show a girl
+P(GG) | 1/3 | 1/2
+same: The sentence seems the same. *How* you got to know it is part of the information.
+```
+
+```run Count instead of believing: change the condition
+import random
+
+random.seed(2)
+fam = [(random.choice("GB"), random.choice("GB")) for _ in range(100000)]
+a = [f for f in fam if "G" in f]
+b = [f for f in fam if f[0] == "G"]
+c = [f for f in fam if random.choice(f) == "G"]
+for name, x in (("at least one", a), ("the elder", b), ("the one I met", c)):
+    print(f"{name:14} {sum(f == ('G', 'G') for f in x) / len(x):.3f}")
+```
+
+```diagram In trading, every second
+[Belief: fair 100] -> [Someone buys at 101] -> {How probable if he knows? if not?} -> [New belief: 100.3]
+```
+That's Glosten and Milgrom's model from 1985: each trade is a clue, and the market maker is a Bayesian.
+
+```picture parts Three traps
+people | Forgotten base rate | rare is rare
+left | Turned round | P(A given B) isn't P(B given A)
+link | Clues not independent | counted twice
+```
+
+> If someone deals you information, ask: “Would he have told me this in *every* case?” If not, it says more than the words.
+
+! After ten heads, the eleventh throw isn't “due”. With a fair coin. After twenty heads, however, doubt the coin.
+
+```exam
+2 | Two dice; the sum is at least 10. P(double six)?
+Outcomes: (4,6)×2, (5,5), (5,6)×2, (6,6): 1/6.
+
+5 | Three cards: red/red, black/black, red/black. You see red. P(other side red)?
+Three red sides are possible, two belong to red/red: **2/3**.
+
+10 | Glosten–Milgrom: value 110 or 90, equally probable; share μ = 0.3 of traders know it; the rest buy or sell at random. Quotes, learning.
+**Ask** = E(V ∣ buy). P(buy ∣ 110) = μ + (1 − μ)/2 = 0.65; P(buy ∣ 90) = 0.35. P(110 ∣ buy) = 0.65. Ask = 0.65·110 + 0.35·90 = **103**; bid 97: spread 6 = μ·(110 − 90). *Though the maker earns nothing and has no costs*: the spread is pure protection. **After one buy**: belief 0.65; new ask: odds 65:35 × 65:35 = 3.45 : 1: 0.775 → 105.5; bid: 0.5 → 100. **After buys b, sells s**: odds = (0.65/0.35)^{b−s}: only the *difference* counts. After 5 net buys: 22 : 1: 0.957: ask 109.5, bid 108.4: spread shrinks: the market has learned it. **μ → 1**: ask 110, bid 90: no trade (market breaks down). **Price is a martingale**: E(next price) = price. **Real**: value changes again and again; size counts; μ jumps before news: so spreads widen beforehand. **Check**: maker's gain: against the informed at ask with 110: −7; with uninformed: +3 on average: 0.65·(−7) + 0.35·13 = 0 ✓.
+```
+? Three heads in a row. The coin was fair or two-headed with equal probability. How probable is two-headed?
+* 8/9
+- 1/2
+- 7/8
+- 1
+= Odds 8 : 1.
+
+# 5
+## 20 | Distributions and Markov Chains
+How long will you wait? How many will come? Where will you be in ten steps? For such questions there are ready-made patterns. You needn't invent them, only recognise them. And if the question is “where next, if only *now* counts?”, you need the most elegant of all: the Markov chain, with which one can solve half of all riddles about games.
+
+@ Markov chain | A Markov chain is a random process on states whose next state depends only on the current one, described by a transition matrix. | A frog on lily pads that doesn't remember where it came from. | Sun → sun 0.8, rain → sun 0.4.
+
+| You hear | Take | Mean |
+| n attempts, k hits | Binomial | np |
+| Until the first hit | Geometric | 1/p |
+| Rare, in a time | Poisson | λ |
+| Time until then | Exponential | 1/λ |
+| Uniform; the largest of n | Uⁿ | n/(n + 1) |
+| Sum of many | Normal | – |
+
+```worked Where does the weather settle down?
+given: Sun → sun 0.8; rain → sun 0.4
+find: The long-run share of sun, π = 0.8π + 0.4(1 − π)
+- 0.6π = 0.4 | π = 2/3
+answer: 2/3 of the days are sunny, whatever it was like today. In balance: just as many changes from sun to rain (2/3 · 0.2) as back (1/3 · 0.4).
+```
+
+### First-step analysis
+What happens in the *first* step? Then you're in the same situation as before, or a better one: an equation.
+
+```worked HTH or HTT: which comes later?
+given: Fair coin; mean waiting time for HTH
+find: E₀, E_H, E_HT
+- E_HT = 1 + ½·0 + ½·E₀
+- E_H = 1 + ½·E_H + ½·E_HT
+- E₀ = 1 + ½·E_H + ½·E₀ → E₀ = 2 + E_H
+- Solved | E₀ = 10
+answer: HTH 10, HTT 8, HHH 14. Patterns that overlap themselves are later on average: if HTH fails, you often fall back further.
+```
+
+```run Test it: enter a pattern of your own
+import random
+
+random.seed(5)
+def wait(pattern):
+    s, n = "", 0
+    while not s.endswith(pattern):
+        s = (s + random.choice("HT"))[-5:]; n += 1
+    return n
+for p in ("HTH", "HTT", "HHH"):
+    print(p, round(sum(wait(p) for _ in range(20000)) / 20000, 2))
+```
+
+```compare Largest of n uniform | Sum of n uniform
+Mean | n/(n + 1) | n/2
+Distribution | xⁿ | Bell
+same: Both ask about n random numbers between 0 and 1.
+```
+
+> Minimum of several exponential waiting times: the rates *add up*. Three lifts with a mean of 6 minutes: the first comes after 2.
+
+! “Lack of memory” holds for exponential and geometric only. Whoever applies it to real buses waits too long.
+
+```exam
+2 | Emails arrive at 6 an hour (Poisson). P(none in 10 min)?
+e^{−1} = 36.8%.
+
+5 | Two friends come at random between 5 and 6 and wait 15 minutes each. P(they meet)?
+Area in the square: 1 − (3/4)² = **7/16**.
+
+10 | A drunkard on 0…5, starts at 2, each step ±1 with ½; 0 = river, 5 = home. P(home), mean number of steps; then with p = 0.6 to the right.
+**Fair**: h(i) = ½h(i−1) + ½h(i+1): linear: h(i) = i/5 = **0.4**. **Steps**: t(i) = 1 + ½t(i−1) + ½t(i+1): t(i) = i(5 − i) = **6**. **p = 0.6**, q/p = r = 2/3: h(i) = (1 − rⁱ)/(1 − r⁵) = (1 − 4/9)/(1 − 32/243) = 0.5556/0.8683 = **0.64**. **Steps**: each step gains p − q = 0.2 on average, so 0.2·t = mean end − start: t(i) = (5·h(i) − i)/0.2 = (3.2 − 2)/0.2 = **6.0** (Wald's equation). **Martingales**: fair: X_t itself: E X_T = 2 = 5·P; and X² − t: E T = E X_T² − 4 = 25·0.4 − 4 = 6 ✓: two lines. Unfair: r^{X_t}. **Large scale**: p = 0.49, from 100 to 200: r = 1.0408: P = (r¹⁰⁰ − 1)/(r²⁰⁰ − 1) = 1/(r¹⁰⁰ + 1) = 1.8%: a tiny disadvantage, and nearly certain ruin: that's why casinos have marble floors.
+```
+? Three independent lifts arrive with exponential waiting times of 6 minutes each. How long until the first?
+* 2 minutes
+- 6 minutes
+- 3 minutes
+- 18 minutes
+= Rates add up: 3 × 1/6 = 1/2 a minute.
+
+# 4
+## 20 | Random Walks and Waiting
+A coin decides: a step left or right. Where are you after 10,000 steps? On average at home. *Typically* 100 steps away. Between these two sentences lies half of financial mathematics. Prices move roughly like this: without direction, but with a distance that grows with the root of time.
+
+@ Random walk | A random walk is the cumulative sum of independent, identically distributed steps. | Drunk, step by step. | After n steps: mean 0, spread √n.
+
+```worked From daily to yearly swings
+given: Spread of a day 1.2%
+find: A week (5 days), a year (252)
+- × √5 | 2.7%
+- × √252 | 19%
+answer: 19% a year. Not 252 × 1.2 = 302%. The *root* of time: with four times the time only twice as far.
+```
+
+```run Three walks: they go astray, and hardly ever come back
+import random
+
+for seed in (1, 2, 3):
+    random.seed(seed)
+    x, high, zero = 0, 0, 0
+    for _ in range(10000):
+        x += random.choice((-1, 1)); high = max(high, x); zero += x == 0
+    print(f"end {x:5}  highest {high:4}  times at zero {zero}")
+```
+How often is somebody at zero? About 80 times on average, but very often under 20. Leads last: one of the most deceptive facts about chance. In a fair game, one player is ahead most of the evening.
+
+| Question | Answer |
+| P(reaches +a before −b) | b/(a + b) |
+| Mean time until then | a·b |
+| Mean time until +1 | Infinite, though it certainly happens |
+
+```compare The reflection trick | Counting
+P(maximum ≥ 10 in 100 steps) | ≈ 2·P(end ≥ 10) | 2¹⁰⁰ ways
+Time needed | A line | For ever
+same: From the moment at 10 on, up and down are equally probable: mirror it.
+```
+
+```diagram What does it mean for traders?
+[Price ≈ random walk] -> [“Three days up” says nothing]
+[Price ≈ random walk] -> [Risk × √time]
+[Price ≈ random walk] -> [Stop loss doesn't change the mean, only the shape]
+```
+
+> Martingale: the best estimate for tomorrow is today. From it follows: *no* stopping rule turns a fair game into a winning one (with limited money and time).
+
+! Real prices have fatter tails than a coin: days with 5 spreads “once in 7,000 years” come every few years.
+
+```exam
+2 | What's the standard deviation of a random walk after 400 steps of ±1?
+20.
+
+5 | You've ₹30, the opponent ₹70, ₹1 for each round, fair. P(you win everything), mean duration?
+0.3; 30 × 70 = 2,100 rounds.
+
+10 | Prove the ballot theorem or the reflection principle, and use it: P(max of 100 steps ≥ 10).
+**Reflection**: M_n = max, S_n end. For each path that reaches a ≥ 1 mirror the part *after* the first arrival at a: a bijection between {M_n ≥ a, S_n = a − k} and {S_n = a + k}. So P(M ≥ a) = P(S > a) + P(M ≥ a, S < a) + P(S = a) = **2P(S > a) + P(S = a)**. **Numbers**: n = 100, a = 10: S spread 10. P(S ≥ 12) (parity even: > 10) ≈ 1 − Φ(1.1) = 0.1357; P(S = 10) = C(100, 55)/2¹⁰⁰ = 0.0485. P(M ≥ 10) = 0.271 + 0.049 = **0.320**. Continuous: 2(1 − Φ(1)) = 0.317 ✓. **First arrival** τ_a: P(τ ≤ t) = 2(1 − Φ(a/√t)): density ~ t^{−3/2}: mean infinite. **Use**: barrier options: knock-in at a barrier B: value follows from the mirrored price; a stop order at −10% within 25 days with 1.5% daily: 2(1 − Φ(10/7.5)) = 18%: twice as probable as *ending* below −10%. Traders forget this factor 2. **Monitoring** only once a day: shift the barrier by 0.583·σ√Δt.
+```
+? A share swings by 2% a day. How much over 25 days, roughly?
+* 10%
+- 50%
+- 2%
+- 25%
+= 2% × √25.
+
+# 6
+## 20 | How Much to Bet
+You've found a coin that comes up heads in 60%, and somebody pays 1 : 1. Congratulations! How much of your ₹10,000 do you put on it? Everything? Then after the first tails you're broke, though you had a wonderful bet. A good bet can ruin you if it's *too large*. There's a best size, and it was found in 1956 by an engineer at a telephone laboratory.
+
+@ Kelly criterion | The Kelly criterion chooses the fraction of capital that maximises the expected logarithm of wealth, i.e. the long-run growth rate. | Bet your edge, no more. | 60% at 1 : 1 → 20% of the capital.
+
+$ f = (bp − q) ÷ b | b: pay-out for 1 bet, p: win, q = 1 − p. At 1 : 1 simply p − q.
+
+```worked Four sizes, one coin
+given: p = 0.6, 1 : 1; growth for each round g = 0.6 ln(1 + f) + 0.4 ln(1 − f)
+find: g for f = 10, 20, 40, 50%
+- 10% | 1.50%
+- 20% | 2.01%: the best
+- 40% | −0.25%
+- 50% | −3.4%
+answer: At twice the Kelly size, growth is (about) zero, beyond it you're ruined *with a winning coin*. And half of Kelly gives three quarters of the growth at half the swings.
+```
+
+```run 300 rounds, 1,000 players for each size: look at the median
+import random
+
+random.seed(0)
+for f in (0.05, 0.1, 0.2, 0.4, 0.6):
+    ends = []
+    for _ in range(1000):
+        w = 1.0
+        for _ in range(300):
+            w *= 1 + f if random.random() < 0.6 else 1 - f
+        ends.append(w)
+    ends.sort()
+    print(f"{f:4.0%}  median {ends[500]:12.3g}  mean {sum(ends) / 1000:12.3g}  below 1: {sum(e < 1 for e in ends) / 10:.0f}%")
+```
+Look at 40%: the *mean* is huge, the median poor. A few are unimaginably rich, most are broke. The mean isn't you.
+
+```compare Expected value | Expected growth
+Says | Bet everything | Bet a fifth
+Counts | One large average over all worlds | *Your* path, one round after the other
+same: Both use the same probabilities.
+```
+
+| In practice | Because |
+| Half or quarter Kelly | You don't know p exactly |
+| Several bets at the same time | Together smaller |
+| A limit for the worst | The model may be wrong |
+
+```diagram How large?
+[Edge measured] -> [Subtract its uncertainty] -> [Kelly] -> [× ½] -> [Limit by the worst case] -> (Size)
+```
+
+> For shares: f = edge ÷ variance. 5% excess return, 20% volatility: 0.05 ÷ 0.04 = 125%, half: 62%.
+
+! If p is 0.52 instead of the believed 0.60, 20% is five times too much. Overestimating is the usual case: that's how backtests lie.
+
+```exam
+2 | Kelly fraction for p = 0.55 at 1 : 1?
+10%.
+
+5 | p = 0.3, pay-out 3 : 1. Kelly? Growth?
+(0.9 − 0.7)/3 = 6.7%. g = 0.3 ln 1.2 + 0.7 ln 0.933 = 0.0547 − 0.0483 = 0.64%.
+
+10 | Derive Kelly, the factor 2, and the effect of an uncertain p.
+g(f) = p ln(1 + bf) + q ln(1 − f). g′ = pb/(1 + bf) − q/(1 − f) = 0 → **f* = (pb − q)/b**; g″ < 0. **Small edge**: g(f) ≈ μf − ½σ²f² (Taylor; μ, σ² of the bet): parabola: f* = μ/σ², g* = μ²/2σ² = ½·Sharpe²; g(2f*) = **0**; g(f*/2) = ¾g*. **Drawdowns**: at full Kelly P(ever falls to share x of the start) = x (continuous limit): P(halving) = 50%! At half Kelly: x³: 12.5%. **Uncertain p**: g is linear in p: so maximise with the *mean* of p: f = Kelly(p̄). But p̄ must be shrunken: measured 0.60 in 100 throws, prior 0.50 ± 0.03: posterior: weights: precision data 1/0.0024 = 417, prior 1/0.0009 = 1,111 → 0.527 → f = 5.4% instead of 20%. **Several bets** f = Σ⁻¹μ: correlated ones share the size. **Fat tails**: log goes to −∞: f automatically limited by the worst loss: 1/loss. **Trading**: hardly anybody runs more than a quarter: psychology, limits, model errors. **Test**: replay with the true sequence of trades shuffled: distribution of the worst drawdown.
+```
+? You have a coin with 60% and bet half of your money each time at 1 : 1. What happens in the long run?
+* You'll most probably be ruined
+- You get rich for certain
+- Nothing changes
+- You double each round
+= g is negative above about 39%. The size is wrong, not the coin.

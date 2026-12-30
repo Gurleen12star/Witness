@@ -1,0 +1,388 @@
+# 5
+## 20 | C++ From Zero, for Trading
+In Python you say “add this up”, and somewhere a machine in the machine gets going. In C++ you're talking to the machine itself. That's more work: you say what type everything has, where it lies, when it disappears. In return, an addition takes a third of a nanosecond instead of thirty. In a business in which the first gets everything, that's no question of taste.
+
+@ C++ | C++ is a compiled, statically typed language with deterministic object lifetimes and direct control of memory layout. | You decide everything, so nothing happens behind your back. | int64_t price = 10050;
+
+```diagram From text to electricity
+[main.cpp] -> [Compiler: checks types, optimises] -> [main.o: machine code] -> [Linker: adds libraries] -> [Program] -> [CPU]
+```
+
+```cpp The smallest book entry
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+struct Order { std::int64_t id; std::int32_t price; std::int32_t qty; };   // 16 bytes
+
+std::int64_t value(const std::vector<Order>& orders) {   // by reference: nothing copied
+    std::int64_t sum = 0;
+    for (const auto& o : orders) sum += std::int64_t{o.price} * o.qty;
+    return sum;
+}
+int main() {
+    std::vector<Order> book{{1, 10050, 30}, {2, 10045, 100}};
+    std::cout << value(book) << '\n';   // 1306000
+}
+```
+
+| Python | C++ |
+| Finds types while running | Before running |
+| Everything is an object on the heap | A number is 4 bytes, there |
+| Rubbish collector | Gone at the closing brace |
+| Error: exception | Perhaps: nothing at all, wrong result |
+
+```compare By value f(Order o) | By reference f(const Order& o)
+Copies | Yes | No
+Small things (int, pointer) | Better | A detour
+Large things | Expensive | Right
+same: `const` promises: I don't change it.
+```
+
+```worked Prices as whole numbers
+given: ₹100.50; tick 0.05
+find: How is it stored?
+- double | 100.50 is OK, but 0.1 + 0.2 ≠ 0.3
+- int in paise | 10050
+- int in ticks | 2010
+answer: Ticks or paise as an integer. Comparing is then exact, and addition one clock cycle. No trading system compares doubles for equality.
+```
+
+### Undefined behaviour
+Reading beyond the end of an array, a signed overflow: the standard says: *anything may happen*. Often it works, until the day you switch on `-O2`.
+
+```bash Compile as the professionals do
+g++ -std=c++20 -O2 -Wall -Wextra -march=native main.cpp -o main
+g++ -std=c++20 -g -fsanitize=address,undefined main.cpp -o check && ./check
+```
+
+> Run every test with sanitizers. They find in seconds what you'd look for over nights.
+
+! `int × int` stays an int, even if the result lands in an int64. 100,000 × 100,000 overflows. Widen *before* multiplying.
+
+```exam
+2 | What is a header file for?
+It announces functions and types so that several source files can use the same declarations.
+
+5 | What's wrong? int& f() { int x = 5; return x; }
+Returns a reference to a local variable whose lifetime ends: dangling reference, undefined behaviour. Return int by value.
+
+10 | Compare a sum over 10⁸ numbers in Python, NumPy and C++; explain the factors.
+**Python** loop: 4 to 6 s: each number an object (28 bytes) behind a pointer: load pointer, check type, unpack, add, new object, count references: ~50 ns. **NumPy**: 40 ms: C loop over tight memory with SIMD: limited by memory: 800 MB at 20 GB/s = 40 ms. **C++** -O2: 0.1 s without vectorising (dependency: latency of a double add 4 cycles at 4 GHz = 1 ns); -O3 -ffast-math or several sums with AVX2: 40 ms: memory again. int64: vectorised already without fast-math (associative). In the cache (10⁴ numbers, repeated): 8× quicker still: 0.05 ns/number. **Lesson**: 1. Interpreter costs 50×. 2. Then memory is the limit, not arithmetic. 3. For whole arrays NumPy equals C++; C++ wins with *decisions for each element*: order book: if/else, pointers: Python 5 µs for each event, C++ 50 ns. 4. Measure with the optimiser on, and use the result, otherwise the loop disappears. **So**: research in Python, the path of the order in C++.
+```
+? Why do trading systems store prices as whole numbers?
+* Because they can be compared and added exactly
+- Because decimals don't exist in C++
+- Because it looks better
+- To save colour
+= 0.1 has no exact binary form. A tick has.
+
+# 1
+## 20 | How a Program Lies in Memory
+Memory is a street with sixteen billion houses, numbered. Your program lives there. It keeps small things in its pocket: the stack. For large ones it rents a warehouse: the heap. And the question that decides about speed isn't “how much do I calculate?” but “how far do I have to walk?”
+
+@ Stack and heap | The stack holds function-local objects released automatically on return; the heap holds dynamically allocated objects released explicitly or by an owner. | Trouser pocket and rented warehouse. | int x; versus new Order.
+
+& stack
+
+```compare Stack | Heap
+Get | One subtraction: <1 ns | 20 to 200 ns, sometimes µs
+Return | By itself | By the owner
+Size | About 8 MB | The whole memory
+same: In the end both are only addresses.
+```
+
+```worked How large is a struct?
+given: struct A { char c; double d; int i; }; and struct B { double d; int i; char c; };
+find: sizeof of both
+- A: 1 + 7 gap + 8 + 4 + 4 gap | 24
+- B: 8 + 4 + 1 + 3 gap | 16
+answer: 24 and 16 bytes. Same contents, one third smaller: large ones first. In a cache line of 64 bytes, 4 instead of 2.7 fit.
+```
+
+```cpp Look for yourself
+#include <cstddef>
+#include <iostream>
+struct A { char c; double d; int i; };
+struct B { double d; int i; char c; };
+int main() {
+    std::cout << sizeof(A) << ' ' << offsetof(A, d) << ' ' << sizeof(B) << '\n';   // 24 8 16
+}
+```
+
+| Name | Is |
+| `int x` | The thing itself |
+| `int* p` | A house number; may be null |
+| `int& r` | A second name, always valid |
+| `p + 1` | The *next int*: 4 bytes further |
+
+```diagram A function call
+[main: x, y] -> [Call f: return address, space for f's variables on top] -> [f calculates] -> [Return: pointer back. The space is free, contents still there!]
+```
+
+```compare Array of structs | Struct of arrays
+In memory | id price qty id price qty … | id id id … price price price …
+Quick for | One order completely | One field of all: sum of all prices
+same: The same numbers. Choose according to what the hot loop reads.
+```
+
+> An `std::array` or a small buffer inside the object keeps you out of the heap. In the hot path of a trading system: *no* `new`.
+
+! A pointer to a vector's element becomes invalid as soon as the vector grows. The most frequent crash of all.
+
+```exam
+2 | Why does padding exist in structs?
+So that each member lies at an address divisible by its alignment, which the CPU can access quickly (and sometimes only then).
+
+5 | struct { bool a; int64_t b; bool c; int32_t d; }: size? Best order?
+1+7+8+1+3+4 = 24. b, d, a, c: 8+4+1+1+2 = 16.
+
+10 | You're to store 10 million orders (id 64, price, quantity 32, side, status, time 64). Design for small memory and quick “sum of quantity at a price”.
+**Naive** object with std::string etc.: 100+ bytes each: 1 GB. **Tight**: id 8, time 8, price 4, qty 4, side 1 bit + status 3 bits in 1 byte: 25 → 32 bytes: 320 MB; time as 32-bit offset from the start of day in µs (2³² µs = 71 min: too little; in 10 µs steps: 11.9 h ✓.): 8 + 4 + 4 + 4 + 1 → 24. **Hot/cold**: hot loop needs qty and next pointer only: separate arrays: qty[] 4 bytes, next[] 4-byte index: 16 in a cache line. **Sum by price** should not be a loop at all: keep level.total up to date at each change: O(1). **Index instead of pointer**: 4 instead of 8 bytes, survives moving, can be saved. **Pool**: one block reserved at the start; free list through next[]; no new. **Lookup** id → index: exchange ids nearly consecutive: array with offset; otherwise open hashing with load 0.5. **Numbers**: with AoS 32 bytes sum of 10⁷: 320 MB / 20 GB/s = 16 ms; SoA 40 MB: 2 ms; level.total: 1 ns. **Lesson**: first the data structure, then the layout, then the instructions.
+```
+? Which order makes this struct smallest: char, double, int?
+* double, int, char
+- char, double, int
+- int, char, double
+- It doesn't matter
+= Large to small: 8 + 4 + 1 + 3 = 16.
+
+# 2
+## 20 | Ownership: RAII, Moving, and Smart Pointers
+Who cleans up? In a shared flat, that's the cause of all quarrels. In a program too: memory that nobody frees, files that nobody closes, locks that nobody opens. C++ has a simple answer: *every thing has one owner, and if the owner goes, the thing goes with him.* You can't forget it, since the compiler does it.
+
+@ RAII | Resource Acquisition Is Initialisation ties a resource's lifetime to an object: the constructor acquires it, the destructor releases it. | Whoever rents the room automatically hands back the key on leaving. | std::lock_guard, std::vector, std::unique_ptr.
+
+```cpp Clean up even in case of an error
+#include <cstdio>
+#include <stdexcept>
+
+class File {
+    std::FILE* f_;
+public:
+    explicit File(const char* name) : f_(std::fopen(name, "r")) {
+        if (!f_) throw std::runtime_error("can't open");
+    }
+    ~File() { if (f_) std::fclose(f_); }                       // always, also after an exception
+    File(const File&) = delete;                                 // no second owner
+    File& operator=(const File&) = delete;
+    File(File&& o) noexcept : f_(o.f_) { o.f_ = nullptr; }      // hand over
+};
+```
+
+| Pointer | Owner | Costs |
+| `unique_ptr` | One | Nothing |
+| `shared_ptr` | Several, counts | Atomic counter: 5–20 ns, more in a crowd |
+| `weak_ptr` | Watches | – |
+| `T*`, `T&` | None: only looking | Nothing |
+
+### Moving instead of copying
+```worked A vector with a million numbers
+given: auto b = a; and auto b = std::move(a);
+find: What happens
+- Copy | reserve 8 MB, copy: ~2 ms
+- Move | three pointers: ~1 ns; a is empty afterwards
+answer: A factor of two million. `std::move` moves *nothing*: it only says: “you may plunder it”.
+```
+
+```compare Copy | Move
+Afterwards | Two equal ones | One; the old one is empty but valid
+May fail | Yes (no memory) | Should be noexcept
+same: From the outside the new one looks identical.
+```
+
+```diagram Which pointer?
+(Need a pointer?) -> {Does it own the thing?} : no -> [Reference, or T* if it may be missing]
+{Does it own the thing?} : yes -> {Really several owners?} : no -> [unique_ptr]
+{Really several owners?} : yes -> [shared_ptr, think again]
+```
+
+> *Rule of zero*: build your classes from parts that clean up by themselves (vector, string, unique_ptr), and write no destructor at all.
+
+! Two `shared_ptr` that point to each other live for ever: a circle. One direction must be a `weak_ptr`.
+
+```exam
+2 | Why should move constructors be noexcept?
+Otherwise std::vector copies instead of moving when it grows, to be able to undo it in case of an exception.
+
+5 | What does it print? auto p = std::make_unique<int>(3); auto q = std::move(p); std::cout << (p == nullptr) << *q;
+13.
+
+10 | Write a minimal unique_ptr, and discuss five mistakes seen in interviews.
+~~~cpp Minimal owner
+template <class T> class Unique {
+    T* p_ = nullptr;
+public:
+    Unique() = default;
+    explicit Unique(T* p) : p_(p) {}
+    ~Unique() { delete p_; }
+    Unique(const Unique&) = delete;
+    Unique& operator=(const Unique&) = delete;
+    Unique(Unique&& o) noexcept : p_(o.release()) {}
+    Unique& operator=(Unique&& o) noexcept { if (this != &o) reset(o.release()); return *this; }
+    T* release() noexcept { T* t = p_; p_ = nullptr; return t; }
+    void reset(T* p = nullptr) noexcept { T* old = p_; p_ = p; delete old; }
+    T& operator*() const { return *p_; }
+    T* operator->() const { return p_; }
+    explicit operator bool() const { return p_ != nullptr; }
+};
+~~~
+**Mistakes**: 1. copying not forbidden: double delete. 2. o not set to nullptr: likewise. 3. Self-assignment a = std::move(a): deletes itself: check. 4. noexcept missing: vector copies → doesn't compile (deleted) or slow. 5. reset: first delete, then set: if the destructor of T reaches back to the pointer: dangling: order as above. **Also** arrays need delete[]: second specialisation; explicit prevents accidental takeover. **Cost** measured: same machine code as T* with -O2; passing by value however goes through memory instead of a register (ABI): in the hottest path pass T&. **Test** with a counter in constructor/destructor: created = destroyed after each scenario, AddressSanitizer clean.
+```
+? A function only needs to read an object that somebody else owns. How does it take it?
+* As const reference
+- As shared_ptr
+- As unique_ptr
+- As a copy
+= No change of ownership, so no smart pointer.
+
+# 3
+## 20 | The Standard Library Under Load
+The standard library is a toolbox with three hammers. All drive in nails, but one of them needs 100 times as long, and that isn't printed on the handle. In exams one learns “list: insert in O(1)”. Then one measures, and `vector` with O(n) wins. Why? Because O says nothing about how far the memory is away.
+
+@ Cache-friendly container | A cache-friendly container stores elements contiguously so consecutive accesses hit already loaded cache lines. | All books on one shelf, instead of one in every town. | vector: 16 ints for each load; list: one.
+
+| Container | Lies | Search | For |
+| `vector` | Together | O(n), quick | Nearly everything |
+| `deque` | In blocks | – | Queue |
+| `list` | Scattered | O(n), slow | Hardly ever |
+| `map` | Tree, scattered | O(log n) | Sorted, few |
+| `unordered_map` | Buckets with lists | O(1) | Convenient |
+| Flat hash (Abseil …) | Together | O(1), 2–4× quicker | Hot path |
+
+& growth
+
+```worked Growing
+given: vector, 1,000,000 push_back without and with reserve; capacity doubles
+find: Number of copies
+- Without: 1 + 2 + 4 + … + 524,288 | ~1,050,000 moves, 21 allocations
+- With reserve(1,000,000) | 0; 1 allocation
+answer: On average only one extra move for each insertion (amortised O(1)). But *one* of them hits everything: 1 ms pause. In trading, only that one counts. So reserve beforehand.
+```
+
+```cpp Order book sides: sorted vector instead of map
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+struct Level { std::int32_t price; std::int32_t qty; };
+// ascending; the best bid is at the END, where most changes happen: little to shift
+void add(std::vector<Level>& bids, std::int32_t price, std::int32_t qty) {
+    auto it = std::lower_bound(bids.begin(), bids.end(), price,
+                               [](const Level& l, std::int32_t p) { return l.price < p; });
+    if (it != bids.end() && it->price == price) it->qty += qty;
+    else bids.insert(it, {price, qty});
+}
+```
+
+```compare O notation | Stopwatch
+Compares | Growth | Today, this machine
+list against vector, insert in the middle, 1,000 ints | list better | vector 10× better
+same: Both are needed: first O, then measure.
+```
+
+```diagram Which container?
+(Start) -> [vector] -> {Search by key, often?} : no -> (Done)
+{Search by key, often?} : yes -> {Keys small, dense?} : yes -> [Array: index = key]
+{Keys small, dense?} : no -> {< 50?} : yes -> [Sorted vector]
+{< 50?} : no -> [Flat hash table]
+```
+
+> `std::string_view` and `std::span` look at foreign memory without copying. Ideal for messages, *as long as* the memory's alive.
+
+! `auto x = map[key];` *inserts* if key is missing. Use `find`.
+
+```exam
+2 | What is iterator invalidation?
+An operation (e.g. a vector growing) makes existing iterators, pointers or references to elements unusable.
+
+5 | Remove all orders with qty 0 from a vector: how, and which complexity?
+std::erase_if(v, [](auto& o){ return o.qty == 0; }); O(n). erase one by one would be O(n²).
+
+10 | Benchmark map, unordered_map and a flat table with 100,000 orders: set-up, expected numbers, explanation, p99.
+**Set-up**: keys 64-bit random/consecutive; mix 50% search, 25% insert, 25% delete; warm-up; fixed core; 10⁷ operations; time every 64th with rdtsc; three runs. **Numbers** (typical, consecutive/random): map 180/230 ns, unordered_map 45/70, flat 18/25; array with offset 3 ns. **Why**: map: 17 levels, upper ones in the cache, ~5 misses; each node its own allocation (48 bytes). unordered: bucket → node: 2 misses; allocation on insertion. Flat: 1 miss, compares 16 control bytes at the same time (SIMD). **p99.9**: map 900 ns (allocator); unordered 1.8 ms once at *rehash*: all 100,000 moved; flat likewise 0.4 ms. → reserve(200,000) beforehand: 2 µs. **Deleting**: flat leaves gravestones: long probing after millions of deletions: rehash at night, or backward shift. **Load factor** 0.5 instead of 0.87: −20% time, more memory: L2 or not decides. **Conclusion**: with ids from the exchange: array/ring by offset; otherwise flat, reserved. **Caution**: micro benchmark has the cache to itself; in the system × 1.5–2.
+```
+? What's usually the best container to start with?
+* std::vector
+- std::list
+- std::map
+- std::deque
+= Contiguous memory is what the machine loves.
+
+# 4
+## 20 | Templates, constexpr, and Polymorphism Without Cost
+A trading system knows ten exchanges, five order types, three risk models. One would like to write everything once and exchange the parts. In Java you'd use interfaces, and each call goes through a table: 2 to 5 nanoseconds, and the compiler can no longer look inside. C++ can do the same *before* the start: the decision is made by the compiler. When running, it's as if you'd written each variant by hand.
+
+@ Template | A template is a compile-time pattern from which the compiler generates type-specific code. | A biscuit cutter: a new biscuit for each dough. | max<int>, max<double>.
+
+```compare Virtual function | Template
+Decides | While running, by a table | When compiling
+Costs | 1 to 5 ns + no inlining | 0
+Can be exchanged while running | Yes | No
+Program | Small | Larger: one copy each
+same: One text for many cases.
+```
+
+```cpp Strategy as a parameter
+#include <cstdint>
+struct Order { std::int32_t price, qty; };
+
+struct MaxQty   { static bool ok(const Order& o) { return o.qty <= 500; } };
+struct Notional { static bool ok(const Order& o) { return std::int64_t{o.price} * o.qty <= 50'000'000; } };
+
+template <class... Checks>
+bool allowed(const Order& o) { return (Checks::ok(o) && ...); }   // all of them, unrolled
+
+// use: if (allowed<MaxQty, Notional>(order)) send(order);
+```
+
+### constexpr: calculate before the start
+```cpp A table at no running cost
+#include <array>
+constexpr auto squares = [] {
+    std::array<int, 256> t{};
+    for (int i = 0; i < 256; ++i) t[i] = i * i;
+    return t;
+}();
+static_assert(squares[12] == 144);   // checked when compiling
+```
+
+```worked What does a virtual call cost?
+given: 10 million messages a second, 6 virtual calls each; correct prediction 1 ns, wrong 5 ns, 10% wrong; no inlining +1.5 ns
+find: Time for each message
+- 6 × (0.9 · 1 + 0.1 · 5 + 1.5) | 17.4 ns
+- Available | 100 ns
+answer: 17 of 100 ns. Too much for the hot path, irrelevant for loading a configuration once.
+```
+
+| Tool | Says |
+| `concept` | Which types are allowed; readable errors |
+| `if constexpr` | Branch that disappears |
+| CRTP | Base class knows its child |
+| `std::variant` + `visit` | Closed set of kinds, no heap |
+
+```diagram Virtual or template?
+(Exchangeable part) -> {Hot path?} : no -> [Virtual: simple]
+{Hot path?} : yes -> {Known when compiling?} : yes -> [Template]
+{Known when compiling?} : no -> [Decide once at the top, then template below]
+```
+
+> Look into the machine code (Compiler Explorer). Only there do you see whether your abstraction really cost nothing.
+
+! Templates in every header make compile times of 20 minutes. Whoever waits 20 minutes tests less, and that's more expensive than 2 ns.
+
+```exam
+2 | What does constexpr mean for a function?
+It can be evaluated at compile time if its arguments are constant expressions.
+
+5 | Write a concept “has price() that returns an integer” and use it.
+template<class T> concept Priced = requires(const T& t) { { t.price() } -> std::integral; }; auto best(const Priced auto& a, const Priced auto& b) { return std::max(a.price(), b.price()); }
+
+10 | Dispatch for messages with 12 types: compare virtual, switch, function table and variant; decide with numbers.
+**Virtual**: message as object with vtable: must be created: heap or placement; two dependent loads; branch predictor by history: good with patterns. ~6 ns. **switch** on the type byte in the raw buffer: jump table or comparisons; handlers inlined; no object: struct laid over the buffer (memcpy). ~2.5 ns; frequent types first with [[likely]]: 1.4 ns for add/cancel/execute = 93% of the messages. **Function table** handlers[type](p): one indirect call, no inlining: ~3.5 ns; good with many types and equal frequency. **variant**: like switch, but size = largest type, copying: 3–5 ns. **Prediction**: random sequence of types: 12% mispredicted × 15 cycles = 0.45 ns on average. **Decision**: switch; template parameter Handler: feed.parse<Handler>(buf): strategy inlined, tests with a fake handler. **Compile-time check**: table of sizes static_assert(sizeof(Add) == 36). **Unknown type**: skip by the length field, count. **Result** measured in the real feed: 18 → 11 ns for each message; the rest is memory (order lookup). So the next step is a prefetch, not even finer dispatch. **Lesson**: what's *measured* counts.
+```
+? Where does a virtual call hurt?
+* In the hot path that runs millions of times a second
+- When loading the configuration
+- Everywhere, always
+- Never
+= There, above all, the lost inlining costs.

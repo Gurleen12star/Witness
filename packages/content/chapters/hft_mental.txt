@@ -1,0 +1,263 @@
+# 1
+## 20 | Fast Arithmetic
+80 questions, 8 minutes, no calculator. That's how the first round at many trading firms goes. It's not about genius. It's about whether numbers feel at home in your head, and that's a question of practice like playing scales. In four weeks with ten minutes a day, most people double their speed. The trick isn't to calculate faster but to calculate *less*.
+
+@ Mental arithmetic strategy | A mental arithmetic strategy transforms a calculation into an equivalent one with simpler intermediate steps. | Turn it until it's easy. | 98 × 7 = 700 − 14.
+
+| Trick | Example |
+| Round and correct | 398 + 267 = 400 + 265 |
+| × 5 = × 10 ÷ 2 | 5 × 84 = 420 |
+| × 25 = × 100 ÷ 4 | 25 × 36 = 900 |
+| × 11 | 72 × 11 = 7(7+2)2 = 792 |
+| (a − b)(a + b) = a² − b² | 47 × 53 = 2,500 − 9 |
+| Ends in 5, squared | 65² = (6 × 7)25 = 4,225 |
+| Percent can be swapped | 16% of 25 = 25% of 16 = 4 |
+
+```worked Three ways for 24 × 35
+given: 24 × 35
+find: The result, three times
+- Halve and double | 12 × 70 = 840
+- Take apart | 24 × 30 + 24 × 5 = 720 + 120
+- By a round one | 25 × 35 − 35 = 875 − 35
+answer: 840. Choose *before* calculating: which way has the fewest steps? That second is well spent.
+```
+
+### Fractions by heart
+1/7 = 0.1429, 1/8 = 0.125, 1/9 = 0.111, 1/12 = 0.0833, 1/16 = 0.0625, 3/8 = 0.375, 5/6 = 0.8333. In the test they come up all the time.
+
+```run Practise against yourself: how many tricks do you recognise?
+import random
+
+random.seed()
+kinds = {
+    "x25": lambda: (random.randint(3, 40) * 4, 25),
+    "around 50": lambda: (lambda d: (50 - d, 50 + d))(random.randint(1, 9)),
+    "x11": lambda: (random.randint(12, 89), 11),
+}
+for name, make in kinds.items():
+    a, b = make()
+    print(f"{a} x {b} = ?   ({name})   answer {a * b}")
+```
+
+```compare Exact | Check in a second
+Last digit | – | 47 × 63 ends in 1 (7 × 3 = 21)
+Size | – | 50 × 60 = 3,000: result ~2,961 ✓
+same: Checking costs a second and saves wrong answers, which mostly cost a point.
+```
+
+```diagram In the test
+[Question] -> {Way visible in 3 s?} : yes -> [Calculate, check the last digit]
+{Way visible in 3 s?} : no -> [Leave out, go on]
+```
+
+> With a point deducted for wrong answers, guess only if you can exclude some. With four choices and −1, guessing blindly costs 0.5 points on average.
+
+! Speed before correctness is the wrong order. First 95% right, *then* faster.
+
+```exam
+2 | Calculate 0.375 × 640 in your head.
+3/8 × 640 = 240.
+
+5 | 17 × 19; 995 × 6; 7.5% of 240; 5/6 − 3/4; 1,001 × 37.
+323 (18² − 1); 5,970; 18; 1/12; 37,037.
+
+10 | Draw up a four-week plan, with measurement and target.
+**Test on day 0**: 80 questions in 8 min: e.g. 38 right, 7 wrong, 35 open: 31 points. **Analyse** by kind: decimals 4.1 s slower than whole numbers, division weakest. **Week 1**: tables to 20 × 20, squares to 30, fractions to 1/16: 5 min cards; 5 min mixed, no clock, 98% right. **Week 2**: tricks: 3 a day, each 20 tasks; say the trick aloud. **Week 3**: clock: 20 tasks in 3 min; decimals: move the point at the end. **Week 4**: complete tests every second day; strategy: first round only those < 6 s, second round the rest. **Measure**: points, seconds by kind, errors by kind: next day's practice = weakest kind. **Course**: 31 → 39 → 47 → 58. **Physical**: rested, in the morning, at the same time as the test. **Plateau** in week 3: normal: slower, more exact for two days, then again. **Avoid**: 2 hours at a stretch. **On the day**: ten warm-up tasks.
+```
+? What's the quickest way to 47 × 53?
+* 50² − 3² = 2,491
+- 47 × 50 + 47 × 3
+- Written multiplication
+- Guess
+= Both are 3 away from 50.
+
+# 2
+## 20 | Sequences
+2, 6, 12, 20, 30, ? A number is missing, twenty seconds. Your eye sees a riddle. A trained eye sees a short list of suspects, and asks them one after another: differences? quotients? squares? two sequences mixed? Whoever has the list needn't be ingenious. He only has to go through it, calmly, always in the same order.
+
+@ Integer sequence pattern | A sequence pattern is a rule that generates each term from its position or from earlier terms. | A machine that spits out numbers: which one? | n(n + 1): 2, 6, 12, 20.
+
+```diagram The list of suspects
+[Differences] -> {Constant, or a pattern?} : yes -> (Found)
+{Constant, or a pattern?} : no -> [Quotients] -> {Pattern?} : yes -> (Found)
+{Pattern?} : no -> [Near squares, cubes, powers of 2, primes?] -> {Yes?} : yes -> (Found)
+{Yes?} : no -> [Every second one] -> [Sum of the two before] -> [× a + b]
+```
+
+| Sequence | Rule |
+| 3, 7, 15, 31 | × 2 + 1, or 2ⁿ − 1 |
+| 1, 4, 9, 16 | n² |
+| 0, 7, 26, 63 | n³ − 1 |
+| 5, 8, 13, 21 | Fibonacci |
+| 2, 10, 4, 20, 6 | Two mixed |
+| 1, 2, 6, 24 | × 2, × 3, × 4 |
+| 2, 3, 5, 7, 11 | Primes |
+
+```worked Differences of differences
+given: 4, 9, 18, 31, 48
+find: The next one
+- Differences | 5, 9, 13, 17
+- Differences of these | 4, 4, 4
+- Next | 17 + 4 = 21 → 69
+answer: 69. If the second differences are constant, it's a square formula: here 2n² − n + 3.
+```
+
+```compare Grows slowly | Grows wildly
+Look first at | Differences | Quotients
+Example | 7, 12, 19, 28 | 3, 6, 18, 72
+same: One look at the size saves you half of the list.
+```
+
+> Look at *neighbours of famous numbers*: 28, 65, 126 are 27 + 1, 64 + 1, 125 + 1.
+
+! Several rules can fit. The *simplest* one is meant. 1, 2, 4 could go on with 8 or 7 (differences 1, 2, 3): only a fourth number decides.
+
+```exam
+2 | Continue: 1, 1, 2, 3, 5, 8, …
+13 (sum of the last two).
+
+5 | 7, 10, 8, 11, 9, 12, ?; 1, 3, 7, 15, 31, ?; 100, 50, 52, 26, 28, ?
+10 (+3, −2); 63 (×2 + 1); 14 (÷2, +2).
+
+10 | Find the closed formula for 1, 5, 14, 30, 55, and prove it. Which general method lies behind it?
+**Differences** 4, 9, 16, 25: squares: so sums of squares: S(n) = 1² + … + n². **Third differences** constant (5, 7, 9; 2, 2): polynomial of degree 3: S = an³ + bn² + cn + d. From third difference 6a = 2: a = 1/3. S(0) = 0: d = 0. S(1) = 1/3 + b + c = 1; S(2) = 8/3 + 4b + 2c = 5 → b = 1/2, c = 1/6. **S(n) = n(n + 1)(2n + 1)/6**. **Induction**: S(n) + (n + 1)² = (n + 1)[n(2n + 1) + 6(n + 1)]/6 = (n + 1)(2n² + 7n + 6)/6 = (n + 1)(n + 2)(2n + 3)/6 ✓. **General** (Newton): if the k-th differences are constant, f(n) = Σ Δʲf(0)·C(n, j): here starting at n = 0: 0, 1, 5, 14: Δ = 1, 3, 2: S = 1·n + 3·n(n−1)/2 + 2·n(n−1)(n−2)/6. Check n = 4: 4 + 18 + 8 = 30 ✓. In the test nobody asks for it, but it shows why “differences until constant” always works for polynomials.
+```
+? 3, 6, 11, 18, 27, ?
+* 38
+- 36
+- 40
+- 37
+= Differences 3, 5, 7, 9, 11.
+
+# 3
+## 20 | Estimates and Markets on Them
+“How many petrol stations are there in India? You have a minute. And then quote me a market.” They don't want the right number. They want to see whether you can take something large apart, whether you know how *unsure* you are, and whether you're ready to stand by a price at which the other may buy or sell. That's the whole profession in one minute.
+
+@ Fermi estimate | A Fermi estimate derives an approximate value by multiplying a chain of rough, separately estimated factors. | Take apart what you don't know into what you roughly know. | People ÷ people for each car × …
+
+```worked Petrol stations in India
+given: 1.45 billion people; 350 million vehicles, mostly two-wheelers
+find: The number of stations
+- Fill up every 8 days | 44 million fillings a day
+- One station: 4 pumps × 14 h × 10 an hour | 560 a day
+- Together | 78,000
+answer: About 80,000; in reality around 90,000 to 100,000. Within a factor of 1.3: excellent. A factor of 2 is good.
+```
+
+### From the estimate to a market
+```text “60,000 at 110,000”
+bid 60,000 : I'd buy at this
+ask 110,000: I'd sell at this
+```
+The width says how sure you are. If the interviewer buys at 110,000, he thinks it's higher: **move your market upwards**: “90 at 140”.
+
+```diagram What do they learn about you?
+[Estimate] -> [Width: how sure?] -> [He buys] -> {Do you move up?} : yes -> [You learn from the trade]
+{Do you move up?} : no -> [He buys again. And again.]
+```
+
+```compare Too narrow | Too wide
+“84,900 at 85,100” | You don't know what you don't know | –
+“1,000 at 10 million” | – | You don't dare
+same: The middle is equal. The width shows character.
+```
+
+| Reference numbers | |
+| People: world, India | 8.2, 1.45 billion |
+| Seconds in a day, a year | 86,400; 31.5 million |
+| Earth's circumference | 40,000 km |
+| A person | 70 kg, 2 litres of water a day |
+
+```picture parts Good chains
+blocks | 3 to 5 factors | not 12
+scales | Two ways | compare
+speaking | Aloud | “I take 8 days, since …”
+```
+
+> Errors partly cancel out: five factors each off by 30% give about 70% in the end, not 5 × 30.
+
+! Update by the *size* of the trade. If someone buys one piece, a little; if he wants 10,000, a lot.
+
+```exam
+2 | What is a 90% confidence interval in an estimation game?
+A range you'd expect to contain the truth in 9 of 10 such questions.
+
+5 | Weight of all mangoes eaten in India in a year, by a chain, with a market.
+700 million eat them, 15 pieces × 0.25 kg ≈ 2.6 million t; other way: harvest ~20 million t, hmm: so nearer 30 kg a head, incl. juice, pickles and waste. Market 5 at 18 million t. The disagreement of two ways is the finding: widen.
+
+10 | Play it through: “How many weddings are there in Mumbai on a Saturday in December?” with three trades against you.
+**Estimate**: 22 million people; marriages: India ~10 million a year on 1.45 billion = 0.7% → 150,000 a year in Mumbai. Season: 60% in 4 months with ~35 good days; a Saturday in December: ~2 × the mean of those: 90,000 ÷ 35 × 1.5 ≈ 3,900. Astrological dates: 1,000 to 9,000. **Market** 2,500 at 5,500 (1 lot each). **1: “I buy at 5,500.”** He believes > 5,500, or bluffs. New: 4,200 at 7,000: middle +1,600: roughly half the way to where a serious buyer would lie. **2: “I buy 3 at 7,000.”** Larger: stronger sign: 5,800 at 9,000. I'm short 4: want to buy back: so quote a little higher than my belief (skew). **3: “I sell at 5,800.”** Aha: two-sided: now he believes < 5,800 at this price, or takes his profit. New: 5,000 at 7,200, narrower. **Settlement** e.g. 5,000: my books: +500, +3 × 2,000, −800 = +5,700. **What was judged**: chain, width, reaction to the size, keeping count of the position, calm. **Say aloud**: “I'm short 3 now, so I'd rather …”.
+```
+? The interviewer buys at your ask. What do you do next?
+* Move your market upwards
+- Lower it
+- Leave it unchanged
+- Stop
+= His buying is information: he believes the value is higher.
+
+# 4
+## 20 | Games and Logic
+A hundred prisoners, three gods, twelve coins. Such riddles are popular, and nobody expects you to have the idea immediately. They want to watch you getting there: do you take a smaller case? Do you go backwards? Do you find what always stays the same? Four tools open most of these locks. Then it no longer feels like magic but like craftsmanship.
+
+@ Backward induction | Backward induction solves a sequential game by determining optimal play in the last stage and reasoning back to the first. | Begin at the end. | Whoever says 21 wins → want 18 → 15 → …
+
+```picture parts Four keys
+magnifier | Smaller | n = 1, 2, 3
+left | Backwards | from the end
+lock | What stays the same? | invariant
+mirror | Symmetry | copy the opponent
+```
+
+```worked Race to 100
+given: Two players add 1 to 10 alternately; whoever reaches 100 wins
+find: Who wins, and how
+- Whoever stands at 89 | wins: the other gets to 90–99
+- 89, 78, 67, … | always 11 less
+- 1 | the first one
+answer: Say 1, and then always complete to 11. The first player wins with certainty.
+```
+
+```run Win or lose? Work it out for any game: change the moves
+def table(limit, moves):
+    win = [False]                                 # 0 left to take: the player to move has lost
+    for n in range(1, limit + 1):
+        win.append(any(n >= m and not win[n - m] for m in moves))
+    return [n for n in range(limit + 1) if not win[n]]
+print("losing positions for 1..10:", table(100, range(1, 11)))
+print("for 1, 3, 4:", table(40, (1, 3, 4)))
+```
+
+### Invariants
+A chessboard without two opposite corners: can you cover it with 31 dominoes? Each domino covers one white and one black field. The corners have the *same* colour: 30 against 32. Impossible, and no trying was necessary.
+
+```compare Pirates divide 100 coins | The same, backwards
+Beginning with 5 | Hopeless | 2 pirates: the eldest takes all
+Then | – | 3: buys the vote of number 1 with 1 coin …
+same: The answer for 5: 98, 0, 1, 0, 1.
+```
+
+```diagram If you're stuck
+(No idea) -> [Try the smallest case] -> [Write down the first 5 answers] -> {Pattern?} : yes -> [Why? Prove it]
+{Pattern?} : no -> [What stays the same in each move?]
+```
+
+> Nim with several heaps: XOR of the sizes. Is it 0, you lose if the other plays right. 3, 5, 6: 011 ⊕ 101 ⊕ 110 = 000: lost.
+
+! Say each assumption aloud: “I assume that both play perfectly.” Often the interviewer answers with a hint.
+
+```exam
+2 | What is an invariant?
+A property that no permitted move changes; if start and goal differ in it, the goal can't be reached.
+
+5 | 25 horses, 5 can race at a time, no clock. How many races for the three fastest?
+7: five groups; winners' race; then the second and third of the fastest group, first and second of the second one, first of the third one.
+
+10 | 12 coins, one is false (lighter *or* heavier), 3 weighings. Solution and why 3 are necessary and 13 too many.
+**Information**: 24 possibilities (12 × 2), each weighing 3 outcomes: 3² = 9 < 24 ≤ 27 = 3³. **First** 4 : 4. **Balanced**: false among 9–12: weigh 9, 10, 11 : 1, 2, 3 (good). Balanced → 12: against 1: lighter/heavier. Tilts → among 9, 10, 11 with known direction: 9 : 10. **Tilts** (left heavier): L1–4 heavy or R5–8 light: 8 possibilities; second must divide into ≤ 3 each: 1, 2, 5 : 3, 4, 6. Balanced → 7 or 8 light: 7 : 8. Left heavier → 1 or 2 heavy, or 6 light: 1 : 2 (balanced → 6). Right heavier → 3 or 4 heavy or 5 light: 3 : 4. ✓ all 24. **13 coins**: 26 ≤ 27 seems possible, but the first weighing k : k gives, on tilting, 2k possibilities ≤ 9 → k ≤ 4; left over 13 − 8 = 5: 10 > 9: not possible *with* the direction. (If the direction needn't be known: possible.) **Lesson**: choose each question so that the three answers are nearly equally probable: that's entropy: the same principle as in decision trees.
+```
+? Two players take 1 to 3 matches alternately, whoever takes the last wins. With 12 matches, who wins?
+* The second player: he always completes to 4
+- The first player
+- Whoever is quicker
+- It's chance
+= Multiples of 4 are losing positions for the one to move.

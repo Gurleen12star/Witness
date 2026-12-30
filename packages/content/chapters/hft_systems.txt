@@ -1,0 +1,372 @@
+# 5
+## 20 | The Trading System From Zero
+From the outside: prices in, orders out. From the inside: eight small programs handing each other slips of paper, and each slip has to be right. Before we make any of them quick, we build all of them simply. A slow correct system can be made quick. A quick wrong one makes you poor, quickly.
+
+@ Trading system | A trading system receives market data, maintains state, decides, checks risk, sends orders and accounts for their results. | A kitchen: delivery, store, cook, taster, waiter, till. | Tick → book → signal → risk → order → fill → position.
+
+```diagram The round trip
+[Exchange: prices] -> [Feed handler: bytes → events] -> [Order book] -> [Strategy] -> [Risk gate] -> [Order gateway] -> [Exchange: orders]
+[Exchange: orders] -> [Fills] -> [Position, profit] -> [Strategy]
+[Feed handler: bytes → events] -> [Recorder] -> [Replay, tests]
+```
+
+| Part | Must | If wrong |
+| Feed | Lose nothing | False book |
+| Book | Agree with the exchange | False prices |
+| Strategy | Know its state | Orders twice |
+| Risk | Let nothing dangerous through | Ruin |
+| Gateway | Know every order's fate | Ghost orders |
+
+```run The whole in 40 lines: market maker against a random market
+import random
+
+random.seed(1)
+class Risk:
+    def __init__(self, limit): self.limit, self.refused = limit, 0
+    def ok(self, position, side, qty):
+        good = abs(position + side * qty) <= self.limit
+        self.refused += not good
+        return good
+fair, position, cash, risk, fills = 100.0, 0, 0.0, Risk(20), 0
+for tick in range(5000):
+    fair += random.choice((-0.02, 0, 0.02))
+    centre = fair - 0.002 * position                       # strategy: lean against the stock
+    bid, ask = centre - 0.05, centre + 0.05
+    if random.random() < 0.3:                              # somebody comes and trades with us
+        side = random.choice((1, -1))                      # +1: we buy, -1: we sell
+        if risk.ok(position, side, 1):
+            cash -= side * (bid if side == 1 else ask); position += side; fills += 1
+print("fills", fills, " position", position, " profit", round(cash + position * fair, 2), " refused", risk.refused)
+```
+
+```worked Position and profit by hand
+given: Buy 100 @ 50.00, buy 100 @ 50.20, sell 150 @ 50.30; price now 50.25
+find: Stock, realised (mean price), unrealised
+- Mean | 50.10; stock 50
+- Realised | 150 × 0.20 = 30
+- Unrealised | 50 × 0.15 = 7.50
+answer: 50 shares, ₹30 + ₹7.50. Check by cash: −5,000 − 5,020 + 7,545 = −2,475; + 50 × 50.25 = 2,512.50 → 37.50 ✓.
+```
+
+```compare Backtest and live, two programs | One program, two inputs
+Differ | Always, somewhere | Only in the data source
+A mistake live | Can't be repeated | Replay the recording: same steps
+same: Both run the same idea, on paper.
+```
+
+> Make it *deterministic*: time comes from the messages, never from the computer's clock. Then each day can be replayed, bit by bit.
+
+! The state “order sent, no answer yet” is the most dangerous one. Whoever sends again has two.
+
+```exam
+2 | What's the task of a feed handler?
+Receive the exchange's raw messages, check sequence, decode them, and pass on normalised events.
+
+5 | List the states of an order and the transitions.
+New (sent) → live, or rejected; live → partly filled → filled; live/partly → cancel sent → cancelled, or filled nevertheless (race).
+
+10 | Plan the building of a simple system in 8 weeks for two people, with a test for each stage.
+**1** Recorder: raw packets with time stamps to a file. Test: gaps = 0 against the exchange's counter. **2** Decoder + book in Python; test: own book = snapshots of the exchange every minute, on 3 days. **3** Simulator with a simple matching engine: queue position modelled; test: known scenarios by hand (20). **4** Strategy as a pure function (state, event) → orders; test: same input → same output. **5** Risk gate + kill switch; test: random orders (fuzz) 10⁷: none over the limit; button < 100 ms. **6** Gateway against the exchange's test environment: all rejection reasons, disconnect in the middle of an order; reconcile after restart. **7** Position/P&L against the clearing report: difference 0. **8** Paper trading 5 days, then 1 lot live. **Order** deliberate: recorder first, since data from now on is irreplaceable; speed *not at all*. **Then** measure, port the hot parts (decoder, book, gateway) to C++, with the Python version as an oracle: both have to give the same thing for 10⁹ messages. **Roles**: one builds, the other writes the tests, swap weekly. **Stop criterion**: if week 3 shows no strategy with a profit after costs in the simulator, the system is a learning project: also fine.
+```
+? What's the first component a small team should build?
+* The recorder: data that wasn't recorded is gone
+- The FPGA
+- The user interface
+- The strategy with machine learning
+= And everything later is tested with it.
+
+# 1
+## 20 | An Order Book for a Million Messages a Second
+A book has to be able to do four things: add, cancel, execute, and say what's best. Each of these a million times a second, so at most one microsecond, better a tenth. In an interview it's *the* question, since everything comes together in it: data structures, memory, details. And the first good answer isn't “a tree” but: “how are the messages distributed?”
+
+@ Order book data structure | An order book structure combines price-indexed levels, a time-ordered queue in each level and an id lookup. | A cupboard with a drawer for each price, and in each drawer a queue. | level[price], list, order[id].
+
+& order-book
+
+| Operation | Share | Wanted |
+| Add | 45% | O(1) |
+| Cancel | 45% | O(1): so doubly linked + id table |
+| Execute | 5% | O(1) at the front |
+| Best price | after each | O(1) |
+
+```diagram Three structures, interlocked
+[id → order] -> [Order: price, qty, before, after] -> [Level: first, last, total]
+[price → level: array] -> [Level: first, last, total]
+[Best bid, best ask] -> [price → level: array]
+```
+
+```run Complete, simple, correct
+from collections import OrderedDict
+
+class Book:
+    def __init__(self): self.side = {"B": {}, "S": {}}; self.where = {}
+    def add(self, oid, side, price, qty):
+        self.side[side].setdefault(price, OrderedDict())[oid] = qty; self.where[oid] = (side, price)
+    def reduce(self, oid, qty=None):                       # cancel (all) or execute (qty)
+        side, price = self.where[oid]; level = self.side[side][price]
+        level[oid] -= level[oid] if qty is None else qty
+        if level[oid] <= 0:
+            del level[oid], self.where[oid]
+            if not level: del self.side[side][price]
+    def best(self):
+        b, s = self.side["B"], self.side["S"]
+        return (max(b) if b else None, min(s) if s else None)
+book = Book()
+book.add(1, "B", 99, 100); book.add(2, "B", 100, 50); book.add(3, "S", 102, 70)
+print(book.best()); book.reduce(2); print(book.best()); book.reduce(1, 40); print(dict(book.side["B"][99]))
+```
+
+```worked Finding the best after a cancellation
+given: Best level empties; the next occupied one is on average 1.3 ticks away; maximum 400
+find: Cost: search upwards; bit map
+- Search: usually 1–2 steps | 2 ns; rarely 400: 150 ns
+- Bit map: ctz over 64 levels | 1–2 ns, always
+answer: The mean's equal, the worst case isn't. That's why the bit map is worth it.
+```
+
+```compare Tree (std::map) | Array by price
+Add | 100–200 ns | 5–10 ns
+Memory | As needed | Range of prices: 10,000 levels × 16 bytes = 160 KB
+Price outside | No problem | Special case needed
+same: Same results, tested against each other.
+```
+
+> Say in the interview: “90% of activity is within 5 ticks of the best price. So the hot part fits in L1.”
+
+! Prices as `double` as a key: 100.05 and 100.05000000000001 become two levels. Integers.
+
+```exam
+2 | Why is each level's queue doubly linked?
+So that any order can be removed from the middle in O(1) when it's cancelled.
+
+5 | Messages: A 1 B 99 100; A 2 B 99 50; E 1 30; X 1; A 3 B 99 20. Queue at 99?
+Order 2 (50), order 3 (20). Order 1 was first with 70 left, then cancelled.
+
+10 | Write down the design in C++: memory, functions, edge cases, tests, expected ns.
+**Memory**: Order {id 8, price 4, qty 4, prev 4, next 4, side 1}: 32 bytes with alignment, pool of 4 M indices = 128 MB, hugepages; Level {total 4, first 4, last 4, count 4}: 16 bytes; levels[side][price − base], 65,536 ticks = 1 MB each; bit map 3 layers (64³). id → index: exchange ids increasing: array id − first id. **add**: index from the free list; link at the end; total += ; if count was 0: set bit; best = max(best, p): ~12 ns hot, 40 with a cold order. **cancel**: lookup (1 miss ~20–60 ns, prefetch possible), unlink, total −=; count 0 → clear bit; if best: next by bit map. **execute** the same with qty. **replace** = cancel + add at the end; keep place if only the quantity shrinks. **Edges**: price outside of the window: rebase (copy) or second map; unknown id: count, raise the alarm, don't crash; qty larger than rest: error in the feed. **Crossed book** bid ≥ ask during auctions: no error. **Tests**: against a Python reference, 10⁸ random messages, after each 1,000 compare complete; invariants: total = Σ qty; bit set ⇔ count > 0. **Measured**: p50 38 ns, p99 110. **Next**: prefetch of the order when the *packet* arrives, while still parsing: −20 ns.
+```
+? Why does a real order book need a table id → order?
+* Because a cancellation names only the id
+- Because ids are pretty
+- To sort the prices
+- For the taxes
+= Without it one would have to search all levels.
+
+# 2
+## 20 | The Feed: Multicast, Gaps, and Two Lines
+The exchange speaks without pause, and it doesn't repeat itself. “Number 4711: order 88 cancelled.” If you missed 4711, then an order lives on in your book that no longer exists: you see a price that isn't there, and trade against a ghost. The most important number in every message is therefore not the price. It's the running number.
+
+@ Sequence gap | A sequence gap occurs when received message numbers are not consecutive, indicating lost or reordered packets. | A missing page. | 17, 18, 20: 19 is missing.
+
+```diagram What to do with each packet
+[Packet from A or B: number n] -> {n against expected e?} : n < e -> [Already had: throw away]
+{n against expected e?} : n = e -> [Process, e += 1] -> [Anything waiting? Process]
+{n against expected e?} : n > e -> [Gap: put aside, wait 1–2 ms for the other line] -> {Filled?} : yes -> [Process, e += 1]
+{Filled?} : no -> [Request again, or load a snapshot]
+```
+
+```run Two lines, both with losses: together nearly whole. Change loss
+import random
+
+random.seed(5)
+n, loss = 20000, 0.01
+def line(delay):
+    return [(i * 1.0 + delay + random.expovariate(2), i) for i in range(n) if random.random() > loss]
+stream = sorted(line(0.0) + line(0.4))
+expected, waiting, seen = 0, set(), 0
+gaps = 0
+for _, i in stream:
+    if i < expected or i in waiting: continue
+    waiting.add(i)
+    if i > expected and len(waiting) > 50:                 # given up: jump over the hole
+        gaps += min(waiting) - expected; expected = min(waiting)
+    while expected in waiting: waiting.remove(expected); expected += 1
+print("lost on one line about", int(n * loss), "- lost on both:", gaps, "(expected", n * loss * loss, ")")
+```
+
+```worked Two lines
+given: Each loses 1 in 10,000, independently; 200 M messages a day
+find: Losses each, both
+- One | 20,000
+- Both | 200 M × 10⁻⁸ = 2
+answer: 2 instead of 20,000. If they're really independent: different switches, different cards.
+```
+
+```compare Snapshot | Replay
+You get | The book as it is at number m | The missing messages
+Then | Throw away ≤ m, apply > m | Continue
+same: Until then: quotes away, no trading.
+```
+
+### Reading bytes
+```python A binary message
+import struct
+# type, sequence, id, side, price in ticks, quantity  - big endian, no gaps
+raw = struct.pack(">cIQcII", b"A", 4711, 88, b"B", 10050, 300)
+print(len(raw), struct.unpack(">cIQcII", raw))   # 22 bytes
+```
+
+> Take the first of both lines *for each message*, not “A, and B in an emergency”. You also gain a few hundred ns each time.
+
+! A book with a gap is not “nearly right”. Mark it as invalid and don't trade it until it's repaired.
+
+```exam
+2 | Why isn't TCP used, since it repairs losses?
+One stream for each receiver, and a lost packet holds up all those behind it: old prices are worth nothing.
+
+5 | Expected 100. Arrive: A101, B99, B100, A102, B101. What's processed when?
+A101 aside; B99 old; B100 → 100, 101; A102 → 102; B101 old.
+
+10 | Write the logic for recovering by snapshot, with all races.
+**State** LIVE, e = expected. Gap not filled after 2 ms → **RECOVERING**: strategy: withdraw quotes of this instrument (send cancellations first!). Buffer all messages from now on (n > e). Request/wait for a snapshot on its own multicast channel, cycle 1 s: carries “last number m” . **Case** m < first buffered − 1: snapshot too old: gap between m and the buffer: wait for the next one. **m ≥ first buffered − 1**: build the book, throw away buffered ≤ m, apply > m in order → LIVE, e = last + 1. **Gap again during recovery**: buffer invalid from there: start again. **Snapshot in several packets**, itself with losses: only valid if complete: “part k of K”, same m. **Buffer full**: forget the oldest, needs a newer snapshot. **Instruments** independent if the numbers are per instrument; if per channel: all of the channel invalid, unless the message says which one: then selectively. **Own orders**: their place in the queue is lost: assume last. **Test**: replay with artificially deleted packets, at *each* position of a 10,000-message recording: end book identical. **Measured**: 6 recoveries a day, median 0.7 s. **Alarm** > 3 in a minute: card/network. **Subtle**: number overflow at 2³²: compare as a signed difference.
+```
+? Expected number 500, 502 arrives. What do you do?
+* Put 502 aside and wait briefly for 501 from the other line
+- Process 502 and forget 501
+- Switch off
+- Ask the exchange to start again
+= Often 501 is only 100 µs late.
+
+# 3
+## 20 | From Decision to Order
+The decision's made: buy 100 at 99.95. Now begins a conversation with the exchange, and it's full of misunderstandings. “Have you got it?” – silence. “Cancel it!” – “Too late, sold.” Half the program of a gateway deals with sentences that overtake each other. Whoever doesn't take this seriously has positions he knows nothing about.
+
+@ Order state machine | An order state machine tracks each order through defined states by reacting to sent requests and exchange responses. | A parcel with tracking. | New → live → partly → filled.
+
+```diagram Life of an order
+[Pending new] -> [Live] -> [Partly filled] -> [Filled]
+[Pending new] -> [Rejected]
+[Live] -> [Pending cancel] -> [Cancelled]
+[Pending cancel] -> [Filled]
+```
+Note the last arrow: cancelled *and nevertheless* filled. Your cancellation and the buyer crossed on the way. That's not an error, it happens hundreds of times a day.
+
+```worked How much could I own at the worst?
+given: Position +300, buy orders live 200, pending 100, one cancellation sent for 50 of the live ones; sell orders 400; limit ±500
+find: Worst case above and below; may I buy another 100?
+- Above | 300 + 200 + 100 = 600: cancelled ones count until confirmed!
+- Below | 300 − 400 = −100
+answer: Already 600 > 500: the 100 should not have been sent. The gate has to reckon with *everything that could still happen*.
+```
+
+| Message | FIX tag | Example |
+| New order | 35=D | 55=INFY 54=1 38=100 44=1500.05 |
+| Report | 35=8 | 39=2 filled |
+| Cancel | 35=F | 41=original id |
+
+```compare FIX (text) | Binary
+Length | 150–250 bytes | 30–60
+Readable | By a person | By a tool
+same: The same contents: side, price, quantity, id.
+```
+
+```run State machine with the race: change the order of the messages
+allowed = {
+    "pending": {"ack": "live", "reject": "rejected", "fill": "live"},
+    "live": {"cancel_sent": "cancelling", "fill": "live"},
+    "cancelling": {"cancel_ack": "cancelled", "fill": "cancelling", "cancel_reject": "live"},
+}
+def run(qty, events):
+    state, left = "pending", qty
+    for e in events:
+        kind, n = (e, 0) if isinstance(e, str) else e
+        new = allowed.get(state, {}).get(kind)
+        if new is None: return f"ILLEGAL {kind} in {state}: alarm"
+        left -= n; state = "filled" if left == 0 else new
+    return state, "filled", qty - left
+print(run(100, ["ack", ("fill", 40), "cancel_sent", ("fill", 30), "cancel_ack"]))
+print(run(100, ["ack", "cancel_sent", ("fill", 100), "cancel_reject"]))
+```
+The second line reports an “illegal” event: a cancellation refused *after* everything has been filled. Real programs must allow for it.
+
+> Prepare the order: all bytes ready except price and quantity. When the signal comes, only 8 bytes are written and sent.
+
+! After a disconnection, don't guess. Ask: “which orders are alive?”, compare, and only then trade.
+
+```exam
+2 | What does cancel-on-disconnect do?
+The exchange cancels all open orders of a session automatically if the connection breaks.
+
+5 | Order for 500; fills 200, 100; cancel sent; fill 50; cancel confirmed. Position? What does the confirmation say?
++350; cancelled remaining 150 (leaves 0, cum 350).
+
+10 | Smart order router: buy 5,000; place A ask 100.00 × 2,000 (fee 0.03), B 100.00 × 1,500 (fee −0.01, rebate for taking), C 100.05 × 4,000 (0.02); delays 20, 90, 60 µs. Plan.
+**Cheapest incl. fee**: B 99.99, A 100.03, C 100.07: 1,500 + 2,000 + 1,500: cost 99.99·1,500 + 100.03·2,000 + 100.07·1,500 = mean 100.030. **But**: whoever sees my order at A (20 µs) can withdraw at B before mine arrives (90): information runs ahead. **So arrive simultaneously**: send B at 0, C at 30, A at 70 µs: arrival all 90. **IOC limit** each at its price; not fillable remainder → second round. **Fill rate** learned: B 85%, A 97, C 99: expected missing 225 + 60 + 15 = 300: oversend? no: overfill risk; instead second round at C or resting at 100.00. **Hidden**: first try the mid in a dark pool: 5 µs, 30% chance: saves half a spread. **Alternatively** patience: if no urgency: rest 5,000 over 20 min (VWAP): saves spread, bears drift. **Record** for each order: best price at decision, arrival, fill: implementation shortfall. **Rules**: best execution: duty to justify; the log is the proof. **Errors**: B rejects (limit): state machine for each child order; parent remaining = 5,000 − Σ filled − Σ still possible.
+```
+? You've sent a cancellation but no confirmation has come yet. Can the order still be filled?
+* Yes, until the exchange has confirmed
+- No
+- Only at night
+- Only if the price falls
+= Both messages can cross. So it counts in the risk until the end.
+
+# 4
+## 20 | Risk, Tests, and the Whole System
+It isn't the brilliant strategy that decides whether a firm still exists in ten years. It's whether, on the day when everything goes wrong at the same time, it lost a lakh or everything. Here come the gate, the tests and the drills. It's the least exciting chapter, and the one written by those who are still there.
+
+@ Fail-safe design | A fail-safe system moves to a state that limits harm when a component fails or behaves unexpectedly. | A train brakes when the line breaks. | No heartbeat for 500 ms → all quotes cancelled.
+
+```diagram Four nets, one below the other
+[Strategy: own limits] -> [Risk gate: before each order] -> [Monitor: separate computer, sees the exchange's reports] -> [Exchange: limits, cancel on disconnect]
+```
+
+| Check | Time | How |
+| Quantity, price band | 2 ns | Compare two integers |
+| Worst-case position | 5 ns | Counters, updated with every report |
+| Rate | 5 ns | Token bucket |
+| Loss of the day | 5 ns | With the mid, each trade |
+
+```run Token bucket: 5 orders a second, up to 10 at once
+class Bucket:
+    def __init__(self, rate, burst): self.rate, self.burst, self.tokens, self.last = rate, burst, burst, 0.0
+    def ok(self, now):
+        self.tokens = min(self.burst, self.tokens + (now - self.last) * self.rate); self.last = now
+        if self.tokens >= 1: self.tokens -= 1; return True
+        return False
+b = Bucket(5, 10)
+print("20 at once:", sum(b.ok(0.0) for _ in range(20)), "allowed; one second later:", sum(b.ok(1.0) for _ in range(20)))
+```
+
+### Tests that find money
+```picture parts Five kinds
+check | Unit test | one function
+film | Replay | yesterday, byte by byte
+dice | Fuzz | random rubbish
+fire | Drill | pull the plug
+scales | Reconcile | own books = clearing house
+```
+
+```compare Unit test | Replay of a real day
+Finds | What you thought of | What you didn't think of
+Time | ms | Minutes
+same: Both run before each release, automatically.
+```
+
+```worked Is the new version equal?
+given: Replay of 20 days: old 41,200 orders, new 41,187; 13 differ
+find: Release?
+- Look at all 13 one by one | all: rounding at half a tick, intended by the change
+- One without an explanation? | no release
+answer: Only if *every* difference is explained. “0.03% is hardly anything” is no explanation: Knight's error was in one of eight servers.
+```
+
+> A red button that nobody has pressed in the last month doesn't work. Press it. On Saturdays, in the test, with a stopwatch.
+
+! Alarm fatigue: 200 warnings a day, and nobody reads the 201st. Only alarms that require an action may ring.
+
+```exam
+2 | What is a heartbeat used for?
+Regular messages show that a component's alive; if they stop, the other side goes to a safe state.
+
+5 | Which loss can occur between two checks if the position is checked only each second by the monitor, at 200 orders/s × 100 shares, price ₹1,000, 1% slippage?
+20,000 shares = ₹2 crore; 1% = ₹2 lakh. So the gate before every order is necessary; the monitor is only the second net.
+
+10 | Design the complete system for 200 instruments: processes, cores, data flows, failure table, latency budget.
+**Processes**: 4 feed+book+strategy shards of 50 instruments each on their own core (no locks); gate+gateway 1 core for each session (2); logger; monitor on *another* machine. **Flows**: shard → gate: SPSC ring; gate → gateway in the same thread; fills → ring back + multicast to the monitor. **Latency** (wire to wire): receive 0.8; decode 0.05; book 0.05; strategy 0.25; ring 0.08; gate 0.03; encode 0.05; send 0.7 = **2.0 µs**; p99 3. **Shared limit** (whole firm): gate cores each have half of the limit; monitor redistributes slowly: no atomic in the hot path. **Failures**: shard crashes → gateway notices missing heartbeat (10 ms) → mass cancel for these 50; restart: state from the exchange (open orders, position), not from own file. Gateway crash → cancel on disconnect; reserve session. Feed gap → instrument invalid. Clock jump → timing only by message time; monitor alarm. Monitor dead → 5 s then trading stops: no flying without a second net. Disk full → log ring drops, alarm, trade on 1 min, then stop. **Deploy** 1 shard, 1 day. **Reconcile** every minute with the exchange, evening with clearing: difference ≠ 0 → no start tomorrow. **Test**: replay nightly; chaos on Saturdays: table from above ticked off. **People**: always one present who may press the button and has understood what happens then.
+```
+? The monitoring computer fails while the strategy's running well. What should happen?
+* After a short time trading stops in an orderly way
+- Trade on, it's going well
+- Restart the strategy
+- Increase the limits
+= Without the second net a further failure would be unlimited. Fail-safe means: stop.

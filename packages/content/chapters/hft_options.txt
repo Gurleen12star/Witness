@@ -1,0 +1,370 @@
+# 5
+## 20 | Futures, Interest, and the Mathematics of Prices
+A farmer sows in June and sells in October. He doesn't know the price in October, and it keeps him awake at night. A miller has the same worry the other way round. So they agree today: “in October, 100 sacks at ₹2,400.” Both sleep. This is a forward, 4,000 years old, and everything called derivative today is a descendant of it.
+
+@ Futures contract | A futures contract is a standardised, exchange-traded obligation to buy or sell an asset at a fixed price on a future date, settled daily through margin. | Agreed today, delivered later, settled up every evening. | Gold for February at ₹72,000.
+
+### What should the price in the future be?
+Not the expected one! But the one at which nobody can earn for nothing: buy today with borrowed money, keep it, deliver.
+
+$ F = S · e^{(r − q)T} | Today's price plus interest, minus dividends.
+
+```worked A future too dear
+given: Share ₹1,000, interest 7%, half a year, no dividend; future 1,050
+find: The fair price, and the machine for money
+- Fair | 1,000 · e^0.035 = 1,035.6
+- Today: borrow 1,000, buy, sell the future at 1,050
+- Then: deliver, get 1,050, repay 1,035.6 | +14.4
+answer: ₹14.40 without any risk. So many do it that the price falls to 1,035.6. This is called cash-and-carry.
+```
+
+```compare Forward | Future
+Where? | Between two | On the exchange
+Settled | At the end | Every evening
+If the other goes bankrupt | Your problem | The clearing house's
+same: Obligation for both sides.
+```
+
+```worked Margin day by day
+given: 1 future on 50 units at 24,000; margin 1,44,000; days: 24,200, 23,900
+find: The account
+- Day 1 | +200 × 50 = 1,54,000
+- Day 2 | −300 × 50 = 1,39,000
+answer: ₹1,39,000. With 12% margin, 1% in the price is 8% of your stake. A lever works in both directions.
+```
+
+### Interest upon interest upon interest
+Yearly 10%: 1.1. Monthly: (1 + 0.1/12)¹² = 1.1047. At every moment: e^0.1 = 1.1052. Traders reckon with e because then rates simply add up.
+
+```run Present value: change the rate
+import math
+
+cash = [(1, 80), (2, 80), (3, 1080)]          # a bond: year, payment
+for r in (0.05, 0.07, 0.08, 0.10):
+    print(f"{r:.0%}", round(sum(c * math.exp(-r * t) for t, c in cash), 2))
+```
+Rates up, bond down. The longer the term, the more strongly.
+
+```diagram A trade of two worries
+[Farmer: fears low prices] -> [Sells the future] -> [Price fixed] -> [Buys the future: miller] -> [Miller: fears high prices]
+```
+
+> The word to look for is *replicate*: can I rebuild this promise from things whose price I know? Then its price is fixed.
+
+! The futures price is *not* a forecast. It's today's price plus interest, however much people hope.
+
+```exam
+2 | What is meant by the basis?
+The difference between spot and futures price; it goes to zero on the day of delivery.
+
+5 | Share 500, dividend ₹10 in 3 months, interest 8%, future in 6 months?
+(500 − 10·e^{−0.02}) · e^{0.04} = 490.2 × 1.0408 = 510.2.
+
+10 | Explain Ito's lemma with intuition and derive the drift of ln S.
+**Setup**: dS = μS dt + σS dW. For smooth functions one normally writes df = f′dS. Here dW is of size √dt, so (dW)² ≈ dt: *not* negligible. **Taylor**: df = f_t dt + f_S dS + ½f_SS (dS)²; (dS)² = σ²S²dt. **For ln S**: f_S = 1/S, f_SS = −1/S²: d ln S = μ dt + σ dW − ½σ² dt: **(μ − σ²/2)dt + σdW**. **Intuition**: +10%, −10% gives 0.99: fluctuation costs growth: exactly ½σ². **Example**: μ = 8%, σ = 40%: median growth 0%: mean rises, most people get nothing. σ = 60%: median −10% a year at the same mean. **Solution** S_T = S₀·exp((μ − ½σ²)T + σ√T Z): lognormal; E = S₀e^{μT}. **Check** by simulation: 10⁶ paths: mean 1.083, median 1.0003 at σ = 0.4, T = 1 ✓. **For options**: the same term ½σ²S²C_SS appears in the Black–Scholes equation: gamma. **So**: Ito = Taylor + “squares of chance count”.
+```
+? Why is a futures price normally above today's price (without dividends)?
+* Because of the interest saved until delivery
+- Because everybody expects rising prices
+- Because of the exchange's fees
+- It's chance
+= Whoever buys the future keeps his money in the bank until then.
+
+# 1
+## 20 | Calls, Puts, and Pictures
+You want to buy a flat for ₹50 lakh but need three months to think. You give the owner ₹50,000, and he may not sell it elsewhere until then. If prices rise, you buy; if they fall, you walk away: lost: ₹50,000. This piece of paper is called a call. You've the *right*, not the duty. That's why it costs something.
+
+@ Option | An option gives its holder the right, but not the obligation, to buy (call) or sell (put) an asset at a fixed strike price by an expiry date. | Paid freedom of choice. | Call 100: worth 15 if the share's at 115, and 0 if at 90.
+
+& option-payoff
+
+| At expiry | Call, strike K | Put, strike K |
+| Share above K | S − K | 0 |
+| Share below K | 0 | K − S |
+
+```picture parts Four basic positions
+chart-up | Buy a call | hopes for up
+umbrella | Buy a put | insurance
+coin | Sell a call | gets a premium, risk above
+bomb | Sell a put | insurer: small premium, large damage
+```
+
+```worked Which one is it?
+given: Share 100. Call 100 costs 6, put 100 costs 5. You buy both (*straddle*)
+find: From where on do you earn?
+- Paid | 11
+- Above | 111
+- Below | 89
+- At 100 | −11
+answer: Below 89 or above 111. You don't bet on a direction, but on *movement*. The seller hopes for calm.
+```
+
+### Building bricks
+```run Draw any combination: change the legs
+legs = [("call", 100, +1, 6), ("call", 110, -1, 2)]        # a call spread: kind, strike, quantity, price
+def value(s):
+    total = 0
+    for kind, k, q, price in legs:
+        pay = max(s - k, 0) if kind == "call" else max(k - s, 0)
+        total += q * (pay - price)
+    return total
+for s in range(80, 131, 5):
+    v = value(s)
+    print(f"{s:4} {v:6.1f} ", " " * min(12, 12 + int(v)) + ("#" * abs(int(v)) if v else "|"))
+```
+
+```compare Buyer | Seller
+At most lose | The premium | Much, with calls unlimited
+Wins | Rarely, a lot | Often, a little
+same: One's gain is the other's loss.
+```
+
+```diagram Exercise at the end?
+(Call, strike K) -> {S > K?} : yes -> [Exercise: S − K]
+{S > K?} : no -> [Let it expire: 0]
+```
+
+> Draw every combination leg by leg and add up vertically. From the picture you see at once what's missing: a kink, a slope.
+
+! “Sell far-out options, it nearly always works.” Until the day on which it doesn't, and takes five years' income along with it.
+
+```exam
+2 | What are intrinsic value and time value?
+Intrinsic: the value if exercised immediately, max(S − K, 0); time value: the rest of the price, for the chance of something happening.
+
+5 | Butterfly: +1 call 90, −2 calls 100, +1 call 110. Payoff at 85, 95, 100, 107, 120?
+0, 5, 10, 3, 0.
+
+10 | Show that calls with neighbouring strikes contain a probability distribution.
+**Butterfly** with width h around K costs B(K) = C(K − h) − 2C(K) + C(K + h) and pays a triangle with height h, area h². For small h: B ≈ h²·e^{−rT}·p(K): price ÷ h² = discounted *density* at K. So p(K) = e^{rT}·∂²C/∂K² (Breeden–Litzenberger). **Consequences**: B ≥ 0: call prices must be *convex* in K: otherwise there's a free lunch: buy the butterfly for a negative price. Slope: −e^{−rT}·P(S > K): lies between −1 and 0. **Example**: C(90) = 13.2, C(100) = 6.4, C(110) = 2.6: B = 3.0: probability mass near 100: 3.0/10 = 0.30. C(120) = 0.9: B(110) = 2.6·(−2) + 6.4 + 0.9 = 2.1: 0.21. **Violated?** C = 13.2, 8.4, 2.6: B = −1.0: receive 1 now, get ≥ 0 later: buy at once. **Note**: these are *risk-neutral* probabilities: they contain fear: crashes appear more often than in reality. **Practice**: smooth the prices first (implied volatilities), otherwise the second derivative explodes; bid/ask: arbitrage only if B(ask, bid, ask) < 0.
+```
+? You buy a call at strike 200 for ₹8. The share ends at 205. Your result?
+* −3
+- +5
+- −8
+- +197
+= 5 from exercising minus 8 premium. Nevertheless one exercises: −3 is better than −8.
+
+# 2
+## 20 | Parity and Arbitrage
+Two bags on the counter. In one: a call and a little cash. In the other: a put and the share. Open them on the last day: whatever has happened to the price, the contents are worth *exactly the same*. So they must cost the same today. For this you need no model, no assumption about chance, nothing. It's the hardest truth in the whole of finance.
+
+@ Put–call parity | For European options with the same strike and expiry, C − P = S − K·e^{−rT} (without dividends). | Two bags with the same contents. | Call 6, put 4: difference must be S − K·e^{−rT}.
+
+```worked Both bags at the end, K = 100
+given: Bag A: call + ₹100. Bag B: put + share
+find: The value at 80 and at 130
+- 80 | A: 0 + 100. B: 20 + 80 = 100
+- 130 | A: 30 + 100. B: 0 + 130
+answer: 100 and 100, 130 and 130. Always max(S, 100).
+```
+
+```worked Parity violated
+given: S = 100, K = 100, r = 6%, T = 0.5: K·e^−0.03 = 97.04. C = 7.50, P = 4.00
+find: The free lunch
+- C − P | 3.50; should be 2.96
+- Call too dear by | 0.54
+- Sell call +7.50, buy put −4.00, buy share −100, borrow 97.04 | +0.54 today
+- At the end: the share goes for 100 in each case | repay 100: 0
+answer: ₹0.54 today, nothing later. Costs for three legs decide whether it remains.
+```
+
+```compare Arbitrage argument | Model
+Needs | Nothing but “equal is equal” | Assumptions about chance
+Result | A relation between prices | A price
+same: First the argument, then the model. If a model violates parity, the model's wrong.
+```
+
+| Limits, without any model |
+| Call ≤ S; call ≥ S − K·e^{−rT} |
+| Lower strike: the call is worth more |
+| C(K₁) − C(K₂) ≤ K₂ − K₁ |
+| Convex in K |
+
+```diagram Look for it in the market
+[All prices: bid, ask] -> {Bag A (ask) < bag B (bid)?} : yes -> {More than the costs?} : yes -> [Send all legs at once]
+{Bag A (ask) < bag B (bid)?} : no -> [Next strike]
+{More than the costs?} : no -> [Next strike]
+```
+
+> *Synthetic*: call − put = future. If you may not short a share, buy a put and sell a call.
+
+! With American options (exercisable at any time), equality becomes an inequality. In India, index options and single stock options are European today.
+
+```exam
+2 | Which position is “long call, short put” with the same strike?
+A forward: gain S − K in every case.
+
+5 | S = 250, K = 260, r = 7%, T = 0.25, put 16.0. Call?
+C = P + S − K·e^{−0.0175} = 16 + 250 − 255.49 = **10.51**.
+
+10 | Prove that it's never worthwhile to exercise an American call without dividends early, but it can be with a put.
+**Call**: C ≥ S − K·e^{−rT} > S − K for r > 0, T > 0. So selling brings more than exercising. **Proof of the bound**: portfolio call + K·e^{−rT} cash gives max(S, K) ≥ S at the end. **Intuition**: whoever exercises gives away: interest on K, and the insurance against S < K. If you want to be rid of the share: sell the call. **With dividend** D: just before the ex-date, exercising can be right if D > K(1 − e^{−r(T−t)}) + put value. **Put**: exercising gives K *now*: interest earned. If S ≈ 0: K now against at most K·e^{−rT}: exercise immediately. So there's a boundary S*(t) under which one exercises, rising to K at the end. **Consequence**: American call = European one (without D); American put > European. **Numbers**: S = 50, K = 100, r = 7%, T = 1: exercise 50; European put ≥ 93.24 − 50 = 43.24: exercising better if volatility isn't high: tree with σ = 20%: European 43.2, American 50.0. **Parity for American**: S − K ≤ C − P ≤ S − K·e^{−rT}.
+```
+? Call − put is higher than S − K·e^{−rT}. What do you do?
+* Sell the call, buy the put and the share
+- Buy the call, sell the put
+- Nothing, that's normal
+- Buy both
+= Sell the too dear side, buy the too cheap one, and wait until expiry.
+
+# 3
+## 20 | What's an Option Worth?
+Tomorrow, the share costs either 110 or 90. What's a call at 100 worth today? “Depends on how probable 110 is!” everybody says. And that's *wrong*. The price doesn't depend on it. This thought was so surprising that it earned a Nobel Prize. It rests on a trick: you rebuild the option from share and cash, and what the rebuild costs is the price.
+
+@ Replication | Replication constructs a portfolio of the underlying and cash that has the same payoff as the derivative in every state, so both must have the same price. | Cook it at home: the ingredients cost as much as the dish. | ½ share − ₹45 = the call.
+
+```worked One step
+given: 100 → 110 or 90; call 100: pays 10 or 0; interest 0
+find: Δ shares and cash B with 110Δ + B = 10, 90Δ + B = 0
+- Subtract | 20Δ = 10 → Δ = 0.5
+- B | −45
+- Cost today | 0.5 × 100 − 45 = 5
+answer: ₹5. The probability never appeared. If somebody sells the call at 6, sell it, buy the rebuild for 5: ₹1 for certain.
+```
+
+### Risk-neutral
+You get the same 5 if you *pretend* that the share grows only by the interest rate on average: p = (1 − 0.9)/(1.1 − 0.9) = 0.5, then 0.5 · 10 = 5. p isn't the true chance. It's the one at which nobody earns anything on average, and it makes calculating easy.
+
+```run Many steps: the tree becomes a formula. Change sigma
+import math
+
+def tree(S, K, r, s, T, n, kind="call"):
+    dt = T / n; u = math.exp(s * dt ** 0.5); d = 1 / u
+    p = (math.exp(r * dt) - d) / (u - d); q = math.exp(-r * dt)
+    v = [max((S * u ** j * d ** (n - j) - K) * (1 if kind == "call" else -1), 0) for j in range(n + 1)]
+    for i in range(n, 0, -1):
+        v = [q * (p * v[j + 1] + (1 - p) * v[j]) for j in range(i)]
+    return v[0]
+N = lambda x: 0.5 * (1 + math.erf(x / 2 ** 0.5))
+S, K, r, s, T = 100, 100, 0.05, 0.2, 1
+d1 = (math.log(S / K) + (r + s * s / 2) * T) / (s * T ** 0.5); d2 = d1 - s * T ** 0.5
+for n in (1, 5, 50, 500):
+    print(n, "steps", round(tree(S, K, r, s, T, n), 4))
+print("Black-Scholes", round(S * N(d1) - K * math.exp(-r * T) * N(d2), 4))
+```
+
+$ C = S·N(d₁) − K·e^{−rT}·N(d₂) | “What I receive, minus what I pay”, each weighted with its probability.
+
+```worked In the head
+given: S = K = 100, σ = 20%, T = ¼, r ≈ 0; at the money ≈ 0.4·S·σ·√T
+find: The price
+- 0.4 × 100 × 0.2 × 0.5 | 4.0
+answer: ₹4.00 (exactly 3.99). Every option trader knows the 0.4 by heart.
+```
+
+| Goes up | Call | Put |
+| Share | + | − |
+| Volatility | + | + |
+| Time | + | mostly + |
+| Interest | + | − |
+
+```compare In the model | In reality
+Volatility | One number | One for each strike: the smile
+Jumps | None | Overnight
+Hedging | Constantly, free | Now and then, costs
+same: Everybody uses the formula nevertheless: as a *language* for volatility.
+```
+
+```diagram The formula backwards
+[Price in the market: 5.20] -> [Which σ gives this price?] -> [Implied volatility 26%] -> [Compare: strikes, days, own forecast]
+```
+
+> Say prices in volatility: “the 100 at 26, the 90 at 31”. That's how options become comparable.
+
+! A cheap option isn't a bargain. ₹0.50 far away can be dearer (in volatility) than ₹10 at the money.
+
+```exam
+2 | What is implied volatility?
+The volatility that, inserted into the pricing formula, gives the observed market price.
+
+5 | Share 50 → 60 or 45, interest 0, put with strike 52. Price?
+Pays 0 or 7. Δ = −7/15; p = (50 − 45)/15 = 1/3; price = 2/3·7 = **4.67**.
+
+10 | Derive the Black–Scholes equation by hedging and give the assumptions that break.
+**Portfolio** Π = C − ΔS. dC = C_t dt + C_S dS + ½σ²S²C_SS dt. With Δ = C_S, dS disappears: dΠ = (C_t + ½σ²S²C_SS)dt: *riskless*, so must earn r: = r(C − C_S·S)dt. → **C_t + ½σ²S²C_SS + rS·C_S − rC = 0**. The true drift μ is gone. **In words**: loss of time + gain from curvature = interest on the capital. **Boundary** C(S, T) = max(S − K, 0). Solution by Feynman–Kac: e^{−rT}E*[payoff], lognormal → formula. **Breaks**: 1. σ constant: smile; volatility itself random (Heston). 2. No jumps: overnight gaps: can't be hedged. 3. Continuous hedging free: with n steps, hedging error ~ 0.9·vega·σ/√n; costs widen the effective σ (Leland). 4. Unlimited lending and shorting at r. 5. Many hedgers move the price: gamma squeeze. **Example** error: S = 100, σ = 20%, T = 0.25, weekly hedging (13 times): vega 19.9 → 0.89·19.9·0.2/3.6 = 0.98: about a quarter of the premium of 4. **Conclusion**: not a truth but an interpolator that everybody understands.
+```
+? Two traders disagree whether the share will rise. Both agree on its volatility. What do they say about the option's price?
+* The same
+- The optimist says more
+- The pessimist says more
+- That can't be said
+= The rebuild from shares and cash costs the same for both.
+
+# 4
+## 20 | The Greeks, and Trading Volatility
+An option trader doesn't sleep well because he's right about the direction. He sleeps well because he's *no longer got one*. He looks at five numbers with Greek names, sells the direction, sells the interest, and keeps what he understands: whether it will be stormier than the others believe. It's like flying by instruments.
+
+@ Delta hedging | Delta hedging offsets an option's sensitivity to the underlying by holding an opposite position of delta shares, adjusted as delta changes. | Lean against it, again and again. | Call with Δ 0.5 bought: 50 shares sold for 100.
+
+| Greek | If … | Call at the money, S = 100, σ 20%, 3 months |
+| Delta Δ | share +1 | +0.52 |
+| Gamma Γ | share +1: delta | +0.040 |
+| Vega | volatility +1 point | +0.20 |
+| Theta Θ | a trading day passes | −0.032 (r = 0) |
+| Rho | interest +1 point | +0.12 |
+
+```worked A day of a hedged position
+given: 1,000 calls bought, hedged; Γ 0.04, Θ −0.032; the share moves by 2, or by 0.5
+find: Gain = ½Γ(ΔS)² + Θ, for all
+- 2 | (0.08 − 0.032) × 1,000 = +48
+- 0.5 | (0.005 − 0.032) × 1,000 = −27
+- Break-even | √(2 × 0.032/0.04) = 1.26
+answer: +48 or −27. The break-even 1.26 is no accident: 20% ÷ √252 = 1.26% is the daily movement you paid for. You've bought movement and pay rent for it every day.
+```
+
+$ daily result ≈ ½ · Γ · S² · (realised² − implied²) | It's all in here: is the market moving more than the price said?
+
+```run Hedge through 63 days: which volatility wins? Change real
+import math, random
+
+N = lambda x: 0.5 * (1 + math.erf(x / 2 ** 0.5))
+def call(S, K, s, T):
+    if T <= 0: return max(S - K, 0), float(S > K)
+    d1 = (math.log(S / K) + s * s / 2 * T) / (s * T ** 0.5)
+    return S * N(d1) - K * N(d1 - s * T ** 0.5), N(d1)
+random.seed(0)
+def result(real, implied=0.20, days=63):
+    S = 100.0; c, delta = call(S, 100, implied, days / 252); cash = -c + delta * S
+    for t in range(1, days + 1):
+        S *= math.exp(random.gauss(-real ** 2 / 504, real / 252 ** 0.5))
+        c, new = call(S, 100, implied, (days - t) / 252); cash += (new - delta) * S; delta = new
+    return cash + c - delta * S
+for real in (0.10, 0.20, 0.30):
+    r = [result(real) for _ in range(400)]
+    print(f"real {real:.0%}, paid 20%: mean {sum(r) / 400:+.2f}")
+```
+
+```compare Long gamma | Short gamma
+Loves | Storm | Calm
+Hedging | Buys low, sells high | Buys high, sells low
+Daily | Pays theta | Receives theta
+Bad day | Small minus | Ruin possible
+same: Direction hedged away.
+```
+
+```diagram An option desk
+[Quotes in volatility] -> [Trade] -> [Delta away with the future] -> [Gamma, vega against limits] -> {Too much?} : yes -> [Shift quotes] -> [Quotes in volatility]
+{Too much?} : no -> [Hedge again if delta wanders]
+```
+
+> Hedge when delta has *drifted* by a certain amount, not by the clock: it costs less for the same risk.
+
+! On the last day, gamma near the strike becomes enormous: delta jumps between 0 and 1 with every tick. Make positions small beforehand.
+
+```exam
+2 | What does a delta of 0.3 mean, two readings?
+The option gains about 0.30 if the share rises by 1; and, roughly, a 30% chance of ending in the money.
+
+5 | You're short 2,000 calls with Δ 0.4 and Γ 0.05. Hedge? The share rises by 2: what now?
+Buy 800 shares. New Δ 0.5: position −1,000: buy another 200 (dearer: short gamma).
+
+10 | You believe that the volatility of the next month will be 22%; the market says 18%. Trade, sizes, risks, evaluation.
+**Trade**: buy the straddle at the money, S = 1,000, T = 21 days: price ≈ 0.8·S·σ√T = 0.8·1000·0.18·0.2887 = ₹41.6; fair at 22%: 50.8: +9.2 expected. **Vega** both: 2·0.4·S·√T/100 = 2.31 a point → 4 points = 9.2 ✓. **Hedge** delta with the future: threshold 0.08. **Size**: if 14% is realised: −9.2 a unit. Daily hedging leaves noise of about 0.9·vega·σ/√21 = 0.9·231·0.18/4.6 ≈ ₹8 a unit. So one trade has an expected gain of about one spread: far from certain. A bad case (−2 spreads: 9 − 16 = −7, plus 10 for a wrong forecast) ≈ −17 a unit; with a budget of ₹1 lakh: about 5,900 units, rounded down to 5,000. **Risks**: right about volatility but in the wrong place: a jump when S is far from K: gamma gone: use several strikes (strangle strip / variance swap). Implied falls after buying: −2.3 a point at once. Event calendar: is 18% low because nothing's planned? **Sources of the belief**: GARCH 21%, history after similar times 20–24%: error ±4: so P(right) ≈ 80%? shrink to 20.5. **Evaluate**: P&L split into gamma, theta, vega, remainder; remainder > 10% → error in the model. **After 30 trades** judge, not after one.
+```
+? You've bought options and hedged the delta. When do you earn?
+* If the share moves more than the price of the option implied
+- If the share rises
+- If it falls
+- If nothing happens
+= Large movements beat theta, whatever the direction.

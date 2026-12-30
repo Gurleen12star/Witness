@@ -1,0 +1,360 @@
+# 1
+## 20 | Returns, Risk, and the Shape of the Data
+A share falls by 50% and then rises by 50%. Back where it was? No: 100 → 50 → 75. Whoever doesn't know this has already lost money without noticing it. Before you look for signals in prices, you have to learn to *look at* prices: as returns, not as levels; with their spread; and with their unpleasantly long tails.
+
+@ Log return | The log return is ln(Pₜ ÷ Pₜ₋₁); it adds over time, whereas simple returns multiply. | Growth that can be added up. | ln(102/100) = 1.98%.
+
+```worked Down and up again
+given: 100 → 50 → 75
+find: Simple and log returns, sums
+- Simple | −50%, +50%: sum 0
+- Log | −69.3%, +40.5%: sum −28.8%
+- e^−0.288 | 0.75 ✓
+answer: The log sum tells the truth. For small movements (1%) the difference doesn't matter.
+```
+
+| Number | Says |
+| Volatility | Spread of the returns × √252 |
+| Sharpe ratio | Mean excess ÷ spread |
+| Drawdown | From the summit to the deepest valley |
+| Skew, kurtosis | Asymmetric? Long tails? |
+
+```compare Bell curve | Real returns
+Beyond 4 spreads | Once in 63 years of trading days | Every year or two
+Volatility | Constant | Comes in clusters
+same: Near the middle they look alike.
+```
+
+```run Sharpe and drawdown from a series: insert a bad day
+import math, random
+
+random.seed(4)
+r = [random.gauss(0.0005, 0.01) for _ in range(504)]
+r[300] = -0.07
+mean, sd = sum(r) / len(r), 0
+sd = math.sqrt(sum((x - mean) ** 2 for x in r) / (len(r) - 1))
+v = peak = 1.0; worst = 0.0
+for x in r:
+    v *= 1 + x; peak = max(peak, v); worst = min(worst, v / peak - 1)
+print(f"Sharpe {mean / sd * 252 ** 0.5:.2f}  volatility {sd * 252 ** 0.5:.1%}  worst drawdown {worst:.1%}  end {v:.3f}")
+```
+
+```worked How long until one believes a Sharpe of 1?
+given: Error of an annual Sharpe ratio ≈ √((1 + S²/2) ÷ years)
+find: Years until S = 1 lies 2 errors above 0
+- √(1.5/y) = 0.5 | y = 6
+answer: Six years. With two years of data, a Sharpe of 1 isn't distinguishable from luck. That's why fast strategies are so attractive: Sharpe 10 is proven after three weeks.
+```
+
+```diagram Before you analyse
+[Prices] -> [Splits, dividends corrected?] -> [Time zone, trading days?] -> [Returns] -> [Largest 20 looked at one by one] -> (Now)
+```
+
+> Look at the 20 largest movements by hand. Half are errors in the data, the other half are your risk.
+
+! Shares that went bankrupt are missing in many data sets. Whoever tests on today's index is testing on the winners.
+
+```exam
+2 | Daily volatility 1.5%. Annual?
+1.5 × √252 = 23.8%.
+
+5 | Two strategies: A mean 0.08%, spread 1% a day; B 0.03%, 0.2%. Sharpe each; which one would you take with a loan?
+1.27; 2.38. B with 5× leverage: 0.15%, 1%: beats A at equal risk (before financing costs and tail risk).
+
+10 | Examine a manager's claim: “12% a year, volatility 4%, 5 years, never a losing month.”
+Sharpe (interest 5%): 1.75 — monthly mean 1%, spread 1.15%: with normal returns P(month < 0) = Φ(−0.87) = 19%: 60 months without a loss: 0.81⁶⁰ = 3 × 10⁻⁶. So *not* normal. **Possible**: (1) sells insurance (options far out): small income, rare catastrophe not yet seen; (2) prices of illiquid papers estimated: smoothed: autocorrelation positive; true volatility = 4%·√((1 + ρ)/(1 − ρ)): ρ = 0.5: 6.9%; (3) invented (Madoff showed just this). **Tests**: autocorrelation of the months; correlation with the market in its worst 5 months; histogram around 0: a gap just below zero and a heap just above?; positions; independent auditor and custodian. **Stress**: what would the strategy have done in March 2020? **Result** here: autocorrelation 0.41; loss of −38% simulated for 2020: sells volatility. **Judgement**: real Sharpe perhaps 0.4. **Sentence**: “Smooth isn't safe. Smooth asks: where's the risk hidden?”
+```
+? A share first falls by 20%, then rises by 25%. Where is it?
+* Back at the beginning
+- 5% above
+- 5% below
+- 20% below
+= 0.8 × 1.25 = 1.
+
+# 2
+## 20 | A Backtest That Doesn't Fool You
+“My strategy makes 80% a year!” On paper. Every beginner has such a paper. A backtest is a time machine: you go back and act on the past. The trouble is that you take your knowledge of today along, in your luggage, without noticing. This chapter is the customs inspection.
+
+@ Backtest | A backtest simulates a trading rule on historical data using only information available at each moment, including costs and delays. | A time machine with strict customs. | Signal at the close → trade at the *next* opening.
+
+| Smuggled goods | Example |
+| Look ahead | Buy at the close that the signal used |
+| Survivors | Only firms that still exist |
+| Costs forgotten | 200 trades × 0.1% = 20% |
+| Too many attempts | The best of 1,000 rules |
+| Own influence | Buys more than was traded |
+
+```worked The best of many worthless ones
+given: 1,000 rules without any value, one year of data: Sharpe spread around 0 with 1
+find: The best Sharpe to be expected
+- Largest of 1,000 normal ones | about 3.2
+answer: 3.2, from pure chance! Whoever tries 1,000 must demand more than 3.2 (*deflated Sharpe*). So always write down how *many* you tried.
+```
+
+```run Look ahead by one day: a fortune, and nothing. Change the shift
+import random
+
+random.seed(7)
+r = [random.gauss(0, 0.01) for _ in range(2520)]
+def run(shift):
+    v = 1.0
+    for t in range(1, len(r)):
+        signal = 1 if r[t - shift] > 0 else -1
+        v *= 1 + signal * r[t]
+    return v
+print("signal knows today (shift 0):", f"{run(0):.3g}")
+print("signal of yesterday (shift 1):", round(run(1), 2))
+```
+
+```compare In-sample | Out-of-sample
+Chosen on it | Yes | Never
+Says | How well it fits | How well it works
+same: Usually half of the Sharpe is lost on the way, often everything.
+```
+
+```diagram Honest
+[Idea with a reason] -> [Test on 60% of the time] -> [Fix it] -> [20%: choose between a few] -> [20%: once] -> [Paper trading] -> [Small, real]
+```
+
+```picture parts Realistic filling
+clock | Delay | data → decision → exchange
+scales | Spread | cross it, or wait
+people | Queue | who's ahead of me?
+bars | Volume | at most 5% of it
+```
+
+> Ask first *why* it should work and who's paying. An idea without a reason needs ten times as much evidence.
+
+! If the equity curve looks beautifully smooth, you're not a genius. You've a mistake. Look for it before you're happy.
+
+```exam
+2 | What is look-ahead bias?
+Using information in a simulated decision that wasn't available at that time.
+
+5 | 0.05% mean per trade before costs, spread cost 0.03%, fees 0.01% each way. Worth it?
+0.05 − 0.03 − 0.02 = 0: no. Only with cheaper execution (limit orders), at the price of not always being filled.
+
+10 | Check a “limit order” backtest that assumes each touched limit is filled.
+**Problem**: touched ≠ filled: you're at the end of the queue; and if you *are* filled, it's often because the price goes through: adverse selection. The assumption gives you exactly the good trades that in truth you don't get. **Numbers**: assumption “touched”: +0.6 ticks a trade, 1,400 trades a day. **Better**: “traded through” (price goes beyond): −0.3 ticks: only the bad ones: too pessimistic. **Queue model**: at placing the visible quantity ahead of me V; falls by trades at this price, by cancellations proportionally; filled when 0: +0.05 ticks, 610 trades. **Own effect**: my order changes the behaviour of others: can't be replayed. **Calibrate**: 2 weeks real with the smallest size: filled 580 a day, +0.02 ticks, mean markout after 1 s −0.31: model roughly right. **Fees/rebates** decide: +0.02 + rebate 0.08 = +0.10. **Delay**: 80 µs more → V +15%: −0.04. **Conclusion**: 0.6 → 0.1: the difference between dream and business; it hangs on place in the queue, thus on speed. **Report** always all three assumptions.
+```
+? You've tried 1,000 random rules on one year and the best has a Sharpe of 3. What does it prove?
+* Nothing: that's what luck alone would give
+- That it works
+- That the market is stupid
+- That you need more leverage
+= The maximum of many random results is large. Test it on new data.
+
+# 3
+## 20 | Regression and Pairs
+Two dogs on one lead: the man walks wherever he likes, the dogs run left and right, but they never get far from each other. Two shares can be like that: Bank A and Bank B, both pulled by the same news. If they drift apart, there's a pull. Pairs trading bets on the lead. The most important question is whether there *is* one.
+
+@ Cointegration | Two non-stationary series are cointegrated if some linear combination of them is stationary. | Two drunkards on one lead. | log A − 0.9·log B swings around 0.12.
+
+& least-squares correlation
+
+```compare Correlated | Cointegrated
+Means | Daily *changes* go together | The *distance* stays bounded
+Example | Can drift apart for ever | Comes back
+same: Both look related in a chart. Only the second can be traded.
+```
+
+```worked The hedge ratio and the signal
+given: Regression log A = 0.12 + 0.9 log B + e, spread of e 0.02; today e = +0.05
+find: z, position, the expected gain if it goes back to 0
+- z | 2.5
+- A too dear | sell ₹1,00,000 of A, buy ₹90,000 of B
+- Gain | about 5% of 1,00,000 = ₹5,000, minus 4 × costs
+answer: Sell A, buy B. *If* it comes back.
+```
+
+```run Half-life: how quickly does the spread return? Change 0.9 to 0.99
+import math, random
+
+random.seed(1)
+e, x = [0.0], 0.0
+for _ in range(1000):
+    x = 0.9 * x + random.gauss(0, 0.01); e.append(x)
+phi = sum(a * b for a, b in zip(e, e[1:])) / sum(a * a for a in e[:-1])
+print("phi", round(phi, 3), " half-life", round(math.log(0.5) / math.log(phi), 1), "days")
+sd = (sum(v * v for v in e) / len(e)) ** 0.5
+print("spread", round(sd, 4), " share of days beyond 2 sd", sum(abs(v) > 2 * sd for v in e) / len(e))
+```
+
+```diagram Is there a lead?
+[Two series] -> [Economic reason?] -> {Yes?} : no -> [Leave it]
+{Yes?} : yes -> [Regression] -> [Errors stationary? (ADF)] -> {Half-life < 20 days?} : yes -> [Costs?] -> (Test on new data)
+{Half-life < 20 days?} : no -> [Too slow]
+```
+
+| End of a pair | Sign |
+| Merger, scandal | Jump on one side with news |
+| Business changes | Ratio creeps away |
+| Too many do it | Gains shrink |
+
+> Limit time as well as price: “out after three half-lives”. A spread that doesn't come back is telling you something.
+
+! 500 shares have 124,750 pairs. At 5% error, 6,200 of them “pass” the test by chance. So choose by *reason* first, then test.
+
+```exam
+2 | What does the half-life of a spread mean?
+The time in which a deviation is expected to shrink to half: ln 0.5 ÷ ln φ.
+
+5 | β from a regression A on B is 0.8, from B on A 1.05 (so A on B inverse 0.95). Why do they differ? What do you use?
+Errors in the x variable/imperfect fit flatten the slope: b₁·b₂ = r² = 0.84. Use total least squares, or the Johansen vector; check sensitivity.
+
+10 | Conduct a test of 40 pairs of Indian banks, honestly.
+**Choice**: 9 large private and public banks: 36 pairs, all with the same reason; + 4 parent/subsidiary. **Formation** 12 months, **trading** 3 months, rolling over 6 years; prices corrected for splits; delisted ones included. **Rule** fixed beforehand: ADF p < 0.05, half-life 2–15 days; entry 2σ, exit 0.5σ, stop 4σ or 30 days; both sides equal in rupees by β; signal at the close, execution at the next day's VWAP. **Costs** 0.12% for 4 legs + borrowing 6%/year (futures instead). **Result**: 31% of the windows tradable; 412 trades; 61% win; mean +0.34% before, +0.17 after costs; Sharpe 0.7 (0.1–1.3). **Largest losses**: 3 trades = 40% of all the losses: a bank's crisis in 2020: stop at 4σ jumped over: −11%. **Test of luck**: random pairs from different sectors: Sharpe −0.1 ± 0.3. **Decay**: first 3 years 1.1, last 0.3. **Conclusion**: exists, small, falling; as one of 20 components acceptable, not by itself. **Told** also what I tried and rejected: 3 thresholds.
+```
+? Two shares move up and down together day by day, but drift apart over years. What's true?
+* Correlated, but not cointegrated
+- Cointegrated
+- Independent
+- Identical
+= Nothing pulls the distance back, so pairs trading would lose.
+
+# 5
+## 20 | Time Series and Machine Learning for Markets
+You've learned that a network recognises cats. Why shouldn't it recognise rising prices? Because the cat doesn't change when you recognise it. The market does. As soon as somebody finds a pattern, he trades it away. So here machine learning works under the hardest conditions there are: hardly any signal, much noise, and an opponent who learns along with you.
+
+@ Signal-to-noise ratio in markets | In financial prediction the predictable part of returns is tiny compared with their variance, so even good models explain far below 1% of variation. | Whispering in a stadium. | R² = 0.2% can be worth a fortune.
+
+```worked What is an R² of 0.25% worth?
+given: Correlation of forecast and result (IC) = √0.0025 = 0.05; 500 independent bets a day (fundamental law: S ≈ IC·√bets)
+find: The Sharpe ratio for each day and a year
+- For a day | 0.05 × √500 = 1.1
+- A year | × √252 = 17.7 (before costs, if really independent)
+- With 20 truly independent bets | 3.5
+answer: Many tiny advantages beat one large one. The word *independent* carries everything: 500 shares are rather 20 bets.
+```
+
+### Volatility is easier to forecast than direction
+Tomorrow up or down? Nearly a coin. Tomorrow *calm or wild*? Quite predictable: after wild days come wild ones.
+
+$ σ²ₜ = ω + α·r²ₜ₋₁ + β·σ²ₜ₋₁ | GARCH: long-term + yesterday's shock + yesterday's level.
+
+```run GARCH by hand: how long does a shock echo?
+w, a, b = 0.02, 0.08, 0.90          # in %^2
+var, out = 1.0, []
+for r in [0.5, -0.3, -5.0, 0.4, 0.2, -0.6, 0.3, 0.1]:
+    out.append(round(var ** 0.5, 2))
+    var = w + a * r * r + b * var
+print("volatility before each day:", out, " long run", round((w / (1 - a - b)) ** 0.5, 2))
+```
+
+```compare Cat recogniser | Market model
+Share explained | 95% | 0.1 to 1%
+The pattern | Stays | Dies when it's known
+Test | Random split | Only forwards, with a gap
+same: The same libraries.
+```
+
+| Rule | Reason |
+| Simple models first | Little signal: flexible ones learn noise |
+| Labels overlap? Leave a gap (purging) | 5-day returns on neighbouring days are nearly the same |
+| Average many | Halves the noise |
+| Retrain regularly | Patterns die |
+
+```diagram From the forecast to money
+[Forecast 0.03%] -> {More than the costs of 0.02%?} : no -> [Don't trade]
+{More than the costs of 0.02%?} : yes -> [Size ∝ forecast ÷ variance] -> [Limits] -> (Order)
+```
+
+> Shuffle the target once and let the whole pipeline run. If it still finds a “profit”, there's a leak.
+
+! An accuracy of 53% sounds pitiful, and is excellent, *if* it's real. 60% on daily data is nearly always an error.
+
+```exam
+2 | Why is volatility more predictable than returns?
+It clusters: large moves tend to follow large moves; and this can't simply be traded away as a predictable direction could.
+
+5 | Triple-barrier labels: +1% / −1% / 5 days. What's the advantage over “return after 5 days”?
+They correspond to a real trade with stop and target, consider the path, and scale with volatility if barriers are multiples of σ.
+
+10 | Build a gradient-boosting forecast for 5-minute returns of 50 shares; report honestly.
+**Features** 60: OFI over 1/5/30 min, returns relative to the index, volatility, time of day, spread, imbalance; all in units of own volatility. **Target**: residual return of the next 5 min after subtracting the index, ÷ σ. **Split**: 12 months training, gap 1 day, 1 month test, rolling 24 ×. **Model** 200 small trees, depth 3, rate 0.03, strong minimum in leaves (5,000). **IC** 0.021 (t = 14; standard errors by day); linear with 8 features 0.017! **Costs**: mean forecast of the top 5% 0.9 bp; half spread + fees 1.6 bp: crossing loses. As a *passive* aid (choose side, lean quotes): +0.25 bp a trade. **Decay**: IC 0.034 → 0.012 over 5 years. **Importance**: OFI, index lead; network LSTM: 0.022: not worth it. **Leaks found**: normalising with the volatility of the whole day (IC 0.06!). **Shuffled target**: 0.0003 ✓. **Capacity**: 2% of volume. **Conclusion**: a component for execution: saves ₹0.4 for each ₹1,000 traded, on ₹50 crore a day ₹2 lakh: that's where the money is, not in a “trading bot”.
+```
+? Your model predicts daily direction with 68% accuracy. What do you suspect first?
+* A leak from the future
+- A breakthrough
+- Too little data
+- That the market is easy
+= Real values lie just above 50%. Such a number is nearly always a mistake.
+
+# 4
+## 20 | From Signal to Portfolio
+You've a hundred small ideas, each a little better than a coin. One alone is worthless. All together, sensibly mixed, are a business. The mixing is a science of its own: how much of each? What if ten of them are secretly the *same* idea? And how do you prevent costs from eating up on the way what the ideas bring?
+
+@ Portfolio construction | Portfolio construction chooses position sizes from forecasts, risks, correlations, costs and constraints. | From ideas to amounts. | w ∝ Σ⁻¹μ, limited, with little trading.
+
+```worked Two of the same, or two different ones
+given: Two strategies, each Sharpe 1; correlation 1, 0.5, 0, −0.5
+find: The Sharpe of an equal mixture: 1 · √(2/(1 + ρ))
+- 1 | 1.00
+- 0.5 | 1.15
+- 0 | 1.41
+- −0.5 | 2.00
+answer: A mediocre but *different* idea is worth more than a second good one that's the same. Diversification is the only free lunch.
+```
+
+$ w = Σ⁻¹μ ÷ γ | More for a high forecast, less for high risk, less for what others already contain.
+
+```compare Formula with estimated values | Equal weights
+On paper | The best | Good
+In reality | Often worse: puts everything on estimation errors | Astonishingly hard to beat
+same: Remedy: shrink Σ and μ towards something simple, set limits.
+```
+
+```worked Is it worth changing?
+given: Forecast for a share rises from 3 to 5 bp a day, lasts about 4 days; costs 6 bp
+find: Trade?
+- Benefit | (5 − 3) × 4 = 8 bp
+- Costs | 6
+answer: Just about: go only *part* of the way. With a forecast that lasts a day: no. The *lifetime* of a signal is as important as its strength.
+```
+
+```run Shrinkage: noisy correlations against calm ones
+import numpy as np
+
+rng = np.random.default_rng(0)
+n, T = 30, 60
+true = 0.3 * np.ones((n, n)) + 0.7 * np.eye(n)
+R = rng.multivariate_normal(np.zeros(n), true, T)
+S = np.cov(R.T)
+def risk(C):
+    w = np.linalg.solve(C, np.ones(n)); w /= w.sum()
+    return np.sqrt(w @ true @ w)
+F = np.full((n, n), S[~np.eye(n, dtype=bool)].mean()); np.fill_diagonal(F, S.diagonal().mean())
+print("true risk with raw estimate", risk(S).round(3), " half shrunk", risk(0.5 * S + 0.5 * F).round(3), " equal weights", np.sqrt(true.mean()).round(3), " best", risk(true).round(3))
+```
+
+```diagram Every day
+[Signals] -> [Together: forecast for each] -> [Risk model] -> [Optimise with costs and limits] -> [Orders, divided over the day] -> [What did each part bring?] -> [Signals]
+```
+
+```picture parts Limits that save you
+people | Sector | ≤ 10%
+scales | Market | β ≈ 0
+warning | One share | ≤ 2%
+bars | Of the volume | ≤ 5%
+```
+
+> Attribute the result every day: market, sectors, signals, costs. If “rest” is the largest item, you don't know why you're earning.
+
+! In a crisis, all correlations go towards 1. The free lunch is cancelled precisely when you're hungry. Test with the worst days, not with the mean.
+
+```exam
+2 | What does the information coefficient (IC) measure?
+The correlation between forecasts and the returns that follow.
+
+5 | Vol. of A 10%, B 30%, uncorrelated. Weights for equal risk contributions? Portfolio volatility?
+75% / 25%: contributions 7.5% each; √(7.5² + 7.5²) = 10.6%.
+
+10 | Combine 5 signals with ICs 0.03, 0.03, 0.02, 0.02, 0.01; the first two correlate at 0.9. Optimal weights, combined IC, reality.
+Weights ∝ C⁻¹·IC. First two: as a pair: inverse of [[1, .9], [.9, 1]] times (0.03, 0.03) = 0.03/1.9 each = 0.0158; others 0.02, 0.02, 0.01. Combined IC² = ICᵀC⁻¹IC = 2·0.03·0.0158 + 0.0004 + 0.0004 + 0.0001 = 0.00185: **IC 0.043**. (Uncorrelated would be 0.052.) Note: signals with 0.02 get *more* weight than each of the twins. **Reality**: ICs are estimates with an error of 0.005: shrink halfway to the mean (0.022): weights nearly equal: IC expected 0.042 against 0.041: hardly any difference: so equal weights by *group* (twins as one). **Lifetime**: signal 3 half-life 30 min, 4: 10 days: with costs weight on slow ones ×1.8: net Sharpe 1.4 → 1.9. **Crowding**: signal 1 is known everywhere: loses in crashes at the same time as others: cap. **Changes**: weights quarterly, not daily. **Check**: leave out each one: contribution to the net result; the one with 0.01 adds only costs: out. **Lesson**: more important than the formula: independent ideas, cheap execution, honest estimates.
+```
+? You have a strategy with Sharpe 1. What improves the whole most?
+* A second one of similar quality that's uncorrelated with it
+- The same one with twice the money
+- A copy with other parameters
+- Trading more often
+= Uncorrelated ideas multiply the Sharpe by √2.
