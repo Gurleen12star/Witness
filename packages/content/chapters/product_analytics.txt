@@ -1,0 +1,481 @@
+# 1
+## 20 | Metrics That Mean Something
+“We have a million downloads!” And how many people used the app yesterday? Silence. A number that only goes up, whatever you do, makes you feel good and tells you nothing. A useful metric can **fall**, and when it falls, somebody knows what to do. Choosing three or four such numbers is the most influential thing an analyst does in a company.
+
+@ Product metric | A product metric is a precisely defined quantity that reflects how users obtain value from a product and that changes in response to decisions. | A number you can act on. | “Share of new users who finish a first lesson within a day.”
+
+```picture flow Four questions to every number
+question | Who acts? | which team
+chart-down | Can it fall? | or does it only rise
+clock | How soon? | this week, or next year
+mirror | What would cheat it? | clicks without use
+```
+
+### Vanity or value?
+```compare Vanity | Value
+Example | Registered users since the beginning | Users who came at least twice this week
+Direction | Always up | Up and down
+Leads to | Applause | A decision
+same: Both are true numbers from the same table.
+```
+
+### The north star and its helpers
+One number that stands for the value users get: for a learning app *lessons finished each week*, for a delivery service *orders that arrive on time*. Beneath it, the numbers a team can move. Beside it, **guardrails** that mustn't suffer.
+
+```diagram A small tree of metrics
+[Lessons finished each week] -> [Active learners]
+[Lessons finished each week] -> [Lessons for each learner]
+[Active learners] -> [New]
+[Active learners] -> [Stayed]
+[Lessons for each learner] -> [Finds the next lesson]
+[Lessons for each learner] -> [Doesn't get stuck]
+```
+
+### DAU, MAU and stickiness
+**DAU** counts different people on a day, **MAU** within 28 or 30 days.
+
+```worked How often does somebody come?
+given: 12,000 different people in 30 days; on an average day 3,000
+find: Stickiness, and what it means in days
+- DAU ÷ MAU | 3,000 ÷ 12,000 = 25%
+- In days | 0.25 × 30 = 7.5
+answer: The average active person comes on 7 to 8 of 30 days. For a chat app that would be bad, for a tax app sensational. There's no good value without knowing the product.
+```
+
+### A definition is a contract
+“Active” means: *a signed-in person who opened at least one lesson for 10 seconds, on a day by Indian time, without staff and test accounts.* Everything in this sentence was once a quarrel. Write it down with a date, for when it changes, the curve jumps.
+
+| Weak | Strong |
+| Time in the app | Time until the first success |
+| Page views | People who found what they looked for |
+| Average rating | Share of 1 and 2 stars, with n |
+| Messages sent | Messages that got an answer |
+
+### When a measure becomes a goal
+If a team is paid by the number of answered tickets, tickets get answered, quickly and badly. This is known as **Goodhart's law**: once a measure is made a target, it loses its value as a measure. The remedy is a pair: speed *and* the share of people who had to ask again.
+
+> Ask of each proposed metric: “If it falls by 10% tomorrow, who gets up and does what?” If nobody does, take it off the page.
+
+! Averages over all users hide the two groups that matter: those who love it and those who leave. Always look at the distribution once.
+
+```exam
+2 | What is a guardrail metric?
+A number that mustn't get worse while another one is being improved, for example complaints while faster delivery is being tested.
+
+5 | DAU 8,000, WAU 20,000, MAU 40,000. Interpret this.
+DAU ÷ MAU = 20%: about 6 days in 30. DAU ÷ WAU = 40%: about 2.8 days in 7. Whoever comes in a week comes nearly three times, but half of the monthly people don't come in a given week. So there's a loyal core and many occasional guests; look at the two separately.
+
+10 | Choose the metrics for an app that brings tutors and students together. Justify the north star, helpers, guardrails and definitions.
+**North star**: *held lessons for each week, after which the student books again within 14 days*. It contains value for both sides and can't be cheated by discounts for a first lesson alone. **Helpers**: requests → first answer within 2 hours; answer → booked; booked → held; held → booked again. Each belongs to one team. **Guardrails**: cancelled lessons under 5%; complaints for 100 lessons; income of tutors for each hour; share of the top 10% of tutors (so that new ones get a chance). **Definitions**: “held”: both at least 20 minutes in the room; “student”: an account, siblings counted separately; days in Indian time. **Danger**: exam months double everything: compare with last year. **Not chosen**: registered tutors (only grows), minutes in the app (longer searching would look like success). **Rhythm**: helpers daily, north star weekly, choice of the metrics checked once in half a year.
+```
+? Which of these is a vanity metric?
+* Total registrations since the start
+- Share of new users who come back in week two
+- Orders delivered on time
+- Payments that fail
+= It can only rise, and no decision follows from it.
+
+# 2
+## 20 | Funnels: Reading the Way to Success
+Somebody hears of your app, installs it, opens it, registers, and then does the one thing it's made for. At every step some turn round. The funnel shows how many. But a funnel is only a drawing until you've asked two questions: *compared with whom*, and *what would one more person be worth?*
+
+@ Conversion funnel | A conversion funnel is an ordered sequence of steps toward a goal, with the number and share of users who reach each step within a defined window. | How many get through each door? | Install 10,000 → open 8,200 → register 4,900 → first lesson 2,700.
+
+```picture flow Doors on the way to the first success
+phone | Installed | 10,000
+door | Opened | 8,200
+pencil | Registered | 4,900
+trophy | First lesson | 2,700
+```
+
+### Read both percentages
+```worked Which step first?
+given: 10,000 → 8,200 → 4,900 → 2,700; a similar app of yours reaches 85%, 75%, 58%
+find: The steps, and the gain if each reaches the level of the other app
+- Steps | 82%, 60%, 55%
+- Open at 85% | 2,700 × 85 ÷ 82 = 2,799: +99
+- Register at 75% | 2,700 × 75 ÷ 60 = 3,375: +675
+- First lesson at 58% | 2,700 × 58 ÷ 55 = 2,847: +147
+answer: Registration. The gain depends on what's *possible*, and not on where the most are lost.
+```
+In a chain of multiplications, 10% more at any step gives 10% more at the end. So choose the step where 10% are easiest to get.
+
+### The first success
+The most valuable step has a name: **activation**, the moment when somebody first gets what he came for. Look back at the people who stayed: what had they done in the first days that the others hadn't? If learners with three finished lessons in the first week stay four times as often, “three lessons in week one” becomes the goal of the first week. Remember, though: they stayed *together with* the three lessons, perhaps not *because of* them. Only a test can tell.
+
+### Time belongs to it
+| Window | Conversion | Use |
+| 10 minutes | 31% | Shows trouble with the operation |
+| A day | 44% | The usual one |
+| 7 days | 49% | Shows who thinks it over |
+
+The time between two steps tells you what kind of problem it is. If the ones who succeed take 40 seconds and the others give up after 4 minutes, they fought. If they leave after 3 seconds, they didn't want to.
+
+```diagram What kind of loss?
+(People leave at a step) -> {Quickly?} : yes -> {On all devices?} : yes -> [They don't see what for: words, price]
+{On all devices?} : no -> [Something is broken there]
+{Quickly?} : no -> [They try and fail: effort, errors]
+```
+
+```compare Funnel of visits | Funnel of people
+Somebody comes 3 times, buys once | 1 of 3: 33% | 1 of 1: 100%
+Good for | A shop at the till: does this visit work? | Decisions that take days
+same: Both are right. The same company often publishes both, and wonders.
+```
+
+### From the number to the reason
+A funnel says where, never why. For the why: watch five people doing it, read the messages to support that mention this page, count the error messages, and offer one single question, “What stopped you?”.
+
+> Draw the way as users go it, not as the organisation is built. If 30% use search instead of the menu, that's a funnel of its own.
+
+! If the last step is young, it looks bad. Count only people who've already had the full window.
+
+```exam
+2 | What is activation?
+The first moment at which a new user experiences the core value of a product, measured by an action that goes together with staying.
+
+5 | A funnel has 5 steps of 70% each. What reaches the end? What if one step rises to 84%?
+0.7⁵ = 16.8%. With 84% at one step: 0.7⁴ × 0.84 = 20.2%, that's +20%, just as the step rose by 20%. Which step it is makes no difference for the result, only for the effort.
+
+10 | Registration has fallen from 60% to 51% since Tuesday. Describe your way to the cause and what you report after two hours, a day and a week.
+**Two hours**: Is the measuring right? Events for each minute, versions; another source (new rows in the user table) shows the same fall: real. Split: only Android, only version 5.2, published on Tuesday. All steps: the loss is at “code by SMS”. *Report*: “Since version 5.2 on Android, 3 of 10 can't enter the code. iPhone isn't affected. About 700 people a day. We suggest stopping the rollout.” **A day**: tried on a phone: the keyboard covers the field on small screens; error messages confirm it. The version is withdrawn; hourly numbers return to 59%. *Report*: cause, proof, 1,150 people affected; they receive a message with a link. **A week**: 60% again; 34% of those written to have registered. *Report*: what's changed so that it doesn't happen again: a test on small screens, an alarm at −5 points within an hour. **What would have misled**: the average over all devices only showed −9 points; and the marketing department was already looking for the reason in its new campaign, which began on the same Tuesday.
+```
+? In a funnel with four steps, step 2 improves by 10% (relative). By how much does the end improve?
+* By 10%
+- By 2.5%
+- By 40%
+- It depends on which step it is
+= The steps are multiplied, so a relative gain passes through unchanged.
+
+# 3
+## 20 | Retention: Do They Come Back?
+A bucket with a hole can be kept full if you pour quickly enough. Many apps live like this: thousands of new users each week, and nearly as many who quietly leave. **Retention** looks at the hole. It's the most honest number of a product, since nobody comes back a tenth time out of politeness.
+
+@ Retention | Retention is the share of a group of users who are active again a given time after a starting event. | Who is still here after n days? | Of 1,000 who joined on Monday, 240 are here on the seventh day: D7 = 24%.
+
+```picture flow The bucket
+water | Poured in | new users
+bucket | In the bucket | active users
+water | Runs out | those who leave
+wrench | Repair first | then pour
+```
+
+### Three ways of counting
+| Kind | A user counts on day 7 if he … | Suits |
+| Exactly day n | is active on day 7 itself | Daily apps |
+| Within a week | is active on days 7 to 13 | Most apps |
+| From day n on | is active on day 7 or later | Rare use; can still change |
+
+The three give 14%, 27% and 38% for the same people. When two companies compare “our day 7 retention”, they often compare two definitions.
+
+### The form of the curve
+```diagram What does the curve do?
+(Retention over weeks) -> {Does it become flat?} : yes -> {At what height?} : high -> [Grow: pour more]
+{At what height?} : low -> [A small, loyal group: who are they?]
+{Does it become flat?} : no -> [Nobody stays: repair the product first]
+```
+A steep fall at the beginning is normal: many only wanted a look. What matters is whether there's a floor. If it's flat at 20%, then of every 1,000 newcomers 200 remain for a long time, and all growth adds up. If it runs towards zero, all growth is borrowed.
+
+```worked The ceiling of growth
+given: 2,000 new users each month; of those present, 25% leave each month
+find: The number at which it stops growing
+- Balance: as many come as leave | 2,000 = 0.25 × N
+- N | 8,000
+- With 20% leaving | 10,000
+- With 2,500 new ones instead | 10,000
+answer: 8,000. Five points less leaving is worth as much as 25% more advertising, every month anew.
+```
+
+### Cohort tables
+```query Retention by month of joining: read along the rows and down the columns
+CREATE TABLE activity (usr INT, joined INT, month INT);
+INSERT INTO activity VALUES (1,1,1),(1,1,2),(1,1,3),(2,1,1),(2,1,2),(3,1,1),(4,1,1),(4,1,3),(5,2,2),(5,2,3),(6,2,2),(6,2,3),(7,2,2),(8,3,3);
+SELECT joined, COUNT(DISTINCT usr) FILTER (WHERE month = joined) AS started,
+ ROUND(100.0 * COUNT(DISTINCT usr) FILTER (WHERE month = joined + 1) / COUNT(DISTINCT usr)) AS after_1,
+ ROUND(100.0 * COUNT(DISTINCT usr) FILTER (WHERE month = joined + 2) / COUNT(DISTINCT usr)) AS after_2
+FROM activity GROUP BY joined ORDER BY joined;
+```
+The zeros at the bottom right aren't zeros; those months haven't happened yet. In a real report they're left empty.
+
+### New, stayed, back, gone
+Each week's users are made up of four groups: **new**, **stayed** (last week as well), **back** (after a break), and against them those who are **gone**. 10,000 users can be 9,000 loyal ones, or 6,000 new ones who replace yesterday's 6,000. The total is the same.
+
+```compare Retention | Churn
+Asks | Who is still here? | Who has gone?
+Together | Retention + churn = 100% | The same sum
+With a contract | Clear: cancelled or not | Clear
+Without one | A definition: 28 days without use | The same definition
+same: They're two views of one number.
+```
+
+### What makes people stay?
+Compare those who stayed with those who left by what they did in week one. Expect candidates, not causes: a first success on day one, a friend in the app, a reminder at a time they chose themselves. Then test each of them.
+
+> The most effective repair is mostly in the first day. Whoever doesn't come back on day two has decided on day one.
+
+! Survivors are friendly. “Users who've been here two years come 20 times a month” says nothing about newcomers: all who came less often are no longer in this group.
+
+```exam
+2 | What is the difference between D7 on the exact day and rolling retention?
+The first counts activity on day 7 itself, the second on day 7 or at any later time, so it's higher and can still rise for young groups.
+
+5 | Monthly churn is 5%. What share is left after a year, and how long does a customer stay on average?
+0.95¹² = 54%. Average stay 1 ÷ 0.05 = 20 months, if the rate stays the same. In reality it's high at first and falls, so both figures should be measured by cohort.
+
+10 | Two products: A keeps 60, 40, 30, 22, 16, 11% after months 1 to 6; B 35, 28, 26, 25, 25, 25%. Both win 1,000 new users a month. Which one is worth more? Calculate and recommend.
+**Form**: A loses about 30% of the rest every month and goes to zero; B is flat at 25%. **After 6 months** (sum of the shares of the groups 0 to 6): A 1,000 × (1 + .60 + .40 + .30 + .22 + .16 + .11) = 2,790; B 1,000 × (1 + .35 + .28 + .26 + .25 + .25 + .25) = 2,640. A is ahead! **After 24 months**: A's further shares, times 0.7 each month, add up to about 0.11 × 0.7 ÷ 0.3 = 0.26: at most about 3,050 users, however long it runs. B gains 250 for every month: 2,640 + 18 × 250 = 7,140. **So**: B is worth far more; growth adds up there. **Recommendation**: B: improve the first month (65% leave), then advertise. A: don't advertise; find out why even people of the fourth month leave: is the need over (an exam app after the exam)? Then A isn't bad, it's a product for a season, and success should be measured by recommendation and not by staying. **Lesson**: after half a year the total number of users had pointed to the wrong one.
+```
+? A retention curve becomes flat at 20% after four weeks. What does it mean?
+* A fifth of the newcomers become lasting users
+- The product fails
+- 20% leave each week
+- The data is wrong
+= The floor is the important part: these users remain, and new groups add to them.
+
+# 4
+## 20 | What a Customer Is Worth
+An advertisement costs ₹600 for each new customer. A first order brings ₹150 of profit. Madness? Not if the customer comes back ten times. **Lifetime value** answers the question that every marketing budget rests on: how much may a new customer cost? It's also a number that companies like to calculate until it looks good.
+
+@ Customer lifetime value | Customer lifetime value (LTV) is the expected total contribution margin from a customer over the whole relationship, discounted if the horizon is long. | What will he bring in total, after costs? | ₹150 a month for 20 months: ₹3,000.
+
+$ LTV ≈ margin for each month ÷ monthly churn | Only for a subscription with a steady loss of customers.
+
+```worked Is the advertisement worth it?
+given: ₹400 a month, 40% costs for service, 8% leave each month, ₹1,500 to win a customer
+find: LTV, its relation to the cost, and the time to earn it back
+- Margin a month | 400 × 0.6 = ₹240
+- Average stay | 1 ÷ 0.08 = 12.5 months
+- LTV | 240 × 12.5 = ₹3,000
+- LTV ÷ CAC | 3,000 ÷ 1,500 = 2
+- Paid back after | 1,500 ÷ 240 = 6.3 months (longer, since some leave before)
+answer: Every rupee brings two, but only after half a year is it back. Many companies look for a ratio of about 3, and for a payback under a year, since money that isn't back yet has to be lent by somebody.
+```
+
+```picture flow Out first, back later
+megaphone | Won | −₹1,500
+calendar | Months | +₹240 each
+scales | Even | after half a year
+coin | Profit | from then on
+```
+
+### Margin, not turnover
+If you calculate with ₹400 instead of ₹240, LTV is ₹5,000 and everybody is happy until the money is gone. What counts is what's left after goods, delivery, payment fees and support.
+
+### Not everybody is average
+| Source | CAC | Margin/month | Churn | LTV | Ratio |
+| Search | 1,800 | 250 | 5% | 5,000 | 2.8 |
+| Influencer | 700 | 230 | 25% | 920 | 1.3 |
+| Friends | 300 | 260 | 4% | 6,500 | 21.7 |
+
+The influencer brings the cheapest strangers, and they leave. The total average of the table would have hidden it. Always calculate LTV by group.
+
+### Without a subscription: RFM
+In a shop nobody cancels, people simply stop coming. Sort customers by three questions: **R**ecency (when last?), **F**requency (how often?), **M**onetary (how much?).
+
+```diagram Who gets what?
+(A customer) -> {Bought recently?} : yes -> {Often?} : yes -> [Regular: thank him, no discount]
+{Often?} : no -> [New: help with the second purchase]
+{Bought recently?} : no -> {Often before?} : yes -> [In danger: write to him personally]
+{Often before?} : no -> [Lost: leave him in peace]
+```
+“In danger” isn't the same for everybody: somebody who came weekly is missing after three weeks, one who comes every quarter isn't.
+
+```compare Look back | Look ahead
+LTV is | What a cohort has really brought in 12 months | An estimate for the whole relationship
+Sure | Yes | Only as sure as the churn
+Use | For reports | For budgets, with a range
+same: Begin with the first one. It needs no model, only patience.
+```
+
+### How far may one look?
+A company that's 14 months old and speaks of five years of customer life is making it up. Cut off at 12 or 24 months. And money in three years is worth less than money today: divide by (1 + rate) for every year.
+
+> Draw the *cumulative margin* of each cohort against its cost. Where the curve crosses the line, it has paid itself back. This one chart replaces three formulas.
+
+! With small churn, the formula explodes: at 2%, LTV is 50 months of margin, at 1% it's 100. Halving a number you hardly know doubles the result. Always give a range.
+
+```exam
+2 | What does CAC mean, and what belongs to it?
+Customer acquisition cost: all expenses for marketing and sales, including people, commissions and discounts for the first order, divided by the number of new customers.
+
+5 | Margin ₹300 a month; churn 6%; CAC ₹2,000. LTV, ratio, payback. What happens at 9% churn?
+LTV 5,000; ratio 2.5; payback about 7 months. At 9%: LTV 3,333, ratio 1.7. The payback changes only a little, but the gain falls by more than half (from 3,000 to 1,333).
+
+10 | An online shop asks how much it may spend on a new customer. There are two years of orders. Describe your calculation and give a recommendation with uncertainty.
+**Data**: cohorts by month of the first order; margin after goods, delivery, returns, fees. **Cumulative margin for each customer**: after 1 month ₹180, 3: ₹260, 6: ₹390, 12: ₹610, 24: ₹860 (only the oldest cohorts). **Don't extrapolate** beyond 24 months. **Range**: 12-month value of the cohorts between ₹540 and ₹690. **By source**: search 820, social media 380, recommendation 1,050. **Rule**: payback within 12 months with a safety margin: at most 70% of the 12-month value: search ₹570, social media ₹265, recommendation ₹735. Today, social media costs ₹420: loses money after 12 months; stop or change it. **Marginal cost**: the *next* customer costs more than the average one; if the budget is doubled, measure the CAC of the additional ones. **Uncertainty**: Diwali cohorts are bargain hunters (−25%), the newest cohorts have too short a history; so check again every quarter. **Recommendation**: “Up to ₹550 by search, nothing at present by social media, and a bonus of ₹300 for recommendations, for they're the best customers we have.”
+```
+? Monthly margin ₹200, churn 10% a month. What is the simple LTV?
+* ₹2,000
+- ₹20
+- ₹200
+- ₹20,000
+= 200 ÷ 0.10. The average stay is ten months.
+
+# 5
+## 20 | A/B Tests: Did We Cause It?
+You make the button green, and sales rise by 8%. It was also pay day, and your competitor's website was down. What did the button do? You can't know, because you've only seen *one* world. An A/B test creates two worlds at the same time: half of the people see the old button, half the new one, and **chance alone** decides who sees which. What differs afterwards comes from the button, or from luck. And luck can be calculated.
+
+@ A/B test | An A/B test is a randomised controlled experiment in which users are randomly assigned to a control or a variant, so that a difference in the outcome can be attributed to the change. | Toss a coin for each person, then compare. | 10,000 see the old, 10,000 the new page.
+
+```picture flow Two worlds at the same time
+people | Visitors | 20,000
+dice | Chance | decides for each one
+scales | A and B | old and new, the same days
+question | Difference | button, or luck?
+```
+
+### Before the start: one page of paper
+1. **Hypothesis**: “If the delivery cost is shown earlier, fewer leave at payment, for they aren't surprised.”
+2. **Main metric**: one. Orders for each visitor.
+3. **Guardrails**: returns, loading time.
+4. **Smallest effect worth having**: +5% relative.
+5. **Size and duration**: calculated before.
+6. **Decision rule**: what do we do if it's better, worse, unclear?
+
+### How many people?
+```worked The size of the test
+given: The conversion is 4%; an improvement to 4.4% should be found (80% power, 5% error)
+find: The number for each group, by the rule of thumb n ≈ 16 · p(1 − p) ÷ d²
+- p(1 − p) | 0.04 × 0.96 = 0.0384
+- d² | 0.004² = 0.000016
+- n | 16 × 0.0384 ÷ 0.000016 = 38,400
+- With 6,000 visitors a day | 76,800 ÷ 6,000 ≈ 13 days
+answer: 38,400 for each group, two full weeks. For an effect half as large, *four* times as many.
+```
+
+### Reading the result
+```worked Luck or button?
+given: A: 40,000 visitors, 1,600 orders. B: 40,000, 1,720
+find: The difference, its standard error, and the 95% interval
+- Rates | 4.00% and 4.30%: +0.30 points
+- Standard error | √(0.04 × 0.96 ÷ 40,000 + 0.043 × 0.957 ÷ 40,000) = 0.00141
+- z | 0.0030 ÷ 0.00141 = 2.1
+- Interval | 0.30 ± 0.28 points
+answer: Between +0.02 and +0.58 points. Probably better, but the true effect may be tiny. That's what you report, not “+7.5%!”.
+```
+
+### Five ways to deceive yourself
+| Mistake | Why it hurts | Remedy |
+| Looking daily, stopping when it's good | Finds “effects” in every fourth test without any | Fix the duration |
+| Twenty metrics | One is always “significant” | One main metric |
+| Groups of unequal size | Something is broken in the assignment | Check first: 50.0 to 50.0? |
+| Test for three days | Weekends missing | Whole weeks |
+| “It works for women over 45 in Goa” | Found by digging | A new idea for a new test |
+
+```diagram After the last day
+(The test is over) -> {Groups equally large, as planned?} : no -> [Don't read it: repair it]
+{Groups equally large, as planned?} : yes -> {Interval above zero?} : yes -> {Guardrails all right?} : yes -> [Introduce it]
+{Guardrails all right?} : no -> [Discuss]
+{Interval above zero?} : no -> {Does it contain the wished effect?} : yes -> [Too small: unclear]
+{Does it contain the wished effect?} : no -> [No useful effect: leave it]
+```
+
+```compare Significant | Important
+Asks | Could it be luck? | Is it worth it?
+Depends on | The number of people | The size of the effect
+With 10 million visitors | +0.01% is significant | and doesn't matter
+same: You need a yes to both.
+```
+
+### When it can't be tested
+Not everything can be tossed: prices in the news, a new logo, a law. If people influence each other, as drivers and passengers do, don't divide people but cities or hours. And some things you mustn't test: never let one half have something that harms them.
+
+> Most good ideas don't work. In companies that test a lot, perhaps one in five improves its metric. That isn't a failure of testing. It's the reason for it.
+
+! “Not significant” doesn't mean “no effect”. It means that this test couldn't tell. Look at the interval: is it narrow around zero, or as wide as a barn door?
+
+```exam
+2 | Why is the assignment made at random?
+So that the groups differ on average only in the change, in known and unknown properties alike, and the difference can be read as its effect.
+
+5 | A: 10,000 visitors, 500 orders; B: 10,000, 560. Calculate the difference, z and an interval.
+5.0% and 5.6%, difference 0.6 points; standard error √(0.05 × 0.95 ÷ 10,000 + 0.056 × 0.944 ÷ 10,000) = 0.00317; z = 1.89; interval 0.6 ± 0.62: from −0.02 to 1.22 points. Just not significant at 5%; promising, but not decided.
+
+10 | A company tests a new start page. After 4 of 14 days, B is ahead by 12% (p = 0.03), and the boss wants to introduce it. Advise him, and describe the evaluation at the end.
+**Now**: don't stop. If one looks daily and stops at the first p < 0.05, one is wrong not in 5% but in about 20 to 30% of cases without any effect. An early lead is typically exaggerated, since only large accidents show with little data; besides, the weekend is missing, and regular visitors click on new things out of curiosity. **What may be looked at now**: errors, group sizes (50:50?), guardrails: if B did harm, one would stop. **If early stopping is important**: agree on a method for it *beforehand* (sequential test) with stricter limits. **At the end**: 1. sizes 31,020 and 30,880: fits. 2. Main metric 4.1 against 4.3%, +0.2 points, interval −0.1 to +0.5. So of +12% there remain +5%, and not even that is certain. 3. Guardrails: loading time +0.4 s. 4. The effect in week 2 smaller than in week 1: the charm of novelty. **Decision by the rule written before**: “unclear → keep the old one, unless B is cheaper.” B is slower, so A stays. **Next**: test the most promising part of B, the shorter headline, on its own, without the heavy picture.
+```
+? A test is watched daily and stopped as soon as p < 0.05. What is the problem?
+* False alarms become much more frequent than 5%
+- Nothing, the sooner the better
+- The groups become unequal
+- p can't be calculated daily
+= Each look is another chance for luck. Fix the end before you begin.
+
+# 6
+## 20 | Deciding With Numbers: From Analysis to Advice
+The analysis is finished, 14 charts, everything correct. The boss looks up: “And what shall we do?” If you now say “it depends”, the work was for nothing. Numbers don't decide. People do, under time pressure and with half of the information. Your job is to make the decision **smaller**: which options exist, what each brings and costs, how sure that is, and what would change your mind.
+
+@ Decision memo | A decision memo states the recommendation, the alternatives considered, the evidence with its uncertainty, the risks, and the condition under which the decision would be revised. | One page someone can say yes or no to. | “Stop campaign C; saves ₹2 lakh a month; risk small; check on 1 May.”
+
+```picture flow The page in five lines
+target | Recommendation | what we should do
+bars | Evidence | three numbers
+scales | Alternatives | and why not
+warning | Risk | what can go wrong
+calendar | Check | when do we look again?
+```
+
+### Answer first
+```compare As one worked | As one reads
+Begins with | “First we loaded the data …” | “Close the shop on Sundays”
+The result is | On page 9 | In the first line
+A hurried reader | Gives up | Knows enough
+same: The same analysis, turned upside down.
+```
+
+### Expected value: thinking in several futures
+```worked A new branch?
+given: Costs ₹20 lakh. Good (30%): +60 lakh; middle (50%): +25 lakh; bad (20%): +5 lakh
+find: The expected result, the worst case, and the value of a trial for ₹2 lakh
+- Expected | 0.3 × 60 + 0.5 × 25 + 0.2 × 5 = 31.5 lakh; minus 20 = +11.5
+- Bad case | 5 − 20 = −15 lakh
+- A stall for two months shows whether it's the bad case; then we stop | 0.3 × 40 + 0.5 × 5 + 0.2 × 0 − 2 = +12.5 lakh
+answer: The trial is worth ₹1 lakh more on average, and above all the worst case is −2 instead of −15. Buying information is often the best option, and nobody had put it on the list.
+```
+
+& expected-value
+
+### How sure is it, and how sure must it be?
+```diagram How much proof does this decision need?
+(A decision) -> {Can it be undone easily?} : yes -> [Decide quickly, watch the number]
+{Can it be undone easily?} : no -> {Expensive if wrong?} : yes -> [Test, or get a second opinion]
+{Expensive if wrong?} : no -> [Decide, and write down why]
+```
+A new headline can be taken back in a minute; for that, three weeks of analysis are waste. A price increase can't. Bring the effort into line with the way back.
+
+### Sensitivity: which assumption carries everything?
+Change each assumption by 20% and look at the result.
+
+| Assumption | −20% | +20% |
+| Guests a day | −₹8 lakh | +₹8 lakh |
+| Food costs | +₹3 lakh | −₹3 lakh |
+| Rent | +₹1 lakh | −₹1 lakh |
+
+Now you know what to find out more about: guests. Three days of counting people in the street are worth more than a week of polishing the spreadsheet.
+
+### When the numbers say one thing and people another
+The support team says that users are angry. Your chart shows satisfaction of 4.4. Don't be too quick to believe the chart. Perhaps the angry ones never see the survey. Numbers say *how much*, conversations say *what*. If they contradict each other, you've found something interesting.
+
+### Honest about what isn't known
+“We expect +5%, plausible is between 0 and +10%. Not included: the reaction of the competition.” That sounds weaker than “+5%”. Whoever says it three times and is right gets believed the fourth time without charts.
+
+> Write down, before the decision, what you expect and when you'll check. After six months, compare. That's the only way of becoming better at it.
+
+! Don't search for numbers for a decision that has already been taken. If everybody has long known what will come out, say politely that no analysis is needed.
+
+```exam
+2 | What is a sensitivity analysis?
+An examination of how strongly a result changes when single assumptions are varied; it shows which ones matter.
+
+5 | Option A: a sure ₹4 lakh. Option B: 50% ₹10 lakh, 50% ₹−1 lakh. Compare them, with a reason for each.
+Expected value of B: 4.5 lakh, slightly more. **B** if it's one of many such decisions and the loss can be borne. **A** if the money is needed or the probabilities are only guessed: at 45% instead of 50%, B brings 3.95, less than A. So the choice hangs on a number that nobody knows to within five points.
+
+10 | Write a decision memo of one page: should a delivery service raise the minimum order from ₹99 to ₹149?
+**Recommendation**: Yes, first in 4 of 20 cities, for 6 weeks. **Why**: orders under ₹149 are 18% of all, and each loses ₹11 after delivery; 9,000 a day, ₹30 lakh a month. **What we expect**: in a trial with 2% of customers over 4 weeks, 41% put something more into the cart, 38% ordered less often, 21% stopped. Result +₹13 lakh a month, plausible +6 to +19. **Alternatives**: a fee of ₹15 for small orders: +₹9 lakh, more complaints; nothing: −₹30 lakh remains; membership: too slow. **Risks**: students near colleges make up 40% of small orders and are tomorrow's regular customers; so college districts are left out. The competitor at ₹99 can advertise with it. **Guardrails**: active customers not below −3%, complaints under 2%. **What would change our mind**: if more than 30% of the affected stop. **Check**: 15 April, by the operations analyst; way back: one setting, one hour. **Not known**: behaviour in the monsoon.
+```
+? A decision can be undone within an hour at no cost. How much analysis does it need?
+* Little: decide, and watch the result
+- As much as possible
+- An A/B test over three months
+- None, and no watching either
+= Match the effort to the cost of being wrong. Here being wrong is cheap, but you should still notice it.

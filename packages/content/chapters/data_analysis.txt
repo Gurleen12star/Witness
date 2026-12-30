@@ -1,0 +1,928 @@
+# 1
+## 20 | NumPy Arrays: Calculate With a Million Numbers at Once
+Add 1 to each of a million numbers. A Python loop takes each one out, looks at what it is, calculates, makes a new object, puts it back. NumPy says `x + 1`, and it's done 50 times sooner. The reason isn't magic. It's **order**: all numbers of the same kind, close together in memory, and one instruction for all.
+
+@ ndarray | A NumPy ndarray is a fixed-size, contiguous, multidimensional grid of elements of a single data type, described by its shape, strides and dtype. | A box of eggs: all of the same kind, side by side. | `np.array([[1, 2, 3], [4, 5, 6]])` has shape (2, 3).
+
+```picture flow A list against an array
+bag | List | arrows to scattered objects
+egg | Array | numbers side by side
+rocket | Result | one instruction for all
+```
+
+```compare Python list | NumPy array
+Contents | Anything, mixed | One kind
+`[1, 2] * 2` | `[1, 2, 1, 2]` | `[2, 4]`
+Memory for a million whole numbers | About 36 MB | 8 MB
+Growing | `append` is cheap | A new array each time
+same: `x[0]` and `len(x)` work in both.
+```
+
+### Shape and axis
+`x.shape` is the first thing to look at, always. `axis` names the direction that **disappears**: with shape (students, subjects), `x.mean(axis=0)` removes the students and leaves one mean for each subject.
+
+```run Marks of 3 students in 4 subjects: predict the shapes before you run it
+import numpy as np
+
+m = np.array([[80, 60, 70, 90], [50, 65, 40, 45], [90, 95, 85, 99]])
+print(m.shape, m.dtype)
+print("for each subject", m.mean(axis=0))
+print("for each student", m.mean(axis=1))
+print("over 60:", m[m > 60])
+print("best subject of each", m.argmax(axis=1))
+```
+
+### Broadcasting
+Two shapes fit if, compared **from the right**, each pair is equal, or one of the two is 1 or missing. The 1 is then stretched, without copying.
+
+| Shapes | Result |
+| (3, 4) and (4,) | (3, 4) |
+| (3, 4) and (3, 1) | (3, 4) |
+| (3, 4) and (3,) | Error: 4 against 3 |
+| (3, 1) and (1, 4) | (3, 4): every with every |
+
+```worked Subtract each student's own mean
+given: `m` with shape (3, 4)
+find: Why `m - m.mean(axis=1)` fails, and the repair
+- Shape of the mean | (3,)
+- From the right | 4 against 3: doesn't fit
+- `keepdims=True` | shape (3, 1): fits
+answer: `m - m.mean(axis=1, keepdims=True)`. Were `m` square, (3, 3), the wrong version would run *without an error* and subtract the wrong means.
+```
+
+### A view, not a copy
+`part = x[2:5]` is a window into the same memory. Change `part`, and `x` changes. A mask or a list of indices, `x[x > 0]`, makes a copy.
+
+```diagram Do I change the original?
+(part = x[…]) -> {A slice such as 2:5?} : yes -> [View: yes, it changes too]
+{A slice such as 2:5?} : no -> [Mask or list: a copy]
+```
+
+! Whole numbers in `int8` go from −128 to 127, and 127 + 1 is −128, without a warning. Pictures in `uint8` that get brighter turn black.
+
+> `np.where(x > 60, "pass", "fail")` is an `if` for the whole array. As soon as you write `for i in range(len(x))`, look for the function that exists already.
+
+```exam
+2 | What does vectorisation mean?
+Writing an operation on whole arrays instead of an explicit loop; compiled code then does the loop over contiguous memory.
+
+5 | Distances of all pairs of 1,000 points in the plane: write it without a loop and give the shapes.
+`p` has shape (1000, 2). `d = p[:, None, :] - p[None, :, :]` has (1000, 1000, 2); `np.sqrt((d ** 2).sum(axis=2))` has (1000, 1000). 2 million differences of 8 bytes: 16 MB; with 100,000 points it'd be 160 GB: then work in blocks.
+
+10 | Explain why NumPy is fast, when it isn't, and what one must pay attention to with memory.
+**Fast** because: one type, so no checking for each element; contiguous, so the processor's cache loads several values at once (64 bytes = 8 numbers); compiled loops that handle several numbers in one instruction (SIMD); linear algebra by BLAS on several cores. **Not fast**: with very small arrays (each call costs about 1 µs); with `dtype=object`; with `np.vectorize`, which is only a hidden Python loop; with loops that depend on the previous value (use `cumsum`, `np.maximum.accumulate`, or Numba). **Memory**: `a * b + c` makes an intermediate array of full size; with `out=` or in blocks one avoids it. Column by column in an array stored row by row jumps through memory and may be five times slower. `float32` halves the memory at 7 digits. Slices keep the *whole* original alive: `.copy()` a small part if the large one should go. **Test**: `%timeit`, `x.nbytes`, `x.flags["C_CONTIGUOUS"]`.
+```
+? `x` has shape (100, 5). What shape does `x.mean(axis=0)` have?
+* (5,)
+- (100,)
+- (100, 5)
+- (1,)
+= Axis 0, the hundred rows, disappears.
+
+# 2
+## 20 | Series and DataFrames: A Table With Names
+A NumPy array knows positions: row 3, column 2. A table in real life has names: *marks of Asha*. pandas puts labels on arrays, and this one addition changes everything: data finds its partner by its **name**, and not by its place. That's wonderful until the day it does something you didn't expect.
+
+@ DataFrame | A DataFrame is a two-dimensional labelled structure whose columns are Series sharing a common index, each with its own data type. | A table in which rows and columns have names. | Index `Asha, Ravi`; columns `city, marks`.
+
+```picture parts A DataFrame taken apart
+ruler | Index | names of the rows
+label | Columns | names of the columns
+stairs | Series | one column with the index
+gear | dtype | one kind for each column
+```
+
+### Four ways in
+| Want | Write | Means |
+| A column | `df["marks"]` | A Series |
+| Several | `df[["name", "marks"]]` | A DataFrame |
+| By names | `df.loc["Asha", "marks"]` | End is *included* |
+| By position | `df.iloc[0, 1]` | End is not included |
+| By condition | `df.loc[df.marks > 60, "name"]` | Rows, column |
+
+```run Conditions: add a third one with |
+import pandas as pd
+
+df = pd.DataFrame({"name": ["Asha", "Ravi", "Meena"], "city": ["Pune", "Goa", "Pune"], "marks": [91, 45, 72]})
+good = df.loc[(df.city == "Pune") & (df.marks > 80), ["name", "marks"]]
+print(good)
+df.loc[df.marks < 50, "marks"] += 5
+print(df)
+```
+`&`, `|` and `~` instead of `and`, `or`, `not`, and **brackets** round each condition, for `&` binds more strongly than `>`.
+
+### Alignment: the invisible helper
+```worked Two Series are added
+given: `a` with index Asha 10, Ravi 20; `b` with index Ravi 1, Meena 2
+find: `a + b`
+- Ravi | 20 + 1 = 21
+- Asha, Meena | partner missing: NaN
+answer: Asha NaN, Meena NaN, Ravi 21. Not by position, but by name. If you want 0 for a missing one: `a.add(b, fill_value=0)`.
+```
+After filtering, the index has gaps: 0, 3, 7. If you then add a new list by position and a Series by index, one fits and the other becomes NaN. `reset_index(drop=True)` makes a new count.
+
+```compare Chained | In one step
+Code | `df[df.city == "Goa"]["marks"] = 0` | `df.loc[df.city == "Goa", "marks"] = 0`
+Changes | A temporary copy | `df` itself
+Effect | None | As wished
+same: Both look right. Since pandas 3, the first one never works.
+```
+
+### Types
+```diagram What dtype should it be?
+(Column) -> {Numbers to calculate with?} : yes -> {Gaps in whole numbers?} : yes -> [`Int64`]
+{Gaps in whole numbers?} : no -> [`int64`, `float64`]
+{Numbers to calculate with?} : no -> {Moments?} : yes -> [`datetime64`]
+{Moments?} : no -> {Few different texts?} : yes -> [`category`]
+{Few different texts?} : no -> [`str`]
+```
+Phone numbers and PIN codes are texts: 0 at the beginning would otherwise be lost, and nobody adds them up.
+
+> Four commands for every new table: `df.shape`, `df.dtypes`, `df.isna().sum()`, `df.sample(5)`.
+
+! `df.apply(f, axis=1)` calls Python for every row. It's a loop in fine clothes, 100 times slower than calculating with columns.
+
+```exam
+2 | What is the difference between loc and iloc?
+`loc` selects by labels, end included; `iloc` by integer position, end excluded.
+
+5 | Why does `df[df.a > 1 & df.b < 5]` fail?
+`&` binds more strongly than comparisons: Python reads `df.a > (1 & df.b) < 5`, a chained comparison that needs a single truth value of a Series. Right: `df[(df.a > 1) & (df.b < 5)]`.
+
+10 | Describe the alignment of indexes with an example where it helps, one where it does harm, and how to check.
+**Helps**: sales of two years as Series by product; `new - old` finds the partners, even in another order; products that exist in only one year become NaN, visible instead of wrong. **Harms**: `df["predicted"] = model.predict(…)` returns an array (by position: fine), but `df_filtered["x"] = other["x"]` aligns by the old numbers: rows shift apart or become NaN if `other` was given a new index. **Even worse**: duplicate labels: with an index of Asha twice in both, addition yields four rows. **Check**: `df.index.is_unique`; `a.index.equals(b.index)`; count NaN before and after; `len` before and after. **Rule**: names as an index when they're unique and used for finding partners; otherwise an ordinary counter, and joins by `merge` with `validate`.
+```
+? `a` has the index x, y, `b` has y, z. What does `a + b` contain?
+* x and z are NaN, y is the sum
+- Two sums by position
+- An error
+- Three sums
+= pandas joins by label and keeps the labels of both.
+
+# 3
+## 20 | Loading and Inspecting: The First Ten Minutes
+`pd.read_csv("data.csv")` nearly always works. That's exactly the danger. It *works*, though the date column has become text, the decimal comma has turned 1,50 into a word, and the phone numbers have lost their zeros. Loading isn't one line. It's a small customs inspection: open it, look, ask, and only then let it through.
+
+@ Data ingestion | Data ingestion is reading data from an external source into an analysis environment with explicit types, encodings and missing-value rules, and verifying the result. | Bring it in and check what you've got. | 12,400 rows expected, 12,400 read, dates are dates.
+
+```picture flow Customs
+inbox | Arrives | a file by mail
+magnifier | Open | the first lines as text
+clipboard | Check | rows, types, gaps
+door | In | as Parquet, never touched again
+```
+
+### Look at the text first
+Open the first lines *without* pandas. Which separator? Is there a heading above the heading? Comma or point in numbers? Which quotation marks? Which encoding?
+
+```python Say what you expect
+import pandas as pd
+
+df = pd.read_csv(
+    "orders.csv",
+    dtype={"pin": "string", "phone": "string", "status": "category"},
+    parse_dates=["day"], dayfirst=True,
+    na_values=["-", "n/a", "unknown"],
+    thousands=",",
+)
+assert len(df) == 12_400
+assert df.day.between("2025-01-01", "2026-03-01").all()
+```
+
+| Trouble | Sign | Remedy |
+| Wrong encoding | `Ã©` instead of é | `encoding="utf-8"`, `"latin-1"`, `"cp1252"` |
+| Separator | One single column | `sep=";"` |
+| Zeros gone | PIN 1001 instead of 01001 | `dtype="string"` |
+| 03/04 | April or March? | `dayfirst=True`, or `format=` |
+| “NA” is the name of a country | Namibia is missing | `keep_default_na=False` |
+
+### Then the inspection
+```diagram Ten minutes
+[shape: as expected?] -> [dtypes: numbers numbers, dates dates?] -> [isna().sum()] -> [describe(): impossible values?] -> [value_counts(): spellings] -> [duplicated().sum()] -> [sample(20): read like a letter]
+```
+
+```worked What does describe() tell you?
+given: Column `age`: count 9,800 of 10,000; mean 34.1; min −1; 25% 24; 50% 31; 75% 42; max 999
+find: What must be cleared up
+- 200 missing | why?
+- −1 and 999 | codes for “not known”, and they falsify the mean
+- Mean 34.1, middle 31 | a tail to the right, or the 999s
+answer: `df.age.where(df.age.between(0, 110))` turns codes into gaps. Ten values of 999 alone raise the mean by one year.
+```
+
+### Which format?
+```compare CSV | Parquet
+Types | Lost: everything is text | Kept
+Size of 1 GB CSV | 1 GB | About 200 MB
+Two of fifty columns | Reads everything | Reads only these two
+Open in a text editor | Yes | No
+same: Exchange by CSV if people must read it. Keep your own work in Parquet.
+```
+
+### Too large?
+`usecols=` takes only the necessary columns, `chunksize=100_000` gives pieces that you add up one after the other, `nrows=1000` a first impression. And DuckDB asks a file questions without loading it.
+
+> Never overwrite the original. Folder `raw/` is read-only; everything else is made from it by a script.
+
+! Excel has “repaired” data before you got it: 1-2 has become 1 February, a long number 1.23E+15. If something looks like that, ask for the export from the source, not for the Excel file.
+
+```exam
+2 | Why should types be given explicitly when reading a CSV?
+Because CSV stores no types; guessing drops leading zeros, confuses date orders and turns columns into text because of a single odd value.
+
+5 | A file contains `1.234,50` for one thousand two hundred thirty-four and a half. How do you read it, and what happens without it?
+`pd.read_csv(f, sep=";", decimal=",", thousands=".")`. Without it, the column becomes text, or `1.234` becomes one point two: a number that's wrong by a factor of 1,000 and causes no error.
+
+10 | 36 monthly files from three offices arrive with slightly different columns. Create a robust loading process.
+**Inventory**: read only the first line of each file, compare names; result: three variants (`Amount`, `amount_inr`, `Betrag`). **Table of names** as part of the code: old → new. **Reading function** `load(path)`: detects the encoding, reads everything as text, renames, checks that the required columns exist, converts explicitly (`pd.to_datetime(…, format=…, errors="coerce")`), counts what became NaT and stops from 0.5%. Adds `office`, `month` and `source_file`. **Join** with `pd.concat`, `ignore_index=True`. **Tests**: 36 files, each month × office exactly once; total for each file against the last line “total” in the file, and this line must *not* be in the data; no duplicate `order_id`; dates within the month of the file name. **Protocol**: a table by file: rows read, rejected, total. **Result** as Parquet, divided by year. **New month**: only one file is added; if it has a new column, the process says so instead of ignoring it silently.
+```
+? PIN codes such as 01001 appear as 1001 after loading. What's the remedy?
+* Read the column as text with `dtype`
+- Add zeros by hand
+- Use another separator
+- Change the encoding
+= As a number, 01001 *is* 1001. A code isn't a number.
+
+# 4
+## 20 | Cleaning in pandas, With a Trail
+“I've cleaned the data a little.” With these words begins every argument in which, three months later, two people have two different totals. Cleaning isn't the problem. *A little* is. This chapter shows how to turn it into a chain of small steps that can be read, counted, and repeated tomorrow with one key.
+
+@ Cleaning pipeline | A cleaning pipeline is an ordered, reproducible sequence of functions that transform raw data into a validated dataset without modifying the source. | A washing line: each station does one thing. | names → types → duplicates → limits → check.
+
+```picture flow A washing line
+inbox | Raw | stays as it is
+label | Names | small letters, no blanks
+gear | Types | dates, numbers
+people | Duplicates | by a rule
+check | Test | or stop
+```
+
+```run One chain, each step a sentence. Add a step that removes the test account
+import pandas as pd
+
+raw = pd.DataFrame({
+    " Name ": ["Asha ", "asha", "Ravi", "TEST"], "City": ["pune", "Pune ", "GOA", "x"],
+    "Joined": ["03/02/2026", "03/02/2026", "31/01/2026", "2026"], "Fee": ["1,200", "1,200", "-", "0"],
+})
+clean = (
+    raw.rename(columns=lambda c: c.strip().lower())
+       .assign(
+           name=lambda d: d.name.str.strip().str.title(),
+           city=lambda d: d.city.str.strip().str.title(),
+           joined=lambda d: pd.to_datetime(d.joined, format="%d/%m/%Y", errors="coerce"),
+           fee=lambda d: pd.to_numeric(d.fee.str.replace(",", ""), errors="coerce"),
+       )
+       .drop_duplicates(["name", "city", "joined"])
+)
+print(clean)
+print("lost dates:", clean.joined.isna().sum(), " lost fees:", clean.fee.isna().sum())
+```
+`errors="coerce"` turns the impossible into a gap. That's good only if you **count** the gaps afterwards; otherwise mistakes disappear silently.
+
+### Text
+| Trouble | Remedy |
+| Blanks, upper and lower case | `.str.strip().str.lower()` |
+| Several blanks | `.str.replace(r"\s+", " ", regex=True)` |
+| Bombay, Mumbai, BOM | `.replace(mapping)`; list what isn't in the mapping |
+| “12 kg”, “0.5 kg”, “300 g” | `.str.extract(r"([\d.]+)\s*([kg]+)")`, then convert |
+
+### Missing values
+```diagram What do I do with a gap?
+(Gap) -> {Does “missing” itself mean something?} : yes -> [A category of its own]
+{Does “missing” itself mean something?} : no -> {Few and by chance?} : yes -> [Leave out, and count]
+{Few and by chance?} : no -> {Time series?} : yes -> [Carry on the last value, with a limit]
+{Time series?} : no -> [Median of the group, and a column “was filled”]
+```
+
+```worked Fill by group
+given: Prices: tea 10, gap, 12; laptops 50,000, 52,000, gap
+find: Filled with the overall median and with that of the group
+- Overall median of 10, 12, 50,000, 52,000 | 25,006
+- By group | tea 11, laptop 51,000
+answer: A tea for ₹25,006 or for ₹11. `df.price.fillna(df.groupby("product").price.transform("median"))`.
+```
+
+```compare Clean in place | A chain of steps
+Next month | From memory | Runs again
+Step 3 was wrong | Load everything anew | Change one line
+What was removed? | Nobody knows | Counted at each step
+same: The cleaned table is the same, if nobody made a mistake.
+```
+
+### Tests at the end
+```python What must be true
+assert clean.id.is_unique
+assert clean.city.isin(CITIES).all(), clean.loc[~clean.city.isin(CITIES), "city"].unique()
+assert clean.joined.max() <= pd.Timestamp.today()
+```
+
+> Let each step print how many rows come in and go out. A small function with `.pipe(log, "without duplicates")` is enough.
+
+! `df.dropna()` without arguments removes each row that has *any* gap. With 20 columns and 3% gaps, only 54% of the rows survive (0.97²⁰). Always give `subset=`.
+
+```exam
+2 | What does `errors="coerce"` do?
+Values that can't be converted become missing (NaN/NaT) instead of raising an error; so they have to be counted afterwards.
+
+5 | Write the removal of duplicates so that the newest entry for each email remains.
+`df.sort_values("changed_at").drop_duplicates("email", keep="last")`, after `email = email.str.strip().str.lower()`. Without the sorting, the last row of the file is kept, whichever it is; rows without an email count as equal to each other and must be treated separately.
+
+10 | Design the cleaning of hourly sensor data from 200 machines (temperature): gaps, jumps, duplicated hours, summer time.
+**Time**: everything in UTC; summer time otherwise produces a doubled and a missing hour. **Duplicates**: same machine and hour: equal value → one; different → mean, marked. **Grid**: `set_index("at").groupby("machine").resample("1h")`: missing hours become visible as rows. **Impossible**: outside of −20 to 200 °C → gap. **Stuck**: 12 equal values one after the other to a tenth → sensor frozen → gap. **Jumps**: difference from the running median (5 h) over 6 times the usual distance: *mark*, don't delete, since an overheating bearing is exactly what we're looking for. **Fill**: up to 3 h linear; longer remain gaps; a column `filled`. **Protocol** by machine: share of missing, frozen, filled; machines under 80% aren't evaluated, but reported to the workshop. **Tests**: 200 machines; 24 rows a day each; no filled value next to a marked jump. **For the model**: `filled` as a feature or as a weight 0.
+```
+? `df.dropna()` leaves only half of the rows. Why?
+* A gap in any one column removes the whole row
+- It removes duplicates too
+- It deletes rows at random
+- It removes zeros
+= Name the columns that matter with `subset=`.
+
+# 5
+## 20 | Split, Apply, Combine: Group, Merge and Reshape
+Nearly every question to a table is one of three: *How much for each …?* (group), *What does the other table know about it?* (merge), *May I have it as a cross table?* (reshape). Once these three are in your fingers, you'll solve in one line what others need an evening for.
+
+@ Split-apply-combine | Split-apply-combine divides data into groups, applies a function to each and combines the results into a new structure. | Sort into heaps, work out each heap, write it down. | Turnover for each city.
+
+```picture flow Split, apply, combine
+scissors | Split | by city
+abacus | Apply | sum of each heap
+puzzle | Combine | a new table
+```
+
+### Three kinds of answers from a group
+| Method | Rows afterwards | Example |
+| `agg` | One for each group | Total of each city |
+| `transform` | As many as before | The city's mean beside each order |
+| `filter` | Only rows of chosen groups | Cities with over 100 orders |
+
+```run agg against transform: add the share of each order in its city
+import pandas as pd
+
+df = pd.DataFrame({"city": ["Pune", "Goa", "Pune", "Goa", "Pune"], "amount": [900, 300, 1200, 1500, 400]})
+print(df.groupby("city").agg(orders=("amount", "size"), total=("amount", "sum"), middle=("amount", "median")))
+df["city_mean"] = df.groupby("city").amount.transform("mean")
+df["above"] = df.amount > df.city_mean
+print(df)
+```
+
+### Merge with a seat belt
+```python The right side must be unique, and nobody may get lost unnoticed
+out = orders.merge(customers, on="customer_id", how="left", validate="many_to_one", indicator=True)
+print(out["_merge"].value_counts())
+```
+`validate` stops when the key on the right is double, before a total grows. `indicator` shows who found no partner.
+
+```worked How many rows come out?
+given: Left: key A three times, B once, C once. Right: A twice, B once, D once
+find: The rows for inner, left and outer
+- A | 3 × 2 = 6
+- B | 1
+- inner | 7
+- left | 7 + C = 8
+- outer | 8 + D = 9
+answer: 7, 8, 9, out of five rows on the left. Everything that repeats is multiplied.
+```
+
+### Long and wide
+```diagram Which shape do I need?
+(Table) -> {For calculating and drawing?} : yes -> [Long: `melt`]
+{For calculating and drawing?} : no -> {For reading or for a heat map?} : yes -> [Wide: `pivot_table`]
+```
+`df.pivot_table(index="city", columns="month", values="amount", aggfunc="sum", fill_value=0, margins=True)` makes a cross table with totals. `pivot` without `_table` insists on one value for each cell and complains otherwise. That's a useful test.
+
+```compare pivot | pivot_table
+Two values for one cell | An error | Adds up, or takes the mean
+Default | – | **Mean**, not the sum!
+same: With unique pairs, both give the same table.
+```
+
+### One after the other
+`pd.concat([jan, feb], ignore_index=True)` puts tables under each other. Columns with different names produce gaps instead of an error: compare `set(jan.columns) ^ set(feb.columns)`.
+
+> `groupby(…, observed=True)` with `category` columns. Otherwise you get a row for every combination that could exist, and 3 × 1,000 × 1,000 of them end your day.
+
+! `groupby` drops rows with a missing key. `dropna=False` keeps them. Compare the total before and after, each time.
+
+```exam
+2 | What is the difference between `agg` and `transform`?
+`agg` returns one row for each group, `transform` a result of the original length that can be added as a column.
+
+5 | Find for each city the order with the highest amount, with all its columns.
+`df.loc[df.groupby("city").amount.idxmax()]`. With ties only the first; for all of them: `df[df.amount == df.groupby("city").amount.transform("max")]`.
+
+10 | Tables `orders`, `items`, `products`. Produce a cross table category × month with turnover, and beneath it the share of the category within the month. Secure each step.
+~~~python Secured
+items = items.assign(turnover=items.quantity * items.price)
+total = items.turnover.sum()
+t = (items.merge(products[["product_id", "category"]], on="product_id", how="left", validate="many_to_one")
+          .merge(orders[["order_id", "day"]], on="order_id", how="left", validate="many_to_one"))
+assert len(t) == len(items) and abs(t.turnover.sum() - total) < 0.01
+t["category"] = t.category.fillna("unknown")
+t["month"] = t.day.dt.to_period("M")
+cross = t.pivot_table(index="category", columns="month", values="turnover", aggfunc="sum", fill_value=0)
+share = cross / cross.sum()
+assert (share.sum().round(6) == 1).all()
+~~~
+**Why so**: the finest table (items) stays on the left, others are joined to it: no multiplication, and `validate` proves it. The length and total are compared before and after. Products without a category become “unknown” instead of disappearing in the grouping. Orders without a date would give `NaT` and be lost in the pivot: check `t.day.isna().sum()`. `cross / cross.sum()` divides by column by the alignment of names. Months without sales are missing as columns: `reindex` with all months if a chart follows.
+```
+? You want each order with the average of its city beside it. Which method?
+* `groupby("city").amount.transform("mean")`
+- `groupby("city").amount.agg("mean")`
+- `pivot_table`
+- `concat`
+= `transform` keeps the length, so it fits as a new column.
+
+# 6
+## 20 | Exploring: Asking a Table What It Has to Say
+A detective doesn't come to the scene with the solution. He looks round, writes down what's odd, and follows it. **Exploratory data analysis** is that walk. It has no recipe, but it has habits. And one rule: what you find on the walk is a *clue*, not yet a proof.
+
+@ Exploratory data analysis | Exploratory data analysis (EDA), a term coined by John Tukey, is the open-ended examination of data by summaries and graphics to discover structure, anomalies and questions before formal modelling. | Look round before you decide. | “Why do so many orders end on 99?”
+
+```picture flow The detective's walk
+eye | One column | what's usual, what's odd?
+link | Two columns | what goes together?
+box | Groups | does it hold everywhere?
+notebook | Notes | question, picture, sentence
+```
+
+### One column after the other
+| Kind | Look with | Ask |
+| Number | Histogram, quartiles | Several hills? Strays? Rounded? |
+| Category | `value_counts(normalize=True)` | One with 95%? Many with one? |
+| Date | Number for each day and weekday | Gaps, jumps, future? |
+| Text | Length, most frequent | Always the same standard text? |
+
+Unnatural peaks tell of how the data was *made*: weights at 60, 65, 70 were estimated. Ages at 0 are missing. Many entries at midnight have no time.
+
+### Two columns, then three
+Number with number: scatter plot. Category with number: box plots. Category with category: cross table with **row percentages**. And then colour by a third one, because it can turn a relation round.
+
+```worked Row percent or column percent?
+given: Of 200 women, 40 bought; of 800 men, 120
+find: “What share of women buy?” and “What share of buyers are women?”
+- By row | 40 ÷ 200 = 20% (men 15%)
+- By column | 40 ÷ 160 = 25%
+answer: 20% and 25%, two quite different sentences. Divide by the group that you're speaking *about*.
+```
+
+```run Search for clues: how many ratings are the same as the one before?
+import pandas as pd
+
+df = pd.DataFrame({"user": [1,1,1,2,2,2,3,3,3], "stars": [5,5,5,3,4,2,5,5,5], "seconds": [1,1,2,14,22,9,1,1,1]})
+print(df.stars.value_counts())
+by_user = df.groupby("user").agg(mean=("stars", "mean"), spread=("stars", "std"), quickest=("seconds", "max"))
+print(by_user)
+print("suspicious:", by_user.query("spread == 0 and quickest < 3").index.tolist())
+```
+
+### From clue to test
+```compare Exploring | Confirming
+Beginning | Open eyes | A question, fixed
+Attempts | Many | One
+Result | “Perhaps …” | “Yes, no, unclear, with ±”
+Data | The first half | The other half, untouched
+same: The same tools. Who uses the same data for both proves what he has just seen.
+```
+If you compare 20 things, one is “significant” by pure chance. So put some of the data aside *before* the walk.
+
+```diagram A day of EDA
+[Question of the client] -> [What is a row?] -> [Each column] -> [Pairs that belong to the question] -> {Something odd?} : yes -> [Ask whoever makes the data] -> [Pairs that belong to the question]
+{Something odd?} : no -> (Three sentences, three charts)
+```
+
+### The notebook as a log
+Under each chart one sentence: what do I see, what do I ask next? Before you hand it over: *Restart and run all*. Half of all notebooks on the internet fail this test.
+
+> Automatic reports (`ydata-profiling`) show you all columns in a minute. Use them as a map, not instead of the walk.
+
+! The strangest finding is usually a mistake in the data. Check it before you tell anyone. The second strangest is often the best of the whole project.
+
+```exam
+2 | What is the aim of EDA?
+To get to know the data, find errors, patterns and new questions before models or tests are applied.
+
+5 | You find a correlation of 0.6 between coffee and exam results. Name three explanations apart from “coffee helps”.
+A third cause (ambitious students study longer and drink more coffee); reversed (good ones meet in the café to study); selection (only those who came to the café were asked). Also chance with few data, or one stray value.
+
+10 | You receive 2 million trips of a taxi company. Describe your first day: checks, 6 charts, 3 hypotheses, what you keep aside.
+**Aside**: the last month, untouched. **Checks**: a row = a trip; 0.4% with a distance of 0 but a price; trips of over 24 h (meter not switched off); coordinates (0, 0). **Charts**: 1. trips by hour × weekday as a heat map: Friday 18 to 22 h. 2. Price for each km, histogram: hill at ₹18, a second one at ₹31: airport flat rate? 3. Speed by hour: 11 km/h at 18 h. 4. Tip in %: peaks at 0, 10, 15, 20: buttons in the app; only with card payment: cash tips are *missing*, not 0. 5. Trips for each driver: a few with 40 a day: shared accounts? 6. Map of beginnings, logarithmic. **Hypotheses**: A: rain increases demand by 20% (needs weather data). B: long waiting for short trips drives drivers away from the station. C: tips are higher if the driver waits less than 2 min. **Tests** with the kept month, only these three. **Questions to the company**: what is code 6 for payment? When were the prices changed? **End of the day**: one page, three charts, five questions. No model.
+```
+? In exploring, you find a surprising relation. What's the next step?
+* Check it with data that you haven't used for finding it
+- Report it as proven
+- Look for more until one fits
+- Delete the strange rows
+= Among many attempts, something always looks striking. New data tells whether it's real.
+
+# 7
+## 20 | Feature Engineering: Teaching the Machine to See
+“14 February 2026, 18:42.” For a model, it's a number with ten digits. For you it's: Saturday, evening, Valentine's Day. The model doesn't know that, unless you **tell** it. Turning raw data into columns that carry meaning is called feature engineering, and with tables it often brings more than any better algorithm.
+
+@ Feature engineering | Feature engineering is the construction of input variables from raw data that make the relationship with the target easier for a model to learn. | Say what you know in columns. | From a moment: weekday, hour, holiday, days until payday.
+
+```picture flow From raw to meaningful
+clock | Moment | 2026-02-14 18:42
+brain | Your knowledge | Saturday evening
+bars | Columns | weekday 6, hour 18, holiday 1
+robot | Model | learns in minutes
+```
+
+| Raw | Features |
+| Date | Weekday, month, holiday, days since |
+| Place | Distance to the centre, district, density |
+| Text | Length, number of !, key words, TF-IDF |
+| History | Number in 30 days, mean, change, time since the last |
+| Two numbers | Ratio: debts ÷ income; price for each m² |
+
+### Categories into numbers
+```compare One-hot | Target encoding
+City → | A column for each city, 0 or 1 | The average outcome of the city
+With 5 values | Ideal | Unnecessary
+With 5,000 | 5,000 columns | One
+Danger | Memory | Betrays the answer, if done badly
+same: Never simply 1, 2, 3 for cities: the model would believe Goa is twice Pune. (Trees forgive it, linear models don't.)
+```
+
+```worked Target encoding with a brake
+given: Overall 10% buy. City A: 300 of 1,000. City B: 2 of 2. Brake m = 20
+find: (n × mean + m × overall) ÷ (n + m)
+- A | (300 + 2) ÷ 1,020 = 29.6%
+- B | (2 + 2) ÷ 22 = 18.2%
+answer: B isn't believed at 100%, because two cases are little. And calculate it only from the *training* part, or each row secretly contains its own answer.
+```
+
+### Circles
+Hour 23 and hour 0 are neighbours, but as numbers they're 23 apart. Put them on a clock: sin(2π·h ÷ 24) and cos(2π·h ÷ 24). Both columns together are the position of the hand.
+
+### Scale
+Methods with distances or weights (k-NN, linear, neural networks) need columns of similar size: subtract the mean, divide by the deviation. Trees don't care. Very skewed numbers: `np.log1p`.
+
+### The wall of time
+```diagram May this feature be used?
+(Feature) -> {Was it known at the moment of prediction?} : no -> [Leave out: leakage]
+{Was it known at the moment of prediction?} : yes -> {Will it be known in operation as well?} : no -> [Leave out]
+{Will it be known in operation as well?} : yes -> [Use it]
+```
+
+```python All steps in one pipe, so nothing leaks from the test
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+prepare = ColumnTransformer([
+    ("num", StandardScaler(), ["age", "income"]),
+    ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), ["city"]),
+])
+model = make_pipeline(prepare, HistGradientBoostingClassifier())
+```
+In cross-validation, everything is learned anew on each training part, means included. Whoever scales first and splits later has already looked into the test.
+
+> Ask someone from the trade: “What do *you* look at?” The answer is your list of features. A loan officer has 20 years of feature engineering in his head.
+
+! More isn't better. 500 features from 300 rows will always find something that fits, and fits nowhere else.
+
+```exam
+2 | Why is one-hot encoding used for cities?
+Because city names have no order; numbers 1, 2, 3 would suggest one to linear and distance-based models.
+
+5 | Make six features from `birthday`, `signup`, `last_order`, `orders`, `turnover`, with a reference day.
+Age; months since signing up; days since the last order; orders for each month since signing up; turnover for each order; days since the last order ÷ usual distance between orders. All seen from the reference day, never from “today”.
+
+10 | Predict how long a delivery takes. Data: restaurant, address, time of order, dishes, weather. Create features, group them, and show two leakages.
+**Way**: distance by road rather than as the crow flies; number of traffic lights; floor (from the address); area. **Kitchen**: median of the last 20 orders of this restaurant *before* this one; number of dishes; slowest dish (max of the medians); open orders there right now. **Demand**: hour as sin/cos, weekday, holiday, cricket match; free riders within 2 km. **Weather**: rain at the time of the order. **Combined**: distance × rush hour; dishes × open orders. **Leakage 1**: “arrival of the rider at the restaurant” is known only after the order. **Leakage 2**: average time of the restaurant over *all* data, including the test period and this very order. **Test**: divided by time; last two weeks. **What does each group bring?** Error (MAE) without anything 9.1 min; + way 6.4; + kitchen 4.8; + demand 4.2; + weather 4.1. So the weather isn't worth its interface at first. **New restaurants**: no history: median of the same cuisine and area, plus a column “new”. **In operation**: free riders must be available within 50 ms, or this feature is of no use.
+```
+? You scale all data first and then divide it into training and test. What's wrong?
+* The mean contains information from the test part
+- Scaling is never needed
+- The order doesn't matter
+- The test becomes too small
+= Learn the scaling from the training part only. A pipeline does so by itself.
+
+# 8
+## 20 | Working With Time
+Time is the only column that everybody has, and the only one with a direction. Tomorrow comes after today, always, and nobody can train with tomorrow. pandas has tools for time that are better than those of nearly any other program: change the grid, shift, let windows run. And it has four traps: time zones, gaps, unequal months and the look into the future.
+
+@ Resampling | Resampling converts a time series to another regular frequency by aggregating to a coarser grid or interpolating to a finer one. | Change the raster: from minutes to days. | `s.resample("D").sum()`
+
+```picture flow Three tools for time
+calendar | resample | another raster
+right | shift | the value from before
+eye | rolling | a window that travels along
+```
+
+```run Raster, shift, window: change the 3 to a 7
+import pandas as pd
+
+days = pd.date_range("2026-02-02", periods=14, freq="D")
+s = pd.Series([20, 22, 21, 24, 30, 48, 45, 21, 23, 22, 26, 33, 52, 49], index=days)
+print(s.resample("W").sum())
+table = pd.DataFrame({"sales": s, "a_week_ago": s.shift(7), "mean3": s.rolling(3).mean().round(1)})
+table["growth"] = (table.sales / table.a_week_ago - 1).round(3)
+print(table.tail(4))
+```
+
+| Code | Meaning |
+| `"D"`, `"W"`, `"h"`, `"15min"` | Day, week (ends on Sunday), hour, quarter of an hour |
+| `"MS"`, `"ME"` | Beginning, end of the month |
+| `s["2026-02"]` | All of February |
+| `s.asfreq("D")` | Shows missing days as gaps |
+
+### Gaps first
+`rolling(7)` counts seven **rows**. If two days are missing, the window reaches back nine days. Either `asfreq("D")` first, or `rolling("7D")`, which counts time.
+
+### Time zones
+```compare Naive | Aware
+Example | `2026-03-01 02:00` | `2026-03-01 02:00+05:30`
+Which moment? | Unclear | Unique
+Comparing servers | Wrong by hours | Right
+same: Store in UTC, show in local time.
+```
+`s.tz_localize("UTC").tz_convert("Asia/Kolkata")`: *localize* says which zone was meant, *convert* calculates.
+
+### Don't look ahead
+```worked A window that knows too much
+given: Sales 10, 12, 50. Feature for day 3: `rolling(3).mean()`
+find: What it contains, and the honest version
+- rolling(3) on day 3 | (10 + 12 + 50) ÷ 3 = 24: contains day 3 itself
+- `shift(1).rolling(2).mean()` | (10 + 12) ÷ 2 = 11
+answer: 11 is what one knew on the morning of day 3. With 24, the model has seen the answer, and shines until the first real day.
+```
+
+```diagram Dividing a time series
+[Past: train] -> [A gap as long as the forecast] -> [Test: later]
+```
+
+### Joining by “the last before”
+A price from 9:00 and an order at 9:07: no common key. `pd.merge_asof(orders, prices, on="at", by="product", tolerance=pd.Timedelta("1h"))` takes the last price *before* the order. Both tables must be sorted.
+
+> Always divide by the same length. “Sales for each day” makes February and March comparable.
+
+! `s.interpolate()` between Monday and Friday uses Friday. In a chart that's fine. In a feature it's a look into the future.
+
+```exam
+2 | What does `resample("ME").sum()` do?
+It sums up the values for each calendar month and labels each with the end of the month.
+
+5 | How do you calculate the growth on the same weekday of the previous week, with missing days?
+`s = s.asfreq("D")` first, so that shifting by 7 rows really is 7 days; then `s / s.shift(7) - 1`, or `s.pct_change(7, fill_method=None)`. If days are missing, the results are missing and not wrong.
+
+10 | Data by the minute from an electricity meter for a year. Tasks: day totals, highest quarter of an hour of the month, usual daily course, detecting unusual days. Outline the code and the traps.
+**Reading**: UTC, sort, duplicates away, `asfreq("min")`: 1.3% missing. **Meter reading or consumption?** It's a running counter: `diff()`; negative = meter changed → gap. **Day totals**: `kwh.tz_convert("Asia/Kolkata").resample("D").sum(min_count=1300)`: without `min_count`, a missing day would count as 0. **Highest quarter**: `q = kwh.resample("15min").sum() * 4` (kW), `q.resample("ME").max()`, `idxmax` for when; that's what determines the price. **Usual course**: `q.groupby([q.index.dayofweek >= 5, q.index.time]).median()`: the median, so that holidays don't disturb. **Unusual days**: distance of each day from the course of its kind of day, summed; days over the 98% percentile: holidays (known) and three nights with 40 kW: a machine kept running. **Traps**: time zone (the night moves by 5½ hours), counting windows by rows, comparing months of unequal length, `interpolate` over long gaps. **Result**: ₹18,000 a month by switching off three machines at night; the proof comes from the next month.
+```
+? `rolling(7).mean()` is used as a feature for forecasting the same day. What's wrong?
+* The window contains the value that's to be forecast
+- Seven is too small
+- `rolling` needs a time zone
+- Nothing
+= Shift first: `s.shift(1).rolling(7).mean()`.
+
+# 9
+## 20 | Performance: When the Table Gets Large
+Your notebook ran in two seconds. Then the real data came: 60 million rows. Now the fan is howling and the message says *MemoryError*. Before you rent a larger computer: nearly always, there's a factor of 10 to 100 hidden in your code. And you don't need tricks, only the habit of **measuring first**.
+
+@ Out-of-core processing | Out-of-core processing handles data larger than memory by reading and processing it in parts and keeping only intermediate results. | Eat the elephant in slices. | Add up file after file, keep only the totals.
+
+```picture flow In this order
+stopwatch | Measure | where does the time go?
+scissors | Less data | columns, rows, types
+gear | Better commands | columns, not rows
+truck | Another tool | Polars, DuckDB
+```
+
+### Memory
+```worked Types make the difference
+given: 60 million rows: `city` as text (30 different ones, about 55 bytes each), `count` int64, `price` float64
+find: The memory before and after `category`, `int16`, `float32`
+- Before | (55 + 8 + 8) × 60 million = 4.3 GB
+- After | (1 + 2 + 4) × 60 million = 0.42 GB
+answer: Ten times less, with three words. `category` stores each city once and only a small number for each row. Look at it with `df.memory_usage(deep=True)`.
+```
+
+### Speed
+| Way | One million rows, about |
+| `iterrows` | 30 s |
+| `apply(axis=1)` | 8 s |
+| `itertuples` | 1 s |
+| Columns: `df.a * df.b` | 0.003 s |
+| `np.select` for several cases | 0.03 s |
+
+```run The same calculation three ways: guess the factor first
+import time
+import numpy as np
+import pandas as pd
+
+df = pd.DataFrame({"a": np.arange(20_000), "b": np.arange(20_000) % 7})
+def clock(name, f):
+    t = time.perf_counter(); f(); print(f"{name:12} {(time.perf_counter() - t) * 1000:8.2f} ms")
+clock("iterrows", lambda: [r.a * r.b for _, r in df.iterrows()])
+clock("itertuples", lambda: [r.a * r.b for r in df.itertuples()])
+clock("columns", lambda: df.a * df.b)
+```
+
+### Too large for memory
+```diagram What next?
+(Too large) -> {Are all columns and rows needed?} : no -> [Read less: usecols, Parquet, filter]
+{Are all columns and rows needed?} : yes -> {Can it be added up in parts?} : yes -> [chunksize, or DuckDB]
+{Can it be added up in parts?} : no -> [A sample, or a database]
+```
+Sum, number, smallest, largest can be put together from parts. For a mean, carry sum and number. The median can't be put together.
+
+```compare Sample | Everything
+1% of 60 million | 600,000 rows, seconds | Minutes
+Error of a mean | A hundredth of the spread ÷ 7.7 | None
+Rare cases | Get lost | Are there
+same: For exploring and for most shares, 1% is exact enough. For totals by small shops it isn't.
+```
+
+### Measuring
+`%timeit` for a line, `%prun` for a cell, `line_profiler` for a function. Usually one line takes 90% of the time, and it's rarely the one you suspected.
+
+> Write intermediate results as Parquet after each expensive step. Then a mistake in step 5 costs only step 5.
+
+! Saving memory with `float32` while adding up millions of rupees: 7 digits aren't enough for ₹12,345,678.90. Money in paise as whole numbers, or `float64`.
+
+```exam
+2 | Why does `category` save memory?
+Each different text is stored only once; the rows contain small integers that refer to it.
+
+5 | A CSV of 20 GB, 8 GB of memory: total by city. Two ways.
+`for part in pd.read_csv(f, usecols=["city", "amount"], chunksize=1_000_000)`: group each part, collect, group again at the end. Or `duckdb.sql("SELECT city, SUM(amount) FROM 'f.csv' GROUP BY city").df()`, which reads in parallel and keeps only the groups.
+
+10 | An evaluation needs 55 minutes. Profile: 38 min `apply(axis=1)` for a price rule, 12 min reading CSV, 4 min merge, 1 min rest. Improve it and estimate the result.
+**1. Price rule** (69%): four cases by quantity and customer type. `np.select([c1, c2, c3], [v1, v2, v3], default=v4)` on columns: 38 min → about 10 s. Compare results on 100,000 rows: equal except for 3 rows in which a gap had crossed an `if`: found a mistake. **2. Reading** (22%): convert to Parquet once; only 9 of 41 columns: 12 min → 15 s. **3. Merge**: key as text in both → as a whole number or `category` with the same categories; right side only two columns: 4 min → 40 s. **4. Rest** 1 min stays. **Together** about 2 minutes, 25 times faster. **By Amdahl**: had one only made the merge *infinitely* fast, 51 of 55 minutes would have remained. **Memory**: 11 GB → 2 GB, it now runs on a laptop. **Safeguard**: a test compares the totals of the old and the new version; the profile is kept in the README, so nobody optimises the wrong place in a year.
+```
+? A calculation with `iterrows` takes 30 s for a million rows. What helps most?
+* Calculate with whole columns
+- A faster computer
+- `float32`
+- Smaller files
+= The loop in Python is the brake. Column operations are often a thousand times faster.
+
+# 10
+## 20 | Data Sets You Can Trust
+“Which version of the file did you use?” – “`final_v3_new2.csv`, I think.” So ends the story of a result that nobody can repeat. Good data has an origin, a description, tests, and a version. It sounds like bureaucracy. It's the reason why you can sleep on the night before the presentation.
+
+@ Reproducibility | An analysis is reproducible if the same data and code yield the same result, for anyone, at a later time. | Press the button again, get the same number. | `make report` on a new computer gives the same table.
+
+```picture parts What belongs to a trustworthy data set
+pin | Origin | from where, when, by whom
+book | Description | each column, each unit
+check | Tests | what must hold
+lock | Version | unchangeable, numbered
+people | Rights | may I use it? for what?
+```
+
+### A contract instead of hope
+```python Write down what must be true
+import pandera.pandas as pa
+
+orders = pa.DataFrameSchema({
+    "order_id": pa.Column(int, unique=True),
+    "city": pa.Column(str, pa.Check.isin(["Pune", "Goa", "Agra"])),
+    "amount": pa.Column(float, pa.Check.between(0, 500_000)),
+    "day": pa.Column("datetime64[ns]", nullable=False),
+}, strict=True)
+df = orders.validate(df, lazy=True)
+```
+`lazy=True` collects all violations instead of stopping at the first. Beyond single columns: the number of rows ±20% of yesterday, newest day = yesterday, sum = sum of the source.
+
+### Bias comes in at the door
+| Kind | Example |
+| Selection | Only customers who answered |
+| Survivors | Only shops that still exist |
+| Measurement | Each hospital has another device |
+| Labels | Two people judge differently |
+| History | Past decisions were unfair |
+
+```worked How well do two people agree?
+given: 100 comments, “insult yes/no”. Both yes: 10; both no: 70; different: 20. A says yes 20 times, B 20 times
+find: Agreement and Cohen's kappa
+- Agreement | 80%
+- By chance | 0.2 × 0.2 + 0.8 × 0.8 = 68%
+- Kappa | (0.80 − 0.68) ÷ (1 − 0.68) = 0.375
+answer: 80% sounds good; beyond chance it's only a moderate 0.38. No model can be better than these labels. So improve the instructions first, with examples of borderline cases.
+```
+
+### Dividing without leaks
+```diagram Training and test
+(Data) -> {Several rows for one person or thing?} : yes -> [Divide by person]
+{Several rows for one person or thing?} : no -> {Has it to do with time?} : yes -> [Divide by time]
+{Has it to do with time?} : no -> [At random, with a fixed seed]
+```
+If X-rays of the same patient are in both parts, the model recognises the patient, not the illness.
+
+```compare A README | A data sheet
+Says | How do I start it? | What is this, where from, what is it *not* good for?
+For | Colleagues | Everybody who decides with it
+same: Both are out of date tomorrow if nobody is responsible.
+```
+
+### Personal data
+Take only what you need. A name removed isn't anonymous yet: date of birth, PIN code and gender together identify a large part of all people. In India, the Digital Personal Data Protection Act asks for a purpose and consent. Ask before you collect, and not when the letter arrives.
+
+> A folder structure that works: `raw/` (read-only), `interim/`, `processed/`, `reports/`, and one command that makes the last three from the first.
+
+! Tests that never fail are perhaps testing nothing. Put a mistake in on purpose, and see whether the alarm goes off.
+
+```exam
+2 | What is Cohen's kappa?
+A measure for the agreement of two raters that takes out the agreement to be expected by chance: 1 is perfect, 0 is like chance.
+
+5 | Name five statements that a data sheet should contain.
+Purpose and creator; origin and period, method of collection; meaning and unit of each column; known gaps and distortions; permitted and unsuitable uses, licence, contact, version.
+
+10 | You're to build a data set of 5,000 photos of road damage for a model. Plan it from the collection to version 1.0.
+**Purpose**: detecting potholes from a bus. So photos *from a bus*, not from the internet. **Collection**: 8 lines, 4 weeks, three times of day, sun and rain; planned by a table (district × road type × weather), or everything comes from sunny main roads. **Rights**: faces and number plates are blurred on the device before storing. **Labels**: instruction with 20 examples, among them borderline cases (manhole cover, shadow, puddle); three people, 500 photos labelled by all: kappa 0.58 → instruction improved → 0.81. Disagreements are decided by a road engineer. **Division**: by *road section*, not by photo: neighbouring photos show the same hole. 70/15/15, one district only in the test. **Tests**: no photo twice (hash), sizes, share of holes in each part 9 to 11%. **Data sheet**: no snow, no night, only two cities: not suited for elsewhere. **Version** 1.0 with a checksum; corrections → 1.1 with a list of changes; the model notes which version it learned from. **Effort**: 5,000 × 40 s × 3 people = 167 hours: say so before the start.
+```
+? Several X-rays exist for each patient. How do you divide training and test?
+* By patient: all pictures of one person in the same part
+- At random by picture
+- By size of the picture
+- Alternately
+= Otherwise the model recognises people instead of illnesses, and the test result is too good.
+
+# 11
+## 20 | Polars and DuckDB: After pandas
+pandas was born in 2008 on a laptop with one processor core. Today yours has eight, and pandas uses one. **Polars** and **DuckDB** were built for today's computers: all cores, columns instead of rows, and above all they first **think** and then calculate. For many tasks that's ten times faster, with less memory. And you needn't give up pandas.
+
+@ Lazy evaluation | Under lazy evaluation, operations are collected into a query plan that is optimised as a whole and executed only when a result is requested. | First read the whole recipe, then cook. | Reads only 2 of 50 columns, since only 2 are needed in the end.
+
+```picture flow Think, then calculate
+page | Describe | filter, group, sort
+brain | Optimise | what can be left out?
+gear | Execute | on all cores
+plate | Result | `.collect()`
+```
+
+```compare pandas | Polars
+Execution | Step after step | `LazyFrame`: the whole at once
+Cores | One | All
+Index | Yes, with surprises | None
+Missing | NaN, None, NA | One `null`
+same: Tables, groups, joins. After a week you'll read both.
+```
+
+```python The same question three times
+import duckdb
+import pandas as pd
+import polars as pl
+
+pd.read_parquet("orders.parquet", columns=["city", "amount", "status"]) \
+  .query("status == 'paid'").groupby("city").amount.sum()
+
+pl.scan_parquet("orders.parquet") \
+  .filter(pl.col("status") == "paid") \
+  .group_by("city").agg(pl.col("amount").sum()).collect()
+
+duckdb.sql("SELECT city, SUM(amount) FROM 'orders.parquet' WHERE status = 'paid' GROUP BY city").df()
+```
+In the pandas version, *you* have to think of `columns=`. The other two work it out from the question. This is called projection pushdown, and with the filter predicate pushdown.
+
+```worked What's read from the disk?
+given: Parquet, 10 GB, 50 equal columns, divided into 100 blocks; filter `day = yesterday` meets one block; 3 columns
+find: The bytes read
+- Columns | 3 ÷ 50 × 10 GB = 600 MB
+- Blocks | each stores its smallest and largest day: 1 of 100
+- Together | 6 MB
+answer: 6 MB instead of 10 GB. Therefore write files *sorted* by what you mostly filter by.
+```
+
+### Expressions in Polars
+Everything is an expression: `pl.col("amount").sum().over("city")` is a window; `pl.when(…).then(…).otherwise(…)` an `if`; several in one `with_columns` run at the same time.
+
+| Task | Take |
+| Small tables, charts, scikit-learn | pandas |
+| Large tables, long chains in Python | Polars |
+| You think in SQL; files; joins of all kinds | DuckDB |
+| Terabytes, many people | A warehouse or Spark |
+
+```diagram Must I switch?
+(Something is slow) -> {Under 1 GB?} : yes -> [Improve the pandas code]
+{Under 1 GB?} : no -> {Do you like SQL?} : yes -> [DuckDB]
+{Do you like SQL?} : no -> [Polars]
+[DuckDB] -> [`.df()`: result in pandas]
+[Polars] -> [`.to_pandas()`]
+```
+Between the three lies **Apache Arrow**, a common form of columns in memory. That's why handing over often costs nothing.
+
+> Convert one slow step, not the whole project. Reading and summing up in DuckDB, the last 10,000 rows in pandas: that's already the whole gain.
+
+! The result has no fixed order. `group_by` in Polars and SQL returns groups in any order. If you rely on one, sort.
+
+```exam
+2 | What is lazy evaluation good for?
+The whole sequence is known before execution, so unnecessary columns and rows are never read and steps can be combined.
+
+5 | Translate into Polars: for each customer, the share of each order in his total.
+`df.with_columns((pl.col("amount") / pl.col("amount").sum().over("customer")).alias("share"))`. `over` corresponds to `transform` in pandas and to `SUM(…) OVER (PARTITION BY …)` in SQL.
+
+10 | A team with a 40 GB CSV each week and a pandas notebook of 3 hours asks for advice. Work out a change in stages.
+**Stage 0**: measure: 70 min reading, 80 min joining and grouping, 30 min charts and rest. **Stage 1** (a day): convert once with DuckDB: `COPY (SELECT * FROM read_csv('w.csv')) TO 'orders' (FORMAT parquet, PARTITION_BY (week))`: 40 GB → 7 GB; types fixed. Reading: seconds. **Stage 2** (two days): the join and grouping as one SQL query on the Parquet files; result 30,000 rows, `.df()`; the rest of the notebook unchanged. 80 min → about 1. **Check**: old and new for the same week: totals equal; difference 0.02% explained: pandas had dropped rows without a region. **Stage 3**: charts from 30,000 instead of 90 million rows: 30 min → 1. **Result**: 3 h → under 5 min on the same laptop, without a cluster. **Not done**: rewriting everything in Polars: no further gain. **Risks**: only one process may write to a DuckDB file; versions are fixed; whoever doesn't know SQL gets an hour of introduction. **When more?** If it's 1 TB or ten people at the same time: then a warehouse, and the SQL can be taken along.
+```
+? Why does Polars read only 3 of 50 columns, without being told?
+* The lazy plan shows that only three are needed
+- It guesses
+- The others are empty
+- It reads all and hides them
+= The plan is optimised before execution. pandas reads before it knows what you'll do.

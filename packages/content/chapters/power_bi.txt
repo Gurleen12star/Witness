@@ -1,0 +1,449 @@
+# 1
+## 20 | From Raw Files to a Report: What Power BI Really Is
+Every Monday someone opens six files, copies them together, repairs the dates, updates a chart and mails a picture of it. **Power BI** is a machine for exactly this Monday. You describe the way from the files to the chart *once*. After that, a click on Refresh goes the whole way by itself, and everybody sees the same numbers.
+
+@ Business intelligence tool | A business intelligence tool connects to data sources, transforms and models the data, and presents it in interactive reports that refresh automatically. | A factory: raw material in at the front, a report out at the back. | Six CSV files → one table → a page that the whole sales team opens.
+
+```picture flow Four rooms of the factory
+inbox | Get data | files, databases, web
+broom | Power Query | clean and reshape
+link | Model | tables and relationships
+chart-up | Report | charts that answer to clicks
+```
+
+### Which work belongs where?
+| Task | Room | Why there |
+| Repair a date, split a column | Power Query | Once for each refresh, for all charts |
+| Connect sales and products | Model | Every chart uses the same link |
+| Total, share, growth | Measure in DAX | Must react to what's selected |
+| Colour, order, title | Report | Only looks |
+
+Beginners do everything in the last room and wonder why each chart shows something slightly different.
+
+### Power Query records steps
+Each click becomes a line under *Applied steps*: source, header promoted, types changed, rows removed. The raw file is never touched. If tomorrow's file has the same shape, all steps run again. Behind it is a language called M, and you can read it.
+
+```text The recorded steps, as Power Query writes them
+let
+  Source   = Folder.Files("C:\sales"),
+  Combined = Table.Combine(Source[Content]),
+  Typed    = Table.TransformColumnTypes(Combined, {{"day", type date}, {"amount", type number}}),
+  Paid     = Table.SelectRows(Typed, each [status] = "paid")
+in
+  Paid
+```
+
+### Wide to long: unpivot
+A file has columns Jan, Feb, Mar. People like it, charts hate it: “month” isn't a column that you can put on an axis. **Unpivot** turns twelve columns into two, *month* and *amount*.
+
+```worked How many rows come out?
+given: A sheet with 40 shops and 12 month columns; 25 cells are empty
+find: The rows after unpivoting, and why there are fewer than 480
+- All pairs | 40 × 12 = 480
+- Unpivot leaves out empty cells | 480 − 25 = 455
+answer: 455 rows. If an empty cell means “no sales”, replace it with 0 *before* unpivoting, or the average month will be too high.
+```
+
+```diagram Where do I repair it?
+(Something is wrong with the data) -> {Can the source be corrected?} : yes -> [There, for everybody]
+{Can the source be corrected?} : no -> {Is it about single rows?} : yes -> [Power Query]
+{Is it about single rows?} : no -> [A measure]
+```
+
+```compare Import | DirectQuery
+The data lies | In the report file, compressed | In the database
+Speed | Very fast | As fast as the database
+How fresh | From the last refresh | Now
+same: The report looks the same. Begin with import unless the data is huge or must be of this minute.
+```
+
+> Rename the steps: “Only paid orders” instead of “Filtered Rows3”. In half a year this is your documentation.
+
+! Dates are read by the settings of your computer. 03/04 is 3 April in India and 4 March in the USA. Choose *Using locale* and say what the file means.
+
+```exam
+2 | What is Power Query used for?
+For connecting to sources and cleaning and reshaping data in recorded steps, which run again at each refresh.
+
+5 | Explain unpivot with a small example and say why the long form is better.
+Shop A, Jan 10, Feb 12 in one row becomes two rows: (A, Jan, 10), (A, Feb, 12). In the long form, month is a column: it can be filtered, sorted, put on an axis and linked to a date table, and a new month adds rows and not a new column.
+
+10 | A chain of 30 shops sends a CSV each night. Design the way from files to a report that nobody has to touch.
+**Source**: one folder, one file for each shop and day, name `shop_2026-02-03.csv`. **Power Query**: read the folder, combine, take shop and date from the file name, set types with the Indian locale, keep errors in a table of their own instead of deleting them. **Checks**: number of shops for each day (30?), no date in the future, total for each file against the last line of the till. **Model**: `sales` in the middle, `shops`, `products`, `dates` around it. **Measures**: total, orders, average, against last year. **Report**: page 1 for the management: yesterday, week, which shop is missing. **Refresh**: 6 a.m., a mail to the owner if it fails. **Growth**: 30 × 365 = 10,950 files a year: import only the last days again (incremental refresh). **On the page**: “As of 3 February, 29 of 30 shops”, so nobody takes a missing shop for a bad day.
+```
+? A file has twelve month columns. What should you do before you make a chart over time?
+* Unpivot them into a month and an amount column
+- Make twelve charts
+- Add the months into one total
+- Rename the columns
+= The axis needs one column that contains the months.
+
+# 2
+## 20 | Model Like a Star: Why Relationships Decide Everything
+Two people build the same report. One has put everything into a single table with 60 columns. The other has a small table of products, one of customers, one of dates, and sales in the middle. At first both look the same. After three months, one of them can answer any new question in a minute, and the other one is copying columns. The difference is the **model**.
+
+@ Star schema | A star schema places a fact table of events at the centre and connects it to surrounding dimension tables by one-to-many relationships. | Events in the middle, descriptions around them. | Sales in the middle; product, customer, shop and date as the points of the star.
+
+```diagram Filters flow from the points to the middle
+[Date] -> [Sales]
+[Product] -> [Sales]
+[Customer] -> [Sales]
+[Shop] -> [Sales]
+```
+
+### One to many
+A product appears **once** in `Product` and **many** times in `Sales`. The arrow in the model points from the one to the many: if you click “Lamps”, the filter runs from Product into Sales, and only the sales of lamps remain. Against the arrow it doesn't run. Whoever wants to filter products by sales must say so in a measure.
+
+| Side | Role | Column must be |
+| One | Description | Unique, not empty |
+| Many | Events | May repeat |
+
+```compare One flat table | A star
+“Lamps” is spelled wrongly | Correct 40,000 rows | Correct one row
+Products without a sale | Don't exist | Are visible
+Size in memory | Large: each text again and again | Small: only keys repeat
+same: For one small question on one day, both do.
+```
+
+### The date table
+Every model needs a table with **every** day, without gaps, connected to the date of the sale. Without it, “same month last year” doesn't work, days without sales vanish, and every chart makes its own calendar.
+
+```worked How large is a date table?
+given: Sales from 1 April 2023 to 31 March 2027
+find: The number of rows
+- Four financial years | 4 × 365 = 1,460
+- One leap day, 29 February 2024 | + 1
+answer: 1,461 rows. Tiny. Add columns for month, quarter, *financial year* (from April), weekday and holiday, and sort month names by month number, or April comes first by the alphabet.
+```
+
+### Two facts, one set of points
+Sales by day, and targets by **month**. Don't connect them to each other. Connect both to the date table and to the product, and put them side by side in one chart. Both are filtered by the same click, and nothing multiplies.
+
+### Hide what nobody needs
+Keys, sort columns and helper tables: *Hide in report view*. Give columns names people use: “Turnover (₹)”, not `amt_net_2`. A model that shows only 25 sensible names gets used, one with 180 gets avoided.
+
+> If a chart shows the same number in every row, a relationship is missing: the filter doesn't reach the table you're adding up.
+
+! Filtering in **both directions** looks like the cure for everything. It makes models slow and ambiguous, and with two ways between two tables, Power BI chooses one, perhaps not yours. Leave it on *single*, and make exceptions in a measure.
+
+```exam
+2 | What is a one-to-many relationship?
+A row of one table (the one side, unique key) matches any number of rows of the other; filters flow from the one to the many side.
+
+5 | Why is a star better than one wide table? Name four reasons.
+Descriptions are stored and corrected once; less memory; descriptions without events stay visible; several fact tables can share the same dimensions; measures become simpler because filters flow in one clear direction.
+
+10 | Design the model for a chain of gyms: visits, memberships, courses, targets for each month. State grain, relationships and one difficulty.
+**Facts**: `Visits`: one row = one entry of a member; `CourseBookings`: one row = one booking; `Targets`: one row = one gym and month; `Memberships`: one row = one contract with start and end. **Dimensions**: `Date` (each day), `Member`, `Gym`, `Course`. **Relationships**: Date 1→n Visits, Bookings; Gym 1→n all; Member 1→n Visits, Bookings, Memberships; Targets to Gym, and to Date by the first day of the month. **Difficulty**: “active members on a day” isn't an event but a *state*: a contract is active between two dates. So no sum of a column but a measure that counts contracts with start ≤ day and end ≥ day (or empty). **Two dates** in Memberships: only one relationship to Date can be active (start); the second (end) is inactive and is used in the measure for cancellations with `USERELATIONSHIP`. **Not** connected: Visits with Bookings directly; both go through Member and Date.
+```
+? A bar chart shows the same total for each product. What is the most likely reason?
+* There's no relationship between products and sales
+- All products sell equally well
+- The colours are wrong
+- The total is rounded
+= Without a relationship, the filter “this product” never arrives at the sales.
+
+# 3
+## 20 | Filter Context and CALCULATE: The One Idea in DAX
+The same formula stands in twelve bars and shows twelve different numbers. In Excel that would need twelve formulas. In Power BI there's one: `Turnover = SUM(Sales[Amount])`. Each bar calculates it on **its own rows**. Whoever understands this sentence understands DAX. Whoever doesn't collects recipes from the internet for years.
+
+@ Filter context | The filter context is the set of filters, from the visual, slicers, page and relationships, that determines which rows are visible to a measure when it is evaluated. | Which rows does this cell see? | The bar “Goa, March” sees only the sales from Goa in March.
+
+```picture flow How a cell gets its number
+cards | All rows | 500,000 sales
+pin | Filters | Goa, March, lamps
+magnifier | What's left | 312 rows
+abacus | The measure | SUM on the 312
+```
+
+### Measure or column?
+```compare Calculated column | Measure
+Calculated | At refresh, for each row | At the moment it's shown
+Knows | Its own row | The filter context
+Takes | Memory | Time
+Use for | Something to filter or group by | Everything that is a result
+same: Both are written in DAX, and beginners confuse them for exactly that reason.
+```
+“Price class: cheap, middle, expensive” is a column. “Average order” is a measure.
+
+### CALCULATE changes the filters
+`CALCULATE(measure, filter …)` says: *work out this measure, but as if the filters were different.* It's the only function that can do it, and nearly everything else builds on it.
+
+```text Four measures that carry a whole report
+Turnover        = SUM ( Sales[Amount] )
+Turnover Goa    = CALCULATE ( [Turnover], Shop[City] = "Goa" )
+Turnover all    = CALCULATE ( [Turnover], REMOVEFILTERS ( Product ) )
+Share           = DIVIDE ( [Turnover], [Turnover all] )
+```
+
+```worked What does the cell show?
+given: A table by city. Goa: lamps 300, pens 100. Pune: lamps 500, pens 100. The slicer is set to lamps
+find: In the row Pune: Turnover, Turnover Goa, Turnover all and Share
+- Turnover | Pune and lamps: 500
+- Turnover Goa | the filter on the city is *replaced*: Goa and lamps: 300
+- Turnover all | the filter on products is taken away, the city stays: 500 + 100 = 600
+- Share | 500 ÷ 600 = 83%
+answer: 500, 300, 600, 83%. Take each measure, write down the filters of the cell, change them as CALCULATE says, and only then add up.
+```
+
+### Totals aren't sums of the rows
+The total row has its own filter context: *no* city. So the measure is calculated anew on all rows. For turnover it's the same as the sum. For an average, a share or a number of different customers it isn't, and that's right: a customer who bought in two cities is one customer.
+
+### Row context and the X functions
+`SUM(Sales[Amount])` adds up a column. If you need quantity × price for each row first, use `SUMX(Sales, Sales[Qty] * Sales[Price])`: it goes through the rows one by one, calculates, and adds up. `AVERAGEX(VALUES(Date[Month]), [Turnover])` is the average *of the months*.
+
+```diagram Which tool?
+(I need a number) -> {To group or filter by it?} : yes -> [Calculated column, better in Power Query]
+{To group or filter by it?} : no -> {Same filters as the cell?} : yes -> [Simple measure]
+{Same filters as the cell?} : no -> [CALCULATE]
+```
+
+> Use `DIVIDE(a, b)` instead of `a / b`: it leaves the cell empty when b is 0, instead of showing “Infinity”.
+
+! `VAR` stores a value at the point where it stands. A variable defined outside of `CALCULATE` isn't recalculated inside it. That's useful, and it's a favourite trap.
+
+```exam
+2 | What does CALCULATE do?
+It evaluates an expression in a changed filter context: filters are added, replaced or removed.
+
+5 | Why can the total of a table with distinct customers be smaller than the sum of its rows?
+The measure is evaluated for the total in its own context, all cities. A customer with purchases in two cities counts once in each of the two rows, but only once in the total.
+
+10 | Write measures for: turnover, orders, average order, share of the category in the total, turnover of customers with more than one order. Explain the filter context of each in a table by category.
+~~~text The measures
+Turnover      = SUM ( Sales[Amount] )
+Orders        = DISTINCTCOUNT ( Sales[OrderId] )
+Average order = DIVIDE ( [Turnover], [Orders] )
+Share         = DIVIDE ( [Turnover], CALCULATE ( [Turnover], REMOVEFILTERS ( Product ) ) )
+From regulars = CALCULATE ( [Turnover], FILTER ( VALUES ( Sales[CustomerId] ), [Orders] > 1 ) )
+~~~
+In the row “Lamps”: *Turnover* sees sales of lamps. *Orders* counts orders that contain a lamp; an order with a lamp and a pen counts in both rows, so the rows add up to more than the total. *Average order* is therefore lamp turnover for each order with lamps, not the value of the whole order; the title must say so. *Share* removes all product filters below the line, while date and city remain. *From regulars*: for each customer in the context, the number of orders **with lamps** is counted, so it means “customers who bought lamps more than once”. If customers with several orders of *anything* are meant, the inner measure needs `REMOVEFILTERS(Product)`. That last difference is the one worth discussing with whoever asked.
+```
+? A card shows 1,000 different customers, the rows of the table by city add up to 1,080. Which is right?
+* Both: some customers bought in more than one city
+- Only 1,080
+- Only 1,000, the rows are wrong
+- Neither
+= The total is calculated anew and counts every customer once.
+
+# 4
+## 20 | Time Done Right: Last Year, So Far, and Moving Averages
+“₹4.2 lakh.” Good or bad? A number alone says nothing. Beside it must stand another: last month, last year, the plan. In Power BI these comparisons take one line each, on one condition: a proper date table. Without it, the functions return blank or, much worse, something that's nearly right.
+
+@ Time intelligence | Time intelligence comprises DAX functions that shift or extend the date filter, so that a measure can be evaluated for a related period. | The same measure, on other days. | Turnover, but for the same days one year earlier.
+
+```picture flow Shift the days, keep the measure
+calendar | Selected | March 2026
+left | Shift | one year back
+calendar | Seen | March 2025
+abacus | Measure | the same formula
+```
+
+### The measures you'll use every week
+```text Time in five lines
+Last year   = CALCULATE ( [Turnover], SAMEPERIODLASTYEAR ( 'Date'[Day] ) )
+Growth      = DIVIDE ( [Turnover] - [Last year], [Last year] )
+Month so far = TOTALMTD ( [Turnover], 'Date'[Day] )
+Year so far = TOTALYTD ( [Turnover], 'Date'[Day], "31/3" )
+Last 28 days = CALCULATE ( [Turnover], DATESINPERIOD ( 'Date'[Day], MAX ( 'Date'[Day] ), -28, DAY ) )
+```
+The `"31/3"` tells it that the Indian financial year ends in March. If it's missing, the counter starts in January, and finance calls.
+
+### The unfinished month
+```worked A fall that never happened
+given: Today is 10 March. March so far ₹1.4 lakh; the whole of March last year ₹3.9 lakh; its first 10 days ₹1.2 lakh
+find: The growth, done wrongly and rightly
+- Whole month against ten days | (1.4 − 3.9) ÷ 3.9 = −64%
+- Ten days against ten days | (1.4 − 1.2) ÷ 1.2 = +17%
+answer: +17%. `SAMEPERIODLASTYEAR` takes the days in the selection; the selection “March” has 31. So limit the date table to days up to the last sale, with a column such as `IsPast`, and filter by it.
+```
+
+### Moving averages
+Days jump: weekends, rain, pay day. Use windows that contain **whole weeks**, 7 or 28 days. A 30-day window sometimes contains four Sundays and sometimes five, and the curve gets waves that nobody caused.
+
+| Question | Comparison |
+| Did the campaign work? | The same weekdays before it |
+| Is the year going well? | Year so far against last year so far |
+| Which direction? | 28-day average |
+| Diwali month | October and November together |
+
+```diagram Which comparison?
+(A number needs a neighbour) -> {Seasonal business?} : yes -> [Same period last year]
+{Seasonal business?} : no -> {Short and jumpy?} : yes -> [Moving average]
+{Short and jumpy?} : no -> [Previous period]
+```
+
+```compare Month so far | Last 28 days
+On the 1st | Nearly zero | Full
+Jumps | At every beginning of a month | Never
+Good for | Reaching a target | Seeing a direction
+same: Both add up turnover over days, only over different ones.
+```
+
+> Put the comparison *into* the title: “Turnover March 1–10: ₹1.4 lakh, +17% on last year”. Then nobody has to calculate.
+
+! Growth from a tiny base is a firework: from ₹2,000 to ₹9,000 is +350%. Show the amount next to it, or leave the percentage empty below a minimum.
+
+```exam
+2 | What must a date table fulfil for time functions?
+One row for each day without gaps over all full years concerned, a unique date column, connected to the fact table and marked as a date table.
+
+5 | Write measures for the turnover of the previous month and for growth in percent. What appears in the first month?
+`Previous = CALCULATE([Turnover], DATEADD('Date'[Day], -1, MONTH))`, `Growth = DIVIDE([Turnover] - [Previous], [Previous])`. In the first month there's no previous one, so `Previous` is blank and `DIVIDE` returns blank; that's right, 0% or 100% would be wrong.
+
+10 | A manager says: “The report shows −30% for the current quarter, but the business is running well.” Find possible causes and correct the report.
+**1.** Unfinished quarter compared with a full one: compare the same number of days; most probable. **2.** Moved holidays: Diwali last year inside the quarter, this year outside; show both quarters together or compare from the holiday. **3.** Missing data: a shop hasn't delivered since the 14th; check the number of shops for each day. **4.** Financial year: “quarter” by calendar instead of from April. **5.** Different status: open orders aren't counted yet, but last year all are closed. **6.** A real decline in one part. **Procedure**: first “as of” and number of days on the page; a table by week with this year and last year; if the difference sits only in the last weeks, it's 1 or 3. **Correction**: column `IsPast`; measure *Last year, same days*; title “12 of 13 weeks”; warning if a shop is missing. Suppose +6% remains. Then the manager was right, and the report has learned to be honest.
+```
+? It's 10 March. March so far is compared with the whole March of last year. What does the report show?
+* A large fall that doesn't exist
+- Exactly the right growth
+- Too much growth
+- An error message
+= Ten days can't be compared with thirty-one. Limit last year to the same days.
+
+# 5
+## 20 | Ranks, Tops and Segments: Showing What Matters
+A table with 800 products answers no question. A bar chart with 800 bars doesn't either. Managers want three things: *Which are the best? How much of the total are they? And who belongs to which group?* All three are ranking and grouping, and all three have one trap: the answer must still be right when somebody clicks on a filter.
+
+@ Ranking measure | A ranking measure evaluates another measure for each member of a set within the current filter context and returns the position of the current member. | Which place, among those that are visible now? | Lamps are third in India and first in Goa.
+
+```picture flow From 800 rows to one message
+page | 800 products | nobody reads that
+podium | Top 10 | with their names
+box | The rest | as one bar
+speaking | The sentence | “10 products bring 62%”
+```
+
+### Rank that reacts
+```text Rank, top 10, and the rest
+Rank       = RANKX ( ALLSELECTED ( Product[Name] ), [Turnover], , DESC, DENSE )
+Top 10     = CALCULATE ( [Turnover], TOPN ( 10, ALLSELECTED ( Product[Name] ), [Turnover] ) )
+Rest       = [Turnover] - [Top 10]
+Top share  = DIVIDE ( [Top 10], [Turnover] )
+```
+`ALL` compares with *all* products, `ALLSELECTED` with those that are left after the user's filters. If somebody chooses “Kitchen”, he expects place 1 to be a kitchen product. Usually, `ALLSELECTED` is what's meant.
+
+### The ABC analysis
+```worked Who brings 80%?
+given: Six products: 500, 300, 100, 50, 30, 20 (thousand rupees)
+find: The cumulative share, and classes A up to 80%, B up to 95%, C the rest
+- Total | 1,000
+- Cumulative | 50%, 80%, 90%, 95%, 98%, 100%
+- Classes | A: two products; B: the next two; C: the last two
+answer: Two of six products bring 80%. A must never be out of stock, C may. This is why shops know their A list by heart.
+```
+
+### Fixed groups or moving ones?
+```compare Column in the table | Measure with limits
+“Customer class” is calculated | At refresh | For the current selection
+If somebody filters to March | Stays the same | Follows
+Can be on the axis | Yes | Only with a helper table
+same: Decide by the question: “who *is* a large customer?” or “who was one in March?”
+```
+For moving groups, make a small table without a relationship: *Bronze 0–999, Silver 1,000–9,999, Gold from 10,000*, and count in a measure the customers whose turnover lies within the limits of the row. This is called **dynamic segmentation**, and the limits can be changed without touching a formula.
+
+### A chart that says where it's from
+| Instead of | Better |
+| A pie with 14 pieces | Bars, sorted, top 10 and “rest” |
+| Rank as a column of numbers | Order of the bars |
+| Only the top ten | Also their share in the total |
+
+```diagram What is asked?
+(“Which are the best?”) -> {Of all, or of the selected ones?} : selected -> [ALLSELECTED]
+{Of all, or of the selected ones?} : all -> [ALL]
+[ALLSELECTED] -> {Equal values possible?} : yes -> [Second criterion: the name]
+```
+
+> With small numbers, ranks jump. A shop with 6 orders is first in one month and last in the next. Rank only from a minimum, say 30 orders.
+
+! *Top 10* returns eleven rows if two share place ten. That isn't a mistake, `TOPN` refuses to choose. Give it a second criterion.
+
+```exam
+2 | What is the difference between ALL and ALLSELECTED?
+`ALL` removes all filters on the column or table; `ALLSELECTED` keeps those that the user has set outside of the visual.
+
+5 | Explain an ABC analysis in five sentences, with its use.
+Products are sorted by turnover, largest first. Their shares are added up. Those up to 80% are class A, up to 95% B, the rest C. A few products usually make up A. Attention, stock and checks are distributed accordingly: A daily, C once a quarter.
+
+10 | Customers are to be sorted into Gold, Silver and Bronze by turnover in the selected period. Describe the model, measures and pitfalls.
+**Helper table** `Classes`: name, from, to, order; no relationship to anything. **Measure**: `Customers = COUNTROWS(FILTER(VALUES(Customer[Id]), [Turnover] >= MIN(Classes[From]) && [Turnover] < MAX(Classes[To])))`; the class stands on the axis, and in each cell `MIN` and `MAX` give its limits. **Turnover of the class**: `SUMX` over the same filtered customers. **Pitfalls**: 1. limits without gaps and overlaps: from ≤ x < to. 2. The total row has no single class: `MIN(From)` is 0, `MAX(To)` infinity, so it's right by luck; test it. 3. Period: Gold “from ₹10,000” in a month is something else than in a year; offer limits for each month or fix the period at 12 months. 4. Customers without purchases don't appear in `VALUES` after relationships? They do, with blank turnover, and 0 ≤ blank counts as Bronze: exclude them on purpose. 5. Speed with a million customers: calculate at night. **Report**: bars with number and share of turnover: “4% of customers are Gold and bring 41%”.
+```
+? A user filters to “Kitchen”, and the best kitchen product shows rank 7. Which function was used?
+* `ALL`, so all products take part in the ranking
+- `ALLSELECTED`
+- `DIVIDE`
+- `SUMX`
+= `ALL` ignores the filter. With `ALLSELECTED` it would be number 1.
+
+# 6
+## 20 | Reports People Open Twice
+Most reports are opened once, admired, and never again. Not because the numbers are wrong. Because nobody finds an answer to *his* question in the first ten seconds. A report isn't a wall of charts. It's a conversation: it says the most important thing first, and then answers “why?” as often as somebody asks.
+
+@ Report design | Report design arranges measures and visuals so that a defined audience can answer defined questions quickly and correctly. | Who asks what, and does he see it in ten seconds? | A shop manager sees in the morning: yesterday, against last week, and what's out of stock.
+
+```picture flow Three questions before the first chart
+people | Who? | shop managers, at 9
+question | What will they decide? | staff and orders
+clock | How much time? | one minute
+pencil | Then draw | on paper first
+```
+
+### The page as a newspaper
+```diagram From the top left downwards
+[Headline: 4 numbers with a comparison] -> [The course over time] -> [Where? By shop and category] -> [Details on a page of their own]
+```
+Eyes begin at the top left. There stands what matters most. Four figures, not fourteen, and each with a comparison: “₹4.2 lakh, +8% on last week”. Below, one line over time. Then bars that say *where*. The table with all the rows gets a page of its own, reached by a click.
+
+### Which visual?
+| Question | Take | Not |
+| How much now? | A card with a comparison | A speedometer |
+| How does it develop? | A line | Coloured columns for 24 months |
+| Who is larger? | Bars, sorted | A pie with many pieces |
+| How do two things hang together? | Points | Two lines with two axes |
+| Exact numbers | A table | A chart with a label on each point |
+
+### Clicks that lead somewhere
+**Slicers** for what everybody chooses: period, shop. **Drill-through**: a right click on “Goa” opens the page about Goa. **Tooltips** show the small course when somebody hovers over a bar. **Bookmarks** store a view. Use two of these well, instead of all of them.
+
+### Who may see what
+**Row-level security** filters by the person who is looking: `Shop[Manager] = USERPRINCIPALNAME()`. Everybody opens the same report and sees his own shop. Test it with *View as*, before the first one sees the salaries of the others.
+
+### Quick enough
+```worked Why does the page take nine seconds?
+given: 24 visuals on a page, each asks the model once, about 0.4 s, and roughly one after the other
+find: The time, and after cutting down to 8
+- Now | 24 × 0.4 = 9.6 s
+- After | 8 × 0.4 = 3.2 s
+answer: Each visual is a query. Fewer visuals are quicker *and* clearer. Then look with the Performance analyzer for the one that takes longest.
+```
+
+```compare Dashboard to watch | Report to explore
+Question | Is everything all right? | Why isn't it?
+Opened | Daily, for a minute | When something is odd
+Contains | A few numbers, limits, colours | Filters, details, comparisons
+same: If you mix the two, it's too much for one and too little for the other.
+```
+
+### After publishing
+Look at the usage statistics after four weeks. Pages that nobody opens go. Ask three people to find an answer while you watch in silence. You'll learn more in ten minutes than from a survey. And note at the foot of the page: *data as of*, source, definition, whom to ask.
+
+> Build the page for the person who has the least time. The others will find the rest.
+
+! Red and green alone are invisible to about one man in twelve. Add an arrow or a word. And red only for what needs somebody to act, or soon nobody will look.
+
+```exam
+2 | What is row-level security?
+Filters stored in the model that restrict which rows a user sees, depending on his role or sign-in.
+
+5 | Name five rules for a good report page with a reason for each.
+The most important top left (eyes begin there); every number with a comparison (else it says nothing); at most about eight visuals (clear and quick); bars sorted by size (order is information); the same colour for the same thing on all pages (nobody has to learn it again).
+
+10 | The management wants “a dashboard with everything”. How do you proceed? Describe conversation, design, test and operation.
+**Conversation**: three questions to each of the four people: Which decision do you take on Mondays? Which number do you need for it? What would you do if it were 20% lower? Numbers without an answer to the third fall out. From 41 wishes, 9 remain. **Design on paper**: page 1: turnover, margin, new customers, complaints, each against last year and plan; the course of 13 weeks; bars by region. Page 2: regions, page 3: products, page 4: details; reached by drill-through. **Definitions** beside each number, signed off by finance. **Build**: star, 12 measures, no calculation in visuals. **Test**: numbers against the closing of last month; row-level security with three people; the opening time under 3 s; two managers solve four tasks without help. **Operation**: refresh at 6, a mail on failure, a person responsible, a list of changes. **After four weeks**: page 3 is hardly opened: the product people want a weekly mail with exceptions. So they get one. “Everything” was the wish. What was needed is: seeing in one minute whether one must act.
+```
+? A page has 24 visuals and opens slowly. What helps first?
+* Fewer visuals: each one asks the model
+- A larger screen
+- More colours
+- Another file name
+= Each visual sends at least one query. Eight good ones are quicker and clearer.

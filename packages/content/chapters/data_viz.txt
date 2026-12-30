@@ -1,0 +1,843 @@
+# 1
+## 20 | Choosing the Right Chart
+A chart is an answer without words. So there must first be a question. “Make a chart of the sales” isn't one. “Which city is ahead?” is, and so is “since when?”. Each kind of question has a form that the eye answers at once, and ten others in which one has to search. This chapter is about the way from question to form.
+
+@ Visual encoding | A visual encoding maps data values to visual properties such as position, length, angle, area or colour. | Numbers become something the eye can compare. | Sales become the length of a bar.
+
+### What the eye can do well
+In 1984, the statisticians William Cleveland and Robert McGill measured how exactly people read different forms. The order has been confirmed ever since.
+
+```picture flow From exact to vague
+pin | Position | on a common line
+bars | Length | from the same start
+cake | Angle, area | roughly
+palette | Colour shade | more or less only
+```
+So put the most important thing on **position** or **length**, and leave colour for groups. That's the whole reason why bars beat pies.
+
+| Question | Chart |
+| Who is larger? | Sorted bars |
+| How has it developed? | Line |
+| How do two things hang together? | Scatter plot |
+| How is it distributed? | Histogram, box plot |
+| Share of the whole? | One stacked bar; a pie with 2 to 3 pieces |
+| Where? | Map, only if the place matters |
+| One number | The number itself, large |
+
+```diagram From the question to the form
+(Question) -> {About time?} : yes -> [Line]
+{About time?} : no -> {Two numbers for each thing?} : yes -> [Points]
+{Two numbers for each thing?} : no -> {One value for each group?} : yes -> [Bars, sorted]
+{One value for each group?} : no -> [Histogram]
+```
+
+```worked Why not a pie?
+given: Shares 23, 21, 20, 19, 17%
+find: What one can read off in each form
+- As a pie | five nearly equal pieces; the order can only be guessed
+- As bars | 23 against 21 is 9.5% longer: visible at a glance
+answer: Differences in length of 5% can be seen, differences in angle hardly. If you have to write the numbers on the pie anyway, you've drawn a round table.
+```
+
+```compare Exploring | Explaining
+For | Yourself | Others
+How many | Fifty, quickly | One, carefully
+Title | None | The message as a sentence
+same: The same data. Most bad charts are ones of the first kind that were shown to others.
+```
+
+### Less is more, up to a point
+Leave out: 3D, shadows, thick grids, a legend if you can write the name on the line. Keep: axes with units, a source, the zero for bars.
+
+> Cover the title and ask a friend what the chart says. If he says something else than you meant, change the chart and not your friend.
+
+! Two different scales on the left and right side suggest a connection that you've drawn yourself: by moving a scale, any two lines can be made to meet. Draw two charts, one above the other.
+
+```exam
+2 | Name the visual property that people read most exactly.
+Position on a common scale, followed by length from a common start.
+
+5 | Which chart for: a) temperature over a year, b) marks of 300 students, c) height and weight, d) turnover of 12 shops? Reasons.
+a) Line: order and direction in time. b) Histogram: shape of a distribution. c) Scatter plot: two numbers for each person. d) Bars, sorted: comparing groups, the order is information.
+
+10 | A report shows a 3D pie with 9 pieces, a legend at the side, and two axes in the chart beside it. Criticise it and design a replacement.
+**3D**: pieces at the front look larger; 18% can look like 25%. **Nine pieces**: small ones can't be compared, and nine colours can't be kept apart. **Legend**: the eye travels to and fro nine times. **Two axes**: the crossing point of the lines means nothing. **Replacement 1**: horizontal bars, sorted; the five largest, then “4 others”; values at the end of each bar, so no axis is needed; the one bar that the text is about in orange, the rest grey. **Title**: “Kitchen brings a third of turnover, twice as much as any other”. **Replacement 2**: two line charts one above the other with the same time axis, each with its own unit; or, if only the *development* is to be compared, both as an index (January = 100) in one chart with one axis. **Test**: three people say in five seconds what they see.
+```
+? You want to show which of 12 cities sells most. What do you choose?
+* Horizontal bars, sorted by size
+- A pie with 12 pieces
+- A line through the cities
+- A 3D column chart
+= Length from a common start is read most exactly, and the order is part of the answer.
+
+# 2
+## 20 | Matplotlib Properly: Figure, Axes and Your Own Style
+Most people learn Matplotlib by copying, and end up with forty lines of which they understand ten. Yet the whole library rests on one idea: there's a **sheet of paper**, and on it are one or several **fields** with axes. Everything you draw, you say to a field. Once that's clear, the rest is looking things up.
+
+@ Axes object | In Matplotlib, a Figure is the whole canvas and an Axes is one plotting area within it, with its own scales, labels and drawn elements. | The paper, and a field on the paper. | `fig, ax = plt.subplots()`, then `ax.bar(…)`.
+
+```picture parts A sheet and its parts
+page | Figure | the paper, its size
+window | Axes | a field with scales
+ruler | Axis | ticks and labels
+pencil | Artists | lines, bars, text
+```
+
+```python A chart that can be shown to somebody
+import matplotlib.pyplot as plt
+
+cities = ["Pune", "Goa", "Agra", "Delhi"]
+sales = [48, 31, 22, 65]
+pairs = sorted(zip(sales, cities))
+
+fig, ax = plt.subplots(figsize=(6, 3), layout="constrained")
+bars = ax.barh([c for _, c in pairs], [s for s, _ in pairs], color="#c9c9c9")
+bars[-1].set_color("#f28c28")
+ax.bar_label(bars, padding=4)
+ax.set_title("Delhi sells most, twice as much as Goa", loc="left", weight="bold")
+ax.spines[["top", "right", "bottom"]].set_visible(False)
+ax.set_xticks([])
+fig.savefig("sales.png", dpi=200)
+```
+Read it from above: *paper, field, bars, one highlighted, values, title, tidy up, save*. Every good chart has these eight steps.
+
+```compare plt.plot(…) | ax.plot(…)
+Draws in | The field used last | This field
+With several charts | Confusing | Clear
+Good for | A quick look | Everything else
+same: `plt.title` is `ax.set_title`: the second kind mostly begins with `set_`.
+```
+
+### Several fields
+`fig, axes = plt.subplots(2, 3, sharey=True)` gives a grid; `axes[0, 1]` is the second in the first row. `sharey=True` gives all of them the same scale. That's not only pretty, it's what makes them comparable.
+
+```worked How large is the picture?
+given: `figsize=(6, 3)` and `dpi=200`
+find: The size in pixels, and the width needed for a slide with 1,920 pixels
+- Pixels | 6 × 200 = 1,200 by 3 × 200 = 600
+- For the whole width | 1,920 ÷ 6 = 320 dpi
+answer: Inches times dpi. Change `figsize` for the *proportion of the text to the drawing*, and dpi for sharpness.
+```
+
+### Your own style, once
+```python At the top of every notebook
+plt.rcParams.update({
+    "font.size": 11, "axes.spines.top": False, "axes.spines.right": False,
+    "axes.titlelocation": "left", "axes.titleweight": "bold", "figure.constrained_layout.use": True,
+})
+```
+
+| Trouble | Remedy |
+| Labels are cut off | `layout="constrained"` |
+| Names overlap | `barh` instead of `bar`; not turning them by 90° |
+| 100,000 instead of 1 lakh | `ax.yaxis.set_major_formatter(…)` |
+| Dates as black noise | `mdates.MonthLocator()` |
+| 50,000 points as a blot | `alpha=0.1`, or `hexbin` |
+
+> Store vector formats (`.svg`, `.pdf`) for print and slides, `.png` for the web.
+
+! In a loop that makes 200 charts, close each with `plt.close(fig)`. Otherwise all stay in memory, and at chart 150 the computer stops.
+
+```exam
+2 | What is the difference between Figure and Axes?
+Figure is the whole canvas, Axes a single plotting field on it with its own scales.
+
+5 | Write a chart with two fields one above the other: line of sales and bars of orders, same time axis.
+~~~python Two fields
+fig, (a, b) = plt.subplots(2, 1, sharex=True, figsize=(7, 5), layout="constrained")
+a.plot(days, sales)
+a.set_title("Sales (₹ thousand)", loc="left")
+b.bar(days, orders)
+b.set_title("Orders", loc="left")
+~~~
+`sharex=True` keeps the time axes together, so a day stands above itself.
+
+10 | Turn a raw chart into one ready for publication. Name each step and its reason.
+**Raw**: `df.plot()`, six coloured lines, legend over the data, title “df”. **1. Message**: “Goa overtakes Pune in August.” **2. Highlight**: these two in orange and dark grey, four others light grey. **3. Names at the ends** of the lines instead of a legend: `ax.text(x[-1], y[-1], name, va="center")`. **4. Axis**: title left as a sentence, unit in the subtitle “orders a day, 7-day average”; no y label turned by 90°. **5. Ticks**: months; few horizontal lines, light. **6. Remark** at the crossing: a thin line and three words. **7. Size** for its destination: column width 8.5 cm, font at least 8 points *at that size*. **8. Colours**: distinguishable in grey and for colour-blind readers. **9. Source and date** below, small. **10. Save** as PDF and keep the script, so that next month's figure is made by one command.
+```
+? Six charts are to be compared with each other. What matters most?
+* The same scale for all: `sharey=True`
+- Different colours
+- A legend in each
+- Each with its best zoom
+= With different scales, the smallest group can look like the largest.
+
+# 3
+## 20 | Distributions and Relationships
+Two classes, both with an average of 60. In one, everybody has between 50 and 70. In the other, half have 30 and half 90. A bar chart shows two bars of equal height, and the most important thing about these classes is lost. This chapter is about charts that show **all** the values, not only their mean.
+
+@ Histogram | A histogram divides the range of a variable into intervals and draws for each a bar whose area is proportional to the number of observations. | Sort into boxes, stack them up. | Marks in steps of ten: how many in each?
+
+```picture flow From numbers to a shape
+notebook | 300 marks | a list
+box | Boxes | 0–9, 10–19, …
+bars | Stack | one bar for each box
+mountain | A shape | one hill or two?
+```
+
+### The width of the boxes decides what you see
+Too wide, and two hills become one. Too narrow, and everything looks like a comb. Try three widths before you believe anything. A starting point is the rule by Freedman and Diaconis.
+
+```worked A sensible width
+given: 1,000 values, quartiles 40 and 64
+find: Width = 2 · IQR ÷ ∛n
+- IQR | 24
+- ∛1000 | 10
+- Width | 48 ÷ 10 = 4.8
+answer: About 5, and that's also a round number. Boxes from 40 to 45 are read more easily than those from 38.4 to 43.2.
+```
+
+| Chart | Shows | Hides |
+| Histogram | The shape | The single value |
+| Box plot | Middle, quartiles, strays; many groups | Two hills |
+| Violin | Shape for several groups | The number of values |
+| Points with jitter | Each value | Nothing, up to about 200 |
+| ECDF | The share below each value, exactly | Is unfamiliar to many |
+
+```compare Box plot | Points
+With 12 values | Pretends precision | Honest
+With 50,000 | Clear | A black block
+Two hills | Invisible | Visible
+same: Both over each other, a light box and small points, is often the best answer.
+```
+
+### Two numbers for each thing
+A scatter plot shows **form** (line, curve, clouds), **strength**, **direction** and **strays**. The correlation r pours it all into one number, and only for straight lines: a perfect arch has r = 0.
+
+& correlation
+
+```diagram Read a scatter plot
+(A cloud of points) -> {Several clouds?} : yes -> [Colour by group: perhaps the relation turns round]
+{Several clouds?} : no -> {Straight?} : yes -> [r, and a line]
+{Straight?} : no -> [Logarithm, or a smooth curve]
+```
+
+### Too many points
+100,000 points are a blot. Transparency (`alpha=0.05`), hexagons that count (`hexbin`), or a random sample of 2,000. The last is unpopular and mostly the best.
+
+### Logarithms
+Incomes, city sizes, clicks: a few giants, many dwarfs. On an ordinary axis all dwarfs lie on zero. On a logarithmic one the step from 1 to 10 is as long as that from 10 to 100. Equal distances are equal *factors*. Say so on the axis.
+
+> For groups with few values, show the points. A box over five numbers is a drawing of nothing.
+
+! An axis that ends at 100 and stray values at 900: they've been cut off without a word. Write “3 values above 100 not shown”.
+
+```exam
+2 | What does a box plot hide?
+Several peaks and the number of values; two quite different distributions can have the same box.
+
+5 | Marks: 12, 15, 18, 22, 25, 71, 75, 78, 82, 88. Which chart, and what does it show? What would mean and box say?
+A dot plot or a histogram with width 10: two groups around 18 and 79. The mean, 48.6, lies where nobody is. The box reaches from 18 to 78 and looks like a broad, normal distribution. A teacher with these results needs two lessons, not one for the average.
+
+10 | You receive delivery times for 40,000 orders with district, hour and weather. Which charts do you make in which order, and what do you look for in each?
+**1. Histogram** of all times, width 2 min: a hill at 28, a long tail to the right, a peak at exactly 60? That'd be an artefact: somebody closes orders after an hour. **2. ECDF** with a line at 40 min: 83% on time; for the promise, this is the number. **3. Box plots by hour**: median rises from 26 to 37 between 19 and 21, the upper quartile much more: evenings aren't only slower, but less predictable. **4. By district**, sorted by median, with n; districts under 100 orders grey. **5. Scatter plot** distance against time, hexagons, with a smooth line: straight up to 5 km, then flat (motorbikes on the ring road); points far above: queue at the kitchen? **6. The same, two fields**: dry and rain, same scales: rain shifts everything by 6 min, whatever the distance: so it's not the ride but the wait for riders. **7. For the report**, one of them: number 3, title: “Evenings, one order in three comes late”. The other six remain in the notebook.
+```
+? Two groups have the same mean and the same box plot. Can they still be very different?
+* Yes, for example one hill against two
+- No
+- Only if n differs
+- Only with outliers
+= A box consists of five numbers. Draw the points or a histogram.
+
+# 4
+## 20 | Small Multiples and Colour
+Twelve cities, one line each, twelve colours: a plate of spaghetti. Nobody can follow the line of Agra. Now draw twelve small charts, all with the same axes, one city in each. Suddenly you see everything: the one that falls, the two that jump in March, the ones that sleep. **Repeating** is stronger than **overlaying**.
+
+@ Small multiples | Small multiples are a series of similar charts using the same scales and design, each showing a different subset of the data. | The same picture again and again, with another part of the data. | One little line chart for each city.
+
+```picture flow From spaghetti to an album
+thread | One chart | 12 lines, a knot
+scissors | Cut | one field for each
+ruler | Same scales | so they compare
+eye | Seen | Agra falls
+```
+
+### Order the fields
+By the alphabet you find a city. By size or by *change* you find a story. Draw all the other lines very light in each field, and the one concerned in colour: then each city also shows its place among the rest.
+
+### Colour has three jobs
+| Job | Scale | Example |
+| Tell apart | Separate hues, at most 6 to 8 | Bus, train, car |
+| More and less | One hue, from light to dark | People for each km² |
+| Below and above a middle | Two hues with a neutral middle | Change: −20% to +20% |
+
+A rainbow has none of these: yellow looks brighter than blue without being “more”, and borders appear where the data has none.
+
+```worked Enough contrast?
+given: Relative luminance of white 1.0, of light orange 0.42, of dark grey 0.03
+find: The contrast (L₁ + 0.05) ÷ (L₂ + 0.05) of both as text on white
+- Orange | 1.05 ÷ 0.47 = 2.2
+- Dark grey | 1.05 ÷ 0.08 = 13
+answer: 4.5 is the minimum for normal text. So orange isn't for writing, but fine for a wide bar beside its label.
+```
+
+### Not everybody sees the same colours
+About 1 man in 12 and 1 woman in 200 confuse red and green. Use blue and orange, and never colour **alone**: add direct labels, shapes or patterns. Test: print it in grey. Is it still readable?
+
+```diagram Which colours?
+(Colour is needed) -> {Do the groups have an order?} : no -> [Hues, ≤ 8]
+{Do the groups have an order?} : yes -> {Is there a meaningful middle?} : yes -> [Two hues, neutral middle]
+{Is there a meaningful middle?} : no -> [Light to dark]
+```
+
+```compare Colour for everything | Colour for one thing
+12 bars | In 12 colours | 11 grey, 1 orange
+The eye | Jumps about | Knows where to look
+same: The data is the same. Colour is a pointing finger, and one can only point at one thing at a time.
+```
+
+> The same thing always has the same colour, on every page. If Pune is blue on page 1 and red on page 4, readers will confuse them, and they'll be right to.
+
+! Free scales in small multiples (`sharey=False`) make every city look equally dramatic. If you need them, because sizes differ by a factor of 100, write it large above the chart, or show growth instead of size.
+
+```exam
+2 | What are small multiples?
+Several small charts with the same design and the same scales, each for a different part of the data.
+
+5 | Which kind of colour scale for: a) languages, b) rainfall, c) difference from the average? Why no rainbow?
+a) Separate hues without an order. b) One hue, light to dark. c) Two hues with a neutral middle at 0. The rainbow has no natural order for the eye, brightness goes up and down, false edges appear, and red-green lies in the middle of it.
+
+10 | Show the temperature of 28 states over 40 years on one page. Discuss three designs.
+**A: 28 lines in one**: only the range is visible; with one state highlighted at a time, usable for a talk. **B: small multiples**, 4 × 7, same scale 5 to 35 °C: the *level* is visible, but the change of 1 °C disappears in the span. So draw the **difference from the state's own mean 1986–1995**, scale −1 to +2: now 40 years of change can be compared, sorted by the rise, or arranged like the map so that each state is found at once. **C: stripes**: each state a row, each year a cell, colour blue-white-red around 0: very dense, the direction is seen at a glance, values can't be read. **Choice**: B with differences for a report (readable), C as the title picture (memorable). **For all**: neutral middle at 0; the same limits; grey for missing years; the source; text in the colour of the rest of the page.
+```
+? Twelve lines can't be told apart in one chart. What helps best?
+* Twelve small charts with the same scales
+- Twelve brighter colours
+- A larger legend
+- Thicker lines
+= Separate them in space instead of by colour, and keep the scale so they can be compared.
+
+# 5
+## 20 | Dashboards That Get Used
+In a car you see speed, fuel and a red light when something is wrong. Nobody has built in the average temperature of the tyres over the last 30 days. A good dashboard is like that: it answers one question, *is everything all right?*, in five seconds. Everything else is a report, and belongs on another page.
+
+@ Dashboard | A dashboard is a single view of the most important information needed to achieve one or more objectives, arranged so that it can be monitored at a glance. | Everything I need to watch, on one screen. | Kitchen of a restaurant: orders open, oldest order, what's sold out.
+
+```picture flow What happens in five seconds
+eye | A look | is something red?
+check | No | back to work
+warning | Yes | which one?
+magnifier | One click | the details
+```
+
+### A number needs company
+“312” says nothing. “312, target 300, yesterday 280, and a small line for the last 30 days” is an answer. Every tile consists of: *name, value, comparison, course*.
+
+| Tile | Good |
+| Orders today | 312 · +11% on last Tuesday, same hour |
+| Oldest open order | 14 min · limit 20 |
+| Late | 4.1% · target under 5% |
+
+Compare with the same weekday **at the same time**. At 11 in the morning, every shop is “−70%” against the whole of yesterday.
+
+```worked When should it turn red?
+given: Late deliveries usually 4%, from about 400 orders a day; daily wobble √(0.04 × 0.96 ÷ 400) = 1 point
+find: A limit that doesn't give a false alarm all the time
+- Limit 5% (one deviation) | false alarm on about 16% of days: once a week
+- Limit 6% (two) | about 2%: every seven weeks
+- Limit 7% (three) | 0.1%
+answer: 6% for “look at it”, 7% for “act now”. An alarm that rings every week for nothing is switched off by the second month, and then is missing on the one day it matters.
+```
+
+### Build
+```diagram From people to a page
+(Who watches?) -> What do they decide? -> Sketch on paper -> {Can they say in 5 s what's wrong?} : yes -> Build -> (Look at its use after 4 weeks)
+{Can they say in 5 s what's wrong?} : no -> Sketch on paper
+```
+
+```compare Dashboard | Report
+Question | Is something wrong? | Why?
+Reader | The same people, daily | Changing, now and then
+Interaction | None or one click | Filters, search
+same: The numbers must agree. Both should read from the same table.
+```
+
+### Streamlit in twenty lines
+```python A small web page with Python only
+import pandas as pd
+import streamlit as st
+
+@st.cache_data(ttl=600)
+def load():
+    return pd.read_parquet("orders.parquet")
+
+df = load()
+city = st.selectbox("City", ["All", *sorted(df.city.unique())])
+view = df if city == "All" else df[df.city == city]
+today, before = view[view.day == view.day.max()], view[view.day == view.day.max() - pd.Timedelta(days=7)]
+left, right = st.columns(2)
+left.metric("Orders", len(today), len(today) - len(before))
+right.metric("Late", f"{today.late.mean():.1%}", f"{today.late.mean() - before.late.mean():+.1%}", delta_color="inverse")
+st.line_chart(view.groupby("day").size())
+```
+The script runs from the top at every click. Hence `cache_data`: loading only every ten minutes.
+
+> Write “as of 11:42” at the top. Old numbers that look like new ones are worse than none.
+
+! If data is missing, show **that**, and not 0. “0 orders” sends somebody into the kitchen. “No data since 10:15” sends him to the right person.
+
+```exam
+2 | What is the difference between a dashboard and a report?
+A dashboard is for monitoring at a glance and shows whether something needs attention. A report explains and permits looking for causes.
+
+5 | Name five signs of a bad dashboard.
+More than about ten tiles; numbers without comparison; everything coloured; no time stamp; nobody can say which decision depends on it.
+
+10 | Design a dashboard for the emergency ward of a hospital: users, tiles, limits, technique.
+**Users**: the head nurse, standing, from 3 m away, at night as well. So: large type, dark mode, six tiles, no operation. **Decision**: call in a second doctor? Open another room? **Tiles**: 1. Waiting now: 14 (usual at this hour 9). 2. Longest wait in the highest urgency: 6 min, limit 10. 3. Beds free: 3 of 22. 4. Ambulances announced: 2, next in 8 min. 5. Course of the last 6 hours, with the usual range as a grey band. 6. Doctors on duty. **Limits** together with the staff: yellow = look, red = act, and beside it *what* to do. No red without an instruction. Colour plus symbol. **Data protection**: no names on the wall. **Technique**: data every 30 s; if nothing comes for 2 min, the page shows a grey bar “no data since …” and not old numbers. **Introduction**: two weeks beside the whiteboard, then compare. **Success**: time until the second doctor is called, and not “page views”.
+```
+? At 11 a.m., a tile shows “−68% against yesterday” every day. What's wrong?
+* Half a day is compared with a whole one
+- Sales are really falling
+- The colour
+- The tile is too small
+= Compare with the same hours of the same weekday.
+
+# 6
+## 20 | Honest Charts
+Nobody has to lie to deceive. It's enough to begin the axis at 98 instead of 0, to show the last three months instead of the last three years, or to double the width of a coin along with its height. All of it is “correct”. This chapter shows you the tricks. Not so that you use them, but so that you notice when you've used one without meaning to.
+
+@ Lie factor | The lie factor, introduced by Edward Tufte, is the size of an effect shown in a graphic divided by the size of the effect in the data. | How many times does the picture exaggerate? | Data +2%, bar 5 times as high: a factor of 200.
+
+```worked The cut axis
+given: Sales 98 and 100; the bars begin at 97
+find: The effect in the picture and in the data
+- In the data | (100 − 98) ÷ 98 = 2%
+- Bar heights | 1 and 3: +200%
+- Lie factor | 200 ÷ 2 = 100
+answer: The picture exaggerates a hundredfold. For **bars** the axis begins at zero, for the length *is* the number. **Lines** show changes and may begin higher, if the axis says so clearly.
+```
+
+### Area and volume
+A coin twice as wide has four times the area, a barrel twice as high and wide has eight times the volume. If the value has doubled, the eye sees four or eight times as much. For areas, let the *area* be proportional: radius × √2.
+
+| Trick | How you notice it |
+| Bars not from zero | Look at the lower left corner |
+| Convenient beginning | What was before it? |
+| Cumulated curve | It can only rise |
+| Two axes | Where do the lines meet, and why there? |
+| 3D | The front looks larger |
+| Percent without n | “50% more”: 2 to 3 |
+| A gap in the time axis | Distances between years unequal |
+| Map coloured by totals | It only shows where people live |
+
+```picture flow Four questions to every chart
+ruler | Where does the axis begin? | zero?
+calendar | Why this period? | and before?
+people | How many? | n
+speaking | Who paid? | the source
+```
+
+### Left out
+```compare Said | Kept silent
+Crime | “Up 50% this year” | From 4 to 6 cases
+Prices | “Our lowest ever” | The package has become smaller
+same: Each sentence is true. A chart lies most effectively by what isn't on it.
+```
+
+### Colour and words
+Red says *bad*, before anybody has read a number. A title such as “Costs explode” over +4% is a judgement. Write what can be seen: “Costs rose by 4%, twice as fast as last year”.
+
+```diagram Before you publish
+(Chart finished) -> {Would the message remain with an axis from 0?} : no -> [Say it: “axis cut”, or change it]
+{Would the message remain with an axis from 0?} : yes -> {And with a longer period?} : no -> [Show the longer one]
+{And with a longer period?} : yes -> {Would an opponent call it fair?} : yes -> (Publish)
+```
+
+> Show your chart to somebody who's hoping for the opposite result. He finds in one minute what your friends overlook.
+
+! A true chart of bad data is still a lie. “Satisfaction 96%”, asked of those who had just bought for the second time.
+
+```exam
+2 | Why must bar charts begin at zero?
+Because the value is encoded in the length of the bar; if part of it is cut off, the proportions of the lengths no longer correspond to those of the values.
+
+5 | An icon of a house is drawn twice as high and twice as wide because prices have doubled. What's the lie factor in the area? What would be right?
+Area × 4: +300% against +100%, a factor of **3**. Right: side × √2 = 1.41; better: bars, or two equally large houses beside one.
+
+10 | An energy company shows: “CO₂ halved!” Bars from 2019 (80) and 2025 (40), 3D, green, “index, own calculation”. Examine it as a journalist.
+**Period**: why 2019? If 2018 was 55 and 2019 an extraordinary year, the fall is a return to normal. Ask for all the years from 2010. **Index of what?** CO₂ *for each unit produced* or in total? If the production has doubled, a halved index means equal emissions. **Boundaries**: only the company's own chimneys, or also purchased electricity and the fuel sold? A sold power station disappears from the balance and continues to smoke. **Presentation**: 3D exaggerates; a bar chart from zero with six years would be fair; green as a colour anticipates the judgement. **Source**: “own calculation” without a method can't be checked: ask for the table and an external auditor. **A fair version**: two lines, 2010 to 2025, total and for each unit, sold plants marked, source. **Possible result**: “For each kilowatt hour, emissions fell by 30% since 2018. In total they fell by 6%, two thirds of it by selling a plant.” Everything on the poster was “true”.
+```
+? A line chart of temperature begins at 30 °C instead of 0. Is that dishonest?
+* Not by itself: lines show change, if the axis is clearly labelled
+- Always
+- Never, for any chart
+- Only in winter
+= Zero is binding for lengths, that is, for bars. For a line, choose a range that shows normal ups and downs in proportion.
+
+# 7
+## 20 | Storytelling: From a Chart to a Decision
+You've worked on it for three weeks. The audience has twenty minutes, and is thinking about lunch. They'll remember **one** thing. If you don't choose which, chance will. Telling a story with data doesn't mean inventing. It means leaving out everything that doesn't lead to the one sentence.
+
+@ Data storytelling | Data storytelling combines data, visuals and narrative so that a specific audience understands an insight and can act on it. | One message, one way to it. | “We lose customers in the first week. This is how we keep them.”
+
+```picture flow The oldest form of a story
+house | Situation | what everybody knows
+cloud | Trouble | what has changed
+bulb | Insight | why
+flag | Way out | what we do
+```
+
+### One sentence first
+Before you open a program, complete this: *“If they remember only one thing, then that …”*. Can't you? Then the analysis isn't finished.
+
+```compare Title as a label | Title as a message
+Example | “Retention by cohort” | “Since March, twice as many stay”
+The audience | Must search for it itself | Checks whether it's true
+Without you in the room | Understood by nobody | Understood by all
+same: The chart below it is the same.
+```
+Read only the titles of all your slides one after the other. If they form a paragraph that makes sense, the story is right.
+
+### Guide the eye
+Everything grey, one thing orange. Three words beside the point at which it happens: “new price, 1 March”. No legend. If a slide needs two thoughts, make two slides: first the axes and what they mean, then the line.
+
+```worked How many charts for twenty minutes?
+given: 20 minutes, 5 of them for questions; a chart needs about 2 minutes to be understood and discussed
+find: The number of charts
+- Time to speak | 15 minutes
+- Beginning and end | 3 minutes
+- Left | 12 ÷ 2 = 6
+answer: Six. You've got 31. The other 25 go into the appendix, where they're a comfort: if someone asks, you've got the answer.
+```
+
+### Know who's sitting there
+| Audience | Wants | Give |
+| Management | A decision | Recommendation, cost, risk |
+| Experts | To check | Method, n, limits |
+| Those concerned | To know what it means for them | Examples, respect |
+| The public | To understand | One picture, one comparison |
+
+### From the general to one person, and back
+“41% leave after a week.” Hardly anybody feels anything. “This is Meena. She registered on Monday, didn't find her course, and left on Tuesday. 41 of 100 do the same.” Say that Meena is made up or changed, if she is. One example makes it understandable. Only the number proves it. You need both, in this order.
+
+```diagram Structure of a talk
+[The message] -> [Why it matters to you] -> [Proof 1] -> [Proof 2] -> [What speaks against it] -> [What we propose] -> (Decision)
+```
+The box “what speaks against it” costs a minute, and brings more trust than any chart.
+
+> Rehearse the first sentence and the last. In between you'll manage. Never begin with “Can you all hear me?”, and never end with “Yes, so that's it.”
+
+! Drama needs no exaggeration. Whoever has said “alarming” three times isn't believed at the fourth, when it's true.
+
+```exam
+2 | What is the difference between a descriptive and a message title?
+The first names the content (“sales 2025”), the second says what follows from it (“Sales have been falling since the price increase”).
+
+5 | Improve: “Slide 7: Analysis of customer satisfaction by region (n = 4,112; 2024–2025)” with 4 pie charts.
+Title: “In the south, satisfaction has fallen by 9 points, elsewhere nothing has changed.” Chart: a line for each region, south orange, others grey, names at the ends. A mark: “new service partner, June”. Below, small: source, n, question asked. The other information goes into the appendix.
+
+10 | You've found that the most expensive project of the company brings nothing. The project manager is in the room. Prepare the talk.
+**Before**: speak with him alone. He knows things that you don't, and nobody should learn about it before an audience. Perhaps the number is wrong. **Message**: “In its present form, the loyalty card doesn't increase purchases. We suggest a smaller version.” Not: “The project has failed.” **Situation**: the aim was +5% purchases; the launch worked technically, 200,000 cards. (True, and it does justice to the work.) **Trouble**: cardholders buy 12% more often, but they did so *before* as well. **Proof 1**: one chart: purchases of cardholders and similar customers, 6 months before and after: two parallel lines. **Proof 2**: the test in 10 cities: +0.4%, interval −0.6 to +1.4. **Against it**: the effect could come later; data only up to month 6; gold customers: +3%. **Proposal**: only for the 8,000 gold customers, saves ₹1.2 crore of ₹1.5 crore; check in 6 months. **Ask for** a decision on the budget, today. **Tone**: about the thing, not the person; words such as “we've learned”. **Appendix**: method, all cities, the calculation. **Last sentence**: “We needed this test. Without it, we'd have spent the money for another three years.”
+```
+? How do you check in one minute whether a presentation has a clear thread?
+* Read only the titles one after the other
+- Count the slides
+- Look at the colours
+- Check the page numbers
+= If the titles form a sensible paragraph, the story holds without you.
+
+# 8
+## 20 | Interactive Charts in the Browser
+A printed chart answers one question. An interactive one lets the reader ask his own: *And in my city? And without the outlier?* That's wonderful, if he has a question. If he doesn't, he looks at the start view, and never clicks. So the first rule for interactive charts is: they must be good even when nobody touches them.
+
+@ Interactive visualisation | An interactive visualisation lets the viewer change what is shown, for example by hovering, filtering, zooming or linking views, and updates immediately. | The reader asks, the chart answers. | Hover over a point and read name and value.
+
+```picture flow Overview first, details on request
+map | Overview | everything, roughly
+magnifier | Zoom, filter | what interests me
+label | Details | this one point
+```
+This rule, *overview first, zoom and filter, then details on demand*, was put into words by Ben Shneiderman in 1996, and nobody has found a better one.
+
+| Interaction | Answers | Costs the reader |
+| Tooltip | Exactly how much? | Nothing |
+| Highlighting | Where's this one in the crowd? | Nothing |
+| Filter | Only my city | A decision |
+| Linked charts | Who are the points I've marked? | Practice |
+| Slider for time | How did it get there? | Patience; two charts are often better |
+
+```python Hover, zoom and legend for free
+import plotly.express as px
+
+df = px.data.gapminder().query("year == 2007")
+fig = px.scatter(df, x="gdpPercap", y="lifeExp", size="pop", color="continent",
+                 hover_name="country", log_x=True, size_max=45,
+                 labels={"gdpPercap": "Income for each person ($)", "lifeExp": "Life expectancy (years)"})
+fig.update_layout(title="Richer countries live longer, but it levels off")
+fig.write_html("life.html", include_plotlyjs="cdn")
+```
+
+```compare SVG | Canvas
+Each point is | An element of its own | Paint
+Up to about | A few thousand | Hundreds of thousands
+Can be clicked and styled | Easily | You calculate what lies there
+Screen readers | Can read it | Read nothing
+same: The picture looks alike. D3 and Plotly can do both.
+```
+
+### On a phone there's no hovering
+A finger hides what it touches, and there's no “above it”. So tapping must do what hovering does, targets must be at least 44 pixels, and what's important must already stand there.
+
+```worked How large is the page?
+given: Plotly 1.2 MB compressed; 200,000 points as text, 25 bytes each; mobile 5 Mbit/s
+find: The loading time, and after summing up to 2,000 points
+- Data | 200,000 × 25 = 5 MB
+- Time | 6.2 MB × 8 ÷ 5 = 9.9 s
+- Afterwards | 1.25 MB × 8 ÷ 5 = 2 s
+answer: 10 s or 2 s. The screen has 400 pixels in width. 200,000 points can't be seen anyway.
+```
+
+```diagram Is interaction needed?
+(A chart) -> {Does each reader have his own question?} : no -> [A good static picture]
+{Does each reader have his own question?} : yes -> {Must he compare?} : yes -> [Side by side rather than one after the other]
+{Must he compare?} : no -> [Filter or tooltip]
+```
+
+> Put the state into the address (`?city=Goa`). Then somebody can send exactly his view to a colleague.
+
+! What appears only in the tooltip is invisible to all who print, use a keyboard or don't know that they can hover. Nothing important may be only there.
+
+```exam
+2 | State Shneiderman's rule.
+Overview first, zoom and filter, then details on demand.
+
+5 | When is a static chart better than an interactive one? Three cases.
+When there's one message for everybody; in print, slides or messages; when the reader has little time or a slow connection. In addition, it's cheaper to build and to maintain.
+
+10 | Plan an interactive page: “How safe is my way to school?” with accident data for a city.
+**Start view**: the map of the city with accidents of 3 years summed up in hexagons, title: “Half of all accidents happen at 5% of the crossings”. This works without a click. **One question to the reader**: “Where do you start, where do you go?” Two fields. **Answer**: the way with its crossings, the three most dangerous marked, in a sentence: “On your way there were 7 accidents with injured cyclists, 4 of them at crossing X.” **Compare**: another way, 3 minutes longer, 2 accidents. **Details** on tapping: time, weather, kind, no personal data. **Filter**: on foot, bicycle; hour. **Fairness**: more accidents happen where more people go: show accidents for each 1,000 cyclists where counts exist, and say so where they don't. Few cases: “2 or fewer: chance”. **Technique**: hexagons as vector tiles, 300 KB; the way calculated on the server; the address contains start and end only if the user shares it (privacy). **Access**: the same as a list; keyboard; contrast. **Limits**: only what the police recorded: near misses are missing.
+```
+? What must hold for an interactive chart that nobody clicks on?
+* It already shows the most important thing
+- It should show nothing
+- It must ask the user to click
+- It's pointless
+= Most readers never interact. The start view has to work alone.
+
+# 9
+## 20 | Showing Uncertainty
+A line runs through the past, reaches today, and simply goes on, just as thick, into next year. It says: we know. We don't. Every number from a sample, every forecast, every measurement has a cloud around it. To draw this cloud in such a way that people understand it's a cloud and not decoration: that's harder than it seems.
+
+@ Uncertainty visualisation | Uncertainty visualisation depicts the range or distribution of plausible values around an estimate rather than the estimate alone. | Draw the cloud, not only the point. | A band around the line that widens towards the future.
+
+### Three kinds of “±”
+| Bar shows | Says | With more data |
+| Standard deviation | How different are the single ones? | Stays |
+| Standard error | How sure is the mean? | Shrinks |
+| 95% interval | About 2 standard errors | Shrinks |
+
+They look the same. With 100 values, one is ten times as long as the other. A chart with error bars that doesn't say which ones they are says nothing.
+
+```worked Three bars for the same data
+given: 100 delivery times, mean 31, standard deviation 10 minutes
+find: The three ranges
+- Standard deviation | 21 to 41
+- Standard error 10 ÷ √100 = 1 | 30 to 32
+- 95% interval | 29 to 33
+answer: “A delivery takes 21 to 41 minutes” and “the average lies between 29 and 33” are both right, and answer different questions. The customer asks the first one.
+```
+
+```picture parts Forms for the cloud
+ruler | Bars | exact, often misread
+rainbow | Bands | for lines over time
+dice | Dots | 20 dots, each 1 of 20
+film | Many lines | possible futures
+```
+
+### Dots instead of densities
+“The probability of rain is 30%.” Draw ten umbrellas, three of them wet. Studies show that people decide better when they can **count** cases. A quantile dot plot does this for any distribution: 20 dots, each one stands for one case in twenty. “In 17 of 20 cases the bus comes before 9:10.”
+
+```compare One bar with an interval | 20 dots
+Misunderstanding | “Everything inside is equally probable” | Hardly any
+Room | Little | More
+Good for | Experts, many groups | Decisions
+same: They show the same distribution.
+```
+
+### A fan for the future
+```diagram What do I draw?
+(Uncertain value) -> {In time?} : yes -> [Fan: 50% dark, 80% light]
+{In time?} : no -> {For experts?} : yes -> [Point with interval, named]
+{For experts?} : no -> [20 dots, or “in 8 of 10 cases”]
+```
+A fan has soft edges and widens. And the line in the middle should be *thin*: whoever sees a thick one reads only that.
+
+### Overlapping bars
+The intervals of A and B overlap: so no difference? That's a very common wrong conclusion. If two 95% intervals overlap a little, the difference can still be clear. If the question is about the difference, draw **the difference**, with its own interval, and a line at zero.
+
+> Words must agree with the picture. “Likely” means 55% to one reader and 90% to another. Write the number beside it.
+
+! On maps, small villages are always both the best *and* the worst, because with few people chance makes extremes. Fade out what's uncertain, or shrink it towards the average.
+
+```exam
+2 | What do error bars of one standard error show?
+How uncertain the estimated mean is; about 68% of such ranges contain the true mean. They don't show the spread of the single values.
+
+5 | A: 50 ± 4, B: 57 ± 4 (95% intervals). Do they differ clearly?
+The intervals overlap (46–54, 53–61). Standard errors 2.04 each, that of the difference √2 × 2.04 = 2.89; 7 ± 5.7: from 1.3 to 12.7. Zero isn't inside: yes, despite the overlap.
+
+10 | A weather app shows “60% rain” and users complain. Design the display on the basis of what has been said.
+**Problem**: 60% of what? Some read “60% of the day”, others “60% of the area”, others “it'll rain, not much”. **1. Say the case**: “On 6 of 10 days like this one, it rains here between 14 and 17 h.” **2. Dots by hour**: for each hour ten drops, filled in by the probability; so one sees *when*. **3. Amount**: separated: “if it rains: 2 to 9 mm”; a bar with light ends. **4. Decision**: “Umbrella: yes” from 30%, since getting wet costs more than carrying; the threshold can be set. **5. No false precision**: 60 instead of 57%; from day 6 only “unsettled”. **6. Trust**: a page “How good are we?”: of all hours with 60%, it rained in 58%. **Test**: 20 people answer three questions (“Would you hang out washing at 15 h?”) with the old and the new display; what counts is the decisions and not whether they like it.
+```
+? Two 95% intervals overlap a little. What follows for the difference?
+* Nothing certain: calculate the interval of the difference itself
+- There's no difference
+- The difference is proven
+- The data is wrong
+= Slightly overlapping intervals and a clear difference go together. Draw what is asked.
+
+# 10
+## 20 | The Chart Clinic: Diagnose, Treat, Discharge
+Patients come in: a pie with 14 slices, a line with three scales, a table in the costume of a chart. In this chapter you're the doctor. You don't start with colours. You ask *what hurts*, which means: which question should this chart answer, and why doesn't it?
+
+@ Chart critique | A chart critique systematically examines whether a graphic answers its intended question accurately and efficiently, and proposes a revision. | A check-up, with a prescription. | “Asks: who grows? Shows: size. Remedy: growth in bars.”
+
+```picture flow The visit
+ear | Listen | which question?
+eye | Look | what does one see first?
+stop | Diagnosis | why not?
+pill | Treatment | the smallest change that helps
+```
+
+### Ten questions, always in this order
+1. What's the question? 2. Is the data right for it (rate or total, n, period)? 3. Does the form fit? 4. What strikes the eye first, and is it the important thing? 5. Scales: zero, equal, linear? 6. Order? 7. Colours: do they mean something? 8. Can everything be read, on a phone too? 9. What can go? 10. What does the title say?
+
+The order matters: nobody needs better colours for a wrong question.
+
+### Four patients
+| Patient | Complaint | Diagnosis | Prescription |
+| Pie, 14 slices | “Which is larger?” | Angles | Bars, sorted, “others” |
+| Stacked columns, 6 parts | “How does the middle one develop?” | No common base | Lines or small multiples |
+| Map with totals | “Where is it worst?” | Shows population | Rate for each 1,000 |
+| Bars of means, n = 4 | “Is B better?” | Hides the values | Show the points |
+
+```worked The middle of the stack
+given: Parts over three years: A 30, 45, 25; B 20, 20, 20; C 10, 15, 30
+find: How B looks in the stack (A below), though it's constant
+- Lower edge of B | 30, 45, 25
+- Upper edge | 50, 65, 45
+answer: B jumps up and down in the picture, though it never changes. Only the lowest part and the total can be read reliably in a stack. If B is the topic, put it at the bottom, or draw lines.
+```
+
+```compare Redraw | Repair
+When | The question or the form is wrong | Title, order, colours
+Effort | An hour | Five minutes
+Gain | Large | Surprisingly often just as large
+same: Both begin with the question.
+```
+
+### The five-minute cure
+Sort. Take a sentence as title. Write the names directly on it. Everything grey, one thing in colour. Thin the grid. These five steps improve nine of ten charts in the world, and none needs a new program.
+
+```diagram Discharge
+(Treated chart) -> Show it to somebody for 5 seconds -> Take it away -> {Does he say the message?} : yes -> (Discharged)
+{Does he say the message?} : no -> [Once more: what did he see first?] -> Show it to somebody for 5 seconds
+```
+
+> Criticise the chart, not the one who made it. “I looked for the total and found it last” helps. “Ugly” doesn't.
+
+! Don't treat to death. A table with six numbers doesn't need a chart. And some experts read their old chart faster than your better one. Ask before you operate.
+
+```exam
+2 | Which parts of a stacked column can be read reliably?
+The lowest part and the total, since both begin at a common base line.
+
+5 | A chart shows the turnover of 5 products over 24 months as stacked areas. The question is: which one grows the fastest? Treat it.
+Diagnosis: sizes instead of growth, and moving base lines. Treatment: lines as an index (first quarter = 100), 7 to 28-day or 3-month average, fastest one in orange, names at the ends. Title: “Product C has doubled, the others grew by 10 to 20%”. The note “C starts small” with its share (3% → 6%), or the message exaggerates.
+
+10 | Examine: a newspaper chart with bars “Unemployment under 5 governments”, bars of different width, axis from 4%, colours of the parties, title “Only X creates jobs”.
+**Question**: does the government influence unemployment? A chart of means for each government can hardly answer that. **Data**: the mean for a term hides the direction: it could have started at 8 and ended at 5. The rate also depends on the world economy, and on its definition, which may have been changed. **Form**: a time series squeezed into five bars. **Scale**: from 4%: the difference between 5 and 6% looks twice as large. **Width** by duration: well meant, but area then says something else than height. **Colours**: party colours are understandable, but they already ask for a judgement. **Title**: a causal claim that no chart can bear. **Replacement**: a monthly line over all the years from zero, terms as light grey bands, changes of definition and world crises marked, a second, thin line: the mean of similar countries. **Title**: “Unemployment has been falling since 2014, about as in neighbouring countries”. **What remains unanswered** stands in the text: whether a government did it can't be seen here.
+```
+? A stacked column chart should show how a *middle* part develops. What's the problem?
+* Its base moves with the parts below it
+- There are too few colours
+- The total is missing
+- Columns can't show time
+= Without a common base line, the eye can't compare lengths. Use lines or put this part at the bottom.
+
+# 11
+## 20 | Seaborn and Plotly: Say What, Not How
+In Matplotlib you say: *for each species, take its rows, draw points, choose a colour, make a legend.* In Seaborn you say: `hue="species"`. The rest happens. That's the idea of the **grammar of graphics**: you connect columns with properties, and the chart follows. If your table is tidy, one line is enough. If it isn't, no line is.
+
+@ Tidy data | Tidy data has one variable for each column, one observation for each row, and one type of observational unit for each table. | One row, one observation. | `day, city, sales` instead of a column for each city.
+
+```picture flow Connect columns with properties
+notebook | Tidy table | day, city, sales
+link | Mapping | x = day, y = sales, hue = city
+palette | Chart | lines, colours, legend
+```
+
+```syntax python One sentence in Seaborn
+sns.relplot(data=df, x="day", y="sales", hue="city", col="product", kind="line")
+---
+data=df | A tidy table.
+x="day", y="sales" | Columns to positions.
+hue="city" | A colour for each city, with a legend.
+col="product" | A field for each product, same scales.
+kind="line" | The form.
+```
+
+| Family | Functions | Question |
+| Relation | `relplot`, `scatterplot`, `lineplot` | How does y hang together with x? |
+| Distribution | `displot`, `histplot`, `ecdfplot`, `kdeplot` | How is it spread? |
+| Category | `catplot`, `boxplot`, `stripplot`, `barplot` | How do groups differ? |
+| Matrix | `heatmap` | Pattern in a table |
+
+! `sns.barplot` doesn't draw your values but **means with a 95% interval**, calculated by resampling. If you want totals, use `estimator="sum"`, or add up first. `lineplot` does the same if there are several values for each x.
+
+### Wide to tidy
+```run From a column for each city to one row for each observation
+import pandas as pd
+
+wide = pd.DataFrame({"day": ["Mon", "Tue"], "Pune": [20, 24], "Goa": [11, 9]})
+tidy = wide.melt(id_vars="day", var_name="city", value_name="sales")
+print(tidy)
+```
+
+```worked How many rows after melt?
+given: 365 days, 12 cities, wide: 365 rows, 13 columns
+find: Rows and columns in tidy form
+- Rows | 365 × 12 = 4,380
+- Columns | 3: day, city, sales
+answer: Longer, and much easier to use: `hue="city"` works, and a 13th city changes no code.
+```
+
+```compare Seaborn | Plotly Express
+Result | Picture (Matplotlib) | Interactive page (HTML)
+Extras | Statistics: intervals, smoothing | Hover, zoom, animation
+Fine-tuning | Everything by `ax` | `fig.update_layout`, `update_traces`
+Good for | Papers, reports, exploring | Web, dashboards
+same: Nearly the same call: `x=…, y=…, color=…` or `hue=…`, `facet_col=…` or `col=…`.
+```
+
+```diagram Which library?
+(A chart) -> {For the web, to click?} : yes -> [Plotly]
+{For the web, to click?} : no -> {Tidy table, usual form?} : yes -> [Seaborn]
+{Tidy table, usual form?} : no -> [Matplotlib]
+[Seaborn] -> [Finish it with `ax`]
+```
+
+### Two kinds of functions in Seaborn
+*Figure level* (`relplot`, `displot`, `catplot`) make the whole sheet, can do fields, and have `height` and `aspect`. *Axes level* (`scatterplot`, `boxplot`) draw into a field that you give them: `ax=axes[0]`. If `figsize` has no effect, you've mixed them up.
+
+> `sns.pairplot(df, hue="species")` as the first look at a new table: all pairs, all distributions. With more than 8 columns, choose.
+
+! A smooth `kdeplot` invents: it draws negative ages and wages beyond the highest. Use `cut=0`, and a histogram beside it for comparison.
+
+```exam
+2 | What is tidy data?
+Each variable is a column, each observation a row, and each table holds one kind of observation.
+
+5 | What does `sns.barplot(data=df, x="city", y="amount")` show if there are 500 orders for each city? How do you get turnover?
+The mean amount with a 95% confidence interval for the mean. Turnover: `estimator="sum", errorbar=None`, or first `df.groupby("city", as_index=False).amount.sum()`.
+
+10 | Table `marks(student, class, subject, term, marks)`. Create four charts for four questions with one line each, and discuss what each hides.
+**1. Distribution by subject**: `sns.displot(df, x="marks", col="subject", col_wrap=3, binwidth=10)`: shapes, two hills in maths; hides classes. **2. Classes compared**: `sns.catplot(df, x="class", y="marks", col="subject", kind="box")`: middle and spread; hides n and two hills, so add `stripplot` with `alpha=0.3`. **3. Development**: `sns.relplot(df, x="term", y="marks", hue="class", col="subject", kind="line")`: means with a band; hides that other students are in it (who left?); so check with only those who took part in all terms. **4. Subjects together**: `wide = df.pivot_table(index="student", columns="subject", values="marks")`, then `sns.heatmap(wide.corr(), annot=True, vmin=-1, vmax=1, cmap="vlag")`: maths and physics 0.78; hides curves and strays: look at the pairs with `pairplot`. **For all**: tidy form is required for 1 to 3, wide for 4. **For the report**: from 3 only maths, class 10B in orange, axis 0 to 100, title: “10B has caught up in maths since the second term.”
+```
+? `sns.barplot` shows 480 for Pune, the total is 240,000. Why?
+* It draws the mean of the orders by default
+- It leaves out zeros
+- The axis is logarithmic
+- An error in the data
+= Seaborn's bars are means with an interval. Give `estimator="sum"`, or add up beforehand.

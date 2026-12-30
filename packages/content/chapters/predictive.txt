@@ -1,0 +1,463 @@
+# 1
+## 20 | Forecast Like a Sceptic
+“Next month we'll sell 4,820 umbrellas.” How does he know? He doesn't. A forecast is a bet with a reason. The sceptic isn't the one who refuses to bet. He's the one who first asks, “How good would a silly guess have been?”, and only believes in a method that beats it.
+
+@ Forecast | A forecast is a statement about a future value, derived from data available now, ideally with a measure of its uncertainty. | What probably comes, and how far off we may be. | 4,800 umbrellas, probably between 4,100 and 5,500.
+
+```picture flow Beat the silly guess first
+calendar | Past | 36 months
+stopwatch | Pretend | hide the last 6
+dice | Silly guess | “same as last year”
+trophy | Your method | must be better
+```
+
+### The silly guesses
+| Name | Forecast | Hard to beat for |
+| Naive | The last value | Prices, exchange rates |
+| Seasonal naive | The value a year (or a week) ago | Shops, traffic, electricity |
+| Average | The mean of the last 12 | Quiet, level series |
+
+### Testing without cheating
+You can't check the future, but you can **pretend**. Cut off the last six months, forecast them only from what came before, and compare. Then shift the cut and repeat it. Never mix the rows: whoever trains with May and tests on April has read tomorrow's paper.
+
+```diagram Several cuts, always forwards
+[Train to June] -> [Test July]
+[Train to July] -> [Test August]
+[Train to August] -> [Test September]
+[Test September] -> (Average error)
+```
+
+### How wrong?
+```worked Three measures of error
+given: Actual 100, 80, 50, 10; forecast 90, 85, 60, 20
+find: MAE, MAPE and bias
+- Errors (forecast − actual) | −10, +5, +10, +10
+- MAE, mean of the sizes | 35 ÷ 4 = 8.75
+- MAPE | (10% + 6.25% + 20% + 100%) ÷ 4 = 34%
+- Bias, mean with sign | 15 ÷ 4 = +3.75: too high on the whole
+answer: On average off by 9 pieces. The MAPE is spoiled by the one small value of 10. For articles that sell little, don't use percentages, but the MAE divided by the MAE of the naive guess.
+```
+A value under 1 there means: better than silly. That measure is called **MASE**.
+
+```compare Point | Interval
+Says | 4,800 | 4,100 to 5,500 in 8 of 10 cases
+Good for | A single cell in a plan | Deciding how much to order
+Can be checked | By one error | By how often it's inside
+same: Every point has an interval. Some people only don't show it.
+```
+
+### What no method sees
+A new competitor. A law. A pandemic. A viral video. Methods continue the past. So put next to each forecast what it **assumes**: “no price change, normal monsoon”.
+
+> Two simple methods averaged are often better than one clever one. Their mistakes partly cancel out.
+
+! A forecast that people act on changes the future. If you predict a shortage and everybody orders more, it doesn't come. The forecast was good nevertheless.
+
+```exam
+2 | Why does a forecast need a benchmark?
+Because only the comparison with a simple guess shows whether the method adds anything; an error of 10% can be good or miserable.
+
+5 | Sales over 8 quarters: 10, 20, 30, 16, 12, 22, 33, 18. Forecast quarter 9 by naive, seasonal naive and by average growth on last year.
+Naive 18. Seasonal naive 12. Growth of the second year: 85 ÷ 76 = 1.118; 12 × 1.118 = **13.4**. The naive one is far off because the first quarter is always low.
+
+10 | An ice cream maker wants forecasts by week and shop. Describe how you proceed, from the benchmark to use.
+**Purpose**: how much to deliver on Monday. Too much costs ₹4 a piece (freezer), too little ₹15 (lost margin): so not the middle but a higher value is needed, around the 79% quantile (15 ÷ 19). **Data**: 3 years, 120 shops; mark sold-out weeks, since sales there are lower than demand. **Benchmark**: the same week last year × growth of the last 8 weeks. **Methods**: exponential smoothing with season; a tree model with week, temperature forecast, holidays, shop. **Test**: 12 cuts, one week ahead each; MASE and cost in rupees. Suppose: benchmark 1.00, smoothing 0.91, trees 0.82, average of both 0.79. **Beware**: the test may only use the *forecast* of the temperature, not the measured one. **Small shops**: too few numbers, so use the pattern of similar shops. **Use**: proposal on Friday, the driver may change it, and changes are recorded. **Watching**: bias for each month, share of actual values within the interval; an alarm if it's better to guess for four weeks. **Assumption stated**: no new flavour, no price change.
+```
+? Your method has an error of 12%, “same as last year” one of 10%. What do you do?
+* Use the simple guess, and look for what's wrong with the method
+- Use yours, it's more modern
+- Average both without testing
+- Report 12% as good
+= A method that loses to a silly guess has no use yet.
+
+# 6
+## 20 | ML for Business Decisions: Where the Threshold Lies
+A model says: this customer will leave with a probability of 38%. So? Do you call him? A probability isn't an action. In between lies a number that no algorithm can give you: what does it cost to call for nothing, and what does it cost not to call? The most valuable part of machine learning in a business is often not the model. It's this calculation.
+
+@ Decision threshold | A decision threshold is the predicted probability above which an action is taken; its best value depends on the costs of the two kinds of error. | From when on do we act? | Call if the probability is over 10%, because a call costs little and a lost customer a lot.
+
+```picture flow From a score to a deed
+robot | Model | 38% will leave
+scales | Costs | call ₹50, loss ₹2,000
+target | Threshold | act above it
+phone | Deed | call today
+```
+
+### Four outcomes, four amounts
+| | Would leave | Would stay |
+| Called | Perhaps saved: +₹2,000 × success − 50 | −50 for nothing |
+| Not called | Lost | All good: 0 |
+
+```worked From when on is a call worth it?
+given: A call costs ₹50; a kept customer brings ₹2,000; a call keeps 1 in 5 of those who'd otherwise leave
+find: The threshold p
+- Gain at probability p | p × 0.2 × 2,000 − 50 = 400p − 50
+- Break-even | p = 50 ÷ 400 = 12.5%
+answer: Call from 12.5%, and not from 50%. The 50% that libraries use as a default is right only if both mistakes cost the same.
+```
+For this, probabilities must be **honest**: of the customers with “20%”, about 20 in 100 should really leave. That's called calibration, and it can be checked with a simple table of ten groups.
+
+### Accuracy misleads
+Of 1,000 customers, 50 leave. A “model” that always says “stays” is right 95% of the time and worthless. Look instead at **precision** (of those called, how many would really have left?) and **recall** (of those leaving, how many did we find?).
+
+```worked Judge a list of 100
+given: 1,000 customers, 50 will leave. The model marks 100; 30 of them really would leave
+find: Precision, recall and the gain over chance
+- Precision | 30 ÷ 100 = 30%
+- Recall | 30 ÷ 50 = 60%
+- By chance, 100 calls would find | 5
+- Lift | 30 ÷ 5 = 6
+answer: Six times better than calling at random. If you've time for 100 calls, that's the number that matters.
+```
+
+### Will he leave, or can we change it?
+Those who leave *whatever you do* don't need a call. Those who stay whatever you do neither. Interesting are only those who stay **because** of the call. Some even leave because of it: it reminds them of their contract.
+
+```diagram Four kinds of customers
+(Customer) -> {Stays without a call?} : yes -> {Leaves with a call?} : yes -> [Don't wake him]
+{Leaves with a call?} : no -> [Not needed]
+{Stays without a call?} : no -> {Stays with a call?} : yes -> [**Call him**]
+{Stays with a call?} : no -> [Hopeless]
+```
+To find them, you need a test in which a random part *isn't* called. Models built on it estimate the **uplift**, the effect, and not the risk.
+
+```compare Predicting | Deciding
+Question | What will happen? | What should we do?
+Needs | Past data | Costs, and the effect of the action
+Good if | Probabilities are right | Money or people are better off
+same: A decision contains a prediction. The reverse isn't true.
+```
+
+### Does it need ML at all?
+Try first: a rule by an experienced colleague (“no visit for 3 weeks, and a complaint”). If it finds 24 of the 50, a model that finds 30 brings 6 customers a month. Is that worth the building, running and explaining? Sometimes. Ask it aloud.
+
+> Leave out a small random group for ever. It's the only proof that the calls do anything, and it costs hardly anything.
+
+! Features that come *after* the event betray the answer: “called the cancellation line” predicts leaving perfectly, and a day too late. This is called leakage, and results that are too good are its sign.
+
+```exam
+2 | Why isn't 50% always a sensible threshold?
+Because the two mistakes rarely cost the same; the best threshold results from cost and benefit.
+
+5 | A check of a payment costs ₹30, a fraud not found ₹5,000. From what probability on should one check? What if honest customers are annoyed, at ₹100 each?
+30 ÷ 5,000 = 0.6%. With annoyance: check if p × 5,000 > 30 + (1 − p) × 100, so p > 130 ÷ 5,100 = **2.5%**. The price of a wrong suspicion moves the threshold fourfold.
+
+10 | A gym wants to use ML against cancellations. Plan it from the question to the proof of its use.
+**Question**: whom should trainers call each Monday? 40 calls are possible. **Target**: cancels within 60 days, seen from Monday; features only from *before* it: visits in 4 weeks, change, course bookings, months since joining, complaints. **Rule first**: “visits halved” finds 22 of 60 leavers in the list of 40 × 4 calls. **Model**: logistic regression, then trees; training on older months, test on the newest three; precision in the first 40, not accuracy. Suppose the rule 14%, the model 23%. **Decision**: capacity gives the threshold: the 40 highest. Better: the highest expected gain = p × success × value of the contract. **Pilot**: of the 80 highest, 40 are drawn at random and called. After 60 days: called 15% gone, not called 24%: 9 points, interval roughly −8 to +26: too few. So three months: 480 people, 9 points ± 7. **Value**: 9% × 160 calls a month × ₹6,000 = ₹86,000, against 160 × ₹60 and the maintenance. **Fairness**: do older members get fewer calls? Check. **Operation**: 10% are never called, as a yardstick; retrain each half year; the trainers write down the reason for leaving, which is perhaps more valuable than the model.
+```
+? 2% of transactions are fraud. A model that never raises an alarm has which accuracy?
+* 98%
+- 2%
+- 50%
+- 0%
+= It's right for all honest ones, and useless. For rare events, look at precision and recall.
+
+# 2
+## 20 | Trend, Season and Everyday Forecasting
+Ice cream, umbrellas, exam books: their sales draw nearly the same mountains every year. If you know the mountains, half of the forecast is done. This chapter takes a curve apart into pieces that can each be understood, and puts them together again beyond the edge of today.
+
+@ Time series decomposition | Decomposition represents a time series as the combination of a trend-cycle, a seasonal component and a remainder. | A slow line, a repeating wave, and the rest. | Sales = direction × month factor × chance.
+
+```picture flow Take apart, continue, put together
+chart-up | Trend | continue it carefully
+rainbow | Season | repeat it
+dice | Rest | becomes the uncertainty
+puzzle | Together | the forecast
+```
+
+### Add or multiply?
+```compare Additive | Multiplicative
+December brings | 200 more, every year | 30% more, every year
+The waves | Stay equally high | Grow with the level
+Typical for | Temperatures | Sales
+same: Taking logarithms turns the second into the first.
+```
+
+```worked A forecast by hand
+given: Quarterly sales over two years: 80, 120, 160, 40 and 96, 144, 192, 48
+find: The seasonal factors and a forecast for year 3
+- Mean of a quarter | year 1: 100; year 2: 120
+- Factors | 0.8, 1.2, 1.6, 0.4 in both years
+- Trend | +20%, or +20: year 3 between 140 and 144, say 142
+- Forecast | 142 × 0.8 = 114; 170; 227; 57
+answer: 114, 170, 227, 57. Whoever had simply continued the last quarter (48) would have ordered 48 pieces for a summer of 227.
+```
+
+### Exponential smoothing: learning with forgetting
+New estimate = α × new value + (1 − α) × old estimate. A large α follows quickly and trembles; a small one is calm and late.
+
+```run Smoothing: try alpha 0.1 and 0.8
+sales = [20, 22, 19, 24, 23, 40, 25, 26, 24]
+alpha = 0.3
+level = sales[0]
+for x in sales[1:]:
+    forecast = level
+    level = alpha * x + (1 - alpha) * level
+    print(f"actual {x:3}  forecast {forecast:5.1f}  new level {level:5.1f}")
+```
+Look at what the 40 does: it pulls the level up, and its echo fades. With trend and season added, the method is called **Holt-Winters**, and it's hard to beat for monthly business data.
+
+### Damp the trend
+Lines go on for ever, businesses don't. Continue +20% for five years, and your tea stall serves the whole of India. A **damped** trend becomes flatter with each step, and in large comparisons of methods it's among the most reliable ones.
+
+### Events
+Diwali moves, exams move, a strike comes once. Give them a column of their own instead of leaving them in the season.
+
+```diagram Which method?
+(A series) -> {Two full years or more?} : no -> [Average or last value, and honesty]
+{Two full years or more?} : yes -> {Season?} : yes -> [Holt-Winters, seasonal naive as benchmark]
+{Season?} : no -> [Exponential smoothing]
+```
+
+| Horizon | Reliable? |
+| Next week | Mostly |
+| Next quarter | With an interval |
+| Next year | The season yes, the level hardly |
+| In five years | A scenario, not a forecast |
+
+> Draw the years on top of each other, January to December. In ten seconds you'll see whether there's a season.
+
+! Sales aren't demand. Sold out by the 20th, and the month looks weak. Whoever orders by it will be sold out again.
+
+```exam
+2 | What is the difference between a trend and seasonality?
+A trend is the long-term direction; seasonality is a pattern that repeats with a fixed, known period.
+
+5 | α = 0.5, start level 10, values 12, 16, 14. Calculate the levels and the next forecast.
+12: 11; 16: 13.5; 14: 13.75. Forecast **13.75**. The last value counts 50%, the one before 25%, then 12.5%.
+
+10 | Monthly sales of school bags over 4 years: high peak in June, growth, one collapse in 2024 through a flood in the store. Create a plan for a 12-month forecast.
+**Look**: years on top of each other: June 3.1 times the average month, also January 1.3. The peak grows with the level: multiplicative. **The collapse**: August 2024 isn't a season: replace it by the estimated value for the season (mark it), or give it its own column; otherwise every August of the future inherits a quarter of a flood. **Calendar**: school begins on different days in the states: sales by state would be better. **Trend**: 18, 15, 9%: growth decreases, so damped. **Benchmark**: last year × 1.09. **Method**: Holt-Winters, multiplicative, damped. **Test**: two cuts, 12 months each: error 9% against 13%. **Result**: 12 values with 80% interval; June 9,400 (8,100 to 10,900). **Use**: orders must go out in February, four months ahead: so what matters is the error at 4 months, and not at one. **Order quantity**: a bag too many costs ₹60 for storage, a missing one ₹220 margin: order at the 79% point of the distribution, about 10,300. **Review**: in May, with the pre-orders of the schools.
+```
+? Every December, sales are about 30% higher, while the total grows. Which model fits?
+* Multiplicative
+- Additive
+- None, it's chance
+- Only a trend
+= A percentage of a growing level: the wave grows with it.
+
+# 3
+## 20 | What Drives Sales? Reading a Regression
+Does the price matter, or the advertising, or the weather? They all change at the same time, and one glance at a chart isn't enough. **Regression** answers the question “what changes on average if *one* thing changes and the others stay the same?” It's the workhorse of analysis, and it's often read wrongly.
+
+@ Linear regression | Linear regression models the expected value of an outcome as a weighted sum of explanatory variables, with weights that minimise the squared errors. | A recipe: so much for each thing. | Sales = 500 − 4 × price + 0.8 × advertising.
+
+& least-squares
+
+$ sales = b₀ + b₁·price + b₂·advertising + error | Each b tells how much sales change for one unit more, the rest unchanged.
+
+```worked Read the table
+given: Sales = 520 − 4.0 × price (₹) + 0.8 × advertising (thousand ₹) + 90 × weekend; R² = 0.71
+find: The forecast at a price of 50, advertising 100, on a Saturday; and what a price increase of ₹5 does
+- Forecast | 520 − 200 + 80 + 90 = 490
+- Five rupees more | −20 pieces
+- Turnover before and after | 50 × 490 = 24,500; 55 × 470 = 25,850
+answer: 490 pieces; the increase costs 20 pieces and brings ₹1,350 more turnover, as long as we stay within the prices that have occurred in the data.
+```
+
+### What stands behind the numbers
+| Output | Question | Beware |
+| Coefficient | How much for each unit? | Units differ: not comparable directly |
+| Standard error, interval | How sure? | ±: does it contain zero? |
+| p-value | Could it be luck? | Says nothing about importance |
+| R² | How much of the ups and downs is explained? | Rises with every variable |
+
+### The missing third
+Without *weekend* in the model, advertising gets the credit: more is advertised on weekends, and more is sold on weekends anyway.
+
+```compare Without the weekend | With it
+Weight of advertising | 1.9 | 0.8
+Because | It also carries the effect of the weekend | Weekend has its own weight
+same: The same data. What you leave out hides in what's left.
+```
+This is why “the effect of x” from observed data always means: *as far as we've included everything that hangs together with x and y*. If money hangs on it, make a test.
+
+### When two always go together
+If price and discount always change together, no one can say who did it. The weights get huge and unsteady, with opposite signs. That's **collinearity**. Take one out, or collect data in which they differ.
+
+### Look at the errors
+```diagram Look at the remaining errors
+(Draw errors against the forecast) -> {A shapeless cloud?} : yes -> (Good)
+{A shapeless cloud?} : no -> {A bend?} : yes -> [A curve is missing: square or log]
+{A bend?} : no -> {A funnel?} : yes -> [Large values wobble more: take logs]
+{A funnel?} : no -> [Groups: a variable is missing]
+```
+
+### Percent with percent
+If you take the logarithm of sales and of price, the weight becomes an **elasticity**: −1.6 means: 1% dearer, 1.6% fewer pieces. Below −1, a price increase lowers turnover; above it, it raises turnover.
+
+> Say it as a sentence with a unit: “₹1,000 more advertising goes together with 0.8 more pieces a day (0.5 to 1.1).” If you can't say it, don't put it in.
+
+! Never read beyond the edge. The data has prices from 40 to 60. At 200, this formula promises *minus 200* pieces.
+
+```exam
+2 | What does R² = 0.71 mean?
+71% of the variance of the outcome is explained by the model in this data; it doesn't mean that the model is right or that it shows causes.
+
+5 | Why does the coefficient of advertising change when “weekend” is added?
+Because advertising and weekend go together. Without weekend, the weight of advertising also contains part of the weekend's effect (omitted variable bias). With both, each weight stands for its own contribution with the other held fixed.
+
+10 | A chain has 60 shops with turnover, area, staff, distance to the station, competitors within 500 m. Analyse what drives turnover and advise on a new site.
+**Look**: turnover and area skewed: logarithms. **Model 1**: log(turnover) on log(area): 0.62: 10% more area, 6% more turnover. **Model 2** with all: area 0.38, staff 0.41, distance −0.09 for each 100 m, competitors −0.05 (interval −0.12 to +0.02). **Reading**: staff isn't a cause that can be turned at will: busy shops *get* more staff; so leave it out if the question is where to build. **Model 3** without staff: area 0.58, distance −0.11, competitors −0.04. **Errors**: three shops far above: all at universities: a variable “university within 1 km”: +22%. **Test**: leave out 10 shops in turn: error 14%. **Site A**: 200 m², 100 m from the station, 2 competitors: ₹31 lakh (24 to 40). **Site B**: 300 m², 500 m, university: ₹34 lakh (26 to 45), but the rent is ₹2.5 lakh higher. **Advice**: hardly any difference in turnover, A is better after rent; the intervals overlap widely, so let rent and contract length decide. **Limits**: only shops that still exist are in the data; the closed ones would teach more.
+```
+? The price coefficient is −4.0 (pieces for each rupee). What does it say?
+* One rupee more goes together with four pieces fewer, other things being equal
+- Sales fall by 4%
+- The price explains 4% of sales
+- Four rupees cost one piece
+= Unit of the outcome for each unit of the variable, with the others held fixed.
+
+# 4
+## 20 | Who Will Leave? Building a Churn Model
+Tomorrow, 200 of your 10,000 customers will quietly decide not to come back. You can call 300 today. Whom? A list by chance contains 6 of the 200. A good model finds 60. This chapter builds such a model from the first question to the list on the desk, and shows the three places at which most of them die.
+
+@ Churn model | A churn model estimates, for each customer active at a reference date, the probability of leaving within a defined horizon, using only information available at that date. | Who will be gone in 60 days, seen from today? | Asha: 31%; Ravi: 4%.
+
+```picture flow One moment, two directions
+left | Before | what we may know
+flag | Reference day | 1 March
+right | After | did he leave by 30 April?
+```
+
+### The table is the model
+One row = one customer **on one reference day**. To the left of that day lie the features, to the right the answer. Between the two is a wall.
+
+| Feature (before the day) | Why |
+| Days since the last visit | The strongest one nearly always |
+| Visits in the last 30 days ÷ the 30 before | Is it getting less? |
+| Months since joining | New ones leave more often |
+| Complaints in 90 days | Anger |
+| Contract: monthly or yearly | Can he leave at all? |
+
+*Changes* say more than states: four visits a month is little for one and normal for another. Four instead of twelve is an alarm for everybody.
+
+```worked Leakage in one line
+given: A model reaches 99% (AUC). The best feature is “number of calls to the hotline in the last 7 days”
+find: The reason
+- Who cancels? | Must call the hotline to do it
+- When is the call counted? | On the day of the cancellation, after the reference day
+answer: The feature contains the answer. Count only calls *before* the reference day, and 0.99 becomes 0.78. That's a normal, usable value.
+```
+
+### Two models are enough
+```compare Logistic regression | Trees (random forest, boosting)
+Learns | A weighted sum | Rules and their combinations
+“New **and** complained” | Only if you add it | By itself
+Explanation | One weight for each feature | Needs extra tools
+same: Often the difference is small, and the features matter more than the method.
+```
+
+### Judge by what you'll do with it
+You can call 300. So sort by probability and look at the first 300: that's **precision at 300**. The AUC judges the order of all 10,000, though 9,700 of them will never matter.
+
+```diagram From the table to the list
+[Reference days Jan, Feb, Mar] -> [Train on Jan and Feb] -> [Test on Mar] -> {Better than the rule “not here for 21 days”?} : yes -> [List for today]
+{Better than the rule “not here for 21 days”?} : no -> [Better features]
+```
+Test on a **later** month, never on a random part of the same: that's how it'll be used.
+
+### Few leavers
+2% leave. If the method ignores them, weight them more strongly (`class_weight="balanced"`). But the probabilities are then too high, and must be brought back (calibrated) before anybody calculates with money.
+
+### Three graves
+1. Nobody agreed on what “left” means. 2. The list contains no reason: “31%” helps no one on the phone, “hasn't come since the price increase” does. 3. Nobody measured whether calls help. Keep a random group without a call.
+
+> Give each name on the list its two main reasons in plain words. The people who call will trust the list, and tell you when it's nonsense.
+
+! Predicting that somebody leaves isn't the same as knowing *why*. “Few visits” is a sign, not a cause. Whoever forces people to visit has treated the thermometer.
+
+```exam
+2 | Why is a fixed reference date needed?
+It separates what was known (features) from what happened afterwards (answer), so the model can't use information from the future.
+
+5 | 10,000 customers, 200 leave. The model's first 300 contain 66 of them. Precision, recall, lift.
+Precision 22%; recall 33%; base rate 2%, lift **11**. By chance, 300 calls would have reached 6.
+
+10 | Build the churn project for a mobile network with prepaid cards. Nobody cancels there. Definition, table, features, test, use.
+**Definition**: “left” = no top-up and no use for 45 days. Checked on the past: after 45 days only 7% come back; after 30 it would be 21%. **Horizon**: seen from the reference day, the 45 days begin within the next 30. **Table**: reference days on the 1st of 6 months, active customers, a sample of 10% of those staying. **Features**: days since the last top-up measured against his *own* usual distance; balance; minutes in 7 against 28 days; share of calls to other networks (perhaps he has a second card); dropped calls at his usual mast; age of the card. **Method**: boosting; benchmark “no top-up for 1.5 times the usual distance”. **Test**: trained on months 1 to 4, tested on 6; month 5 in between is left out so that nothing leaks. First 5%: precision 34% against 25% of the rule. **Use**: weekly list; 15 rupees bonus by SMS; at dropped calls a message to the network team instead of a bonus. **Proof**: 10% of the list get nothing; after 60 days 34% against 29% gone: 5 points. Cost for each saved customer 15 ÷ 0.05 = ₹300; value ₹420: just worth it; only for customers with a value over ₹300. **Privacy**: who somebody calls isn't used, only the network.
+```
+? A churn model reaches an AUC of 0.99. What's your first thought?
+* A feature probably contains information from after the reference day
+- It's excellent, use it at once
+- More data is needed
+- The customers are easy to understand
+= In real life, 0.7 to 0.85 is usual. Values that are too good are mostly leakage.
+
+# 5
+## 20 | Uncertainty, and How to Sell a Forecast
+“How many will come?” – “340.” It's what the boss wants to hear. 260 come, and nobody believes you any more. If you'd said “most likely 340, and in 8 of 10 cases between 250 and 430”, 260 would have been a *hit*. Uncertainty isn't a weakness of a forecast. It's its most useful half, provided that you can say it in such a way that somebody can decide with it.
+
+@ Prediction interval | A prediction interval is a range that will contain a future observation with a stated probability, given the model and data. | In 8 of 10 cases it lands in here. | 250 to 430 guests, 80%.
+
+```picture flow From a number to a decision
+target | The point | 340
+ruler | The range | 250 to 430
+scales | Two mistakes | too much, too little
+cart | Order | 385
+```
+
+### Where the range comes from
+The honest and simple way: look at your **past errors**. Your last 50 forecasts were off by between −26% and +27% in the middle 80%. So put that around the new one. No formula, no assumption of a bell curve, only the hope that tomorrow resembles yesterday.
+
+```run An interval from past errors: change the forecast, and the 80
+errors = [-31, -24, -18, -12, -9, -5, -2, 0, 3, 4, 8, 11, 15, 19, 22, 28, 35, -15, 6, 1]
+errors.sort()
+forecast, inside = 340, 80
+cut = (100 - inside) / 200
+low, high = errors[int(cut * len(errors))], errors[int((1 - cut) * len(errors)) - 1]
+print(f"{inside}% of the errors lie between {low}% and {high}%")
+print(f"forecast {forecast}: from {forecast * (1 + low / 100):.0f} to {forecast * (1 + high / 100):.0f}")
+```
+
+```compare Confidence interval | Prediction interval
+Contains | The true *average* | The next *single* value
+With more data | Shrinks towards zero | Stays wide: chance remains
+The question | How many come on average on Saturdays? | How many come *this* Saturday?
+same: Both are written as “from … to …”, which is why they get mixed up.
+```
+
+### Order between the errors
+```worked How many plates?
+given: A plate too many costs ₹60, one too few costs ₹140 (lost guest). Forecast 340, middle 80%: 250 to 430
+find: The best quantity
+- Critical share | 140 ÷ (140 + 60) = 0.7
+- We want the value under which 70% of the cases lie | between 340 (50%) and 430 (90%)
+- For a bell curve, spread ≈ 90 ÷ 1.28 = 70; the 70% point is 0.52 spreads above the middle | 340 + 37 = 377
+answer: About 377 plates. Not the most probable number, but the one where the two kinds of trouble balance. Without the range, this calculation would be impossible.
+```
+
+### Saying it so that it's heard
+| Don't | Do |
+| “340 ± 90 (α = 0.2)” | “Probably about 340. Plan so that 430 don't embarrass you.” |
+| “It's uncertain” | “Two things decide: rain, and whether the bus runs” |
+| Ten scenarios | Three: normal, bad, good, each with a consequence |
+
+```diagram What do I show whom?
+(Who asks?) -> {Decides on a quantity?} : yes -> [The quantity, with the reason]
+{Decides on a quantity?} : no -> {Plans money?} : yes -> [Three scenarios]
+{Plans money?} : no -> [One sentence and a small fan chart]
+```
+
+### Keep the score
+Write down each forecast with its range. After 30 of them: did about 24 lie within your 80%? If only 15 did, you're too sure of yourself, as nearly everybody is at first. If all 30 did, your ranges are too cautious to be of use.
+
+> When asked for “just one number”, give it, and add one sentence: “I'd plan for 400, because too few costs us more.” That sells the uncertainty as service.
+
+! The further away, the wider. A fan chart whose edges run parallel for twelve months is lying.
+
+```exam
+2 | What does an 80% prediction interval say?
+If the method is right, 80% of future values fall within such ranges, and 20% outside.
+
+5 | You've given 40 ranges at 80%; 26 values were inside. Judge it and say what you'd do.
+65% instead of 80%. By chance alone one would expect 32 ± 2.5, so 26 is more than two deviations below: the ranges are too narrow. Widen them by using the actual past errors (percentiles), and check whether the misses all come from the same situation, such as holidays.
+
+10 | You're to present the sales forecast for the next year to the board. Design the page and the first two minutes.
+**Title is the message**: “We expect ₹52 crore; with ₹46 crore the planned hiring would still be paid.” **One picture**: three years of history, forecast line, fan with 50% and 80%, last year's forecast as a thin line, with what really happened. That shows openly how good we are. **Three rows**: bad ₹46 crore (weak monsoon, competitor opens), normal 52, good 57; beside each: what we'd do and *when we'll know it*. **Two minutes**: “First: how reliable are we? In the last eight quarters, seven lay within the range. Second: what do we expect? Third: which decision do you have to take today? Only the hiring of 12 people. It's sensible in all three cases for 8 of them. For the other 4, we suggest waiting for the June numbers.” **To the question “Is it 52 now?”**: “Most probably. I'd bet on 46 to 57, and you can hold me to that.” **Assumptions** at the foot of the page: prices +4%, no new tax. **Afterwards**: a page each quarter: forecast, reality, reason for the difference. After a year, nobody asks for “just one number” any more.
+```
+? Too little costs more than twice as much as too much. How much should be ordered?
+* More than the most likely demand
+- Exactly the most likely demand
+- Less than that
+- As much as possible
+= With costs of 140 and 60, the best point covers 70% of the cases, which lies above the middle.

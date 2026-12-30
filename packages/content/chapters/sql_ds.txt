@@ -664,7 +664,7 @@ User 3 paid before he looked, and doesn't count.
 | Who is counted? | Users or visits | Whoever comes three times counts once or three times |
 | Within which time? | An hour, a day, a week | The longer, the higher |
 | Must it be in order? | Strictly, or any | Strict is lower and more honest |
-| May something come in between? | Yes, usually | |
+| May something come in between? | Yes, or no | “No” loses nearly everybody |
 
 None of these is wrong. Changing them between two reports is.
 

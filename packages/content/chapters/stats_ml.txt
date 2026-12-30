@@ -1,0 +1,868 @@
+# 1
+## 20 | Describing Data: The Shape Behind the Numbers
+Before anybody calculates, he should know what he has in front of him. Five numbers and one picture are enough to know a column better than most people who've worked with it for years. This chapter is about these numbers, and about why the most famous of them, the mean, is the one most often misunderstood.
+
+@ Descriptive statistic | A descriptive statistic is a function of the observed data that summarises one of its features, such as location, spread, shape or association. | One number for one property. | Median 31, quartiles 24 and 42, skewed to the right.
+
+& outlier correlation
+
+### Location
+| Measure | Minimises | Pulled by strays |
+| Mean | Squared distances | Yes |
+| Median | Absolute distances | No |
+| Mode | Number of misses | No |
+
+That the mean minimises *squares* isn't a detail. A model trained on squared error predicts the mean, one trained on absolute error the median. The choice of the measure is the choice of the loss function.
+
+### Spread
+$ s² = Σ(xᵢ − x̄)² ÷ (n − 1) | n − 1, since the mean was estimated from the same data and takes away one freedom.
+
+```worked Two ways to the variance
+given: 4, 7, 7, 10
+find: s² by distances and by the short formula
+- Mean | 7
+- Distances squared | 9 + 0 + 0 + 9 = 18
+- s² | 18 ÷ 3 = 6
+- Short: Σx² − n·x̄² | 214 − 196 = 18: the same
+answer: s² = 6, s = 2.45. The short form needs one pass, but loses digits with large numbers; programs use Welford's method.
+```
+
+### Shape
+**Skewness** says which side has the tail: incomes to the right (positive), age at death to the left. **Kurtosis** says how heavy the tails are. In a normal distribution about 0.3% lie beyond three deviations; with returns on the stock exchange it's many times that. Whoever calculates with the normal distribution there is surprised every few years.
+
+```compare Normal | Heavy tails
+Largest of a million | About 5 deviations | Perhaps 50
+The mean | Settles down quickly | Jumps with each giant
+Examples | Heights, measuring errors | Wealth, returns, file sizes
+same: In a small sample they can look the same.
+```
+
+### Together: covariance and correlation
+Covariance is the mean product of the distances; its unit is unusable (rupee-kilograms). Divided by both deviations it becomes r between −1 and 1.
+
+```worked Correlation by hand
+given: x: 1, 2, 3, 4; y: 2, 4, 5, 9
+find: r
+- Means | 2.5 and 5
+- Products of the distances | 4.5 + 0.5 + 0 + 6 = 11
+- Squares | Sx = 5; Sy = 9 + 1 + 0 + 16 = 26
+- r | 11 ÷ √(5 × 26) = 0.965
+answer: r = 0.96. Strong and rising. r² = 0.93: a line explains 93% of the ups and downs.
+```
+r sees only straight lines. For *rising, but bent*, use Spearman's: the correlation of the **ranks**.
+
+```diagram First look at a column
+(Column) -> Histogram -> {One hill?} : no -> [Find the groups]
+{One hill?} : yes -> {Symmetric?} : yes -> [Mean, s]
+{Symmetric?} : no -> [Median, quartiles, perhaps a logarithm]
+```
+
+> Standardise with z = (x − mean) ÷ s, and different things become comparable: 85 in maths with z = 0.8 is less remarkable than 70 in physics with z = 1.9.
+
+! Correlation in groups isn't correlation of people. That rich *countries* eat more chocolate and win more prizes says nothing about whoever eats the chocolate.
+
+```exam
+2 | Why does the sample variance divide by n − 1?
+Because the distances are measured from the sample's own mean, which lies closest to the data, the sum of squares is on average too small; n − 1 corrects this.
+
+5 | What does it mean if the mean is 48,000 and the median 31,000? Which transformation suggests itself?
+Skewed to the right: a few very large values. A logarithm makes multiplicative differences additive; the back-transformed mean of the logs is the geometric mean, close to the median here.
+
+10 | Show that the mean minimises Σ(xᵢ − a)², and that the median minimises Σ|xᵢ − a|. What follows for models?
+**Mean**: derivative −2Σ(xᵢ − a) = 0 → a = Σxᵢ ÷ n; second derivative 2n > 0: a minimum. **Median**: if a moves to the right by a small d, the sum grows by d for each point on the left and falls by d for each one on the right. As long as more lie on the right, moving helps; it's balanced when equally many lie on both sides: at the median. **Models**: squared loss → estimate of the conditional mean; sensitive to strays, right for totals (sum of forecasts). Absolute loss → conditional median; robust, for “typical” times. Weighted absolute loss (quantile loss: factor q above, 1 − q below) → the q quantile: for ordering, when too little is dearer than too much. **Huber loss**: squared near zero, absolute far away. **So**: first ask what the forecast will be used for, then choose the loss.
+```
+? A model is trained with absolute error. What does it learn to predict?
+* The median
+- The mean
+- The maximum
+- The mode
+= Equal numbers above and below: that balances absolute distances.
+
+# 2
+## 20 | Probability and Bayes: Updating What You Believe
+A test for a rare disease is 99% reliable. Yours is positive. Are you 99% sure to be ill? Most people say yes, and so do many doctors. The right answer is perhaps 9%. The reason has a name, Bayes, and it's perhaps the most useful formula you'll ever learn: it says how to change your mind when something new is known.
+
+@ Bayes' theorem | P(H | D) = P(D | H) · P(H) ÷ P(D): the posterior probability of a hypothesis is proportional to its prior probability times the likelihood of the data. | What I believed × how well the clue fits. | Rare disease × positive test = still rather healthy.
+
+```worked The test
+given: 1 of 1,000 is ill; the test finds 99% of the ill, and gives a false alarm for 1% of the healthy
+find: The probability of being ill after a positive test, with 100,000 people
+- Ill | 100; positive 99
+- Healthy | 99,900; positive 999
+- Positive altogether | 1,098
+- Ill among them | 99 ÷ 1,098 = 9%
+answer: 9%. Ten times more healthy than ill people get a positive result, because there are so many more healthy ones. After a *second*, independent positive test: 99 × 0.99 ÷ (98 + 10) = 91%.
+```
+
+```picture flow Before, clue, after
+scales | Before | 0.1%
+magnifier | Clue | positive
+scales | After | 9%
+magnifier | Clue | positive again
+scales | After | 91%
+```
+
+### The rules in a table
+| Rule | Formula |
+| Or | P(A or B) = P(A) + P(B) − P(A and B) |
+| And | P(A and B) = P(A) · P(B given A) |
+| Independent | P(B given A) = P(B) |
+| Total | P(D) = Σ P(D given Hᵢ) · P(Hᵢ) |
+
+### In odds, it's even simpler
+Odds after = odds before × **likelihood ratio**. For the test the ratio is 0.99 ÷ 0.01 = 99. Odds before 1 : 999, after 99 : 999 ≈ 1 : 10. Clues multiply, and logarithms of them add up. That's just what logistic regression does: it adds clues.
+
+```compare P(clue given guilty) | P(guilty given clue)
+Example | 95% of spam contains “free” | Of mails with “free”, 40% are spam
+Depends on how frequent it is | No | Yes
+What a judge needs | Not this one | This one
+same: Both sound like “95%” in the newspaper. Confusing them is called the prosecutor's fallacy.
+```
+
+### Naive Bayes: a spam filter by counting
+Suppose words were independent of each other. (They aren't. Hence “naive”.) Then multiply: P(spam) × P(“free” given spam) × P(“win” given spam) …, and compare with the same for “not spam”.
+
+```run Count words, multiply, compare: write your own mail
+from math import log
+
+spam = ["win free prize", "free money now", "win money"]
+good = ["meeting on monday", "money for lunch", "see you now"]
+mail = "free money meeting"
+
+def score(texts, share):
+    words = " ".join(texts).split()
+    vocabulary = len(set(" ".join(spam + good).split()))
+    return log(share) + sum(log((words.count(w) + 1) / (len(words) + vocabulary)) for w in mail.split())
+
+s, g = score(spam, 0.5), score(good, 0.5)
+print("spam" if s > g else "good", round(s, 2), round(g, 2))
+```
+The `+ 1` is Laplace smoothing: a word never seen in spam would otherwise have the probability 0, and wipe out everything else.
+
+```diagram Is the clue useful?
+(Clue) -> {Equally frequent under both hypotheses?} : yes -> [Says nothing: ratio 1]
+{Equally frequent under both hypotheses?} : no -> [Multiply the odds by the ratio]
+```
+
+> Always ask first: “How frequent is it anyway?” The base rate is the most important information, and the one most often left out.
+
+! Independent clues may be multiplied. Three newspapers that copied from the same agency are *one* clue.
+
+```exam
+2 | What is a prior probability?
+The probability assigned to a hypothesis before the new data is taken into account.
+
+5 | 2% of parts are defective. A camera recognises 95% of the defective ones and rejects 3% of the good ones by mistake. What share of rejected parts is defective?
+0.02 × 0.95 = 0.019; 0.98 × 0.03 = 0.0294. 0.019 ÷ 0.0484 = **39%**. So a second check of the rejected ones is worthwhile.
+
+10 | Three doors, a car behind one. You choose door 1, the host opens door 3 (a goat; he knows where the car is) and offers a change. Use Bayes. What if the host opened a door by chance?
+**He knows**: before: each door 1/3. Probability that he opens 3: if the car is behind 1: 1/2 (free choice); behind 2: 1 (he must); behind 3: 0. Products: 1/6, 1/3, 0. Sum 1/2. After: door 1: **1/3**, door 2: **2/3**. Change! **By chance**, and it happened to be a goat: behind 1: opens 3 with probability 1/2 and there's a goat; behind 2: likewise 1/2; behind 3: he'd have shown the car: 0. Products 1/6, 1/6: after: **1/2 each**. Changing is of no use. **Lesson**: the same sight, a goat behind door 3, means something different, depending on *how it came about*. In data analysis that's: ask why precisely this data is in front of you. Whoever only sees the numbers and not the way in which they were selected calculates correctly and concludes wrongly.
+```
+? A disease affects 1 in 10,000. The test is wrong in 1% of cases. After a positive test you're probably …
+* healthy
+- ill with 99%
+- ill with 50%
+- impossible to say
+= Of 10,000 people about 100 are falsely positive and one truly: about 1%.
+
+# 3
+## 20 | Random Variables and Distributions
+Chance has patterns. How many customers come in the next hour? Nobody knows. But that *ten* are more probable than *thirty*, and by how much, can be calculated, if you know the pattern. There are a few dozen named patterns, and you need about eight of them. Learning them isn't learning formulas. It's learning the *stories* by which they arise.
+
+@ Random variable | A random variable assigns a number to each outcome of a random experiment; its distribution gives the probability of its values. | A number that chance fills in. | Number of heads in ten throws.
+
+| Story | Distribution | Mean | Variance |
+| One yes or no | Bernoulli(p) | p | p(1−p) |
+| Number of yes in n attempts | Binomial(n, p) | np | np(1−p) |
+| Attempts until the first yes | Geometric(p) | 1/p | (1−p)/p² |
+| Rare events in a period | Poisson(λ) | λ | λ |
+| Waiting time between them | Exponential(λ) | 1/λ | 1/λ² |
+| Many small effects added | Normal(μ, σ²) | μ | σ² |
+| Many small effects multiplied | Log-normal | e^(μ+σ²/2) | – |
+| An unknown share | Beta(a, b) | a/(a+b) | – |
+
+```picture flow The story tells you the pattern
+dice | Yes or no? | Bernoulli, binomial
+bus | Rare, at any time? | Poisson
+hourglass | How long until? | exponential
+mountain | A sum of much? | normal
+```
+
+```worked How many cashiers?
+given: On average 4 customers a minute, independently; one cashier serves 5 at most
+find: P(more than 5 in a minute) with the Poisson distribution
+- P(k) = e⁻⁴ · 4ᵏ ÷ k! | 0.018, 0.073, 0.147, 0.195, 0.195, 0.156
+- Sum for 0 to 5 | 0.785
+- More than 5 | 21.5%
+answer: In every fifth minute more come than can be served, though the *average* fits. Capacities aren't planned by the mean.
+```
+
+### Mean and variance obey simple rules
+$ E(aX + b) = a·E(X) + b, Var(aX + b) = a²·Var(X) | Shifting doesn't change the spread, stretching does so by the square.
+
+E(X + Y) = E(X) + E(Y), *always*. Var(X + Y) = Var(X) + Var(Y) only if they're uncorrelated; otherwise + 2·Cov. That's the mathematics of “don't put all your eggs in one basket”: the mean of n independent things has only 1/√n of the spread.
+
+### Density isn't probability
+```compare Discrete | Continuous
+P(X = 5) | Can be read off | Is 0
+Area or height? | Height = probability | Area = probability; height may exceed 1
+Example | Number of children | Body height
+same: The cumulative function F(x) = P(X ≤ x) works for both, and runs from 0 to 1.
+```
+
+```diagram Which one do I take?
+(Something random) -> {Counting?} : yes -> {A fixed number of attempts?} : yes -> [Binomial]
+{A fixed number of attempts?} : no -> [Poisson]
+{Counting?} : no -> {Waiting time?} : yes -> [Exponential, if there's no memory]
+{Waiting time?} : no -> [Draw it: normal? log-normal?]
+```
+
+> With Poisson, variance = mean. If in your data it's ten times as large, the events come in clusters, and the model is wrong (use the negative binomial).
+
+! “No memory” means: whoever has waited 10 minutes for a Poisson bus waits just as long as someone who's just come. Real buses with a timetable aren't like that. Light bulbs that wear out neither.
+
+```exam
+2 | When does a Poisson distribution arise?
+When events occur independently of each other at a constant average rate; the number in a fixed period is then Poisson distributed.
+
+5 | A student guesses 10 questions with 4 answers each. P(at least 5 right)?
+Binomial(10, 0.25): P(0…4) = 0.0563 + 0.1877 + 0.2816 + 0.2503 + 0.1460 = 0.9219. So **7.8%**. Of 40 who guess, about three pass.
+
+10 | Goals in football: on average 1.5 for A, 1.0 for B, independently Poisson. Calculate P(A wins), P(draw). What assumptions are doubtful, and how could you check them?
+**Poisson A**: 0.223, 0.335, 0.251, 0.126, 0.047, 0.014. **B**: 0.368, 0.368, 0.184, 0.061, 0.015, 0.003. **Draw**: 0.082 + 0.123 + 0.046 + 0.008 + 0.001 = **0.26**. **A wins**: Σ P(A = a) · P(B < a): 0.335 × 0.368 + 0.251 × 0.736 + 0.126 × 0.920 + 0.047 × 0.981 + 0.014 × 0.996 (+ rest 0.004) = 0.123 + 0.185 + 0.116 + 0.046 + 0.014 + 0.004 ≈ **0.49**. B wins: 0.25. **Doubtful**: *independent*: whoever is behind attacks, so goals influence each other; low draws (0:0, 1:1) are observed more often than calculated. *Constant rate*: more goals at the end. *Known mean*: 1.5 is itself estimated from few matches. **Check**: compare observed frequencies of results over some thousand matches with the calculated ones (chi-squared); variance against mean of the goals; rate by minute. **Remedy**: a correction for the four lowest results (as Dixon and Coles proposed), strengths estimated with a prior, recent matches weighted more.
+```
+? Calls come independently, 3 an hour on average. Which distribution has their number in an hour?
+* Poisson(3)
+- Binomial(3, 0.5)
+- Normal(3, 1)
+- Exponential(3)
+= Independent, constant rate, no fixed number of attempts.
+
+# 4
+## 20 | Sampling and the Central Limit Theorem
+You don't have to eat the whole pot to know whether the soup is salty. One spoonful is enough, *if you've stirred it*. All of statistics rests on these two half-sentences: that a small part can tell of the whole, and that it must be taken at random. And on a small miracle that makes the spoon calculable: the central limit theorem.
+
+@ Central limit theorem | For independent observations from any distribution with finite variance σ², the distribution of the sample mean approaches a normal distribution with variance σ²/n as n grows. | Averages of many are bell-shaped, whatever the single ones look like. | One die is flat, the mean of 30 dice is a bell.
+
+```picture flow A bell from anything
+dice | One die | flat: 1 to 6
+dice | Two | a triangle
+mountain | Thirty | a bell around 3.5
+```
+
+```run See it: change n to 1, 2 and 30
+import random
+from collections import Counter
+
+n, times = 5, 20_000
+means = [sum(random.randint(1, 6) for _ in range(n)) / n for _ in range(times)]
+counts = Counter(round(m * 2) / 2 for m in means)
+for value in sorted(counts):
+    print(f"{value:4.1f} {'#' * (counts[value] * 60 // max(counts.values()))}")
+```
+
+### The standard error
+$ SE = σ ÷ √n | The spread of the *mean*, not of the single values.
+
+```worked How large must the sample be?
+given: Weights with σ = 12 kg; the mean is wanted to ±1 kg (95%)
+find: n
+- 1.96 × 12 ÷ √n = 1 | √n = 23.5
+- n | 553
+- For ±0.5 kg | 2,213
+answer: Half the error costs four times the sample. That's the law of √n, and the reason why surveys with 1,000 people are so common: ±3 points; ±1 point would need 9,600.
+```
+And notice what does *not* occur: the size of the country. 1,000 people say as much about Goa as about India.
+
+### Stirring is more important than quantity
+```compare Large and crooked | Small and at random
+Example | 2 million readers of a magazine | 3,000 drawn by lot
+In 1936, about the US election | Predicted the wrong winner, by far | Gallup was right
+Error | Doesn't shrink with n | Shrinks with √n
+same: Both give a percentage with one decimal.
+```
+
+| Way of drawing | Good | Danger |
+| Purely at random | Theory applies directly | A complete list is needed |
+| Stratified (from each group) | More exact, small groups included | Weights needed |
+| Clusters (whole classes) | Cheap | Neighbours are alike: n is effectively smaller |
+| Whoever comes along | Quick | Says nothing about the others |
+
+### Where the theorem doesn't help
+```diagram May I use the bell?
+(Mean of n values) -> {Independent?} : no -> [n is really smaller]
+{Independent?} : yes -> {Extremely skewed, heavy tails?} : yes -> [n in the thousands, or bootstrap]
+{Extremely skewed, heavy tails?} : no -> [From about n = 30]
+```
+The theorem says that *means* become normal, not the data. Incomes remain skewed, even with a million people.
+
+> “How many answered?” is less important than “who didn't, and why?”.
+
+! Yesterday's temperature and today's aren't independent. 365 days carry perhaps the information of 60. Whoever calculates with 365 feels too sure.
+
+```exam
+2 | What is the difference between standard deviation and standard error?
+The first describes the spread of single values, the second the spread of an estimate (such as the mean) over repeated samples: σ ÷ √n.
+
+5 | A survey of 1,200 people: 54% yes. The 95% interval? Is a majority certain?
+SE = √(0.54 × 0.46 ÷ 1,200) = 0.0144; 54 ± 2.8: 51.2 to 56.8%. Yes, provided that the sample was drawn at random and everyone answered; an error through non-response isn't contained in it.
+
+10 | Why does the variance of the mean fall as 1/n? Derive it, also for correlated observations with correlation ρ. Interpret it for the bagging of trees.
+**Independent**: Var(ΣXᵢ ÷ n) = (1 ÷ n²) · Σσ² = σ² ÷ n. **Correlated**: Var(ΣXᵢ) = nσ² + n(n − 1)ρσ², so Var(mean) = σ²·[ρ + (1 − ρ) ÷ n]. For n → ∞, **ρσ²** remains: with ρ = 0.3 averaging never brings the variance below 30%. **Effective n** = n ÷ (1 + (n − 1)ρ): 100 values with ρ = 0.1 count like 9. **Bagging**: many trees on resampled data are averaged. They're similar, since they see nearly the same data (say ρ = 0.6): the variance falls to 0.6σ² at most. The *random forest* gives each split only a random part of the features: ρ falls to about 0.2, single trees become a little worse (σ² rises), but ρσ² falls clearly. That's its whole idea. More trees never harm, but after some hundred, only the first term is left.
+```
+? You want half the margin of error. How many more people must you ask?
+* Four times as many
+- Twice as many
+- Half as many more
+- Ten times as many
+= The error falls with √n, and √4 = 2.
+
+# 5
+## 20 | Estimation and Confidence Intervals
+“The average is 31.” Says who? A sample of 50. Another 50 would have given 29, or 33. A single number hides this; an interval shows it. This chapter shows how to find a good estimate, how to give its uncertainty, and what the famous “95%” means. (It isn't what most people think.)
+
+@ Confidence interval | A 95% confidence interval is produced by a procedure that, over repeated samples, contains the true parameter in 95% of cases. | A net that catches the truth 95 times out of 100. | Mean 31, interval 28.9 to 33.1.
+
+```picture flow A net, not a target
+target | The truth | is fixed, unknown
+bag | The net | other each time
+check | 95 of 100 | catch it
+cross | 5 of 100 | miss it
+```
+
+```worked An interval for a mean
+given: n = 25, mean 31, s = 5
+find: The 95% interval
+- Standard error | 5 ÷ √25 = 1
+- t for 24 degrees of freedom | 2.064 (instead of 1.96, for s is only estimated)
+- Interval | 31 ± 2.06
+answer: 28.9 to 33.1. The *method* is right in 95% of all cases. Whether this one contains the truth, nobody knows.
+```
+
+### Good estimators
+| Property | Means |
+| Unbiased | Right on average |
+| Consistent | Gets closer and closer with n |
+| Efficient | Smallest spread possible |
+
+Error² on average = **bias² + variance**. A slightly crooked estimator with a small spread can beat an unbiased one. That's the reason for regularisation, and the most important idea on the border between statistics and machine learning.
+
+### Maximum likelihood
+Choose the parameter for which the observed data would have been most probable.
+
+```worked A coin
+given: 7 heads in 10 throws
+find: The p that makes this most probable
+- L(p) | p⁷(1 − p)³
+- Logarithm | 7 ln p + 3 ln(1 − p)
+- Derivative = 0 | 7/p = 3/(1 − p)
+- p | 0.7
+answer: 7/10: common sense, but now with a method that also works for a network with a billion parameters. Its cross-entropy loss *is* the negative log-likelihood, and squared error is the one with normal noise.
+```
+
+### Intervals for shares
+```compare p ± 1.96·√(p(1−p)/n) | Wilson interval
+0 of 20 | 0 to 0: nonsense | 0 to 16%
+Small n, rare events | Too narrow | Good
+same: With n = 1,000 and p = 0.4 they're practically equal.
+```
+For “0 of n”, remember the **rule of three**: the upper limit is about 3 ÷ n. No accident on 300 trips: up to 1% is still compatible with it.
+
+```diagram Which interval?
+(Estimate) -> {A mean?} : yes -> [t interval]
+{A mean?} : no -> {A share?} : yes -> [Wilson]
+{A share?} : no -> [Bootstrap]
+```
+
+> Report intervals rather than p-values: they show the size *and* the certainty in one go.
+
+! “With a probability of 95%, the truth lies in here” is the sentence everyone wants, and the confidence interval doesn't say it. The Bayesian credible interval does, and in exchange it asks for a prior.
+
+```exam
+2 | What does an unbiased estimator mean?
+Its expected value over all possible samples equals the true parameter.
+
+5 | 12 of 80 customers complain. Give a 95% interval for the share. How large must n be for ±3 points?
+p = 0.15, SE = 0.040, 15 ± 7.8: 7 to 23%. n = 1.96² × 0.15 × 0.85 ÷ 0.03² = **544**.
+
+10 | Derive the ML estimators for mean and variance of a normal distribution. Is the variance unbiased? Connect it with the squared error of a regression.
+**Log-likelihood**: −n/2 · ln(2πσ²) − Σ(xᵢ − μ)² ÷ (2σ²). **μ**: derivative Σ(xᵢ − μ) ÷ σ² = 0 → **x̄**. **σ²**: −n ÷ (2σ²) + Σ(xᵢ − x̄)² ÷ (2σ⁴) = 0 → **Σ(xᵢ − x̄)² ÷ n**. Expected value: (n − 1) ÷ n · σ²: too small, *biased*, but consistent; s² with n − 1 corrects it. For n = 10 it's 10%, for 10,000 nothing. **Regression**: y = f(x) + ε with ε ~ N(0, σ²): the log-likelihood contains −Σ(yᵢ − f(xᵢ))² ÷ (2σ²), so maximising it = minimising the **squared error**. With Laplace noise: absolute error. With yes/no: cross-entropy. So each loss function contains an assumption about the noise. If a few targets are wild, squared error assumes that this can't happen, and bends the whole model. Add a normal prior on the weights: the maximum of the posterior = squared error + λ‖w‖²: ridge regression.
+```
+? No failures in 600 tests. What upper limit (95%) for the failure rate?
+* About 0.5%
+- 0%
+- About 5%
+- It can't be given
+= Rule of three: 3 ÷ 600. Zero observed doesn't mean zero.
+
+# 6
+## 20 | Hypothesis Tests and A/B Tests
+“Is that luck?” A test answers precisely this question, and only this. It imagines a world in which there's nothing to discover, and asks: how often would such a result happen there just by chance? If the answer is “hardly ever”, one stops believing in that world. The logic is simple and a little upside down, which is why the p-value is the most misunderstood number in science.
+
+@ p-value | The p-value is the probability, assuming the null hypothesis is true, of obtaining a result at least as extreme as the one observed. | How often would luck alone manage this? | p = 0.03: in 3 of 100 empty worlds.
+
+```diagram The logic of a test
+[Assume: no effect] -> [How is the result spread by pure luck?] -> [Where does mine lie?] -> {Rarer than 5%?} : yes -> [Give up the assumption]
+{Rarer than 5%?} : no -> [Not enough evidence: it remains open]
+```
+
+```run A test without any formula: shuffle, and see what luck can do
+import random
+
+a = [12, 15, 11, 14, 13, 16, 12, 13]
+b = [15, 17, 14, 16, 18, 13, 16, 17]
+real = sum(b) / len(b) - sum(a) / len(a)
+together, hits, times = a + b, 0, 20_000
+for _ in range(times):
+    random.shuffle(together)
+    luck = sum(together[8:]) / 8 - sum(together[:8]) / 8
+    hits += abs(luck) >= abs(real)
+print("difference", round(real, 2), " p =", hits / times)
+```
+This **permutation test** *is* the definition of the p-value. The t-test calculates the same with a formula.
+
+### Two mistakes
+| | There's no effect | There's one |
+| Test says “effect” | False alarm, α (5%) | Hit: power |
+| Test says nothing | Right | Missed, β |
+
+A smoke detector that never sleeps through a fire also goes off for toast. You choose the balance, *before*. **Power** of 80% means: a real effect of the wished size is found in 4 of 5 cases.
+
+```worked Many tests
+given: 20 metrics, no effect anywhere, α = 5% each
+find: P(at least one “hit”), and the remedy
+- None | 0.95²⁰ = 36%
+- At least one | 64%
+- Bonferroni | 0.05 ÷ 20 = 0.0025 for each
+answer: Whoever measures twenty things nearly always finds something. For very many tests (genes, features), one controls the share of false ones among the hits: Benjamini and Hochberg.
+```
+
+### Which test?
+| Question | Test |
+| Two means | t-test by Welch |
+| The same people before and after | Paired t-test |
+| Two shares | z-test, chi-squared |
+| Several groups | ANOVA, then pairs with correction |
+| Ranks, strange distributions | Mann-Whitney, permutation |
+
+```compare p < 0.05 means | p < 0.05 doesn't mean
+About the effect | Rare, if there's none | “95% certain that there is one”
+About its size | Nothing | “It's large”
+As evidence | One brick against luck | “Proven"
+same: Whoever learns only one sentence from this table: the p-value isn't the probability that you're wrong.
+```
+
+> Always report three things: size of the effect, interval, n. The p-value may come as a fourth.
+
+! A small study that finds something has mostly found *too much*: only exaggerated results get over the hurdle. Expect the next, larger one to find half.
+
+```exam
+2 | What is the power of a test?
+The probability of detecting an effect of a given size that really exists; 1 − β.
+
+5 | A: 200 of 5,000, B: 250 of 5,000. Test it.
+4.0 and 5.0%; together 4.5%; SE = √(0.045 × 0.955 × 2 ÷ 5,000) = 0.00415; z = 0.01 ÷ 0.00415 = 2.41; p = 0.016. Interval for the difference 0.2 to 1.8 points. Unlikely to be luck; the size remains very uncertain.
+
+10 | A study tests 1,000 ideas, of which 100 really work; α = 5%, power 80%. What share of the “significant” results is wrong? What changes with power of 30%? What do you recommend?
+**Real**: 100 × 0.8 = 80 found. **Not real**: 900 × 0.05 = 45 false alarms. Wrong: 45 ÷ 125 = **36%**, and not 5%. **Power 30%**: 30 real, 45 false: **60%** wrong. So the majority of the published hits of small studies is wrong, although everybody has kept to 5%. **α = 0.5%** and power 80%: 80 and 4.5: 5% wrong. **Why?** Because the base rate (only 10% of the ideas are good) belongs to it: it's the disease test from Bayes. **Recommendation**: 1. calculate the size beforehand; 2. fix the hypothesis and main metric in writing; 3. stricter limits where many ideas are tried; 4. repeat hits, two independent ones with 5% each: 900 × 0.0025 = 2 false against 64 real; 5. publish non-hits too; 6. prefer ideas with a reason: with a base rate of 50%, only 6% are wrong.
+```
+? p = 0.04. What does it mean?
+* If there were no effect, such a result would occur in 4% of cases
+- The effect is real with 96%
+- The effect is 4%
+- The test is wrong in 4% of all cases
+= The p-value is calculated in a world without an effect. It says nothing directly about the other one.
+
+# 7
+## 20 | Correlation, Causation and Regression
+Where there are many firefighters, the damage is great. So send fewer? Everybody laughs, for everybody knows the third thing: the size of the fire. In your data, nobody will laugh, because nobody knows the third thing. Regression can take it into account, if you've thought of it and measured it. This chapter is about what a line through points can say, and what it can't.
+
+@ Confounder | A confounder is a variable that influences both the supposed cause and the outcome, creating an association that isn't causal. | The third one who pulls the strings. | Size of the fire → firefighters, and → damage.
+
+& least-squares correlation
+
+```diagram Three reasons for a correlation
+[Fire] -> [Firefighters]
+[Fire] -> [Damage]
+[Study] -> [Marks]
+[Beauty] -> [Famous]
+[Talent] -> [Famous]
+```
+Top: a **common cause**. In the middle: a **real one**. Below: a **common effect**. If one looks only at famous people, beauty and talent seem to exclude each other, though they've nothing to do with each other: whoever has neither isn't famous. That's called collider bias, and it arises by *selecting*.
+
+### The line
+$ b = r · s_y ÷ s_x, a = ȳ − b·x̄ | The slope is the correlation, in the units of the data.
+
+```worked A line by hand
+given: Hours x: 1, 2, 3, 4; marks y: 52, 58, 61, 69
+find: The line, and the forecast for 5 hours
+- Means | 2.5 and 60
+- Products of the distances | 12 + 1 + 0.5 + 13.5 = 27
+- Squares of x | 5
+- b, a | 27 ÷ 5 = 5.4; 60 − 13.5 = 46.5
+- At x = 5 | 73.5
+answer: marks = 46.5 + 5.4 × hours. At 11 hours it promises 106 of 100: a line doesn't know where the world ends.
+```
+
+### Regression to the mean
+Whoever is best today is probably a little less good tomorrow. Not because of pride, but because today he was good *and lucky*. With r = 0.5, somebody 2 deviations above the mean is expected at 1 the next time. Therefore praise seems to harm and scolding to help: after an especially bad day it mostly gets better, whatever you say.
+
+### Several variables
+```compare Slope alone | Slope with others in the model
+Says | Whoever has 1 more x has on average b more y | The same, *among those equal in the rest*
+Firefighters | +8 | −2, once the fire's size is in it
+same: Both are right. The second one is closer to “what happens if I change it?”, but only if all confounders are in the model.
+```
+
+### Conditions
+| Condition | Violated if | Consequence |
+| Straight | The errors make a bend | Wrong everywhere |
+| Independent | Time, families | Intervals too narrow |
+| Equal spread | A funnel | Intervals wrong |
+| No single point decides all | High leverage | Leave it out once, compare |
+
+> Draw a little diagram with arrows *before* you choose variables. Common causes in, consequences of the cause out: whoever controls for “tar in the lungs” makes the effect of smoking disappear.
+
+! Controlling for everything isn't careful. It's careless in another direction: a collider in the model creates a relation that doesn't exist.
+
+```exam
+2 | What does regression to the mean say?
+Extreme values are on average followed by less extreme ones if the correlation of the two measurements is below 1.
+
+5 | r = 0.6, x̄ = 50, sₓ = 10, ȳ = 60, s_y = 15. Give the line and the forecast for x = 70.
+b = 0.6 × 1.5 = 0.9; a = 60 − 45 = 15. y = 15 + 0.9x; at 70: **78**. x is 2 deviations above, the forecast only 1.2.
+
+10 | A study shows: children with a book shelf at home have better marks. A politician wants to give away book shelves. Draw the causal diagram, design an analysis and an experiment.
+**Diagram**: education of the parents → shelf, → reading aloud, → marks; income → shelf, → tutoring → marks; shelf → perhaps reading → marks. So much of the correlation goes round the back, by education and income. **Analysis**: marks on shelf + education + income + region: the effect falls from 12 to 3 points; interval 1 to 5. *Not* included: “time for reading”, for it lies on the way of the supposed effect. Unmeasured: how much parents care. Better comparison: siblings, with a shelf bought between them: same parents; effect 0.5 ± 2. **Experiment**: 2,000 families, drawn by lot: shelf with 50 books now, or in a year (fair, everybody gets one). Outcome: reading test after 12 months, assessed by someone who doesn't know the group. n for 0.1 deviations: 16 ÷ 0.01 = 1,600 for each group: so 3,200 families. **Expectation**: small. **Advice**: libraries and reading aloud have better evidence. “Give books” isn't wrong, but “shelf” was only a sign of the home in which it stands.
+```
+? Among hospital patients, two diseases seem to go together, in the population not. Why?
+* Both lead to hospital: the selection creates the relation
+- One causes the other
+- The data is wrong
+- Chance only
+= A common effect (being in hospital) is held fixed. That's collider bias.
+
+# 8
+## 20 | The Bootstrap: Uncertainty Without a Formula
+For the mean there's a formula for its uncertainty. For the median? For the difference of two 90% points? For the AUC of a model? Some have one, most have one that nobody remembers. In 1979 Bradley Efron had an idea so simple that people thought it was cheating: *pull yourself up by your own bootstraps*. Draw new samples **from your own sample**, and see how much the result wobbles.
+
+@ Bootstrap | The bootstrap approximates the sampling distribution of a statistic by repeatedly resampling the observed data with replacement and recomputing the statistic. | Pretend your data is the world, and draw from it again and again. | 1,000 medians from 1,000 resamples: 95% lie between 28 and 34.
+
+```picture flow Draw, calculate, repeat
+box | Data | 40 values
+dice | Draw 40 | with putting back
+abacus | Calculate | the median
+loop | 5,000 times | collect
+ruler | Middle 95% | the interval
+```
+
+```run An interval for the median: then for the 90% point
+import random
+
+data = [12, 15, 18, 19, 21, 22, 24, 25, 27, 28, 30, 33, 35, 39, 44, 52, 61, 75]
+def median(v):
+    v = sorted(v); m = len(v) // 2
+    return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2
+
+results = sorted(median(random.choices(data, k=len(data))) for _ in range(5000))
+print("median", median(data), " 95%:", results[125], "to", results[4874])
+```
+
+### Why putting back?
+Without it you'd draw the same 40 again each time. With it, some come twice, others not at all.
+
+```worked How many are left out?
+given: n values, n draws with putting back
+find: The share of values that never come
+- Not in one draw | 1 − 1/n
+- Not in n draws | (1 − 1/n)ⁿ → 1 ÷ e = 0.368
+answer: 37% are missing in each resample, 63% are in. Random forests use these 37% as a free test: *out of bag*.
+```
+
+### Comparing two groups
+Draw from A and from B separately, calculate the difference, repeat. If zero lies outside of the middle 95%, luck isn't a good explanation. For two *models* on the same test set, draw the **rows** and evaluate both on the same ones: the difference wobbles much less than each alone.
+
+| Data | Draw |
+| Independent rows | Rows |
+| Several rows for a person | Persons |
+| Time series | Blocks of consecutive days |
+| Regression | Rows, or the errors |
+
+```compare Bootstrap | Formula
+Works for | Nearly any number | A few, with conditions
+Costs | Computing time | Thinking, once
+Small n (< 15) | Too narrow | The t interval is better
+same: For the mean of 100 values both give practically the same.
+```
+
+```diagram May I?
+(Statistic) -> {Is the sample a fair picture of the world?} : no -> [Nothing helps]
+{Is the sample a fair picture of the world?} : yes -> {A maximum, or a minimum?} : yes -> [No bootstrap]
+{A maximum, or a minimum?} : no -> [Yes: draw by independent units]
+```
+For the maximum it fails: a resample can never contain anything larger than the largest value seen.
+
+> 1,000 repetitions are enough for a standard error, 10,000 for the edges of an interval.
+
+! The bootstrap creates no new information. If your 40 people are all friends of yours, it tells you very exactly how friends of yours wobble.
+
+```exam
+2 | What does “with replacement” mean, and why is it necessary?
+Each drawn value goes back and may be drawn again. Without it, every resample of size n would be identical to the data.
+
+5 | Describe a bootstrap test of whether model B is better than model A (accuracy 0.84 against 0.82, 1,000 test cases).
+Store for each case whether A and B were right. Draw 1,000 cases with replacement, calculate the difference of both accuracies on these cases, 10,000 times. Suppose the middle 95% runs from +0.2 to +3.8 points: B is probably better. The same cases for both, because their mistakes go together.
+
+10 | Data: 60 schools with 30 pupils each; the median of the marks is wanted with an interval. Compare drawing pupils with drawing schools and explain with the intraclass correlation.
+**Pupils**: 1,800 “independent” values: interval 61 to 63. **Schools**: draw 60 schools with replacement, take all of their pupils: 58 to 66. Four times as wide. **Why?** Pupils of one school resemble each other. With an intraclass correlation of 0.25, the design effect is 1 + (30 − 1) × 0.25 = 8.25: the 1,800 pupils carry the information of 218. The width grows by √8.25 = 2.9; for the median and with schools of different size, it's somewhat more. **Right** is drawing the *independent units*, which are the schools, for a new sample would contain other schools. **Two stages** (schools, then pupils within them) makes hardly any difference if there are many schools. **Consequence for planning**: 60 pupils more in the same schools bring almost nothing; ten more schools with ten pupils bring much. **Same mistake elsewhere**: several photos of a patient, several sessions of a user, neighbouring time points: whoever draws rows gets intervals that are too narrow, and “significant” results everywhere.
+```
+? For which statistic is the simple bootstrap unsuitable?
+* The maximum
+- The median
+- The difference of two means
+- A correlation
+= No resample can exceed the largest value observed, so the uncertainty upwards is missing.
+
+# 9
+## 20 | Bayesian Inference: Knowledge That Grows
+You throw a coin three times, three heads. The usual estimate says: probability of heads 100%. Nobody believes that, for you *know* something about coins. Bayesian statistics is the art of writing this knowledge down and changing it with each new observation, in small, exactly calculated steps. The result isn't a number, but a whole curve: how plausible is each value now?
+
+@ Posterior distribution | The posterior distribution describes the plausibility of parameter values after observing data; it is proportional to prior times likelihood. | Before × clue = after. | Before: probably fair. After 3 heads: probably still fair, slightly towards heads.
+
+```picture flow Yesterday's after is today's before
+brain | Before | a wide curve
+eye | Data | 7 of 10
+brain | After | narrower
+eye | More data | 70 of 100
+target | After | narrow
+```
+
+### The simplest and most useful case: Beta and shares
+If you describe an unknown share by Beta(a, b), then after k successes and m failures it's **Beta(a + k, b + m)**. Counting is all there is to it. a and b are like observations made earlier.
+
+```worked Which product is better?
+given: Prior Beta(8, 2), from experience: products get about 80% good ratings. A: 5 of 5 good. B: 180 of 200
+find: The estimates
+- A | (8 + 5) ÷ (10 + 5) = 87%
+- B | (8 + 180) ÷ (10 + 200) = 89.5%
+answer: B, though A has “100%”. With little data the prior speaks, with much data the data. This is how sensible shops sort their products by stars.
+```
+
+```run The curve becomes narrow: change prior and data
+from random import betavariate
+
+a, b = 1, 1
+for good, bad in [(3, 0), (4, 3), (63, 27)]:
+    a, b = a + good, b + bad
+    draws = sorted(betavariate(a, b) for _ in range(20_000))
+    print(f"after {a + b - 2:3} observations: mean {a / (a + b):.2f}, 95% {draws[500]:.2f} to {draws[19500]:.2f}")
+```
+
+```compare Frequentist | Bayesian
+The unknown value is | Fixed, unknown | Described by a distribution
+“95%” means | The method hits in 95% of cases | With 95%, it lies in here
+Needs | A model | A model and a prior
+Three heads in a row | p = 1.0 | About 0.55, depending on the prior
+same: With much data both give nearly the same numbers.
+```
+
+### Where does the prior come from?
+From earlier data, from similar cases, from reason (“a conversion of 60% is impossible”). A *weak* one only rules out nonsense. Always try two or three. If the result changes a lot, the honest answer is that the data doesn't decide it yet.
+
+### A/B with Bayes
+Draw 100,000 pairs from both posteriors, and count: “B is better with a probability of 93%; if we're wrong, we lose 0.1 points on average.” That's a sentence that people can decide with.
+
+```diagram How do I calculate the posterior?
+(Prior × likelihood) -> {A matching pair (Beta and binomial …)?} : yes -> [By hand: count]
+{A matching pair (Beta and binomial …)?} : no -> {One or two parameters?} : yes -> [Grid]
+{One or two parameters?} : no -> [MCMC: PyMC, Stan]
+```
+
+### Shrinking: learn from each other
+40 schools, some with 5 pupils. A **hierarchical** model says: schools are alike, but not equal. Each estimate is drawn towards the common mean, small ones strongly, large ones hardly. On average that's better than taking each on its own.
+
+> Write the prior as a sentence: “I expect 2 to 8%, over 15% would amaze me.” Then look for the curve.
+
+! A prior of exactly 0 stays 0 whatever happens. Whoever thinks something impossible can't be convinced by any data. Leave a small chance.
+
+```exam
+2 | What is a conjugate prior?
+A prior whose posterior belongs to the same family, such as Beta with binomial data; updating is then only a change of parameters.
+
+5 | Prior Beta(2, 18). 12 of 60 clicks. Posterior, mean, comparison with the plain share.
+Beta(14, 66); mean 14 ÷ 80 = **17.5%**; plain 20%; prior 10%. The estimate lies in between, weighted by 20 “old” and 60 new observations.
+
+10 | Show the connection between a normal prior and ridge regression, and between a Laplace prior and lasso. What follows for the choice of λ?
+**Model**: y = Xw + ε, ε ~ N(0, σ²); prior w ~ N(0, τ²I). Negative log-posterior: ‖y − Xw‖² ÷ (2σ²) + ‖w‖² ÷ (2τ²) + const. Times 2σ²: ‖y − Xw‖² + **(σ² ÷ τ²)**‖w‖²: ridge with λ = σ² ÷ τ². So λ large = “I expect small weights” or “the data is noisy”. The ridge solution (XᵀX + λI)⁻¹Xᵀy is the maximum *and* the mean of the posterior; the posterior also provides the covariance σ²(XᵀX + λI)⁻¹, thus uncertainty for free. **Laplace**: p(w) ∝ e^(−|w|/b): the penalty (2σ² ÷ b)|w|: lasso. Its peak at 0 makes the *maximum* exactly 0 for many weights; the mean of the posterior isn't 0. **λ**: by cross-validation; or by the marginal likelihood (empirical Bayes); or with a prior of its own on τ. With growing n, the first term grows and the prior stays: regularisation matters less and less, just as with a person who learns from experience.
+```
+? Prior Beta(1, 1), then 3 heads in 3 throws. The mean of the posterior?
+* 0.8
+- 1.0
+- 0.5
+- 0.75
+= Beta(4, 1): 4 ÷ 5. The flat prior counts like one head and one tail.
+
+# 10
+## 20 | Causes Without an Experiment
+Does a new road make a village richer? You can't toss coins for roads. Does smoking kill? Nobody may order people to smoke. And yet these questions must be answered. Over the last decades, statisticians and economists have developed a set of tools for *finding* experiments that life has made by itself. Three of them received the Nobel Prize for economics in 2021.
+
+@ Natural experiment | A natural experiment is a situation in which some external circumstance assigns units to treatment in a way that is as good as random. | Life has tossed the coin for you. | A border, a birthday, a lottery.
+
+The question is always the same: **what would have happened without it?** This world doesn't exist. Every method builds a stand-in for it.
+
+```picture parts Four stand-ins
+people | Twins | matching: similar ones
+chart-up | Parallel | difference in differences
+ruler | A threshold | just above, just below
+dice | A push | instrumental variable
+```
+
+### Difference in differences
+```worked Did the new minimum wage cost jobs?
+given: Jobs in region A (new wage) before 20.4, after 21.0; region B (nothing changed) 23.3 and 21.2
+find: The naive result and the one with comparison
+- Only A | +0.6
+- B shows what happened anyway | −2.1
+- Difference of the differences | 0.6 − (−2.1) = +2.7
+answer: +2.7, not a loss of jobs. (The numbers follow the pattern of a famous study by Card and Krueger from the 1990s, which was discussed for decades.) The assumption: without the wage, A would have developed *in parallel* with B. Look at the years before: were they parallel?
+```
+
+### At a threshold
+Scholarship from 80 marks. Whoever has 79 and whoever has 80 are practically equal; one mark is luck. If the income of the two groups differs ten years later, it's due to the scholarship. That's called **regression discontinuity**. It fails when people can control on which side they land: look whether there are suspiciously many just above.
+
+### Matching
+For everybody with treatment, find somebody without it who's the same in all measured things, or weight by the probability of being treated (*propensity score*).
+
+```compare Matching | Difference in differences
+Removes | Measured differences | Everything constant, even unmeasured
+Doesn't remove | Unmeasured ones | What changes at the same time
+Needs | Many features | Before and after, both groups
+same: Both live from an assumption that can't be proved, only made plausible.
+```
+
+### Instruments
+Something that pushes people towards the treatment, and influences the outcome **only** by it. In a study with a lottery for places, not everybody takes his place. The lot is random: compare by lot and divide by the share of those who followed it.
+
+```diagram Which method?
+(What does x do?) -> {Can one toss a coin?} : yes -> [Experiment]
+{Can one toss a coin?} : no -> {A sharp threshold?} : yes -> [Discontinuity]
+{A sharp threshold?} : no -> {Before and after, with a comparison group?} : yes -> [Difference in differences]
+{Before and after, with a comparison group?} : no -> [Matching, and much caution]
+```
+
+> Look for effects that *mustn't* exist: did the medicine help before it was taken? Such placebo tests convince more than another decimal.
+
+! “We controlled for everything” means: for everything we had. Whoever takes vitamins also does sports, sleeps and goes to the doctor. For decades, observations showed that hormone therapy protected the heart. The large experiment showed otherwise.
+
+```exam
+2 | What is the assumption of parallel trends?
+Without the intervention, treated and comparison group would have changed by the same amount.
+
+5 | Lottery for a course: of 500 winners 300 take part, of 500 losers 50 (elsewhere). Marks: winners 64, losers 61. What's the effect of the course on those who follow the lot?
+Effect of the lot: 3 points. Participation: 60% − 10% = 50 points. 3 ÷ 0.5 = **6 marks**. Assumption: the lot acts only by the course.
+
+10 | A city introduces free buses in March. Did car traffic fall? You have daily counts for this city and 10 others for 3 years. Design the analysis with checks.
+**Naive**: before/after in the city: −8%. But spring, petrol price, holidays. **Comparison**: difference in differences with the ten cities: −8 − (−3) = −5%. **Check of parallel**: 24 months before drawn: seven cities run in parallel, three (tourist places) don't: leave out; or a **synthetic control**: a weighted mix of the cities that reproduces the past of ours: 0.5 × C + 0.3 × F + 0.2 × H, error in the past 0.9%. Effect −4.4%. **Certainty**: the same calculation for each of the other cities as if *they* had introduced it: their “effects” lie between −1.9 and +2.3%; ours is the largest: p ≈ 1/11: not more can be got from eleven cities. **Placebo in time**: pretend that it was a year earlier: +0.2%: good. **Disturbances**: a bridge was closed in April: leave out counting points near it: −3.9%. **Course**: −2% in the first month, −5% after six: habits are slow. **Result**: “Free buses reduced car traffic by about 4% (2 to 6).” **Not shown**: whether the new passengers had previously *walked*; for that a survey is needed.
+```
+? A scholarship is given from 80 marks. Whom do you compare?
+* Those just below with those just above
+- All with against all without
+- The best with the weakest
+- Only those with a scholarship
+= Near the threshold, luck decides, so the groups are alike in everything else.
+
+# 11
+## 20 | statsmodels: Models That Explain Themselves
+scikit-learn answers the question “What will happen?”. statsmodels answers “Why, and how sure is that?”. The same straight line, but here with a table full of numbers that frightens beginners. After this chapter it won't frighten you any more. You'll read it from top to bottom like a doctor's report, and you'll know which three lines matter.
+
+@ Statistical model summary | A regression summary reports coefficient estimates with standard errors, test statistics and confidence intervals, along with measures of overall fit and diagnostics. | A report for each weight: how large, how sure? | price −4.0, SE 0.6, 95%: −5.2 to −2.8.
+
+```python A formula, as it would be written on paper
+import statsmodels.formula.api as smf
+
+model = smf.ols("sales ~ price + ads + C(weekday) + price:ads", data=df).fit(cov_type="HC3")
+print(model.summary())
+new = model.get_prediction(df_new).summary_frame(alpha=0.05)
+```
+
+| Sign | Means |
+| `~` | Is explained by |
+| `C(x)` | Category: a column for each value except the first |
+| `a:b` | Only the interaction |
+| `a*b` | a + b + a:b |
+| `I(x**2)`, `np.log(x)` | Calculated terms |
+| `- 1` | Without a constant |
+
+### Read the table
+```picture flow In this order
+question | n, and which outcome? | the right table?
+ruler | coef with its unit | how much?
+eye | The interval | does it contain 0?
+chart-up | The errors | does the model fit?
+```
+
+```worked One line
+given: `price  coef −4.02  std err 0.61  t −6.59  P>|t| 0.000  [−5.22, −2.82]`
+find: What it says
+- Estimate | one rupee more, 4 pieces fewer
+- t | −4.02 ÷ 0.61 = −6.59: 6.6 standard errors from zero
+- Interval | −4.02 ± 1.97 × 0.61
+answer: Between 2.8 and 5.2 pieces fewer, with the rest held fixed. “0.000” means below 0.0005, not zero.
+```
+
+### Categories have a base
+`C(weekday)[T.Sat] = 90` means 90 more **than on the base day** (the first by the alphabet: Friday!). Choose it yourself: `C(weekday, Treatment("Mon"))`.
+
+### Interactions
+With `price * weekend`, the slope of the price is −4 on working days and −4 + 1.5 = −2.5 at weekends. The main effect alone then only holds where the other variable is 0. Centre your numbers, or you'll interpret “price at 0 rupees advertising”.
+
+### Beyond the straight line
+| Outcome | Model | e^coef is |
+| Yes or no | `smf.logit` | Odds ratio |
+| Counts | `smf.poisson`, `negativebinomial` | Factor |
+| Groups, repetitions | `smf.mixedlm` | – |
+| Time series | `SARIMAX` | – |
+
+```worked An odds ratio
+given: Logit, coefficient of “member” 0.69; non-members buy at 10%
+find: The probability of members
+- Factor on the odds | e^0.69 = 2.0
+- Odds before | 0.10 ÷ 0.90 = 0.111
+- After | 0.222: 0.222 ÷ 1.222 = 18.2%
+answer: 18%, and not 20%: twice the *odds* isn't twice the probability. With frequent things, the difference is large: from 60% to 75%.
+```
+
+```compare scikit-learn | statsmodels
+Aim | A good forecast | An understandable effect
+Standard errors | No | Yes
+Constant | By itself | With a formula yes; with arrays `sm.add_constant`!
+Regularised by default | Logistic regression: yes | No
+same: Without regularisation, the weights are the same to the last digit.
+```
+
+```diagram After fitting
+[Errors against forecast] -> {A funnel?} : yes -> [`cov_type="HC3"` or a logarithm]
+{A funnel?} : no -> {Groups or time?} : yes -> [Cluster or HAC errors]
+{Groups or time?} : no -> (Interpret)
+```
+
+> With categories and logs, check your interpretation by letting the model predict two cases that differ only in this one thing. The difference is the effect.
+
+! Throwing out variables until all are “significant” makes the remaining p-values worthless. They calculate as if you'd had this one model from the beginning.
+
+```exam
+2 | What does `C(city)` do in a formula?
+It treats the column as a category and makes an indicator for each value but one, the base with which the others are compared.
+
+5 | log(price) = 8.1 + 0.62·log(area) + 0.15·balcony. Interpret both coefficients.
+Area: 1% more goes together with 0.62% higher prices (elasticity). Balcony: e^0.15 = 1.16: **16% more**, area being equal. (For small coefficients one can read 15% directly.)
+
+10 | Data: 800 employees, salary, experience, education, gender, department. Examine whether women are paid less. Models, interpretation, limits.
+**M1** `log(salary) ~ C(gender)`: −0.18: 16.5% less (unadjusted). **M2** + experience + experience² + education: −0.09: 8.6%. **M3** + department: −0.04 (−0.08 to +0.00). **Which one is “right”?** They answer different questions. M1: who earns how much? M3: same department, same experience? If women are *less often admitted* to well-paid departments, department is part of the way on which the disadvantage acts, and M3 hides it. So report all three, and a model of admission: `logit(leading department ~ gender + experience + education)`: odds ratio 0.55. **Interaction** gender × experience: −0.006 a year: the gap grows, 0 at the beginning, 11% after 20 years: pointing to promotions, or to career breaks. **Errors**: `cov_type="cluster"` by department, since salaries within a department go together. **Diagnosis**: two directors with leverage: without them −0.085 instead of −0.09. **Limits**: only those who still work there; “experience” can itself be a consequence of unequal chances; part-time must be calculated for each hour. **Report**: “With equal qualification, women earn about 9% less, half of it because they're found less often in well-paid departments.”
+```
+? A logit coefficient is 0.69. What does it say?
+* The odds are about twice as high
+- The probability rises by 69 points
+- The probability doubles
+- 69% of the variance is explained
+= e^0.69 ≈ 2, and this factor acts on the odds.
