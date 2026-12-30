@@ -1,0 +1,318 @@
+# 4
+## 20 | Stacks and Queues From Zero
+A pile of plates and a queue at the counter. Of the plates you always take the uppermost: last in, first out. At the counter it's the first: first in, first out. Both can do *less* than a list, and just that is their strength: there's only one place where something happens, so everything's O(1), and nobody can do anything wrong.
+
+@ Stack | A stack is a collection with insertion and removal only at one end (LIFO). | A pile of plates. | push, pop, top.
+
+@ Queue | A queue is a collection with insertion at the back and removal at the front (FIFO). | A queue at the counter. | enqueue, dequeue.
+
+& stack
+
+| | Stack | Queue |
+| In | push O(1) | enqueue O(1) |
+| Out | pop: the *last* | dequeue: the *first* |
+| Found in | Undo, function calls, brackets | Printer, messages, breadth-first search |
+
+```worked The same six commands
+given: In 1, in 2, in 3, out, in 4, out
+find: What comes out, what's left
+- Stack | out: 3, 4; left: 1, 2
+- Queue | out: 1, 2; left: 3, 4
+answer: 3, 4 against 1, 2. The entire difference in one line.
+```
+
+### A queue in an array: the ring
+If the front moves on with each removal, the space in front stays empty. So let the row run in a circle: after the last place comes 0: `(i + 1) % n`.
+
+```run The ring at work: change the commands
+class Ring:
+    def __init__(self, n): self.a, self.front, self.size = [None] * n, 0, 0
+    def put(self, x):
+        if self.size == len(self.a): return "full"
+        self.a[(self.front + self.size) % len(self.a)] = x; self.size += 1
+    def get(self):
+        if not self.size: return "empty"
+        x, self.a[self.front] = self.a[self.front], None
+        self.front = (self.front + 1) % len(self.a); self.size -= 1
+        return x
+q = Ring(4)
+for c in ["+a", "+b", "+c", "-", "-", "+d", "+e", "+f", "+g", "-"]:
+    r = q.put(c[1:]) if c[0] == "+" else q.get()
+    print(f"{c:3} {str(r or ''):6} {q.a} front {q.front}")
+```
+
+```compare Queue from two stacks | Ring
+Insert | O(1) | O(1)
+Remove | O(1) on average, sometimes O(n) | O(1) always
+Why know it? | An interview classic: amortised thinking | Practice
+same: FIFO to the outside.
+```
+
+```picture parts Relatives
+right | Deque | both ends
+scales | Priority queue | most important first
+loop | Ring buffer | fixed space
+```
+
+```diagram Two stacks make a queue
+[In: push on A] -> {Out: B empty?} : yes -> [Move everything from A to B: order turns round] -> [pop from B]
+{Out: B empty?} : no -> [pop from B]
+```
+
+> Python: stack = list (append, pop); queue = `collections.deque` (append, popleft). `list.pop(0)` is O(n): the most frequent hidden brake.
+
+! Before pop, always ask: empty? In exams underflow and overflow each give a point.
+
+```exam
+2 | What are overflow and underflow of a stack?
+Push on a full, pop from an empty stack.
+
+5 | Circular queue with 5 places, front = 3, size = 4. Where's the next free one? Where the last?
+(3 + 4) % 5 = 2; last at 1.
+
+10 | Implement getMin in O(1) for a stack; prove that a queue of two stacks is O(1) amortised; which sequences can a stack output?
+**Min stack**: second stack with the minimum at that time: push(x): m = min(x, top): both. pop both. Or only store pairs; or save memory: push on min only if x ≤ top (≤, not <: because of equal ones). **Trace** 5 3 7 3: mins 5 3 3 3. **Amortised**: each element is pushed ≤ 2 times and popped ≤ 2 times: 4 steps in its whole life: n operations ≤ 4n. Potential Φ = 2·∣A∣. A *single* dequeue can be O(n): in real time no good. **Sequences**: 1 2 3 in; possible out: 5 of 6: not 3 1 2 (when 3 comes out, 2 lies above 1). In general Catalan number C(2n, n)/(n + 1): 1 2 5 14 42. **Rule**: impossible ⇔ there are i < j < k with output … k … i … j (pattern 312). **Check** O(n): simulate. **Queue with min**: two min stacks: sliding-window minimum O(1) amortised: alternative to the monotone deque. **Stack from one queue**: after push turn n − 1 elements round: O(n).
+```
+? You need “undo”. Which structure?
+* A stack
+- A queue
+- A hash table
+- A sorted list
+= The last thing done must be undone first.
+
+# 1
+## 20 | Last In, First Out
+You're reading a letter; the telephone rings; while you're talking, somebody knocks. You deal with the door, then the telephone, then the letter. Exactly in reverse order. Wherever something's *begun inside something else*, a stack lives: brackets, function calls, folders in folders. If you hear “the last thing opened must be closed first”, you've found the solution.
+
+@ Call stack | The call stack stores a frame for each active function call: return address, parameters and local variables. | A pile of interrupted jobs. | main → f → g; g ends first.
+
+```worked Brackets
+given: { [ ( ) ] } and ( [ ) ]
+find: The stack, step by step
+- { [ ( | three open ones
+- ) fits ( ; ] fits [ ; } fits { | empty: right
+- ( [ | then ): on top lies [ | wrong
+answer: Right, wrong. Counting only isn't enough: in ([)] the numbers agree, the order doesn't. At the end the stack must be *empty*.
+```
+
+```run Check, and say where it's wrong. Change the texts
+def check(text):
+    pair, stack = {")": "(", "]": "[", "}": "{"}, []
+    for i, ch in enumerate(text):
+        if ch in "([{": stack.append((ch, i))
+        elif ch in pair:
+            if not stack: return f"'{ch}' at {i} closes nothing"
+            o, j = stack.pop()
+            if o != pair[ch]: return f"'{ch}' at {i} doesn't fit '{o}' at {j}"
+    return f"'{stack[-1][0]}' at {stack[-1][1]} is never closed" if stack else "right"
+for t in ("{[()]}", "([)]", "((x)", "a)b", ""): print(repr(t), "->", check(t))
+```
+
+| Task | What lies on the stack |
+| Brackets | Open ones |
+| Undo | Previous states or reverse commands |
+| Path a/b/../c | Folders so far |
+| "3[a2[c]]" | (text so far, number) |
+| Asteroids | Those flying to the right |
+| Backspace | Characters typed |
+
+```worked Unpack 3[a2[c]]
+given: 3[a2[c]]
+find: The stack
+- 3[ | ("", 3)
+- a, 2[ | ("", 3), ("a", 2)
+- c ] | "a" + 2 × "c" = "acc"
+- ] | "" + 3 × "acc"
+answer: accaccacc. On opening put away what you've got; on closing fetch it and join.
+```
+
+```compare Recursion | Own stack
+Who keeps books? | The language | You
+Depth | ~1,000 (Python), ~10⁴–10⁵ | As much as there's memory
+Readable | Usually more | Less
+same: The same order; each can be turned into the other.
+```
+
+```diagram What happens on a function call
+[f calls g(3)] -> [Push: return address, parameter 3, space for g's variables] -> [g runs] -> [Result in a register, pop] -> [f goes on, as if nothing had happened]
+```
+
+> When nothing else comes to mind, ask: “what am I waiting for?” What's waiting lies on the stack; what arrives settles it from the top.
+
+! Recursion without an end condition: the stack fills until “stack overflow”. Now you know where the name comes from.
+
+```exam
+2 | Why isn't it enough to count the opening and closing brackets?
+The order and kind matter: ([)] has equal counts and is wrong.
+
+5 | Simplify /a/./b/../../c/ .
+Stack: a; .; b; .. → a; .. → empty; c → /c.
+
+10 | Longest valid stretch of brackets in ")()())": three methods, proof of one.
+**Stack of indices**, bottom = last invalid place: start [−1]. '(' push i; ')' pop; if empty then push i (new border), else length = i − top. Trace: ) 0: pop −1, empty → [0]; ( 1: [0, 1]; ) 2: [0]: 2; ( 3; ) 4: [0]: 4; ) 5: empty → [5]. **4**. **Proof**: invariant: on the stack lie the indices of unmatched ones since the last border, below them the border itself; after a successful pop everything between top and i is matched: so (top, i] is the longest valid stretch ending at i. **DP**: d[i] = longest one ending at i: ')' at i: if s[i−1] = '(': d[i−2] + 2; if s[i−1] = ')' and s[i − d[i−1] − 1] = '(': d[i−1] + 2 + d[i − d[i−1] − 2]. **Two counters**, O(1) memory: from left: open, close; equal → 2·close; close > open → both 0; then the same from the right (for "(()": from the left never equal). **All** O(n). **Compare**: stack easiest to explain; counters nicest. **Tests**: "", "((", "()(()": 2; "()()": 4.
+```
+? After reading everything, two opening brackets still lie on the stack. What does it mean?
+* They were never closed: wrong
+- All is right
+- The program has an endless loop
+- The stack is too small
+= Right only if the stack's empty at the end.
+
+# 2
+## 20 | Queues, and the Next Larger One
+Children in a row, all looking to the right. Whom does each one see first who's taller than himself? The naive one asks each child to look: n². Now watch this: when a tall one arrives, he answers the question for *all* the smaller ones still waiting in front of him, at once. They may go. What stays is a row of waiting ones that falls in height. This is called a monotone stack, and it's worth gold.
+
+@ Monotonic stack | A monotonic stack keeps its elements in sorted order by popping those that violate the order before each push. | A waiting room from which all shorter ones go when a taller one comes. | 5 4 2, comes 3: 2 goes.
+
+```worked How many days until it's warmer?
+given: 73 74 75 71 69 72 76 73
+find: For each day the waiting time (indices on the stack)
+- 74 releases 73 | 1
+- 75 releases 74 | 1
+- 72 releases 69, 71 | 1, 2
+- 76 releases 72, 75 | 1, 4
+answer: 1 1 4 2 1 1 0 0. Each day goes on once, off at most once: O(n).
+```
+
+```run The largest rectangle under a skyline. Change the heights
+def largest(h):
+    stack, best = [], (0, 0, 0)
+    for i, x in enumerate(h + [0]):                      # the 0 at the end releases everybody
+        while stack and h[stack[-1]] >= x:
+            height = h[stack.pop()]
+            left = stack[-1] + 1 if stack else 0
+            best = max(best, (height * (i - left), left, i - 1))
+        stack.append(i)
+    return best
+h = [2, 1, 5, 6, 2, 3]
+area, l, r = largest(h); level = area // (r - l + 1)
+for y in range(max(h), 0, -1):
+    print("".join("█" if x >= y and l <= i <= r and y <= level else "▒" if x >= y else " " for i, x in enumerate(h)))
+print("area", area, "from", l, "to", r)
+```
+
+| Question | Stack is |
+| Next larger one | Falling |
+| Next smaller one | Rising |
+| Largest rectangle | Rising: release = right border found |
+| Sum of all minima | Rising: count for each its area of rule |
+| Remove digits | Rising |
+
+```compare Stack | Deque
+Out | Only at the top | Also at the bottom: too old
+For | Next larger one | Maximum in the window
+same: Monotone: useless ones are thrown out at once.
+```
+
+```diagram A newcomer x
+[x comes] -> {Top smaller than x?} : yes -> [Pop: x is its next larger one. Note] -> {Top smaller than x?}
+{Top smaller than x?} : no -> [Push x]
+```
+
+### Queues with a job: waves
+In breadth-first search the queue makes sure that everything at distance 1 comes before everything at distance 2. A stack would dive into the depths instead.
+
+> Store *indices*, not values. From the index you get the value, and the distance as well.
+
+! < or ≤? With equal values this decides whether they're counted twice (sum of minima) or not at all. One side strict, the other not.
+
+```exam
+2 | Why is a monotone stack O(n)?
+Every element is pushed once and popped at most once.
+
+5 | Next larger in a circle for 1, 2, 1.
+Run through twice (index mod 3): 2, −1, 2.
+
+10 | Sum of the minima of all stretches of 3, 1, 2, 4: contribution method, proof, equal values.
+For each a[i]: L = distance to the previous smaller one, R = distance to the next smaller one: it's the minimum in L·R stretches. **Table**: 3: L 1, R 1 → 3; 1: L 2, R 3 → 6; 2: L 1, R 2 → 4; 4: 1·1 → 4. Sum **17** ✓ (3 1 2 4 1 1 2 1 1 1). **Proof**: a stretch has a[i] as minimum ⇔ begins after the previous smaller one and ends before the next smaller one: independent choices: L·R. **Equal values** 2 2: both count [2, 2] if both strict; so left “smaller or equal”, right “strictly smaller”: each stretch is then assigned to exactly one of its equal minima, the leftmost. Check 2 2: first: L 1, R (next strictly smaller: end) 2 → 4; second: L (previous ≤: index 0) 1, R 1 → 2: 6 ✓. **One pass**: on popping, R = i − top, L = top − new top: both known at the same moment. **O(n)**, modulo 10⁹ + 7. **Also**: sum of (max − min) of all stretches: twice; “strength of wizards”; rectangle in a 0/1 matrix: row by row histogram: O(RC). 
+```
+? The stack holds the heights 9, 6, 4 and a 7 arrives. What happens?
+* 4 and 6 are released, 7 goes on top of 9
+- All go
+- 7 goes on top of 4
+- Nothing
+= 7 is the next larger one for 4 and 6, but not for 9.
+
+# 3
+## 20 | Working Out Expressions
+3 + 4 × 2. A child says 14, a pocket calculator from the seventies too. Right is 11, because × binds more tightly. How does a machine see this when it reads from left to right? It *waits*. The plus is put aside until it's clear whether something stronger follows. In 1961 Dijkstra described it like a shunting yard for trains, and that's what it's called to this day.
+
+@ Postfix notation | Postfix (reverse Polish) notation writes the operator after its operands and needs no brackets or precedence. | First the ingredients, then the action. | 3 4 2 × +.
+
+```worked Working out postfix
+given: 5 1 2 + 4 × + 3 −
+find: The stack
+- 5 1 2 + | 5 3
+- 4 × | 5 12
+- + | 17
+- 3 − | 14
+answer: 14. Number: put on. Operator: take two, calculate, put back. With − and ÷: the *second* one taken is on the left.
+```
+
+```run From ordinary to postfix, and the result. Change the expression
+def solve(text):
+    rank, right = {"+": 1, "-": 1, "*": 2, "/": 2, "^": 3}, {"^"}
+    out, ops, i = [], [], 0
+    text = text.replace(" ", "")
+    while i < len(text):
+        ch = text[i]
+        if ch.isdigit():
+            j = i
+            while j < len(text) and text[j].isdigit(): j += 1
+            out.append(int(text[i:j])); i = j; continue
+        if ch == "(": ops.append(ch)
+        elif ch == ")":
+            while ops[-1] != "(": out.append(ops.pop())
+            ops.pop()
+        else:
+            while ops and ops[-1] != "(" and (rank[ops[-1]] > rank[ch] or rank[ops[-1]] == rank[ch] and ch not in right):
+                out.append(ops.pop())
+            ops.append(ch)
+        i += 1
+    out += reversed(ops); st = []
+    for t in out:
+        if isinstance(t, int): st.append(t); continue
+        b, a = st.pop(), st.pop()
+        st.append({"+": a + b, "-": a - b, "*": a * b, "/": a / b if b else float("nan"), "^": a ** b}[t])
+    return " ".join(map(str, out)), st[0]
+for e in ("3+4*2", "(3+4)*2", "8-3-2", "2^3^2", "100/(2+3)*4"): print(f"{e:14}", *solve(e), sep="   ")
+```
+
+| Notation | 3 + 4 × 2 | Brackets needed? |
+| Infix | 3 + 4 × 2 | Sometimes |
+| Prefix | + 3 × 4 2 | No |
+| Postfix | 3 4 2 × + | No |
+
+```compare Left-associative | Right-associative
+8 − 3 − 2 | (8 − 3) − 2 = 3 | Would be 7
+2 ^ 3 ^ 2 | Would be 64 | 2^9 = 512
+same: Equal strength: left → take off first, right → don't.
+```
+
+```diagram The next character
+{What is it?} : number -> [To the output]
+{What is it?} : ( -> [On the stack]
+{What is it?} : ) -> [Output until ( ]
+{What is it?} : operator -> [Take off all stronger (or equal, left) ones, then put it on]
+```
+
+> Only + − × ÷ without brackets? Then one stack with numbers is enough: + pushes x, − pushes −x, × takes off, multiplies, pushes. Sum at the end.
+
+! Minus at the beginning or after a bracket is a *sign*, not an operation: put a 0 in front, or treat it separately.
+
+```exam
+2 | Postfix of (a + b) × c − d?
+a b + c × d −.
+
+5 | Evaluate "14-3/2" with whole numbers rounded towards 0, with one stack.
+Stack 14; −3; / 2: −3 ÷ 2 = −1 → 14 − 1 = 13.
+
+10 | Convert a + b × (c^d − e)^(f + g × h) − i to postfix with the state of the stack; then the expression tree and its orders.
+a; +; b; + ×; ( ; c; ^; d; '−': ^ off: c d ^; e; ): − off → **a b c d ^ e −**; ^; ( ; f; +; g; + ×; h; ): × +  → f g h × +; '−': takes off ^, ×, + → **a b c d ^ e − f g h × + ^ × +**; i − . Result: a b c d ^ e − f g h * + ^ * + i −. **Tree**: root −: left +, right i; + : a, ×; × : b, ^; ^ : (− : (^ c d), e), (+ : f, (× g h)). **Walks**: preorder = prefix: − + a × b ^ − ^ c d e + f × g h i; inorder = infix (with brackets); postorder = postfix. **Building the tree** from postfix: the same algorithm: put nodes on the stack instead of numbers. **Compiler**: does it like that, then assigns registers: Sethi–Ullman: how many registers does the tree need? **Errors**: two operands missing → stack underflow; more than one left → operator missing. **O(n)**.
+```
+? Read: 6 2 3 + −. What comes out?
+* 1
+- 5
+- −1
+- 11
+= 2 + 3 = 5; 6 − 5 = 1.

@@ -1,0 +1,155 @@
+# 2
+## 20 | Subsets and Orders
+In front of the wardrobe: shirt yes or no? Shoes yes or no? Hat yes or no? Three decisions, eight outfits. Every selection problem is such a sequence of decisions, and the program walks through *all* of them: decide, go deeper, take the decision back, decide differently. This “take it back” is called backtracking. If you've understood it once, you've solved subsets, orders, sudoku and passwords.
+
+@ Backtracking | Backtracking builds candidates step by step, abandons a partial candidate as soon as it can't succeed, and undoes the last choice. | Try, go back, try differently. | choose → explore → un-choose.
+
+& recursion
+
+```diagram Three decisions, eight ways
+[ {} ] -> [1 in: {1}] -> [2 in: {1,2}] -> [3 in / out]
+[1 in: {1}] -> [2 out: {1}] -> [3 in / out]
+[ {} ] -> [1 out: {}] -> [2 in: {2}] -> [3 in / out]
+[1 out: {}] -> [2 out: {}] -> [3 in / out]
+```
+
+| Wanted | Number for n | n = 10 |
+| Subsets | 2ⁿ | 1,024 |
+| Orders | n! | 3,628,800 |
+| k out of n | C(n, k) | C(10, 5) = 252 |
+| Balanced brackets, n pairs | Catalan | 16,796 |
+
+```run One frame, four problems. Change the lists
+def subsets(a, i=0, chosen=()):
+    if i == len(a): yield chosen; return
+    yield from subsets(a, i + 1, chosen + (a[i],))
+    yield from subsets(a, i + 1, chosen)
+def orders(a, chosen=()):
+    if len(chosen) == len(a): yield chosen; return
+    for i in range(len(a)):
+        if a[i] not in chosen: yield from orders(a, chosen + (a[i],))
+def sums(a, target, start=0, chosen=()):               # each may be used several times
+    if target == 0: yield chosen
+    for i in range(start, len(a)):
+        if a[i] <= target: yield from sums(a, target - a[i], i, chosen + (a[i],))
+def brackets(n, o=0, c=0, s=""):
+    if c == n: yield s; return
+    if o < n: yield from brackets(n, o + 1, c, s + "(")
+    if c < o: yield from brackets(n, o, c + 1, s + ")")
+print(list(subsets([1, 2, 3]))); print(len(list(orders("abcd")))); print(list(sums([2, 3, 6, 7], 7))); print(list(brackets(3)))
+```
+
+```compare Subsets | Orders
+Next choice | Only from behind the last one (start) | All not yet used (used)
+{1, 2} and {2, 1} | The same: only once | Different
+same: choose → deeper → take back.
+```
+
+```worked Duplicates
+given: [1, 2, 2]; all different subsets
+find: The rule
+- Sort | equal ones lie next to each other
+- At the same level skip an equal one | if i > start and a[i] = a[i−1]: continue
+- Result | {}, 1, 12, 122, 2, 22
+answer: 6 instead of 8. “At the same level” is the decisive bit: *below* each other two equal ones are allowed.
+```
+
+> Before writing, draw the tree for n = 3 with labels: what's a level, what's a branch, when is it finished? Then the code writes itself.
+
+! `result.append(path)` stores the *same* list again and again; at the end all are empty. Store a copy: `path[:]`.
+
+```exam
+2 | How many subsets does a set of 20 elements have?
+2²⁰ = 1,048,576.
+
+5 | How many different orders has "BANANA"?
+6!/(3!·2!) = 60.
+
+10 | Give the general frame, prove that it finds each combination once, and compute the k-th order directly.
+**Frame** solve(state): if finished: note a copy; for each choice: if allowed: do; solve; undo. **Each exactly once** (combinations with start): induction: every k-subset has exactly one rising sequence of indices i₁ < … < i_k; the tree branches at level j according to i_j > i_{j−1}: so one path ↔ one subset. **Time**: number of results × length + dead ends: orders O(n·n!). **Undo** instead of copying: O(1) for each step. **k-th order** (factorial number system): n = 4, k = 9 (from 1): k − 1 = 8: 3! = 6: 8 ÷ 6 = 1 rest 2: second of 1234 → 2; rest 134: 2! : 2 ÷ 2 = 1 rest 0 → 3; rest 14: 1; 4 → **2314** ✓ (1xxx six, 2134, 2143, 2314). O(n²) or O(n log n) with a tree, without producing the ones before. **Bit masks** for subsets: for m in 0…2ⁿ − 1: simpler, but without pruning. **Gray code**: neighbours differ in one element: good if adding/removing is expensive. **Sizes**: n ≤ 20 subsets, ≤ 10 orders; above that: DP over subsets or pruning.
+```
+? What's the third step after “choose” and “explore”?
+* Undo the choice
+- Sort
+- Print everything
+- Start from the beginning
+= Otherwise the decision still sits in the next branch.
+
+# 3
+## 20 | Boards and Pruning
+Eight queens on a chessboard, none may attack another. There are 4 billion ways of placing them, and only 92 are right. Trying out everything? You wouldn't as a human: if the second queen already attacks the first, you don't place the other six. A gardener cuts off a dead branch at the *beginning*, not leaf by leaf. This cutting turns the impossible into milliseconds.
+
+@ Pruning | Pruning discards a partial solution when it provably can't be extended to a valid (or better) one. | Cut off the dead branch right at the trunk. | Two queens in one column: stop.
+
+```run Count: how much does pruning save? Change n
+def queens(n, prune):
+    looked = found = 0
+    def go(r, cols):
+        nonlocal looked, found
+        looked += 1
+        if r == n:
+            found += all(cols[i] != cols[j] and abs(cols[i] - cols[j]) != j - i for i in range(n) for j in range(i + 1, n))
+            return
+        for c in range(n):
+            if not prune or all(c != k and abs(c - k) != r - i for i, k in enumerate(cols)):
+                go(r + 1, cols + [c])
+    go(0, []); return found, looked
+for n in (4, 5, 6): print(n, "queens: without pruning", queens(n, False), " with", queens(n, True))
+print(8, "queens: with", queens(8, True))
+```
+
+```picture parts Three strengths of pruning
+cross | Forbidden | breaks a rule
+minus | Too late | can't become better than the best
+brain | Look ahead | somebody has no possibility left
+```
+
+```worked Which lines are blocked?
+given: Queen in row 2, column 5
+find: The three numbers that mark her lines
+- Column | 5
+- Diagonal \ | r − c = −3
+- Diagonal / | r + c = 7
+answer: Three sets instead of looking at all earlier queens: the check becomes O(1).
+```
+
+| Puzzle | Level | Choices |
+| Queens | Row | Columns |
+| Sudoku | Empty field | 1–9 |
+| Word in the grid | Letter | 4 neighbours |
+| Colour a map | Country | Colours |
+| Divide a word into palindromes | Beginning | End |
+
+```diagram Sudoku, cleverly
+{An empty field left?} : no -> (Solved)
+{An empty field left?} : yes -> [Take the one with the *fewest* possibilities] -> {None possible?} : yes -> [Back]
+{None possible?} : no -> [Try the first; go deeper; if back: the next one]
+```
+The field with the fewest possibilities first: this one line often makes Sudoku 100 times quicker. If there's a dead end, you want to find it *early*.
+
+```compare Backtracking | Dynamic programming
+Remembers | Only the present path | Results of all states
+Good if | All solutions, tight rules | Same subproblems come again and again
+same: Both think in decisions.
+```
+
+> In the word grid: mark the field while on the path (e.g. '#'), and restore it when leaving. No extra set needed.
+
+! Put the best-so-far where *all* branches see it. A bound that's too optimistic only costs time, one that's too pessimistic costs the solution.
+
+```exam
+2 | What is the difference between backtracking and brute force?
+Backtracking gives up partial solutions as soon as they can't succeed, instead of building every complete candidate.
+
+5 | Can 1, 5, 11, 5 be divided into two halves with an equal sum? How do you prune?
+Sum 22 → 11: yes. Odd sum → no at once; sort falling; skip if > remainder; skip equal ones after a failure.
+
+10 | Branch and bound for the knapsack W = 10: (value, weight) (40, 4), (42, 7), (25, 5), (12, 3). Bound, tree, result.
+**Sort** by value/weight: 10; 6; 5; 4. **Bound** at a node: value + remaining filled *fractionally*: never too small. **Root**: 40 + 6·6 = 76. **With 1** (40, w 4): bound 76. → with 2: w 11 > 10: impossible. → without 2: 40 + 25 + 1·4 = 69. → with 3 (65, w 9): bound 65 + 4 = 69; with 4: 12 > 10: no; without: **65** noted. → without 3: 40 + 12 = 52 < 65: cut. **Without 1**: 42 + 3·5 = 57 < 65: *cut the whole half*. **Result** 65 (1 and 3), 7 nodes instead of 31. **Correct**: the fractional optimum ≥ every whole one in the subtree; if ≤ best, nothing's lost. **Order**: best bound first (heap) looks at the fewest nodes, needs memory; depth first finds a solution early. **Start value** by greedy: 40 + 25 = 65 at once: then everything's cut even earlier. **Worst case** remains 2ⁿ. **DP** O(nW) if W is small; branch and bound with large W/real numbers. **Solvers** for integer programs do just this with linear programming as a bound.
+```
+? When should one test whether a branch is dead?
+* As early as possible, before going deeper
+- Only when the solution's complete
+- At the end of the program
+- Never
+= Each level earlier saves a multiple of the work.

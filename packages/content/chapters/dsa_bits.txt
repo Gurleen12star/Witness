@@ -1,0 +1,165 @@
+# 1
+## 20 | Zeros and Ones
+A row of light switches. On, off, on, on: that's 1011, and it's the number eleven. A computer knows nothing but such rows, and it can work on 64 switches *at the same time*, in a third of a nanosecond. Whoever learns to think in switches instead of numbers gets a set of tools that looks like magic to others and consists of only six signs.
+
+@ Binary number | A binary number represents a value as a sum of powers of two. | Which weights lie on the scales? | 1011₂ = 8 + 2 + 1.
+
+@ Two's complement | Two's complement represents −x as the bitwise complement of x plus one. | Turn all switches round, plus one. | −5 = …11111011.
+
+```worked There and back
+given: 45; and 110110₂
+find: Binary; decimal; hexadecimal
+- 45 = 32 + 8 + 4 + 1 | 101101
+- 110110 | 32 + 16 + 4 + 2 = 54
+- Groups of four: 0010 1101 | 0x2D
+answer: 101101; 54; 2D. Hexadecimal is only shorthand: four switches for each sign.
+```
+
+| Sign | Does | 1100 with 1010 |
+| & | Both on | 1000 |
+| ∣ | At least one | 1110 |
+| ^ | Different | 0110 |
+| ~x | Turn round | −x − 1 |
+| x << k | × 2ᵏ | |
+| x >> k | ÷ 2ᵏ, rounded down | |
+
+```picture parts Four moves with a mask
+question | Ask bit k | x >> k & 1
+plus | Switch on | x or 1 << k
+minus | Switch off | x & ~(1 << k)
+loop | Turn round | x ^ 1 << k
+```
+
+```run Look at the switches. Change x and k
+x, k = 0b101100, 3
+show = lambda v: format(v & 0xFF, "08b")
+print("x           ", show(x), x)
+print("bit k?      ", x >> k & 1)
+print("switch on 0 ", show(x | 1))
+print("switch off k", show(x & ~(1 << k)))
+print("turn 4      ", show(x ^ 1 << 4))
+print("lowest 1    ", show(x & -x))
+print("without it  ", show(x & (x - 1)))
+print("-x          ", show(-x), " ~x", show(~x))
+n, ones = x, 0
+while n: n &= n - 1; ones += 1
+print("ones", ones)
+```
+
+```worked Count ones: Kernighan
+given: 101100
+find: How many rounds?
+- 101100 & 101011 | 101000
+- & 100111 | 100000
+- & 011111 | 0
+answer: 3: as many rounds as ones, not as many as bits. x − 1 turns round the lowest 1 and everything below it.
+```
+
+```compare Whole numbers in Python | In C++/Java
+Size | Unlimited | 32 or 64 bits
+~5 | −6 | −6
+1 << 40 | 1099511627776 | Undefined/overflow with int
+same: The signs and their meaning.
+```
+
+```diagram Decimal → binary
+[n] -> {n = 0?} : yes -> (Read remainders backwards)
+{n = 0?} : no -> [Note n mod 2] -> [n = n ÷ 2] -> {n = 0?}
+```
+
+> Even? `x & 1 == 0`… careful with brackets: in many languages == binds more strongly than &. Always `(x & 1) == 0`.
+
+! Right shifting of negative numbers: −7 >> 1 = −4 (rounded down), −7 / 2 = −3 in C++. Not the same.
+
+```exam
+2 | How many bits does 1,000 need?
+10 (512 ≤ 1,000 < 1,024).
+
+5 | 8-bit two's complement of −37; and 11110110 as a number.
+37 = 00100101 → 11011010 + 1 = 11011011. 11110110 → 00001001 + 1 = 10 → −10.
+
+10 | Reverse the 32 bits of a number: three ways; the number of ones for all 0…n in O(n); when does overflow occur in the two's complement?
+**1** Loop: r = r << 1 ∣ (x & 1); x >>= 1: 32 rounds. **2** Table for bytes: 4 look-ups. **3** Swapping halves: 16, 8, 4, 2, 1 with masks (x >> 1 & 0x55555555) ∣ (x & 0x55555555) << 1, …: 5 steps: log₂ 32. **Ones for all i**: c[i] = c[i >> 1] + (i & 1): the number without its last bit is smaller and already calculated: DP; or c[i & (i − 1)] + 1. 0…5: 0 1 1 2 1 2. **Overflow** when adding: only with equal signs; result has the other sign: ((a ^ s) & (b ^ s)) < 0. Range −2³¹ … 2³¹ − 1: −(−2³¹) isn't representable: abs(INT_MIN) negative! **Why two's complement?** a + (−a) = 2³² ≡ 0: the *same* adder for signed and unsigned; one zero only. **Addition without +**: while b: a, b = a ^ b, (a & b) << 1: sum without carry, carry. In Python with a mask 0xFFFFFFFF because of the unlimited numbers. **popcount** instruction: 1 cycle: used for sets, Hamming distance, chess programs.
+```
+? What does x & (x − 1) do?
+* It deletes the lowest 1
+- It halves x
+- It counts the ones
+- It reverses the bits
+= x − 1 turns the lowest 1 and all zeros below round.
+
+# 2
+## 20 | XOR and Pairs
+A party. Everybody comes as a couple, only one person came alone. How do you find him without a list? XOR is a strange guest: whoever enters switches a light on, and if the same one comes again, it goes off. In the end only the light of the lonely one is on. One variable, one pass, no memory. It's probably the most beautiful trick in this entire course.
+
+@ XOR | XOR yields 1 where the bits differ; it's commutative, associative, and x ^ x = 0, x ^ 0 = x. | Twice = never been. | 5 ^ 3 ^ 5 = 3.
+
+```worked The lonely one
+given: 4, 1, 2, 1, 2
+find: XOR of all
+- Order doesn't matter: (1 ^ 1) ^ (2 ^ 2) ^ 4 | 0 ^ 0 ^ 4
+answer: 4. In bits: 100 ^ 001 ^ 010 ^ 001 ^ 010 = 100.
+```
+
+### Two lonely ones
+```worked 1, 2, 1, 3, 2, 5
+given: All in pairs except two
+find: Both
+- XOR of all | 3 ^ 5 = 011 ^ 101 = 110
+- Any 1 in it: here they *differ* | lowest: 010
+- Group with this bit: 2, 3, 2 | 3
+- Without: 1, 1, 5 | 5
+answer: 3 and 5. The bit divides the party into two rooms with one lonely person each.
+```
+
+```run One, two, and “everyone three times except one”. Change the numbers
+from functools import reduce
+from operator import xor
+
+print("one alone:", reduce(xor, [4, 1, 2, 1, 2]))
+a = [1, 2, 1, 3, 2, 5]; both = reduce(xor, a); bit = both & -both
+print("two alone:", reduce(xor, (x for x in a if x & bit)), reduce(xor, (x for x in a if not x & bit)))
+b = [6, 1, 3, 3, 3, 6, 6]; r = 0
+for k in range(32):
+    if sum(x >> k & 1 for x in b) % 3: r |= 1 << k          # count each switch by itself
+print("three times except:", r)
+print("missing in 0..5 of", [0, 1, 3, 4, 5], "->", reduce(xor, [0, 1, 3, 4, 5]) ^ reduce(xor, range(6)))
+```
+
+| Task | Move |
+| Missing number 0…n | XOR of all with 0…n |
+| XOR of a range | Prefix XOR: P[r] ^ P[l] |
+| 0 ^ 1 ^ … ^ n | n mod 4: n, 1, n + 1, 0 |
+| How many bits differ? | popcount(a ^ b) |
+| Encrypt with a key | text ^ key; again: back |
+
+```compare XOR | Dictionary
+Memory | One number | n entries
+Needs | “Everyone twice except …” | Nothing
+same: O(n) time.
+```
+
+```diagram Why is encrypting so simple?
+[Message m] -> [m ^ key] -> [Unreadable] -> [^ key again] -> [m]
+```
+
+> a ^ b = c ⇔ a = b ^ c ⇔ b = a ^ c. If you know two of three, you know the third. That's how RAID 5 restores a broken disk.
+
+! Use the same key twice: c₁ ^ c₂ = m₁ ^ m₂, and the key has vanished. In this way, real spies were decoded.
+
+```exam
+2 | What's 7 ^ 7 ^ 9?
+9.
+
+5 | XOR of all numbers from 5 to 12.
+f(12) = 12, f(4) = 4 → 12 ^ 4 = 8.
+
+10 | Largest XOR of two numbers in 3, 10, 5, 25, 2, 8. Trie method and set method; proof of greedy; number of stretches with XOR = k.
+**Greedy by bits from the top**: a 1 in a higher place outweighs all lower ones. **Set method**: for k from 31 to 0: mask += 1 << k; prefixes = {x & mask}; wanted = best ∣ 1 << k; if two prefixes p, q exist with p ^ q = wanted ⇔ wanted ^ p in the set: best = wanted. O(32n). **Trace** (5 bits): 3 = 00011, 10 = 01010, 5 = 00101, 25 = 11001, 2 = 00010, 8 = 01000. Bit 4: 1 and 0 there → 10000; bit 3: prefixes 00 01 00 11 00 01: 11 = 11 ^ 00 ✓ → 11000; bit 2: 000, 010, 001, 110, 000, 010: 111 = 110 ^ 001 ✓ → 11100; bit 1: wanted 1111 = 1100 ^ 0011: 0011 isn't there → stays; bit 0: 11101 likewise not. **28** (5 ^ 25). **Trie**: each number down; for x always go to the *opposite* bit if it exists: O(32) for each. **Stretches with XOR = k**: prefix + dictionary: count P ^ k: like sum. **Maximum XOR stretch**: trie of prefixes. **Maximum of any subset**: linear basis (Gauss over bits): O(32n). **Nim**: XOR of heaps ≠ 0 ⇔ the first player wins.
+```
+? All numbers appear twice, only one once. How do you find it with a single variable?
+* XOR them all
+- Add them all
+- Sort them
+- Multiply them
+= Pairs cancel each other: x ^ x = 0.

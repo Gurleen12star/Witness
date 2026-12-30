@@ -1,0 +1,303 @@
+# 4
+## 20 | Arrays From Zero
+A row of letterboxes, numbered from 0, all the same size, right next to each other. Whoever knows where the first hangs can walk straight to the thousandth: start + 1,000 × width. No searching. This is an array: the simplest data structure, the quickest, and the one from which nearly all others are built.
+
+@ Array | An array stores elements of equal size in consecutive memory locations, addressed by index. | A row of letterboxes. | a[3] = address + 3 × 4 bytes.
+
+```worked Address calculation, also in two dimensions
+given: Start 2,000, int 4 bytes. a[7]; matrix with 5 columns, m[2][3] row by row
+find: The addresses
+- a[7] | 2,000 + 28 = 2,028
+- m[2][3]: 2·5 + 3 = 13th | 2,000 + 52 = 2,052
+answer: 2,028 and 2,052. One multiplication, one addition: O(1), whatever the size.
+```
+
+| Operation | Cost | Why |
+| Read, write a[i] | O(1) | Calculate |
+| Search | O(n) | Look at all |
+| Insert at the end | O(1) on average | Space reserved |
+| Insert at the front | O(n) | All move up |
+| Delete in the middle | O(n) | All move together |
+
+```picture flow Insert in the middle
+box | 5 7 9 _ | space at the end
+right | 5 7 _ 9 | move from the back
+plus | 5 7 8 9 | put it in
+```
+
+```compare Array | Linked list
+i-th element | O(1) | O(i)
+Insert at a known place | O(n) | O(1)
+Memory for each element | Only itself | + pointer(s)
+Speed in walking | Great: cache | Poor
+same: Both hold a sequence.
+```
+
+```run A list that grows: look at how often it's copied
+capacity, size, copies, moments = 1, 0, 0, []
+for x in range(1000):
+    if size == capacity:
+        copies += size; capacity *= 2; moments.append(size)
+    size += 1
+print("grew at", moments); print("copies", copies, "for 1000 insertions:", copies / 1000, "each")
+```
+
+```diagram Which loop?
+(Array problem) -> {Is one pass enough if I remember something?} : yes -> [One loop + one or two variables]
+{Is one pass enough if I remember something?} : no -> {Sums of stretches?} : yes -> [Prefix sums]
+{Sums of stretches?} : no -> {Pairs in a sorted one?} : yes -> [Two pointers]
+{Pairs in a sorted one?} : no -> [Dictionary or sort]
+```
+
+### Matrix: grid of rows
+Row r, column c. Neighbours: (r ± 1, c), (r, c ± 1). Diagonals: r − c constant, or r + c constant. With these two sums, chess problems become easy.
+
+> When deleting while walking: walk *backwards*, or write the survivors to the front with a second index.
+
+! `[[0] * 3] * 3` in Python makes the *same* row three times. Right: `[[0] * 3 for _ in range(3)]`.
+
+```exam
+2 | Why does indexing start at 0?
+The index is the distance from the start: address = start + i × size.
+
+5 | A 10 × 20 matrix of ints (4 bytes), start 1,000. Address of m[3][5] row- and column-wise?
+Row: 1,000 + (60 + 5)·4 = 1,260. Column: 1,000 + (5·10 + 3)·4 = 1,212.
+
+10 | Show that doubling gives amortised O(1); compare factor 1.5 and +100; and shrinking.
+**Doubling**: n insertions copy 1 + 2 + 4 + … < 2n in total: < 3 steps each. **Bank method**: each insertion pays 3: 1 for itself, 2 saved; at growth from m to 2m the last m/2 … have saved m. ✓ **Factor f**: copies ≤ n/(f − 1): 1.5 → 2n: more copies, but at most 33% of the space empty instead of 50%, and with f < 1.618 freed blocks can be reused. **+100**: 100 + 200 + … + n = n²/200: quadratic: with 10⁶: 5 × 10⁹. **Single insertion** nevertheless O(n) sometimes: 10⁶ ints: 1 ms: matters in real time → reserve. **Shrinking**: halve when *half* full? Then insert/delete alternately at the border costs O(n) each time. Right: halve only at a *quarter*: afterwards half full: at least m/4 operations until the next move. **Python** grows by ~12.5% + a bit: also geometric. **Potential** Φ = 2·size − capacity as a formal proof. **Measured** 10⁷ appends: 26 growths in doubling.
+```
+? Why is a[i] O(1)?
+* The address is calculated directly
+- Arrays are sorted
+- The computer remembers all values
+- Arrays are always small
+= Start + i × size.
+
+# 1
+## 20 | One Pass
+You're standing at the roadside and want to know which is the highest lorry of the day. You don't write them all down. You remember *one* number and compare. Astonishingly many tasks can be solved like that: walk through once, with a small piece of paper in your hand. The whole question is: *what must be on it?*
+
+@ Online algorithm | An online algorithm processes its input piece by piece, keeping only a bounded summary. | Walk past, remember little. | Maximum: one number.
+
+```worked Buy and sell a share once
+given: 7, 1, 5, 3, 6, 4
+find: The highest profit; on the paper: lowest price so far, best profit
+- 7 | lowest 7, 0
+- 1 | 1, 0
+- 5 | 1, 4
+- 3, 6 | 1, 5
+- 4 | 1, 5
+answer: 5 (buy at 1, sell at 6). Trying all pairs would be n²/2.
+```
+
+| Problem | On the paper |
+| Second largest | Two numbers |
+| Best share deal | Lowest price, best profit |
+| Is it sorted? | The last one |
+| Longest run of ones | Current length, best |
+| Majority | Candidate, counter |
+| Mean and spread | n, mean, sum of squares (Welford) |
+
+```run Four pieces of paper in one walk
+def walk(a):
+    low, profit = a[0], 0
+    run = best = 1
+    mean = m2 = 0.0
+    for i, x in enumerate(a):
+        low, profit = min(low, x), max(profit, x - low)
+        if i: run = run + 1 if x > a[i - 1] else 1; best = max(best, run)
+        d = x - mean; mean += d / (i + 1); m2 += d * (x - mean)
+    return {"profit": profit, "longest rise": best, "mean": round(mean, 3), "spread": round((m2 / len(a)) ** 0.5, 3)}
+print(walk([7, 1, 5, 3, 6, 4])); print(walk([1, 2, 3, 2, 5, 6, 7, 8]))
+```
+
+```compare Two passes | One pass
+Example | First sum, then mean; then deviations | Welford
+Data must stay | Yes | No: a stream is enough
+same: Both are O(n). Two passes aren't slower in the sense of O.
+```
+
+```diagram Find what goes on the paper
+[If the last element were the end of the solution …] -> [… what would I need to know about everything before it?] -> [This is on the paper] -> [Update it *after* using it]
+```
+
+```picture parts Typical starting values
+minus | Maximum | first element, or −∞
+plus | Minimum | first element, or +∞
+box | Sum | 0
+blocks | Product | 1
+```
+
+> Say the state aloud: “before each element, `low` is the lowest price of all earlier days”. From it you see whether you update first or use first.
+
+! An empty array and one with a single element: decide what comes out before you write.
+
+```exam
+2 | Why does the share problem need only the minimum so far?
+For a sale today, the best purchase is the lowest earlier price.
+
+5 | Array of 0s and 1s: longest run of ones if you may turn one 0? 1 1 0 1 1 1 0 1.
+Run lengths 2, 3, 1 with a single 0 in between: 2 + 1 + 3 = 6. One pass: previous and current run.
+
+10 | Missing number and doubled number: 1 … n, one is missing, another appears twice; O(n), O(1). Two ways, overflow.
+**Sums**: S = Σa − n(n + 1)/2 = d − m; Q = Σa² − n(n + 1)(2n + 1)/6 = d² − m² = (d − m)(d + m) → d + m = Q/S → d = (S + Q/S)/2. **Example** 1 2 2 4: S = 9 − 10 = −1; Q = 25 − 30 = −5; d + m = 5 → d = 2, m = 3 ✓. **Overflow**: Σa² ~ n³/3: for n = 10⁶ 3 × 10¹⁷ < 9.2 × 10¹⁸ ok in 64 bits; n = 10⁷ no: subtract term by term. **Signs**: for each x mark a[∣x∣ − 1] negative; already negative → d; at the end the positive place → m: changes the array (may one? restore afterwards). **XOR**: all a ⊕ all 1…n = d ⊕ m; divide by a set bit into two groups → d, m; one more pass says which. **Cyclic sorting**: put each to its place: ≤ n swaps. **Choice**: signs are simplest, XOR if the array must not be changed. **Tests**: missing at the ends (1 or n), n = 2: 1 1 → d 1, m 2.
+```
+? You want the largest profit with one purchase and one sale. What do you remember while walking?
+* The lowest price so far and the best profit so far
+- All prices
+- The last two prices
+- The highest price of all
+= That's enough to decide about every day of sale.
+
+# 2
+## 20 | Prefix Sums, and Moving in Place
+Milestones by the road show the distance from the start. How far is it from stone 12 to stone 40? Subtract. Nobody drives the way again for that. Prefix sums set such milestones into an array: O(n) once, afterwards every question about a sum costs one subtraction. The second trick of this chapter: rearranging without a second room.
+
+@ Prefix sum array | P[0] = 0, P[i] = P[i − 1] + a[i − 1]; then sum of a[l … r − 1] = P[r] − P[l]. | Milestones. | 2, 4, 1 → 0, 2, 6, 7.
+
+```worked Many questions
+given: a = 3, 1, 4, 1, 5, 9, 2, 6; sums of positions 2–5 and 0–7 (from 0)
+find: By milestones
+- P | 0 3 4 8 9 14 23 25 31
+- P[6] − P[2] | 23 − 4 = 19
+- P[8] − P[0] | 31
+answer: 19 and 31. 10⁵ questions of 10⁵ numbers: 2 × 10⁵ steps instead of up to 10¹⁰.
+```
+
+### The reverse: difference array
+“Add 5 to everyone from 2 to 6”: +5 at 2, −5 at 7. After all instructions, make prefix sums *once*. O(1) for each instruction.
+
+```run Bookings: how many guests are there each day?
+days = 10
+diff = [0] * (days + 1)
+for start, end, guests in ((1, 3, 10), (2, 5, 20), (5, 9, 25)):
+    diff[start] += guests; diff[end + 1 if end + 1 <= days else days] -= guests
+total, out = 0, []
+for d in range(days): total += diff[d]; out.append(total)
+print(out, " maximum", max(out))
+```
+
+```compare Prefix sums | Difference array
+Many | Questions | Changes
+Few | Changes | Questions (at the end)
+same: One is the inverse of the other. Both mixed? Fenwick tree.
+```
+
+### Without a second array
+```worked Turn by k places with three reversals
+given: 1 2 3 4 5 6 7, k = 3 to the right
+find: 5 6 7 1 2 3 4
+- Reverse all | 7 6 5 4 3 2 1
+- First 3 | 5 6 7 4 3 2 1
+- Rest | 5 6 7 1 2 3 4
+answer: O(n) time, O(1) memory. k mod n first!
+```
+
+| In place | Idea |
+| Zeros to the back | Write index: put non-zeros forward |
+| Remove duplicates (sorted) | Write index |
+| 0, 1, 2 sorted | Three zones (Dutch flag) |
+| Turn an image by 90° | Transpose, then reverse rows |
+
+```diagram Dutch flag: mid looks
+{a[mid]?} : 0 -> [Swap with low; low++, mid++] -> {a[mid]?}
+{a[mid]?} : 1 -> [mid++] -> {a[mid]?}
+{a[mid]?} : 2 -> [Swap with high; high−−, mid stays] -> {a[mid]?}
+```
+
+> Read index and write index: the writer is never ahead of the reader, so nothing is overwritten that's still needed.
+
+! Dutch flag: after a swap with `high`, `mid` must *not* go on: what came from the back hasn't been looked at yet.
+
+```exam
+2 | What does the difference array allow?
+Adding a value to a whole range in O(1); the final values come from one prefix-sum pass.
+
+5 | Product of all others without division: 1 2 3 4.
+From the left 1 1 2 6; from the right 24 12 4 1 → 24 12 8 6.
+
+10 | 2D prefix sums: formula, derivation, example, use for “largest square with sum ≤ k”.
+P[i][j] = sum of the rectangle (0,0)–(i − 1, j − 1). **Build**: P[i][j] = a[i−1][j−1] + P[i−1][j] + P[i][j−1] − P[i−1][j−1] (the corner was counted twice). **Question** (r1, c1)–(r2, c2): P[r2+1][c2+1] − P[r1][c2+1] − P[r2+1][c1] + P[r1][c1]. **Example** [[1, 2, 3], [4, 5, 6], [7, 8, 9]]: P last row: 0 12 27 45; lower right 2 × 2: 45 − 6 − 12 + 1 = 28 ✓ (5 + 6 + 8 + 9). **Square ≤ k**, numbers ≥ 0: for each lower right corner test whether a side `best + 1` works: O(1); if so best++: O(RC) in total, since best only rises. With a binary search over the side: O(RC log). **Why does best + 1 suffice?** we're only looking for improvements; non-negative: a larger square contains the smaller. **Overflow**: 1,000 × 1,000 × 10⁹ = 10¹⁵: 64 bits. **2D difference**: four corners + − − +; then 2D prefix. **Image processing**: “integral image”: mean over any box in O(1): blur independent of the radius.
+```
+? 10⁵ questions about sums of ranges in a fixed array. What do you do first?
+* Build the prefix sums once
+- Sort the array
+- Answer each by a loop
+- Store it in a heap
+= Then each question costs one subtraction.
+
+# 3
+## 20 | Kadane, and Grids
+Your day has good and bad hours: +3, −2, +5, −9, +4. Which uninterrupted period was the best? The trick is a question that one should also ask in life: *is my past helping me, or dragging me down?* If the sum so far is negative, drop it and begin afresh. One line, one pass. And then we go through grids: spirals, diagonals, islands.
+
+@ Maximum subarray (Kadane) | The best sum ending at i is max(a[i], best ending at i − 1 + a[i]); the answer is the maximum over i. | Drop the past if it's dragging you down. | −2 1 −3 4 −1 2 1 −5 4 → 6.
+
+```worked Walk through it
+given: −2, 1, −3, 4, −1, 2, 1, −5, 4
+find: “Best ending here”, best in total
+- Here | −2, 1, −2, 4, 3, 5, 6, 1, 5
+- Best | 6
+answer: 6 = 4 − 1 + 2 + 1. If all are negative, it's the largest single one: so don't begin with 0.
+```
+
+```run Also where: change the numbers
+def kadane(a):
+    here, start, best = a[0], 0, (a[0], 0, 0)
+    for i in range(1, len(a)):
+        if here < 0: here, start = a[i], i
+        else: here += a[i]
+        if here > best[0]: best = (here, start, i)
+    return best
+print(kadane([-2, 1, -3, 4, -1, 2, 1, -5, 4])); print(kadane([-3, -1, -2]))
+```
+
+| Variant | Change |
+| In a circle | max(Kadane, total − smallest stretch); not if all are negative |
+| Product | Keep largest *and* smallest: a minus turns them round |
+| Stretch length ≥ k | Prefix sums and smallest earlier one |
+| Rectangle | Fix two rows, Kadane over the columns: O(R²C) |
+
+### Grids: four walls that come closer
+```worked Spiral
+given: 1 2 3 / 4 5 6 / 7 8 9
+find: The order; walls top, right, bottom, left
+- Top row → | 1 2 3, top++
+- Right column ↓ | 6 9, right−−
+- Bottom ← (if there's still one) | 8 7, bottom−−
+- Left ↑ (if there's still one) | 4, left++
+- Then | 5
+answer: 1 2 3 6 9 8 7 4 5. The two “if there's still one” save you with a single row or column.
+```
+
+```compare Sorted matrix: from the top left | From the top right
+Right and down | Both larger: no decision | Left smaller, down larger: a decision!
+Steps | – | At most R + C
+same: The starting corner is the whole idea.
+```
+
+```diagram Search in the matrix (rows and columns rising)
+(Begin top right) -> {Value against x?} : equal -> (Found)
+{Value against x?} : larger -> [Column to the left] -> {Value against x?}
+{Value against x?} : smaller -> [Row down] -> {Value against x?}
+```
+
+> For neighbours write a list `[(0,1),(1,0),(0,-1),(-1,0)]` and *one* loop. Four copied ifs contain four times as many mistakes.
+
+! When setting rows and columns to zero: *first* note which, *then* set. Otherwise zeros breed zeros.
+
+```exam
+2 | What does Kadane's algorithm do if the running sum becomes negative?
+It drops it and starts a new stretch at the next element.
+
+5 | Largest product of a stretch: 2, 3, −2, 4, −1.
+Max/min: (2,2) (6,3) (−2,−12) (4,−48) (48,−4) → 48.
+
+10 | Prove Kadane and the circle variant; then the maximum rectangle in a matrix with complexity.
+**Recurrence**: E(i) = best sum of a non-empty stretch ending at i. Each such stretch is {a_i} or a stretch ending at i − 1 plus a_i: so E(i) = a_i + max(0, E(i − 1)). Answer max E(i), since every stretch ends somewhere. O(n), O(1). **Circle**: a stretch that wraps round = everything minus a *middle* stretch: maximum = total − min(middle). Middle must not be everything: if all are negative then total − min = 0 (empty): so answer Kadane. **Example** 5 −3 5: Kadane 7; total 7, min −3 → 10 ✓. **Rectangle**: for each pair of rows (t, b): column sums c_j (updated in O(C)), Kadane → O(R²C); choose the smaller side as R. 200 × 200: 4 × 10⁶ steps. **Example** [[1, −2], [3, 4]]: t = b = 0: 1; b = 1: [4, 2] → 6; t = b = 1: 7 → **7**. **Divide and conquer** alternative O(n log n) for 1D, basis of the segment tree version (each node: sum, best prefix, best suffix, best): with updates O(log n) each. **Statistics**: with random ±1 best sum ~ √n.
+```
+? The best sum ending just before you is −4. What do you do with the next number?
+* Start a new stretch with it
+- Add it to −4
+- Skip it
+- Stop
+= A negative past only makes it worse.

@@ -1,0 +1,180 @@
+# 1
+## 20 | Tries and Union-Find
+You type “wit” and the phone suggests “with, without, witness”. How does it search 100,000 words in a millisecond? It doesn't search them. It walks three letters down a tree in which all words with the same beginning share the same path. That's a trie. And the second structure of this chapter answers a quite different question: *do these two belong together?*, with a speed that borders on magic.
+
+@ Trie | A trie is a tree in which each edge is labelled with a character and each path from the root spells a prefix. | A dictionary in which common beginnings are written only once. | wit → h, n.
+
+@ Union–find | A disjoint-set (union–find) structure maintains a partition of elements with operations find (representative) and union (merge). | Groups with one spokesperson each. | find(a) = find(b)?
+
+```diagram A trie with: with, wit, win
+[root] -> [w] -> [i] -> [t ✓] -> [h ✓]
+[i] -> [n ✓]
+```
+
+```compare Trie | Hash set
+Is the word there? | O(length) | O(length)
+All with the beginning “wi”? | At once | Go through all
+Memory | A lot: a node for each letter | Less
+same: Both don't depend on the number of words.
+```
+
+```run Both structures. Change words and friendships
+class Trie:
+    def __init__(self): self.kids, self.end = {}, False
+    def add(self, word):
+        n = self
+        for ch in word: n = n.kids.setdefault(ch, Trie())
+        n.end = True
+    def starting(self, prefix):
+        n = self
+        for ch in prefix:
+            if ch not in n.kids: return []
+            n = n.kids[ch]
+        out = []
+        def go(n, w):
+            if n.end: out.append(w)
+            for ch in sorted(n.kids): go(n.kids[ch], w + ch)
+        go(n, prefix); return out
+t = Trie()
+for w in ("with", "wit", "witness", "win", "code"): t.add(w)
+print(t.starting("wit"), t.starting("x"))
+boss = list(range(8)); size = [1] * 8
+def find(x):
+    while boss[x] != x: boss[x] = boss[boss[x]]; x = boss[x]     # shorten the way
+    return x
+def union(a, b):
+    a, b = find(a), find(b)
+    if a == b: return False
+    if size[a] < size[b]: a, b = b, a
+    boss[b] = a; size[a] += size[b]; return True
+for a, b in ((0, 1), (2, 3), (1, 3), (0, 2), (5, 6)): print(a, b, "joined" if union(a, b) else "were already together: a circle!")
+print("groups", len({find(i) for i in range(8)}))
+```
+
+```worked Why so quick?
+given: Union by size; path compression
+find: Height, and cost
+- Your group at least doubles each time you go one deeper | height ≤ log₂ n
+- + shortening the path | α(n) ≤ 4 for every n there is in the universe
+answer: Practically O(1). 10 million unions and questions: about a second.
+```
+
+| Problem | Structure |
+| Suggestions while typing | Trie + top 3 in each node |
+| Find many words in a letter grid | Trie + backtracking |
+| Largest XOR of two numbers | Trie of the bits |
+| Friends of friends: how many groups? | Union–find |
+| Cheapest network (Kruskal) | Sort edges + union–find |
+| Which edge makes a circle? | union returns false |
+
+> Union–find can only *join*. If the problem deletes edges, read it backwards: then deleting becomes adding.
+
+! `end` in the trie is no luxury: without this flag, “wi” would be a word as soon as “with” is in it.
+
+```exam
+2 | What does path compression do?
+On find, nodes on the way are attached directly (or closer) to the root.
+
+5 | Accounts: A {a@, b@}, B {b@, c@}, C {d@}, D {c@, e@}. How many people? Method.
+Each address a node; union inside each account: {a, b, c, e}, {d}: 2.
+
+10 | Design suggestions for 5 million search terms, top 5 for each prefix, 20,000 requests/s; memory and freshness.
+**Trie** node with top 5 (ids) precomputed: request = walk down + 5 look-ups: ~1 µs. **Size**: ~5 M × 20 letters, shared: ~40 M nodes × (children + 20 bytes top 5): 2 to 4 GB. **Compress**: join chains (radix tree): only branchings: ≤ 10 M nodes. **Alternative**: hash table prefix → top 5 for all prefixes up to length 10: simple, easily distributed; longer prefixes: few hits, look up in the sorted list (binary search range + heap). **Building**: count the logs hourly; bottom-up merge of the children's top 5: O(nodes × 5·children). New version in the background, swap a pointer. **Trends**: second small trie of the last hour, mix by score. **Distributing** by first letters: unequal (s ≫ x): by ranges of equal load; 3 copies. **Client**: wait 100 ms while typing, cache earlier prefixes: −60% requests. **Filter**: blocked terms *when building* and as a late list. **Mistakes in typing**: edit distance 1: walk through the trie with a row of the DP table. **Measure**: position clicked, letters saved, p99 < 20 ms.
+```
+? You want all words beginning with “pre”. Which structure?
+* A trie
+- A hash set
+- Union–find
+- A heap
+= Walk p-r-e and collect everything below.
+
+# 2
+## 20 | Ranges That Change
+Prefix sums answer “how much from l to r?” in one step. But if a single number changes, all milestones behind it are wrong. The plain array is the other way round: changing is free, asking dear. Is there something in between? Yes: neither one nor n, but log n for both. The trick is like in a company: the regional manager knows his region's total; if one shop changes, only those *above it* must recalculate.
+
+@ Segment tree | A segment tree stores an aggregate for every node's interval, halving the interval at each level. | Regional managers with totals. | n = 8: 1 + 2 + 4 + 8 nodes.
+
+@ Fenwick tree | A Fenwick (binary indexed) tree stores partial sums whose lengths are given by the lowest set bit of the index. | The same, thinner: only one array. | Index 12 = 1100₂: sum of 4.
+
+```diagram A segment tree over 3 1 4 1 5 9 2 6
+[0–7: 31] -> [0–3: 9] -> [0–1: 4]
+[0–3: 9] -> [2–3: 5]
+[0–7: 31] -> [4–7: 22] -> [4–5: 14]
+[4–7: 22] -> [6–7: 8]
+```
+
+```worked Sum from 2 to 6
+given: The tree above
+find: Which nodes?
+- 2–3 | 5
+- 4–5 | 14
+- 6 | 2
+answer: 21 out of three nodes instead of five numbers. In general at most 2 log₂ n.
+```
+
+| | Change | Question | Can do |
+| Array | O(1) | O(n) | Everything |
+| Prefix sums | O(n) | O(1) | Sum |
+| Fenwick | O(log n) | O(log n) | Sum, XOR |
+| Segment tree | O(log n) | O(log n) | Also min, max, gcd, ranges |
+| Sparse table | Not at all | O(1) | Min, max |
+
+```run Fenwick in eight lines, and a segment tree for the minimum
+class Fenwick:
+    def __init__(self, n): self.t = [0] * (n + 1)
+    def add(self, i, d):                      # i from 1
+        while i < len(self.t): self.t[i] += d; i += i & -i
+    def upto(self, i):
+        s = 0
+        while i: s += self.t[i]; i -= i & -i
+        return s
+a = [3, 1, 4, 1, 5, 9, 2, 6]; f = Fenwick(8)
+for i, x in enumerate(a, 1): f.add(i, x)
+print("sum of 2..6 (from 0):", f.upto(7) - f.upto(2)); f.add(5, 10); print("after +10 at index 4:", f.upto(7) - f.upto(2))
+n = 8; tree = [0] * n + a
+for i in range(n - 1, 0, -1): tree[i] = min(tree[2 * i], tree[2 * i + 1])
+def low(l, r):                                # r excluded
+    best, l, r = 10**9, l + n, r + n
+    while l < r:
+        if l & 1: best = min(best, tree[l]); l += 1
+        if r & 1: r -= 1; best = min(best, tree[r])
+        l //= 2; r //= 2
+    return best
+print("minimum of 4..7:", low(4, 8), " of 0..2:", low(0, 3))
+```
+
+```worked The magic of i & −i
+given: i = 12 = 1100₂
+find: The way of upto(12) and of add(12)
+- 12 & −12 | 4: t[12] covers 9–12
+- upto: 12 → 8 → 0 | two boxes
+- add: 12 → 16 → 32 | those that contain 12
+answer: The lowest 1 says how wide the box is. Taking it off leads to the neighbour on the left, adding it to the boss.
+```
+
+```compare Lazy | At once
+“+5 to all from 10⁵ numbers” | Note at the boss: “passes on +5 later” | Change 10⁵ leaves
+Cost | O(log n) | O(n)
+same: The result of every question.
+```
+
+> Counting the smaller ones to the right: go from the back, for each x ask `upto(x − 1)`, then `add(x, 1)`. Compress large values to their rank first.
+
+! Fenwick counts from 1. With `add(0, …)` the loop runs for ever, since 0 & −0 = 0.
+
+```exam
+2 | Which index does a Fenwick query go to after 14?
+14 = 1110₂ → 12.
+
+5 | Which update path has index 5 with n = 16?
+5 → 6 → 8 → 16.
+
+10 | Segment tree with lazy propagation: add to a range, maximum of a range; explain with a trace; cost proof; which operations are allowed?
+**Node**: max, add (still to be passed on to the children). **update(node, l, r, a, b, v)**: outside → return; entirely inside → max += v; add += v; return; otherwise pass on (push), both children, max = max(children). **query** likewise with push. **Trace** [1, 5, 2, 4]: root 5; +3 on 1–3: root partly: left (0–1): partly: leaf 1: 8 → max 8; right (2–3) entirely: max 4 + 3 = 7, add 3; root 8. Query 2–2: right: push: leaves 5, 7; answer 5 ✓. **Cost**: at each level at most 2 nodes are *partly* covered (they contain a or b), so at most 4 visited: ≤ 4 log n. **Allowed**: (1) aggregate is associative with a neutral element; (2) the change can be applied to a node from aggregate + length alone: sum: + v·length; max: + v; “set to v”; affine x → ax + b. Not: “sum with x → x²”. **Combine** two changes: add: +; set overrides add: order! **Memory** 4n. **Without push** (“persistent marks”): add on the way: simpler for +. **Uses**: bookings (max at the same time < k), rectangle union area, longest rising sequence in n log n. **Python** slow: 10⁵ operations ~2 s: numpy square-root decomposition as a way out.
+```
+? Numbers change constantly, and you're asked for the minimum of ranges. What do you take?
+* A segment tree
+- Prefix sums
+- A Fenwick tree for sums
+- Sort each time
+= Minimum can't be calculated by subtraction, so no prefix idea.

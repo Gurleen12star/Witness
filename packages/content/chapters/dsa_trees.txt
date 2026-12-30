@@ -1,0 +1,91 @@
+# 5
+## 20 | Balanced and Special Trees
+If you put 1, 2, 3, 4, 5 into a search tree one after another, you get no tree but a stick: each node with a single child. The search is as slow as in a list. A gardener would tie it up and turn it. That's exactly what balanced trees do: after each insertion they look whether something is hanging crooked, and turn. A turn changes three pointers and saves the logarithm.
+
+@ Balance factor | The balance factor of a node is the height of its left subtree minus that of its right. | Is it tilting? | AVL permits only −1, 0, 1.
+
+@ Rotation | A rotation is a local restructuring that changes heights while preserving the in-order sequence. | The child becomes the boss, the boss the child. | x with right child y: y goes up, x becomes its left child.
+
+```diagram A left rotation: 1 → 2 → 3 becomes 2 on top
+[1: right 2, right 3 (stick)] -> [Balance of 1 = −2] -> [Turn left at 1] -> [2 on top: left 1, right 3]
+```
+
+| Case | Shape | Turn |
+| LL | left, left | right |
+| RR | right, right | left |
+| LR | left, right | child left, then right |
+| RL | right, left | child right, then left |
+
+```worked AVL: insert 10, 20, 30, 40, 50, 25
+given: Empty tree
+find: The turns
+- 30: at 10 RR | 20 on top (10, 30)
+- 40; 50: at 30 RR | 40 (30, 50) under 20
+- 25: at 20: right side 2 higher, RL | 40 right, then 20 left: 30 on top
+answer: 30; left 20 (10, 25), right 40 (–, 50). Height 3 for 6 nodes.
+```
+
+```run A stick against AVL. Change n
+class N:
+    def __init__(s, k): s.k, s.l, s.r, s.h = k, None, None, 1
+h = lambda n: n.h if n else 0
+def fix(n): n.h = 1 + max(h(n.l), h(n.r)); return n
+def right(y): x = y.l; y.l, x.r = x.r, y; fix(y); return fix(x)
+def left(x): y = x.r; x.r, y.l = y.l, x; fix(x); return fix(y)
+def add(n, k):
+    if not n: return N(k)
+    if k < n.k: n.l = add(n.l, k)
+    else: n.r = add(n.r, k)
+    fix(n); b = h(n.l) - h(n.r)
+    if b > 1:
+        if k >= n.l.k: n.l = left(n.l)
+        return right(n)
+    if b < -1:
+        if k < n.r.k: n.r = right(n.r)
+        return left(n)
+    return n
+root = None
+for k in range(1, 1001): root = add(root, k)
+print("1000 sorted numbers: height", root.h, "instead of 1000")
+def show(n, d=0):
+    if n: show(n.r, d + 1); print("   " * d + str(n.k)); show(n.l, d + 1)
+root = None
+for k in (10, 20, 30, 40, 50, 25): root = add(root, k)
+show(root)
+```
+
+```compare AVL | Red–black
+Height at most | 1.44 log n | 2 log n
+Search | A little quicker | –
+Insert, delete | More turns | At most 2 or 3 turns
+Used in | Databases in memory | std::map, TreeMap, Linux
+same: O(log n), guaranteed.
+```
+
+```picture parts Special trees
+book | B+ tree | 300 children, for disks
+stopwatch | Segment tree | range questions
+label | Trie | words by letters
+shuffle | Treap, skip list | chance keeps the balance
+```
+
+> Rules for red–black: root black; no red under red; the same number of black ones on every way down. From the last two follows the height.
+
+! After a rotation recompute the heights in the right order: first the lower one, then the upper one.
+
+```exam
+2 | Minimum number of nodes of an AVL tree of height 4 (counted in levels)?
+N(h) = N(h−1) + N(h−2) + 1: 1, 2, 4, 7: 7.
+
+5 | B-tree of order 4 (at most 3 keys): insert 1 … 7. Result (upper middle on split at 4 keys: 2nd goes up)?
+1 2 3; 4 → split: 2 up: [2] [1] [3 4]; 5; 6 → 4 up: [2 4] [1] [3] [5 6]; 7: [5 6 7].
+
+10 | Prove the height of AVL trees; compare with B+ trees for 10⁸ keys on disk.
+**N(h)** least number: root + one subtree h − 1 + one h − 2: N(h) = N(h−1) + N(h−2) + 1. N(h) + 1 satisfies Fibonacci: N(h) = F(h + 2) − 1 ≈ φ^{h+2}/√5. So h ≤ log_φ(√5(n + 1)) − 2 = **1.44 log₂ n**. n = 10⁸: 27 minimal, ≤ 38. **Insertion**: at most *one* (double) rotation, since afterwards the subtree has its old height; **deletion**: up to log n. **On disk**: each node one access: 27–38 × 0.1 ms (SSD) = 3 ms, HDD 8 ms each: 0.25 s. **B+ tree**: page 8 KB, key 8 + pointer 8: 500 per page, 70% full: 350: height log₃₅₀ 10⁸ = 3.15 → 4 levels; the upper two in memory: **2 accesses**. Leaves linked: range queries sequential. **Splitting** only when full; half full guaranteed. **Why binary in memory nevertheless?** pointers, simple; but B-trees with 16–32 keys (Rust BTreeMap, absl::btree) are quicker there too: cache lines. **Conclusion**: the height isn't log₂, but log to the base “what an access brings”.
+```
+? You insert 1, 2, 3, … 1,000 into an ordinary search tree. How high does it become?
+* 1,000
+- 10
+- 500
+- 32
+= A stick. AVL makes 10 out of it.

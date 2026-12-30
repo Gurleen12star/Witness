@@ -1,0 +1,344 @@
+# 4
+## 20 | From a Problem to a Program
+A cook who's never made biryani doesn't throw everything into the pot at once. He reads the recipe, puts the ingredients ready, does one step after the other, and tastes. Programmers who begin typing immediately are the ones still sitting there at midnight. Between the problem and the program lies something that costs ten minutes and saves three hours: the *algorithm*, on paper, tried out by hand.
+
+@ Algorithm | An algorithm is a finite, unambiguous sequence of steps that transforms every valid input into the required output and terminates. | A recipe that even a machine understands. | Largest number: remember the first, compare with each.
+
+```picture flow Five steps, always the same
+question | Understand | say it in your own words
+pencil | Example by hand | small, but not too simple
+stairs | Steps | in sentences
+keyboard | Write | translate only
+check | Test | borders, then large
+```
+
+```worked From sentence to steps: second largest
+given: “Find the second largest different number”, 7 3 9 9 5
+find: The steps, traced
+- first = second = nothing |
+- 7 | first 7
+- 3 | second 3
+- 9 | 9 > first: second = 7, first = 9
+- 9 | equal: ignore
+- 5 | between? 5 < 7: no
+answer: 7. The word “different” decided about the second 9: this is what understanding the question means.
+```
+
+```diagram Second largest as a flowchart
+(Start) -> [first = second = none] -> {Another number x?} : no -> (Output second)
+{Another number x?} : yes -> {x > first?} : yes -> [second = first; first = x] -> {Another number x?}
+{x > first?} : no -> {x < first and x > second?} : yes -> [second = x] -> {Another number x?}
+{x < first and x > second?} : no -> {Another number x?}
+```
+
+```run The same in Python, with nasty cases
+def second_largest(numbers):
+    first = second = None
+    for x in numbers:
+        if first is None or x > first: first, second = x, first
+        elif x < first and (second is None or x > second): second = x
+    return second
+for case in ([7, 3, 9, 9, 5], [4], [], [2, 2, 2], [-5, -1, -3]):
+    print(case, "->", second_largest(case))
+```
+
+| Building block | In the flowchart | In code |
+| Sequence | Boxes | Lines below each other |
+| Choice | Diamond | if / else |
+| Repetition | Arrow back | for / while |
+
+```compare Algorithm | Program
+For | People | Machine
+Language | None | Python, C++ …
+Errors | In thinking | Also in typing
+same: The same steps.
+```
+
+> Loop invariant: a sentence that's true *before every round*: “first is the largest seen so far”. If you can say it, the loop's right.
+
+! Initial value 0 for the maximum: wrong with only negative numbers. Begin with the first element or with “none”.
+
+```exam
+2 | Name the properties of an algorithm.
+Finite, unambiguous, input, output, each step executable; it ends for every valid input.
+
+5 | Trace: a = 48, b = 18; while b ≠ 0: a, b = b, a mod b. Output a.
+(48, 18) → (18, 12) → (12, 6) → (6, 0): 6: the greatest common divisor.
+
+10 | Develop an algorithm for “is the number a prime?”, in three improvements, with correctness and number of steps for 1,000,003.
+**1** Try all 2…n − 1: 10⁶ divisions. **2** Only to √n: if n = a·b, one is ≤ √n: 1,000. **3** 2 separately, then odd ones: 500; or 6k ± 1: 333. **Steps** in pseudocode: if n < 2: no; if n < 4: yes; if n mod 2 = 0 or n mod 3 = 0: no; i = 5; while i·i ≤ n: if n mod i = 0 or n mod (i + 2) = 0: no; i += 6; yes. **Invariant**: n has no divisor d with 2 ≤ d < i. Holds at 5 (2, 3 checked; 4 = 2·2). Every step checks i, i + 2; the others are multiples of 2 or 3. **End**: i² > n → no divisor ≤ √n → prime. **Terminates**: i rises. **Borders**: 0, 1 → no; 2, 3 → yes; 4, 9, 25 (i·i ≤ n, not <!); overflow of i·i in other languages with n near 2³¹: i ≤ n / i. **Many questions**: sieve once up to the maximum. **Very large** (10¹⁸): Miller–Rabin: some dozens of multiplications. 1,000,003 is prime.
+```
+? What should you do before writing the first line of code?
+* Work through a small example by hand
+- Choose the font
+- Make it as quick as possible
+- Look for the finished solution
+= Whoever can't do it by hand can't explain it to a machine.
+
+# 1
+## 20 | Counting Steps
+Two ways to a phone number in a book with a million names. One starts on page one. The other opens the middle, and throws half away. The first needs up to a million looks, the second twenty. No faster computer in the world makes up for this difference. How the number of steps *grows* when the input grows: this is the most important question about any program, and it's answered with a single letter.
+
+@ Big O | f(n) is O(g(n)) if constants c and n₀ exist so that f(n) ≤ c·g(n) for all n ≥ n₀. | Upper limit for growth; constants don't matter. | 3n² + 10n = O(n²).
+
+& growth
+
+| n | log n | n | n log n | n² | 2ⁿ |
+| 10 | 3 | 10 | 33 | 100 | 1,024 |
+| 1,000 | 10 | 1,000 | 10,000 | 10⁶ | 10³⁰¹ |
+| 10⁶ | 20 | 10⁶ | 2 × 10⁷ | 10¹² | – |
+
+```worked How long does it take? (10⁸ simple steps a second)
+given: n = 10⁵
+find: Time for O(n), O(n log n), O(n²)
+- n | 1 ms
+- n log n | 1.7 × 10⁶: 17 ms
+- n² | 10¹⁰: 100 s
+answer: 1 ms, 17 ms, 100 s. From the limits in a problem you therefore know which solution's wanted: n ≤ 10⁵ says “not n²”.
+```
+
+| n at most | Allowed |
+| 10–12 | n! |
+| 20–25 | 2ⁿ |
+| 500 | n³ |
+| 5,000 | n² |
+| 10⁶ | n log n |
+| 10⁸ | n |
+| 10¹⁸ | log n |
+
+```compare O | Θ
+Says | At most this | Exactly this order
+Binary search is O(n)? | True, but pointless | Θ(log n)
+same: Ω is the lower limit.
+```
+
+### Best, average, worst
+Searching for a name in a list: best 1, average n/2, worst n. “O(n)” usually means the worst. But *what* is measured must be said.
+
+```run Count instead of calculating: change n
+def linear(a, x):
+    for i, v in enumerate(a, 1):
+        if v == x: return i
+def binary(a, x):
+    lo, hi, steps = 0, len(a), 0
+    while lo < hi:
+        steps += 1; mid = (lo + hi) // 2
+        if a[mid] < x: lo = mid + 1
+        else: hi = mid
+    return steps
+for n in (10, 1000, 100000):
+    a = list(range(n)); print(f"n={n:6}  one after another {linear(a, n - 1):6}   halving {binary(a, n - 1)}")
+```
+
+```diagram What's my program's order?
+[Look at the deepest loop] -> {Does it halve?} : yes -> [log n]
+{Does it halve?} : no -> {Nested loops over n?} : yes -> [Multiply]
+{Nested loops over n?} : no -> [n]
+[Multiply] -> [Loops *after* each other: the largest counts]
+```
+
+> Memory counts too: “O(n) time, O(1) extra memory” is a complete answer; “O(n)” only half of one.
+
+! Hidden loops: `x in list`, `list.insert(0, …)`, `s[1:]`, `max(…)` are each O(n). In a loop they make O(n²).
+
+```exam
+2 | Why are constants left out in Big O?
+Because it describes growth; with large n the order dominates every constant factor.
+
+5 | Order by growth: n log n, 2ⁿ, √n, n², log n, n!, 100n.
+log n, √n, 100n, n log n, n², 2ⁿ, n!.
+
+10 | Prove 3n² + 10n = Θ(n²), and that n² isn't O(n). When does theory deceive in practice?
+**Upper**: 3n² + 10n ≤ 13n² for n ≥ 1: c = 13, n₀ = 1. **Lower**: ≥ 3n². So Θ. **n² not O(n)**: suppose n² ≤ cn for all n ≥ n₀ → n ≤ c for all large n: contradiction with n = c + 1 + n₀. **Limit rule**: lim f/g = L with 0 < L < ∞ → Θ; 0 → o; ∞ → ω. **Practice**: 1. Constants: insertion sort (n²/4 cheap steps) beats merge sort for n < 30: libraries switch. 2. Cache: list and array both O(n) to walk through, 50× difference. 3. Matrix multiplication O(n^2.37) exists, only quicker for unimaginable n. 4. Hash table O(1) average, O(n) under attack. 5. Quicksort O(n²) worst, nevertheless usually the quickest. 6. Input: for “nearly sorted” insertion sort is O(n). **So** O chooses the *class*, the stopwatch chooses inside the class. **Measuring** the order: double n: time × 2 → n; × 4 → n²; × 2.1 → n log n; + constant → log n.
+```
+? n is up to 200,000. Which complexity fits into one second?
+* O(n log n)
+- O(n²)
+- O(n³)
+- O(2ⁿ)
+= n² would be 4 × 10¹⁰ steps.
+
+# 2
+## 20 | Patterns in Loops
+Whoever reads music doesn't see single notes but chords. Whoever reads programs should see loops like that: “aha, a triangle: n²/2”, “aha, halving: log n”. There are only about eight shapes, and once you know them, you see the running time of a program without calculating, simply by looking at it.
+
+@ Arithmetic series | 1 + 2 + … + n = n(n + 1)/2, the step count of a triangular double loop. | Half a square. | n = 100 → 5,050.
+
+@ Harmonic series | n/1 + n/2 + … + n/n ≈ n ln n. | Ever longer jumps. | Sieve of Eratosthenes.
+
+| Shape | Steps |
+| `for i in range(n)` | n |
+| two nested, both to n | n² |
+| `for j in range(i)` inside | n²/2 → O(n²) |
+| `i *= 2` or `i //= 2` | log₂ n |
+| loop to n, inside halving | n log n |
+| `for j in range(i, n, i)` | n log n |
+| `while i * i <= n` | √n |
+| two pointers that only go forward | n, though it's a loop in a loop |
+
+```picture parts See the shape
+box | Square | n × n
+stairs | Triangle | half of it
+ladder | Halving | log n rungs
+runner | Two runners | 2n together
+```
+
+```worked Loop in a loop, and nevertheless O(n)
+given: for right in range(n): while sum > k: left += 1
+find: How often does `left += 1` run in total?
+- left starts at 0, never goes back, ends ≤ n | at most n times
+answer: n + n = 2n. Don't multiply blindly: ask how often the *inner line* runs in the whole run.
+```
+
+```run Count the inner line of every shape. Change n
+def count(kind, n):
+    c = 0
+    if kind == "triangle":
+        for i in range(n):
+            for j in range(i): c += 1
+    if kind == "halving":
+        while n > 1: n //= 2; c += 1
+    if kind == "harmonic":
+        for i in range(1, n + 1):
+            for j in range(i, n + 1, i): c += 1
+    if kind == "root":
+        i = 1
+        while i * i <= n: i += 1; c += 1
+    if kind == "doubling inside":
+        i = 1
+        while i <= n:
+            for j in range(i): c += 1
+            i *= 2
+    return c
+for kind in ("triangle", "halving", "harmonic", "root", "doubling inside"):
+    print(f"{kind:16}", [count(kind, n) for n in (100, 200, 400)])
+```
+Compare neighbours: times 4, plus 1, a little more than times 2, times 1.4, times 2. That's how you recognise the order from measured values.
+
+```worked The surprise: doubling with a loop inside
+given: i = 1, 2, 4, …, n; inside i steps
+find: The sum
+- 1 + 2 + 4 + … + n | 2n − 1
+answer: O(n), not O(n log n). The last round alone does half of the work.
+```
+
+```compare Loops after each other | Loops inside each other
+Calculate | Add: n + m | Multiply: n · m
+Simplify | The largest remains | Everything remains
+same: With two different sizes keep both letters.
+```
+
+```diagram Recursion: draw the tree
+[T(n) = 2T(n/2) + n] -> [Each level: n in total] -> [log n levels] -> (n log n)
+[T(n) = T(n/2) + 1] -> (log n)
+[T(n) = 2T(n − 1) + 1] -> (2ⁿ)
+```
+
+> Master theorem in one sentence: compare the work at the top (nᵈ) with the number of leaves (n^{log_b a}); the larger wins; if equal, times log n.
+
+! `for i in range(n): s = s + x` with strings: looks like n, is n².
+
+```exam
+2 | How many times does the inner line run? for i in range(n): for j in range(i, n)
+n + (n − 1) + … + 1 = n(n + 1)/2.
+
+5 | T(n) = 3T(n/2) + n; T(n) = 2T(n/2) + n²; T(n) = 4T(n/2) + n².
+n^{log₂3} = n^{1.585}; n²; n² log n.
+
+10 | Analyse: for i = 1..n: j = n; while j > i: j //= 2. And the sieve of Eratosthenes, exactly.
+**First**: for each i about log₂(n/i) + 1 halvings. Sum Σ log₂(n/i) = n log₂ n − log₂ n! ≈ n log₂ n − (n log₂ n − 1.443n) = 1.443n (Stirling). So **O(n)**, though it looks like n log n: for most i, n/i is small. Check n = 8: i = 1: 3; 2: 2; 3: 2 (8→4→2); 4: 1; 5–7: 1 each; 8: 0 → 11 ≈ 1.4·8 ✓. **Sieve**: for each prime p ≤ √n strike off from p²: Σ_{p ≤ √n}(n − p²)/p ≈ n·Σ1/p = n·(ln ln n + 0.26) → **O(n log log n)**: for n = 10⁶: 2.9 n. If one strikes for *all* i instead of only primes: n ln n = 14n. From 2p instead of p²: a bit more, the same order. **Memory** 1 byte each, or bits, only odd ones: 62 KB for 10⁶: fits into L2. **Lesson**: write the sum down first, then estimate; “loop × loop” is only an upper limit.
+```
+? i doubles in each round until n, and inside a loop runs i times. Total?
+* O(n)
+- O(n log n)
+- O(n²)
+- O(log n)
+= 1 + 2 + 4 + … + n < 2n.
+
+# 3
+## 20 | A Little Number Theory
+Two gear wheels, 48 and 18 teeth. After how many turns do both stand as at the beginning? Which tile fits a floor of 48 × 18 without cutting? Such questions are 2,300 years old, and Euclid's answer is still used in every phone, in every encrypted message. Four tools are enough for most tasks: divisors, primes, remainders and quick powers.
+
+@ Greatest common divisor | gcd(a, b) is the largest integer dividing both; gcd(a, b) = gcd(b, a mod b). | The largest tile for the floor. | gcd(48, 18) = 6.
+
+@ Modular arithmetic | Two numbers are congruent modulo m if m divides their difference; +, −, × respect this. | Arithmetic on a clock. | 17 ≡ 5 (mod 12).
+
+```worked Euclid, and why he's right
+given: gcd(252, 105)
+find: The steps
+- 252 mod 105 | 42
+- 105 mod 42 | 21
+- 42 mod 21 | 0
+answer: 21. Whoever divides 252 and 105 also divides the remainder 252 − 2·105 = 42. At most every two steps the number halves: O(log n). lcm = a ÷ gcd × b.
+```
+
+```worked Quick power
+given: 3¹³ mod 7
+find: By squaring; 13 = 1101₂ = 8 + 4 + 1
+- 3¹ = 3; 3² = 2; 3⁴ = 4; 3⁸ = 2 (mod 7)
+- 2 · 4 · 3 | 24 mod 7 = 3
+answer: 3, with 3 squarings and 2 multiplications instead of 12. For 10¹⁸: 60 instead of a quintillion.
+```
+
+```run Sieve, factors, power: change the numbers
+def sieve(n):
+    prime = [False, False] + [True] * (n - 1)
+    for p in range(2, int(n ** 0.5) + 1):
+        if prime[p]:
+            for m in range(p * p, n + 1, p): prime[m] = False
+    return [i for i, ok in enumerate(prime) if ok]
+def factors(n):
+    out, p = {}, 2
+    while p * p <= n:
+        while n % p == 0: out[p] = out.get(p, 0) + 1; n //= p
+        p += 1
+    if n > 1: out[n] = 1
+    return out
+print(sieve(50)); print(factors(360), factors(9699690)); print(pow(3, 10**18, 10**9 + 7))
+```
+
+| Question | Tool | Cost |
+| Is n prime? | Divide up to √n | O(√n) |
+| All primes up to n | Sieve | O(n log log n) |
+| Number of divisors | Factors: Π(e + 1) | O(√n) |
+| aᵇ mod m | Squaring | O(log b) |
+| Division mod p | Times a^{p−2} | O(log p) |
+
+```worked How many divisors does 360 have?
+given: 360 = 2³ · 3² · 5
+find: Number
+- For each prime choose 0 … e | (3+1)(2+1)(1+1)
+answer: 24.
+```
+
+```compare Ordinary number | Number mod 10⁹ + 7
+Size | Explodes | Always below 10⁹ + 7
+Division | ÷ | × inverse
+Compare < | Yes | Meaningless
+same: Addition and multiplication as you know them.
+```
+
+```diagram Two gear wheels
+[48 and 18 teeth] -> [gcd = 6] -> [lcm = 48 ÷ 6 × 18 = 144] -> (After 3 and 8 turns)
+```
+
+> Take mod after *every* multiplication, not at the end: otherwise overflow in C++/Java, slow giants in Python.
+
+! −7 mod 3 is 2 in Python, −1 in C++ and Java. Safe everywhere: ((x % m) + m) % m.
+
+```exam
+2 | gcd(17, 5) and what's this called?
+1: coprime.
+
+5 | How many zeros does 100! end with?
+Fives: 20 + 4 = 24.
+
+10 | Extended Euclid: find x, y with 30x + 47y = 1, and the inverse of 30 mod 47. Then C(1000, 500) mod p: method.
+47 = 1·30 + 17; 30 = 1·17 + 13; 17 = 1·13 + 4; 13 = 3·4 + 1. **Backwards**: 1 = 13 − 3·4 = 13 − 3(17 − 13) = 4·13 − 3·17 = 4(30 − 17) − 3·17 = 4·30 − 7·17 = 4·30 − 7(47 − 30) = **11·30 − 7·47**. Inverse 30⁻¹ ≡ **11** (330 = 7·47 + 1 ✓). **Exists** exactly if gcd = 1. **Fermat** alternatively: 30⁴⁵ mod 47. **C(1000, 500) mod p**, p = 10⁹ + 7: fact[i] up to 1,000; inverse factorials: invf[1000] = fact^{p−2}, downwards invf[i − 1] = invf[i]·i; C = fact[1000]·invf[500]²: O(n + log p) preparation, O(1) each question. **If p ≤ n** (e.g. p = 7): factorials contain 0: Lucas: digits in base p. **If m isn't prime**: prime powers + Chinese remainder theorem. **Pascal's triangle** O(n²) without inverses, for n ≤ 5,000. **Use**: RSA: d = e⁻¹ mod φ(n) by just this algorithm.
+```
+? How do you calculate 3^(10¹⁸) mod m quickly?
+* By repeated squaring: about 60 steps
+- By multiplying 10¹⁸ times
+- Not at all
+- With floating-point numbers
+= The binary digits of the exponent say which squares are needed.

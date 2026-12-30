@@ -1,0 +1,340 @@
+# 4
+## 20 | Searching From Zero
+You've lost your key. If the flat is a mess, only one thing helps: lift up everything, one after the other. If you're an orderly person, you go straight to the hook. Searching and order belong together: whoever tidies up beforehand searches quickly later. So the first question isn't “how do I search?” but “how *often* will I be searching, and is tidying up worth it?”
+
+@ Linear search | Linear search examines elements one after another until the target is found or the end is reached. | Lift up everything. | Average n/2 looks.
+
+@ Sentinel | A sentinel is an extra element that guarantees termination and removes a bounds check. | A buffer at the end of the track. | Append x itself.
+
+```worked Is sorting worth it?
+given: 1,000,000 numbers, q questions; linear 500,000 steps each; sorting 2 × 10⁷, then 20 each
+find: From which q on?
+- 500,000 q = 2 × 10⁷ + 20 q | q = 40
+answer: From about 40 questions on. One single question: just walk through. Thousands: sort, or a hash table.
+```
+
+| Method | Needs | Each question | Preparation |
+| Linear | Nothing | O(n) | 0 |
+| Binary | Sorted | O(log n) | O(n log n) |
+| Hash table | Memory | O(1) | O(n) |
+| Interpolation | Sorted, even | O(log log n) | O(n log n) |
+
+```compare Unsorted | Sorted
+Not there: know it after | n looks | log n looks
+Smallest | n | 1
+Insert | 1 | n (move up)
+same: The same numbers.
+```
+
+```run Four ways, counted. Change the target
+def linear(a, x):
+    for i, v in enumerate(a):
+        if v == x: return i, i + 1
+    return -1, len(a)
+def jump(a, x):
+    step, i, looks = int(len(a) ** 0.5), 0, 0
+    while i < len(a) and a[min(i + step, len(a)) - 1] < x: i += step; looks += 1
+    for j in range(i, min(i + step, len(a))):
+        looks += 1
+        if a[j] >= x: return (j if a[j] == x else -1), looks
+    return -1, looks
+def binary(a, x):
+    lo, hi, looks = 0, len(a) - 1, 0
+    while lo <= hi:
+        mid = (lo + hi) // 2; looks += 1
+        if a[mid] == x: return mid, looks
+        if a[mid] < x: lo = mid + 1
+        else: hi = mid - 1
+    return -1, looks
+def interpolation(a, x):
+    lo, hi, looks = 0, len(a) - 1, 0
+    while lo <= hi and a[lo] <= x <= a[hi]:
+        looks += 1
+        mid = lo + (x - a[lo]) * (hi - lo) // max(1, a[hi] - a[lo])
+        if a[mid] == x: return mid, looks
+        if a[mid] < x: lo = mid + 1
+        else: hi = mid - 1
+    return -1, looks
+a = list(range(0, 30000, 3))
+for f in (linear, jump, binary, interpolation): print(f"{f.__name__:14}", f(a, 21000), " missing:", f(a, 21001)[1])
+```
+
+```diagram Which way of searching?
+(Search) -> {Only once?} : yes -> [Linear]
+{Only once?} : no -> {Only “is it there?”} : yes -> [Hash table]
+{Only “is it there?”} : no -> [Sort, binary: also next larger, ranges]
+```
+
+> In a phone book you open M a little after the middle: that's interpolation. With names beginning with S, people don't start in the middle either.
+
+! “Not found” needs an answer of its own: −1, None or an exception. In Python, −1 is a *valid* index: the last element!
+
+```exam
+2 | How many comparisons does linear search need on average if the element exists and each position is equally likely?
+(n + 1)/2.
+
+5 | Jump search in 10,000 elements: best step, maximum number of comparisons?
+√n = 100: 100 + 100 = 200.
+
+10 | Prove that no comparison-based search in a sorted array can be better than ⌈log₂(n + 1)⌉ in the worst case; and explain why hashing doesn't contradict this.
+**Decision tree**: each comparison with 3 outcomes (<, =, >); “=” ends. The program is a tree; every element must be the end of some path; inner nodes = compared elements. After d comparisons at most 2ᵈ − 1 different elements can have been *reached* (binary tree with depth d). For all n elements: 2ᵈ − 1 ≥ n → d ≥ log₂(n + 1). ✓ Binary search reaches it: optimal. **Average** too: ≥ log₂ n − 1. **Unsorted**: adversary argument: as long as one element hasn't been looked at, it could be x: n. **Hashing** doesn't compare but *calculates* with the key: other model; interpolation too (uses the values of the numbers): O(log log n) with even distribution. **In practice**: with n = 10⁹ in memory: 30 comparisons, but the last ~10 are cache misses each: B-tree layout (16 keys for each line) 8 misses instead of ~20: the same number of comparisons in theory, 2–3 × quicker. **Conclusion**: a lower bound always belongs to a model of what's allowed.
+```
+? You search once in an unsorted list of 1,000 numbers. What's best?
+* Walk through it once
+- Sort first, then binary search
+- Build a tree
+- Guess at random
+= Sorting costs more than one pass.
+
+# 1
+## 20 | Binary Search
+Guess a number between 1 and 1,000. “500!” – “Higher.” – “750!” Every child discovers it by itself. After ten questions you've got it, after twenty a million would be done, after thirty a billion. It's the most powerful simple idea in computer science. And at the same time the one that professionals write wrongly most often: not in the idea, but at the edge, with +1 and −1.
+
+@ Binary search | Binary search repeatedly halves a sorted range by comparing the middle element with the target. | Throw half away. | 10⁹ elements: 30 steps.
+
+& binary-search
+
+```worked By hand
+given: 2, 5, 8, 12, 16, 23, 38, 56, 72, 91; look for 23
+find: lo, hi, mid
+- 0–9, mid 4: 16 < 23 | lo = 5
+- 5–9, mid 7: 56 > 23 | hi = 6
+- 5–6, mid 5: 23 | found
+answer: Index 5 after three looks.
+```
+
+### One form that you learn by heart
+“First place where the answer is *yes*.” The questions run no no no yes yes yes. All variants come down to this.
+
+```run Everything from one function. Change the questions
+def first_yes(lo, hi, question):            # question: False ... False True ... True; hi if none
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if question(mid): hi = mid          # could be the first
+        else: lo = mid + 1                  # certainly not
+    return lo
+a = [1, 2, 4, 4, 4, 7, 9]
+left = first_yes(0, len(a), lambda i: a[i] >= 4)
+right = first_yes(0, len(a), lambda i: a[i] > 4)
+print("first 4 at", left, " last at", right - 1, " how many", right - left)
+print("5 would be inserted at", first_yes(0, len(a), lambda i: a[i] >= 5))
+print("root of 200 rounded down", first_yes(0, 201, lambda x: x * x > 200) - 1)
+```
+
+| Looking for | Question to i |
+| First ≥ x (lower bound) | a[i] ≥ x |
+| First > x (upper bound) | a[i] > x |
+| Last ≤ x | upper bound − 1 |
+| Smallest in a rotated array | a[i] ≤ a[last] |
+| Any peak | a[i] > a[i + 1] |
+
+```compare while lo <= hi | while lo < hi
+Range | Both ends included | hi excluded
+Updates | mid + 1, mid − 1 | mid + 1, mid
+Good for | Exactly this one | First place with …
+same: Never mix the two: that's where endless loops come from.
+```
+
+```worked Rotated array
+given: 4 5 6 7 0 1 2; look for 0
+find: Which half is sorted?
+- mid = 7; left 4–7 sorted; 0 not in it | to the right
+- 0 1 2: mid 1; left 0–1 sorted; 0 in it | left
+- 0 | index 4
+answer: 4. One half is always sorted, and for it one can say with certainty whether x can be in it.
+```
+
+```diagram One step
+[mid = lo + (hi − lo) // 2] -> {question(mid)?} : yes -> [hi = mid] -> {lo < hi?}
+{question(mid)?} : no -> [lo = mid + 1] -> {lo < hi?}
+{lo < hi?} : yes -> [mid = lo + (hi − lo) // 2]
+{lo < hi?} : no -> (Answer lo)
+```
+
+> Test with 0, 1 and 2 elements. If it works there, it works everywhere: every search ends at such a small range.
+
+! `lo = mid` with rounding *down* → endless loop with two elements. If you need lo = mid, round up.
+
+```exam
+2 | How many steps at most for 1,000,000 elements?
+20.
+
+5 | Why (lo + hi) / 2 is dangerous in Java, and the remedy?
+lo + hi can overflow 2³¹ − 1 and become negative; lo + (hi − lo)/2.
+
+10 | Median of two sorted arrays in O(log min(m, n)): idea, conditions, trace, edges.
+**Cut** A (shorter, m) at i, B at j = (m + n + 1)//2 − i, so that the left has half of all. **Right cut** ⇔ A[i−1] ≤ B[j] and B[j−1] ≤ A[i]. Missing values: ±∞. **Binary search** over i in 0…m: if A[i−1] > B[j]: i too large: hi = i − 1; else if B[j−1] > A[i]: lo = i + 1; else done. Monotonic: a larger i makes A[i−1] larger, B[j] smaller. **Median**: odd: max(A[i−1], B[j−1]); even: mean of this and min(A[i], B[j]). **Trace** A = 1 3 8, B = 7 9 10 11: total 7, left 4. i = 1: j = 3: 1 ≤ 11 ✓; B[2] = 10 ≤ A[1] = 3? no: i up; i = 2, j = 2: 9 ≤ 8? no: i up; i = 3, j = 1: 8 ≤ 9 ✓; 7 ≤ ∞ ✓: max(8, 7) = **8** ✓ (1 3 7 8 9 10 11). **Edges**: A empty: median of B; all of A smaller: i = m; duplicates harmless. **Why the shorter one**: otherwise j can be negative. **O(log min)**, memory O(1). **Alternative**: merge halfway O(m + n): say it first. **Generalised** k-th smallest: throw away k/2 in each step.
+```
+? You look for the first element ≥ x. a[mid] ≥ x. What now?
+* hi = mid, because mid could be it
+- lo = mid + 1
+- Return mid
+- hi = mid − 1
+= There might still be an earlier one, but mid isn't excluded.
+
+# 2
+## 20 | Sorting, and Sorting by a Key
+“Sort the pupils.” By what? By name? By height? First by class, and within it by name? Sorting itself is a solved problem: `sort()` does it better than you will. Your work is to say *what in front of what* means. And astonishingly often a difficult problem becomes easy as soon as things lie in the right order: neighbours that belong together then lie next to each other.
+
+@ Sort key | A sort key is a function assigning to each element the value by which it is ordered. | The label by which things are arranged. | key = (−marks, name).
+
+@ Stable sort | A stable sort keeps the original order of elements with equal keys. | Whoever came first stays first. | First sort by name, then by class.
+
+```worked Two criteria
+given: (Asha, 82), (Ravi, 91), (Meena, 82), (Kiran, 91)
+find: Marks falling, name rising
+- Key (−marks, name) |
+- | Kiran 91, Ravi 91, Asha 82, Meena 82
+answer: Tuples compare the first thing, and only if equal the second. Minus turns the direction round (with numbers).
+```
+
+```run Sort by what makes the problem easy. Change the intervals
+intervals = [(8, 10), (1, 3), (2, 6), (15, 18), (17, 20)]
+merged = []
+for s, e in sorted(intervals):                       # by beginning: overlaps become neighbours
+    if merged and s <= merged[-1][1]: merged[-1][1] = max(merged[-1][1], e)
+    else: merged.append([s, e])
+print("merged", merged)
+words = ["kiwi", "fig", "apple", "date", "plum"]
+print(sorted(words, key=lambda w: (len(w), w)))
+print(sorted(range(20), key=lambda x: (bin(x).count("1"), x)))
+```
+
+| Problem | Sort by |
+| Merge intervals | Beginning |
+| Most meetings | End |
+| Smallest difference of two | Value: only neighbours matter |
+| Anagram groups | Sorted letters |
+| Largest number | a+b against b+a |
+| Number of events at the same time | (time, −1 end / +1 beginning) |
+
+```compare Comparison sort | Counting sort
+At best | n log n | n + k
+Needs | Only “<” | Small whole numbers
+Example | Names | Ages 0–120
+same: Counting sort can be stable; radix sort is built on that.
+```
+
+```diagram Would sorting help?
+(Problem) -> {Is the original order part of the question?} : yes -> [Take the index along, or don't sort]
+{Is the original order part of the question?} : no -> {Do things that belong together lie next to each other then?} : yes -> [Sort: n log n]
+{Do things that belong together lie next to each other then?} : no -> [Hash table?]
+```
+
+```worked Sorting a million ages
+given: 1,000,000 people, ages 0–120
+find: Steps: comparing; counting
+- Comparing | 10⁶ × 20 = 2 × 10⁷
+- Counting | 10⁶ + 121
+answer: Twenty times fewer. It beats the bound n log n because it doesn't compare.
+```
+
+> When touching counts: with equal times, which event first? End before beginning = touching doesn't overlap. This one detail decides many tests.
+
+! The comparison function in C++ must say `<`, never `<=`: otherwise undefined behaviour, crash with many equal ones.
+
+```exam
+2 | What does "stable" mean, and give a stable and an unstable algorithm.
+Equal keys keep their order; merge sort stable, heapsort/quicksort not.
+
+5 | Minimum number of platforms: arrivals 9:00 9:40 9:50 11:00; departures 9:10 12:00 11:20 11:30.
+Sorted departures 9:10 11:20 11:30 12:00: 9:00 1; 9:10 0; 9:40 1; 9:50 2; 11:00 3 → 3.
+
+10 | Prove the bound n log n for comparison sorting; show how radix sort passes under it; when does one use what?
+**Decision tree**: every algorithm using comparisons corresponds to a binary tree; each of n! orders needs its own leaf: 2ʰ ≥ n! → h ≥ log₂ n! = n log₂ n − 1.443n + O(log n). For n = 5: 120 ≤ 2⁷: 7 comparisons, and it's possible with 7. **Radix** (LSD): for each digit from the *back* a stable counting sort: d·(n + b): 32-bit numbers with b = 65,536: 2 passes. **Correct** by induction: after pass i sorted by the last i digits; stability keeps the earlier order with equal digits. **10⁷ ints**: std::sort 0.8 s, radix 8 bits × 4 passes 0.1 s (needs a second array). **When**: < 50: insertion; general: library (Timsort: stable, uses existing runs: O(n) if already sorted; introsort: in place); whole numbers/short keys, huge n: radix; more than memory: external merge sort: runs of 8 GB, k-way merge with a heap; only top k: heap; nearly sorted: insertion/Timsort. **Parallel**: sample sort. **Key expensive** (e.g. distance): calculate once for each (key=, “Schwartzian transform”), not in each comparison: n instead of n log n calls.
+```
+? You want to join overlapping intervals. By what do you sort?
+* By beginning
+- By end
+- By length
+- Not at all
+= Then whatever overlaps is a neighbour of the current last one.
+
+# 3
+## 20 | Search the Answer
+“What's the smallest bag with which I can carry everything home in 5 trips?” You don't know. But if someone says “ten kilos”, you can *check* in a minute whether that's enough. And if ten are enough, eleven are too. So you play “guess a number” with the bag itself. It's one of the loveliest turns in programming: instead of constructing the answer, you guess it and check.
+
+@ Binary search on the answer | If feasibility is monotone in the answer, the smallest feasible value can be found by binary search with a feasibility check. | Guess, check, halve. | Capacity 10 enough? then 11 as well.
+
+```diagram Is it such a problem?
+{“Smallest x so that …” / “largest x so that …”?} : yes -> {If x works, does x + 1 work too?} : yes -> {Can I check a given x quickly?} : yes -> (Binary search)
+{If x works, does x + 1 work too?} : no -> [Something else]
+{Can I check a given x quickly?} : no -> [Something else]
+{“Smallest x so that …” / “largest x so that …”?} : no -> [Something else]
+```
+
+```worked Bananas: k an hour, 8 hours
+given: Piles 3, 6, 7, 11; at most one pile an hour
+find: The smallest k
+- Range | 1 … 11
+- k = 6: 1 + 1 + 2 + 2 = 6 ✓ | hi = 6
+- k = 3: 1 + 2 + 3 + 4 = 10 ✗ | lo = 4
+- k = 5: 1 + 2 + 2 + 3 = 8 ✓; k = 4: 1 + 2 + 2 + 3 = 8 ✓
+answer: 4. Four checks instead of eleven; with piles up to 10⁹: 30 instead of a billion.
+```
+
+```run Three problems, one frame. Change numbers and days
+def smallest(lo, hi, ok):
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if ok(mid): hi = mid
+        else: lo = mid + 1
+    return lo
+def trips(weights, cap):
+    n, load = 1, 0
+    for w in weights:
+        if load + w > cap: n, load = n + 1, 0
+        load += w
+    return n
+w = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+print("ship in 5 days:", smallest(max(w), sum(w), lambda c: trips(w, c) <= 5))
+stalls, cows = sorted([1, 2, 4, 8, 9]), 3
+def fits(d):
+    n, last = 1, stalls[0]
+    for s in stalls:
+        if s - last >= d: n, last = n + 1, s
+    return n >= cows
+print("cows as far apart as possible:", smallest(1, 10, lambda d: not fits(d)) - 1)
+```
+
+| Problem | x | Check |
+| Ship in d days | Capacity | Load greedily |
+| Divide a book among k readers | Largest share | The same! |
+| Furthest cows | Distance | Place greedily |
+| k-th smallest in a multiplication table | Value | Count ≤ x |
+| Root, real numbers | x | x² ≤ n, 100 rounds |
+
+```compare Minimise the maximum | Maximise the minimum
+Example | Most heavily loaded worker | Smallest distance
+Looking for | First yes | Last yes
+same: Greedy check, monotone.
+```
+
+```worked How dear is it?
+given: 10⁵ piles, answer up to 10⁹
+find: Steps
+- Rounds | 30
+- Each | 10⁵
+answer: 3 × 10⁶. The *size of the answer* costs only its logarithm.
+```
+
+> Choose the borders tightly but certainly: lo = max(weights) (otherwise one thing never fits), hi = sum (always works).
+
+! Check monotonicity on paper. “Exactly k” is hardly ever monotone, “at most k” is.
+
+```exam
+2 | Why does binary search on the answer need a monotone check?
+Only then does a yes/no at mid tell on which side the border lies.
+
+5 | Divide 7 2 5 10 8 into 2 connected parts so that the larger sum is as small as possible.
+18: (7 2 5)(10 8); 17: 14, 10, 8: three parts ✗.
+
+10 | k-th smallest number in an n × n multiplication table; n = 3, k = 5; then n = 30,000. Proof that the value found occurs.
+**Count** c(x) = Σ_{i=1}^{n} min(⌊x/i⌋, n): numbers ≤ x: O(n). Monotone in x. Smallest x with c(x) ≥ k. **n = 3**: 1 2 3 2 4 6 3 6 9: sorted 1 2 2 3 3 4 6 6 9: 5th = 3. c(3) = 3 + 1 + 1 = 5 ✓; c(2) = 2 + 1 + 0 = 3 < 5 → **3**. **Occurs?** if x didn't occur, c(x) = c(x − 1) ≥ k, so x − 1 would already be feasible: contradiction with the smallest. ✓ **n = 30,000**: range 1 … 9 × 10⁸: 30 rounds × 30,000 = 9 × 10⁵ steps; the list itself would have 9 × 10⁸ entries. **Same pattern**: k-th smallest in a sorted matrix (count by staircase O(n)), k-th smallest distance of pairs (two pointers), median of row-sorted matrix. **Real-valued**: for i in range(100) instead of while hi − lo > eps: no endless loop by rounding. **Fraction** instead: maximise the average: check Σ(a − x) ≥ 0: Kadane inside: “parametric search”.
+```
+? “With capacity x it works in 5 days.” What allows binary search?
+* With each larger x it works too
+- x is a whole number
+- The packages are sorted
+- 5 is small
+= no no no yes yes yes: look for the border.

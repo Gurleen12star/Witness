@@ -1,0 +1,175 @@
+# 1
+## 20 | Remember the Answer
+1 + 1 + 1 + 1 + 1 + 1 = ? “Six.” And one more plus 1? “Seven.” Why so quick? You didn't count again from the beginning. You *remembered* six. That's the whole of dynamic programming. The name sounds difficult; its inventor chose it, so he later said, because it couldn't be objected to. In truth it's called: don't calculate the same thing twice.
+
+@ Dynamic programming | Dynamic programming solves a problem by combining stored solutions of overlapping subproblems. | Remember what you've already calculated. | fib(5) needs fib(3) twice.
+
+@ State | A state is the smallest set of parameters that determines the answer of a subproblem. | What do I need to know in order to go on? | “stair i”.
+
+```diagram fib(5): the same thing again and again
+[f5] -> [f4] -> [f3] -> [f2]
+[f5] -> [f3 again]
+[f4] -> [f2 again]
+[f3] -> [f1]
+```
+
+```picture flow The five questions
+question | State | what does f(i) mean?
+right | Transition | from which earlier ones?
+seedling | Beginning | the smallest cases
+stairs | Order | what must be there before?
+target | Answer | where in the table?
+```
+
+```worked Climbing stairs, 1 or 2 at a time
+given: 5 steps
+find: Number of ways
+- State | w(i): ways to step i
+- Transition: last step was 1 or 2 | w(i) = w(i−1) + w(i−2)
+- Beginning | w(0) = 1, w(1) = 1
+- Table | 1 1 2 3 5 8
+answer: 8. Ask about the *last* step, not about the first: then the rest is a smaller problem of the same kind.
+```
+
+```run Count the calls: without and with memory. Change n
+import sys
+sys.setrecursionlimit(5000)
+def slow(n):
+    global calls; calls += 1
+    return n if n < 2 else slow(n - 1) + slow(n - 2)
+def quick(n, memo):
+    global calls; calls += 1
+    if n < 2: return n
+    if n not in memo: memo[n] = quick(n - 1, memo) + quick(n - 2, memo)
+    return memo[n]
+for n in (10, 20, 25):
+    calls = 0; slow(n); a = calls; calls = 0; quick(n, {}); print(f"n={n}: without memory {a:7} calls, with {calls}")
+def rob(houses):                                 # never two neighbours
+    take, skip = 0, 0
+    for h in houses: take, skip = skip + h, max(take, skip)
+    return max(take, skip)
+print("best loot", rob([2, 7, 9, 3, 1]))
+```
+
+```compare Top down (memo) | Bottom up (table)
+Write | The recursion + a dictionary | Loops
+Calculates | Only what's needed | Everything
+Danger | Depth of the stack | Wrong order
+Save memory | Hard | Often only the last row
+same: The same states, the same transitions.
+```
+
+| Hint in the text | Think of |
+| “How many ways …” | Sum over the last step |
+| “Smallest / largest …” | min / max over the last step |
+| “Is it possible …” | or |
+| Greedy fails | DP |
+
+> Running time = number of states × work for each transition. You can say it before writing a line.
+
+! Write down the *sentence* for f(i): “the best sum ending *exactly at* i” or “*up to* i”? Half of all DP errors are a mixture of the two.
+
+```exam
+2 | Which two properties must a problem have for DP?
+Optimal substructure and overlapping subproblems.
+
+5 | Smallest cost to climb 10, 15, 20 (pay the step you stand on, go 1 or 2; begin on 0 or 1; goal behind the last).
+c(0) = c(1) = 0; c(2) = min(0 + 15, 0 + 10) = 10; c(3) = min(10 + 20, 0 + 15) = 15.
+
+10 | In how many ways can "226" be decoded (1 = A … 26 = Z)? Recurrence, table, edge cases, memory; then with a star for any digit 1–9 (idea).
+**State** d(i): ways for the first i digits. **Transition**: last single digit ≠ 0: + d(i − 1); last two between 10 and 26: + d(i − 2). d(0) = 1 (empty: one way), d(1) = 1 if s[0] ≠ '0'. **Table** 226: d = 1, 1, 2 (2|2, 22), 3 (2|2|6, 22|6, 2|26). **Zeros**: "06": 0; "10": d(2) = 0 + 1 = 1; "100": 0; "301": 30 no: 0. **Memory**: two variables. **O(n)**. **Correct**: every decoding has exactly one last part, of length 1 or 2: disjoint cases: sum. **With stars**: a star alone: 9·d(i − 1). Two together: 1 and star 9 ways, 2 and star 6; star and digit x: 2 ways if x ≤ 6, otherwise 1; two stars 15; mod 10⁹ + 7. **Tests** against enumeration for lengths ≤ 8. **Common mistakes**: d(0) = 0; int("06") = 6 counts as two-digit; recursion without memo: 2ⁿ for "1111…". **Relative**: with other lengths and a dictionary: “word break”: d(i) = or over all j with d(j) and s[j:i] in the dictionary: O(n·longest word).
+```
+? What's the first thing you write down for a DP problem?
+* What f(i) means, as a sentence
+- The loop
+- The size of the table
+- The result for n = 100
+= Everything else follows from that sentence.
+
+# 4
+## 20 | Harder States
+“What do I need to know in order to go on?” So far a number was enough: which step, how much room in the bag. But sometimes you need more. When dealing in shares: am I holding one? On a round trip: which towns have I *already* been to? In a tree: did I take the boss? The craft doesn't change; only the state grows. And whoever finds the right state has solved the problem.
+
+@ State machine DP | A state machine DP keeps one value for each mode and updates all of them for each input. | Several scales side by side. | holding / free / pause.
+
+@ Bitmask DP | A bitmask DP encodes a set of used items as bits of an integer in the state. | Tick list as a number. | {0, 2, 3} = 1101₂ = 13.
+
+```diagram Shares with a day of rest after each sale
+[Free] : buy -> [Holding]
+[Holding] : keep -> [Holding]
+[Holding] : sell -> [Rest]
+[Rest] : wait -> [Free]
+[Free] : wait -> [Free]
+```
+
+```worked Along the arrows
+given: Prices 1, 2, 3, 0, 2
+find: Holding, rest, free for each day
+- 1 | −1, –, 0
+- 2 | −1, 1, 0
+- 3 | −1, 2, 1
+- 0 | 1, −1, 2
+- 2 | 1, 3, 2
+answer: 3: buy 1, sell 2, rest, buy 0, sell 2. Draw the machine first; each arrow becomes one line of code.
+```
+
+```run Shortest round trip over all towns: subsets as bits. Change the distances
+D = [[0, 10, 15, 20], [10, 0, 35, 25], [15, 35, 0, 30], [20, 25, 30, 0]]
+n = len(D); INF = 10**9
+best = [[INF] * n for _ in range(1 << n)]; best[1][0] = 0
+for seen in range(1 << n):
+    for last in range(n):
+        if best[seen][last] == INF: continue
+        for nxt in range(n):
+            if not seen >> nxt & 1:
+                m = seen | 1 << nxt
+                best[m][nxt] = min(best[m][nxt], best[seen][last] + D[last][nxt])
+full = (1 << n) - 1
+print("shortest trip", min(best[full][i] + D[i][0] for i in range(1, n)))
+print("states", n * 2 ** n, "against", __import__("math").factorial(n - 1), "orders; for 20 towns:", 20 * 2 ** 20, "against", __import__("math").factorial(19))
+```
+
+| Kind | State | Example |
+| Machine | (day, mode) | Shares, paint houses |
+| Interval | (l, r) | Burst balloons, matrix chain |
+| Tree | (node, taken?) | Party without boss and employee |
+| Set | (mask, last) | Round trip, assignment |
+| Digits | (place, still tight?, sum) | Numbers up to N with … |
+
+```worked In the tree: nobody together with his boss
+given: Boss 3; children 4, 5; under 4: 1, 3; under 5: 1
+find: (with, without) from the bottom
+- 1, 3, 1 | (1,0) (3,0) (1,0)
+- 4 | (4, 1 + 3) = (4, 4)
+- 5 | (5, 1)
+- 3 | (3 + 4 + 1, 4 + 5) = (8, 9)
+answer: 9. With: children *must* be without. Without: children may do as they like (max).
+```
+
+```compare Interval DP | Prefix DP
+Decides | Who's *last* in the interval | What the last step was
+Order | By length | From left to right
+Time | Often n³ | Often n or n²
+same: Solved small ones make a large one.
+```
+
+> If the transition doesn't work, there's something missing in the state. Add exactly this one thing and try again.
+
+! 2ⁿ states: n ≤ 20. 3ⁿ (subsets of subsets): n ≤ 15. If n is larger, it's another problem.
+
+```exam
+2 | How large is the state space for a DP over (mask of 16 items, last item)?
+16 × 65,536 ≈ 1 million.
+
+5 | Matrix chain 10×30, 30×5, 5×60: best order?
+(AB)C: 1,500 + 3,000 = 4,500; A(BC): 9,000 + 18,000 = 27,000.
+
+10 | Burst balloons 3, 1, 5, 8 (points = left · self · right, outside 1): why “last” instead of “first”; recurrence, table, result.
+**First** bursting changes the neighbours of the rest: the parts aren't independent. **Last** k in the open interval (l, r): then left and right are already gone, its neighbours are l and r: parts independent. a = 1 3 1 5 8 1 (indices 0–5). f(l, r) = max_{l<k<r} f(l, k) + a_l·a_k·a_r + f(k, r); f(l, l + 1) = 0. **Length 2**: f(0,2) = 1·3·1 = 3; f(1,3) = 3·1·5 = 15; f(2,4) = 1·5·8 = 40; f(3,5) = 5·8·1 = 40. **Length 3**: f(0,3): k = 1: 0 + 1·3·5 + 15 = 30; k = 2: 3 + 1·1·5 = 8 → 30. f(1,4): k = 2: 3·1·8 + 40 = 64; k = 3: 15 + 3·5·8 = 135 → 135. f(2,5): k = 3: 5 + 40 = 45; k = 4: 40 + 8 = 48 → 48. **Length 4**: f(0,4): k = 1: 24 + 135 = 159; k = 2: 3 + 8 + 40 = 51; k = 3: 30 + 40 = 70 → 159. f(1,5): k = 2: 3 + 48 = 51; k = 3: 15 + 15 + 40 = 70; k = 4: 135 + 24 = 159 → 159. **Whole** f(0,5): k = 1: 3 + 159 = 162; k = 4: 159 + 8 = 167 → **167** (order 1, 5, 3, 8). **O(n³)**, n ≤ 500. **Same turn of thought**: cutting a stick, matrix chain, optimal search tree.
+```
+? Your transition doesn't work because you don't know whether you're holding a share. What do you do?
+* Put “holding or not” into the state
+- Use a larger table
+- Take greedy
+- Sort the prices
+= The state must contain everything the future depends on.

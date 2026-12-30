@@ -1,0 +1,85 @@
+# 1
+## 20 | Nodes and Links
+A treasure hunt: at each station lies a slip of paper with a riddle and the direction to the next. You can't jump to station 7, only go through all before it. But adding a station in the middle is easy: change one slip, write one new one. That's a linked list, exactly: poor at jumping, splendid at inserting.
+
+@ Linked list | A linked list is a chain of nodes, each holding a value and a reference to the next node. | A treasure hunt. | 7 → 3 → 9 → end.
+
+@ Dummy node | A dummy node is a placeholder before the first real node that removes special cases for the head. | A locomotive in front of the first carriage. | dummy → 7 → 3.
+
+```picture flow Insert 5 behind 3
+link | 3 → 9 | before
+plus | 5 → 9 | first the new one points on
+right | 3 → 5 | then change the old one
+check | 3 → 5 → 9 | done
+```
+
+```worked In which order?
+given: a → c; insert b between
+find: Two assignments, right and wrong
+- Right | b.next = a.next; a.next = b
+- Wrong | a.next = b; b.next = a.next
+answer: In the wrong order b points to itself, and c is lost for ever. *First let the new one take hold, then let go of the old one.*
+```
+
+### Turning round: the most frequent question of all
+Three fingers: `prev`, `cur`, `next`. Save next, turn cur round, move all on by one.
+
+```run Watch it turn. Change the values
+class Node:
+    def __init__(self, value, next=None): self.value, self.next = value, next
+def build(values):
+    head = None
+    for v in reversed(values): head = Node(v, head)
+    return head
+def show(n):
+    out = []
+    while n: out.append(str(n.value)); n = n.next
+    return " -> ".join(out) or "empty"
+def reverse(head):
+    prev, cur = None, head
+    while cur:
+        nxt = cur.next; cur.next = prev; prev, cur = cur, nxt
+        print(f"   done: {show(prev):22} still: {show(cur)}")
+    return prev
+print(show(reverse(build([1, 2, 3, 4]))))
+```
+
+| Operation | Array | List |
+| i-th element | O(1) | O(i) |
+| Insert at the front | O(n) | O(1) |
+| Delete at a known place | O(n) | O(1), knowing the one before |
+| Memory for each | 4 bytes | 16+ |
+
+```compare Singly linked | Doubly linked
+Backwards | No | Yes
+Delete a node given only itself | Awkward | O(1)
+Used in | Hash chains, stacks | LRU cache, editors
+same: The first and last node are the places for mistakes.
+```
+
+```diagram Delete all nodes with value x
+[dummy → head; cur = dummy] -> {cur.next there?} : yes -> {its value = x?} : yes -> [cur.next = cur.next.next] -> {cur.next there?}
+{its value = x?} : no -> [cur = cur.next] -> {cur.next there?}
+{cur.next there?} : no -> (dummy.next)
+```
+
+> Draw. Four boxes, arrows, and rub out arrows while you say the code aloud. Nobody writes list programs in their head, not even interviewers.
+
+! Before each `x.next` ask: can x be None? Nine of ten crashes are this.
+
+```exam
+2 | What's a dummy node good for?
+Insertions and deletions at the head need no special case; return dummy.next.
+
+5 | Reverse only positions 2–4 in 1→2→3→4→5. Result and idea.
+1→4→3→2→5. Go to the node before position 2; three times: take the next one out and hang it in right behind it.
+
+10 | LRU cache with get and put in O(1): structure, code outline, trace with capacity 2, threads.
+**Hash table** key → node, **doubly linked list** in order of use: front newest, back oldest; two dummies head, tail: no special cases. **get(k)**: missing → −1; else unlink, to the front, value. **put**: present: change value, to the front; otherwise if full: remove tail.prev *from both* (that's why the node also stores its key!), new node at the front. **Trace** cap 2: put 1, put 2: [2, 1]; get 1 → [1, 2]; put 3 → 2 out: [3, 1]; get 2 → −1; put 4 → 1 out: [4, 3]. **Functions** unlink(n): n.prev.next = n.next; n.next.prev = n.prev; push_front(n): four assignments: first n's, then the neighbours. **Without a list**: time stamps + heap: O(log n). **Threads**: get also writes: a read lock isn't enough: mutex, or shards by hash(key) % 16: each its own LRU; approximate LRU (Redis: 5 samples). **Python** OrderedDict.move_to_end; Java LinkedHashMap(accessOrder). **Tests**: capacity 1; put the same key twice; get makes it newest. **Memory** ~100 bytes overhead for each entry.
+```
+? You want to insert b behind a. Which line first?
+* b.next = a.next
+- a.next = b
+- b.next = b
+- It doesn't matter
+= Otherwise the rest of the list is lost.

@@ -1,0 +1,258 @@
+# 1
+## 20 | Two Pointers
+Two people are looking for each other in a long queue sorted by height: they want to have a combined height of exactly 350 cm. One begins at the small end, the other at the tall one. Together too small? Then the small one moves up. Too tall? Then the tall one comes down. They never go back, and after at most one passage they know the answer. Why can one be so sure of missing nothing? *That's* the actual thought.
+
+@ Two-pointer technique | The two-pointer technique moves two indices through a sequence, each only in one direction, so that every step rules out a whole group of candidates. | Two fingers that never go back. | Sorted array, sum = target.
+
+& two-pointers
+
+```worked Sum 13 in a sorted row
+given: 1, 3, 4, 6, 8, 11
+find: The pair
+- 1 + 11 = 12 | too small: left up
+- 3 + 11 = 14 | too large: right down
+- 3 + 8 = 11 | left up
+- 4 + 8 = 12, 6 + 8 = 14, … | 6 + 6? the same one: stop
+answer: No pair with 13. Five steps instead of 15 pairs.
+```
+Why may 1 be thrown away after the first step? Even with the *largest* partner it was too small. So with every one.
+
+| Kind | Fingers | Problems |
+| Inwards | From both ends | Pair, palindrome, water |
+| Same direction | Reader and writer | Remove, zeros to the back |
+| Fast and slow | 1 and 2 steps | Circle, middle of a list |
+| Two lists | One in each | Merge, intersection |
+
+```worked The most water between two posts
+given: Heights 1 8 6 2 5 4 8 3 7
+find: The largest area = distance × smaller height
+- 0–8: 8 × 1 | 8: move the *smaller* one
+- 1–8: 7 × 7 | 49
+- 1–7: 6 × 3 | 18
+- 1–6: 5 × 8 | 40
+answer: 49. Whoever moves the taller one can only lose: narrower, and the smaller one still limits.
+```
+
+```run Rain between walls: see how much stays. Change the heights
+def rain(h):
+    l, r, wall_l, wall_r, water = 0, len(h) - 1, 0, 0, 0
+    while l < r:
+        if h[l] < h[r]:
+            wall_l = max(wall_l, h[l]); water += wall_l - h[l]; l += 1
+        else:
+            wall_r = max(wall_r, h[r]); water += wall_r - h[r]; r -= 1
+    return water
+h = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]
+print("water", rain(h))
+for level in range(max(h), 0, -1):
+    row = ""
+    for i, x in enumerate(h):
+        row += "#" if x >= level else "~" if max(h[:i + 1]) >= level and max(h[i:]) >= level else " "
+    print(row)
+```
+
+```compare Dictionary | Two pointers
+Needs sorting | No | Yes (or symmetry)
+Memory | O(n) | O(1)
+same: O(n) for the search itself.
+```
+
+```diagram Does it fit?
+(Pair or triple) -> {Sorted, or may I sort?} : no -> [Dictionary]
+{Sorted, or may I sort?} : yes -> {Does each step rule out a side?} : yes -> [Two pointers]
+{Does each step rule out a side?} : no -> [Binary search for each]
+```
+
+> For three numbers: fix one, two pointers for the rest. For “the closest sum” the same, remember the best.
+
+! `while l < r`, not `<=`: otherwise an element is paired with itself. With duplicates, move on past all equal ones.
+
+```exam
+2 | Why does two-sum with two pointers need a sorted array?
+Only then does moving a pointer change the sum in a known direction.
+
+5 | Squares of −4, −1, 0, 3, 10 sorted, in O(n)?
+Largest is at one of the ends: fill from the back: 100, 16, 9, 1, 0 → 0 1 9 16 100.
+
+10 | Prove the water problem's algorithm and the rain algorithm.
+**Container**: claim: at (l, r) with h[l] ≤ h[r], no pair (l, r′) with r′ < r is better: area ≤ h[l]·(r′ − l) < h[l]·(r − l). So l can be removed with *all* its remaining partners. Every step removes one post; the optimum is either already noted or among the rest. n − 1 steps. ✓ **Rain**: water at i = min(maxL, maxR) − h[i]. Invariant: wall_l = max h[0..l−1], wall_r likewise; all heights outside of [l, r] … when h[l] < h[r]: then maxR(l) ≥ h[r] > h[l], and wall_l ≤ something on the right: because the pointer of the smaller side moves, wall_l ≤ max(h[r], wall_r): so min(maxL, maxR) = maxL = wall_l (after update): exactly computable without knowing the exact right maximum. ✓ **Numbers**: example 6. **Alternatives**: two arrays of maxima: O(n) memory, simpler to explain first; stack: layer by layer. **2D version** (terrain): heap from the border inwards: O(RC log). **Common mistake**: moving on the *taller* side: finds 5 instead of 6. **Interview**: first brute force O(n²), then arrays, then pointers: show the way.
+```
+? Which post do you move in the water problem?
+* The shorter one
+- The taller one
+- Always the left one
+- Both
+= With the shorter one, every narrower container would be worse.
+
+# 2
+## 20 | Sliding Windows
+A tourist looks through a train window: a new tree appears on the right, on the left one disappears. He doesn't look at the whole landscape anew each time; only two things change. A sliding window through an array does the same: one comes in, one goes out, and the sum or the counts are corrected by two small steps. Out of n · k becomes n.
+
+@ Sliding window | A sliding window maintains a summary of a contiguous range while its ends move forward. | One in, one out. | Sum of k: + new, − old.
+
+```worked Fixed width
+given: 2, 1, 5, 1, 3, 2; k = 3
+find: The largest sum
+- 2 + 1 + 5 | 8
+- + 1 − 2 | 7
+- + 3 − 1 | 9
+- + 2 − 5 | 6
+answer: 9. Each step two operations, whatever the width.
+```
+
+```compare Fixed width | Variable width
+Left finger | Always k behind | Moves if the rule's broken
+Asks | Best of width k | Longest / shortest with a property
+same: Both fingers only forwards: at most 2n steps.
+```
+
+### The longest, and the shortest
+*Longest valid one*: take in; while invalid, let out; then note. *Shortest valid one*: take in; *while valid*, note and let out.
+
+```run Longest and shortest in one picture. Change the numbers
+def longest(a, k):                      # sum <= k
+    l = s = best = 0
+    for r, x in enumerate(a):
+        s += x
+        while s > k: s -= a[l]; l += 1
+        best = max(best, r - l + 1)
+    return best
+def shortest(a, k):                     # sum >= k
+    l = s = 0; best = len(a) + 1
+    for r, x in enumerate(a):
+        s += x
+        while s >= k: best = min(best, r - l + 1); s -= a[l]; l += 1
+    return best if best <= len(a) else 0
+a = [2, 3, 1, 2, 4, 3]
+print("longest with sum <= 7:", longest(a, 7), "  shortest with sum >= 7:", shortest(a, 7))
+```
+
+```worked Maximum in every window
+given: 1 3 −1 −3 5 3 6 7; k = 3
+find: With a deque of falling candidates
+- Newcomer throws out all smaller ones behind | they'll never be the maximum again
+- Front too old? | out
+answer: 3 3 5 5 6 7. Each number goes in once and out once: O(n).
+```
+
+| Property | Window works? |
+| Sum ≤ k, all ≥ 0 | Yes |
+| Sum ≤ k, with negative ones | No: letting out can enlarge |
+| At most k different | Yes |
+| *Exactly* k different | at most k − at most (k − 1) |
+| No letter twice | Yes |
+
+```diagram The test before you begin
+{If a stretch is valid, is every part of it too?} : yes -> [Longest: window]
+{If a stretch is valid, is every part of it too?} : no -> {If valid, is every extension too?} : yes -> [Shortest: window]
+{If valid, is every extension too?} : no -> [Prefix sums + dictionary]
+```
+
+> The number of valid stretches *ending at r* is r − l + 1. Add up: that's how one counts them all in one go.
+
+! Forgetting to remove boxes with count 0 from the dictionary: then `len(counts)` is wrong.
+
+```exam
+2 | Why is a variable sliding window O(n) although it has a loop in a loop?
+Each pointer moves forward at most n times in total.
+
+5 | How many stretches of 10, 5, 2, 6 have a product below 100?
+r=0: 1; r=1: 2; r=2: product 100 → out 10: [5,2]: 2; r=3: 60: 3 → 8.
+
+10 | Longest stretch that becomes uniform after at most k replacements: "AABABBA", k = 1. Algorithm, subtle proof.
+**Window valid** ⇔ length − (count of the most frequent letter) ≤ k. For r: count[c]++; maxf = max(maxf, count[c]); if (r − l + 1) − maxf > k: count[s[l]]−−, l++. Answer: final/largest length. **Trace**: A 1; AA 2; AAB 3 (maxf 2, 1 ≤ 1); AABA 4 (maxf 3); AABAB: 5 − 3 = 2 > 1: l = 1: ABAB 4; +B: ABABB 5 − 3 = 2: l = 2: BABB 4; +A: BABBA: 5 − 3: l = 3: ABBA: 4. **4**. **Subtle**: maxf isn't lowered when letting out. Allowed? We're looking for lengths *larger* than the best so far; that requires a larger maxf than ever before; an outdated maxf can't make the window longer than what was once valid: the window never shrinks, only slides. So the answer is right although the window in between may be invalid. **O(n)** instead of O(26n). **If you're unsure**: recompute max(count): 26 steps: still quick: in the interview better correct and explained. **Variant** ones and zeros: k flips: the same with one count. **Test** against brute force.
+```
+? The array has negative numbers and you're looking for the longest stretch with a sum ≤ k. Is a sliding window enough?
+* No, letting go of a negative number can increase the sum
+- Yes, always
+- Yes, if k > 0
+- Only with sorting first
+= The rule “shrinking makes it valid” is broken.
+
+# 3
+## 20 | Counting and Balancing
+How many pairs have a sum below 10? How many stretches have exactly three odd numbers? As soon as it says “how many?”, the naive way is to list them all. The clever one counts in *packets*: “if this pair fits, then the nine between fit too: +9”. And if “exactly” is hard, one calculates “at most three” minus “at most two”. Two tricks that turn n² into n.
+
+@ Counting by contribution | Counting by contribution adds, for each step, how many solutions it settles at once instead of listing them. | Packets instead of pieces. | l…r fits: r − l pairs.
+
+```worked Pairs with a sum below 10
+given: Sorted 1, 3, 4, 6, 8
+find: The number
+- 1 + 8 = 9 < 10 | 1 with each of 3, 4, 6, 8: +4; left up
+- 3 + 8 = 11 | right down
+- 3 + 6 = 9 | 3 with 4, 6: +2
+- 4 + 6 = 10 | right down: 4 with nobody
+answer: 6. Four steps for ten pairs.
+```
+
+### Exactly = at most − at most one fewer
+```run Stretches with exactly k different numbers
+def at_most(a, k):
+    count, l, total = {}, 0, 0
+    for r, x in enumerate(a):
+        count[x] = count.get(x, 0) + 1
+        while len(count) > k:
+            count[a[l]] -= 1
+            if not count[a[l]]: del count[a[l]]
+            l += 1
+        total += r - l + 1
+    return total
+a = [1, 2, 1, 2, 3]
+for k in (1, 2, 3): print(f"at most {k}: {at_most(a, k):2}   exactly {k}: {at_most(a, k) - at_most(a, k - 1)}")
+brute = sum(len(set(a[i:j])) == 2 for i in range(len(a)) for j in range(i + 1, len(a) + 1))
+print("check for 2:", brute)
+```
+
+| “How many …?” | Packet |
+| Pairs with sum < t | r − l |
+| Triples that make a triangle | For the largest side: r − l |
+| Stretches with at most k | r − l + 1 |
+| Boats for two people | One boat each step |
+| Products < k | r − l + 1 |
+
+```worked Boats: at most two people, limit 100
+given: 70, 50, 80, 50
+find: The number of boats
+- Sorted | 50 50 70 80
+- 80 + 50 > 100 | 80 alone
+- 70 + 50 | alone
+- 50 + 50 | together
+answer: 3. The heaviest takes the lightest along if it fits; otherwise nobody fits with him.
+```
+
+```compare List all | Count in packets
+10⁵ numbers | 5 × 10⁹ pairs | 10⁵ steps
+Gives | The pairs themselves | Only how many
+same: The same number.
+```
+
+```diagram Order of thought
+(How many stretches with exactly k?) -> [At most k: a window can do it] -> [At most k − 1] -> (Subtract)
+```
+
+```picture parts Balancing from two sides
+scales | Lightest + heaviest | fits? both gone
+right | Too heavy | the heavy one alone
+check | Each step | settles at least one
+```
+
+> Test with a brute force of three lines. With counting problems, being off by one is the usual case.
+
+! When counting pairs in sorted data with equal values, decide whether (i, j) counts by position or by value.
+
+```exam
+2 | How do you count stretches with exactly k odd numbers with a window?
+atMost(k) − atMost(k − 1).
+
+5 | Triangles from 2, 2, 3, 4.
+Largest 4: 2+3 ✓ (r−l = 2: indices (0,2), (1,2)), then (0,1): 2+2 = 4 no: 2; largest 3: 2+2 > 3: 1 → 3.
+
+10 | Count the pairs (i < j) with a[i] > 2·a[j]: method, trace for 2 4 3 5 1, cost, alternative.
+**Merge sort with counting**: count(l, r) = left + right + crossing pairs. With both halves sorted, for each i in the left a pointer j in the right advances while a[i] > 2·a[j]: both only forwards: O(n). Then merge. T = 2T(n/2) + O(n) = O(n log n). **Allowed** because sorting inside the halves doesn't change *which* pairs cross. **Trace** 2 4 3 ∣ 5 1: left: 2 4 ∣ 3 → 0 (2 > 6? 4 > 6? no); 2∣4: 0. right 5∣1: 5 > 2: 1. crossing: 2 3 4 with 1 5: 2 > 2 no; 3 > 2 yes: 1; 4: 1 → 2. Sum **3**: (4,1), (3,1), (5,1) ✓. **Overflow**: 2·a[j] in 64 bits. **Fenwick alternative**: compress the values, from left to right: how many earlier > 2·a[j]: O(n log n), simpler for online questions. **Inversions** the same with a[i] > a[j]: number of neighbour swaps in bubble sort. **Use**: how similar are two rankings (Kendall's τ)? **Separate loop** for counting *before* merging: the most frequent mistake is doing both in one with the factor 2.
+```
+? In a sorted array, a[l] + a[r] < t. How many pairs with a[l] does this settle?
+* r − l
+- 1
+- n
+- r + l
+= All partners between l + 1 and r are at most a[r].
