@@ -1,0 +1,772 @@
+# 1
+## 20 | Vectors: Data as Arrows
+A person: 172 cm, 65 kg, 21 years. Three numbers in a fixed order. You can read them as a list, or as a *point* in a room with three directions, or as an *arrow* from the corner to this point. Nothing about the numbers has changed. But in the third form you can suddenly ask: how long is it? How far from the other one? In which direction does it point? Out of data has come geometry, and nearly all of machine learning is geometry.
+
+@ Vector | A vector is an element of a vector space; in ℝⁿ it is an ordered list of n real numbers that can be added and multiplied by scalars. | A list of numbers that you can think of as an arrow. | (3, 4): three to the right, four up; length 5.
+
+& cosine
+
+```picture parts One vector, three views
+page | A list | 172, 65, 21
+pin | A point | a place in space
+right | An arrow | length and direction
+```
+
+### Two things one can do
+**Add**: put one arrow at the end of the other. **Stretch**: twice as long, half, or backwards with −1. Everything else in linear algebra is made of these two. Together they're a **linear combination**: 2a + 3b − c.
+
+| Data | As a vector | Dimensions |
+| A house | area, rooms, age | 3 |
+| A photo 28 × 28 | brightness of each dot | 784 |
+| A word | embedding | 300 to 4,000 |
+
+You can't imagine 784 directions. Nobody can. You calculate as in three, and it's still right.
+
+### Length and distance
+$ ‖x‖₂ = √(x₁² + … + xₙ²), ‖x‖₁ = ∣x₁∣ + … + ∣xₙ∣ | As the crow flies, and as the taxi drives.
+
+```worked Who's more similar?
+given: Height in cm and income in ₹: A (170, 50000), B (171, 50400), C (190, 50100)
+find: The nearest to A, as given and after scaling (spread 10 cm, 10,000 ₹)
+- Raw: A–B, A–C | √(1 + 160,000) = 400; √(400 + 10,000) = 102: C
+- Scaled: A–B | √(0.1² + 0.04²) = 0.11
+- A–C | √(2² + 0.01²) = 2.0: B
+answer: Raw, only the income counts, because its numbers are larger. Scaling isn't cosmetics. It decides who's similar.
+```
+
+```compare L2 | L1
+Punishes | One large deviation | All equally
+“All at distance 1” is | A circle | A square standing on its corner
+As a penalty for weights | Makes all smaller | Makes many exactly zero
+same: Both are 0 only for the zero vector, and both fulfil the triangle inequality.
+```
+
+### Span and independence
+All that can be reached by combining a few vectors is their **span**. (1, 0) and (0, 1) reach the whole plane. (1, 2) and (2, 4) only a line: the second brings nothing new, it's **dependent**. In data: height in cm *and* in inches.
+
+```diagram Is the third vector new?
+(a, b, c) -> {c = some number·a + some number·b?} : yes -> [Dependent: superfluous]
+{c = some number·a + some number·b?} : no -> [Independent: a new direction]
+```
+
+> In high dimensions everything is far from everything, and random directions are nearly at right angles. That's why “nearest neighbour” becomes weaker with each useless feature.
+
+! A list of numbers is a sensible vector only if adding makes sense. Postcodes don't.
+
+```exam
+2 | When are vectors linearly independent?
+When none can be written as a linear combination of the others, i.e. the zero vector results only if all coefficients are 0.
+
+5 | a = (1, 2, 2), b = (3, 0, −4). Calculate a + 2b, ‖a‖₂, ‖b‖₁ and the distance.
+(7, 2, −6); 3; 7; a − b = (−2, 2, 6): √44 = **6.63**.
+
+10 | Show that in high dimensions distances become alike. Estimate mean and spread of the squared distance of two random points in the unit cube.
+Coordinates uniform in [0, 1]: difference D has E(D²) = 1/6 and Var(D²) = E(D⁴) − 1/36 = 1/15 − 1/36 = 7/180 = 0.0389. **Sum over d**: mean d/6, standard deviation √(0.0389·d). **Ratio** spread to mean = √0.0389 · 6 ÷ √d = 1.18 ÷ √d. d = 2: 84%; d = 100: 12%; d = 10,000: 1.2%. So for large d *all* pairs are nearly equally far apart; nearest and farthest neighbour hardly differ. **Consequences**: k-NN and clustering lose their basis if many features are only noise; reduce first (PCA, embeddings). **Why does it work with embeddings of 768 dimensions?** Real data doesn't fill the space: it lies near a surface of much lower dimension (perhaps 20), and *its* number of dimensions counts. **Practice**: check on your data the distribution of the distances; if it's a narrow hill far away from 0, the search for neighbours says little.
+```
+? Height in metres and in centimetres are both features. What does the second one add?
+* Nothing: it's linearly dependent
+- More accuracy
+- A new direction
+- Noise only
+= One is 100 times the other. The span doesn't grow.
+
+# 2
+## 20 | The Dot Product: How Much Do They Agree?
+Two people fill in a questionnaire: +1 for yes, −1 for no. How similar are their opinions? Multiply answer by answer and add up. If they agree, there's a plus each time, otherwise a minus. That simple calculation, the dot product, is perhaps the most frequent operation on earth today: every answer of a language model consists of trillions of them.
+
+@ Dot product | The dot product of two vectors is the sum of the products of corresponding components; geometrically a · b = ‖a‖‖b‖ cos θ. | Multiply in pairs, add up: how much do they pull in the same direction? | (1, 2) · (3, 4) = 11.
+
+& cosine
+
+$ a · b = Σ aᵢbᵢ = ‖a‖ · ‖b‖ · cos θ | Left the calculation, right the meaning.
+
+| Sign | Angle | Meaning |
+| Positive | Under 90° | Roughly the same direction |
+| 0 | 90° | Nothing to do with each other (orthogonal) |
+| Negative | Over 90° | Against each other |
+
+### Three jobs of one operation
+```picture parts The same calculation
+cart | Weighted sum | prices · quantities = bill
+magnifier | Similarity | question · document
+ruler | Shadow | how long is a in the direction of b?
+```
+
+```worked Whom does the search find?
+given: Question q = (1, 1, 0). Text A (2, 2, 0), B (5, 0, 5), C (1, 1, 1)
+find: Dot product and cosine for each
+- A | 4; 4 ÷ (√2 · √8) = 1.0
+- B | 5; 5 ÷ (√2 · √50) = 0.5
+- C | 2; 2 ÷ (√2 · √3) = 0.82
+answer: By dot product B wins, for it's *long*. By cosine A wins, it points in precisely the same direction. For texts of different length, take the cosine; or normalise all vectors to length 1, and both are the same.
+```
+
+### Projection: the shadow
+The shadow of a on b is (a · b ÷ b · b) · b. What's left, a − shadow, is orthogonal to b. This is how linear regression works: the forecast is the shadow of y on the plane of the features, and the errors stand at right angles to it.
+
+```run A neuron is a dot product with a threshold: change the weights
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+weights, bias = [0.6, -0.4, 1.2], -1.0          # hours, distractions, slept well
+for person in ([2, 1, 1], [1, 3, 0], [3, 3, 1]):
+    s = dot(weights, person) + bias
+    print(person, round(s, 2), "passes" if s > 0 else "fails")
+```
+w · x + b = 0 is a **plane**; w stands at right angles to it. On one side the sum is positive, on the other negative. That's a linear classifier, complete.
+
+```compare Dot product | Cosine
+Length counts | Yes | No
+Range | Any | −1 to 1
+same: If all vectors have length 1, the ranking is equal, and the distance too: ‖a − b‖² = 2 − 2·a·b.
+```
+
+```diagram Which similarity?
+(Compare vectors) -> {Does length mean something?} : yes -> [Dot product]
+{Does length mean something?} : no -> [Cosine]
+```
+
+> In attention, each word asks every other one: *how well do you fit my question?* The answer is q · k, divided by √d so that the numbers don't become too large.
+
+! Cosine 0.8 isn't “80% similar”. For some models all pairs lie between 0.6 and 0.9. Look at the distribution before you set a threshold.
+
+```exam
+2 | When are two vectors orthogonal?
+When their dot product is 0; they're then at right angles (or one of them is the zero vector).
+
+5 | a = (3, 4), b = (1, 0). Projection of a on b, the rest, and check that it's orthogonal.
+3 ÷ 1 · (1, 0) = (3, 0). Rest (0, 4). (0, 4) · (1, 0) = 0 ✓.
+
+10 | Why does one divide by √d in attention? Derive the variance and show the effect on softmax.
+Let the components of q and k be independent with mean 0, variance 1. Each product qᵢkᵢ has mean 0 and variance 1; the sum of d has variance **d**, deviation √d. For d = 512 typical values are ±23. **Softmax** of values such as 23 and 0: e²³ ≈ 10¹⁰: practically 1 and 0. Then the gradient pᵢ(1 − pᵢ) ≈ 0, and nothing is learned any more. After dividing by √d, the variance is 1, values ±1: softmax gives, for instance, 0.5/0.3/0.2: gradients alive. **Check**: d = 4: deviation 2; d = 64: 8. **Consequence**: with a *learned* temperature one could correct this too, but at the beginning of training it'd be in the wrong place. **Related**: initialising weights with variance 1/n has the same reason: sums of n terms shouldn't grow with n. **Limit**: during training q and k are no longer independent; some models therefore normalise them (QK norm).
+```
+? a · b = 0. What does it say?
+* The two have no common direction
+- Both are zero
+- They're equal
+- They're opposite
+= Orthogonal: the shadow of one on the other has the length 0.
+
+# 3
+## 20 | Matrices: Machines That Move Space
+You've learned a matrix as a table of numbers. Forget this for a moment. A matrix is a **machine**: a vector in, another one out. It can turn, stretch, mirror, press flat, and it does so with *all* points at the same time. The table is merely the way in which one writes down what the machine does with the basic directions.
+
+@ Linear map | An m × n matrix represents a linear map from ℝⁿ to ℝᵐ; its columns are the images of the standard basis vectors. | Look at the columns: that's where the axes go. | [[0, −1], [1, 0]] turns by 90°.
+
+& transpose
+
+```worked Read a matrix by its columns
+given: A = [[2, 1], [0, 1]]
+find: Where (1, 0), (0, 1) and (3, 2) go
+- First column | (1, 0) → (2, 0)
+- Second | (0, 1) → (1, 1)
+- 3 · first + 2 · second | (6, 0) + (2, 2) = (8, 2)
+answer: (8, 2). A·x is a *mixture of the columns*, with x as the recipe. That's the most useful view of all.
+```
+
+| Matrix | Does |
+| [[2, 0], [0, 2]] | Enlarges |
+| [[0, −1], [1, 0]] | Turns by 90° |
+| [[1, 0], [0, −1]] | Mirrors at the horizontal axis |
+| [[1, 0], [0, 0]] | Presses flat onto the axis |
+| [[1, 1], [0, 1]] | Shears: a square becomes slanted |
+
+### Multiplying is doing one after the other
+AB means: first B, then A. (From right to left, for the vector stands on the right.) First put on socks, then shoes: the order matters, AB ≠ BA.
+
+```picture flow Shapes must fit
+box | (3 × 4) | inner numbers equal
+link | (4 × 2) | 4 = 4
+puzzle | (3 × 2) | outer ones remain
+```
+
+```run Turn, then stretch, and the other way round
+def mul(a, b):
+    return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]
+
+turn, stretch = [[0, -1], [1, 0]], [[2, 0], [0, 1]]
+print("stretch after turn:", mul(stretch, turn))
+print("turn after stretch:", mul(turn, stretch))
+```
+
+```compare Rows view | Columns view
+Ax is | A dot product for each row | A mixture of the columns
+Good for | Calculating by hand, neurons | Understanding rank and span
+same: The result is identical. Those who can change between the two are at home in linear algebra.
+```
+
+### A layer in a network
+y = Wx + b. Each **row** of W is a neuron, each number in it a weight. For a batch: Y = XWᵀ + b, with one example in each row. 1,000 inputs and 500 neurons: 500,000 weights.
+
+```worked The order of brackets saves time
+given: A (1000 × 2), B (2 × 1000), x (1000)
+find: The multiplications of (AB)x and A(Bx)
+- AB | 1000 × 2 × 1000 = 2 million, then × x: 1 million
+- Bx, then A | 2,000 + 2,000 = 4,000
+answer: 3 million against 4,000, and the result is equal. That's the trick of LoRA: a large change of a matrix written as a narrow product A·B.
+```
+
+```diagram What does the determinant tell?
+(det A) -> {0?} : yes -> [Pressed flat: can't be undone]
+{0?} : no -> [Areas grow by |det|; negative = mirrored]
+```
+
+> Write the shapes beneath each formula. If they fit, the formula is probably right.
+
+! Two linear layers one after the other are only *one*: W₂(W₁x) = (W₂W₁)x. Without a bend in between (ReLU), depth is of no use.
+
+```exam
+2 | What do the columns of a matrix mean geometrically?
+They're the images of the basis vectors; the first column shows where (1, 0, …) is taken.
+
+5 | Give the matrix that first mirrors at the x axis and then turns by 90°. Where does (1, 2) go?
+T·M = [[0, −1], [1, 0]]·[[1, 0], [0, −1]] = [[0, 1], [1, 0]]. (1, 2) → (2, 1): a mirroring at the diagonal.
+
+10 | Show that a network of linear layers can't learn XOR, and that one ReLU layer can. Give weights.
+**Linear**: composed layers give w·x + b. XOR demands: f(0,0) ≤ 0, f(1,1) ≤ 0, f(0,1) > 0, f(1,0) > 0. Adding: f(0,0) + f(1,1) = w₁ + w₂ + 2b ≤ 0, but f(0,1) + f(1,0) = w₁ + w₂ + 2b > 0: a contradiction. **With ReLU**: h₁ = max(0, x₁ + x₂), h₂ = max(0, x₁ + x₂ − 1), y = h₁ − 2h₂. (0,0): 0; (0,1): 1 − 0 = 1; (1,0): 1; (1,1): 2 − 2 = **0** ✓. As matrices: W = [[1, 1], [1, 1]], b = (0, −1), v = (1, −2). **Geometrically**: the first layer presses the plane onto a line (x₁ + x₂), ReLU *bends* it at 1, and after the bend (0,0) and (1,1) lie on the same side. So depth without a bend is only a detour, with a bend it folds space. In general: one layer with enough neurons approximates every continuous function, deep ones often need far fewer.
+```
+? A is (3 × 4), B is (4 × 2). What shape does AB have?
+* (3 × 2)
+- (4 × 4)
+- (2 × 3)
+- It can't be multiplied
+= The inner numbers match and disappear, the outer ones remain.
+
+# 4
+## 20 | Systems, Inverses and Rank: Can It Be Undone?
+Two teas and one biscuit cost ₹50, one tea and three biscuits ₹65. What does a tea cost? You know the *result* of the machine and look for the *input*. Sometimes there's precisely one answer, sometimes none, sometimes infinitely many. A single number tells you which: the rank. And with data it's the difference between a model with a meaning and one with random weights.
+
+@ Rank | The rank of a matrix is the dimension of the space spanned by its columns (equal to that of its rows). | How many really different directions are in it? | [[1, 2], [2, 4]] has rank 1: the second row is only twice the first.
+
+```worked Elimination
+given: 2t + b = 50, t + 3b = 65
+find: t and b
+- First − 2 × second | −5b = −80, b = 16
+- Insert | t = 65 − 48 = 17
+- Check | 34 + 16 = 50 ✓
+answer: Tea ₹17, biscuit ₹16. The same procedure, row by row, solves a system with a thousand unknowns.
+```
+
+```diagram How many solutions does Ax = b have?
+(Ax = b) -> {Is b in the span of the columns?} : no -> [None: approximate]
+{Is b in the span of the columns?} : yes -> {Are the columns independent?} : yes -> [Exactly one]
+{Are the columns independent?} : no -> [Infinitely many]
+```
+
+| Case | Shape | In data |
+| Square, full rank | n = d | Rare |
+| More rows than columns | n > d | Usual: no exact solution, least squares |
+| More columns than rows | n < d | Infinitely many perfect fits: regularise! |
+
+### The inverse
+A⁻¹ undoes A, if A presses nothing flat. In practice one hardly ever calculates it: `np.linalg.solve(A, b)` is quicker and more exact than `inv(A) @ b`.
+
+### No solution? Then the best one
+With 100 houses and 3 features no plane goes through all the points. Demand that the error stands at right angles to all the columns, Xᵀ(y − Xw) = 0, and you get the **normal equations**.
+
+$ XᵀX w = Xᵀy | The best w in the sense of squared error.
+
+& least-squares
+
+### Almost dependent
+```worked A small change, a large effect
+given: x + y = 2, x + 1.001y = 2.001. Then the last number becomes 2.002
+find: The solutions
+- First | 0.001y = 0.001: y = 1, x = 1
+- After | y = 2, x = 0
+answer: A change of 0.05% on the right, and everything's different. Such a matrix is **ill-conditioned**. With data: two features that are nearly equal, weights such as +5,000 and −4,998 that change with every new sample.
+```
+
+```compare Full rank | Rank too small
+XᵀX | Can be inverted | Can't
+Weights | One best solution | Infinitely many, equally good
+Remedy | – | Drop a feature, or + λI (ridge)
+same: The *forecasts* on the training data may be equally good in both.
+```
+
+> Three dummies “Pune, Goa, Agra” plus a constant are dependent: they always add up to 1. So leave one out.
+
+! The rank of real data is nearly always “full”, because of noise. Look at the singular values: if they fall from 100 to 0.01, the rest is noise.
+
+```exam
+2 | When does a square matrix have an inverse?
+When its columns are linearly independent (full rank), equivalently its determinant isn't 0.
+
+5 | Determine the rank of [[1, 2, 3], [2, 4, 6], [1, 0, 1]].
+Row 2 = 2 × row 1; row 3 isn't a multiple of row 1. **Rank 2**.
+
+10 | Derive the normal equations by geometry and by calculus. What does adding λI do to rank and condition?
+**Geometry**: Xw runs through the column space; the nearest point to y is the projection; the error e = y − Xw stands at right angles to each column: Xᵀe = 0 → XᵀXw = Xᵀy. **Calculus**: L = ‖y − Xw‖² = yᵀy − 2wᵀXᵀy + wᵀXᵀXw; gradient −2Xᵀy + 2XᵀXw = 0: the same. The second derivative 2XᵀX is positive semidefinite: a minimum. **Ridge**: + λ‖w‖² → (XᵀX + λI)w = Xᵀy. XᵀX has eigenvalues σᵢ² ≥ 0; with λ they become σᵢ² + λ ≥ λ > 0: *always* invertible, even for n < d. **Condition** from σ₁²/σ_d² to (σ₁² + λ)/(σ_d² + λ): example 10⁴ and 10⁻²: from 10⁶ to about 10⁴ with λ = 1. **Effect on the solution**: in the direction of the i-th singular vector it's shrunk by σᵢ²/(σᵢ² + λ): strong directions hardly, weak ones (noise) nearly to 0. **Numerically** one uses QR or SVD on X instead of forming XᵀX, since that squares the condition.
+```
+? 50 examples, 200 features, no regularisation. How many weight vectors fit the training data perfectly?
+* Infinitely many
+- None
+- Exactly one
+- 50
+= More unknowns than equations. Without an extra wish (small weights), the choice is arbitrary.
+
+# 5
+## 20 | Eigenvectors and PCA: The Main Directions
+Take a cloud of points shaped like a rugby ball, lying crooked in space. You may describe it with only *one* number for each point. Which direction do you choose? The long axis of the ball, of course. PCA finds exactly this axis, then the next longest at right angles to it, and so on. Behind it stands one of the most beautiful ideas of mathematics: directions that a machine *doesn't turn*.
+
+@ Eigenvector | A non-zero vector v with Av = λv: the map only stretches it by the eigenvalue λ, without changing its direction. | The axis of the rotation, the grain of the wood. | [[2, 0], [0, 3]] stretches (1, 0) by 2 and (0, 1) by 3.
+
+```worked Eigenvalues by hand
+given: A = [[4, 1], [1, 4]]
+find: λ and v
+- det(A − λI) = (4 − λ)² − 1 = 0 | λ = 5 and λ = 3
+- λ = 5 | v = (1, 1): A(1, 1) = (5, 5) ✓
+- λ = 3 | v = (1, −1): (3, −3) ✓
+answer: 5 along the diagonal, 3 across it. For symmetric matrices they're always at right angles, and that's what makes covariance matrices so friendly.
+```
+
+### PCA in four steps
+```diagram Principal component analysis
+[Subtract the mean (and scale)] -> [Covariance matrix C = XᵀX ÷ (n − 1)] -> [Eigenvectors, sorted by λ] -> [Project onto the first k]
+```
+λᵢ ÷ Σλ is the share of the variance that the i-th direction carries.
+
+```worked How much is left?
+given: Eigenvalues 6.0, 2.5, 1.0, 0.4, 0.1
+find: The share of the first two, and k for 95%
+- Sum | 10
+- Two | 85%
+- Three, four | 95%, 99%
+answer: 3 of 5 columns are enough for 95%. A picture of a face with 10,000 numbers often manages with 100.
+```
+
+| Good for | Not for |
+| Pictures of high-dimensional data | Naming single causes |
+| Removing noise, compressing | Curved structures (→ UMAP, t-SNE) |
+| Decorrelating before k-NN, clustering | Finding what matters for the *target* |
+
+```compare PCA | Choosing features
+New columns | Mixtures of all | Original ones
+Readable | “0.4 height + 0.5 weight − …” | “height”
+Knows the target | No | Mostly
+same: Fewer columns afterwards.
+```
+
+### SVD: the same, more stable
+X = UΣVᵀ. The columns of V are the principal directions, σ² ÷ (n − 1) the eigenvalues. Every matrix has an SVD, and keeping the k largest σ gives the **best** approximation of rank k. This is behind recommendations, compression and LoRA.
+
+> Applying a matrix again and again to any vector turns it towards the largest eigenvector: *power iteration*. That's how the first version of Google ranked the web.
+
+! Without scaling, the column with the largest numbers wins. Income in rupees against age in years: the first component *is* the income.
+
+```exam
+2 | What does the eigenvalue mean in PCA?
+The variance of the data along the corresponding principal direction.
+
+5 | Data (centred): (2, 1), (1, 2), (−1, −2), (−2, −1). Covariance (÷ 3), eigenvalues, share of the first.
+Σx² = 10, Σy² = 10, Σxy = 8. C = [[3.33, 2.67], [2.67, 3.33]]: λ = 6.0 and 0.67. Direction (1, 1) ÷ √2. Share 6 ÷ 6.67 = **90%**.
+
+10 | Show that the direction of the greatest variance is the eigenvector with the largest eigenvalue, and that it also minimises the reconstruction error.
+**Variance** along a unit vector u: (1/(n−1)) Σ(xᵢ · u)² = uᵀCu. Maximise under uᵀu = 1: Lagrange: uᵀCu − λ(uᵀu − 1); derivative 2Cu − 2λu = 0 → **Cu = λu**: eigenvector. Its variance uᵀCu = λ: so choose the largest. **Next one**: with the additional condition u₂ ⊥ u₁ → the second eigenvector. **Reconstruction**: x̂ = (x·u)u; by Pythagoras ‖x‖² = (x·u)² + ‖x − x̂‖². Summed: total = variance along u + error. The total is fixed, so *maximum variance = minimum error*. **Connection with SVD**: X = UΣVᵀ → XᵀX = VΣ²Vᵀ. **In practice**: SVD on X rather than C (condition); a randomised SVD for large ones. **Limits**: only straight directions; variance isn't meaning: the direction that separates two classes can have tiny variance and be thrown away. **Leakage**: mean, scale and V only from the training part.
+```
+? PCA on height (cm) and income (₹) without scaling. What does the first component show?
+* Almost only the income
+- Almost only the height
+- Both equally
+- Nothing
+= Its variance is thousands of times larger, just because of the unit.
+
+# 6
+## 20 | Derivatives: What Happens if I Turn This Screw a Little?
+You stand in front of a mixing desk with a thousand sliders, and it sounds terrible. Which one do you touch? You'd like to know for each: *if I push it up by a millimetre, does it get better or worse, and by how much?* This number is the derivative. Training a network is nothing but: asking all sliders this question, moving all of them a tiny bit in the good direction, and asking again.
+
+@ Derivative | The derivative of f at x is the limit of (f(x + h) − f(x)) ÷ h as h → 0; it is the slope of the best linear approximation. | How strongly does f react to a small change of x? | f = x² at 3: slope 6; 0.01 more in x gives 0.06 more in f.
+
+$ f(x + h) ≈ f(x) + f′(x) · h | The most important line: close up, everything is straight.
+
+```picture flow From far and near
+mountain | A curve | from far
+magnifier | Closer | nearly straight
+ruler | Very near | a line: its slope is f′
+```
+
+| f | f′ | Where in ML |
+| xⁿ | n·xⁿ⁻¹ | Squared error |
+| eˣ | eˣ | Softmax |
+| ln x | 1/x | Log-likelihood |
+| 1/(1 + e⁻ˣ) = σ | σ(1 − σ) | Logistic regression |
+| max(0, x) | 0 or 1 | ReLU |
+| u·v | u′v + uv′ | Gates |
+| f(g(x)) | f′(g(x)) · g′(x) | Everything that's nested |
+
+```worked The slope of the sigmoid
+given: σ(x) = 1 ÷ (1 + e⁻ˣ), σ′ = σ(1 − σ)
+find: The slope at 0 and at 5
+- At 0 | 0.5 × 0.5 = 0.25
+- At 5 | 0.9933 × 0.0067 = 0.0066
+answer: At the edge, 38 times less. A neuron that's very sure of itself hardly learns any more. Ten such layers one behind the other: 0.25¹⁰ = one millionth at best. Hence ReLU.
+```
+
+```run Slope by trying: is your derivative right?
+from math import exp
+
+def f(x):
+    return 1 / (1 + exp(-x))
+
+def slope(f, x, h=1e-5):
+    return (f(x + h) - f(x - h)) / (2 * h)
+
+for x in (-2, 0, 3):
+    print(x, round(slope(f, x), 6), round(f(x) * (1 - f(x)), 6))
+```
+This **gradient check** finds nearly every mistake in derivatives made by hand.
+
+### Valleys
+```diagram f′(x) = 0. What is it?
+(Slope 0) -> {f″ positive?} : yes -> [Valley: minimum]
+{f″ positive?} : no -> {f″ negative?} : yes -> [Summit: maximum]
+{f″ negative?} : no -> [Look closer: perhaps a saddle]
+```
+If f″ ≥ 0 everywhere, the function is **convex**: a bowl, with one valley only. Linear and logistic regression are bowls. Networks aren't, and it works nevertheless.
+
+```compare Derivative by formula | By trying (h)
+Exact | Yes | About 10 digits
+For a million parameters | One pass backwards | Two million passes
+same: For checking, use both on five parameters.
+```
+
+> The unit helps: loss per kilogram. “If the weight rises by 1 g, the loss rises by 0.02.”
+
+! h too small is as bad as h too large: at h = 10⁻¹⁵, only rounding errors are left. 10⁻⁵ with the symmetric formula is a good middle.
+
+```exam
+2 | What does f′(x) = −3 mean?
+A small increase of x by h changes f by about −3h; f is falling there.
+
+5 | Differentiate L(w) = (3w − 6)² and find the minimum. Two steps of gradient descent from w = 0 with η = 0.05.
+L′ = 2(3w − 6)·3 = 18w − 36; zero at **w = 2**. w₁ = 0 + 0.05 × 36 = 1.8; L′(1.8) = −3.6; w₂ = 1.98.
+
+10 | Show that cross-entropy with a sigmoid gives the simple gradient p − y, and why squared error with a sigmoid learns badly.
+z = wx + b, p = σ(z). **CE**: L = −y ln p − (1 − y) ln(1 − p). dL/dp = −y/p + (1 − y)/(1 − p) = (p − y) ÷ (p(1 − p)). dp/dz = p(1 − p). Product: **p − y**. So dL/dw = (p − y)x: the larger the error, the larger the step. **Squared error**: L = ½(p − y)²: dL/dz = (p − y)·p(1 − p). If the model is *certainly wrong*, y = 1, z = −8: p = 0.0003: CE gradient −0.9997; SE gradient −0.0003: 3,000 times smaller. The model is as wrong as possible and learns hardly anything. **Convexity**: CE in z: d²L/dz² = p(1 − p) > 0: convex; SE isn't. **Probability view**: CE = negative log-likelihood of a Bernoulli variable; it's the matching loss for yes/no, as SE for normal noise. **Numerically**: calculate from z directly, max(z, 0) − z·y + ln(1 + e^(−|z|)), so that ln 0 never appears.
+```
+? f(x) = x² at x = 5. By about how much does f grow if x grows by 0.01?
+* 0.1
+- 0.01
+- 25
+- 0.0001
+= f′(5) = 10, times 0.01.
+
+# 7
+## 20 | Gradients and the Chain Rule
+A function with two inputs is a landscape: x and y say where you are, f how high. In every point, one direction leads most steeply upwards. That's the **gradient**. Who wants to go down walks the other way. With a million inputs it's the same, only nobody can draw it. And the chain rule tells how one gets this arrow when the function is a chain of a hundred functions.
+
+@ Gradient | The gradient ∇f is the vector of partial derivatives of f; it points in the direction of steepest ascent, with magnitude equal to that slope. | An arrow that points uphill, the longer the steeper. | f = x² + 3y at (2, 1): ∇f = (4, 3).
+
+& loss-surface
+
+### Partial: one screw, hold the others
+```worked A small model
+given: f = (w·x + b − y)², x = 2, y = 5, w = 1, b = 0
+find: ∂f/∂w and ∂f/∂b
+- Error | 2 − 5 = −3
+- ∂f/∂w = 2 · error · x | −12
+- ∂f/∂b = 2 · error | −6
+- A step with η = 0.1 | w = 2.2, b = 0.6: error 5.0 − 5 = 0
+answer: (−12, −6). With *one* step the error is gone (that this step size hits precisely is luck).
+```
+
+### The chain rule: factors along the way
+If z depends on y and y on x, then dz/dx = dz/dy · dy/dx. If x turns the first wheel and it turns the second three times as fast, and that the third twice as fast, the last turns six times as fast.
+
+```diagram Forwards the values, backwards the slopes
+[x = 2] -> [a = w·x] -> [e = a + b − y] -> [L = e²]
+```
+```text Backwards through the picture
+dL/de = 2e        = -6
+de/da = 1     →   dL/da = -6
+da/dw = x = 2 →   dL/dw = -12
+da/dx = w = 1 →   dL/dx = -6      (is passed on to the layer below)
+```
+Each station needs to know only its *own* small slope and multiplies it by what comes from the right. That's backpropagation, the whole of it.
+
+If a variable acts by **several** ways, add up the ways.
+
+```run A tiny automatic differentiation: calculate L = (w*x + b - y) ** 2
+def node(value, parents=()):
+    return {"v": value, "p": parents, "g": 0.0}
+def mul(a, b): return node(a["v"] * b["v"], ((a, b["v"]), (b, a["v"])))
+def add(a, b): return node(a["v"] + b["v"], ((a, 1), (b, 1)))
+def back(n, g=1.0):
+    n["g"] += g
+    for parent, slope in n["p"]:
+        back(parent, g * slope)
+
+w, x, b, minus_y = node(1.0), node(2.0), node(0.0), node(-5.0)
+e = add(add(mul(w, x), b), minus_y)
+L = mul(e, e)
+back(L)
+print("L", L["v"], " dw", w["g"], " db", b["g"], " dx", x["g"])
+```
+
+```compare Forward mode | Reverse mode
+Once through gives | Slopes of all outputs by *one* input | Slopes of *one* output by all inputs
+Good for | Few inputs | One loss, a million weights
+Price | – | Intermediate values must be stored
+same: The same chain rule, only multiplied in another order.
+```
+
+| Object | Shape |
+| Gradient of a number by a vector | Like the vector |
+| Jacobian of a vector by a vector | outputs × inputs |
+| Hessian: second derivatives | n × n, symmetric |
+
+> The gradient stands at right angles to the contour lines. On a hiking map: straight up, not along the path.
+
+! The gradient tells the direction *here*. Two metres further it may be another. That's why steps are small.
+
+```exam
+2 | What does the gradient say?
+Direction and strength of the steepest ascent of a function at a point.
+
+5 | f(x, y) = x²y + e^y. Gradient at (1, 0). Direction of the steepest descent.
+(2xy, x² + e^y) = (0, 2). Steepest descent: (0, −1).
+
+10 | Calculate all gradients in a small network by hand: h = ReLU(w₁x + b₁), p = w₂h + b₂, L = ½(p − y)²; x = 1, w₁ = 2, b₁ = −1, w₂ = 3, b₂ = 0, y = 1. What changes for b₁ = −3?
+**Forwards**: z = 1; h = 1; p = 3; L = ½·4 = 2. **Backwards**: dL/dp = p − y = 2. dL/dw₂ = 2·h = **2**; dL/db₂ = **2**; dL/dh = 2·w₂ = 6; dh/dz = 1 (z > 0): dL/dz = 6; dL/dw₁ = 6·x = **6**; dL/db₁ = **6**. **Check** for w₁: at 2.01: h = 1.01, p = 3.03, L = 2.06045; difference 0.06 ÷ 0.01 = 6 ✓. **b₁ = −3**: z = −1, h = 0, p = 0, L = 0.5; dL/dp = −1; dL/dw₂ = −1·0 = 0; dL/db₂ = −1; dh/dz = **0**, so w₁ and b₁ get nothing. The neuron is dead *for this example*. If it's so for all, it never learns again. Remedies: another start, smaller learning rate, leaky ReLU (slope 0.01: something always gets through). **Observation**: the step with −∇ and η = 0.1 (first case) gives w₁ = 1.4, b₁ = −1.6, w₂ = 2.8, b₂ = −0.2: z = −0.2: dead at the first step! A step that's too large can kill.
+```
+? z = f(y), y = g(x), dz/dy = 4, dy/dx = −2. What is dz/dx?
+* −8
+- 2
+- 4
+- −2
+= Along a chain, slopes are multiplied.
+
+# 8
+## 20 | Optimisation: Down the Mountain in Fog
+You stand on a mountain, in thick fog, and want to get to the valley. You see only the ground under your feet. So: feel where it goes down, take a step, feel again. That's gradient descent. How large are the steps? What about hollows? What if the slope is felt only roughly? From these three questions, a whole science has grown.
+
+@ Gradient descent | Gradient descent iteratively updates parameters in the direction of the negative gradient: θ ← θ − η∇L(θ). | Feel, step, feel. | η = 0.1, slope 4: go back by 0.4.
+
+& loss-surface adam
+
+```worked When does it explode?
+given: L = ½·c·w², slope c·w, step w ← (1 − ηc)·w
+find: The behaviour for c = 10 and η = 0.05, 0.1, 0.15, 0.25
+- 0.05 | factor 0.5: halves each time
+- 0.1 | 0: there at once
+- 0.15 | −0.5: jumps from side to side, gets smaller
+- 0.25 | −1.5: explodes
+answer: η < 2 ÷ c is needed. The *steepest* direction determines the largest permitted step, the *flattest* determines how long it takes. If the ratio of the two (the condition) is 1,000, the way becomes a zigzag.
+```
+
+### Not all examples at once
+| Kind | Examples a step | Course |
+| Batch | All | Smooth, expensive |
+| Stochastic (SGD) | 1 | Wild, cheap |
+| Mini-batch | 32 to 1,024 | The usual |
+
+The noise of small batches isn't only a nuisance: it helps out of narrow hollows.
+
+### Memory helps
+```picture flow From a hiker to a ball
+runner | SGD | each step new
+ball | Momentum | rolls on, smooths the zigzag
+gear | RMSprop | own step for each direction
+rocket | Adam | both together
+```
+$ m ← β₁m + (1 − β₁)g, v ← β₂v + (1 − β₂)g², θ ← θ − η·m̂ ÷ (√v̂ + ε) | Adam: mean of the slopes, divided by their usual size.
+
+### The learning rate over time
+Warm up (from 0 to η in the first 1 to 5% of the steps, for at the start the estimates are bad), then decrease, mostly along a cosine. With the batch size, the learning rate usually grows as well.
+
+```diagram The loss behaves strangely
+(Look at the curve) -> {Rises or NaN?} : yes -> [η ÷ 10; cut the gradients]
+{Rises or NaN?} : no -> {Falls very slowly?} : yes -> [η × 3; scale the data]
+{Falls very slowly?} : no -> {Flat, then falls again?} : yes -> [Plateau: patience]
+{Flat, then falls again?} : no -> (Fine)
+```
+
+### Hollows and saddles
+In high dimensions real hollows are rare: at a point with slope 0, *all* of a million directions would have to go up. Mostly some go down: a **saddle**. That's why training works so much better than was feared.
+
+```compare Convex | Networks
+Valleys | One | Countless, many equally good
+Start | Doesn't matter | Matters
+Guarantee | Yes | No, but experience
+same: The step is the same formula.
+```
+
+> Look for the learning rate by raising it over 100 steps from 10⁻⁶ to 1, and take about a tenth of the value at which the loss begins to rise.
+
+! Adam isn't always better. For pictures, SGD with momentum often generalises just as well or better. For transformers AdamW is the standard.
+
+```exam
+2 | What is a mini-batch?
+A small random part of the training data from which the gradient for one update is estimated.
+
+5 | L = x² + 10y², start (10, 1), η = 0.05. Two steps. What do you notice?
+∇ = (2x, 20y). 1: (10 − 1, 1 − 1) = (9, 0). 2: (8.1, 0). y is there immediately (factor 1 − 0.05·20 = 0), x creeps with 0.9. With η = 0.11, y would diverge (factor −1.2), and x would still be slow.
+
+10 | Explain momentum by the averaged slope and by the example of the zigzag. Derive the effective step and compare it with Adam.
+**Rule**: v ← βv + g, θ ← θ − ηv. Written out: v = Σ β^k g_{t−k}: a weighted sum of earlier slopes. **Constant slope** g: v → g ÷ (1 − β): with β = 0.9 effectively a step *10 times* as large. **Zigzag**: across the valley, g changes its sign each time: +g, −g …: v → g ÷ (1 + β) = 0.53g: halved. Along the valley ten times, across it half: precisely what's needed. **Condition κ**: plain descent needs in the order of κ steps, momentum with the best β in the order of √κ: κ = 10,000: 100 instead of 10,000. **Adam** normalises *each* coordinate by its usual size √v̂: the step is about ±η, whatever the scale: rare features (embeddings!) take steps as large as frequent ones. **Bias correction** m̂ = m ÷ (1 − β₁ᵗ): because m starts at 0: at t = 1 without it, only 10% of the slope. **Weight decay**: with Adam, λw in the gradient would also be divided by √v̂; so AdamW subtracts ηλw separately. **Choice**: AdamW with warm-up as a start; SGD + momentum for pictures if there's time to tune.
+```
+? The loss jumps up and becomes NaN after a few steps. What do you try first?
+* A smaller learning rate
+- More layers
+- A larger learning rate
+- More epochs
+= Above 2 ÷ curvature each step overshoots further than the one before.
+
+# 9
+## 20 | Matrix Calculus: Gradients Without Indices
+In the exam you differentiate by *one* variable. In a network there are ten million, arranged in matrices. If you wrote out every index, you'd go mad. But there's an order: a handful of rules, and a trick that nearly always works: *write the shapes down, and see how they can fit together*.
+
+@ Matrix derivative | For a scalar L and a matrix W, ∂L/∂W is the matrix of partial derivatives, with the same shape as W. | For every weight its own slope, in the same table. | W (500 × 784) → ∂L/∂W (500 × 784).
+
+| L | Gradient |
+| aᵀx | a |
+| xᵀx = ‖x‖² | 2x |
+| xᵀAx | (A + Aᵀ)x; symmetric: 2Ax |
+| ‖Ax − b‖² | 2Aᵀ(Ax − b) |
+| Y = XW, L(Y) | ∂L/∂W = Xᵀ(∂L/∂Y), ∂L/∂X = (∂L/∂Y)Wᵀ |
+
+The last row is the heart of deep learning. Every linear layer goes backwards with these two lines.
+
+```worked Guess it by the shapes
+given: X (32 × 784), W (784 × 100), Y = XW (32 × 100), G = ∂L/∂Y (32 × 100)
+find: The formula for ∂L/∂W with the shape (784 × 100)
+- We have | X (32 × 784) and G (32 × 100)
+- Only this fits | Xᵀ (784 × 32) · G (32 × 100) = (784 × 100)
+answer: XᵀG. And it even has a meaning: for each weight, input times error, added up over the batch.
+```
+
+### By small changes
+The cleaner way: put in dW, look at what's linear in it. L = ‖Xw − y‖²: dL = 2(Xw − y)ᵀX dw, so ∇ = 2Xᵀ(Xw − y).
+
+```picture flow A layer backwards
+right | Forwards | Y = XW + b
+left | From above | G, the slope of Y
+gear | Own weights | XᵀG
+left | Passed on | GWᵀ
+```
+
+```run Two lines backwards, checked by trying: change the shapes
+import numpy as np
+
+rng = np.random.default_rng(0)
+X, W, T = rng.normal(size=(4, 3)), rng.normal(size=(3, 2)), rng.normal(size=(4, 2))
+loss = lambda W: ((X @ W - T) ** 2).sum()
+G = 2 * (X @ W - T)
+grad = X.T @ G
+h, i, j = 1e-5, 2, 1
+P, M = W.copy(), W.copy()
+P[i, j] += h; M[i, j] -= h
+print(grad.shape, round(grad[i, j], 6), round((loss(P) - loss(M)) / (2 * h), 6))
+```
+
+### Broadcast forwards, sum backwards
+b with shape (100,) is added to all 32 rows. So it acts by 32 ways, and the ways are added up: ∂L/∂b = G.sum(axis=0). If anything was stretched forwards, it must be summed backwards along just this axis.
+
+```compare Elementwise (ReLU, σ) | Matrix product
+Backwards | G ∘ f′(Y): cell by cell | XᵀG
+Jacobian | Diagonal | Large, never written out
+same: In both, G has the shape of the output and leaves with the shape of the input.
+```
+
+```diagram Is my gradient right?
+(Formula) -> {Same shape as the parameter?} : no -> [Wrong]
+{Same shape as the parameter?} : yes -> {Agrees with finite differences?} : no -> [Factor or transpose missing]
+{Agrees with finite differences?} : yes -> (Right)
+```
+
+> Choose all the dimensions different when testing (4, 3, 2). With squares, a forgotten transpose isn't noticed.
+
+! Books differ: some write gradients as rows, others as columns (numerator and denominator layout). Before you copy a formula, look at the shape.
+
+```exam
+2 | What shape does ∂L/∂W have for a scalar loss L?
+The same as W.
+
+5 | Derive the gradient of L = ‖Xw − y‖² + λ‖w‖² and set it to zero.
+2Xᵀ(Xw − y) + 2λw = 0 → (XᵀX + λI)w = Xᵀy.
+
+10 | Derive the gradient of softmax with cross-entropy by the logits, for a batch, and from it that for W and b with Z = XW + b.
+**One example**: pᵢ = e^{zᵢ} ÷ Σe^{zⱼ}, L = −ln p_y = −z_y + ln Σe^{zⱼ}. ∂L/∂zᵢ = −[i = y] + e^{zᵢ} ÷ Σ = **pᵢ − [i = y]**. Without the detour over the Jacobian ∂pᵢ/∂zⱼ = pᵢ([i = j] − pⱼ), which gives the same. **Batch** (mean over n): G = (P − Y) ÷ n, shape (n, k). **W**: XᵀG (d, k); **b**: G.sum(0) (k,). **To the layer below**: GWᵀ (n, d). **Interpretation**: column c of the gradient of W: Σ over examples x·(p_c − y_c): the weights of class c move *towards* examples of this class that weren't yet recognised, and *away from* others that were wrongly taken for it. **Checks**: each row of G sums to 0 (probabilities sum to 1); at the start p ≈ 1/k: loss ln k; for k = 10: 2.30. If the loss starts at 7, the initial weights are too large. **Second derivative** diag(p) − ppᵀ is positive semidefinite: convex in z, and so in W for this one-layer model.
+```
+? Y = XW with X (32 × 10), W (10 × 5), G = ∂L/∂Y. What is ∂L/∂W?
+* XᵀG
+- GX
+- GWᵀ
+- XG
+= (10 × 32)(32 × 5) = (10 × 5), the shape of W. The others don't fit.
+
+# 10
+## 20 | Information: Bits, Surprise and Entropy
+“The sun rose this morning.” No news. “It's snowing in Chennai.” News! In 1948, Claude Shannon turned this feeling into a number: information is **surprise**, and surprise depends on the probability. From this simple idea come file compression, mobile phones, and the loss function with which nearly every classifier and every language model is trained.
+
+@ Entropy | The entropy H(X) = −Σ p(x) log₂ p(x) is the expected information content of a random variable, in bits. | How many yes/no questions does one need on average? | A fair coin: 1 bit. A die: 2.58 bits.
+
+$ Surprise = −log₂ p | p = 1/2: 1 bit. p = 1/1024: 10 bits. p = 1: 0.
+
+Why a logarithm? Because independent events should *add up*: probabilities multiply, logarithms add.
+
+```worked Questions for four weathers
+given: Sun 1/2, cloud 1/4, rain 1/8, snow 1/8
+find: The entropy, and a code that reaches it
+- H | ½·1 + ¼·2 + ⅛·3 + ⅛·3 = 1.75 bits
+- Code | sun 0, cloud 10, rain 110, snow 111
+- Mean length | 1.75
+answer: 1.75 instead of 2 bits: frequent things get short codes. No code can do better on average. Zip and MP3 live from this.
+```
+
+| Distribution | Entropy |
+| Certain | 0 |
+| All n equal | log₂ n: the maximum |
+| English text, for each letter | About 1 to 1.5 bits, instead of 4.7 |
+
+### Cross-entropy: with the wrong map
+You believe q, but reality is p. Then you need on average H(p, q) = −Σ p log q questions, always at least H(p). The surplus is the **KL divergence**.
+
+$ H(p, q) = H(p) + KL(p ‖ q) | Unavoidable + your own error.
+
+```worked The loss of a classifier
+given: The right class is “cat”. The model says cat 0.7, dog 0.2, bird 0.1; another one cat 0.01
+find: The cross-entropy (natural logarithm)
+- First | −ln 0.7 = 0.36
+- Second | −ln 0.01 = 4.6
+- Guessing among 3 | ln 3 = 1.10
+answer: 0.36 and 4.6. Being certain *and* wrong costs enormously. For a language model with a loss of 2.0: e² = 7.4 is the **perplexity**: it hesitates as if between 7 equally probable words.
+```
+
+```compare KL(p ‖ q) | KL(q ‖ p)
+Punishes | q ≈ 0 where p has something | q where p has nothing
+Behaviour | Covers everything, broad | Picks one hill, narrow
+Occurs in | Maximum likelihood | Variational methods
+same: Both are 0 only if p = q. Neither is a distance, since they're not symmetric.
+```
+
+### Information gain
+How much does a question lower the uncertainty? H(before) − mean H(after). That's how a decision tree chooses its splits, and **mutual information** measures any relation, bent ones included.
+
+```diagram How good is a question?
+[H = 1 bit: 8 yes, 8 no] -> {Outlook sunny?}
+{Outlook sunny?} : yes, 8 cases -> [7 yes, 1 no: 0.54 bits]
+{Outlook sunny?} : no, 8 cases -> [1 yes, 7 no: 0.54 bits]
+```
+Gain 1 − 0.54 = 0.46 bits.
+
+> Compare the loss at the beginning with ln(number of classes). If it's far off, something's wrong with the setup.
+
+! With log₂ it's bits, with ln it's nats (1 nat = 1.44 bits). Libraries use ln, papers often bits.
+
+```exam
+2 | When is entropy at its maximum?
+When all outcomes are equally probable.
+
+5 | A biased coin with p = 0.9. Entropy? How many bits do 1,000 throws need at least?
+−0.9 log₂ 0.9 − 0.1 log₂ 0.1 = 0.137 + 0.332 = **0.469**; about 469 bits.
+
+10 | Show that minimising cross-entropy equals maximising the likelihood, and that KL ≥ 0. What does label smoothing do in this view?
+**Likelihood** of the data: Π q(yᵢ | xᵢ); logarithm Σ ln q(yᵢ | xᵢ); the mean of its negative is Σ over the empirical distribution p̂: −Σ p̂ ln q = H(p̂, q). So the same function with another sign and factor. H(p̂) doesn't depend on the model, so it also minimises KL(p̂ ‖ q). **KL ≥ 0**: −KL = Σ p ln(q/p) ≤ ln Σ p·(q/p) = ln Σ q ≤ ln 1 = 0 by Jensen (ln is concave); equality only for q = p. **Label smoothing**: target 0.9 for the right one, 0.1 spread over the k classes. The minimum then no longer lies at q = 1 (logits → ∞), but at finite distances: difference of the logits ln((0.9 + 0.1/k) ÷ (0.1/k)), for k = 10: ln 91 = 4.5. The model doesn't become over-sure, weights stay smaller, calibration mostly improves; the loss can't fall below H(target) = 0.5 nats: not a mistake. **Side effect**: the information *which* wrong class is similar gets lost, so smoothed models are weaker teachers in distillation.
+```
+? A classifier with 10 classes has a loss of about 2.30 at the start. What does it tell you?
+* It's guessing evenly: ln 10 = 2.30
+- It's already good
+- The learning rate is too large
+- The data is wrong
+= Precisely the surprise with a probability of 1/10. A sound beginning.

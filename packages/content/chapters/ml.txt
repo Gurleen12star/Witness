@@ -1,0 +1,1142 @@
+# 1
+## 20 | What Learning From Data Really Means
+A pupil gets 100 tasks with solutions. In the exam there are *others*. Whoever has learned the solutions by heart fails. Whoever has understood the pattern passes. Machine learning is this situation in mathematical form: we choose a rule that fits the known examples, and hope that it fits the unknown ones. All of theory circles round this “hope”. When is it justified?
+
+@ Generalisation | Generalisation is a model's ability to achieve low error on new data drawn from the same distribution as the training data. | To understand rather than to memorise. | 92% in practice, 90% in the exam.
+
+```picture parts Three things to choose
+folder | Models | which rules are possible?
+scales | Loss | what's a mistake worth?
+gear | Search | how do I find the best?
+```
+Linear regression: straight lines, squared error, solving equations. A network: nested functions, cross-entropy, gradient descent. *Every* method is a choice of these three.
+
+```diagram From the world to the model
+(World, unknown) -> [Sample] -> [Training] -> [Model]
+[Sample] -> [Test: locked away]
+[Model] -> [Estimate of the true error]
+[Test: locked away] -> [Estimate of the true error]
+```
+
+### Bias and variance
+Imagine you trained on 100 different samples. If all the models are wrong in the same way, that's **bias** (too simple). If each is different, that's **variance** (too flexible).
+
+$ Expected error = bias² + variance + noise | The noise is there for everybody, even for a perfect model.
+
+```worked Polynomials through ten points
+given: Error in training and test for degree 1, 3, 9: (4.1; 4.4), (1.2; 1.5), (0.0; 61)
+find: A diagnosis for each
+- Degree 1 | both high: bias
+- Degree 3 | both low, close to each other
+- Degree 9 | 10 coefficients for 10 points: memorised, noise included
+answer: Degree 3. Notice that the training error alone would have chosen degree 9.
+```
+
+| Sign | Diagnosis | Helps | Doesn't help |
+| Training bad, test bad | Bias | Better features, stronger model | More data |
+| Training good, test bad | Variance | More data, regularisation | Stronger model |
+| Both good, reality bad | Another world | Data from the real use | Anything else |
+
+### No free lunch
+Averaged over *all* imaginable worlds, no method is better than another. Methods are good because their assumption fits *our* world: neighbouring points are similar, pictures consist of edges. This assumption is called **inductive bias**, and without one nobody can learn.
+
+```compare Parametric | Non-parametric
+Examples | Linear, logistic, networks | k-NN, trees, kernels
+Grows with the data | No | Yes
+Few data | Mostly better | Risky
+same: Both can overfit and underfit.
+```
+
+> First a stupid model, always: the mean, the most frequent class. It's your zero line, and sometimes it's surprisingly high.
+
+! Test data that you've looked at ten times is no longer test data. You've trained yourself on it.
+
+```exam
+2 | What does overfitting mean?
+The model also fits accidental features of the training data and is therefore clearly worse on new data.
+
+5 | Explain bias and variance with archery and connect them with model size.
+Bias: all arrows close together, but beside the centre. Variance: spread widely round the centre. Small models: bias; large ones: variance. In between lies the lowest sum. (Very large networks can get better again beyond the point of perfect fit: double descent.)
+
+10 | Derive the decomposition of the expected squared error, and calculate it for k-NN with k neighbours.
+y = f(x) + ε, E ε = 0, Var ε = σ². Model f̂ from a random sample. E(y − f̂)² = E(f + ε − f̂)² = σ² + E(f − f̂)², since ε is independent of f̂. Insert E f̂: f − f̂ = (f − E f̂) + (E f̂ − f̂); the mixed term has the mean 0. Thus **σ² + (f − E f̂)² + Var f̂**. **k-NN**: f̂(x) = mean of the k nearest y. Variance: **σ² ÷ k**. Bias: f(x) − (1/k)Σ f(x₍ᵢ₎): grows with k, for the neighbours lie further away. k = 1: bias ≈ 0, variance σ²: error 2σ². k = n: variance ≈ 0, always the mean: maximum bias. **Choice**: for example σ² = 1, bias² ≈ 0.01k²: minimise 1/k + 0.01k²: −1/k² + 0.02k = 0 → k³ = 50: **k ≈ 4**. With more data the neighbours are nearer, bias falls, and one can afford a larger k. In practice neither is known: cross-validation measures the sum.
+```
+? Training error 1%, test error 18%. What helps least?
+* An even larger model
+- More data
+- Regularisation
+- Simpler features
+= The gap is variance. A larger model has more of it.
+
+# 2
+## 20 | Linear Regression From Scratch
+The simplest model in the world draws a straight line through points. It's over two hundred years old, and Gauss and Legendre quarrelled over who'd invented it. It's still used every day, by banks, doctors, engineers. And everything that comes later, networks included, is an extension of it. Whoever has understood it down to the last screw has understood half of the course.
+
+@ Linear regression | Linear regression predicts ŷ = w·x + b with parameters that minimise the mean squared error over the training data. | A weighted sum. | Rent = 180 × m² + 2,500 × balcony + 4,000.
+
+& least-squares
+
+```worked One feature, by hand
+given: Size x: 1, 2, 3 (100 m²); price y: 2, 3, 5
+find: w, b and R²
+- Means | 2 and 10/3
+- Σ(x − x̄)(y − ȳ) | (−1)(−1.33) + 0 + (1)(1.67) = 3
+- Σ(x − x̄)² | 2: w = 1.5, b = 3.33 − 3 = 0.33
+- Forecasts | 1.83, 3.33, 4.83; errors 0.17, −0.33, 0.17: squares 0.167
+- Total squares | 4.667
+answer: ŷ = 1.5x + 0.33, R² = 1 − 0.167 ÷ 4.667 = 0.96.
+```
+
+### Two ways to the solution
+```compare Equation | Gradient descent
+Formula | (XᵀX)w = Xᵀy | w ← w − η·2Xᵀ(Xw − y)/n
+Cost | d³ + n·d² | n·d for each step
+100,000 features | Impossible | Works
+Learning rate | None | Must be found
+same: Both arrive at the same place, for the error is a bowl.
+```
+
+```run From scratch: try learning rate 0.2, then 1.1
+import numpy as np
+
+rng = np.random.default_rng(1)
+x = rng.uniform(0, 3, (60, 1))
+y = 1.5 * x[:, 0] + 0.3 + rng.normal(0, 0.2, 60)
+X = np.c_[x, np.ones(60)]
+w = np.zeros(2)
+for step in range(300):
+    w -= 0.1 * 2 * X.T @ (X @ w - y) / len(y)
+print("descent ", w.round(3))
+print("equation", np.linalg.solve(X.T @ X, X.T @ y).round(3))
+```
+
+### Bent, and still linear
+Linear means: *linear in w*. With x² or log x as additional columns, the line becomes a curve, and the calculation stays the same.
+
+| Assumption | Check | If violated |
+| Straight relation | Errors against ŷ | Add terms, logarithm |
+| Constant spread | Funnel? | log y, weights |
+| Independent errors | In order of time | Time series model |
+| No dominating points | Leverage, Cook's distance | Huber loss |
+
+```picture flow What the squares do to strays
+pin | Error 1 | costs 1
+pin | Error 10 | costs 100
+magnet | The line | runs to the stray
+```
+
+### What does a weight mean?
+“With 1 m² more, the rent rises by ₹180, *if the rest stays the same*.” Weights can only be compared after scaling. And if size and number of rooms go together, they share the credit in an arbitrary way.
+
+> Draw the errors. Always. A pattern in them is something your model hasn't understood yet.
+
+! The line knows no limits. Negative prices, 130% probability: that's outside its world. For yes/no, take logistic regression.
+
+```exam
+2 | What does R² = 0.8 say?
+The model explains 80% of the variance of the target around its mean.
+
+5 | Why can R² on test data be negative?
+R² = 1 − SSE ÷ SST. If the model is worse on new data than simply the (test) mean, SSE > SST. That's a clear sign of overfitting or of other data.
+
+10 | Implement linear regression with ridge, robust in numerics, and discuss scaling, intercept and choice of λ.
+~~~python Ridge by augmented least squares
+import numpy as np
+def fit(X, y, lam):
+    mu, sd = X.mean(0), X.std(0)
+    sd = np.where(sd == 0, 1, sd)
+    Z = (X - mu) / sd
+    d = Z.shape[1]
+    A = np.vstack([Z, np.sqrt(lam) * np.eye(d)])
+    b = np.concatenate([y - y.mean(), np.zeros(d)])
+    w = np.linalg.lstsq(A, b, rcond=None)[0]
+    return w / sd, y.mean() - (w / sd) @ mu
+~~~
+**Why so**: ‖Zw − y‖² + λ‖w‖² is an ordinary least squares problem with d additional rows √λ·I and zeros; `lstsq` uses SVD, no XᵀX: the condition isn't squared. **Scaling** is a must: otherwise the penalty hits features in small units (metres instead of centimetres) more. **Intercept** isn't punished: centring takes it out. **Constant columns**: sd = 0 → 1. **λ**: 5-fold cross-validation over 10⁻³ … 10³; scaling *within* each fold. If the best one lies at the edge, widen the range. **Test**: λ → 0 agrees with OLS; λ → ∞ gives w → 0 and ŷ = ȳ; shift of X changes only the intercept; units m → cm: w ÷ 100, forecasts equal.
+```
+? A single stray value pulls the line strongly. Which change helps?
+* Another loss, such as Huber or absolute error
+- A larger learning rate
+- More epochs
+- Leaving out the intercept
+= Squares give an error ten times as large a hundredfold weight.
+
+# 3
+## 20 | Classification and Logistic Regression
+Is this mail spam? A line gives any number, −3 or 17. We need a probability between 0 and 1. The solution is an S-shaped curve that bends the line gently at both ends. The method is called logistic *regression*, yet it classifies. It's the most widely used classifier in the world, because it's quick, honest with probabilities, and explains itself.
+
+@ Logistic regression | Logistic regression models P(y = 1 | x) = σ(w·x + b) with σ(z) = 1/(1 + e⁻ᶻ), fitted by maximum likelihood. | A line, and then an S. | Score 1.4 → 80% spam.
+
+```picture flow Three steps
+abacus | Score | w·x + b = 1.4
+chart-up | S curve | 0.80
+scales | Threshold | over 0.5: spam
+```
+
+### Log odds: the language of the model
+p/(1 − p) = e^z. So each weight *multiplies* the odds: w = 0.7 means a factor of e^0.7 = 2 for each unit.
+
+```worked Read a model
+given: z = −2 + 0.5 × hours + 1.1 × slept well. A student: 4 hours, slept well
+find: The probability of passing, and what one more hour does
+- z | −2 + 2 + 1.1 = 1.1
+- p | 1 ÷ (1 + e^−1.1) = 0.75
+- One hour more | z = 1.6: 0.83
+- For someone with z = −3 | 0.047 → 0.076
+answer: 75%; 83%. The odds always grow by 1.65, but the *probability* most strongly in the middle.
+```
+
+### Why not squared error?
+Because someone who's *surely wrong* must learn a lot. Cross-entropy costs 4.6 at p = 0.01 for the right class, squared error never more than 1, and its slope disappears just there. Besides, cross-entropy gives a bowl.
+
+$ ∇L = Xᵀ(p − y) ÷ n | Precisely the form of linear regression, only with p instead of ŷ.
+
+```run From scratch: change the step or the number of rounds
+import numpy as np
+
+rng = np.random.default_rng(0)
+X = np.r_[rng.normal(0, 1, (80, 2)), rng.normal(2, 1, (80, 2))]
+y = np.r_[np.zeros(80), np.ones(80)]
+A = np.c_[X, np.ones(160)]
+w = np.zeros(3)
+for _ in range(500):
+    p = 1 / (1 + np.exp(-A @ w))
+    w -= 0.3 * A.T @ (p - y) / len(y)
+print("weights", w.round(2), " accuracy", ((p > 0.5) == y).mean())
+```
+
+### More than two classes
+**Softmax**: a score for each class, then e^z divided by the sum. One-vs-rest: a yes/no model for each class, when several may be right at the same time (labels of a post).
+
+& softmax
+
+```compare Softmax | Several sigmoids
+Classes | Exclude each other | May occur together
+Sum | 1 | Any
+Example | Which digit? | Which topics does the text have?
+same: The score is a line in both.
+```
+
+```diagram The threshold
+(p = 0.3) -> {What does a miss cost?} : much (illness) -> [Low threshold: 0.1]
+{What does a miss cost?} : little (advertising) -> [High threshold: 0.7]
+```
+
+> With perfectly separable data the weights grow without end: the model wants to be ever surer. Regularisation holds them (scikit-learn does so by default, `C=1`).
+
+! The border is a straight line. For circles or XOR you need new features (x², x₁x₂), a kernel, trees or a network.
+
+```exam
+2 | What does the sigmoid function do?
+It maps any real number monotonically into (0, 1), so that it can be read as a probability.
+
+5 | w = 1.2 for “has a virus warning”. Interpret it. What probability results from a base of 5%?
+Odds × e^1.2 = 3.32. 0.05 ÷ 0.95 = 0.0526 → 0.175 → **14.9%**.
+
+10 | Derive the update rule, show convexity, and extend it to L2. Why does Newton's method converge so quickly here?
+**Likelihood**: Π pᵢ^{yᵢ}(1 − pᵢ)^{1−yᵢ}; L = −Σ[y ln p + (1 − y) ln(1 − p)]. With σ′ = σ(1 − σ): ∂L/∂z = p − y, ∇L = Xᵀ(p − y). **Hessian** H = XᵀSX, S = diag(p(1 − p)): vᵀHv = Σ sᵢ(xᵢ·v)² ≥ 0: convex. **L2**: + (λ/2)‖w‖²: gradient + λw, Hessian + λI: strictly convex, exactly one minimum, also with separable data. **Newton**: w ← w − H⁻¹∇L: takes the curvature into account; each step solves a *weighted* least squares problem (IRLS). Close to the minimum the number of right digits doubles: typically 5 to 8 steps against hundreds with gradient descent. Price: H is d × d: for 100,000 features impossible → L-BFGS, which estimates the curvature from past gradients (standard in scikit-learn). **Danger**: when p is near 0 or 1, S ≈ 0 and H is almost singular: damping or λ. **Check**: with only an intercept, p = share of the ones: b = ln(ȳ ÷ (1 − ȳ)).
+```
+? A weight is 0. What does the feature do?
+* Nothing: the odds are multiplied by e⁰ = 1
+- It halves the probability
+- It makes p = 0
+- It makes p = 0.5
+= A factor of one.
+
+# 4
+## 20 | Evaluating Models Honestly
+“My model has 97%!” Of what? On what? Compared with what? A result without these three answers is a noise. This chapter is perhaps the most important of the course, for a mediocre model honestly measured is useful, and a brilliant one wrongly measured is dangerous: people believe in it.
+
+@ Confusion matrix | A confusion matrix tabulates predicted against true classes, from which accuracy, precision, recall and related metrics are computed. | Who was taken for whom? | 40 ill found, 10 missed, 60 healthy frightened.
+
+```worked One table, five truths
+given: 1,000 people, 50 ill. Found 40, missed 10; false alarm for 60, 890 rightly healthy
+find: Accuracy, precision, recall, F1, and the accuracy of “everyone's healthy”
+- Accuracy | 930 ÷ 1,000 = 93%
+- Precision | 40 ÷ 100 = 40%: of the alarms, how many are right?
+- Recall | 40 ÷ 50 = 80%: of the ill, how many found?
+- F1 | 2 · 0.4 · 0.8 ÷ 1.2 = 0.53
+- “Healthy” for all | 95%!
+answer: By accuracy, the useless one wins. With rare classes, accuracy is the wrong question.
+```
+
+| You want | Look at |
+| Not to miss anyone | Recall |
+| Not to give false alarms | Precision |
+| One number for both | F1, or F2 if recall counts more |
+| Quality of the order | ROC AUC |
+| The same with rare classes | PR AUC (average precision) |
+| Good probabilities | Log loss, Brier |
+
+### ROC: all thresholds at once
+Turn the threshold from 1 to 0 and draw found ill people against frightened healthy ones. The area underneath, the **AUC**, has a simple meaning: *the probability that a random ill person gets a higher score than a random healthy one.* 0.5 is tossing a coin.
+
+```run AUC by its meaning: count the pairs. Move one of the healthy up
+ill = [0.9, 0.8, 0.45]
+healthy = [0.7, 0.4, 0.3, 0.2, 0.1]
+pairs = [(i > h) + 0.5 * (i == h) for i in ill for h in healthy]
+print("AUC", round(sum(pairs) / len(pairs), 3))
+for t in (0.75, 0.42, 0.25):
+    found, alarm = sum(i >= t for i in ill), sum(h >= t for h in healthy)
+    print(f"threshold {t}: recall {found / len(ill):.2f}, precision {found / (found + alarm):.2f}")
+```
+
+### How to divide
+```picture parts Three piles
+book | Training | learn
+wrench | Validation | choose settings
+lock | Test | once, at the end
+```
+**Cross-validation**: divide into five, train on four, test on the fifth, five times. Gives a mean *and* a spread. If model B is better by 0.4 with a spread of 1.2, it isn't better.
+
+```diagram How do I divide?
+(Data) -> {Time matters?} : yes -> [Past → future]
+{Time matters?} : no -> {Groups (patient, user)?} : yes -> [GroupKFold]
+{Time matters?} : no -> {Rare classes?} : yes -> [Stratified]
+```
+
+### Regression
+MAE: mean error in the unit, robust. RMSE: punishes large errors. MAPE: percent, but explodes near 0. R²: compared with the mean.
+
+```compare Offline | Online
+Measures | Error on old data | What happens in the world
+Costs | Seconds | Weeks and real users
+same: Good offline values are the ticket for an online test, not a substitute for it.
+```
+
+> Look at the 50 worst mistakes one by one. In an hour you'll learn more than from ten metrics.
+
+! Everything that looks at the data (scaling, choosing features, filling gaps) belongs *inside* each fold. Whoever chooses the best 20 of 10,000 random features beforehand gets 90% on pure noise.
+
+```exam
+2 | Define precision and recall.
+Precision: share of true ones among those predicted positive, TP ÷ (TP + FP). Recall: share of those found among all true positives, TP ÷ (TP + FN).
+
+5 | A filter should delete spam. Which metric counts, and how do you choose the threshold?
+A deleted important mail is worse than spam in the inbox: high precision, say ≥ 99.9%. Choose on validation data the smallest threshold that reaches this precision, and report the recall reached there.
+
+10 | Two models: A with AUC 0.86 and B with 0.84; 500 test cases, 40 positive. Which one do you take? Uncertainty, cost, use.
+**Uncertainty**: with 40 positive ones the standard error of an AUC is about 0.03. Difference 0.02, but on the *same* cases: paired bootstrap: 10,000 times draw cases (positive and negative ones separately), AUC of both: difference −0.02 to +0.06: open. **Where are they used?** Only the first 50 are examined. Precision@50: A 32%, B 38%: B is better *at the top*, A in the middle, which doesn't matter to anyone. So the AUC compares ranges that are never used. **Costs**: check ₹200, missed ₹10,000: expected gain for the best 50: A 16 hits: 1,60,000 − 10,000; B 19: 1,90,000 − 10,000. **Groups**: B finds only 40% of older customers, A 70%: a reason to look. **Calibration**: if the probability is shown: Brier. **Operation**: B needs 400 ms, A 5. **Decision**: not by two decimals of an AUC. I'd run both in the shadow for a month (another 80 positive cases) and fix beforehand: “B, if precision@50 is at least 3 points higher and no group is below 60% recall.”
+```
+? 99% accuracy with 1% positive cases. What do you ask first?
+* How good is “always negative”?
+- Which algorithm?
+- How many layers?
+- How long did the training take?
+= It also has 99%. Look at precision and recall.
+
+# 5
+## 20 | Overfitting and Regularisation
+A tailor who fits a suit so tightly to you that every wrinkle of today is sewn in has done his job too well: tomorrow it no longer fits. Regularisation is the instruction to leave a little room. It makes the model *worse* on the training data, on purpose, so that it's better on tomorrow. That contradicts intuition, and it's one of the most successful ideas of all.
+
+@ Regularisation | Regularisation is any modification of a learning algorithm intended to reduce its generalisation error but not its training error. | A brake against memorising. | Loss + λ × size of the weights.
+
+$ L = error(w) + λ · penalty(w) | λ = 0: no brake. λ → ∞: a full stop, all weights 0.
+
+```compare Ridge (L2) | Lasso (L1)
+Penalty | Σw² | Σ of the absolute values
+Weights | All smaller | Many exactly 0
+Two similar features | Share the weight | One takes everything
+Good for | Many small effects | Few important ones, choosing
+same: Both need scaled features. Elastic net mixes the two.
+```
+
+```worked What does the penalty do to one weight?
+given: Error (w − 4)², λ = 2 for ridge, λ = 2 for lasso
+find: The best w
+- Ridge | 2(w − 4) + 4w = 0: w = 1.33: divided by 1 + λ
+- Lasso | 2(w − 4) + 2 = 0: w = 3: shifted by λ/2
+- Error (w − 0.8)² | ridge 0.27; lasso: 0.8 − 1 < 0: exactly 0
+answer: Ridge *shrinks*, lasso *subtracts* and cuts off at zero. That's why lasso throws small ones out.
+```
+
+### Other brakes
+| Brake | Where |
+| More data | Everywhere, the best |
+| Early stopping | Networks, boosting |
+| Dropout | Networks |
+| Pruning, minimum size of leaves | Trees |
+| Data augmentation | Pictures, sound |
+| Averaging several models | Everywhere |
+
+```picture flow Early stopping
+chart-down | Training | keeps falling
+chart-down | Validation | falls
+stop | Lowest point | save here
+chart-up | Validation | rises again: memorising
+```
+
+### Choosing λ
+```run Ridge with polynomials of degree 9: look at the test error
+import numpy as np
+
+rng = np.random.default_rng(3)
+def data(n):
+    x = rng.uniform(-1, 1, n)
+    return np.vander(x, 10), np.sin(3 * x) + rng.normal(0, 0.2, n)
+A, y = data(15)
+B, t = data(500)
+for lam in (0, 1e-3, 1e-1, 1, 100):
+    w = np.linalg.solve(A.T @ A + lam * np.eye(10), A.T @ y)
+    print(f"lambda {lam:7}: train {np.mean((A @ w - y) ** 2):.3f}  test {np.mean((B @ w - t) ** 2):.3f}  largest weight {abs(w).max():.1f}")
+```
+
+```diagram Which brake?
+(Test much worse than training) -> {Can I get more data?} : yes -> [Do that first]
+{Can I get more data?} : no -> {Linear model?} : yes -> [Ridge or lasso, λ by cross-validation]
+{Linear model?} : no -> {Trees?} : yes -> [Larger leaves, slower learning]
+{Trees?} : no -> [Weight decay, dropout, early stopping]
+```
+
+> Search λ in powers of ten, then more finely. If the best lies at the edge of the range, widen it.
+
+! Lasso's selection isn't a list of “important” causes. With another sample it may choose the twin. Repeat it on resamples, and count how often a feature is chosen.
+
+```exam
+2 | Why does L1 make weights exactly zero?
+Its slope at 0 doesn't disappear: a constant pull of λ. If the gain in error is smaller than this pull, zero is the best place. Geometrically: the corners of the diamond lie on the axes.
+
+5 | What's the connection between early stopping and L2?
+Gradient descent from 0 reaches directions with large eigenvalues first; if one stops, the weak directions (mostly noise) have hardly been learned, similar to ridge, with λ of roughly 1 ÷ (η · number of steps).
+
+10 | 200 patients, 5,000 genes, target ill/healthy. Design the analysis; traps; what may one claim?
+**n ≪ d**: without a brake 100% training accuracy with any labels. **Model**: logistic regression with elastic net; for comparison only age and sex. **Nested cross-validation**: outside 5 × 5 folds for the error, inside 5 for λ and α; scaling and any preselection *inside*. The classic mistake: choosing the 50 “best” genes on all 200 and then cross-validating: gives 90% even with random labels. **Check**: shuffle the labels, run everything again: must give ~50%. **Result**: AUC 0.74 ± 0.05, age and sex alone 0.68: a gain of 0.06, uncertain. **Which genes?** 100 resamples: 7 genes are chosen in over 80% (stability selection), 40 only now and then. Correlated genes replace each other. **Batches**: if the ill were measured in March and the healthy in May, the model recognises the *month*: check whether it can predict the laboratory. **May claim**: “a signature of 7 genes improves the prediction slightly in this group”. **Not**: “these genes cause …”, and not that it's valid elsewhere before an independent clinic has confirmed it.
+```
+? You choose the best features on all the data and then do cross-validation. What happens?
+* The result is too good, because the test parts took part in choosing
+- Nothing, that's right
+- It becomes worse than in reality
+- It takes longer
+= Leakage. The choice belongs in each fold.
+
+# 6
+## 20 | Trees and Ensembles
+“Is it an animal? Can it fly? Is it bigger than a cat?” In the game *20 questions*, you reach any goal with yes and no. A decision tree plays this game with data, and looks for the best next question by itself. One tree is easy to understand and a bit silly. A hundred together win competitions. Why a crowd of silly ones is clever is the real topic here.
+
+@ Decision tree | A decision tree partitions the feature space by a sequence of axis-parallel splits, each chosen to reduce impurity, and predicts a constant in each leaf. | A game of questions with an answer at the end. | Income > 50,000? → Debts? → yes/no.
+
+```worked The best first question
+given: 10 customers, 5 buy. Split A: left 4 buyers/1, right 1/4. Split B: left 5/3, right 0/2
+find: The Gini gain, G = 1 − Σp²
+- Before | 1 − 0.25 − 0.25 = 0.5
+- A | both sides 1 − 0.64 − 0.04 = 0.32: gain 0.18
+- B | left 0.469 (8 cases), right 0: 0.375: gain 0.125
+answer: A. The algorithm tries *every* feature with *every* threshold, takes the best, and begins again in both halves. Greedy: it never looks two questions ahead.
+```
+
+| Advantage | Disadvantage |
+| No scaling, no fear of strays | Staircases instead of slopes |
+| Combinations by itself | Unstable: a few rows, another tree |
+| Can be drawn | Can't go beyond the training range |
+
+### Many heads
+```compare Random forest | Boosting
+Trees | Deep, independent, at the same time | Flat, one after the other
+Each learns | On random rows and columns | The mistakes of those before
+Lowers | Variance | Bias (and variance)
+More trees | Never harm | Overfit at some point
+same: Both add up trees. For tables both are hard to beat.
+```
+
+```picture flow Boosting: each repairs the rest
+pencil | Tree 1 | a rough guess
+wrench | Tree 2 | learns the error
+wrench | Tree 3 | learns the rest
+target | Sum | exact
+```
+
+```run Boosting with stumps, from scratch: change rate and rounds
+import numpy as np
+
+x = np.linspace(0, 6, 60)
+y = np.sin(x) + 0.1 * np.random.default_rng(0).normal(size=60)
+pred, rate = np.zeros(60), 0.3
+for rounds in range(1, 101):
+    rest, best = y - pred, None
+    for t in x[1:-1]:
+        left = x <= t
+        a, b = rest[left].mean(), rest[~left].mean()
+        err = ((rest - np.where(left, a, b)) ** 2).sum()
+        if best is None or err < best[0]:
+            best = (err, t, a, b)
+    _, t, a, b = best
+    pred += rate * np.where(x <= t, a, b)
+    if rounds in (1, 5, 20, 100):
+        print(rounds, "rounds, error", round(np.mean((y - pred) ** 2), 4))
+```
+
+### Why does a crowd help?
+Averaging removes what isn't common to all: Var = ρσ² + (1 − ρ)σ²/n. So the trees must be *different*. The forest forces them to be: each split sees only a random √d of the features.
+
+```diagram Which one?
+(Table) -> {Must a person be able to read the model?} : yes -> [One small tree, depth 3]
+{Must a person be able to read the model?} : no -> {Little time for tuning?} : yes -> [Random forest]
+{Little time for tuning?} : no -> [Gradient boosting with early stopping]
+```
+
+> The 37% of the rows that a tree hasn't seen are a free test: `oob_score=True`.
+
+! The built-in “importance” prefers features with many different values, even a random ID. Use permutation importance on test data.
+
+```exam
+2 | What is bagging?
+Training several models on bootstrap samples and averaging their predictions, which lowers the variance.
+
+5 | Why can a tree not learn a trend into the future?
+Leaves contain means of training values; beyond the largest value seen, the forecast stays constant. Remedy: predict differences or the rest after a linear trend.
+
+10 | Derive gradient boosting for squared error and for log loss. What role do learning rate, depth and number play?
+**General**: F_m = F_{m−1} + ν·h_m; h_m is fitted to the negative gradient of the loss by the *forecast*. **Squared**: L = ½(y − F)²: −∂L/∂F = y − F: the rest. **Log loss**: F = log odds, p = σ(F): −∂L/∂F = y − p. The tree finds regions; the value of a leaf by a Newton step: Σ(y − p) ÷ Σp(1 − p). XGBoost adds to it: ÷ (Σh + λ) and a price γ for each leaf. **Start**: F₀ = mean, or log odds of the share. **Learning rate** ν: small steps need more trees (ν · M ≈ constant), but generalise better, since no tree goes too far: 0.03 to 0.1 with early stopping. **Depth** d: up to d features can act together: 1 = purely additive, 3 to 8 is usual. **Number**: by early stopping on a validation part. **Chance**: 80% of the rows and columns for each tree: less correlated. **Example**: ν = 0.1, 400 trees, error 0.212; ν = 0.03, 1,350 trees, 0.209: better by 1.4%, three times as slow. Depth from 6 to 10: training 0.10, test 0.219: overfit.
+```
+? What does the next tree in gradient boosting learn?
+* The remaining errors of the sum so far
+- The same as the first, on other rows
+- The most difficult feature
+- Nothing new
+= Each one is fitted to the negative gradient, for squared error simply the rest.
+
+# 7
+## 20 | Neighbours and Kernels: Who Is Like Me?
+“Tell me who your friends are, and I'll tell you who you are.” That's a complete learning algorithm. To judge a new case, look for the most similar known ones and ask them. No training, no formula. And from the same idea, similarity, comes something much deeper: the kernel trick, with which one can calculate in infinitely many dimensions without ever going there.
+
+@ k-nearest neighbours | k-NN predicts the majority class or mean of the k training points closest to the query under a chosen distance. | Ask the five most similar ones. | Of 5 similar flats, 4 were let quickly.
+
+& z-score
+
+```worked Who votes?
+given: Distances and classes: 0.5 A, 0.9 B, 1.0 B, 2.1 A, 2.2 A. Weights 1/distance
+find: The class for k = 1, 3, 5 and k = 5 weighted
+- k = 1 | A
+- k = 3 | B (2 to 1)
+- k = 5 | A (3 to 2)
+- Weighted | A 2 + 0.48 + 0.45 = 2.93; B 1.11 + 1 = 2.11: A
+answer: k decides. Small: nervous. Large: lazy. An odd k avoids draws, and √n is a starting point to try from.
+```
+
+| Trap | Remedy |
+| Units | Scale |
+| Useless features | Choose, or learn the distance |
+| Many dimensions | PCA, embeddings |
+| A million points: slow | Approximate search (HNSW, IVF) |
+
+### Kernels: similarity as a function
+```picture flow Straight up there, bent down here
+dice | Not separable | a circle in a ring
+stairs | One dimension more | z = x² + y²
+knife | A flat cut | goes through
+```
+The trick: an algorithm that needs only *dot products* can take a function K(a, b) in their place that calculates the dot product in the higher space directly.
+
+```worked Without going there
+given: a = (1, 2), b = (3, 1), K = (a·b)²
+find: K, and the same in the space (x², √2xy, y²)
+- Directly | (3 + 2)² = 25
+- Up there | a → (1, 2.83, 4), b → (9, 4.24, 1): 9 + 12 + 4 = 25
+answer: The same. For degree 10 and 100 features, the space has more than 10¹³ dimensions, and K is still one dot product and one power.
+```
+
+**RBF kernel**: e^(−γ‖a − b‖²): 1 for equals, 0 for far away. γ large: each point an island (overfits). γ small: nearly linear.
+
+### Support vector machine
+Among all lines that separate, take the one with the **widest street**. Only the points at the kerb count, the support vectors. If you take away all the others, nothing changes.
+
+```compare k-NN | SVM with RBF
+Training | None | n² to n³: up to about 50,000 rows
+Forecast | Compares with all | Only with the support vectors
+Settings | k, distance | C, γ
+same: Both judge by similarity and need scaled features.
+```
+
+```diagram C and γ
+(SVM) -> {Overfits?} : yes -> [Smaller C, smaller γ]
+{Overfits?} : no -> {Too stiff?} : yes -> [Larger C, larger γ]
+```
+
+> With good embeddings k-NN becomes a star: “find similar pictures” or “find the matching passage” is nothing else.
+
+! k-NN *is* its training data. If a person is to be deleted, that's easy. If the data is secret, never give the model away.
+
+```exam
+2 | What are support vectors?
+The training points on or inside the margin that alone determine the separating plane.
+
+5 | Why must one scale before k-NN? Example.
+Income (10,000s) against age (10s): differences in income dominate the distance completely; age has practically no influence. After standardising both count alike.
+
+10 | Derive why the SVM only needs dot products, and compare it with logistic regression.
+**Primal**: min ½‖w‖² + CΣξᵢ with yᵢ(w·xᵢ + b) ≥ 1 − ξᵢ. ‖w‖ small = street 2 ÷ ‖w‖ wide. **Dual** (Lagrange): max Σαᵢ − ½ΣΣ αᵢαⱼyᵢyⱼ **xᵢ·xⱼ**, 0 ≤ αᵢ ≤ C, Σαᵢyᵢ = 0; w = Σαᵢyᵢxᵢ. Data occur only in dot products → K(xᵢ, xⱼ). Forecast: sign(Σαᵢyᵢ K(xᵢ, x) + b). αᵢ > 0 only for points at or within the edge. **As a loss**: hinge max(0, 1 − yz) + L2. Logistic: ln(1 + e^{−yz}) + L2. Both punish similarly; hinge is exactly 0 from 1 on (hence few support vectors), logistic never quite. **Differences**: logistic gives probabilities, grows linearly with n; SVM needs Platt scaling for them. **Kernel** for K to be valid, the matrix must be positive semidefinite (Mercer). **Today**: with small, well-scaled data (up to some 10,000) an RBF-SVM is still excellent; with tables, boosting is simpler; with pictures and text, networks learn their own “kernel”: the last layer is linear on learned features.
+```
+? k-NN with k = n (all points). What does it predict?
+* Always the most frequent class
+- The nearest point
+- Chance
+- An error
+= Everyone votes for every query. Maximum bias, no variance.
+
+# 8
+## 20 | Unsupervised: Finding Order Without a Teacher
+Tip a box of buttons onto the table and ask a child to sort them. It'll begin, without asking *by what*: by colour, by size, by number of holes. Each order is right, and none is *the* right one. That's the charm and the difficulty of unsupervised learning: there's no solution at the back of the book.
+
+@ Clustering | Clustering partitions data into groups so that members of a group are more similar to each other than to members of other groups, under a chosen notion of similarity. | Sort the buttons without instructions. | Customers: bargain hunters, regulars, occasional ones.
+
+### k-means
+```diagram The dance of the centres
+[Choose k centres] -> [Each point to the nearest centre] -> [Move the centre to the mean] -> {Anything changed?} : yes -> [Each point to the nearest centre]
+{Anything changed?} : no -> (Done)
+```
+Each step lowers the sum of squared distances, so it always ends, though perhaps in a bad solution. So start 10 times (`n_init`), with well-spread beginnings (k-means++).
+
+```run Follow the centres: change the start
+points = [1, 2, 3, 10, 11, 12, 25]
+centres = [1, 2]
+for step in range(6):
+    groups = [[] for _ in centres]
+    for p in points:
+        groups[min(range(len(centres)), key=lambda i: abs(p - centres[i]))].append(p)
+    new = [sum(g) / len(g) if g else c for g, c in zip(groups, centres)]
+    print([round(c, 1) for c in centres], groups)
+    if new == centres:
+        break
+    centres = new
+```
+
+| Method | Shape of the groups | k needed? | Noise? |
+| k-means | Balls of similar size | Yes | No |
+| Gaussian mixture | Ellipses, soft membership | Yes | No |
+| DBSCAN | Any, by density | No (ε, minimum) | Yes |
+| Hierarchical | A tree, cut anywhere | Afterwards | No |
+
+```picture parts Shapes on which k-means fails
+moon | Two moons | cuts them in half
+target | Ring in ring | cuts a slice
+elephant | Large and small | divides the large one
+```
+
+### How many groups?
+**Elbow**: where does the curve of the error bend? Often nowhere. **Silhouette**: (b − a) ÷ max(a, b): a = mean distance within one's own group, b = to the next one.
+
+```worked Silhouette
+given: A point: mean distance to its own group 2, to the nearest other 6
+find: s, and for 5 and 4
+- (6 − 2) ÷ 6 | 0.67: sits well
+- (4 − 5) ÷ 5 | −0.2: would rather be in the other group
+answer: The mean over all points, for k = 2 … 10, gives a hint. The question “what can we *do* with 4 groups?” gives a better one.
+```
+
+### Fewer dimensions for looking at
+```compare PCA | t-SNE, UMAP
+Keeps | Large distances, straight | Neighbourhoods
+Axes | Have a meaning | None
+Size and distance of the islands | Real | **Meaningless**
+same: Both make a picture from 300 columns.
+```
+t-SNE shows beautiful islands even in noise. Try several values of perplexity before you see something.
+
+> Give each group a name and an example. If you can't, it isn't a group yet.
+
+! k-means *always* finds k groups, even in a uniform cloud. Compare with random data of the same size: is the silhouette really better?
+
+```exam
+2 | Why does k-means always end?
+Every step (assigning, averaging) lowers the total squared distance or leaves it equal, and there's only a finite number of assignments.
+
+5 | Points 1, 2, 9, 10, 11. k = 2, start 1 and 2. Carry it out.
+{1}, {2, 9, 10, 11} → 1; 8. {1, 2}, {9, 10, 11} → 1.5; 10. Unchanged. Total error 0.5 + 2 = 2.5.
+
+10 | Segment 50,000 customers of a shop. From the features to the proof of its use.
+**Aim**: different newsletters. So features that bear on it: days since the last purchase, orders a year, mean amount, share of discounts, number of categories. Not: age “because we've got it”. **Preparing**: logarithm for amounts and frequency (skewed), scaling. Those with a single order are a group of their own already (18,000): separate them beforehand. **Method**: k-means for k = 3 … 8, 20 starts. Silhouette: 0.31, **0.34** (4), 0.29, … **Stability**: twice on random halves; assign: 91% agreement for k = 4, 63% for k = 7. So 4. **Describe**: 1. “bargain hunters” (discount 78%), 2. “regulars” (11 orders, 6 categories), 3. “large and rare” (₹9,000, twice a year), 4. “asleep” (210 days). **Check**: 20 customers from each read by hand: does the name fit? **Use**: an experiment: a random half of each group gets its own newsletter, the other the general one. Turnover +6% in 1 and 3, 0 in 2, more unsubscribing in 4: so leave 4 in peace. **Operation**: new customers are assigned to the nearest centre; centres new each quarter; if more than 20% change group, look. **Honest**: these aren't “kinds of people”, but useful cuts through a cloud.
+```
+? A UMAP picture shows two islands far apart and one close by. What can one read from the distances?
+* Hardly anything: distances between islands mean little
+- How different the groups are
+- How many customers there are
+- The correlation
+= These methods keep neighbourhoods, not large distances.
+
+# 9
+## 20 | Pipelines and Choosing a Model
+You've scaled, filled in, encoded, selected, trained, tuned. In a notebook, over three days, with corrections in between. Can you do *exactly the same* to one new row? If you have to hesitate, you have no model, only an anecdote. A pipeline ties all steps together into one object that learns as a whole, is tested as a whole and is stored as a whole.
+
+@ Pipeline | A pipeline chains data transformations and a final estimator into a single object, so that every step is fitted only on training data and applied identically to new data. | An assembly line with one switch. | fill → scale → model.
+
+```python Everything in one object
+from sklearn.compose import make_column_transformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import RandomizedSearchCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+numbers = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler())
+words = OneHotEncoder(handle_unknown="ignore", min_frequency=20)
+pipe = make_pipeline(
+    make_column_transformer((numbers, ["age", "income"]), (words, ["city", "job"])),
+    LogisticRegression(max_iter=1000),
+)
+search = RandomizedSearchCV(pipe, {"logisticregression__C": [0.01, 0.1, 1, 10]}, n_iter=4, cv=5, scoring="average_precision")
+```
+
+```picture flow What happens in each fold
+book | Training part | mean, codes, weights
+lock | Learned | is fixed
+right | Test part | only applied
+```
+
+### Searching for settings
+| Way | Does | When |
+| Grid | Every combination | 1 to 2 settings |
+| Random | Draws at random | 3 or more: finds good ones sooner |
+| Bayesian (Optuna) | Learns where it's worthwhile | Expensive trainings |
+| Halving | Many short, few long | Large data |
+
+```worked Why random beats the grid
+given: 9 trials, 2 settings, of which only one matters
+find: How many values of the important one are tried
+- Grid 3 × 3 | 3
+- Random | 9
+answer: Three times as many, for the same money. And nobody knows beforehand which one matters.
+```
+
+### The winner is lucky
+If you try 200 settings and take the best, its value is too good: it has won, among others, by chance. Hence **nested** cross-validation: inside choose, outside measure. Or simply: keep a test set for the very end.
+
+```compare A simple search | Nested
+Fits | 5 folds × 200 | 5 × 5 × 200
+Value of the best | Too optimistic | Honest
+same: Both find the same settings. Only one also tells the truth about them.
+```
+
+```diagram From start to end
+[Test set aside] -> [Baseline] -> [3 kinds of models, default settings] -> [The best 1 or 2: search] -> [Look at the errors] -> [New features] -> [The best 1 or 2: search]
+[Look at the errors] -> [Once: test] -> (Decision)
+```
+
+### The one-standard-error rule
+Take the *simplest* model whose value lies within one standard error of the best. If depth 3 gives 0.842 and depth 9 gives 0.845 ± 0.008, take 3.
+
+> Store the whole pipeline, the versions of the libraries, and the training data's hash. `joblib.dump(pipe, …)` alone won't open any more in a year.
+
+! A gain of 0.001 by ten hours of searching disappears in the first week of real use. Better features gain ten times as much.
+
+```exam
+2 | What does a pipeline prevent?
+Leakage: preprocessing steps don't learn from test data; and different treatment in training and use.
+
+5 | 5 folds, 60 combinations, 40 s for each fit, 8 cores. Duration? How could you save?
+5 × 60 × 40 ÷ 8 = 1,500 s = **25 min**. Halving (start with 1/9 of the data, keep the best third each time): about a quarter; random instead of grid; cache the preprocessing (`memory=`).
+
+10 | Compare three models honestly on 3,000 rows. Protocol, statistics, decision.
+**Protocol**: 600 rows as a stratified test set, locked. On 2,400: repeated CV 5 × 3 with the *same* folds for all; preprocessing in the pipeline; the same search budget (40 trials each) inside. **Models**: logistic regression, random forest, boosting; plus “majority”. **Result** (average precision): 0.21 / 0.482 ± 0.031 / 0.497 ± 0.034 / 0.511 ± 0.030. **Statistics**: differences by fold, not mean values: boosting − logistic: mean 0.029, spread 0.024 over 15 folds. These aren't independent (training parts overlap): corrected t-test (Nadeau and Bengio): variance factor (1/15 + 0.25) instead of 1/15: t = 0.029 ÷ (0.024 · 0.563) = 2.15, p ≈ 0.05. A hint, no proof. **Other criteria**: logistic 0.1 ms, explains itself, calibrated; boosting 2 ms, needs SHAP. **Decision**: what are 0.03 worth? Of the first 100: 4 more hits a month, ₹40,000. Then yes. **Then** once the test: 0.503: fits. If it'd been 0.42, one would *report* it and look for the reason, instead of tuning on until it fits. **Written down**: all trials, the failed ones too.
+```
+? You scale with `StandardScaler().fit(all data)` before cross-validation. What's wrong?
+* The test parts influence mean and spread
+- Scaling isn't permitted
+- It's too slow
+- Nothing
+= In the pipeline, the scaler learns anew from the training part each time.
+
+# 10
+## 20 | Rare Cases and Honest Probabilities
+Of 10,000 payments, 20 are fraud. A model that always says “all fine” is right 99.8% of the time and as useful as a smoke detector without a battery. Rare events need another way of measuring, of training, and above all of deciding. And whoever decides with probabilities must first make sure that “30%” really means 30%.
+
+@ Calibration | A classifier is calibrated if, among cases predicted with probability p, a fraction p is actually positive. | When it says 30%, it happens 3 times out of 10. | Weather forecast: on “70% days”, it rains on 70%.
+
+### Four levers
+| Lever | Does | Beware |
+| Other metric | PR AUC, recall at fixed precision | Accuracy, and ROC AUC too: looks too good |
+| Weights | A rare mistake counts 50 times | Probabilities become too high |
+| Sampling | Fewer frequent ones, or SMOTE | Only in the training part! |
+| Threshold | Shift after training | Needs costs |
+
+Mostly the *threshold* is enough. It costs nothing and doesn't spoil the probabilities.
+
+```worked Why ROC flatters
+given: 20 frauds, 9,980 good ones. Threshold: finds 18, with 500 false alarms
+find: False alarm rate and precision
+- Alarm rate | 500 ÷ 9,980 = 5%: looks excellent in the ROC
+- Precision | 18 ÷ 518 = 3.5%
+answer: Of 100 alarms 96 are false. The ROC divides by the huge number of good ones and hides it. The precision-recall curve shows it.
+```
+
+### The best threshold
+$ act if p > cost(false alarm) ÷ (cost(false alarm) + cost(miss)) | Check ₹50, fraud ₹5,000: from about 1%.
+
+### Calibrating
+```picture flow From score to probability
+robot | Score | 0.9
+ruler | Look | of the 0.9s, 60% are true
+wrench | Bend | 0.9 → 0.6
+check | Honest | can be calculated with
+```
+
+```run A reliability table: which groups are too sure of themselves?
+import random
+
+random.seed(4)
+cases = []
+for _ in range(20000):
+    true_p = random.random() ** 2
+    said = min(1, true_p ** 0.6)              # a model that exaggerates
+    cases.append((said, random.random() < true_p))
+for low in (0.0, 0.2, 0.4, 0.6, 0.8):
+    group = [(s, y) for s, y in cases if low <= s < low + 0.2]
+    said = sum(s for s, _ in group) / len(group)
+    was = sum(y for _, y in group) / len(group)
+    print(f"said {said:.2f}  was {was:.2f}  ({len(group)} cases)")
+```
+
+```compare Platt scaling | Isotonic
+Form | An S curve, 2 numbers | Any rising staircase
+Needs | A few hundred cases | Several thousand
+Risk | Too stiff | Overfits
+same: Both are fitted on data that the model hasn't seen, and don't change the order (AUC stays).
+```
+
+### After undersampling: correct
+If you trained with only a share β of the negative ones, the true odds are the predicted ones × β. p = 0.5 with β = 0.01: odds 0.01: 1%.
+
+```diagram Rare class: the way
+[Metric: PR AUC, costs] -> [Train normally] -> [Calibrate] -> [Threshold by cost] -> {Enough?} : no -> [More positive cases, weights]
+{Enough?} : yes -> (Use, and watch the share of alarms)
+```
+
+> The best remedy is unexciting: more *positive* examples. 200 more frauds bring more than any method.
+
+! SMOTE before dividing puts invented twins of the test cases into the training. That's the most frequent reason for 0.99.
+
+```exam
+2 | What is the Brier score?
+The mean squared difference between predicted probability and outcome (0 or 1); lower is better.
+
+5 | p = 0.08; check ₹100, missed case ₹3,000, a check always finds it. Act?
+Expected damage without checking 240 > 100: **yes**. Threshold: 100 ÷ 3,000 = 3.3% (if the check costs the same in both cases).
+
+10 | Design fraud detection for 1 million payments a day with 0.1% fraud: metric, training, threshold, delay of labels, watching.
+**Capacity**: 2,000 checks a day. So metric: *amount saved in the first 2,000*, plus precision@2000. **Labels** come late (complaint up to 60 days): train on data older than 60 days, or the newest frauds count as good. **Division** by time; same card only on one side. **Training**: 100 days = 100 million: keep all 100,000 frauds, 2% of the good ones (2 million); boosting; correct afterwards with β = 0.02. **Features**: amount compared with the usual of this card, number in the last hour, new device, distance ÷ time since the last payment; *each calculated as of that moment*. **Threshold**: p × amount > ₹40: a large sum is worth checking at a lower p. **Three answers**: go; ask for a second factor (cheap!); block. The middle one takes most of the load. **Result**: 71% of the amount found, precision 24%. **Fairness**: false blocks by region and age. **Feedback loop**: blocked ones never become labels: let 0.5% through at random, to go on learning. **Watching**: share of alarms by the hour (attack? defect?), calibration by week as soon as labels arrive; new pattern: weekly training. **Opponent learns too**: rules for quick reactions within hours beside the model.
+```
+? You've trained with a balanced sample 50:50, although 1% are positive. The model says 50%. What's the true probability, roughly?
+* About 1%
+- 50%
+- 99%
+- 25%
+= Odds 1 × (0.01 ÷ 0.99) ≈ 1%. After undersampling, probabilities must be corrected.
+
+# 11
+## 20 | Explaining Models: Why Did It Say That?
+A bank rejects you. “The computer says no.” You'd like to know why, and you've a right to. The model has 400 trees and 80 features. What does an honest answer look like? Explanations are models of models: simplifications that can be useful or deceptive. This chapter shows the most important tools, and for each one how it can fool you.
+
+@ Interpretability | Interpretability is the degree to which a human can understand the cause of a model's decision or consistently predict its result. | Can I follow it, and could I guess it? | “Rejected mainly because of 3 late payments.”
+
+```compare Glass box | Black box + tool
+Examples | Linear, small tree, points table, GAM | Boosting, networks + SHAP
+Explanation | *Is* the model | An approximation
+Accuracy on tables | Often within 1 to 2% | Mostly the best
+same: Try the glass box first. The gap is often smaller than expected.
+```
+
+| Tool | Question | Trap |
+| Permutation importance | How much worse without this feature? | Twins hide each other |
+| Partial dependence | How does the forecast react on average? | Impossible combinations |
+| ICE | … and for each person? | Many lines |
+| SHAP | How much did each contribute here? | Isn't causal |
+| Counterfactual | What would have had to be different? | Must be possible |
+
+### SHAP: sharing a taxi fairly
+Three people share a taxi. Who pays how much? Shapley's answer from 1953: go through all *orders* in which they could get in, and take for each the mean of what he adds.
+
+```worked Two features
+given: Forecast without anything 100; only A: 140; only B: 110; both: 170
+find: The Shapley values
+- A first, then B | A +40, B +30
+- B first, then A | B +10, A +60
+- Means | A 50, B 20
+answer: 100 + 50 + 20 = 170. They always add up precisely. That's why people like them: a bill in which nothing is missing.
+```
+
+```run Permutation importance by hand: which feature matters?
+import numpy as np
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(500, 3))
+y = 3 * X[:, 0] + 0.5 * X[:, 1] + rng.normal(0, 0.5, 500)
+w = np.linalg.lstsq(X, y, rcond=None)[0]
+base = np.mean((X @ w - y) ** 2)
+for j in range(3):
+    Z = X.copy()
+    rng.shuffle(Z[:, j])
+    print(f"feature {j}: error {base:.2f} -> {np.mean((Z @ w - y) ** 2):.2f}")
+```
+
+```picture parts Who asks, and what does he need?
+person | The customer | what can I change?
+doctor | The expert | does it fit my knowledge?
+bug | The developer | where's the mistake?
+judge | The inspector | is it fair, provable?
+```
+
+### Explanations find mistakes
+A model for pneumonia learned: *asthma lowers the risk of dying*. True in the data, since patients with asthma came straight to intensive care. As a rule for sending people home it'd be deadly. It was noticed because somebody had built a glass box beside the network.
+
+```diagram Which explanation?
+(Decision about a person) -> {Glass box good enough?} : yes -> [Take it]
+{Glass box good enough?} : no -> [SHAP for the expert, counterfactual for the person] -> [Check against known cases]
+```
+
+> Remove the most important feature and train again. If the result barely changes, it was only one of several twins.
+
+! “Feature X has the largest SHAP value” means: *the model* leans on it. Not: X causes the outcome, and not: changing X helps.
+
+```exam
+2 | What is a counterfactual explanation?
+A statement of the smallest change to the input that would have led to a different decision, e.g. “with one late payment fewer, approved”.
+
+5 | Two features are nearly identical. What does permutation importance show, and what helps?
+Both appear unimportant, since the other one compensates when one is shuffled. Shuffle them *together* as a group, or leave out one and compare.
+
+10 | A loan model (boosting, AUC 0.81) must be explained to customers and the supervisory authority. Plan.
+**First ask**: how good is the glass box? A GAM with monotonic conditions (more income never worse) reaches 0.80. 0.01 isn't worth the trouble of a black box here → take the GAM. **To the customer**: the three largest negative contributions as sentences: “3 late payments in 24 months (−38 points)”, plus a counterfactual with only *changeable* things (“if the current rate falls to under ₹12,000”), never “if you were older”. Test with 20 people: do they understand it? **To the authority**: all the curves on two pages; development data; error rates by group; approval ratio 0.83; features left out and why (postcode: acts as a proxy). **If boosting after all**: monotonic conditions there too; TreeSHAP with interventional background; stability: the same applicant with tiny changes gets the same reasons in 96%. **Deceptive**: SHAP distributes contributions among correlated features arbitrarily: income and rent level show opposite signs: group them. **Process**: each automatic refusal can be examined by a person; 5% of refusals are at random approved up to a small sum, to see whether we're right (otherwise we learn only from those approved). **Archive**: version, inputs, reasons for each decision for 7 years.
+```
+? SHAP shows that “number of doctor's visits” raises the predicted risk. What follows?
+* The model uses it as a sign of illness, not that visits do harm
+- One should go to the doctor less
+- The model is broken
+- Visits cause illness
+= Explanations describe the model, not the causes in the world.
+
+# 12
+## 20 | Probabilistic Models and Naive Bayes
+Most classifiers ask: *where's the border?* There's another way: learn how each class *looks*, and ask of a new case, which one would most probably have produced it? A doctor thinks like that: “With flu I'd expect fever in 80%, with a cold in 10%.” This view is older, simpler, and it's back in fashion: every generative model stands in this tradition.
+
+@ Generative classifier | A generative classifier models the class-conditional distribution P(x | y) and the prior P(y), and classifies via Bayes' rule; a discriminative one models P(y | x) directly. | Learn what cats and dogs look like, versus learn only the difference. | Naive Bayes against logistic regression.
+
+$ P(y ∣ x) ∝ P(y) · Π P(xⱼ ∣ y) | “Naive”: as if, within a class, the features had nothing to do with each other.
+
+```worked Flu or cold?
+given: P(flu) = 0.1, cold 0.9. Fever: 0.8 and 0.1. Cough: 0.7 and 0.5. The patient has both
+find: The probability of flu
+- Flu | 0.1 × 0.8 × 0.7 = 0.056
+- Cold | 0.9 × 0.1 × 0.5 = 0.045
+- Flu | 0.056 ÷ 0.101 = 55%
+answer: 55%. With fever alone it'd be 47%, with cough alone 13%.
+```
+
+### It's wrong, and it works
+“Free” and “win” occur together, not independently. Naive Bayes counts them twice and becomes over-sure: 99.99%. But the *order* of the classes usually remains right, and for the decision that's enough. Don't trust its probabilities; trust its choice.
+
+| Variant | Feature | Example |
+| Multinomial | Counts | Words |
+| Bernoulli | There or not | Short texts |
+| Gaussian | Numbers | Measurements |
+
+```run Gaussian naive Bayes from scratch: change the new flower
+from math import log, pi
+
+data = {"small": [(1.4, 0.2), (1.3, 0.2), (1.5, 0.4)], "large": [(4.7, 1.4), (4.5, 1.5), (5.0, 1.7)]}
+def fit(rows):
+    out = []
+    for column in zip(*rows):
+        m = sum(column) / len(column)
+        out.append((m, sum((v - m) ** 2 for v in column) / len(column) + 1e-3))
+    return out
+model = {c: fit(rows) for c, rows in data.items()}
+new = (3.0, 0.9)
+for c, params in model.items():
+    print(c, round(sum(-0.5 * log(2 * pi * v) - (x - m) ** 2 / (2 * v) for x, (m, v) in zip(new, params)), 1))
+```
+
+```compare Generative | Discriminative
+Little data | Often better | Overfits
+Much data | Its false assumption limits it | Better
+Missing features | Simply leave them out | Must be filled
+Can invent new examples | Yes | No
+same: Naive Bayes and logistic regression have the *same* form of border. They only find different weights.
+```
+
+### Mixtures and EM
+If you don't know the classes, guess them softly, estimate the parameters, guess again: **expectation maximisation**. k-means is the hard version of this.
+
+```diagram EM
+[Start values] -> [E: how probably does each point belong to each group?] -> [M: new means and spreads, weighted] -> {Settled?} : no -> [E: how probably does each point belong to each group?]
+{Settled?} : yes -> (Mixture)
+```
+
+> Calculate in logarithms. 200 word probabilities of 0.001 multiplied are 0 for the computer.
+
+! A word that never occurs in a class makes everything 0. Laplace: + 1 on each count.
+
+```exam
+2 | What does “naive” mean in naive Bayes?
+The assumption that the features are independent of each other given the class.
+
+5 | Why is naive Bayes over-sure with duplicated features? Example.
+If “free” is contained twice, its likelihood ratio 5 enters as 25: from 83% to 96%, without any new information.
+
+10 | Show that Gaussian naive Bayes with equal variances gives a linear border, and compare it with logistic regression in assumptions and behaviour.
+ln P(1|x)/P(0|x) = ln π₁/π₀ + Σⱼ [−(xⱼ − μ₁ⱼ)² + (xⱼ − μ₀ⱼ)²] ÷ (2σⱼ²). The xⱼ² cancel out: Σⱼ xⱼ(μ₁ⱼ − μ₀ⱼ)/σⱼ² + constant: **linear**: wⱼ = (μ₁ⱼ − μ₀ⱼ)/σⱼ². With different variances the squares remain: a quadratic border. **Logistic** has the same form, but determines w directly by the conditional likelihood, without an assumption about x. **Consequence** (Ng and Jordan, 2002): naive Bayes approaches its final error with about log d examples, logistic needs in the order of d; but its final error is at least as good. So: few data → NB, many → logistic. **With correlation**: logistic divides the weight between twins, NB counts them double. **Calibration**: logistic good, NB pushed to 0 and 1. **LDA** stands in between: normal distributions with a *common* full covariance: also linear, w = Σ⁻¹(μ₁ − μ₀), and takes correlation into account. **Missing values**: NB leaves out the factor: simple and exact. **Learning step by step**: NB only counts: new examples in O(d).
+```
+? A word never occurs in the spam examples. Without smoothing, what happens to a mail containing it?
+* Its spam probability becomes 0, whatever else is in it
+- Nothing
+- It's surely spam
+- The word is ignored
+= One factor of 0 wipes out the product. That's why one adds 1.
+
+# 13
+## 20 | From a Problem to a Plan
+In courses you get a table and a target. At work you get a sentence: “Can't we do something with AI against the empty shelves?” Between the sentence and the table lie the most important decisions of the project, and none of them is in a library. This chapter practises precisely this distance.
+
+@ Problem framing | Problem framing translates a business goal into a machine-learning task: what is predicted, when, for whom, with which data, evaluated how, and acted on in what way. | From a wish to a table with a target column. | “Empty shelves” → “demand for each product and shop tomorrow, 80% quantile, at 18:00”.
+
+```picture flow Backwards from the action
+hand | Action | who does what differently?
+target | Forecast | what must he know for it?
+clock | Moment | by when?
+cabinet | Data | what's known by then?
+```
+
+### Seven lines
+| Line | Example “empty shelves” |
+| Action | Order quantity, every evening |
+| Target | Sales of the day after tomorrow, by product × shop |
+| Moment | 18:00, delivery takes 36 h |
+| Features | Sales until 17:00, promotions, weather *forecast*, holidays |
+| Loss | Too little costs 3 times too much → 75% quantile |
+| Baseline | Same weekday last week |
+| Success | Empty shelves from 8 to 5%, waste not above 2% |
+
+```worked The target lies
+given: Sold 20 pieces; at 15:00 the shelf was empty; 70% of a day's sales come before 15:00
+find: The real demand, and what a model learns otherwise
+- Estimate | 20 ÷ 0.7 = 29
+- Trained on 20 | orders 20, the shelf is empty again: learns that 20 is right
+answer: 29. The target “sales” isn't “demand”. The model would have stabilised the very problem it was meant to solve.
+```
+
+### Do I need ML?
+```diagram Ask in this order
+(Problem) -> {Does the process itself have a hole?} : yes -> [Repair that]
+{Does the process itself have a hole?} : no -> {Is a rule enough?} : yes -> [Rule]
+{Is a rule enough?} : no -> {Labels, and an action?} : yes -> [ML]
+{Labels, and an action?} : no -> [Collect labels, or leave it]
+```
+
+```compare Proxy | What's meant
+On a website | Clicks | Satisfaction
+In a shop | Sales | Demand
+In a city | Arrested | Guilty
+same: The left one can be measured, the right one can't. The distance between them is where projects do harm.
+```
+
+### The first two weeks
+1. Talk with whoever acts, watch him for a morning. 2. Look at 100 cases by hand. 3. Baseline. 4. The simplest model, end to end, up to the action. 5. Show it. 6. Only now decide whether it's worth going on.
+
+> Ask: “If the model were perfect, what would you do differently tomorrow?” If no answer comes, you've saved three months.
+
+! What you don't measure gets worse. An optimised delivery time makes riders drive faster. Name two guardrails with every goal.
+
+```exam
+2 | What is a proxy label?
+A measurable substitute for the actual target variable, such as clicks for interest; it may deviate systematically from it.
+
+5 | “We want to keep good employees.” Frame it as an ML task and name two objections.
+Predict “resigns within 6 months” at the beginning of each quarter, from pay, time without promotion, team changes; action: a conversation. Objections: privacy and trust (monitoring); a list can become a self-fulfilling prophecy. Alternative: evaluate *teams* and causes, not people.
+
+10 | A clinic: “AI should reduce no-shows.” Write the whole plan.
+**Action**: phone call the day before by reception (40 calls possible), or double booking. Double booking hits those who come after all: so call. **Target**: doesn't appear and hasn't cancelled 24 h before. **Moment**: the day before, 10:00. **Data**: 80,000 appointments in 2 years, 14% no-shows. Features: days since booking, earlier no-shows, distance, weekday, time, reminder read? *Not*: religion, language as such (check whether “distance” stands in for poverty). **Baseline**: whoever missed before: finds 24% precision in 40. **Model**: logistic regression: 37%; boosting 39%: logistic. **Effect of the call**: unknown! An experiment: of the 80 riskiest, 40 at random: no-shows 34% → 21%. Saves 5 appointments a day × ₹700 = ₹3,500 for 2 hours of work. **Process first**: 31% of no-shows had tried to cancel, and nobody answered the phone: an SMS “reply 0 to cancel” reduced no-shows by 4 points for *everybody*, without ML. So first the SMS, then the model for the rest. **Fairness**: the call helps; it isn't a punishment. Nobody loses an appointment by the score. **Guardrails**: waiting time, complaints. **Stop** if the effect is under 5 points after 8 weeks. **Watch**: after the SMS the pattern changed: train again.
+```
+? What do you clarify first in a new ML project?
+* Which action the forecast will change
+- Which algorithm to use
+- How many GPUs are needed
+- The colour of the dashboard
+= Everything else, target, moment, loss, follows from the action.
+
+# 14
+## 20 | XGBoost, LightGBM and Tuning With Optuna
+For tables with some hundred to some million rows, the winner in most competitions of the last ten years has been the same: gradient-boosted trees. Not because they're elegant, but because they put up with everything: gaps, strays, different units, useless columns. This chapter shows what's under the bonnet, which five screws really matter, and how to let a machine turn them.
+
+@ Gradient boosting library | XGBoost, LightGBM and CatBoost are optimised implementations of gradient-boosted decision trees with regularised second-order objectives and histogram-based split finding. | The same idea, built for speed. | 1 million rows, 100 columns: a minute.
+
+$ gain = ½[G_L²/(H_L + λ) + G_R²/(H_R + λ) − G²/(H + λ)] − γ | G: sum of the slopes, H: of the curvatures. Only split if the gain is above 0.
+
+```worked Is the split worth it?
+given: Squared error: g = forecast − truth, h = 1. Left g: −3, −2; right: 2, 3. λ = 1, γ = 1
+find: Gain and values of the leaves
+- G, H | left −5, 2; right 5, 2; together 0, 4
+- Gain | ½(25/3 + 25/3 − 0) − 1 = 7.3
+- Leaves −G/(H + λ) | 1.67 and −1.67 instead of 2.5
+answer: Split. λ pulls small leaves towards 0: two cases aren't believed completely.
+```
+
+### Why so fast?
+```picture flow From all values to 255 boxes
+bars | Histogram | 255 boxes for a column
+scissors | Try | only the box borders
+minus | Subtract | right = parent − left
+rocket | Quick | 20 times
+```
+
+```compare XGBoost | LightGBM
+Grows | Level by level | Leaf by leaf, where it's worthwhile
+Main screw | `max_depth` | `num_leaves`
+Danger | Slower | Overfits on small data
+same: Quality is mostly equal. CatBoost is the third: strong with categories, good with default values.
+```
+
+| Screw | Start | Overfitting? |
+| `learning_rate` | 0.05 | – |
+| Number of trees | 5,000 + early stopping | – |
+| `num_leaves` / `max_depth` | 31 / 6 | Smaller |
+| `min_child_samples` | 20 | Larger |
+| `subsample`, `colsample_bytree` | 0.8 | Smaller |
+| `reg_lambda` | 1 | Larger |
+
+### Let Optuna search
+```python Learns from each trial where the next is worthwhile
+import lightgbm as lgb
+import optuna
+
+def objective(trial):
+    params = {
+        "objective": "binary", "metric": "average_precision", "verbosity": -1,
+        "learning_rate": 0.05,
+        "num_leaves": trial.suggest_int("num_leaves", 8, 256, log=True),
+        "min_child_samples": trial.suggest_int("min_child_samples", 5, 300, log=True),
+        "feature_fraction": trial.suggest_float("feature_fraction", 0.4, 1.0),
+        "lambda_l2": trial.suggest_float("lambda_l2", 1e-3, 100, log=True),
+    }
+    cv = lgb.cv(params, train, num_boost_round=5000, nfold=5, callbacks=[lgb.early_stopping(100, verbose=False)])
+    return cv["valid average_precision-mean"][-1]
+
+study = optuna.create_study(direction="maximize")
+study.optimize(objective, n_trials=60)
+```
+`log=True` where factors count (0.01, 0.1, 1). At the end, train with learning rate 0.02 and three times as many trees.
+
+```diagram In which order?
+[Default values + early stopping] -> [Features] -> [Look at mistakes] -> [Features] -> [60 trials with Optuna] -> [Lower learning rate] -> [Average of 5 seeds]
+```
+
+### Gaps and categories
+A gap gets a direction of its own at each split: the better one is learned. So don't fill in. Categories: `category` type in LightGBM; with many values and few cases, beware.
+
+> Tuning brings 1 to 3%, a good feature 5 to 20%. Tune at the end.
+
+! With early stopping on the *test* part, the number of trees has been chosen for it. Keep a separate validation part.
+
+```exam
+2 | What does early stopping do in boosting?
+It ends training if the validation error hasn't improved for a given number of rounds, and uses the best number of trees.
+
+5 | Training AUC 0.99, validation 0.82. Which three screws do you turn, and why?
+Fewer leaves (simpler trees), larger `min_child_samples` (no leaves for single cases), smaller `feature_fraction` (different trees). In addition, more λ. Not: more trees.
+
+10 | Derive the leaf value and the gain from the second-order Taylor expansion. What's special about log loss?
+Objective in round t: Σ l(yᵢ, Fᵢ + f(xᵢ)) + γT + ½λΣw_j². Taylor: l ≈ l₀ + gᵢf + ½hᵢf². For the leaf j with cases I_j: f = w_j: G_j w_j + ½(H_j + λ)w_j². Derivative zero: **w_j = −G_j ÷ (H_j + λ)**; value −½G_j² ÷ (H_j + λ). Splitting: value before − after = **the gain** above, minus γ for one more leaf. **Squared error**: g = F − y, h = 1: w = Σrest ÷ (n + λ): a shrunken mean. **Log loss**: g = p − y, h = p(1 − p): where the model is sure, h is small: `min_child_weight` (a limit for ΣH) therefore means *not* the number of cases, but “uncertain mass”: with rare classes (p ≈ 0.001) 1,000 cases have H ≈ 1: with `min_child_weight = 10`, leaves with fewer than 10,000 cases are forbidden: a frequent reason why the model learns nothing with rare events. **Weights** `scale_pos_weight` multiply g and h of positive ones: probabilities are then no longer calibrated. **Monotonic conditions**: splits are forbidden if w_left > w_right for a rising feature.
+```
+? You halve the learning rate. What usually has to happen to the number of trees?
+* It roughly doubles, best found by early stopping
+- It halves too
+- It stays
+- Only one tree is needed
+= Smaller steps need more of them for the same distance.
