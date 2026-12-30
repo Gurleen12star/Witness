@@ -1,0 +1,513 @@
+for: node spring django fastapi aspnet go
+
+# 1
+## 25 | What a Server Is, and What Happens to One Request
+A **server** is a program that waits. It starts, asks the operating system for a door with a number (a **port**), and then sits there until somebody knocks. A browser, a phone app or another server is the **client**: it knocks, says what it wants, and gets one answer. Everything a backend developer does in the next years is a refinement of that one sentence: wait, read a request, decide, send a response.
+
+@ Server | A server is a process that listens on a network address made of an IP address and a port, accepts connections from clients, reads requests that follow an agreed protocol, and returns a response to each one. A web server speaks HTTP, a text-based request–response protocol that keeps no memory between two requests. | A program that never finishes. It waits for a question, answers it, and waits again. | `localhost:3000` means: the program on this same computer that is waiting at door 3000.
+
+```picture flow A restaurant works exactly like a web server
+person | The guest | the client: a browser or an app
+page | The order | the request: method, path, headers, body
+cook | The kitchen | your code, which decides what to do
+cabinet | The store room | the database
+plate | The dish | the response: status, headers, body
+```
+
+### Why a separate program is needed at all
+You could put all the data of a shop into the web page itself. Three things go wrong. First, everybody would download every order of every customer. Second, a student with the developer tools open could change a price from ₹900 to ₹9, and nobody would check it. Third, two people buying the last ticket would each see their own copy of the world and both would “win”. A server solves all three: it **hides** what you may not see, it **checks** what you send, and it keeps **one truth** that everybody shares. When you are unsure where a piece of code belongs, ask which of the three it protects. If the answer is one of them, it belongs on the server.
+
+### The journey of one request, step by step
+Suppose a student opens `https://shop.in/products/42`. This is what happens, in order, and an examiner may ask for any link of the chain.
+
+: Name to address | The browser asks DNS for the IP address of `shop.in`. The answer is remembered for a while, so the next request skips this step.
+: Connection | A TCP connection is opened to port 443. Three small packets go back and forth: SYN, SYN-ACK, ACK. TLS then agrees on a secret key, which is what the lock in the address bar stands for.
+: Request | The browser writes lines of text: the method `GET`, the path `/products/42`, headers such as `Accept: application/json`, then an empty line.
+: Listening | The operating system hands the bytes to the process that listens on that port. This is your program.
+: Routing | The framework compares the method and the path with the routes you registered, and picks the first that matches. `42` becomes a parameter.
+: Handler | Your function runs. It checks the input, asks the database, and builds an answer.
+: Response | A status code, headers and a body are written back. The browser turns the body into something to look at.
+
+```sequence One request for a product
+Browser -> DNS : Where is shop.in?
+DNS --> Browser : 203.0.113.7
+Browser -> Server : GET /products/42
+Server -> Database : product with id 42
+Database --> Server : one row
+Server --> Browser : 200 OK and JSON
+```
+
+### Reading a request and a response
+HTTP is text, and you should be able to read it without any tool.
+```text A request
+POST /orders HTTP/1.1
+Host: shop.in
+Content-Type: application/json
+Content-Length: 27
+
+{"product":42,"quantity":2}
+```
+```text Its response
+HTTP/1.1 201 Created
+Content-Type: application/json
+Location: /orders/981
+
+{"id":981,"total":1800}
+```
+The first line of the request has three words: method, path, version. The headers are name and value pairs. An **empty line** separates them from the body. The response begins with the version, the **status code** and a short phrase.
+
+| Method | Means | Changes data? | Safe to repeat? | Typical success |
+| GET | Read something | No | Yes | 200 |
+| POST | Create something, or do something | Yes | No, it may create two | 201 |
+| PUT | Replace the whole thing | Yes | Yes, the end is the same | 200 |
+| PATCH | Change a part | Yes | Not promised | 200 |
+| DELETE | Remove | Yes | Yes, gone stays gone | 204 |
+^ “Safe to repeat” is called idempotent: doing it twice leaves the same state as doing it once.
+
+| Family | Says | Examples you must know |
+| 2xx | It worked | 200 OK, 201 Created, 204 No Content |
+| 3xx | Look somewhere else | 301 Moved, 304 Not Modified |
+| 4xx | You, the client, made a mistake | 400, 401, 403, 404, 409, 422, 429 |
+| 5xx | I, the server, failed | 500, 502, 503, 504 |
+
+### The same small server in every framework
+Look for the same four things in each: create the app, register a route, write a handler, listen on a port.
+```tabs A server with one route
+==> javascript | Node with Express
+import express from "express";
+
+const app = express();
+app.get("/hello/:name", (req, res) => {
+  res.json({ message: `Hello ${req.params.name}` });
+});
+app.listen(3000);
+==> python | FastAPI; `uvicorn main:app --port 3000` listens
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/hello/{name}")
+def hello(name: str):
+    return {"message": f"Hello {name}"}
+==> java | Spring Boot; the port is in application.properties
+@RestController
+class HelloController {
+    @GetMapping("/hello/{name}")
+    Map<String, String> hello(@PathVariable String name) {
+        return Map.of("message", "Hello " + name);
+    }
+}
+==> csharp | ASP.NET Core
+var app = WebApplication.Create(args);
+app.MapGet("/hello/{name}", (string name) =>
+    new { message = $"Hello {name}" });
+app.Run("http://localhost:3000");
+==> go | Go's own library
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+)
+
+func main() {
+	http.HandleFunc("GET /hello/{name}", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]string{"message": "Hello " + r.PathValue("name")})
+	})
+	http.ListenAndServe(":3000", nil)
+}
+```
+
+### One waiter or many: how servers handle many clients
+If a handler needs 100 ms, most of it spent waiting for the database, must the second client wait? There are two classic answers. A **thread per request** gives each request its own worker, which may stand still while it waits; Spring and Django traditionally work so. An **event loop** has one worker that never stands still: while the database is busy, it serves somebody else; Node works so, and so does async Python. Go gives every request a very light thread of its own, called a goroutine, and gets the best of both.
+
+```compare Thread per request | Event loop
+While waiting for a database | The thread sleeps | The loop serves other requests
+Memory for 10,000 open connections | High, each thread needs a stack | Low
+Long calculation in a handler | Only that request is slow | Everybody waits
+Style of code | Plain, line after line | Callbacks or async and await
+same: Both give wrong results if two requests change one shared variable carelessly.
+```
+
+```worked How many requests can one worker serve?
+given: Each request needs 5 ms of calculation and 95 ms of waiting for the database
+given: One worker, first as a blocking thread, then as an event loop
+find: Requests per second in both cases
+- A blocking worker is busy for the whole time | 5 + 95 = 100 ms each
+- So in one second | 1000 ÷ 100 = 10 requests
+- An event loop is busy only while it calculates | 5 ms each
+- So in one second, if the database can follow | 1000 ÷ 5 = 200 requests
+answer: 10 against 200 requests a second. The gain comes only from not standing still, so it vanishes for work that is all calculation.
+```
+
+! `localhost` is your own computer. A classmate who opens `localhost:3000` reaches her own machine, not yours.
+
+```exam
+2 | What is a port? Why can two servers not use the same one?
+A port is a number from 0 to 65535 that says which program on a computer a connection is for. The operating system delivers the bytes to the one process that listens there. With two listeners it could not decide, so the second gets the error “address already in use”.
+
+5 | Explain the parts of an HTTP request and response with an example.
+A request has a **request line** (method, path, version), **headers**, an empty line and an optional **body**. A response has a **status line** (version, code, phrase), headers, an empty line and a body.
+
+~~~text Example
+GET /products/42 HTTP/1.1
+Host: shop.in
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"id":42,"name":"Lamp"}
+~~~
+
+The method says what is wanted, the path names the resource, the code says how it went. HTTP is **stateless**: nothing of this request is remembered, so a client that wants to be recognised must send a cookie or a token each time.
+
+10 | Describe what happens from typing a web address to seeing the page. Draw the flow.
+~~~diagram From an address to a page
+(Address typed) -> DNS lookup -> TCP and TLS -> HTTP request -> Router -> Handler -> [[Database]]
+Handler -> Response -> (Page drawn)
+~~~
+1. **DNS** turns the name into an IP address. 2. **TCP** opens a connection with a three-way handshake; **TLS** agrees on a key, so nobody on the way can read or change the bytes. 3. The browser sends the **request**. 4. The server's framework finds the **route**, runs the **handler**, which checks the input and asks the **database**. 5. The **response** comes back with a status code. 6. The browser reads the HTML, asks for the styles, scripts and pictures it names in the same way, and draws the page. Marks are usually given for DNS, the handshake, the method and path, the status code and the further requests.
+```
+? A form sends an order twice because the user double-clicked. Which method is not idempotent and may create two orders?
+* POST
+- GET
+- PUT
+- DELETE
+= POST asks for something new each time. The usual repair is a key that the client sends with the order, so that the second copy is recognised.
+
+# 2
+## 25 | Reading Input Safely: Parameters, Bodies and Validation
+Everything a client sends is a **claim**, not a fact. A form says the quantity is 2; the bytes that arrive may say −2, “two”, or ten million letters. Handling input means three jobs in a fixed order: **find** the value, **check** it, **convert** it into the type your code expects. Only after that may the rest of the program see it.
+
+@ Validation | Validation is the check, at the border of a system, that incoming data has the expected presence, type, format, range and relation to other data, before it is used. Data that fails is refused with an answer that names each problem. | The guard at the gate looks at your pass before you walk in, not after. | `quantity` must be there, be a whole number, and lie between 1 and 20.
+
+```picture flow A parcel desk checks before it accepts
+package | A parcel arrives | the request
+ruler | It is measured | presence, type and length
+scales | It is weighed | range: not too small, not too large
+label | It gets a label | converted to a clean object
+truck | It goes on | the handler may use it now
+```
+
+### The four places input can hide
+| Place | Example | Use it for | Always a string? |
+| Path parameter | `/products/42` | Naming one thing | Yes, until you convert it |
+| Query string | `/products?sort=price&page=2` | Filters, sorting, paging | Yes |
+| Header | `Authorization: Bearer …` | Facts about the request itself | Yes |
+| Body | `{"product":42,"quantity":2}` | Data to create or change | JSON keeps numbers as numbers |
+
+A common first bug lives in the last column. `req.query.page + 1` with `page=2` gives `"21"` in JavaScript, because `"2"` is text. Convert first, calculate later.
+
+### Which checks, and in which order
+Order matters because a later check may crash on a value an earlier one should have stopped.
+
+```diagram The gate every value passes
+(Value) -> {Is it there?} : yes -> {Right type?} : yes -> {Right format and range?} : yes -> {Allowed by the rules?} : yes -> (Handler)
+{Is it there?} : no -> [400 or 422]
+{Right type?} : no -> [400 or 422]
+{Right format and range?} : no -> [400 or 422]
+{Allowed by the rules?} : no -> [409 or 403]
+```
+**Presence**: is the field there, and not empty? **Type**: is it a number, a text, a list? **Format**: does the e-mail have the shape of one? **Range**: between 1 and 20, at most 200 letters. Then come the **business rules**, which need data: is there enough stock? May this user order for that school? The first four can be answered from the request alone, so they are cheap and come first. The last needs the database and comes last.
+
+> Say everything that is wrong in one answer. A form that shows one mistake, then the next, then the next, makes people leave.
+
+### Allow lists beat deny lists
+Suppose users may sort products. Refusing `password` as a sort column is a **deny list**: you must think of every bad word. Accepting only `name`, `price` and `date` is an **allow list**: everything you did not think of is refused by itself. The same idea protects the body. If a client sends `{"name":"Asha","isAdmin":true}` and you copy the whole object into the database, she has made herself an administrator. This is called **mass assignment**, and the cure is to pick the fields you want by name.
+
+```tabs Check a new order
+==> javascript | Zod describes the shape once
+const Order = z.object({
+  product: z.number().int().positive(),
+  quantity: z.number().int().min(1).max(20),
+});
+app.post("/orders", (req, res) => {
+  const read = Order.safeParse(req.body);
+  if (!read.success) return res.status(422).json({ errors: read.error.issues });
+  res.status(201).json(createOrder(read.data));
+});
+==> python | Pydantic does it from the types
+class Order(BaseModel):
+    product: int = Field(gt=0)
+    quantity: int = Field(ge=1, le=20)
+
+@app.post("/orders", status_code=201)
+def create(order: Order):
+    return create_order(order)
+==> java | Bean Validation
+record Order(@Positive long product, @Min(1) @Max(20) int quantity) {}
+
+@PostMapping("/orders")
+@ResponseStatus(HttpStatus.CREATED)
+OrderView create(@Valid @RequestBody Order order) {
+    return service.create(order);
+}
+==> csharp | Data annotations
+record Order([Range(1, long.MaxValue)] long Product, [Range(1, 20)] int Quantity);
+==> go | By hand, with the errors collected
+errs := map[string]string{}
+if in.Product <= 0 {
+	errs["product"] = "must be a positive number"
+}
+if in.Quantity < 1 || in.Quantity > 20 {
+	errs["quantity"] = "must be from 1 to 20"
+}
+```
+
+### Paging: the input every list needs
+A list without a limit works on your laptop with 20 rows and brings the server down with two million. Accept `page` and `size`, give both a default, and cap the size.
+```worked Which rows are on page 4?
+given: size = 20 rows a page, page = 4, and 73 rows in all
+find: The offset, the rows shown, and the number of pages
+- Rows to skip | (4 − 1) × 20 = 60
+- Rows that are left | 73 − 60 = 13
+- Number of pages, rounded up | ⌈73 ÷ 20⌉ = 4
+answer: Skip 60 and show 13 rows: numbers 61 to 73. Page 4 is the last one.
+```
+Skipping 60 rows is quick; skipping two million is not, because the database still walks past them. For long lists use a **cursor**: “give me 20 after the row with id 8841”. An index jumps straight there.
+
+| | Offset paging | Cursor paging |
+| Request | `?page=4&size=20` | `?after=8841&size=20` |
+| Jump to page 90 | Possible | Not possible |
+| Speed deep in the list | Gets slower | Stays the same |
+| New rows while reading | Rows may repeat or be missed | Nothing repeats |
+
+! Checks in the browser are for comfort: they answer quickly. Checks on the server are for safety: anybody can send a request without your page. You need both, and the server's are the ones that count.
+
+```exam
+2 | Why is it not enough to validate a form in the browser?
+The browser belongs to the user. JavaScript can be switched off or changed, and a request can be sent with a tool and no page at all. Only the server's check cannot be avoided.
+
+5 | Differentiate between path parameters, query parameters and the request body, with an example of each.
+A **path parameter** names a resource: `/students/17`. Without it the address means something else. A **query parameter** changes how a list is shown and can be left out: `/students?branch=cse&page=2`. The **body** carries data to store, usually as JSON in POST, PUT and PATCH: `{"name":"Asha","branch":"cse"}`. Path and query are part of the address, so they land in logs and in the browser's history: passwords never belong there.
+
+10 | Explain input validation in a web API. Describe the kinds of checks, their order, the answer to a bad request, and two attacks it prevents.
+**Kinds and order:** presence, type, format, range, then business rules. Cheap checks that need only the request come first; those that need the database come last.
+
+**Answer:** status 400 or 422 and a body that names each field and its problem, so that a form can show them at once. Nothing is stored when one field is wrong.
+
+**Attacks:** *Mass assignment*: extra fields such as `isAdmin` are copied into the database; picking fields by name stops it. *Injection*: text such as `' OR 1=1 --` is pasted into a query; parameters keep data and command apart. Limits on size stop a third: a body of many megabytes that fills the memory.
+
+**Principle:** accept what is on a list of allowed values and refuse the rest.
+```
+? A client may sort by any column whose name it sends. What is the safest rule?
+* Accept only names from a fixed list
+- Refuse the word password
+- Remove spaces from the name
+- Convert it to lower case
+= An allow list refuses everything you did not think of. A deny list lets it through.
+
+# 3
+## 25 | When Things Go Wrong: Errors, Status Codes and Logs
+Programs fail in two very different ways, and good error handling begins by telling them apart. An **expected** failure is part of the job: the e-mail is taken, the product is sold out, the id does not exist. An **unexpected** failure is a fault: a variable was null, the database went away, the disk is full. The first deserves a clear answer for the user. The second deserves a short apology for the user and a long report for you.
+
+@ Exception | An exception is an object that a program raises when an operation cannot be completed; it interrupts the normal order of statements and travels up the chain of callers until some caller handles it. If none does, the runtime ends the request or the process. | A fire alarm that rings on every floor up, until somebody who can act answers it. | `findUser` raises “not found”; the handler above it turns that into a 404.
+
+```picture parts Two kinds of trouble, two kinds of answer
+stop | A closed counter | expected: tell the guest which counter is open
+fire | A fire in the kitchen | unexpected: get the guests out, call the brigade
+clipboard | The log book | what happened, when, to which request
+```
+
+### Which status code says what
+| Code | Name | Say it when | Example |
+| 400 | Bad Request | The request cannot be read | Broken JSON |
+| 401 | Unauthorized | We don't know who you are | No token, or an old one |
+| 403 | Forbidden | We know you, and you may not | A student opens the marks editor |
+| 404 | Not Found | Nothing lives at this address | `/orders/99999` |
+| 409 | Conflict | It fights with the present state | E-mail already registered |
+| 422 | Unprocessable | Readable, but the values are wrong | quantity −2 |
+| 429 | Too Many Requests | Slow down | 100 log-ins a minute |
+| 500 | Internal Server Error | Our fault, and we did not expect it | A null pointer |
+| 503 | Service Unavailable | We are overloaded or in repair | Database down |
+^ 4xx: the client can repair it. 5xx: only we can.
+
+! Never answer a failure with 200 and `{"error": true}`. Every tool between you and the user believes the code: caches keep it, monitors stay green, and apps show nonsense.
+
+### One place that catches everything
+A `try … catch` in every handler is long and always forgotten somewhere. Every framework offers one central place instead. Handlers simply raise; the central place decides on the code and the body.
+
+```diagram Where an error travels
+(Request) -> Handler -> Service -> Repository -> [[Database]]
+Repository -> {Error?} : yes -> Central error handler -> {Expected?} : yes -> [4xx with a clear message]
+{Expected?} : no -> [500 and a log entry]
+```
+```tabs One handler for all errors
+==> javascript | Express: four parameters mark an error handler
+class NotFound extends Error {}
+app.use((err, req, res, next) => {
+  if (err instanceof NotFound) return res.status(404).json({ error: err.message });
+  console.error(req.id, err);
+  res.status(500).json({ error: "Something went wrong", id: req.id });
+});
+==> python | FastAPI
+@app.exception_handler(NotFound)
+def not_found(request, err):
+    return JSONResponse({"error": str(err)}, status_code=404)
+==> java | Spring Boot
+@RestControllerAdvice
+class Errors {
+    @ExceptionHandler(NotFound.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    Map<String, String> notFound(NotFound e) { return Map.of("error", e.getMessage()); }
+}
+==> csharp | ASP.NET Core
+app.UseExceptionHandler(b => b.Run(async c => {
+    var err = c.Features.Get<IExceptionHandlerFeature>()?.Error;
+    c.Response.StatusCode = err is NotFound ? 404 : 500;
+    await c.Response.WriteAsJsonAsync(new { error = err is NotFound ? err.Message : "Something went wrong" });
+}));
+==> go | Go returns errors as values
+if errors.Is(err, ErrNotFound) {
+	http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+	return
+}
+log.Printf("%s: %v", requestID, err)
+http.Error(w, `{"error":"something went wrong"}`, http.StatusInternalServerError)
+```
+
+### What the user may see, and what only you may see
+An unexpected error often carries secrets: table names, file paths, a piece of a query, sometimes a password. An attacker reads them like a map. So the body of a 500 holds one friendly sentence and an **error id**. The log holds everything under the same id. When a customer writes “it said 7f3a”, you search for 7f3a and see the whole story.
+
+| | Shown to the user | Written to the log |
+| Message | “Something went wrong. Try again.” | `TypeError: total of undefined` |
+| Place | Nothing | File, line, stack trace |
+| Id | 7f3a | 7f3a |
+| Input | Nothing | Path, user id, never the password |
+
+### Logs you can search
+`console.log("error!!")` helps for a minute. A **structured** log is one JSON line per event, with a level, a time, a request id and the facts as fields. Then “all errors of user 88 since nine o'clock” is a filter, not a hunt. Use the levels with discipline: `debug` for development, `info` for normal events, `warn` for things that healed themselves, `error` for what somebody must look at. If `error` is written a thousand times a day, nobody looks.
+
+### Trying again, and when not to
+A network call may fail for a second and work the next. A **retry** helps, if two conditions hold: the failure is of the passing kind (a timeout, 503), and the call is idempotent. Retrying a payment that timed out may charge twice. Wait longer after each attempt, and add a little chance, so that a thousand clients don't return at the same moment.
+```worked Exponential backoff
+given: First wait 200 ms, doubled each time, at most four retries, each attempt itself takes 50 ms
+find: The longest time until we give up
+- The waits | 200 + 400 + 800 + 1600 = 3000 ms
+- The attempts: one first and four retries | 5 × 50 = 250 ms
+answer: 3250 ms, a little over three seconds. If the user should wait at most one second, two retries are the limit: 600 + 150 = 750 ms.
+```
+
+```exam
+2 | Differentiate between 401 and 403.
+401: the server does not know who is asking; logging in may help. 403: it knows who is asking, and this person may not do it; logging in again changes nothing.
+
+5 | Why should error handling be central? What must never be in the answer to an unexpected error?
+One place gives every endpoint the same shape and the same codes, cannot be forgotten in a new handler, and is the single point where unexpected errors are logged. The answer must never hold a stack trace, a query, a path, a library's version or personal data: they help an attacker and nobody else. It holds a short sentence and an id that leads to the log.
+
+10 | Design the error handling of an online ticket shop: classes of errors, codes, answers, logging and retries.
+**Classes.** *Validation* (422, all fields named), *authentication* (401), *permission* (403), *not found* (404), *conflict* (409: the seat was taken a moment ago), *too many* (429 with the seconds to wait), *unexpected* (500).
+
+**Answer shape.** Always `{ "error": { "code": "SEAT_TAKEN", "message": "…", "id": "7f3a" } }`. The code is for programs, the message for people.
+
+**Logging.** One JSON line for each request with its id, user, path, code and time. Unexpected errors with their stack trace and level `error`, which rings a phone when there are more than a few a minute.
+
+**Retries.** Reading the seat map: up to three times with growing waits. Paying: only with an idempotency key, so that the bank recognises the second copy. Never for 4xx: the same wrong request stays wrong.
+```
+? The database is down and a handler fails. What should the client get?
+* A 5xx code, a short message and an id
+- A 404
+- 200 with an empty list
+- The stack trace, so it can be reported
+= It's our fault, so 5xx. An empty list with 200 is a lie: the client would think there are no orders.
+
+# 4
+## 25 | Talking to a Database: Connections, Queries and Layers
+A server forgets everything when it stops. A **database** is the part that remembers. Connecting the two looks like one line of code, and most of the slow and broken backends in the world come from not understanding what happens behind that line.
+
+@ Connection pool | A connection pool is a set of open database connections that a server keeps and lends to requests; a request borrows one, runs its queries and returns it, so that the cost of opening a connection is paid once and the number of connections stays bounded. | A stand of shared bicycles: take one, ride, put it back. Nobody buys a bicycle for each trip. | Ten connections can serve hundreds of requests a second when each uses one for a few milliseconds.
+
+```picture flow Shared bicycles are a connection pool
+bike | Ten bicycles wait | ten open connections
+person | You take one | a request borrows a connection
+road | You ride | the query runs
+station | You put it back | the connection is free again
+people | A queue forms | all ten are out: the next request waits
+```
+
+### Why opening a connection is expensive
+A new connection means a TCP handshake, usually TLS on top, then the password check, and on PostgreSQL a whole new process on the database's side. That is 20 to 50 ms before the first query, and the query itself may need 2 ms. A pool pays the price once.
+```worked How large should the pool be?
+given: 400 requests a second, each holding a connection for 15 ms on average
+find: The number of connections that are busy at the same time
+- Little's law | busy = rate × time held
+- In numbers | 400 × 0.015 = 6
+- Leave room for peaks | about 6 × 1.5 = 9
+answer: Around 10. A pool of 100 would not be faster: a database with 8 cores cannot really do 100 things at once, and they would get in each other's way.
+```
+! A connection that is borrowed and never returned is a **leak**. After ten leaks the pool is empty and the whole site stands still, although the database is bored. Return it in a `finally` or let the framework do it.
+
+### SQL injection: the oldest hole, still open
+Here is a query built by gluing text together:
+```javascript Never do this
+const sql = "SELECT * FROM users WHERE email = '" + email + "'";
+```
+If `email` is `x' OR '1'='1`, the condition is true for every row, and the attacker sees all users. The database cannot know which part was the programmer's and which was the stranger's. A **parameter** keeps them apart: the command goes first with an empty place, the value goes separately and can never become a command.
+```tabs The same query with a parameter
+==> javascript | node-postgres
+const { rows } = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
+==> python | psycopg
+cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+==> java | Spring's JdbcClient
+jdbc.sql("SELECT * FROM users WHERE email = ?").param(email).query(User.class).optional();
+==> csharp | Dapper
+await db.QueryAsync<User>("SELECT * FROM users WHERE email = @email", new { email });
+==> go | database/sql
+row := db.QueryRowContext(ctx, "SELECT id, name FROM users WHERE email = $1", email)
+```
+
+### SQL by hand, a query builder, or an ORM
+| | Plain SQL | Query builder | ORM |
+| You write | The query itself | Functions that make the query | Classes; the library writes the query |
+| Easy things | Repetitive | Quick | Quickest |
+| Hard reports | Best | Good | Often you fall back to SQL |
+| You must know SQL | Yes | Yes | Yes, when it is slow |
+| Examples | node-postgres, JdbcClient | Knex, jOOQ | Prisma, Hibernate, Django ORM, EF Core |
+
+An **ORM** (object–relational mapper) turns rows into objects and changes to objects into `UPDATE` statements. It saves a great deal of typing. Its most famous trap has a name.
+
+### The N + 1 problem
+You load 50 orders, then print the customer of each. With lazy loading, the ORM quietly asks the database once for the list and once again **for each** order.
+```worked N + 1, counted
+given: 50 orders, and every query needs 4 ms with the way there and back
+find: The time with lazy loading, and with one joined query
+- One query for the list, 50 for the customers | 1 + 50 = 51 queries
+- Time | 51 × 4 = 204 ms
+- One query with a join | about 6 ms
+answer: 204 ms against 6 ms, a factor of 34. On your laptop with 5 rows both look instant, which is why the bug reaches production.
+```
+The cure is to say in advance that you need the customers: `include`, `JOIN FETCH`, `select_related`, `Include`. The way to see it is to log the queries while developing.
+
+### Layers: who may talk to the database
+```layers Three layers with one job each
+Controller | Reads the request, checks its shape, picks the status code. Knows HTTP, knows no SQL.
+Service | The rules of the business: may this student enrol, is there a seat left? Knows neither HTTP nor SQL.
+Repository | Finds and saves. Knows SQL, knows no rules.
+```
+Each layer talks only to the next. The gain is practical: rules can be tested without a server, and a change from one database to another touches one folder.
+
+### Migrations: a history for the schema
+The code has Git; the tables need the same. A **migration** is a numbered file with one change to the schema. A table in the database remembers which ones have run, so every machine, yours, your colleague's and the live server, can be brought to the same state by the same command. Never edit a migration that has run somewhere else: write the next one.
+
+```exam
+2 | What is the N + 1 query problem?
+One query loads a list of N rows and then one more query runs for each row to load something related: N + 1 queries in all. A join, or loading the related rows with one `IN` query, needs one or two.
+
+5 | What is connection pooling and why is it needed?
+Opening a connection costs a TCP and TLS handshake and a log-in, often 20 to 50 ms. A pool opens a few in advance, lends them to requests and takes them back. Benefits: no opening cost for each request, a fixed upper limit that protects the database, and a queue instead of a crash at peaks. Its size follows from rate × time held; too large a pool makes the database slower. Connections must always be returned, or the pool runs dry.
+
+10 | Explain SQL injection with an example, its consequences and all the measures against it. How does a layered design help?
+**Example.** `"… WHERE email = '" + email + "'"` with the input `' OR '1'='1` returns every row; with `'; DROP TABLE users; --` a careless driver may delete the table.
+
+**Consequences.** Data is read, changed or deleted, log-ins are passed without a password, and the database's machine itself may be taken over.
+
+**Measures.** 1. Parameters in every query: the real cure. 2. Allow lists for what cannot be a parameter, such as column names. 3. A database user with few rights, who cannot drop tables. 4. Validation of the input. 5. Error messages without SQL in them. Escaping by hand is no measure: somebody forgets it.
+
+**Layers.** When only repositories contain SQL, there is one folder to review, and a rule in the build can forbid SQL anywhere else.
+```
+? 51 queries run to show 50 orders with their customers. What repairs it?
+* Load the customers with the orders in one joined query
+- A larger connection pool
+- An index on the order's id
+- More threads
+= The number of trips is the trouble. A pool or an index makes each trip a little quicker and leaves 51 of them.

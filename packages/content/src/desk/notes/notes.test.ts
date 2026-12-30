@@ -15,7 +15,15 @@ import {
 } from "@witness/shared";
 import { BANK_CARDS } from "../bank/cards.js";
 import { DESK_COURSES, DESK_LESSONS, DESK_PREFIX } from "../index.js";
-import { addChapters, inBookOrder, putTraces, readOrder, withBook, type Traces } from "./book.js";
+import {
+  addChapters,
+  addLong,
+  inBookOrder,
+  putTraces,
+  readOrder,
+  withBook,
+  type Traces,
+} from "./book.js";
 import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
 import { parseNotes } from "./parse.js";
 import { courseReader } from "../course-file.js";
@@ -43,7 +51,12 @@ const book = readWorkbook(read("workbook"), (name, language) =>
 );
 /** And the longer lessons: an easy start, how it's used at work, and the research level. */
 const traces = JSON.parse(whole("textbook/traces.json")) as Traces;
-const deep = putTraces(inBookOrder(withDeep(notes, read("deep")), chapters), traces);
+const deep = putTraces(
+  addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
+    text("chapters", course),
+  ),
+  traces,
+);
 const levels = levelsIn(deep, DESK_TASKS_BY_MODULE);
 const full = withWorkbook(deep, book, (course, number) =>
   levels(`${DESK_PREFIX[course]}-${number}`),

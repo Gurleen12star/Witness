@@ -14,7 +14,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { MyRoadmapCard, MyRoadmapPage, RoadmapBuilder } from "@/features/dashboard/MyRoadmap";
 import { aiDesk, nextIn } from "@/features/dashboard/own-desk";
 import { BUILD_MANUAL, BUILD_SYLLABUS, EDIT_MINE, MINE } from "@/features/dashboard/own-routes";
-import { Bar, DoneMark, Panel, Ring } from "@/features/dashboard/parts";
+import { Bar, Panel, Ring } from "@/features/dashboard/parts";
 import type { LearnSource } from "@/features/workspace/source";
 import {
   courseById,
@@ -22,21 +22,19 @@ import {
   doneSets,
   lessonsById,
   placeForStep,
-  plainClick,
   planWeeks,
   searchFor,
   tasksById,
   type DeskRoute,
 } from "./model";
-import { Monogram } from "./cards";
 import { ViewHead } from "./parts";
-import { PathFlow } from "./PathFlow";
+import { modelFor } from "@/features/road/models";
+import { WindingRoad, type RoadLayer } from "@/features/road/WindingRoad";
 import { RoadMini } from "./RoadMini";
-import { DESKS } from "./desks";
 import { roadmapsFor, draftOf, planOf, roadmapById, type Roadmap } from "./roadmaps";
 import { schemeOf } from "./road-scheme";
+import { partsOf } from "./steps";
 import { StepLink } from "./StepLink";
-import { primaryButton } from "./styles";
 
 // The syllabus reader (with its screenshot reader) loads only when it's opened.
 const RoadmapWizard = lazy(() =>
@@ -279,7 +277,6 @@ function RoadmapView({
   onNavigate: (route: DeskRoute) => void;
   onUse: (draft: DeskDraft) => void;
 }) {
-  const hasRounds = !DESKS[roadmap.answers.track].without.includes("simulation");
   const plan = planOf(roadmap);
   const steps = planWeeks(plan);
   const ids = plan.courses.map((course) => course.id);
@@ -302,7 +299,7 @@ function RoadmapView({
     ? (next.kind === "lesson" ? lessonsById : tasksById).get(next.id)?.title
     : null;
 
-  const [picked, setPicked] = useState<DeskCourseId | null>(next?.course.id ?? null);
+  const [mode, setMode] = useState<"courses" | "modules">("courses");
   const variant = variantOf(roadmap.id);
   const base = variant?.base ?? roadmap.id;
 
@@ -387,53 +384,31 @@ function RoadmapView({
         </Panel>
 
         <section aria-labelledby="road-map" className="min-w-0">
-          <h2 id="road-map" className="text-[1.0625rem] font-semibold">
-            The map
+          <h2 id="road-map" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+            Your road
           </h2>
           <p className="mt-1 mb-4 text-[0.875rem] text-muted">
-            Choose a box to jump to that course. Its edge fills up as you finish it.
+            Scroll along it, or choose a stop to see what&apos;s inside.
           </p>
-          <PathFlow
-            label={`${roadmap.title}, as a workflow`}
-            courses={steps.map((step) => ({
-              id: step.id,
-              title: step.title,
-              note:
-                step.from === step.to
-                  ? `Week ${step.from}, ${step.hours} hours`
-                  : `Weeks ${step.from} to ${step.to}, ${step.hours} hours`,
-              tag:
-                step.pace === "check"
-                  ? "Quick check"
-                  : step.pace === "refresher"
-                    ? "Refresher"
-                    : null,
-              share: shares[step.id] ?? 0,
-            }))}
-            start={next?.course.id}
-            picked={picked}
-            onPick={(id) => {
-              setPicked(id);
-              if (id)
-                document
-                  .getElementById(`road-${id}`)
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-            goal={{
-              title: roadmap.title,
-              note: hasRounds ? "Then a timed repo round" : "Then its hiring rounds",
-              onOpen: () => onNavigate({ tab: hasRounds ? "simulation" : "hiring" }),
-            }}
-          ></PathFlow>
-        </section>
-
-        <section aria-label="Level by level" className="min-w-0 pt-4">
-          <RoadLevels
-            track={roadmap.answers.track}
-            plan={plan.courses}
-            shares={shares}
-            done={done}
-            onNavigate={onNavigate}
+          <WindingRoad
+            label={`${roadmap.title}, stop by stop`}
+            layers={
+              mode === "courses"
+                ? courseLayers(roadmap.answers.track, plan.courses, done, onNavigate)
+                : moduleLayers(plan.courses, done, onNavigate)
+            }
+            modes={ROAD_MODES}
+            mode={mode}
+            onMode={(id) => setMode(id === "modules" ? "modules" : "courses")}
+            about={
+              <>
+                <p>{roadmap.blurb}</p>
+                <p className="mt-2">
+                  {plan.courses.length} courses, about {hoursLeft} hours left
+                  {steps.length ? `, ${String(steps.at(-1)?.to ?? 0)} weeks at your pace` : ""}.
+                </p>
+              </>
+            }
           />
         </section>
 
@@ -494,152 +469,83 @@ const LEVEL_TEXT: Record<string, { title: string; summary: string }> = {
   },
 };
 
-/** The roadmap level by level, as the full stack roadmaps are: a numbered stop, then its courses. */
-function RoadLevels({
-  track,
-  plan,
-  shares,
-  done,
-  onNavigate,
-}: {
-  track: DeskTrackId;
-  plan: readonly DeskPlanCourse[];
-  shares: Record<string, number>;
-  done: Done;
-  onNavigate: (route: DeskRoute) => void;
-}) {
-  const levels = COURSE_LEVELS[track].flatMap((level) => {
+const ROAD_MODES = [
+  { id: "courses", label: "Course by course" },
+  { id: "modules", label: "Every module" },
+];
+const modulesIn = (id: DeskCourseId) =>
+  (courseById(id)?.levels ?? []).flatMap((level) => level.modules).filter((m) => m.ready);
+
+/** A stop for each course, with its modules inside. */
+function courseLayers(
+  track: DeskTrackId,
+  plan: readonly DeskPlanCourse[],
+  done: Done,
+  onNavigate: (route: DeskRoute) => void,
+): RoadLayer[] {
+  return COURSE_LEVELS[track].flatMap((level) => {
     const courses = plan.filter((course) => level.courses.includes(course.id));
-    return courses.length ? [{ ...level, courses }] : [];
+    if (!courses.length) return [];
+    return [
+      {
+        title: LEVEL_TEXT[level.id]?.title ?? level.id,
+        stops: courses.map((course) => ({
+          id: course.id,
+          title: course.title,
+          note: DESK_COURSES_INFO[course.id].blurb,
+          model: modelFor(course.id),
+          items: modulesIn(course.id).map((module) => {
+            const first = module.lessonIds[0];
+            const place = first ? placeForStep({ kind: "lesson", id: first }) : null;
+            const open = place?.route;
+            return {
+              id: module.id,
+              title: module.title,
+              tag: `${String(module.taskIds.length)} ${module.taskIds.length === 1 ? "task" : "tasks"}`,
+              done:
+                module.lessonIds.every((id) => done.lessons.has(id)) &&
+                module.taskIds.every((id) => done.tasks.has(id)),
+              href: place?.href ?? searchFor({ tab: "learn", course: course.id }),
+              onOpen: open ? () => onNavigate(open) : undefined,
+            };
+          }),
+        })),
+      },
+    ];
   });
-  const finished = levels.map((level) => level.courses.every((c) => (shares[c.id] ?? 0) >= 1));
-  const here = finished.indexOf(false);
-  return (
-    <ol className="grid min-w-0 gap-10">
-      {levels.map((level, index) => {
-        const at = finished[index] ? "done" : index === here ? "current" : "ahead";
-        const text = LEVEL_TEXT[level.id];
-        return (
-          <li
-            key={level.id}
-            className="dash-rise relative grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-x-6"
-          >
-            <div className="relative flex flex-col items-center">
-              <span
-                aria-hidden="true"
-                data-state={at}
-                className="roadmap-stop relative grid size-10 place-items-center rounded-full font-mono text-[1.125rem] font-bold sm:size-14"
-              >
-                {index + 1}
-              </span>
-              {index < levels.length - 1 && (
-                <span
-                  aria-hidden="true"
-                  data-state={at}
-                  className="roadmap-rail mt-2 w-1.5 flex-1 rounded-full"
-                />
-              )}
-            </div>
-            <div className="min-w-0 pb-2">
-              <p className="text-[0.8125rem] text-muted">
-                Level {index + 1}
-                {at === "done" ? ", done" : at === "current" ? ", you are here" : ""}
-              </p>
-              <h3 className="text-[1.375rem] leading-tight font-semibold">{text?.title}</h3>
-              <p className="mt-2 max-w-[65ch] text-[0.9375rem] text-pretty text-muted">
-                {text?.summary}
-              </p>
-              <ul className="mt-5 grid min-w-0 gap-4">
-                {level.courses.map((course) => (
-                  <li key={course.id} id={`road-${course.id}`} className="min-w-0 scroll-mt-28">
-                    <RoadCourse
-                      course={course}
-                      share={shares[course.id] ?? 0}
-                      done={done}
-                      onNavigate={onNavigate}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
 }
 
-function RoadCourse({
-  course,
-  share,
-  done,
-  onNavigate,
-}: {
-  course: DeskPlanCourse;
-  share: number;
-  done: Done;
-  onNavigate: (route: DeskRoute) => void;
-}) {
-  const modules = (courseById(course.id)?.levels ?? []).flatMap((level) => level.modules);
-  const step = nextOn([course], done);
-  const to: DeskRoute = { tab: "learn", course: course.id };
-  return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-canvas">
-      <div className="flex min-w-0 flex-wrap items-start gap-4 border-b border-line p-4 sm:p-5">
-        <Monogram id={course.id} size="sm" />
-        <div className="min-w-0 flex-1 basis-52">
-          <a
-            href={searchFor(to)}
-            onClick={(event) => {
-              if (!plainClick(event)) return;
-              event.preventDefault();
-              onNavigate(to);
-            }}
-            className="text-[1.0625rem] leading-snug font-semibold break-words underline-offset-4 hover:underline"
-          >
-            {course.title}
-          </a>
-          <p className="mt-0.5 text-[0.875rem] text-pretty text-muted">
-            {DESK_COURSES_INFO[course.id].blurb}
-          </p>
-          <p className="mt-1.5 text-[0.8125rem] text-muted tabular-nums">
-            {modules.length} modules, {course.hours} hours, {Math.round(share * 100)}% done
-          </p>
-        </div>
-        {step ? (
-          <StepLink step={step} onNavigate={onNavigate} className={primaryButton}>
-            {share > 0 ? "Continue" : "Start"}
-            <span className="sr-only">: {course.title}</span>
-          </StepLink>
-        ) : (
-          <span className="text-[0.875rem] font-medium text-success">Finished</span>
-        )}
-      </div>
-      <ol className="roadmap-modules grid min-w-0 gap-x-6 px-4 py-4 sm:grid-cols-2 sm:px-5">
-        {modules.map((module) => {
-          const finished =
-            module.ready &&
-            module.lessonIds.every((id) => done.lessons.has(id)) &&
-            module.taskIds.every((id) => done.tasks.has(id));
-          const open: DeskRoute = { ...to, view: `m${module.number}` };
-          return (
-            <li key={module.id} className="min-w-0">
-              <a
-                href={searchFor(open)}
-                onClick={(event) => {
-                  if (!plainClick(event)) return;
-                  event.preventDefault();
-                  onNavigate(open);
-                }}
-                className="flex min-w-0 items-start gap-2.5 py-1.5 text-[0.875rem] leading-snug underline-offset-4 hover:underline"
-              >
-                <DoneMark done={finished} size={16} label={finished ? "Done" : "Not done yet"} />
-                <span className="min-w-0 break-words">{module.title}</span>
-              </a>
-            </li>
-          );
-        })}
-      </ol>
-    </article>
-  );
+/** A stop for each module, with its reading, its lab, its questions and its problems inside. */
+function moduleLayers(
+  plan: readonly DeskPlanCourse[],
+  done: Done,
+  onNavigate: (route: DeskRoute) => void,
+): RoadLayer[] {
+  return plan.map((course) => ({
+    title: course.title,
+    stops: modulesIn(course.id).map((module) => ({
+      id: module.id,
+      title: module.title,
+      note: module.summary,
+      model: modelFor(course.id, module.number),
+      items: partsOf(module, done).flatMap((part) =>
+        part.steps.map((step) => {
+          const place = placeForStep(step);
+          const open = place.route;
+          const task = step.kind === "task" ? tasksById.get(step.id) : undefined;
+          return {
+            id: step.id,
+            title: task?.title ?? lessonsById.get(step.id)?.title ?? "Step",
+            tag: task ? DIFFICULTY[task.difficulty] : PART_TAG[part.id],
+            tone: task?.difficulty,
+            done: (step.kind === "lesson" ? done.lessons : done.tasks).has(step.id),
+            href: place.href,
+            onOpen: open ? () => onNavigate(open) : undefined,
+          };
+        }),
+      ),
+    })),
+  }));
 }
+const DIFFICULTY = { easy: "Easy", medium: "Medium", hard: "Hard" };
+const PART_TAG = { theory: "Theory", lab: "Lab", questions: "Quiz", tasks: "Task" };

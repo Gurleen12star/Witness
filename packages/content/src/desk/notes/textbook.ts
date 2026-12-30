@@ -1,4 +1,10 @@
-import type { Block, CodeLanguage, SimSource, TextbookBlock } from "@witness/shared";
+import {
+  isPicture,
+  type Block,
+  type CodeLanguage,
+  type SimSource,
+  type TextbookBlock,
+} from "@witness/shared";
 
 /**
  * The marks of a textbook chapter, beyond those of `parse.ts`. Each stands between fences:
@@ -19,6 +25,8 @@ import type { Block, CodeLanguage, SimSource, TextbookBlock } from "@witness/sha
  *   ```sequence Caption         "Client -> Server : SYN" and "Server --> Client : SYN + ACK"
  *   ```layers Caption           "Application | what it does", the highest first
  *   ```plot Caption | x | y     a line a line: "O(n): 1,1 2,2 4,4"
+ *   ```picture flow Caption     "train | The train | what it stands for" on each line, in pictures;
+ *                               `parts` instead of `flow` leaves the arrows out
  *   ```recap                    "- a point" and "$ formula | what it's for"
  *
  * And on a line of its own: `% Title | an example from outside the computer`.
@@ -32,6 +40,10 @@ const LANGUAGES: Record<string, CodeLanguage> = {
   sql: "sql",
   shell: "shell",
   html: "html",
+  css: "css",
+  jsx: "jsx",
+  go: "go",
+  csharp: "csharp",
   text: "text",
   pseudocode: "text",
 };
@@ -51,6 +63,7 @@ export const TEXTBOOK_FENCES = [
   "layers",
   "plot",
   "recap",
+  "picture",
 ] as const;
 export const isTextbookFence = (name: string): name is (typeof TEXTBOOK_FENCES)[number] =>
   (TEXTBOOK_FENCES as readonly string[]).includes(name);
@@ -263,6 +276,18 @@ export function readTextbook(
       });
       if (!y || plotted.length === 0) fail("a plot is “```plot Caption | x | y” and lines");
       return { type: "plot", caption, x, y, lines: plotted };
+    }
+    case "picture": {
+      const [, kind = "", caption = ""] = /^(flow|parts)\s+(.+)$/.exec(note) ?? [];
+      const items = said.map((line) => {
+        const [icon = "", name = "", text = ""] = split(line);
+        if (!isPicture(icon)) return fail(`there's no picture “${icon}”: see shared/pictures.ts`);
+        if (!text) fail(`a picture is “train | Name | what it stands for”, not “${line}”`);
+        return { icon, name, text };
+      });
+      if (!caption || items.length < 2 || items.length > 6)
+        fail("pictures are “```picture flow Caption” and two to six lines");
+      return { type: "picture", kind: kind === "flow" ? "flow" : "parts", caption, items };
     }
     case "recap": {
       const points = said.filter((l) => l.startsWith("- ")).map((l) => l.slice(2));

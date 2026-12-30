@@ -7,6 +7,7 @@
  * solutions live apart, on the server only (see `TaskPrivate`).
  */
 
+import type { PictureId } from "./pictures.js";
 import type { ApiMock, DomExpect, ScenarioStep, SentRequest } from "./runtime/scenario.js";
 import type { Flowchart } from "./flowchart.js";
 import type { DeskCourseId } from "./desk/index.js";
@@ -349,6 +350,16 @@ export type TextbookBlock =
   | { type: "compare"; names: string[]; rows: { point: string; cells: string[] }[]; same: string[] }
   /** An idea in a place the student knows from outside the computer. */
   | { type: "life"; title: string; text: string }
+  /**
+   * The idea in pictures of things everybody knows: `flow` has arrows between them, `parts` shows
+   * what stands for what. A picture is named as in `pictures.ts`.
+   */
+  | {
+      type: "picture";
+      kind: "flow" | "parts";
+      caption: string;
+      items: { icon: PictureId; name: string; text: string }[];
+    }
   /** The same program in several languages, to read. */
   | {
       type: "tabs";

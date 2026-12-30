@@ -1,0 +1,103 @@
+/* The winding road of a roadmap: isometric models that light up when their stop is chosen. */
+.road-world {
+  --iso-top: #e4e3e0;
+  --iso-left: #b9b7b2;
+  --iso-right: #cfcdc8;
+  --iso-edge: #ffffff;
+}
+.dark .road-world {
+  --iso-top: #3f4147;
+  --iso-left: #1d1e22;
+  --iso-right: #2a2b30;
+  --iso-edge: #55575e;
+}
+.iso-block polygon {
+  stroke: var(--iso-edge);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+  transition: fill 260ms ease;
+}
+.iso-top {
+  fill: var(--iso-top);
+}
+.iso-left {
+  fill: var(--iso-left);
+}
+.iso-right {
+  fill: var(--iso-right);
+}
+.road-stop[data-done] .iso-block[data-lit] .iso-top {
+  fill: var(--success);
+}
+.road-stop[data-on] .iso-top {
+  fill: color-mix(in srgb, var(--signal) 26%, var(--iso-top));
+}
+.road-stop[data-on] .iso-block[data-lit] .iso-top {
+  fill: var(--signal);
+}
+.road-stop[data-on] .iso-block[data-lit] .iso-left {
+  fill: color-mix(in srgb, var(--signal) 55%, #000);
+}
+.road-stop[data-on] .iso-block[data-lit] .iso-right {
+  fill: color-mix(in srgb, var(--signal) 78%, #000);
+}
+.road-model {
+  overflow: visible;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.road-stop:hover .road-model {
+  transform: translateY(-4px);
+}
+.road-stop[data-on] .road-model {
+  transform: translateY(-6px) scale(1.07);
+}
+/* The light on the ground under a model. */
+.road-glow {
+  position: absolute;
+  left: 50%;
+  bottom: -6%;
+  width: 150%;
+  height: 52%;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--ink) 13%, transparent),
+    transparent
+  );
+  opacity: 0.55;
+  transition: opacity 300ms ease;
+}
+.road-stop[data-on] .road-glow {
+  opacity: 1;
+  background:
+    radial-gradient(
+      closest-side,
+      transparent 78%,
+      color-mix(in srgb, var(--signal) 34%, transparent) 80%,
+      transparent 82%
+    ),
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--signal) 42%, transparent),
+      transparent 76%
+    );
+}
+.road-pill {
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.road-stop:hover .road-pill,
+.road-stop[data-on] .road-pill {
+  border-color: var(--line-strong);
+}
+.road-stop[data-on] .road-pill {
+  box-shadow: 0 6px 22px -12px color-mix(in srgb, var(--signal) 70%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .road-model,
+  .iso-block polygon {
+    transition: none;
+  }
+}

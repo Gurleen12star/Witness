@@ -38,6 +38,7 @@ import { WittyPanel } from "./coach/WittyPanel";
 import { useMentor } from "./coach/useMentor";
 import type { LineMark } from "./editor/CodeEditor";
 import type { RunResult } from "./run/runner";
+import { ChapterReader } from "@/features/reader/ChapterReader";
 import { LessonPanel } from "./LessonPanel";
 import { placementLater } from "./placement-state";
 import {
@@ -272,6 +273,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     return fresh;
   }, [source, view]);
 
+  /** What scrolls while a chapter is read. */
+  const reading = useRef<HTMLElement>(null);
   const completeLesson = useCallback(async () => {
     if (view?.kind !== "lesson") return;
     await source.completeLesson(view.id);
@@ -894,6 +897,37 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               />
             )}
           </Suspense>
+        </main>
+      ) : content.kind === "lesson" && content.lesson.id.endsWith("-book") && place ? (
+        <main id="work" ref={reading} className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8">
+          <div className="mx-auto max-w-[76rem]">
+            <ChapterReader
+              key={content.lesson.id}
+              scroller={reading}
+              number={place.module.number}
+              title={place.module.title}
+              summary={place.module.summary}
+              start={content.lesson.id}
+              crumbs={place.course.title}
+              sections={[
+                {
+                  id: content.lesson.id,
+                  title: content.lesson.title,
+                  blocks: content.lesson.blocks,
+                  done: data.progress.lessons.includes(content.lesson.id),
+                },
+              ]}
+              onRead={completeLesson}
+              onTry={tryCode}
+              inlinePython={false}
+              finish={{
+                label: near.next
+                  ? (place.course.titles[near.next.id] ?? "the next lesson")
+                  : "the course map",
+                go: () => (near.next ? open(near.next) : setDrawer(true)),
+              }}
+            />
+          </div>
         </main>
       ) : (
         <div className="flex min-h-0 flex-1">

@@ -4,6 +4,7 @@ export * from "./desk/index.js";
 export * from "./profile.js";
 export * from "./rules.js";
 export * from "./curriculum.js";
+export * from "./pictures.js";
 export * from "./flowchart.js";
 export * from "./grading.js";
 export * from "./python.js";

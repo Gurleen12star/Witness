@@ -72,6 +72,37 @@ export function addChapters(
   });
 }
 
+/**
+ * The long chapters: `packages/content/chapters/<course>.txt`, one or more under each module's
+ * `# number`, in the notes' marks. They're read right after a module's easy start.
+ */
+export function addLong(
+  notes: [DeskCourseId, NotesModule[]][],
+  long: Read,
+): [DeskCourseId, NotesModule[]][] {
+  return notes.map(([course, modules]) => {
+    const text = long(course);
+    if (text === null) return [course, modules];
+    const chapters = parseNotes(text, DESK_PREFIX[course], "c");
+    for (const { number } of chapters)
+      if (!modules.some((module) => module.number === number))
+        throw new Error(`chapters/${course}.txt: there's no module ${String(number)}`);
+    return [
+      course,
+      modules.map((module) => {
+        const more = chapters
+          .filter(({ number }) => number === module.number)
+          .flatMap(({ lessons }) => lessons);
+        const at = module.lessons.findIndex(({ id }) => id.endsWith("-start")) + 1;
+        return {
+          ...module,
+          lessons: [...module.lessons.slice(0, at), ...more, ...module.lessons.slice(at)],
+        };
+      }),
+    ];
+  });
+}
+
 /** The order a module is read in: the easy start, the chapters, the longer lesson, the revision. */
 export function inBookOrder(
   notes: [DeskCourseId, NotesModule[]][],

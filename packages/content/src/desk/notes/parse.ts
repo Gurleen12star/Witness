@@ -63,7 +63,19 @@ export function minutesFor(blocks: Block[]): number {
 }
 
 /** Languages a cell to read is coloured in; anything else is plain text. */
-const SHOWN = ["sql", "cpp", "c", "java", "javascript", "shell", "html"] as const;
+const SHOWN = [
+  "sql",
+  "cpp",
+  "c",
+  "java",
+  "javascript",
+  "shell",
+  "html",
+  "css",
+  "jsx",
+  "go",
+  "csharp",
+] as const;
 
 const SHAPES: [RegExp, DiagramNode["shape"]][] = [
   [/^\((.+)\)$/, "round"],

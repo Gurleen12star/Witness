@@ -2,6 +2,7 @@ import type { Block, TextbookBlock } from "@witness/shared";
 import { lazy, Suspense, useId, useState, type CSSProperties, type ReactNode } from "react";
 import type { Trace } from "../../simulate/trace";
 import { CodeBlock } from "./CodeBlock";
+import { Pictures } from "./Pictures";
 import { RichText } from "./RichText";
 
 const Simulation = lazy(() =>
@@ -116,6 +117,8 @@ export default function Textbook({
       );
     case "plot":
       return <Plot block={block} />;
+    case "picture":
+      return <Pictures block={block} />;
     case "recap":
       return (
         <section

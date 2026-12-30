@@ -100,11 +100,17 @@ export function LessonBlocks({
               </p>
             );
           case "h":
-            if (block.kind) return <PartHeading key={index} kind={block.kind} text={block.text} />;
+            if (block.kind)
+              return (
+                <div key={index} data-h className="scroll-mt-20">
+                  <PartHeading kind={block.kind} text={block.text} />
+                </div>
+              );
             return (
               <h3
                 key={index}
-                className="mt-3 text-[1.1875rem] leading-snug font-semibold tracking-[-0.01em] text-ink"
+                data-h
+                className="mt-3 scroll-mt-20 text-[1.1875rem] leading-snug font-semibold tracking-[-0.01em] text-ink"
               >
                 <RichText text={block.text} />
               </h3>
@@ -337,6 +343,7 @@ export function LessonBlocks({
           case "layers":
           case "plot":
           case "recap":
+          case "picture":
             return (
               <Suspense
                 key={index}

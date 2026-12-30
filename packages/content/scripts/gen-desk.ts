@@ -6,7 +6,7 @@ import { parseAsked } from "../src/desk/asked/parse.js";
 import { parseDesigns } from "../src/desk/designs/parse.js";
 import { DESK_PREFIX } from "../src/desk/prefix.js";
 import { courseReader } from "../src/desk/course-file.js";
-import { addChapters, inBookOrder, putTraces, readOrder, withBook } from "../src/desk/notes/book.js";
+import { addChapters, addLong, inBookOrder, putTraces, readOrder, withBook } from "../src/desk/notes/book.js";
 import { recordPrograms } from "./record-programs.js";
 import { cutGiven, type ReadGiven } from "../src/desk/workbook/engines.js";
 import { runAll } from "./run-engines.js";
@@ -110,7 +110,10 @@ for (const [path, text] of Object.entries(renderBank())) write(`../src/desk/bank
 const { DESK_TASKS_BY_MODULE, levelsIn } = await import("../src/desk/workbook/levels.js");
 const notes = addChapters(readNotes(read("notes")), chapters);
 const levels = levelsIn(notes, DESK_TASKS_BY_MODULE);
-const whole = inBookOrder(withDeep(notes, read("deep")), chapters);
+const whole = addLong(
+  inBookOrder(withDeep(notes, read("deep")), chapters),
+  (course) => text("chapters", course),
+);
 putTraces(whole, recordPrograms(whole, at("../textbook/traces.json")));
 const full = withWorkbook(whole, book, (course, number) =>
   levels(`${DESK_PREFIX[course]}-${number}`),
