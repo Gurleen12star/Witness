@@ -1,3 +1,4 @@
+import { EDGE, edgeCases } from "./edge-cases";
 import { drawnTest, readyTest } from "./drawn-tests";
 import {
   analyseSyllabus,
@@ -715,14 +716,22 @@ export function localSource(): LearnSource {
       const saved = load();
       const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
       // No server here: the visible tests the browser ran are the grade. Hidden tests need the API.
-      const ready = readyToRun(task, draft.files);
+      const further = task.solve ? await edgeCases(taskId).catch(() => []) : [];
+      const ready = readyToRun(
+        task.solve
+          ? { ...task, solve: { ...task.solve, cases: [...task.solve.cases, ...further] } }
+          : task,
+        draft.files,
+      );
       const graded =
         ready.language === "python"
           ? (await execPython(ready.files, ready.shown)).results
           : ready.language === "java" || ready.language === "cpp"
             ? (await execCompiled(ready.files, ready.shown, ready.language)).results
             : browserResults;
-      const results = graded.map((result) => (result.hidden ? hideDetails(result) : result));
+      const results = graded.map((result) =>
+        result.hidden || result.label.startsWith(EDGE) ? hideDetails(result) : result,
+      );
       const passed = results.length > 0 && results.every((result) => result.passed);
       const chart = draft.flowchart;
       const problems =

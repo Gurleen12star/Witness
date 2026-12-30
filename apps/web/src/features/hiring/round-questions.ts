@@ -1,7 +1,7 @@
 import type { HiringJourney, HiringRound } from "@witness/content";
 import { ROUND_PROMPTS } from "@witness/content";
 import { isDeskCourseId, type DeskCourseId } from "@witness/shared";
-import { withAnswers, type StudioQuestion } from "./studio/questions";
+import { codingIntro, withAnswers, type StudioQuestion } from "./studio/questions";
 import type { StudioMode } from "./studio/use-interview";
 
 /** A question that needs a picture, a table or code beside it can't be asked in a call. */
@@ -68,7 +68,8 @@ export async function roundQuestions(
   if (mode === "practice") list.push(...more.slice(0, 1));
   if (problem)
     list.splice(1, 0, {
-      text: "Now some code. Solve this problem in the editor, and say your plan before you type.",
+      text: codingIntro(20),
+      minutes: 20,
       task: problem,
       part: "Live coding",
     });

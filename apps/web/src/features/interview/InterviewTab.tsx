@@ -6,7 +6,8 @@ import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import type { LearnSource } from "@/features/workspace/source";
 import { readNote, writeNote } from "@/lib/notebook";
 import type { StudioMode } from "../hiring/studio/use-interview";
-import { LENGTHS, planInterview, usualRole, type InterviewPlan, type Length } from "./plan";
+import { LOOPS, loopFor, minutesOf } from "./loops";
+import { LENGTHS, planInterview, type InterviewPlan, type Length } from "./plan";
 
 const InterviewStudio = lazy(() =>
   import("../hiring/studio/InterviewStudio").then((m) => ({ default: m.InterviewStudio })),
@@ -25,10 +26,20 @@ function past(): Past[] {
   }
 }
 
-/** The AI interview of a track: paste a job advert or don't, see the plan, then sit it. */
-export function InterviewTab({ track, source }: { track: TrackId; source: LearnSource }) {
+/** The AI interview of a track: pick a role or paste an advert, see its rounds, then sit them. */
+export function InterviewTab({
+  track,
+  source,
+  role,
+}: {
+  track: TrackId;
+  source: LearnSource;
+  /** The role in the student's plan, when there is one. */
+  role?: string | null | undefined;
+}) {
   const id = useId();
   const [advert, setAdvert] = useState("");
+  const [loop, setLoop] = useState(() => loopFor(track, role));
   const [length, setLength] = useState<Length>("full");
   const [history, setHistory] = useState(past);
   const [turn, setTurn] = useState(() => past().length);
@@ -40,7 +51,7 @@ export function InterviewTab({ track, source }: { track: TrackId; source: LearnS
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(() => {
-      planInterview({ track, advert, length, turn }).then(
+      planInterview({ track, loop, advert, length, turn }).then(
         (next) => {
           if (!live) return;
           setPlan(next);
@@ -53,7 +64,7 @@ export function InterviewTab({ track, source }: { track: TrackId; source: LearnS
       live = false;
       window.clearTimeout(timer);
     };
-  }, [track, advert, length, turn]);
+  }, [track, loop, advert, length, turn]);
 
   const done = (report: InterviewReport) => {
     if (!plan || !mode) return;
@@ -69,26 +80,46 @@ export function InterviewTab({ track, source }: { track: TrackId; source: LearnS
     <div className="grid min-w-0 gap-8">
       <TabHeading
         title="AI interview"
-        lead="One interview, start to finish, with Witty as the interviewer: it talks with you, watches you work in an editor and in a real repository, asks about what it sees, and writes the report."
+        lead="One interview, start to finish, built like the one for your role. Witty asks the questions. When it's time to code, it goes quiet and a full editor opens. After you submit, you talk about what you wrote."
       />
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <section aria-labelledby={`${id}-set`} className="dash-rise grid min-w-0 gap-6">
           <h2 id={`${id}-set`} className="sr-only">
             Set it up
           </h2>
+          <fieldset className="min-w-0">
+            <legend className="text-[1.0625rem] font-semibold">The role</legend>
+            <p className="mt-1 text-[0.875rem] text-pretty text-muted">
+              Each role is hired in its own way, so each has its own rounds.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {LOOPS[track].map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  aria-pressed={entry.id === loop.id}
+                  onClick={() => setLoop(entry)}
+                  className="min-h-10 rounded-full border border-line-strong px-4 text-[0.9375rem] font-medium transition-colors hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas"
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-[0.9375rem] text-pretty">{loop.what}</p>
+          </fieldset>
           <div>
             <label htmlFor={`${id}-advert`} className="text-[1.0625rem] font-semibold">
               The job, if you have one in mind
             </label>
             <p className="mt-1 text-[0.875rem] text-pretty text-muted">
               Paste the advert. It&apos;s read in your browser for the skills it names, and never
-              sent. Leave it empty for the usual {usualRole(track).toLowerCase()} interview.
+              sent. It can change the role and add questions on those skills.
             </p>
             <textarea
               id={`${id}-advert`}
               value={advert}
               onChange={(event) => setAdvert(event.currentTarget.value.slice(0, 12_000))}
-              rows={7}
+              rows={4}
               placeholder={
                 "Backend Engineer\nWe're looking for someone who knows Node, SQL and REST APIs…"
               }
@@ -117,7 +148,7 @@ export function InterviewTab({ track, source }: { track: TrackId; source: LearnS
                     <span className="flex justify-between gap-3 font-semibold">
                       {LENGTHS[key].label}
                       <span className="font-mono text-[0.875rem] font-normal text-muted">
-                        {LENGTHS[key].minutes} min
+                        {minutesOf(loop, key)} min
                       </span>
                     </span>
                     <span className="mt-0.5 block text-[0.875rem] text-pretty text-muted">
@@ -141,11 +172,11 @@ export function InterviewTab({ track, source }: { track: TrackId; source: LearnS
                 id={`${id}-plan`}
                 className="text-[1.25rem] leading-tight font-semibold break-words"
               >
-                {plan?.role ?? usualRole(track)}
+                {plan?.role ?? loop.label}
               </h2>
               <p className="text-[0.875rem] text-muted">
                 {plan
-                  ? `${String(plan.questions.length)} questions in ${String(plan.sections.length)} parts, ${String(plan.minutes)} minutes`
+                  ? `${String(plan.sections.length)} parts, about ${String(plan.minutes)} minutes`
                   : "Making the plan…"}
               </p>
             </div>
@@ -186,7 +217,12 @@ export function InterviewTab({ track, source }: { track: TrackId; source: LearnS
                   {i + 1}
                 </span>
                 <span className="min-w-0 pt-1">
-                  <span className="block font-semibold">{section.title}</span>
+                  <span className="flex flex-wrap items-baseline gap-x-2 font-semibold">
+                    {section.title}
+                    <span className="font-mono text-[0.8125rem] font-normal text-muted">
+                      {section.minutes} min
+                    </span>
+                  </span>
                   <span className="block text-[0.875rem] text-pretty text-muted">
                     {section.line}
                   </span>

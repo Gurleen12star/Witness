@@ -213,7 +213,11 @@ function witnessRuntime(limits: { steps: number; ticks: number; ms: number }) {
       const target =
         runtime.fns[data.fn] ?? (window as unknown as Record<string, unknown>)[data.fn];
       if (typeof target !== "function")
-        throw new Error(`${data.fn} is not a function. Check its name.`);
+        throw new Error(
+          data.fn === "__solve"
+            ? "The code didn't run. Look for the error in the Console."
+            : `${data.fn} is not a function. Check its name.`,
+        );
       const value: unknown = (target as (...args: unknown[]) => unknown)(...data.args);
       // An answer that takes a while (a server's reply, an app after a click) is waited for.
       if (value && typeof (value as { then?: unknown }).then === "function") {

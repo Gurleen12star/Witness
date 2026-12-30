@@ -331,7 +331,9 @@ export function TestList({ results }: { results: CheckResult[] }) {
               </span>
               <span className="min-w-0 flex-1 break-words">
                 <span className="sr-only">{result.passed ? "Passed: " : "Failed: "}</span>
-                {result.hidden ? `Hidden test: ${result.label}` : result.label}
+                {result.hidden && result.label !== "Hidden test"
+                  ? `Hidden test: ${result.label}`
+                  : result.label}
               </span>
             </p>
             {!result.passed &&

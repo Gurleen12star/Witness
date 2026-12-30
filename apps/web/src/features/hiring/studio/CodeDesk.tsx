@@ -1,16 +1,16 @@
 import type { PublicTask } from "@witness/content";
-import { SOLVE_FILE, type Files } from "@witness/shared";
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
+import { SOLVE_FILE, type CheckResult, type Files, type SolveIn } from "@witness/shared";
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { CodeArea, type CodeAreaControls } from "@/features/workspace/CodeArea";
 import { firstFiles, preferredLanguage, SOLVE_NAMES } from "@/features/workspace/solve-in";
 import type { LearnSource } from "@/features/workspace/source";
-import { ExampleCards } from "@/features/workspace/statement/StatementParts";
 import type { EditorState } from "@/features/workspace/Workspace";
 
+/** What a submission gave: every test, hidden ones too, and the code. */
+export type Handed = { passed: number; total: number; code: string; results: CheckResult[] };
 export type CodeDeskControls = {
   /** Runs every test of the problem and answers how many passed. */
-  submit: () => Promise<{ passed: number; total: number; code: string } | null>;
+  submit: () => Promise<Handed | null>;
 };
 
 const PAD: Record<string, string> = {
@@ -31,43 +31,35 @@ const PAD_NAME: Record<string, string> = {
 /** The editor of an interview: a problem with tests when the question has one, a pad otherwise. */
 export function CodeDesk({
   source,
-  taskId,
+  task = null,
+  language,
+  kept,
   onCode,
+  onFiles,
   onPaste,
-  onAsk,
+  actions,
   controls,
 }: {
   source: LearnSource;
-  taskId?: string | undefined;
+  task?: PublicTask | null;
+  /** What it opens in until the student has chosen a language. */
+  language?: SolveIn | undefined;
+  /** The student's work from before, when a problem is tried again. */
+  kept?: Files | undefined;
   onCode: (code: string) => void;
+  onFiles?: (files: Files) => void;
   onPaste: () => void;
-  /** Asks something about the work. False when it isn't a good moment. */
-  onAsk?: ((text: string) => boolean) | undefined;
-  controls: Ref<CodeDeskControls>;
+  /** Buttons beside Run. */
+  actions?: ReactNode;
+  controls?: Ref<CodeDeskControls>;
 }) {
-  const [task, setTask] = useState<PublicTask | null>(null);
-  const [problem, setProblem] = useState(false);
   const [editor, setEditor] = useState<EditorState>(() => {
+    if (task) return { files: kept ?? firstFiles(task, language), flowchart: null, given: false };
     const file = SOLVE_FILE[preferredLanguage()];
     const name = file in PAD ? file : "main.py";
     return { files: { [name]: PAD[name] ?? "" } as Files, flowchart: null, given: false };
   });
   const area = useRef<CodeAreaControls>(null);
-  useEffect(() => {
-    if (!taskId) return;
-    let live = true;
-    source.task(taskId).then(
-      ({ task: found }) => {
-        if (!live) return;
-        setTask(found);
-        setEditor({ files: firstFiles(found), flowchart: null, given: false });
-      },
-      () => live && setProblem(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [source, taskId]);
   useImperativeHandle(controls, () => ({
     submit: async () => {
       if (!task) return null;
@@ -82,40 +74,11 @@ export function CodeDesk({
         passed: outcome.results.filter((result) => result.passed).length,
         total: outcome.results.length,
         code: Object.values(editor.files).join("\n"),
+        results: outcome.results,
       };
     },
   }));
-  // Witty reads along: once when the writing starts, and once more after a long silence.
-  const watch = useRef({ asked: 0, changed: 0 });
-  const [begun, setBegun] = useState(false);
-  const ask = useRef(onAsk);
-  useEffect(() => {
-    ask.current = onAsk;
-  }, [onAsk]);
-  useEffect(() => {
-    if (!taskId) return;
-    const seen = watch.current;
-    const opened = Date.now();
-    seen.changed = opened;
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      const quiet = (now - seen.changed) / 1000;
-      if (seen.asked === 0 && begun && now - opened > 40_000 && quiet > 4) {
-        if (ask.current?.("Before you go further: what's your idea, in a sentence or two?"))
-          seen.asked = 1;
-      } else if (seen.asked < 2 && quiet > 100) {
-        if (ask.current?.("Tell me where you are. What are you thinking about right now?"))
-          seen.asked = 2;
-      }
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [taskId, begun]);
   const file = Object.keys(editor.files)[0] ?? "main.py";
-  if (problem)
-    return (
-      <p className="p-4 text-muted">The problem couldn't be opened. Answer in words instead.</p>
-    );
-  if (taskId && !task) return <p className="p-4 text-muted">Opening the problem…</p>;
   return (
     <div className="flex min-h-[32rem] min-w-0 flex-1 flex-col lg:min-h-0">
       {!task && (
@@ -144,9 +107,8 @@ export function CodeDesk({
         editor={editor}
         onChange={(next) => {
           setEditor(next);
-          watch.current.changed = Date.now();
-          setBegun(true);
           onCode(Object.values(next.files).join("\n"));
+          onFiles?.(next.files);
         }}
         mode={task ? "task" : "lesson"}
         refId={null}
@@ -154,38 +116,9 @@ export function CodeDesk({
         source={source}
         fontSize={14}
         onPasteBlocked={onPaste}
+        actions={actions}
         controls={area}
       />
-    </div>
-  );
-}
-
-/** The problem's own words, for the side of the question. */
-export function TaskText({ source, taskId }: { source: LearnSource; taskId: string }) {
-  const [task, setTask] = useState<PublicTask | null>(null);
-  useEffect(() => {
-    let live = true;
-    source.task(taskId).then(
-      ({ task: found }) => live && setTask(found),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [source, taskId]);
-  if (!task) return null;
-  return (
-    <div className="mt-3 min-w-0">
-      <p className="font-semibold">{task.title}</p>
-      <div className="mt-1.5">
-        <LessonBlocks
-          blocks={task.statement}
-          answered={new Set()}
-          onAnswered={() => undefined}
-          onTry={() => undefined}
-        />
-      </div>
-      {task.solve && <ExampleCards examples={task.examples} />}
     </div>
   );
 }

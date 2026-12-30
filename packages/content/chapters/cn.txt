@@ -1,0 +1,295 @@
+# 7
+## 20 | Networks, and the Physical Layer
+At the very bottom of every video call there's something physical: a flash of light in a glass thread as thin as a hair, a voltage in a copper wire, a trembling in the air. Zeros and ones don't exist down there; there's only “bright” and “dark”, “high” and “low”, plus noise. The physical layer makes bits out of it. And two formulas, from 1928 and 1948, say how quickly it can go at best.
+
+@ Bandwidth | Bandwidth is the range of frequencies a channel passes, in hertz; loosely also the bit rate it allows. | Width of the road. | Telephone: 3.1 kHz.
+
+@ Shannon capacity | C = B·log₂(1 + S/N) is the highest error-free bit rate of a channel with bandwidth B and signal-to-noise ratio S/N. | An upper limit nobody can beat. | 3 kHz at 30 dB: 30 kbit/s.
+
+```worked The two limits of a telephone line
+given: B = 3,000 Hz; 4 levels; S/N = 30 dB
+find: Nyquist, Shannon
+- Nyquist: 2B·log₂ L | 2 · 3,000 · 2 = 12,000 bit/s
+- 30 dB | 10³ = 1,000
+- Shannon | 3,000 · log₂ 1,001 = 29,900 bit/s
+answer: 12 kbit/s with 4 levels; at most 29.9 with any number. More levels don't help beyond that: the noise makes them blur.
+```
+
+```picture parts Three ways
+bulb | Flash | bright = 1, dark = 0
+thread | Glass fibre | light, 100 km, Tbit/s
+plug | Copper pair | 100 m, 10 Gbit/s
+antenna | Radio | free, shared, disturbed
+```
+
+| Topology | Good | Bad |
+| Bus | Cheap | One break, all down |
+| Star | One cable breaks: one down | Everything hangs on the switch |
+| Ring | Orderly | One break (without a double ring) |
+| Full mesh | Very safe | n(n − 1)/2 cables: 10 → 45 |
+
+```compare Circuit switching | Packet switching
+Like | A reserved railway track | Cars on the road
+Nobody talks | Reserved all the same | Others drive
+Delay | Even | Varies
+same: Both bring data from A to B. The Internet chose packets.
+```
+
+```run Shannon's limit: change bandwidth and noise
+import math
+
+for name, hz, db in (("telephone", 3000, 30), ("Wi-Fi 20 MHz near", 20e6, 35), ("Wi-Fi 20 MHz far", 20e6, 10), ("5G 100 MHz", 100e6, 25)):
+    print(f"{name:20} {hz * math.log2(1 + 10 ** (db / 10)) / 1e6:9.3f} Mbit/s")
+```
+
+```diagram From the bit to the light and back
+[Bits 1011] -> [Encode: level, clock] -> [Modulate: light, wave] -> [Cable, air: weaker, noise] -> [Sample, decide] -> [Bits 1011]
+```
+
+> Rule for dB: +3 dB is double, +10 dB ten times. −3 dB for each connector: soon only half is left.
+
+! Many equal bits in a row (0000000) make the receiver lose the beat. That's why Manchester changes in the middle of each bit, at the price of double bandwidth.
+
+```exam
+2 | How many cables does a full mesh of 12 devices need?
+66.
+
+5 | Two-wave multiplexing: 5 channels of 100 kHz with 10 kHz guard bands. Bandwidth?
+500 + 4·10 = 540 kHz.
+
+10 | Compare FDM, TDM, statistical TDM, CDM; compute the T1 rate; explain QAM-256 and its limits.
+**FDM**: frequencies next to each other (radio); analogue; guard bands. **TDM**: time slots in turn; empty slot wasted. **T1**: 24 channels × 8 bits + 1 framing bit = 193 bits × 8,000/s = **1.544 Mbit/s**. **Statistical TDM**: slots on demand, with an address: more channels than capacity: queues. **CDM**: all at the same time at the same frequency, with orthogonal codes: A (+1 +1), B (+1 −1): sum received; inner product with own code gives the bit. Power control needed (near–far). **QAM-256**: 16 × 16 points of amplitude and phase: 8 bits for each symbol. 20 MHz, ~14 M symbols/s of useful ones: 112 Mbit/s before coding. **Needs** S/N ≈ 30 dB: points lie close: noise makes neighbours of them; Gray coding: neighbour = 1 bit wrong. Far away: 16-QAM (17 dB), QPSK (10 dB): that's why Wi-Fi becomes *slower*, not broken, with distance: adaptive. **Shannon** 20 MHz, 30 dB: 199 Mbit/s: real systems reach 60–75% of it. **More**: several antennas (MIMO): capacity × min(antennas).
+```
+? What does Shannon's formula say about a line?
+* The highest error-free bit rate, whatever trick one uses
+- The price of the cable
+- The number of levels necessary
+- The length allowed
+= Bandwidth and noise set the limit.
+
+# 1
+## 20 | The Layers, and How Fast It Is
+You write a letter to a friend in Japan. You think only of the friend. The post office thinks of sacks, the airline of containers, the pilot of the weather. Nobody has to know everything, and if the plane's replaced by a ship, you needn't change your letter. This is the whole idea of layers: each solves *one* problem, uses the one below and serves the one above.
+
+@ Protocol layer | A layer provides services to the layer above using those of the layer below, communicating with its peer by a protocol. | One task for each floor. | HTTP on TCP on IP on Ethernet.
+
+@ Encapsulation | Encapsulation places the data of a layer as the payload into the unit of the layer below, adding a header. | An envelope inside an envelope. | 1,460 + 20 + 20 + 18 bytes.
+
+| Layer | Task | Unit | Address | Device |
+| Application | What do we mean? | Message | Name | – |
+| Transport | Program to program | Segment | Port | – |
+| Network | Through the world | Packet | IP | Router |
+| Data link | To the neighbour | Frame | MAC | Switch |
+| Physical | Bits | Bit | – | Hub, cable |
+
+```diagram Into the envelopes, and out again
+[“GET /”] -> [TCP: port 443] -> [IP: to 142.250.1.1] -> [Ethernet: to the router] -> [Bits]
+[Bits] -> [Router: opens up to IP, new Ethernet envelope] -> [Server: opens everything]
+```
+
+### Four delays
+```worked 1,000 bytes over 2,000 km at 10 Mbit/s
+given: Signal 2 × 10⁸ m/s; processing 0.1 ms; queue 2 ms
+find: The delay
+- Pushing out | 8,000 ÷ 10⁷ = 0.8 ms
+- Travelling | 2 × 10⁶ ÷ 2 × 10⁸ = 10 ms
+- Together with 0.1 + 2 | 12.9 ms
+answer: 12.9 ms. A quicker line shortens only the 0.8. That's why a video call to America always has 100 ms, whatever you pay.
+```
+
+```compare Bandwidth | Delay
+Like | Lanes of the road | Length of the road
+Large file | Decides | Hardly matters
+Many small questions | Hardly matters | Decides
+same: Together they determine how it feels.
+```
+
+```run Store and forward: packets over several routers. Change the numbers
+def total(bits, packet, rate, hops, km):
+    n = -(-bits // packet)
+    push = packet / rate
+    return (hops * push + (n - 1) * push + km * 1000 / 2e8) * 1000
+for size in (8_000_000, 800_000, 80_000, 12_000):
+    print(f"1 MB in packets of {size // 8:8} bytes over 4 lines: {total(8_000_000, size, 10e6, 4, 1000):7.1f} ms")
+```
+In one piece every router must wait for the *whole*. In small ones they work at the same time, like a bucket chain.
+
+> Bandwidth × delay = what's on its way at the moment: 100 Mbit/s × 100 ms = 1.25 MB. If the window's smaller, the line's idle.
+
+! Mbit and MB: a factor of 8. “100 Mbit/s” downloads 12.5 MB a second at most.
+
+```exam
+2 | Name the seven OSI layers from the bottom.
+Physical, data link, network, transport, session, presentation, application.
+
+5 | File 5 MB, 20 Mbit/s, RTT 80 ms, TCP set-up 1 RTT, request 1 RTT. Total?
+160 ms + 2 s = 2.16 s (+ slow start).
+
+10 | N packets of L bits over M equal lines with rate R (store and forward), negligible distance. Derive, optimum packet size with header h for a message of F bits.
+**First** packet: M·L/R; every further one L/R later: T = (M + N − 1)·L/R. **With header**: payload p, L = p + h, N = F/p: T(p) = (M − 1 + F/p)(p + h)/R = [(M − 1)p + (M − 1)h + F + Fh/p]/R. Derivative: (M − 1) − Fh/p² = 0 → **p* = √(Fh/(M − 1))**. **Example** F = 8 × 10⁶, h = 320 bits, M = 5: p* = √(6.4 × 10⁸) = 25,300 bits ≈ 3,160 bytes; T with R = 10 Mbit/s: (4·25,300 + 1,280 + 8 × 10⁶ + 101,000)/10⁷ = 0.820 s; as a whole: 5 × 0.8 = 4.0 s; with 1,460 bytes: 0.827 s. So 1,500 is nearly optimal. **Why not larger**: errors: a lost large packet costs more: P = 1 − (1 − b)^L; a waiting voice packet waits for a whole large one. **Circuit** instead: set-up + F/R: 0.8 + 0.1: not slower! Packets win by *sharing*: 35 users with 10% activity at 100 kbit/s on 1 Mbit/s: P(> 10 active) = 0.0004; circuits: only 10 users.
+```
+? A quicker line is laid (10 times the bit rate). What doesn't get shorter?
+* The travelling time of the signal
+- The time for pushing out
+- The download of a large file
+- The time in the queue
+= The speed of light in the cable remains.
+
+# 9
+## 20 | Keeping a Network Safe
+Imagine you send postcards. Every postman can read them, and a bad one could change them, or write one in your name. That's the Internet in its original form. Cryptography makes an envelope out of the postcard: with a seal that breaks if somebody touches it, and a signature that nobody can forge. And astonishingly, two people can agree on a secret key *while everybody's listening*.
+
+@ Symmetric encryption | Symmetric encryption uses the same secret key for encrypting and decrypting. | One key for one box. | AES-128: some GB/s.
+
+@ Public-key cryptography | Public-key cryptography uses a pair: what one key encrypts, only the other decrypts. | An open padlock for everyone; only you've got the key. | RSA, elliptic curves.
+
+```picture parts Four promises
+lock | Confidential | nobody reads along
+check | Intact | nobody has changed it
+label | Authentic | it's really you
+receipt | Can't be denied | signed
+```
+
+### Agree on a key in public
+```worked Diffie–Hellman with small numbers
+given: p = 23, g = 5 known to everybody; Asha secretly a = 6, Ravi b = 15
+find: The common key
+- Asha sends 5⁶ mod 23 | 8
+- Ravi sends 5¹⁵ mod 23 | 19
+- Asha: 19⁶ mod 23 | 2
+- Ravi: 8¹⁵ mod 23 | 2
+answer: 2. The listener knows 23, 5, 8, 19, and not 2. With numbers of 2,048 bits it would take him longer than the universe has existed.
+```
+
+```diagram What happens before the padlock in the browser (TLS 1.3)
+[Browser: “hello”, my DH part] -> [Server: my DH part, certificate, signature] -> {Certificate by a known authority? Name right? Not expired?} : yes -> [Common key: from here everything's encrypted]
+{Certificate by a known authority? Name right? Not expired?} : no -> [Warning]
+```
+
+```compare Symmetric | Public key
+Speed | Very quick | 1,000 times slower
+Problem | How does the key get there? | –
+Used for | The data | The key, signatures
+same: TLS uses both: one to agree, the other to work.
+```
+
+| Attack | What | Protection |
+| Man in the middle | Between both | Certificates |
+| Replay | Old message once more | Number, time |
+| DDoS | 100,000 computers ask at once | Filters, spreading |
+| ARP spoofing | “I'm the router” | Switch checks, TLS |
+| Phishing | You yourself are fooled | Second factor, passkeys |
+
+```run Seal: who changes a letter is noticed
+import hashlib, hmac
+
+key, message = b"secret", b"Pay 100 to Ravi"
+seal = hmac.new(key, message, hashlib.sha256).hexdigest()
+print(seal[:32], "...")
+print("changed:", hmac.new(key, b"Pay 900 to Ravi", hashlib.sha256).hexdigest()[:32], "...")
+print("genuine?", hmac.compare_digest(seal, hmac.new(key, message, hashlib.sha256).hexdigest()))
+```
+
+> Never invent a cipher of your own. Take the ready-made ones (TLS, libsodium). Everyone can build a lock that he himself can't open.
+
+! The padlock says: “encrypted to *this* address”. Not that the address is honest. A fraudster's page has a padlock as well.
+
+```exam
+2 | Difference between a hash and encryption?
+A hash can't be reversed and has a fixed length; encryption can be undone with the key.
+
+5 | RSA with p = 3, q = 11, e = 7: d? Encrypt 5.
+n = 33, φ = 20, d = 3 (21 mod 20 = 1). 5⁷ mod 33 = 78,125 mod 33 = 14; back 14³ = 2,744 mod 33 = 5 ✓.
+
+10 | Design a firewall for a company with a web server, mail and 200 PCs; stateful filtering, DMZ, rules; what does it not protect against?
+**Zones**: Internet – DMZ (web, mail relay) – internal (PCs, database). Two interfaces/firewalls. **Basic rule**: deny everything, allow by exception; first match counts. **Rules**: 1. established/related → allow (stateful: answers to own connections: a table (src, port, dst, port, state)). 2. Internet → web 443 (80 only to redirect). 3. Internet → mail 25. 4. Web → database 5432: only this one server. 5. Internal → Internet 443, DNS only to the own resolver. 6. Internal → DMZ administration only from 2 addresses, ssh with keys. 7. Rest: drop + log. **DMZ → internal** otherwise nothing: a hacked web server gets no further. **Outgoing** too: malware that “phones home”. **Spoofing**: packets from outside with internal source: discard. **Doesn't protect**: attacks *in* permitted traffic (SQL injection via 443): web application firewall, better clean code; phishing; infected laptop inside: divide the network, “zero trust”: each service checks each request; encrypted contents. **Operation**: rules as code with review, old ones deleted, log of the drops looked at. **Test** nmap from outside monthly. **Failure**: closed (safe) or open (available)? here closed + second device.
+```
+? Why does TLS use public-key methods only at the beginning?
+* They're slow; the actual data are encrypted symmetrically
+- They're forbidden afterwards
+- They're insecure
+- Because of the colour
+= Agree on a key once, then go on quickly with AES.
+
+# 10
+## 20 | Modern Networks and Their Speed
+In 1990, a network was a cupboard full of boxes, each configured by hand. Today a data centre has 100,000 computers, and nobody goes from box to box. The network has become a *program*. At the same time everything's moving: phones wander from mast to mast, videos come from the next town instead of from America, and a new protocol has settled accounts with TCP's oldest faults.
+
+@ Software-defined networking | SDN separates the control plane (deciding) from the data plane (forwarding) and centralises control in software. | One brain, many hands. | A controller fills the tables of 1,000 switches.
+
+@ Content delivery network | A CDN keeps copies of content on servers near the users. | A shop round the corner instead of the factory. | A video from Mumbai instead of California: 5 instead of 200 ms.
+
+```compare Classic | SDN
+Who decides on the way | Each router by itself | One controller sees everything
+Change | Box by box | One program
+If the brain fails | Doesn't exist | Tables remain, several copies
+same: The packets are forwarded by the same chips.
+```
+
+```diagram Data centre: leaves and spine
+[Computer] -> [Leaf switch] -> [Spine 1] -> [Leaf switch] -> [Computer]
+[Leaf switch] -> [Spine 2] -> [Leaf switch]
+```
+Everyone is exactly the same distance from everyone, and there are as many ways as spines. If one breaks, 1 ÷ n of the capacity is missing, nothing else.
+
+### QUIC: what HTTP/3 does better
+```worked Opening a page at 100 ms there and back
+given: Round trips before the first byte of the answer
+find: Time
+- TCP 1 + TLS 1.2 2 + request 1 | 400 ms
+- TCP 1 + TLS 1.3 1 + request 1 | 300 ms
+- QUIC 1 + request 1 | 200 ms
+- QUIC, known already (0-RTT) | 100 ms
+answer: A quarter. In addition: if one packet's lost, only *its* stream waits, not all others; and when changing from Wi-Fi to mobile, the connection survives, since it has a number of its own instead of being tied to the address.
+```
+
+| Term | In a sentence |
+| VPN | A tunnel: packet in an encrypted packet |
+| VLAN | Several networks in one switch |
+| VXLAN | The same across a data centre: 16 million |
+| QoS | Voice may go first |
+| Network slicing (5G) | Its own lane for the ambulance |
+
+```picture parts What limits mobile Internet
+antenna | Cell | shared by everybody
+runner | Handover | from mast to mast
+battery | Battery | radio off when possible
+```
+
+```run How many servers near the user? Hit rate of a CDN's cache. Change the size
+import random
+from collections import OrderedDict
+
+random.seed(0)
+def hits(size, films=10000, asks=60000):
+    weights = [1 / (i + 1) for i in range(films)]
+    cache, hit = OrderedDict(), 0
+    for f in random.choices(range(films), weights, k=asks):
+        if f in cache: hit += 1; cache.move_to_end(f)
+        else:
+            cache[f] = 1
+            if len(cache) > size: cache.popitem(last=False)
+    return hit / asks
+for size in (50, 200, 1000, 3000): print(f"{size / 100:5.1f}% of the films stored: {hits(size):.0%} answered on the spot")
+```
+
+> Measure instead of guessing: `traceroute`, `mtr`, `iperf3`, and in the browser the waterfall in the network tab.
+
+! 0-RTT can be repeated by an attacker. Only harmless questions (GET) may go in it, never “pay”.
+
+```exam
+2 | What are the control plane and the data plane?
+Control: calculates routes/rules; data: forwards packets by them.
+
+5 | A spine–leaf with 4 spines, 100 Gbit/s links; each leaf 40 servers of 25 Gbit/s. Oversubscription?
+1,000 : 400 = 2.5 : 1.
+
+10 | Video service for 20 million simultaneous viewers in India: CDN design, numbers, steps of a request, live peak.
+**Load** 20 M × 3 Mbit/s = **60 Tbit/s**. From one place impossible. **Edge servers** 100 Gbit/s each at 70%: 860 machines in ~80 places, best *inside* the networks of the providers (no exchange traffic). **Contents**: segments of 4 s, 5 qualities (0.3–6 Mbit/s); live: everybody wants *the same* segment: hit rate > 99%: 1st request fetches, others wait (request coalescing): 80 places × 5 qualities = 400 requests every 4 s to a middle layer, from there 5 to the origin. **Finding the nearest**: DNS answer by resolver's place, or anycast; load as a second criterion. **Player**: measures throughput, chooses the quality with 30% reserve; buffer 10–20 s (live: 6 s delay). **Start** < 2 s: first segment low quality. **Peak** (the last over): +8 M in 5 min: pre-warmed connections, lower maximum quality at > 85% load: 60 → 40 Tbit/s; the app's home page static. **Failure** of a place: DNS TTL 30 s, player tries a second address. **Multicast** would be ideal, but not between providers. **Costs** ₹0.3 a GB: 3 h × 20 M × 1.35 GB/h = 81 M GB = ₹2.4 crore: compressing better (AV1 −30%) pays.
+```
+? Why does a CDN make a page quicker?
+* The copies lie closer to the user: shorter round trips
+- It increases the speed of light
+- It deletes pictures
+- It switches off encryption
+= Distance is the part of the delay that money for bandwidth doesn't solve.

@@ -54,6 +54,7 @@ const SimStudio = lazy(() =>
 const ReplayStudio = lazy(() =>
   import("./replay/ReplayStudio").then((module) => ({ default: module.ReplayStudio })),
 );
+import { edgeCases } from "./edge-cases";
 import { SolvePicker } from "./SolvePicker";
 import { warmPython } from "../python/runtime";
 import { simLanguageOf } from "../simulate/sim-language";
@@ -294,7 +295,20 @@ export function CodeArea({
         if (!choseTab.current) setTab(next);
       };
       const ready = task ? readyToRun(record === "run" ? withOwn(task, own) : task, target) : null;
-      const checks = record && ready ? ready.shown : [];
+      // Without a server the browser runs the further tests of a submission as well.
+      const further =
+        record === "submit" && source.local && task?.solve && !server
+          ? await edgeCases(task.id).catch(() => [])
+          : [];
+      const checks =
+        record && ready
+          ? further.length && task?.solve
+            ? readyToRun(
+                { ...task, solve: { ...task.solve, cases: [...task.solve.cases, ...further] } },
+                target,
+              ).shown
+            : ready.shown
+          : [];
       const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
         if (server) {

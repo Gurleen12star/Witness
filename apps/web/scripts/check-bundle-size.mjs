@@ -104,18 +104,19 @@ const BUDGETS = [
   // added about 2 KB after the drawers, the tour, the shortcuts and Witty's pop-ups moved out.
   // Three more languages, the AI track's Python run glue, labs and the interview rooms took it past
   // 134 KB; the AI courses' list and the course text no longer load with it.
-  // The practice room, sheets and the simulator's button added 8 KB.
-  { label: "Workspace JavaScript", files: learn.js, maxBytes: 225 * KB },
+  // The practice room, sheets and the simulator's button added 8 KB. The titles of 530 long chapters
+  // and the contests took it past 225 KB, and the dashboard and desks past 142 and 334 KB.
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 240 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
   // The notebook, which keeps answers and designs on the account, is 3 KB of it.
-  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 142 * KB },
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 146 * KB },
   { label: "Dashboard CSS", files: dashboard.css, maxBytes: 39 * KB },
   // The desk of every track but full stack: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
   // It lists five tracks: 56 courses, some 2,000 lessons and 1,500 problems by title. The next step,
   // if it grows again, is a list for each track.
   // It also draws all five desks, so that changing the track downloads nothing and loads no page.
-  { label: "Desk JavaScript", files: desk.js, maxBytes: 334 * KB },
+  { label: "Desk JavaScript", files: desk.js, maxBytes: 346 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },
@@ -129,7 +130,7 @@ const BUDGETS = [
   // one lesson or task at a time. Splitting it by course is the next step if it grows again.
   { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 240 * KB },
   { label: "Preview practice bank", files: lazy.filter(isPracticeBank), maxBytes: 190 * KB },
-  { label: "AI course", files: lazy.filter(isCourse), maxBytes: 95 * KB, each: true },
+  { label: "AI course", files: lazy.filter(isCourse), maxBytes: 105 * KB, each: true },
   { label: "Rounds and lists", files: lazy.filter(isRole), maxBytes: 60 * KB, each: true },
   { label: "Preview course text and canvas", files: lazy.filter(isCourseText), maxBytes: 690 * KB },
   { label: "College experiments", files: lazy.filter(isExperiments), maxBytes: 145 * KB },

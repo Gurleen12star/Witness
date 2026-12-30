@@ -9,14 +9,13 @@ import {
   type SimRoleId,
 } from "@witness/shared";
 import type { LearnSource } from "@/features/workspace/source";
-import { useState, type CSSProperties } from "react";
+import { lazy, Suspense, type CSSProperties, useState } from "react";
 import { Ring } from "@/features/dashboard/parts";
 import { RoleScene } from "../sim/RoleScene";
 import { simResults } from "../sim/scores";
 import { CompanyCheckView } from "./CompanyCheckView";
 import { DESKS } from "./desks";
 import { loadNotes, saveNotes, type HiringNotes } from "./hiring-store";
-import { InterviewTab } from "../interview/InterviewTab";
 import { HiringTab as Journeys, type HiringDesk } from "../hiring/HiringTab";
 import { plainClick, searchFor, taskHref, testPage, tasksById, type DeskRoute } from "./model";
 import { Arrow, ViewHead } from "./parts";
@@ -24,6 +23,10 @@ import { PartsNav } from "./PartsNav";
 import { PLAN_ROLE, readyFor } from "./ready";
 import { RolePathView } from "./RolePathView";
 import { TopicsView } from "./TopicsView";
+
+const InterviewTab = lazy(() =>
+  import("../interview/InterviewTab").then((m) => ({ default: m.InterviewTab })),
+);
 
 const PARTS = [
   { view: undefined, label: "Companies" },
@@ -139,7 +142,9 @@ export function HiringTab({
         >
           All of Hiring
         </a>
-        <InterviewTab track={track} source={source} />
+        <Suspense fallback={<p className="py-10 text-muted">Opening the interview…</p>}>
+          <InterviewTab track={track} source={source} role={state.answers.role} />
+        </Suspense>
       </div>
     );
   if (route.topic) return <TopicsView topic={route.topic} onNavigate={onNavigate} />;
@@ -156,7 +161,9 @@ export function HiringTab({
         onNavigate={onNavigate}
       />
       {view === "interview" ? (
-        <InterviewTab track={track} source={source} />
+        <Suspense fallback={<p className="py-10 text-muted">Opening the interview…</p>}>
+          <InterviewTab track={track} source={source} role={state.answers.role} />
+        </Suspense>
       ) : view === "check" ? (
         <CompanyCheckView notes={notes} onNotes={keep} fallback={mine} onNavigate={onNavigate} />
       ) : view === "topics" ? (

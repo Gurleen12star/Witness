@@ -1,10 +1,14 @@
+import { lazy, Suspense } from "react";
 import { HIRING } from "@witness/content";
 import type { CourseId } from "@witness/shared";
 import { HiringTab, type HiringDesk } from "@/features/hiring/HiringTab";
 import type { LearnSource } from "@/features/workspace/source";
 import type { DashboardData } from "./DashboardPage";
-import { InterviewTab } from "@/features/interview/InterviewTab";
 import { searchFor, taskHref, testHref, type Route } from "./model";
+
+const InterviewTab = lazy(() =>
+  import("@/features/interview/InterviewTab").then((m) => ({ default: m.InterviewTab })),
+);
 
 /** The Hiring tab with the full stack track's companies, courses and problems. */
 export function FullStackHiring({
@@ -55,7 +59,9 @@ export function FullStackHiring({
         >
           All of Hiring
         </button>
-        <InterviewTab track="full_stack" source={source} />
+        <Suspense fallback={<p className="py-10 text-muted">Opening the interview…</p>}>
+          <InterviewTab track="full_stack" source={source} />
+        </Suspense>
       </div>
     );
   return <HiringTab desk={desk} source={source} journey={journey} />;

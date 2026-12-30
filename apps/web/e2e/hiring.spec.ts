@@ -111,8 +111,23 @@ test("a company journey: skills, rounds, a practice interview with a follow-up, 
   await expect(feedback.getByText("Right", { exact: true })).toBeVisible();
   // The second question is solved in the editor, with tests.
   await feedback.getByRole("button", { name: "Next question" }).click();
-  await expect(studio.getByRole("button", { name: "Submit my code" })).toBeVisible();
-  await expect(studio.getByRole("tab", { name: "Code" })).toHaveAttribute("aria-selected", "true");
+  // Witty hands over and goes quiet; the problem and the editor take the whole screen.
+  await studio
+    .getByRole("button", { name: /^(?:Open the editor|Start now)$/ })
+    .filter({ visible: true })
+    .click();
+  const work = studio.getByRole("region", { name: "Coding round" });
+  await expect(work.getByRole("heading", { name: "Constraints" })).toBeVisible();
+  await expect(work.getByRole("timer")).toBeVisible();
+  await expect(studio.getByLabel("Your answer")).toHaveCount(0);
+  await expectAccessible(page, "coding round");
+  await work.getByRole("button", { name: "Submit", exact: true }).click();
+  const verdict = work.getByRole("alertdialog");
+  await expect(verdict.getByText(/\d+ of \d+ tests pass/)).toBeVisible({ timeout: 60_000 });
+  await verdict.getByRole("button", { name: "Keep working" }).click();
+  await work.getByRole("button", { name: "Submit", exact: true }).click();
+  await verdict.getByRole("button", { name: /go back to Witty/ }).click();
+  await expect(studio.getByText(/^Welcome back\./)).toBeVisible();
   await studio.getByRole("button", { name: "End", exact: true }).click();
   await studio.getByRole("button", { name: "End it" }).click();
   await expect(studio.getByText("The same four lines for everybody")).toBeVisible();
@@ -203,4 +218,22 @@ test("the AI agent round is offered on the AI interview page and opens as a 45-m
   });
   await expect(page.getByText(/45 minutes/)).toBeVisible();
   await expectAccessible(page, "agent round rules");
+});
+
+test("each role has an interview of its own", async ({ page }) => {
+  await page.goto("/dashboard/?tab=hiring&view=interview");
+  const plan = page.getByRole("list").filter({ hasText: "Introduction" });
+  await expect(plan.getByText("Repository round")).toBeVisible();
+  await expect(plan.getByText("SQL round", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back-end developer" }).click();
+  await expect(plan.getByText("SQL round", { exact: false }).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expectAccessible(page, "interview set-up");
+  await expectNoSpill(page, "interview set-up");
+  // An advert's title changes the role.
+  await page
+    .getByLabel("The job, if you have one in mind")
+    .fill("Front-end Developer\nWe need React, accessibility and good taste.");
+  await expect(page.getByRole("heading", { name: "Front-end Developer" })).toBeVisible();
+  await expect(plan.getByText("Component design")).toBeVisible();
 });

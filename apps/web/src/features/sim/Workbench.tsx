@@ -1,4 +1,6 @@
 import {
+  diffHunks,
+  diffLines,
   isFilePath,
   MAX_FILES,
   type FilePath,
@@ -32,7 +34,7 @@ const CodeEditor = lazy(() =>
 );
 
 type Side = "files" | "search";
-type Dock = "terminal" | "app" | "problems" | "runs";
+type Dock = "terminal" | "app" | "changes" | "problems" | "runs";
 
 const WIDTHS_KEY = "witness-sim-widths";
 const DOCK_LIMITS = { min: 120, max: 640, start: 208, app: 340 };
@@ -57,8 +59,8 @@ function storedWidths(): { chat: number; side: number } {
 }
 
 /**
- * The coding screen: the assistant on the left, then the files, the editor with tabs and a split
- * view, and a dock below with the terminal, the problems and every run so far.
+ * The coding screen: the files, the editor with tabs and a split view, a dock below with the
+ * terminal, the changes, the problems and every run so far, and the assistant on the right.
  */
 export function Workbench({
   round,
@@ -87,8 +89,9 @@ export function Workbench({
   );
   const [active, setActive] = useState<string>(main);
   const [second, setSecond] = useState<string | null>(null);
-  const [side, setSide] = useState<Side | null>("files");
-  const [chat, setChat] = useState(true);
+  // On a narrow screen the code comes first; the rest opens from the rail.
+  const [side, setSide] = useState<Side | null>(() => (innerWidth >= 768 ? "files" : null));
+  const [chat, setChat] = useState(() => innerWidth >= 1024);
   const [dock, setDock] = useState<Dock | null>(web ? "app" : "terminal");
   const [palette, setPalette] = useState<"files" | "commands" | null>(null);
   const [reveal, setReveal] = useState<{ line: number; at: number } | undefined>(undefined);
@@ -170,6 +173,7 @@ export function Workbench({
     },
     ...(web ? [{ id: "app", label: "Show your app", run: () => setDock("app") }] : []),
     { id: "terminal", label: "Show the terminal", keys: "Ctrl J", run: () => setDock("terminal") },
+    { id: "changes", label: "Show my changes", run: () => setDock("changes") },
     { id: "problems", label: "Show problems", run: () => setDock("problems") },
     { id: "bigger", label: "Bigger code", run: () => setSize((n) => n + 1) },
     { id: "smaller", label: "Smaller code", run: () => setSize((n) => n - 1) },
@@ -219,42 +223,15 @@ export function Workbench({
   );
 
   const failing = runner.problems.length;
+  const changed = paths.filter(
+    (path) => session.files[path as FilePath] !== given[path as FilePath],
+  );
   return (
     // Shortcuts work anywhere on this screen; every one also has a button.
     <div
       onKeyDownCapture={onKey}
       className="sim-bench flex h-full min-h-0 min-w-0 overflow-hidden rounded-xl border border-line bg-canvas"
     >
-      {chat && (
-        <>
-          <div className="min-h-0 shrink-0" style={{ width: widths.chat }}>
-            <AssistantPane
-              round={round}
-              session={session}
-              update={update}
-              source={source}
-              onOpen={open}
-            />
-          </div>
-          <Splitter
-            label="Assistant width"
-            value={widths.chat}
-            min={LIMITS.chat.min}
-            max={LIMITS.chat.max}
-            grows="right"
-            onDragStart={() => {
-              from.current = widths;
-            }}
-            onDrag={(moved) =>
-              setWidths((w) => ({ ...w, chat: fit(from.current.chat + moved, LIMITS.chat) }))
-            }
-            onStep={(direction) =>
-              setWidths((w) => ({ ...w, chat: fit(w.chat + direction * 24, LIMITS.chat) }))
-            }
-          />
-        </>
-      )}
-
       <nav
         aria-label="Panels"
         className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-2"
@@ -479,6 +456,7 @@ export function Workbench({
               [
                 ...(web ? [["app", task.language === "node" ? "Server" : "App"] as const] : []),
                 ["terminal", "Terminal"],
+                ["changes", changed.length ? `Changes (${changed.length})` : "Changes"],
                 ["problems", failing ? `Problems (${failing})` : "Problems"],
                 ["runs", "Runs"],
               ] as const
@@ -519,6 +497,8 @@ export function Workbench({
             <div className="min-h-0" style={{ height: tall }}>
               {dock === "terminal" ? (
                 <Terminal runner={runner} size={size} web={web} />
+              ) : dock === "changes" ? (
+                <Changes paths={changed} given={given} files={session.files} onOpen={open} />
               ) : dock === "problems" ? (
                 <Problems runner={runner} onOpen={open} onTests={onTests} />
               ) : (
@@ -529,6 +509,35 @@ export function Workbench({
         </div>
         {session.mode === "practice" && !over && <Hints id={round.id} source={source} />}
       </div>
+      {chat && (
+        <>
+          <Splitter
+            label="Assistant width"
+            value={widths.chat}
+            min={LIMITS.chat.min}
+            max={LIMITS.chat.max}
+            grows="left"
+            onDragStart={() => {
+              from.current = widths;
+            }}
+            onDrag={(moved) =>
+              setWidths((w) => ({ ...w, chat: fit(from.current.chat + moved, LIMITS.chat) }))
+            }
+            onStep={(direction) =>
+              setWidths((w) => ({ ...w, chat: fit(w.chat + direction * 24, LIMITS.chat) }))
+            }
+          />
+          <div className="min-h-0 shrink-0" style={{ width: widths.chat }}>
+            <AssistantPane
+              round={round}
+              session={session}
+              update={update}
+              source={source}
+              onOpen={open}
+            />
+          </div>
+        </>
+      )}
       {palette && (
         <CommandPalette
           kind={palette}
@@ -538,6 +547,58 @@ export function Workbench({
           onClose={() => setPalette(null)}
         />
       )}
+    </div>
+  );
+}
+
+/** Everything that differs from the repository as it was handed over. */
+function Changes({
+  paths,
+  given,
+  files,
+  onOpen,
+}: {
+  paths: string[];
+  given: Files;
+  files: Files;
+  onOpen: (path: string) => void;
+}) {
+  if (!paths.length)
+    return (
+      <p className="p-3 text-[0.875rem] text-muted">
+        Nothing has changed yet. Every line you or the assistant change shows here.
+      </p>
+    );
+  return (
+    <div className="h-full overflow-auto">
+      {paths.map((path) => {
+        const lines = diffLines(given[path as FilePath] ?? "", files[path as FilePath] ?? "");
+        const count = (kind: string) => lines.filter((line) => line.kind === kind).length;
+        return (
+          <section key={path} aria-label={path} className="border-b border-line last:border-0">
+            <h3 className="sticky top-0 flex items-center gap-3 bg-surface px-3 py-1.5 text-[0.8125rem]">
+              <button
+                type="button"
+                onClick={() => onOpen(path)}
+                className="min-w-0 truncate font-medium hover:underline"
+              >
+                {path}
+              </button>
+              <span className="font-mono text-success">+{count("add")}</span>
+              <span className="font-mono text-signal">−{count("remove")}</span>
+            </h3>
+            <pre className="sim-diff overflow-x-auto text-[0.8125rem] leading-[1.6] [font-family:var(--font-code)]">
+              {diffHunks(lines, 2).map((line, i) => (
+                <span key={i} data-kind={line?.kind ?? "gap"} className="block min-w-max px-3">
+                  {line
+                    ? `${line.kind === "add" ? "+" : line.kind === "remove" ? "−" : " "}  ${line.text}`
+                    : "…"}
+                </span>
+              ))}
+            </pre>
+          </section>
+        );
+      })}
     </div>
   );
 }

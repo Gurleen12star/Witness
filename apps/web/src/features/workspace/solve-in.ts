@@ -37,10 +37,12 @@ const write = (key: string, value: string) => {
  * The language problems open in: the one the student chose last. Until they choose, it's C++ on the
  * HFT track, where the work is in C++, and Python on the others.
  */
-export function preferredLanguage(): SolveIn {
+export function preferredLanguage(otherwise?: SolveIn): SolveIn {
   const saved = read(CHOICE);
   return (
-    SOLVE_IN.find((language) => language === saved) ?? (lastTrack() === "hft" ? "cpp" : "python")
+    SOLVE_IN.find((language) => language === saved) ??
+    otherwise ??
+    (lastTrack() === "hft" ? "cpp" : "python")
   );
 }
 export const preferLanguage = (language: SolveIn) => write(CHOICE, language);
@@ -54,5 +56,5 @@ export const keepDraft = (task: string, language: SolveIn, files: Files) =>
   write(draftKey(task, language), files[SOLVE_FILE[language]] ?? "");
 
 /** A task's first files: a problem that takes any language starts in the student's. */
-export const firstFiles = (task: Pick<Task, "starter" | "solve">): Files =>
-  task.solve ? solveStarter(task.solve.fn, preferredLanguage()) : task.starter;
+export const firstFiles = (task: Pick<Task, "starter" | "solve">, otherwise?: SolveIn): Files =>
+  task.solve ? solveStarter(task.solve.fn, preferredLanguage(otherwise)) : task.starter;

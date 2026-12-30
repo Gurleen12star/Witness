@@ -1,4 +1,4 @@
-import type { Board, InterviewKind, InterviewReport } from "@witness/shared";
+import type { Board, Files, InterviewKind, InterviewReport } from "@witness/shared";
 import { EMPTY_BOARD, type AiFluency } from "@witness/shared";
 import {
   lazy,
@@ -11,21 +11,22 @@ import {
   type ClipboardEvent,
   type ReactNode,
 } from "react";
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import { primaryButton, quietButton } from "@/features/desk/styles";
 import { createLevelMeter } from "@/features/workspace/coach/level";
 import { canListen, canSpeak } from "@/features/workspace/coach/voice";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import type { LearnSource } from "@/features/workspace/source";
-import type { CodeDeskControls } from "./CodeDesk";
-import type { RepoDeskControls } from "./RepoDesk";
 import { Lobby } from "./Lobby";
 import { HAS_BOARD, HAS_CODE, VERDICT_STYLE, type StudioQuestion } from "./questions";
 import { ReportView } from "./ReportView";
 import { SelfView } from "./SelfView";
+import { Handover, WorkScreen } from "./WorkScreen";
 import {
   BURST,
   useInterview,
   type Interview,
+  type Solved,
   type StudioMode,
   type StudioTurn,
 } from "./use-interview";
@@ -33,9 +34,6 @@ import { useMedia, type Media } from "./use-media";
 import { useRecorder } from "./use-recorder";
 
 const CodeDesk = lazy(() => import("./CodeDesk").then((m) => ({ default: m.CodeDesk })));
-const RepoDesk = lazy(() => import("./RepoDesk").then((m) => ({ default: m.RepoDesk })));
-const RepoTicket = lazy(() => import("./RepoDesk").then((m) => ({ default: m.RepoTicket })));
-const TaskText = lazy(() => import("./CodeDesk").then((m) => ({ default: m.TaskText })));
 const BoardEditor = lazy(() =>
   import("@/features/sim/BoardEditor").then((m) => ({ default: m.BoardEditor })),
 );
@@ -139,13 +137,12 @@ export function InterviewStudio(props: StudioProps) {
   );
 }
 
-type Tab = "question" | "code" | "repo" | "board" | "notes";
-
-const TOO_LATE = "The tests didn't run. Try again, or say your answer in words.";
+type Tab = "question" | "code" | "board" | "notes";
 
 /**
- * The room: the conversation on one side, always in sight, and on the other the place to work,
- * which changes with what is asked: the question, an editor, a whiteboard or a whole repository.
+ * The room: the conversation on one side, and on the other the question with a pad for code, a
+ * whiteboard and notes. A problem or a repository takes the whole screen, with Witty quiet, and
+ * the room comes back when the work is handed in.
  */
 function Room({
   source,
@@ -166,37 +163,37 @@ function Room({
 }) {
   const ids = useId();
   const { asked } = room;
-  const stage: Tab = asked?.repo ? "repo" : asked?.task ? "code" : "question";
   /** The question is work to hand in, and hasn't been yet. */
-  const working = stage !== "question" && !room.followUp;
-  const hasCode = HAS_CODE.includes(kind) || questions.some((entry) => entry.task);
-  const hasBoard = HAS_BOARD.includes(kind);
-  // A repository begins with its ticket.
-  const front: Tab = stage === "repo" ? "question" : stage;
+  const working = Boolean(asked?.task ?? asked?.repo) && !room.followUp && !room.feedback;
+  const [open, setOpen] = useState(false);
+  const [handed, setHanded] = useState<Solved | null>(null);
+  /** The code of a problem, for when it's tried again. */
+  const [kept, setKept] = useState<{ task: string; files: Files } | null>(null);
+  const hasCode = HAS_CODE.includes(kind) && !asked?.task && !asked?.repo;
+  const hasBoard = HAS_BOARD.includes(kind) || Boolean(asked?.board);
+  const front: Tab = asked?.board ? "board" : "question";
   const [tab, setTab] = useState<Tab>(front);
   const [side, setSide] = useState<"talk" | "work">("talk");
   const [board, setBoard] = useState<Board>(EMPTY_BOARD);
   const [notes, setNotes] = useState("");
   const [leaving, setLeaving] = useState(false);
-  const desk = useRef<CodeDeskControls>(null);
-  const repo = useRef<RepoDeskControls>(null);
   const [meter] = useState(createLevelMeter);
   // Witty's waves move with its voice; the browser gives no sound to follow, so they imagine it.
   useEffect(() => {
     meter.imagine(room.mood === "speaking");
   }, [meter, room.mood]);
   useEffect(() => () => meter.stop(), [meter]);
-  // Each new question brings its own place to work to the front.
+  // Each new question comes to the front.
   const [shown, setShown] = useState(room.index);
   if (shown !== room.index) {
     setShown(room.index);
     setTab(front);
+    setHanded(null);
   }
   const tabs = (
     [
-      ["question", asked?.repo ? "Ticket" : "Question"],
-      ...(asked?.repo ? [["repo", "Repository"]] : []),
-      ...(hasCode && !asked?.repo ? [["code", "Code"]] : []),
+      ["question", "Question"],
+      ...(hasCode ? [["code", "Code"]] : []),
       ...(hasBoard ? [["board", "Whiteboard"]] : []),
       ["notes", "Notes"],
     ] as [Tab, string][]
@@ -205,34 +202,39 @@ function Room({
     room.note("pasteBlocked");
     room.setWarning("Pasting is off in interviews: answer in your own words.");
   };
-  const [checking, setChecking] = useState(false);
-  const handIn = async () => {
-    setChecking(true);
-    try {
-      if (asked?.repo) {
-        const outcome = await repo.current?.submit();
-        if (!outcome) return room.setWarning(TOO_LATE);
-        if (outcome.ai) onAi(outcome.ai);
-        await room.send(outcome);
-      } else {
-        const outcome = await desk.current?.submit();
-        if (!outcome) return room.setWarning(TOO_LATE);
-        await room.send(outcome);
-      }
-      setSide("talk");
-    } catch {
-      room.setWarning(TOO_LATE);
-    } finally {
-      setChecking(false);
-    }
+  const openWork = () => {
+    room.quiet();
+    setOpen(true);
   };
-  // While Witty talks, the editor's own question can wait a moment.
-  const interject = room.interject;
   const parts = sectionsOf(questions);
   const here = parts.findIndex((part) => room.index < part.until);
   const real = mode === "real";
-  const waiting = room.thinking || checking;
+  const waiting = room.thinking;
   const last = room.index + 1 >= questions.length;
+
+  if (working && open && asked)
+    return (
+      <WorkScreen
+        key={room.index}
+        source={source}
+        asked={asked}
+        real={real}
+        elapsed={room.elapsed}
+        interviewLeft={room.left}
+        warning={room.warning}
+        kept={kept && kept.task === asked.task ? kept.files : undefined}
+        onCode={room.setCode}
+        onFiles={(files) => asked.task && setKept({ task: asked.task, files })}
+        onPaste={sayPaste}
+        onDone={(work, ai) => {
+          setOpen(false);
+          setHanded(work);
+          setSide("talk");
+          if (ai) onAi(ai);
+          void room.send(work);
+        }}
+      />
+    );
 
   return (
     <>
@@ -326,16 +328,12 @@ function Room({
             onClick={() => setSide(id)}
             className="h-11 border-b-2 border-transparent text-[0.9375rem] font-medium text-muted aria-pressed:border-signal aria-pressed:text-ink"
           >
-            {id === "talk"
-              ? "Conversation"
-              : (tabs.find((entry) => entry.id === stage)?.label ?? "Work")}
+            {id === "talk" ? "Conversation" : "Question"}
           </button>
         ))}
       </div>
 
-      <main
-        className={`min-h-0 min-w-0 flex-1 lg:grid ${stage === "repo" ? "lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]"}`}
-      >
+      <main className="min-h-0 min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
         <Conversation
           room={room}
           media={media}
@@ -344,6 +342,7 @@ function Room({
           working={working}
           waiting={waiting}
           onPaste={sayPaste}
+          onOpen={working ? openWork : null}
           className={side === "talk" ? "flex h-full" : "hidden lg:flex"}
         />
 
@@ -372,16 +371,6 @@ function Room({
                 </button>
               ))}
             </div>
-            {working && !room.feedback && (
-              <button
-                type="button"
-                disabled={waiting}
-                onClick={() => void handIn()}
-                className="inline-flex h-9 shrink-0 items-center rounded-lg bg-signal px-4 text-[0.875rem] font-semibold whitespace-nowrap text-on-signal transition-transform active:scale-[0.98] disabled:opacity-50"
-              >
-                {checking ? "Running the tests…" : "Submit my code"}
-              </button>
-            )}
           </div>
           <div
             role="tabpanel"
@@ -392,61 +381,33 @@ function Room({
             {tab === "question" &&
               (room.feedback ? (
                 <FeedbackCard room={room} last={last} />
-              ) : (
-                <Asked
-                  room={room}
-                  total={questions.length}
-                  source={source}
-                  onRepo={() => setTab("repo")}
+              ) : working && asked ? (
+                <Handover
+                  key={`${String(room.index)}-${String(room.turns.length)}`}
+                  asked={asked}
+                  speaking={room.mood === "speaking"}
+                  onOpen={openWork}
                 />
+              ) : (
+                <Asked room={room} total={questions.length} handed={handed} />
               ))}
             {room.feedback && tab !== "question" && (
               <div className="shrink-0 border-b border-line">
                 <FeedbackCard room={room} last={last} />
               </div>
             )}
-            {hasCode && !asked?.repo && (
+            {hasCode && (
               <div className={tab === "code" ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"}>
                 <Suspense fallback={<p className="p-4 text-muted">Opening the editor…</p>}>
-                  <div
-                    className={`min-h-0 min-w-0 flex-1 ${asked?.task ? "lg:grid lg:grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)]" : "flex flex-col"}`}
-                  >
-                    {asked?.task && (
-                      <div className="min-w-0 overflow-y-auto border-line p-4 lg:border-r">
-                        <TaskText source={source} taskId={asked.task} />
-                      </div>
-                    )}
-                    <div className="flex min-h-[32rem] min-w-0 flex-col lg:min-h-0">
-                      <CodeDesk
-                        key={asked?.task ?? "pad"}
-                        source={source}
-                        taskId={asked?.task}
-                        onCode={room.setCode}
-                        onPaste={sayPaste}
-                        onAsk={working ? interject : undefined}
-                        controls={desk}
-                      />
-                    </div>
-                  </div>
-                </Suspense>
-              </div>
-            )}
-            {asked?.repo && (
-              <div className={tab === "repo" ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"}>
-                <Suspense fallback={<p className="p-4 text-muted">Opening the repository…</p>}>
-                  <RepoDesk
-                    key={asked.repo}
-                    source={source}
-                    repo={asked.repo}
-                    help={!real}
-                    onAsk={interject}
-                    controls={repo}
-                  />
+                  <CodeDesk source={source} onCode={room.setCode} onPaste={sayPaste} />
                 </Suspense>
               </div>
             )}
             {tab === "board" && (
-              <div className="flex min-h-[34rem] min-w-0 flex-1 flex-col p-2 lg:min-h-0">
+              <div className="flex min-h-[34rem] min-w-0 flex-1 flex-col gap-2 p-2 lg:min-h-0">
+                <p className="shrink-0 px-3 pt-2 text-[1.0625rem] font-semibold text-pretty">
+                  {room.question}
+                </p>
                 <Suspense fallback={<p className="p-4 text-muted">Opening the whiteboard…</p>}>
                   <BoardEditor board={board} onChange={setBoard} subject="system" />
                 </Suspense>
@@ -486,17 +447,7 @@ export function sectionsOf(questions: readonly StudioQuestion[]) {
 }
 
 /** The question on its own, large: what's asked, the lines it's about, and any hints. */
-function Asked({
-  room,
-  total,
-  source,
-  onRepo,
-}: {
-  room: Interview;
-  total: number;
-  source: LearnSource;
-  onRepo: () => void;
-}) {
+function Asked({ room, total, handed }: { room: Interview; total: number; handed: Solved | null }) {
   const { asked } = room;
   const hint = room.allHints[room.hints - 1];
   return (
@@ -523,15 +474,18 @@ function Asked({
           </pre>
         </div>
       )}
-      {asked?.task && !room.followUp && (
-        <Suspense fallback={null}>
-          <TaskText source={source} taskId={asked.task} />
-        </Suspense>
-      )}
-      {asked?.repo && !room.followUp && (
-        <Suspense fallback={null}>
-          <RepoTicket repo={asked.repo} onOpen={onRepo} />
-        </Suspense>
+      {handed?.code && (
+        <figure className="min-w-0 overflow-hidden rounded-xl border border-line bg-[var(--code-bg)]">
+          <figcaption className="border-b border-line px-4 py-2 text-[0.8125rem] text-muted">
+            Your code, {handed.passed} of {handed.total} tests
+          </figcaption>
+          <ScrollPre
+            label="Your code"
+            className="max-h-[26rem] overflow-auto px-4 py-3 font-mono text-[0.8125rem] leading-relaxed"
+          >
+            {handed.code}
+          </ScrollPre>
+        </figure>
       )}
       {hint && (
         <div role="status" className="studio-ask rounded-xl bg-signal-soft px-4 py-3">
@@ -539,7 +493,7 @@ function Asked({
           <p className="mt-0.5 text-[0.9375rem] text-pretty">{hint}</p>
         </div>
       )}
-      {!asked?.task && !asked?.repo && (
+      {!handed && (
         <p className="text-[0.875rem] text-pretty text-muted">
           Think for a moment, then answer in the conversation: the idea first, then why, then an
           example of your own.
@@ -558,6 +512,7 @@ function Conversation({
   working,
   waiting,
   onPaste,
+  onOpen,
   className,
 }: {
   room: Interview;
@@ -567,12 +522,14 @@ function Conversation({
   working: boolean;
   waiting: boolean;
   onPaste: () => void;
+  /** Opens the work, when that's what comes next: on a phone it isn't in sight otherwise. */
+  onOpen: (() => void) | null;
   className: string;
 }) {
   const id = useId();
   const log = useRef<HTMLOListElement>(null);
   useEffect(() => {
-    // After the layout has settled: a repository makes this column narrower, and the text longer.
+    // After the layout has settled.
     const timer = window.setTimeout(
       () => log.current?.scrollTo({ top: log.current.scrollHeight }),
       60,
@@ -586,10 +543,10 @@ function Conversation({
         ? "Listening to you"
         : waiting
           ? "Thinking"
-          : working && !room.aside
-            ? "Watching you work"
+          : working
+            ? "Handing over to you"
             : "Waiting for you";
-  const open = !room.feedback && (!working || room.aside !== null || room.hearing || !waiting);
+  const open = !room.feedback && !working;
   const blockPaste = (event: ClipboardEvent) => {
     event.preventDefault();
     onPaste();
@@ -601,10 +558,7 @@ function Conversation({
       room.note("burst");
     room.setDraft(next);
   };
-  const send = () => {
-    if (working && !room.aside) void room.remark();
-    else void room.send();
-  };
+  const send = () => void room.send();
   return (
     <section
       aria-label="Conversation"
@@ -705,8 +659,8 @@ function Conversation({
                 ? "Read the feedback, then go on."
                 : room.hearing
                   ? "Speak. Your words appear here."
-                  : working && !room.aside
-                    ? "Think aloud: say your plan while you work."
+                  : working
+                    ? "The editor opens in a moment."
                     : "Answer as you would out loud."
             }
             className="block max-h-48 min-h-20 w-full resize-none bg-transparent px-3.5 pt-3 text-[0.9375rem] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted"
@@ -744,7 +698,7 @@ function Conversation({
                 </Round>
               </>
             )}
-            {mode === "practice" && room.allHints.length > 0 && !room.feedback && !room.aside && (
+            {mode === "practice" && room.allHints.length > 0 && !room.feedback && !working && (
               <button
                 type="button"
                 className="h-9 rounded-lg px-2.5 text-[0.8125rem] font-medium text-muted hover:text-ink disabled:opacity-50"
@@ -754,13 +708,22 @@ function Conversation({
                 {room.hints ? `Hint (${room.allHints.length - room.hints} left)` : "Give me a hint"}
               </button>
             )}
+            {onOpen && (
+              <button
+                type="button"
+                className="ml-auto inline-flex h-9 items-center rounded-lg bg-signal px-3.5 text-[0.875rem] font-semibold whitespace-nowrap text-on-signal lg:hidden"
+                onClick={onOpen}
+              >
+                Start now
+              </button>
+            )}
             <button
               type="button"
-              className="ml-auto inline-flex h-9 items-center rounded-lg bg-signal px-3.5 text-[0.875rem] font-semibold whitespace-nowrap text-on-signal disabled:opacity-50"
+              className={`ml-auto inline-flex h-9 items-center rounded-lg bg-signal px-3.5 text-[0.875rem] font-semibold whitespace-nowrap text-on-signal disabled:opacity-50 ${onOpen ? "max-lg:hidden" : ""}`}
               disabled={!open || waiting || !room.draft.trim()}
               onClick={send}
             >
-              {room.thinking ? "Thinking…" : working && !room.aside ? "Say it" : "Send my answer"}
+              {room.thinking ? "Thinking…" : "Send my answer"}
             </button>
           </div>
         </div>

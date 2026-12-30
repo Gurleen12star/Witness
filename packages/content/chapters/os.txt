@@ -1,0 +1,229 @@
+# 9
+## 20 | Linux in Practice: Commands, Rights, and Scripts
+Nearly every server in the world runs Linux, and hardly one has a mouse. You sit in front of a black window and type. In the beginning it feels like a conversation in a foreign language. After a week you notice: it consists of sentences with a verb (the command), an adverb (the option) and an object (the file). And of a genius connecting word: the vertical bar.
+
+@ Shell | A shell is a program that reads commands, starts programs and connects their input and output. | An interpreter between you and the kernel. | bash, zsh.
+
+@ Pipe | A pipe connects the standard output of one process to the standard input of the next. | A conveyor belt between two machines. | ls ∣ wc -l
+
+```picture flow Small tools in a row
+page | log file | 2 GB of lines
+magnifier | grep ERROR | only these
+scissors | cut, awk | one column
+abacus | sort, uniq -c | count
+podium | head | the top ten
+```
+
+```bash The ten addresses with the most errors
+grep ' 500 ' access.log | awk '{print $1}' | sort | uniq -c | sort -rn | head -10
+```
+
+| I want to | Command |
+| Where am I, what's here? | `pwd`, `ls -la` |
+| Look into a long file | `less`, `tail -f` |
+| Find files | `find . -name '*.log' -mtime +7` |
+| Who's using the CPU? | `top`, `ps aux` |
+| Who's on port 80? | `ss -ltnp` |
+| How full is the disk? | `df -h`, `du -sh *` |
+| End a process | `kill 123`, only in an emergency `-9` |
+
+### Rights: three times three
+```worked Reading -rwxr-x---
+given: -rwxr-x--- 1 asha dev script.sh
+find: The number; who may do what
+- Owner rwx | 4 + 2 + 1 = 7
+- Group r-x | 4 + 1 = 5
+- Others --- | 0
+answer: 750. Asha may do everything, the group `dev` read and execute, nobody else anything. `chmod 750 script.sh`.
+```
+
+```compare > | >>
+Writes | Into the file: old contents gone | At the end
+Errors go along? | No: `2>` or `2>&1` | No
+same: Redirect the output from the screen.
+```
+
+```bash A script that doesn't do any harm
+#!/usr/bin/env bash
+set -euo pipefail                      # stop at the first error, at unknown variables
+src=${1:?usage: backup.sh folder}
+target="/backup/$(date +%F).tar.gz"
+tar -czf "$target" "$src"
+find /backup -name '*.tar.gz' -mtime +14 -delete
+echo "done: $(du -h "$target" | cut -f1)"
+```
+
+```diagram What happens at “ls | wc -l”?
+[Shell reads the line] -> [Creates a pipe] -> [fork: child 1 → exec ls, writes in] -> [fork: child 2 → exec wc, reads out] -> [Shell waits for both]
+```
+
+> Always put variables in quotation marks: `"$name"`. A file name with a space otherwise becomes two.
+
+! `rm -rf "$folder/"*` with an empty `$folder` deletes everything from the root. `set -u` prevents just this.
+
+```exam
+2 | What does chmod 644 mean?
+Owner reads and writes, group and others only read.
+
+5 | Difference between a hard link and a symbolic link?
+Hard: second name for the same inode, same file system, survives deletion of the first; symbolic: a file containing a path, may dangle and cross file systems.
+
+10 | A web server doesn't answer. Give the examination in steps with commands and possible findings.
+**1. Reachable?** ping, ssh; if ssh works: machine alive. **2. Process there?** `systemctl status nginx`; `journalctl -u nginx -n 50`: “address already in use” / “permission denied”. **3. Listening?** `ss -ltnp ∣ grep :80`; only 127.0.0.1? → wrong binding. **4. Answers locally?** `curl -v localhost`: yes → firewall (`iptables -L`, cloud rules), DNS (`dig`). **5. Load** `uptime`: load 45 with 8 cores: `top`: CPU or wa? high wa: disk: `iostat -x 1`. **6. Memory** `free -h`; `dmesg ∣ grep -i oom`: killed by the OOM killer. **7. Disk full** `df -h` and **inodes** `df -i`: 100% though space is free: millions of small session files. Deleted but still open: `lsof +L1`. **8. Limits** `ulimit -n`: “too many open files”: 1,024. **9. Backend** 502/504: application behind it: its log. **10. Repair**: the smallest thing (delete old logs, restart), note time; afterwards cause: logrotate, alarm at 80%. **Order** from the outside inwards; one change at a time; write down what you did.
+```
+? You want to add a line to a file without deleting its contents. Which sign?
+* >>
+- >
+- |
+- <
+= A single > empties the file first.
+
+# 8
+## 20 | Processes That Talk: IPC
+Two processes live in separate flats with thick walls. Neither can look into the other's memory: that's intentional, for safety. But they want to work together. So there are pipes through the wall, letterboxes, a bell, and a shared garden whose gate needs a lock. Each way has its price: the more comfortable, the more copies; the quicker, the more care's needed.
+
+@ Inter-process communication | IPC comprises the mechanisms by which processes with separate address spaces exchange data and synchronise. | Pipes through the wall. | Pipe, socket, shared memory, signal.
+
+| Way | Picture | Speed | For |
+| Pipe | One-way tube | ~1–5 GB/s | Parent ↔ child, shell |
+| Named pipe (FIFO) | Tube with a name | The same | Strangers on one computer |
+| Message queue | Letterbox | Medium | Separate messages |
+| Socket | Telephone | Medium; also over the network | Everything |
+| Shared memory | Shared garden | Quickest: no copy | Large data |
+| Signal | Bell | – | “Stop!”, “Read your settings again!” |
+
+```compare Message passing | Shared memory
+Kernel involved | Each time: two copies | Only at the beginning
+Synchronisation | Built in | You yourself: semaphore, mutex
+Mistakes | Few | Race conditions
+same: Both transport data over the process border.
+```
+
+```diagram A pipe with parent and child
+[Parent: pipe(fd)] -> [fork()] -> [Child closes the read end, writes to fd 1] -> [Kernel buffer 64 KB] -> [Parent closes the write end, reads from fd 0] -> {Write end closed everywhere?} : yes -> [read() returns 0: end]
+```
+
+```worked Copying a picture of 24 MB
+given: Pipe at 2 GB/s (write + read); shared memory
+find: Time to hand over
+- Pipe | 12 ms: at 60 pictures/s 72% of a core
+- Shared memory | 0 copies: only a sign “ready”: ~10 µs
+answer: That's why browsers, video programs and databases use shared memory, with a small message as the bell.
+```
+
+```run Producer and consumer with a bounded store. Change the size
+import queue, threading
+
+store, log = queue.Queue(maxsize=3), []
+def cook():
+    for i in range(6): store.put(i); log.append(f"cook +{i}")
+    store.put(None)
+def guest():
+    while (x := store.get()) is not None: log.append(f"guest -{x}")
+a, b = threading.Thread(target=cook), threading.Thread(target=guest)
+a.start(); b.start(); a.join(); b.join()
+print(len([l for l in log if l[0] == "c"]), "cooked,", len([l for l in log if l[0] == "g"]), "eaten; never more than 3 in store")
+```
+
+```picture parts Three signals to know
+bell | SIGTERM | please finish
+bomb | SIGKILL | gone, can't be caught
+hand | SIGINT | Ctrl + C
+```
+
+> Closing unused pipe ends isn't tidiness but necessity: otherwise the reader waits for ever for an end that never comes.
+
+! In a signal handler hardly anything's allowed: no printf, no malloc. Set a flag, and look at it in the main loop.
+
+```exam
+2 | Name two differences between a pipe and a message queue.
+Pipe: byte stream without borders, usually related processes; queue: separate messages, optionally with priority/type, any processes.
+
+5 | What's the value of x printed by the parent? int x = 5; if (fork() == 0) x = 10; else { wait(NULL); printf("%d", x); }
+5: the child has its own copy.
+
+10 | Producer–consumer with shared memory: solution with semaphores, why this order, what if the consumer crashes?
+**Shared**: buffer[N], in, out; semaphores empty = N, full = 0, mutex = 1 (process-shared). **Producer**: wait(empty); wait(mutex); buffer[in] = x; in = (in + 1) % N; signal(mutex); signal(full). **Consumer**: wait(full); wait(mutex); …; signal(mutex); signal(empty). **Order**: if the producer takes mutex first and then waits for empty (buffer full), the consumer never gets the mutex: deadlock. The order of the signals doesn't matter for correctness. **One producer, one consumer**: mutex unnecessary: in and out each have one writer. **Consumer crashes** holding the mutex: all wait for ever: robust mutex (PTHREAD_MUTEX_ROBUST: next one gets EOWNERDEAD, repairs) or time-outs; with sockets/pipes the kernel closes the end by itself: an advantage of message passing. **Crash between** taking and processing: item lost: acknowledge afterwards. **POSIX**: shm_open, ftruncate, mmap(MAP_SHARED); delete with shm_unlink, otherwise it remains until a restart. **Speed**: 10 M small messages/s with a ring and busy waiting; 300,000/s with semaphores (system call); pipe ~1 M.
+```
+? Which IPC is quickest for large amounts of data on the same computer?
+* Shared memory
+- A pipe
+- A socket
+- A signal
+= Nothing has to be copied through the kernel.
+
+# 10
+## 20 | Protection, Security, and Virtual Machines
+In a hotel, each guest's card opens his own door, the staff's opens several, the manager's all. A lost guest card is annoying, a lost manager's card a catastrophe. That's the reason behind the most important rule in security: *give everybody only as many keys as he needs for his work*. And whoever wants complete separation builds not rooms, but entire houses inside the house: virtual machines.
+
+@ Least privilege | The principle of least privilege grants each subject only the rights needed for its task. | Only the key for your own room. | The web server may read /var/www, nothing else.
+
+@ Access matrix | An access matrix lists the rights of each subject (row) on each object (column). | Who may do what with what? | Asha: report rw, salaries –.
+
+```compare Access control list | Capability
+Stored at | The object: “who may?” | The subject: a key ring
+Question answered easily | Who can open this file? | What can this process do?
+Take away | Easy: strike from the list | Hard: keys are out there
+same: Column or row of the same matrix.
+```
+
+```picture parts Common attacks
+box | Buffer overflow | writes over the return address
+horse | Trojan horse | useful in front, evil behind
+bug | Worm | spreads by itself
+door | Back door | secret entrance
+```
+
+### Why long inputs are dangerous
+```worked Buffer overflow
+given: char name[16]; gets(name); the input has 40 characters
+find: What lies behind it on the stack?
+- 16 | name
+- 8 | saved frame pointer
+- 8 | *return address*: now the attacker's
+answer: The function “returns” to where the attacker wants. Protection: check the length (fgets), a canary value before the return address, stack not executable (NX), random addresses (ASLR). None alone is enough.
+```
+
+### Computers inside a computer
+```diagram Virtual machine and container
+[Hardware] -> [Hypervisor] -> [Guest kernel 1 → programs]
+[Hypervisor] -> [Guest kernel 2 → programs]
+[Hardware] -> [One Linux kernel] -> [Container 1: own view of processes, files, network]
+[One Linux kernel] -> [Container 2]
+```
+
+| | Virtual machine | Container |
+| Own kernel | Yes | No |
+| Starts in | 10–60 s | 0.1–1 s |
+| Size | GB | MB |
+| Separation | Strong | Weaker: a kernel bug concerns all |
+| Another operating system | Yes | No |
+
+```worked Containers on a server
+given: 64 GB; VM 1 GB for the guest system + 1 GB application; container 1 GB application + 20 MB
+find: How many fit?
+- VM | 32
+- Container | 62
+answer: Almost double; and the start time makes the difference between “new copy in a minute” and “at once”.
+```
+
+> Passwords: never store them, only a slow hash with salt (Argon2, bcrypt). “Slow” is intentional: 0.1 s for you, centuries for the thief.
+
+! Containers running as root with `--privileged` aren't separated at all. It's a house with all doors taken off the hinges.
+
+```exam
+2 | What is the difference between authentication and authorisation?
+Who are you? against: what are you allowed to do?
+
+5 | What are Linux namespaces and cgroups for?
+Namespaces: own view (PIDs, network, mounts, users); cgroups: limits (CPU, memory). Together = container.
+
+10 | Explain trap-and-emulate, two-stage address translation, and compare type 1 and type 2 hypervisors.
+**Trap-and-emulate**: guest kernel runs *unprivileged*; a privileged instruction (switching off interrupts, new page table) traps → hypervisor imitates it for this guest. **Condition** (Popek–Goldberg 1974): every sensitive instruction must trap; old x86 had 17 that didn't: binary translation (VMware) or adapted guest (Xen paravirtual); since 2005 VT-x/AMD-V: own “guest mode”: vmentry/vmexit ~1,000 cycles. **Memory**: guest virtual → guest physical → machine: earlier shadow page tables (each change traps); now nested tables (EPT): on a TLB miss up to 24 instead of 4 accesses: huge pages help. **Devices**: emulate (slow), virtio (shared ring buffer), pass through (SR-IOV). **Type 1** directly on the hardware: Xen, Hyper-V, ESXi: data centre; **type 2** as a program on an operating system: VirtualBox: development. KVM: Linux itself becomes one: in between. **Costs** CPU 1–3%, I/O 5–20%. **Moving live**: copy memory while running, dirty pages again, short pause ~50 ms. **Safety**: escape is rare but possible (device emulation): cloud providers: small hypervisor (Firecracker: a VM in 125 ms).
+```
+? What do containers share that virtual machines don't?
+* The operating system's kernel
+- The hard disk
+- The network cable
+- Nothing
+= That's why they're light, and less strictly separated.

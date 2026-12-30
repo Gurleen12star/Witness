@@ -1,0 +1,374 @@
+# 7
+## 20 | Databases From Zero
+A shopkeeper keeps books: one for customers, one for orders. With 50 customers this works. With 50,000 the trouble begins: Asha has moved, and her old address still stands in 30 places. Two assistants sell the last lamp at the same time. The power fails in the middle of writing. A database management system is the answer to exactly these three annoyances, and it has been the same answer for fifty years.
+
+@ Database | A database is an organised, shared collection of related data. | The books. | Customers, orders.
+
+@ DBMS | A database management system is software that defines, stores, queries and protects databases for many users. | The bookkeeper who never sleeps. | PostgreSQL, MySQL, Oracle.
+
+```compare Files | DBMS
+The same thing in several places | Yes: contradicts itself | Once, referred to
+Two at the same time | Overwrite each other | Transactions
+Question | Write a program | One SQL sentence
+Power cut | Half written | All or nothing
+same: In the end both are bytes on a disk.
+```
+
+```picture parts Three views (ANSI/SPARC)
+glasses | External | what each user sees
+blocks | Conceptual | all tables and rules
+cd | Internal | files, indexes, pages
+```
+If the index changes, no program notices it (*physical* independence). If a column's added, old views still work (*logical* independence).
+
+```query The first three questions of every shop
+CREATE TABLE customer (id INTEGER PRIMARY KEY, name TEXT, city TEXT);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customer(id), amount INTEGER);
+INSERT INTO customer VALUES (1, 'Asha', 'Pune'), (2, 'Ravi', 'Delhi'), (3, 'Meena', 'Pune');
+INSERT INTO orders VALUES (1, 1, 500), (2, 1, 700), (3, 2, 300);
+SELECT c.name, COUNT(o.id) AS orders, COALESCE(SUM(o.amount), 0) AS total
+FROM customer c LEFT JOIN orders o ON o.customer_id = c.id
+GROUP BY c.id ORDER BY total DESC;
+```
+
+| Language | For | Words |
+| DDL | Building | CREATE, ALTER, DROP |
+| DML | Working | SELECT, INSERT, UPDATE, DELETE |
+| DCL | Rights | GRANT, REVOKE |
+| TCL | Transactions | COMMIT, ROLLBACK |
+
+```diagram What happens to an SQL sentence
+[SQL] -> [Parser: grammar, names] -> [Optimiser: cheapest plan] -> [Executor] -> [Buffer in memory] -> [Disk]
+```
+
+```worked Why a buffer?
+given: 1,000 pages needed; 98% are in memory; SSD 0.1 ms, memory 0.1 µs
+find: Time with and without
+- Without | 100 ms
+- With: 20 pages from the SSD | 2 ms
+answer: 50 times quicker. A good part of database tuning is called: “let the hot pages fit into memory”.
+```
+
+| Person | Does |
+| Administrator (DBA) | Rights, backup, speed |
+| Designer | Tables, rules |
+| Application programmer | SQL in programs |
+| End user | Clicks |
+
+> Say *what* you want, not *how*. The optimiser knows sizes and indexes better than you, and it finds a new way when the data grow.
+
+! A database isn't a backup. `DELETE` without `WHERE` is carried out reliably, lastingly and on all copies.
+
+```exam
+2 | What is a schema, and what an instance?
+Schema: the structure (rarely changes); instance: the contents at a moment.
+
+5 | Explain physical and logical data independence with an example each.
+Physical: new index/other disk: programs unchanged. Logical: table split, a view with the old name keeps old programs running.
+
+10 | Compare hierarchical, network, relational and document models with the same example (students, courses, marks), and explain why the relational one won.
+**Hierarchical** (tree): course → students: Asha in 3 courses is stored 3 times; “all courses of Asha” means searching all trees. **Network**: records with pointers in both directions: no doubling, but the program *navigates* along pointers: structure changes → all programs change. **Relational** (Codd 1970): student(id, name), course(id, title), mark(student, course, value): connections by *values*; question is a sentence: SELECT … JOIN: in any direction; set-oriented: an optimiser is possible. **Document**: {student, courses: [{title, mark}]}: everything about one student in one access: quick, flexible fields; course title changes → thousands of documents; “average by course” expensive. **Why won**: independence, declarative language, theory (normal forms), one data stock for unforeseen questions. Early criticism: joins slow: solved by indexes, optimiser, hardware. **Today** mixtures: PostgreSQL has JSON columns: fixed things as columns, variable ones as JSON. **Choice**: questions unknown/many-sided → relational; always read as a whole, no cross-references → document; relationships of relationships → graph.
+```
+? What does “declarative” mean about SQL?
+* You say what you want, the system decides how
+- You write every step
+- You need a mouse
+- It's only for tables with names
+= The optimiser chooses way and order.
+
+# 3
+## 20 | ER Diagrams and Keys
+Before a house is built, somebody draws it. With databases it's the same: whoever begins with CREATE TABLE is laying bricks without a plan. The plan has three signs: boxes for *things*, diamonds for *relationships*, ovals for *properties*. You draw it together with people who know nothing about computers, and just that is its strength: a hospital's head nurse can say, “no, a patient can have two rooms on the same day.”
+
+@ Entity–relationship model | The ER model describes a domain by entities, their attributes and the relationships between them. | A map of what exists. | Student – attends – course.
+
+@ Candidate key | A candidate key is a minimal set of attributes that uniquely identifies every row. | The smallest thing by which one can tell everybody apart. | {roll number}, {email}.
+
+```diagram A college
+[Student: roll no, name] -> {attends: mark} : N to M -> [Course: code, title]
+[Teacher: id, name] -> {teaches} : 1 to N -> [Course: code, title]
+[Teacher: id, name] -> {heads} : 1 to 1 -> [Department: name]
+```
+
+| Relationship | Becomes in tables |
+| 1 : N | Foreign key on the N side |
+| N : M | A table of its own with both keys |
+| 1 : 1 | Foreign key + UNIQUE, on the side that must take part |
+| Property with several values | Its own table |
+| Weak entity (dependent on a strong one) | Key = key of the strong one + own number |
+
+```worked From the drawing to tables
+given: Student N:M course with a mark; student has several phone numbers
+find: The tables
+- student(roll_no, name) | course(code, title)
+- attends(roll_no, code, mark) | key: both together
+- phone(roll_no, number) |
+answer: Four tables. The mark belongs neither to the student nor to the course: it belongs to the *relationship*.
+```
+
+```compare Natural key | Surrogate key
+Example | Email, PAN | 1, 2, 3 … or a UUID
+Changes | Perhaps! | Never
+Says something | Yes | No
+same: Unique. Usual today: surrogate as primary key, natural one UNIQUE as well.
+```
+
+### Finding keys with closures
+```worked R(A, B, C, D), A → B, B → C, CD → A
+given: These dependencies
+find: The candidate keys
+- D appears nowhere on the right | must be in every key
+- {A, D}⁺ | A D B C ✓
+- {B, D}⁺ | B D C A ✓
+- {C, D}⁺ | C D A B ✓; {D}⁺ = D
+answer: AD, BD, CD.
+```
+
+```picture parts Kinds of keys
+bag | Super key | unique, perhaps too much
+key | Candidate key | nothing to spare
+crown | Primary key | the chosen one
+link | Foreign key | points to another table
+```
+
+> Ask about each relationship in both directions: “Can a doctor have several patients? Can a patient have several doctors? Must he have one?” Four answers, and the drawing's fixed.
+
+! “Age” as a property is wrong tomorrow. Store the date of birth.
+
+```exam
+2 | What's a weak entity? Example.
+One that can't be identified without its owner: line of an invoice; key (invoice no, line no).
+
+5 | R(A,B,C,D,E), A→BC, CD→E, B→D, E→A. Candidate keys?
+A⁺ = ABCDE; E → A; CD → E; B → D so BC → CD: A, E, CD, BC.
+
+10 | Design a library: ER in words, tables with keys and rules, three rules the ER diagram can't express.
+**Entities**: book (isbn, title, year), copy (weak: isbn + copy_no, state), author, member, loan. **Relationships**: author N:M book; book 1:N copy; member 1:N loan; copy 1:N loan (over time!). **Tables**: book(isbn PK, title NOT NULL, year); author(id PK, name); wrote(isbn FK, author_id FK, position, PK both); copy(isbn FK, copy_no, state CHECK in (…), PK both); member(id PK, name, email UNIQUE, since); loan(id PK, isbn, copy_no, FK both → copy, member_id FK, out DATE NOT NULL, due, back DATE NULL, CHECK (back IS NULL OR back >= out)). **On delete**: book with copies: RESTRICT; wrote: CASCADE. **Not in the diagram**: (1) a copy can be out only *once* at the same time: partial unique index on (isbn, copy_no) WHERE back IS NULL. (2) at most 5 open loans for each member: trigger or check in a transaction with a lock on the member. (3) no loan if there's an overdue one. **History**: address of the member at loan time? copy it if it matters. **Indexes**: loan(member_id), partial one for open loans. **Reservation**: queue: reservation(isbn, member_id, at): for the book, not the copy. **Check** with 5 questions: “who has this copy?”, “overdue today?”: possible without gymnastics ✓.
+```
+? Students attend courses (N : M) and get marks in them. Where does the mark belong?
+* In the table that connects student and course
+- To the student
+- To the course
+- In a file
+= It exists only for a pair of the two.
+
+# 2
+## 20 | Joins and Windows
+Two lists: customers and orders. Alone each is half the truth. A join lays them next to each other and connects what belongs together. That sounds simple, until someone asks: “And customers without an order?” The second tool of this chapter solves a more recent problem: “For each row, but with a look at its neighbours”: rank, running total, difference from the previous day.
+
+@ Join | A join combines rows of two tables for which a condition holds. | Lay two lists next to each other. | orders.customer_id = customer.id.
+
+@ Window function | A window function computes a value for each row over a set of related rows without merging them. | Look left and right, but every row stays. | SUM(x) OVER (ORDER BY day).
+
+| Join | Keeps |
+| INNER | Only pairs |
+| LEFT | All on the left; missing → NULL |
+| FULL | All from both |
+| CROSS | Every with every |
+| SELF | A table with itself: employee and boss |
+
+```worked Count rows before you begin
+given: A has x = 1, 1, 2, 3; B has x = 1, 1, 3, 4
+find: Number of rows: inner, left, full
+- 1: 2 × 2 = 4; 3: 1 | inner 5
+- + 2 from A | left 6
+- + 4 from B | full 7
+answer: 5, 6, 7. Duplicates multiply! A sum after a join over two “N sides” is therefore too large: the most frequent wrong number in reports.
+```
+
+```query Never bought anything; and who's best in each city
+CREATE TABLE customer (id INTEGER PRIMARY KEY, name TEXT, city TEXT);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, day INTEGER, amount INTEGER);
+INSERT INTO customer VALUES (1,'Asha','Pune'),(2,'Ravi','Delhi'),(3,'Meena','Pune'),(4,'Kiran','Delhi');
+INSERT INTO orders VALUES (1,1,1,500),(2,1,3,700),(3,2,2,300),(4,3,2,900),(5,3,4,100);
+SELECT c.name, c.city, SUM(o.amount) AS total,
+       RANK() OVER (PARTITION BY c.city ORDER BY SUM(o.amount) DESC) AS place
+FROM customer c LEFT JOIN orders o ON o.customer_id = c.id
+GROUP BY c.id ORDER BY c.city, place;
+```
+
+```compare GROUP BY | Window
+Rows afterwards | One for each group | All
+Ask | Total of each city | Each row *and* the total of its city
+same: The same functions: SUM, AVG, COUNT.
+```
+
+| Function | 100, 90, 90, 80 becomes |
+| ROW_NUMBER | 1 2 3 4 |
+| RANK | 1 2 2 4 |
+| DENSE_RANK | 1 2 2 3 |
+| LAG(x) | –, 100, 90, 90 |
+
+```diagram In which order SQL really works
+[FROM, JOIN] -> [WHERE] -> [GROUP BY] -> [HAVING] -> [Windows, SELECT] -> [DISTINCT] -> [ORDER BY] -> [LIMIT]
+```
+That's why a window can't stand in WHERE: it doesn't exist yet. Put it into a subquery or a WITH.
+
+> With LEFT JOIN, conditions on the *right* table belong in ON. In WHERE they throw the NULL rows out again, and the LEFT was in vain.
+
+! `NOT IN (SELECT …)` with a single NULL in it returns nothing at all. Use `NOT EXISTS`.
+
+```exam
+2 | What does a self join do? Example.
+Joins a table with itself under two aliases: employee e JOIN employee b ON e.boss_id = b.id.
+
+5 | Second-highest salary for each department, with ties?
+DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) in a subquery, outside WHERE r = 2.
+
+10 | Explain nested loop, hash and merge join with costs for R = 1,000 pages/100,000 rows, S = 500 pages/50,000 rows, buffer 52 pages; when does the optimiser choose which?
+**Block nested loop** smaller outside: ⌈500/50⌉ = 10 rounds × 1,000 + 500 = **10,500** pages. **Index nested loop**: for each outer row an index access 3–4 pages: 50,000 × 4 = 200,000: bad here; excellent if a WHERE leaves only 10 rows: 40. **Hash join**: build side S; memory 52 < 500: Grace: partition both (read + write), then read: 3 × (1,000 + 500) = **4,500**; if S fitted: 1,500. Condition: buffer ≥ √(500·f) ≈ 25 ✓. Only equality. **Sort-merge**: sort each with 2 passes: 4 × 1,500 (R: 1,000/52 = 20 runs ≤ 51 ✓) + 1,500 = **7,500**; combined with the last merge 4,500; free if already sorted (index); also result sorted; ranges. **Choice** depends on estimated row counts: errors multiply over several joins: estimate 10 rows, really 100,000 → nested loop: minutes instead of a second: the most frequent cause of slow queries: ANALYZE, extended statistics. **See**: EXPLAIN ANALYZE: estimated against actual. **Order of joins**: n tables: (2n − 2)!/(n − 1)! trees: DP over subsets up to ~12.
+```
+? You want the total of the city next to each single order. What do you use?
+* A window function
+- GROUP BY
+- A CROSS JOIN
+- DISTINCT
+= All rows remain, and each gets the total alongside.
+
+# 9
+## 20 | Programming and Protecting a Database
+“Your name, please?” – `Robert'); DROP TABLE students;--`. An input field, a careless program, and a school's data are gone. It's the oldest attack on the web and still among the most frequent. Apart from this, the chapter's about what a database can do *itself*: rules it watches over, small programs that react to changes, and views that show everybody just what he's supposed to see.
+
+@ SQL injection | SQL injection occurs when user input is concatenated into a query and interpreted as code. | A letter that's read out as a command. | ' OR '1'='1
+
+@ Trigger | A trigger is a procedure executed automatically when a table is changed. | “Whenever somebody opens this drawer …” | AFTER UPDATE → write to the log.
+
+```python Wrong and right, in the same database
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE users(name TEXT, pw TEXT); INSERT INTO users VALUES ('asha', 'x1'), ('ravi', 'x2');")
+name, pw = "asha' --", "whatever"
+bad = f"SELECT name FROM users WHERE name = '{name}' AND pw = '{pw}'"
+print("glued together:", db.execute(bad).fetchall())                    # [('asha',)]: in without a password!
+print("with ?:        ", db.execute("SELECT name FROM users WHERE name = ? AND pw = ?", (name, pw)).fetchall())   # []
+```
+With `?`, the sentence and the values travel separately. What's in the value can never become a command. That's the *whole* protection, and it's one character long.
+
+| Rule | Prevents |
+| NOT NULL | Forgotten |
+| UNIQUE | Twice |
+| CHECK (age >= 0) | Nonsense |
+| FOREIGN KEY | Orders of nobody |
+| DEFAULT | Special cases in the program |
+
+```sql A trigger that keeps a diary (SQLite)
+CREATE TABLE account (id INTEGER PRIMARY KEY, balance INTEGER CHECK (balance >= 0));
+CREATE TABLE diary (account_id INTEGER, before INTEGER, after INTEGER);
+CREATE TRIGGER note AFTER UPDATE OF balance ON account
+BEGIN INSERT INTO diary VALUES (OLD.id, OLD.balance, NEW.balance); END;
+INSERT INTO account VALUES (1, 500), (2, 100);
+UPDATE account SET balance = balance - 200 WHERE id = 1;
+UPDATE account SET balance = balance + 200 WHERE id = 2;
+SELECT * FROM diary;   -- (1, 500, 300) and (2, 100, 300)
+```
+
+```compare Rule in the database | Rule in the program
+Applies | To everyone, also to scripts and mistakes | Only to this program
+Test, change | Harder | Easier
+same: Important things in both: friendly in the program, hard in the database.
+```
+
+```picture parts Who sees what?
+glasses | View | only some columns, rows
+key | GRANT | who may do what
+shield | Row-level security | only one's own rows
+```
+
+```diagram A sum moves
+[BEGIN] -> [− 200 at A] -> {CHECK all right?} : no -> [ROLLBACK: as if nothing had happened]
+{CHECK all right?} : yes -> [+ 200 at B] -> [COMMIT]
+```
+
+> The application's user must not own the tables. If it's only allowed SELECT, INSERT and UPDATE, even an injection can't DROP.
+
+! Triggers are invisible: whoever writes UPDATE doesn't see what else happens. Use them sparingly, for diaries and rules, not for business logic.
+
+```exam
+2 | What does a stored procedure do, and one advantage?
+A program stored in the database, called by name; fewer round trips, rights on the procedure instead of on the tables.
+
+5 | Give the role analyst reading rights on sales without the column customer_name.
+CREATE VIEW sales_open AS SELECT id, day, amount FROM sales; GRANT SELECT ON sales_open TO analyst; (or a column grant).
+
+10 | Discuss protection of a customer database in depth: layers, encryption, logging, backups, deletion; five concrete attacks and what stops each.
+**Layers**: network (only the application's addresses), login (own user for each service, certificates), rights (least), rows (tenant_id = current_setting), application (parameters), monitoring. **Encryption**: in transit TLS; disk (stolen disks); columns (PAN) with a key *outside* of the database: DBA sees nonsense; searching then only via a keyed hash. Passwords: Argon2 + salt. **Attacks**: 1. *Injection* → parameters, allow-list for column names (can't be parameters). 2. *Stolen application password* → secret store, rotation 30 days, only from known addresses; column keys elsewhere. 3. *Tenant A changes id in the URL to B's* → row-level security in addition to checks in code. 4. *Insider exports everything* → no SELECT * for people, masked copies for tests, alarm on > 10,000 rows, four eyes. 5. *Ransom* → backups on another account, unchangeable for 30 days; restore practised monthly (time 45 min). **Log**: who, what, when; not the values. **Deletion** by law: keys destroyed (crypto-shredding) → also backups unreadable; or deleted after 35 days in the backups' rotation. **Copies** for analysis: often forgotten: the same rules. **Measure**: open findings, age of keys, last restore.
+```
+? What protects reliably against SQL injection?
+* Passing values separately as parameters
+- Deleting quotation marks
+- A longer password
+- Hiding the input field
+= Then a value can never be read as a command.
+
+# 10
+## 20 | Beyond One Database: NoSQL, Copies, and Warehouses
+At some point a single computer isn't enough. A million visitors, terabytes of clicks, or the boss who asks for five years of sales while customers are buying. Then there are three ways: *copy*, *divide*, or keep two databases for two different jobs. Each has a price, and one of these prices is a law of nature: when the line between two copies is cut, you must choose.
+
+@ Replication | Replication keeps copies of the same data on several machines. | Several copies of the same book. | 1 writes, 3 read.
+
+@ CAP theorem | When a network partition occurs, a replicated system must give up either consistency or availability. | Line cut: tell the truth or keep serving? | Bank: truth. Likes: serve.
+
+| Kind | Stores | Example | Strong at |
+| Key–value | key → bytes | Redis | Speed, cache |
+| Document | JSON | MongoDB | Flexible, read as a whole |
+| Wide column | Row with a million columns | Cassandra | Huge write loads |
+| Graph | Nodes and edges | Neo4j | Friends of friends |
+| Relational | Tables | PostgreSQL | Everything else |
+
+```compare OLTP | OLAP
+Question | “Order 4711, please” | “Sales by month and region, 5 years”
+Touches | A few rows, all columns | Millions of rows, 3 columns
+Stored by | Row | Column
+same: SQL for both.
+```
+
+```worked Why by columns?
+given: 100 M rows, 50 columns of 8 bytes; question needs 2; disk 2 GB/s
+find: Time by row, by column, compressed 5 : 1
+- Row: 40 GB | 20 s
+- Column: 1.6 GB | 0.8 s
+- Compressed 0.32 GB | 0.16 s
+answer: 125 times quicker. Equal things lying next to each other can be compressed well: “Pune, Pune, Pune …” = Pune × 3,000.
+```
+
+```diagram A star
+[Fact: sales (day, product, shop, amount)] -> [Dimension: day → month, year]
+[Fact: sales (day, product, shop, amount)] -> [Dimension: product → brand]
+[Fact: sales (day, product, shop, amount)] -> [Dimension: shop → city]
+```
+
+```run Quorum: do reader and writer meet? Change N, W, R
+from itertools import combinations
+
+def safe(n, w, r):
+    return all(set(a) & set(b) for a in combinations(range(n), w) for b in combinations(range(n), r))
+for n, w, r in ((3, 2, 2), (3, 1, 1), (3, 3, 1), (5, 3, 3), (5, 2, 3)):
+    print(f"N={n} W={w} R={r}: every reader meets the newest copy: {safe(n, w, r)}   (W+R>N: {w + r > n}),  writes survive {n - w} failures")
+```
+
+```picture parts Dividing (sharding)
+scissors | By hash | even, but ranges are everywhere
+ruler | By range | ranges together, hot spot at the end
+map | By list | one region, one computer
+```
+
+> The order: tidy up queries and indexes → a bigger machine → read copies → cache → only then divide. Most firms never get to the last step.
+
+! Read right after writing from a copy: “I've just changed my name, and it's still the old one!” Read your own changes from the main copy for a few seconds.
+
+```exam
+2 | What does eventual consistency mean?
+If no new changes come, all copies become equal after some time.
+
+5 | Star schema or snowflake: difference, advantage of each?
+Star: dimensions flat (product with brand name): fewer joins, simple. Snowflake: dimensions normalised: less redundancy, more joins.
+
+10 | A shop grows from 100 to 50,000 orders/min; design the data level step by step, with risks.
+**1** One PostgreSQL: 800 writes/s easily possible: indexes, connection pool (300 → 40 connections), slow queries. **2** Reading 20:1: two read copies, lag < 1 s; own changes from the main one; monitoring of the lag; automatic takeover (Patroni) 20 s, asynchronous: up to 1 s of orders lost? → synchronous to *one* copy: +2 ms. **3** Cache (Redis) for the catalogue: 95% hits; delete on change + TTL 10 min. **4** Analysis apart: change stream (CDC) → column store: 5 min behind; the boss's question no longer hurts. **5** Growth: orders table by month (partitions): old ones to cheap storage. **6** 50,000/min = 830/s × 6 rows ≈ 5,000 rows/s: *still* one strong machine. Only at 10×: divide by customer_id: orders of one customer together; product stock is a separate service (otherwise transactions over shards): reservation with an expiry instead of a distributed transaction (saga). **Resharding**: 1,024 logical shards on 8 machines: move instead of recalculating. **Hot spot**: a sale: one product, 10,000/s: stock divided into 50 counters. **CAP**: cart available (merge), payment consistent. **Backup** point in time, monthly test. **Not chosen**: NoSQL for orders: we need transactions and joins; clicks yes: Cassandra/Kafka.
+```
+? The line between two data centres is cut. A bank's system should do what?
+* Refuse rather than give a wrong balance
+- Let both sides go on booking and sort it out later
+- Delete one side
+- Nothing can happen
+= Consistency before availability. For likes it'd be the other way round.
