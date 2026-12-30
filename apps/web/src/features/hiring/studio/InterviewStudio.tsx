@@ -190,6 +190,14 @@ function Room({
     setTab(front);
     setHanded(null);
   }
+  // On a phone one side shows at a time: a hint and the feedback are on the question's.
+  const beside = room.feedback ? "feedback" : room.hints ? `hint ${String(room.hints)}` : "";
+  const [seen, setSeen] = useState(beside);
+  if (seen !== beside) {
+    setSeen(beside);
+    setSide(beside && seen !== "feedback" ? "work" : "talk");
+    if (beside) setTab("question");
+  }
   const tabs = (
     [
       ["question", "Question"],

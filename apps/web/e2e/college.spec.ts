@@ -110,6 +110,8 @@ test("questions by marks: longer answers for more marks, and nothing made up", a
   await page.getByRole("button", { name: "Mark it" }).click();
   await expect(page.getByText(/About [\d.]+ of 2 marks/)).toBeVisible();
   await page.waitForTimeout(500);
+  // From the top: under the bar that stays, half a tick box can't be measured.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectSound(page, "questions by marks");
   await page.getByLabel("A topic, or your syllabus").fill("Photosynthesis in green plants");
   await page.getByRole("button", { name: "Get the questions" }).first().click();
@@ -144,5 +146,10 @@ test("a project is explained line by line and questioned", async ({ page }) => {
   await page.getByRole("button", { name: "Practise with Witty" }).click();
   const studio = page.getByRole("dialog", { name: /Practice interview: Viva: marks/ });
   await studio.getByRole("button", { name: "Start practising" }).click();
-  await expect(studio.getByText(/what does your project do/)).toBeVisible();
+  await expect(
+    studio
+      .getByText(/what does your project do/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
 });

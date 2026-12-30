@@ -40,7 +40,7 @@ describe("where a student is", () => {
     // The foundation's last task leads into the next level, and HTML's last task into CSS.
     expect(neighbours(courses, { kind: "task", id: "html-5-hard" }).next).toEqual({
       kind: "lesson",
-      id: "html-6-1",
+      id: "html-6-book",
     });
     expect(neighbours(courses, { kind: "task", id: "html-13-hard" }).next).toEqual({
       kind: "lesson",
@@ -51,9 +51,12 @@ describe("where a student is", () => {
   it("suggests the lessons first but never locks tasks or tests", () => {
     const module = need(foundation.modules[0]);
     expect(lessonsDone(module, none)).toBe(false);
-    expect(nextLesson(module, none)).toBe("html-1-1");
-    expect(nextLesson(module, { ...none, lessons: ["html-1-1"] })).toBe("html-1-2");
-    expect(lessonsDone(module, { ...none, lessons: ["html-1-1", "html-1-2"] })).toBe(true);
+    // The chapter comes first, then the short lessons.
+    expect(nextLesson(module, none)).toBe("html-1-book");
+    expect(nextLesson(module, { ...none, lessons: ["html-1-book", "html-1-1"] })).toBe("html-1-2");
+    expect(lessonsDone(module, { ...none, lessons: ["html-1-book", "html-1-1", "html-1-2"] })).toBe(
+      true,
+    );
     // A module the placement test skipped counts as done.
     expect(lessonsDone(module, { ...none, skipped: ["html-1"] })).toBe(true);
     expect(nextLesson(module, { ...none, skipped: ["html-1"] })).toBeUndefined();
@@ -70,7 +73,7 @@ describe("where a student is", () => {
     expect(courseShare(html, none)).toBe(0);
     const share = courseShare(html, {
       ...none,
-      lessons: ["html-1-1"],
+      lessons: ["html-1-book", "html-1-1"],
       tasks: { "html-1-easy": { points: 100, solved: true } },
     });
     expect(share).toBeCloseTo(2 / 66);

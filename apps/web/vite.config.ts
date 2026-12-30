@@ -102,6 +102,30 @@ const fewerFiles = [
   { name: "sim-agents", test: /content\/dist\/sim\/generated\/sim-agent-[\w-]+\.js$/, priority: 1 },
   { name: "studios", test: /features\/labs\/studio\/\w+Studio\.tsx$/, priority: 1 },
   { name: "sheets-of-a-hundred", test: /content\/dist\/desk\/series\/data\/(?!load)/, priority: 1 },
+  {
+    name: (id: string) =>
+      /text\/(?:html|css|javascript|git)\.js$/.test(id) ? "chapters-1" : "chapters-2",
+    test: /content\/dist\/chapters\/text\/\w+\.js$/,
+    priority: 1,
+  },
+  {
+    name: "interview-room",
+    test: /features\/(?:hiring\/studio|interview)\/[\w-]+\.tsx?$|workspace\/edge-cases/,
+    includeDependenciesRecursively: false,
+    priority: 1,
+  },
+  {
+    name: "contests-tab",
+    test: /features\/contests\/|content\/dist\/contests\.js$/,
+    includeDependenciesRecursively: false,
+    priority: 1,
+  },
+  {
+    name: "desk-views",
+    test: /features\/desk\/(?:\w+View|\w+Tab|Studio\w*|Sheet\w*|Drill\w*|Road\w*|Trend\w*|Parts\w*|Module\w*|Step\w*)\.tsx$/,
+    includeDependenciesRecursively: false,
+    priority: 1,
+  },
   // Small helpers that many pages share: one file is quicker than forty requests.
   { name: "site-parts", test: /\/web(?:fs)?\/src\/(?:lib|components|config)\//, priority: 1 },
   {

@@ -90,6 +90,9 @@ test("a company journey: skills, rounds, a practice interview with a follow-up, 
   const answer = studio.getByLabel("Your answer");
   await studio.getByRole("button", { name: "Give me a hint" }).click();
   await expect(studio.getByText("Hint 1")).toBeVisible();
+  // On a phone the hint is on the question's side; the answer is written on the other.
+  const talk = studio.getByRole("button", { name: "Conversation" });
+  if (await talk.isVisible()) await talk.click();
   await answer.fill("I would use a loop over all of the numbers");
   await studio.getByRole("button", { name: "Send my answer" }).click();
   const feedback = studio.getByRole("region", { name: "Feedback" });
@@ -127,7 +130,7 @@ test("a company journey: skills, rounds, a practice interview with a follow-up, 
   await verdict.getByRole("button", { name: "Keep working" }).click();
   await work.getByRole("button", { name: "Submit", exact: true }).click();
   await verdict.getByRole("button", { name: /go back to Witty/ }).click();
-  await expect(studio.getByText(/^Welcome back\./)).toBeVisible();
+  await expect(studio.getByText(/^Welcome back\./)).toBeAttached();
   await studio.getByRole("button", { name: "End", exact: true }).click();
   await studio.getByRole("button", { name: "End it" }).click();
   await expect(studio.getByText("The same four lines for everybody")).toBeVisible();

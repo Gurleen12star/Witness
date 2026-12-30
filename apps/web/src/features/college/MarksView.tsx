@@ -321,11 +321,15 @@ function Question({ item, desk }: { item: MarkedAnswer; desk: CollegeDesk }) {
   const band = MARK_BANDS.find((entry) => entry.id === item.band) ?? MARK_BANDS[0];
   // The answer's own long words, in the groups it's written in: what a marker looks for.
   const points = item.answer
-    .map((block) => wordsIn(block).join(" "))
+    .map((block) =>
+      wordsIn(block)
+        .join(" ")
+        .replace(/^In simple words: /, ""),
+    )
     .filter((text) => text.split(/\s+/).length > 5)
     .slice(0, 6)
     .map((text) => ({
-      label: text.split(/(?<=[.!?:])\s|\n/)[0]?.slice(0, 90) ?? "",
+      label: short(text.split(/(?<=[.!?:])\s|\n/)[0] ?? ""),
       any: [...new Set(text.toLowerCase().match(/[a-z]{6,}/g) ?? [])]
         .slice(0, 6)
         .map((word) => `${word.slice(0, 7)}*`),
@@ -481,3 +485,7 @@ function Question({ item, desk }: { item: MarkedAnswer; desk: CollegeDesk }) {
     </li>
   );
 }
+
+/** A line that ends at a word, with a sign that there was more. */
+const short = (text: string) =>
+  text.length <= 110 ? text : `${text.slice(0, 110).replace(/\s+\S*$/, "")}…`;

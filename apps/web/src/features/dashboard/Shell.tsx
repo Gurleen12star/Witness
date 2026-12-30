@@ -82,7 +82,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
             )}
             {/* On the narrowest phones the bar has no room; the landing page keeps the switch. */}
             {/* Beside the full tab bar there's room for it only on the widest screens. */}
-            <MotionToggle className="hidden min-[380px]:inline-flex xl:hidden min-[1760px]:inline-flex" />
+            <MotionToggle className="hidden min-[460px]:inline-flex xl:hidden min-[1760px]:inline-flex" />
             <ThemeToggle />
             <a
               href={workspaceHref()}
@@ -101,7 +101,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
                 <path d="m7 6-4 4 4 4M13 6l4 4-4 4" />
               </svg>
               <span className="hidden sm:inline xl:hidden min-[1760px]:inline">Open workspace</span>
-              <span className="sr-only min-[380px]:not-sr-only sm:hidden">Code</span>
+              <span className="sr-only min-[460px]:not-sr-only sm:hidden">Code</span>
               <span className="sr-only xl:not-sr-only min-[1760px]:sr-only">Code</span>
             </a>
             <a

@@ -137,10 +137,10 @@ test("Roadmaps open a journey with its road map, and the Learn menu leads to a c
     page.getByRole("heading", { level: 1, name: "Full stack for service companies" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Enterprise back end" })).toBeVisible();
-  // The road: a checkpoint per level, the first one marked as where the student is.
-  await expect(page.getByRole("button", { name: /^Level 1 · You are here/ })).toBeVisible();
-  await page.getByRole("button", { name: /^Level 2 · Ahead Enterprise back end/ }).click();
-  await expect(page.getByRole("heading", { name: "Enterprise back end" })).toBeInViewport();
+  // The road: course by course first, then every module on one winding way.
+  await expect(page.getByRole("button", { name: /^HTML/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Every module" }).click();
+  await expect(page.getByRole("button", { name: /^Your first web page/ })).toBeVisible();
   await page.getByRole("button", { name: "All roadmaps" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Roadmaps" })).toBeVisible();
 

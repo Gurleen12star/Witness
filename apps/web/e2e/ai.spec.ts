@@ -257,8 +257,12 @@ test("labs answer their sliders", async ({ page }) => {
 test("a lesson marks done and moves on", async ({ page }) => {
   await withPlan(page);
   await page.goto("ai/?tab=learn&lesson=ai-nlp-1-l1");
-  await page.getByRole("button", { name: "Mark done and continue" }).click();
-  await expect(page.getByRole("heading", { name: /Bag of Words/i })).toBeVisible();
+  // A module is read as one chapter: each section by itself, or all of it at the end.
+  await page.getByRole("button", { name: "Mark 1.1 as read" }).click();
+  await expect(page.getByRole("button", { name: "Section read" })).toBeVisible();
+  const from = page.url();
+  await page.getByRole("button", { name: "Finish the chapter" }).click();
+  await expect(page).not.toHaveURL(from);
   await page.goBack();
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
 });

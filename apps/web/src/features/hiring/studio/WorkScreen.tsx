@@ -266,6 +266,11 @@ export function WorkScreen({
       </div>
       <div className="flex min-h-0 min-w-0 flex-1">
         <div
+          role="region"
+          aria-label={repo ? "The ticket" : "The problem"}
+          // It scrolls, so the keyboard needs to reach it.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
           style={{ ["--share" as string]: `${String((repo ? share * 0.52 : share) * 100)}%` }}
           className={`min-h-0 min-w-0 overflow-y-auto overscroll-contain max-lg:flex-1 lg:block lg:w-(--share) lg:shrink-0 ${side === "read" ? "" : "max-lg:hidden"}`}
         >
