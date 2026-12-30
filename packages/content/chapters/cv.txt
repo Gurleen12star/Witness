@@ -1,0 +1,785 @@
+# 1
+## 20 | Pictures as Arrays
+You see your sister on the beach. The computer sees 12 million triples of numbers. It doesn't know where the sister ends and the beach begins. All of computer vision is the way from the numbers to the sister. It starts with looking at these numbers properly, and with the realisation that a picture is just a table with three layers.
+
+@ Digital image | A digital image is a grid of pixels, each holding one or more intensity values; a colour image has shape height × width × 3. | A table of brightness. | 1080 × 1920 × 3 values from 0 to 255.
+
+```picture flow From light to numbers
+sun | Light | falls on the sensor
+camera | Sensor | red, green, blue
+abacus | Numbers | 0 to 255
+page | Array | (height, width, 3)
+```
+
+```run A picture is an array: change a slice
+import numpy as np
+
+img = np.zeros((4, 6, 3), dtype=np.uint8)
+img[:, :3] = [255, 140, 0]              # left half orange
+img[1:3, 4] = 255                       # a white bar
+print(img.shape, img.nbytes, "bytes")
+grey = (0.299 * img[..., 0] + 0.587 * img[..., 1] + 0.114 * img[..., 2]).round().astype(int)
+print(grey)
+print("brighter, wrong:", (img[0, 0] + np.uint8(20)), " right:", np.clip(img[0, 0].astype(int) + 20, 0, 255))
+```
+255 + 20 in `uint8` is 19: white becomes black. Calculate in `float` or `int`, clip, then go back.
+
+| Trap | Sign |
+| OpenCV loads **BGR** | Blue faces |
+| `img[y, x]`, not `[x, y]` | Everything's mirrored at the diagonal |
+| PyTorch wants (3, H, W) | Error, or garbage |
+| 0–255 or 0–1? | All black, or all white |
+| EXIF rotation | Phone photos lie on their side |
+
+### Colour spaces
+RGB is how screens work. **HSV** separates *which colour* (hue), *how strong*, *how bright*. “Find all orange balls, in sun and shade” is hard in RGB, and in HSV a range of the hue.
+
+```worked How large is a photo?
+given: 4,000 × 3,000 pixels, 3 bytes; as a JPEG 3.5 MB
+find: Size in memory, compression, and a batch of 32 as float32 at 224 × 224
+- Raw | 36 MB: JPEG is 10 times smaller
+- Batch | 32 × 224 × 224 × 3 × 4 = 19 MB
+answer: On disk small, in memory large. Hence scaling down *early*.
+```
+
+```compare JPEG | PNG
+Method | Throws away what the eye hardly sees | Loses nothing
+For | Photos | Masks, drawings, text
+Danger | Edges blur each time it's saved | Large
+same: Save a *mask* as JPEG, and class 3 becomes 2 and 4 at the edges.
+```
+
+```diagram Before training
+[File] -> [Turn by EXIF] -> [RGB] -> [Shorter side 256] -> [Crop 224] -> [÷ 255] -> [− mean ÷ spread] -> (Tensor)
+```
+
+> Show ten pictures *after* all the steps. Every time.
+
+! Scale down with area averaging (`INTER_AREA`, antialias). Otherwise thin lines disappear and patterns appear that never existed.
+
+```exam
+2 | What shape does a grey picture with 480 rows and 640 columns have, and what does img[10, 20] address?
+(480, 640); row 10 from the top, column 20 from the left.
+
+5 | Convert RGB (200, 100, 50) into grey, and explain the weights.
+0.299 × 200 + 0.587 × 100 + 0.114 × 50 = 124. The eye is most sensitive to green, least to blue.
+
+10 | Write a robust function for loading pictures for training, and list the tests.
+**Function**: open with Pillow; `ImageOps.exif_transpose`; `convert("RGB")` (also handles grey, RGBA, palette); check: smallest side ≥ 64, not completely one colour; scale so that the shorter side is 256 (antialias), crop, float32, normalise, (3, H, W). Damaged file: log, return None; the data set replaces it by the next and *counts*; > 0.5% → stop. **Tests**: 1. picture with EXIF 6: red corner lands top left; 2. RGBA with transparency: background white, not black; 3. 16-bit PNG: scaled, not cut off; 4. grey → three equal channels; 5. 1 × 5,000 pixels: refused; 6. output: shape, dtype, mean ≈ 0; 7. golden sample: same file, same tensor to 1e-6 after library updates; 8. training and serving use *the same* function. **Speed**: `draft("RGB", (512, 512))` lets JPEG be decoded at reduced size: 3× as fast.
+```
+? A `uint8` pixel has the value 250. What gives 250 + 10?
+* 4
+- 260
+- 255
+- An error
+= It overflows at 256. Calculate in a larger type and clip.
+
+# 2
+## 20 | Filters: Small Stencils, Great Effect
+Lay a sheet with a small window over a photo, so that you see only 3 × 3 pixels. Calculate one number from the nine, write it down, push on. Depending on *how* you calculate, the photo becomes soft, sharp, or shows only its edges. This trick is sixty years old, and inside every neural network for pictures it's still running, only that the stencils there are learned.
+
+@ Convolution filter | A linear filter replaces each pixel by a weighted sum of its neighbourhood, with weights given by a kernel. | A stencil with nine weights. | Nine times 1/9: blur.
+
+| Kernel | Effect |
+| All 1/9 | Blurs |
+| Gauss | Blurs naturally, the middle counts more |
+| [−1 0 1; −2 0 2; −1 0 1] (Sobel) | Vertical edges |
+| [0 −1 0; −1 5 −1; 0 −1 0] | Sharpens |
+
+```worked An edge by hand
+given: Three rows, each 10 10 10 80 80. Sobel in x at column 3 and column 2 (the middle of the window)
+find: The answers
+- Window columns 2, 3, 4 (values 10, 10, 80) | (80 − 10) × (1 + 2 + 1) = 280
+- Window columns 1, 2, 3 | (10 − 10) × 4 = 0
+answer: 280 at the edge, 0 in the area. The sum of the weights is 0: evenly coloured areas give nothing.
+```
+
+```run Blur, then edges: change the kernel
+import numpy as np
+
+img = np.tile([10, 10, 10, 80, 80, 80], (5, 1)).astype(float)
+img[2, 1] = 200                                       # a speck of noise
+def conv(a, k):
+    h, w = k.shape
+    return np.array([[(a[i:i + h, j:j + w] * k).sum() for j in range(a.shape[1] - w + 1)] for i in range(a.shape[0] - h + 1)])
+gauss = np.outer([1, 2, 1], [1, 2, 1]) / 16
+sobel = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]])
+print(conv(img, gauss).round())
+print(conv(img, sobel).round())
+```
+
+```compare Gauss | Median
+Kind | Weighted sum | The middle value, sorted
+White specks | Smears them | Removes them
+Edges | Get soft | Stay sharp
+same: Both smooth. The median isn't a convolution.
+```
+
+```diagram Canny: the classical way to edges
+[Grey] -> [Gauss] -> [Sobel x and y] -> [Strength √(gx² + gy²)] -> [Keep only the ridge] -> [Two thresholds: strong, and weak if connected] -> (Thin edges)
+```
+
+### Morphology
+On black-and-white masks: **erode** (the smallest in the window) makes thinner, **dilate** thicker. Erode then dilate (*opening*) removes specks, the reverse (*closing*) fills holes.
+
+> A 5 × 5 Gauss can be split into 1 × 5 and 5 × 1: 10 instead of 25 multiplications. Many filters are such products.
+
+! The edge of the picture: what lies outside? Zeros make a dark frame and false edges. `BORDER_REFLECT` is mostly better.
+
+```exam
+2 | Why does one blur before looking for edges?
+Derivatives amplify noise; smoothing removes small random differences that would otherwise look like edges.
+
+5 | Show that Sobel in x can be separated.
+[1, 2, 1]ᵀ · [−1, 0, 1]: smoothing down the column times difference along the row. 6 instead of 9 multiplications.
+
+10 | Count coins on a photo with classical methods; steps, parameters, failures; when would you take a network?
+**Steps**: grey → median 7 → threshold by Otsu (chooses the threshold that separates the two hills of the histogram best) → closing 9 × 9 (reflections in the coin) → opening → connected areas → area 0.5 to 2 × median. **Touching coins**: distance to the edge for each white pixel; maxima = centres; watershed from these. **Alternative**: Hough circles: finds circles in edges, radius range from the photo. **Test** on 60 photos: 52 right. **Failures**: shadow (Otsu takes it for a coin) → adaptive threshold: 55; patterned tablecloth: 3 fail; glass table reflections. **Parameters** depend on the resolution: scale to 1,000 pixels width first. **Value** of the coins: radius in relation to a known one, colour in HSV: ₹5 and ₹10 confused in 12%. **Network** if: background arbitrary, value to be recognised, 500 labelled photos available: a small detector 97%. **Classical** if: conveyor belt, fixed light, camera fixed: 99.9%, 2 ms, explainable, without training. In industry that's the more frequent case.
+```
+? White specks (salt noise) are to be removed while edges stay sharp. Which filter?
+* Median
+- Gauss
+- Sobel
+- Sharpening
+= The middle value isn't affected by a single extreme one.
+
+# 3
+## 20 | Image Classification
+“What's on this?” One photo, one word. It sounds like the simplest question of all, and it kept thousands of researchers busy for forty years. Since 2012 it's considered solved, and in your project it'll nevertheless go wrong at first. Because the photos on the internet are beautiful, and yours are blurred, crooked and taken against the light.
+
+@ Image classification | Image classification assigns one label (or several) from a fixed set to an entire image. | A photo in, a word out. | Leaf → “rust fungus, 0.91”.
+
+```diagram From photo to word
+[Photo] -> [Backbone: features] -> [Mean over all places] -> [Linear layer] -> [Softmax] -> (Classes with probabilities)
+```
+
+### Data first
+| Question | Because |
+| 100 or more for each class? | Below that, transfer learning + strong augmentation |
+| Taken like in use? | Tripod ≠ shaking hand |
+| Class “none of these”? | Otherwise a shoe becomes a rust fungus |
+| The same object several times? | All to one side of the split |
+| Does the background betray it? | All ill leaves on a white table |
+
+```worked What does the background do?
+given: 95% of the photos “ill” come from the lab (white), 95% “healthy” from the field. In the field 10% are ill
+find: The accuracy of a model that recognises only the background, in the test and in the field
+- Test, drawn from the same | 95%
+- In the field it says “healthy” nearly always | finds 5% of the ill ones
+answer: 95% on paper, useless in reality. Test: cut out the leaf and show only the *background*. If the model is still right, it's cheating.
+```
+
+| Error | Measure |
+| Top-1 | Is the first answer right? |
+| Top-5 | Among the first five? With 1,000 similar classes |
+| Macro F1 | Rare classes count equally |
+| Confusion matrix | *Who* is taken for whom? |
+
+```compare One label | Several labels
+Question | Which one? | Which all?
+End | Softmax | A sigmoid for each class
+Example | Kind of animal | “beach, people, evening”
+same: The same backbone.
+```
+
+```picture flow How to look into it
+camera | Photo | “husky → wolf”
+torch | Grad-CAM | where does it look?
+snow | Snow! | not at the animal
+wrench | Data | wolves without snow
+```
+
+> Sort the validation photos by loss, and look at the worst 50. You'll find wrong labels, strange photos, and the reason for half of the errors.
+
+! The softmax must choose. Show it a chair, and it says “dog, 0.93”. Add a class “other”, or refuse below a threshold, tested with foreign photos.
+
+```exam
+2 | What does global average pooling do?
+It averages each feature channel over all positions, turning a feature map of any size into one vector, without parameters.
+
+5 | 3 classes; confusion (rows true): [50, 0, 0], [5, 40, 5], [0, 20, 30]. Accuracy and recall for each class? Which confusion matters?
+120 ÷ 150 = 80%; 100%, 80%, 60%. Class 3 is taken for 2 in 20 cases: look at these photos; more examples at the border or a clearer definition.
+
+10 | An app is to recognise 40 Indian snakes from phone photos. Plan with safety in mind.
+**What does a mistake cost?** Taking a venomous one for harmless: a life. So the app *never* says “harmless”; it says “Could be: … Keep away. If bitten: hospital at once, number”. **Data**: 40 species, 80 to 2,000 photos from experts; phone photos from 5 m away: tested with these; species confirmed by two herpetologists. **Two levels**: first venomous/not/unsure, then species. **Model**: pre-trained, 384 px, class-balanced; top-1 78%, top-3 93%. **Threshold** for “venomous” so that recall is 99.5%: 31% false alarms: right so. **Grad-CAM**: hand in the photo = “harmless” (snake catchers hold them): hands covered in training. **Region and season** as an additional input: improves by 4 points, but never excludes a venomous one. **Foreign things**: rope, worm, lizard: class “no snake”; under 0.4: “I'm not sure”. **Offline** on the phone: no network in the field: 9 MB. **Test** with 20 people: do they do the right thing? Two wanted to go closer for a better photo: text changed: “Don't go closer.” **Released** together with a hospital network, not before.
+```
+? A classifier learned “wolf” from photos with snow. What did it really learn, probably?
+* To recognise snow
+- To recognise wolves
+- Nothing
+- To recognise dogs
+= The background separated the classes in the data. In summer it fails.
+
+# 4
+## 20 | Transfer Learning
+A network that has seen a million photos knows edges, fur, wheels, leaves. You've 400 photos of tiles with cracks. Should it start again with learning what an edge is? Of course not. Take off the head, put on a new one with “crack / no crack”, and in ten minutes you've something for which others needed months. It's the most useful technique in all of computer vision.
+
+@ Fine-tuning a vision model | Fine-tuning replaces the final layer of a pre-trained network and continues training on new data, with earlier layers frozen or updated at small learning rates. | An experienced eye learns a new subject. | ImageNet network → 3 kinds of cracks.
+
+```python Two stages
+import timm, torch
+from torch import nn
+
+model = timm.create_model("convnext_tiny", pretrained=True, num_classes=3)
+for p in model.parameters():
+    p.requires_grad = False
+for p in model.get_classifier().parameters():
+    p.requires_grad = True
+train(model, torch.optim.AdamW(model.get_classifier().parameters(), 1e-3), epochs=3)
+
+for p in model.parameters():
+    p.requires_grad = True
+head = list(model.get_classifier().parameters())
+rest = [p for p in model.parameters() if not any(p is h for h in head)]
+train(model, torch.optim.AdamW([{"params": rest, "lr": 3e-5}, {"params": head, "lr": 3e-4}], weight_decay=0.05), epochs=20)
+```
+First the head, because its random weights would otherwise send wild gradients into the good layers.
+
+```diagram How much to thaw?
+(Own data) -> {Few?} : yes -> {Similar to everyday photos?} : yes -> [Only the head]
+{Similar to everyday photos?} : no -> [Head on features of a middle layer; strong augmentation]
+{Few?} : no -> {Similar to everyday photos? } : yes -> [Everything, small rate]
+{Similar to everyday photos? } : no -> [Everything, longer, a little larger rate]
+```
+
+```worked The learning curve
+given: Accuracy with 50, 100, 200, 400 photos for each class: from scratch 41, 52, 63, 74; pre-trained 82, 87, 90, 92
+find: What the pre-training is worth
+- Pre-trained with 50 | 82: better than from scratch with 400
+answer: It replaces more than eight times the data. And the curve shows: from 200 to 400 brings another 2 points. Is this worth a week of photographing?
+```
+
+| Backbone | Good for |
+| MobileNet, EfficientNet-Lite | Phones |
+| ResNet-50, ConvNeXt | Solid standard |
+| ViT/DINOv2 | Strong features without labels, search |
+| CLIP | Classes by *words*, no training |
+
+```compare Features + simple classifier | Fine-tuning
+Time | Minutes, on the CPU | Hours, GPU
+Accuracy | Good | Better by 1 to 10 points
+New class | At once | Train again
+same: Always make the first, it's the yardstick for the second.
+```
+
+> Take the same scaling (mean, spread, size) as in the pre-training. `timm.data.resolve_model_data_config(model)` tells you.
+
+! BatchNorm with batches of 4 pictures destroys good statistics. Freeze it (`eval()` for these layers), or take a network with LayerNorm.
+
+```exam
+2 | Why does one often train only the head at first?
+Its random weights produce large gradients that would damage the pre-trained layers.
+
+5 | X-rays, 300 per class, grey. How do you use an ImageNet network?
+Repeat grey three times; same normalisation; strong but permissible augmentation (no mirroring!); thaw everything with a small rate, since X-rays look different from photos; better still: weights pre-trained on X-rays. Compare with frozen features + logistic.
+
+10 | Sorting 25 kinds of textile faults with 2,200 photos; from 71% to a usable system.
+**Baseline**: DINOv2 features + logistic: 71% macro F1, 5 minutes. **Look**: faults are 20 pixels in photos of 2,400: after shrinking to 224 they're gone! → tiles of 512 px, label for tiles; 81%. **Fine-tuning** ConvNeXt-T at 384: 88%. **Augmentation**: rotations and mirroring allowed (except “fault in weaving direction”: there not!), colour hardly, for colour *is* the fault: 90%. **Rare**: 6 classes < 25 photos: copy faults onto clean cloth (paste): +5 points for them. **Labels**: two inspectors agree in 87%; 4 pairs of classes merged after discussion: they lead to the same action: 93%. **Unknown faults**: distance to the training features > threshold → “new”: person: 8 of 10 invented ones caught. **On the line**: 40 ms for a tile on a small GPU, 12 m a minute; lamp and distance fixed: more useful than any network. **Monthly**: 100 of the least certain are labelled. **Decision** by cost: overlooked ₹900, stopped wrongly ₹40: threshold low.
+```
+? You've 60 photos for each of 3 classes. What do you do?
+* Pre-trained network, frozen, only a new head
+- Train a large network from scratch
+- Thaw all layers with a high learning rate
+- Collect no more photos
+= Few parameters for few photos. And a few hundred more would be the next best step.
+
+# 5
+## 20 | Data Augmentation
+A child sees *one* dog, from the front, from the side, in the evening, half behind a tree, and learns “dog”. Your network has one photo of it. So make it twenty: turned, cropped, darker, blurred. That doesn't cost anything, and nearly always it's the cheapest improvement of all. As long as a dog stays a dog.
+
+@ Data augmentation | Data augmentation creates modified copies of training examples through transformations that preserve the label. | Show the same from many sides. | Mirrored cat: still a cat.
+
+```picture parts Four families
+loop | Geometry | turn, crop, mirror
+sun | Colour | light, contrast, tint
+scissors | Covering | cut out parts
+puzzle | Mixing | mixup, cutmix
+```
+
+| Transformation | Allowed for | Forbidden for |
+| Mirroring left/right | Animals, things | Text, X-rays, traffic signs |
+| Upside down | Satellite, microscope | Faces, streets |
+| Strong colour | Forms | Ripeness of fruit, skin |
+| Cropping | Large objects | If the thing may be cut away |
+
+The question is always: *would a person still give the same label?* And: *could it occur like that in use?*
+
+```worked Mixup by hand
+given: Cat (1, 0), dog (0, 1), λ = 0.7; brightness of a pixel 200 and 100
+find: New pixel and label
+- Pixel | 0.7 × 200 + 0.3 × 100 = 170
+- Label | (0.7, 0.3)
+answer: The network learns to be *in between* between the classes, and becomes less over-sure. CutMix pastes a rectangle instead: label by area.
+```
+
+```python A sensible standard with Albumentations
+import albumentations as A
+
+train = A.Compose([
+    A.RandomResizedCrop(size=(224, 224), scale=(0.5, 1.0)),
+    A.HorizontalFlip(p=0.5),
+    A.RandomBrightnessContrast(p=0.5),
+    A.OneOf([A.MotionBlur(), A.GaussNoise(), A.ImageCompression()], p=0.3),
+    A.Normalize(),
+])
+test = A.Compose([A.SmallestMaxSize(256), A.CenterCrop(224, 224), A.Normalize()])
+```
+Test pictures aren't changed at random. (Exception: test-time augmentation: average the predictions for some variants: +0.5 points, several times the cost.)
+
+### Boxes and masks turn as well
+In detection and segmentation the *label* must go through the same movement. Use a library for it, and draw the boxes on the changed pictures: here most mistakes are made.
+
+```compare Too weak | Too strong
+Training accuracy | 99.9% | 70%
+Validation | Far below | Just as low
+same: Turn it up until training is only just above validation.
+```
+
+```diagram How do I find the right strength?
+[Weak: mirror, crop] -> [Train] -> {Large gap?} : yes -> [One level stronger] -> [Train]
+{Large gap?} : no -> (Good, or a larger model)
+```
+
+> Imitate the camera: JPEG artefacts, blur, darkness, dirt on the lens. It brings more than exotic tricks.
+
+! Augmentation creates variants, not *knowledge*. If no photo shows snow, no rotation helps in winter.
+
+```exam
+2 | What is test-time augmentation?
+Predicting on several transformed versions of a test image and averaging the results.
+
+5 | For reading car number plates, choose five augmentations and justify what you leave out.
+Perspective, motion blur, brightness/headlights, JPEG, dirt spots. No mirroring (characters!), no rotation over ±15°, no crop that cuts off characters.
+
+10 | Investigate systematically which augmentations help for 3,000 photos of 12 fruits (ripe/unripe each).
+**Design**: baseline (only scaling) 81.2%; for each family single runs, 3 seeds, same number of steps (stronger augmentation needs longer: 20 and 60 epochs). **Results** at 60: crop +3.9; mirror +1.1; light ±20% +1.6; tint ±30% **−4.2**: ripeness *is* colour; blur/JPEG +0.3 in the validation, but **+5.8 on phone photos** from the market: so the validation doesn't represent use! → new validation from the market. CutMix +1.0; upside down +0.4. **Together**: crop, mirror, light, blur, CutMix: 88.3 ± 0.4; market 84.1 (before 71.5). Sum of the single gains would have been more: they overlap. **By class**: green mango unripe/ripe: light change harms: lowered to ±10%. **Look**: 40 augmented pictures checked by hand: in 3 the fruit was cut away: crop scale from 0.3 to 0.5. **Conclusion** in the report: table with ± and the sentence “colour isn't changed because it's the feature”.
+```
+? Which augmentation is harmful when judging the ripeness of bananas?
+* Strongly changing the hue
+- Mirroring
+- Slight cropping
+- A little noise
+= The colour carries the label. Green to yellow turns unripe into ripe.
+
+# 6
+## 20 | Object Detection
+“There's a dog in the picture” helps a car little. It needs: *where*, how large, how many, and is there a child behind it? Detection answers with a list of boxes, each with a name and a certainty. The hard thing: the length of the list isn't known, and the same dog likes to be found eleven times.
+
+@ Object detection | Object detection locates and classifies all instances of given classes in an image, returning a bounding box, class and score for each. | Draw a box round each thing. | dog 0.93 at (40, 60, 180, 220).
+
+$ IoU = area of the overlap ÷ area of the union | How well do two boxes lie on each other?
+
+```worked IoU by hand
+given: A = (0, 0, 10, 10), B = (5, 5, 15, 15)
+find: IoU
+- Overlap | 5 × 5 = 25
+- Union | 100 + 100 − 25 = 175
+- IoU | 0.14
+answer: 0.14: a miss. From 0.5 one usually counts it as a hit. Notice how strict that is: shift by a third of the width, and it's 0.5.
+```
+
+### NMS: only one box for each dog
+```run Non-maximum suppression: change the threshold
+def iou(a, b):
+    w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return w * h / (area(a) + area(b) - w * h)
+
+boxes = [((10, 10, 50, 50), 0.9), ((12, 12, 52, 52), 0.8), ((14, 8, 50, 48), 0.7), ((40, 10, 80, 50), 0.6)]
+keep, limit = [], 0.5
+for box, score in sorted(boxes, key=lambda b: -b[1]):
+    if all(iou(box, k) < limit for k, _ in keep):
+        keep.append((box, score))
+print(keep)
+```
+
+| Family | Idea | Speed |
+| Two stages (Faster R-CNN) | Propose, then check | Slow, exact |
+| One stage (YOLO, SSD) | Everything in one look | Real time |
+| DETR | 100 “questions”, matched one to one, without NMS | In between, elegant |
+
+### mAP: the mark
+For each class: sort the boxes by certainty, go through them, draw precision over recall, area = AP. Mean over classes, and mean over IoU 0.5 to 0.95: **mAP@[.5:.95]**. 50% there is already very good.
+
+```compare mAP | Your business
+Averages | Over all thresholds | You choose one
+Counts | All classes equally | The child more than the bin
+same: The first for comparing models, the second for deciding.
+```
+
+```diagram What does a one-stage detector calculate?
+[Picture] -> [Backbone] -> [Three grids: large, middle, small things] -> [Each cell: box, class, certainty] -> [NMS] -> (List)
+```
+
+> Small things need pixels. An object of 12 pixels disappears in the network. Cut the picture into tiles, or increase the resolution: often the greatest gain.
+
+! Missing labels are poison. If only half of the persons are marked, the network is *punished* for the other half.
+
+```exam
+2 | What does NMS do?
+It keeps the most confident box and removes others of the same class that overlap it by more than a threshold.
+
+5 | 3 real objects; predictions sorted: right, wrong, right, right. Precision/recall after each, AP (all-point interpolation).
+1.0/0.33; 0.5/0.33; 0.67/0.67; 0.75/1.0. Interpolated from the right: up to 0.33: 1.0; to 0.67: 0.75; to 1.0: 0.75. AP = 0.33 + 0.25 + 0.25 = **0.83**.
+
+10 | Count vehicles at a crossing by class (bus, car, motorbike, rickshaw, cycle) from a camera. Whole project.
+**Need**: vehicles for each direction in 15 minutes, ±5%. So not only detect but *track* and count at a line. **Data**: 1 camera, but day, night, rain, festival: 2,500 pictures from 20 days, *not* consecutive ones; 48,000 boxes; instructions: rider + motorbike = one box; from 40% visible. **Split by day**. **Model**: YOLO small, pre-trained, 960 px (cycles at the back have 14 px at 640): mAP50 0.71 → 0.83. **Weak**: rickshaw 0.69: 300 more; night 0.62: own share in training 30%. **Tracking**: ByteTrack: also keeps weak boxes; ids change when a bus covers someone: 6%. **Counting**: a virtual line, each id once for each direction. **Against hand counts** (8 × 15 min): cars −2%, motorbikes −9% (covered in groups): correction factor by density? No: camera 2 m higher: −4%. **Speed**: 24 pictures a second on a small device at the pole; only *numbers* leave it, no pictures: privacy. **Watching**: monthly 15 minutes by hand; alarm if the picture is dark or moved. **Result**: green phase +8 s in the evening: waiting time −14%.
+```
+? Two boxes have an IoU of 0.7 and the same class. What does NMS (threshold 0.5) do?
+* It removes the less certain one
+- It keeps both
+- It averages them
+- It removes both
+= Above the threshold they count as the same object.
+
+# 7
+## 20 | Segmentation
+A box around a snake lying in curves contains mostly grass. A surgeon doesn't want to know that the tumour is “roughly here”. He needs its *edge*. Segmentation gives an answer for every single pixel. It's the most exact and the most expensive form of seeing, because someone has to paint the examples first.
+
+@ Image segmentation | Image segmentation assigns a class label to every pixel (semantic) and may also separate individual objects (instance, panoptic). | Colour in, without going over the edge. | Road grey, sky blue, each car a colour of its own.
+
+```compare Semantic | Instance
+Question | Which pixel is “sheep”? | Which one belongs to sheep no. 3?
+Five sheep | One area | Five
+For | Land, tissue, road | Counting, gripping
+same: Panoptic segmentation does both: things with numbers, the rest as areas.
+```
+
+```diagram U-Net: down for the meaning, up for the place
+[Picture 256] -> [128] -> [64] -> [32: knows *what*] -> [64 ] -> [128 ] -> [Mask 256]
+[128] : shortcut: knows *where* -> [128 ]
+[64] : shortcut -> [64 ]
+```
+Without the shortcuts, the edges would be mush: when going down, the exact place is lost.
+
+```worked IoU and Dice of a mask
+given: True 100 pixels, predicted 80, of these 70 right
+find: IoU, Dice, accuracy in a picture of 10,000 pixels
+- IoU | 70 ÷ (100 + 80 − 70) = 0.64
+- Dice | 2 × 70 ÷ 180 = 0.78
+- Accuracy | (10,000 − 40) ÷ 10,000 = 99.6%
+answer: Accuracy is worthless when the object is small: “nothing” would have 99%. Dice is always at least as large as IoU: say which one it is.
+```
+
+| Loss | When |
+| Cross-entropy | Standard |
+| Dice | Small objects |
+| Both added | Mostly the best |
+| Boundary loss | When the edge counts |
+
+### Segment Anything
+Since 2023 there are models that find the edge of *anything* from one click. They don't know what it is, but where it ends. For labelling, that's a revolution: click and correct instead of painting: 5 to 10 times as fast.
+
+```picture parts What's hard
+thread | Thin things | hair, cables
+cloud | Soft edges | smoke, tumours
+glasses | Transparent | glass
+people | Overlapping | in crowds
+```
+
+> Take the mask of the *second* labeller as a yardstick. If two doctors reach a Dice of 0.85 between them, 0.86 by a model isn't bad but the ceiling.
+
+! Scale masks with `NEAREST`. With averaging, classes 1 (road) and 3 (car) become 2 (pavement) at the border.
+
+```exam
+2 | What is the difference between IoU and Dice?
+IoU = intersection ÷ union, Dice = 2 × intersection ÷ (sum of both sizes); Dice = 2·IoU ÷ (1 + IoU).
+
+5 | Why does the U-Net have skip connections?
+They pass fine spatial detail from the encoder directly to the decoder, where it's combined with coarse meaning; so edges become sharp.
+
+10 | Segment solar roofs on aerial photos (20 cm for each pixel) of a city: data, model, evaluation, use.
+**Aim**: usable roof area by building, in m². **Data**: 300 tiles 512 × 512 painted with SAM: 6 min instead of 40 for each; districts separated in train/test. Classes: flat roof, pitched roof, obstacles (tanks, trees' shadows). **Model**: U-Net with pre-trained encoder; CE + Dice; rotations of all kinds allowed. IoU 0.71 / 0.68 / 0.52. **Tiles at inference** overlap by 25%, weighted in the middle, or seams appear. **Building outlines** of the city as a 4th channel: +0.06. **From pixels to m²**: count × 0.04; pitched ones ÷ cos(angle); test at 50 measured roofs: mean error 7%, bias −3%. **Errors**: blue tarpaulins as solar panels; shadow at noon in December: photos from May. **By district**: old town 0.55: narrow, small roofs: 80 more tiles from there: 0.66. **Output**: polygon, simplified, area with range, not on private grounds without consent beyond what the city already publishes. **Use**: letters to the 500 largest roofs; 41 installations in a year. **Costs**: GPU for the city 3 h.
+```
+? The mask of a small object: “99.6% pixel accuracy”. What do you conclude?
+* Little: look at IoU or Dice
+- The model is excellent
+- The model is perfect at edges
+- Accuracy is wrongly calculated
+= Nearly everything is background. Even “nothing there” would score 99%.
+
+# 8
+## 20 | Vision Transformers
+In 2020 researchers asked impudently: what if we treat a photo like a sentence? Cut it into 196 tiles, each a “word”, and give them to a transformer that knows nothing about pictures. Not even that neighbouring tiles belong together. With a million photos it was worse than a CNN. With 300 million it was better. A lesson about how much one should build in, and how much one can learn.
+
+@ Vision Transformer | A ViT splits an image into fixed-size patches, embeds them linearly with position information, and processes the sequence with a standard transformer encoder. | A photo read as a sentence of tiles. | 224 × 224 with 16 × 16 tiles: 196 “words”.
+
+```picture flow From photo to sentence
+camera | Photo | 224 × 224
+puzzle | Tiles | 14 × 14 = 196
+label | + place | “row 3, column 7”
+eye | Attention | everyone looks at everyone
+```
+
+```worked Count the tokens
+given: Picture n × n, tile p. Effort of attention ∝ tokens²
+find: Tokens and relative effort for 224/16, 384/16, 224/8
+- 224/16 | 196: 1 ×
+- 384/16 | 576: 8.6 ×
+- 224/8 | 784: 16 ×
+answer: Fine detail is dear. Swin therefore calculates attention only in windows and shifts them in each layer: the effort grows linearly.
+```
+
+```compare CNN | ViT
+Built in | Neighbourhood, shift | Nearly nothing
+View | Grows layer by layer | The whole from the start
+10,000 photos, from scratch | Better | Poor
+Pre-trained | Good | Good to very good
+same: In practice you take both pre-trained, and then the difference is small.
+```
+
+### Learning without labels
+| Way | Task |
+| MAE | Cover 75% of the tiles, paint them in |
+| DINO | Two crops of the same photo: same answer |
+| CLIP | Which text belongs to which photo? |
+
+DINO features know *without a label* where an object ends: the attention maps show it. That's why they're a popular start for everything with few labels.
+
+```run What does a tile “see”? Attention between six coloured tiles
+import numpy as np
+
+tiles = np.array([[1, 0, 0], [1, 0.1, 0], [0, 0, 1], [0, 0.1, 1], [0.9, 0, 0.1], [0, 1, 0]], float)
+scores = tiles @ tiles.T / np.sqrt(3) * 4
+a = np.exp(scores); a /= a.sum(1, keepdims=True)
+for i, row in enumerate(a.round(2)):
+    print("tile", i, row)
+```
+Red looks at red, wherever it lies. A CNN would've needed several layers for the distant ones.
+
+```diagram Which backbone?
+(New project) -> {Phone?} : yes -> [MobileNet, EfficientViT]
+{Phone?} : no -> {Hardly any labels?} : yes -> [DINOv2 frozen]
+{Hardly any labels?} : no -> [ConvNeXt or ViT, test both]
+```
+
+> If you increase the resolution, the position embeddings must be interpolated. Libraries do it; if accuracy collapses, look there.
+
+! “Transformers are better” is true for large data and long training. For 5,000 photos, the choice of the pre-training matters, not the family.
+
+```exam
+2 | What is a patch embedding?
+A linear projection (or strided convolution) that turns each image patch into a token vector.
+
+5 | Parameters of the patch embedding for 16 × 16 × 3 → 768, and why is the class token needed?
+768 × 768 + 768 = 590,592. The class token collects information about the whole picture by attention; averaging all tokens is an equivalent alternative.
+
+10 | Compare ResNet-50, ConvNeXt-T, ViT-S, DINOv2-S on 6,000 photos (30 classes of birds). Protocol, results, choice.
+**Protocol**: same split (by place of recording), 224 px, same augmentation, learning rate searched for each (5 trials), 3 seeds. **Frozen + linear**: 61 / 68 / 66 / **83**. **Fine-tuned**: 81.4 / 86.0 / 84.1 / 87.2 (±0.6). **From scratch**: 38 / 41 / 22 / –: the ViT collapses, as expected. **Resolution 384**: +2.1 on average (fine feathers); effort ×2.9, for the ViT ×8.6 in attention, measured ×3.6. **Speed** (GPU, 224): 2.1/2.4/1.9/1.9 ms; phone: 45/88/140/140 ms. **Learning curve**: with 10 for each class: DINO 71, ConvNeXt 52. **Mistakes** similar in all: female birds of similar species: people also need the voice: location + month as an input: +3.8 for *everybody*: more than between the architectures. **Choice**: DINOv2-S fine-tuned on the server; for the app distilled into MobileNet: 84.9. **Significance**: ConvNeXt to DINO +1.2 ± 0.9: not certain. **Lesson**: pre-training and additional knowledge beat the architecture.
+```
+? You halve the tile size. How does the number of tokens change?
+* Four times as many
+- Twice as many
+- Half
+- Not at all
+= Twice in each direction. And attention costs 16 times as much.
+
+# 9
+## 20 | Documents and OCR
+A receipt: crumpled, faded, crooked, a coffee stain on the total. You read ₹1,240 without thinking, because you know what a receipt looks like. A machine first has to find where text is, then which characters, then which belong together, and then what they mean. Four problems, and each one can spoil the next.
+
+@ Optical character recognition | OCR converts images of text into machine-readable characters; document understanding additionally recovers layout and the meaning of fields. | Reading, and understanding what one has read. | “TOTAL 1,240.00” → total = 1240.0
+
+```diagram From paper to data
+[Photo] -> [Straighten, lighten] -> [Find lines of text] -> [Read characters] -> [Order: columns, tables] -> [Fields] -> [Check] -> (Database)
+```
+
+| Step | Typical failure |
+| Straighten | Shadow, fold |
+| Find | Stamp over text |
+| Read | 0/O, 1/l/7, ₹ → 7 |
+| Order | Two columns read straight across |
+| Fields | Subtotal instead of total |
+
+```worked Why 98% isn't enough
+given: 98% of the characters right; an account number has 16 digits, an invoice 6 fields with 10 characters
+find: The probability that the number, and that all the fields are right
+- Number | 0.98¹⁶ = 72%
+- 60 characters | 0.98⁶⁰ = 30%
+answer: Every fourth account number is wrong. So use *checks*: check digits, sums, lists of known suppliers.
+```
+
+### Knowledge repairs
+```run Repair by checking: a total that must fit
+items = [("Pen", "12.00"), ("Book", "85.0O"), ("Bag", "l20.00")]
+total = "217.00"
+swap = str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "B": "8"})
+clean = [(name, float(price.translate(swap))) for name, price in items]
+print(clean, sum(p for _, p in clean) == float(total))
+```
+*Only in number fields* may O become 0. In “Oil” it'd be a new mistake.
+
+```compare Chain: OCR + rules | Multimodal model
+Same forms | Excellent, cheap | Good
+Always new layouts | Collapses | Strong
+Error looks like | “T0TAL” | A *plausible wrong* number
+Where on the page? | Exact position | Often unknown
+same: Combine: the model extracts, OCR confirms that the number really stands there.
+```
+
+### Tables
+The most difficult part. Lines help, but many tables have none. Then columns must be guessed from gaps. Check: does each row have the same number of cells? Do the sums agree?
+
+> Ask for the original digitally. A PDF with real text needs no OCR: `pdfplumber` reads it without error. Test first: can you mark text in it?
+
+! Identity papers, medical reports, salaries: data protection begins with the *photo*. Process it, delete it, and don't write it into logs.
+
+```exam
+2 | Distinguish text detection and text recognition.
+Detection finds where text is (boxes or lines); recognition reads the characters in such a section.
+
+5 | Name four checks for an extracted invoice.
+Sum of items + tax = total; date valid and not in the future; tax number with the right check digit; supplier known. In addition: currency, invoice number not yet present.
+
+10 | Automate reading of handwritten attendance lists from 200 village schools (photo by phone).
+**First ask**: must it be handwriting? A form with *boxes to be ticked* and four corner marks makes the problem 100 times easier. Agreed: new forms, names printed beforehand, only a tick or A/P. **Photo**: app shows the four corners, checks sharpness and light *at once* and asks for another. **Straighten** by the corner marks: homography: each box lies at a known place. **Reading**: 31 × 40 boxes; a small CNN with 3 classes (present, absent, empty/unclear): 99.4% on 20,000 labelled boxes. **By list**: 1,240 boxes: about 7 mistakes; threshold: unclear 1.1% → shown to the teacher as a section of the photo, one tap: 2 minutes. **Check**: Sundays empty? Whole column equal? **Old lists** (handwritten by name): a multimodal model, 88%, corrected by hand, only once. **Offline**: reading on the phone (3 MB), sending later. **Test** in 5 schools: 4 weeks: corrections 0.3%; time 25 → 4 min a day. **Privacy**: photos of children's lists: on the phone 7 days, server only the numbers. **Lesson**: the greatest gain came from the *paper*.
+```
+? Character accuracy 98%. How reliable is a 16-digit number, roughly?
+* Right in about 72% of cases
+- 98%
+- 99.9%
+- 50%
+= 0.98¹⁶. Mistakes multiply; hence check digits.
+
+# 10
+## 20 | Video and the Real World
+A video is a pile of photos, 25 a second. So let the photo network run 25 times? It works, and wastes nearly everything: from one picture to the next hardly anything changes. And precisely what makes a video, *movement*, isn't in any single photo. Is the man sitting down or standing up? You see it only in the sequence.
+
+@ Video understanding | Video understanding analyses sequences of frames to recognise actions, track objects and localise events in time. | Not only what, but what's happening. | “Person falls” instead of “person lying”.
+
+```worked How much is it?
+given: 1 camera, 1080p, 25 pictures a second; detector 12 ms for each picture; 50 cameras
+find: GPUs needed for each picture, and for every 5th one
+- One camera | 25 × 12 = 300 ms for each second: 30% of a GPU
+- 50 cameras | 15 GPUs
+- 5 pictures a second | 3 GPUs
+answer: And if a cheap movement detector first says “something's happening”, one is enough. In video the most important question is: *what needn't I calculate?*
+```
+
+### Tracking
+```diagram Detect, predict, match
+[Boxes in picture t] -> [Kalman: where should it be at t + 1?] -> [Compare with new boxes: IoU + appearance] -> {Match?} : yes -> [Same number]
+{Match?} : no -> [New number; old one waits 30 pictures]
+```
+
+| Difficulty | Remedy |
+| Covered for a moment | Predict further, wait |
+| Two similar people cross | Appearance as a vector |
+| Camera moves | Work out its own movement first |
+| Day/night | Data from both, exposure |
+
+```compare Pictures singly + mean | 3D convolution, video transformer
+Order | Lost | Seen
+“opens/closes the door” | The same | Different
+Costs | 1 × | 10 to 50 ×
+same: For “cooking, swimming, football” single pictures are often enough: the scene says it.
+```
+
+### Between laboratory and reality
+```picture parts What nobody thinks of
+rain | Water on the lens | everything blurs
+spider | A web | “movement” all night
+wrench | Someone turned the camera | the line's in the wrong place
+plug | Power cut | gaps in the data
+```
+So watch the *camera itself*: brightness, sharpness, comparison with a reference picture, once an hour.
+
+> Smooth decisions over time: alarm only if 8 of 10 pictures agree. That removes most flickering false alarms.
+
+! Cameras see people who haven't agreed. Purpose, signs, short storage, no recognition of faces without a legal basis. Often *numbers* are enough: process at the camera, and throw the picture away.
+
+```exam
+2 | What is a Kalman filter used for in tracking?
+It predicts an object's next position from its motion so far and combines the prediction with the new measurement according to their uncertainties.
+
+5 | Why is a random split of the frames of a video into training and test wrong?
+Neighbouring frames are nearly identical; the test then contains practically the training data. Split by video, better by place or person.
+
+10 | Fall detection in a home for the elderly. Concept with technology, alarm, dignity.
+**Need**: help within 2 minutes; at night 2 carers for 40 rooms. **Dignity first**: camera in the bedroom? Alternatives: radar or depth sensor without a picture, floor mat. Chosen: depth camera, processed in the device, only a stick figure leaves it, and only in case of alarm. Consent of each resident, can be switched off. **Method**: skeleton (17 points) → features: height of the hip, speed downwards, position for 10 s → small temporal network. **Data**: real falls hardly exist: acted ones (young people fall differently!), 40 real ones from other studies. **Mistakes**: lying down on the bed: region marked; picking something up: must lie for 10 s; crawling: also alarm, good. **Numbers**: found 57 of 60 acted; false alarms 0.3 for each room and night = 12 a night for 40 rooms: too many: carers would ignore it. Goal < 2: time 10 → 20 s, second model: 0.04 = 1.6 a night; found 55 of 60. **Alarm**: to the phone with stick figure, “talk to the room” button; after 60 s without answer: second person. **Pilot** 8 rooms, 8 weeks; residents and carers asked every week. **Measure**: time until help 26 → 3 min. **Limit**: not in the bathroom, where most happen: a pull cord stays there.
+```
+? A photo classifier can't tell “sits down” from “stands up”. Why?
+* The difference lies only in the order of the pictures
+- The resolution is too low
+- It has too few layers
+- The light is wrong
+= Every single picture occurs in both. One needs a model with time.
+
+# 11
+## 20 | OpenCV in Practice
+Between the camera and the clever model lies ordinary craftsmanship: open, scale, turn, cut out, draw, save. OpenCV has been the toolbox for it since 2000: 2,500 functions, fast, everywhere. You need about thirty of them, and with those you can build things in an afternoon that look like magic, without a single neural network.
+
+@ OpenCV | OpenCV is an open-source library of image and video processing functions with bindings for Python, C++ and Java. | The Swiss knife for pictures. | `cv2.warpPerspective`: a crooked page becomes straight.
+
+```python Ten you'll use daily
+import cv2
+
+img = cv2.imread("page.jpg")                     # BGR! None if the file is missing
+assert img is not None
+grey = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+small = cv2.resize(img, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+soft = cv2.GaussianBlur(grey, (5, 5), 0)
+edges = cv2.Canny(soft, 50, 150)
+_, mask = cv2.threshold(soft, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+cv2.drawContours(img, contours, -1, (0, 140, 255), 2)
+cv2.imwrite("out.png", img)
+```
+`imread` returns `None` if the path is wrong, without an error. The crash comes three lines later and points to the wrong place.
+
+### A document scanner
+```diagram Six steps
+[Photo] -> [Grey, blur, Canny] -> [Contours, the largest first] -> [Simplified to 4 corners?] -> [Order the corners] -> [warpPerspective] -> [Adaptive threshold] -> (Like scanned)
+```
+
+```worked Order the corners
+given: (420, 60), (30, 80), (40, 600), (450, 590)
+find: Top left, top right, bottom right, bottom left by sum x + y and difference y − x
+- Sums | 480, 110, 640, 1,040
+- Smallest, largest | (30, 80) top left; (450, 590) bottom right
+- Differences | −360, 50, 560, 140
+- Smallest, largest | (420, 60) top right; (40, 600) bottom left
+answer: A classical trick. If you mix up the order, the page comes out mirrored or as a bow tie.
+```
+
+| Task | Function |
+| Find the same place in two photos | ORB + `BFMatcher` + `findHomography(RANSAC)` |
+| Remove the lens's curvature | `calibrateCamera` with a chessboard |
+| Movement in front of a fixed camera | `createBackgroundSubtractorMOG2` |
+| Read a QR code | `QRCodeDetector` |
+| Neural network without PyTorch | `cv2.dnn` with ONNX |
+
+```compare OpenCV | Neural network
+Data | None | Many examples
+Explains itself | Yes | Hardly
+Changing surroundings | Breaks | Copes
+same: In real systems both: OpenCV prepares, the network decides, OpenCV draws.
+```
+
+```picture parts Three classic mistakes
+palette | BGR | faces turn blue
+ruler | (x, y) or [y, x] | points as x, y; arrays as y, x
+clock | waitKey missing | the window stays grey
+```
+
+> Build with sliders: `cv2.createTrackbar` for the thresholds, look live. In five minutes you'll find what takes an hour by trying numbers.
+
+! Fixed thresholds such as 127 only work on your photo. Otsu or `adaptiveThreshold` adjust themselves.
+
+```exam
+2 | What does `findHomography` with RANSAC do?
+It estimates the perspective transformation between two planes from point pairs and ignores wrong pairs (outliers).
+
+5 | Why does an adaptive threshold help with a page that's half in shadow?
+It calculates a threshold of its own for each region from the surroundings; a single one would turn either the shadow black or the light text white.
+
+10 | Build a tool that measures parts (20 to 80 mm) from a photo to 0.2 mm.
+**Scale**: a chessboard or ArUco mark of known size in the same plane; calibrate the camera once (removes lens curvature: at the edge otherwise 1 mm error). **Set-up**: camera at right angles, fixed; light from below (light table): black silhouette: solves 90% of the problems. **Method**: undistort → homography from 4 mark corners to mm (10 px for each mm) → grey → Otsu → closing → largest contour → `minAreaRect` for length and width; for circles `fitEllipse`. **Finer than a pixel**: fit a line along the edge through many points of the grey gradient (subpixel): 0.1 px. **Error budget**: calibration 0.05 mm, edge 0.05, perspective due to the *thickness* of the part: 5 mm high at 500 mm distance: 1% = 0.8 mm for 80 mm! → correct by the known thickness, or a telecentric lens. **Test**: 5 gauge blocks × 20 placements: bias 0.04, spread 0.06 mm; 95% within 0.16 ✓. **Outputs**: value, tolerance, green/red, photo with marks. **Refuses** if the mark isn't found, picture blurred (variance of the Laplacian < limit), two parts in view. **Weekly**: a gauge block as a check, logged.
+```
+? `cv2.imread` with a wrong path: what happens?
+* It returns `None` without an error
+- It raises an error
+- It returns a black picture
+- It creates the file
+= Therefore check immediately with an assertion.

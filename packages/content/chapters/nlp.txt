@@ -1,0 +1,802 @@
+# 1
+## 20 | Text as Data: From Letters to Numbers
+“Not bad at all!!! 😀”. For you a compliment. For a computer 20 characters, among them “not” and “bad”. Before a machine can do anything with language, somebody must decide: what is a unit? Do capitals count? What about “isn't”, “U.S.A.”, #hashtags, नमस्ते? Every one of these small decisions throws something away, and sometimes it's precisely the thing that mattered.
+
+@ Tokenisation | Tokenisation segments text into units, such as words, subwords or characters, that serve as the atoms of further processing. | Cut the sentence into pieces. | “isn't” → `is`, `n't`; or `isn`, `'`, `t`.
+
+```picture flow The way of a text
+page | Raw text | HTML, emojis, mistakes
+broom | Normalise | Unicode, blanks
+scissors | Tokenise | pieces
+abacus | Count or number | vectors
+```
+
+| Step | Helps | Harms |
+| Small letters | “The” = “the” | “US” = “us”, Apple = apple |
+| Remove punctuation | Fewer pieces | “!!!” and “?” carry feeling |
+| Remove stop words | Shorter | “not” is a stop word in many lists! |
+| Stemming: “studies” → “studi” | Fewer forms | “university” = “universe” |
+| Lemmatising: “better” → “good” | Real words | Slower |
+
+For modern models: **do as little as possible**. For counting methods: try each step, measure, keep what helps.
+
+```run What do your decisions lose? Switch steps on and off
+import re, unicodedata
+
+text = "Ｎot bad at all!!! The US team isn't in Café Goa — visit https://x.co 😀"
+t = unicodedata.normalize("NFKC", text)
+print(1, t)
+print(2, re.sub(r"https?://\S+", "<url>", t).lower())
+print(3, re.findall(r"[a-zA-Zéà-ü]+(?:'[a-z]+)?|<url>|[!?]", t))
+stop = {"not", "at", "all", "the", "in"}
+print(4, [w for w in re.findall(r"\w+", t.lower()) if w not in stop])
+```
+In line 4, “not bad” has turned into “bad”.
+
+### Zipf's law
+The most frequent word occurs about twice as often as the second, three times as often as the third. So half of all the words in a text belong to some hundred, and half of the *vocabulary* occurs only once.
+
+```worked How much vocabulary do you need?
+given: 1 million words, 50,000 different; the 5,000 most frequent cover 92%
+find: What happens to the rest
+- 45,000 types | 80,000 occurrences: 1.8 each
+- Leave out | 8% unknown: names, technical terms, mistakes: often what matters
+answer: Hence **subwords**: rare words are put together from pieces, and nothing is unknown any more.
+```
+
+```compare Words | Subwords (BPE)
+Vocabulary | Endless | 30,000 to 200,000
+New word | <unknown> | `chat`, `gpt`, `ing`
+Languages with long words | Bad | Good
+same: At the end stands a list of numbers.
+```
+
+```diagram Clean before what?
+(Text) -> {For a language model?} : yes -> [Only encoding, HTML, doubles]
+{For a language model?} : no -> [Normalise → tokenise → try each step]
+```
+
+> Keep the original beside the cleaned text. You'll need it.
+
+! “é” may be one character or two (e + accent). They look the same and aren't equal. `unicodedata.normalize("NFC", s)` before every comparison.
+
+```exam
+2 | What is the difference between stemming and lemmatisation?
+Stemming cuts off endings by rules and may produce non-words; lemmatisation returns the dictionary form using vocabulary and grammar.
+
+5 | Tokenise “Dr. Rao didn't pay ₹1,200.50!” sensibly, and justify three decisions.
+`Dr.`, `Rao`, `did`, `n't`, `pay`, `₹`, `1,200.50`, `!`. The point in “Dr.” isn't an end of sentence; “n't” remains visible as a negation; the number stays whole.
+
+10 | Prepare 500,000 customer messages (Hindi, English, mixed) for a classifier. Steps, order, checks.
+**Look**: 200 random ones by hand: 12% automatic replies, quoted earlier mails, signatures. **Order**: 1. decode as UTF-8, NFC (Devanagari has combining marks!). 2. HTML → text. 3. Cut off quotations (“On Monday … wrote:”) and signatures: 38% of all characters! 4. Exact and near doubles (MinHash): −9%; *before* the split, or the same text stands in training and test. 5. Mask: phone, mail, order number → `<phone>`, `<id>`: privacy, and the model doesn't memorise numbers. 6. Recognise the language by message; “mixed” is a class of its own: 34%. 7. No lower-casing, no stop words: subword model. **Check** after each step: number, mean length, 20 examples before/after. **Mistakes noticed**: the rule for signatures cut off messages with “Thank you” in the first line; emojis lost by a too eager filter: they were the best features for anger. **Versions**: rules in Git, output with a hash. **Result**: F1 0.71 → 0.78 only by steps 3 and 4.
+```
+? Which “cleaning” can turn “not good” into “good”?
+* Removing stop words
+- Unicode normalisation
+- Removing HTML
+- Masking phone numbers
+= Many lists contain “not”. For feelings, that's fatal.
+
+# 2
+## 20 | TF-IDF and Search: Which Word Says Something?
+“The” occurs in every document. It tells you nothing. “Photosynthesis” occurs in three of ten thousand. If you're looking for it, these three are it. From this simple observation, *rare words say more*, a formula was made in the 1970s that every search engine still contains, and which is astonishingly hard to beat.
+
+@ TF-IDF | TF-IDF weights a term by its frequency in a document multiplied by the logarithm of the inverse fraction of documents containing it. | Often here, rare elsewhere: important. | “mango” 3× in this recipe, in 10 of 1,000 altogether.
+
+$ tf-idf = tf × log(N ÷ df) | N documents, df of them contain the word.
+
+```worked Three words, one document
+given: N = 1,000; the: tf 20, df 1,000; price: tf 4, df 200; mango: tf 3, df 10
+find: The weights (log₁₀)
+- the | 20 × 0 = 0
+- price | 4 × 0.70 = 2.8
+- mango | 3 × 2 = 6
+answer: “mango”, though it occurs least often. The logarithm of 1 is 0: a word that's everywhere weighs nothing. No list of stop words needed.
+```
+
+### BM25: two corrections
+**Saturation**: the 20th occurrence of “mango” says hardly more than the 5th. **Length**: in a book of 300 pages, every word occurs at some time. BM25 builds in both.
+
+$ idf · tf·(k + 1) ÷ (tf + k·(1 − b + b·length ÷ mean)) | k ≈ 1.2 to 2: saturation. b ≈ 0.75: length.
+
+```run A complete search engine: ask your own question
+from collections import Counter
+from math import log
+
+docs = ["mango pickle with mustard oil", "mango lassi cold and sweet", "how to repair a cold water tap", "the price of mango in may"]
+tokens = [d.split() for d in docs]
+N, mean = len(docs), sum(map(len, tokens)) / len(docs)
+df = Counter(w for t in tokens for w in set(t))
+def bm25(query, doc, k=1.5, b=0.75):
+    tf = Counter(doc)
+    return sum(log(1 + (N - df[w] + 0.5) / (df[w] + 0.5)) * tf[w] * (k + 1) / (tf[w] + k * (1 - b + b * len(doc) / mean)) for w in query.split())
+for d, t in sorted(zip(docs, tokens), key=lambda p: -bm25("cold mango", p[1])):
+    print(round(bm25("cold mango", t), 2), d)
+```
+
+### The inverted index
+How do you search 100 million pages in 20 ms? By not looking at them. A list for each word: *mango → 3, 17, 4,012 …*. A question with two words intersects two lists.
+
+```diagram From the word to the page
+[mango] -> [1, 2, 4]
+[cold] -> [2, 3]
+[1, 2, 4] -> [2: both]
+[2, 3] -> [2: both]
+```
+
+```compare TF-IDF/BM25 | Embeddings
+“car” finds “automobile” | No | Yes
+“iPhone 15 Pro 256” | Precisely | Roughly
+Trained | No | Yes
+Explanation | These words | A number
+same: Both make a vector for each text. One has 100,000 mostly empty columns, the other 768 full ones.
+```
+
+| For classification | Try first |
+| TF-IDF + logistic regression | Trains in seconds, readable weights |
+
+> With `ngram_range=(1, 2)`, “not good” becomes a word of its own. That's often half of the gain of a large model.
+
+! The idf must come from the training part. And use the same tokenisation for documents and questions.
+
+```exam
+2 | Why does a word that occurs in all documents have a TF-IDF of 0?
+log(N ÷ df) = log 1 = 0: it doesn't help to distinguish documents.
+
+5 | tf = 2 and 20, k = 1.5, b = 0. Calculate the BM25 factor and compare.
+2 × 2.5 ÷ 3.5 = 1.43; 20 × 2.5 ÷ 21.5 = 2.33. Ten times as many occurrences, only 1.6 times the weight; the limit is k + 1 = 2.5.
+
+10 | Build a search for 200,000 recipes: fields, language, ranking, evaluation.
+**Fields**: title (weight 4), ingredients (2), text (1): BM25F or separate scores added. **Language**: “aloo”, “potato”, “batata”: a list of synonyms, applied to the *question*; spelling: edit distance 1 for words from 5 letters on. **Phrases**: “butter chicken” is no chicken with butter: bigrams. **Numbers**: “under 30 minutes” → a filter, not a word. **Business**: rating and freshness as a mild factor (log), so that a five-star recipe doesn't win for the wrong word. **Evaluation**: 200 questions from the log, the first 10 hits judged 0 to 3: nDCG@10: only text 0.52; fields 0.63; synonyms 0.71; spelling 0.74; ratings 0.76; + embeddings (hybrid) 0.81. **No hit**: 7% → 1.5%; the rest shows “similar”. **Speed**: 8 ms. **Look regularly**: questions without a click: “what can I cook with rice and eggs”: that's no word search but a filter by ingredients: a new function.
+```
+? In which case does BM25 clearly beat a search by embeddings?
+* An exact product code is searched for
+- Synonyms are used
+- The question is in another language
+- The question is vague
+= Codes carry no meaning; they're either there or not.
+
+# 3
+## 20 | Word Embeddings
+What does “tezgüino” mean? *A bottle of tezgüino stands on the table. Everybody likes tezgüino. Tezgüino makes you drunk. We make tezgüino from maize.* You've never seen the word, and you know: an alcoholic drink. You've worked out its meaning from its **neighbours**. Word2vec does precisely the same, with billions of sentences.
+
+@ Word embedding | A word embedding assigns each word a dense vector, learned so that words occurring in similar contexts have similar vectors. | A place on the map of meanings. | tea ≈ coffee, far from Tuesday.
+
+& cosine
+
+```diagram Skip-gram with negative examples
+[Sentence: we drink hot tea at home] -> [Pairs: (tea, drink), (tea, hot) → 1]
+[Random words] -> [(tea, bridge), (tea, vote) → 0]
+[Pairs: (tea, drink), (tea, hot) → 1] -> [Move closer]
+[(tea, bridge), (tea, vote) → 0] -> [Push apart]
+```
+
+```worked One update
+given: tea = (0.5, 0), drink = (0.4, 0.2), label 1, learning rate 0.5
+find: The new vector of tea
+- Score, σ | 0.2 → 0.55
+- Error 1 − 0.55 | 0.45
+- tea + 0.5 × 0.45 × drink | (0.59, 0.045)
+answer: Turned a little towards “drink”. A few hundred million of such small pushes make the map.
+```
+
+### Calculating with meanings
+king − man + woman ≈ queen. Goa − Panaji + Kerala ≈ Thiruvananthapuram. Directions carry relations. (Honestly: it works for some relations, and the program leaves out the three input words when searching, or often the word itself would come back.)
+
+| Method | Idea |
+| Word2vec (2013) | Predict neighbours |
+| GloVe (2014) | Break down a table of common occurrences |
+| fastText (2016) | Sum of the parts of a word: also for unknown and misspelled ones |
+
+```compare Static | Contextual (BERT)
+“bank” | One vector | One for the river, one for the money
+Size | 300 numbers for each word | A whole network
+Speed | Looking up | Calculating
+same: Both arise from “tell me your neighbours”.
+```
+
+### Prejudice included
+*doctor − man + woman* gives “nurse” in many old embeddings. The model hasn't invented this. It has read us. But if it sorts applications, it carries the past into the future.
+
+```run Neighbours from counting only: which word is nearest to “tea”?
+from collections import Counter, defaultdict
+from math import sqrt
+
+text = "we drink hot tea . we drink hot coffee . she drinks cold coffee . she drinks cold tea . the bus is late . the train is late ."
+words, near = text.split(), defaultdict(Counter)
+for i, w in enumerate(words):
+    for j in range(max(0, i - 2), min(len(words), i + 3)):
+        if i != j and "." not in (w, words[j]):
+            near[w][words[j]] += 1
+def cos(a, b):
+    dot = sum(near[a][k] * near[b][k] for k in near[a])
+    return dot / sqrt(sum(v * v for v in near[a].values()) * sum(v * v for v in near[b].values()))
+for w in ("coffee", "bus", "hot", "late"):
+    print("tea ~", w, round(cos("tea", w), 2))
+```
+
+> The mean of the word vectors, weighted by idf, is a surprisingly good vector for a whole sentence, and costs nothing.
+
+! “hot” and “cold” lie close together, for they have the same neighbours. Similar *use* isn't the same as similar *meaning*. For feelings that's dangerous.
+
+```exam
+2 | What does the distributional hypothesis say?
+Words that occur in similar contexts have similar meanings.
+
+5 | Why does word2vec use negative sampling?
+The full softmax would run over the whole vocabulary (100,000s) for each pair. Instead, one distinguishes the true pair from 5 to 20 random ones: the effort becomes constant.
+
+10 | Compare one-hot, TF-IDF, word2vec and contextual embeddings for classifying short messages (3,000 examples).
+**One-hot/TF-IDF** + logistic regression: sparse, 20,000 columns; F1 0.74; weights readable; “great” and “excellent” have nothing in common: with 3,000 examples many words occur once. **word2vec mean** (pre-trained, 300): “excellent” profits from “great”: 0.76; order lost: “not good” ≈ “good”; out-of-vocabulary 6% → fastText 0.77. **Both together**: 0.79. **Contextual**, frozen (sentence model, 384) + logistic: 0.84. **Fine-tuned**: 0.87. **Costs** for each text: 0.05 / 0.1 / 5 / 5 ms on a CPU. **With 100,000 examples**, TF-IDF with bigrams comes to 0.86 and the difference shrinks. **Decision**: at 3,000: frozen sentence model + logistic: 20 lines, trains in seconds, new classes can be added at any time. **Test for bias**: sentences with swapped names (Priya/Paul): difference in the score < 0.02?
+```
+? Why do “hot” and “cold” have similar word vectors?
+* They occur in the same contexts
+- They mean the same
+- By mistake
+- Because both have few letters
+= “The tea is …” takes both. The method sees use, not opposites.
+
+# 4
+## 20 | Language Models: What Comes Next?
+“I'd like a cup of …” Your head completes it before you've read on. A language model turns this feeling into numbers: tea 0.4, coffee 0.35, sugar 0.02, elephant 0.0000001. The idea is older than the computer: in 1913, Andrei Markov counted vowels and consonants in *Eugene Onegin* by hand. From counting to GPT it's *one* line of thought.
+
+@ Language model | A language model assigns probabilities to sequences of tokens, typically by predicting each token from those before it. | It knows what usually comes next. | P(tea, given “a cup of”) = 0.4
+
+```worked A bigram model by hand
+given: Corpus: “a cup of tea”, “a cup of coffee”, “a cup of tea please”
+find: P(tea after of), P(please after tea), P(“a cup of tea”)
+- of → tea | 2 ÷ 3
+- tea → please | 1 ÷ 2 (the other time the end)
+- a → cup, cup → of | 1, 1
+answer: 1 × 1 × 2/3 = 0.67 (given that it begins with “a”). Learning = counting and dividing.
+```
+
+### The curse of the longer look
+| n | Possible beginnings with 10,000 words | Result |
+| 2 | 10⁴ | Incoherent |
+| 3 | 10⁸ | Half sentences |
+| 5 | 10¹⁶ | Nearly all never seen |
+
+Hence smoothing and back-off: if “red elephant sings” has never been seen, ask “elephant sings”, then “sings”.
+
+```run A trigram writer: feed it with your own text
+import random
+from collections import defaultdict
+
+text = """the rain falls on the old roof and the cat sleeps on the old chair and the rain sings
+to the cat and the old roof sings to the rain and the night falls on the old chair"""
+w = text.split()
+follow = defaultdict(list)
+for a, b, c in zip(w, w[1:], w[2:]):
+    follow[a, b].append(c)
+random.seed(3)
+out = ["the", "old"]
+while len(out) < 18 and follow[out[-2], out[-1]]:
+    out.append(random.choice(follow[out[-2], out[-1]]))
+print(" ".join(out))
+```
+
+### Measuring: perplexity
+$ PP = e^(−mean of ln P(token)) | As if the model had to choose among PP equally probable words at each step.
+
+```compare n-gram | Neural
+Memory | Every sequence of its own | Similar beginnings share
+“a glass of …” | Never seen: helpless | Like “a cup of …”
+Look back | 2 to 4 words | 100,000 tokens
+same: Both give a distribution over the next piece, and both are judged by perplexity.
+```
+
+```diagram From counting to chatting
+[1950: n-grams] -> [2003: neural, 5 words] -> [2010: recurrent] -> [2017: transformer] -> [2020: very large, tasks by example] -> [2022: tuned to talk]
+```
+
+> An n-gram model is still useful: recognising languages, spotting garbled text, correcting typing mistakes, all in microseconds.
+
+! Perplexities can only be compared with the *same* tokenisation and the same test text.
+
+```exam
+2 | What is the Markov assumption in an n-gram model?
+The next word depends only on the last n − 1 words.
+
+5 | Add-one smoothing: vocabulary 5, “of” 3 times, followed by tea twice, coffee once. P(tea), P(sugar)?
+(2 + 1) ÷ (3 + 5) = 3/8; (0 + 1) ÷ 8 = 1/8. Notice how much probability is taken from tea (0.67 → 0.375): too coarse for large vocabularies, hence Kneser-Ney.
+
+10 | Explain perplexity in detail: calculation, meaning, traps; compare two models.
+**Definition**: PP = exp(−(1/N) Σ ln P(wₜ | before)) = 2^(cross-entropy in bits). **Example** 4 tokens with 0.5, 0.25, 0.1, 0.5: ln: −0.693, −1.386, −2.303, −0.693; mean −1.269; PP = 3.56. **Meaning**: uniform over V → PP = V; perfect → 1. **Trap 1, tokens**: a model with characters has PP 3, one with words 60: convert to bits for each *character*: 60: log₂ 60 = 5.9 bits for a word of 5.5 characters = 1.07; PP 3: 1.58 bits a character: the word model is better. **Trap 2, unknown words**: replace rare ones by <unk> and the perplexity falls, without anything being better. **Trap 3, test text in the training**. **Trap 4**: end of document, padding: count or not, but equally. **Comparison** A 21.4 and B 19.8 on 100,000 tokens: difference of the mean ln = 0.078; standard error by *documents* (bootstrap): ±0.01: real. **But** lower perplexity isn't more usefulness: instruction tuning often raises it on ordinary text and makes the model better in conversation. So: a compass for training, not a mark for the product.
+```
+? A model has a perplexity of 8. What does it mean?
+* It's as unsure as with 8 equally probable words
+- It's right 8% of the time
+- It knows 8 words
+- It needs 8 seconds
+= Perplexity is the effective number of choices.
+
+# 5
+## 20 | Classifying and Labelling Text
+Two kinds of work on texts occur everywhere. One: *put the whole into a drawer*: spam, complaint, urgent. The other: *mark something inside it*: this is a name, this is an amount, this is a date. The first gives one answer for a text, the second one for each word. That difference decides about data, model and measurement.
+
+@ Sequence labelling | Sequence labelling assigns a label to each token of a sequence, taking neighbouring labels into account; named-entity recognition is the typical example. | Underline in colours. | “Asha **PER** flies to Goa **LOC** on Monday **DATE**.”
+
+```text BIO: beginning, inside, outside
+Asha   Rao    flies  to   New    Delhi  on   Monday
+B-PER  I-PER  O      O    B-LOC  I-LOC  O    B-DATE
+```
+Why B and I? So that “New Delhi” is *one* place, and two names side by side aren't one.
+
+```compare Classification | Labelling
+Answer | One for each text | One for each token
+Measured by | F1 for each class | F1 on *whole* entities
+Labelling costs | 5 s for each text | 60 s
+same: Same base model, another head: a vector for the text, or one for each token.
+```
+
+```worked F1 on entities
+given: True: [Asha Rao], [New Delhi], [Monday]. Found: [Asha Rao], [Delhi], [Monday], [flies]
+find: Precision, recall, F1 (exact borders)
+- Right | 2: Asha Rao, Monday
+- Precision | 2 ÷ 4 = 50%
+- Recall | 2 ÷ 3 = 67%
+- F1 | 0.57
+answer: “Delhi” instead of “New Delhi” counts as wrong *twice*: one too many and one missing. Counted by tokens, one would have 6 of 8 right = 75%, and it'd sound fine.
+```
+
+### Neighbours decide together
+After O no I-LOC can come. Labels aren't independent. A **CRF** layer adds up scores for transitions and looks for the best *sequence* (Viterbi). With large transformers, the gain is small, with small models it isn't.
+
+| Way to a classifier | Examples | Quality |
+| Keywords | 0 | A beginning |
+| LLM with a good prompt | 0 to 20 | Good, expensive for each text |
+| Sentence vectors + logistic | 100 to 1,000 | Good |
+| Fine-tuned small transformer | 1,000 or more | Very good, cheap |
+
+A clever way: a large model labels 5,000 texts, people correct 500 of them, a small one learns from it all, and does the work for a hundredth of the price.
+
+```diagram Where do labels come from?
+[Instruction with borderline cases] -> [2 people, 200 texts] -> {Kappa > 0.7?} : no -> [Improve the instruction] -> [2 people, 200 texts]
+{Kappa > 0.7?} : yes -> [Label many] -> [Train] -> [Look at the least certain] -> [Label many]
+```
+
+> Active learning: label those next at which the model hesitates. With half the labels you mostly get the same quality.
+
+! Subwords and labels: “Panaji” → `Pan`, `##aji`. Only the first piece gets the label, the others −100, or everything's shifted, and there's no error.
+
+```exam
+2 | What do B, I and O mean?
+Beginning, inside and outside of an entity.
+
+5 | Label: “Pay ₹ 1,200 to Rao Stores by 5 March”. Which mistakes do you expect?
+Pay O, ₹ B-MONEY, 1,200 I-MONEY, to O, Rao B-ORG, Stores I-ORG, by O, 5 B-DATE, March I-DATE. Expected: Rao as a person; “5” as a number; the border at “₹”.
+
+10 | Extract party, amount, due date from 20,000 invoices a month as text. Compare regex, NER, LLM; build a combination.
+**Test**: 400 invoices, fields by hand. **Regex**: date 88%, amount 71% (there are five amounts!), party 20%; 0.1 ms. **NER** (fine-tuned, 1,500 labelled): 95/90/92; finds *all* amounts, but which is the *total*? → relation: label classes TOTAL, TAX, ITEM: 90. **LLM** with schema: 97/95/96; 2 s, ₹0.40. **Combination**: NER first; checks: total = items + tax? date plausible? supplier known? 78% pass everything: accuracy there 99.4%. The other 22% → LLM → checks → 4% → person. **Costs**: 4,400 × 0.40 = ₹1,760 instead of 8,000. **Learning**: corrected ones go into the training monthly: LLM share 22 → 13%. **Measure**: *document* right in all fields: 96.5% automatic with 0.6% error. **Costly mistake**: wrong amount: from ₹50,000 always a second look. **New suppliers**: drop noticed after 2 days by the share of failed checks.
+```
+? True entity “New Delhi”, found “Delhi”. How does it count in strict evaluation?
+* As one wrong and one missed
+- As half right
+- As right
+- It isn't counted
+= The borders must fit exactly, so precision and recall both suffer.
+
+# 6
+## 20 | Transformers for Language
+Three families came out of one idea. One reads the whole text and *understands* it: BERT. One sees only what's behind it and *writes*: GPT. One reads and then writes: T5. If you know which one sees what, you know what each is good for, and why you don't use a hammer for screws.
+
+@ Encoder, decoder | An encoder lets every token attend to all others and yields representations; a decoder uses causal masking and predicts the next token; an encoder–decoder combines both via cross-attention. | Reader, writer, translator. | BERT, GPT, T5.
+
+```picture parts Three relatives
+eye | Encoder | sees everything: understands
+pencil | Decoder | sees the past: writes
+bridge | Both | reads, then writes
+```
+
+| Family | Training task | Strong in |
+| BERT, RoBERTa, DeBERTa | Guess hidden words | Classification, NER, search |
+| GPT, Llama, Mistral, Qwen | Guess the next one | Writing, talking, nearly everything |
+| T5, BART | Repair damaged text | Translation, summary |
+
+```worked Masked language modelling
+given: 12 tokens; 15% are chosen: 80% of them become [MASK], 10% a random word, 10% stay
+find: What happens, and why not always [MASK]
+- Chosen | 1.8 on average
+- Always [MASK] | in use this mark never occurs: the model would meet a world it doesn't know
+answer: The mixture forces it to understand *every* word instead of only the gaps.
+```
+
+### From many vectors to one
+A sentence of 20 tokens gives 20 vectors. For a class one needs one: the special token `[CLS]`, or the **mean** of all (without padding!). For sentence *similarity*, pure BERT is poor: train it with pairs (Sentence-BERT).
+
+```compare Two towers | Cross-encoder
+Reads | Question and text separately | Both together
+Stored beforehand | Yes: millions | No
+Quality | Good | Better
+same: Both are BERTs. First the towers for 1 million, then the cross-encoder for 50.
+```
+
+```diagram Which model?
+(Task) -> {New text as the answer?} : yes -> [Decoder]
+{New text as the answer?} : no -> {Millions of texts, cheap?} : yes -> [Small encoder, fine-tuned]
+{Millions of texts, cheap?} : no -> {Hardly any examples?} : yes -> [LLM with a prompt]
+{Hardly any examples?} : no -> [Encoder]
+```
+
+### Length
+Classical BERT ends at 512 tokens. For longer texts: windows with overlap and then the maximum or mean; or newer encoders (ModernBERT) with 8,192.
+
+> An encoder with 100 million parameters answers in 5 ms on a processor. Before you call an LLM for “spam or not?” ten million times, try this.
+
+! `attention_mask` forgotten: padding is read as text. It doesn't crash, it only gets worse, and the more so the shorter the text.
+
+```exam
+2 | Why can't BERT write texts well?
+It's trained to fill gaps while seeing both sides, not to produce a text from left to right.
+
+5 | Compare a bi-encoder and a cross-encoder for searching in 1 million texts: number of model calls for each question.
+Bi-encoder: 1 (question), texts calculated beforehand, then vector search. Cross-encoder over everything: 1 million: impossible. Together: 1 + 50.
+
+10 | Fine-tune an encoder for 12 classes of support requests. Write down data, settings, pitfalls, comparison.
+**Data**: 6,000, classes 80 to 1,400; stratified; same customer only on one side. **Model**: multilingual base, 280 million. **Settings**: 2e-5, warm-up 10%, batch 32, 4 epochs, weight decay 0.01, max. 256 tokens (covers 97%), class weights ∝ 1/√n. **Pitfalls**: head random: first losses ln 12 = 2.48 ✓; learning rate 1e-3 would destroy the pre-training (“catastrophic”); dynamic padding: 3× as fast. **Results** macro F1, 3 seeds: TF-IDF 0.71; frozen + logistic 0.77; fine-tuned **0.85 ± 0.01**; LLM with 24 examples 0.83. **Confusion**: “cancel”/“pause”: people at 81% as well: classes merged with a question back. **Small**: distilled to 6 layers: 0.84, 9 ms on CPU; int8 4 ms. **Certainty**: calibrated on validation (temperature 1.6); under 0.6 → person: 14%, of the rest 93% right. **Costs**: LLM ₹0.05 × 300,000 = ₹15,000 a month; own ₹1,200. **LLM stays useful** for: new classes in the first week, and labelling.
+```
+? You must sort 10 million short texts into 5 classes daily. What suits best?
+* A small fine-tuned encoder
+- A large LLM with a long prompt
+- A person
+- A diffusion model
+= Fast, cheap, precise for a fixed task.
+
+# 7
+## 20 | Pre-Training and Fine-Tuning
+Nobody learns to read anew for each subject. You learn once, for years, and afterwards you can read a biology book, though biology never occurred in learning to read. Pre-training is this learning to read: enormous, expensive, once for all. Fine-tuning is the biology book. This division has changed language processing more than any other idea.
+
+@ Transfer learning | Transfer learning reuses parameters learned on a large source task as the starting point for a target task with little data. | Learn to read first, then biology. | Trained on a trillion words, adapted with 1,000 examples.
+
+```diagram From the mass to the task
+[Trillions of tokens: self-supervised] -> [Base model] -> [Your field: more of its texts] -> [Your task: 1,000 examples] -> (In use)
+```
+
+| Way | Trained | Examples | When |
+| Prompt | Nothing | 0 to 20 | Always first |
+| Frozen + small head | 0.01% | 100 | Few data |
+| LoRA, adapters | 0.1 to 1% | 500 | Standard for large ones |
+| Everything | 100% | 5,000 | Small models |
+
+```compare Pre-training | Fine-tuning
+Data | Everything one can get | Selected
+Labels | From the text itself | By people
+Duration | Months, thousands of GPUs | Minutes to hours
+Learning rate | High, with warm-up | 10 to 100 times smaller
+same: The same network, the same descent.
+```
+
+### How large, with how much data?
+```worked Chinchilla's rule
+given: Computing C ≈ 6 · N · D; best D ≈ 20 · N (tokens for each parameter); C = 1.2 × 10²² 
+find: N and D
+- 6 · N · 20 · N = 120 N² = 1.2 × 10²² | N² = 10²⁰
+- N, D | 10 billion; 200 billion tokens
+answer: 10 billion parameters with 200 billion tokens. Today one trains *smaller ones for longer* (100 to 1,000 tokens for each parameter), since training costs once and every use costs again.
+```
+
+### What data?
+More important than quantity: remove doubles (otherwise the model recites), filter rubbish, mix languages and code consciously, take out test sets (**contamination**), respect rights and privacy.
+
+```picture flow Unlearning by accident
+book | Before | can do 50 things
+hammer | 10 epochs of one thing | too long
+warning | Afterwards | can do one
+wrench | Remedy | few epochs, LoRA, mix in old tasks
+```
+
+> Domain texts without labels are mostly there in quantity. Continue pre-training on them for a few hours before fine-tuning: in medicine and law often +2 to 5 points.
+
+! If your model does brilliantly on a public test, ask whether the test was in the training. Test with something of your own that has never been on the internet.
+
+```exam
+2 | What is self-supervised learning?
+Learning from labels that are derived automatically from the data itself, such as the next word or a hidden one.
+
+5 | Why is the learning rate in fine-tuning much smaller than in pre-training?
+The weights are already in a good region; large steps would destroy the general knowledge. New layers (the head) may have a larger one.
+
+10 | You have 900 labelled and 200,000 unlabelled court decisions. Make a plan for classifying by legal area (15).
+**Baseline**: TF-IDF + linear SVM: 0.72. **Base** legal or general? Test both frozen: general 0.74, legal one 0.77. **Domain pre-training**: 200,000 decisions (400 million tokens), masked, 3 epochs, 14 h on one GPU: perplexity 9.8 → 5.1. **Fine-tuning** with 720/180, 5 folds: 0.84 instead of 0.80. **Long texts**: median 4,100 tokens: windows of 512: first + last 3 windows, mean: 0.86; model with 8k: 0.88. **Pseudo-labels**: 200,000 predicted, certainty > 0.95 and evenly by class: 40,000 added: 0.89; danger: own mistakes are strengthened: only one round. **Labels**: two lawyers: kappa 0.83: the ceiling is near. **Leak**: the file number contains the chamber, and that says the area: removed: −0.04 at the baseline: it had cheated! **Report**: by class; the two with 12 examples are weak: collect 50 more each: cheaper than any model trick. **Costs**: ₹3,000 GPU, 3 days for labels.
+```
+? You've 200 labelled examples. What's sensible?
+* A pre-trained model, frozen, with a small classifier on top
+- Pre-train your own large model
+- Train a transformer from scratch
+- Train all layers for 50 epochs
+= Few parameters for few examples, and all knowledge from pre-training.
+
+# 8
+## 20 | Indian Languages and Mixed Speech
+“Yaar, kal ka match dekha? Kya batting thi, totally insane!” Three of four people in an Indian city write like that. Two languages, one alphabet that belongs to neither, no spelling rules. Most systems in the world were built for English. Whoever builds for a billion people must know what's different here, and it begins with counting letters.
+
+@ Code-mixing | Code-mixing is the use of words or structures from two or more languages within one utterance; romanised Hindi mixed with English is called Hinglish. | Two languages in one sentence, naturally. | “Mera order abhi tak deliver nahi hua.”
+
+```picture parts Four difficulties
+letter | Scripts | 13 or more, plus Latin
+puzzle | Word forms | one verb, 100 forms
+people | Mixing | in the middle of a sentence
+bars | Little data | for most
+```
+
+### One letter isn't one character
+```worked How long is हिन्दी?
+given: The word in Unicode
+find: Code points, bytes and visible units
+- Code points | ह ि न ् द ी = 6
+- UTF-8 | 3 bytes each = 18
+- Visible units (graphemes) | about 2: हि, न्दी
+answer: `len()` says 6, a reader says 2. Never cut or reverse by code points; use graphemes (`regex` with `\X`).
+```
+
+```run Count what really stands there: try your own name in two scripts
+import unicodedata
+
+for word in ("हिन्दी", "தமிழ்", "hindi"):
+    marks = [c for c in word if unicodedata.category(c).startswith("M")]
+    print(word, "code points", len(word), "bytes", len(word.encode()), "of these marks", len(marks))
+print("क़" == "क" + "़", unicodedata.normalize("NFC", "क़") == unicodedata.normalize("NFC", "क" + "़"))
+```
+
+### Tokenisers punish
+A tokeniser trained on English cuts Hindi into bytes: three to six times as many tokens for the same sentence. It's dearer, slower, and the window is full sooner. Look at *tokens for each word* before choosing a model.
+
+| Problem | Remedy |
+| kya / kyaa / kia | Normalise by sound, or models with character pieces |
+| Latin → Devanagari | Transliteration (IndicXlit and others) |
+| Little data | Multilingual models; transfer from Hindi to Marathi |
+| Few tests | IndicGLUE, FLORES, *and your own 300* |
+
+```compare Translate, then English model | Multilingual directly
+Advantage | Strong models | Tone and mixing stay
+Loses | Irony, politeness (tu/tum/aap) | –
+Mistakes | Add up | One
+same: Test both on your data. For facts the first is often enough, for feelings hardly ever.
+```
+
+```diagram A mixed message
+[“Refund kab milega bhai”] -> [Language by word: en hi hi hi] -> {Model knows Hinglish?} : yes -> [Directly]
+{Model knows Hinglish?} : no -> [Transliterate] -> [Multilingual model]
+```
+
+> Let people speak as they speak. A bot that asks for “proper Hindi” has lost.
+
+! Results of a multilingual average hide the weak ones. “84% over 11 languages” can be 92% in Hindi and 58% in Assamese. Always report by language.
+
+```exam
+2 | What is code-mixing?
+The use of two or more languages within one sentence or conversation, such as Hindi and English in Hinglish.
+
+5 | Why is `text[:10]` dangerous with Devanagari? What do you do instead?
+It can cut between a consonant and its vowel sign, so another or a broken syllable appears. Cut at grapheme borders or words.
+
+10 | Plan a voice assistant for farmers in Marathi (weather, prices, pests).
+**Users**: 40 conversations recorded beforehand: dialect, English technical words (“spray”, “DAP”), wind, two people speaking. **Chain**: speech recognition → intention → answer → speech. **Recognition**: ready model: word error rate 34% in the field, 12% in the studio; fine-tuned with 25 h of field recordings (consent, paid): 19%; list of 800 names of plants, places, pesticides as a hint: 15%; *content* words count, not fillers. **Intention**: multilingual encoder, 2,000 sentences: 93%; numbers and units checked by rules (acre/guntha!). **Answer**: prices from the official source, with market and date; pests: RAG over texts of the agricultural university; photo optional; for pesticides *read out word for word* from the source, never formulated freely. **Speech**: 2 to 3 short sentences; repeat on request; confirm: “You asked for onions in Lasalgaon, right?” **Net**: 2G: recording is sent, reply by call. **Test** with 60 farmers, half women: task done 78%; women 71%: too few female voices in training: +8 h: 77%. **Not**: credit advice. **Success**: comes back within two weeks.
+```
+? Why does the same sentence often cost more in Hindi than in English with an LLM?
+* The tokeniser splits it into many more tokens
+- Hindi has more words
+- The provider charges extra
+- The answer is longer
+= The vocabulary was learned mostly from English.
+
+# 9
+## 20 | Evaluating Language Systems
+“The translation is good.” Says who? Two professional translators agree only in part. Language has many right answers, and precisely this makes measuring difficult. This chapter shows what the famous measures count, where they're blind, and how to put together a judgement that holds.
+
+@ Reference-based metric | A reference-based metric compares system output with one or more human-written references, for example by n-gram overlap or embedding similarity. | How similar is it to the model answer? | BLEU, ROUGE, chrF, COMET.
+
+```worked BLEU by hand (1- and 2-grams)
+given: Reference “the cat sits on the mat”; system “the cat on the mat”
+find: BLEU-2
+- Unigrams | the, cat, on, the, mat: 5 of 5
+- Bigrams | the-cat ✓, cat-on ✗, on-the ✓, the-mat ✓: 3 of 4
+- Brevity | e^(1 − 6/5) = 0.82
+- Result | 0.82 × √(1 × 0.75) = 0.71
+answer: 0.71. The missing verb costs only a little, though the sentence is broken. And “the feline sits upon the rug” would get nearly 0.
+```
+
+| Task | Usual | Better in addition |
+| Translation | BLEU, chrF | COMET, people |
+| Summary | ROUGE | Check facts |
+| Speech recognition | Word error rate | Errors in names and numbers |
+| Classification | Macro F1 | By group |
+| Question answering | Exact match, F1 | Judge for meaning |
+| Open answers | – | Comparison in pairs |
+
+### Word error rate
+WER = (replaced + missing + added) ÷ words of the reference. “Pay 15 lakh” instead of “Pay 50 lakh”: 33%, and a disaster. “um” missing: 33%, and it doesn't matter.
+
+```run WER with edit distance: change one word and look
+def wer(ref, hyp):
+    r, h = ref.split(), hyp.split()
+    d = [[i + j if i * j == 0 else 0 for j in range(len(h) + 1)] for i in range(len(r) + 1)]
+    for i in range(1, len(r) + 1):
+        for j in range(1, len(h) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (r[i - 1] != h[j - 1]))
+    return d[-1][-1] / len(r)
+print(wer("please pay fifty lakh today", "please pay fifteen lakh today"))
+print(wer("please pay fifty lakh today", "pay fifty lakh today please"))
+```
+
+### Tests that ask precisely
+**Behavioural tests** instead of a single number: negation (“not good” → negative), names swapped (Priya/Paul: same answer), typing mistakes, numbers, order. For each a list with a pass rate. They find weaknesses that 91% hide.
+
+```compare Benchmark | Your own test
+Says | How good in general | How good for your users
+Danger | Known, perhaps in the training | Small
+same: One for choosing 3 candidates, the other for deciding.
+```
+
+```diagram A judgement that holds
+[Automatic measure on 1,000] -> [Behaviour tests] -> [People: 100 in pairs, blind] -> [In use: what do users change?]
+```
+
+> Have people *compare*, not mark: “Which is better, A or B, or the same?” It's quicker and they agree more.
+
+! A difference of 0.3 BLEU on 500 sentences is usually nothing. Bootstrap over the *sentences* or documents.
+
+```exam
+2 | What does macro F1 measure as compared with micro F1?
+The mean of the F1 values of all classes with equal weight, so rare classes count as much; micro counts each case equally.
+
+5 | Reference: “send the report to Asha by Friday” (7 words). Recognised: “send report to Usha by Friday”. WER?
+“the” missing, Asha → Usha: 2 ÷ 7 = **28.6%**. The name mistake is the serious one.
+
+10 | Compare two machine translations (English → Hindi) for a health app. Method and decision.
+**Data**: 600 sentences: instructions, warnings, questions; 2 references by professionals. **Automatic**: chrF (better than BLEU for rich word forms): A 58.2, B 56.9; COMET A 0.81, B 0.84: contradictory! **Significance** by bootstrap: chrF difference −0.2 to 2.7: open. **People**: 150 sentences in pairs, blind, 3 translators: B better 71, A 48, same 31: B ahead (p = 0.04). **Severe mistakes** (MQM: omission, opposite, number): A 7, B 2 in 600: among them “do *not* take with milk” without “not”: life-threatening. **Behaviour tests**: negation 60: A 95%, B 98.3%; numbers/units 60: both 100%; politeness “aap”: A 88, B 97. **Decision**: B, but not alone: warnings and doses are translated by *people* once and stored; machine only for the remaining text; automatic check: negation and numbers in both languages. **Lesson**: the automatic measure alone would have chosen A. **Afterwards**: users mark unclear sentences; monthly 50 checked.
+```
+? A translation loses the word “not”. How does BLEU react?
+* Only slightly, though the meaning is reversed
+- It falls to 0
+- It rises
+- It reports an error
+= One word of many is missing. Hence tests for negation, numbers and names.
+
+# 10
+## 20 | Search That Understands
+“Shoes for my mother, not too expensive, she has trouble with her knees.” A classical search looks for documents with “mother” and “knees”. A good shop assistant understands: women's shoes, cushioned, under ₹3,000. Between the two lies *understanding search*: taking the question apart, searching by meaning, and arranging the hits by what helps.
+
+@ Semantic search | Semantic search retrieves results by the meaning and intent of a query rather than by exact word matches, usually combining lexical and vector retrieval with learned ranking. | Search as an assistant would. | “knee trouble” → cushioned shoes.
+
+```diagram The whole way of a question
+[Question] -> [Understand: correct, filters, intention] -> [Word search 100]
+[Understand: correct, filters, intention] -> [Meaning search 100]
+[Word search 100] -> [Merge]
+[Meaning search 100] -> [Merge]
+[Merge] -> [Learned ranking: 200 → 20] -> [Rules: in stock, variety] -> (Results)
+```
+
+### nDCG: a mark for an order
+```worked Calculate it
+given: Usefulness of the first 3 hits: 1, 3, 2 (0 to 3). Weight by place: 1, 0.63, 0.5
+find: DCG, the best possible, nDCG (gain = usefulness)
+- DCG | 1 + 1.89 + 1 = 3.89
+- Ideal 3, 2, 1 | 3 + 1.26 + 0.5 = 4.76
+- nDCG | 0.82
+answer: 0.82. The best hit stands in second place, and that costs. Below place 10 hardly anyone looks.
+```
+
+| Measure | Asks |
+| Recall@100 | Did the first stage bring the right one at all? |
+| MRR | At which place is the first right one? |
+| nDCG@10 | Is the order good? |
+| Share without a click | Are they unhappy? |
+
+### Learning to rank
+Features: BM25, cosine, clicks, price, rating, freshness. A LambdaMART (boosted trees) learns to sort by them. Clicks as a teacher, with caution: **what stands at the top gets clicked because it's at the top**. Correct it by the probability of having been *seen*.
+
+```compare Bi-encoder | Cross-encoder
+Question and text | Meet only at the end | From the first layer on
+For 1 million | Yes | No, only for the best 50
+same: Late interaction (ColBERT) lies between: a vector for each *word*.
+```
+
+```picture parts Difficult negatives
+cross | Easy | “shoes” against “fridge”
+warning | Difficult | “running shoes women” against “running shoes children”
+```
+Training only with easy ones gives a model that can tell shoes from fridges.
+
+> Read 50 questions without a result each week. They say what's missing: in the search, or in the range.
+
+! Rewriting by a language model can change what's meant: “without sugar” → “sugar-free sweets”. Always search the original as well.
+
+```exam
+2 | What is recall@k in retrieval?
+The share of relevant documents contained in the first k results.
+
+5 | Why does one correct clicks for their position? Give the idea.
+Higher places are seen more often: P(click) = P(seen | place) × P(relevant). Dividing clicks by P(seen) (inverse propensity) makes rare clicks far down count more.
+
+10 | Improve the search of a job portal: “work from home data entry for students”. Analysis, build, measuring.
+**Understand**: filters: remote = yes, part-time/student; topic: data entry. By a small model with schema; “students” isn't a word to be searched but a condition (≤ 20 h). **Now** (BM25): hits with “student counsellor”. **Build**: hybrid; embeddings fine-tuned on (question, job applied for) pairs, 200,000, difficult negatives from BM25: recall@100 0.71 → 0.89. **Ranking**: LambdaMART with 25 features, among them *freshness*, distance, response rate of the company. **Label**: not the click but the application (3) and an answer by the company (5). **Offline**: nDCG@10 0.44 → 0.58. **Online** 3 weeks: applications for each visitor +11%, *answered* applications +7%. **Guardrails**: fraud: “data entry, ₹50,000, pay a deposit” is clicked a lot! Classifier + block on demands for money: more important than nDCG. **Fairness**: same questions with male and female profile: same jobs? Pay of the displayed ones: gender isn't a feature; clicks nevertheless bring in differences: checked monthly. **Variety**: at most 3 for each company. **Speed**: 35 + 60 ms.
+```
+? Users mostly click on place 1. Does that prove place 1 is best?
+* No: it's also seen most often
+- Yes
+- Only on phones
+- Only with many users
+= Position bias. Without correction the model learns its own order.
+
+# 11
+## 20 | spaCy and NLTK: Tools for Every Day
+Not every task needs a model with billions of parameters. “Find all the companies in these 100,000 articles”, “How many sentences does this text have?”, “Mark each amount”: for these there are two old, reliable toolboxes. One was built for teaching, the other for working. Both run on your laptop, without the internet, in minutes.
+
+@ NLP pipeline | An NLP pipeline applies a sequence of components, such as tokeniser, tagger, parser and entity recogniser, to turn raw text into a structured document. | An assembly line: each station adds something. | text → tokens → parts of speech → entities.
+
+```python spaCy in ten lines
+import spacy
+
+nlp = spacy.load("en_core_web_sm")
+doc = nlp("Asha Rao joined Kestrel Labs in Pune for ₹12 lakh on 3 March.")
+for token in doc[:5]:
+    print(token.text, token.lemma_, token.pos_, token.dep_, token.head.text)
+for ent in doc.ents:
+    print(ent.text, ent.label_)
+```
+
+```diagram The line
+[Text] -> [Tokenizer] -> [Tagger: part of speech] -> [Parser: who with whom] -> [NER] -> [Your component] -> (Doc)
+```
+
+```compare NLTK | spaCy
+Born | 2001, for teaching | 2015, for products
+You get | 50 methods to choose from | One good one
+Text is | Lists of strings | A Doc object with everything inside
+Speed | Slow | 10,000+ words a second
+same: Tokenising, tagging, sentences.
+```
+
+### Rules and model together
+```python Finding what no model knows: your invoice numbers
+from spacy.matcher import Matcher
+
+matcher = Matcher(nlp.vocab)
+matcher.add("INVOICE", [[{"LOWER": "invoice"}, {"LOWER": "no", "OP": "?"}, {"IS_PUNCT": True, "OP": "?"}, {"SHAPE": "dddd"}]])
+matcher.add("OFFER", [[{"LEMMA": "offer"}, {"POS": "DET", "OP": "?"}, {"POS": "NOUN"}]])
+doc = nlp("Please pay invoice no. 4711. We offered a refund.")
+print([doc[s:e].text for _, s, e in matcher(doc)])
+```
+Not regular expressions over letters, but patterns over *words with properties*: the lemma `offer` also finds “offered”.
+
+| Task | Take |
+| Learning, trying out | NLTK |
+| 1 million texts, names, grammar | spaCy with `nlp.pipe(texts, batch_size=200)` |
+| Highest quality | spaCy with a transformer (`en_core_web_trf`) |
+| Hindi, Tamil | Stanza, Indic NLP Library |
+| One special field | Fine-tune, or an LLM |
+
+```worked How long does it take?
+given: 1 million articles with 400 words; small model 10,000 words a second for each core; 8 cores; only NER needed
+find: The time, and after switching off the parser (−40%)
+- Altogether | 400 million words
+- 8 × 10,000 | 5,000 s = 83 min
+- Without the parser | 50 min
+answer: `nlp.select_pipes(enable=["tok2vec", "ner"])`. An LLM would need days and cost thousands.
+```
+
+### Dependencies: who does what to whom
+In “The dog that bit the postman ran away”, *ran* belongs to *dog*, though postman is nearer. The parser shows it: `nsubj(ran, dog)`. With it you can extract *who – does – what*, without training anything.
+
+> `displacy.render(doc, style="ent")` shows the marks in colour in a notebook. Ten texts looked at are worth more than one F1.
+
+! The small models learned from English news. “Goa” becomes a person, “Rahul Bhaiya” is overlooked. Test on 100 of your sentences, and add an `entity_ruler` with your names.
+
+```exam
+2 | What is a lemma?
+The dictionary form of a word: “went” → “go”, “mice” → “mouse”.
+
+5 | How do you find “X acquired Y” with the dependency parser?
+Look for a verb with lemma `acquire`; its child with `nsubj` is X, with `dobj` is Y (each with its subtree); for passive: `nsubjpass` = Y and the `agent` = X.
+
+10 | Build with spaCy a system that finds companies, persons and amounts in 100,000 Indian business articles.
+**Test**: 300 sentences labelled. **Ready** (sm/trf): F1 0.61/0.78. **Mistakes**: “Tata Motors” → person; “₹12 lakh crore” cut; “SEBI” missing. **EntityRuler** in front with 6,000 listed companies + aliases (stock exchange list) and 40 authorities: 0.84. **Amounts**: Matcher: currency? + number + (lakh|crore|million)*: 0.98; then converted into rupees by a function, tested with 30 cases. **Ambiguous names**: “Indian Bank” (company) against “an Indian bank”: upper case + article. **Fine-tuning** NER with 2,500 sentences (labelled in advance by an LLM, corrected by people: 6 h): 0.90. **Unify**: “TCS”, “Tata Consultancy Services Ltd.” → one id by aliases and fuzzy comparison. **Run**: `nlp.pipe(n_process=8)`, 50 min; results as Parquet: article, sentence, entity, id, position. **Relations** (acquires) by dependency patterns: precision 91%, recall 54%: good enough for a list that people look through. **LLM** only for the 3% of sentences with several companies and a verb of buying. **Costs**: practically zero.
+```
+? You must find names in a million articles on your own computer tonight. What's sensible?
+* spaCy with `nlp.pipe` and only the components needed
+- NLTK word by word
+- A large LLM for each article
+- Reading them
+= Built for exactly this: batches, several cores, no network.
