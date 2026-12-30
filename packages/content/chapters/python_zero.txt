@@ -1,0 +1,889 @@
+# 1
+## 20 | What a Program Really Is
+A recipe is a program for a cook. “Take 2 eggs. Beat them. If they're salted already, skip step 4.” The cook knows what *beat* means and that he shouldn't include the shell. The computer knows nothing of the kind. It does precisely what's written there, at once, a billion times a second, and without wondering. Programming means learning to say things so exactly that even this cook can't go wrong.
+
+@ Program | A program is a finite sequence of instructions that a computer can execute to transform input into output. | A recipe for a very literal cook. | Input: 3 prices. Output: their total.
+
+```picture flow What happens to your text
+pencil | You write | total = 2 + 3
+page | Python reads | line by line, from the top
+gear | It calculates | 5
+desktop | It shows | only if you say print
+```
+
+### Three building blocks for everything
+| Block | In the kitchen | In Python |
+| One after another | First wash, then cut | Lines below each other |
+| Choice | If too thick, add milk | `if` |
+| Repetition | Stir until smooth | `while`, `for` |
+
+In 1966, two Italian computer scientists, Böhm and Jacopini, proved that every calculation can be put together from these three. Every app, every game. You'll know them all in a week.
+
+```run Change the names and numbers, then add a fourth line
+price = 40
+people = 6
+total = price * people
+print("Six teas cost", total, "rupees")
+```
+
+```worked Follow it with your finger
+given: `a = 3`, `b = a + 2`, `a = 10`, `print(b)`
+find: What's shown
+- After line 1 | a is 3
+- Line 2 | the right side first: 3 + 2 = 5; b is 5
+- Line 3 | a is 10; b knows nothing about it
+answer: 5. A line is carried out *once*, when it's its turn. It's not a formula that keeps being true.
+```
+
+```compare Typing mistake | Thinking mistake
+Python says | SyntaxError, NameError | Nothing at all
+Example | `pint("Hi")` | average = a + b / 2
+Found by | Reading the last line of the message | Checking with an example you know
+same: Everyone makes both, every day, for the whole of their working life.
+```
+
+```diagram The daily work
+(Idea) -> Write two lines -> Run -> {As expected?} : yes -> Write two lines
+{As expected?} : no -> Read the message -> Change one thing -> Run
+```
+
+> Type it yourself instead of copying. Your fingers learn the commas and brackets, and your head is free for the thinking.
+
+! Python counts capital letters: `Total` and `total` are two different things. And the spaces at the beginning of a line mean something.
+
+```exam
+2 | What is the difference between a syntax error and a logical error?
+With a syntax error, the text breaks the rules of the language and doesn't start. With a logical error, the program runs, but does something other than intended.
+
+5 | Write a program that calculates the price of 3 pens at ₹12 and 2 books at ₹85 with 10% discount.
+~~~python A small bill
+total = 3 * 12 + 2 * 85
+discount = total * 0.10
+print("To pay:", total - discount)
+~~~
+206 − 20.6 = **185.4**.
+
+10 | Explain what happens between saving a Python file and the output, and compare it with a compiled language.
+Python reads the text and splits it into words (tokens), checks the structure (parser) and translates it into **bytecode**, simple instructions for an imagined machine. The interpreter carries these out one after the other; for `a + b` it looks each time at what a and b are. In **C**, a compiler translates everything beforehand into instructions for this processor: errors in types are found before the start, the program is often 10 to 100 times faster, but must be translated for each kind of computer. **Python**: try at once, short text, runs everywhere where there's an interpreter; slower for long loops. That's why libraries such as NumPy do the heavy part in C and let you write Python on top. For learning and for most tasks, the time of the *human* counts more than that of the machine.
+```
+? `a = 1`, `b = a`, `a = 5`. What is b?
+* 1
+- 5
+- a
+- An error
+= b got the value a had at that moment. What happens to a later doesn't concern it.
+
+# 2
+## 20 | Variables and Types: Names for Things
+On a shelf there are jars, with labels: *sugar*, *salt*. The label isn't the sugar. You can take it off and stick it on another jar. A variable in Python is such a label. And what's in the jar has a **type**: with sugar you can sweeten, with a nail you can't. Python looks at the type each time before it does something.
+
+@ Variable | A variable is a name bound to an object; assignment binds the name to a new object without changing the old one. | A label on a jar. | `age = 19` sticks “age” on the 19.
+
+```picture parts Four types for the beginning
+abacus | int | 42, without a comma
+thermometer | float | 36.6
+letter | str | "Asha", in quotation marks
+check | bool | True or False
+```
+
+| Expression | Result | Why |
+| `7 / 2` | 3.5 | Always a float |
+| `7 // 2` | 3 | How many times does it fit? |
+| `7 % 2` | 1 | What's left? |
+| `2 ** 10` | 1024 | To the power of |
+| `"7" + "2"` | `"72"` | Texts are glued |
+| `"7" * 2` | `"77"` | Texts are repeated |
+
+```worked Money into notes
+given: 1,870 rupees; notes of 500 and 100, the rest in tens
+find: The numbers with // and %
+- 500s | 1870 // 500 = 3; rest 1870 % 500 = 370
+- 100s | 370 // 100 = 3; rest 70
+- 10s | 7
+answer: 3, 3, 7. The pair // and % solves everything of this kind: hours and minutes, pages, rows and columns.
+```
+
+### Input is always text
+`input()` returns a text, even if someone types 19. `int("19")` makes a number of it. `"19" + 1` is an error, and a good one: Python refuses to guess whether you want 20 or 191.
+
+```run Ages: make the text into a number before calculating
+answer = "19"
+age = int(answer)
+print("Next year you will be", age + 1)
+print(f"In months: {age * 12}, type of answer: {type(answer).__name__}, of age: {type(age).__name__}")
+```
+
+```compare 0.1 + 0.2 on paper | In the computer
+Result | 0.3 | 0.30000000000000004
+Reason | Tens | Twos: 0.1 has no end there, like 1/3 with us
+same: For money, calculate in paise with whole numbers. For showing, `f"{x:.2f}"`. For comparing, `abs(a - b) < 1e-9`.
+```
+
+### Good names
+`d` or `days_until_exam`? In a month, the second one still speaks to you. Small letters with underscores, no spaces, not beginning with a digit. Don't name anything `list`, `sum` or `input`: you'd cover up Python's own.
+
+```diagram Which type do I need?
+(A value) -> {Will I calculate with it?} : no -> [str, even for phone numbers]
+{Will I calculate with it?} : yes -> {Whole pieces?} : yes -> [int]
+{Whole pieces?} : no -> [float]
+```
+
+> `x += 1` is short for `x = x + 1`: right side first, then stick the label on it.
+
+! `=` sticks a label on, `==` asks whether two are equal. Mixing them up is the most frequent mistake of the first month.
+
+```exam
+2 | What does `17 % 5` give, and what is it used for?
+2, the remainder of the division. Used for even or odd (`n % 2`), repeating patterns, clocks.
+
+5 | Convert 7,384 seconds into hours, minutes and seconds.
+`h = 7384 // 3600` → 2; `rest = 7384 % 3600` → 184; `m = rest // 60` → 3; `s = rest % 60` → 4. **2:03:04**, `f"{h}:{m:02}:{s:02}"`.
+
+10 | Explain “names are labels” with `a = [1, 2]`, `b = a`, `b.append(3)`, and compare with numbers.
+`a = [1, 2]` creates a list and sticks “a” on it. `b = a` sticks a *second* label on the **same** list, nothing is copied. `b.append(3)` changes the list, so `a` shows `[1, 2, 3]` as well. With numbers: `a = 5; b = a; b = b + 1`: `b + 1` creates a *new* number 6 and sticks b on it; a stays 5. The difference isn't between lists and numbers in assigning, it's always the same; but numbers and texts **can't be changed** (immutable), lists can. **Check** with `a is b`: the same jar? `a == b`: the same contents? A copy: `b = a.copy()` or `list(a)`; for nested lists `copy.deepcopy(a)`. **Typical trap**: a function changes a list that was handed to it, and the caller is surprised.
+```
+? What does `"5" * 3` give?
+* `"555"`
+- 15
+- An error
+- `"15"`
+= A text times a number repeats the text.
+
+# 3
+## 20 | Making Decisions
+At a crossing you decide: if red, stand still; if yellow, brake; otherwise drive. A program without decisions is a train on a straight track. With `if` it gets points, and suddenly there's more than one way through your text. That makes it useful. And it makes it necessary to test each way at least once.
+
+@ Conditional statement | A conditional statement executes a block of code only if a Boolean expression is true, and optionally another block otherwise. | Points on a track. | `if marks >= 40: print("passed")`
+
+```run Three ways: try 95, 40 and 39
+marks = 72
+if marks >= 90:
+    grade = "excellent"
+elif marks >= 40:
+    grade = "passed"
+else:
+    grade = "try again"
+print(marks, "->", grade)
+```
+From the top, the **first** true one wins, the others are no longer looked at. So the order matters: with `>= 40` first, nobody would ever be excellent.
+
+| Sign | Means |
+| `==` `!=` | Equal, not equal |
+| `<` `<=` | Smaller, smaller or equal |
+| `and` | Both |
+| `or` | At least one |
+| `not` | The opposite |
+| `18 <= age < 60` | Between (Python can do that) |
+
+```diagram A ticket
+(Age) -> {under 5?} : yes -> [free]
+{under 5?} : no -> {under 12 or from 60?} : yes -> [half]
+{under 12 or from 60?} : no -> [full price]
+```
+
+```worked Leap year in one line
+given: Every 4th year, but not every 100th, but every 400th after all
+find: The condition, tested with 2024, 1900, 2000, 2026
+- `y % 4 == 0 and y % 100 != 0 or y % 400 == 0` | the whole rule
+- 2024 | True and True → yes
+- 1900 | True and False → no; or False → no
+- 2000 | False or True → yes
+- 2026 | False → no
+answer: `and` binds more strongly than `or`. Write the brackets nevertheless, for whoever reads it.
+```
+
+### Truthy and falsy
+`0`, `""`, `[]`, `{}` and `None` count as false, everything else as true. `if name:` means “if something was entered”. Handy, but `if amount:` also excludes the amount 0, which may be a perfectly good amount.
+
+```compare Nested | Guards at the beginning
+Looks | if in if in if, further and further right | One reason after another, then the main case
+Read | Remember all conditions | Tick off one at a time
+same: They do the same thing. Your future self prefers the second one.
+```
+
+> Test the edges: 39, 40, 41. Nearly all mistakes in decisions live exactly on the border, `>` instead of `>=`.
+
+! `if answer == "yes" or "Yes":` is always true, for `"Yes"` on its own is a non-empty text. Write `if answer in ("yes", "Yes"):`, or `answer.lower() == "yes"`.
+
+```exam
+2 | What is the difference between several `if`s and `if`/`elif`?
+Several `if`s are all checked, and several can apply. In an `if`/`elif` chain, at most one block runs.
+
+5 | Write the electricity bill: up to 100 units ₹3 each, the next 200 ₹5, above that ₹8. Calculate 350 units.
+~~~python In steps
+units = 350
+if units <= 100:
+    bill = units * 3
+elif units <= 300:
+    bill = 100 * 3 + (units - 100) * 5
+else:
+    bill = 100 * 3 + 200 * 5 + (units - 300) * 8
+print(bill)
+~~~
+300 + 1,000 + 400 = **₹1,700**.
+
+10 | A login should check: name not empty, password at least 8 characters with a digit, at most 3 attempts. Write it, and list the test cases.
+~~~python With guards
+def check(name, password, attempts):
+    if attempts >= 3:
+        return "locked"
+    if not name.strip():
+        return "name is missing"
+    if len(password) < 8:
+        return "password too short"
+    if not any(c.isdigit() for c in password):
+        return "a digit is missing"
+    return "ok"
+~~~
+**Tests**: attempts 2 and 3 (the edge); name `""`, `"  "`, `"Asha"`; password of 7 and 8 characters; 8 letters without a digit; 8 digits; everything right → “ok”. **Order**: locked first, so that nobody gets hints any more. **Every path** is run through at least once: 5 returns, at least 5 tests. **In real life** the password would be compared with a stored hash, the attempts kept on the server, and the message wouldn't say which of name or password was wrong.
+```
+? `x = 5`. What does `if x > 3: print("A")` followed by `if x > 4: print("B")` show?
+* A and B
+- Only A
+- Only B
+- Nothing
+= Two separate `if`s: both are checked. With `elif` it would only be A.
+
+# 4
+## 20 | Loops: Say It Once, Do It a Thousand Times
+Write “I shall not talk” a hundred times on the board. For you a punishment, for the computer one line. Loops are the reason why computers are useful at all: they don't get tired, and at the thousandth time they do it precisely as at the first. You only have to tell them three things: where to begin, when to stop, and what changes each time.
+
+@ Loop | A loop repeats a block of statements, either for each element of a sequence or as long as a condition holds. | Again, until done. | `for name in names: greet(name)`
+
+```compare for | while
+You know | What to go through | Only when to stop
+Example | For each guest | Until the password is right
+Danger | Hardly any | Never stops
+same: Each `for` could be written as a `while`. The other way round isn't always natural.
+```
+
+```run Multiplication table: change it to 7, and to 1 to 15
+n = 6
+for i in range(1, 11):
+    print(f"{n} x {i:2} = {n * i:3}")
+```
+
+| `range` | Gives |
+| `range(5)` | 0, 1, 2, 3, 4 |
+| `range(2, 6)` | 2, 3, 4, 5 |
+| `range(0, 10, 3)` | 0, 3, 6, 9 |
+| `range(5, 0, -1)` | 5, 4, 3, 2, 1 |
+
+The end never takes part. So `range(n)` gives exactly n rounds, and `range(a, b)` exactly b − a.
+
+### The three great patterns
+```python Collect, count, find
+total = 0
+count = 0
+largest = None
+for x in [12, 7, 30, 18]:
+    total += x                                  # collect
+    if x > 10:
+        count += 1                              # count
+    if largest is None or x > largest:
+        largest = x                             # remember the best one
+print(total, count, largest)
+```
+Before the loop: a start value. In it: change. After it: use. Half of all programs in the world are these three lines in different clothes.
+
+```worked A trace table
+given: `n = 13`; `while n != 1:` if even `n = n // 2`, otherwise `n = 3 * n + 1`
+find: The values and the number of rounds
+- n | 13, 40, 20, 10, 5, 16, 8, 4, 2, 1
+- Rounds | 9
+answer: 9 rounds. Whether this stops for *every* start value, nobody has been able to prove to this day (the Collatz problem). Four lines, and mathematics is at a loss.
+```
+
+### Out early
+`break` leaves the loop, `continue` jumps to the next round. `for … else`: the `else` runs if there was no `break`: “searched everything, found nothing”.
+
+```diagram A while loop
+(Start) -> {Condition true?} : yes -> [Do] -> [Change something in the condition] -> {Condition true?}
+{Condition true?} : no -> (Go on)
+```
+
+> `enumerate(names, start=1)` gives number and name together; `zip(a, b)` goes through two lists at once.
+
+! Never delete from a list while you're going through it: the next element slips forward and is skipped. Build a new one: `[x for x in xs if x > 0]`.
+
+```exam
+2 | How many times does `for i in range(3, 20, 4)` run?
+3, 7, 11, 15, 19: five times.
+
+5 | Write a program that adds up numbers until 0 is entered, and shows the mean.
+~~~python Until zero
+total = count = 0
+while True:
+    x = float(input("Number (0 = end): "))
+    if x == 0:
+        break
+    total += x
+    count += 1
+print(total / count if count else "nothing entered")
+~~~
+The check `if count` prevents the division by zero.
+
+10 | Find all primes up to n, first simply, then faster. Compare the effort for n = 10,000.
+~~~python Twice
+def simple(n):
+    return [p for p in range(2, n + 1) if all(p % d for d in range(2, int(p ** 0.5) + 1))]
+
+def sieve(n):
+    good = [False, False] + [True] * (n - 1)
+    for p in range(2, int(n ** 0.5) + 1):
+        if good[p]:
+            for k in range(p * p, n + 1, p):
+                good[k] = False
+    return [i for i, ok in enumerate(good) if ok]
+~~~
+**Simple**: for each number, try divisors up to its root (a pair of divisors always has one that's ≤ the root). About 117,000 divisions for 10,000, as most numbers are given up early. **Sieve** (Eratosthenes): strike out multiples; begins at p², since smaller ones have already been struck out; about n · ln ln n ≈ 17,000 strikes and no division. Both give **1,229** primes. **Edges**: n = 0 and 1 → empty list; n = 2 → [2]. The sieve needs memory for n entries; for a single large number, the simple method is the better one.
+```
+? What does `for i in range(5): print(i)` show last?
+* 4
+- 5
+- 6
+- 0
+= The end isn't included; five rounds from 0 to 4.
+
+# 5
+## 20 | Lists and Strings: Things in a Row
+A train is a row of coaches. Each one has a number, and in Python the first has the number **0**. You can look into one, take three from the middle, hang one on the end. Lists and strings are such trains. The only difference: you may rebuild a list. A string is welded together, and whoever wants another one gets a new one.
+
+@ Sequence | A sequence is an ordered collection whose elements are accessed by integer position, starting at zero. | Things in a row, numbered from 0. | `"train"[0]` is `"t"`.
+
+```picture flow Positions, from the front and the back
+train | 0 | −4
+train | 1 | −3
+train | 2 | −2
+train | 3 | −1
+```
+
+### Cutting: from, up to, step
+`s[a:b]` begins at a and ends **before** b. So b − a elements, and `s[:k] + s[k:]` is always the whole.
+
+| With `s = "python"` | |
+| `s[1:4]` | `"yth"` |
+| `s[:2]`, `s[2:]` | `"py"`, `"thon"` |
+| `s[-3:]` | `"hon"` |
+| `s[::2]` | `"pto"` |
+| `s[::-1]` | `"nohtyp"` |
+
+```compare List | String
+Contents | Anything | Characters
+Change | `x[0] = 9` works | An error: make a new one
+Methods | `append`, `sort`: change it, return `None` | `upper`, `replace`: return a new one
+same: `len`, `in`, `[]`, slicing and `for` work in both.
+```
+
+```run Clean and count words: put in your own sentence
+text = "  The Train to Goa, the late train!  "
+words = text.lower().replace(",", "").replace("!", "").split()
+print(words, len(words))
+print("train" in words, words.count("train"), "-".join(words))
+print(sorted(words, key=len))
+```
+
+```worked Sort by the second value
+given: `[("Asha", 82), ("Ravi", 91), ("Meena", 82)]`
+find: By marks, highest first; equal ones by name
+- Key | `lambda p: (-p[1], p[0])`
+- Pairs that are compared | (−82, "Asha"), (−91, "Ravi"), (−82, "Meena")
+answer: Ravi, Asha, Meena. A key with two parts sorts by the first, and only for equal ones by the second.
+```
+
+### A list from a list
+`[p * 1.18 for p in prices if p > 100]`: *price with tax, for each price, if it's over 100*. Read it from the `for` onwards.
+
+```diagram What do I need?
+(Several things) -> {Change it?} : yes -> [list]
+{Change it?} : no -> {Characters?} : yes -> [str]
+{Characters?} : no -> [tuple]
+```
+
+> Palindrome: `s == s[::-1]`. Take out blanks and capitals before.
+
+! `x = x.sort()` destroys your list: `sort` returns `None`. Either `x.sort()` alone, or `y = sorted(x)`.
+
+```exam
+2 | What does `"hello"[1:-1]` return?
+`"ell"`: from position 1 up to, but not including, the last one.
+
+5 | Write a function that replaces every vowel with `*`, without `replace`.
+`def hide(s): return "".join("*" if c.lower() in "aeiou" else c for c in s)`. Strings can't be changed, so a new one is put together; `join` once at the end is quicker than `+=` each time.
+
+10 | Rotate a list by k places to the right. Three ways with a comparison. Test k > length and an empty list.
+**1. Slices**: `k %= len(x); return x[-k:] + x[:-k]`: short, O(n) time and memory. With k = 0, `x[-0:]` is the *whole* list, and `x[:-0]` the empty one: right by luck. **2. Turning three times** in place: turn all, turn the first k, turn the rest: `[1,2,3,4,5]`, k = 2 → `[5,4,3,2,1]` → `[4,5,3,2,1]` → `[4,5,1,2,3]`: O(n) time, O(1) extra memory. **3. k times** `x.insert(0, x.pop())`: O(n·k): for 100,000 elements and k = 50,000 it takes ages, since `insert(0, …)` moves everything each time. **Edges**: k > length: `k % n`. Empty list: `% 0` is an error: first `if not x: return x`. Length 1; k = n (unchanged). **Choice**: 1 for clarity, 2 if memory counts or the caller's list has to be changed. `collections.deque(x).rotate(k)` does it ready-made.
+```
+? `x = [1, 2, 3]`. What does `print(x.append(4))` show?
+* `None`
+- `[1, 2, 3, 4]`
+- 4
+- An error
+= `append` changes the list and returns nothing. Print `x` afterwards.
+
+# 6
+## 20 | Functions: Machines With a Name
+A juicer: oranges in at the top, juice out at the bottom. You don't have to know what's going on inside, and you can use it every morning. A function is a small machine that you build once, give a name to, and then use for ever. With functions a program of 300 lines becomes ten sentences. It's the most important idea in this course.
+
+@ Function | A function is a named block of code that takes arguments, performs a computation and may return a value. | A machine with a name: in, do, out. | `def area(w, h): return w * h`
+
+```picture flow A machine
+inbox | In | width 3, height 4
+gear | Work | w * h
+outbox | Out | 12
+```
+
+```syntax python The parts
+def price(amount, tax=0.18):
+    return amount * (1 + tax)
+---
+def | Now comes a machine.
+price | Its name: what it gives.
+amount, tax=0.18 | What it needs; `tax` has a default value.
+return | This comes out, and the function ends here.
+```
+
+```compare return | print
+Where does the value go? | To whoever called: he can go on calculating | To the screen, and it's gone
+`x = f(2)` | x has the result | x is `None`
+same: In a trial run, both look the same. That's exactly why beginners confuse them.
+```
+
+```run Two machines, one behind the other. Write a third: discount(amount, percent)
+def subtotal(items):
+    return sum(price * count for price, count in items)
+
+def with_tax(amount, tax=0.18):
+    return round(amount * (1 + tax), 2)
+
+cart = [(40, 6), (120, 1)]
+print(subtotal(cart), with_tax(subtotal(cart)), with_tax(subtotal(cart), tax=0.05))
+```
+
+### What's in the function stays in the function
+Variables that you create inside live only during the call. Outside nobody sees them. That's good: you may use `total` in twenty functions without them getting in each other's way.
+
+```worked What is shown?
+given: `x = 1`; `def f(x): x = x + 10; return x`; `y = f(5)`; `print(x, y)`
+find: The output
+- In the call | the inner x is 5, then 15
+- Outside | the outer x remains 1
+answer: 1 15. Two labels with the same name, in two rooms.
+```
+
+### Good functions
+| Rule | Reason |
+| Does *one* thing | You find a name without “and” |
+| Gets everything by its arguments | Can be tested |
+| Returns instead of printing | Can be combined |
+| Under about 20 lines | Fits into your head |
+
+```diagram Do I need a function?
+(Lines of code) -> {Do they occur twice?} : yes -> [Yes]
+{Do they occur twice?} : no -> {Would a comment be needed to explain them?} : yes -> [Yes: the name is the comment]
+{Would a comment be needed to explain them?} : no -> [No]
+```
+
+> Write the call first: `tip(850, 10)` → 85. When that looks good, write the inside.
+
+! Never use a list as a default value: `def add(x, items=[])`. It's created *once* and shared by all calls. Take `items=None` and create it inside.
+
+```exam
+2 | What does a function return without `return`?
+`None`.
+
+5 | Write `grade(marks)` returning “A” from 80, “B” from 60, “C” from 40, otherwise “F”, and three tests at the borders.
+~~~python With early returns
+def grade(marks):
+    if marks >= 80:
+        return "A"
+    if marks >= 60:
+        return "B"
+    if marks >= 40:
+        return "C"
+    return "F"
+
+assert grade(80) == "A" and grade(79) == "B" and grade(39) == "F"
+~~~
+After a `return` the function is over, so no `elif` is needed.
+
+10 | A program of 60 lines reads marks, calculates mean and best, and prints a report. Break it down into functions, and say what you gain.
+**Before**: everything in one, `print` in between, the calculation of the mean twice. **After**: `read_marks(path) -> list[tuple[str, float]]`; `mean(marks) -> float`; `best(marks) -> tuple`; `report(marks) -> str`; `main()` calls them: `marks = read_marks("m.csv"); print(report(marks))`. **Gain**: 1. *Testable*: `mean([])` shows at once a division by zero; decision: return `None`, and the report says “no marks”. 2. *Reusable*: `mean` also for attendance. 3. *Exchangeable*: marks from the web instead of a file: only `read_marks` changes. 4. *Readable*: `main` is the table of contents. 5. *Errors* have an address: the message names the function. **Principle**: reading and writing at the edge, calculating in the middle; functions in the middle have no side effects. **Too much** also exists: a function for each line, and the reader jumps around. A good measure: does the name say more than the line itself?
+```
+? `def f(a): print(a * 2)`, then `x = f(4)`. What is x?
+* `None`
+- 8
+- 4
+- An error
+= It prints 8, but returns nothing.
+
+# 7
+## 20 | Dictionaries and Sets: Finding Without Searching
+In a list, you search for Meena's number from the front. In a phone book you open M. A dictionary is quicker still: from the *name* itself, Python calculates the drawer in which the number lies. With ten entries that doesn't matter. With ten million, it's the difference between a blink and a coffee break.
+
+@ Dictionary | A dictionary is a mutable mapping from unique, hashable keys to values, with average constant-time lookup. | Look up a word, get its meaning. | `phone["Meena"]` → `"98…"`
+
+```picture flow Calculate the drawer
+label | Key | “Meena”
+abacus | Hash | a number from the text
+cabinet | Drawer | number 5
+phone | Value | there it is
+```
+
+```run Count words: the pattern you'll use the most
+text = "red blue red green blue red"
+count = {}
+for word in text.split():
+    count[word] = count.get(word, 0) + 1
+for word, n in sorted(count.items(), key=lambda p: -p[1]):
+    print(word, n)
+```
+
+| Want | Write |
+| Read, error if missing | `d["x"]` |
+| Read with a substitute | `d.get("x", 0)` |
+| Is it there? | `"x" in d` |
+| Go through both | `for k, v in d.items()` |
+| Remove | `d.pop("x", None)` |
+| Merge | `a.update(b)` (b wins) |
+
+```worked How much quicker?
+given: 1 million names; 1,000 queries; a comparison takes 20 ns, a hash lookup 50 ns
+find: The time with a list and with a dictionary
+- List: on average half of it | 500,000 × 20 ns = 10 ms for each, together 10 s
+- Dictionary | 50 ns for each, together 0.05 ms
+answer: 200,000 times. This is called O(n) against O(1), and it's the most important speed trick in programming.
+```
+
+### Sets: only the keys
+A set contains each thing **once**, without an order. `set(names)` removes duplicates. And it can do school mathematics:
+
+| `a = {1, 2, 3}`, `b = {3, 4}` | |
+| `a & b` | {3}: in both |
+| `a - b` | {1, 2}: only in a |
+| `a ^ b` | {1, 2, 4}: in exactly one |
+
+```compare list | dict
+Access by | Position | Key
+Duplicates | Yes | Keys no, values yes
+same: Both keep the order in which things were put in.
+```
+
+### Nested
+`students = {"r7": {"name": "Asha", "marks": [80, 91]}}`: `students["r7"]["marks"][0]` is 80. Nearly every answer from the internet (JSON) looks like that.
+
+```diagram Which container?
+(Several things) -> {Do I look them up by a name?} : yes -> [dict]
+{Do I look them up by a name?} : no -> {Is the order or repetition important?} : yes -> [list]
+{Is the order or repetition important?} : no -> [set]
+```
+
+> `collections.Counter(words).most_common(3)` counts in one line, `defaultdict(list)` groups in one.
+
+! Keys must be unchangeable: text, number, tuple. A list as a key is an error, for if it changed, it'd be lying in the wrong drawer.
+
+```exam
+2 | Why can't a list be a dictionary key?
+Its contents can change, and with them the hash; the entry would then no longer be found. Keys must be hashable, i.e. immutable.
+
+5 | Group a list of names by first letter.
+~~~python Group
+groups = {}
+for name in ["Asha", "Ravi", "Arjun", "Rita"]:
+    groups.setdefault(name[0], []).append(name)
+print(groups)
+~~~
+`{'A': ['Asha', 'Arjun'], 'R': ['Ravi', 'Rita']}`.
+
+10 | Find in a list two numbers with a given sum. Simple and with a dictionary; explain why the second is faster and handle duplicates.
+**Simple**: two loops, each pair: n(n − 1) ÷ 2 comparisons: 5 billion for 100,000 numbers. **With a dictionary**: for each number x ask: have I already seen `target - x`?
+~~~python One pass
+def pair(numbers, target):
+    seen = {}
+    for i, x in enumerate(numbers):
+        if target - x in seen:
+            return seen[target - x], i
+        seen[x] = i
+    return None
+~~~
+**Why faster**: the inner search is replaced by a look into a drawer: 100,000 looks. The price: memory for at most n entries. *Memory for time* is the oldest trade in computer science. **Duplicates**: `[3, 3]`, target 6: at the second 3, the first one is already in `seen` → (0, 1), right. **Not the same element twice**: `[3]`, target 6: at the 3, `seen` is empty → None, right, because we look *before* we enter. **Edges**: empty list, negative numbers, no solution. **Trace** for [2, 7, 11, 15], 9: 2 → looks for 7: no; 7 → looks for 2: yes → (0, 1).
+```
+? What does `len({1, 2, 2, 3, 3, 3})` give?
+* 3
+- 6
+- 1
+- An error
+= A set contains each value once.
+
+# 8
+## 20 | Finding and Repairing Mistakes
+In 1947, technicians working with Grace Hopper found a moth in a relay of their computer, and stuck it into the logbook. Since then everybody has known the word *bug*. Yours won't be moths. They'll be a missing `:` and a wrong idea of what your program is doing. Finding mistakes isn't a sign that you're bad at it. It's half of the job, and it's a skill with rules.
+
+@ Debugging | Debugging is the systematic process of finding the cause of a discrepancy between expected and actual behaviour and correcting it. | Detective work in your own text. | Expected 85, got 850: where does the zero come from?
+
+### Read the message from the bottom
+```text A message, and where to look
+Traceback (most recent call last):
+  File "bill.py", line 12, in <module>
+    print(total(cart))
+  File "bill.py", line 5, in total
+    result += item["prise"]
+KeyError: 'prise'
+```
+**Last line**: what (a key is missing). **Above it**: where (line 5) and how one got there. In 30 seconds: `prise` is a typing mistake.
+
+| Error | Usually means |
+| `NameError` | Typing mistake, or not created yet |
+| `TypeError` | Text and number mixed; brackets forgotten |
+| `IndexError` | Beyond the end; `<=` instead of `<` |
+| `KeyError` | Key missing: `.get`, or a typing mistake |
+| `ValueError` | `int("12a")` |
+| `IndentationError` | Spaces |
+| `AttributeError: 'NoneType'` | A function returned nothing |
+
+### If there's no message
+```diagram The way of a detective
+[Repeat it reliably] -> [Smallest example] -> [Guess: where is it still right?] -> [Look: print or debugger] -> {Found?} : no -> [Halve the rest] -> [Look: print or debugger]
+{Found?} : yes -> [Understand, repair, write a test]
+```
+
+```worked Halving
+given: 1,000 lines, somewhere the value becomes wrong; one look in the middle tells you “before” or “after”
+find: The number of looks
+- 1,000 → 500 → 250 → … → 1 | log₂ 1,000 ≈ 10
+answer: Ten looks instead of a thousand. It's the binary search, applied to your own program.
+```
+
+```run There are two mistakes. Find both with print
+def mean(numbers):
+    total = 0
+    for i in range(1, len(numbers)):
+        total += numbers[i]
+    return total / 3
+
+print(mean([10, 20, 30]), "should be 20")
+print(mean([10, 20, 30, 40]), "should be 25")
+```
+
+```compare print | Debugger
+Start | At once | A click on the line
+Shows | What you thought of | Everything, step by step
+Good for | A quick look | Complicated runs
+same: Both answer: “What *really* is in the variable at this moment?”
+```
+
+### Explain it to a duck
+Say aloud, line by line, what your program does. To a friend, or to a rubber duck on the desk. At the line where you say “and here it should …”, you'll fall silent. There it is.
+
+> Change **one** thing at a time, and note what you did. Whoever turns five screws at once doesn't know which one it was.
+
+! Don't repair the symptom. If a value is `None`, don't write `if x is not None` round it, but find out why it's `None`.
+
+```exam
+2 | Which line of a traceback do you read first?
+The last one: kind of error and message. Then the line above it with file and line number.
+
+5 | `for i in range(len(x)): if x[i] == x[i+1]: print("double")` fails. Why, and how do you repair it?
+In the last round, `x[i + 1]` is beyond the end: `IndexError`. `range(len(x) - 1)`; or more nicely `for a, b in zip(x, x[1:]): if a == b: …`.
+
+10 | A program calculates a class average that's “a little wrong”. Describe your procedure and three possible causes with evidence.
+**1. Repeat** with fixed data. **2. Smallest example**: three marks 50, 60, 70 → expected 60, shown 60.0: right. Four with one absent (`""`): 45 instead of 60: caught. **3. Look**: print length and total before the division: length 4, total 180: the absent pupil counts as 0. **Cause A**: `int(x or 0)` turns “absent” into a zero. Repair: leave out, and show “1 absent”. **Cause B** (with other data): the last pupil is missing: `range(len(m) - 1)`; evidence: the total is too small by exactly his mark. **Cause C**: the mean of three class averages instead of all pupils; evidence: right as soon as all classes are equally large. **Then**: a test for each: `assert mean(["50", "", "70"]) == 60`. **Understand** why it wasn't noticed: “a little wrong” is more dangerous than a crash, because nobody looks. So put a check with known data in front of each report.
+```
+? `AttributeError: 'NoneType' object has no attribute 'append'`. What's the most likely cause?
+* A variable is `None`, for example after `x = x.sort()`
+- Python isn't installed
+- The list is too long
+- `append` is misspelled
+= Something that you thought was a list is `None`. Look for where it got its value.
+
+# 9
+## 20 | Your First Small Projects
+You can now do variables, decisions, loops, lists, functions. And in front of the empty file you still don't know how to begin. That's normal. Knowing words isn't writing a letter. This chapter isn't about new commands, but about the way from “I want a …” to the first version that works. It's always the same.
+
+@ Decomposition | Decomposition is breaking a problem into smaller parts that can be solved and tested independently. | Cut the elephant into slices. | Quiz = questions + ask + check + count points.
+
+```picture flow From a wish to a thing
+chat | A sentence | what should it do?
+page | An example | what does one see?
+blocks | Parts | three to five functions
+seedling | Version 1 | ugly, but works
+star | Version 2 | one thing better
+```
+
+### An example: a quiz
+**Sentence**: “Asks 5 questions, says right or wrong, shows points at the end.” **Example on paper**: `Capital of Goa? > panaji → Right! … 4 of 5`. From the example you see everything: input must be compared without capital letters.
+
+```run Version 1: add two questions, then a second attempt
+questions = [("Capital of Goa?", "panaji"), ("7 x 8?", "56"), ("H2O is?", "water")]
+answers = ["Panaji ", "54", "water"]
+
+def right(given, solution):
+    return given.strip().lower() == solution
+
+points = 0
+for (question, solution), given in zip(questions, answers):
+    ok = right(given, solution)
+    points += ok
+    print(question, given.strip(), "->", "right" if ok else f"no, {solution}")
+print(f"{points} of {len(questions)}")
+```
+
+| Project | You practise | Version 2 |
+| Guess the number | while, if, random | Count attempts, best list |
+| Shopping list | list, input | Save in a file |
+| Hangman | strings, sets | Categories, drawing |
+| Expenses | dict, functions | Month by month, chart |
+| Password maker | random, strings | Judge its strength |
+
+```worked How many guesses are enough?
+given: A number from 1 to 100; each answer says higher or lower
+find: The number with the best strategy
+- Always the middle | 100 → 50 → 25 → 13 → 7 → 4 → 2 → 1
+- Halvings | 7
+answer: 7 are always enough, since 2⁷ = 128 ≥ 100. For a million, 20. Program the computer so that *it* guesses, and you've written a binary search.
+```
+
+```compare Plan everything first | Grow
+Begins with | Ten pages of paper | Three lines that work
+After an evening | A plan | A game that you can show
+Danger | Never finished | Becomes messy: tidy up now and then
+same: Both need the one sentence at the beginning.
+```
+
+```diagram When you're stuck
+(Stuck) -> {Do I know what the next line should do?} : no -> [Write it as a sentence in your language]
+{Do I know what the next line should do?} : yes -> {Do I know how to say it in Python?} : no -> [Look up exactly this one thing]
+{Do I know how to say it in Python?} : yes -> [Try, read the message]
+```
+
+> Finish something small. A finished guessing game teaches more than half of a chess program.
+
+! Don't copy the solution of others before you've struggled for half an hour. The struggle *is* the learning, and it feels just like not being able to do it.
+
+```exam
+2 | What does decomposition mean in programming?
+Breaking a problem into smaller parts that can be solved and tested separately and then put together.
+
+5 | List the functions for “rock, paper, scissors” with inputs and outputs.
+`computer_choice() -> str`; `winner(a, b) -> str` ("a", "b", "draw"); `ask() -> str` (repeats until valid); `play(rounds)`. `winner` with a dictionary `{"rock": "scissors", "scissors": "paper", "paper": "rock"}`: a wins if `beats[a] == b`. Only `winner` contains the rules, and it can be tested with 9 cases.
+
+10 | Plan and write an expenses program in three versions.
+**Version 1** (list in memory): `add(book, amount, kind)`, `total(book)`, `by_kind(book)`: `book` is a list of dictionaries; menu loop with 1 to 4. **Tested**: empty book → 0; two of the same kind are added up. **Version 2** (remains): `save(book, path)` and `load(path)` with `json`; if the file is missing, an empty list. Input secured: `float` in `try`, negative amounts refused, date automatically. **Version 3** (says something): by month: key `date[:7]`; a bar of `#` for each kind, scaled to 40 characters; a warning from 80% of the budget. **Order**: after each version it runs, and could be shown. **Tidying up** between 2 and 3: menu texts and calculation were mixed: calculating functions return, only the menu prints. **What one learns**: the data form (list of dictionaries) decided at the beginning carried all three versions. **Not built**: accounts, passwords, app: ideas for later, on a list.
+```
+? You want to program a big game. What's a good first step?
+* A tiny version that runs today
+- All the graphics
+- A list of 50 features
+- Learning another language
+= Something that runs can grow. A plan alone can't.
+
+# 10
+## 20 | Reading and Writing Files: Programs That Remember
+You've programmed a shopping list. You close the window, and everything's gone. Variables live in the working memory, and that forgets when the power goes. What should last must go into a **file**. With that, your program gets a memory, and it can talk with others: with Excel, with the website, with yourself tomorrow.
+
+@ File | A file is a named sequence of bytes stored persistently; text files interpret these bytes as characters by an encoding such as UTF-8. | A notebook that stays when the light goes out. | `list.txt` with one thing in each line.
+
+```picture flow Open, use, close
+door | Open | with open(…)
+book | Read, write | line by line
+lock | Closed | by itself, even after an error
+```
+
+```run Write, append, read: add a line and count again
+from pathlib import Path
+
+path = Path("list.txt")
+path.write_text("milk\nbread\n", encoding="utf-8")
+with path.open("a", encoding="utf-8") as f:
+    f.write("tea\n")
+with path.open(encoding="utf-8") as f:
+    for number, line in enumerate(f, start=1):
+        print(number, line.strip())
+```
+
+| Mode | Does | If the file exists |
+| `"r"` | Reads | Needed, otherwise an error |
+| `"w"` | Writes | **Is emptied at once** |
+| `"a"` | Adds at the end | Stays |
+| `"x"` | Creates | An error: protects against overwriting |
+
+```compare read() | for line in f
+Gets | Everything into memory | Line after line
+With 10 GB | Crash | No problem
+same: Each line ends with `\n`. Hence `strip()`.
+```
+
+### Tables: CSV
+```python With names instead of positions
+import csv
+
+with open("marks.csv", newline="", encoding="utf-8") as f:
+    rows = list(csv.DictReader(f))
+best = max(rows, key=lambda r: float(r["marks"]))
+print(best["name"])
+```
+Don't split CSV with `split(",")`: `"Pune, India"` contains a comma of its own. And everything that comes out of a file is **text**: `float(…)`.
+
+### Everything at once: JSON
+`json.dump(data, f, ensure_ascii=False, indent=2)` writes lists and dictionaries, `json.load(f)` brings them back. The simplest way to save the state of a program.
+
+```worked Encoding
+given: The word “café” is written in UTF-8 and read as Latin-1
+find: What appears
+- é in UTF-8 | two bytes: C3 A9
+- Read one by one | Ã and ©
+answer: `cafÃ©`. Whenever you see something like that, the bytes are right and only the glasses are wrong: `encoding="utf-8"`.
+```
+
+```diagram What if the file is missing?
+(Open) -> {Exists?} : yes -> [Read]
+{Exists?} : no -> {First start?} : yes -> [Begin with empty data]
+{First start?} : no -> [Say it clearly, with the full path]
+```
+
+> Write important data into a new file first, and rename it at the end. If the power fails in the middle, the old one is still there.
+
+! Paths are seen from where the program is *started*, not from where it lies. `Path(__file__).parent / "marks.csv"` always finds it.
+
+```exam
+2 | Why does one use `with open(…)`?
+It closes the file automatically, even if an error occurs in the block; so everything is written and the file isn't left locked.
+
+5 | Count the lines, words and characters of a text file, suitable for very large ones.
+~~~python Line by line
+lines = words = characters = 0
+with open("text.txt", encoding="utf-8") as f:
+    for line in f:
+        lines += 1
+        words += len(line.split())
+        characters += len(line)
+print(lines, words, characters)
+~~~
+Only one line at a time is in memory.
+
+10 | Write a program that evaluates a log file (`2026-02-03 10:15 ERROR login failed`): errors by hour, the three most frequent messages; robust against damaged lines.
+~~~python Evaluate
+from collections import Counter
+by_hour, messages, bad = Counter(), Counter(), 0
+with open("app.log", encoding="utf-8", errors="replace") as f:
+    for line in f:
+        parts = line.rstrip("\n").split(" ", 3)
+        if len(parts) < 4:
+            bad += 1
+            continue
+        day, time, level, text = parts
+        if level == "ERROR":
+            by_hour[time[:2]] += 1
+            messages[text] += 1
+for hour in sorted(by_hour):
+    print(hour, "#" * by_hour[hour])
+print(messages.most_common(3), "damaged:", bad)
+~~~
+**Decisions**: `split(" ", 3)` cuts only three times, so blanks remain in the text. Damaged lines are *counted* and not kept quiet about. `errors="replace"`: one wrong byte doesn't stop everything. Line by line: also for 5 GB. **Extensions**: numbers in messages (`user 4711`) make each one unique: replace digits by `N` before counting. **Tests**: empty file, only damaged lines, last line without a line break.
+```
+? You open an existing file with `open("data.txt", "w")` and write nothing. What happens?
+* The file is empty now
+- Nothing
+- The content stays, new text would be added
+- An error
+= `"w"` empties the file at the moment of opening. For adding, use `"a"`.

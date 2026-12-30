@@ -1,0 +1,975 @@
+# 1
+## 20 | Python the Data Way
+The same task, two programs. One has forty lines with counters and nested loops. The other has six, and reads like a sentence. Both are right. In data work the second one wins, not because short is beautiful, but because there's less room in it for mistakes to hide. This chapter is about the way of thinking behind the six lines.
+
+@ Pythonic code | Pythonic code uses the language's own idioms, such as iteration, unpacking, comprehensions and built-ins, to express intent directly. | Say *what*, not *how the counter runs*. | `for name, marks in rows:` instead of `for i in range(len(rows)):`
+
+```compare Translated from C | Python
+Go through | `for i in range(len(x)): x[i]` | `for v in x`
+Swap | `t = a; a = b; b = t` | `a, b = b, a`
+Two lists | Index in both | `for a, b in zip(x, y, strict=True)`
+Build | `append` in a loop | `[f(v) for v in x if ok(v)]`
+same: The machine does nearly the same work. The reader does a tenth.
+```
+
+### Unpacking
+`first, *middle, last = marks` takes a list apart. `(name, (lat, lon)) = place` even a nested one. `def f(*args, **kwargs)` collects, `f(*values, **options)` distributes.
+
+```run The shape of nearly every small evaluation: change the key
+rows = [("Asha", "maths", 82), ("Ravi", "maths", 47), ("Asha", "physics", 91), ("Ravi", "physics", 64)]
+by_name = {}
+for name, _, marks in rows:
+    by_name.setdefault(name, []).append(marks)
+means = {name: sum(m) / len(m) for name, m in by_name.items()}
+print(sorted(means.items(), key=lambda p: p[1], reverse=True))
+```
+
+| Instead of a loop | Take |
+| Is one of them …? | `any(x > 90 for x in m)` |
+| Are all …? | `all(…)` |
+| The largest by … | `max(rows, key=lambda r: r[2])` |
+| Numbering | `enumerate(x, 1)` |
+| Running sums | `itertools.accumulate(x)` |
+| Neighbours | `itertools.pairwise(x)` |
+| Counting | `collections.Counter(x)` |
+
+```worked Read a comprehension
+given: `[(n, m) for n, _, m in rows if m >= 60]` with the four rows above
+find: The result, read in the right order
+- for | each row, taken apart
+- if | 82, 91, 64 stay
+- front | pairs of name and marks
+answer: `[("Asha", 82), ("Asha", 91), ("Ravi", 64)]`. Read: *for*, *if*, *front*.
+```
+
+```diagram Loop or comprehension?
+(Build something) -> {One simple expression?} : yes -> [Comprehension]
+{One simple expression?} : no -> {Side effects such as writing, printing?} : yes -> [Loop]
+{Side effects such as writing, printing?} : no -> [Function, then comprehension]
+```
+
+### Notebook or file?
+Notebook for looking round, file for everything that's needed again. The trap of the notebook: cells can be run in any order, and variables of deleted cells live on. *Restart and run all*, before you believe a result.
+
+> Move a cell into a `.py` file as soon as you've copied it for the second time, and import it.
+
+! `x = y = []` creates *one* list with two names. And `[[0] * 3] * 3` is three times the same row: change one cell, and three change.
+
+```exam
+2 | What does `a, *b = [1, 2, 3]` assign?
+a = 1, b = [2, 3].
+
+5 | Rewrite in a Pythonic way: `r = []`, `i = 0`, `while i < len(x): if x[i] != None: r.append(x[i] * 2)`, `i = i + 1`.
+`r = [v * 2 for v in x if v is not None]`. `is not None` instead of `!=`, because there's only one None, and because arrays and pandas objects define `!=` differently.
+
+10 | Explain why `[[0] * 3] * 3` is a trap, with a sketch of the objects, and three right alternatives.
+`[0] * 3` creates a list with three references to the *same* number 0; harmless, since numbers can't be changed. `[row] * 3` creates an outer list with three references to the **same** inner list. `g[0][0] = 1` changes this one list, and it's seen three times: `[[1,0,0],[1,0,0],[1,0,0]]`. **Proof**: `g[0] is g[1]` → True. **Right**: 1. `[[0] * 3 for _ in range(3)]`: the inner expression is evaluated anew each round. 2. `np.zeros((3, 3), int)`: a real block of memory. 3. `{(r, c): 0 …}` or `defaultdict(int)` with pairs as keys if most cells are empty. **Related traps**: `dict.fromkeys("ab", [])` shares one list; default argument `[]`; `copy()` is flat: the inner lists stay shared → `deepcopy`. **Rule**: `*` and `=` copy *references*, never contents.
+```
+? What does `max(["Goa", "Pune", "Agra"], key=len)` return?
+* `"Pune"`
+- 4
+- `"Goa"`
+- An error
+= Pune and Agra have four letters each; the first of the largest wins, and it returns the element, not the key.
+
+# 2
+## 20 | Functions You Can Trust
+A data analysis is a chain of twenty functions. If each is right with 95%, the whole is right with 36%. So functions in data work must be better than “seems to work”. They must be so simple that one can see they're right, and so well described that one can use them without reading them.
+
+@ Pure function | A pure function's result depends only on its arguments, and it has no observable side effects. | Same in, same out, and nothing else happens. | `sqrt(2)`; not `load_latest_file()`.
+
+```picture flow The clean middle
+inbox | Edge | read files
+gear | Middle | pure functions
+gear | Middle | can be tested
+outbox | Edge | write, draw
+```
+
+```python A function with a contract
+def share(part: float, whole: float) -> float | None:
+    """Share of part in whole, between 0 and 1; None if whole is 0.
+
+    >>> share(1, 4)
+    0.25
+    """
+    if whole < 0 or part < 0:
+        raise ValueError(f"negative input: part={part}, whole={whole}")
+    return part / whole if whole else None
+```
+Four promises: *types*, a *sentence*, an *example* (that `python -m doctest` checks), and a clear refusal of nonsense.
+
+| Argument | Kind | Good for |
+| `def f(x, /)` | By position only | One obvious thing |
+| `def f(x, *, decimals=2)` | By name only | Options: `f(x, decimals=3)` can be read |
+| `*args`, `**kwargs` | Collected | Passing on |
+
+### Functions as values
+You can hand over functions: `sorted(rows, key=by_date)`, `apply(clean, column)`. A function can return one:
+
+```run A function that builds functions: make a tripler
+def scaler(low, high):
+    def scale(x):
+        return (x - low) / (high - low)
+    return scale
+
+marks = scaler(0, 100)
+age = scaler(18, 60)
+print(marks(72), round(age(39), 2))
+```
+The inner one remembers `low` and `high`. This is called a **closure**, and it's how scikit-learn's “fit, then transform” works in principle: learn first, apply later.
+
+```worked The shared list
+given: `def add(x, seen=[]): seen.append(x); return seen`; call `add(1)`, `add(2)`
+find: The second result
+- The default | created *once*, when `def` is read
+- First call | [1]
+- Second | [1, 2]
+answer: `[1, 2]` instead of `[2]`. `seen=None`, and inside `seen = [] if seen is None else seen`.
+```
+
+```compare Changes its input | Returns something new
+`df.sort_values(inplace=True)` | The caller's table is different now | –
+`df.sort_values()` | – | Old one unchanged
+Mistakes | Far away from the cause | On the spot
+same: In both you have a sorted table at the end.
+```
+
+```diagram Split this function?
+(Function) -> {Name contains “and”?} : yes -> [Split]
+{Name contains “and”?} : no -> {More than 5 arguments?} : yes -> [Combine into an object]
+{More than 5 arguments?} : no -> {Needs a file or the clock to be tested?} : yes -> [Move this to the edge]
+{Needs a file or the clock to be tested?} : no -> (Good)
+```
+
+> Hand over the time: `age(born, today)` instead of `date.today()` inside. Then the test is right next year too.
+
+! A function that returns `None` once, `-1` another time and an error the third time forces every caller to know three things. Choose one.
+
+```exam
+2 | What is a pure function?
+One whose result depends only on its arguments and that changes nothing outside itself.
+
+5 | Write `mean(values, *, skip_missing=False)` with sensible behaviour for gaps and an empty list.
+~~~python Clear decisions
+def mean(values, *, skip_missing=False):
+    if skip_missing:
+        values = [v for v in values if v is not None]
+    elif any(v is None for v in values):
+        raise ValueError("missing values; use skip_missing=True")
+    if not values:
+        raise ValueError("mean of nothing")
+    return sum(values) / len(values)
+~~~
+Leaving out must be *asked for*, so that nobody overlooks it.
+
+10 | What is a decorator? Write one that measures time and one that remembers results, and discuss when remembering is dangerous.
+A decorator takes a function and returns another one, usually an envelope around it; `@timed` above `def f` means `f = timed(f)`.
+~~~python Two decorators
+import functools, time
+
+def timed(f):
+    @functools.wraps(f)
+    def inner(*args, **kwargs):
+        start = time.perf_counter()
+        try:
+            return f(*args, **kwargs)
+        finally:
+            print(f"{f.__name__}: {time.perf_counter() - start:.3f} s")
+    return inner
+
+@functools.lru_cache(maxsize=1000)
+def distance(a: str, b: str) -> float:
+    return expensive_service(a, b)
+~~~
+`wraps` keeps the name and description; `finally` measures even with an error. **Remembering** needs arguments that are hashable (no lists, no DataFrames). **Dangerous**: 1. impure functions: `price_now("gold")` remains yesterday's price for ever; 2. results that can be changed: the caller changes the remembered list for everyone; 3. memory without `maxsize`; 4. `self` as an argument keeps objects alive. **Good**: pure, expensive, often the same arguments. For whole tables: `joblib.Memory` or a Parquet file with a name formed from the content.
+```
+? `def f(x, items=[])` appends x and returns items. What does the second call `f(2)` return after `f(1)`?
+* `[1, 2]`
+- `[2]`
+- `[1]`
+- An error
+= The default list is created once and shared by all calls.
+
+# 3
+## 20 | Collections That Model Data
+You can put everything into lists. `row[3]` is the price, `row[4]` the city. And in three weeks you'll wonder whether it was the other way round. The right container isn't a question of taste: it says what the data *means*, it prevents certain mistakes altogether, and sometimes it's a hundred thousand times faster.
+
+@ Data structure | A data structure is a way of organising data in memory that determines which operations are efficient. | The right cupboard for the thing. | Looking up by name: a dictionary, not a list.
+
+| Container | Ordered? | Changeable? | “Is it in there?” |
+| `list` | Yes | Yes | Searches: slow |
+| `tuple` | Yes | No | Searches |
+| `dict` | In order of entry | Yes | At once |
+| `set` | No | Yes | At once |
+| `deque` | Yes | Quick at both ends | Searches |
+| `frozenset` | No | No | At once; may be a key |
+
+```picture parts The special ones in collections
+abacus | Counter | counts
+folder | defaultdict | groups
+train | deque | the last n
+label | namedtuple | fields with names
+```
+
+```run Counter can calculate: which word is typical of A?
+from collections import Counter, defaultdict, deque
+
+a, b = Counter("the match was a great match".split()), Counter("the rain was a great pity".split())
+print(a.most_common(2), a - b)
+groups = defaultdict(list)
+for city, price in [("Goa", 30), ("Pune", 45), ("Goa", 50)]:
+    groups[city].append(price)
+print(dict(groups))
+last = deque(maxlen=3)
+for x in range(6):
+    last.append(x)
+print(last)
+```
+
+```worked A “seen” list becomes slow
+given: 200,000 ids, for each `if id not in seen: seen.append(id)`; all different; 10 ns for a comparison
+find: The time with a list and with a set
+- List: comparisons | 200,000² ÷ 2 = 2 × 10¹⁰
+- Time | 200 s
+- Set | 200,000 × about 50 ns = 0.01 s
+answer: From over three minutes to a hundredth of a second, by exchanging `[]` for `set()`.
+```
+
+### Tuples as keys
+`distance[("Pune", "Goa")] = 450`. A pair is one key. For both directions: `frozenset({"Pune", "Goa"})`, for which order doesn't matter.
+
+### Nested data
+```python Three ways to say the same thing
+row = ["Asha", 82, "Pune"]                       # what was [1]?
+row = {"name": "Asha", "marks": 82}              # readable, but “mark” is only noticed late
+Student = namedtuple("Student", "name marks city")  # readable, light, unchangeable
+```
+
+```compare dict for each row | Dataclass
+Field misspelled | KeyError, someday | The editor underlines it
+New fields | At any time | Deliberately
+Good for | JSON from outside | Data within your program
+same: Both have names instead of numbers.
+```
+
+```diagram Choose
+(Many things) -> {Look up by key?} : yes -> [dict]
+{Look up by key?} : no -> {Only “contained or not”?} : yes -> [set]
+{Only “contained or not”?} : no -> {Add and remove at the front?} : yes -> [deque]
+{Add and remove at the front?} : no -> [list]
+```
+
+> `heapq.nlargest(10, x)` finds the ten largest of millions without sorting everything.
+
+! `defaultdict` creates an entry when you only *look*: `if d["x"]:` puts in an empty one. Ask with `"x" in d`.
+
+```exam
+2 | Why is `x in list` slower than `x in set`?
+The list is compared element by element, O(n); the set calculates the place from the hash, O(1) on average.
+
+5 | Find the three products that are most often bought together with bread.
+~~~python Count pairs
+from collections import Counter
+together = Counter()
+for basket in baskets:
+    if "bread" in basket:
+        together.update(set(basket) - {"bread"})
+print(together.most_common(3))
+~~~
+`set` prevents milk bought twice in one basket from counting twice.
+
+10 | Model a small library (books, members, loans) in memory such that these are quick: who has book X? What does member Y have? Which are overdue? Discuss the consequences.
+**Records**: `Loan(book_id, member_id, due)` as a frozen dataclass. **Structures**: `loan_of: dict[book_id, Loan]` answers the first question in O(1); `books_of: dict[member_id, set[book_id]]` the second; for the third a heap `(due, book_id)`: the earliest is always on top: O(log n) for adding. **Consequence**: the same fact is stored three times. Every change must keep all three right: so only by two functions `lend` and `give_back`, nobody writes directly. **Heap and returns**: a returned book remains in the heap; when taking from the top, check whether `loan_of` still has this loan (*lazy deletion*). **Test**: after 10,000 random actions, compare with the naive solution, a list of loans that's searched in full. **When not?** With 200 books the list alone is enough: 0.01 ms. Indexes are worthwhile from size and frequency. That's just what a database does: tables, indexes, transactions; when data must survive and several use it, take SQLite instead of writing it yourself.
+```
+? You want the last 100 measurements at any time. What fits?
+* `deque(maxlen=100)`
+- A set
+- A dictionary
+- A list with `pop(0)`
+= It drops the oldest by itself, in constant time. `pop(0)` moves all the others.
+
+# 4
+## 20 | Files, CSV and JSON: Data From Outside
+Within your program you've made the rules. Outside, others have. The comma in the price, the ü in the name, the date from America, the last line without an end. Whoever reads a file is crossing a border. This chapter is about customs: accept what's right, reject what's wrong, and never let anything pass unseen.
+
+@ Serialisation | Serialisation converts in-memory objects to a sequence of bytes or text that can be stored or sent, and deserialisation reverses it. | Pack, send, unpack. | A dictionary ↔ `{"name": "Asha"}`
+
+| Format | Strength | Weakness |
+| CSV | Everyone can read it | No types, no nesting |
+| JSON | Nested, everywhere on the web | Large; no dates, no comments |
+| JSON Lines | One object a line: can be extended, read in pieces | – |
+| Parquet | Small, fast, with types | Not readable by people |
+| Pickle | Any Python object | **Executes code on loading**: never from strangers |
+
+```run Good rows in, bad rows on a list: break another line
+import csv, io
+
+text = "name,marks,day\nAsha,82,2026-02-03\nRavi,abc,2026-02-03\n\"Rao, M.\",64,2026-02-04\nMeena,71\n"
+good, bad = [], []
+for number, row in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+    try:
+        if row["day"] is None:
+            raise ValueError("day is missing")
+        good.append({"name": row["name"], "marks": float(row["marks"]), "day": row["day"]})
+    except ValueError as reason:
+        bad.append((number, str(reason)))
+print(good)
+print("rejected:", bad)
+```
+
+### JSON isn't Python
+| Python | JSON | Back again |
+| `None`, `True` | `null`, `true` | Right |
+| Tuple | List | A **list** |
+| Key `1` | `"1"` | A **text** |
+| `date` | An error | Give `default=str`, and convert back yourself |
+
+```worked CSV or Parquet?
+given: 10 million rows, a date (10 characters), a city (6), a price (7), three separators
+find: The size as CSV, and roughly as Parquet
+- CSV | 26 bytes × 10 million = 260 MB
+- Parquet: date 4 bytes, city 1 byte (dictionary), price 8, then compressed to about half | 65 MB
+answer: A quarter, and typed. If you only need the price, Parquet reads only the price.
+```
+
+```compare Load everything | A stream
+10 GB of JSON | Needs 50 GB of memory | One line at a time
+Code | `json.load(f)` | `for line in f: json.loads(line)`
+same: With 10 MB, the first is simpler and just as good.
+```
+
+```diagram Reading, robustly
+[Open with encoding] -> [Check the headings] -> [Convert row by row] -> {All right?} : yes -> [Good list]
+{All right?} : no -> [Bad list with number and reason] -> {More than 1%?} : yes -> [Stop]
+{More than 1%?} : no -> (Go on, and report)
+```
+
+> Write into `data.tmp` and then `os.replace("data.tmp", "data.json")`. Readers see either the old or the new version, never half of one.
+
+! `eval()` on a text from a file executes whatever it says. For Python-like values there's `ast.literal_eval`, for everything else JSON.
+
+```exam
+2 | Why is `pickle.load` dangerous with other people's files?
+Loading can execute any code that's contained in the file.
+
+5 | Convert a CSV with 5 GB into JSON Lines without filling the memory.
+~~~python A stream
+import csv, json
+with open("in.csv", newline="", encoding="utf-8") as a, open("out.jsonl", "w", encoding="utf-8") as b:
+    for row in csv.DictReader(a):
+        b.write(json.dumps(row, ensure_ascii=False) + "\n")
+~~~
+`newline=""` leaves line breaks within quotation marks to the csv module.
+
+10 | Read orders from an API that delivers pages of 100 as JSON, and store them. Pay attention to errors, repetition and interruption.
+**Loop**: `cursor = state.get("cursor")`; call with `params={"after": cursor}`, `timeout=(5, 30)`. **Errors**: 429 → wait `Retry-After`; 5xx and time exceeded → 1, 2, 4, 8 s plus chance, at most 5 times; 4xx → stop, for repeating doesn't help. **Checking**: `items` present? Required fields? Bad ones into `rejected.jsonl` with the reason. **Storing**: append to `orders-2026-02-03.jsonl`, `flush`, *then* store the cursor in `state.json` by `os.replace`. If it breaks off between the two, the page is fetched twice; so duplicates by `order_id` are removed when reading: **at least once + idempotent**. The other way round (cursor first) a page could be lost. **End**: no `next_cursor`. **Report**: pages, orders, rejected, duration; compare the number with `total` of the API. **Afterwards**: raw data stay as they are; a second step turns them into Parquet with types. If a mistake is found in the second, one needn't ask the API again.
+```
+? A dictionary `{1: "a"}` is written as JSON and loaded again. What do you get?
+* `{"1": "a"}`
+- `{1: "a"}`
+- An error
+- `[1, "a"]`
+= In JSON all keys are texts.
+
+# 5
+## 20 | Errors, Assertions and Tests
+“It works.” With *which* data? On *which* computer? Until when? A test is a sentence that you no longer have to believe, because the machine checks it at each change. In data work it's worth twice as much, for a wrong number doesn't crash. It lies quietly in the report and waits.
+
+@ Unit test | A unit test is an automated check that a small piece of code produces the expected result for a specific input. | An example that checks itself. | `assert share(1, 4) == 0.25`
+
+```picture parts Three kinds of fences
+door | Exceptions | for what can happen
+warning | Assertions | for what must never happen
+check | Tests | for what must remain
+```
+
+### Exceptions: for expected trouble
+```python Narrow, near and with a reason
+try:
+    price = float(text)
+except ValueError as error:
+    raise ValueError(f"row {n}: price {text!r} isn't a number") from error
+```
+Catch only the error you expect. `except Exception: pass` is a smoke detector with the battery taken out.
+
+```compare Ask first | Try, then catch
+`if path.exists(): open(path)` | Can disappear in between | –
+`try: open(path) except FileNotFoundError` | – | One step, no gap
+same: For simple checks (`if x > 0`), asking is clearer.
+```
+
+### Tests with pytest
+```python Edges, not only the good case
+import pytest
+
+@pytest.mark.parametrize("part, whole, expected", [(1, 4, 0.25), (0, 5, 0.0), (5, 5, 1.0), (1, 0, None)])
+def test_share(part, whole, expected):
+    assert share(part, whole) == expected
+
+def test_negative_is_refused():
+    with pytest.raises(ValueError, match="negative"):
+        share(-1, 4)
+```
+
+| What to test | Example |
+| Normal | One typical case |
+| Edges | 0, 1, empty, exactly at the limit |
+| Wrong | Text instead of a number |
+| Old mistakes | Every bug found gets a test |
+| Properties | `sum(shares) == 1`; encode, decode = the same |
+
+```run Test by properties: 1,000 random cases instead of three. Is the function right?
+import random
+
+def median(v):
+    v = sorted(v)
+    return v[len(v) // 2]
+
+for _ in range(1000):
+    v = [random.randint(0, 9) for _ in range(random.randint(1, 6))]
+    m = median(v)
+    below, above = sum(x < m for x in v), sum(x > m for x in v)
+    if below > len(v) / 2 or above > len(v) / 2:
+        print("wrong for", v); break
+    if len(v) % 2 == 0 and m != (sorted(v)[len(v) // 2 - 1] + sorted(v)[len(v) // 2]) / 2:
+        print("even length is wrong:", v, m); break
+```
+
+### Test the data as well
+`assert df.id.is_unique`, `assert df.age.between(0, 110).all()`, `assert len(df) > 0.9 * yesterday`. Put them at the door, before the calculation begins.
+
+```worked Comparing decimals
+given: `0.1 + 0.2 == 0.3`
+find: The result and the right comparison
+- In binary | 0.30000000000000004
+- `==` | False
+answer: `pytest.approx(0.3)` or `math.isclose(a, b, rel_tol=1e-9)`. For arrays `np.testing.assert_allclose`.
+```
+
+```diagram A bug is found
+[Bug] -> [Write a test that shows it: red] -> [Repair: green] -> [Tidy up: stays green] -> (Never again)
+```
+
+> A test should be readable like a sentence: *given … when … then …*. If it needs 40 lines of preparation, the function does too much.
+
+! 100% coverage says that each line has been *run*, not that anybody checked the result.
+
+```exam
+2 | What is the difference between an exception and an assertion?
+Exceptions report foreseeable problems (wrong input) and are handled. Assertions check assumptions that can only be violated by a programming mistake; with `python -O` they're switched off.
+
+5 | Which test cases would you choose for `days_between(a, b)`?
+Same day → 0; next day → 1; across the end of February in 2024 (2) and 2026 (1); turn of the year; b before a (negative or an error? decide); a year → 365 or 366; text instead of a date → error.
+
+10 | How do you test a function that trains a model, although the result contains chance?
+**Fix chance**: `seed` as a parameter; same seed, same result: a test of reproducibility. **Properties instead of numbers**: probabilities between 0 and 1, rows sum to 1; form of the output; no NaN. **Can it learn?** Overfit on 20 examples: loss < 0.01: if it can't, something's broken. **Does it beat the simple rule?** On a small fixed data set accuracy > baseline + 5 points, with a generous limit so that the test doesn't fail by accident. **Invariance**: order of the rows doesn't matter (for trees); a constant column changes nothing. **Direction**: larger flat, otherwise equal → price not lower. **Leakage**: with shuffled labels the accuracy must fall to chance; if it stays high, the answer is somewhere in the features. **Saving and loading**: same predictions to 1e-6. **Speed**: small data, under 5 s, otherwise nobody runs it; large ones at night. **Not tested**: “accuracy == 0.8734”: breaks at every library update and says nothing.
+```
+? A colleague writes `except Exception: pass` around a calculation. What's the problem?
+* Every error disappears silently, and results may be wrong without anyone noticing
+- It's too slow
+- It isn't allowed in Python
+- Nothing, it's safe
+= Catch the particular error you expect, and do something about it.
+
+# 6
+## 20 | Classes and Dataclasses
+A function does something. A dictionary holds something. Sometimes the two belong together: an account has a balance, and one can deposit into it, but not to below zero. A class is a building plan for such things: data, and the actions that go with it, and the rules that always hold. You've been using them for a long time: `df.groupby(…)`, `model.fit(…)`.
+
+@ Class | A class defines a type of object with attributes (data) and methods (behaviour); objects are instances created from it. | A plan; the houses built from it are the objects. | `Account` is the plan, `asha` and `ravi` are two accounts.
+
+```picture parts A plan and its houses
+page | Class | the plan
+house | Object | asha: ₹500
+house | Object | ravi: ₹80
+```
+
+```run A small class with one rule: add interest(rate)
+class Account:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
+
+    def withdraw(self, amount):
+        if amount > self.balance:
+            raise ValueError(f"only {self.balance} left")
+        self.balance -= amount
+
+    def __repr__(self):
+        return f"Account({self.owner!r}, {self.balance})"
+
+a = Account("Asha", 500)
+a.withdraw(120)
+print(a, type(a).__name__)
+```
+`self` is the object itself: `a.withdraw(120)` means `Account.withdraw(a, 120)`.
+
+### Dataclasses: for things that mainly hold data
+```python Six lines instead of thirty
+from dataclasses import dataclass, field
+
+@dataclass(frozen=True, slots=True)
+class Order:
+    id: int
+    amount: float
+    city: str = "unknown"
+    tags: tuple[str, ...] = field(default=())
+
+    def __post_init__(self):
+        if self.amount < 0:
+            raise ValueError("amount is negative")
+```
+You get `__init__`, `__repr__` and `==` for free. `frozen` makes it unchangeable and usable as a key. `slots` saves memory.
+
+```compare dict | Dataclass
+`o["amuont"]` | KeyError when it runs | –
+`o.amuont` | – | Underlined while you write
+Rule “not negative” | Checked nowhere | Checked at birth
+same: `dataclasses.asdict(o)` makes a dictionary of it.
+```
+
+### Methods with two underscores
+| You write | Python calls |
+| `len(x)` | `x.__len__()` |
+| `x[3]` | `x.__getitem__(3)` |
+| `a + b` | `a.__add__(b)` |
+| `with x:` | `x.__enter__()`, `x.__exit__()` |
+| `x()` | `x.__call__()` |
+
+That's why your own data set works in PyTorch: `__len__` and `__getitem__` are enough.
+
+### Fit and transform
+```python The most important pattern in machine learning
+class MeanScaler:
+    def fit(self, x):
+        self.mean_ = sum(x) / len(x)
+        return self
+
+    def transform(self, x):
+        return [v - self.mean_ for v in x]
+```
+*Learn* on the training data, *apply* to all. A function alone couldn't remember the mean.
+
+```diagram Do I need a class?
+(Data and functions) -> {Do they always occur together?} : no -> [Functions]
+{Do they always occur together?} : yes -> {A state that changes, or rules that must hold?} : yes -> [Class]
+{A state that changes, or rules that must hold?} : no -> [Dataclass and functions]
+```
+
+> Prefer *having* to *being*: a report **has** a formatter, it isn't one. Inheritance only if it's really a kind of it.
+
+! `class A: items = []` is shared by *all* objects. What belongs to a single one goes into `__init__` as `self.items = []`.
+
+```exam
+2 | What is `self`?
+The object on which the method was called; by it, the method reaches the object's own data.
+
+5 | Write a class `Vector` with addition, length and equality, as a dataclass.
+~~~python Vector
+@dataclass(frozen=True)
+class Vector:
+    x: float
+    y: float
+    def __add__(self, other):
+        return Vector(self.x + other.x, self.y + other.y)
+    def __abs__(self):
+        return (self.x ** 2 + self.y ** 2) ** 0.5
+~~~
+`==` comes from the dataclass. `abs(Vector(3, 4))` → 5.0.
+
+10 | Compare functions, dataclass and full class for a pipeline of cleaning steps; design an extensible solution.
+**Functions**: `clean(df) = drop(strip(df))`: best as long as the steps have no memory. **With settings**: `partial(clip, low=0, high=100)` or a frozen dataclass `Clip(low, high)` with `__call__`: settings visible, comparable, can be saved as JSON. **With learning**: `FillMedian` needs `fit`: a class with state (`median_`). **Pipeline**: `class Pipeline: def __init__(self, steps)`, `fit` goes through: each step learns on what the previous one delivers; `transform` applies them. **Extensible** without changing the pipeline: every object with `fit` and `transform` fits (duck typing), described as a `Protocol`. Pure functions are wrapped in `FunctionStep(f)`. **Rules**: steps never change their input; learned things end with `_`; `transform` before `fit` gives a clear error. **Tests**: fit on training, transform on test: the median comes from training; saving and loading; two steps with the same name are refused. **Not made**: a base class with 15 methods “for later”. **And in real life**: scikit-learn has exactly this; having built it once, you understand it.
+```
+? `class Team: members = []`. Two teams, one gets a member. What does the other one show?
+* The same member: the list is shared
+- An empty list
+- An error
+- Nothing
+= It belongs to the class. In `__init__`, `self.members = []` gives each its own.
+
+# 7
+## 20 | Iterators and Generators: Data in a Stream
+You want to know whether there's a red car in a queue of a million. Do you first have all of them drive into a car park, and then look? Of course not. You let them drive past, and stop at the first red one. Generators are such a road: one after the other, only as many as are needed, and the car park stays empty.
+
+@ Generator | A generator is a function that yields a sequence of values lazily, suspending its state between values. | Gives one after the other, and remembers where it was. | `yield line` instead of `return lines`.
+
+```compare return a list | yield
+Memory for 10 million | 400 MB | A few hundred bytes
+First result | When all are ready | At once
+Going through twice | Yes | No: used up
+`len()` | Yes | No
+same: In a `for` loop, both look the same.
+```
+
+```run See how it takes turns: ask for a third
+def numbers():
+    print("  making 1"); yield 1
+    print("  making 2"); yield 2
+    print("  making 3"); yield 3
+
+stream = numbers()
+print("nothing has happened yet")
+print("got", next(stream))
+print("got", next(stream))
+```
+
+### A pipe of generators
+```python Five gigabytes with a few kilobytes of memory
+import json
+
+def lines(path):
+    with open(path, encoding="utf-8") as f:
+        yield from f
+
+def errors(rows):
+    for row in rows:
+        event = json.loads(row)
+        if event["level"] == "ERROR":
+            yield event
+
+first_ten = list(itertools.islice(errors(lines("app.jsonl")), 10))
+```
+Nothing is read until `list` asks. After ten hits it stops, though the file has 5 GB.
+
+```picture flow Only what's asked for
+page | File | 5 GB
+magnifier | Filter | one line at a time
+hand | Ten wanted | the rest is never read
+```
+
+| Building block | Does |
+| `itertools.islice(g, 10)` | The first ten |
+| `itertools.chain(a, b)` | One after the other |
+| `itertools.batched(g, 100)` | In packets of 100 (from Python 3.12) |
+| `itertools.groupby(sorted_x, key)` | Groups neighbours: sort first! |
+| `itertools.product(a, b)` | Every with every: for trying out settings |
+| `(x * 2 for x in g)` | Generator expression |
+
+```worked Batches for training
+given: 10,007 examples, batch 32
+find: The number of batches and the size of the last one
+- Full ones | 10,007 // 32 = 312
+- Rest | 10,007 − 312 × 32 = 23
+answer: 313 batches, the last with 23. With `drop_last=True` 312; it saves strange effects in batch norm, and 23 examples aren't seen in this round.
+```
+
+### How `for` works
+`iter(x)` asks for an iterator, `next()` for the next value, until `StopIteration` comes. Everything with `__iter__` can be used in `for`, `sum`, `max`, `list`.
+
+```diagram List or generator?
+(Result) -> {Needed several times, or by position?} : yes -> [List]
+{Needed several times, or by position?} : no -> {Large, or endless?} : yes -> [Generator]
+{Large, or endless?} : no -> [Whichever reads better]
+```
+
+> `sum(x * x for x in data)` without square brackets: no list in between.
+
+! A generator is empty after one pass. `print(sum(g)); print(max(g))` ends with an error in the second. If you see an “empty” result, look for this first.
+
+```exam
+2 | What does `yield` do?
+It hands a value to the caller and suspends the function; at the next request it continues right there, with all local variables.
+
+5 | Write a generator for sliding windows of length n.
+~~~python Windows
+from collections import deque
+def windows(items, n):
+    w = deque(maxlen=n)
+    for x in items:
+        w.append(x)
+        if len(w) == n:
+            yield tuple(w)
+~~~
+`tuple(w)` copies; if the deque itself were handed out, all windows would be the same object.
+
+10 | Design a stream that reads 200 JSONL files, filters, shuffles and delivers batches for training. Discuss shuffling and errors.
+**Stages**: `paths` (shuffled with a seed) → `lines` → `parse` (bad lines counted, not fatal) → `keep(length, language)` → `shuffle_buffer(10_000)` → `batched(64)` → collate. **Shuffling**: everything in memory isn't possible. Buffer: fill with 10,000, give out a random one, replace it by the next. An example can move *forwards* by any distance, but backwards at most 10,000 places: files sorted by topic remain recognisable; so first shuffle the order of files and read 8 at the same time in turns. **Memory**: 10,000 × 2 KB = 20 MB. **Several workers**: each one gets other files (`paths[worker::workers]`), or each example comes 8 times. **Interruption**: store the seed, file number, line; the buffer is lost: at most 10,000 examples twice or never: acceptable, but written down. **Errors**: a broken file → message, continue; more than 1% bad lines → stop. **Test**: small files; every example occurs exactly once in an epoch; two runs with the same seed are equal; order differs between epochs. **Speed**: reading ahead in a thread (`queue`), so that the graphics card never waits.
+```
+? `g = (x for x in [3, 1, 2])`, then `list(g)` twice. What is the second result?
+* `[]`
+- `[3, 1, 2]`
+- An error
+- `[1, 2, 3]`
+= A generator can be gone through only once.
+
+# 8
+## 20 | Types and Clean Code
+You read your own code from three months ago. Who's `df2`? What does `process(x, True, 3)` do? You no longer know, and nobody else ever did. Code is read ten times as often as it's written, and mostly by people in a hurry. Clean code isn't decoration. It's politeness towards them, and one of them is you.
+
+@ Type hint | A type hint annotates the expected type of a variable, parameter or return value; tools check it without running the program. | A label on the box: what's in there. | `def mean(x: list[float]) -> float:`
+
+```compare Without | With types
+`load(path)` returns | Look inside | `pd.DataFrame`, says the editor
+`None` forgotten | Crash on Sunday night | Underlined while typing
+Completion | Guesses | Knows
+same: When running, Python ignores the hints. They're for people and tools.
+```
+
+| Write | Means |
+| `Optional[int]` | Perhaps `None` |
+| `list[str]`, `dict[str, float]` | Contents too |
+| `Callable[[float], float]` | A function |
+| `Literal["mean", "median"]` | One of these |
+| `TypedDict` | A dictionary with known keys |
+| `Protocol` | “Everything that has `fit`” |
+
+### Names
+```picture flow From riddle to sentence
+question | d | what is it?
+magnifier | days | of what?
+bulb | days_overdue | clear
+```
+Length with the reach: `i` in two lines is fine, a name for the whole program needs words. Yes/no begins with `is_`, `has_`. Functions are verbs, `load_orders`. Put units into it: `timeout_s`, `price_inr`.
+
+### The same, twice
+```python Before
+def f(d, t):
+    r = []
+    for x in d:
+        if x[2] == 1 and x[3] > t:
+            r.append(x[1] * 1.18)
+    return sum(r) / len(r)
+```
+```python After
+GST = 0.18
+
+def average_paid_amount(orders: list[Order], minimum: float) -> float | None:
+    """Average amount with tax of paid orders above a minimum; None if there are none."""
+    amounts = [o.amount * (1 + GST) for o in orders if o.is_paid and o.amount > minimum]
+    return mean(amounts) if amounts else None
+```
+In rewriting, a mistake turned up: with no hits, the first one crashed.
+
+```worked How many paths?
+given: A function with 4 independent `if`s, one after another
+find: The number of ways through, and after dividing into two functions with 2 each
+- One function | 2⁴ = 16
+- Two | 4 + 4 = 8
+answer: 16 tests or 8. This is why small functions aren't a question of taste.
+```
+
+### Let the machine quarrel
+`ruff format` decides about spaces, `ruff check` finds unused things and typical traps, `mypy` or `pyright` checks types, `pre-commit` runs everything before each commit. Then in a review people talk about ideas, and not about commas.
+
+```diagram A comment?
+(I want to write a comment) -> {Does it say *what* the line does?} : yes -> [Better name, no comment]
+{Does it say *what* the line does?} : no -> {Does it say *why*?} : yes -> [Write it]
+{Does it say *why*?} : no -> [Leave it]
+```
+
+> Tidy up in small steps, with tests, and separately from changes in behaviour. A commit is either the one or the other.
+
+! Don't abstract too early. Twice similar is no reason yet. At the third time you'll see what it has *really* in common.
+
+```exam
+2 | Do type hints change how a Python program runs?
+No, they're ignored at run time (apart from libraries that read them, such as pydantic); tools like mypy check them beforehand.
+
+5 | Improve: `def calc(a, b, f=False): # calculates`, `if f == True: return a*b*0.9`, `else: return a*b`.
+~~~python Clearer
+MEMBER_DISCOUNT = 0.10
+
+def order_total(price: float, quantity: int, *, is_member: bool = False) -> float:
+    total = price * quantity
+    return total * (1 - MEMBER_DISCOUNT) if is_member else total
+~~~
+Names instead of a comment, the number has a name, the switch must be given by name: `order_total(40, 6, is_member=True)`.
+
+10 | You take over a notebook with 900 lines that produces a monthly report. How do you turn it into maintainable code within a week, without endangering the report?
+**Day 1**: get it to run from top to bottom (*restart & run all*); fix versions; save the result of last month as a reference. **Test above everything**: the new code must produce the same numbers. **Day 2**: outline: load, clean, calculate, draw, export; mark dead cells (a third!). **Day 3**: move cell groups into functions, one at a time, each time compare with the reference. No improvements yet! **Day 4**: names, constants on top, paths as parameters; types for the function heads; `ruff`. **Day 5**: tests for the three trickiest calculations; two mistakes found: fixed *separately*, with a message to those who receive the report, because the numbers change. **Day 6**: `python report.py --month 2026-02`; README of ten lines. **Day 7**: a colleague runs it without help; what he asks goes into the README. **Not done**: classes, configuration system, dashboard. **Success**: next month takes 5 minutes instead of half a day, and anybody can do it.
+```
+? What is a good comment?
+* One that says why something is done this way
+- One that repeats what the line does
+- One for each line
+- The name of the author
+= The code itself says what. Reasons can't be read from it.
+
+# 9
+## 20 | Thinking in Vectors
+“For each customer: subtract the mean.” That's how people speak, and that's how a beginner writes: with a loop. Someone who thinks in vectors says: “Customers minus mean.” One sentence, one operation, on everything at the same time. It's not only a hundred times faster. After a while it's also simpler, since you no longer see single numbers, but shapes.
+
+@ Vectorised thinking | Vectorised thinking expresses computations as operations on whole arrays and their shapes instead of on individual elements. | Speak of the whole tray, not of each egg. | `x - x.mean(axis=0)`
+
+& cosine transpose
+
+### Write the shapes beside it
+```python Half of all errors disappear by these comments
+x = ...                      # (n, d)   n customers, d features
+mu = x.mean(axis=0)          # (d,)
+sd = x.std(axis=0)           # (d,)
+z = (x - mu) / sd            # (n, d)
+w = ...                      # (d,)
+score = z @ w                # (n,)
+```
+
+| Loop in words | Without a loop |
+| Sum of the products | `a @ b` |
+| If … then … else | `np.where(cond, a, b)` |
+| Several cases | `np.select([c1, c2], [a, b], default=d)` |
+| Count how often | `np.bincount(x)` |
+| Look up in a table | `table[codes]` |
+| Every with every | `a[:, None] - b[None, :]` |
+| Running sum | `np.cumsum(x)` |
+
+```worked Distances without a loop
+given: X (n, d), C (k, d): distance² of each point to each centre
+find: The way by shapes, and the memory for n = 1 million, k = 100, d = 50
+- Straight | `((X[:, None] - C[None]) ** 2).sum(-1)`: in between (n, k, d)
+- Memory | 10⁶ × 100 × 50 × 8 bytes = 40 GB
+- Better: ‖x‖² − 2x·c + ‖c‖² | `(X**2).sum(1)[:, None] - 2 * X @ C.T + (C**2).sum(1)`
+- Memory | (n, k): 0.8 GB
+answer: The same mathematics, 50 times less memory. In vector thinking, the *in-between shapes* count.
+```
+
+```run Look up and count: colours of ten pixels in one step
+import numpy as np
+
+palette = np.array([[0, 0, 0], [255, 140, 0], [255, 255, 255]])
+codes = np.array([0, 1, 1, 2, 0, 1])
+print(palette[codes].shape, palette[codes][1])
+print("how many of each:", np.bincount(codes, minlength=3))
+x = np.array([3.0, -1.0, 0.5])
+print(np.where(x > 0, x, 0.0))
+```
+
+```compare Loop | Vector
+Unit of thought | A number | A shape
+Mistake | Off by one | Wrong axis
+Speed | 1 | 50 to 200
+same: The result, if both are right. Test the vector version against the loop on small data.
+```
+
+```diagram I need a loop. Really?
+(Loop) -> {Does a round need the result of the one before?} : no -> [Vector]
+{Does a round need the result of the one before?} : yes -> {cumsum, cumprod, maximum.accumulate?} : yes -> [Use that]
+{cumsum, cumprod, maximum.accumulate?} : no -> [Loop, with Numba if it's slow]
+```
+
+> `np.einsum("nd,kd->nk", X, C)` says in letters which axes belong together: what disappears is summed.
+
+! (n,) and (n, 1) aren't the same. `y - y_pred` with (n,) and (n, 1) gives (n, n): no error, only a wrong loss that looks quite plausible.
+
+```exam
+2 | What shape does `a[:, None] * b` have with a (3,) and b (4,)?
+(3, 4): each element of a times each of b.
+
+5 | Vectorise: for each student the number of subjects with marks above the subject's average.
+`(m > m.mean(axis=0)).sum(axis=1)` with m (students, subjects). The mean has shape (subjects,) and is broadcast from the right.
+
+10 | Vectorise softmax with cross-entropy for a batch, numerically stable; give all shapes, and show the bug of a missing `keepdims`.
+~~~python Stable
+def loss(logits, y):                                   # (n, k), (n,)
+    z = logits - logits.max(axis=1, keepdims=True)     # (n, k), largest is 0
+    log_p = z - np.log(np.exp(z).sum(axis=1, keepdims=True))   # (n, k)
+    return -log_p[np.arange(len(y)), y].mean()         # (n,) -> ()
+~~~
+**Stable**: e^1000 overflows; after subtracting the maximum all exponents are ≤ 0, and the result is unchanged, since the factor cancels out. Working in logs avoids log(0). **Selecting**: `[np.arange(n), y]` takes for each row its right class: pairs of indices, not a grid. **Without keepdims**: `logits.max(axis=1)` is (n,): (n, k) − (n,) fits only if n = k, or fails. In a test with n = k = 3 it *runs* and subtracts the maxima by column: the loss is wrong, the training still goes down a little, and one searches for days. **So** test with n ≠ k. **Check**: all logits 0 → log k; very large right logit → 0; comparison with a loop to 1e-10; gradient (p − one-hot) ÷ n against finite differences.
+```
+? `y` has shape (100,), `p` has (100, 1). What shape is `y - p`?
+* (100, 100)
+- (100,)
+- (100, 1)
+- An error
+= From the right: 100 against 1 is stretched, and the missing axis against 100 as well.
+
+# 10
+## 20 | Python at Work: Paths, Dates, Settings and Logs
+On your computer everything works. Then the script is to run by itself, every night, on another machine. It doesn't find the file, because the path begins with `C:\Users\Asha`. It runs at the wrong hour, because the server thinks in UTC. And when it fails, nobody knows why, because nobody was watching. This chapter is about the unexciting things that make a script into a tool.
+
+@ Configuration | Configuration is the set of values that vary between environments and are supplied from outside the code. | What's different elsewhere doesn't belong in the code. | Path, password, address of the database.
+
+```picture parts What a night script needs
+road | Paths | relative to the project
+clock | Time | in UTC
+key | Settings | from outside
+notebook | Log | what happened?
+bell | Alarm | if it fails
+```
+
+```run Paths and dates: which day is it in India at 20:30 UTC?
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+base = Path("project")
+print(base / "data" / "raw" / "orders.csv", (base / "a.tar.gz").suffix)
+utc = datetime(2026, 2, 28, 20, 30, tzinfo=timezone.utc)
+india = timezone(timedelta(hours=5, minutes=30))
+print(utc.astimezone(india).isoformat(), utc.astimezone(india).date())
+print((date(2026, 3, 1) - date(2026, 2, 1)).days, "days")
+```
+
+| Task | Take |
+| Paths | `pathlib.Path`, never glue texts together |
+| Time zones | `zoneinfo.ZoneInfo("Asia/Kolkata")` |
+| Settings | `os.environ`, a `.env` that isn't in Git |
+| Command line | `argparse` |
+| Messages | `logging` |
+| Packages | `uv` or `venv` + a lock file |
+
+### logging instead of print
+```python Set up once, use everywhere
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("report")
+log.info("read %d rows from %s", len(rows), path)
+try:
+    build(rows)
+except Exception:
+    log.exception("the report failed")
+    raise
+```
+`log.exception` also writes the traceback. DEBUG for searching, INFO for the course, WARNING for odd things, ERROR for “somebody must act”.
+
+```compare print | logging
+When? | Unknown | With the time
+How important? | All the same | Levels, can be filtered
+Where to? | The screen | Screen, file, service
+same: For five lines while trying things out, `print` is quite right.
+```
+
+```worked When does the night job run?
+given: Start at 2:00 in India, the server runs in UTC, cron counts in UTC
+find: The cron line
+- 2:00 − 5:30 | 20:30 on the day *before*
+- cron | `30 20 * * *`
+answer: And “yesterday” in the script must be meant in Indian time: `datetime.now(ZoneInfo("Asia/Kolkata")).date() - timedelta(days=1)`.
+```
+
+### Can be repeated
+```diagram What if it breaks off halfway?
+(Start for day D) -> {Result for D already there?} : yes -> [Overwrite, not add] -> (The same result)
+{Result for D already there?} : no -> [Calculate, write into tmp, rename] -> (Done)
+```
+A job for a certain day, given as an *argument*, that may run twice without doing harm (**idempotent**), is worth more than any clever error handling.
+
+> Return an exit code: `sys.exit(1)` on failure. Schedulers and CI see only this number.
+
+! Passwords that have been in Git once are still in the history after deleting. Change them, don't only delete them.
+
+```exam
+2 | Why do passwords not belong in the code?
+Because code is shared and its history is kept; from the environment or a secret store they can differ by machine and be changed.
+
+5 | Write a command line for `report.py --day 2026-02-03 --out DIR`, with yesterday as the default.
+~~~python argparse
+import argparse
+from datetime import date, timedelta
+from pathlib import Path
+p = argparse.ArgumentParser()
+p.add_argument("--day", type=date.fromisoformat, default=date.today() - timedelta(days=1))
+p.add_argument("--out", type=Path, default=Path("out"))
+args = p.parse_args()
+args.out.mkdir(parents=True, exist_ok=True)
+~~~
+`type=` converts and refuses wrong input with a clear message.
+
+10 | Turn a notebook that's started by hand each morning into a reliable night job. Structure, errors, monitoring.
+**Structure**: `src/report/{load,clean,build}.py`, `main.py --day`, `tests/`, `pyproject.toml` + lock file; settings by environment, checked at the start: if `DB_URL` is missing, stop at once with this name. **Time**: day in Indian time as an argument; default yesterday. **Sequence**: load → check (rows > 90% of the mean of 7 days, newest order = day D) → calculate → write into `tmp`, rename. **Repeatable**: folder for each day is replaced; so one can calculate a week again: `for d in …`. **Errors**: network: 3 attempts with growing pauses; data late: wait until 6:00, then a clear message; everything else: `log.exception`, exit code 1. **Lock**: a file prevents two runs at the same time. **Monitoring**: the scheduler reports exit codes; in addition a **dead man's switch**: after success the job calls an address; if the call is missing until 7:00, the alarm comes, even if the whole computer is off. **Log**: day, rows in and out, duration; as one JSON line for each run: so one sees that it gets slower. **Handover**: README “What to do if it fails?” with the three most frequent cases. **After a month**: 29 of 30 runs without a hand; the 30th: a holiday without orders: the check now knows holidays.
+```
+? A job for yesterday may accidentally run twice. How should it be built?
+* So that the second run replaces the result with the same one
+- So that it adds the data again
+- So that it deletes everything
+- It mustn't run at all
+= Idempotent: running it again does no harm.
