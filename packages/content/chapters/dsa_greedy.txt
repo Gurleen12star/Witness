@@ -1,0 +1,224 @@
+# 1
+## 20 | Take the Best Now
+You have to give ₹87 in coins. You take a fifty, a twenty, a ten, a five, a two. Without thinking you always took the largest that fits, and never regretted it. That's a greedy algorithm: take what looks best right now, and never look back. Sometimes this is provably perfect. Sometimes it's provably wrong. The art is to know which, *before* you hand it in.
+
+@ Greedy algorithm | A greedy algorithm builds a solution by repeatedly making the locally best choice and never revising it. | Grab the best, don't look back. | Coins, largest first.
+
+@ Exchange argument | An exchange argument shows that any optimal solution can be changed step by step into the greedy one without getting worse. | “Swap yours for mine: you lose nothing.” | Earliest end first.
+
+```worked When it goes wrong
+given: Coins 1, 3, 4; amount 6
+find: Greedy, and the best
+- Greedy | 4 + 1 + 1: three
+- Best | 3 + 3: two
+answer: Greedy is wrong here. With 1, 2, 5, 10, 20, 50 it's right. The *coins* decide, not the program: so a proof is always about the concrete problem.
+```
+
+```run Which coin sets are safe? Compare greedy with the exact answer
+def exact(coins, n):
+    best = [0] + [10**9] * n
+    for a in range(1, n + 1): best[a] = 1 + min(best[a - c] for c in coins if c <= a)
+    return best
+def greedy(coins, a):
+    k = 0
+    for c in sorted(coins, reverse=True): k += a // c; a %= c
+    return k
+for coins in ([1, 2, 5, 10, 20, 50], [1, 3, 4], [1, 7, 10]):
+    best = exact(coins, 200)
+    print(coins, "wrong at", [a for a in range(1, 201) if greedy(coins, a) != best[a]][:6])
+```
+
+```picture parts The two conditions
+check | Greedy choice | is contained in some optimal solution
+blocks | Remaining problem | is the same kind, only smaller
+```
+
+```compare Greedy | Dynamic programming
+Looks at | One choice | All choices
+Time | Usually O(n log n) | Often O(n²) or O(n·W)
+Proof | Necessary, tricky | Follows from the recurrence
+same: Both need “an optimal whole contains optimal parts”.
+```
+
+| Works | Doesn't |
+| Fractions of goods (fractional knapsack) | Whole goods only (0/1 knapsack) |
+| Most meetings: earliest end | Meetings with a value |
+| Huffman codes | Longest path |
+| Minimum spanning tree | Travelling salesman |
+
+```diagram May I be greedy?
+[Guess a rule] -> [Look for a counterexample: small numbers, 5 minutes] -> {Found?} : yes -> [Other rule, or DP]
+{Found?} : no -> [Exchange argument] -> {Holds?} : yes -> (Greedy!)
+{Holds?} : no -> [Other rule, or DP]
+```
+
+> Write a brute force for tiny inputs and compare on 1,000 random cases. It finds a wrong rule in seconds, and saves you a wrong proof.
+
+! “It works on the examples” proves nothing. The examples in a problem are often chosen so that the wrong greedy passes.
+
+```exam
+2 | Name the two properties for a greedy algorithm to be right.
+Greedy-choice property and optimal substructure.
+
+5 | Fractional knapsack: capacity 50; (value, weight): (60, 10), (100, 20), (120, 30). Best? And for whole ones?
+Per kg 6, 5, 4: 60 + 100 + 20/30·120 = 240. Whole: 100 + 120 = 220 (greedy would take 160).
+
+10 | Prove that “earliest end first” gives the most non-overlapping meetings; show that three other rules fail.
+**Greedy** g₁, g₂, …, gₖ by end times. **Claim**: for every optimal solution o₁, …, oₘ (sorted): end(gᵢ) ≤ end(oᵢ) for all i ≤ k (“greedy stays ahead”). **Induction**: i = 1: g₁ has the earliest end of all. i → i + 1: o_{i+1} begins after end(oᵢ) ≥ end(gᵢ): so it was still available to greedy, which chose the earliest end: end(g_{i+1}) ≤ end(o_{i+1}). **m > k?** then o_{k+1} begins after end(o_k) ≥ end(g_k): greedy would have had another one: contradiction. So k = m. **Others**: *earliest beginning*: one from 8 to 20 blocks everything. *Shortest*: 9–12, 11:30–13, 12:30–16: the middle one is shortest: 1 instead of 2. *Fewest conflicts*: counterexample with 11 intervals: picks the middle of a row and gets 3 instead of 4. **Time** O(n log n) sorting + O(n). **Edge** touching allowed? ≤ or <. **Weighted**: greedy fails (value 1, 1 against 100): DP with binary search O(n log n).
+```
+? You found a greedy rule that passes all three examples. What now?
+* Look for a counterexample and then prove it
+- Hand it in
+- Make it quicker
+- Add more examples of the same kind
+= Compare with a brute force on small random cases.
+
+# 2
+## 20 | Along the Line
+A petrol station every few kilometres, a tank that holds so much. Do you stop now, or drive on? You'd drive on as long as you can reach another one, and stop at the last possible one. In problems on a line, a list of numbers from left to right, this thought appears again and again: go through once, and remember only *one* number: how far could I get from everything I've seen?
+
+@ Reachability frontier | The frontier is the furthest position reachable using the elements examined so far. | How far the light of my torch goes. | 2, 3, 1, 1, 4: from 1 one reaches 4.
+
+```worked Can I get to the end? In how many jumps?
+given: 2, 3, 1, 1, 4 (each number: maximum width of the jump)
+find: The frontier, number of jumps
+- Place 0 | reaches 2: jump 1 covers places 1–2
+- Of 1 and 2, the furthest | 1 + 3 = 4
+- End reached | 2 jumps
+answer: 2. You needn't decide *where* you jump to: only how far one gets in total with one more jump. Like waves from a stone in water.
+```
+
+```run Watch the waves: change the numbers
+def jumps(a):
+    count, end, far = 0, 0, 0
+    for i in range(len(a) - 1):
+        far = max(far, i + a[i])
+        if i == end:                          # this wave is used up
+            if far <= i: return "stuck at " + str(i)
+            count += 1; print(f"jump {count}: covers {end + 1}..{far}"); end = far
+    return count
+print(jumps([2, 3, 1, 1, 4])); print(jumps([3, 2, 1, 0, 4]))
+```
+
+```worked The circular trip
+given: Petrol 1, 2, 3, 4, 5; use to the next station 3, 4, 5, 1, 2
+find: Where can you start to get all the way round?
+- Differences | −2, −2, −2, 3, 3: sum 0 ≥ 0: possible
+- Tank from 0 | −2: so not 0; 1: no; 2: no
+- From 3 | 3, 6, 4, 2, 0 ✓
+answer: Station 3. If the tank is empty between a and b, *no* place in between can be the start either: they'd all have arrived with less. So jump over them all.
+```
+
+| Problem | Remember only |
+| Jump game | Furthest place |
+| Buy and sell once | Lowest price so far |
+| Buy and sell often | Add up each rise |
+| Petrol stations | Tank, last start |
+| Sweets for children | Left to right, then right to left |
+
+```compare One pass | Two passes
+When | Only what's to the left matters | Neighbours on both sides matter
+Example | Highest profit | Sweets: better than the neighbour → more
+same: O(n).
+```
+
+```diagram Sweets: ratings 1, 0, 2
+[All get 1: 1 1 1] -> [Left to right: better than left? +1: 1 1 2] -> [Right to left: better than right? max: 2 1 2] -> (5 sweets)
+```
+
+> If a two-sided condition confuses you, treat each side by itself and take the maximum. It nearly always works.
+
+! Test with a single element, with zeros, with everything falling. A 0 in the jump game is the trap.
+
+```exam
+2 | Prices 7, 1, 5, 3, 6, 4: best profit with any number of trades?
+4 + 3 = 7 (all rises).
+
+5 | Lemonade ₹5; customers pay with 5, 5, 10, 10, 20. Can you always give change?
+5, 5 → two fives; 10 → one five back (left 1); 10 → last one (0); 20 → needs 15: 10 + 5: no five: no.
+
+10 | Prove the petrol station algorithm.
+**Claim 1**: Σ(gas − cost) ≥ 0 ⇔ a start exists. ⇒-direction from the choice: let S_i be the running sum of the differences from 0; start behind the *minimum* m of S: for j after m: S_j − S_m ≥ 0; for wrapped ones: S_n − S_m + S_j ≥ S_n + (S_j − S_m) ≥ 0 since S_n ≥ 0 ✓. ⇐: a complete round costs the sum. **Claim 2**: if starting at a the tank gets negative for the first time on the way to b + 1, no c ∈ (a, b] works: the tank from a on arrival at c was ≥ 0, so from c with 0 it's *no larger* at each later place: negative at b + 1 as well. **Algorithm**: start = 0, tank = 0, total = 0; for i: d = gas − cost; both += d; if tank < 0: start = i + 1, tank = 0. At the end total ≥ 0 ? start : −1. **Correct**: all starts before `start` are ruled out by claim 2; from `start` to n the tank never got negative; that the wrapped rest works follows from claim 1: some start must exist, and only candidates ≥ start remain; those after `start`, if they work, imply that `start` works too (tank from start arrives with ≥ 0). **O(n)**, O(1). **Uniqueness**: if the sum of every proper stretch ≠ 0. **Test** against brute force O(n²).
+```
+? In the jump game, what's enough to remember?
+* The furthest place reachable so far
+- All possible paths
+- The last jump
+- The smallest number
+= If the current place lies beyond it, you're stuck.
+
+# 3
+## 20 | Numbers and Texts
+You have the digits 3, 30, 34, 5, 9 and are to put them together to the largest number. 9 first, clear. Then 5. But 34, 3 or 30? 3 before 30 gives 330, the other way round 303. So the question isn't “who's larger?” but “who's better *in front of* whom?” With numbers and texts, greedy often means: find the right comparison, sort, done.
+
+@ Custom comparison | A custom comparison defines an order by which of two arrangements of a pair yields the better result. | Try both ways round: whoever's better goes first. | "3" + "30" > "30" + "3".
+
+```worked The largest number
+given: 3, 30, 34, 5, 9
+find: The order by a+b against b+a
+- 9, 5 | clear
+- 34 against 3 | 343 > 334: 34 first
+- 3 against 30 | 330 > 303: 3 first
+answer: 9534330. Watch out: 0, 0 → "0", not "00".
+```
+
+```run Take away k digits so that the smallest number remains
+def smallest(number, k):
+    stack = []
+    for d in number:
+        while k and stack and stack[-1] > d:       # a larger digit in front of a smaller one: out
+            stack.pop(); k -= 1
+        stack.append(d)
+    return "".join(stack[:len(stack) - k]).lstrip("0") or "0"
+for n, k in (("1432219", 3), ("10200", 1), ("10", 2), ("12345", 2)):
+    print(n, "minus", k, "->", smallest(n, k))
+```
+Why greedy? The leftmost place counts more than all the others put together. So make the front as small as possible first.
+
+| Problem | Rule |
+| Largest number from parts | a+b > b+a |
+| Smallest number after deleting | Throw out a digit larger than its successor |
+| Next larger number with the same digits | From the right: first descent; swap; reverse the rest |
+| Divide text so that each letter lies in one part only | Last position of each letter |
+| No equal neighbours | The most frequent first, alternately |
+
+```worked The next larger number
+given: 1 5 8 4 7 6 5 3 1
+find: The next larger one with the same digits
+- From the right, first descent | 4 (before 7)
+- Smallest larger one on the right | 5
+- Swap, turn the rest round | 1 5 8 5 1 3 4 6 7
+answer: 158513467. To the right of the descent everything falls: this part can't get larger. That's why exactly this place must change.
+```
+
+```compare Sorting with a rule | Stack
+Order | May be changed | Is given
+Greedy on | Pairs | Last against new
+same: Local decision, never regretted.
+```
+
+```diagram Divide the text into parts
+[Last position of each letter] -> [Go right: end = max(end, last(letter))] -> {i = end?} : yes -> [Cut here] -> [Go right: end = max(end, last(letter))]
+{i = end?} : no -> [Go right: end = max(end, last(letter))]
+```
+
+> No two equal neighbours: possible exactly if the most frequent letter occurs at most ⌈n/2⌉ times. Check this first.
+
+! A comparison must be consistent (a before b, b before c → a before c), otherwise sorting gives nonsense or crashes. For a+b/b+a it's provable; for self-invented rules prove it or test it.
+
+```exam
+2 | How do you check at once whether the letters of a text can be arranged with no equal neighbours?
+Highest count ≤ (n + 1) // 2.
+
+5 | Parts of "ababcbacadefegdehijhklij"?
+9, 7, 8.
+
+10 | Task scheduler: AAABBB, pause n = 2 between equal ones. Formula, proof, trace; then the variant with a heap.
+**Most frequent** m = 3 times, c = 2 letters have it. Frame: A _ _ A _ _ A: (m − 1) blocks of n + 1 places + c at the end: (3 − 1)·3 + 2 = **8**: A B _ A B _ A B. **Lower bound**: between equal ones n places: at least (m − 1)(n + 1) + c. And at least the number of tasks T. **Reachable**: fill the gaps with the others column by column (descending): each letter at most once in each block, since its count ≤ m − 1 (those with m are in the frame); if more tasks than gaps: blocks get longer, no idle: T. So **max(T, (m − 1)(n + 1) + c)**. **Example** A6 B1 C1 D1 E1 F1 G1, n = 2: max(12, 5·3 + 1) = 16. **Heap** (if the order is wanted, or tasks arrive): max-heap by remaining count; cooling queue (free at time t); each time: return the free ones, take the most frequent; if empty: idle. O(T log 26). **Greedy justified**: the most frequent ones are the bottleneck; an exchange argument: taking a rarer one first can only move idle time to the end. **Edges** n = 0 → T; a single letter k times: (k − 1)(n + 1) + 1.
+```
+? 3 and 30 are to form the largest number possible. How do you decide the order?
+* Compare "330" with "303"
+- The larger number first
+- The shorter one first
+- Alphabetically
+= Try both ways round and take the better one.

@@ -1,0 +1,297 @@
+# 4
+## 20 | Hash Tables From Zero
+A cloakroom with 100 hooks. You hand in your coat, and the attendant doesn't write down your name but works it out: last two digits of your telephone number, hook 47. When you come back, he needn't search. He calculates 47 and reaches out. One step, whether 10 coats are hanging there or 10,000. That's a hash table, and it's probably the most useful invention in all of data structures.
+
+@ Hash table | A hash table stores key–value pairs in an array at an index computed from the key by a hash function. | Calculate where it is instead of searching. | "asha" → 4,127 mod 16 = 15.
+
+@ Collision | A collision occurs when two different keys are mapped to the same index. | Two coats, one hook. | 12 and 28 at 16 boxes.
+
+& hashing
+
+```worked Putting in by hand
+given: 7 boxes, h(k) = k mod 7; keys 50, 700, 76, 85, 92, 73
+find: The chains
+- 50 → 1, 700 → 0, 76 → 6 |
+- 85 → 1, 92 → 1 | box 1: 50, 85, 92
+- 73 → 3 |
+answer: Box 0: 700; 1: 50, 85, 92; 3: 73; 6: 76. Finding 92 costs three comparisons, 73 only one.
+```
+
+```compare Chaining | Open addressing
+Collision | List in the box | Next free box
+Load above 1 | Possible | Impossible
+Memory | Scattered | Together: friendlier to the cache
+Deleting | Simple | Leaves a gravestone
+same: Both need a good hash and enough space.
+```
+
+### Why it stays quick: growing
+Load factor = entries ÷ boxes. At 0.75 the table is doubled and everything is put in anew. One insertion then costs a lot, but it happens so rarely that on average it's O(1).
+
+```run Look at how chains get longer with the load. Change boxes
+import random
+
+random.seed(0)
+keys = random.sample(range(10**9), 10000)
+for boxes in (2500, 5000, 10000, 20000):
+    table = [0] * boxes
+    for k in keys: table[k % boxes] += 1
+    looked = sum(n * (n + 1) / 2 for n in table) / len(keys)
+    print(f"load {len(keys) / boxes:4.1f}: longest chain {max(table):2}, comparisons on average {looked:.2f}, empty {table.count(0) / boxes:.0%}")
+```
+
+| Operation | Average | Worst |
+| Find, insert, delete | O(1) | O(n) |
+| Smallest key, sorted order | O(n), O(n log n) | – |
+
+```diagram find(key)
+[key] -> [hash(key)] -> [mod number of boxes] -> [Look in the box] -> {Same key?} : yes -> (Value)
+{Same key?} : no -> {More in the chain?} : yes -> {Same key?}
+{More in the chain?} : no -> (Not there)
+```
+
+> Questions with “have I seen this already?”, “how often?”, “where last?” → set, counter, dictionary.
+
+! Whatever serves as a key must never change. A list as a key is refused in Python; in Java it's silently lost in the wrong box.
+
+```exam
+2 | What is the load factor?
+Number of stored entries divided by the number of boxes.
+
+5 | 11 boxes, h = k mod 11, linear probing: insert 22, 1, 13, 11, 24, 33. Final table?
+22→0, 1→1, 13→2, 11→0,1,2→3, 24→2,3→4, 33→0…→5.
+
+10 | Derive the expected cost of chaining and explain attacks and countermeasures.
+**Assumption** simple uniform hashing: each key independently in each of m boxes with 1/m. **Unsuccessful**: expected chain length n/m = α: Θ(1 + α). **Successful**: the i-th inserted key: compared with those inserted after it into the same box: average 1 + (1/n)Σ(n − i)/m = 1 + (n − 1)/(2m) ≈ 1 + α/2. With α ≤ 0.75 constant. **Longest chain** ~ ln n / ln ln n with α = 1: for 10⁶ about 8 or 9. **Growth** doubling: 1 + 2 + 4 + … + n < 2n moves for n insertions: amortised O(1). Not +100 each time: O(n²). **Attack**: whoever knows h sends 10⁵ keys to the same box: 10¹⁰/2 comparisons: server stands still (happened to web frameworks in 2011). **Remedy**: random secret at start (SipHash: Python strings, Rust), trees instead of lists from 8 entries (Java 8: O(log n)), limit on the number of parameters. **Bad hash**: k mod 2ᵖ uses only the lowest bits: addresses all divisible by 16 → 15 of 16 boxes empty: multiply by an odd number and take the upper bits. **Test**: histogram of chain lengths against Poisson(α).
+```
+? Why is a hash table quick?
+* It calculates the place from the key instead of searching
+- It keeps the keys sorted
+- It has little memory
+- It compares all keys at once
+= One calculation, one look, ideally.
+
+# 1
+## 20 | Counting With a Dictionary
+In an election, nobody goes through all the ballot papers once for each candidate. You go through *once* and make a stroke next to the right name. With a dictionary, the program does the same: one pass, and afterwards every question about frequencies is answered in one step. It turns O(n²) into O(n), and this trade, memory for time, is the oldest one in programming.
+
+@ Counting map | A counting map associates each distinct value with how many times it has occurred. | A tally sheet. | [3, 1, 3, 3] → {3: 3, 1: 1}.
+
+```worked Majority without a dictionary: Boyer and Moore
+given: 2 2 1 1 1 2 2; which one makes up more than half?
+find: Candidate and counter
+- 2, 2 | candidate 2, counter 2
+- 1, 1 | counter 0
+- 1 | candidate 1, counter 1
+- 2 | 0; 2 | candidate 2, counter 1
+answer: 2. Each different pair cancels out; whoever has more than half remains. O(1) memory. If it's not guaranteed that there's a majority: count again.
+```
+
+```run Three questions, one pass each. Change the list
+from collections import Counter
+
+votes = ["Asha", "Ravi", "Asha", "Meena", "Ravi", "Asha", "Ravi"]
+c = Counter(votes)
+print("winner(s)", sorted(n for n, k in c.items() if k == max(c.values())))
+print("exactly twice or more:", [n for n, k in c.items() if k >= 2])
+first = next(n for n in votes if c[n] == 1)
+print("first one that's alone:", first)
+```
+
+| Question | Kept in the dictionary |
+| How often? | value → number |
+| Seen before? | set of values |
+| Where last? | value → index |
+| Which belong together? | key → list |
+| Longest run? | set, start only where x − 1 is missing |
+
+```worked Longest run of consecutive numbers in O(n)
+given: 100, 4, 200, 1, 3, 2
+find: The length
+- As a set; begin only where x − 1 is missing | 100, 200, 1
+- From 1 | 1, 2, 3, 4
+answer: 4. It looks like two loops, but each number is visited at most twice, since a run is walked only from its beginning.
+```
+
+```compare Two loops | Dictionary
+10⁵ numbers | 5 × 10⁹ comparisons: ~minutes | 10⁵ steps: ms
+Memory | None | Up to n entries
+same: The same answer.
+```
+
+```diagram A pattern for everything
+[For each element x] -> {Is what I need already in the table?} : yes -> [Answer / count]
+{Is what I need already in the table?} : no -> [Note x] -> [For each element x]
+[Answer / count] -> [Note x]
+```
+
+> Before counting, ask what the *key* is. For “equal up to order”, sort; for “equal up to shifting”, the differences; for “equal up to renaming”, the pattern of first occurrences.
+
+! Deleting from a dictionary while you're walking through it: an error in Python and Java. First collect the keys.
+
+```exam
+2 | What do you gain by one pass with a dictionary compared with two loops?
+O(n) instead of O(n²) time, for O(n) memory.
+
+5 | Are "egg" and "add", "foo" and "bar" isomorphic? Which table do you need?
+Yes; no. Two maps (there and back), or compare last positions; one alone doesn't notice "badc"/"baba".
+
+10 | Find all elements that occur more than n/3 times, in O(n) time and O(1) memory; prove it.
+At most two such elements exist (three × > n/3 > n). **Algorithm**: two candidates with counters. For x: if equal to a candidate: +1; else if a counter is 0: x becomes the candidate with 1; otherwise both −1. **Second pass**: count both really. **Proof**: each “both −1” removes three *different* elements (x and one of each candidate). At most n/3 such triples fit. An element with > n/3 occurrences can lose at most one in each triple: so at most n/3 in total: at least one is left: it's a candidate at the end. **Example** 1 1 1 3 3 2 2 2 (n = 8, > 2.67): 1:3, 3:2, then 2: → 1:2, 3:1; 2: 1:1, 3:0; 2: takes the free place: 2:1. Count: 1 → 3, 2 → 3 ✓. **Edge**: candidates initially empty (not 0!), check equality *before* the free place: otherwise the same candidate twice. **General** k − 1 candidates for > n/k: Misra–Gries: used for “heavy hitters” in network streams: counters undercount by at most n/k. **Comparison** with a dictionary: simpler, O(n) memory: usually the right answer; mention the other one.
+```
+? How do you find the longest run of consecutive numbers in O(n)?
+* Put all in a set and count upwards only from the beginnings
+- Sort first
+- Compare all pairs
+- Use a stack
+= A beginning is a number whose predecessor is missing.
+
+# 2
+## 20 | Finding a Partner
+At a dance, everyone wears a number, and you're looking for the one who makes 100 together with yours. You could ask everybody. Or you hang your number on the board and look whether the missing one is already there. If everyone does this on arrival, each pair finds each other when the second one comes in. This is the famous *two sum*, and it's really a way of thinking: don't search for the pair; ask what's *missing*.
+
+@ Complement | For a target t, the complement of x is the value y = t − x that completes it. | The other half. | t = 9, x = 2 → 7.
+
+```worked Two Sum by hand
+given: 11, 2, 15, 7; target 9
+find: The pair of indices
+- 11: −2 there? no | note 11 → 0
+- 2: 7? no | note 2 → 1
+- 15: −6? no | note
+- 7: 2? yes, at 1 | (1, 3)
+answer: (1, 3) after one pass. First look, *then* note: otherwise 9 = 4.5 + 4.5 uses the same element twice.
+```
+
+```run How many pairs? With repetitions. Change target
+from collections import defaultdict
+
+def pairs(numbers, target):
+    seen, total = defaultdict(int), 0
+    for x in numbers:
+        total += seen[target - x]          # all earlier partners
+        seen[x] += 1
+    return total
+print(pairs([1, 5, 7, -1, 5, 3, 3], 6), pairs([2, 2, 2, 2], 4))
+```
+
+```compare Dictionary | Sorting + two pointers
+Time | O(n) | O(n log n)
+Memory | O(n) | O(1) besides sorting
+Indices wanted? | Yes, directly | Must be carried along
+3 or 4 numbers? | Awkward with duplicates | Elegant
+same: Both avoid trying all pairs.
+```
+
+| Costume | What's missing? |
+| x + y = t | t − x |
+| x − y = k | x − k and x + k |
+| x · y = t | t ÷ x, if it divides |
+| (a + b) divisible by 60 | (60 − a mod 60) mod 60 |
+| a + b + c + d = 0 | sums of pairs in the table |
+
+```worked Songs whose lengths add up to whole minutes
+given: 30, 20, 150, 100, 40
+find: Pairs with a sum divisible by 60
+- Remainders | 30, 20, 30, 40, 40
+- 30 with 30 | 1; 20 with 40 | 2
+answer: 3 pairs. Not the numbers are the key, but the *remainders*: 60 boxes are enough for a million songs.
+```
+
+```diagram The change of view
+[Condition with two unknowns: f(x, y) = t] -> [Solve for y: what would I need?] -> [Table of what has been] -> [One pass]
+```
+
+> Four numbers? Divide into two pairs: n² sums in the table, n² queries: O(n²) instead of O(n⁴). “Meet in the middle.”
+
+! Zero, negative numbers and repeated values are the three classic failures. Test [0, 0] with target 0, and [3] with target 6.
+
+```exam
+2 | Why do you check the table before inserting x?
+So that an element isn't paired with itself.
+
+5 | Count pairs with a difference of exactly 2 in 1, 5, 3, 4, 2, 3.
+Counts 1:1, 2:1, 3:2, 4:1, 5:1: for each x look for x + 2: 1–3: 2; 2–4: 1; 3–5: 2 → 5.
+
+10 | 3Sum: all different triples with sum 0 in −1, 0, 1, 2, −1, −4. Algorithm, trace, complexity, lower bound.
+Sort: −4, −1, −1, 0, 1, 2. For each i (skip if equal to the one before) l = i + 1, r = n − 1: sum too small → l++, too large → r−−, 0 → note, move both past equal values. **i = −4**: −1 + 2 → −3: l++ … none. **i = −1**: −1 + 2 = 0 ✓ (−1, −1, 2); then 0 + 1 ✓ (−1, 0, 1). **second −1**: skip. **i = 0**: 1 + 2 too large. Result 2 triples. **Early stop** if a[i] > 0. **Correct**: with sorted numbers, if a[l] + a[r] is too small, then a[l] with *any* smaller r is too: l can go. **O(n²)** time, O(1) extra. **With hashing**: for each i Two Sum in O(n): also O(n²), but duplicates need a set of sorted triples. **Lower bound**: believed to have no algorithm O(n^{2−ε}) (3SUM conjecture): many geometry problems are at least as hard. **k numbers**: recursion down to 2: O(n^{k−1}). **Tests**: [0,0,0] → one triple; [0,0,0,0] → one; [] → none.
+```
+? You're looking for two numbers with the sum 50 and are just at 18. What do you look up in the table?
+* 32
+- 18
+- 50
+- 68
+= The missing one: 50 − 18.
+
+# 3
+## 20 | Prefix Sums Meet Dictionaries
+A cyclist writes down the total kilometres each evening. How far did he ride from Tuesday to Friday? One subtraction: Friday's total minus Monday's. And if he asks “was there a stretch of days with exactly 100 km?”, he looks for two totals that are 100 apart. That's Two Sum again, only on the running totals. When two ideas meet, a hard problem becomes a five-line program.
+
+@ Prefix sum | The prefix sum P[i] is the sum of the first i elements; the sum from i to j − 1 equals P[j] − P[i]. | The odometer. | 3, 4, 7 → 0, 3, 7, 14.
+
+```worked How many stretches have the sum 7?
+given: 3, 4, 7, 2, −3, 1, 4, 2; k = 7
+find: The number, with the table of totals seen so far
+- Totals | 0 3 7 14 16 13 14 18 20
+- Total 7: is 0 there? | 1
+- 14: 7? | 1; 14 again: 7? | 1; 20: 13? | 1
+answer: 4: [3,4], [7], [7,2,−3,1], [1,4,2]. O(n), and it also works with *negative* numbers, where the sliding window fails.
+```
+
+```run The whole program: change k and the numbers
+def count(numbers, k):
+    seen, total, found = {0: 1}, 0, 0          # the empty beginning counts too
+    for x in numbers:
+        total += x
+        found += seen.get(total - k, 0)
+        seen[total] = seen.get(total, 0) + 1
+    return found
+print(count([3, 4, 7, 2, -3, 1, 4, 2], 7), count([0, 0, 0], 0), count([1, -1, 1, -1], 0))
+```
+
+```compare Sliding window | Totals + dictionary
+Needs | No negative numbers | Nothing
+Memory | O(1) | O(n)
+Asks | Longest or shortest with sum ≤ k | Exactly k, divisible by k, equal numbers
+same: O(n), one pass.
+```
+
+| Costume | Total becomes | Table keeps |
+| Sum exactly k | total − k | how often |
+| Sum divisible by k | total mod k | how often |
+| As many 0s as 1s | 0 counts −1 | *first* position |
+| Longest with sum k | total − k | *first* position |
+| XOR of the stretch = k | XOR so far ^ k | how often |
+
+```diagram Why it works
+[Stretch from i to j has sum k] -> [P(j) − P(i) = k] -> [P(i) = P(j) − k] -> [Have I seen this total before?]
+```
+
+```worked As many zeros as ones
+given: 0 1 1 0 1 1 1 0; 0 counts as −1
+find: The longest balanced stretch
+- Totals | 0, −1, 0, 1, 0, 1, 2, 3, 2
+- First places | 0: 0; −1: 1; 1: 3; 2: 6; 3: 7
+- 0 again at 4 | length 4; 2 again at 8 | 2
+answer: 4 (0 1 1 0). Equal total at two places = nothing has changed in between = balanced.
+```
+
+> Say aloud whether the table must hold the *number* or the *first position*. The first one for “how many?”, the second for “how long?”.
+
+! Forgotten `{0: 1}`: then all stretches that start at the very beginning are missing. By far the most frequent mistake.
+
+```exam
+2 | P = 0, 5, 7, 12, 11. What's the sum of elements 2 to 4 (counting from 1)?
+P[4] − P[1] = 11 − 5 = 6.
+
+5 | How many stretches of 4, 5, 0, −2, −3, 1 have a sum divisible by 5?
+Totals mod 5: 0 4 4 4 2 4 0: 0 twice: 1; 4 four times: 6; 2 once: 0 → 7.
+
+10 | Extend it to a matrix: number of rectangles with sum k. Algorithm, cost, trace for [[1, −1], [−1, 1]], k = 0.
+**Idea**: fix the upper and lower row; compress the columns in between to a sum for each column; then the 1D problem. **Column sums** by adding row by row as the lower row goes down. **Cost** O(R²·C); choose the smaller side for the pairs: O(min² · max). 100 × 100: 5,050 pairs × 100 = 500,000 steps. **Trace**: rows 0–0: [1, −1]: totals 0, 1, 0 → 1 (whole row). Rows 0–1: [0, 0]: totals 0, 0, 0 → 3. Rows 1–1: [−1, 1] → 1. Together **5**: two rows, two columns, the whole. ✓ **Alternative** 2D prefix sums: each rectangle O(1), but there are R²C²/4 rectangles: 25 million for 100 × 100: 50 times more. **If all ≥ 0** and “≤ k”: window instead of dictionary. **Maximum sum** instead: Kadane inside: same frame O(R²C). **Lesson**: reduce a dimension by fixing two borders.
+```
+? Why must the table begin with total 0 seen once?
+* So that stretches beginning at the first element are counted
+- To avoid division by zero
+- Because dictionaries can't be empty
+- For the sorting
+= Such a stretch has the total before it = 0.

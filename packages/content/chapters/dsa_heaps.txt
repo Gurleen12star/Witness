@@ -1,0 +1,246 @@
+# 1
+## 20 | Always the Smallest on Top
+In the emergency room, it isn't who came first but who's in the worst state. And the list changes all the time. Sort it completely after each arrival? Far too much work: you only ever want to know *who's next*. A heap is exactly this lazy: it keeps only so much order as is needed to have the most important one on top.
+
+@ Heap | A binary heap is a complete binary tree in which every parent is no larger (min-heap) than its children. | Boss smaller than his two employees, all the way down. | 2 above 5 and 3.
+
+@ Priority queue | A priority queue supports inserting items and removing the one with the highest priority. | The waiting room with urgency. | Heap: both O(log n).
+
+```picture parts Three facts
+podium | On top | the smallest, O(1)
+stairs | Height | log₂ n: 20 for a million
+box | Memory | a plain array, no pointers
+```
+
+### A tree in an array
+Element i has its children at 2i + 1 and 2i + 2, its parent at (i − 1) // 2. No gaps, since the tree is filled row by row.
+
+```worked Insert, then remove
+given: Heap 2, 5, 3, 9, 6; insert 1; then remove the smallest
+find: The array each time
+- 1 at the end | 2 5 3 9 6 1
+- Swap with parent 3, then 2 | 1 5 2 9 6 3
+- Remove: last one to the top | 3 5 2 9 6
+- Sink: swap with the smaller child 2 | 2 5 3 9 6
+answer: 1 comes out, and the heap is as at first. Upwards at most log₂ n swaps, downwards too.
+```
+
+```run Watch every swap. Change the numbers
+heap = []
+def push(x):
+    heap.append(x); i = len(heap) - 1
+    while i and heap[(i - 1) // 2] > heap[i]:
+        heap[i], heap[(i - 1) // 2] = heap[(i - 1) // 2], heap[i]; i = (i - 1) // 2
+def pop():
+    top, last = heap[0], heap.pop()
+    if heap:
+        heap[0], i = last, 0
+        while True:
+            c = min((k for k in (2 * i + 1, 2 * i + 2) if k < len(heap)), key=heap.__getitem__, default=None)
+            if c is None or heap[c] >= heap[i]: break
+            heap[i], heap[c] = heap[c], heap[i]; i = c
+    return top
+for x in (5, 9, 3, 6, 2, 1): push(x); print("push", x, heap)
+print([pop() for _ in range(6)])
+```
+
+| Structure | Insert | Smallest | Remove it |
+| Unsorted list | O(1) | O(n) | O(n) |
+| Sorted list | O(n) | O(1) | O(1) |
+| Heap | O(log n) | O(1) | O(log n) |
+
+```compare Heap | Search tree
+Order | Only parent ≤ child | Left < node < right
+Find any element | O(n) | O(log n)
+Memory | Array | Pointers
+same: Both give the smallest in at most O(log n).
+```
+
+```diagram Is it a heap question?
+(Again and again the largest / smallest) -> {Does the set change in between?} : no -> [Sort once]
+{Does the set change in between?} : yes -> [Heap]
+```
+
+> Python only has a min-heap. For the largest, push `-x`; for tasks, a tuple `(priority, number, task)`: the number prevents tasks from being compared with each other.
+
+! A heap printed out *isn't sorted*. Only the first element is certain.
+
+```exam
+2 | At which index is the parent of index 13 (counted from 0)?
+(13 − 1) // 2 = 6.
+
+5 | Build a min-heap from 7, 4, 9, 1, 3 by the sink method (heapify).
+Start at index 1 (4): children 1, 3 → swap with 1: 7 1 9 4 3. Index 0 (7): child 1 → 1 7 9 4 3 → 7 with 3 → 1 3 9 4 7.
+
+10 | Prove that heapify is O(n), not O(n log n); describe heapsort and compare.
+**Heapify** from the last parent upwards, each sinks. A node of height h costs ≤ h swaps; there are at most ⌈n/2^{h+1}⌉ of height h. Sum Σ h·n/2^{h+1} = (n/2)·Σ h/2ʰ = (n/2)·2 = **n**. Intuition: half are leaves: free; only one node has the long way. Inserting one by one: the *many* below have the long way up: Σ log i = Θ(n log n) worst. **Heapsort**: max-heap in O(n); n × swap the first with the last, shrink, sink: O(n log n) *always*, in place, not stable. **Against quicksort**: usually 2–3 × slower: jumps 2i through memory: cache misses. So introsort: quicksort, and if the recursion gets too deep, heapsort. **Against mergesort**: no extra memory, but not stable. **d-ary heap** (d = 4): flatter, children in one cache line: insert quicker, pop about equal: quick in practice for Dijkstra. **decrease-key**: needs the position of each element (a second array) or “lazy”: push again and skip old ones when popping: simpler; heap up to m instead of n entries: log m ≤ 2 log n.
+```
+? What do you know about the second element in a min-heap's array?
+* It's at least as large as the first; nothing more
+- It's the second smallest
+- It's the largest
+- It's the median
+= The second smallest is one of the two children.
+
+# 2
+## 20 | Top K
+Of 10 million songs, you want the ten most played. Sorting everything for ten? Think of a talent show: ten chairs. The worst of the ten sits next to the door. A newcomer only has to beat *this one*. If he does, he takes the chair, and the new worst moves to the door. That's a heap of size k, and it has a surprising twist: for the *largest* you take a *min*-heap.
+
+@ Top-k selection | Top-k selection finds the k largest (or smallest) items of a collection without fully sorting it. | Ten chairs, the worst by the door. | 10 of 10⁷ in one pass.
+
+```worked Three chairs
+given: 5, 1, 9, 3, 7, 8; k = 3, min-heap
+find: The chairs after each number
+- 5, 1, 9 | {1, 5, 9}
+- 3 > 1 | {3, 5, 9}
+- 7 > 3 | {5, 7, 9}
+- 8 > 5 | {7, 8, 9}
+answer: 7, 8, 9. By the door: 7, the 3rd largest. Every number costs at most log k = 2 steps, most only one comparison.
+```
+
+```run A million numbers, ten chairs: how often does somebody change?
+import heapq, random
+
+random.seed(3)
+k, chairs, changes = 10, [], 0
+for i in range(200000):
+    x = random.random()
+    if len(chairs) < k: heapq.heappush(chairs, x)
+    elif x > chairs[0]: heapq.heapreplace(chairs, x); changes += 1
+print("changes", changes, "of 200000;  expected about", round(k * __import__("math").log(200000 / k)))
+print([round(x, 5) for x in sorted(chairs, reverse=True)][:3])
+```
+Hardly 100 changes: after a while the chairs are so good that nearly nobody makes it.
+
+| Way | Time | Memory | Good for |
+| Sort | O(n log n) | O(n) | Small n, several questions |
+| Heap of k | O(n log k) | O(k) | Streams, k small |
+| Quickselect | O(n) on average | O(1) | Once, all in memory |
+| Buckets by frequency | O(n) | O(n) | Counts ≤ n |
+
+```compare Min-heap of size k | Max-heap of everything
+For the k largest | Yes: the worst must be on top | Also possible: k × pop
+Time | O(n log k) | O(n + k log n)
+Stream without end | Yes | No
+same: The result.
+```
+
+```diagram For each newcomer
+(x) -> {Fewer than k in there?} : yes -> [Push]
+{Fewer than k in there?} : no -> {x better than the worst?} : yes -> [Replace the worst]
+{x better than the worst?} : no -> [Leave it]
+```
+
+```worked The most frequent words
+given: "a b a c b a", k = 2
+find: By buckets, without a heap
+- Counts | a3 b2 c1
+- Boxes by frequency | 1: c; 2: b; 3: a
+- From the back | a, b
+answer: a, b in O(n): a frequency can never be larger than n, so n + 1 boxes suffice.
+```
+
+> k closest points: compare x² + y² and save the root. A max-heap of size k: the *furthest* sits by the door.
+
+! With equal frequencies, ask which order is wanted (alphabetical?). Then the key is a pair, and in the min-heap the second half has to be turned round.
+
+```exam
+2 | Which heap do you use for the k smallest of a stream?
+A max-heap of size k: the largest of the k is on top and gets thrown out.
+
+5 | k-th largest by quickselect in 3, 2, 1, 5, 6, 4, k = 2: a run with pivot 4.
+Larger: 5, 6; equal 4; smaller 3, 2, 1. Two larger: so inside {5, 6}: pivot 6: 0 larger; k = 2 → next: 5. Answer 5.
+
+10 | Top 100 search terms in 24 hours, 5 billion queries a day, 50 machines. Design with accuracy and memory.
+**Exact**: divide by hash(term) mod 50: each term lands on *one* machine: 100 M queries/day each = 1,200/s; ~20 M different terms × 60 bytes = 1.2 GB dictionary; locally top 100 by heap; union 5,000 → top 100: *exact*, since no term is divided. (Dividing at random would be wrong: a term could be 101st everywhere and yet be first in total.) **Sliding 24 h**: counts by hour in 24 boxes; each hour subtract the oldest. **Approximate** (Space-Saving, 10,000 counters): error ≤ N/10,000 = 500,000 of 5 billion: too rough for place 100? If place 100 has 800,000: insufficient → 100,000 counters (error 50,000), 6 MB. **Count-Min sketch** 4 × 10⁶ × 4 bytes = 64 MB + heap: overestimates only. **Hot spots**: “cricket” 5% of everything on one machine: 3,000/s: ok; otherwise first combine locally for 1 s. **Trends**: not the most frequent, but relative growth to last week: score (now − expected)/√expected. **Failure**: replay from the log for the last hour. **Abuse**: count users, not queries.
+```
+? You want the 10 largest of a stream of a billion numbers. What do you keep?
+* A min-heap with 10 numbers
+- A max-heap with a billion
+- A sorted list of all
+- Only the maximum
+= The smallest of the ten is on top and is the one to beat.
+
+# 3
+## 20 | Numbers That Keep Coming
+The median of a list is easy: sort, take the middle. But the numbers keep coming, one each millisecond, and after each one somebody wants to know the median. Imagine a pair of scales: the smaller half on the left, the larger on the right. You only need to see the two in the middle: the *largest on the left* and the *smallest on the right*. Two heaps, tip to tip.
+
+@ Running median | The running median is the median of all values seen so far, updated after every arrival. | The middle of a queue that grows all the time. | 5 → 5; 5, 2 → 3.5; 5, 2, 9 → 5.
+
+```worked Two heaps, tip to tip
+given: 5, 15, 1, 3
+find: Left (max-heap), right (min-heap), median
+- 5 | L {5} R {}: 5
+- 15 | L {5} R {15}: 10
+- 1 | L {5, 1} R {15}: 5
+- 3 | L {3, 1} R {5, 15}: 4
+answer: 5, 10, 5, 4. At 3 the left would have had three: the largest (5) moved over.
+```
+
+```run Two heaps against sorting: change the stream
+import heapq, random, statistics
+
+low, high = [], []                                # low: negated, so the largest is on top
+def add(x):
+    heapq.heappush(low, -x)
+    heapq.heappush(high, -heapq.heappop(low))     # through the left one to the right
+    if len(high) > len(low): heapq.heappush(low, -heapq.heappop(high))
+def median(): return -low[0] if len(low) > len(high) else (high[0] - low[0]) / 2
+random.seed(1); seen = []
+for _ in range(2000):
+    x = random.randint(0, 999); add(x); seen.append(x)
+    assert median() == statistics.median(seen)
+print("2000 times right; median now", median(), " heaps", len(low), len(high))
+```
+
+```compare Two heaps | Sorted list
+Insert | O(log n) | O(n): shift
+Median | O(1) | O(1)
+Remove any one | Awkward: mark it, skip it later | O(n)
+same: Exact at every moment.
+```
+
+### Merging k sorted lists
+k rows of people, each sorted by height; you want one row. Look at the k first ones: the smallest goes, the next one of *his* row steps forward. A heap with k entries: O(N log k).
+
+```worked How much does the heap save?
+given: 100 lists with 10,000 numbers each
+find: Comparisons: looking at all heads; heap
+- All heads | 10⁶ × 100 = 10⁸
+- Heap | 10⁶ × log₂ 100 ≈ 7 × 10⁶ (×2)
+answer: About 10 times fewer. That's how databases sort files that don't fit into memory: sorted pieces, then merged.
+```
+
+```diagram A new number
+(x) -> {x ≤ top of the left?} : yes -> [Left] -> [Balance: difference ≤ 1]
+{x ≤ top of the left?} : no -> [Right] -> [Balance: difference ≤ 1]
+[Balance: difference ≤ 1] -> (Median from the tips)
+```
+
+| Problem with a heap | What's in it |
+| Merge k lists | (value, list, index) |
+| Tasks with a pause | Waiting by priority + cooling queue |
+| Meeting rooms | End times |
+| k-th smallest in a sorted matrix | Heads of the rows |
+| Shortest way (Dijkstra) | (distance, node) |
+
+> Meeting rooms: sort by beginning, heap of end times. If the earliest end is ≤ the new beginning, that room is free. The size of the heap is the number of rooms.
+
+! With *sliding* medians, elements must leave. Mark them as deleted and throw them away only when they're on top. And keep count of the sizes *without* the deleted ones.
+
+```exam
+2 | Why are two heaps enough for the median?
+Only the middle one or two values matter: the largest of the lower and the smallest of the upper half.
+
+5 | Meetings 0–30, 5–10, 15–20, 10–25. Rooms?
+Heap of ends: 30; 5: 10, 30 (2); 10–25: 10 free → 25, 30; 15–20: 25 > 15 → 3 rooms.
+
+10 | Median of the last 10,000 values at 50,000 values/s, integers from 0 to 100,000. Compare three designs.
+**Two heaps + lazy deletion**: each step push + possibly pops: O(log n) amortised; heaps can swell with dead ones up to 2×; ~1.5 µs in C++; care with sizes; a dictionary of the deleted. **Sorted array/binary insertion**: find 14 steps, shift 2.5 k × 4 bytes on average on each of delete + insert: memmove 10 KB: 0.3 µs each: *simpler and quicker* at this size! **Counting**: Fenwick tree over 100,001 values: +1/−1 and search for the 5,000th: 17 steps each: 0.15 µs; constant memory 400 KB. Or: two-level histogram 317 × 317: update O(1), search ≤ 634; or remember the median and wander: usually 0–3 steps. **Choice**: histogram with a wandering pointer: ~20 ns; exact as integers. **If real numbers**: sorted array up to n ≈ 10⁴–10⁵, above it an order-statistics tree. **If an approximation is enough**: P² or t-digest without a window. **Load**: 50,000/s × 1.5 µs = 7.5% of a core: *all three suffice*: take the simplest. **Lesson**: O(n) with memmove beats O(log n) with pointers for a long time: measure.
+```
+? In the two-heap method, which one holds the smaller half?
+* A max-heap, so its largest is on top
+- A min-heap
+- A sorted list
+- Either one
+= The tip towards the middle must be visible.

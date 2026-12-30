@@ -1,0 +1,254 @@
+# 1
+## 20 | Characters and Counts
+Are LISTEN and SILENT made of the same letters? You could sort both, or tick one letter after the other. But there's something simpler: count. L once, I once, S once … If all the counts agree, the words agree. Half of all string questions in interviews are, under their costume, this one idea: throw the order away and keep the counts.
+
+@ Character | A character is a symbol represented by a number, its code point; a string is a sequence of such numbers. | Letters are numbers in disguise. | 'A' = 65, 'a' = 97, '0' = 48.
+
+@ Frequency table | A frequency table maps every distinct symbol to its number of occurrences. | A tally list. | "banana" → b1 a3 n2.
+
+```picture flow From a word to counts
+label | banana | six characters
+pencil | Tally | one pass
+bars | b1 a3 n2 | order forgotten
+check | Compare | with another word's counts
+```
+
+### Letters are numbers
+Because 'a' to 'z' lie next to each other, the letter's place in the alphabet is a subtraction: 'd' − 'a' = 3. So a list of 26 boxes is enough, and no dictionary is needed.
+
+```worked From character to box and back
+given: 'h'; and 'z' moved on by 3 in the circle
+find: The box of 'h', and the letter after 'z' + 3
+- 'h' − 'a' | 104 − 97 = 7
+- ('z' − 'a' + 3) mod 26 | 28 mod 26 = 2
+- 2 + 'a' | 'c'
+answer: Box 7; 'c'. The mod makes the alphabet into a circle: that's how Caesar's cipher works.
+```
+
+```python Counting in one pass, and the first letter that's alone
+def first_alone(text):
+    count = [0] * 26
+    for ch in text:                 # 1st pass: count
+        count[ord(ch) - 97] += 1
+    for i, ch in enumerate(text):   # 2nd pass: in the original order
+        if count[ord(ch) - 97] == 1:
+            return i
+    return -1
+```
+
+```run Try it: change the words
+from collections import Counter
+
+for a, b in (("listen", "silent"), ("hello", "world"), ("aab", "abb")):
+    print(a, b, "anagrams" if Counter(a) == Counter(b) else "differ in " + str(dict((Counter(a) - Counter(b)) + (Counter(b) - Counter(a)))))
+text = "success"
+print("first alone in", text, "->", next((i, c) for i, c in enumerate(text) if text.count(c) == 1))
+```
+
+| Question in costume | The counts say |
+| Anagram? | Both tables equal |
+| Can it become a palindrome? | At most one odd count |
+| Can the letter be cut from the magazine? | No count larger than the magazine's |
+| First character that's alone | Count 1, look in the original order |
+| Smallest number of changes to an anagram | Sum of the surplus |
+
+```compare Sort both | Count
+Time | O(n log n) | O(n)
+Extra memory | O(n) | 26 boxes: O(1)
+Code | One line | Four lines
+Good when | Only a few short words | Many or long ones
+same: Both forget the order.
+```
+
+```diagram Which tool?
+(Question about letters) -> {Does the order matter?} : no -> [Count]
+{Does the order matter?} : yes -> {A stretch next to each other?} : yes -> [Window + counts]
+{A stretch next to each other?} : no -> [Two pointers, or go through once]
+```
+
+### One table for both words
+Instead of building two tables: +1 for each letter of the first word, −1 for each of the second. If all boxes are 0 at the end, they're anagrams. Half the memory, and one comparison less.
+
+```worked Ransom letter
+given: Letter "aabc", magazine "abcabd"
+find: Is it possible?
+- Magazine | a2 b2 c1 d1
+- Letter | a2 b1 c1
+- Every count ≤ | yes
+answer: Yes. With "aaab" no: three times a, only two there. You may stop at the first box below zero.
+```
+
+> Ask in the interview: “Only lowercase letters? Or everything, also emojis?” That decides between 26 boxes and a dictionary, and it's a question that good candidates ask.
+
+! In Python and Java, strings can't be changed. `s += ch` in a loop copies everything each time: O(n²). Collect in a list and join at the end.
+
+```exam
+2 | Why is a frequency table for lowercase letters O(1) memory?
+It always has 26 boxes, however long the text is.
+
+5 | Group ["eat", "tea", "tan", "ate", "nat", "bat"] by anagrams. Which key? What does it cost for n words of length k?
+Key: the sorted word, or the tuple of 26 counts. Groups: eat/tea/ate, tan/nat, bat. Sorted: O(n·k log k); counts: O(n·(k + 26)).
+
+10 | Two strings s, t. Find all places in s at which an anagram of t begins. Develop it from brute force to O(n), prove correctness, name edge cases.
+**Brute force**: for each start i sort s[i…i+k) and compare: O(n·k log k). **Better**: count each window: O(n·(k + 26)). **Best**: neighbouring windows differ in *two* letters: one comes in, one goes out: update two boxes. Comparing 26 boxes each time: O(26n) = O(n). **Without the 26**: keep `diff` = number of boxes that differ from zero, in the table need[c] = count in t − count in window: on each update adjust diff if a box becomes or stops being zero; hit if diff = 0. **Invariant**: after step i, need[c] = t's count − count in s(i−k, i]: holds at the beginning (empty window) and through every update; diff = 0 ⇔ all equal ⇔ anagram. **Example** s = "cbaebabacd", t = "abc": hits at 0 and 6. **Edges**: k > n → none; t empty → by agreement; other characters → dictionary. **Complexity** O(n + k) time, O(alphabet) memory. **Tests**: overlapping hits "aaaa"/"aa" → 0, 1, 2; brute force as an oracle on random strings over {a, b}.
+```
+? When can the letters of a word be arranged into a palindrome?
+* If at most one letter occurs an odd number of times
+- If all occur an even number of times only
+- If the word has an even length
+- Always
+= The odd one goes into the middle; all others are mirrored in pairs.
+
+# 2
+## 20 | Palindromes, Windows, and Ones
+RACECAR reads the same from both ends. To check it, put a finger at each end and walk inwards. That's all, and yet it's the seed of a whole family: two fingers that move sensibly instead of trying all pairs. The second family is the window: a frame that slides over the text, letting one letter in on the right and one out on the left.
+
+@ Palindrome | A string is a palindrome if it equals its own reversal. | A mirror in the middle. | level, noon, 1221.
+
+@ Substring and subsequence | A substring is a contiguous part; a subsequence keeps the order but may leave gaps. | A cut-out, against letters crossed out. | "ell" and "hlo" in "hello".
+
+& two-pointers
+
+```worked Expand from the middle
+given: "babad"
+find: The longest palindrome in it
+- 9 middles: 5 letters, 4 gaps |
+- Middle at index 1 (a): b = b | "bab", then stop
+- Middle at index 2 (b): a = a | "aba"; next b ≠ d
+answer: "bab" (or "aba"), length 3. n middles × at most n steps: O(n²) without extra memory. Trying all substrings would be O(n³).
+```
+
+```run Watch the window: longest stretch without a repeated letter
+def longest(text):
+    last, left, best = {}, 0, (0, "")
+    for right, ch in enumerate(text):
+        if last.get(ch, -1) >= left:
+            left = last[ch] + 1              # jump behind the twin
+        last[ch] = right
+        best = max(best, (right - left + 1, text[left:right + 1]))
+        print(" " * left + "[" + text[left:right + 1] + "]")
+    return best
+print(longest("abcabcbb"))
+```
+
+```compare Two fingers inwards | Sliding window
+Move | Towards each other | Both to the right
+Typical | Palindrome, reversal, pair in a sorted list | Longest or shortest stretch with a property
+Steps | n/2 | At most 2n
+same: Each letter is touched a constant number of times.
+```
+
+| Property of the stretch | What you keep |
+| No letter twice | Last position of each letter |
+| At most k different ones | Counts, number of non-zeros |
+| Contains all letters of t | Counts missing |
+| At most k replaced | Length − most frequent ≤ k |
+
+```diagram The window's heartbeat
+[Right finger takes in a letter] -> {Property broken?} : yes -> [Left finger lets one out] -> {Property broken?}
+{Property broken?} : no -> [Note the best] -> [Right finger takes in a letter]
+```
+
+> “Longest … *stretch* such that …” is nearly always a window, if shortening can never break the property.
+
+! With windows, `left` never moves back. If your code sets it back somewhere, it's O(n²) or wrong.
+
+```exam
+2 | How many different middles does a string of length n have for palindromes?
+2n − 1: n letters and n − 1 gaps.
+
+5 | Can "abca" become a palindrome by deleting one letter? Give the algorithm.
+Yes (b or c). Two fingers; at the first difference check both remainders without left or without right letter: O(n).
+
+10 | Smallest window in s that contains all letters of t (with multiplicity). Algorithm, trace for s = "ADOBECODEBANC", t = "ABC", proof of O(n).
+Table need = {A1, B1, C1}, missing = 3. Right finger: need[c] −= 1; if it was > 0: missing −= 1. While missing = 0: note the window, take out the left letter: need += 1; if > 0: missing += 1. **Trace**: at C (5): "ADOBEC" (6) → left to D: missing 1. … at A (10): window "DOBECODEBA" → shorten to "CODEBA" (6); C out: missing. At C (12): "ODEBANC" → "BANC" (4) → B out. Best **"BANC"**. **Correct**: for each right end, the loop finds the *latest* left end still valid; the optimal window has some right end r, and for it the maximum left. **O(n)**: left and right each only rise from 0 to n: at most 2n steps, each O(1). **Edges**: t longer than s → ""; repeated letters "AABC": counts; not only presence. **Mistake** often seen: comparing whole tables in each step: O(26n): still linear, but slower; with Unicode bad.
+```
+? You're looking for the longest stretch with at most two different letters. Which technique?
+* A sliding window with counts
+- Sorting
+- Binary search in the text
+- Recursion over all subsequences
+= Stretch + a property that shortening doesn't break = window.
+
+# 3
+## 20 | Parsing and Matching
+A computer reads "3 + 4 * 2" as nine characters. For it to become 11, somebody has to look: what's a number, what's a sign, what belongs together? This is called parsing, and every program does it: with addresses, dates, JSON. The second task of this chapter: find a needle in a haystack without looking at each straw twice.
+
+@ Parsing | Parsing analyses a sequence of symbols according to a grammar and produces a structure. | From letters to meaning. | "12:45" → hour 12, minute 45.
+
+@ String matching | String matching finds all positions at which a pattern occurs in a text. | Ctrl + F. | "ana" in "banana": 1 and 3.
+
+```worked From digits to a number
+given: "472"
+find: The number, reading left to right
+- 4 | 4
+- 7 | 4 × 10 + 7 = 47
+- 2 | 47 × 10 + 2 = 472
+answer: Always × 10 + digit. The same in binary with × 2, in hexadecimal with × 16. Check for overflow *before* multiplying.
+```
+
+### KMP: never go back
+If after "ABABA" the sixth letter doesn't fit, you already know the last five. The longest beginning of the pattern that's also its end ("ABA") needn't be compared again. This table is called *prefix function*.
+
+```run The prefix function and the search: change pattern and text
+def prefix(p):
+    pi, k = [0] * len(p), 0
+    for i in range(1, len(p)):
+        while k and p[i] != p[k]: k = pi[k - 1]
+        k += p[i] == p[k]; pi[i] = k
+    return pi
+def find(text, p):
+    pi, k, out = prefix(p), 0, []
+    for i, ch in enumerate(text):
+        while k and ch != p[k]: k = pi[k - 1]
+        k += ch == p[k]
+        if k == len(p): out.append(i - k + 1); k = pi[k - 1]
+    return out
+print(prefix("ababaca"), find("bananarama banana", "ana"))
+```
+
+```compare Naive | KMP
+Worst case | O(n·m) | O(n + m)
+Goes back in the text | Yes | Never
+Everyday text | Quick enough | Not much better
+same: Both find all positions.
+```
+
+| Tool | Idea | When |
+| Naive | Try everywhere | Short pattern |
+| KMP | Table of the pattern | Guaranteed linear |
+| Rabin–Karp | Rolling number for each window | Many patterns at the same time |
+| Z function | Length of agreement with the beginning | “prefix” questions |
+
+```diagram Parsing in three steps
+[Characters: 3+4*2] -> [Tokens: 3 / + / 4 / * / 2] -> [Tree: + (3, * (4, 2))] -> [Value: 11]
+```
+
+```worked A rolling number
+given: Digits, window of 3 in "31415"; number mod 13
+find: 314, then 141, without recalculating
+- 314 mod 13 | 2
+- (314 − 3·100)·10 + 1 | 141; mod 13 = 11
+answer: 2, 11. One subtraction, one multiplication, one addition for each step, whatever the window's length. Equal number → compare letters to be sure.
+```
+
+> Write a parser as a *finger* `i` that's only moved forwards, with little functions: read_number, skip_spaces, expect(',').
+
+! The input is always worse than in the example: spaces at the ends, "+-7", an empty text, 20 digits. Say your list of nasty cases *before* writing.
+
+```exam
+2 | What does a value of 3 in the prefix function mean?
+The longest proper prefix of the pattern that's also a suffix of the part up to there has length 3.
+
+5 | Prefix function of "aabaaab".
+0 1 0 1 2 2 3.
+
+10 | Write a calculator for + − * / and brackets by a grammar; show the calls for 2*(3+4)−5; errors.
+**Grammar**: expr = term {(+∣−) term}; term = factor {(*∣/) factor}; factor = number ∣ '(' expr ')' ∣ '−' factor. One function for each rule; precedence follows from the nesting. **Loop** in expr: value = term(); while next in +−: value = value ∘ term(): left-associative: 8−3−2 = 3. **Trace**: expr → term → factor 2; '*' → factor '(' → expr: term 3, '+', term 4 = 7, ')' → 14; back in expr '−' → term 5 → 9. **Errors**: after expr the finger must be at the end, otherwise “unexpected ')' at 5”; '(' without ')' ; division by zero; empty. Report the position. **Complexity** O(n), depth of brackets on the stack: limit 1,000. **Alternative**: two stacks (shunting-yard): the same result without recursion. **Tests**: "2*-3" = −6; "((1))"; "1/0"; "1+"; " 12 + 3 ". **Extension** power, right-associative: power = factor ['^' power]. **Never** eval() on foreign input: it executes everything, also the deleting of files.
+```
+? What does KMP save compared with the naive search?
+* It never goes back in the text
+- It doesn't need the pattern
+- It works only with digits
+- It sorts the text
+= The prefix table says how much of the pattern still fits.
