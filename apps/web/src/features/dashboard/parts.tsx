@@ -46,6 +46,7 @@ export function TabHeading({
       <div className="min-w-0">
         <h1
           id="tab-title"
+          data-view-heading
           tabIndex={-1}
           aria-label={title}
           className="text-[1.875rem] leading-tight font-semibold tracking-[-0.025em] text-balance outline-none sm:text-[2.25rem]"

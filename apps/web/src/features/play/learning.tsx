@@ -17,6 +17,11 @@ def cosine_similarity(a, b):
     dot = np.dot(a, b)
     norms = np.linalg.norm(a) * np.linalg.norm(b)
     return dot / norms`,
+  goals: [
+    ["Make the two vectors point the same way: 1", ({ angle }) => Math.abs(angle) <= 2],
+    ["Make them opposite: −1", ({ angle }) => Math.abs(angle) >= 178],
+    ["Make them have nothing in common: 0", ({ angle }) => Math.abs(Math.abs(angle) - 90) <= 1],
+  ],
   start: { angle: 45 },
   lines: ({ angle }) => (Math.abs(angle) === 90 ? [4] : [6]),
   View: ({ s, set }) => {
@@ -88,6 +93,14 @@ def sigmoid(x):
 
 def relu(x):
     return np.maximum(0, x)`,
+  goals: [
+    [
+      "Find a place where sigmoid hardly learns: slope under 0.03",
+      ({ kind, x }) => kind === "sigmoid" && ACT.sigmoid.d(x) < 0.03,
+    ],
+    ["Find where tanh learns the most", ({ kind, x }) => kind === "tanh" && Math.abs(x) < 0.05],
+    ["Find a dead ReLU", ({ kind, x }) => kind === "relu" && x < 0],
+  ],
   start: { kind: "tanh", x: 1 },
   lines: ({ kind }) => [ACT[kind].line],
   View: ({ s, set }) => {
@@ -149,6 +162,13 @@ const transpose = concept<{ a: number[][]; at: [number, number] }>({
     rows, cols = len(A), len(A[0])
     return [[A[i][j] for i in range(rows)]
             for j in range(cols)]`,
+  goals: [
+    ["Choose the value at row 2, column 1 of A", ({ at }) => at[0] === 1 && at[1] === 0],
+    [
+      "Make A hold two equal values in one column",
+      ({ a }) => [0, 1, 2].some((j) => a[0]?.[j] === a[1]?.[j]),
+    ],
+  ],
   start: {
     a: [
       [1, 2, 3],
@@ -239,6 +259,10 @@ def adam_step(w, g, m, v, t, lr=0.2,
     v_hat = v / (1 - b2 ** t)
     w = w - lr * m_hat / (np.sqrt(v_hat) + eps)
     return w, m, v`,
+  goals: [
+    ["Reach the bottom: a loss under 0.01", ({ w, t }) => t > 0 && w * w * 0.5 < 0.01],
+    ["Start from the left side", ({ w, t }) => t === 0 && w < -2],
+  ],
   start: { w: 3.8, m: 0, v: 0, t: 0, path: [3.8] },
   every: 260,
   tick: (s) => {
@@ -303,6 +327,14 @@ def softmax(z, T=1.0):
     z = np.array(z) / T
     e = np.exp(z - z.max())
     return e / e.sum()`,
+  goals: [
+    ["Give one drink a chance above 0.95", ({ z, t }) => Math.max(...chances(z, t)) > 0.95],
+    [
+      "Make all three almost equal with the temperature alone",
+      ({ z, t }) =>
+        t >= 3.5 && Math.max(...z) - Math.min(...z) > 1 && Math.max(...chances(z, t)) < 0.5,
+    ],
+  ],
   start: { z: [2, 1, 0.2], t: 1 },
   lines: ({ t }) => (t === 1 ? [6] : [4]),
   View: ({ s, set }) => {
@@ -321,7 +353,7 @@ def softmax(z, T=1.0):
             </div>
           ))}
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {s.z.map((z, i) => (
             <Slide
               key={i}
@@ -377,6 +409,10 @@ def fit_line(x, y):
     slope = (dx * dy).sum() / (dx ** 2).sum()
     intercept = y.mean() - slope * x.mean()
     return slope, intercept`,
+  goals: [
+    ["Make the line go down", ({ points }) => fit(points).b < 0],
+    ["Make the line almost flat", ({ points }) => Math.abs(fit(points).b) < 0.03],
+  ],
   start: {
     points: [
       [1, 2],
@@ -463,6 +499,11 @@ def gradient_descent(lr=0.1):
         grad = np.array([2, 6]) * w
         w -= lr * grad
     return w`,
+  goals: [
+    ["Reach the bottom: a loss under 0.01", ({ x, y }) => loss(x, y) < 0.01],
+    ["Make it zigzag: a rate above 0.17", ({ lr, step }) => lr > 0.17 && lr < 0.33 && step > 3],
+    ["Make it jump out of the bowl", ({ y, step }) => step > 2 && Math.abs(y) > 2.6],
+  ],
   start: { x: 3.5, y: -2, lr: 0.05, step: 0, path: [[3.5, -2]] },
   every: 420,
   tick: (s) => {
@@ -501,7 +542,7 @@ def gradient_descent(lr=0.1):
         <svg
           role="img"
           aria-label={`The error surface, step ${String(s.step)}`}
-          viewBox="0 0 320 240"
+          viewBox="0 0 320 222"
           className="mx-auto w-full max-w-[26rem]"
         >
           {mesh.map((face, i) => (
@@ -510,7 +551,7 @@ def gradient_descent(lr=0.1):
               points={face.d}
               stroke="var(--canvas)"
               strokeWidth="0.35"
-              fill={`color-mix(in srgb, var(--signal) ${String(Math.round(46 + face.high * 50))}%, ${face.high > 0.5 ? "#ffb27a" : "#5b1a04"})`}
+              fill={shade(face.high)}
             />
           ))}
           <polyline
@@ -536,11 +577,16 @@ def gradient_descent(lr=0.1):
   call: ({ step, lr }) => `gradient_descent(lr=${num(lr)})   # step ${String(step)}`,
   out: ({ x, y }) => `w = [${num(x, 3)}, ${num(y, 3)}]   loss = ${num(loss(x, y), 3)}`,
 });
+/** Dark at the bottom of the bowl, light at its rim. */
+const shade = (high: number) =>
+  high < 0.45
+    ? `color-mix(in srgb, #c8440f ${String(Math.round(18 + high * 180))}%, #3d1103)`
+    : `color-mix(in srgb, #ffc79c ${String(Math.round((high - 0.45) * 160))}%, #c8440f)`;
 /** A point of the bowl, seen from above and from the side. */
 function project(x: number, y: number): [number, number] {
   return [
     Number((160 + (x - y * 1.35) * 21).toFixed(1)),
-    Number((150 + (x + y * 1.35) * 10.5 - loss(x, y) * 3.1).toFixed(1)),
+    Number((204 + (x + y * 1.35) * 10.5 - loss(x, y) * 2.9).toFixed(1)),
   ];
 }
 

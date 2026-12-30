@@ -6,6 +6,9 @@ import type {
   TestState,
 } from "@witness/content";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { contestById, phaseOf, type Contest } from "@witness/content/contests";
+import { pageHref } from "@/config/site";
+import { deskHref } from "@/features/desk/desk-home";
 import { LessonBlocks } from "../blocks/LessonBlocks";
 import { CodeArea, type CodeAreaControls } from "../CodeArea";
 import { useIntegrityWatch } from "../watch";
@@ -252,7 +255,9 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
   });
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,30%)_minmax(0,1fr)_minmax(260px,300px)]">
+    <div
+      className={`grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,40%)_minmax(0,1fr)] ${result ? "xl:grid-cols-[minmax(320px,30%)_minmax(0,1fr)_minmax(260px,300px)]" : ""}`}
+    >
       <div className="min-h-0 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:border-r">
         {result ? (
           <Results
@@ -327,7 +332,11 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
               disabled={submitting}
               className="mt-6 inline-flex h-11 items-center rounded-lg bg-signal px-5 text-[0.9375rem] font-semibold text-on-signal disabled:opacity-50"
             >
-              {submitting ? "Submitting…" : "Submit the test"}
+              {submitting
+                ? "Submitting…"
+                : testId.startsWith("contest-")
+                  ? "Submit the contest"
+                  : "Submit the test"}
             </button>
           </article>
         ) : (
@@ -388,7 +397,7 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
         )}
       </div>
 
-      <div className="hidden min-h-0 border-l border-line xl:block">
+      <div className={`hidden min-h-0 border-l border-line ${result ? "xl:block" : ""}`}>
         {/* Off while the test runs; afterwards Witty goes through each answer with the student. */}
         <WittyPanel
           key={running ? "test" : (resultQuestion?.taskId ?? "none")}
@@ -489,6 +498,7 @@ function Intro({
   onResult: (sessionId: string) => void;
 }) {
   const { test } = state;
+  const contest = contestById(test.id);
   const rules = placement
     ? [
         `${test.minutes} minutes, starting when you press Start.`,
@@ -498,20 +508,31 @@ function Intro({
         "Full screen, and Witty is off. Pasting is off; leaving the tab twice submits the test.",
         "Skipped lessons stay open to read whenever you like.",
       ]
-    : [
-        `${test.minutes} minutes, starting when you press Start.`,
-        `${test.passMark}% of the points to pass. Each test a question passes earns its share.`,
-        "Full screen, and Witty is off: this one is all you.",
-        "Pasting is off. Leaving the tab twice submits the test as it is.",
-        /^(?:set|oa)-/.test(test.id) && !state.retakeAt
-          ? "Take it again whenever you like: the next one draws other problems."
-          : "A retake opens a day later, with different questions.",
-        "Afterwards, replay every answer step by step.",
-      ];
+    : contest
+      ? [
+          `${test.minutes} minutes, starting when you press Start. The clock runs on if you close the page.`,
+          "Each test a problem passes earns its share of the points. Harder problems are worth more.",
+          state.attempts.length || phaseOf(contest, new Date()) !== "live"
+            ? "This one is practice: it doesn't change the leaderboard."
+            : "Your first try while the contest is open is the one that counts.",
+          "Full screen, no hints, and Witty is off.",
+          "Pasting is off. Leaving the tab twice hands it in as it is.",
+          "Afterwards, see your place, and replay every answer step by step.",
+        ]
+      : [
+          `${test.minutes} minutes, starting when you press Start.`,
+          `${test.passMark}% of the points to pass. Each test a question passes earns its share.`,
+          "Full screen, and Witty is off: this one is all you.",
+          "Pasting is off. Leaving the tab twice submits the test as it is.",
+          /^(?:set|oa)-/.test(test.id) && !state.retakeAt
+            ? "Take it again whenever you like: the next one draws other problems."
+            : "A retake opens a day later, with different questions.",
+          "Afterwards, replay every answer step by step.",
+        ];
   return (
     <article aria-labelledby="test-title" className="min-w-0">
       <p className="text-[0.75rem] font-medium text-muted">
-        {placement ? "Placement test" : "Test"} · {test.questions} questions
+        {placement ? "Placement test" : contest ? "Contest" : "Test"} · {test.questions} questions
       </p>
       <h1
         id="test-title"
@@ -532,7 +553,7 @@ function Intro({
             onClick={onStart}
             className="mt-6 hidden h-11 items-center rounded-lg bg-signal px-5 text-[0.9375rem] font-semibold text-on-signal lg:inline-flex"
           >
-            Start the test
+            {contest ? "Start the contest" : "Start the test"}
           </button>
           <p className="mt-6 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted lg:hidden">
             Tests need a laptop or a tablet held sideways: there's code to write and a page to see
@@ -571,7 +592,7 @@ function Intro({
                   <span
                     className={`font-semibold ${attempt.passed ? "text-success" : "text-signal"}`}
                   >
-                    {attempt.passed ? "Passed" : "Not passed"}
+                    {contest ? "Handed in" : attempt.passed ? "Passed" : "Not passed"}
                   </span>
                   <span className="text-ink">
                     {attempt.points} / {attempt.max}
@@ -585,6 +606,14 @@ function Intro({
       )}
     </article>
   );
+}
+
+/** A contest's page, on the dashboard of its track. */
+function contestHref({ track, id }: Contest) {
+  const query = `?tab=contests&view=${id}`;
+  return track === "full_stack"
+    ? pageHref("dashboard", { from: "learn", query })
+    : deskHref(track, "learn", query);
 }
 
 /** Where a submitted test lives on GitHub, or a button to put it there. */
@@ -665,6 +694,7 @@ function Results({
 }) {
   const percent = result.max ? Math.round((result.points / result.max) * 100) : 0;
   const question = result.questions[current];
+  const contest = contestById(result.testId);
   return (
     <article aria-labelledby="result-title" className="min-w-0">
       {placement && result.placement && (
@@ -693,17 +723,28 @@ function Results({
             ? result.placement.testedOut
               ? "Tested out"
               : "Placed"
-            : result.passed
-              ? "Passed"
-              : "Not passed this time"}
+            : contest
+              ? "Handed in"
+              : result.passed
+                ? "Passed"
+                : "Not passed this time"}
           : {percent}%
         </h1>
         <p className="mt-1 text-[0.875rem] text-ink/85">
-          {result.points} of {result.max} points; {result.passMark}% passes.
+          {result.points} of {result.max} points
+          {contest ? "." : `; ${String(result.passMark)}% passes.`}
           {result.autoSubmitted
             ? " It was submitted for you (time ran out, or the tab was left twice)."
             : ""}
         </p>
+        {contest && (
+          <a
+            href={contestHref(contest)}
+            className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-signal px-4 text-[0.875rem] font-semibold text-on-signal"
+          >
+            See the leaderboard
+          </a>
+        )}
         <WorkReport
           seconds={result.seconds}
           integrity={result.integrity}

@@ -27,6 +27,10 @@ const search = concept<Search>({
         else:
             high = mid - 1
     return -1`,
+  goals: [
+    ["Find a number in the first look", (s) => s.looks === 0 && SORTED[middle(s)] === s.target],
+    ["Find one that needs 4 looks", (s) => s.looks === 3 && SORTED[middle(s)] === s.target],
+  ],
   start: freshSearch(41),
   every: 1300,
   tick: (s) => {
@@ -97,6 +101,10 @@ const pointers = concept<Two>({
             l += 1
         else:
             r -= 1`,
+  goals: [
+    ["Find a pair", ({ k, l, r }) => l < r && (PAIR[l] ?? 0) + (PAIR[r] ?? 0) === k],
+    ["Find a sum that no pair gives", ({ l, r }) => l >= r],
+  ],
   start: { k: 14, l: 0, r: PAIR.length - 1 },
   every: 1200,
   tick: (s) => {
@@ -163,6 +171,14 @@ const hashing = concept<{ n: number; size: number }>({
             pair[1] = value
             return
     table[i].append([key, value])`,
+  goals: [
+    [
+      "Give every name its own bucket",
+      ({ n, size }) =>
+        n > 3 && new Set(NAMES.slice(0, n).map((name) => code(name) % size)).size === n,
+    ],
+    ["Bring the load above 2", ({ n, size }) => n / size > 2],
+  ],
   start: { n: 5, size: 7 },
   lines: () => [2, 7],
   View: ({ s, set }) => (
@@ -186,7 +202,7 @@ const hashing = concept<{ n: number; size: number }>({
           </li>
         ))}
       </ol>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
         <Slide label="Names" min={1} max={8} value={s.n} onChange={(n) => set({ ...s, n })} />
         <Slide
           label="Buckets"
@@ -217,6 +233,10 @@ def push(x):
 
 def pop():
     return stack.pop()`,
+  goals: [
+    ["Empty the stack", ({ items }) => items.length === 0],
+    ["Fill it with 6 plates", ({ items }) => items.length === 6],
+  ],
   start: { items: ["A", "B", "C"], next: 3 },
   lines: ({ items }) => (items.length > 3 ? [4] : [7]),
   View: ({ s, set }) => (
@@ -277,6 +297,10 @@ def steps(n):
         "n log n": n * math.log2(n),
         "n^2": n ** 2,
     }`,
+  goals: [
+    ["Find where n² first takes over a minute", ({ n }) => (10 ** n) ** 2 / 1e8 >= 60],
+    ["Look at a million items", ({ n }) => n >= 5.95],
+  ],
   start: { n: 3 },
   lines: () => [8],
   View: ({ s, set }) => {
@@ -356,6 +380,13 @@ const recursion = concept<{ n: number; memo: "plain" | "with memory" }>({
     if memo is not None:
         memo[n] = answer
     return answer`,
+  goals: [
+    [
+      "Make plain Fibonacci call itself over a million times",
+      ({ n, memo }) => memo === "plain" && calls(n, memo) > 1e6,
+    ],
+    ["Answer n = 30 in under 60 calls", ({ n, memo }) => n === 30 && calls(n, memo) < 60],
+  ],
   start: { n: 6, memo: "plain" },
   lines: ({ memo }) => (memo === "plain" ? [6] : [4, 5]),
   View: ({ s, set }) => (
@@ -431,6 +462,10 @@ def round_robin(bursts, q):
         else:
             wait[i] = t - bursts[i]
     return sum(wait.values()) / len(wait)`,
+  goals: [
+    ["Make it behave like first come, first served", ({ q }) => q === 6],
+    ["Cause the most switches", ({ q }) => q === 1],
+  ],
   start: { q: 2 },
   lines: () => [7, 10],
   View: ({ s, set }) => {
@@ -526,6 +561,17 @@ const paging = concept<{ frames: number; rule: Rule }>({
                 memory.pop(0)
         memory.append(page)
     return faults`,
+  goals: [
+    [
+      "Find the rule with the fewest faults at 3 frames",
+      ({ frames, rule }) => frames === 3 && rule === "Optimal",
+    ],
+    [
+      "Make LRU as good as Optimal",
+      ({ frames, rule }) =>
+        rule === "LRU" && faults(frames, rule).count === faults(frames, "Optimal").count,
+    ],
+  ],
   start: { frames: 3, rule: "LRU" },
   lines: () => [7, 9],
   View: ({ s, set }) => (
@@ -579,6 +625,10 @@ def subnet(address, prefix):
     return (net.network_address,
             net.broadcast_address,
             net.num_addresses - 2)`,
+  goals: [
+    ["Make room for just 30 hosts", ({ p }) => p === 27],
+    ["Put the network at 192.168.0.0", ({ p }) => ip(net(p).first) === "192.168.0.0"],
+  ],
   start: { p: 26 },
   lines: () => [6, 7, 8],
   View: ({ s, set }) => {
@@ -662,6 +712,10 @@ FROM students s
 /* INNER, LEFT, RIGHT or FULL */
 JOIN departments d
   ON s.dept_id = d.id;`,
+  goals: [
+    ["Bring Meena into the answer", ({ kind }) => kind === "LEFT" || kind === "FULL"],
+    ["Bring Civil in as well", ({ kind }) => kind === "FULL"],
+  ],
   start: { kind: "INNER" },
   lines: () => [3, 4],
   View: ({ s, set }) => (

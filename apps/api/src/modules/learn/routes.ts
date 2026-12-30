@@ -28,6 +28,7 @@ import {
   saveNote,
   sinceQuery,
 } from "./notebook.js";
+import { readContest, readContests } from "./contests.js";
 import { completeDesk, readDesk, resetDesk, saveDeskDraft } from "./desk.js";
 import { leaderboard, listProjects, projectFile, submitProject } from "./projects.js";
 import {
@@ -259,6 +260,21 @@ export function learnRoutes(app: FastifyInstance) {
     await deleteMyRoadmap(deps.db, user.id, trackOf(request));
     return { roadmap: null };
   });
+
+  /** A track's contests and this month's table; or one contest with its leaderboard. */
+  app.get("/contests/:track", { preHandler: authenticate }, async (request) => {
+    const { track } = z.object({ track: z.string().max(32) }).parse(request.params);
+    return readContests(deps.db, signedIn(request).user.id, track, deps.clock.now());
+  });
+
+  app.get("/contests/:track/:id", { preHandler: authenticate }, async (request) =>
+    readContest(
+      deps.db,
+      signedIn(request).user.id,
+      params.parse(request.params).id,
+      deps.clock.now(),
+    ),
+  );
 
   /** Questions answered, timed tests, designs and drawings: what follows a student's account. */
   app.get("/notebook", { preHandler: authenticate }, async (request) => {

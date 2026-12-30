@@ -237,7 +237,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
         </Panel>
         <Daily task={daily} />
 
-        {DESKS[track].labs && (
+        {track === "fundamentals" && (
           <section
             aria-labelledby="desk-labs"
             className="dash-rise min-w-0 [--dash-delay:360ms] lg:col-span-12"

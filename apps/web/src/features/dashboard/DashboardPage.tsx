@@ -15,7 +15,7 @@ import {
   type LearnSource,
 } from "@/features/workspace/source";
 import { Stopped } from "@/features/workspace/Stopped";
-import { headingFocus, routeFromSearch, searchFor, type Route } from "./model";
+import { headingFocus, routeFromSearch, searchFor, testHref, type Route } from "./model";
 import { Shell } from "./Shell";
 import { HomeTab } from "./HomeTab";
 
@@ -33,6 +33,9 @@ const loadRoom = (id: string) => import("@witness/content/rooms").then((m) => m.
 const RepoTab = lazy(() => import("./RepoTab").then((module) => ({ default: module.RepoTab })));
 const CollegeTab = lazy(() =>
   import("../college/CollegeTab").then((module) => ({ default: module.CollegeTab })),
+);
+const ContestsTab = lazy(() =>
+  import("../contests/ContestsTab").then((module) => ({ default: module.ContestsTab })),
 );
 const HiringTab = lazy(() =>
   import("./FullStackHiring").then((module) => ({ default: module.FullStackHiring })),
@@ -52,6 +55,7 @@ const LOADERS = {
   repo: () => import("./RepoTab"),
   hiring: () => import("./FullStackHiring"),
   college: () => import("../college/CollegeTab"),
+  contests: () => import("../contests/ContestsTab"),
   progress: () => import("./ProgressTab"),
   profile: () => import("./ProfileTab"),
 };
@@ -302,6 +306,31 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               source={source}
               journey={route.round ?? null}
               onNavigate={navigate}
+            />
+          )}
+          {route.tab === "contests" && (
+            <ContestsTab
+              desk={{
+                source,
+                track: "full_stack",
+                name: "Full Stack",
+                view: route.view ?? undefined,
+                href: (view) =>
+                  searchFor({
+                    tab: "contests",
+                    course: null,
+                    practiceCourse: null,
+                    view: view ?? null,
+                  }),
+                onOpen: (view) =>
+                  navigate({
+                    tab: "contests",
+                    course: null,
+                    practiceCourse: null,
+                    view: view ?? null,
+                  }),
+                testHref,
+              }}
             />
           )}
           {route.tab === "college" && (

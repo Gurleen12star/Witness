@@ -1,13 +1,14 @@
 import type { DeskCourseId, Task, TaskPrivate, TestDefinition } from "@witness/shared";
 import { BANK_CARDS } from "./desk/bank/cards.js";
 import { deskTestPlan, drawTest, type TestCard } from "./desk/desk-tests.js";
+import { contestById, contestPool, contestTest } from "./contests.js";
 import { FAMILIES } from "./foundry/families/index.js";
 import { getFoundrySecret, getFoundryTask } from "./foundry/private.js";
 import { foundryId, type FoundryCard } from "./foundry/public.js";
 import { drawSheet, sheetPlan } from "./foundry/sheets.js";
 import { findTest, getTask } from "./index.js";
 import type { PlacementTest } from "./placement.js";
-import { getPracticeTask } from "./practice/index.js";
+import { PRACTICE, getPracticeTask } from "./practice/index.js";
 import { getPracticePrivate } from "./practice/private.js";
 import { getTaskPrivate } from "./private.js";
 import { getSimPrivate, getSimTask } from "./sim/private.js";
@@ -74,6 +75,18 @@ export function findAnyTest(id: string): AnyTest | undefined {
   }
   const ready = drawn.get(id);
   if (ready) return { test: ready, course: "Practice", again: true };
+  const contest = contestById(id);
+  if (contest) {
+    const pool = contestPool(contest.track);
+    const test = contestTest(
+      contest,
+      "web" in pool
+        ? pool.web.map((course) => PRACTICE.filter((entry) => entry.courseId === course))
+        : pool.desk.map(problemsOf),
+    );
+    drawn.set(id, test);
+    return { test, course: "Contest", again: true };
+  }
   const plan = deskTestPlan(id);
   if (!plan) return undefined;
   const test = drawTest(plan, plan.sheet ? sheetPools(plan.sheet) : plan.courses.map(problemsOf));

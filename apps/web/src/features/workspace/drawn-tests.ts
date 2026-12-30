@@ -12,7 +12,8 @@ export const drawnTest = (id: string): TestDefinition | undefined => drawn.get(i
 
 /** Draws a test if that's what the id names. Anything else is left to the written tests. */
 export async function readyTest(id: string): Promise<void> {
-  if (!/^(?:set|oa)-/.test(id) || drawn.has(id)) return;
+  if (!/^(?:set|oa|contest)-/.test(id) || drawn.has(id)) return;
+  if (id.startsWith("contest-")) return readyContest(id);
   const { deskTestPlan, drawTest } = await import("@witness/content/tests");
   const plan = deskTestPlan(id);
   if (!plan) return;
@@ -28,4 +29,31 @@ export async function readyTest(id: string): Promise<void> {
       : [...BANK_CARDS.filter((card) => card.course === course), ...foundry];
   };
   drawn.set(id, drawTest(plan, await Promise.all(plan.courses.map(cardsOf))));
+}
+
+async function readyContest(id: string): Promise<void> {
+  const { contestById, contestPool, contestTest } = await import("@witness/content/contests");
+  const contest = contestById(id);
+  if (!contest) return;
+  const pool = contestPool(contest.track);
+  if ("web" in pool) {
+    const { PRACTICE_LIST } = await import("@witness/content/practice/list");
+    drawn.set(
+      id,
+      contestTest(
+        contest,
+        pool.web.map((course) => PRACTICE_LIST.filter((entry) => entry.courseId === course)),
+      ),
+    );
+    return;
+  }
+  const [{ BANK_CARDS }, { loadFoundryCards }] = await Promise.all([
+    import("@witness/content/bank"),
+    import("@witness/content/foundry"),
+  ]);
+  const cards = pool.desk.map(async (course) => [
+    ...BANK_CARDS.filter((card) => card.course === course),
+    ...(await loadFoundryCards(course)),
+  ]);
+  drawn.set(id, contestTest(contest, await Promise.all(cards)));
 }

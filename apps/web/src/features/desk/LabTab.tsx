@@ -3,6 +3,7 @@ import type { DeskTrackId } from "@witness/shared";
 import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Ring } from "@/features/dashboard/parts";
+import { PlayShelf } from "../play/PlayShelf";
 import { Cover } from "./Cover";
 import { DESKS, labsFor, shelvesFor } from "./desks";
 import { plainClick, searchFor, type DeskRoute } from "./model";
@@ -45,7 +46,8 @@ export function LabTab({
     return (
       <div className="grid min-w-0 gap-8">
         <ViewHead title={labs.name} lead={labs.lead} />
-        <StudioCards track={track} onNavigate={onNavigate} />
+        {track === "fundamentals" && <StudioCards track={track} onNavigate={onNavigate} />}
+        <PlayShelf track={track} />
       </div>
     );
   return (
@@ -66,6 +68,7 @@ export function LabTab({
         }
       />
 
+      {shelf === "all" && !search && <PlayShelf track={track} />}
       {shelf === "all" && !search && (
         <section aria-label="Studios" className="grid min-w-0 gap-4">
           <div>

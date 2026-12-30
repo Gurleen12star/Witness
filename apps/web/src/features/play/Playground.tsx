@@ -61,6 +61,7 @@ export default function Playground({ ids, label }: { ids: readonly PlayId[]; lab
 function One({ entry }: { entry: Concept<unknown> }) {
   const [s, setState] = useState<unknown>(entry.start);
   const [playing, setPlaying] = useState(false);
+  const moved = s !== entry.start;
   const still = useReducedMotion();
   const { tick, every = 800, View } = entry;
   useEffect(() => {
@@ -80,6 +81,12 @@ function One({ entry }: { entry: Concept<unknown> }) {
       });
     return out;
   }, [entry]);
+  // A goal stays ticked once it's been reached, whatever the student does next.
+  const [met, setMet] = useState<ReadonlySet<number>>(new Set());
+  const fresh = entry.goals.flatMap(([, reached], i) =>
+    !met.has(i) && moved && reached(s) ? [i] : [],
+  );
+  if (fresh.length) setMet(new Set([...met, ...fresh]));
   const hot = new Set(entry.lines?.(s) ?? []);
   const button =
     "min-h-9 rounded-lg border border-line-strong px-3 text-[0.8125rem] font-medium transition-colors hover:border-ink";
@@ -169,12 +176,33 @@ function One({ entry }: { entry: Concept<unknown> }) {
             ))}
           </code>
         </pre>
+        <div className="border-t border-line px-4 py-3">
+          <p className="text-[0.75rem] text-muted">
+            Try to, {met.size} of {entry.goals.length} done
+          </p>
+          <ul className="mt-1.5 grid gap-1">
+            {entry.goals.map(([text], i) => (
+              <li key={text} className="flex items-start gap-2 text-[0.8125rem]">
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border text-[0.625rem] ${met.has(i) ? "border-success bg-success text-on-success" : "border-line-strong"}`}
+                >
+                  {met.has(i) && "✓"}
+                </span>
+                <span className={met.has(i) ? "text-muted line-through" : ""}>
+                  {text}
+                  {met.has(i) && <span className="sr-only"> (done)</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="border-t border-line px-4 py-3.5" aria-live="polite">
           <p className="text-[0.75rem] text-muted">Output</p>
-          <p className="mt-1 font-mono text-[0.8125rem] break-words text-muted">
+          <p className="mt-1 font-mono text-[0.8125rem] break-words whitespace-pre-wrap text-muted">
             &gt;&gt;&gt; {entry.call(s)}
           </p>
-          <p className="mt-1 font-mono text-[1.0625rem] font-semibold break-words text-success">
+          <p className="mt-1 font-mono text-[1.0625rem] font-semibold break-words whitespace-pre-wrap text-success">
             {entry.out(s)}
           </p>
         </div>

@@ -25,6 +25,10 @@ pay = [28, 31, 33, 36, 40, 44]
 
 print(st.mean(pay))
 print(st.median(pay))`,
+  goals: [
+    ["Push the mean 20 above the median", ({ pay }) => mean(pay) - median(pay) > 20],
+    ["Make both the same", ({ pay }) => Math.abs(mean(pay) - median(pay)) < 0.3],
+  ],
   start: { pay: [28, 31, 33, 36, 40, 44] },
   lines: () => [5, 6],
   View: ({ s, set }) => {
@@ -75,7 +79,7 @@ const zscore = concept<{ x: number }>({
   id: "z-score",
   title: "Z-scores",
   blurb:
-    "Is 84 a good mark? It depends on the class. The z-score counts how many usual distances you are from the middle.",
+    "Is 79 a good mark? It depends on the class. The z-score counts how many usual distances you are from the middle.",
   formula: "z = (x − μ) ÷ σ",
   hint: "Move your mark and read how rare it is.",
   language: "python",
@@ -85,6 +89,10 @@ def z_score(x, values):
     mu = np.mean(values)
     sigma = np.std(values)
     return (x - mu) / sigma`,
+  goals: [
+    ["Find the mark with z near 0", ({ x }) => Math.abs(x - mean(MARKS)) < 0.6],
+    ["Be in the top 5%", ({ x }) => normal((x - mean(MARKS)) / sd(MARKS)) > 0.95],
+  ],
   start: { x: 79 },
   lines: () => [6],
   View: ({ s, set }) => {
@@ -178,6 +186,10 @@ def correlation(x, y):
     zx = (x - x.mean()) / x.std()
     zy = (y - y.mean()) / y.std()
     return (zx * zy).mean()`,
+  goals: [
+    ["Bring r near 0", ({ points }) => Math.abs(r(points)) < 0.1],
+    ["Bring r under −0.8", ({ points }) => r(points) < -0.8],
+  ],
   start: { points: CLOUD },
   lines: () => [6],
   View: ({ s, set }) => {
@@ -234,6 +246,16 @@ const option = concept<{ side: Side; strike: number; spot: number }>({
     else:
         value = max(0, strike - spot)
     return value - premium`,
+  goals: [
+    [
+      "Break even with a call",
+      ({ side, strike, spot }) => side === "call" && payoff(side, spot, strike, 6) === 0,
+    ],
+    [
+      "Earn over 20 with a put",
+      ({ side, strike, spot }) => side === "put" && payoff(side, spot, strike, 6) > 20,
+    ],
+  ],
   start: { side: "call", strike: 100, spot: 118 },
   lines: ({ side }) => (side === "call" ? [3] : [5]),
   View: ({ s, set }) => {
@@ -321,6 +343,10 @@ const book = concept<{ size: number }>({
     }
     return paid / size;
 }`,
+  goals: [
+    ["Pay a slippage under 1 basis point", ({ size }) => fill(size) / 100.1 - 1 < 0.0001],
+    ["Empty the whole book", ({ size }) => size === 300],
+  ],
   start: { size: 90 },
   lines: () => [5, 6],
   View: ({ s, set }) => (
@@ -380,6 +406,16 @@ const expected = concept<{ p: number; win: number; lose: number }>({
 def kelly(p, win, loss):
     b = win / loss
     return max(0, p - (1 - p) / b)`,
+  goals: [
+    [
+      "Lose more often than not and still gain",
+      (s) => s.p < 0.4 && s.p * s.win - (1 - s.p) * s.lose > 0,
+    ],
+    [
+      "Find a bet that is likely to win and still bad",
+      (s) => s.p > 0.6 && s.p * s.win - (1 - s.p) * s.lose < 0,
+    ],
+  ],
   start: { p: 0.3, win: 300, lose: 100 },
   lines: () => [2],
   View: ({ s, set }) => {

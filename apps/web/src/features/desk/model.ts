@@ -28,6 +28,7 @@ export const DESK_TABS = [
   { id: "home", label: "Dashboard" },
   { id: "learn", label: "Learn" },
   { id: "practice", label: "Practice" },
+  { id: "contests", label: "Contests" },
   { id: "roadmaps", label: "Roadmaps" },
   { id: "simulation", label: "Repo Rounds" },
   { id: "lab", label: "Visualization" },

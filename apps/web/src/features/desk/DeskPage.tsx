@@ -42,6 +42,7 @@ import {
   searchFor,
   storeTrack,
   taskHref,
+  testPage,
   type DeskRoute,
 } from "./model";
 
@@ -69,6 +70,9 @@ const ProfileTab = lazy(() => import("./ProfileTab").then((m) => ({ default: m.P
 const CollegeTab = lazy(() =>
   import("../college/CollegeTab").then((m) => ({ default: m.CollegeTab })),
 );
+const ContestsTab = lazy(() =>
+  import("../contests/ContestsTab").then((m) => ({ default: m.ContestsTab })),
+);
 const HiringTab = lazy(() => import("./HiringTab").then((m) => ({ default: m.HiringTab })));
 
 const OPENING = (
@@ -86,6 +90,7 @@ const LOADERS = {
   roadmaps: () => import("./RoadmapsTab"),
   hiring: () => import("./HiringTab"),
   college: () => import("../college/CollegeTab"),
+  contests: () => import("../contests/ContestsTab"),
   progress: () => import("./ProgressTab"),
   profile: () => import("./ProfileTab"),
 };
@@ -486,6 +491,18 @@ export function DeskPage({
             ) : (
               <LabTab track={track} state={ai} onNavigate={navigate} />
             )
+          ) : route.tab === "contests" ? (
+            <ContestsTab
+              desk={{
+                source,
+                track,
+                name: deskName(track),
+                view: route.view,
+                href: (view) => searchFor({ tab: "contests", view }),
+                onOpen: (view) => navigate({ tab: "contests", view }),
+                testHref: testPage,
+              }}
+            />
           ) : route.tab === "college" ? (
             <CollegeTab
               desk={{

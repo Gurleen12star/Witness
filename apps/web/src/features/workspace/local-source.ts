@@ -972,6 +972,10 @@ export function localSource(): LearnSource {
       noteIntegrity(running ? `session:${running.id}` : refId, kind);
       return Promise.resolve();
     },
+    contests: {
+      home: async (track) => (await import("./local-contests")).localHome(track, sessionsOf),
+      board: async (_, id) => (await import("./local-contests")).localBoard(id, sessionsOf),
+    },
     tests: {
       async state(testId) {
         await readyTest(testId);
@@ -982,6 +986,7 @@ export function localSource(): LearnSource {
         await readyTest(testId);
         const state = testState(testId);
         if (state.session) return state.session;
+        if (testId.startsWith("contest-")) await contestOpen(testId);
         if (state.status === "locked")
           throw new LearnError("refused", "Finish the lessons before this test.");
         if (state.status === "waiting")
@@ -1459,4 +1464,22 @@ function finishTest(
   latest.results[sessionId] = result;
   storeTests(latest);
   return result;
+}
+
+/** The finished attempts at a test, the first one first. */
+function sessionsOf(testId: string) {
+  const { sessions, results } = loadTests();
+  return sessions
+    .filter((session) => session.testId === testId)
+    .flatMap((session) => {
+      const result = results[session.id];
+      return result ? [{ startedAt: session.startedAt, result }] : [];
+    });
+}
+
+async function contestOpen(id: string) {
+  const { contestById, phaseOf } = await import("@witness/content/contests");
+  const contest = contestById(id);
+  if (contest && phaseOf(contest, new Date()) === "upcoming")
+    throw new LearnError("refused", `${contest.title} hasn't opened yet.`);
 }

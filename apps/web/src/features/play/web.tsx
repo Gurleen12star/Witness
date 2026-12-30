@@ -21,6 +21,13 @@ const flexbox = concept<{
   align-items: center;       /* across it */
   gap: 8px;
 }`,
+  goals: [
+    ["Put everything in the middle", ({ j, a }) => j === "center" && a === "center"],
+    [
+      "Stack the boxes and send them to the bottom",
+      ({ d, j }) => d === "column" && j === "flex-end",
+    ],
+  ],
   start: { j: "center", a: "center", d: "row" },
   lines: () => [3, 4, 5],
   View: ({ s, set }) => (
@@ -79,6 +86,16 @@ const box = concept<{ p: number; b: number; m: number; sizing: "content-box" | "
   border: 4px solid;
   margin: 12px;
 }`,
+  goals: [
+    [
+      "Make the real width exactly 200 px",
+      ({ sizing, p, b }) => sizing === "content-box" && 160 + 2 * p + 2 * b === 200,
+    ],
+    [
+      "Keep it at 160 px whatever the padding",
+      ({ sizing, p }) => sizing === "border-box" && p > 16,
+    ],
+  ],
   start: { p: 16, b: 4, m: 12, sizing: "content-box" },
   lines: ({ sizing }) => (sizing === "border-box" ? [2, 3] : [3, 4, 5]),
   View: ({ s, set }) => {
@@ -182,6 +199,7 @@ const loop = concept<{ at: number }>({
 setTimeout(() => console.log(2), 0);
 Promise.resolve().then(() => console.log(3));
 console.log(4);`,
+  goals: [["Reach the last line of the output", ({ at }) => at === LOOP.length - 1]],
   start: { at: 0 },
   every: 1900,
   tick: ({ at }) => ({ at: (at + 1) % LOOP.length }),
@@ -267,6 +285,10 @@ const status = concept<{ kind: Case }>({
     res.sendStatus(500);
   }
 });`,
+  goals: [
+    ["Find the code for a stranger", ({ kind }) => CASES[kind][0] === 401],
+    ["Find the code that is our own fault", ({ kind }) => CASES[kind][0] === 500],
+  ],
   start: { kind: "Order saved" },
   lines: ({ kind }) => [CASES[kind][2]],
   View: ({ s, set }) => {

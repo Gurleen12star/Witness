@@ -1,3 +1,4 @@
+import type { ContestBoard, ContestHome, ContestTrack } from "@witness/content/contests";
 import type {
   DeskState,
   Attendance,
@@ -83,6 +84,10 @@ export interface LearnSource {
   snippet(language: RunLanguage, files: Files): Promise<ExecResult>;
   /** Notes a refused paste, leaving the tab and the like, during a task or test. Never throws. */
   integrity(refId: string, kind: IntegrityKind): Promise<void>;
+  contests: {
+    home(track: ContestTrack): Promise<ContestHome>;
+    board(track: ContestTrack, id: string): Promise<ContestBoard>;
+  };
   tests: {
     state(testId: string): Promise<TestState>;
     start(testId: string): Promise<TestSession>;
@@ -461,6 +466,11 @@ export function remoteSource(config: AuthConfig): LearnSource {
     },
     declinePlacement: async (courseId) => {
       await call(config, `learn/placements/${encodeURIComponent(courseId)}/decline`, post());
+    },
+    contests: {
+      home: (track) => call<ContestHome>(config, `learn/contests/${track}`),
+      board: (track, id) =>
+        call<ContestBoard>(config, `learn/contests/${track}/${encodeURIComponent(id)}`),
     },
     tests: {
       state: async (testId) =>

@@ -1,4 +1,5 @@
 import { ShelfCard } from "@/features/desk/cards";
+import { PlayShelf } from "@/features/play/PlayShelf";
 import type { Look } from "@/features/desk/look";
 import { PRACTICE_META } from "./practice-meta";
 import { areaOf, type Bundle, type CourseArea, type CourseOutline } from "@witness/content";
@@ -77,6 +78,8 @@ export function LearnTab({ data, course, interview, onNavigate, onEnrol }: Props
           ))}
         </div>
       </section>
+
+      <PlayShelf track="full_stack" />
 
       {AREAS.map((area) => {
         const courses = data.catalog.courses.filter((entry) => areaOf(entry.id) === area.id);

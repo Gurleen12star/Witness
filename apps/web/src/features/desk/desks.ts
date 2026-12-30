@@ -70,7 +70,12 @@ export const DESKS: Record<DeskTrackId, Desk> = {
     },
   },
   dsa: {
-    without: ["simulation", "lab"],
+    without: ["simulation"],
+    shelves: [],
+    labs: {
+      name: "Visualization",
+      lead: "Move the picture and watch the algorithm answer: search, pointers, hashing, stacks and recursion, each beside its code.",
+    },
     line: "Every structure and pattern coding rounds ask",
     learn: {
       title: "Learn Data Structures and Algorithms",
@@ -85,7 +90,12 @@ export const DESKS: Record<DeskTrackId, Desk> = {
     },
   },
   hft: {
-    without: ["simulation", "lab"],
+    without: ["simulation"],
+    shelves: [],
+    labs: {
+      name: "Visualization",
+      lead: "An order book to walk through, options to price and bets to weigh. Move the numbers and see what happens to the money.",
+    },
     line: "Markets, probability, C++ and low latency",
     learn: {
       title: "Learn High-Frequency Trading",

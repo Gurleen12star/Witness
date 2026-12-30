@@ -29,6 +29,7 @@ import { jsonb, requireLearner } from "./service.js";
 import { pushOf } from "../github/service.js";
 import { placementOffered, recordPlacement } from "./placement.js";
 import { flowchartCounts } from "./tasks.js";
+import { assertOpened } from "./contests.js";
 
 /** A retake opens this long after the last attempt, with the next set of questions. */
 export const RETAKE_SECONDS = 24 * 60 * 60;
@@ -142,6 +143,7 @@ export async function startTest(
   testId: string,
   now: Date,
 ): Promise<TestSession> {
+  assertOpened(testId, now);
   const state = await readTest(db, grader, userId, testId, now);
   if (state.session) return state.session;
   if (state.status === "locked")

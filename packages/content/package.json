@@ -69,6 +69,10 @@
       "types": "./dist/foundry/private.d.ts",
       "default": "./dist/foundry/private.js"
     },
+    "./contests": {
+      "types": "./dist/contests.d.ts",
+      "default": "./dist/contests.js"
+    },
     "./tests": {
       "types": "./dist/desk/desk-tests.d.ts",
       "default": "./dist/desk/desk-tests.js"

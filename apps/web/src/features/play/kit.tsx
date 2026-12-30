@@ -17,6 +17,8 @@ export type Concept<S> = {
   View: (props: { s: S; set: (next: S) => void }) => ReactNode;
   call: (s: S) => string;
   out: (s: S) => string;
+  /** Small things to bring about, ticked by themselves. */
+  goals: readonly (readonly [text: string, reached: (s: S) => boolean])[];
   /** The lines of the code that matter right now, from 1. */
   lines?: (s: S) => number[];
   /** Moves the state on by itself, for ideas that run. */
