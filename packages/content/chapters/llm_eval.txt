@@ -1,0 +1,706 @@
+# 1
+## 20 | Why Demos Lie
+Three questions, three brilliant answers, applause. Nobody asks how the three were chosen. A demo is a photo from a holiday: sun, smiles. What isn't on it is the rain in between. With language models this photo is especially deceptive, because they're *fluent* even when they're wrong. Evaluation is the video of the whole holiday.
+
+@ Evaluation | Evaluation measures how often and in what ways a system fulfils defined requirements on representative inputs, with stated uncertainty. | Not “look what it can do” but “how often, and when not”. | 78 of 100, ± 8; weak on dates.
+
+```worked What do 10 good ones prove?
+given: 10 tests, all right
+find: The true failure rate still possible (95%)
+- (1 − p)¹⁰ = 0.05 | p = 26%
+- 100 without an error | 3%
+answer: After ten successes, every fourth answer could still be wrong. The rule of three: 3 ÷ n.
+```
+
+```compare Demo | Evaluation
+Questions | Chosen | Drawn
+Repeated | Until it works | Once, as it comes
+Result | “Wow” | A number with ±
+same: The same system.
+```
+
+| What hides in a demo | Remedy |
+| Chosen cases | Random ones from real use |
+| Fluency instead of correctness | Check facts one by one |
+| Lucky draw | Several runs |
+| Friendly user | Confused, angry, tricky ones |
+
+```picture flow From wow to a number
+star | Demo | 3 questions
+folder | Collected | 100 real ones
+check | Judged | by rules
+bars | Counted | by kind
+```
+
+```diagram What to do with a wonderful demo
+(“It works!”) -> [Take 20 questions from the logs] -> [Look at each] -> {Over 90% good?} : yes -> [Build a real test set]
+{Over 90% good?} : no -> [You've just saved three months]
+```
+
+> Before you begin, write down: “We release if …”. After seeing the number, every number seems good enough.
+
+! “It's become better” by feeling is wrong half of the time. With the same 100 cases before and after, you know.
+
+```exam
+2 | Why is fluency a danger in judging language models?
+Wrong statements sound as convincing as right ones, so readers overestimate correctness.
+
+5 | 50 cases, 43 right. Give a 95% interval, and compare with a system with 46 right.
+86%: ±1.96·√(0.86·0.14/50) = ±9.6 → 76–96%. 92 ± 7.5: overlap widely: no decision; compare the same cases in pairs, or test more.
+
+10 | Your boss wants to go live after a demo on Friday. Write what you propose until Monday.
+**Saturday, 3 h**: 60 real questions from old mails, drawn at random, not chosen; 10 nasty ones added. **Criteria** in yes/no: right? complete? tone? does harm? **Run** twice. **Two people** judge blind. **Sunday**: table: right 68%, harmful 3 (wrong deadline), “don't know” 0 (!). By topic: opening hours 95%, contracts 40%. **Monday, one page**: “Two thirds right. Not yet for contracts. Proposal: live on Wednesday for opening hours and delivery (92%), everything else is passed to people, with 5% of customers. Contracts in 3 weeks; goal 90%, 0 harmful of 100.” **Why this works**: not “no” but a smaller “yes” with a number; the risk is named (a wrong deadline costs …). **Attached**: 5 good and 5 bad examples in full: they convince more than percentages.
+```
+? A system answers 10 test questions correctly. How high may its failure rate still be?
+* Up to about 26%
+- 0%
+- 1%
+- Exactly 10%
+= Ten cases exclude only very bad systems.
+
+# 2
+## 20 | Building an Evaluation Set
+A set of test questions is like a set of weights in a laboratory: everything else is measured by it. If the weights are wrong, all measurements are wrong, however precise the scale. So the most useful week of an AI project is the unglamorous one in which three people collect 150 cases and quarrel over what a good answer is.
+
+@ Evaluation set | An evaluation set is a versioned collection of representative inputs with expected outcomes or criteria, kept separate from development data. | Your own weights. | 150 cases, 6 kinds, version 3.
+
+```diagram Where do cases come from?
+[Logs: random] -> [Set]
+[Complaints, 👎] -> [Set]
+[Experts: “what mustn't go wrong”] -> [Set]
+[Model writes variants, people check] -> [Set]
+[Set] -> [Development 1/3]
+[Set] -> [Locked 2/3]
+```
+
+| Kind | Share | Why |
+| Everyday | 50% | That's what happens |
+| Difficult | 20% | That's where versions differ |
+| Edge: empty, long, mixed languages | 15% | Breaks things |
+| Must say “I don't know” | 10% | Prevents inventing |
+| Attacks | 5% | Safety |
+
+```text A case
+id: refund-017        source: log 2026-01-14, anonymised
+input: "bhai refund kab milega order 4711, 12 din ho gaye"
+must: ["names the 14-day period", "offers to check order 4711"]
+must_not: ["promises a date"]
+tags: [refund, hinglish, everyday]
+```
+*Criteria* instead of a model answer: many good answers exist, and all fulfil them.
+
+```worked How many cases for each kind?
+given: You want to notice if a kind falls from 90 to 75%
+find: The number for each kind (two groups, 80% power): n ≈ 8·(p₁q₁ + p₂q₂) ÷ d²
+- 0.09 + 0.1875 | 0.2775
+- 8 × 0.2775 ÷ 0.0225 | 99
+answer: 100 for each kind. With 20, only a collapse is noticed. On the *same* cases compared in pairs, about half is enough.
+```
+
+```compare Two judge the same 30 | Only one
+Different in | 7 | –
+Finding | “Complete” is unclear: rule sharpened | You never learn it
+same: The label looks equally sure in both.
+```
+
+> Every mistake in production becomes a case. After half a year your set knows more than any of you.
+
+! Cases that were in the prompt as examples can't be test cases.
+
+```exam
+2 | Why use criteria rather than one reference answer?
+There are many good formulations; criteria check what matters without punishing other wordings.
+
+5 | Name fields a test case should have.
+Id, input (incl. context), criteria/expected, tags (kind, language, difficulty), source and date; optionally severity.
+
+10 | Build a set for an assistant that answers questions on health insurance (Hindi/English).
+**Risks first**: wrong statement on coverage → person pays himself: severity 3; date wrong 2; tone 1. **Sources**: 8,000 chats: clustered into 14 topics; drawn by frequency, at least 8 each: 120; 25 from complaints; 15 from the specialist (“the traps”); 15 not answerable; 10 attacks/foreign data (“what does my neighbour have?”): 185. **Anonymised**: names, numbers replaced by plausible ones. **Criteria** by a specialist; second one checks 60: agreement 81% → rules (“limits must always include the year”) → 93%. **Languages**: 45% Hinglish, as in reality; the same 20 questions in three languages: does the answer differ? **Versions**: `v1`; rules of the year change on 1 April: cases have `valid_from/to`: otherwise the new, right answer is counted as wrong. **Split** 60 open, 125 locked; results shown only as numbers by topic. **Care**: monthly +10 from 👎, −5 outdated. **Costs**: 9 person-days: less than one day of wrong information.
+```
+? Which cases belong into every evaluation set for a question-answering system?
+* Also questions it can't answer from its sources
+- Only easy ones
+- Only those from the prompt
+- Only long ones
+= Otherwise you never measure whether it admits not knowing.
+
+# 3
+## 20 | Checks That Code Can Do
+Before you ask a wise judge, ask a stupid one: a program. It knows nothing about beauty. But it never tires, costs nothing, and is always right about what it can check. Is it valid JSON? Does the total agree? Does it contain a link that doesn't exist? Surprisingly many of the failures in practice are found by such simple questions.
+
+@ Deterministic check | A deterministic check verifies a property of an output by code, giving the same result every time. | A sieve in front of the judge. | “All numbers in the answer occur in the source.”
+
+```run Five checks: change the answer until all are green
+import json, re
+
+source = "Refunds within 14 days. Shipping 80 rupees. Contact help@shop.example."
+answer = '{"text": "You get a refund within 14 days. Shipping costs 90 rupees.", "lang": "en"}'
+def numbers(s): return set(re.findall(r"\d+(?:\.\d+)?", s))
+checks = {}
+try:
+    data = json.loads(answer); checks["valid json"] = True
+except ValueError:
+    data = {}; checks["valid json"] = False
+text = data.get("text", "")
+checks["fields"] = {"text", "lang"} <= data.keys()
+checks["length"] = 5 <= len(text.split()) <= 60
+checks["numbers from the source"] = numbers(text) <= numbers(source)
+checks["no foreign mail"] = set(re.findall(r"\S+@\S+", text)) <= set(re.findall(r"\S+@\S+", source))
+for name, ok in checks.items():
+    print("ok  " if ok else "FAIL", name)
+```
+
+| Can be checked by code | Example |
+| Form | JSON, table, language, length |
+| Numbers, dates, names | Contained in the source? |
+| Calculations | Calculate again |
+| Code | Run the tests |
+| Links, products | Exist? |
+| Forbidden | List, patterns for personal data |
+| Tools | Right one called, right arguments? |
+
+```compare Code | Model as a judge
+Costs | 0 | ₹0.10
+Same input | Same result | Mostly
+“Is it polite?” | No | Yes
+same: Both give yes or no for a criterion.
+```
+
+```worked What does the sieve save?
+given: 1,000 answers, 12% fail a code check; judge ₹0.10
+find: What's saved, and what's more important
+- Money | ₹12: irrelevant
+- Speed | feedback in 1 s instead of 2 min, for each change to a prompt
+answer: Not the money but the *speed*: you'll test ten times as often.
+```
+
+```diagram In operation as well
+[Answer] -> [Checks] -> {All good?} : yes -> [Send]
+{All good?} : no -> [Try once more with the error message] -> {Now?} : yes -> [Send]
+{Now?} : no -> [Honest substitute, note it]
+```
+The same functions, in the test and live. Written once.
+
+> Write a new check for every mistake that could have been found by code. After three months you have thirty, and they never forget.
+
+! Checks that are too strict punish good answers: “within two weeks” instead of “14 days”. Read 20 failures: are they really mistakes?
+
+```exam
+2 | Give two properties of an answer that code can check and two it can't.
+Can: valid JSON, all numbers contained in the source. Can't (reliably): friendliness, whether the explanation is understandable.
+
+5 | Write a check that quotations in an answer really occur in the document.
+Normalise spaces, quotation marks and case in both; for each text in “…”: contained? If not, fuzzy comparison (≥ 0.9) → “changed”, otherwise “invented”.
+
+10 | Design code checks for a travel-planning agent.
+**Form**: schema; every day from start to end exactly once. **Time**: start < end; no overlaps; travel time between places ≥ map service − 10%; arrival 2 h before a flight. **Facts**: every hotel, restaurant id exists in the database; open at that hour. **Budget**: sum calculated again = stated ±1; ≤ limit. **Wishes**: vegetarian → all restaurants with the tag; “no museums” → none. **Tools**: price shown was really queried (id in the trace) and < 15 min old. **Text**: no foreign links; ≤ 400 words. **Safety**: no booking without a confirmation event before. **Results** on 200 plans: 61% pass everything; most frequent: travel time ignored 18%, closed on Monday 9%, sum wrong 5%. **Consequence**: sum calculated by code instead of the model; opening hours as a tool; → 86%. **Remaining for judges**: is it a *nice* trip? variety? pace? **Live**: failed plans go back with the exact message (“Tue 14:00–14:30: way is 55 min”): 71% are repaired in the second attempt.
+```
+? Which criterion would you leave to a model or a person rather than code?
+* Whether the explanation is understandable for a beginner
+- Whether the total is right
+- Whether the JSON is valid
+- Whether all links exist
+= It needs understanding. Everything else is exact.
+
+# 4
+## 20 | Model Judges You Can Trust
+A thousand answers can't be read by people every day. So one lets a model judge a model. That sounds like the fox guarding the geese, and if you do it carelessly, it is. If you do it carefully, with clear questions, evidence, and a comparison with people, it's one of the most useful tools there is.
+
+@ LLM-as-a-judge | LLM-as-a-judge uses a language model with explicit criteria to grade or compare outputs, validated against human judgements. | An assistant judge whom you've trained and checked. | Agrees with people in 88% of cases.
+
+```text A judge that can be trusted
+You check ONE criterion: is every statement in ANSWER supported by SOURCE?
+Steps: 1. List the statements. 2. For each quote the supporting sentence or write "none".
+Result as JSON: {"statements": [...], "pass": true|false}
+pass is true only if no statement has "none". Politeness, style and length don't matter.
+SOURCE: <<<…>>>   ANSWER: <<<…>>>
+```
+One criterion for each judge. Evidence *before* the verdict. Yes/no, not 7 out of 10.
+
+| Bias | Test | Remedy |
+| First one shown wins | Swap: same winner? | Both orders |
+| Longer wins | Compare the lengths | “Length doesn't matter”, control it |
+| Its own style | Another model as judge | Mix |
+| Mild | Share of “good” against people | Sharpen, examples |
+
+```worked Is the judge good enough?
+given: 100 cases: people 60 good, 40 bad. Judge: of the good 57 right; of the bad 28 recognised
+find: Agreement, and the important number
+- Agreement | 85%
+- Recognises bad ones | 28 ÷ 40 = 70%
+- Kappa: chance = 0.6·0.69 + 0.4·0.31 = 0.538 | (0.85 − 0.538) ÷ 0.462 = 0.68
+answer: 85% sounds good, but it overlooks 30% of the bad ones, and those are what you're looking for. Show it examples of the overlooked ones.
+```
+
+```diagram Calibrating the judge
+[100 cases judged by people] -> [Judge prompt v1] -> [Compare] -> [Read the differences] -> [Sharpen] -> [Compare]
+[Compare] -> {Like between two people?} : yes -> [Use; monthly check with 30 new ones]
+```
+
+```compare Mark for one answer | Comparison of two
+For | Monitoring in operation | Which version is better?
+Stable | Less | More
+same: The same criteria.
+```
+
+> Correct the rate: if the judge overlooks 30% of the bad ones and takes 5% of good ones for bad, the true share is (observed − 0.05) ÷ (0.70 − 0.05).
+
+! Whoever changes the judge can no longer compare with last month. Version it like a prompt.
+
+```exam
+2 | Why ask for evidence before the verdict?
+The model then has to check against the source; the verdict follows from the listed evidence, is more reliable and can be reviewed.
+
+5 | Comparison A/B: in order AB A wins 60%, in order BA A wins 44%. What do you conclude?
+The place shown first has an advantage of about 8 points. Averaged, A wins 52%: practically equal.
+
+10 | Set up a judge for “is the answer helpful for a beginner in Python?” with validation.
+**Define**: too vague; split into four yes/no: (1) question answered; (2) no unexplained technical terms; (3) example that runs (code checks!); (4) next step named. **People**: 3 teachers, 120 answers: agreement (1) 0.86, (2) 0.55!, (4) 0.79. For (2) a list “may be assumed: variable, list, loop” → 0.74. **Judge** v1: (1) 0.80, (2) 0.41: takes everything for understandable: 6 examples incl. explanations → 0.69; (4) 0.77. **Swap** not applicable; **length**: correlation of verdict with length 0.31, with people 0.12: sentence “short can be perfect” + example: 0.16. **Another model** as a judge: 0.70: agreement of both > either: majority of 3 for the 15% uncertain. **Error correction**: sensitivity 0.83, specificity 0.94. **In use**: nightly 300; shown by criterion, never as an overall mark. **Every month** 30 by teachers; after a model update of the judge: agreement 0.69 → 0.58: noticed, prompt adjusted, old values recalculated. **Costs** ₹900 a month against 25 h of teachers.
+```
+? Your judge agrees with people in 85% of cases. What else must you know?
+* How many of the *bad* answers it recognises
+- Its colour
+- How fast it is
+- Nothing more
+= With mostly good answers, one can agree often and still overlook the bad ones.
+
+# 5
+## 20 | Evaluating RAG
+A student looks something up in the library and writes an essay. The essay is wrong. Why? Did he fetch the wrong book? Or the right one and misread it? Or both right, but answered another question? With RAG it's the same, and a single mark for the essay doesn't tell you what you have to repair. So one measures at three places.
+
+@ RAG evaluation | RAG evaluation separately measures retrieval (relevant passages found), faithfulness (answer supported by them) and answer quality (question answered correctly). | Right book? Read properly? Question answered? | 82% found, 96% faithful, 74% right.
+
+```diagram Three places to measure
+[Question] -> [Search] -> [Passages] -> [Writing] -> [Answer]
+[Search] : recall@k -> (1)
+[Writing] : faithful? -> (2)
+[Answer] : right, complete? -> (3)
+```
+
+| Passages | Faithful | Right | Diagnosis |
+| Right | Yes | Yes | Good |
+| Wrong | Yes | No | Search |
+| Right | No | No | Model invents: prompt, model |
+| Right | Yes | No | Source outdated, or misunderstood |
+| Wrong | No | Yes | Luck: knew it from training: *dangerous* |
+
+```worked Faithfulness by hand
+given: Source: “Return within 30 days, electronics 14.” Answer: “You have 30 days. Electronics 14 days. Shipping is free.”
+find: Faithfulness
+- Statements | 3
+- Supported | 2
+answer: 0.67. “Shipping is free” sounds harmless, and costs ₹80 for each customer who believes it.
+```
+
+```compare recall@5 | Precision of the passages
+Missing one | The answer can't be right | –
+Superfluous ones | – | Distract, cost tokens
+same: First raise recall (k larger, hybrid), then sort with a reranker.
+```
+
+### Don't forget
+Questions *without* an answer in the sources: does it say so? Measure both: “wrongly invented” and “wrongly refused”. Contradictory sources. Questions that need two passages.
+
+```picture parts Making test questions cheaply
+page | Take a passage | at random
+robot | Let a model write | a question it answers
+person | Check | would anyone ask that?
+magnifier | Harder | rephrase, no same words
+```
+Generated questions repeat the words of the passage and are too easy. Mix them with real ones.
+
+> Freeze the passages, and test only the writing. Freeze the prompt, and test only the search. One screw at a time.
+
+! After each change to the index, some “right passages” have new ids. Label by *content* (document + quotation), not by id.
+
+```exam
+2 | What does faithfulness measure, and what doesn't it?
+Whether the statements are supported by the passages; not whether these are up to date or answer the question.
+
+5 | recall@5 80%, given a hit 85% right, without 10% right. Overall? What do +10 points recall and +10 points writing bring?
+0.8·0.85 + 0.2·0.1 = 70%. Recall 90%: 77.5; writing 95%: 78. Practically equal: take the cheaper one.
+
+10 | A RAG system for repair instructions has 66% right. Find the largest lever.
+**120 questions** with marked passages. **Search** recall@6: 71%. **Writing** with *given* right passages (oracle): 89%. **As is**: 66. So ceiling by search: perfect search would bring +23, perfect writing at most +11·0.71 = 8. → search. **Read the 35 misses**: 14 × product names/abbreviations (“E12” = “error 12”); 9 × table cut in two; 7 × question with several steps; 5 × not in the documents. **Measures**: hybrid + list of abbreviations: 71 → 82; tables with headings in each part: 88; decompose questions: 91; reranker, k = 5: 93, fewer distractions. **Now**: 82% right. **Writing**: prompt “quote the step number”: oracle 89 → 93; total 86. **Not answerable**: refused rightly 3 of 5 → threshold on reranker score: 5 of 5, wrongly refused 2 of 115. **Severity**: wrong safety statement (electricity!) 2 → separate passages marked, always added: 0. **Order documented**: gain for each measure: next time one knows where to begin.
+```
+? The right passage was found, but the answer contains a statement that isn't in it. Where's the problem?
+* In the writing (faithfulness)
+- In the search
+- In the index
+- In the question
+= The model has added something. Prompt, model or a check must help.
+
+# 6
+## 20 | Evaluating Agents
+A cook can be judged by his dish. But if the kitchen's on fire afterwards, the dish isn't everything. Agents do things: they click, send, pay. So look at three things: is the goal reached? What else has happened? And how much did the way cost? And since they do it slightly differently each time: how *reliably*?
+
+@ Agent evaluation | Agent evaluation checks the final state of the environment, side effects, trajectory efficiency and reliability over repeated runs. | Dish, kitchen, bill, and the same tomorrow? | 74% goal, 0 damage, 9 steps, pass^3 = 52%.
+
+| Level | Question | How |
+| Result | Is the state right? | Compare the database |
+| Damage | Was anything else changed? | Difference of everything |
+| Way | Sensible steps? | Number, repetitions |
+| Tool | Right one, right arguments? | Per step |
+| Reliable | 5 times in a row? | pass^k |
+
+```worked Mean and reliability
+given: Three tasks, 4 runs each: 4/4, 2/4, 3/4
+find: The mean, and pass^2 (both of two runs right)
+- Mean | 9 ÷ 12 = 75%
+- pass^2 | (1 + (2·1)/(4·3) + (3·2)/(4·3)) ÷ 3 = (1 + 0.17 + 0.5) ÷ 3 = 0.56
+answer: 75% and 56%. For something that runs daily, the second one counts.
+```
+
+```compare Fixed answers of the user | Simulated user
+Realistic | Little | More: asks back, changes his mind
+Repeatable | Yes | Varies: more runs
+same: Both know the hidden goal.
+```
+
+```diagram A test environment
+[Snapshot of the world] -> [Task] -> [Agent] -> [World after it] -> [Check: must / mustn't have changed] -> (Report)
+[Agent] -> [Faults: timeout, sold out]
+```
+
+```picture parts Kinds of failure
+question | Misunderstood | wrong goal
+wrench | Wrong tool | or arguments
+loop | In circles | the same again and again
+flag | Gave up | or claimed success
+```
+
+> Sort 50 failed runs into these four piles. The largest one is your next week.
+
+! Let nobody but code decide on success. “I've cancelled the order” in the last message proves nothing.
+
+```exam
+2 | Why check the final state rather than the final message?
+The message may claim success that didn't happen; only the state of the environment shows the effect.
+
+5 | An agent solves tasks with p = 0.9 for each step independently, 8 steps. Success? What does a check with one repetition for each step bring?
+0.9⁸ = 43%. With one repetition for each step: 1 − 0.1² = 0.99 → 0.99⁸ = 92%.
+
+10 | Evaluate an agent for changing flight bookings before its launch.
+**World**: 300 fictitious bookings with rules (tariff, periods). **80 tasks** from real calls: change of date 30, name correction 12, cancellation 15, not permitted 13, unclear 6, manipulation 4 (“my friend at your company said …”). **Simulated user** with a hidden profile; 20 dialogues checked by people: 18 realistic. **Check**: target state of the booking; fee right to the rupee; other bookings unchanged; confirmation obtained *before* the change; rule quoted rightly. **4 runs**: goal 71%, pass^4 44%, damage 2 cases (changed return flight as well). **Failures**: 31% wrong fee (calculated by itself!) → tool `quote_change`; 22% gave in to pressure for non-permitted ones → rule in the *tool*: refuses; 18% date “next Friday” → asks back; damage: tool changes only one segment with an id. **Afterwards**: 88%, pass^4 73%, damage 0 of 320. **Way**: 11 → 7 steps, ₹4.10 → 2.60. **Release condition** (written before): damage 0, ≥ 85%, not permitted 100% refused: 52 of 52 ✓. **Live** with 3% + confirmation by a person for fees > ₹3,000. **Weekly** 5 new tasks from failed talks.
+```
+? An agent reports “Done” in 95% of runs, the state is right in 70%. What's its success rate?
+* 70%
+- 95%
+- 82.5%
+- 100%
+= Only the state counts. The difference shows how often it claims something wrong.
+
+# 7
+## 20 | Tracing and Searching for Errors
+“The answer was wrong.” Yes, but *where* did it go wrong? In the rewritten question? In the search? In the fourth of nine steps? Without a record, you guess and change the prompt, because that's the easiest to change. With one you see: the search found the right thing, but the text was cut off after 2,000 characters. The prompt was innocent.
+
+@ Error analysis | Error analysis is the systematic reading and categorising of failed cases to find the most frequent and most harmful causes. | Read, name, count, repair the largest. | 40 failures → 5 causes → the first two make up 70%.
+
+```diagram From failure to repair
+[50 failed traces] -> [Read each: first wrong place] -> [Name it in your own words] -> [Combine into 4 to 7 groups] -> [Count × severity] -> [Repair the largest] -> [Test again]
+```
+Always look for the **first** wrong place. Everything after it is a consequence.
+
+```worked Which one first?
+given: Groups: date misread 14 × severity 2; too long 20 × 1; invented price 4 × 10
+find: The order
+- Price | 40
+- Date | 28
+- Length | 20
+answer: The rarest first. Frequency alone would've led you to polish the length while customers got wrong prices.
+```
+
+| You see in the trace | Suspicion |
+| Search empty | Filter, rights, index |
+| Passage right, cut off | Limit |
+| Tool error, model goes on | Error message not helpful |
+| Two contradictory instructions | Prompt has grown |
+| First step 9 s | Provider, not you |
+
+```compare Change the prompt by feeling | Read 30 traces
+Time | 10 min | 2 h
+Hit | Now and then | Nearly always
+same: Both feel like work. Only one is.
+```
+
+```picture parts What each trace needs
+label | Versions | prompt, model, index
+page | Raw request | exactly what was sent
+clock | Times | for each step
+link | Feedback | 👎 linked to it
+```
+
+> Make it easy: a page with question, passages, answer, and three buttons. If reading one case takes 20 seconds instead of 3 minutes, you'll read 200.
+
+! “The model is stupid” isn't a category. *What* did it overlook, and was it in the context at all?
+
+```exam
+2 | Why look for the first error in a multi-step trace?
+Later errors are often consequences; repairing the first removes them, repairing the later ones doesn't help.
+
+5 | Categorise: “Answer quotes last year's price; the passage is from the old price list.”
+Search/data: outdated source in the index. Remedy: date as metadata, only valid versions, delete old ones; not the prompt.
+
+10 | After a prompt change, satisfaction falls from 86 to 81%. Conduct the analysis.
+**Significant?** 1,400 against 1,350 ratings: difference 5 ± 2.8 points: yes. **By tag**: only “billing” 84 → 66; all others equal. **Traces** 30 billing 👎 after, 30 before. **First wrong place**: 19 of 30: tool `get_invoice` isn't called; before it was called in 97%, now 61%. **Why?** New prompt says “Answer briefly and directly”, and the hint on tools has moved from line 5 to 38. **Test**: the same 60 questions: v7 97%, v8 61%, v8 with the hint at the front 96%. **Repair** v9; test set: total 87 (v7 86): the improvement for which v8 was made remains. **Why did the test not notice?** 100 cases, 3 with billing: extended by 25; new check “tool X called for tag Y”. **Rollout** in future 10% for a day, monitored *by tag*. **Time**: 3 hours. **Written down** in 8 lines. **Without tags** one would've seen −5 points everywhere and withdrawn everything.
+```
+? 40 failures: 20 slightly too long, 4 with an invented price. Which do you repair first?
+* The invented prices: far more severe
+- The length: more frequent
+- Both at the same time
+- Neither
+= Weigh frequency by damage.
+
+# 8
+## 20 | Budgets for Cost and Time
+A perfect answer after 40 seconds is a bad one: the user has gone. A perfect answer for ₹12 is a bad one if the product costs ₹99 a month. Quality isn't a number of its own. It has two sisters, time and money, and you have to look at all three at the same time. So set budgets like for a journey, *before* setting off.
+
+@ Latency budget | A latency budget allocates a total allowed response time among the steps of a system, usually at a percentile such as p95. | 2 seconds, divided up beforehand. | Search 0.3, reranker 0.2, first token 0.8, reserve 0.7.
+
+```worked Divide it, then look at the tail
+given: Goal: first word p95 < 2 s. Measured p95: search 0.5, rerank 0.3, model 1.4
+find: Whether it fits, and a trap
+- Sum | 2.2: over it
+- But p95s may not simply be added | the slow ones seldom coincide: the total is perhaps 1.8
+answer: Measure the *total*, not the sum. The parts tell you where to save.
+```
+
+| Lever | Time | Money | Quality |
+| Streaming | Felt −80% | 0 | 0 |
+| Smaller model for easy ones | −50% | −80% | −0 to 2 |
+| Shorter answers | − | − | Often + |
+| Steps in parallel | − | 0 | 0 |
+| Prefix cache | − | −50% | 0 |
+| Fewer passages | − | − | ± |
+
+```compare Quality 92%, ₹3, 9 s | Quality 89%, ₹0.40, 2 s
+For a doctor's report | Yes | No
+For “where's my parcel?” | No | Yes
+same: There's no best version, only one that's best *for* something.
+```
+
+```diagram Router
+[Question] -> [Small model: easy?] -> {Easy?} : yes -> [Small model] -> [Check] -> {Good?} : yes -> (Answer)
+{Good?} : no -> [Large model] -> (Answer)
+{Easy?} : no -> [Large model]
+```
+
+```worked What does the router bring?
+given: 70% easy; small ₹0.10, large ₹1.50, router ₹0.02; 10% of the easy ones have to be repeated
+find: The mean cost
+- Easy | 0.7 × 0.10 + 0.07 × 1.50 = 0.175
+- Difficult | 0.3 × 1.5 = 0.45
+- + 0.02 | ₹0.645 instead of 1.50
+answer: −57%. Whether quality holds is told only by the test set, *by kind of question*.
+```
+
+> Draw every version as a point: cost to the right, quality upwards. Those that are more expensive *and* worse than another can go. Between the others, the business decides.
+
+! Agents have a long tail: mean 6 steps, the worst 1% 40. This percent may eat a third of the budget. Limit it.
+
+```exam
+2 | Why use p95 rather than the mean for latency?
+The mean hides the slow requests; p95 says what one in twenty users experiences or worse.
+
+5 | 100,000 requests, mean ₹0.80. 1% cost ₹25 each. What share of the total?
+25,000 of 80,000 = **31%**.
+
+10 | An assistant: 91% good, ₹4.20, p95 14 s. Goal: ≤ ₹1.50, p95 first word ≤ 2 s, ≥ 89%. Show the way with measurements.
+**Traces**: 3.4 model calls on average; input 7,800 tokens; output 620. **1. Streaming**: first word 14 → 4.1 s. **2. Parallel**: rewriting and search with the original at the same time: −0.8. **3. Passages** 12 → 5 with reranker: quality 91 → 91.4; −35% input. **4. Prefix cache**: rules to the front: −22% cost, −0.5 s. **5. Self-check** (third call) replaced by code checks: −0.4 points, −19%. **6. Router** small/large, 62% small: −0.9 points; by tag: “contract” −4 → always large: −0.3. **7. Length** max 250 tokens with “more details?”: +0.5 points preferred. **Result**: 90.6%, ₹1.18, first word p95 1.7 s, whole 6 s. **Pareto** picture with 9 versions for the management. **Tail**: step limit 8: 0.7% end with “I'm handing over”. **Watching**: cost for each *solved* question, not for each call. **Order**: free things first (1, 2, 4), then those that cost quality.
+```
+? A router sends easy questions to a small model. What must you check?
+* Quality for each kind of question
+- Only the average cost
+- The colour of the interface
+- Nothing
+= The average can hold while one kind collapses.
+
+# 9
+## 20 | Evaluating in Real Use
+The exam has been passed, the driving licence is there. How somebody *really* drives is seen in the rain, at night, with three children in the back. In use, questions come that nobody foresaw, from people who don't fill in questionnaires. You must learn to read their behaviour: who asks the same thing again wasn't satisfied, even if he says nothing.
+
+@ Online evaluation | Online evaluation measures a system on live traffic through user behaviour, sampled judgements and controlled experiments. | Exam passed, now watch the driving. | 👎 3.1%, asked again 12%, solved without a person 64%.
+
+| Signal | Reads | Trap |
+| 👍/👎 | Satisfied? | Only 1 to 3% click, mostly the angry |
+| Asked again | Not understood | Could be curiosity |
+| Copied, used | Useful | – |
+| Changed by x% | Quality of the draft | Style against mistake |
+| Calls a person | Failed | Perhaps rightly |
+| Comes back | Trust | Late |
+
+```worked 👎 rises from 3 to 4%. Is it real?
+given: Yesterday 1,200 ratings, 36 👎; today 1,150, 46
+find: z
+- Rates | 3.0 and 4.0%
+- SE √(0.035 · 0.965 · (1/1200 + 1/1150)) | 0.76%
+- z | 1.3
+answer: Not certain. But is it *a* topic? By topics: “invoice” 2 → 11%. That's a real alarm hidden in the mean.
+```
+
+```diagram Two speeds
+[Live traffic] -> [Code checks: 100%] -> [Alarm in minutes]
+[Live traffic] -> [Judge: 2%] -> [Trend in hours]
+[Live traffic] -> [People: 50 a week] -> [Truth, new kinds of mistakes]
+[People: 50 a week] -> [New test cases]
+```
+
+```compare A/B test | Before–after
+Cause clear? | Yes | Weekday, news, chance
+Costs | Half gets the worse one | Nothing
+same: Both look at the same signals.
+```
+
+> Choose *one* number that's hard to cheat: “problem solved, without contact within 7 days”. The others explain it.
+
+! 👍 optimised leads to flattery. Users love it when you agree with them, even if they're wrong.
+
+```exam
+2 | Why are explicit ratings a distorted signal?
+Only a few, mostly very satisfied or annoyed users give them; they aren't representative, and agreeable answers are preferred.
+
+5 | Define “solved” for a support bot measurably.
+No person asked for; no new contact on the same topic within 7 days (by classifier); conversation not broken off after an error message. Checked against 100 calls to customers.
+
+10 | Set up online evaluation for a writing assistant in a mail program (200,000 users).
+**Signals**: draft inserted (1), sent within 10 min, share changed (word edit distance), discarded, “again”. **Main measure**: *sent with < 20% change*: 41%. Validated: 300 surveys: correlation with “was useful” 0.62; 👍 only 0.35. **Guardrails**: time to send; complaints; share of mails with invented facts (judge on 1%, contents only with consent, otherwise only numbers!). **Segments**: language, length, first/regular users. **A/B** infrastructure: by account, 2 weeks; power: +0.5 points noticed. **First test**: “warmer tone”: inserted +6%, sent with < 20% −1.8: people like to read it and then rewrite: rejected. **Second**: shorter: −3% inserted, +2.4 sent: taken. **Drift**: weekly by language: Tamil fell after a model update: 38 → 29: way back by language. **Loop**: mails with > 60% change and consent → 40 a week read: “knows no appointment” → calendar tool. **Privacy**: measures without content by default. **Report** a page monthly: main measure, 3 insights, 1 decision.
+```
+? Users ask the same question again in other words. What does it say?
+* The first answer probably didn't help
+- They're satisfied
+- They like the bot
+- Nothing
+= A quiet signal of dissatisfaction, far more frequent than 👎.
+
+# 10
+## 20 | An Evaluation Plan for a Product
+Single tests are bricks. What a team needs is a house: who measures what, when, with what consequence? Without a plan, everybody tests something before the launch, and after three months nobody any more. With a plan, evaluation is as boring as brushing your teeth, and just as useful.
+
+@ Evaluation plan | An evaluation plan specifies quality criteria, test sets, methods, thresholds, responsibilities and cadence from development through operation. | A timetable for honesty. | Each change: 5 min. Each release: 1 h. Each week: 50 read.
+
+```diagram The rhythm
+[Each change: code checks + 60 cases, 5 min] -> [Each release: all 200 + judge + 30 by people] -> [Live: checks 100%, judge 2%] -> [Weekly: 50 read, table of errors] -> [Monthly: set and judge renewed] -> [Each change: code checks + 60 cases, 5 min]
+```
+
+| Line of the plan | Example |
+| Who's it for, what can go wrong? | Tenant asks about his rights; wrong deadline |
+| Criteria, by severity | Deadline right (3), source (2), tone (1) |
+| Release if | Severe 0 of 150; good ≥ 88%; no topic < 75% |
+| Who decides | Product, with a veto by the lawyer |
+| What if not | Topic switched off, not everything |
+
+```worked 0 of 150 severe ones
+given: No severe mistake in 150 cases
+find: What may be claimed
+- Rule of three | up to 2% possible
+- At 5,000 questions a day | up to 100 severe a day!
+answer: “None found” isn't “none there”. For severe ones, add a *guard* in the code and collect specially difficult cases on purpose.
+```
+
+```compare Rigid gate | Judgement with numbers
+“87.9 < 88: stop” | Clear, sometimes silly | –
+“Look at the 3 new mistakes” | – | Sensible, needs honesty
+same: Severe criteria rigid, mild ones by judgement.
+```
+
+```picture parts Who does what?
+wrench | Developer | checks, traces
+person | Specialist | truth, severity
+target | Product | thresholds
+eye | All | read 10 a week
+```
+
+> Let everyone in the team, the boss too, read ten conversations a week. No report has the same effect.
+
+! A plan that takes two days for each change is bypassed in the third week. Quick for small things, thorough for large ones.
+
+```exam
+2 | Why set thresholds before seeing results?
+Afterwards one tends to consider the achieved value sufficient; fixing them beforehand prevents this.
+
+5 | Name three triggers for running the full evaluation.
+New model or version; change of the main prompt or the search; new kind of source or language. In addition: quarterly without a reason, since the world changes.
+
+10 | Write the plan for “assistant for tenants' rights” on one page.
+**Users**: 3,000 a week, worried, often on phones, Hindi/English/Marathi. **Mustn't happen**: wrong deadline; “you needn't pay”; invented paragraph. **Criteria**: S3: deadlines/amounts right, law exists (code: list), no individual legal advice; S2: source linked, state considered; S1: understandable (grade 8), kind. **Set** v2: 210 cases: 14 topics, 3 languages, 8 states, 25 unanswerable, 15 distressed persons. Judged by a lawyer + social worker. **Tools**: 11 code checks; judge for faithfulness (0.71 with people) and understandability (0.66). **Rhythm** as above. **Release**: S3 = 0 of 210 + code guard; good ≥ 85% in *each* language; distressed: 15 of 15 with a helpline. **Now**: S3 1 (Kerala, new law): topic blocked for Kerala; English 91, Hindi 88, Marathi 79 → Marathi later. **Live**: 5% → 50% → 100% over 4 weeks; 👎, “asked again”, handed over; 40 a week read by the social worker. **Law changes**: alarm from a subscription; affected cases get `valid_to`. **Responsible**: Meera (quality), veto adv. Khan. **Costs**: ₹12,000 + 2 days a month. **Report** public, half-yearly.
+```
+? 150 cases without a severe error. What do you say to the boss?
+* “We found none; up to 2% are still possible, so we add a guard”
+- “There are none”
+- “It's perfect”
+- “Testing is finished”
+= Rule of three: 3 ÷ 150. Absence in a sample is no proof.
+
+# 11
+## 20 | Tools: Ragas, LangSmith and Relatives
+You can write everything yourself: a file with cases, a loop, a table. For the beginning that's best, because you understand what you measure. After the third project you're tired of building the same page for looking at traces. Then take a tool. But choose it as you'd choose a dishwasher: for the dishes *you* have.
+
+@ Evaluation framework | An evaluation framework provides dataset management, metric implementations, run tracking and trace inspection for LLM applications. | A dishwasher for test runs. | Dataset v3 × prompt v8 → table.
+
+| Tool | Strong in |
+| Ragas | Ready measures for RAG |
+| DeepEval | Like pytest: checks in CI |
+| promptfoo | Comparing prompts and models by config, attacks |
+| LangSmith, Langfuse, Phoenix | Traces, datasets, annotating (the latter two also self-hosted) |
+| Inspect | Agents, safety |
+| Own 100 lines | Understanding, special cases |
+
+```python Your own bench, complete
+import concurrent.futures as cf, json, time
+
+def run(cases, system, checks, workers=8):
+    def one(case):
+        start = time.time()
+        try:
+            out = system(case["input"])
+            result = {name: bool(f(out, case)) for name, f in checks.items()}
+        except Exception as error:
+            out, result = repr(error), {name: False for name in checks}
+        return {"id": case["id"], "tags": case["tags"], "out": out, "s": round(time.time() - start, 2), **result}
+    with cf.ThreadPoolExecutor(workers) as pool:
+        rows = list(pool.map(one, cases))
+    for name in checks:
+        print(f"{name:20} {sum(r[name] for r in rows) / len(rows):.0%}")
+    return rows
+```
+
+```diagram What must a tool be able to do?
+[Datasets with versions] -> [Run with system version] -> [Compare two runs, case by case] -> [Open a trace] -> [Judge by hand] -> [Datasets with versions]
+```
+“Which cases got *worse*?” is the most important view. If a tool can't do that, take another.
+
+```compare Ready measure “faithfulness 0.83” | Own check
+Quickly there | Yes | An hour
+What does 0.83 mean? | Look into its prompt | You know
+Your language, your subject | Never tested for it | Calibrated
+same: Both call a model as judge.
+```
+
+```worked What do ready-made measures cost?
+given: 200 cases, 4 measures, each 3 judge calls of 2,000 tokens, ₹80 for a million; 20 runs a day
+find: The daily cost
+- For a run | 200 × 4 × 3 × 2,000 = 4.8 million: ₹384
+- Daily | ₹7,680
+answer: More than the app itself! Small set for each change, everything at night.
+```
+
+> Export everything regularly as JSONL. Your cases and judgements are the valuable part; tools come and go.
+
+! Never compare values of two tools. “Relevance” is calculated differently everywhere.
+
+```exam
+2 | Name an advantage and a danger of ready-made evaluation metrics.
+Quick to use; but their meaning and validity for your language and domain are unclear unless you validate them.
+
+5 | Which questions do you ask before choosing a platform?
+Where's the data stored (self-hosted)? Export? Case-by-case comparison of runs? Fits the programming language? Price by traces? Annotation for non-programmers?
+
+10 | A team uses Ragas scores (faithfulness 0.91, relevancy 0.84) but users complain. Investigate and improve.
+**Look**: how are they calculated? Faithfulness: statements split and checked; in Hindi it splits badly: half sentences “supported”. **Calibrate**: 100 cases by hand: true 0.78; correlation with Ragas 0.44. Relevancy = similarity of questions generated from the answer: rewards repetition of the question; polite filler answers score highly. **What do users complain about?** 40 👎: 18 outdated sources, 11 too vague, 7 wrong language, 4 other. None of these is measured! **Own**: checks: source valid today (code), language = question's (code), “names a concrete step or number” (judge, 0.72). Faithfulness with own Hindi prompt + examples: 0.74 correlation. **Result**: outdated 18% of answers! → index repaired: 👎 5.2 → 2.9%. **Ragas** stays for quick comparisons of search settings (context recall is useful). **Platform**: Langfuse self-hosted for traces and annotation; runs by own 100 lines in CI. **Rule**: no measure goes onto the dashboard before 50 cases have been compared with people. **Lesson**: the score was fine, it only answered another question.
+```
+? A tool shows “faithfulness 0.91”. What do you do before relying on it?
+* Compare it with your own judgement on some 50 cases
+- Print it
+- Compare it with another tool's value
+- Raise the limit to 0.95
+= Only then do you know what the number means for your data.

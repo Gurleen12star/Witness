@@ -1,0 +1,620 @@
+# 1
+## 20 | How a Design Round Works
+“Design YouTube's recommendations.” 45 minutes, a blank board. There's no right solution, and that's precisely what frightens people. But nobody expects one. They want to see how you *think* when the task is too large: whether you ask, order, decide, calculate, and whether you notice yourself where it creaks.
+
+@ ML system design interview | An ML system design interview assesses how a candidate frames an open problem, proposes and justifies an end-to-end system, and reasons about trade-offs. | Think aloud, in order, with a pen. | 45 min: ask, frame, sketch, deepen, defend.
+
+```picture flow 45 minutes
+question | 5 | ask
+target | 5 | goal and measure
+page | 10 | whole sketch
+magnifier | 18 | two parts in depth
+scales | 7 | weak points, next steps
+```
+
+| They note | Good sign |
+| Framing | “Do we want clicks, or satisfied users?” |
+| Whole picture | Data → model → use → watching |
+| Depth | One part down to the formula |
+| Numbers | Rough calculation without being asked |
+| Honesty | “I'd test that, because …” |
+
+```diagram The board
+[Goal, measure, limits] -> [Data, labels] -> [Features] -> [Model: simple → better] -> [Serving] -> [Watching, tests]
+```
+Draw this *first* completely, small, in 10 minutes. Then deepen. Most fail by spending 30 minutes on the model.
+
+```worked The first calculation
+given: 100 million users a day, 10 feed calls each, peak 3 × the mean
+find: Requests a second
+- Mean | 10⁹ ÷ 86,400 ≈ 11,600
+- Peak | 35,000
+answer: 35,000 a second. So a model with 100 ms on *all* videos is out of the question: two stages. One line of arithmetic has decided the architecture.
+```
+
+```compare Weak | Strong
+“I'd use a transformer.” | Tool first | –
+“First popularity, then two towers, because …” | – | Reason first
+same: At the end, both may have a transformer.
+```
+
+> Offer choices: “I could go deeper into the negatives or into serving. Which interests you more?” It's a conversation, not a lecture.
+
+! Don't recite a memorised solution. The interviewer changes *one* assumption (“only 1,000 users”), and it collapses.
+
+```exam
+2 | What do you do in the first five minutes?
+Ask about users, goal, scale, available data and constraints, and summarise the task in one sentence.
+
+5 | Write five questions for “design a spam filter for comments”.
+What counts as spam? How many comments a second, how quickly must it decide? What costs more, missed or wrongly deleted? Which labels exist (reports)? Languages? Also: what happens on suspicion: delete, hide, person?
+
+10 | Write the notes on the board for “recommend jobs” after 15 minutes.
+**Goal**: applications that are *answered*; guardrail: fair by gender/region; reports of fraud. **Scale**: 20 M users, 500 k jobs, 2 M active/day, 200/s peak, < 300 ms. **Labels**: applied 1, answered 3; not clicked + seen = 0; delay up to 14 days. **Baseline**: same title + city, newest first. **Candidates**: (a) skills/embedding two towers, (b) location + title rule, (c) similar users → 500. **Ranking**: GBDT; 60 features: match of skills, distance, salary gap, freshness, response rate of the company, history. **Rules**: seen ones out, max 2 for each company, fraud score. **Serving**: item vectors hourly; ANN; features Redis; 120 ms. **Offline** nDCG@10 by time; **online** answered applications/user, 2 weeks. **Watching**: new jobs' exposure; gender gap in salary shown. **Cold start**: CV parsing. **Marked with ★** for depth: delayed labels, fairness. That fits on one board, and each line invites a question.
+```
+? After ten minutes of the interview, what should be on the board?
+* A complete rough sketch from data to watching
+- A detailed network
+- Nothing yet
+- Only the features
+= Width first, then depth where the interviewer is interested.
+
+# 2
+## 20 | Framing the Problem
+“Reduce hate comments.” Should you predict whether a comment *is* hate? Or whether someone *will report* it? Or how much harm it does if shown? Three targets, three systems. The choice is made in the first minutes, often without anyone noticing, and no later cleverness can repair a wrong one.
+
+@ ML objective | The ML objective is the quantity a model is trained to predict or optimise, chosen as a measurable proxy of the business goal. | What exactly does the model guess? | “Reported within 24 h, if shown 1,000 times.”
+
+```diagram From a wish to a target
+[Business: people feel safe] -> [Product: fewer harmful views] -> [ML: P(harmful ∣ comment)] -> [Label: judged by trained people]
+[Label: judged by trained people] -> [Watch: does it move the first box?]
+```
+
+| Wish | Tempting | Better |
+| More satisfied users | Click | Watched to the end, returned |
+| Less fraud | “Fraud yes/no” | Expected *loss* |
+| Better support | Shorter conversation | Solved within 7 days |
+
+```worked Two targets, two decisions
+given: Comment A: P(hate) 0.9, will be seen by 10. B: 0.3, by 100,000
+find: Which first for the human checkers?
+- By probability | A
+- By expected harmful views | 9 against 30,000: B
+answer: B. The target “probability” ignores what matters: how many people it hits.
+```
+
+```compare Classification | Regression, ranking
+“Late yes/no” | A limit is baked in | –
+“Minutes late” | – | Any limit later
+same: The same data. Predict what stays useful if the rule changes tomorrow.
+```
+
+```picture parts Five decisions
+clock | When | at the moment of …
+person | For whom | user? pair? list?
+target | What | label
+warning | What costs more | miss or false alarm
+door | What if unsure | person, rule
+```
+
+> Say a sentence with “at the moment”: “At the moment of the order, I predict …”. Half of all leaks become visible at once.
+
+! The goal of the company, the measure of the test and the loss of the model are three different things. Say aloud how they hang together.
+
+```exam
+2 | What is a proxy metric, and what's its danger?
+A measurable stand-in for the real goal; optimising it can diverge from the goal.
+
+5 | Frame “show fewer irrelevant notifications”.
+For (user, notification) at the moment of sending: P(opened and useful) − cost for annoyance; send if the expected value > threshold; limits for each day; label: opened within 1 h, muted/deleted negative; long-term measure: share who switch notifications off.
+
+10 | Frame three alternatives for “reduce food waste in supermarkets” and choose.
+**A: demand forecast** by product × shop × day: action: order less. Data there, daily; success: waste + empty shelves. **B: discount**: at 16:00 for each item expiring tomorrow: P(sold ∣ discount d); action: choose d for max. expected income; needs experiments with d; label at once. **C: image recognition** of the shelf's ripeness: cameras, hardware, unclear action. **Compare**: potential: waste arises 60% by over-ordering, 25% by unsold remains, 15% damage. Effort A 3 months, B 2, C 12. Dependence: A changes the ordering process (many people), B a label printer. **Choice**: B first as a quick proof (one shop, random discounts 20/30/50% for 6 weeks → demand curve), A in parallel, since larger. C no. **Target B**: not “sold?” but income − disposal cost − *cannibalised* full-price sales (whoever would have bought anyway): needs control group. **Guardrail**: customers wait for 16:00: share of regulars' purchases after 16:00. **Success**: kg of waste for each ₹ lakh of turnover, −15% in 3 months.
+```
+? Two comments: one surely nasty with 10 viewers, one perhaps nasty with 100,000. Which is checked first?
+* The one with the higher expected harm: the second
+- The surely nasty one
+- The older one
+- By chance
+= Probability times reach.
+
+# 3
+## 20 | Data and Features at Scale
+In the interview you say: “As a feature I'd take the purchases of the last seven days.” A nod. Then: “How do you get it, for 50 million users, in five milliseconds?” Now the difference shows between somebody who knows notebooks and somebody who knows systems. A feature is a promise: always there, always fresh, always calculated the same.
+
+@ Feature serving | Feature serving delivers precomputed or on-the-fly feature values to a model at inference time within latency limits. | Every ingredient ready at hand when the order comes. | 80 features in 8 ms.
+
+| Freshness | Calculated | Kept in |
+| Static: age of account | Daily | Key-value store |
+| Slow: purchases in 90 days | Nightly | Key-value store |
+| Fast: clicks in 10 min | Stream | Redis |
+| Now: hour, cart | In the request | – |
+
+```worked Fits into memory?
+given: 50 million users × 60 features × 4 bytes + key 40 bytes; 3 copies
+find: The size
+- For each user | 280 bytes
+- All | 14 GB
+- × 3 | 42 GB
+answer: Fits on three ordinary machines. 5,000 requests a second × 500 items × 40 item features: keep these in the memory of the ranking service, not over the network.
+```
+
+### Where do labels come from?
+```diagram Labels
+[Behaviour: free, distorted] -> [Training]
+[People: exact, dear] -> [Test, difficult cases]
+[Rules, old systems: much, noisy] -> [Pre-training]
+[Late: 30 days] -> [Train on complete days only]
+```
+
+```compare Random split | By time
+Offline value | 0.89 | 0.81
+In use | 0.80 | 0.80
+same: The second tells the truth.
+```
+
+```picture parts Three classical holes
+eye | Future | purchase date + 1
+loop | Shown only | never seen the rest
+people | Same user on both sides | knows him already
+```
+
+> Draw *one* arrow back: predictions + features used → log → training. It closes the loop and shows that you've operated something before.
+
+! “We'll log everything.” 35,000 requests × 500 candidates × 80 features × 4 bytes = 5.6 GB a second. Log the ones shown and 1% of the others.
+
+```exam
+2 | Why log features at serving time?
+So training uses exactly the values the model saw, avoiding skew and leakage.
+
+5 | 3 billion events a day at 200 bytes. Storage for 90 days raw, compressed 5:1? Rate a second?
+600 GB a day → 120 GB compressed → 10.8 TB; 35,000 a second on average.
+
+10 | Design the feature side of a delivery-time forecast (1,000 requests/s, 20 cities).
+**Features**: route (map service 60 ms!): own table of travel times between cells × hour, 40 M entries, cached; live factor by road from riders' GPS (stream, 5 min); restaurant: median preparation time of the last 20 orders by dish kind (stream), open orders now; riders free within 2 km (geo index, seconds); weather (15 min); hour, holiday. **Freshness test**: preparation time 1 h instead of 1 min old: MAE +2%; open orders 10 min old: +9% → stream only for this and riders. **Online**: one batch call to Redis (12 keys) 3 ms; p99 7. **Missing**: restaurant new → cuisine × district median + flag; *the same* in training: 3% of training rows masked at random. **Point in time**: values stored with their moment; training from the log of the live values. **Scale**: 1,000/s × 30 features trivial; GPS 60,000 events/s: Kafka 32 partitions, by cell. **Checks**: distribution hourly by city; GPS share < 80% → alarm. **Deletion**: rider positions after 30 days only by cell. **Costs** dominated by the stream: ₹1.8 lakh a month; the 9% are worth ₹20 lakh.
+```
+? What decides whether a feature needs a stream?
+* How much worse the model gets with an older value
+- Whether it sounds modern
+- Its name
+- The size of the company
+= Measure the loss with a stale value. Often a day is fresh enough.
+
+# 4
+## 20 | Designing a Feed
+500 friends and pages wrote 2,000 things since yesterday. You've got eight minutes. Which 20 do you see, in which order? This is the most frequent task of all, and it contains everything: finding, sorting, several goals that contradict each other, freshness, and the question of what you're doing to people with it.
+
+@ Feed ranking | Feed ranking selects and orders posts for a user by a weighted combination of predicted outcomes, subject to diversity and integrity rules. | The best 20 of 2,000, for you, now. | Score = Σ weight × probability.
+
+```diagram The whole thing
+[Post written] -> [Fan-out: into the lists of followers]
+[Open the app] -> [Candidates: followed 1,000, similar 500, new 100] -> [Light model: → 300] -> [Heavy model: 8 probabilities] -> [Value formula] -> [Rules, variety] -> (20)
+```
+
+```worked A value formula
+given: P(like) 0.2, P(comment) 0.02, P(30 s read) 0.4, P(hide) 0.01; weights 1, 8, 2, −50
+find: The score; and if P(hide) is 0.03
+- Plus | 0.2 + 0.16 + 0.8 = 1.16
+- Minus | 0.5 → 0.66
+- With 0.03 | −0.34
+answer: 0.66 or −0.34. Small probabilities with large weights decide. *Who sets the weights?* Long-term tests, not feeling.
+```
+
+```compare Fan-out when writing | When reading
+A normal person (300 followers) | Good: 300 entries | –
+A star (50 million) | Too much | Fetch when opening
+same: Real systems do both.
+```
+
+| Rule | Reason |
+| Max. 2 in a row from one author | Variety |
+| Seen ones out (Bloom filter) | No repetition |
+| Suspicious: fewer views | Safety |
+| 5% new authors | A chance |
+
+```picture parts Depth: what do they ask?
+clock | New post | no signals yet
+loop | Echo | only ever the same
+warning | Angry comments | count as success?
+scales | Weights | how chosen?
+```
+
+> Name the ugly side yourself: comments also come from anger. Then propose: predict “comment, friendly tone” separately, and hold a group with less ranking for months to see the long-term effect.
+
+! 300 posts × 8 outcomes in 60 ms: one multi-task network, batch on the GPU, user part calculated once. Say it with numbers.
+
+```exam
+2 | What is fan-out on write?
+When a post is created, its id is immediately inserted into the feed lists of all followers, so reading is cheap.
+
+5 | 200 million posts a day, 200 followers on average. Insertions a second? Storage for 500 entries at 16 bytes for 300 million users?
+40 billion ÷ 86,400 = 463,000/s; 300 M × 8 KB = 2.4 TB.
+
+10 | Go deep: multi-task model, calibration, exploration, evaluation for the feed.
+**Model**: shared bottom overfits when tasks conflict → MMoE: 6 experts, a gate for each of 8 tasks; inputs: user history (last 100 posts by attention with the candidate), post embedding, author pair features, context. Loss Σ wₖ·BCE; rare tasks (hide 0.3%) weighted, afterwards *calibrated*, as the value formula multiplies probabilities. **Position** as an input, fixed to 1 when serving. **Sampling** of negatives 10% → correct the logit by ln 0.1. **Exploration**: 2% slots with a bonus for uncertainty; new posts get 100 guaranteed views among a suitable group. **Offline**: AUC by task, by user group; replay of the value formula with IPS. **Online**: main measure: active days in 28; daily: time, hides, reports, posts *written*; 4 weeks, 1% holdback for half a year. **Weights**: first derived by regression: which behaviour today predicts return in 4 weeks? then tuned in tests. **Result example**: weight comment 8 → 4: comments −9%, reports −14%, active days +0.2%: taken. **Serving** p99 45 ms. **Fallback**: light model, then chronological.
+```
+? Why not simply rank by predicted comments?
+* Anger produces comments as well, and people leave in the long run
+- Comments can't be counted
+- It's too slow
+- Nobody comments
+= Combine several outcomes, with negative ones strongly weighted, and watch the long-term effect.
+
+# 5
+## 20 | Designing Fraud Detection
+In a second you must decide: honest customer or thief? If you let the thief through, you pay. If you stop the customer, he's embarrassed at the till, and never comes back. And the thief learns from every no. Fraud detection is chess against an opponent who doesn't keep to the rules, with a clock at 100 milliseconds.
+
+@ Fraud detection system | A fraud detection system scores transactions in real time, triggers graded actions, and is continually updated with delayed, incomplete labels against adaptive adversaries. | A doorman who learns, against burglars who learn. | Pass, ask, block.
+
+```diagram In 100 ms
+[Payment] -> [Rules: known patterns] -> [Features: 20 ms] -> [Model] -> {Expected loss} : small -> [Let through]
+{Expected loss} : middle -> [Second factor]
+{Expected loss} : large -> [Block, person]
+[Let through] -> [Complaint, up to 60 days] -> [Label]
+```
+
+| Feature | Catches |
+| Number in the last 10 min | Trying out cards |
+| Distance ÷ time since the last | Two cities in an hour |
+| New device + new address | Taken-over account |
+| Amount ÷ usual amount | Unusual |
+| Accounts on the same device | Rings |
+
+```worked Three answers instead of two
+given: p = 2%, amount ₹20,000. Blocking an honest one costs ₹600; second factor ₹15, stops 90% of frauds
+find: The expected cost of each answer
+- Let through | 0.02 × 20,000 = 400
+- Block | 0.98 × 600 = 588
+- Ask | 15 + 0.1 × 400 = 55
+answer: Ask. The middle answer carries the system. Whoever only designs yes/no leaves the best one out.
+```
+
+```compare Rules | Model
+New pattern today | In an hour | Tomorrow
+Subtle combinations | No | Yes
+Explanation | At once | With effort
+same: Together: rules for quick reactions, a model for the bulk.
+```
+
+```picture parts Difficult things
+hourglass | Late labels | 60 days
+eye | Blocked = never known | let 0.5% through
+fox | The opponent adapts | features he can't see
+link | Rings | graph of devices
+```
+
+> Speak in rupees: “At a budget of 0.2% false alarms we stop 78% of the *amount*.” That's how the bank thinks.
+
+! AUC 0.99 means little at 0.1% fraud. Precision and share of the amount at the threshold used.
+
+```exam
+2 | Why are labels delayed and incomplete in fraud detection?
+Customers complain weeks later, some never; and for blocked payments one doesn't learn whether they'd have been fraud.
+
+5 | 10 M payments a day, 0.1% fraud, recall 80%, false alarm rate 0.3%. Precision? Alarms a day?
+8,000 right, 29,970 wrong: precision 21%; 38,000 alarms.
+
+10 | Design depth: training with delayed labels, graph features, reaction to attacks, evaluation.
+**Labels**: mature after 45 days (92% of complaints); train on ≥ 45 days old + separately a quick model on early signs (issuer alerts after 2 days); positive-unlabelled weighting for the youngest 45 days. **Blocked**: 0.5% of the “block” zone under ₹3,000 let through at random, weight 200. **Weights by amount** (√amount). **Graph**: card–device–address; features: number of accounts at a device in 7 days, share of known frauds within 2 steps, component size; online by counters in Redis, the 2-step share nightly; GNN later: +3 points recall on rings. **Attack**: monitor by BIN × shop × 5 min: 10-fold number of small amounts → automatic rule “second factor for this BIN” for 2 h, analyst informed. **Model updates**: daily, candidate against live on the newest mature *and* early labels; released with a gate. **Adversary**: thresholds slightly randomised; messages say nothing about the reason. **Evaluation**: € recall at 0.3% alarms: 61 → 74%; by country, new customers: false alarms 0.9% (!): own threshold. **Online**: 5% old version as a comparison. **Failure**: features down → rules + limit. **Fairness**: false alarms by postcode quarterly.
+```
+? A medium suspicion. Which action is mostly the best?
+* Ask for a second factor
+- Block
+- Let through
+- Close the account
+= It costs the honest customer seconds and stops most thieves.
+
+# 6
+## 20 | Designing Search
+“cheap red dress for a wedding in June”. Seven words, and in them: a price, a colour, a thing, an occasion, a season, and something unsaid: *in my size, deliverable*. A search has 200 ms to understand this, to look through ten million products, and to put the right one on place one. For nobody looks at page two.
+
+@ Search system design | A search system interprets queries, retrieves candidates from an index, ranks them with learned models, and learns from user behaviour. | Understand, find, sort, learn. | 10 million → 1,000 → 24.
+
+```diagram The way
+[Question] -> [Correct, split, recognise filters] -> [Words: index] -> [Merge]
+[Correct, split, recognise filters] -> [Meaning: vectors] -> [Merge]
+[Merge] -> [Ranking 1: 1,000 → 200] -> [Ranking 2: → 24] -> [Page] -> [Clicks, purchases] -> [Ranking 2: → 24]
+```
+
+| Part | Example |
+| Spelling | “rde drss” → red dress |
+| Attributes | colour = red, type = dress |
+| Synonyms | frock, gown |
+| Intention | Buying, not reading |
+
+```worked How large is the index?
+given: 10 million products, 80 different words each; an entry takes 5 bytes compressed; vectors 128 bytes
+find: Word index and vectors
+- Words | 800 million × 5 = 4 GB
+- Vectors | 1.3 GB (+ graph 1.5)
+answer: Everything fits into the memory of one machine. Several are needed for *speed* and failure, not for size. In the interview, that's a point many get wrong.
+```
+
+```compare Frequent questions (“shoes”) | Rare ones
+Share of all | 10% of texts, 60% of the traffic | 90% of texts, 40% of traffic
+Signals | Many clicks: ranking learns by itself | None: words, meaning, attributes
+same: Measure them *separately*.
+```
+
+```picture parts What goes into the ranking?
+magnifier | Question × product | BM25, cosine
+star | Product | sales, returns, rating
+person | Person | size, price level
+truck | Now | deliverable?
+```
+
+> Explain how a new product gets a chance: features of content, prior from its category, some guaranteed views.
+
+! A click isn't satisfaction. Purchase, and *not returned*. And correct for position.
+
+```exam
+2 | Why use two ranking stages?
+The first cheap one narrows thousands to hundreds, so that an expensive, more precise model can be applied within the time limit.
+
+5 | Query “iPhone 15 case blue” shows phones. Causes and remedies.
+“iPhone 15” dominates; the type isn't recognised. Recognise the category (last noun: case) and filter/boost; compatible-with as an attribute; cross-encoder for the top 50; negative examples from exactly such cases.
+
+10 | Depth: learned ranking from clicks, evaluation, freshness, multilingual questions.
+**Labels**: purchase 4, cart 2, click > 10 s 1; corrected for position by a click model (P(seen) from 1% randomised swaps); pairs within a query. **Model**: LambdaMART, 120 features; stage 2: cross-encoder distilled, 200 × 0.1 ms. **Offline** nDCG@10 on (a) judged 3,000 queries × 20 (0–3) with frequency strata, (b) clicks. Correlation with online: (a) 0.7, (b) 0.5. **Interleaving** instead of A/B for quick comparisons: mixes both lists, 10 to 50 times as sensitive; A/B only for the finalists. **Freshness**: price, stock by event in < 1 min (own small, changeable structure beside the large index); text hourly. **Languages**: “lal joota”, “laal jutta”: transliteration + multilingual embedding; attributes in a common list; separate metric: Hinglish nDCG 0.41 → 0.58. **No hit** 6 → 1.8%: drop the least important word, visibly: “Results without ‘wedding’”. **Operation**: 8 shards × 3; p99 140 ms: hedged request after 60 ms. **Guardrail**: turnover of small sellers, adverts marked. **Next**: conversational search: only for 4% of questions with > 6 words.
+```
+? “iPhone 15 case” brings phones first. What's missing?
+* Recognising that a case is wanted, not a phone
+- More phones
+- A larger index
+- More speed
+= Understanding the question comes before ranking.
+
+# 7
+## 20 | Designing a RAG Assistant
+“Build an assistant that answers questions on our 2 million documents.” Everybody can do the demo today. That's why the interview asks about everything else: who may see what, how do you notice when it's wrong, what happens if a document is changed, and what does it cost with 10,000 employees? Precisely what's missing in the demo.
+
+@ RAG assistant design | Designing a RAG assistant covers ingestion, access control, hybrid retrieval, grounded generation, evaluation, freshness, cost and safety at organisational scale. | A library with rights, opening hours and a fire alarm. | 2 M documents, 10,000 people, answers with sources.
+
+```diagram Two systems
+[Sources: wiki, drive, tickets] -> [Extract] -> [Cut + rights + date] -> [Index: words + vectors]
+[Question + who] -> [Rewrite] -> [Search *with* rights] -> [Rerank] -> [Model] -> [Check] -> (Answer + sources)
+[Index: words + vectors] -> [Search *with* rights]
+```
+
+```worked Estimate in two minutes
+given: 2 M documents × 15 passages × 768 dims int8; 10,000 people × 8 questions a day; 4,000 + 400 tokens; ₹80/₹400 for a million
+find: Vectors, peak load, monthly cost
+- Vectors | 30 M × 768 = 23 GB
+- Peak | 80,000 ÷ 8 h × 3 ≈ 8 a second
+- Cost | 80,000 × 22 × (0.32 + 0.16) = ₹8.4 lakh
+answer: One machine for the index; the money goes into the model. So: prefix cache, small model for easy ones.
+```
+
+| They'll ask | Answer in a line |
+| Rights changed? | Checked against the directory for each query; filter in the search |
+| Document deleted? | Event → passages out within minutes |
+| Contradiction? | Newest, official source first; show both |
+| Table questions? (“how many …”) | Another way: SQL on extracted fields |
+| Hallucination? | Only from passages, check, “I can't find it” |
+
+```compare Large context, no search | RAG
+2 M documents | Impossible | Yes
+One contract of 80 pages | Good | Can miss things
+same: Offer both: “ask this document” and “ask everything”.
+```
+
+```picture parts Where does quality come from?
+scissors | Cutting | most underrated
+link | Hybrid + rerank | +10 to 20 points
+check | Evaluation | 200 questions
+eye | Reading failures | weekly
+```
+
+> Propose an order: “First one department with 200 documents and 50 users. After four weeks we know which questions really come.”
+
+! Cached answers by meaning must be tied to rights. Otherwise the trainee reads the answer that the board got.
+
+```exam
+2 | Where must access control be enforced in a RAG system?
+In retrieval itself, per user and query, before passages reach the model; not by asking the model to keep secrets.
+
+5 | Latency budget 3 s to the first word: divide it.
+Rewrite 0.3 (small model, parallel to a search with the original), search 0.1, rerank 0.15, prefill 0.6, network 0.1; reserve 1.7 for peaks. p95 measured on the total.
+
+10 | Depth: evaluation and improvement loop, access control in detail, failure cases.
+**Evaluation**: 200 questions by 6 departments, marked passages; recall@8, faithfulness (judge 0.7 kappa), right, refused; by department and source. Release: right ≥ 85, unfaithful ≤ 3. **Loop**: 👎 + “no answer” → weekly 40 → categories: missing document (goes to the owner!), cutting, outdated, model. **Rights**: groups for each document as a list of ids in the passage; user's groups resolved at login, cached 5 min; filter in the index: for users with few rights the ANN search can return too few → partition by large areas + exact search if < 50,000 permitted passages. *Titles* are secret too: never “there's a document you mustn't see”. Changes: event; nightly comparison of 1% finds drift. **Injection**: anyone can write in the wiki: passages as data; no tools with an effect; links only to known domains. **Failures**: search down → honest message, not an answer from memory; model down → passages alone, as a search page: still useful! **Freshness** shown: “as of 3 Feb”. **Costs** by department visible. **Success**: time until found (task test 9 → 3 min), questions to the service desk −22%.
+```
+? The language model is down. What can the assistant still offer?
+* The passages found, as a search page
+- Nothing
+- Invented answers
+- An error code only
+= Design for partial failure: search without the model is still useful.
+
+# 8
+## 20 | Serving at Scale
+Your model is right. Now a million people come at eight in the evening. The question is no longer *how good*, but *how quickly, how much, and what if a machine dies?* Interviewers like this part, because one can't have learned it by heart. You have to calculate. Fortunately, four formulas are enough.
+
+@ Capacity planning | Capacity planning estimates the computing resources needed to meet expected load and latency targets with reserve for failures and growth. | How many cooks for how many guests? | 20,000/s, 12 ms → 400 cores at 60%.
+
+$ busy = requests a second × seconds for each (Little's law) | 20,000 × 0.012 = 240 cores busy at the same time.
+
+```worked From load to machines
+given: Peak 20,000/s; 12 ms CPU for each; target 60% busy; 32 cores a machine; one of three zones may fail
+find: The machines
+- Cores | 240 ÷ 0.6 = 400
+- Machines | 12.5 → 13
+- Zone may fail | the remaining two must carry it: × 1.5 = 20
+answer: 20. Why 60%? At 90% waiting becomes about ten times as long as the work (∝ 1/(1 − ρ)).
+```
+
+| Lever | Factor | Price |
+| Calculate beforehand (batch) | ∞ | Freshness |
+| Cache for frequent ones | 2 to 10 | Freshness |
+| Batches on the GPU | 5 to 50 | +5 to 20 ms |
+| Distil, quantise | 2 to 10 | −0 to 1% quality |
+| Two stages | 100 | Recall |
+
+```diagram Under overload
+(Too much) -> [Autoscaling: minutes] -> {Still too much?} : yes -> [Simpler model] -> {Still too much?  } : yes -> [Cache / popular] -> {Still?} : yes -> [Refuse quickly]
+```
+Each step is worse and *works*. It's called graceful degradation, and it impresses.
+
+```compare CPU | GPU
+Boosting, small networks | Good | Wasted
+Large network, batches | Slow | 10 to 100 ×
+One request at a time | Good | Expensive
+same: Count cost for a million predictions, not the price of the machine.
+```
+
+```picture parts The slowest one decides
+people | 100 calls in parallel | each 1% slow
+warning | All fast? | 0.99¹⁰⁰ = 37%
+clock | Remedy | time limit, second attempt, partial results
+```
+
+> Say where the bottleneck is *before* you optimise: network, features, model, or sorting? Mostly it's the features.
+
+! Autoscaling needs minutes, a push message to everybody needs seconds. Scale before it, or spread the message.
+
+```exam
+2 | State Little's law.
+Average number in the system = arrival rate × average time in the system.
+
+5 | GPU: batch of 32 in 20 ms; single one 8 ms. Maximum throughput of each? What does waiting up to 10 ms for a batch cost?
+1,600/s against 125/s. Worst latency about 10 + 20 (+20 if one is just running) = 30 to 50 ms instead of 8.
+
+10 | Serve a ranking network (300 candidates, 5 M parameters) at 8,000/s with p99 < 100 ms and minimal cost.
+**Work**: 2.4 M scores a second. CPU: 25 µs each → 60 cores… × 1/0.6 → 100 cores, + features. GPU: 40 M scores/s in batches of 20,000: one is enough, 3 for zones. **Costs**: 100 cores ≈ 4 machines × 1.5 = 6 × ₹60/h = 360; GPUs 3 × ₹90 = 270 + feature transport. Close: decide by *features*: 300 × 60 floats × 8,000/s = 576 MB/s network to the GPU service. **Trick**: user part of the network once per request (not 300 times): −40%; item vectors kept in the GPU's memory: only ids are sent: 10 MB/s. → GPU. **Batching** of requests max. 4 ms. **p99**: features 25, network 4, wait 4, compute 6, rules 5: 50 ms; tail by garbage collection: hedging after 40 ms on 3% of the requests. **Overload**: 150 candidates instead of 300 (−1% nDCG), then light model. **Rollout**: weights + item vectors as *one* version. **Load test** with recorded traffic × 2. **Autoscaling** by queue time, not utilisation. **Forecast**: +30% at festivals: reserve a day before.
+```
+? Your machines are 90% busy on average. What happens to the waiting time?
+* It rises sharply, about ten times the working time
+- It stays the same
+- It falls
+- It doubles exactly
+= Waiting grows like 1 ÷ (1 − utilisation).
+
+# 9
+## 20 | Weighing Up, and Defending It
+“Why not a transformer?” It isn't an attack. It's an invitation to show that you *chose*, and didn't just take. Every decision has a price. If you can name the price of your own, nobody can surprise you any more. If you defend everything as perfect, you've lost at the second question.
+
+@ Trade-off | A trade-off is a situation in which improving one property worsens another; a good design states which side it chooses and why. | You can't have everything; say what you give up. | −1% accuracy for ×10 speed.
+
+```text The sentence that always works
+I take X, because here Y matters most.
+It costs us Z.
+If W changes, I'd switch to V.
+```
+
+| Choice | Against |
+| Precision | Recall |
+| Fresh | Cheap |
+| Simple | Accurate |
+| One model for all | One for each group |
+| Exploring | Using |
+| Explainable | A little better |
+
+```worked Is the larger model worth it?
+given: +0.4% conversion on ₹50 lakh a day; ₹6 lakh a month more computing; two weeks of work
+find: The balance
+- Gain | 50 × 0.004 × 30 = ₹6 lakh turnover; at 20% margin 1.2
+- Cost | 6
+answer: No. In *turnover* it's a draw, in margin a loss. Always ask: turnover or profit?
+```
+
+```compare Defending | Thinking on
+“No, that's better.” | Closed | –
+“Good point. At 10× the load I'd …” | – | Open
+same: Both keep their solution. Only one gains the interviewer.
+```
+
+```diagram A changed assumption comes in
+(“Now only 1,000 users.”) -> [What does it break?] -> [Two stages unnecessary; too few data for a network] -> [Simpler: rules + content] -> (Say what remains the same)
+```
+
+```picture parts Questions that surely come
+question | Why not simpler? | show the baseline
+warning | What if it fails? | fallback
+scales | Fair? | by group
+clock | In a year? | grows how?
+```
+
+> Criticise your own design before they do: “The weakest place is the labels. If I had two more weeks, I'd …”
+
+! “It depends” is only the first half of an answer. The second is: *on what*, and what you'd do in each case.
+
+```exam
+2 | How do you answer “Why not a deep network?”
+With the baseline and the condition: “With 50,000 rows of a table boosting is as good, cheaper and explainable; with text/pictures or millions of rows I'd change.”
+
+5 | Weigh one global model against one for each of 30 countries.
+Global: more data, small countries profit, one operation; may miss peculiarities. Per country: fits, but 30 trainings, little data in small ones. Middle: global with country as a feature + own threshold/calibration; exceptions where it measurably helps.
+
+10 | The interviewer challenges your recommender five times. Reply.
+**1 “Too complicated.”** Right for the start: popular + similar items brings an estimated 70%; I'd build it in 2 weeks and use it as a fallback for ever. **2 “Your labels are clicks.”** Yes, they reward headlines; hence target = 30 s read, hidden −; check against surveys; weights by return after 4 weeks. **3 “A teenager only sees diets.”** Serious: topic limits, no personal amplification of sensitive topics for minors, resetting, control group; I'd have that decided by people outside the ranking team as well. **4 “Latency doubles, what do you throw out?”** First candidates 500 → 300 (recall −1.5%), then the cross feature that needs a network call (−0.3% nDCG for 18 ms); not the safety filter. **5 “Offline +6%, online 0.”** First: is the logging right (same model live)? then position bias/old policy in the data; then sample size: could we even see +1%? then: perhaps the metric is not what people want: look at 50 lists. **What they all have in common**: concede what's right, a number, a next step.
+```
+? “Your weakest point?” What's the best answer?
+* Name a real one and how you'd test or fix it
+- “There is none”
+- “The time was too short”
+- Silence
+= Whoever knows his weak points can be trusted with a system.
+
+# 10
+## 20 | Three Designs From Beginning to End
+Riding a bicycle isn't learned by reading. So here are three small rides, each in the same order: ask, goal, numbers, sketch, model, use, weak points. Cover the solution, set a clock for 20 minutes, and draw your own first. Then compare: not *the same?* but *what did I forget?*
+
+@ Design walkthrough | A design walkthrough applies the same ordered steps to a concrete problem to practise completeness and pacing. | Practice ride. | Arrival times, picture search, moderation.
+
+```diagram Always the same order
+[Ask] -> [Goal + measure] -> [Numbers] -> [Data] -> [Simple] -> [Better] -> [Serving] -> [Watch] -> [Weak points]
+```
+
+### 1. Arrival time for taxis
+| Step | In a line |
+| Goal | Minutes until arrival; too optimistic is worse: quantile 0.6 |
+| Numbers | 5,000/s, < 50 ms |
+| Data | Finished trips, GPS |
+| Simple | Distance ÷ mean speed by hour |
+| Better | Route by segments + boosting on the error |
+| Watch | Error by city, rain; bias |
+
+```worked Why learn the *rest*?
+given: Routing says 20 min, the truth is 24 on average in rain
+find: What the model learns
+- Target | truth − routing = +4
+- Rain, evening, area | explain the 4
+answer: The rest is small and similar everywhere; physics stays in the routing. New city: works at once.
+```
+
+### 2. Search by photo (“where can I get this lamp?”)
+Detector cuts out the object → embedding (trained with pairs customer photo–product photo) → 20 million vectors, 20 GB with int8 at 1,024 dims → re-ranking by colour and price. Weak point: customer photos are dark: augmentation and real pairs. Measure: recall@10 on 2,000 *customer* photos, not product photos.
+
+### 3. Moderating pictures
+```compare Block at once | Ask people
+Certain (> 0.98) | Yes | –
+Between | – | Sorted by expected views
+same: Both are logged, and one can object.
+```
+```picture parts Think of them
+people | The checkers | see terrible things: protect them
+globe | Cultures | what's allowed differs
+loop | New trends | labels weekly
+judge | Objection | overturned? → label
+```
+
+> After each practice design, one sentence: “Next time I'll think of … earlier.” After ten you'll have your personal list.
+
+! Whoever has only ever *read* designs is speechless in front of the board. Draw them, aloud, with a clock.
+
+```exam
+2 | Why predict the residual over a routing engine rather than the whole duration?
+The engine already explains most of it; the residual is smaller, more uniform and transfers to new areas.
+
+5 | Moderation: 50 M pictures a day, 0.2% bad; model at 95% recall flags 1% of good ones. Load for people? What do you change?
+500,000 + 95,000: far too many. Block > 0.98 automatically, below 0.5 let through but re-check when views rise; people only for the middle × expected views: e.g. 20,000 a day.
+
+10 | Do design 4 yourself in the same form: “Suggest short replies in a chat app.” Model answer:
+**Ask**: languages? on the device (privacy)? **Goal**: suggestion tapped *and* conversation goes on; harm: unsuitable suggestion 0. **Numbers**: 2 billion messages a day; on the phone: < 50 ms, 20 MB. **Data**: messages mustn't be collected: public dialogues + federated learning/opt-in. **Simple**: 200 fixed replies, classifier chooses 3. **Better**: small encoder; reply embeddings; top 20 → variety (not “Yes”, “Yes!”, “Yep”): cluster by meaning, one from each. **When none?** Trigger model: only for 30% of messages: showing nothing is an answer. **Safety**: never for sad news (“My father died” → no 👍): classifier for sensitive topics → no suggestions; list checked by people in each language; gender-neutral. **Personal**: frequency of own replies, only on the device. **Offline**: recall@3 on held-out dialogues; **online**: tap rate, characters saved, muted function. **Watching** without contents: counters with noise (differential privacy). **Weak points**: Hinglish spelling; monotony of language: everyone writes the same: variety, and it can be switched off. **Rollout** by language.
+```
+? In a practice design you forgot the monitoring. What do you do?
+* Put it on your personal list and mention it earlier next time
+- Forget it
+- Only practise reading
+- Start with it and leave out the goal
+= The list of your own omissions is the best preparation.
