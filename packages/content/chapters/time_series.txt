@@ -1,0 +1,724 @@
+# 1
+## 20 | What Makes Time Series Special
+Shuffle a table of customers, and nothing's lost. Shuffle a year of temperatures, and it's rubbish. In a time series, the *order* is the information. Today resembles yesterday, Monday resembles last Monday, July last July. That's a gift, for one can forecast from it. And it's a trap, because nearly everything you know about statistics assumes that rows know nothing of each other.
+
+@ Time series | A time series is a sequence of observations indexed by time, usually at equal intervals, in which successive values are generally dependent. | A diary in numbers. | Tea sold each day for three years.
+
+```picture parts What's hidden in it
+chart-up | Trend | slowly up
+rainbow | Season | every week, every year
+gift | Events | Diwali, strike
+dice | Noise | the rest
+```
+
+### Autocorrelation: how much does it resemble itself?
+Shift the series by k steps and calculate the correlation with itself. High at 7? A weekly pattern. High at 1 and slowly falling? A trend or a long memory.
+
+```run Find the rhythm: at which shift is it highest?
+import numpy as np
+
+week = np.array([20, 21, 22, 24, 30, 48, 45])
+rng = np.random.default_rng(0)
+s = np.tile(week, 20) + rng.normal(0, 2, 140)
+d = s - s.mean()
+for k in (1, 2, 3, 6, 7, 8, 14):
+    r = (d[k:] * d[:-k]).sum() / (d ** 2).sum()
+    print(f"shift {k:2}: {r:5.2f} {'#' * max(0, int(r * 40))}")
+```
+
+### Stationary
+Mean, spread and the relation to the past stay the same over time. Prices aren't, *changes* of prices roughly are. Many methods need this: so take differences or logarithms first.
+
+```worked A pair of drunkards
+given: Two independent random walks of 500 steps each
+find: What a correlation between them shows
+- Levels | often 0.6 or −0.7: both wander about slowly
+- Daily changes | near 0
+answer: *Spurious correlation*. The number of storks and of births both fall: compare the **changes**, not the levels.
+```
+
+```compare Ordinary rows | Time series
+100 rows contain | 100 pieces of news | Perhaps 20
+Split | At random | Past → future
+Shuffle | Allowed | Destroys everything
+same: Mean and histogram can be calculated for both. They only say less here.
+```
+
+```diagram First look
+[Draw it] -> {Gaps, jumps, doubles?} : yes -> [Clear up] -> [Draw it]
+{Gaps, jumps, doubles?} : no -> {Swings grow with the level?} : yes -> [Logarithm]
+{Swings grow with the level?} : no -> [Autocorrelation: which rhythm?]
+```
+
+> Draw the series in three widths: all years, one year, two weeks. Each shows something the others hide.
+
+! Missing days are not zeros. “Closed” is a zero, “not recorded” is a gap.
+
+```exam
+2 | What does stationarity mean?
+The statistical properties (mean, variance, autocovariance) don't depend on time.
+
+5 | Series 10, 12, 15, 19, 24. First and second differences? What do they suggest?
+2, 3, 4, 5; then 1, 1, 1: a trend with constant acceleration (quadratic); second differences are stationary.
+
+10 | You receive hourly electricity consumption of a school for two years. Describe the exploration with expected findings and consequences for the model.
+**Raster**: 17,520 hours expected, 17,496 there: a day missing (server failure): mark; summer time irrelevant in India. **Whole**: level + trend? −4%: LED lamps since August: a step, no trend. **Year**: April to June high (fans, AC), holidays deep valleys. **Week**: Sat half, Sun base load. **Day**: 7 to 15 h block. So *three rhythms*: 24, 168, 8,766. **ACF**: peaks at 24 (0.82), 168 (0.91): last week is a better guide than yesterday. **Base load** at night 12 kW: a finding in itself: ₹60,000 a year. **Temperature**: curve with a bend at 26 °C: feature max(0, T − 26). **Holidays** as a column; exam days longer. **Spread** grows with the level: logarithm. **Outliers**: 3 h of zero = power cut: gap; 14 March evening 60 kW = school festival: event. **Benchmark**: same hour last week, on holidays the last Sunday: MAPE 11%. **For the model**: features hour × kind of day, temperature, holiday; validation over 6 windows of a week, among them one with holidays. **Not**: a line through everything.
+```
+? Two series with upward trends have a correlation of 0.95. What do you conclude?
+* Nothing yet: compare the changes
+- One causes the other
+- They're the same
+- The data is wrong
+= Any two rising series correlate. The common trend does that.
+
+# 2
+## 20 | Baselines That Are Hard to Beat
+Before you build a rocket, look whether the bicycle gets there. In time series the bicycle is called “the same as last week”, and it has beaten many a neural network. Whoever doesn't compare never notices that his rocket is slower. This chapter is about five bicycles, and about the only fair race.
+
+@ Naive forecast | A naive forecast uses the last observed value, or the last value of the same season, as the prediction. | Tomorrow as today, or as a week ago. | Saturday: 48, as last Saturday.
+
+| Name | Forecast | Strong for |
+| Naive | Last value | Prices, exchange rates |
+| Seasonal naive | One period ago | Weekly, yearly patterns |
+| Drift | Last value + mean change | Calm trend |
+| Seasonal mean | Mean of the last 4 same days | Noisy data |
+| Smoothing | Weighted, recent more | Nearly everything |
+
+```worked Who wins?
+given: Last two weeks Mon–Sun: 20 22 21 24 30 48 45 | 22 23 23 26 32 50 47. Actual next week: 23 24 24 27 33 52 49
+find: MAE of naive, seasonal naive, seasonal naive × growth
+- Naive (47 for all) | (24 + 23 + 23 + 20 + 14 + 5 + 2) ÷ 7 = 15.9
+- Seasonal naive | (1 + 1 + 1 + 1 + 1 + 2 + 2) ÷ 7 = 1.3
+- × 223/210 = 1.062 | 23.4, 24.4, 24.4, 27.6, 34.0, 53.1, 49.9: 0.7
+answer: 0.7 with one multiplication. A model must now beat *this*, and not 15.9.
+```
+
+### MASE: a mark without a unit
+Error of the model ÷ error of the seasonal naive in the training. Below 1: better than the bicycle. It can be compared between tea and refrigerators, and doesn't explode at zero as a percentage does.
+
+```run Race: put your own idea in as a fourth one
+import numpy as np
+
+rng = np.random.default_rng(1)
+t = np.arange(140)
+s = np.tile([20, 21, 22, 24, 30, 48, 45], 20) * (1 + 0.002 * t) + rng.normal(0, 2, 140)
+errors = {"naive": [], "week ago": [], "mean of 4 weeks": []}
+for i in range(84, 140):
+    errors["naive"].append(abs(s[i] - s[i - 1]))
+    errors["week ago"].append(abs(s[i] - s[i - 7]))
+    errors["mean of 4 weeks"].append(abs(s[i] - s[[i - 7, i - 14, i - 21, i - 28]].mean()))
+for name, e in errors.items():
+    print(f"{name:16} MAE {np.mean(e):.2f}")
+```
+
+```compare Baseline | Model
+Built in | 5 minutes | Weeks
+Fails | Never | When a column's missing
+Explains itself | “Like last week” | Only with effort
+same: Both deliver a number for tomorrow. In operation, the baseline is the spare wheel.
+```
+
+```diagram May the model go live?
+(Model) -> {Better than the best baseline?} : no -> [Don't]
+{Better than the best baseline?} : yes -> {In most windows and groups?} : no -> [Only there]
+{In most windows and groups?} : yes -> {Is the gain worth its care?} : yes -> [Yes]
+{Is the gain worth its care?} : no -> [Don't]
+```
+
+> Averaging two different good methods costs nothing and is nearly always better than each alone.
+
+! For share prices, “like yesterday” is practically unbeatable. If your model shows a splendid curve there, look closely: it's yesterday's price, shifted by a day.
+
+```exam
+2 | What does a MASE of 1.2 mean?
+The forecast is 20% worse on average than the (seasonal) naive one.
+
+5 | Why does a chart of forecast and actual prices often look deceptively good?
+A model that copies the last value follows the curve with one day's delay; on a chart over years that isn't visible. Compare *changes*, or the error with that of the naive one.
+
+10 | A provider offers “AI forecasts with 94% accuracy” for ₹8 lakh a year. Examine it.
+**94% of what?** 100 − MAPE = 94 → MAPE 6%. On total sales for the month? The total is easy; needed is product × shop × day. **Own baseline** on the needed level: seasonal mean × growth: WAPE 31%; on the monthly total 4.8%: better than his 6%! **Fair test**: give him data up to a cut, he delivers 8 weeks blind; the same for our baseline; 3 cuts. **Measure** agreed beforehand: costs: too much × ₹4 + too little × ₹11 for each piece. **Result**: his WAPE 27%, ours 31%; costs −₹41,000 a month: ₹4.9 lakh a year < ₹8 lakh. **Where is he better?** At promotions (22 instead of 45%): 80% of the gain comes from 6% of the days. **Own improvement**: one column “promotion” with the mean factor: 28.5%, two days of work: gets two thirds of the gain. **Decision**: no; build the promotion factor ourselves; ask again in a year. **To the provider**: friendly, with the numbers.
+```
+? Daily sales with a strong weekly pattern. Which simple forecast is the right yardstick?
+* The value of the same weekday last week
+- The value of yesterday
+- The mean of the year
+- Zero
+= Otherwise Sunday would be forecast by Saturday, and any model would look brilliant.
+
+# 3
+## 20 | Validating Forecasts
+“In the test we were off by 5%, in reality by 15.” That's the most frequent sentence in forecasting, and it nearly always has the same reason: in the test, the model knew a little about the future. An hour too much, one column too fresh, one parameter chosen by the test period. This chapter closes the holes, one after another.
+
+@ Backtesting | Backtesting evaluates a forecasting method by repeatedly training on data up to a cutoff and forecasting the period after it, moving the cutoff forward. | Play the past again, honestly. | 12 Mondays, each time only with what was known then.
+
+```diagram Rolling origin
+[Jan–Jun] -> [Jul?]
+[Jan–Jul] -> [Aug?]
+[Jan–Aug] -> [Sep?]
+[Jan–Sep] -> [Oct?]
+```
+
+```compare Growing window | Sliding window
+Trains with | Everything so far | The last 12 months
+Good if | The world is calm | The world changes
+same: Test always comes after training.
+```
+
+### Imitate real life exactly
+| In real life | In the backtest |
+| Order on Monday for the week after next | Horizon 8 to 14 days, not 1 |
+| Sales of Sunday arrive on Tuesday | Leave out the last two days |
+| Weather is only a *forecast* | Use archived forecasts, not measured weather |
+| Figures get corrected later | Take the state of that time |
+
+```worked How the horizon deceives
+given: MAE for 1 day ahead 3.1; 7 days 4.4; 14 days 5.8. Delivery takes 10 days
+find: The error that matters
+- Reported | “3.1”
+- Relevant: days 10 to 16 | about 5.7
+answer: Nearly double. Always give the error *for the horizon on which one decides*.
+```
+
+### How many windows?
+One window can be lucky. Take at least 6 to 10, among them difficult weeks: holidays, monsoon. Report mean **and** the worst.
+
+```run The same series, two tests: what does random splitting pretend?
+import numpy as np
+
+rng = np.random.default_rng(3)
+s = np.cumsum(rng.normal(0, 1, 400)) + 50
+idx = np.arange(1, 399)
+test = rng.choice(idx, 80, replace=False)
+known = np.setdiff1d(np.arange(400), test)
+random_split = [abs(s[i] - np.interp(i, known, s[known])) for i in test]
+future = [abs(s[i] - s[319]) for i in range(320, 400)]
+print("random split, neighbours known:", np.mean(random_split).round(2))
+print("true future:                   ", np.mean(future).round(2))
+```
+
+```picture parts Three leaks
+eye | Mean over everything | scale with future values
+clock | Rolling window | contains today
+wrench | Chosen by the test | 50 trials on one period
+```
+
+> Keep the last period locked until the very end. It's your only witness.
+
+! `TimeSeriesSplit` alone isn't enough if the features contain the leak. Ask for *each* column: when was this number in the system?
+
+```exam
+2 | Why is ordinary k-fold cross-validation unsuitable for time series?
+Training folds contain observations after the test ones, so information from the future leaks in; neighbouring values are nearly the same.
+
+5 | Draw up a backtest for a forecast that's made on the 25th for the whole next month.
+Cut-offs: the 25th of each of the last 12 months, data up to the 24th (with the delays of that time); target the full next month (horizon 7 to 37 days); per cut one training; report MAE by month, mean, worst.
+
+10 | Validate a demand forecast for 400 products with new products, promotions and stock-outs.
+**Cuts**: 10 Mondays over 10 months; horizon days 8–14; between cut and target a gap of 7 days. **State at the time**: promotions planned *then* (plans change: 12% came later: table with entry date). **Stock-outs**: days with zero stock are left out of the evaluation, or else a model is praised for forecasting 0; in the training estimated demand. **New products** (< 8 weeks): evaluated separately: there's no seasonal value: baseline = mean of the category in the first weeks. **Measure**: WAPE = Σ|error| ÷ Σ sales (doesn't explode with small ones) + bias by category + pinball loss at 80% (that's what's ordered). **Table**: by group (fast, slow, new, promotion) × cut. **Comparison** of two models: difference by cut: 8 of 10 better, mean −2.1 points; worst cut (Diwali) +4: holidays coded wrongly. **Choosing settings** on cuts 1 to 7, final report on 8 to 10: 24.8 against 23.9 in the search: an honest 0.9 of optimism. **Afterwards live in shadow** for 4 weeks: 25.3%: agrees. That agreement is the real result of the chapter.
+```
+? You forecast the coming week with the weather. Which weather data belongs into the backtest?
+* The weather forecast as it was known at the time
+- The weather measured later
+- Next year's weather
+- None at all
+= In use you'll only have the forecast. With measured weather the test looks too good.
+
+# 4
+## 20 | Exponential Smoothing and ARIMA
+Two families have ruled forecasting for half a century. One says: *follow the level, the trend and the season, and forget slowly*. The other: *describe how today depends on yesterday and on yesterday's mistakes*. They're small, quick, explain themselves, and are still ahead in many competitions for single series. Learn to read them.
+
+@ Exponential smoothing | Exponential smoothing forecasts from components (level, trend, season) updated as weighted averages with exponentially decaying weights. | Believe the new a little, the old a little. | New level = 0.3 × today + 0.7 × old level.
+
+$ level = α·(y − s) + (1 − α)(level + trend) | Holt-Winters, additive: and likewise for trend (β) and season (γ).
+
+```worked One step of Holt
+given: Level 100, trend 2, α = 0.5, β = 0.2; actual value 108
+find: New level, trend, forecast for 1 and 3 steps
+- Expected | 102
+- Level | 0.5 × 108 + 0.5 × 102 = 105
+- Trend | 0.2 × (105 − 100) + 0.8 × 2 = 2.6
+- Forecast | 107.6; 112.8
+answer: It was surprised by 6 and moves half of the way. With a damped trend φ = 0.9: 105 + 2.6·(0.9 + 0.81 + 0.73) = 111.3.
+```
+
+### ARIMA(p, d, q)
+| Letter | Means |
+| AR(p) | Today = part of the last p values |
+| I(d) | Take differences d times first |
+| MA(q) | … + part of the last q *mistakes* |
+| Seasonal (P, D, Q)ₘ | The same at a distance of m |
+
+```diagram Which order?
+[Series] -> {Stationary?} : no -> [Differences: d + 1] -> {Stationary?}
+{Stationary?} : yes -> [ACF and PACF] -> {PACF cuts off at p?} : yes -> [AR(p)]
+{PACF cuts off at p?} : no -> {ACF cuts off at q?} : yes -> [MA(q)]
+{ACF cuts off at q?} : no -> [Try some, smallest AICc]
+```
+In practice `auto_arima` or AutoETS search by themselves. You check the remains.
+
+```run AR(1) by hand: estimate it and forecast
+import numpy as np
+
+rng = np.random.default_rng(0)
+y = [0.0]
+for _ in range(400):
+    y.append(0.8 * y[-1] + rng.normal())
+y = np.array(y) + 20
+d = y - y.mean()
+phi = (d[1:] @ d[:-1]) / (d[:-1] @ d[:-1])
+print("phi", phi.round(2), " last", y[-1].round(1), " mean", y.mean().round(1))
+print("next 5:", [(y.mean() + phi ** h * d[-1]).round(1) for h in range(1, 6)])
+```
+The forecast walks back to the mean. An AR model doesn't know more about the distant future than the average.
+
+```compare ETS | ARIMA
+Thinks in | Components | Dependencies
+Multiplicative season | Yes | By logarithm
+Extra variables | No | Yes (ARIMAX)
+same: Some are equal: ARIMA(0,1,1) *is* simple smoothing.
+```
+
+> Look at the errors after fitting. If there's still a pattern (ACF at 7!), there's something left to be had.
+
+! Both need two to three full seasons. For a weekly pattern a few weeks, for a yearly one three years.
+
+```exam
+2 | What do p, d and q stand for in ARIMA?
+Order of the autoregressive part, number of differences, order of the moving-average part.
+
+5 | AR(1): y = 5 + 0.6·y₋₁ + ε. Long-term mean? Forecast for 1, 2 steps from 20?
+5 ÷ 0.4 = 12.5. 17; 15.2: approaches 12.5 geometrically.
+
+10 | Compare ETS and SARIMA for monthly passengers of a bus company (8 years); procedure, result, prediction interval.
+**Look**: growth, season (May, December), swings grow: multiplicative/log. **ETS**: AutoETS chooses (M, Ad, M): multiplicative error, damped trend, multiplicative season; α 0.62, β 0.03, γ 0.001: season practically fixed. **SARIMA** on logs: (0,1,1)(0,1,1)₁₂: θ −0.41, Θ −0.58; AICc compared only *within* ARIMA. **Errors**: Ljung-Box p = 0.4 and 0.3: nothing left; one outlier (strike): as a regressor in ARIMA; for ETS replaced beforehand. **Backtest** 24 cuts, 12 months: MASE 0.71 / 0.74 / mean of both **0.68** / seasonal naive 1.12. **Intervals**: 80% contained 77 and 74%: slightly narrow (parameter uncertainty is missing): widened by the empirical errors for each horizon. **Report**: mean of both, 80% range; next May 1.31 million (1.24 to 1.39). **Known in advance**: new line from June: +6% by hand, *marked as an assumption*. **When not?** With 5,000 lines × days with timetable, weather: a common ML model.
+```
+? An AR(1) with φ = 0.5 stands 8 above its mean. Forecast in three steps?
+* 1 above the mean
+- 8 above
+- 4 above
+- At 0
+= 8 × 0.5³ = 1. It returns to the mean.
+
+# 5
+## 20 | Features: Turning Time Into a Table
+Boosted trees know nothing of time. They see rows. If you want them to forecast, you have to lay the past into *each row*: what was yesterday, a week ago, on average, how long until Diwali? Then forecasting turns into an ordinary table problem, and there trees are world class. The most important large forecasting competition of 2020, with Walmart data, was won precisely like this.
+
+@ Lag feature | A lag feature is the value of a series at an earlier time step, used as an input for predicting the current one. | Yesterday as a column. | `lag_7` = sales a week ago.
+
+```picture flow From a diary to a table
+notebook | Series | 20 22 21 24 …
+left | Look back | lag 7, mean of 28
+calendar | Look at the calendar | Saturday, holiday
+gear | Trees | learn the rest
+```
+
+| Group | Examples |
+| Past values | lag 7, 14, 28, 364 |
+| Windows | Mean, spread, largest of the last 7, 28 |
+| Calendar | Weekday, month, days until the festival, pay day |
+| Known in advance | Price, promotion, opening hours |
+| Who | Product, category, shop |
+
+### The iron rule
+For a horizon of h, no feature may be younger than h.
+
+```worked Which lags are allowed?
+given: On Monday morning one forecasts Tuesday of next week (8 days). Sales are known up to Sunday
+find: Allowed: lag 1, 7, 8, 9, 14? Mean of the last 7?
+- Target day − Sunday | 9 days
+- lag 1, 7, 8 | not known yet
+- lag 9, 14 | allowed
+- Rolling mean | only shifted by 9
+answer: Whoever uses lag 7 here has a wonderful test and a program that finds an empty cell on Monday.
+```
+
+```run Build a table: then try to predict with it
+import pandas as pd, numpy as np
+
+rng = np.random.default_rng(0)
+days = pd.date_range("2026-01-01", periods=90)
+s = pd.Series(np.tile([20, 21, 22, 24, 30, 48, 45], 13)[:90] + rng.normal(0, 2, 90), index=days, name="sales")
+h = 7
+t = pd.DataFrame({"sales": s})
+t["lag7"], t["lag14"] = s.shift(h), s.shift(14)
+t["mean28"] = s.shift(h).rolling(28).mean()
+t["weekday"] = t.index.dayofweek
+print(t.dropna().tail(4).round(1))
+```
+
+### Several steps ahead
+```compare Step by step | Directly
+One model | Its forecast becomes the next input | One for each horizon (or horizon as a feature)
+Mistakes | Add up | Don't
+same: With trees the direct way is usually better.
+```
+
+```diagram Trees can't grow
+(Trend upwards) -> [Tree: at most the largest value seen] -> {Remedy?} : a -> [Predict the difference to last week]
+{Remedy?} : b -> [Predict the ratio: sales ÷ mean28]
+```
+
+> Predict the *ratio* to the mean of the last 28 days. Then the model learns patterns that hold for tea as for refrigerators.
+
+! Promotions: is the column in the future filled just as in the past? If it was entered afterwards, it contains knowledge nobody had.
+
+```exam
+2 | Why can tree models not extrapolate a trend?
+Leaves output averages of training targets, so predictions never exceed the range seen.
+
+5 | Create six features for hourly taxi demand, horizon 1 hour.
+Demand 1, 2 h ago; same hour yesterday and last week; mean of the last 4 same hours; rain forecast for the next hour; hour × weekend; event nearby (end of a match).
+
+10 | Build a LightGBM forecast for 300 products × 40 shops, 14 days. Rows, features, target, training, evaluation.
+**Rows**: product × shop × day: 12,000 series × 700 days = 8.4 million; for every one a random horizon 1–14 (as a feature), lags calculated relative to it. **Features** 45: lags ≥ h, windows 7/28/91 shifted by h, same weekday mean of 4, calendar, festival distance, price ÷ usual price, promotion kind, hierarchy means (category in the shop), product and shop as categories. **Target**: sales ÷ (mean28 + 1); loss Tweedie (many zeros) or squared on log1p; compared: Tweedie. **Weights**: by turnover. **Training**: 700 days to the cut, early stopping on the 14 days *before* the test. **Backtest** 8 cuts: WAPE: seasonal mean 38%, ETS single 35%, LightGBM 29%. **By group**: fast ones 18%, slow 61%: at 0 to 2 pieces a day more isn't possible. **Importance**: mean28, weekday mean, promotion, festival. **Bias** −3% before festivals: feature “sales in the same festival week last year”. **Production**: 6 min each night; if features are missing: seasonal mean. **Quantiles** 0.8 as a second model for ordering. **Leak check**: with shuffled target WAPE is that of the mean: ✓.
+```
+? You forecast 7 days ahead. Which feature is forbidden?
+* The sales 3 days before the target day
+- The sales 7 days before
+- The weekday of the target day
+- The sales 14 days before
+= Three days before the target day still lies in the future when you forecast.
+
+# 6
+## 20 | Forecasting Many Series at Once
+One series is a patient. Ten thousand are a hospital. You can no longer look at each one, name its season, choose a method. And you needn't: the series are related. Lemonade and ice cream know the same summer. A *common* model learns from all of them what none could teach alone, and a new product profits from the experience of the old ones.
+
+@ Global model | A global forecasting model is trained on many series jointly, sharing parameters, in contrast to local models fitted to each series separately. | One doctor for all patients instead of a new one for each. | One LightGBM for 12,000 series.
+
+```compare Local (ETS for each) | Global
+New product, 2 weeks old | Knows nothing | Uses similar ones
+10,000 series | 10,000 fits | One
+A very odd series | Good | May be levelled out
+same: Baseline and backtest are the same.
+```
+
+### Hierarchy: the sums must fit
+```diagram Everything adds up
+[India] -> [North]
+[India] -> [South]
+[North] -> [Shop 1]
+[North] -> [Shop 2]
+[South] -> [Shop 3]
+```
+If each level forecasts by itself, India says 1,000 and the sum of the shops 1,130. Finance and warehouse quarrel.
+
+| Way | Idea | Weak point |
+| Bottom up | Forecast the smallest, add up | Noisy at the bottom |
+| Top down | Forecast the total, divide by shares | Misses shifts |
+| Reconciling (MinT) | Everything separately, then adjust with the smallest change | Matrix calculation |
+
+```worked Reconcile in small
+given: Total forecast 100 (reliable, variance 4); A 45, B 65 (variance 9 each). A + B = 110
+find: Fitting values by weights 1/variance
+- Contradiction | A + B − total = 10
+- Correction in proportion to variance | 4 : 9 : 9 of 22
+- Total | 100 + 10 × 4/22 = 101.8
+- A, B | 45 − 4.1 = 40.9; 65 − 4.1 = 60.9
+answer: 40.9 + 60.9 = 101.8. The uncertain ones give way more. Usually all levels get *better* by it.
+```
+
+### Many zeros
+Spare parts: 0 0 0 2 0 0 0 0 1. The mean is 0.3, and nobody can buy 0.3. Croston estimates separately: *how large* if something's bought, and *how often*. For ordering, the distribution counts: with which stock are we covered in 95%?
+
+```picture parts ABC-XYZ: where's attention worthwhile?
+star | A, regular | automatic, exact
+warning | A, irregular | look by hand
+leaf | C, regular | automatic
+snail | C, irregular | rule: always 2 in stock
+```
+
+> Look at the 20 series with the largest *absolute* error. They make up half of the total error.
+
+! The mean over all series hides: 9,000 good ones and 1,000 that are off by a factor of 5 because the unit changed.
+
+```exam
+2 | What is meant by reconciliation in hierarchical forecasting?
+Adjusting forecasts of all levels so that they add up consistently.
+
+5 | Croston: sales 0, 0, 3, 0, 0, 0, 5, 0 with α = 0.5, start size 3, interval 3. Forecast after the last one?
+At 5: size 0.5 × 5 + 0.5 × 3 = 4; interval (4 periods since the 3) 0.5 × 4 + 0.5 × 3 = 3.5; 4 ÷ 3.5 = **1.14** for each period.
+
+10 | 25,000 spare parts for lorries, 12 depots. Design forecasting and stock.
+**Classes**: 6% regular, 31% intermittent, 63% nearly never. **Regular**: global LightGBM. **Intermittent**: TSB (a Croston variant that forgets dead parts) against global model with negative binomial distribution; what's judged isn't MAE (0 wins there!) but *stock costs at 95% service*. **Nearly never**: central depot only, 48 h delivery; no forecast by machine: list + knowledge of the workshop (model discontinued?). **Hierarchy**: by part over all depots, shared out by the number of lorries in the region. **Stock** s: smallest with P(demand in delivery time ≤ s) ≥ 95%: simulated from the distribution; lead time itself uncertain (5 to 21 days!): included. **Critical parts** (brake) 99.5%, mirrors 90%. **Simulation** over 2 years: today: 91% service, ₹8.4 crore stock; new: 95%, ₹6.9 crore. **Pilot** in 2 depots 3 months: 94.6%. **Overrides** by the storekeeper permitted, with a reason: right in 58%: his knowledge of fleets enters as a feature. **Rare large failures**: a list of 40 parts “never without”.
+```
+? A product has existed for two weeks. Which model can forecast it sensibly?
+* A global model that has learned from similar products
+- A local model with a yearly season
+- None
+- Naive with the value of a year ago
+= Features such as category and price connect it with the experience of others.
+
+# 7
+## 20 | Deep Learning for Time Series
+In language and pictures, neural networks have swept everything aside. In time series they lost for years to methods from 1960. Why? A single series has 1,000 points, that's no food for a network. Only with thousands of related series, long histories and many extra variables does it become worthwhile. And lately there are models that have already seen millions of series before yours arrives.
+
+@ Neural forecasting | Neural forecasting uses networks such as RNNs, temporal convolutions, MLP-based or transformer models, usually trained globally over many series, often with probabilistic outputs. | One network for all series. | DeepAR, N-BEATS, TFT, PatchTST.
+
+| Model | Idea | Good for |
+| DeepAR | RNN, outputs a *distribution* | Many similar series |
+| TCN | Convolution with gaps, only backwards | Long, dense signals |
+| N-BEATS, N-HiTS | Plain layers, explain what remains | Without extra variables |
+| TFT | Attention + choice of variables | Many known inputs |
+| PatchTST | Cut into pieces like a sentence | Long view |
+| Foundation models | Pre-trained on millions of series | At once, without training |
+
+```worked How far does a dilated convolution see?
+given: Kernel 3, dilation 1, 2, 4, 8, 16
+find: The view back
+- 1 + (3 − 1)(1 + 2 + 4 + 8 + 16) | 63 steps
+- Without dilation, 5 layers | 11
+answer: 63 with the same number of weights. Doubling the gaps lets the view grow exponentially.
+```
+
+### Three things without which nothing works
+1. **Scale each series by itself** (÷ its mean), or the large ones drown the small ones. 2. **Known and unknown in the future** separated: price yes, rain no. 3. **Quantile loss** instead of squared error, since you need ranges.
+
+$ L = max(q·(y − ŷ), (q − 1)·(y − ŷ)) | Pinball loss: q = 0.8: too low costs four times too high.
+
+```compare A linear layer | Transformer
+In 2022 on several test sets | Better | Worse
+Lesson | Belongs in every comparison | Must beat it first
+same: Both got the same past. Later models with patches turned it round again, but only just.
+```
+
+```diagram Worthwhile?
+(Project) -> {Over 1,000 related series?} : no -> [ETS, or a foundation model without training]
+{Over 1,000 related series?} : yes -> {Boosting already tried?} : no -> [Do that first]
+{Boosting already tried?} : yes -> {Complex inputs, much time?} : yes -> [TFT, DeepAR]
+{Complex inputs, much time?} : no -> [Stay with boosting]
+```
+
+> Try a pre-trained time-series model as a *baseline*. It costs an hour, and often it's surprisingly near your best.
+
+! With several random starts, results of networks differ by 2 to 5%. A single run proves nothing.
+
+```exam
+2 | What does DeepAR output?
+The parameters of a probability distribution for each future step, from which sample paths and quantiles are drawn.
+
+5 | y = 100; forecasts 90 and 110 for q = 0.8. Pinball loss for each?
+0.8 × 10 = 8; 0.2 × 10 = 2. So the model prefers to lie above.
+
+10 | Compare LightGBM, TFT and a pre-trained model for 3,000 shops × 60 days. Protocol, result, decision.
+**Protocol**: 6 cuts, horizon 28; same information for all; WAPE + mean pinball (0.1, 0.5, 0.9); 5 seeds for the network. **Pre-trained** (without training): 17.9%; pinball 8.1; 4 min; no extra inputs: weak on promotions (33%). **LightGBM** (45 features, 3 weeks of work): 14.8; 6.9; 9 min CPU. **TFT**: 14.6 ± 0.3; **6.4**; 3 h GPU for each cut; 2 weeks. **Mean** LightGBM + TFT: 14.0; 6.2. **Reading**: mean value a draw; in the *ranges* TFT better, since it learns them together. New shops: pre-trained 24, LightGBM 21, TFT 22. **Decision by need**: staff planning uses the 0.7 quantile: gain of 0.5 pinball = ₹3 lakh a year; care of a GPU line ₹6 lakh: no. → LightGBM with three quantiles, crossing repaired by sorting. **Pre-trained** as an emergency replacement and for new countries in the first month. **Written down** for next year: test again; this field changes quickly. **Not reported**: “transformers are better/worse”: it depends on *these* data.
+```
+? You have one monthly series with 60 values. What's sensible?
+* Exponential smoothing with a seasonal baseline
+- A transformer trained from scratch
+- An LSTM with 500 units
+- A GAN
+= 60 points can't feed a network.
+
+# 8
+## 20 | Detecting Anomalies
+A machine hums. After twenty years, the master hears on entering the hall that something's wrong. He couldn't say how. He knows how it *normally* sounds. Anomaly detection teaches a computer the same: not what broken sounds like (there are a thousand kinds), but what normal looks like, and then: ring the bell when it's far from it.
+
+@ Anomaly detection | Anomaly detection identifies observations that deviate strongly from the pattern expected of normal data. | Know the normal, notice the rest. | 60 kW at 3 a.m., when 12 are usual.
+
+| Kind | Example |
+| Point | One value of 900 |
+| Context | 30 °C is normal in May, not in January |
+| Pattern | Each value normal, but the heartbeat is missing |
+| Change | From today on 5% higher, for ever |
+
+& outlier z-score
+
+```worked Two yardsticks
+given: Values 10, 11, 9, 10, 12, 10, 95
+find: z of 95 by mean/spread, and by median/MAD
+- Mean 22.4, s 32 | z = 2.3: not conspicuous!
+- Median 10, MAD 1 (× 1.48) | (95 − 10) ÷ 1.48 = 57
+answer: The outlier enlarges the spread and hides behind it. The robust version isn't deceived.
+```
+
+```diagram Forecast, compare, decide
+[Series] -> [Forecast for now] -> [Error = actual − expected] -> [÷ usual error at this hour] -> {Over the limit, twice in a row?} : yes -> [Alarm]
+{Over the limit, twice in a row?} : no -> [Go on]
+```
+
+```run Seasonal: compare with the same hour of earlier days
+import numpy as np
+
+rng = np.random.default_rng(2)
+day = 12 + 25 * np.exp(-((np.arange(24) - 11) ** 2) / 18)
+x = np.tile(day, 14) + rng.normal(0, 1, 336)
+x[13 * 24 + 3] += 9            # at 3 a.m. on the last day: 21 kW, normal at noon
+last, past = x[-24:], x[:-24].reshape(13, 24)
+med = np.median(past, 0)
+mad = np.median(np.abs(past - med), 0) * 1.48
+z = (last - med) / mad
+print("hours over 5:", np.where(np.abs(z) > 5)[0], " z", z[3].round(1), " global largest value:", x.max().round(1))
+```
+
+### The tyranny of numbers
+```worked Alarms for a day
+given: 500 sensors, one value a minute, limit “3 spreads” (0.27% in normal data)
+find: False alarms a day
+- 500 × 1,440 × 0.0027 | 1,944
+- “3 minutes in a row” (independent) | about 0.01
+answer: From 2,000 to practically none. Reality isn't independent, so more remain; but persistence is the cheapest filter.
+```
+
+```compare With labels | Without
+Known faults | A classifier finds these | –
+New faults | Misses them | Finds everything *odd*
+False alarms | Few | Many
+same: Combine: unusual → person → label → classifier.
+```
+
+> Measure from the *event*: how many hours before the failure did it ring? And how many alarms a week does somebody have to look at?
+
+! Retraining on data that contain the slow decay teaches the model that broken is normal.
+
+```exam
+2 | Why does one use the median and MAD instead of mean and standard deviation?
+They're hardly influenced by the outliers one is looking for.
+
+5 | What's a changepoint, and how does it differ from an outlier? How do you treat it in a forecast?
+A lasting change of level, trend or spread from a certain moment on. The outlier is a single one and gets removed; after a changepoint one must let the model adjust: shorter memory, step variable, train only on the new part.
+
+10 | Monitor 80 cooling lorries (temperature, door, position). Concept from sensor to action.
+**Goal**: goods saved, not alarms. Law: chicken ≤ 4 °C; above 8 °C for 30 min → destroyed. **1. Rules** first: > 6 °C for 10 min *and door closed* → call the driver. Finds 70%. **2. Expected course**: after opening the door it rises and falls again: model: cooling rate by outside temperature, load; error > 4 robust spreads over 15 min → “cools badly”: on average 50 min *before* the rule. **3. Slow decay**: weekly: running time of the compressor at equal conditions: +20% over 4 weeks → workshop. **Sensor errors**: constant value for 2 h, jump of 30 °C in a minute, no data: class of their own “look at the sensor”. **Context**: lorry empty? then no alarm (order system). **Numbers** in 8 weeks shadow: 41 alarms: 26 real, 9 sensor, 6 for nothing; missed 2 (door seal). **Who acts**: driver by voice message with *one* instruction; if no answer in 5 min dispatcher. **Costs**: a false alarm ₹200, a lost load ₹1.5 lakh: so rather sensitive. **Feedback** button: real/for nothing → limits monthly. **After half a year**: losses 9 → 2; 3 compressors exchanged before failing.
+```
+? 30 °C is measured. Is it an anomaly?
+* It depends on season, place and hour
+- Yes, always
+- No, never
+- Only if it's a round number
+= Contextual anomalies can be judged only against what's expected at that time.
+
+# 9
+## 20 | Uncertainty in Forecasts
+“Tomorrow 48 guests.” A forecast without a range is like a map without a scale. If you cook for exactly 48, you'll have too little on half of all days. You need: *with what am I covered in nine of ten cases?* That's another question than *how many will come?*, and it needs another forecast.
+
+@ Probabilistic forecast | A probabilistic forecast gives a distribution, or quantiles, of future values instead of a single number. | Not one arrow but the whole cloud. | P10 = 38, P50 = 48, P90 = 61.
+
+```worked How much do I prepare?
+given: Missing one costs ₹140, one too many ₹60; P50 = 48, P70 = 53, P90 = 61
+find: The quantity
+- Best quantile | 140 ÷ (140 + 60) = 0.7
+answer: 53. The P50 would be right only if both cost the same. So *first* the costs, then the quantile, then the model with precisely this quantile as its target.
+```
+
+### Four ways to ranges
+| Way | How | Weakness |
+| Formula of the model | ETS, ARIMA | Often too narrow |
+| Quantile regression | Train for P10, P50, P90 | Can cross |
+| Simulate | 1,000 possible futures | Computing time |
+| Conformal | From past errors, with a guarantee | On average, not in each case |
+
+```run Conformal: ranges for any model from its past errors
+import numpy as np
+
+rng = np.random.default_rng(0)
+t = np.arange(400)
+y = 50 + 10 * np.sin(2 * np.pi * t / 7) + rng.gamma(2, 2, 400)
+pred = 50 + 10 * np.sin(2 * np.pi * t / 7) + 4         # any model
+past = np.abs(y[:300] - pred[:300])
+q = np.quantile(past, 0.9 * (1 + 1 / 300))
+inside = np.abs(y[300:] - pred[300:]) <= q
+print("range ±", q.round(1), " covered", inside.mean())
+```
+
+```diagram Is the range good?
+[80% range] -> {Contains about 80%?} : fewer -> [Too narrow: over-sure]
+{Contains about 80%?} : many more -> [Too wide: useless]
+{Contains about 80%?} : fits -> {Is it narrow?} : yes -> (Good)
+{Is it narrow?} : no -> [Better features]
+```
+*Calibrated* first, then *sharp*. “Between 0 and 1,000” is always right and helps nobody. The pinball loss rewards both.
+
+```compare Range for a day | Range for the sum of a week
+Simply add up? | – | No! Errors partly cancel out
+Independent days | ± 10 | ± 26, not ± 70
+same: That's why one simulates *paths*: each contains all seven days with their connections.
+```
+
+> Say it in cases: “On 9 of 10 such Saturdays, 61 are enough.” Nobody has to know what a quantile is.
+
+! Ranges come from the past. A pandemic isn't in it. Write beside it: “without extraordinary events”.
+
+```exam
+2 | What does it mean for a 90% prediction interval to be calibrated?
+About 90% of actual values fall into it over many forecasts.
+
+5 | Daily errors are independent with spread 10. 95% range for the sum of 28 days? And with correlation?
+10 × √28 = 52.9; × 1.96 = **±104**. With positive autocorrelation considerably wider: simulate, or use past errors of 28-day sums.
+
+10 | An electricity trader needs the demand for tomorrow in 24 hours with ranges. Build and evaluate it.
+**Costs**: too little bought: ₹9 a unit extra; too much ₹3 lost: quantile 0.75; but by hour different (evening 14 : 3 → 0.82). **Model**: LightGBM with quantile loss for 9 quantiles × 24 hours; features: same hour yesterday/last week, temperature *forecast* + its uncertainty, holiday. **Crossing** repaired by sorting. **Evaluation** over 200 days: P90 contained 84%: too narrow on hot days (temperature forecasts off): conformal correction *by group* (hot, normal, holiday): 89.6%. **Sharpness**: width P10–P90 7.8% of the mean; baseline (errors of last week's value) 14%. **Pinball** −41%. **Paths** for storage planning: hourly errors are correlated 0.85 with the neighbour: 500 paths by drawing whole past error days (24 values together). **In use**: purchase at the quantile for each hour: costs −₹2.1 lakh a day compared with P50. **Watching**: PIT histogram weekly: flat = good; U-shaped = too narrow. **Shown**: fan with 50 and 90%; one number: “buy”. **In a heat wave** beyond the training: warning “outside of experience”, + 5% by hand.
+```
+? Running out costs nine times as much as one left over. Which quantile do you order?
+* 90%
+- 50%
+- 10%
+- 99.9%
+= 9 ÷ (9 + 1) = 0.9.
+
+# 10
+## 20 | Forecasting for a Real Shop
+Now put everything together. A bakery with four branches throws away 14% and is nevertheless sold out on Saturdays by eleven. The owner has been ordering by feeling for thirty years, and his feeling isn't bad. Can you help him? Not with an algorithm. With a *process* at whose end there's a number on a sheet of paper at 5 p.m., and which he believes.
+
+@ Demand forecasting system | A demand forecasting system turns sales data into regular order recommendations, including data cleaning, modelling, uncertainty, overrides and monitoring. | From the till to the order sheet, every day. | “Croissants, branch 2, Saturday: 84.”
+
+```diagram The way every evening
+[Tills until 16:00] -> [Clean: sold out? closed?] -> [Forecast: quantile by product] -> [Round to trays] -> [Sheet at 17:00] -> [Owner changes] -> [Bake] -> (What was left over, when sold out)
+```
+
+### Sales aren't demand
+```worked Sold out at 11
+given: 60 croissants, gone by 11:00; on days with enough, 65% are sold by then
+find: Estimated demand
+- 60 ÷ 0.65 | 92
+answer: 92. If you train with 60, you'll always run out on Saturdays, and the model calls it “accurate”.
+```
+
+| Step | Simple | Better |
+| Benchmark | Same weekday last week | Mean of the last 4 |
+| Model | + festival, weather | Boosting over all products |
+| Quantity | Forecast | Quantile by margin and waste |
+| Test | – | 8 weeks replayed |
+
+```worked Which quantile for bread, which for cakes?
+given: Bread: sells ₹40, costs ₹12, leftover worth 0. Cake: ₹120, costs ₹70, sold next day at half price ₹60
+find: The best quantiles
+- Bread: missing 28, too many 12 | 28 ÷ 40 = 0.70
+- Cake: missing 50, too many 10 | 50 ÷ 60 = 0.83
+answer: 70% and 83%. A rule “always 5% more” would be wrong for both.
+```
+
+```compare Machine | Owner
+Knows | 700 Saturdays | That the school has a party tomorrow
+Forgets | Nothing | Much
+Tired | Never | At 5 p.m.
+same: Together best: proposal + correction + reason.
+```
+
+```picture parts What decides about success
+handshake | Trust | he understands the number
+clock | Punctual | at 17:00, always
+page | Simple | a sheet, no login
+eye | Watched | waste and “sold out” weekly
+```
+
+> Begin with five products and one branch. If it works there, the others will ask for it by themselves.
+
+! Measure both sides. If you only lower waste, you'll do it with empty shelves. Waste *and* time of selling out, always side by side.
+
+```exam
+2 | Why is it wrong to train directly on sales when products sell out?
+Sales are then lower than demand (censored); the model learns to repeat the shortage.
+
+5 | What do you do if the owner changes the proposals in 40% of cases?
+Record the changes with reasons; compare afterwards who was nearer; where he's right, turn his knowledge into a feature (school party, building site); where not, show him kindly; goal isn't 0% but useful changes.
+
+10 | Write the complete plan for the bakery with numbers, tests, introduction and result.
+**Need**: orders at 17:00 for the next morning, 40 products × 4 branches; trays of 12. **Data**: tills 3 years by the minute; waste on paper: typed in for 10 weeks; closed days. **Demand** estimated by the hourly profile on 9% of days sold out. **Benchmark** owner: waste 14%, sold out before closing 22%. **Models**: mean of 4 same weekdays × festival factor: 11% / 17%; LightGBM (weekday, temperature, rain, holiday, school holidays, pay day, trend): 8.5% / 11%, replayed over 8 weeks, valued by margin: +₹1,900 a day; the simple one +₹1,100. **Start with the simple one**: explainable: “last 4 Saturdays: 80, 92, 88, 95 → 89 → 8 trays”. **Shadow** 2 weeks. **Pilot** branch 2, 5 products: owner changes 35%, right in half. **Week 6**: all of branch 2: waste 9%, sold out 12%. **Week 10**: LightGBM behind the same sheet. **Failure**: without data by 16:30 the mean is used, marked. **Festival**: week of Diwali together with the owner, last year's numbers beside it. **After 6 months**, 4 branches: 14 → 8%, 22 → 11%; ₹4.6 lakh; 11 kg less waste a day. **Care**: 2 h a month. **The owner says**: “It knows the Saturdays, I know the people.”
+```
+? What is the best proof of success for the bakery?
+* Less waste and fewer empty shelves than before, measured side by side
+- A low MAE
+- A large model
+- A beautiful dashboard
+= The forecast is a means. Both sides of the scale count.

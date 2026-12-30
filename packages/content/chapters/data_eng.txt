@@ -1,0 +1,718 @@
+# 1
+## 20 | What a Data Pipeline Is
+You turn on the tap, and water comes. You don't think of reservoirs, pumps, pipes, filters, the man who gets up at night. Whoever looks at a report in the morning doesn't think of data engineers either. Only when the water's brown do they ring. This profession is about water that's *always* clean and *always* there.
+
+@ Data pipeline | A data pipeline moves data from sources to destinations through ordered steps of extraction, transformation and loading, automatically and repeatably. | Waterworks for data. | Tills → cleaned → table → report at 7.
+
+```diagram The waterworks
+[Shop database] -> [Raw: as delivered]
+[Payments, API] -> [Raw: as delivered]
+[Clicks] -> [Raw: as delivered]
+[Raw: as delivered] -> [Cleaned: types, doubles] -> [Marts: for questions] -> [Reports, ML]
+```
+
+```compare ETL | ELT
+Order | Transform, then load | Load raw, then transform there
+Mistake in the rule | Raw data gone: ask again | Calculate again from raw
+Usual | Earlier, expensive storage | Today, cheap storage
+same: The same steps, another place.
+```
+
+| Kind | Freshness | Example |
+| Batch | Hours, a day | Accounts |
+| Micro-batch | Minutes | Dashboard |
+| Stream | Seconds | Fraud |
+
+Ask for each wish for “real time”: *what would you do differently at 10:05 than at 11:00?* Mostly nothing. An hour is ten times cheaper than a second.
+
+```worked Is hourly enough?
+given: Stream ₹2.4 lakh a month, hourly ₹25,000; faster reaction saves ₹60,000
+find: The better choice
+- Stream | 60 − 240 = −₹1.8 lakh
+answer: Hourly. The stream pays off only if speed itself earns money.
+```
+
+### The most important property: twice does no harm
+At some point everything breaks off in the middle. Then you start again, and nothing may be double. *Idempotent*: overwrite the day instead of appending.
+
+```picture parts What can go wrong at 3 a.m.
+clock | Late | file not there yet
+warning | Changed | a column renamed
+people | Twice | delivered again
+snail | Slow | three times as much
+```
+
+> Draw the way of *one* number in the report back to its source. If you can't, that's your first task.
+
+! “It ran without errors” doesn't mean “it's right”. An empty file also runs without errors.
+
+```exam
+2 | What does idempotent mean for a pipeline step?
+Running it repeatedly with the same input leads to the same state as running it once.
+
+5 | Compare ETL and ELT and say when ETL is still sensible.
+ELT keeps raw data and transforms in the warehouse: flexible, repeatable. ETL when personal data mustn't enter the warehouse (mask before loading), or the target system is weak.
+
+10 | Sketch the pipeline for a chain of cinemas (tickets, snacks, reviews) from source to report, with frequency, storage, failures.
+**Sources**: ticket database (Postgres), tills 40 CSVs a night, review API. **Extract**: tickets by change log hourly; CSV from an SFTP folder; API daily with a cursor. **Raw**: object storage, `source/date=…/`, unchanged, 2 years; load time and file name added. **Cleaned**: types, Indian time, doubles by key, cinema codes by a table. **Marts**: `fact_ticket` (1 row = 1 seat), `fact_snack`, `dim_film`, `dim_cinema`, `dim_date` with holidays. **Report** at 7: seats, turnover, snacks for each guest. **Checks**: 40 files there? Total = file's last line? seats ≤ hall. **Failures**: a till is missing: report appears with “39 of 40”; delivered later: only this day × cinema is recalculated. API changes: raw is kept, cleaning fails loudly. **Repeat**: each step for one day, overwriting. **Tool**: scheduler + SQL (dbt); 60 million rows: one warehouse, no Spark. **Costs** ₹18,000 a month. **Freshness**: tickets hourly since prices are changed in the afternoon; the rest daily. **Responsible**: named; a page “what to do when”.
+```
+? A nightly job appends the day's data. It breaks off and is started again. What's the danger?
+* Rows occur twice
+- Nothing
+- The data gets deleted
+- It becomes faster
+= Replace the day instead of appending, then repeating does no harm.
+
+# 2
+## 20 | Batch Loading, Done Safely
+At night the till data comes in. Sometimes too late. Sometimes twice. Sometimes Monday's file still contains three corrections from Friday. A program that expects sunshine breaks on the first Tuesday. This chapter builds one that expects rain, and in which a rerun is the most boring thing in the world.
+
+@ Incremental load | An incremental load transfers only records that are new or changed since the last run, identified by a watermark or change log. | Bring only the new letters, not the whole archive. | Everything changed since yesterday 23:59.
+
+| Way | Good | Bad |
+| Everything, each night | Simple, self-healing | Expensive when large |
+| By `updated_at` | Little data | Misses deletions, and changes without a stamp |
+| Change log (CDC) | Everything, deletions too | More technology |
+
+```worked Missed by a second
+given: Load at 02:00:00 reads `updated_at <= 02:00:00`. A transaction gets its stamp at 01:59:58, but is only completed at 02:00:03
+find: What happens to it, and the remedy
+- At 02:00 | not visible yet
+- Next night: `> 02:00:00` | stamp is older: never loaded
+- Remedy | begin 10 minutes earlier each time, and remove doubles by key
+answer: Lost for ever, without an error. Overlap + key: the classical pair.
+```
+
+```sql Load twice, no harm done
+BEGIN;
+CREATE TEMP TABLE new (LIKE orders);
+COPY new FROM '/data/orders_2026-02-03.csv' CSV HEADER;
+INSERT INTO orders
+SELECT DISTINCT ON (order_id) * FROM new ORDER BY order_id, updated_at DESC
+ON CONFLICT (order_id) DO UPDATE
+SET status = EXCLUDED.status, amount = EXCLUDED.amount, updated_at = EXCLUDED.updated_at
+WHERE orders.updated_at < EXCLUDED.updated_at;
+COMMIT;
+```
+Three guards: `DISTINCT ON` against doubles *in* the file, `ON CONFLICT` against doubles with the table, `WHERE` against an older version overwriting a newer one.
+
+```diagram All or nothing
+[Load into a waiting room] -> [Check: number, sum, gaps] -> {Good?} : yes -> [Exchange in one transaction]
+{Good?} : no -> [Yesterday's stays; alarm]
+```
+
+```compare Append | Replace a partition
+Start again | Doubles | Same result
+Late data | A new run | Calculate the day again
+same: Yesterday's data lies in the table in both cases.
+```
+
+> Give each job the day as an *argument* and never use “today” inside. Then you can repeat 3 February in April.
+
+! Catching up a year (backfill) = 365 runs. Not all at the same time: the source is a shop that's open.
+
+```exam
+2 | What is a watermark in incremental loading?
+The stored value (e.g. time or id) up to which data has been loaded; the next run starts from there.
+
+5 | Source without `updated_at`, 2 million rows, some change. How do you recognise changes?
+Load everything into staging; compare a hash over the columns with the stored one; insert new, update changed, mark missing as deleted. 2 million a night is no problem.
+
+10 | Write a load of daily partner files with all safeguards, and describe the backfill.
+**Wait**: from 1:00 every 10 min for `sales_{day}.csv` *and* `sales_{day}.done` (otherwise one reads half a file); 6:00 alarm. **Known already?** checksum in the table `loads`: same → finished; other → a corrected delivery: load again. **Waiting room** as text; types converted by row; bad ones into `rejected` with a reason; > 0.5% → stop. **Checks**: rows = number in the last line; sum equal; day within the file only {day, day − 3…}; number ±40% of the same weekday. **Exchange**: `DELETE WHERE sale_day = … AND partner = …; INSERT` in one transaction. Late corrections for older days: those days too. **Note** into `loads`: file, checksum, rows, duration. **Start twice at the same time**: advisory lock for (partner, day). **Tests**: normal; empty; half; twice; correction; wrong day. **Backfill** 2 years after a changed rule: from raw files, 4 days at the same time, from new to old (the new ones are needed first), into a table `sales_v2`; compared by month: difference explained; views switched over. 730 days × 40 s ÷ 4 = 2 h. **Report** remains on v1 until then.
+```
+? How do you make a daily load repeatable?
+* Replace the partition of this day in a transaction
+- Append and hope
+- Delete everything each time by hand
+- Only run it once
+= Same input, same final state, however often it's run.
+
+# 3
+## 20 | Modelling Data for Questions
+A shop's database is built for *writing*: a purchase, quickly, without contradiction. An analyst's table is built for *asking*: a year, all shops, by category. Whoever asks questions of the first one writes queries with twelve joins and slows down the till. So one builds a second house, in which the furniture stands differently.
+
+@ Analytical data model | An analytical data model restructures operational data into tables designed for aggregation and exploration, typically facts and dimensions with a declared grain. | The same data, arranged for asking. | One row for each sold piece, with the price of that moment.
+
+```compare Operational (OLTP) | Analytical (OLAP)
+Question | Order 4711? | Turnover by month and city?
+Rows for a question | 1 to 100 | Millions
+Stored | By row, normalised | By column, wide
+same: The same purchases are in both.
+```
+
+```diagram Layers
+[staging: 1 : 1, renamed, typed] -> [intermediate: joined, rules] -> [marts: facts, dimensions] -> [Reports]
+```
+In each layer exactly one kind of work. If a source changes, only staging changes.
+
+### Three decisions
+| Decision | Example |
+| Grain | One row = one item of an order |
+| What's frozen? | Price, tax, city *at the time* |
+| How is history kept? | SCD 2: `valid_from`, `valid_to` |
+
+```worked A snapshot table
+given: 50,000 subscriptions, status daily; “How many were active on 3 March?”
+find: Rows in a year for a daily snapshot, and for SCD 2 with 1.5 changes each
+- Snapshot | 50,000 × 365 = 18 million
+- SCD 2 | 75,000
+answer: SCD 2 is 240 times smaller; the snapshot answers with a simple `WHERE day = …`. 18 million is nothing for a warehouse, so the snapshot is quite all right.
+```
+
+```compare Star | One big table
+Joins | 3 to 5 | None
+Change of a product name | One row | Rebuild
+Analysts | Must know the relations | Just ask
+same: Often one builds a star *and* on top of it a wide view for each subject.
+```
+
+### Names are documentation
+`amount` or `amount_inr_incl_tax`? `date` or `ordered_at_utc`? `is_` for yes/no, `_id` for keys, `_at` for moments, `_date` for days. Nobody reads the wiki. Everybody reads column names.
+
+```picture parts A good mart
+label | Grain in the first line | one row = …
+key | Key tested | unique, not empty
+pencil | Definitions | “active” in one place
+people | An owner | with a name
+```
+
+> Write five questions beforehand that the table must answer. After building, answer them. If you need a trick for one of them, change the model.
+
+! Mixing two grains in one table, order lines and delivery cost for the whole order, makes every sum wrong. Distribute the cost, or put it into a table of its own.
+
+```exam
+2 | Why isn't analysis run directly on the operational database?
+It burdens it with long scans, the normalised structure needs many joins, and history is overwritten.
+
+5 | “Turnover by category *at the time of the sale*”, products change their category. Model?
+`dim_product` as SCD 2 with a surrogate key; the fact stores the key valid at the time of the sale. Alternative: store `category_at_sale` in the fact.
+
+10 | Model an online course platform: enrolments, watched minutes, tests, subscriptions; questions: completion by cohort, monthly active, income.
+**Facts**: `fact_enrolment` (1 = learner × course), accumulating: enrolled_at, first_lesson_at, finished_at: completion and duration directly; `fact_watch_day` (learner × lesson × day: minutes) from billions of events summed up; `fact_attempt` (1 = test attempt); `fact_subscription_month` (subscription × month: status, amount): income and churn simple. **Dimensions**: learner (SCD 2 for country, plan; `first_month`), course, lesson (belongs to the course *version*!), date. **Questions**: completion: enrolment by first_month: finished ÷ all, only cohorts ≥ 90 days old. MAU: distinct in watch_day over 28 days. Income: sum amount by month, in INR with the rate *of the day*. **Traps**: refund: a negative row, not a deleted one; course renamed; a learner with two accounts: mapping table; “finished” = 90% of lessons + final test: in intermediate, once. **Tests**: keys unique; minutes a day ≤ 1,440; sum of payments = payment provider ±0.1%. **Rights**: name and mail only in a separate table. **Size**: watch_day 400 million a year, partitioned by month.
+```
+? A table contains order items, and in each row the delivery cost of the whole order. What does SUM(delivery cost) give?
+* Too much: once for each item
+- The right value
+- Zero
+- Too little
+= The cost has another grain than the row.
+
+# 4
+## 20 | Data Quality Checks
+In a bakery someone tastes the dough before 500 loaves go into the oven. In a data factory often nobody tastes: the numbers come out at the end, and the boss tastes. A check costs seconds. A wrong number in the quarterly report costs trust, and that has no backup.
+
+@ Data quality test | A data quality test is an automated assertion about a dataset, such as uniqueness, completeness, validity, freshness or volume, run as part of the pipeline. | Taste before baking. | `order_id` unique; yesterday's rows ±30%.
+
+| Kind | Example | On failure |
+| Unique, not empty | Key | Stop |
+| Relation | Every order has a customer | Warn, count |
+| Range | 0 ≤ discount ≤ 0.9 | Stop above 1% |
+| Fresh | Newest row < 26 h | Stop |
+| Amount | ±40% of the same weekday | Look |
+| Agreement | Sum = source ±0.1% | Stop |
+
+```sql Seven checks in one query
+SELECT COUNT(*) AS n,
+       COUNT(*) - COUNT(DISTINCT order_id) AS doubles,
+       COUNT(*) FILTER (WHERE customer_id IS NULL) AS without_customer,
+       COUNT(*) FILTER (WHERE amount < 0) AS negative,
+       MAX(ordered_at) AS newest,
+       SUM(amount) AS total,
+       COUNT(DISTINCT city) AS cities
+FROM staging.orders WHERE order_date = :day;
+```
+
+```diagram Write – check – publish
+[Write into a waiting room] -> [Check] -> {Severe?} : yes -> [Stop: yesterday's stays, alarm]
+{Severe?} : no -> {Slight?} : yes -> [Publish + note]
+{Slight?} : no -> [Publish]
+```
+Old and right is better than new and wrong.
+
+```worked How strict should the limit for the number of rows be?
+given: Same weekdays: 980, 1,020, 1,000, 940, 1,060. Today 830
+find: Alarm at 3 spreads?
+- Mean 1,000, s | 45
+- (830 − 1,000) ÷ 45 | −3.8
+answer: Alarm. A fixed limit of ±20% would have just let it pass (−17%). Limits from the past fit each table by themselves.
+```
+
+```compare Check at the end | At the entrance
+Mistake is found | After 8 steps | At once
+Who has to act? | “Something's wrong with the turnover” | “File from partner X without prices”
+same: Do both, but put more effort into the entrance.
+```
+
+> For each alarm that was useless: change it or delete it. Ten false alarms a week, and the real one is overlooked.
+
+! NULL in SQL slips through: `amount < 0` isn't true for NULL. Check for gaps separately.
+
+```exam
+2 | What is the write–audit–publish pattern?
+Data is written to a hidden area, tested there and only then made visible to consumers.
+
+5 | Name five checks for a table `payments` with severity.
+`payment_id` unique (stop); amount > 0 (stop > 0.1%); currency in list (stop); every order_id exists (warn); newest row < 2 h (stop/alarm); sum by day = provider's report ±0.1% (alarm).
+
+10 | Introduce data quality in a company with 300 tables and no tests.
+**Not all 300**: which ones feed decisions? Lineage: 22 tables behind the 15 most used reports. **Level 1** for these 22 (a week): key unique/not empty, freshness, row number: 66 tests. First night: 9 red: 4 real (a table contained 2% doubles for a year: turnover +1.8% too high!), 5 wrong assumptions. **Level 2**: 8 agreements with finance/payment: monthly closing as truth. **Level 3**: contracts with three source teams: names, types, meaning; changes announced 2 weeks ahead; checked in *their* CI. **Alarms**: owner for each table; severe → on call, slight → channel; goal < 3 a week. **Visible**: traffic light on the report: “data as of 6:10, all checks green”. **Incidents**: a page of 5 lines; measure: *who noticed first*, we or the users? 20 → 85% we. **The 2%**: corrected with an announcement: “last year's figures fall by 1.8%, here's why”: unpleasant, and trust rose. **Remaining 278**: on request, or deleted: 110 weren't used by anybody.
+```
+? A severe check fails at night. What should the report show in the morning?
+* Yesterday's data with a visible note
+- The wrong new numbers
+- Nothing, without explanation
+- Zeros
+= Old but right, and honest about it.
+
+# 5
+## 20 | Orchestration With Airflow
+Twelve steps, each waiting for others, every night, over years. You could put them into cron: 1:00, 1:30, 2:00 … until the first one takes 40 minutes and the second begins with half of the data. An orchestrator doesn't know times but *dependencies*: “when this is finished, that one”. It repeats, waits, reports, and draws you a picture of it.
+
+@ Orchestrator | An orchestrator schedules and monitors tasks arranged in a directed acyclic graph, starting each when its dependencies have succeeded and handling retries and alerts. | A conductor who knows who comes in after whom. | load → check → build → report.
+
+```python A small DAG
+from datetime import datetime, timedelta
+from airflow.sdk import dag, task
+
+@dag(schedule="0 20 * * *", start_date=datetime(2026, 1, 1), catchup=False, max_active_runs=1,
+     default_args={"retries": 3, "retry_delay": timedelta(minutes=5), "retry_exponential_backoff": True})
+def sales():
+    @task
+    def load(ds: str) -> int:
+        return load_day(ds)
+
+    @task
+    def check(rows: int):
+        if rows < 100:
+            raise ValueError(f"only {rows} rows")
+
+    @task(retries=0)
+    def build(ds: str):
+        build_marts(ds)
+
+    check(load()) >> build()
+sales()
+```
+`ds` is the day the run is *for*, not the day on which it runs. All tasks calculate for `ds`. That's the whole secret of repeating.
+
+```diagram Which one runs?
+[load ✓] -> [check ✓] -> [build ✗ → attempt 2] -> [report: waits]
+[load ✓] -> [export ✓]
+```
+
+```compare cron | Orchestrator
+Knows | Times | Dependencies
+Failure | A mail, perhaps | Retry, alarm, others wait
+Repeat 3 February | By hand | A click
+same: For a single script, cron is quite right.
+```
+
+| Rule | Because |
+| Small tasks | Only the broken one is repeated |
+| Idempotent | Retry does no harm |
+| Data by table, not by message | XCom is for small things |
+| No heavy work when *reading* the file | It's read every few seconds |
+
+```worked When is the report ready?
+given: load 20 min, check 2, build 35, export 10 (after load), report 5 (after build)
+find: The earliest end, and what's worth speeding up
+- Longest way | 20 + 2 + 35 + 5 = 62 min
+- export | isn't on it: irrelevant
+answer: 62 minutes. Only the *critical path* counts: improve build, not export.
+```
+
+> Set a limit for how long a task may take. A hanging one is worse than one that fails: nobody notices.
+
+! `catchup=True` with a start date of last year starts 365 runs as soon as you save.
+
+```exam
+2 | What does DAG mean, and why acyclic?
+Directed acyclic graph: tasks with directions and no loops, so there's always an order in which everything can finish.
+
+5 | Task fails at 2:00, attempts at 2:05, 2:15, 2:35. The source is back at 2:20. What happens? What if the source is missing for 5 hours?
+Third retry succeeds at 2:35, nobody's woken. For 5 h: use a *sensor* that waits (in `reschedule`/deferrable mode without occupying a place) with a time limit and an alarm.
+
+10 | Turn a fragile chain of 14 cron jobs into a DAG. Analysis, design, change-over, operation.
+**Analysis**: crontab, scripts, and people: hidden dependencies: job 9 reads the file of job 4 “which is always ready by then”. Drawn: 14 → 11 (2 dead, 2 the same). **Design**: tasks by day `ds`; three branches in parallel; sensor for partner files; checks as tasks; report at the end. Critical path 74 min instead of 5 h of fixed gaps. **Preparing** the scripts: “today” → argument; append → replace partition; exit codes: 3 always returned 0! **Change-over**: DAG runs beside it into a test schema for 10 days; tables compared daily: day 3 differs: cron job had used yesterday's exchange rate: old was wrong. Then switched over in groups; crontab commented out, a week later deleted. **Operation**: retries 3; time limits 2 × usual; alarm only when attempts are exhausted *and* the report is endangered; `max_active_runs=1`; pools: at most 2 on the shop database. **Secrets** in the store, not in the code. **DAG in Git**, tests: imports, no cycle, each task has an owner. **After 3 months**: nights with a call 6 → 1; report 7:00 → 3:20; backfill of a corrected rule for 90 days: an afternoon.
+```
+? A run for 3 February is repeated in April. Which day must the tasks calculate for?
+* 3 February, passed in as the logical date
+- Today
+- 1 April
+- All days
+= That's why nothing inside may use the current date.
+
+# 6
+## 20 | Transformations With dbt
+A folder with 60 SQL files, `final_2.sql`, `final_2_neu.sql`. Which one builds which table? In which order? Is anyone still using it? dbt brings what programmers have had for a long time into the world of SQL: versions, tests, dependencies, documentation. You only write `SELECT`. Everything else it works out itself.
+
+@ dbt model | A dbt model is a SELECT statement in a file; dbt materialises it as a table or view, infers dependencies from ref() and runs tests on it. | One file, one table, and it knows its parents. | `select … from {{ ref('stg_orders') }}`
+
+```sql models/marts/fct_orders.sql
+{{ config(materialized='incremental', unique_key='order_id', on_schema_change='fail') }}
+
+select o.order_id, o.customer_id, o.ordered_at, i.amount, i.items
+from {{ ref('stg_orders') }} o
+join {{ ref('int_order_items') }} i using (order_id)
+where o.status <> 'test'
+{% if is_incremental() %}
+  and o.ordered_at >= (select max(ordered_at) - interval '3 days' from {{ this }})
+{% endif %}
+```
+`ref` instead of a table name: dbt knows the order, and in the test environment it automatically points to *your* copy.
+
+```diagram From ref() comes the picture
+[stg_orders] -> [int_order_items] -> [fct_orders] -> [revenue_daily]
+[stg_items] -> [int_order_items]
+[stg_orders] -> [fct_orders]
+[stg_customers] -> [dim_customer]
+```
+
+```yaml Tests and description beside the model
+models:
+  - name: fct_orders
+    description: One row = one real order (without tests).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - relationships: {to: ref('dim_customer'), field: customer_id}
+```
+
+| Kind | Stored | When |
+| view | No | Small, light |
+| table | Each time anew | Marts up to some 10 million |
+| incremental | Only new | Large facts |
+| snapshot | History (SCD 2) | Source overwrites |
+
+```worked What does incremental save?
+given: 900 million rows, 2 million new a day; ₹1.5 for each million rows read; daily
+find: The monthly cost, complete and with 3 days of overlap
+- Complete | 900 × 1.5 × 30 = ₹40,500
+- Incremental | 8 × 1.5 × 30 = ₹360 (plus the maximum)
+answer: 100 times less. The price: logic for late data, and once a month `--full-refresh`.
+```
+
+```compare Folder with SQL | dbt
+Order | In somebody's head | From ref()
+“Who uses this column?” | Search | A picture
+Before the merge | Hope | CI builds and tests the changed ones
+same: In both cases it's your SQL that runs in the warehouse.
+```
+
+> `dbt build --select state:modified+`: only what's changed and everything that hangs on it. CI in 3 minutes instead of 50.
+
+! Jinja is seductive. If nobody recognises the SQL any more behind loops and macros, write it out. Three similar blocks are no disaster.
+
+```exam
+2 | What does `ref()` do?
+It refers to another model, from which dbt derives dependencies and inserts the right schema name for the environment.
+
+5 | Write a singular test that no order has a negative amount or more than 200 items.
+`select * from {{ ref('fct_orders') }} where amount < 0 or items > 200`: the test fails if rows are returned.
+
+10 | Convert an 800-line SQL query for the monthly report into dbt. Procedure and proof.
+**Read**: 11 CTEs, 6 sources, “active customer” defined twice, differently. **Freeze** the old result for 6 months as a table. **Staging**: 6 models: rename, types, nothing else. **Intermediate**: one for each business rule: `int_active_customers`; which definition holds? Asked finance: the second; difference 1.3%: noted. **Marts**: `fct_revenue_month`, `dim_customer`; the report is 20 lines. **Proof**: `dbt_utils.equality`/own comparison old–new by month and category: equal except for the 1.3%, explained line by line. **Tests**: 24, among them sum = closing of the accounts. **CI**: every PR builds into its own schema with 3 months of data. **Documentation** generated; descriptions for 40 columns. **Materialised**: staging as views; marts as tables; 14 min → 3. **Others** can now use `int_active_customers`: after two months 5 models do: that's the true gain. **Rule**: no report reads staging or raw. **Not done**: macros for everything.
+```
+? How does dbt know in which order to build the models?
+* From the ref() calls
+- From the file names
+- From the date
+- You have to tell it
+= Each ref is an arrow in the graph.
+
+# 7
+## 20 | Big Data With Spark
+A book with a billion pages, and you want to know how often each word occurs. Alone: 30 years. With 1,000 helpers: everyone gets a pile, counts, and then the counts must be put together: all lists for “A” to Asha, all for “B” to Bharat. The counting was easy. The *putting together*, the running about with paper, is what takes the time. That's Spark, completely.
+
+@ Distributed processing | Distributed processing splits data into partitions processed in parallel on many machines, exchanging data between them (shuffle) when records must be regrouped. | Many helpers, one pile each, then sort and exchange. | groupBy → shuffle.
+
+```diagram Narrow and wide
+[Partition 1] -> [filter, map] -> [Shuffle by key]
+[Partition 2] -> [filter, map ] -> [Shuffle by key]
+[Partition 3] -> [filter, map  ] -> [Shuffle by key]
+[Shuffle by key] -> [Sum A–K]
+[Shuffle by key] -> [Sum L–Z]
+```
+
+```python Looks like pandas, thinks like SQL
+from pyspark.sql import functions as F
+
+orders = spark.read.parquet("s3://shop/orders").where(F.col("day") >= "2026-01-01")
+shops = spark.read.parquet("s3://shop/shops").select("shop_id", "city")
+(orders.groupBy("shop_id").agg(F.sum("amount").alias("total"))
+       .join(F.broadcast(shops), "shop_id")
+       .write.mode("overwrite").parquet("s3://out/totals"))
+```
+Nothing happens until `write`. Spark first collects the whole wish and plans it (lazy).
+
+| Slow because | Remedy |
+| Shuffle of large tables | Small one by *broadcast* to all |
+| One key has 40% of the rows (skew) | Adaptive execution, or salt the key |
+| 100,000 tiny files | Put together: 128 MB to 1 GB |
+| Python UDF for each row | Built-in functions |
+
+```worked Join: shuffle or broadcast?
+given: Orders 1 TB, shops 20 MB, 50 machines
+find: The bytes over the network
+- Shuffle | about 1 TB
+- Broadcast | 50 × 20 MB = 1 GB
+answer: A thousand times less. The most effective single line in Spark.
+```
+
+```compare One strong computer (DuckDB, Polars) | Spark cluster
+Up to about | 500 GB | Petabytes
+Start | At once | Minutes
+Costs | ₹50 an hour | ₹2,000 an hour
+same: The same SQL. Most “big data” fits on one computer today.
+```
+
+```picture parts Where does the time go?
+satellite | Shuffle | data through the network
+snail | The slowest task | everyone waits for it
+folder | Tiny files | opening costs
+```
+
+> Look into the Spark UI: is *one* task ten times as long as the others? Skew. Look at “Shuffle Read”: that's your bill.
+
+! `collect()` brings everything to the driver. With a billion rows it dies. `show(20)` or `limit`.
+
+```exam
+2 | What is a shuffle?
+Redistributing data across machines so that rows with the same key end up in the same partition, needed for groupBy, joins and sorting.
+
+5 | 400 GB of input, 128 MB for each partition, 200 cores, 20 s for each task. Duration of the reading stage?
+3,200 tasks ÷ 200 = 16 rounds × 20 s = 320 s.
+
+10 | A Spark job needs 3 hours; 199 of 200 tasks are finished after 6 min. Diagnose and repair.
+**Diagnosis** in the UI: stage “join by customer_id”: median task 40 s, longest 2 h 50; shuffle read 300 MB against 210 GB: skew. **Which key?** `groupBy(customer_id).count().orderBy(desc)`: `NULL`: 31% (guest purchases), and a wholesaler 4%. **NULL**: finds no partner in the join anyway: separate: filter beforehand, append afterwards by union: gone. **Wholesaler**: AQE skew join (`spark.sql.adaptive.skewJoin.enabled`, on by default; limits lowered) divides his partition; alternatively salting: key + random 0–19 on the large side, small side copied 20 times. **Small side** customers 2 GB: broadcast? limit 10 MB by default; with 8 GB for each executor 2 GB is risky; after `select` of only 3 columns 180 MB: broadcast: *no shuffle at all*. **Result**: 9 min. **In addition**: UDF for the postcode → `regexp_extract`: −2 min; output 4,000 files of 2 MB → `repartition(40)`. **Costs** ₹5,400 → ₹270 a run. **Prevention**: test “share of the largest key < 5%”, NULL share. **Asked**: does it need Spark? 210 GB after column selection 38 GB: DuckDB on one machine: 11 min, ₹40: for the next version.
+```
+? 199 of 200 tasks are finished, one has been running for an hour. What's likely?
+* One key has very many rows (skew)
+- The network is broken
+- Too many machines
+- The code is wrong
+= All rows of a key end up in the same task.
+
+# 8
+## 20 | Streams With Kafka
+A post office delivers once a day. A conveyor belt never stands still: every parcel goes past, and everybody who's interested takes a note of it, at his own pace. Kafka is such a belt, with one peculiarity: the parcels *stay lying* on it, for days, in their order. Whoever was on holiday goes on where he stopped.
+
+@ Event log | An event log is an append-only, ordered, partitioned sequence of events that multiple consumers read independently, each keeping its own position (offset). | A conveyor belt with memory. | order-created, 10:14:03, key customer 17.
+
+```diagram One topic, three partitions, two groups
+[Shop] : key = customer -> [Partition 0]
+[Shop] -> [Partition 1]
+[Shop] -> [Partition 2]
+[Partition 0] -> [Group “warehouse”: 3 readers]
+[Partition 1] -> [Group “warehouse”: 3 readers]
+[Partition 2] -> [Group “warehouse”: 3 readers]
+[Partition 0] -> [Group “statistics”: 1 reader]
+[Partition 1] -> [Group “statistics”: 1 reader]
+[Partition 2] -> [Group “statistics”: 1 reader]
+```
+Order is only guaranteed *within* a partition. So: same key → same partition. All events of customer 17 come one after the other.
+
+```compare Queue (RabbitMQ) | Log (Kafka)
+After reading | Message is gone | Stays (e.g. 7 days)
+Second reader | Needs a copy | Reads for himself
+Read again | No | Set the offset back
+same: Both decouple sender and receiver.
+```
+
+### Once, twice, never?
+| Offset is stored | If it crashes in between | Name |
+| Before the work | Message lost | At most once |
+| After the work | Message twice | At least once |
+
+The usual way is: *at least once* + a receiver that notices doubles (key, UPSERT). “Exactly once” exists within Kafka by transactions, not beyond its border.
+
+```run Twice delivered, once counted: remove the check
+events = [("e1", 17, 500), ("e2", 18, 200), ("e2", 18, 200), ("e3", 17, 100)]   # e2 twice
+seen, balance = set(), {}
+for event_id, customer, amount in events:
+    if event_id in seen:
+        continue
+    seen.add(event_id)
+    balance[customer] = balance.get(customer, 0) + amount
+print(balance)
+```
+
+```worked How many partitions?
+given: 60,000 events a second at the peak; a reader manages 5,000
+find: The minimum, and with reserve
+- Readers | 12
+- One partition at most one reader of a group | ≥ 12 partitions
+- Reserve × 2 | 24
+answer: 24. Later increases change the mapping of keys, and with it the order. So plan generously from the beginning.
+```
+
+### Time in the stream
+An event from 10:00 arrives at 10:07, because the phone was in a tunnel. Count by *event time*, and wait a while (watermark: 5 min). Whoever comes later: correct, or into the side pile.
+
+> Watch the *lag*: how many messages is a group behind? If it grows, somebody's too slow. It's the most important number in Kafka.
+
+! One damaged message blocks the whole partition if the reader fails on it again and again. After 3 attempts to a *dead letter topic*, and on.
+
+```exam
+2 | What is a consumer group?
+A set of consumers that share the partitions of a topic; each partition is read by exactly one member, and the group keeps common offsets.
+
+5 | Lag 1.2 million, inflow 4,000/s, readers manage 5,500/s. When has it caught up?
+1.2 million ÷ 1,500 = 800 s = 13 min.
+
+10 | Design a stream “order → warehouse, mail, statistics” with guarantees, errors, schema change.
+**Write** in the shop: order in the database *and* event: never two separate steps (crash in between!): **outbox**: event in the same transaction in a table; a process (Debezium) carries it to Kafka. **Topic** `orders.v1`, key order_id (order of created → paid → cancelled), 24 partitions, 14 days, 3 copies, `acks=all`. **Schema** Avro in a registry: only *compatible* changes: new field with default; breaking → `v2`, both in parallel. **Warehouse**: at least once; `INSERT … ON CONFLICT (event_id) DO NOTHING` and reduce stock in one transaction. **Mail**: can't be undone: table `sent(event_id)`; written *before* sending with status “trying”; rather one missing (looked at) than two? Decision: at crash between, a check at the provider by idempotency key. **Statistics**: Flink: turnover by minute in event time, watermark 2 min, late ones corrected by upsert. **Errors**: 3 attempts with pauses in retry topics (don't block the partition), then DLT + alarm + a tool for playing back. **New consumer** “fraud”: reads 14 days from the beginning: no change to the shop. **Watching**: lag, DLT > 0, age of the oldest unsent outbox row. **Kafka down**: orders go on, outbox grows.
+```
+? All events of an order must be processed in order. How do you achieve that?
+* The order number as the key, so they land in the same partition
+- A topic with many partitions and no key
+- Fast readers
+- Sorting at the end of the day
+= Order exists only within a partition, and the key decides on it.
+
+# 9
+## 20 | Pipelines for Machine Learning
+A report is read. A model *acts*. If a number in the report is 5% off, perhaps somebody frowns. If a feature is 5% off, the model makes thousands of slightly wrong decisions, and nobody frowns. Pipelines for ML therefore need one property more than others: training and use must see **the same**, down to the last detail and the right second.
+
+@ Feature pipeline | A feature pipeline computes model inputs from raw data, both historically for training and continuously for inference, with identical logic. | The same recipe for practice and for the match. | `avg_order_30d` as of each day.
+
+```diagram From raw to the model and back
+[Raw events] -> [Feature code] -> [History by day] -> [Training set: as of the moment] -> [Training]
+[Feature code] -> [Newest values] -> [Prediction] -> [Log: inputs + answer] -> [Labels later] -> [Training set: as of the moment]
+```
+
+```sql As of the moment, in SQL
+SELECT e.customer_id, e.at, e.label, f.orders_30d, f.avg_amount_30d
+FROM examples e
+LEFT JOIN LATERAL (
+  SELECT * FROM customer_features f
+  WHERE f.customer_id = e.customer_id AND f.computed_at < e.at
+  ORDER BY f.computed_at DESC LIMIT 1
+) f ON true;
+```
+
+| Difference between training and use | Example |
+| Code | Pandas here, Java there |
+| Time | Daily value against a fresh one |
+| Gaps | Median here, 0 there |
+| Source | Warehouse (corrected) against live (raw) |
+
+```worked Labels need time
+given: “Returned within 30 days”; today is 1 July
+find: Which orders may go into the training?
+- Complete | until 1 June
+- Orders of June | their “no” isn't a no yet
+answer: Until 1 June. If you take June with “not returned”, you teach the model that recent orders are never returned.
+```
+
+```compare Snapshot for each training | Rebuildable from raw
+“Which data did v14 see?” | There it lies | Calculated again, *if* raw and code still exist
+Storage | More | Less
+same: For anything with consequences: snapshot, or versioned tables with time travel.
+```
+
+```picture flow A nightly run
+clock | 1:00 | new events
+gear | 1:20 | features
+check | 1:40 | checks against yesterday
+robot | 2:00 | predictions
+bell | 2:15 | all well?
+```
+
+> Before a new feature, calculate one number: how would the model do with a value that's 24 h old? Mostly nearly as well. Then you've saved yourself a stream.
+
+! Corrected data in the warehouse lie politely: on 3 March the live system didn't know the correction of 5 March. Store *when you learned it*, not only when it happened.
+
+```exam
+2 | Why log the features used at prediction time?
+To train later on exactly the values the model saw, avoiding training-serving skew, and to investigate decisions.
+
+5 | Give checks for a feature table before it's used for predictions.
+Number of customers ±2% of yesterday; share of gaps by column; distribution (PSI < 0.2); newest event < 24 h; 20 hand-calculated golden customers.
+
+10 | Build the data side for “will this customer buy again within 30 days?” from events to daily predictions.
+**Entities**: customer; prediction moment daily 2:00. **Raw** events with `happened_at` and `received_at`. **Features** for day D use only `received_at < D 00:00`: 22 columns: orders 30/90/365, days since the last ÷ usual distance, categories, returns, visits 7/28, discount share. **One function** in SQL with parameter D; history = the same for 540 days: 40 min once. **Training set**: for each customer 3 random days (not all 540: nearly equal rows), D ≤ today − 30 because of the label; split by time. **Snapshot** as Parquet with a hash; model stores it. **Daily**: features(D) → checks → model → table `scores(customer, day, p, model_version)`; idempotent for D. **Default**: if checks fail: yesterday's scores, marked; after 3 days: rule. **Labels** 30 days later joined automatically: quality by week: AUC, calibration. **Skew test**: recalculating last week's day today: differences 0.3%: late events: known and accepted. **Deletion**: customer removed from raw → from snapshots by a monthly rewrite. **Costs** ₹4,000 a month. **Not**: a feature store: one model, one table.
+```
+? Today is 1 July, label “returned within 30 days”. May orders from 20 June be used with “no”?
+* No, the 30 days aren't over yet
+- Yes
+- Only at weekends
+- Only those over ₹1,000
+= Their outcome is still open. Counting them as “no” teaches something false.
+
+# 10
+## 20 | Pipelines for Documents and AI
+Up to now: tables. But most of the knowledge in a company is in PDFs, slides, mails, recordings. For search and language models, this has to be turned into clean, small, findable pieces, and it has to stay up to date. That's data engineering as before: loading, cleaning, checking, repeating. Only the raw material is more stubborn.
+
+@ Document pipeline | A document pipeline ingests files, extracts text and structure, splits and enriches it, computes embeddings and keeps an index in sync with the source. | A waterworks for paper. | 40,000 PDFs → 1.6 million passages, updated hourly.
+
+```diagram From the file to the index
+[File] -> [Hash: known?] -> [Extract: text, tables, titles] -> [Clean] -> [Cut] -> [Enrich: title, rights, date] -> [Embed] -> [Index]
+[Extract: text, tables, titles] : failed -> [Side pile: OCR, person]
+```
+
+| Raw material | Trouble |
+| PDF from Word | Hyphens, headers on each page |
+| Scan | OCR, crooked |
+| Two columns | Read straight across |
+| Table | Becomes a heap of numbers |
+| Slides | Half sentences: meaning is in the picture |
+| Mails | The same quotation ten times |
+
+```run Find headers and footers: what's on nearly every page goes
+from collections import Counter
+
+pages = [["ACME Internal", "Travel costs are paid", "within 14 days.", "Page 1"], ["ACME Internal", "Hotels up to", "Rs 6,000 a night.", "Page 2"], ["ACME Internal", "Ask before booking.", "Page 3"]]
+import re
+norm = lambda s: re.sub(r"\d+", "#", s)
+count = Counter(norm(l) for p in pages for l in set(p))
+print([[l for l in p if count[norm(l)] < 0.8 * len(pages)] for p in pages])
+```
+
+### Changes and deletions
+Every passage: `doc_id`, `version`, `hash`. File changed → new passages in, old out, *in one step*. File deleted → passages out. Rights changed → adjust at once, not with the nightly run.
+
+```worked Update or start anew?
+given: 40,000 documents, 2% change a day; processing 3 s each, 8 at the same time
+find: The daily run and a complete new build
+- Daily | 800 × 3 ÷ 8 = 5 min
+- Everything | 40,000 × 3 ÷ 8 = 4.2 h
+answer: Daily by difference. But a new embedding model means *everything* anew: keep the extracted text, then only the last step is needed.
+```
+
+```compare Search for passages | Extract fields
+Question | “What does it say about …?” | “All contracts ending in 2026”
+Form | Index | Table
+same: The same extraction feeds both. Build it once, properly.
+```
+
+```picture parts Checks for texts
+ruler | Length | empty? 200 pages in a line?
+letter | Characters | ï¿½ and other rubbish
+globe | Language | recognised?
+eye | Sample | 20 a week by hand
+```
+
+> Keep every intermediate stage: file, text, passages. If the cutting changes, you needn't do the OCR again: it was the expensive part.
+
+! Personal data hides in texts: an application among the manuals. Search for patterns (phone, ID numbers) *before* it goes into an index that everybody can ask.
+
+```exam
+2 | Why is a content hash stored for each document?
+To skip unchanged files and detect duplicates and changes.
+
+5 | How do you treat a table in a PDF for search?
+Extract as a table; turn each row into a sentence with column titles and table heading (“Hotel limit, Goa: ₹6,000”), and store the whole table as one passage as well; keep a reference to the page.
+
+10 | Pipeline for 200,000 support tickets and 5,000 manuals as a basis for an assistant. Design including privacy, quality, operation.
+**Manuals**: Git/SharePoint events → queue; extraction with layout; 6% scans → OCR; cut by headings, 400 tokens, path in front; version of the product as metadata: “valid for 3.x”: otherwise wrong instructions. **Tickets**: noisy, private. *Not* directly into the index: 1. mask names, phone numbers, ids (pattern + NER; sample 500: 99.2%, the rest by a second model); 2. only solved ones with a positive rating: 41,000; 3. a model turns each into “problem – cause – solution” (150 words), 200 checked by hand: 93% right; 4. doubles by embedding > 0.95 merged: 9,800 “known solutions” with number. **Rights**: manuals for customers/internal. **Checks**: passages for each document 1–500; characters; language; share of failures < 2%, else alarm; 30 test questions after each run: recall@5 ≥ 0.9. **Freshness**: manuals 10 min, tickets nightly. **Deletion**: customer asks for deletion: ticket id → solution derived from it: recalculated without it; path is recorded. **Costs**: once ₹22,000 (models), monthly ₹2,500. **Side pile**: 140 files: a person, 2 hours. **Most useful by-product**: list of the 50 most frequent problems without a manual entry.
+```
+? A document is deleted in the source. What must the pipeline do?
+* Remove its passages from the index as well, promptly
+- Nothing
+- Mark it next year
+- Embed it again
+= Otherwise the assistant goes on quoting something that no longer exists.

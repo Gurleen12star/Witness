@@ -1,0 +1,702 @@
+# 1
+## 20 | What Recommendation Is
+In a small bookshop, the owner knows you. “You liked the one about the lighthouse? Then try this.” In a shop with ten million titles, nobody knows you, and you'd need years to look through the shelves. A recommender is the attempt to put the small bookseller into the huge shop. It guesses what you'd like, from what you've done, and from what others like you have done.
+
+@ Recommender system | A recommender system predicts which items a user will find relevant and presents an ordered selection from a large catalogue. | A shop assistant for each customer. | 10 films out of 8,000.
+
+```picture flow A funnel in 100 milliseconds
+cabinet | Everything | 10 million
+magnifier | Candidates | 500
+scales | Ranking | sorted
+eye | Rules | varied, permitted
+phone | Shown | 10
+```
+
+| Signal | Example | Strength |
+| Explicit | 4 stars, 👍 | Clear, rare |
+| Implicit | Click, watched to the end, bought | Frequent, ambiguous |
+| Context | Phone, evening, Goa | Changes everything |
+| Content | Genre, text, picture | Also for new things |
+
+```worked How empty is the table?
+given: 1 million users, 100,000 items, 50 actions each
+find: The share of filled cells
+- Cells | 10¹¹
+- Filled | 5 × 10⁷ = 0.05%
+answer: 99.95% unknown. A recommender is a machine for sensibly filling in a table that's practically empty.
+```
+
+```compare Search | Recommendation
+You say | What you want | Nothing
+Right is | What fits the words | What you'd have been glad of
+Danger | Not found | Only ever the same
+same: Both sort a large catalogue for one person.
+```
+
+### What does “good” mean?
+Clicks reward shouting headlines. Watching time rewards addiction. Purchases reward what you'd have bought anyway. Good shops measure whether you *come back*, and whether you're satisfied.
+
+```diagram Cold start
+(New) -> {User or item?} : user -> [Popular in his region, 3 questions, then learn quickly]
+{User or item?} : item -> [Content: similar to known ones; show it a little to try]
+```
+
+> Start with “popular this week in your city”. It's hard to beat, and takes an afternoon.
+
+! A recommender creates its own data. What isn't shown can't be clicked, and then counts as unpopular.
+
+```exam
+2 | What is the cold-start problem?
+For new users or items there are no interactions from which preferences could be learned.
+
+5 | Distinguish explicit and implicit feedback by advantage and disadvantage.
+Explicit: clear meaning, negative judgements too; but rare, and from certain people only. Implicit: plentiful, from everybody; but noisy, no “dislike” (not clicked ≠ disliked), distorted by position.
+
+10 | Design a first recommender for an app with 5,000 cooking recipes and 20,000 users. Goals, data, first version, measurement.
+**Goal**: people cook more often: *recipes marked as cooked for each week*, not clicks. **Signals**: opened (1), over 60 s (2), saved (4), cooked (8). **Version 1** (3 days): popular of the last 14 days, by diet and region, minus what's already seen; seasonal; 2 of 10 places for new recipes. **Version 2**: “similar to what you cooked”: ingredients + text embedding. **Version 3**: matrix factorisation from 50,000 users' signals: later. **Rules**: diet and allergies are *filters*, never a preference; not three curries in a row; under 30 min on weekday evenings. **Offline**: split by time; recall@10 for “cooked”: popular 6%, similar 9%, mixture 12%. **Online**: A/B 3 weeks: cooked +14%, saved +9%, app opened unchanged. **Cold start**: 3 questions (diet, time, what do you like: 8 pictures). **Explanation**: “because you cooked dal makhani”. **Watching**: share of recipes ever shown: 31% → 58%: important for the authors. **Next**: ingredients in the fridge.
+```
+? A user hasn't clicked on an item. What do we know?
+* Not much: perhaps he never saw it
+- He doesn't like it
+- He's bought it already
+- It's bad
+= Absence of a click isn't a “no”. It has to be treated as uncertain.
+
+# 2
+## 20 | Popularity and Content
+Two simple ideas carry surprisingly far. The first: *show what many like*. It knows nothing about you, and is right astonishingly often. The second: *show what resembles what you liked*. It knows nothing about others, and works from the first click on. Together they're the first version of nearly every recommender, and often still a part of the tenth.
+
+@ Content-based filtering | Content-based filtering recommends items whose features resemble those of items the user liked before. | More of the same, in a good sense. | Liked: thriller, sea, 1970s → another one.
+
+### Popular, but cleverly
+```worked Two films
+given: A: 5.0 stars from 3 ratings; B: 4.6 from 900. Overall mean 3.8, brake m = 50
+find: The Bayesian average (n·mean + m·overall) ÷ (n + m)
+- A | (15 + 190) ÷ 53 = 3.87
+- B | (4,140 + 190) ÷ 950 = 4.56
+answer: B. Three enthusiastic friends aren't a hit. And for “popular *now*” weight by age: score ÷ (hours + 2)^1.5.
+```
+
+### Content: a profile as a vector
+```run Profile and similarity: change what the user liked
+from math import sqrt
+
+films = {"Harbour": [1, 0, 1, 0], "Deep Blue": [1, 0, 1, 1], "Wedding Party": [0, 1, 0, 0], "Night Train": [1, 0, 0, 0], "Holiday": [0, 1, 1, 0]}
+# thriller, comedy, sea, science fiction
+liked = {"Harbour": 5, "Night Train": 4}
+profile = [sum(films[f][i] * (s - 2.5) for f, s in liked.items()) for i in range(4)]
+def cos(a, b):
+    return sum(x * y for x, y in zip(a, b)) / (sqrt(sum(x * x for x in a)) * sqrt(sum(y * y for y in b)) or 1)
+for f, v in sorted(films.items(), key=lambda p: -cos(profile, p[1])):
+    if f not in liked:
+        print(f"{cos(profile, v):.2f} {f}")
+```
+
+| Item | Features from |
+| Article, recipe | Text → embedding |
+| Clothes | Photo → embedding |
+| Music | Sound, tempo, mood |
+| Job | Skills, place, level |
+
+```compare Popular | Content
+New item | Never at the top | At once
+New user | Works | From the first click
+Surprise | Little | Hardly: always more of the same
+same: Neither needs other people's *tastes*.
+```
+
+```diagram A first page
+[2 places: popular in the region] -> [6: similar to the last likes] -> [2: new things to try]
+```
+
+> “Because you read X” above the row: an explanation raises trust, and helps you to find mistakes.
+
+! Whoever bought a refrigerator gets shown refrigerators for weeks. Similar isn't the same as useful: distinguish *replacement* (before the purchase) and *complement* (after it).
+
+```exam
+2 | Why shouldn't one rank by average rating alone?
+Items with few ratings reach extreme averages by chance; shrink towards the overall mean or use the lower confidence limit.
+
+5 | A user likes A (1, 0, 1) with 5 and dislikes B (0, 1, 1) with 1. Profile with weights rating − 3? Which is recommended: C (1, 1, 0) or D (1, 0, 0)?
+2·A − 2·B = (2, −2, 0). C: 0; D: cos = 0.71 → **D**. The common feature cancels out.
+
+10 | Content-based recommendations for a news site: features, freshness, variety, evaluation.
+**Features**: multilingual text embedding of headline + first paragraph; section; length. **Profile**: not *one* mean (cricket + politics = nothing), but up to 5 interests: clusters of the last 100 read articles, weighted by age (half-life 14 days). **Candidates**: 40 nearest of the last 48 h for each interest. **Score**: similarity × freshness (half-life by section: sport 6 h, background 5 days) × quality (share read to the end). **Variety**: MMR: λ·score − (1 − λ)·greatest similarity to what's already chosen; at most 2 of the same event (cluster of reports). **Editors**: 3 places are fixed: what's important isn't always what's liked. **Test**: split by time; hit@10 0.31 against 0.22 for popular. Online: articles read *to the end* +11%, return after 7 days +2.4%; share of political opinions of one direction: measured, not over 70%. **Not used**: clicks on headlines without reading (< 10 s count negatively). **Cold start**: popular by region; after 3 articles the profile begins. **Transparency**: “Your interests” visible, can be deleted.
+```
+? 3 ratings with 5.0 against 900 with 4.6. Which should stand above?
+* The one with 900
+- The one with 3
+- Both equal
+- It can't be compared
+= Few ratings say little. The shrunken average takes this into account.
+
+# 3
+## 20 | Collaborative Filtering
+You don't need to know what a film is about. It's enough to know that Asha and you have liked the same twenty films, and Asha is raving about a twenty-first. No genre, no actors, only *who liked what*. This idea of collecting taste from many people is called collaborative filtering, and in 2006 it triggered a competition for a million dollars.
+
+@ Collaborative filtering | Collaborative filtering predicts a user's preferences from the interactions of many users, without item features. | People like you liked this. | Asha ≈ you → her 21st film.
+
+```picture parts Two ways of asking
+people | Similar people | what did they like?
+link | Similar things | bought by the same people
+```
+
+```worked Item to item
+given: Buyers: tea {1, 2, 3, 4}, biscuits {2, 3, 4}, soap {1, 5, 6}
+find: The cosine for sets: common ÷ √(n₁·n₂)
+- Tea–biscuits | 3 ÷ √12 = 0.87
+- Tea–soap | 1 ÷ √12 = 0.29
+answer: Whoever has tea gets biscuits. Similarity between *things* is stable and can be calculated at night: with 10,000 things a table of the 50 nearest each. That's how “customers also bought” began in 2003.
+```
+
+### Matrix factorisation
+Give each user and each thing a short vector such that their dot product yields the rating. Nobody names the dimensions; one may turn out to be “serious or light”.
+
+$ r̂ = μ + bᵤ + bᵢ + pᵤ · qᵢ | Mean + strict or generous person + good or bad film + *fit*.
+
+```run Learn taste from 11 ratings: then add one of your own
+import numpy as np
+
+R = np.array([[5, 4, 0, 1], [4, 5, 1, 0], [1, 0, 5, 4], [0, 1, 4, 5]], float)
+seen = R > 0
+rng = np.random.default_rng(0)
+P, Q, mu = rng.normal(0, 0.1, (4, 2)), rng.normal(0, 0.1, (4, 2)), R[seen].mean()
+for _ in range(3000):
+    E = np.where(seen, R - mu - P @ Q.T, 0)
+    P, Q = P + 0.02 * (E @ Q - 0.02 * P), Q + 0.02 * (E.T @ P - 0.02 * Q)
+print((mu + P @ Q.T).round(1))
+```
+The zeros were never shown. The model fills them in from the pattern.
+
+```compare Neighbours | Factors
+Explanation | “Because Asha …” | None directly
+Few common items | Fails | Copes
+Millions | Heavy | Good
+same: Both need interactions, and both fail with something new.
+```
+
+```diagram Two ways of learning
+[Table with gaps] -> [SGD: rating by rating]
+[Table with gaps] -> [ALS: hold users, solve items; then the other way round]
+[ALS: hold users, solve items; then the other way round] -> [Can be done in parallel]
+```
+
+> Subtract the biases first. Whoever gives everything 5 stars says as little as someone who always gives 3.
+
+! Popular things are “similar” to everything, because everybody has them. Lower their weight, or milk is recommended with everything.
+
+```exam
+2 | What is the difference between user-based and item-based collaborative filtering?
+User-based looks for people with similar behaviour; item-based for items liked by the same people. The latter is more stable and can be precomputed.
+
+5 | μ = 3.6; bᵤ = −0.4; bᵢ = +0.7; p = (0.8, −0.5), q = (1.0, 0.6). Forecast?
+3.6 − 0.4 + 0.7 + 0.8 − 0.3 = **4.4**.
+
+10 | Derive the ALS step for pᵤ and explain the regularisation and scaling to large data.
+**Loss**: Σ_{(u,i) seen} (r_ui − pᵤ·qᵢ)² + λ(Σ‖pᵤ‖² + Σ‖qᵢ‖²). Q fixed: separately for each u a ridge regression: ∇ = −2Σᵢ qᵢ(r_ui − pᵤ·qᵢ) + 2λpᵤ = 0 → **pᵤ = (Σᵢ qᵢqᵢᵀ + λI)⁻¹ Σᵢ r_ui qᵢ**, sums over the items seen by u. k × k matrix: k = 64: cheap. Alternating with Q lowers the loss in each step: converges (to a local minimum). **λ**: a user with 2 ratings would otherwise get wild factors: with 64 unknowns and 2 equations infinitely many solutions; λ pulls him to 0 → forecast μ + b: sensible. λ·nᵤ weights by number. **Scale**: each user independent → on 100 machines; send only the needed q (block-wise). Effort O(nnz·k² + (U + I)k³): 5·10⁷ × 4,096 = 2 × 10¹¹: minutes. **Implicit** (Hu et al.): all cells, weight c = 1 + αr: trick QᵀQ calculated once, then only the seen ones as a correction. **SGD** instead: simpler, new losses, harder to do in parallel. **New user**: solve only his pᵤ with fixed Q: 1 ms: no retraining.
+```
+? What does collaborative filtering need about the films?
+* Nothing: only who liked what
+- Genre and actors
+- The posters
+- The length
+= Taste patterns come from behaviour alone.
+
+# 4
+## 20 | Embeddings: People and Things in One Space
+Imagine a hall in which all songs hang in the air, similar ones close together. You come in and are put where the songs hang that you like. Recommendation is now easy: *take what's near*. All modern recommenders build this hall. The difference lies only in how they find the places.
+
+@ Two-tower model | A two-tower model encodes users and items by separate networks into a shared vector space, scoring relevance by their dot product. | One tower for you, one for the song, and they meet at the top. | user (0.9, −0.2) · song (0.8, 0.1) = 0.70.
+
+& cosine
+
+```diagram Two towers
+[User: history, city, hour] -> [Network U] -> [Vector 128]
+[Item: text, picture, id] -> [Network I] -> [Vector 128 ]
+[Vector 128] -> [Dot product]
+[Vector 128 ] -> [Dot product]
+```
+Why *separate* towers? The vectors of 10 million items can be calculated beforehand. When you come, only yours is calculated, and a neighbour search finds the nearest 500 in 5 ms.
+
+### Training: find yours among many
+In a batch of 1,000 pairs (user, clicked item), the 999 others serve as wrong ones. Softmax over them.
+
+```worked In-batch negatives, and their trap
+given: Scores for the right one 3, others 2 and 0; “hit” with 2 is in 5% of the batches, the right one in 0.1%
+find: The loss without correction, and why correct
+- Softmax | e³ ÷ (e³ + e² + e⁰) = 20.1 ÷ 28.5 = 0.71: loss 0.35
+- Hits occur as negatives all the time | are pushed away unjustly
+- Correction | score − ln(frequency)
+answer: Without the correction, the model learns “popular = bad”.
+```
+
+| Way to vectors | From |
+| item2vec | Sessions as sentences: neighbours in the basket |
+| Matrix factorisation | Table user × item |
+| Two towers | Everything, new items too |
+| Sequence model (SASRec) | The *order* of the last 50 |
+
+```compare id embedding | Content embedding
+Known item | Very exact | Good
+New item | Nothing | Works at once
+same: Give both to the tower, and drop out the id at random in training: then it learns to do without.
+```
+
+```picture parts What the space tells you
+magnifier | Near you | recommendation
+link | Near the song | “similar songs”
+people | Near each other | groups of listeners
+warning | Alone | new or odd
+```
+
+> Look at the 10 nearest of 20 well-known items. If “children's song” lies beside “metal”, something's wrong, whatever the metric says.
+
+! Never mix vectors of different trainings. After each training the space is turned: users *and* items must be replaced at the same time.
+
+```exam
+2 | Why can item vectors be precomputed in a two-tower model?
+The item tower doesn't depend on the user; only the user vector is computed at request time.
+
+5 | 20 million items, 128 dimensions, float32: memory? With product quantisation 16 bytes?
+10.2 GB; 320 MB.
+
+10 | Build candidate generation with two towers for a music app (8 million songs, 5 million users).
+**Positive**: heard ≥ 60% and not skipped; weight 1, saved 3. **User tower**: last 50 songs (mean + attention with the hour), language, age of account; **no** user id: so new ones work after 3 songs. **Item tower**: id (20% dropped), artist, language, audio embedding, age. **Negatives**: 4,096 in the batch with log-Q correction + 512 random ones from the whole catalogue (otherwise never sees rare songs) + 50 “difficult” (shown, skipped). **Temperature** 0.07; vectors normalised. **Split**: until Sunday training, Monday to Wednesday test. **recall@500**: popular 0.11; MF 0.29; two towers 0.41; + sequence 0.46. **Share of languages**: recall for Marathi 0.24, Hindi 0.48: balanced sampling: 0.33. **Index** HNSW, 97% of the exact; 6 ms. **Update**: item vectors nightly *with* the model version; new songs hourly by the current tower; user vector at each request. **Together** with other sources: new from followed artists (rule), friends, region: 4 × 200 → ranking. **Look**: neighbours of 50 songs by a music editor: 44 “sensible”. **Not solved**: what does he want *now*? The ranking takes on the context.
+```
+? A new song without a single listener. Which embedding helps?
+* One calculated from its sound and text
+- One by id only
+- None is possible
+- The mean of all songs
+= Content is there from the first second, behaviour isn't.
+
+# 5
+## 20 | Ranking and Measuring
+Nobody buys “a recommendation”. People see a *list*, look at the first three, scroll on or don't. So it isn't enough to estimate each thing well. The **order** decides. And measuring orders needs marks other than accuracy. Three of them appear in every interview: precision@k, MAP, nDCG.
+
+@ nDCG | Normalised discounted cumulative gain sums the relevance of ranked items discounted by the logarithm of their position, divided by the best possible value. | Good things at the top count most. | 1.0 = perfect order.
+
+```worked Three marks for one list
+given: Shown A, B, C, D, E; relevant are A, C, F
+find: Precision@5, recall@5, average precision, nDCG@5
+- Precision | 2 ÷ 5 = 0.4
+- Recall | 2 ÷ 3 = 0.67
+- AP | (1/1 + 2/3) ÷ 3 = 0.56
+- DCG | 1 + 1/log₂4 = 1.5; ideal 1 + 0.63 + 0.5 = 2.13
+- nDCG | 0.70
+answer: Exchange A and B, and precision and recall stay the same, AP and nDCG fall. That's their point.
+```
+
+```run Order counts: swap two letters
+from math import log2
+
+shown, relevant = list("ABCDE"), {"A", "C", "F"}
+hits = [x in relevant for x in shown]
+dcg = sum(h / log2(i + 2) for i, h in enumerate(hits))
+best = sum(1 / log2(i + 2) for i in range(min(len(relevant), len(shown))))
+ap = sum(sum(hits[: i + 1]) / (i + 1) for i, h in enumerate(hits) if h) / len(relevant)
+print(f"precision {sum(hits) / 5:.2f}  recall {sum(hits) / 3:.2f}  AP {ap:.2f}  nDCG {dcg / best:.2f}")
+```
+
+### Learning to rank
+| Way | Learns | Loss |
+| Pointwise | Will he click? | Log loss |
+| Pairwise | A before B? | σ(s_A − s_B) (BPR, RankNet) |
+| Listwise | The whole list | LambdaRank: pairs weighted by the change in nDCG |
+
+```compare Pointwise | Pairwise
+Gives | Probabilities, for calculating money | Only an order
+Trains for | Exact values | What's needed: the order
+same: The features are the same. For adverts (price × probability) one needs the first.
+```
+
+### Beyond relevance
+**Coverage**: which share of the catalogue is ever shown? **Variety**: how different are the ten? **Novelty**: did he know it already? A list of ten nearly equal phones can have an nDCG of 0.9.
+
+```diagram Offline good, online bad?
+(Offline +5%, online 0) -> [Old data contain only what the old system showed] -> [Test is biased towards the old] -> [Online test decides]
+```
+
+> Decide on *k* by the screen: what's visible without scrolling? Precision@5 for a phone, not @100.
+
+! Splitting at random lets the model see tomorrow's clicks. Divide by time, for each user the last ones as a test.
+
+```exam
+2 | Why does DCG use a logarithmic discount?
+Users look less and less at lower positions; relevant items there contribute less.
+
+5 | Write the BPR loss for a pair and interpret it.
+−ln σ(s_ui − s_uj) for a used item i and an unused j: small if i scores clearly above j; optimises AUC for each user.
+
+10 | Offline evaluation for a shop: protocol, metrics, traps, decision between A and B.
+**Protocol**: training to 31 May; test June: for each user the *next* purchases; candidates: *all* 40,000 items (drawing 100 random negatives changes the ranking of models!); already bought ones removed if not bought repeatedly. **Metrics**: recall@20, nDCG@20, coverage, share of turnover of small sellers. **Baselines**: popular 0.071; bought before 0.094; item-item 0.118. **A** two towers 0.141 / nDCG 0.082 / coverage 38%. **B** sequence 0.146 / 0.088 / 12%. **Uncertainty**: bootstrap over users ±0.002: B better in accuracy, clearly worse in coverage. **By group**: new users (≤ 3 purchases): A 0.09, B 0.05. **Bias**: June's purchases arose from the *old* system (item-item): favours models similar to it: with 5% random traffic (collected for it!) unbiased: A 0.052, B 0.049: turned round! **Decision**: both online: 3 × 20%, 2 weeks: turnover A +2.1 ± 0.9, B +1.2 ± 0.9; returns equal. A. **Lesson**: the offline numbers were good for excluding, not for deciding. **Kept**: 1% random traffic for ever.
+```
+? Two lists contain the same 5 items in different order. Which measure can tell them apart?
+* nDCG
+- Precision@5
+- Recall@5
+- Coverage
+= Only position-aware measures notice the order.
+
+# 6
+## 20 | Implicit Feedback: Reading Behaviour
+Nobody gives stars to their toothpaste. People click, buy, skip, stay, return. From this you have to *read* what they like, and it's like reading faces: a frown can mean displeasure, or the sun in the eyes. Did he watch for three minutes because it was good, or because he'd fallen asleep? This chapter is about careful reading.
+
+@ Implicit feedback | Implicit feedback consists of behavioural signals, such as clicks, purchases and dwell time, from which preference is inferred with a degree of confidence. | Deeds instead of words. | Bought 5 times: surely likes it. Clicked once: perhaps.
+
+```worked Preference and confidence
+given: Preference p = 1 if anything happened, else 0; confidence c = 1 + 40·(number)
+find: p and c for bought 3 times, clicked (counted as 0.2), never seen
+- 3 times | 1; 121
+- Clicked | 1; 9
+- Never | 0; 1
+answer: The zero isn't left out, but hardly believed: weight 1 against 121. This is the idea of the method by Hu, Koren and Volinsky from 2008.
+```
+
+| Signal | Reading | Trap |
+| Click | Curious | Headline promised too much |
+| Watched to the end | Liked it | Runs in the background |
+| Skipped after 5 s | No | Knows it already |
+| Bought | Yes | A gift |
+| Returned | No | Wrong size |
+| Repeated | Strong yes | Children |
+
+### Where do the “no”s come from?
+```diagram Negatives
+(Not clicked) -> {Was it shown?} : yes -> {Did he scroll beyond it?} : yes -> [Probably no: strong]
+{Did he scroll beyond it?} : no -> [Not seen: leave out]
+{Was it shown?} : no -> [Unknown: weak, drawn at random]
+```
+
+```run Correct for position: who's really better?
+seen = [1.0, 0.6, 0.35, 0.2, 0.12]                 # how often is place 1..5 looked at?
+log = {"A": [(0, 1000, 120)], "B": [(3, 1000, 48)], "C": [(1, 500, 45), (4, 500, 9)]}
+for item, rows in log.items():
+    clicks = sum(c for _, _, c in rows)
+    shown = sum(n for _, n, _ in rows)
+    looked = sum(n * seen[p] for p, n, _ in rows)
+    print(item, f"raw {clicks / shown:.1%}  corrected {clicks / looked:.1%}")
+```
+B, raw the weakest, is by far the best when corrected.
+
+```compare Optimise clicks | Optimise satisfaction
+After a week | +12% clicks | +2%
+After 3 months | Fewer return | More return
+same: In the first week both teams celebrate. So measure *later* signals as well.
+```
+
+```picture parts One value out of many
+eye | Opened | × 1
+clock | > 60 s | × 3
+star | Saved | × 6
+left | Returned | × −8
+```
+
+> Throw away what can't be: 400 clicks in a minute (bot), 0.2 s reading time, the first three seconds after an accidental tap.
+
+! A family account is five tastes in one. Take the session into account: at 5 p.m. children's songs, at 11 p.m. jazz.
+
+```exam
+2 | Why isn't “not clicked” equal to “doesn't like”?
+The item may not have been shown or seen, or the moment wasn't right; it's a missing observation, not a negative one.
+
+5 | Define a target for a video app that doesn't reward clickbait.
+E.g. share watched relative to usual for this length, negative if left within 10 s or “not interested”; plus follow, saved; a separate model for “returns the next day”; the final score a weighted sum fixed by experiments.
+
+10 | Which signals and weights do you choose for a reading app? Derive them from data instead of by gut feeling.
+**Truth** for calibration: 20,000 one-question surveys (“Was it worth it?” 1 to 5), shown at random after reading. **Model**: satisfied (4–5) ~ share read, time ÷ length, scrolled back, saved, shared, comment, quick close, came from the headline. **Weights** (log odds): share read > 80% +1.4; saved +1.9; shared +0.3 (people also share what angers them!); comment −0.2; quickly closed −2.2; time beyond 3 × expected: 0 (left open). → score = P(satisfied). **Check**: AUC 0.79; those who answer surveys are more loyal: weighted. **Ranking** on this score: offline order changes by 35% compared with clicks. **Online** 6 weeks: clicks −4%, satisfied +9%, active after 28 days +3.1%, subscriptions +2%. **Managers** saw the −4% first: hence agreed beforehand *in writing* what counts. **By group**: slow readers (older, second language) had too low “time ÷ length”: normalised by the person's own speed. **Repeated** each half year, since behaviour changes. **Privacy**: raw reading data 90 days, then only weights.
+```
+? An item at position 5 gets few clicks. What do you have to consider?
+* That it was seen less often there
+- That it's bad
+- That position 5 is unlucky
+- Nothing
+= Divide by the probability of being looked at before you judge.
+
+# 7
+## 20 | Two Stages: Finding and Sorting
+A company wants to fill a post from ten million people. It won't interview everybody for an hour. First a rough look: 500 remain. Then conversations. Recommenders do the same, and for the same reason: the careful look is expensive. So a quick model to *find*, a clever one to *sort*. Nearly every large system in the world is built in this way.
+
+@ Two-stage recommendation | A two-stage recommender first retrieves a few hundred candidates with cheap models and then scores them with an expensive ranking model using rich features. | First the rough sieve, then the fine one. | 10 million → 500 → 20.
+
+```diagram 100 milliseconds
+[Request] -> [Two towers: 200]
+[Request] -> [Item-to-item: 150]
+[Request] -> [Followed: 100]
+[Request] -> [Popular, new: 100]
+[Two towers: 200] -> [Merge, remove seen]
+[Item-to-item: 150] -> [Merge, remove seen]
+[Followed: 100] -> [Merge, remove seen]
+[Popular, new: 100] -> [Merge, remove seen]
+[Merge, remove seen] -> [Ranking: 450 → 50] -> [Variety, rules] -> (20)
+```
+
+```worked Why not only the clever model?
+given: 10 million items, the ranking takes 20 µs for each
+find: The time for all and for 450
+- All | 200 s
+- 450 | 9 ms
+answer: And what's lost? If the right thing isn't among the 450, no ranking in the world can bring it back. So the first stage is measured by **recall**, the second by nDCG.
+```
+
+| | Finding | Sorting |
+| Items | Millions | Hundreds |
+| Features | User, item separately | *Together*: “has he bought this brand before?” |
+| Model | Two towers, neighbours | Boosting, deep networks |
+| Mistake | Missing | Order |
+
+### Several goals at the same time
+```worked One number out of three forecasts
+given: Video A: click 0.20, watch time 40 s, “annoyed” 0.02. B: 0.10, 120 s, 0.001. Score = p_click × time − 100 × p_annoyed
+find: The order
+- A | 8 − 2 = 6
+- B | 12 − 0.1 = 11.9
+answer: B, though it's clicked half as often. The weight 100 isn't a mathematical question. It's a decision on what sort of company you want to be.
+```
+
+```compare Trained on clicks shown | Works on candidates never shown
+Knows | What the old system chose | –
+Meets | – | Strange, rare things: over-sure
+same: Mix random negatives into the training of the ranking (sample selection bias).
+```
+
+> Keep several sources in the first stage. If one fails, or gets stuck in a bubble, the others are still there.
+
+! Features in the ranking must be fresh. “Clicked 3 times in this session” is worth more than the last three years, and disappears if it's calculated only at night.
+
+```exam
+2 | By which metric is candidate generation judged, and why?
+Recall@N: it must contain the relevant items; the order is the task of the ranker.
+
+5 | How is the time of 100 ms divided? Where do you save first if it's 160?
+Sources in parallel 25, features 20, ranking 25, rules 5, network 25. First look at features (many single queries → one batch), then the number of candidates (450 → 250, check recall), then the model.
+
+10 | Design the ranking for the home page of a shop: features, target, model, serving, tests.
+**Candidates** 500 from 5 sources with recall@500 = 0.58 for purchases within 7 days. **Features** (80): user (purchases by category in 90 days, price level), item (sales in 1/7/28 days, returns, stock, margin), together (views of this item, brand bought?, price ÷ usual price, cosine of towers, days since the last purchase in the category: refrigerator!), context (hour, device, *session*: last 10 views from Redis). **Targets**: P(click), P(purchase ∣ click), P(return ∣ purchase); multi-task network or 3 boosted models; score = p_c · p_k · margin · (1 − p_r). **Calibration** necessary, as products are formed. **Position** as a feature in training, in use set to 1. **Training**: shown lists of 30 days + 10% random negatives; daily continued. **Serving**: features in one batch call 12 ms; LightGBM 500 rows 8 ms; fallback: tower score. **Rules** after it: max. 3 for each category, 2 new sellers, nothing sold out. **Offline** nDCG +7%; **online** 2 weeks: turnover +2.8%, returns −0.4 points; small sellers −1.5%: exposure floor added. **Failure**: feature “stock” was 0 for a region: 6% empty: check + default.
+```
+? The item the user would have loved isn't among the 500 candidates. What can the ranking do?
+* Nothing: it only sorts what it gets
+- Find it nevertheless
+- Guess it
+- Put it at place 1
+= That's why recall counts in the first stage.
+
+# 8
+## 20 | Bandits: Trying Out While Working
+You know a good restaurant. You go there every Friday. Is there a better one round the corner? You'll never know if you never try. If you try something new every time, you eat badly more often. Between *using what you know* and *finding out something new* lies one of the most beautiful problems of mathematics, named after one-armed bandits in casinos.
+
+@ Multi-armed bandit | A multi-armed bandit problem requires choosing repeatedly among options with unknown rewards so as to balance exploration and exploitation. | Which machine do I put the next coin into? | 5 headlines, which one next?
+
+$ UCB = mean + √(2 · ln t ÷ n) | “Optimism”: whoever has been tried little gets a bonus.
+
+```worked UCB by hand
+given: After 100 rounds: A 40 of 80 (0.50), B 8 of 20 (0.40)
+find: The next choice
+- Bonus A | √(2 × 4.6 ÷ 80) = 0.34 → 0.84
+- Bonus B | √(9.2 ÷ 20) = 0.68 → 1.08
+answer: B, though it's worse on average: we know too little about it. If it stays bad, the bonus melts away and A comes again.
+```
+
+```run Thompson sampling: change the true values
+import random
+
+true = {"A": 0.05, "B": 0.07, "C": 0.04}
+win, lose = {k: 1 for k in true}, {k: 1 for k in true}
+random.seed(0)
+clicks = 0
+for _ in range(20000):
+    arm = max(true, key=lambda k: random.betavariate(win[k], lose[k]))
+    if random.random() < true[arm]:
+        win[arm] += 1; clicks += 1
+    else:
+        lose[arm] += 1
+print({k: win[k] + lose[k] - 2 for k in true}, "clicks", clicks, " even split would give", round(20000 * sum(true.values()) / 3))
+```
+Draw a possible value from each belief, and take the largest. That's all, and it's nearly optimal.
+
+| Way | Idea | Weakness |
+| ε-greedy | 10% at random | Also tries the hopeless for ever |
+| UCB | Bonus for the unknown | Needs immediate feedback |
+| Thompson | Draw from the belief | – |
+| Contextual (LinUCB) | Best *for whom*? | More work |
+
+```compare A/B test | Bandit
+Traffic | 50/50 to the end | Moves to the better one
+Says at the end | How much better, with ± | Which one, hardly how much
+For | Decisions that last | Headlines, adverts, for days
+same: Both draw by chance. Without chance nobody learns anything.
+```
+
+```diagram When a bandit?
+(Several versions) -> {Result within minutes?} : no -> [A/B test]
+{Result within minutes?} : yes -> {Do you need to know why?} : yes -> [A/B test]
+{Do you need to know why?} : no -> [Bandit]
+```
+
+> Always store the probability with which each choice was made. With it, you can later calculate how *another* strategy would have done (inverse propensity).
+
+! Taste changes: Monday isn't Sunday. Forget slowly (weight old observations by 0.99 a day), or the bandit stays with a winner of last week.
+
+```exam
+2 | What does regret mean in bandit problems?
+The difference between the reward of always choosing the best option and that actually received.
+
+5 | Why does ε-greedy with fixed ε have a regret that grows without end, UCB only logarithmically?
+Fixed ε chooses a wrong arm in a constant share of all rounds: regret ∝ t. UCB tries arms ever more rarely, only as often as needed to tell them apart: ∝ ln t.
+
+10 | Use a contextual bandit to choose the picture for a film (6 pictures, 40 million decisions a day).
+**Why**: actor A attracts some, a landscape others. **Context**: genres watched, language, hour, device, title. **Reward**: plays *and watches ≥ 10 min*: not the click; arrives after hours: updated in batches hourly. **Model**: for each picture a Bayesian linear model on (user vector ⊗ genre); Thompson sampling. **Start**: 5% purely at random for ever: training without bias and for evaluating. **Same person, same picture** for 7 days: otherwise he doesn't recognise the film. **Offline** by IPS: Σ reward·[choice equal]/p: estimated +9% against the best single picture, ±2; clipped at p ≥ 0.02. **Online** A/B *of strategies*: bandit 50%, best picture 50%: +7.6% started and watched; the bandit itself is thus tested by an A/B test. **By group**: gain in rarely watched genres. **Danger**: pictures that promise something false: the 10 minutes prevent much; editors forbid pictures that mislead; no choice by *skin colour* of the user: exactly this was publicly criticised elsewhere: actors' minor roles shown only to certain groups: rule: only main roles, features checked. **Costs**: 2 ms. **Forgetting**: half-life 10 days.
+```
+? An option has been tried only twice, both times without success. What does UCB do?
+* It'll probably try it again, because little is known
+- It never tries it again
+- It always takes it
+- It deletes it
+= Two tries say little. The bonus for uncertainty is large.
+
+# 9
+## 20 | Bubbles, Loops and Fairness
+A recommender shows what people click. People click what it shows. After a year, it believes that people only want these things. That's a *feedback loop*, and it runs in every feed in the world. On one side stand users who see less and less of the world. On the other, the authors and sellers who are never shown, and will never find out why.
+
+@ Feedback loop | A feedback loop arises when a system's outputs influence the data on which it is later trained, reinforcing its own past choices. | It hears its own echo. | Shown → clicked → shown more.
+
+```diagram The echo
+[Shown a lot] -> [Clicked a lot] -> [“Popular”] -> [Shown a lot]
+[Hardly shown] -> [Hardly clicked] -> [“Unpopular”] -> [Hardly shown]
+```
+
+```run Two songs of equal quality, a tiny start advantage: run it 5 times with other seeds
+import random
+
+random.seed(1)
+clicks = [11, 10]
+for _ in range(20000):
+    first = 0 if clicks[0] >= clicks[1] else 1
+    for place, song in enumerate((first, 1 - first)):
+        if random.random() < (0.10 if place == 0 else 0.02):
+            clicks[song] += 1
+print(clicks, "same quality!")
+```
+
+### Four parties at the table
+| Who | Wants | Measure |
+| User | Good, surprising | Satisfied, returns |
+| Author, seller | A chance | Share of exposure |
+| Platform | Turnover | – |
+| Society | Variety, no hate | Hard to measure |
+
+```worked How unequal is it?
+given: Exposure of four sellers of equal quality: 700, 200, 80, 20
+find: The share of the largest, and what a floor of 10% changes
+- Largest | 70%
+- Floor of 100 each | 580, 200, 110, 110 (roughly)
+answer: From 35 : 1 to 5 : 1. How much does it cost in clicks? Mostly 1 to 2%. *Measure* it, then decide.
+```
+
+| Remedy | How |
+| A little chance | 2 to 5% exploration |
+| Correct for position and exposure | Inverse propensity |
+| Variety in the list | MMR, limits for each category |
+| Floors for new ones | First 1,000 views guaranteed |
+| Let users steer | “Not interested”, reset, chronological |
+
+```compare Engagement | Wellbeing
+Rises by | Anger, endless scrolling | Finding what one looked for
+Measured by | Minutes | “Was that time well spent?”
+same: In the short run they often rise together. In the long run not.
+```
+
+```picture parts Fair to whom?
+scales | Equal quality | equal exposure
+people | Groups | men, women; city, village
+seedling | New ones | a real chance
+```
+
+> Reset a test account every month and follow it for a week. You'll *see* where the system leads people.
+
+! For children, health, politics, “what is clicked” isn't an acceptable goal. Set limits there by hand, before something happens.
+
+```exam
+2 | What is popularity bias?
+The tendency of recommenders to favour already popular items beyond what users' preferences justify.
+
+5 | Name three measures for more variety and their price.
+MMR re-ranking (slightly lower relevance score); caps for each source (sometimes a good one is missing); exploration (some worse recommendations). The price is usually 0 to 2% clicks in the short run, often a gain in retention.
+
+10 | A job portal shows women fewer leading positions. Investigate and correct it.
+**Measure**: same qualification (experience, degree, skills) matched: women 14% leading positions in the top 20, men 23%. **Where does it arise?** Candidate stage: 17/22; ranking: 14/23: both. **Why?** 1. Clicks: women click on them less often (−20%): among others because they were shown less: loop; 2. word use in CVs; 3. proxies: part-time, career breaks. **Is it “preference”?** With 3% random traffic: women's click rate on *shown* leading positions only 4% lower: so the largest part is the system. **Correct**: training with weights by exposure; proxies examined: “career break” removed; constraint in the re-ranking: exposure of leading positions by qualification equal ±3 points. **Check**: gap 9 → 2 points; applications by women for such jobs +31%, *invitations* +27%: so not mere clicking; total applications −0.6%. **Not** by showing gender-specific lists on demand: legally and ethically delicate: rule acts on qualification; examined with lawyers. **Other groups**: age, region: the same table: quarterly, published. **Responsible**: product, not “the algorithm”. **Limit**: companies' own prejudice remains: reported to them.
+```
+? A recommender only trains on clicks on its own recommendations. What happens over time?
+* It reinforces its own past choices
+- It becomes neutral
+- It explores more
+- Nothing
+= Things never shown never get a chance to prove themselves.
+
+# 10
+## 20 | A Recommender From Beginning to End
+Enough of parts. Let's build one: for a second-hand book market with 300,000 books, *one copy each*. That last detail overturns half of what you've learned: a book that's sold is gone, and hardly any has been bought twice. Real projects always have such a detail. Finding it is the first task.
+
+@ End-to-end recommender | An end-to-end recommender covers goal definition, data, candidate generation, ranking, rules, serving, evaluation and iteration for a concrete product. | From the question to the running shelf. | “Books for you” on the home page.
+
+```diagram The plan
+[Goal: books sold that aren't returned] -> [Data: views, wish lists, purchases] -> [Baseline] -> [Candidates] -> [Ranking] -> [A/B] -> [Watch]
+```
+
+### The detail that changes everything
+Each copy exists once. So nothing can be learned about *this copy* by id. But about the *work* (all copies of the same title), the author, the subject. Map copies to works first (ISBN, or title + author, fuzzily).
+
+```worked What does the mapping bring?
+given: 300,000 copies, 4 views each on average; 60,000 works
+find: The signals for each unit
+- Per copy | 4
+- Per work, with history over 2 years (2.4 million views) | 40
+answer: Ten times as many. The most important decision of the project was a table, not a model.
+```
+
+| Stage | Choice |
+| Week 1 | New arrivals in your three favourite subjects |
+| Week 3 | + similar works (who viewed X viewed Y) |
+| Week 6 | + embedding of blurbs for rare ones |
+| Week 8 | Ranking: subject, price, condition, distance of the seller |
+
+```run A small ranking for one reader: change the weights
+books = [("Sea stories", 0.9, 120, "good", 2), ("Old atlas", 0.4, 900, "poor", 1), ("Lighthouse", 0.8, 300, "very good", 40), ("Cookbook", 0.2, 80, "good", 3)]
+condition = {"poor": -0.4, "good": 0.0, "very good": 0.2}
+usual_price = 200
+def score(b):
+    _, fit, price, state, days = b
+    return 2.0 * fit - 0.5 * max(0, price / usual_price - 1) + condition[state] + (0.3 if days < 7 else 0)
+for b in sorted(books, key=score, reverse=True):
+    print(round(score(b), 2), b[0])
+```
+
+```compare Week 1 version | Week 8 version
+Built in | 2 days | 6 weeks
+Sales from the shelf | +18% | +31%
+same: The first brought more than half. Had it stayed at that, the project would still have been a success.
+```
+
+### Watching
+Share of empty shelves; sold ones still displayed (target 0: check stock *when showing*); share of sellers ever shown; purchases and returns weekly; one test account.
+
+> Ask ten users, screen in hand: “Would you click on any of these? Why not?” One hour, and you'll know the next three tasks.
+
+! Don't start with the ranking network. Without good candidates it sorts rubbish very exactly.
+
+```exam
+2 | Why is modelling at the level of works rather than copies useful here?
+Each copy is unique and sold once, so there are hardly any interactions for it; works collect signals over many copies.
+
+5 | What do you do for a user without any history?
+Popular works of the week in the region, varied by subject; ask 3 questions or use the first click at once; prefer things that divide well (after which one knows more about him).
+
+10 | Write a one-page report for the management after the A/B test, honestly.
+**Result**: The new shelf “Books for you” sells 31% more than the old “New arrivals” (interval 22 to 40%), total sales of the shop +3.8% (1.2 to 6.4): part of it is only shifted from the search. ₹2.9 lakh a month. **Test**: 4 weeks, 120,000 visitors, halves, assigned by account. **Returns** unchanged (4.1 against 4.0%). **Sellers**: 71 instead of 48% had at least one book displayed: small ones profit. **What didn't work**: new visitors +4% only, uncertain: we know too little about them; children's books: parents and children share accounts. **Costs**: 9 person-weeks, ₹11,000 a month. **Risks**: if the nightly run fails, the old shelf appears (happened twice). **Next**: 1. three questions for new ones (2 weeks); 2. the same method for the mail on Thursdays (1 week); 3. no larger model: expected +1 to 2%, not worth it now. **Decision needed**: release for everybody, 5% stay without for comparison. **Appendix**: course by week, by subject, method in half a page.
+```
+? What's the most important first step in this project?
+* Understanding that each copy exists once, and mapping copies to works
+- Choosing a neural network
+- Buying GPUs
+- Designing the logo
+= The peculiarity of the data decides which methods can work at all.

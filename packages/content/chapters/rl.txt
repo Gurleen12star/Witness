@@ -1,0 +1,703 @@
+# 1
+## 20 | Agents, Rewards, Surroundings
+A dog doesn't learn “sit” from a book with labelled examples. It tries, gets a biscuit or nothing, and tries again. Nobody shows it the right movement; it's only told afterwards whether it was good. That's the third way of learning, beside learning from examples and finding patterns: learning from **consequences**.
+
+@ Reinforcement learning | Reinforcement learning studies how an agent learns a policy that maximises cumulative reward through interaction with an environment. | Try, get a reward, get better. | A robot that learns to walk by falling.
+
+```diagram The loop
+[Agent] : action -> [Surroundings]
+[Surroundings] : new state, reward -> [Agent]
+```
+
+| Word | Dog | Chess program |
+| State | What it sees | Board |
+| Action | Sit, bark | A move |
+| Reward | Biscuit | +1 for winning, at the end |
+| Policy | Its habits | Which move in which position |
+
+### What's hard about it
+**Late reward**: which of the 40 moves won the game? **Exploring or using?** **The data comes from oneself**: whoever plays badly only sees bad positions.
+
+```worked What is later worth?
+given: Rewards 0, 0, 10 in the next three steps; discount γ = 0.9
+find: The return G = r₁ + γr₂ + γ²r₃
+- G | 0 + 0 + 0.81 × 10 = 8.1
+- With γ = 0.5 | 2.5
+answer: γ says how far-sighted the agent is. The horizon is about 1 ÷ (1 − γ) steps: 10 for 0.9, 100 for 0.99.
+```
+
+```compare Supervised | Reinforcement
+Teacher says | “This was right” | “7 points”
+Data | Given | Produced by behaviour
+Mistake | Costs a point in a test | Can break the robot
+same: Both adjust a function by gradients, often with the same networks.
+```
+
+### The reward is the task
+You get what you reward, not what you mean. A boat-racing agent was rewarded for hit targets, and drove in circles for ever, instead of finishing the race. A cleaning robot rewarded for “dirt collected” tips it out and collects it again.
+
+```picture flow Test your reward
+gift | Reward | what do I count?
+question | Laziest way | how could one cheat?
+shield | Repair | count the result, not the way
+```
+
+> Ask first whether you need it at all. If you've examples of good behaviour, imitate them: that's supervised learning, and ten times easier.
+
+! Rewards that are too generous along the way teach the agent to stay there. If a step costs nothing, it'll never hurry.
+
+```exam
+2 | What is a policy?
+A rule that assigns to each state an action or a probability for each action.
+
+5 | Formulate “control the heating of a house” as RL.
+State: inside and outside temperature, hour, somebody at home, electricity price. Actions: power 0 to 3. Reward: −cost − 5 × deviation from the comfort range (only when somebody's there). Episode: a day; γ about 0.99 for steps of 10 minutes.
+
+10 | Compare RL, supervised learning and a rule for controlling traffic lights; when is which suitable?
+**Rule** (fixed cycle, or “extend green while cars come”): understood, tested, legal; good for steady traffic. **Supervised**: predict the traffic in 10 min and calculate the plan from it: uses past data, explainable: a middle way. **RL**: state: queues, phase; action: keep or change; reward: −total waiting time. Advantage: finds coordination across crossings that nobody has programmed. Needs a *simulator*, as nobody may try out in real traffic. **Simulation** SUMO with real counts: fixed 48 s waiting; adaptive rule 37; RL 31. **Gap to reality**: simulated drivers don't dawdle: random behaviour, failing detectors in the training. **Limits built in**: minimum green 7 s, pedestrians, no conflict: in the *controller*, not in the reward. **Reward trap**: sum of waiting times lets a side road wait for ever: + penalty for > 90 s. **Introduction**: shadow, at night, one crossing, then five; switch to the rule. **Verdict**: first the adaptive rule (80% of the gain); RL if many crossings interact.
+```
+? An agent gets +1 for each target hit in a race and drives in circles. Whose mistake is it?
+* The reward's: it counts something other than what's meant
+- The agent's
+- The network's
+- The simulator's
+= It has solved precisely the task it was given.
+
+# 2
+## 20 | Bandits: The Smallest Learning Problem
+Five machines, a hundred coins. Each machine pays out differently often, and nobody tells you how. There's only one state, no moves ahead, no later. And yet the core of the whole subject is in here: *do I use what I know, or do I find out more?* Whoever has really understood this small problem recognises it again in everything that follows.
+
+@ Exploration–exploitation trade-off | The exploration–exploitation trade-off is the tension between choosing the action believed best and trying others to improve knowledge. | Regular restaurant or new one? | 90% favourite, 10% new.
+
+```run Three strategies, one casino: change epsilon
+import math, random
+
+true = [0.2, 0.25, 0.5, 0.45, 0.1]
+def play(choose, rounds=2000):
+    n, mean, total = [0] * 5, [0.0] * 5, 0
+    for t in range(1, rounds + 1):
+        a = choose(n, mean, t)
+        r = random.random() < true[a]
+        n[a] += 1; mean[a] += (r - mean[a]) / n[a]; total += r
+    return total / rounds
+greedy = lambda n, m, t: m.index(max(m))
+eps = lambda n, m, t: random.randrange(5) if random.random() < 0.1 else m.index(max(m))
+ucb = lambda n, m, t: next((i for i in range(5) if n[i] == 0), None) if 0 in n else max(range(5), key=lambda i: m[i] + math.sqrt(2 * math.log(t) / n[i]) * 0.5)
+random.seed(0)
+for name, f in (("greedy", greedy), ("epsilon", eps), ("ucb", ucb)):
+    print(name, round(sum(play(f) for _ in range(30)) / 30, 3), " best possible 0.5")
+```
+*Greedy* gets stuck with the first one that pays: it never learns that number 3 was better.
+
+```worked The running mean
+given: Mean 0.4 after 4 attempts, now a reward of 1
+find: The new mean without storing everything
+- New = old + (reward − old) ÷ n | 0.4 + 0.6 ÷ 5 = 0.52
+answer: *New estimate = old + step × (target − old)*. Remember this line. All methods in this course have the same form.
+```
+
+```compare Step 1/n | Fixed step 0.1
+Believes | All attempts equally | The recent ones more
+Good if | Nothing changes | The machines are being adjusted
+same: Both have the same form.
+```
+
+| Strategy | Regret |
+| Always random | Grows linearly |
+| ε fixed | Linearly, more slowly |
+| UCB, Thompson | Logarithmically |
+
+```diagram Optimism in the face of uncertainty
+[Little tried] -> [High uncertainty] -> [Bonus] -> [Gets tried] -> {Good?} : yes -> [Stays]
+{Good?} : no -> [Bonus shrinks, is dropped]
+```
+
+> Optimistic start values (all at 1.0) are the simplest trick: every machine disappoints at first, so all are tried.
+
+! With delayed rewards (purchase after three days), a bandit chooses wrongly in the meantime. Update in blocks, and count what's still open.
+
+```exam
+2 | What distinguishes a bandit from a full RL problem?
+Actions don't influence the next state; only the immediate reward counts.
+
+5 | Values 0.5 (n = 10), 0.6 (n = 50), t = 60. Which one does UCB1 choose?
+0.5 + √(2·4.09/10) = 1.40; 0.6 + √(8.19/50) = 1.00 → the **first**.
+
+10 | Show that ε-greedy has linear regret, and sketch why UCB has logarithmic regret.
+**ε-greedy**: in each round with probability ε a random arm of K: expected loss ≥ ε·(1/K)·ΣΔ_a per round, constant: R_T ≥ c·T. With ε_t = min(1, cK/(d²t)) falling: logarithmic, but d (the smallest gap) must be known. **UCB**: arm a with gap Δ_a is chosen at t only if mean_a + b_a ≥ mean* + b*. This needs one of three: (1) best one underestimated by > b*; (2) a overestimated by > b_a; (3) 2b_a > Δ_a. By Hoeffding (1) and (2) each have probability ≤ t⁻⁴ with b = √(2 ln t/n): sum over t finite (≤ π²/3). (3) only as long as n_a < 8 ln T/Δ_a². So E n_a ≤ **8 ln T/Δ_a² + const**, regret Σ 8 ln T/Δ_a. **Reading**: *small* gaps cost more attempts but little per attempt. **Lower bound** (Lai, Robbins): no reasonable method below ~ln T/KL: UCB is optimal up to constants; Thompson reaches it exactly. **Practice**: constant 2 is cautious; smaller ones are often better.
+```
+? A greedy strategy without exploration: what's the danger?
+* It stays for ever with the first one that seemed good
+- It tries too much
+- It becomes too slow
+- None
+= Without trying, a wrong first impression is never corrected.
+
+# 3
+## 20 | Markov Decision Processes
+A board game with dice: you stand on a field, choose a direction, the dice decide how far you get, and on some fields there are coins. To play well you need only know *where you stand*, not how you got there. This simple picture, fields, moves, chance, coins, is the mathematical basis of the whole subject.
+
+@ Markov decision process | An MDP is a tuple (S, A, P, R, γ) of states, actions, transition probabilities, rewards and discount, in which the future depends only on the present state and action. | A board game with dice and coins. | From field 3 “right”: 80% to 4, 20% you slip.
+
+```diagram A tiny MDP
+[Fresh] : work: +2, 70% → fresh, 30% → tired -> [Tired]
+[Tired] : work: +2, 60% → ill -> [Ill: −10]
+[Tired] : rest: 0 -> [Fresh]
+```
+
+### Value: what is a field worth?
+$ V(s) = max over a: [R(s, a) + γ Σ P(s′ ∣ s, a) · V(s′)] | Bellman: value now = reward + discounted value of what follows.
+
+```worked Rest or work when tired?
+given: γ = 0.9; V(fresh) = 15 (assumed), V(ill) = −10 as an end; tired and working: 40% stays tired
+find: Q(tired, rest), Q(tired, work) with V(tired) = 13.5
+- Rest | 0 + 0.9 × 15 = 13.5
+- Work | 2 + 0.9 × (0.4 × 13.5 + 0.6 × (−10)) = 1.46
+answer: Rest. For one step, working looks better (+2 against 0). The value function sees further.
+```
+
+| Function | Question |
+| V(s) | How good is it to be here? |
+| Q(s, a) | How good is it to do *this* here? |
+| Policy π | What do I do here? = the a with the largest Q |
+
+### Markov: does the present say everything?
+A photo of a flying ball doesn't tell where it's flying. Two photos do. If the state isn't enough, extend it: speed, last actions, a memory.
+
+```compare Fully observed | Partly
+Example | Chess | Poker, driving in fog
+Name | MDP | POMDP
+Remedy | – | History, recurrent network
+same: The Bellman equation holds for the *true* state.
+```
+
+```picture parts Four numbers for each arrow
+dice | P | how probable?
+gift | R | what do I get?
+clock | γ | how patient?
+flag | End | does it stop?
+```
+
+> Draw your problem with four circles before you program. If you can't, you don't know yet what the state is.
+
+! γ belongs to the *task*, not only to the algorithm. With 0.9 an agent gives up a treasure 50 steps away: 0.9⁵⁰ = 0.005.
+
+```exam
+2 | What is the Markov property?
+The distribution of the next state and reward depends only on the current state and action, not on the earlier history.
+
+5 | One state, stay: +1 for each step for ever, γ = 0.9. Value? What if leaving once gives +8?
+1 ÷ (1 − 0.9) = 10. So staying is better than 8.
+
+10 | Model storekeeping as an MDP (maximum 3 pieces, demand 0, 1, 2 with 1/4, 1/2, 1/4), and calculate one step of value iteration.
+**State** s = stock in the evening 0–3. **Action** a = order, s + a ≤ 3, arrives in the morning. **Demand** D. New state max(0, s + a − D). **Reward**: 10 for each sold − 4 for each ordered − 1 for each piece left. **Expected sales** with stock x: x = 0: 0; 1: ¾; 2: ½ + 2·¼ = 1; 3: 1. **Expected remaining**: x − sales: 0; ¼; 1; 2. **V₀ = 0**: V₁(s) = max_a 10·E(sales) − 4a − E(rest). s = 0: x = 0: 0; 1: 7.5 − 4 − 0.25 = 3.25; 2: 10 − 8 − 1 = 1; 3: 10 − 12 − 2 = −4 → order 1: 3.25. s = 1: x = 1: 7.25; 2: 10 − 4 − 1 = 5 → 0: 7.25. s = 2: 9; s = 3: 8. **V₁ = (3.25, 7.25, 9, 8)**. **V₂(0)** with γ = 0.9: x = 1: next 0 with ¾, 1 with ¼: 3.25 + 0.9(0.75·3.25 + 0.25·7.25) = 7.08; x = 2: next 0 (¼), 1 (½), 2 (¼): 1 + 0.9(0.81 + 3.63 + 2.25) = **7.02**. Nearly equal: with a view to the future, ordering 2 gets better. After convergence it's a threshold rule “fill up to S”: proven for this kind of problem.
+```
+? A photo of a ball isn't a Markov state. What's missing?
+* Its speed and direction
+- Its colour
+- The reward
+- The discount
+= Two consecutive photos make it (nearly) complete.
+
+# 4
+## 20 | Dynamic Programming: When You Know the Rules
+You've got the map of the maze, all ways, all traps. You needn't try anything. You can *calculate* what each field is worth, starting from the exit: next to the exit is good, two steps from it a bit less good. The values flow like water from the goal through the whole maze. Afterwards you go uphill, and are out.
+
+@ Value iteration | Value iteration repeatedly applies the Bellman optimality update to all states until the values stop changing. | Let the values flow until they're calm. | Goal 1 → neighbour 0.9 → next 0.81.
+
+```run Watch the values spread: change gamma or put a trap in
+grid = ["...G", ".#.X", "S..."]
+gamma, V = 0.9, {}
+cells = [(r, c) for r in range(3) for c in range(4) if grid[r][c] != "#"]
+V = {s: 0.0 for s in cells}
+moves = {"U": (-1, 0), "D": (1, 0), "L": (0, -1), "R": (0, 1)}
+def step(s, m):
+    n = (s[0] + moves[m][0], s[1] + moves[m][1])
+    return n if n in V else s
+def q(s, m):
+    n = step(s, m)
+    r = {"G": 1, "X": -1}.get(grid[n[0]][n[1]], 0)
+    return r + gamma * (0 if grid[n[0]][n[1]] in "GX" else V[n])
+for sweep in range(30):
+    V = {s: 0 if grid[s[0]][s[1]] in "GX" else max(q(s, m) for m in moves) for s in cells}
+for r in range(3):
+    print(" ".join(f"{V.get((r, c), 0):5.2f}" for c in range(4)), "  ", "".join(max(moves, key=lambda m: q((r, c), m)) if (r, c) in V and grid[r][c] not in "GX" else grid[r][c] for c in range(4)))
+```
+
+```compare Value iteration | Policy iteration
+One round | One sweep with max | Evaluate completely, then improve
+Rounds | Many | Few (often under 10)
+Each round | Cheap | Expensive
+same: Both arrive at the same optimum.
+```
+
+```worked Why does it converge?
+given: Two estimates V and W that differ by at most 5; γ = 0.9
+find: The largest difference after one update, and after 50
+- Update shrinks by γ | 4.5
+- 50 | 5 × 0.9⁵⁰ = 0.026
+answer: Each step pulls everything together (a *contraction*). So there's exactly one solution, and every start leads to it.
+```
+
+```diagram The idea behind nearly everything
+[Some policy] -> [Evaluate: how good is each field with it?] -> [Improve: greedy by these values] -> {Changed?} : yes -> [Evaluate: how good is each field with it?]
+{Changed?} : no -> (Optimal)
+```
+*Evaluate, improve, evaluate*: this dance is found in every later method, only with estimates instead of exact numbers.
+
+| Limit | Example |
+| Rules must be known | In reality seldom |
+| All states in a table | Backgammon 10²⁰, Go 10¹⁷⁰ |
+
+> For planning problems (warehouse, energy, routes) with some thousand states, DP is unbeatable: exact, quick, provable. Don't use learning where calculating is enough.
+
+! Without discounting and without an end, the values grow for ever. Either γ < 1, or each way must come to an end.
+
+```exam
+2 | What does policy evaluation calculate?
+The value function of a given, fixed policy.
+
+5 | Three fields in a row, goal at the right with reward 1, γ = 0.8. Values of the fields from right to left?
+1, 0.8, 0.64 (reward on stepping into the goal).
+
+10 | Prove that the Bellman operator is a γ-contraction in the maximum norm, and derive a stopping rule.
+T V(s) = max_a [R(s, a) + γΣP V(s′)]. For two V, W: |T V(s) − T W(s)| ≤ max_a |γΣP(V − W)| (since |max f − max g| ≤ max |f − g|) ≤ γ·max_{s′}|V − W| = **γ‖V − W‖∞**. By Banach there's exactly one fixed point V*, and ‖V_k − V*‖ ≤ γᵏ‖V₀ − V*‖. **Stopping**: ‖V* − V_{k+1}‖ ≤ γ/(1 − γ)·‖V_{k+1} − V_k‖ (triangle inequality and geometric series). For precision ε stop when the change < ε(1 − γ)/γ. Example: ε = 0.01, γ = 0.99: change < 0.0001. **Policy**: the greedy policy with respect to V with ‖V − V*‖ ≤ ε loses at most 2γε/(1 − γ): with γ = 0.99 a factor of 198! A small error in values can be expensive in the policy; but mostly the policy is right long before the values are. **Effort** per sweep O(|S|²|A|), with sparse transitions O(|S||A|·successors). **Asynchronous** (one state after another, in any order, prioritised by change) converges as well: the bridge to Q-learning, which only updates what it visits.
+```
+? What must be known for dynamic programming?
+* The transition probabilities and rewards
+- Nothing
+- Examples of good games
+- A neural network
+= It calculates with the rules instead of trying them out.
+
+# 5
+## 20 | Q-Learning: Learning Without a Map
+Now take away the map. You stand in the maze, don't know where the walls are, and can only walk. After each step you know a little more: *from here to the right leads into the trap*. You keep a table: for each field and each direction, how good is that? After a thousand walks the table contains the best way. Nobody showed it to you.
+
+@ Q-learning | Q-learning is an off-policy temporal-difference method that updates Q(s, a) towards r + γ maxₐ′ Q(s′, a′) after each observed transition. | A table of experience that corrects itself. | Q(3, right) = 0.4 → 0.52.
+
+$ Q(s, a) ← Q(s, a) + α·[r + γ·max Q(s′, ·) − Q(s, a)] | Old + step × (what I now believe − old).
+
+```worked One update
+given: Q(s, right) = 2.0; r = 1; Q(s′, ·) = (3, 5, 4); α = 0.1, γ = 0.9
+find: The new value
+- Target | 1 + 0.9 × 5 = 5.5
+- Surprise (TD error) | 3.5
+- New | 2.35
+answer: 2.35. It learns after *each step*, without waiting for the end of the game, by believing its own estimate of the next field. That's called bootstrapping.
+```
+
+```run A frozen lake of six fields: change epsilon to 0
+import random
+
+random.seed(0)
+Q = [[0.0, 0.0] for _ in range(6)]              # fields 0..5, left/right; 5 = goal, 0 = hole
+for episode in range(400):
+    s = 2
+    while s not in (0, 5):
+        a = random.randrange(2) if random.random() < 0.2 else int(Q[s][1] >= Q[s][0])
+        n = s + (1 if a else -1)
+        if random.random() < 0.1:
+            n = s                                # slipped
+        r = {5: 1, 0: -1}.get(n, 0)
+        target = r + (0 if n in (0, 5) else 0.9 * max(Q[n]))
+        Q[s][a] += 0.1 * (target - Q[s][a])
+        s = n
+for s in range(1, 5):
+    print(s, [round(v, 2) for v in Q[s]], "→" if Q[s][1] > Q[s][0] else "←")
+```
+
+```compare Q-learning | SARSA
+Target | Best next action | The action really taken next
+Near a cliff | Walks along the edge (optimal, but falls when exploring) | Keeps a distance
+Name | Off-policy | On-policy
+same: Only one word in the formula is different: max.
+```
+
+```diagram What can go wrong?
+(Learns nothing) -> {Reward ever seen?} : no -> [Explore more, help on the way]
+{Reward ever seen?} : yes -> {Values explode?} : yes -> [α smaller; end treated right?]
+{Values explode?} : no -> [Longer, ε falling]
+```
+
+| Condition for convergence | In words |
+| Every pair infinitely often | Never stop trying completely |
+| Σα = ∞, Σα² < ∞ | Steps get smaller, but not too quickly |
+
+> At the end of an episode the target is only r. Whoever adds γ·max Q(end) teaches the agent that something comes after death.
+
+! max prefers what was overestimated by accident. With noise all values become too high. *Double Q-learning*: one table chooses, another judges.
+
+```exam
+2 | What does “off-policy” mean?
+The method learns the value of one (greedy) policy while following another, for example an exploring one.
+
+5 | α = 0.5, γ = 1, Q(A, r) = 0, Q(B, ·) = 0. Episode A –r→ B (0), B –r→ end (+10), twice. Values?
+1st: Q(A) = 0; Q(B, r) = 5. 2nd: Q(A, r) = 0 + 0.5(0 + 5 − 0) = 2.5; Q(B, r) = 7.5. The reward trickles back by one field for each episode.
+
+10 | Compare Monte Carlo, TD(0) and n-step/TD(λ) by bias, variance, use; example.
+**Example**: a way of 10 steps to the goal, noise in each reward ±1. **MC**: target = actual G: unbiased; variance = sum of all noise (10); learns only at the end; no use for endless tasks; independent of the Markov property. **TD(0)**: target r + γV(s′): variance only of one step (1), but bias as long as V(s′) is wrong; learns at once; reward needs 10 episodes to get to the beginning. **n-step**: r₁ + … + γⁿV(s_n): between the two; n = 3 to 5 usually best. **TD(λ)**: mixture of all n with weights (1 − λ)λⁿ⁻¹; implemented backwards with *eligibility traces*: e(s) ← γλe(s) + 1; every TD error is passed to all recently visited states: the reward reaches the whole way in one episode. λ = 0: TD; 1: MC. **With function approximation, off-policy and bootstrapping together** (the “deadly triad”) divergence is possible (Baird's example): so target networks in DQN. **Where in modern methods?** GAE in PPO is TD(λ) for advantages, λ = 0.95. **Choice**: short episodes, strong noise in V → large λ; long, noisy rewards → small.
+```
+? Why does Q-learning need max in the target and SARSA not?
+* Q-learning learns the value of the best action, SARSA that of its own behaviour
+- SARSA can't calculate a maximum
+- It's quicker
+- By chance
+= Therefore SARSA takes its own exploring into account and stays away from the cliff.
+
+# 6
+## 20 | Deep Q-Networks
+In 2013, a program played Breakout. Nobody had explained the rules, it only saw the pixels and the score. After some hours it could hit the ball. After a day it discovered a trick: shoot a tunnel through the wall at the side, and let the ball do the work above it. The table of Q-learning had been replaced by a neural network. And two ideas had been necessary to keep that from exploding.
+
+@ Deep Q-network | A DQN approximates Q(s, a) with a neural network trained on transitions from a replay buffer against a periodically updated target network. | A Q-table that can generalise. | 4 pictures in → 18 values out, one for each button.
+
+```diagram The two stabilisers
+[Playing] -> [Memory: 1 million steps] -> [Random batch of 32] -> [Network θ: Q(s, a)] -> [Loss: (target − Q)²]
+[Old copy θ⁻: target r + γ max Q] -> [Loss: (target − Q)²]
+[Network θ: Q(s, a)] : copied every 10,000 steps -> [Old copy θ⁻: target r + γ max Q]
+```
+
+| Problem | Remedy |
+| Consecutive pictures are nearly equal | Memory, drawn at random |
+| The target moves with every update | Frozen copy |
+| Rewards of 1 and 1,000 | Clipped to ±1, Huber loss |
+| One picture shows no movement | Four one behind the other |
+
+```worked A target with and without double
+given: Online network Q(s′) = (5.0, 5.6), target network (5.2, 4.1), r = 1, γ = 0.99
+find: Target DQN, target Double DQN
+- DQN: max of the target network | 1 + 0.99 × 5.2 = 6.15
+- Double: online chooses action 2, target network judges | 1 + 0.99 × 4.1 = 5.06
+answer: 6.15 or 5.06. The maximum over noisy values is systematically too high; choosing and judging separately takes this out.
+```
+
+```compare Table | Network
+States | Each on its own | Similar ones share
+New state | 0 | A guess
+Convergence | Proven | Not guaranteed
+same: The same target, r + γ max Q.
+```
+
+### Improvements
+Prioritised memory (surprising steps more often), dueling (V and advantage separately), n-step, noisy networks for exploring: together “Rainbow”. The most important single ones: n-step and prioritising.
+
+```picture flow When does it work?
+keyboard | Few buttons | up to some dozen
+rocket | Cheap simulator | millions of steps
+target | Frequent rewards | not only at the end
+```
+
+> Test on CartPole first: 200 lines, two minutes. If it doesn't learn that, the mistake is in the code and not in the game.
+
+! 200 million pictures for one game correspond to 38 days without sleep. A person needs ten minutes. Without a simulator, forget DQN.
+
+```exam
+2 | What is experience replay for?
+It breaks the correlation between consecutive samples and lets each experience be used several times.
+
+5 | Why can't DQN be used directly for a robot arm with continuous angles?
+max over infinitely many actions can't be calculated. Remedies: divide into steps (explodes with many joints), or actor-critic methods (DDPG, SAC) with a network that outputs the action.
+
+10 | Implement the core of DQN and list ten checks when it doesn't learn.
+~~~python The step
+def update(batch):
+    s, a, r, s2, done = batch
+    q = net(s).gather(1, a[:, None]).squeeze(1)
+    with torch.no_grad():
+        best = net(s2).argmax(1, keepdim=True)
+        target = r + gamma * (1 - done) * old(s2).gather(1, best).squeeze(1)
+    loss = F.smooth_l1_loss(q, target)
+    opt.zero_grad(); loss.backward()
+    torch.nn.utils.clip_grad_norm_(net.parameters(), 10)
+    opt.step()
+~~~
+**Checks**: 1. `done` multiplied in (and: *time limit* isn't an end! bootstrap there); 2. shapes (B,) − (B,), not (B, 1); 3. `no_grad` on the target; 4. target network really copied; 5. learning begins only after 1,000+ steps in memory; 6. ε falls (1 → 0.05 over 10% of the steps); 7. input scaled 0–1; 8. rewards: does the agent ever get one by chance?; 9. Q values printed: explode (rate, clip) or all equal (dead ReLU); 10. several seeds: DQN varies: 5 runs. **Reference**: CartPole reaches 475+ in ~50,000 steps. **Yardstick**: a random agent and a simple rule (“push where the pole leans” gives ~40; with angular velocity ~200+). **Log**: return with ε = 0 every 10,000 steps, not the training return.
+```
+? Why does DQN use a second, frozen network?
+* So that the target doesn't shift with each update
+- To save memory
+- Because two are faster
+- For the pictures
+= Otherwise the network chases its own tail and diverges.
+
+# 7
+## 20 | Policy Gradients: Learning the Behaviour Directly
+Up to now: estimate how good everything is, and then take the best. There's a more direct way. Take a network that says *what to do*, let it act, and afterwards make everything that went well a bit more probable, and what went badly a bit less. No table of values, no max. A trainer who says after the match: “More of that, less of this.”
+
+@ Policy gradient | Policy gradient methods adjust the parameters θ of a stochastic policy in the direction of ∇J = E[∇ log π(a ∣ s) · G]. | More of what went well. | Bluffed and won → bluff a bit more often.
+
+```worked One step of REINFORCE
+given: Two actions with preferences h = (0, 0), so π = (0.5, 0.5); action 1 is taken, return G = 4, learning rate 0.1
+find: The new probabilities (∇ log π for softmax = one-hot − π)
+- Gradient | (1 − 0.5, −0.5) × 4 = (2, −2)
+- h | (0.2, −0.2)
+- π | e^0.2 ÷ (e^0.2 + e^−0.2) = 0.60
+answer: 50% → 60%. Had the result been −4: 40%.
+```
+
+### Compared with what?
+If all games end with rewards between 90 and 110, everything gets reinforced, good and bad. Subtract the mean (**baseline**): only *better than usual* counts. This doesn't change the direction on average, but reduces the noise enormously.
+
+$ ∇J ≈ Σ ∇ log π(aₜ ∣ sₜ) · (Gₜ − V(sₜ)) | The bracket is called advantage.
+
+```run Learn to choose among three arms: leave out the baseline
+import numpy as np
+
+rng = np.random.default_rng(0)
+true, h, base = np.array([95.0, 100.0, 103.0]), np.zeros(3), 0.0
+for t in range(1, 3001):
+    p = np.exp(h - h.max()); p /= p.sum()
+    a = rng.choice(3, p=p)
+    r = true[a] + rng.normal(0, 5)
+    base += (r - base) / t
+    g = -p; g[a] += 1
+    h += 0.01 * (r - base) * g
+    if t in (1, 100, 1000, 3000):
+        print(t, p.round(2))
+```
+
+```compare Values (DQN) | Policy
+Actions | Few, separate | Continuous too
+Result | One best | A distribution: can bluff
+Uses old data | Yes | Mostly not
+Learns | Efficiently, unsteadily | Steadily, hungry for data
+same: Both want a large return.
+```
+
+```diagram Why “log”?
+[We draw actions from π] -> [∇ of an expected value over π] -> [Trick: ∇π = π · ∇ log π] -> [Mean over the drawn samples]
+```
+So you needn't know how the world works. Its gradient isn't in the formula.
+
+| Problem | Remedy |
+| Large noise | Baseline, many episodes |
+| One bad step ruins everything | Small steps: PPO |
+| Becomes sure too early | Reward for entropy |
+
+> For continuous actions the network gives mean and spread of a bell curve; you draw from it. At the end the spread shrinks by itself.
+
+! After each update the old games are worthless: they were played by another policy. Whoever goes on using them must reweight.
+
+```exam
+2 | What does a baseline do in REINFORCE?
+It reduces the variance of the gradient estimate without introducing bias.
+
+5 | π = softmax(h) = (0.7, 0.2, 0.1), action 2 taken, advantage −3. Direction of the update of h?
+−3·((0, 1, 0) − π) = −3·(−0.7, 0.8, −0.1) = (2.1, −2.4, 0.3): action 2 less, the others more, in proportion to their probability.
+
+10 | Derive the policy gradient theorem for episodes, and prove that a state-dependent baseline is unbiased.
+J(θ) = E_τ R(τ), P(τ) = p(s₀)Π π(aₜ∣sₜ)p(sₜ₊₁∣sₜ, aₜ). ∇J = ∫∇P(τ)R = ∫P∇ log P · R = E[R·∇ log P(τ)]. log P = log p(s₀) + Σ log π + Σ log p(world): the world terms don't depend on θ → **∇J = E[Σₜ ∇ log π(aₜ∣sₜ) · R(τ)]**. **Causality**: rewards before t aren't influenced by aₜ: E[∇ log π(aₜ∣sₜ)·r_k] = 0 for k < t (inner expectation over aₜ: Σ_a π·∇ log π = ∇Σπ = ∇1 = 0) → replace R by Gₜ: less variance. **Baseline**: E[∇ log π(a∣s)·b(s)] = E_s[b(s)·Σ_a ∇π(a∣s)] = E_s[b(s)·∇1] = **0**. Must not depend on a. **Best b** approximately V(s). **Example of variance**: G ∈ {99, 101}, two actions each 0.5: gradient samples ±0.5 × 100: variance ~2,500 against a signal of 0.5; with b = 100: samples 0.5·(±1): variance ~0: 10⁴ times better. **Consequence**: actor-critic learns V as a baseline.
+```
+? All returns lie between 90 and 110. What happens without a baseline?
+* Good and bad actions are all reinforced, and learning is very noisy
+- Nothing is learned for ever
+- It learns faster
+- The policy becomes deterministic at once
+= Only the difference from the usual contains the information.
+
+# 8
+## 20 | Actor and Critic
+An actor on the stage, a critic in the third row. The actor tries things. The critic says after *each sentence*, and not only at the end of the evening, whether it was better or worse than expected. The actor improves his acting, the critic his judgement. From this pair come the most successful methods of the last ten years, from walking robots to ChatGPT.
+
+@ Actor–critic | Actor–critic methods learn a policy (actor) and a value function (critic) together, using the critic's estimate to compute the advantage. | One acts, one judges. | Advantage = r + γV(s′) − V(s).
+
+```diagram Two networks
+[State] -> [Actor: π(a ∣ s)] -> [Action] -> [World] -> [Reward, new state]
+[State] -> [Critic: V(s)] -> [Advantage]
+[Reward, new state] -> [Advantage] -> [Actor: π(a ∣ s)]
+```
+
+```worked Was the action good?
+given: V(s) = 10, r = 1, V(s′) = 11, γ = 0.9
+find: The advantage, and what each of them learns
+- Expected 10, got 1 + 9.9 = 10.9 | +0.9
+- Actor | this action a bit more often
+- Critic | V(s) a bit upwards
+answer: +0.9. The *same* number teaches both.
+```
+
+### PPO: don't go too far
+A policy that's been spoilt collects bad data, from which it learns even worse. PPO holds it: if the probability of an action has already changed by more than 20%, there's no more reward for going on.
+
+$ L = min(ρ·A, clip(ρ, 0.8, 1.2)·A), ρ = π_new ÷ π_old | Take the more cautious of the two.
+
+```worked What does clipping do?
+given: A = +2; ρ = 1.1, and ρ = 1.5
+find: L and whether there's still a gradient
+- 1.1 | min(2.2, 2.2): gradient alive
+- 1.5 | min(3.0, 2.4) = 2.4: constant: none
+answer: At 1.5 it stops pushing. With A = −2 and ρ = 1.5: min(−3, −2.4) = −3: gradient stays: *mistakes may be corrected without limit*.
+```
+
+| Method | For |
+| PPO | Standard: stable, simple, games, robots, language |
+| SAC | Continuous, few steps: reuses old data, rewards entropy |
+| A3C/IMPALA | Many computers at the same time |
+| DDPG, TD3 | Continuous, deterministic |
+
+```compare On-policy (PPO) | Off-policy (SAC)
+Data | Used once and thrown away | From memory, many times
+Steps needed | 10 × more | Fewer
+Stability | Better | More delicate
+same: Both have an actor and a critic.
+```
+
+> Normalise advantages in each batch, observations continuously. These two lines often decide more than the choice of the algorithm.
+
+! The difference between two PPO programs lies in 30 details (initialisation, rate falling, clipping of the values …). Start with a tested library, and compare your own with it.
+
+```exam
+2 | What is the advantage function?
+A(s, a) = Q(s, a) − V(s): how much better an action is than the policy's average behaviour in that state.
+
+5 | GAE with γ = 1, λ = 0.5, TD errors δ = (1, 2, −1). Advantages?
+A₃ = −1; A₂ = 2 + 0.5·(−1) = 1.5; A₁ = 1 + 0.5·1.5 = 1.75.
+
+10 | Write the PPO algorithm with hyperparameters and explain which diagnostics you watch.
+**Collect**: 8 to 64 environments × 128 to 2,048 steps with π_old; store log π_old, V. **GAE** γ 0.99, λ 0.95 backwards; return = A + V. **Learn** 3 to 10 epochs, mini-batches: L = −L_clip + 0.5·(V − return)² − 0.01·entropy; Adam 3e-4 falling linearly; gradients cut at 0.5; advantages normalised in the mini-batch. **Throw data away**, begin again. **Diagnostics**: *approx KL* (mean log π_old − log π): 0.005–0.02 healthy; > 0.05: rate/epochs too large; stop early at 0.02. *Clip share* 0.1–0.3. *Entropy*: falls slowly; crash = stuck too early. *Explained variance* of the critic: → 1; ≤ 0: critic useless. *Return* by 5 seeds, median and quartiles. **Typical mistakes**: end by time limit without bootstrapping; observations not normalised; log π summed over action dimensions forgotten; reward scale 1,000: scale to spread ~1. **Why does it work?** Several updates on the same data are only permitted while π ≈ π_old: importance ratio ρ corrects, clipping limits: a simple version of TRPO's trust region. **Limits**: data hungry; for real robots first simulation.
+```
+? What does the critic give to the actor?
+* After each step an estimate of whether it went better or worse than expected
+- The right action
+- New rules
+- Nothing
+= So the actor doesn't have to wait for the end of the episode.
+
+# 9
+## 20 | Reinforcement Learning for Language Models
+A language model after pre-training is a parrot with an enormous library. How does it become a polite, helpful assistant? You can't write a formula for “helpful”. But if you show people two answers, they immediately know which is better. From hundreds of thousands of such small judgements, a reward is learned, and the parrot is trained for it. That was the step from GPT-3 to ChatGPT.
+
+@ RLHF | Reinforcement learning from human feedback trains a reward model on human preference comparisons and optimises a language model's policy to maximise it, constrained to stay near a reference model. | Learn taste from comparisons, then follow it. | A better than B, 100,000 times.
+
+```diagram Three stages
+[Pre-trained] -> [Fine-tuned on examples] -> [Writes two answers] -> [People: A > B] -> [Reward model] -> [PPO, KL to the start] -> (Assistant)
+```
+
+$ r(x, y) − β·KL(π ‖ π₀) | Get rewards, but remain recognisable.
+
+```worked The reward model
+given: r(A) = 1.2, r(B) = 0.4; people chose A
+find: P(A better) and the loss
+- σ(0.8) | 0.69
+- −ln 0.69 | 0.37
+answer: Only the *difference* is learned. The absolute values have no meaning (Bradley-Terry, 1952, originally for tournaments).
+```
+
+### DPO: without a detour
+A calculation shows that one can leave out the reward model and train directly on pairs: raise the probability of the better one relative to the start, lower that of the worse one. As simple as classification.
+
+```compare PPO with a reward model | DPO
+Parts | 4 models in memory | 2
+Collects new answers | Yes | No: fixed pairs
+Effort | Large | Small
+same: Both raise what's preferred and stay near the start.
+```
+
+### Goodhart in action
+The reward model is a *picture* of taste, not taste itself. If you push hard, the model finds its holes: answers get longer and longer, more bullet points, more flattery. The reward rises, the real quality falls. Remedies: KL, stop early, fresh judgements.
+
+```picture parts A reward that can't be cheated
+calculator | Mathematics | is the result right?
+check | Code | do the tests run?
+trophy | Game | won?
+```
+For tasks with a *checkable* result, one needs no human taste. With these, models since 2024 have learned to think longer: many attempts, reward the right ones (GRPO: advantage = reward − mean of the group).
+
+| Danger | Sign |
+| Length | Mean length +60% |
+| Flattery | Agrees with false statements |
+| Uniform | Every poem sounds the same |
+
+> Read 50 answers before and after each training. No curve shows you the flattery, your eye does.
+
+! Judges are people with taste, hurry and origin. *Whose* values the model learns is decided by whom you ask.
+
+```exam
+2 | Why is a KL penalty used in RLHF?
+To keep the policy close to the reference model, so it doesn't exploit errors of the reward model or lose its language ability.
+
+5 | GRPO: 4 attempts at a task with rewards 1, 0, 0, 1. Advantages (without scaling)? What if all four are right?
+Mean 0.5: +0.5, −0.5, −0.5, +0.5. All right: 0 everywhere: nothing to learn: tasks must have the right difficulty.
+
+10 | Derive the DPO loss from the RLHF objective.
+**Objective**: max_π E_π[r(x, y)] − βKL(π‖π₀). Solution (Lagrange): π*(y∣x) = π₀(y∣x)·e^{r/β} ÷ Z(x). **Solved for r**: r = β ln(π*/π₀) + β ln Z(x). **Preference**: P(y_w > y_l) = σ(r_w − r_l): Z(x) *cancels out*: = σ(β[ln π(y_w)/π₀(y_w) − ln π(y_l)/π₀(y_l)]). **Loss** = −ln of that, maximum likelihood on pairs: **L = −ln σ(β(Δ_w − Δ_l))**, Δ = Σ_tokens ln π − ln π₀. Gradient ∝ (1 − σ(…)): pairs already clearly right hardly count. **At the start** π = π₀: Δ = 0: L = ln 2 = 0.693. **Observations**: both Δ_w and Δ_l often fall; what counts is the difference; probability wanders to a third, unseen answer: danger. **β** 0.1 usual: small = free. **Pairs** must come from the start model or be near it; so SFT first on y_w. **Limits**: no exploring; quality of the pairs is the ceiling; iterative DPO (new pairs from the current model, judged) approaches online RL. **Variants**: IPO (against overfitting of sure pairs), KTO (only 👍/👎). **Test**: win rate against π₀ judged by people, length controlled.
+```
+? After RLHF the answers are twice as long, and the reward is higher. What do you suspect?
+* The model exploits the reward model's preference for length
+- It's become twice as good
+- The KL is too large
+- People like short answers
+= Reward hacking. Compare answers of equal length.
+
+# 10
+## 20 | Reinforcement Learning in the Real World
+In a game you may lose a million times. A real robot breaks the first time, a real customer is gone the first time. That's why RL has beaten world champions and still hardly runs in any factory. This chapter is about the distance between the two worlds, about bridges over it, and about the honest question of whether you need it.
+
+@ Sim-to-real | Sim-to-real transfer trains a policy in simulation and deploys it in reality, reducing the gap through accurate models and randomisation. | Practise in the flight simulator, then fly. | 10,000 simulated years in a few days.
+
+```picture parts Four walls
+cross | Can't try out | safety
+clock | Slow | one hour = one hour
+question | Reward unclear | what's “good driving”?
+loop | World changes | tomorrow is another one
+```
+
+### Bridge 1: vary the simulation
+```worked Friction isn't known
+given: Real friction between 0.4 and 0.9; trained with exactly 0.65, or with random values from 0.3 to 1.0
+find: What each one learns
+- Fixed | perfect at 0.65, falls at 0.4
+- Random | 5% slower, walks everywhere
+answer: *Domain randomisation*: if reality is only one of many variations, it no longer surprises. So a robot hand learned to turn a cube.
+```
+
+### Bridge 2: learn from old data (offline RL)
+There are logs of what people have done. Learn a better policy from them, without trying. The trap: the network thinks actions wonderful that nobody has ever tried, since nothing contradicts it. Remedy: stay close to the data (CQL, IQL), or simply imitate the best.
+
+```compare Imitating | Offline RL
+Learns | What experts did | Better by combining good pieces
+Needs | Good examples | Rewards, much variety
+Danger | Never better than the teacher | Dreams
+same: Both need no trying out. Take the first as a yardstick.
+```
+
+### Bridge 3: a fence
+```diagram The policy proposes, the fence decides
+[Policy: action] -> [Check: limits, physics, rules] -> {Allowed?} : yes -> [Execute]
+{Allowed?} : no -> [Nearest safe action, note it]
+```
+
+| Really in use | Why it works there |
+| Cooling of data centres | Slow, sensors, fence of rules |
+| Chip layout, compilers | Simulator, no danger |
+| Adverts, recommendations | Millions of quick, cheap attempts |
+| Drones, walking robots | Good physics simulation |
+
+```worked How much data do you have?
+given: Machine with one decision a minute; a simple method needs 100,000 steps
+find: The duration in reality, and with 1,000 × simulation
+- Reality | 69 days, without a break
+- Simulation | 1.7 hours
+answer: Without a simulator, forget it, or make the problem smaller: a bandit with 5 settings needs 500 attempts.
+```
+
+> Go through this list from the top: rule → optimisation with a model → bandit → offline → full RL. Stop as soon as it's good enough.
+
+! A simulator has mistakes, and an agent finds them. Walking by wobbling into the floor was the optimum in more than one physics engine.
+
+```exam
+2 | What is domain randomisation?
+Training over many randomly varied versions of the simulation so that the policy also works in the real environment.
+
+5 | Why does ordinary Q-learning overestimate in offline data, and how does CQL counter it?
+max over actions also includes ones never seen, whose Q values are wrong by chance; no experience corrects them. CQL adds a term that pushes down Q for unseen actions and up for those in the data: a lower bound.
+
+10 | A dairy wants to control its cold store “with AI”. Advise from rule to RL, with numbers.
+**Today**: thermostat 3 °C: ₹9.2 lakh a month. **Rule**: colder at night, when electricity is cheap (to 1.5 °C), by day up to 4: −11%; two days of work. **Model + optimisation** (MPC): physics: dT/dt from outside temperature, door, compressor: 6 parameters fitted from 3 months: error 0.2 °C; every 15 minutes the best plan for 24 h under 1 ≤ T ≤ 4 and prices: −19%. **RL**: simulator = the same model with randomised parameters; SAC, 2 million steps, 40 min; −20.5% in the simulation; in shadow −18 ± 2. So *no gain* over MPC, but harder to explain. **Decision**: MPC. RL would be worthwhile if: 30 stores with coupled compressors, no good model. **Fence** in the controller: T > 4.5 °C → full cooling, whatever any program says; compressor at least 10 min on/off. **Pilot** 4 weeks, alternating weeks old/new, corrected for weather: −17% (12 to 22). **Failure of network** → thermostat. **Watching**: model error weekly: rose in July: door seal broken: found by the way. **Gain** ₹1.6 lakh a month. **Lesson**: the question was “with AI”; the answer was a good model and an optimiser.
+```
+? You've got 2,000 logged decisions and may not try anything out. What do you do first?
+* Imitate the best decisions, and compare with today's rule
+- Train a DQN from pixels
+- Let the agent explore in reality
+- Give up
+= Imitation is safe and shows what's in the data. Offline RL can follow, if it's worth it.
