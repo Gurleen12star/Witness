@@ -6,7 +6,12 @@ import {
   isFrameworkLanguage,
   isEngineLanguage,
   isServerLanguage,
+  givenCases,
+  isOwnResult,
+  paramNames,
   readyToRun,
+  withOwn,
+  type OwnCase,
   solveLanguage,
   FILE_NAMES,
   isFilePath,
@@ -38,6 +43,7 @@ import {
 import { CodeEditor, type Explained, type HoverExplain, type LineMark } from "./editor/CodeEditor";
 import { FlowchartView } from "./flow/FlowchartView";
 import type { Layout } from "./layout";
+import { TestcasePanel } from "./output/TestcasePanel";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
 import { ReplayLauncher } from "./replay/ReplayLauncher";
 
@@ -213,7 +219,9 @@ export function CodeArea({
           ? "result"
           : names.includes("index.html")
             ? "preview"
-            : "console",
+            : task && givenCases(task).length
+              ? "cases"
+              : "console",
   );
   // The flowchart and output open and close here or from the activity bar; the workspace keeps
   // the choice when it gives `panels`, and this column keeps it otherwise.
@@ -224,6 +232,9 @@ export function CodeArea({
     [panels],
   );
   const [dock, setDock] = useState(40);
+  /** Cases the student wrote for this problem, run beside the given ones. */
+  const [own, setOwn] = useState<OwnCase[]>([]);
+  const given = useMemo(() => (task ? givenCases(task) : []), [task]);
   const [cursorLine, setCursorLine] = useState(1);
   const [picked, setPicked] = useState<FlowNode | null>(null);
   const [reveal, setReveal] = useState<{ line: number; at: number }>();
@@ -282,7 +293,7 @@ export function CodeArea({
       const showTab = (next: OutputTab) => {
         if (!choseTab.current) setTab(next);
       };
-      const ready = task ? readyToRun(task, target) : null;
+      const ready = task ? readyToRun(record === "run" ? withOwn(task, own) : task, target) : null;
       const checks = record && ready ? ready.shown : [];
       const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
@@ -305,7 +316,7 @@ export function CodeArea({
           let done: ExecResult;
           try {
             done = task
-              ? await source.exec(task.id, draft)
+              ? await source.exec(task.id, draft, own)
               : await source.snippet(language, target);
           } catch (failure) {
             done = {
@@ -330,7 +341,8 @@ export function CodeArea({
             steps: [],
             problems: [],
             timedOut: false,
-            results: done.results,
+            results: done.results.filter((check) => !isOwnResult(check)),
+            own: done.results.filter(isOwnResult),
             startedAt: Date.now(),
             ...(done.table ? { table: done.table } : {}),
           };
@@ -368,14 +380,17 @@ export function CodeArea({
         const api = task?.visibleChecks.find(
           (check) => check.kind === "scenario" && check.api !== undefined,
         );
+        const ran = await runner.run(
+          ready?.files ?? target,
+          checks,
+          shown,
+          language,
+          api?.kind === "scenario" ? api.api : undefined,
+        );
         const outcome = {
-          ...(await runner.run(
-            ready?.files ?? target,
-            checks,
-            shown,
-            language,
-            api?.kind === "scenario" ? api.api : undefined,
-          )),
+          ...ran,
+          results: ran.results.filter((check) => !isOwnResult(check)),
+          own: ran.results.filter(isOwnResult),
           files: target,
         };
         lastRun.current = outcome.id;
@@ -433,6 +448,7 @@ export function CodeArea({
       framework,
       server,
       setMinimised,
+      own,
     ],
   );
 
@@ -661,6 +677,7 @@ export function CodeArea({
     ...(language === "node" ? (["request"] as const) : []),
     ...(showsTable(language) ? (["result"] as const) : []),
     "console",
+    ...(given.length ? (["cases"] as const) : []),
     ...(task ? (["tests"] as const) : []),
     // Pages, scripts, Python, Java and C++ play line by line; queries and servers don't.
     ...((!stack || plays) && (replayed || history.length) ? (["replay"] as const) : []),
@@ -1037,6 +1054,11 @@ export function CodeArea({
                   ready={result !== null && !result.timedOut && result.problems.length === 0}
                 />
               </Suspense>
+            }
+            cases={
+              task && (
+                <TestcasePanel given={given} names={paramNames(task)} own={own} onOwn={setOwn} />
+              )
             }
             resultView={
               <Suspense fallback={OPENING}>

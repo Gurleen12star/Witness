@@ -32,6 +32,7 @@ const NetworkLab = lazy(() => import("./NetworkLab").then((m) => ({ default: m.N
 const BoardBlock = lazy(() => import("./BoardBlock").then((m) => ({ default: m.BoardBlock })));
 // The parts of a textbook chapter: simulations, syntax cards, solved problems, exam questions.
 const Textbook = lazy(() => import("./Textbook"));
+const Playground = lazy(() => import("@/features/play/Playground"));
 const PyCell = lazy(() =>
   import("../../python/PyCell").then((module) => ({ default: module.PyCell })),
 );
@@ -328,6 +329,12 @@ export function LessonBlocks({
                 done={answered.has(block.id)}
                 onAnswered={onAnswered}
               />
+            );
+          case "play":
+            return (
+              <Suspense key={index} fallback={loading("playground")}>
+                <Playground ids={block.ids} label="Play with it" />
+              </Suspense>
             );
           case "sim":
           case "syntax":

@@ -35,6 +35,7 @@ import {
 import {
   type DeskTrackId,
   readyToRun,
+  withOwn,
   PROJECTS,
   PUBLIC_PROJECT_SEED,
   generateProject,
@@ -618,10 +619,10 @@ export function localSource(): LearnSource {
       noteActivity();
       return Promise.resolve();
     },
-    async exec(taskId, draft) {
+    async exec(taskId, draft, own = []) {
       const task = await openTask(taskId);
       if (!task) throw notFound("task");
-      const { files, language, shown } = readyToRun(task, draft.files);
+      const { files, language, shown } = readyToRun(withOwn(task, own), draft.files);
       if (language === "java" || language === "cpp") return execCompiled(files, shown, language);
       if (language !== "python") throw new Error(NO_SERVER);
       return execPython(files, shown);

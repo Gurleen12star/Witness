@@ -42,6 +42,7 @@ import type {
   Stack,
   CustomRoadmap,
   RoadmapPrefs,
+  OwnCase,
 } from "@witness/shared";
 import { openNotebook, type NotebookServer } from "@/lib/notebook";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
@@ -77,7 +78,7 @@ export interface LearnSource {
    */
   submit(taskId: string, draft: Draft, browserResults: CheckResult[]): Promise<SubmitResult>;
   /** Runs a server-side task's visible tests (Python, Java, Go, C#, MySQL): the browser has no such engine. */
-  exec(taskId: string, draft: Draft): Promise<ExecResult>;
+  exec(taskId: string, draft: Draft, own?: readonly OwnCase[]): Promise<ExecResult>;
   /** Runs a lesson's snippet in one of those languages. */
   snippet(language: RunLanguage, files: Files): Promise<ExecResult>;
   /** Notes a refused paste, leaving the tab and the like, during a task or test. Never throws. */
@@ -444,12 +445,12 @@ export function remoteSource(config: AuthConfig): LearnSource {
           post(draft),
         )
       ).submission,
-    exec: async (taskId, draft) =>
+    exec: async (taskId, draft, own = []) =>
       (
         await call<{ exec: ExecResult }>(
           config,
           `learn/tasks/${encodeURIComponent(taskId)}/exec`,
-          post(draft),
+          post({ ...draft, own: own.map(({ args }) => args) }),
         )
       ).exec,
     snippet: async (language, files) =>

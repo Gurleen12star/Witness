@@ -14,7 +14,7 @@ import { LearnError, WALKTHROUGH_AFTER, type Walkthrough } from "./source";
 import { readNote, writeNote } from "@/lib/notebook";
 import { firstFiles, preferredLanguage } from "./solve-in";
 
-type Tab = "logic" | "syntax" | "steps";
+type Tab = "logic" | "syntax";
 
 const TAB_KEY = "witness-think-tab";
 const STEPS_KEY = "witness-logic-steps";
@@ -22,13 +22,12 @@ const STEPS_KEY = "witness-logic-steps";
 const TABS: { id: Tab; label: string }[] = [
   { id: "logic", label: "Plan with Witty" },
   { id: "syntax", label: "Syntax" },
-  { id: "steps", label: "Step-by-step solution" },
 ];
 
 function readTab(): Tab {
   try {
     const value = localStorage.getItem(TAB_KEY);
-    return value === "syntax" || value === "steps" || value === "logic" ? value : "logic";
+    return value === "syntax" ? value : "logic";
   } catch {
     return "logic";
   }
@@ -69,18 +68,14 @@ const languageOfFile = (path: string): CodeLanguage =>
   LANGUAGE_OF[path.split(".").pop() ?? ""] ?? "text";
 
 /**
- * Before and beside the code: build the logic first (a method and the student's own steps),
- * look up the syntax, and, after honest tries, a step-by-step solution.
+ * Before and beside the code: build the logic first (a method and the student's own steps) and
+ * look up the syntax. The solution has a tab of its own beside the problem.
  */
 export function ThinkFirst({
   task,
-  progress,
-  onWalkthrough,
   onFlowchart,
 }: {
   task: PublicTask;
-  progress: TaskProgress;
-  onWalkthrough: () => Promise<Walkthrough>;
   /** Puts a flowchart drawn from the student's plan into the editor. */
   onFlowchart?: ((chart: Flowchart) => void) | undefined;
 }) {
@@ -124,9 +119,6 @@ export function ThinkFirst({
       <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-${tab}`} className="p-4">
         {tab === "logic" && <LogicTab key={task.id} task={task} onFlowchart={onFlowchart} />}
         {tab === "syntax" && <SyntaxTab task={task} />}
-        {tab === "steps" && (
-          <StepsTab key={task.id} progress={progress} onWalkthrough={onWalkthrough} />
-        )}
       </div>
     </section>
   );
@@ -470,7 +462,8 @@ function syntaxLanguage(name: string): CodeLanguage {
   return "javascript";
 }
 
-function StepsTab({
+/** The step-by-step solution, once it may be opened. */
+export function StepsTab({
   progress,
   onWalkthrough,
 }: {

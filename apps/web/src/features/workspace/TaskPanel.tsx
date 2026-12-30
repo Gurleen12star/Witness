@@ -9,10 +9,12 @@ type Props = {
   progress: TaskProgress;
   /** Hints, results and the submit button, added by the task's controls. */
   children?: ReactNode;
+  /** How the pattern moves through the examples. */
+  visual?: ReactNode;
 };
 
 /** A task's statement: what to build, examples, and the tests it's checked against. */
-export function TaskPanel({ task, progress, children }: Props) {
+export function TaskPanel({ task, progress, children, visual }: Props) {
   return (
     <article aria-labelledby="task-title" className="@container min-w-0">
       <header className="mb-5">
@@ -64,6 +66,7 @@ export function TaskPanel({ task, progress, children }: Props) {
         />
       </div>
 
+      {visual}
       <ExampleCards examples={task.examples} />
       <TestCases checks={task.visibleChecks} />
       {children}

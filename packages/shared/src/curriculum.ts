@@ -8,6 +8,7 @@
  */
 
 import type { PictureId } from "./pictures.js";
+import type { PlayId } from "./play.js";
 import type { ApiMock, DomExpect, ScenarioStep, SentRequest } from "./runtime/scenario.js";
 import type { Flowchart } from "./flowchart.js";
 import type { DeskCourseId } from "./desk/index.js";
@@ -360,6 +361,8 @@ export type TextbookBlock =
       caption: string;
       items: { icon: PictureId; name: string; text: string }[];
     }
+  /** An idea to play with: a picture to move beside its formula, its code and the output. */
+  | { type: "play"; ids: PlayId[] }
   /** The same program in several languages, to read. */
   | {
       type: "tabs";

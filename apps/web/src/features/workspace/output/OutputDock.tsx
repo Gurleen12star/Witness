@@ -1,8 +1,8 @@
-import type { CheckResult } from "@witness/shared";
+import { isOwnResult as isOwn, type CheckResult } from "@witness/shared";
 import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import type { LogLine, RunResult } from "../run/runner";
 
-export type OutputTab = "preview" | "request" | "result" | "console" | "tests" | "replay";
+export type OutputTab = "preview" | "request" | "result" | "console" | "cases" | "tests" | "replay";
 
 type Props = {
   tab: OutputTab;
@@ -23,6 +23,8 @@ type Props = {
   replay?: ReactNode;
   /** The Request tab (Express tasks) and the Result tab (SQL tasks). */
   request?: ReactNode;
+  /** The Testcase tab: the cases that are shown, and the student's own. */
+  cases?: ReactNode;
   resultView?: ReactNode;
   /** What the tests tab says before any run. */
   emptyTests: string;
@@ -33,7 +35,8 @@ const NAMES: Record<OutputTab, string> = {
   request: "Request",
   result: "Result",
   console: "Console",
-  tests: "Tests",
+  cases: "Testcase",
+  tests: "Test Result",
   replay: "Simulation",
 };
 
@@ -55,6 +58,7 @@ export function OutputDock({
   onLine,
   replay,
   request,
+  cases,
   resultView,
   emptyTests,
 }: Props) {
@@ -63,8 +67,9 @@ export function OutputDock({
   const logs = [...(result?.logs ?? []), ...live];
   const errors =
     logs.filter((line) => line.level === "error").length + (result?.problems.length ?? 0);
-  const passed = result?.results.filter((check) => check.passed).length ?? 0;
-  const total = result?.results.length ?? 0;
+  const graded = result?.results ?? [];
+  const passed = graded.filter((check) => check.passed).length;
+  const total = graded.length;
 
   function onKey(event: KeyboardEvent<HTMLButtonElement>) {
     const index = tabs.indexOf(tab);
@@ -214,6 +219,16 @@ export function OutputDock({
             )}
           </div>
         )}
+        {tab === "cases" && (
+          <div
+            role="tabpanel"
+            id={`${base}-cases-panel`}
+            aria-labelledby={`${base}-cases`}
+            className="absolute inset-0 overflow-auto"
+          >
+            {cases}
+          </div>
+        )}
         {tab === "tests" && (
           <div
             role="tabpanel"
@@ -222,7 +237,7 @@ export function OutputDock({
             className="absolute inset-0 overflow-auto p-3"
           >
             {result && total > 0 ? (
-              <TestList results={result.results} />
+              <TestList results={[...result.results, ...(result.own ?? [])]} />
             ) : (
               <p className="text-[0.875rem] text-muted">{emptyTests}</p>
             )}
@@ -290,43 +305,58 @@ function ConsoleLine({
 export function TestList({ results }: { results: CheckResult[] }) {
   return (
     <ul className="grid gap-2">
-      {results.map((result, index) => (
-        <li
-          key={`${index}-${result.label}`}
-          className={`rounded-lg border p-2.5 text-[0.875rem] ${result.passed ? "border-success/40 bg-success-soft" : "border-signal/40 bg-signal-soft"}`}
-        >
-          <p className="flex items-start gap-2 text-ink">
-            <span
-              aria-hidden="true"
-              className={`mt-0.5 shrink-0 font-semibold ${result.passed ? "text-success" : "text-signal"}`}
-            >
-              {result.passed ? "✓" : "✗"}
-            </span>
-            <span className="min-w-0 flex-1 break-words">
-              <span className="sr-only">{result.passed ? "Passed: " : "Failed: "}</span>
-              {result.hidden ? `Hidden test: ${result.label}` : result.label}
-            </span>
-          </p>
-          {!result.passed &&
-            !result.hidden &&
-            (result.expected !== undefined || result.got !== undefined) && (
-              <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 pl-6 font-mono text-[0.75rem]">
-                {result.expected !== undefined && (
-                  <>
-                    <dt className="text-muted">Expected</dt>
-                    <dd className="break-words whitespace-pre-wrap text-ink">{result.expected}</dd>
-                  </>
-                )}
-                {result.got !== undefined && (
-                  <>
-                    <dt className="text-muted">Got</dt>
-                    <dd className="break-words whitespace-pre-wrap text-ink">{result.got}</dd>
-                  </>
-                )}
-              </dl>
-            )}
-        </li>
-      ))}
+      {results.map((result, index) =>
+        isOwn(result) ? (
+          <li
+            key={`${index}-${result.label}`}
+            className="rounded-lg border border-line-strong bg-canvas p-2.5 text-[0.875rem]"
+          >
+            <p className="font-medium text-ink">{result.label}</p>
+            <p className="mt-1 font-mono text-[0.8125rem] break-words whitespace-pre-wrap text-ink">
+              <span className="font-sans text-muted">Your code returned </span>
+              {result.got ?? "nothing"}
+            </p>
+          </li>
+        ) : (
+          <li
+            key={`${index}-${result.label}`}
+            className={`rounded-lg border p-2.5 text-[0.875rem] ${result.passed ? "border-success/40 bg-success-soft" : "border-signal/40 bg-signal-soft"}`}
+          >
+            <p className="flex items-start gap-2 text-ink">
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 shrink-0 font-semibold ${result.passed ? "text-success" : "text-signal"}`}
+              >
+                {result.passed ? "✓" : "✗"}
+              </span>
+              <span className="min-w-0 flex-1 break-words">
+                <span className="sr-only">{result.passed ? "Passed: " : "Failed: "}</span>
+                {result.hidden ? `Hidden test: ${result.label}` : result.label}
+              </span>
+            </p>
+            {!result.passed &&
+              !result.hidden &&
+              (result.expected !== undefined || result.got !== undefined) && (
+                <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 pl-6 font-mono text-[0.75rem]">
+                  {result.expected !== undefined && (
+                    <>
+                      <dt className="text-muted">Expected</dt>
+                      <dd className="break-words whitespace-pre-wrap text-ink">
+                        {result.expected}
+                      </dd>
+                    </>
+                  )}
+                  {result.got !== undefined && (
+                    <>
+                      <dt className="text-muted">Got</dt>
+                      <dd className="break-words whitespace-pre-wrap text-ink">{result.got}</dd>
+                    </>
+                  )}
+                </dl>
+              )}
+          </li>
+        ),
+      )}
     </ul>
   );
 }

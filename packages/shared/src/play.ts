@@ -1,0 +1,32 @@
+/** The concept playgrounds: a picture to move, its formula, its code and what the code returns. */
+export const PLAY_IDS = [
+  "cosine",
+  "activation",
+  "transpose",
+  "adam",
+  "softmax",
+  "least-squares",
+  "loss-surface",
+  "binary-search",
+  "two-pointers",
+  "hashing",
+  "stack",
+  "growth",
+  "recursion",
+  "round-robin",
+  "paging",
+  "subnet",
+  "join",
+  "outlier",
+  "z-score",
+  "correlation",
+  "option-payoff",
+  "order-book",
+  "expected-value",
+  "flexbox",
+  "box-model",
+  "event-loop",
+  "http-status",
+] as const;
+export type PlayId = (typeof PLAY_IDS)[number];
+export const isPlay = (id: string): id is PlayId => (PLAY_IDS as readonly string[]).includes(id);

@@ -34,6 +34,7 @@ import { PracticeBar, type PracticeSet } from "./PracticeNav";
 import { referenceLines } from "./editor/ghost";
 import { FontPicker, ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
+import { WittyOrb } from "./coach/WittyOrb";
 import { WittyPanel } from "./coach/WittyPanel";
 import { useMentor } from "./coach/useMentor";
 import type { LineMark } from "./editor/CodeEditor";
@@ -54,6 +55,7 @@ import {
 } from "./progress";
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
+import { ProblemTabs } from "./problem/ProblemTabs";
 import { ThinkFirst } from "./ThinkFirst";
 import { TaskClock } from "./TaskClock";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
@@ -74,6 +76,7 @@ const TRY = "try-";
 const PlacementOffer = lazy(() =>
   import("./PlacementOffer").then((module) => ({ default: module.PlacementOffer })),
 );
+const ProblemPicture = lazy(() => import("./problem/ProblemPicture"));
 const SubmissionPage = lazy(() =>
   import("./SubmissionPage").then((module) => ({ default: module.SubmissionPage })),
 );
@@ -681,6 +684,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           ? ["Practice", content.id.startsWith(TRY) ? "Assessment without a clock" : "Timed test"]
           : ["Witness"];
   const course = place?.course ?? testPlace?.course;
+  /** A chapter to read takes the whole screen: there is nothing to code beside it. */
+  const isBook = content.kind === "lesson" && content.lesson.id.endsWith("-book") && Boolean(place);
   const share = course ? courseShare(course, data.progress) : 0;
   const mode = content.kind === "task" ? "task" : "lesson";
   // Witty watches the code like a mentor beside the student: in lessons and tasks, never in tests.
@@ -898,7 +903,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             )}
           </Suspense>
         </main>
-      ) : content.kind === "lesson" && content.lesson.id.endsWith("-book") && place ? (
+      ) : content.kind === "lesson" && isBook && place ? (
         <main id="work" ref={reading} className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8">
           <div className="mx-auto max-w-[76rem]">
             <ChapterReader
@@ -998,63 +1003,80 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                     />
                   )}
 
-                  <TaskPanel task={content.task} progress={content.progress}>
-                    <HintList hints={content.task.hintsTaken} />
-                    <ThinkFirst
+                  <ProblemTabs
+                    key={content.task.id}
+                    task={content.task}
+                    progress={content.progress}
+                    source={source}
+                    onWalkthrough={openWalkthrough}
+                    onSubmissions={() => setSubmissionsOpen(true)}
+                    latest={submission?.runId}
+                    onTry={tryCode}
+                  >
+                    <TaskPanel
                       task={content.task}
                       progress={content.progress}
-                      onWalkthrough={openWalkthrough}
-                      onFlowchart={(chart) => {
-                        changeEditor({ ...editor, flowchart: chart });
-                        changeLayout({ flow: true });
-                        // On phones the code is its own pane: show the new flowchart there.
-                        setPane("code");
-                      }}
-                    />
-                    {submission && (
-                      <SubmissionCard
-                        submission={submission}
-                        preview={source.local}
-                        onOpen={() => setSubmissionsOpen(true)}
+                      visual={
+                        <Suspense fallback={null}>
+                          <ProblemPicture task={content.task} />
+                        </Suspense>
+                      }
+                    >
+                      <HintList hints={content.task.hintsTaken} />
+                      <ThinkFirst
+                        task={content.task}
+                        onFlowchart={(chart) => {
+                          changeEditor({ ...editor, flowchart: chart });
+                          changeLayout({ flow: true });
+                          // On phones the code is its own pane: show the new flowchart there.
+                          setPane("code");
+                        }}
                       />
-                    )}
-                    {practice && submission?.passed && nextProblem && (
-                      <button
-                        type="button"
-                        onClick={() => openProblem(nextProblem.id)}
-                        className="group mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 py-2 text-left text-[0.875rem] font-medium text-canvas hover:bg-ink/85"
-                      >
-                        Next problem: {nextProblem.title}
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 20 20"
-                          className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
-                        </svg>
-                      </button>
-                    )}
-                    {suggestLesson && (
-                      <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-                        <p className="text-ink">We suggest the lessons first.</p>
-                        <p className="mt-1">
-                          They teach what this task asks. You can still try the task right now.
-                        </p>
+                      {submission && (
+                        <SubmissionCard
+                          submission={submission}
+                          preview={source.local}
+                          onOpen={() => setSubmissionsOpen(true)}
+                        />
+                      )}
+                      {practice && submission?.passed && nextProblem && (
                         <button
                           type="button"
-                          onClick={() => open({ kind: "lesson", id: suggestLesson })}
-                          className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                          onClick={() => openProblem(nextProblem.id)}
+                          className="group mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 py-2 text-left text-[0.875rem] font-medium text-canvas hover:bg-ink/85"
                         >
-                          Open the lesson
+                          Next problem: {nextProblem.title}
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 20 20"
+                            className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+                          </svg>
                         </button>
-                      </div>
-                    )}
-                  </TaskPanel>
+                      )}
+                      {suggestLesson && (
+                        <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
+                          <p className="text-ink">We suggest the lessons first.</p>
+                          <p className="mt-1">
+                            They teach what this task asks. You can still try the task right now.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => open({ kind: "lesson", id: suggestLesson })}
+                            className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                          >
+                            Open the lesson
+                          </button>
+                        </div>
+                      )}
+                    </TaskPanel>
+                  </ProblemTabs>
                 </>
               )}
             </div>
@@ -1114,6 +1136,17 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             </div>
           </main>
         </div>
+      )}
+
+      {content.kind !== "test" && !quiet && !layout.coach && !isBook && (
+        <button
+          type="button"
+          onClick={() => changeLayout({ coach: true })}
+          className="fixed right-5 bottom-10 z-20 hidden h-12 items-center gap-2 rounded-full bg-signal pr-5 pl-3 text-[0.9375rem] font-semibold text-on-signal shadow-lg transition-transform hover:-translate-y-0.5 lg:inline-flex"
+        >
+          <WittyOrb mood="idle" size={30} />
+          Ask Witty
+        </button>
       )}
 
       <nav

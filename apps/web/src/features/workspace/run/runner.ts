@@ -46,6 +46,8 @@ export type RunResult = {
   /** The run was stopped: it took too long, or the page never finished loading. */
   timedOut: boolean;
   results: CheckResult[];
+  /** What the code gave for the cases the student wrote: shown, never counted. */
+  own?: CheckResult[];
   startedAt: number;
   /** For SQL: the rows the student's own query gave, to show as a table. */
   table?: { columns: string[]; rows: unknown[][] } | null;

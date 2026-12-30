@@ -7,13 +7,13 @@ import { useCallback, useState } from "react";
 export type Layout = {
   /** The lesson or problem on the left. */
   problem: boolean;
-  /** Witty, the coach, on the right. */
+  /** Witty, the coach, on the right: closed until asked for, so the problem has the room. */
   coach: boolean;
   /** The flowchart beside the code. */
   flow: boolean;
   /** The output under the code. */
   output: boolean;
-  /** The left panel's width, as a share of the window: 0.2 to 0.55. */
+  /** The left panel's width, as a share of the window: 0.2 to 0.7. */
   problemShare: number;
   /** Witty's width, in pixels: 260 to 520. */
   coachWidth: number;
@@ -21,19 +21,19 @@ export type Layout = {
 
 export const DEFAULT_LAYOUT: Layout = {
   problem: true,
-  coach: true,
+  coach: false,
   flow: true,
   output: true,
-  problemShare: 0.32,
+  problemShare: 0.42,
   coachWidth: 320,
 };
 
 export const LIMITS = {
-  problemShare: [0.2, 0.55],
+  problemShare: [0.2, 0.7],
   coachWidth: [260, 520],
 } as const;
 
-const KEY = "witness-workspace-layout";
+const KEY = "witness-workspace-layout-2";
 
 const clamp = (value: number, [low, high]: readonly [number, number]) =>
   Math.min(high, Math.max(low, value));

@@ -63,7 +63,7 @@ const drawn = new Set([
   "layers",
   "fields",
 ]);
-const played = new Set(["sim", "lab", "tryit", "network", "board", "terminal"]);
+const played = new Set(["sim", "play", "lab", "tryit", "network", "board", "terminal"]);
 
 /**
  * A module's theory as one long chapter: its contents on the left, every section under the other,

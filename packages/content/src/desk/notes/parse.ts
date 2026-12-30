@@ -1,4 +1,5 @@
 import {
+  isPlay,
   LAB_IDS,
   type Block,
   type CodeLanguage,
@@ -25,6 +26,7 @@ import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } fr
  *   ### Heading      > tip      ! warning     $ formula | caption
  *   - item           1. item    : Step | what to do
  *   ~ lab-id | goal | caption
+ *   & cosine softmax           playgrounds, by their ids in shared/play.ts, in one window
  *   ```run What to try          Python the student can change and run
  *   ```excel What to try        formulas to change and work out (or dax, shell); under a line “---”
  *                               the sheet, or the files as “==> name” and their text
@@ -54,7 +56,7 @@ export function minutesFor(blocks: Block[]): number {
   let words = 0;
   let minutes = 0;
   for (const block of blocks) {
-    if (["tryit", "lab", "network", "board", "sim"].includes(block.type)) minutes += 3;
+    if (["tryit", "lab", "network", "board", "sim", "play"].includes(block.type)) minutes += 3;
     else if (block.type === "check") minutes += 1;
     else if (block.type === "code") words += block.code.split(/\s+/).length;
     else words += JSON.stringify(block).split(/\s+/).length;
@@ -225,6 +227,10 @@ export function parseNotes(text: string, prefix: string, mark = "l"): NotesModul
       const [title = "", text = ""] = parts(line.slice(2));
       if (!text) fail("an example from life is “% Title | text”");
       add({ type: "life", title, text });
+    } else if (line.startsWith("& ")) {
+      const ids = line.slice(2).trim().split(/\s+/).filter(isPlay);
+      if (!ids.length) fail(`“${line}” names no playground: see shared/play.ts`);
+      add({ type: "play", ids });
     } else if (line.startsWith("> ")) add(tip(line.slice(2)));
     else if (line.startsWith("! ")) add(warn(line.slice(2)));
     else if (line.startsWith("$ ")) {
@@ -278,7 +284,7 @@ export function parseNotes(text: string, prefix: string, mark = "l"): NotesModul
       const words = [line];
       while (
         (lines[i + 1] ?? "").trim() &&
-        !/^([#>!$~?:%-] |#|```|\d+\. )/.test(lines[i + 1] ?? "")
+        !/^([#>!$~?:%&-] |#|```|\d+\. )/.test(lines[i + 1] ?? "")
       )
         words.push((lines[++i] ?? "").trim());
       add(p(words.join(" ")));

@@ -5,6 +5,8 @@ export * from "./profile.js";
 export * from "./rules.js";
 export * from "./curriculum.js";
 export * from "./pictures.js";
+export * from "./play.js";
+export * from "./own-cases.js";
 export * from "./flowchart.js";
 export * from "./grading.js";
 export * from "./python.js";

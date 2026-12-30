@@ -9,7 +9,9 @@ import {
   summariseIntegrity,
   isNativeLanguage,
   NATIVE_LANGUAGES,
+  readOwnCases,
   readyToRun,
+  withOwn,
   scoreTask,
   type Files,
   type Flowchart,
@@ -53,7 +55,10 @@ export async function execTask(
   input: unknown,
 ): Promise<ExecResult> {
   const task = await openTask(db, userId, taskId);
-  const { files, language, shown } = readyToRun(task, readWork(input).files);
+  const { files, language, shown } = readyToRun(
+    withOwn(task, readOwnCases((input as { own?: unknown } | null)?.own)),
+    readWork(input).files,
+  );
   if (isNativeLanguage(language)) {
     const done = await runNative(files, shown, language);
     return {
