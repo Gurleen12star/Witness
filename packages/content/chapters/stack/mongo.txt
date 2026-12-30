@@ -1,0 +1,916 @@
+for: mongo
+
+# 1
+## 25 | Storing Data as Documents
+A relational database takes an order apart: a row for the customer, one for the order, five for its lines. To show it, everything is put together again. **MongoDB** asks: why take it apart at all? It stores the order as **one document**, nearly in the form in which your program holds it. That's comfortable, quick, and it demands decisions of its own.
+
+@ Document database | A document database stores data as self-contained documents, typically in a JSON-like format, grouped in collections; documents of one collection may differ in structure. | A folder of forms, and each form has everything about one thing. | One document for an order: customer, address, items, total.
+
+```picture parts Two ways to keep an order
+cabinet | Relational | three drawers, sorted
+folder | Document | one folder with everything in it
+```
+
+```compare Relational | MongoDB
+Many records | Table | Collection
+One record | Row | Document
+One value | Column | Field, which may contain lists and objects
+Things that belong together | Join | Embedding, or `$lookup`
+What identifies a record | Primary key | `_id`
+same: Both have indexes, transactions and backups. Neither is “without a schema”: somebody always has one in mind.
+```
+
+```javascript An order as a document
+db.orders.insertOne({
+  customer: { name: "Asha", city: "Pune" },
+  items: [
+    { sku: "LAMP-1", title: "Desk Lamp", price: 900, quantity: 1 },
+    { sku: "PEN-3",  title: "Pen",       price: 20,  quantity: 5 },
+  ],
+  status: "open",
+  createdAt: new Date(),
+});
+```
+
+### `_id`: twelve bytes with a clock inside
+Every document has a unique `_id`. If you give none, the driver makes an **ObjectId**: 4 bytes for the time, 5 random ones, and a counter of 3. So it can be made without asking a server, and documents sorted by `_id` are roughly sorted by time.
+
+```fields byte An ObjectId
+time in seconds:4 | random for each process:5 | counter:3
+```
+
+```worked Read the time from an ObjectId
+given: `65f2a1c0` are the first 8 hexadecimal digits of an `_id`
+find: The moment it was made
+- As a decimal number | 0x65f2a1c0 = 1,710,399,936 seconds since 1 January 1970
+- As a date | 14 March 2024, 07:05:36 UTC
+answer: `_id.getTimestamp()` does this for you. Remember it when you show ids in public: they reveal when something was made.
+```
+
+### Types
+JSON knows only text, numbers, true/false, null, lists and objects. MongoDB stores **BSON**, a binary form with more types, and two of them matter from the first day.
+
+| Value | Right | Wrong |
+| A date | `new Date()` | `"14-03-2024"`: sorted as text |
+| Money | `NumberDecimal("899.99")`, or whole paise | `899.99`: not exact |
+| A reference | `ObjectId("65f2…")` | `"65f2…"`: text never equals an ObjectId |
+
+The third one costs every beginner an hour: the document is there, and `find({ userId: "65f2…" })` returns nothing, since the field is an ObjectId.
+
+### “Schemaless” doesn't mean without rules
+Any document may look different. Convenient on the first day, a burden after a year, when `phone`, `Phone` and `phoneNumber` exist side by side. So give a collection a **validator**, and the database refuses what doesn't fit.
+
+```javascript Rules for students
+db.createCollection("students", {
+  validator: { $jsonSchema: {
+    required: ["name", "email"],
+    properties: {
+      name:  { bsonType: "string", minLength: 1 },
+      email: { bsonType: "string", pattern: "^[^@ ]+@[^@ ]+$" },
+      year:  { bsonType: "int", minimum: 1, maximum: 5 },
+    },
+  } },
+});
+```
+
+### When does it fit?
+```diagram Document or relational?
+(Your data) -> {Is it mostly read and written as one whole?} : yes -> {Does it differ from one to the next?} : yes -> [Documents fit well]
+{Does it differ from one to the next?} : no -> [Both fit]
+{Is it mostly read and written as one whole?} : no -> {Many relationships, many kinds of question?} : yes -> [Relational fits better]
+{Many relationships, many kinds of question?} : no -> [Both fit]
+```
+A product catalogue in which a shirt has sizes and a hard disk has gigabytes is made for documents. Book-keeping, where everything refers to everything, isn't.
+
+! A document can be at most **16 MB** large, and it's always read as a whole. A list that grows without an end, such as all messages of a chat, doesn't belong in one document.
+
+> Names of fields are stored in *every* document. `createdAt` in a hundred million documents takes nearly a gigabyte before compression. Short and clear names are enough; `c` is too short.
+
+```exam
+2 | What is the difference between a collection and a document?
+A document is one record with fields, similar to an object. A collection is a group of documents, similar to a table.
+
+5 | What is BSON, and why isn't plain JSON stored?
+BSON is a binary form of JSON. It has additional types (Date, ObjectId, Decimal128, 32- and 64-bit integers, binary data), stores lengths so that fields can be skipped quickly, and avoids parsing text again and again.
+
+10 | Compare a relational and a document model for an online shop. Discuss orders, products, stock and reports.
+**Orders** are read as a whole and hardly change: one document with its items and the prices of that time is ideal; relational needs two or three tables and a join. **Products** differ by kind: a document has exactly the attributes it needs; relational needs many empty columns, a table for each kind, or a JSON column. **Stock** is a number many change at once: both can do it in one atomic step (`$inc` with a condition, or `UPDATE … WHERE stock > 0`). **Reports** (“turnover by city and month”) are where SQL shines; MongoDB's aggregation can do it, with more writing. **Relationships**: a customer changes his name; relational changes one row, with documents one has to decide whether the name in old orders should change as well (usually not). **Conclusion**: catalogue and orders fit documents, book-keeping and reports fit tables. PostgreSQL with JSONB columns covers a good part of both, so for a small shop one database is enough, and the team's experience decides.
+```
+? `find({ userId: "65f2a1c0…" })` finds nothing, though the document exists. What is the most likely reason?
+* The field is an ObjectId, and text was searched
+- The collection is empty
+- `find` returns only one document
+- The document is too large
+= Types must match. `new ObjectId("65f2a1c0…")` finds it.
+
+# 2
+## 25 | Reading Data: Queries as Objects
+In SQL you write a sentence. In MongoDB you describe **an example**: an object that says what the documents you're looking for look like. `{ city: "Pune" }` finds all with this city. That is easy to build in a program, since objects are what programs have anyway.
+
+@ Query filter | A query filter is a document whose fields state conditions; a document of the collection matches if all of them hold. | A pattern with holes. | `{ city: "Pune", year: { $gte: 2 } }`: from Pune **and** second year or higher.
+
+```picture flow Asking with an example
+clipboard | An example | { city: "Pune" }
+magnifier | Compare | with each document, or the index
+outbox | A cursor | hands them out in portions
+```
+
+```javascript One question in four parts
+db.students
+  .find({ city: "Pune", marks: { $gte: 60 } }, { name: 1, marks: 1, _id: 0 })
+  .sort({ marks: -1, name: 1 })
+  .limit(10);
+```
+```syntax javascript The parts
+find({ city: "Pune", marks: { $gte: 60 } }, { name: 1, marks: 1, _id: 0 }).sort({ marks: -1 }).limit(10)
+---
+{ city: "Pune", marks: { $gte: 60 } } | The filter. Two conditions, joined by “and”.
+{ name: 1, marks: 1, _id: 0 } | The projection: only these fields, and not the _id.
+sort({ marks: -1 }) | Descending. 1 would be ascending.
+limit(10) | At most ten.
+```
+
+### The operators you need
+| Question | Operator | Example |
+| Comparing | `$gt $gte $lt $lte $ne` | `{ price: { $lt: 500 } }` |
+| One of several | `$in`, `$nin` | `{ city: { $in: ["Pune", "Goa"] } }` |
+| Or | `$or` | `{ $or: [{ year: 1 }, { city: "Goa" }] }` |
+| Is the field there? | `$exists` | `{ phone: { $exists: false } }` |
+| Text begins with | regular expression | `{ name: /^As/ }` |
+
+`{ phone: null }` finds two kinds: documents in which `phone` is null, and those that have no `phone` at all.
+
+### Into objects and lists
+With a dot you reach inside: `{ "customer.city": "Pune" }`. The quotes are necessary. Lists have a surprise ready.
+
+```worked Which documents match?
+given: A: `items: [{ sku: "LAMP", quantity: 1 }, { sku: "PEN", quantity: 9 }]`
+given: B: `items: [{ sku: "LAMP", quantity: 7 }]`
+find: The matches of `{ "items.sku": "LAMP", "items.quantity": { $gt: 5 } }`, and of `{ items: { $elemMatch: { sku: "LAMP", quantity: { $gt: 5 } } } }`
+- First filter, A | *some* item is a lamp, *some* item has more than 5: yes
+- First filter, B | yes
+- `$elemMatch`, A | one item must fulfil both: the lamp has 1, the pen isn't a lamp: no
+- `$elemMatch`, B | yes
+answer: The first finds A and B, the second only B. “Orders with more than 5 lamps” needs `$elemMatch`.
+```
+
+### The aggregation pipeline
+For groups, sums and calculations, documents go through a **pipeline** of stages. Each takes what the one before gives.
+
+```picture flow A factory line
+inbox | $match | keep some
+box | $group | sort into boxes and add up
+stairs | $sort | put in order
+outbox | $project | give them their final shape
+```
+```javascript Turnover by city, the three best
+db.orders.aggregate([
+  { $match: { status: "paid" } },
+  { $unwind: "$items" },
+  { $group: {
+      _id: "$customer.city",
+      turnover: { $sum: { $multiply: ["$items.price", "$items.quantity"] } },
+      orders: { $addToSet: "$_id" },
+  } },
+  { $project: { turnover: 1, orders: { $size: "$orders" } } },
+  { $sort: { turnover: -1 } },
+  { $limit: 3 },
+]);
+```
+`$unwind` makes several documents of one with a list: one for each item. That is why `{ $sum: 1 }` would count *items* here and not orders, and why the ids are collected in a set.
+
+| SQL | Stage |
+| WHERE | `$match` before `$group` |
+| GROUP BY | `$group` |
+| HAVING | `$match` after `$group` |
+| SELECT | `$project`, `$set` |
+| ORDER BY, LIMIT | `$sort`, `$limit` |
+| JOIN | `$lookup` |
+
+Put `$match` **first**. It can use an index, and everything after it has less to do.
+
+### Paging
+`skip(20000).limit(20)` reads 20,020 documents and throws nearly all of them away. Better remember the last one shown: `find({ _id: { $lt: lastId } }).sort({ _id: -1 }).limit(20)` jumps there.
+
+> `find` returns a cursor, not a list. It fetches documents in portions, so you can walk through ten million of them with little memory: `for await (const doc of cursor)`. `toArray()` loads all of them.
+
+! Never pass on what comes from outside as a filter. If `req.body.password` is the object `{ "$ne": null }` instead of a text, `findOne({ email, password: req.body.password })` matches everybody. Check that it's a string.
+
+```exam
+2 | What does the second argument of `find` do?
+It's the projection: it says which fields are returned, with 1 for include and 0 for leave out.
+
+5 | What is the difference between a condition on `items.a` and `items.b` and the use of `$elemMatch`?
+Without `$elemMatch`, different elements of the list may fulfil the conditions. With it, one and the same element must fulfil all of them.
+
+10 | Collection `orders` with customer, city, items and date. Write: (a) orders of the last 30 days from Pune, newest first; (b) turnover for each month of this year; (c) customers with more than 5 orders. Explain (b).
+~~~javascript Three answers
+// (a)
+db.orders.find({ "customer.city": "Pune", createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }).sort({ createdAt: -1 });
+// (b)
+db.orders.aggregate([
+  { $match: { createdAt: { $gte: ISODate("2026-01-01"), $lt: ISODate("2027-01-01") } } },
+  { $set: { total: { $sum: { $map: { input: "$items", in: { $multiply: ["$$this.price", "$$this.quantity"] } } } } } },
+  { $group: { _id: { $dateTrunc: { date: "$createdAt", unit: "month", timezone: "Asia/Kolkata" } }, turnover: { $sum: "$total" }, orders: { $sum: 1 } } },
+  { $sort: { _id: 1 } },
+]);
+// (c)
+db.orders.aggregate([
+  { $group: { _id: "$customer.id", orders: { $sum: 1 } } },
+  { $match: { orders: { $gt: 5 } } },
+]);
+~~~
+**(b)** `$match` first limits to the year and can use the index on `createdAt`. `$set` calculates the total of each order from its items with `$map` and `$sum`, *without* `$unwind`, so each order remains one document and `$sum: 1` really counts orders. `$dateTrunc` cuts the date to the first of the month in India's time zone; without it, orders of the first hours of the month would fall into the month before. `$group` adds up, `$sort` orders by time. In (c), the `$match` after the group corresponds to HAVING.
+```
+? `$match` stands at the end of a pipeline, though it could stand at the beginning. What is the consequence?
+* All documents pass through the other stages for nothing, and no index is used
+- The result is wrong
+- An error
+- It gets quicker
+= The result is often the same. The work isn't.
+
+# 3
+## 25 | Changing Data: Precise Moves on a Whole Document
+In a document lies a lot: address, items, status. To change the status, you don't have to send everything back. MongoDB has operators that touch **one field**, count up, or push something into a list, all on the server and in one step. Whoever knows them avoids a whole class of mistakes.
+
+@ Atomic update | An update of a single document is atomic: all its changes become visible together or not at all, and concurrent updates of the same document are applied one after another. | One move, and nobody sees half of it. | `{ $inc: { stock: -1 }, $push: { log: … } }` changes both, or none.
+
+```picture parts Tools for a document
+pencil | $set | write a field
+plus | $inc | count up or down
+inbox | $push | into a list
+outbox | $pull | out of a list
+bin | $unset | remove a field
+```
+
+```javascript Changing
+db.orders.updateOne({ _id: id }, { $set: { status: "paid", paidAt: new Date() } });
+db.students.updateMany({ year: 5 }, { $set: { alumni: true } });
+db.orders.replaceOne({ _id: id }, wholeNewDocument);   // everything not in it is gone
+db.orders.deleteOne({ _id: id });
+```
+
+! `updateOne({ _id: id }, { status: "paid" })` without `$set` is refused by today's drivers. In old tutorials it replaced the *whole* order by `{ status: "paid" }`. Read the operator twice.
+
+### Count on the server
+```compare Read, calculate, write | One update
+Code | `doc = findOne()`, `doc.stock--`, `replaceOne(doc)` | `updateOne({ _id, stock: { $gt: 0 } }, { $inc: { stock: -1 } })`
+Two at the same time | Both read 5, both write 4 | 5 → 4 → 3
+Sold out | You must ask before | `matchedCount` is 0
+same: Tried alone, both work. The mistake shows itself on the day of the sale.
+```
+
+### Lists
+| You want | Operator |
+| Add | `{ $push: { comments: c } }` |
+| Add if it isn't there | `{ $addToSet: { tags: "sale" } }` |
+| Keep only the newest 50 | `{ $push: { log: { $each: [e], $slice: -50 } } }` |
+| Remove by condition | `{ $pull: { items: { sku: "PEN" } } }` |
+| Change the matching element | `updateOne({ _id, "items.sku": "PEN" }, { $set: { "items.$.quantity": 3 } })` |
+| Change all that fit | `$[x]` with `arrayFilters` |
+
+The `$` in `items.$.quantity` stands for “the element that the filter found”.
+
+```worked Follow three updates
+given: `{ _id: 1, tags: ["new"], stock: 2 }`
+given: `$addToSet: { tags: "new" }`, then `$push: { tags: "new" }`, then `$inc: { stock: -1, views: 1 }`
+find: The document after each
+- $addToSet | "new" is there already: nothing changes
+- $push | tags: ["new", "new"]
+- $inc | stock: 1, and views, which didn't exist, starts at 0 and becomes 1
+answer: `{ _id: 1, tags: ["new", "new"], stock: 1, views: 1 }`.
+```
+
+### Upsert: change or create
+```javascript Visits for each page and day
+db.visits.updateOne(
+  { page: "/home", day: "2026-02-03" },
+  { $inc: { count: 1 }, $setOnInsert: { firstAt: new Date() } },
+  { upsert: true },
+);
+```
+If nothing matches, a new document is made from the filter and the operators. `$setOnInsert` works only then. For this to be safe with many at once, there must be a **unique index** on `(page, day)`; otherwise two could create it in the same moment.
+
+### Getting it back
+`findOneAndUpdate(filter, change, { returnDocument: "after" })` changes and returns in one step. With it you build a queue: *give me the oldest open job and mark it as mine*.
+
+```javascript A queue in one line
+const job = await jobs.findOneAndUpdate(
+  { status: "open" },
+  { $set: { status: "running", by: worker, since: new Date() } },
+  { sort: { _id: 1 }, returnDocument: "after" },
+);
+```
+Two workers can never get the same job, since the change of a document is atomic.
+
+```diagram What can happen to a job
+[open] -> [running] : a worker takes it
+[running] -> [done] : finished
+[running] -> [open] : no sign of life for 10 minutes
+```
+
+### Many at once
+`insertMany` and `bulkWrite` send hundreds of operations in one trip. By default they run in order and stop at the first error; with `{ ordered: false }` the others go on, and you get a list of those that failed. For importing files that's nearly always what you want.
+
+### Deleting by itself
+Sessions, codes, temporary carts: a **TTL index** removes documents when their time has come. `createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })`. The cleaning runs about once a minute, so check the time in the program as well.
+
+> Before `deleteMany(filter)`, run `countDocuments(filter)`. And beware of `deleteMany({})`: an empty filter means *all*. If a variable is `undefined`, it may vanish from the filter, and suddenly it's empty.
+
+```exam
+2 | What is the difference between `$push` and `$addToSet`?
+`$push` always appends. `$addToSet` appends only if the value isn't in the list yet.
+
+5 | Explain upsert with an example. Which index is needed?
+`updateOne({ user, day }, { $inc: { minutes: 5 } }, { upsert: true })` changes the entry, or creates it if there's none. A unique index on `(user, day)` prevents two entries when two requests arrive at once; the second then fails and is repeated.
+
+10 | Write the operations for a cart as a document: add an item (or raise its quantity), change, remove, order. Consider simultaneous access and stock.
+~~~javascript A cart
+// raise the quantity if it's there
+const done = await carts.updateOne({ _id: user, "items.sku": sku }, { $inc: { "items.$.quantity": n } });
+// otherwise add it, but only if it still isn't there
+if (!done.matchedCount)
+  await carts.updateOne({ _id: user, "items.sku": { $ne: sku } }, { $push: { items: { sku, title, price, quantity: n } } }, { upsert: true });
+await carts.updateOne({ _id: user, "items.sku": sku }, { $set: { "items.$.quantity": q } });
+await carts.updateOne({ _id: user }, { $pull: { items: { sku } } });
+~~~
+The second condition `$ne: sku` prevents two quick clicks from adding the item twice. **Ordering**: for each item `products.updateOne({ sku, stock: { $gte: q } }, { $inc: { stock: -q } })`; if one matches nothing, the earlier ones are given back. That's several documents, so a **transaction** is cleaner: reduce the stock, insert the order with the *current* prices from `products` (never those from the cart, which came through the browser), delete the cart. Everything or nothing. The upsert may collide with a second one (duplicate `_id`); then it's simply repeated. Old carts are removed by a TTL index on `updatedAt`.
+```
+? `updateOne({ _id: 9, stock: { $gt: 0 } }, { $inc: { stock: -1 } })` reports `matchedCount: 0`. What happened?
+* Nothing was changed: no stock left, or no such document
+- The stock is −1
+- One was sold
+- The connection broke
+= The filter is part of the atomic step. If it doesn't match, there is no change.
+
+# 4
+## 25 | Relationships: In the Same Document, or Pointed At?
+This is **the** question of MongoDB, and there's no rule that answers it alone. A post has comments. Do they go into the post, or into a collection of their own? In a relational database, the data decides. Here **the questions** decide: how will this be read, how will it be written, and how far can it grow?
+
+@ Embedding and referencing | Embedding stores related data within a document as sub-documents or lists. Referencing stores the identifier of a document of another collection. | In the same folder, or a note “see folder 17”. | The address in the order; the customer's id in the order.
+
+```picture parts Two ways to belong together
+folder | Embedded | everything in one place
+pushpin | Referenced | a pointer to another place
+```
+
+```javascript The same relationship twice
+// embedded
+{ _id: 1, title: "Optics", comments: [{ by: "Ravi", text: "Thanks!" }] }
+
+// referenced
+{ _id: 1, title: "Optics" }
+{ _id: 900, postId: 1, by: "Ravi", text: "Thanks!" }
+```
+
+```compare Embed | Reference
+Reading together | One access | Two, or `$lookup`
+Changing together | Atomic | Needs a transaction
+Can grow without a limit | No: 16 MB, and slow long before | Yes
+Asked for alone | Awkward | Simple
+Used by many | Copies in each | One place
+same: Both describe the same facts. The difference is what is easy.
+```
+
+```diagram Three questions
+(Something related) -> {Can it grow without a limit?} : yes -> [Reference]
+{Can it grow without a limit?} : no -> {Is it asked for or changed on its own?} : often -> [Reference]
+{Is it asked for or changed on its own?} : hardly -> {Shared by many documents?} : yes -> [Reference, perhaps with a copy]
+{Shared by many documents?} : no -> [Embed]
+```
+
+### One to few, to many, to countless
+| Relationship | Example | Usually |
+| One to few | A person and 2 addresses | Embed |
+| One to many | A product and 200 parts | A list of ids in the product |
+| One to countless | A sensor and its readings | The reading points to the sensor |
+| Many to many | Students and courses | Ids on the side you ask from; or both |
+
+### Joining, when you must
+```javascript $lookup is a left join
+db.posts.aggregate([
+  { $match: { _id: 1 } },
+  { $lookup: { from: "comments", localField: "_id", foreignField: "postId", as: "comments",
+               pipeline: [{ $sort: { _id: -1 } }, { $limit: 20 }] } },
+]);
+```
+Without an index on `comments.postId`, *all* comments are read for each post. If every page needs three `$lookup`s, the data is telling you that it is relational.
+
+### Copies on purpose
+In a list of posts, the author's name is needed, and nothing else about him. So one stores `author: { id, name }` in the post: a reference **with a copy** of the one field that's always shown. When he changes his name, his posts must be changed as well. That's rare, and it may take a minute.
+
+```worked Is the copy worth it?
+given: A list with 20 posts is shown 500,000 times a day; an author changes his name once in 2 years and has 40 posts; 10,000 authors
+find: The additional reads without a copy, and the additional writes with one, for each day
+- Reads | 500,000 × 20 authors ≈ 10,000,000 look-ups (or 500,000 `$lookup`s)
+- Name changes a day | 10,000 ÷ 730 ≈ 14, × 40 posts = 560 writes
+answer: 560 small writes against millions of look-ups. Copy what is read often and changes rarely. A price that changes hourly would be the opposite.
+```
+
+### Two patterns for growing lists
+**Subset**: the post contains its 5 newest comments, and all of them are in a collection. The page opens with one access, and “Show more” asks the collection. **Bucket**: readings of a sensor aren't stored one by one, but by the hour: one document with 60 values. That's 60 times fewer documents and index entries. (For readings, MongoDB has time series collections that do it by themselves.)
+
+```javascript One bucket for one hour
+{ sensor: 7, hour: ISODate("2026-02-03T10:00Z"), count: 60, sum: 1290, values: [21.4, 21.5, /* … */] }
+```
+
+### Who keeps it in order?
+There's no foreign key. MongoDB doesn't notice if a comment points to a deleted post. Your program must delete both, in a transaction, or a job at night must look for orphans. If that worries you for this data, a relational database is the better choice, and saying so is a sign of experience.
+
+> Write down the five most frequent questions of your application *before* you design. Then check for each: how many documents must be read? The best model is the one in which the answer is nearly always “one”.
+
+! “Embed everything, it's a document database!” A post with 80,000 comments has 12 MB, is loaded completely for its title, and rewritten for each new comment.
+
+```exam
+2 | Name one advantage of embedding and one of referencing.
+Embedding: related data is read and changed in one atomic access. Referencing: the related data can grow without a limit and can be asked for on its own.
+
+5 | How do you model posts and comments for a page that shows the newest comments? Justify.
+Comments in a collection of their own with `postId` and an index `(postId, _id)`, because there's no upper limit. In the post, additionally the 3 newest comments and a counter (subset pattern), so the page needs one access. A new comment: insert, and `$push` with `$slice: -3` and `$inc`, together in a transaction.
+
+10 | Model a learning platform: courses with modules, students, enrolments with progress, questions in a forum. State the most frequent queries and decide on each relationship.
+**Queries**: A. open a course with all modules; B. “my courses” with progress; C. mark a lesson as done; D. the forum of a course, newest first; E. a teacher's list of participants. **Course and modules**: embedded; 5 to 30 modules, always read together (A), changed rarely; the text of a lesson, which can be long, in `lessons` with `courseId`. **Enrolment**: a collection `enrolments { studentId, courseId, title, done: [lessonIds], percent }` with a unique index `(studentId, courseId)`. Not in the student (he'd grow, E would be slow), and not in the course (thousands). `title` is copied for B, so “my courses” is one query without a join. C: `$addToSet: { done: lesson }`, atomic and harmless if repeated. **Forum**: `questions { courseId, author: { id, name }, text, answersCount }` and `answers { questionId, … }`, both referenced, since they have no limit; index `(courseId, _id: -1)` for D. **Copies**: course title and author's name; a changed title updates the enrolments with `updateMany` in the background. **Check**: A 1 document, B 1 query, C 1 update, D 1 query, E 1 query with an index on `courseId`.
+```
+? Readings of a sensor, one each second, for years. How are they stored?
+* In documents of their own (or buckets) that point to the sensor
+- In a growing list in the sensor's document
+- As text in one field
+- In the name of the collection
+= 31 million values a year would burst the 16 MB in days. The many point to the one.
+
+# 5
+## 25 | Indexes: Finding One Among Ten Million
+Without an index, MongoDB opens **every** document of the collection, for each query: `COLLSCAN`. With 500 documents while developing you notice nothing. With ten million, every page takes four seconds. An index is the register at the end of the book, and making one is a single line.
+
+@ Index in MongoDB | An index is a B-tree of the values of one or more fields, in order, with pointers to the documents; it supports equality, ranges and sorting on a prefix of its fields. | A sorted list of places. | `createIndex({ city: 1, marks: -1 })`: by city, and within it by marks from the top.
+
+```picture flow From question to document
+question | city: Pune, best first | the query
+bookmark | The index | jumps to Pune, marks in order
+folder | Ten documents | and no more are opened
+```
+
+```javascript Create one, and look whether it's used
+db.students.createIndex({ city: 1, marks: -1 });
+db.students.find({ city: "Pune" }).sort({ marks: -1 }).limit(10).explain("executionStats");
+// winningPlan: LIMIT → FETCH → IXSCAN
+// nReturned: 10, totalKeysExamined: 10, totalDocsExamined: 10
+```
+Compare three numbers in the plan: returned, keys examined, documents examined. The ideal is that all are equal. “10 returned, 1,000,000 examined” is a missing or a wrong index.
+
+```worked What does a scan cost?
+given: 8 million documents of 1 kB, 200 MB/s from the disk; an index of depth 4, 0.1 ms for each access
+find: The time for one document without and with an index
+- Without | 8,000 MB ÷ 200 = 40 s, or about 4 s if everything is in memory
+- With | 4 + 1 accesses × 0.1 = 0.5 ms
+answer: Thousands of times quicker. And while the scan runs, it pushes the useful pages of all others out of memory.
+```
+
+### Several fields: ESR
+The order in a compound index decides. A rule that's nearly always right: **E**quality, **S**ort, **R**ange. First the fields with a fixed value, then those by which you sort, then those with `$gt` or `$lt`.
+
+```javascript Open orders over ₹1,000 of a customer, newest first
+db.orders.find({ customerId: 7, total: { $gt: 1000 } }).sort({ createdAt: -1 });
+db.orders.createIndex({ customerId: 1, createdAt: -1, total: 1 });
+//                      equality       sort            range
+```
+Why not the range before the sort? Within a range, the dates would lie in disorder, and everything would have to be sorted in memory. For large results, that ends with an error.
+
+| Index `{ a: 1, b: 1, c: 1 }` helps | It doesn't |
+| `a` | `b` alone |
+| `a, b` | `c` alone |
+| `a, b, c` | `b, c` |
+| `a`, sorted by `b` | sorted by `b` without `a` |
+
+So `{ a: 1 }` is superfluous beside `{ a: 1, b: 1 }`.
+
+### Special kinds
+| Kind | For | Example |
+| Unique | No two alike | `{ email: 1 }, { unique: true }` |
+| Partial | Only some of the documents | `{ partialFilterExpression: { status: "open" } }` |
+| Multikey | Each element of a list; by itself | `{ tags: 1 }` |
+| TTL | Deleting after a time | `{ expiresAt: 1 }, { expireAfterSeconds: 0 }` |
+| Text, Atlas Search | Words in long texts | |
+| 2dsphere | Places nearby | `{ location: "2dsphere" }` |
+
+A unique index allows only **one** document without the field, since “missing” counts as null. With a partial index (`{ phone: { $exists: true } }`) it applies only to those that have one.
+
+### Why it isn't used
+A regular expression helps only if it begins with `^`: `/^As/` jumps to a place in the order, `/sha/` doesn't. `/^as/i` doesn't either, because of the capital letters; for that there's a *collation*. `$ne` and `$nin` find nearly everything, so an index is of little use. And text isn't an ObjectId.
+
+```compare One good compound index | Five single ones
+A query on three fields | Used completely | One is chosen, the rest is checked document by document
+Each write | One tree | Five trees
+Memory | Little | Much
+same: Both “have an index” on each field. That's why the question isn't *whether*, but *which one*.
+```
+
+### Covered
+If all fields that are asked for lie in the index and `_id` is left out, no document is opened at all: `find({ city: "Pune" }, { marks: 1, _id: 0 })` with the index above shows `totalDocsExamined: 0`.
+
+> Indexes must fit into memory, or each look-up goes to the disk. `db.students.stats().indexSizes` shows how large they are, and `$indexStats` which ones nobody has used since the last start. Delete those.
+
+! Create every index in a file that belongs to the project, and not by hand at the prompt. Otherwise the next server lacks them, and nobody knows why it's slow.
+
+```exam
+2 | What do `COLLSCAN` and `IXSCAN` mean in an execution plan?
+`COLLSCAN`: all documents of the collection are read. `IXSCAN`: the matching entries are found through an index.
+
+5 | Explain the ESR rule with an example.
+In a compound index, first the fields with Equality, then Sort, then Range. For `find({ status: "open", total: { $gt: 500 } }).sort({ createdAt: -1 })` it's `{ status: 1, createdAt: -1, total: 1 }`: the open ones lie together, already sorted by date, and `total` is checked in the index while walking.
+
+10 | A collection `messages` (40 million) is asked: newest 50 of a chat; unread ones of a user; search by a word. Design the indexes and check them.
+**1.** `find({ chatId }).sort({ _id: -1 }).limit(50)`: index `{ chatId: 1, _id: -1 }`. It jumps to the chat and reads 50 entries. Further pages with `_id: { $lt: last }`, no `skip`. **2.** `find({ to: user, readAt: null })`: a partial index `{ to: 1, _id: -1 }` with `partialFilterExpression: { read: false }`; so the field `read` (true/false) is stored, since a partial index can't ask for “missing” in every version. As only a few are unread, it stays tiny. **3.** A word in a text: no B-tree helps. A text index `{ chatId: 1, text: "text" }` for searching within a chat, or a search engine for more (word forms, typing mistakes, Hindi). **Check**: `explain("executionStats")` for each with real sizes; returned ≈ examined. **Cost**: three indexes for each new message, each a few microseconds; the memory for the first is about 40 million × 30 bytes = 1.2 GB. **Afterwards**: `$indexStats` after a week; an old index `{ chatId: 1 }` can go, since the new one begins with the same field.
+```
+? There's an index `{ city: 1, marks: -1 }`. Which query can't use it well?
+* `find({ marks: { $gt: 90 } })`
+- `find({ city: "Pune" })`
+- `find({ city: "Pune", marks: { $gt: 90 } })`
+- `find({ city: "Pune" }).sort({ marks: -1 })`
+= Without the city, the marks lie scattered over all cities.
+
+# 6
+## 25 | Transactions: When One Document Isn't Enough
+A change to one document is always atomic in MongoDB, however many fields it touches. Because related things often lie in one document, you need transactions **less often** than in a relational database. But sometimes two documents must change together: one account down, the other one up. Since version 4.0 that's possible as well, with a price you should know.
+
+@ Multi-document transaction | A multi-document transaction groups reads and writes on several documents, collections or databases so that they're applied entirely or not at all, with snapshot isolation. | All or nothing, across several documents. | Transfer, or an order with reduced stock.
+
+```picture flow Two accounts, one step
+hand | Take 500 | from Asha
+question | Power fails here? | then nothing has happened
+hand | Give 500 | to Ravi
+check | Commit | both, at once
+```
+
+```javascript A transfer
+const session = client.startSession();
+try {
+  await session.withTransaction(async () => {
+    const taken = await accounts.updateOne(
+      { _id: from, balance: { $gte: amount } }, { $inc: { balance: -amount } }, { session });
+    if (taken.matchedCount === 0) throw new Error("Not enough money");
+    await accounts.updateOne({ _id: to }, { $inc: { balance: amount } }, { session });
+    await transfers.insertOne({ from, to, amount, at: new Date() }, { session });
+  });
+} finally {
+  await session.endSession();
+}
+```
+Each operation needs `{ session }`. Forget it in one, and this one runs *outside*, stays when the rest is undone, and no error tells you.
+
+`withTransaction` repeats the function if another transaction was in the way (“write conflict”). So the function may run **several times**, and nothing in it may have an effect outside, such as sending an email.
+
+### First try without
+```diagram Do I need a transaction?
+(Several things must fit together) -> {Can they lie in one document?} : yes -> [Embed them: atomic by itself]
+{Can they lie in one document?} : no -> {May one be a second later?} : yes -> [One write, the rest by a queue]
+{May one be a second later?} : no -> [Transaction]
+```
+```worked Order and lines
+given: Relational habit: an order in `orders`, 6 lines in `lines`: 7 inserts that must fit together
+given: Document: one insert with the lines inside
+find: The number of operations, and what's needed
+- Two collections | 7 inserts and a transaction
+- One document | 1 insert, atomic by itself
+answer: The best transaction is the one you don't need. Model first, then lock.
+```
+
+### Durable: how sure is sure?
+A replica set consists of a primary and usually two secondaries. After a write, when does the server say “done”?
+
+| `writeConcern` | “Done” when | If the primary dies a second later |
+| `w: 1` | The primary has it | It may be lost |
+| `w: "majority"` (default) | Most of them have it | It stays |
+
+And for reading: `readConcern: "majority"` shows only what can no longer be undone. For money, take `majority` on both sides. For a counter of clicks, `w: 1` is all right.
+
+```sequence A write with majority
+Program -> Primary : insert
+Primary -> Secondary 1 : copy
+Primary -> Secondary 2 : copy
+Secondary 1 --> Primary : I have it
+Primary --> Program : done (2 of 3)
+```
+
+### What it costs
+A transaction holds what it has changed until the end, takes several trips, and by default is cut off after 60 seconds. Rules: **short**, few documents, no waiting for a network or a person, and nothing that could happen before it begins.
+
+```compare Transaction | Saga: a chain of steps with undoing
+Fits | One database | Several services
+In between | Nobody sees anything | Others see half of it
+If something fails | Undone by itself | You write a step that makes it good again
+same: Both want that in the end everything fits together. A saga is what remains when “payment” belongs to another company.
+```
+
+### The outbox
+“Store the order **and** send a mail.” If you send first and storing fails, somebody gets a mail about nothing. If you store first and the process dies, no mail is sent. The trick: write the *intention* into the same document or transaction, `outbox: [{ kind: "mail", sent: false }]`. A separate worker looks for unsent ones and does the work, at least once. The receiver must cope with a second copy.
+
+> Transactions work only with a replica set. For developing, start a single server as one: `mongod --replSet rs0`, then `rs.initiate()`. Otherwise you find out when you deploy.
+
+```exam
+2 | When is a write to MongoDB atomic without a transaction?
+Whenever it concerns a single document, including all its embedded fields and lists.
+
+5 | What does `w: "majority"` mean, and when is it important?
+The server confirms a write only after most members of the replica set have stored it. If the primary then fails, a member with this data becomes the new primary, so nothing that was confirmed is lost. Important for orders, payments and accounts.
+
+10 | An online exam: a student submits. The answers must be stored, the state must become “submitted”, a counter of the exam must go up, and a confirmation must be mailed. Design this and discuss the failures.
+**Document**: `attempts { _id: exam+student, answers, state, submittedAt }`. Answers and state lie together, so submitting is **one** atomic update: `updateOne({ _id, state: "running", endsAt: { $gt: now } }, { $set: { state: "submitted", submittedAt: now, answers }, $push: { outbox: { kind: "mail" } } })` with `w: "majority"`. `matchedCount: 0` means: already submitted, or too late; the program reads the state and tells which. A double click changes nothing. **Counter**: needn't be exact at once. Either count when asked (`countDocuments` with an index on `(exam, state)`), or a worker increases it; no transaction is needed for it. **Mail**: the worker finds attempts with an open outbox entry, sends, and removes it; if it dies in between, the mail is sent twice, which is harmless with the same content. **Failures**: the primary dies after the confirmation: majority, so nothing is lost. The network breaks before the answer: the browser repeats, and the update recognises it. Everybody submits at 12:00: 5,000 updates on 5,000 *different* documents don't disturb each other; a shared counter document would be the bottleneck. **A transaction** would work, but would be longer, slower and unnecessary.
+```
+? In a transaction, one of three updates was written without `{ session }`. The transaction is undone. What happens?
+* This one update stays
+- All three are undone
+- An error is shown
+- Nothing was written at all
+= Without the session it doesn't belong to the transaction and takes effect at once.
+
+# 7
+## 25 | Designing a Schema: Begin With the Questions
+In relational design you look at the data and ask: what depends on what? In MongoDB you look at the **application** and ask: what will be read together? The same data can need two quite different models in two applications. That feels unscientific at first. It has a method, though, and this chapter shows it.
+
+@ Workload-driven design | Workload-driven schema design derives the structure of documents from the frequency, size and required speed of an application's reads and writes. | Shape the data as it will be used. | A page that shows a product with its three best reviews gets a document with a product and three reviews.
+
+```picture flow Four steps
+clipboard | Questions | what is read and written, how often?
+people | Relationships | one to few, many, countless
+puzzle | Patterns | known solutions
+ruler | Check | documents read for each question
+```
+
+### Step 1: a table of questions
+```worked Which question decides?
+given: A film site: A. film page, 2,000 times a second, must take under 50 ms; B. a new review, 5 a second; C. all reviews of a user, 1 a second; D. the average rating, on each film page
+find: What the film's document should contain
+- A and D come together 2,000 times a second | title, cast, average and the newest reviews in one document
+- B, 5 a second | may cost two writes
+- C, 1 a second | may use an index on another collection
+answer: Optimise A, and let B and C pay for it. The ratio of reading to writing is 400 : 1.
+```
+
+### Step 2 and 3: patterns
+These have names, and knowing them saves you from inventing them badly.
+
+| Pattern | Problem | Solution |
+| Extended reference | One field of the other document is always needed | Copy it: `author: { id, name }` |
+| Subset | A long list, but only the beginning is shown | The newest 10 inside, all of them elsewhere |
+| Computed | A sum is calculated again and again | Store it: `ratingSum`, `ratingCount` |
+| Bucket | Countless tiny readings | One document for each hour |
+| Attribute | Many different properties, all to be searched | `attrs: [{ k: "colour", v: "red" }]`, one index on `(attrs.k, attrs.v)` |
+| Polymorphic | Similar things with differences | One collection, a field `type` |
+| Outlier | One star with a million fans among normal people | Normal in the document, a mark `hasMore` for the few |
+| Schema version | The form changes over the years | A field `v: 2`, changed when read |
+
+```javascript A film with four patterns
+{
+  _id: "f-218", v: 2,
+  title: "The Lamp Seller", type: "film", year: 2025,
+  cast: [{ id: "p-7", name: "Meena Rao" }],            // extended reference
+  ratingSum: 8123, ratingCount: 1902,                   // computed
+  recentReviews: [{ by: "Ravi", stars: 5, text: "…" }], // subset: at most 5
+}
+```
+Why the sum and the count, and not the average? Because `$inc: { ratingSum: 4, ratingCount: 1 }` is atomic. From an average alone you can't calculate a new one.
+
+```diagram Writing a review touches two places
+(New review) -> [reviews: insert]
+(New review) -> [films: $inc sum and count, $push with $slice -5]
+```
+
+### The attribute pattern in detail
+A shop sells shirts, phones and lamps. Searching by colour, memory and watts would need an index for every property. With `attrs` as a list of pairs, **one** index serves them all: `find({ attrs: { $elemMatch: { k: "watt", v: 40 } } })`.
+
+### Changing the schema later
+```compare All at once | Little by little
+How | A script changes every document | Old and new side by side; each is changed when it's read or written
+Pause | Often needed | None
+Code | Knows one form | Knows two for a while
+same: In the end, all documents have the new form. A script finishes off the rest that nobody has touched.
+```
+
+### Signs of a wrong model
+| Sign | Often means |
+| Three `$lookup`s on each page | It's relational data; embed, or change the database |
+| Documents of several MB | A list without a limit |
+| The same change in 10,000 documents every hour | A copy of something that changes often |
+| Transactions everywhere | Things that belong together lie apart |
+| 40 indexes | One collection for too many questions |
+
+> Sketch two models on paper, take the five most frequent questions, and count for each the documents read and written. Ten minutes, and the argument in the team is over.
+
+! “We'll see later, it's schemaless.” The schema then lives in 14 places of the code, each a little different. Write it down, as a validator or as a type (Mongoose, Zod), in *one* place.
+
+```exam
+2 | What does the computed pattern do?
+It stores the result of a calculation that's often needed (a sum, a count) in the document and updates it when writing, instead of calculating it on each read.
+
+5 | Describe the attribute pattern and when it pays off.
+Different properties are stored as a list of key–value pairs, `attrs: [{ k, v }]`, with one compound index on `attrs.k` and `attrs.v`. It pays off when documents have many different, searchable fields, which would otherwise need an index each.
+
+10 | Design the schema for a bus ticket system: routes, trips, seats, bookings, passengers. Begin with the workload, choose patterns and check them.
+**Workload**: A. search trips from X to Y on a day (500/s); B. the seat map of a trip (100/s); C. book a seat (20/s, never twice); D. my bookings (10/s); E. the driver's list (rare). **Trip**: `trips { _id, from, to, day, departs, route: { id, name }, price, free: 23, seats: [{ no: "1A", by: null }, …] }`. 40 to 60 seats are *few*, are always shown together (B), and booking is then atomic: `updateOne({ _id, seats: { $elemMatch: { no: "1A", by: null } } }, { $set: { "seats.$.by": bookingId }, $inc: { free: -1 } })`. `matchedCount: 0` means: just taken. **Index** `{ from: 1, to: 1, day: 1, departs: 1 }` for A; `free` is **computed**, so that the search needn't look at the seats. **Booking**: `bookings { _id, userId, trip: { id, from, to, departs }, seats, price, state }`, an **extended reference**, so D needs one query; index `{ userId: 1, _id: -1 }`. **Order**: first create the booking as “reserved” with a time limit, then take the seats, then pay, then “paid”; a worker frees expired ones. No transaction is needed, since the seat is the only thing in dispute, and it lies in one document. **Check**: A 20 documents through an index, B 1, C 1 + 1, D 1 query, E 1. **Growth**: 60 seats × 40 bytes: small; old trips go to an archive after 90 days. **Risk**: a festival trip with 1,000 clicks a second on one document: a queue in front of it.
+```
+? A film's average rating is needed on each page. What is stored in the film?
+* The sum and the number of ratings
+- Only the average
+- All ratings
+- Nothing, it's calculated each time
+= Sum and number can be increased atomically, and the average follows from them.
+
+# 8
+## 25 | Backups and Safety: Keep It, and Keep Others Out
+In 2017, tens of thousands of MongoDB servers were emptied in a few days. In the place of the data lay one document: *pay, if you want it back*. No clever hack had been necessary. The servers were reachable from the internet and had **no password**. Most of the owners had no backup, either. This chapter is about these two sentences.
+
+@ Defence in depth | Defence in depth is the use of several independent layers of protection, so that the failure of one doesn't expose the system. | A wall, a door, a lock and a dog. | Private network, log-in, few rights, encryption, backup.
+
+```picture parts Layers around the data
+house | Network | only the application gets through
+key | Log-in | everybody has a name
+card | Rights | only what's needed
+lock | Encryption | on the way and on the disk
+box | Backup | if everything else fails
+```
+
+### Closing the door
+| Layer | What to do |
+| Network | `bindIp` to a private address, a firewall, no port 27017 on the internet |
+| Log-in | `security.authorization: enabled`; a user for each program |
+| Rights | The app: `readWrite` on **its** database, nothing else |
+| On the way | TLS for all connections |
+| On the disk | Encrypted storage |
+| Secrets | The connection string in an environment variable, never in Git |
+
+```javascript A user for the application, and one for reports
+use shop
+db.createUser({ user: "app",    pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "shop" }] });
+db.createUser({ user: "report", pwd: passwordPrompt(), roles: [{ role: "read", db: "shop" }] });
+```
+
+### Injection without SQL
+```worked How does somebody log in without a password?
+given: `users.findOne({ email: req.body.email, password: req.body.password })`
+given: Someone sends `{ "email": "asha@x.in", "password": { "$ne": "" } }`
+find: What the filter means
+- password isn't a text but an object | `{ $ne: "" }`: “not equal to an empty text”
+- That's true for every password | Asha's document matches
+answer: He is Asha. Check the *type* of every input (a schema with `z.string()`), and never compare passwords in the database at all: store a hash and compare in the program.
+```
+And don't use `$where` with text from outside: it runs JavaScript on the server.
+
+### Copies aren't backups
+A replica set protects against the death of a server: another one takes over within seconds. It doesn't protect against `deleteMany({})`, which arrives on all three members in milliseconds.
+
+```compare Replica set | Backup
+Helps against | Broken machines | Mistakes, attacks, fire
+How old | Milliseconds | Minutes to a day
+Can bring back yesterday | No | Yes
+same: Both hold a complete copy of the data. You need both.
+```
+
+### How to make one
+| Way | Good for | Note |
+| `mongodump` / `mongorestore` | Up to some 100 GB, single collections | Restoring builds all indexes anew, which takes long |
+| Snapshot of the disk | Large data | All members or files at one consistent moment |
+| Atlas or Ops Manager | Any | Continuous, to any second |
+
+`mongodump --oplog` also records what changes while it's running, so that the copy corresponds to *one* moment.
+
+```shell A nightly copy, and a test
+$ mongodump --uri "$MONGO_URI" --oplog --gzip --archive=/backup/2026-02-03.gz
+$ mongorestore --uri mongodb://localhost:27018 --oplogReplay --gzip --archive=/backup/2026-02-03.gz
+$ mongosh --port 27018 --eval 'db.getSiblingDB("shop").orders.countDocuments()'
+```
+
+```diagram What the test must show
+(Copy of the night) -> Restore elsewhere -> {Number of orders plausible?} : yes -> {Newest order from last night?} : yes -> Write down the time -> (Good)
+{Number of orders plausible?} : no -> (Alarm)
+{Newest order from last night?} : no -> (Alarm)
+```
+
+### Deleting personal data
+“Please delete my data.” In documents, a person may be in many places: the user, copies of the name in posts, orders that must be kept by law. Keep a **list** of where personal data lies, and write one function `forget(userId)` that goes through it: delete, or replace by “Deleted user”. With every copy you add for speed, add a line there.
+
+### Who did what?
+Everybody has an account of his own, no shared `admin`. Changes by hand go through a script that was read by a second person. Log failed log-ins, and look at them.
+
+> Turn it round: what would a dismissed colleague still have access to tomorrow? Every shared password must be changed then. With one account each, you delete one.
+
+! Test systems are the usual hole. A copy of the real data, on a server with the password `test`. Replace names, emails and phone numbers when you copy, always, by a script.
+
+```exam
+2 | Why does a replica set not replace a backup?
+Every change, also an erroneous deletion, is copied to all members at once. Only an older, separate copy can bring back an earlier state.
+
+5 | How does a NoSQL injection work, and how do you prevent it?
+The attacker sends an object with an operator such as `{ "$ne": null }` where a text is expected, and the filter becomes true. Prevention: check the type and form of every input with a schema, convert to `String`, forbid keys with `$`, never use `$where` with input, and compare passwords as hashes in the program.
+
+10 | A small company finds its MongoDB open on the internet. Describe the immediate steps, the investigation and the lasting protection.
+**At once**: close the port in the firewall (not switch off the server: its memory and logs are evidence). Make a copy of the current state. Enable log-ins, new passwords, new connection strings; change *all* secrets that lay in the database (keys of other services, sessions). **Investigate**: when was it opened, which foreign addresses are in the log, what was read? Is there a blackmailer's note? Is data missing? Compare with the last backup. **Report**: if personal data may have been read, the authority and those concerned must be told within the legal time limit; don't wait until everything is clear. **Restore** if needed, on a *new* machine, and check. **Lasting**: private network; `authorization` enabled; one user for each program with `readWrite` on one database; TLS; a script in the infrastructure code that makes exactly this, so that no server is set up by hand; an external check that tests every day whether port 27017 answers from outside; backups in another account, unchangeable for 30 days, restored every month. **Learn**: how could it stay unnoticed? Write it down, without blaming anybody.
+```
+? Your application's database user has the role `root`. What is wrong with that?
+* Anybody who takes over the application can do everything, also delete the backups' source
+- The application gets slower
+- `root` can't read
+- Nothing
+= Least privilege: `readWrite` on one database is enough, and limits the damage.
+
+# 9
+## 25 | Scaling: Replica Sets and Shards
+MongoDB was built with the promise of growing over many machines. It keeps the promise, if **you** make one good decision: the shard key. Before that, two simpler steps go a long way, and most applications never need the third.
+
+@ Replica set and sharded cluster | A replica set is a group of servers that hold the same data, with one primary accepting writes. A sharded cluster distributes the documents of a collection over several replica sets by a shard key. | Replica set: the same thing several times. Shards: different parts of the whole. | Three copies of a book, or volume 1 to 3.
+
+```picture parts Two ways to have more servers
+books | Replica set | three copies of the same book
+bookmark | Shards | A–H here, I–P there, Q–Z there
+map | mongos | the porter who knows where
+```
+
+### Step 1: use what you have
+Indexes that fit. Documents without unnecessary weight. Enough memory for the **working set**, the documents and indexes that are used every day. When it no longer fits, every tenth access goes to the disk.
+
+```worked Why memory decides
+given: An access costs 0.1 µs in memory and 100 µs on an SSD
+find: The average at 99% and at 90% from memory
+- 99% | 0.99 × 0.1 + 0.01 × 100 ≈ 1.1 µs
+- 90% | 0.9 × 0.1 + 0.1 × 100 ≈ 10.1 µs
+answer: Nine times slower, though nine of ten accesses still hit memory. That's why databases suddenly “fall over” at a certain size.
+```
+
+### Step 2: a replica set
+You have one anyway, for safety. If the primary fails, the others notice after about ten seconds and **elect** a new one. That takes a majority, hence an odd number: 3 or 5.
+
+| Members | Majority | May fail |
+| 2 | 2 | None |
+| 3 | 2 | 1 |
+| 4 | 3 | 1 |
+| 5 | 3 | 2 |
+
+Four aren't safer than three. During the election, writes fail for a few seconds; drivers repeat them by themselves (`retryWrites`).
+
+```sequence The primary dies
+Secondary A -> Primary : are you there?
+Secondary A -> Secondary B : I'd like to be primary
+Secondary B --> Secondary A : you have my vote (2 of 3)
+Program -> Secondary A : write again
+Secondary A --> Program : done
+```
+**Reading from secondaries** (`readPreference: "secondaryPreferred"`) takes load away, but they lag behind a little. Good for reports; wrong for “I've just saved it, where is it?”.
+
+### Step 3: shards
+Each shard is a replica set with a part of the documents. In front stands `mongos`, a router that knows which part is where. The program talks to it as to a single server.
+
+```diagram A sharded cluster
+(Program) -> [mongos] -> [[Shard A: 3 servers]]
+[mongos] -> [[Shard B: 3 servers]]
+[mongos] -> [[Shard C: 3 servers]]
+[mongos] -> [Config servers: who has what?]
+```
+
+### The shard key
+```compare A good key | A bad key
+Many different values | `userId` | `country`: at most 200
+Evenly spread | Nobody has half of the documents | One customer with 60%
+Doesn't grow steadily | Scattered over all shards | `createdAt`: all new ones go to the last shard
+Is in most queries | One shard answers | All are asked
+same: Both can be set with one line. Only one of them helps.
+```
+
+```worked Targeted or scattered?
+given: 10 shards; a query costs 2 ms on a shard; 5,000 queries a second
+find: The load of a shard if the key is in the query, and if it isn't
+- With the key | 5,000 ÷ 10 = 500 queries/s on each
+- Without | each query goes to all: 5,000 on each
+answer: Without the key, ten shards are no quicker than one. Each has the full number of queries, and `mongos` additionally puts the results together.
+```
+Often a **compound** key is right: `{ userId: 1, _id: 1 }`. All documents of a user lie together (targeted queries), and a very active user can still be divided (no unmovable lumps). A **hashed** key spreads perfectly and makes ranges expensive.
+
+Since version 5 a collection can be **resharded** with a new key. It works, it takes hours to days, needs space for a second copy, and isn't something for a Friday.
+
+### Limits you should know
+`unique` works only for indexes that begin with the shard key. A `$lookup` or a transaction over several shards is possible and slower. And a cluster of three shards means at least 3 × 3 + 3 + 2 = 14 servers that somebody has to look after.
+
+```diagram Do we need shards?
+(It's getting tight) -> {Indexes and documents in order?} : no -> [Begin there]
+{Indexes and documents in order?} : yes -> {Is it reading?} : yes -> [Cache, secondaries, more memory]
+{Is it reading?} : no -> {Is a larger machine available?} : yes -> [Take it]
+{Is a larger machine available?} : no -> [Shard, with a tested key]
+```
+
+> Test the key before you decide: take the queries of one real day, count for each whether the key is in it, and look at how many documents the largest value has. `analyzeShardKey` does this for you.
+
+```exam
+2 | Why does a replica set have an odd number of members?
+Electing a primary needs a majority. A fourth member raises the majority from 2 to 3 and allows no further failure, so it costs without helping.
+
+5 | Which properties should a shard key have? Judge `createdAt` and `userId` for a collection of orders.
+Many different values, an even distribution, no steady growth, and it should be in most queries. `createdAt`: many values, but always growing, so all writes hit one shard, and the queries “my orders” ask all shards: poor. `userId`: many values, evenly spread, in nearly every query: good; combined with `_id` it stays divisible even for large customers.
+
+10 | A chat service has 3 TB of messages, 40,000 writes a second and queries for the newest messages of a chat. Plan the cluster and explain what happens on failures.
+**Before**: does one server suffice? 40,000 writes a second with three indexes and 3 TB: no, and it's writing, so secondaries don't help. **Key**: `{ chatId: 1, _id: 1 }`. `chatId` is in every query, has millions of values; `_id` makes even a giant group divisible. Not `createdAt` (one hot shard), not `chatId` hashed alone (a chat that's too large couldn't be divided). **Size**: 8 shards at 5,000 writes a second and 375 GB each; each a replica set of 3 members in different buildings: 24 servers, 3 config servers, `mongos` beside each application server. **Index**: the shard key's index at the same time serves “newest 50 of a chat”. **Older messages**: after a year into cheaper storage by zones. **Failure of a server**: the shard elects a new primary in about ten seconds; drivers repeat the writes; with `w: "majority"` nothing confirmed is lost. **Failure of a whole shard**: one eighth of the chats is unavailable, the others work. **Growth**: a ninth shard; the balancer moves parts in the background, at night. **Measured**: load of each shard, share of queries to all shards (goal under 1%), lag of the secondaries. **No message twice**: a unique index must begin with the complete shard key, so the number that the phone gives a message becomes its `_id`; sending it again then collides instead of appearing twice.
+```
+? A collection is sharded by `createdAt`. All new documents go to one shard. Why?
+* The values always grow, so new ones always lie at the upper end
+- The other shards are full
+- `mongos` is broken
+- Dates can't be a key
+= The range “newest until infinity” belongs to one shard. It takes all the writing, and the others are idle.

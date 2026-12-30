@@ -511,3 +511,522 @@ Opening a connection costs a TCP and TLS handshake and a log-in, often 20 to 50 
 - An index on the order's id
 - More threads
 = The number of trips is the trouble. A pool or an index makes each trip a little quicker and leaves 51 of them.
+
+# 5
+## 25 | Who Are You, and What May You Do? Authentication and Authorization
+Two questions stand at the door of every private page, and beginners mix them up. **Authentication** asks *who are you?* and is answered with a password, a code or a fingerprint. **Authorization** asks *what may you do?* and is answered by the rules of your application. You can know perfectly well who somebody is and still refuse them: that is the difference between the codes 401 and 403.
+
+@ Authentication and authorization | Authentication is the process of verifying a claimed identity by means of something the user knows, has or is. Authorization is the decision, taken for each request, whether the authenticated identity has permission to perform an action on a resource. | First show who you are. Then we look up what you may do. | Your college card proves you are Asha. It does not open the examination cell: that needs a rule which says “staff only”.
+
+```picture flow A day at an airport shows both
+person | You arrive | an unknown client
+card | You show an ID card | authentication
+ticket | You get a boarding pass | a session or a token
+door | The gate checks the pass | authorization, at every door
+plane | You board | the protected handler runs
+```
+
+### Never store a password
+If the database leaks, and databases do leak, nobody may be able to read a password from it. So the password itself is never written down. A **hash function** turns it into a fixed string that cannot be turned back. When the student logs in, the server hashes what was typed and compares the two hashes.
+
+An ordinary hash such as SHA-256 is wrong for this, and the reason is speed. A graphics card computes billions of them in a second, so an attacker simply tries every likely password. Password hashes such as **Argon2**, **bcrypt** and **scrypt** are slow on purpose. Each hash also contains a random **salt**, so two students with the same password have different hashes, and one large prepared table cannot be used against everybody.
+
+```worked How long does an attacker need?
+given: A list of 100 million common passwords
+given: SHA-256 at 10 billion tries a second, bcrypt at 20 thousand tries a second on the same machine
+find: The time to try the whole list against one account
+- With SHA-256 | 100,000,000 ÷ 10,000,000,000 = 0.01 s
+- With bcrypt | 100,000,000 ÷ 20,000 = 5,000 s, about 83 minutes
+- With a salt, each account needs its own run | 10,000 accounts × 83 min ≈ 576 days
+answer: A slow, salted hash turns a leak of everybody at once into a slow attack on a few.
+```
+
+### Staying logged in: sessions and tokens
+HTTP forgets you after every request, so the client must bring proof each time. There are two designs.
+
+With a **session**, the server keeps a list. After the log-in it makes a long random number, stores “this number belongs to Asha, until Friday” and sends the number in a **cookie**. Every later request brings the cookie, and the server looks the number up. With a **token**, usually a JWT, the server keeps nothing. It writes “this is Asha, until 10:15” into the token itself and signs it. Whoever holds the key can check the signature without asking a database.
+
+```compare Session | JWT token
+Where the truth is | A row on the server | Inside the token, signed
+Log out at once | Delete the row | Hard: it stays valid until it expires
+Several servers | They need a shared store | Any server with the key can check it
+Size sent each time | About 40 bytes | Several hundred bytes
+Fits best | A website with its own back end | Services that call each other, phone apps
+same: Both must travel over HTTPS only, and both let in anybody who steals them.
+```
+
+```sequence Logging in with a session
+Browser -> Server : POST /login with email and password
+Server -> Database : hash and salt of this email
+Database --> Server : the stored hash
+Server --> Browser : Set-Cookie sid=…; HttpOnly; Secure; SameSite=Lax
+Browser -> Server : GET /marks with Cookie sid=…
+Server --> Browser : 200 and only Asha's marks
+```
+The three words on the cookie matter. **HttpOnly** hides it from JavaScript, so a script smuggled into the page cannot read it. **Secure** sends it over HTTPS only. **SameSite** stops other websites from making your browser send it for them.
+
+```tabs Hash, then compare
+==> javascript | The argon2 package
+const hash = await argon2.hash(password);          // at sign-up
+const ok = await argon2.verify(user.hash, password); // at log-in
+if (!ok) return res.status(401).json({ error: "Email or password is wrong" });
+==> python | argon2-cffi; Django has its own make_password and check_password
+hasher = PasswordHasher()
+stored = hasher.hash(password)
+hasher.verify(stored, password)   # raises an error when it doesn't match
+==> java | Spring Security
+String stored = encoder.encode(password);
+boolean ok = encoder.matches(password, stored);
+==> csharp | ASP.NET Core Identity
+string stored = hasher.HashPassword(user, password);
+var result = hasher.VerifyHashedPassword(user, stored, password);
+==> go | golang.org/x/crypto/bcrypt
+stored, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+err = bcrypt.CompareHashAndPassword(stored, []byte(password)) // nil means a match
+```
+> One message for both mistakes: “Email or password is wrong”. “No such user” tells an attacker which addresses exist.
+
+### Two kinds of permission
+**Roles** are the coarse kind: a teacher may enter marks, a student may read them. **Ownership** is the fine kind, and it is forgotten most often. A student asks for `/orders/981`. She is logged in, students may read orders, so the handler sends order 981. But whose order is it? If she changes the number to 982 and gets her neighbour's, the application has the most common serious hole on the web. The check belongs in the query itself.
+
+```sql Ownership in the query, not after it
+SELECT * FROM orders WHERE id = $1 AND user_id = $2;
+```
+No row found? Answer 404. The client then doesn't even learn that order 982 exists.
+
+! Hiding a button is not authorization. The request can be sent without your page, so every rule must stand on the server.
+
+```exam
+2 | What is the difference between 401 and 403?
+401 Unauthorized means the server does not know who you are: log in and try again. 403 Forbidden means it knows, and the answer is still no: logging in again won't help.
+
+5 | Why are passwords hashed with a salt and a slow function?
+A **hash** cannot be reversed, so a leaked table shows no passwords. A **salt**, random for each user, makes equal passwords look different and makes one prepared table useless. A **slow function** (Argon2, bcrypt, scrypt) limits an attacker to thousands of tries a second instead of billions, while one log-in still takes only a fraction of a second.
+
+10 | Compare session-based and token-based authentication. Which would you choose for a college website, and why?
+**Sessions.** The server stores the state and the browser holds a random identifier in an HttpOnly cookie. Advantages: log-out works at once, the cookie is small, nothing can be read from it. Cost: a look-up for each request and a shared store when there are several servers.
+
+**Tokens (JWT).** The state is in the token, signed by the server. Advantages: no look-up, any service with the key can check it. Costs: it cannot be taken back before it expires, so it is kept short-lived and paired with a refresh token; it is larger; and storing it where JavaScript can read it exposes it to injected scripts.
+
+**Choice.** A college website has one back end and needs log-out to work on shared laboratory computers. Sessions in an HttpOnly, Secure, SameSite cookie are simpler and safer here. Tokens pay off when several independent services must recognise the user.
+```
+? A logged-in student changes the number in `/reports/55` to 56 and sees somebody else's report. What is missing?
+* A check that the report belongs to her
+- A stronger password hash
+- HTTPS
+- A longer session number
+= She was authenticated correctly. The authorization was missing: nobody asked whose report 56 is.
+
+# 6
+## 25 | Testing an API So That You Dare to Change It
+You wrote a route, opened it in the browser, and it worked. Tomorrow you change the database code. Does the route still work? And the other thirty? Checking by hand takes an hour, so nobody does it, and that is how old features break quietly. An **automated test** is a small program that asks your program a question and compares the answer with what you expect. A thousand of them run while you drink tea.
+
+@ Automated test | An automated test is executable code that puts a system or a part of it into a known state, performs an action, and asserts that the observed result equals the expected one, without human judgement. | A program that checks your program, the same way every time. | “POST /orders with quantity 0 must answer 422 and must not create a row.”
+
+```picture flow A test has the shape of a science experiment
+testtube | Arrange | prepare known data
+hand | Act | send one request
+microscope | Assert | look at the answer and the database
+broom | Clean up | leave nothing for the next test
+```
+
+### Three sizes of test
+A **unit test** checks one function without a database or a network. It runs in a millisecond, and when it fails you know the line. An **integration test** sends a real request through the router, the handler and a real test database. It takes perhaps 50 ms and catches what unit tests cannot: a wrong column name, a forgotten middleware, a missing transaction. An **end-to-end test** drives a real browser through a whole story, such as signing up and buying something. It is slow and sometimes fails for reasons of its own, so you keep only a few.
+
+```diagram The test pyramid, from many to few
+[Unit: many, 1 ms each] -> [Integration: some, 50 ms each] -> [End to end: few, 5 s each]
+```
+
+```worked What a slow test suite costs
+given: 400 unit tests at 1 ms, 120 integration tests at 50 ms, 10 end-to-end tests at 5 s
+find: The time of each group and of the whole
+- Unit | 400 × 1 ms = 0.4 s
+- Integration | 120 × 50 ms = 6 s
+- End to end | 10 × 5 s = 50 s
+- Together | 0.4 + 6 + 50 = 56.4 s
+answer: Ten tests take 89% of the time. That is why the last kind is kept for the few stories that must never break.
+```
+
+For an API, the middle size gives the most for the work. The routes are what others depend on, and a test that goes in through HTTP stays valid when you rewrite everything behind it.
+
+### What to test in one route
+Beginners test the happy path and stop. Take `POST /orders` and walk through the ways it can end.
+
+| Case | Send | Expect |
+| It works | A valid order, logged in | 201, a `Location` header, one new row |
+| Bad input | Quantity 0 | 422, the field is named, no new row |
+| Nobody | No cookie | 401 |
+| Wrong person | An order for somebody else's cart | 404 or 403 |
+| Not there | A product that doesn't exist | 404 or 422 |
+| Sold out | More than the stock | 409, the stock unchanged |
+^ Six short tests for one route. The second column of the last test is where most real bugs hide.
+
+```tabs One integration test in each language
+==> javascript | node:test with supertest
+test("refuses a quantity of 0", async () => {
+  const res = await request(app)
+    .post("/orders").set("Cookie", cookieOf(asha))
+    .send({ product: 42, quantity: 0 });
+  assert.equal(res.status, 422);
+  assert.equal(await countOrders(), 0);
+});
+==> python | pytest with FastAPI's TestClient; Django has self.client
+def test_refuses_quantity_zero(client, asha):
+    res = client.post("/orders", json={"product": 42, "quantity": 0}, headers=asha)
+    assert res.status_code == 422
+    assert count_orders() == 0
+==> java | Spring's MockMvc
+@Test
+void refusesQuantityZero() throws Exception {
+    mvc.perform(post("/orders").with(user("asha"))
+            .contentType(APPLICATION_JSON)
+            .content("{\"product\":42,\"quantity\":0}"))
+       .andExpect(status().isUnprocessableEntity());
+    assertThat(orders.count()).isZero();
+}
+==> csharp | WebApplicationFactory
+[Fact]
+public async Task Refuses_quantity_zero() {
+    var res = await client.PostAsJsonAsync("/orders", new { product = 42, quantity = 0 });
+    Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
+}
+==> go | httptest
+func TestRefusesQuantityZero(t *testing.T) {
+	req := httptest.NewRequest("POST", "/orders", strings.NewReader(`{"product":42,"quantity":0}`))
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, req)
+	if rec.Code != 422 {
+		t.Fatalf("got %d, want 422", rec.Code)
+	}
+}
+```
+
+### Tests must not know each other
+If test B passes only after test A has run, you have one long test with two names. Each test prepares its own data and leaves nothing behind. The usual trick is a **transaction**: open one before the test, roll it back after it, and the database is as clean as before. For things you don't control, such as a payment company or the clock, use a **stand-in** (a stub or a mock) that answers what the test needs: “the payment is refused”, “it is midnight on 31 December”.
+
+> When a bug is reported, write the test that shows it first. Watch it fail, repair the code, watch it pass. The bug cannot come back unnoticed.
+
+! 100% coverage says every line ran once. It does not say that anything was checked. A test without an assertion covers a lot and proves nothing.
+
+```exam
+2 | What is the difference between a unit test and an integration test?
+A unit test checks one function alone, with everything around it replaced. An integration test checks that several parts work together: route, handler and database.
+
+5 | Explain the arrange–act–assert pattern with an example.
+**Arrange**: create the user Asha and the product 42 with a stock of 1. **Act**: send `POST /orders` with quantity 2. **Assert**: the status is 409, no order exists and the stock is still 1. One test has one act, so a failure names one behaviour.
+
+10 | Design the tests for a log-in route. Say which kind each is and what it protects.
+1. Right email and password: 200 and a cookie with HttpOnly and Secure (integration). 2. Wrong password: 401 and no cookie (integration). 3. Unknown email: 401 with **exactly the same message** as 2, so nobody can find out who has an account (integration). 4. Empty fields: 422 (integration). 5. Ten wrong tries in a minute: 429, which protects against guessing (integration). 6. The hash function: a hash differs from the password, two hashes of one password differ, and the right one verifies (unit). 7. An expired session: 401 on a private page, with a clock that is moved forward (integration). 8. Log in, see the page, log out, press Back: the page is private again (end to end).
+```
+? Your unit tests pass, and in production every order fails because a column was renamed. Which test would have caught it?
+* An integration test with a real test database
+- More unit tests with a fake database
+- A test of the page's colours
+- A longer timeout
+= A fake database agrees with whatever the code believes. Only the real schema knows its columns.
+
+# 7
+## 25 | Security: Thinking Like Somebody Who Wants In
+Nobody attacks you in person. Programs walk the whole internet day and night and try the same twenty doors on every address. A student project gets its first visit within hours. The good news: the doors are well known, and closing them is mostly habit.
+
+@ Attack surface | The attack surface of a system is the sum of the points at which an unauthorised user can try to enter data into it or extract data from it. | Every place where the outside can touch your program. | Each route, each form field, each header, each uploaded file and each library you installed.
+
+```picture parts A house is attacked where it opens
+door | Front door | the log-in
+window | Windows | forms and search fields
+mailbox | Letter box | uploads and webhooks
+key | Spare key under the mat | secrets in the code
+toolbox | The workmen's ladder | old libraries
+```
+
+### Four attacks every developer must be able to explain
+**Injection.** Data is glued into a command and becomes part of it. In SQL, the cure is parameters. The same mistake exists for shell commands and for file paths: `../../etc/passwd` as a “file name”.
+
+**Cross-site scripting (XSS).** A visitor writes `<script>…</script>` into a comment, and the page shows it to everybody as HTML. The script now runs in the browser of each reader, with the reader's rights. The cure: treat all output as text. React, Vue and Angular do so by default; danger begins where you switch it off with `dangerouslySetInnerHTML` or its relatives. A **Content Security Policy** header is the second wall.
+
+**Cross-site request forgery (CSRF).** You are logged in at your bank. Another site contains a hidden form that posts to the bank, and your browser kindly adds the cookie. The cure: `SameSite` cookies, and a secret token in each form that the other site cannot know.
+
+**Broken access control.** The number in the address is changed and somebody else's data appears. The cure was in the last chapter: ownership in every query.
+
+```diagram How a stored script reaches its victims
+(Attacker) -> Comment with a script -> [[Database]] -> Page shown as HTML -> (Every reader)
+(Every reader) -> Script reads the page -> (Attacker)
+```
+
+| Attack | What goes wrong | First defence | Second defence |
+| SQL injection | Data becomes code | Parameters | Database user with few rights |
+| XSS | Text becomes HTML | Escape on output | Content Security Policy |
+| CSRF | The browser is used | SameSite cookie | Token in the form |
+| Broken access | Nobody asks whose it is | Owner in the query | Tests for each route |
+| Guessing passwords | Unlimited tries | Rate limit | Second factor |
+| Leaked secret | A key in the repository | Environment variables | Change the key at once |
+
+### Rate limits: patience has a number
+A log-in without a limit invites guessing. Count the tries for each account and each address, and answer **429 Too Many Requests** with a `Retry-After` header when there are too many.
+
+```worked Does a limit of 5 tries in 15 minutes really help?
+given: A six-digit code sent by SMS, one million possibilities
+given: 5 tries in 15 minutes, each code valid for 10 minutes
+find: The chance to guess one code, and the time to try them all without a limit
+- With the limit, at most 5 tries fall into the life of one code | 5 ÷ 1,000,000 = 0.0005%
+- Without it, at 1,000 tries a second | 1,000,000 ÷ 1,000 = 1,000 s, about 17 minutes
+answer: The limit turns “certain in 17 minutes” into “one in 200,000”. A short code is only as strong as the limit around it.
+```
+
+### Secrets do not live in the code
+A database password in a repository is public the day the repository is. Even if you delete the line, Git remembers it. Keep secrets in **environment variables** or a secret store, put `.env` into `.gitignore`, and keep a `.env.example` with the names and no values. If a secret was ever pushed, deleting is not enough: **change it**.
+
+```tabs Read a secret, and refuse to start without it
+==> javascript
+const key = process.env.SESSION_KEY;
+if (!key) throw new Error("SESSION_KEY is missing");
+==> python
+key = os.environ["SESSION_KEY"]   # KeyError when it's missing: good
+==> java
+@Value("${session.key}") String key;   // Spring won't start without it
+==> csharp
+var key = builder.Configuration["SessionKey"]
+    ?? throw new InvalidOperationException("SessionKey is missing");
+==> go
+key := os.Getenv("SESSION_KEY")
+if key == "" {
+	log.Fatal("SESSION_KEY is missing")
+}
+```
+
+### Headers that close doors for free
+| Header | What it does |
+| `Strict-Transport-Security` | The browser uses HTTPS only, even if somebody types http |
+| `Content-Security-Policy` | Only scripts from the places you name may run |
+| `X-Content-Type-Options: nosniff` | A picture is never run as a script |
+| `Referrer-Policy` | Private addresses aren't told to other sites |
+
+> Give every part only the rights it needs. The web application's database user has no reason to be able to drop a table, so it shouldn't be. This is the principle of **least privilege**, and it makes every other mistake smaller.
+
+! Don't invent your own encryption, and don't write your own password hash. Use the known library, and update it.
+
+```exam
+2 | What is the principle of least privilege?
+Every user, program and key gets only the rights its task needs, and no more. If it is taken over, the damage ends there.
+
+5 | Distinguish XSS from CSRF.
+**XSS** runs the attacker's script inside *your* page, in the visitor's browser; it can read the page and act as the visitor. Defence: escape output, CSP, HttpOnly cookies. **CSRF** runs nothing in your page: another site makes the visitor's browser send a request to you, and the cookie goes along. The attacker cannot read the answer. Defence: SameSite cookies and a token in each form.
+
+10 | A comment form stores text and shows it to all users. List the possible attacks and defend against each.
+**Stored XSS**: escape when showing, never when saving; add a CSP. **SQL injection** while saving: parameters. **CSRF**: SameSite cookie and form token, so nobody comments in another's name. **Flooding**: a rate limit for each account and address. **Too much data**: a limit for the length and for the whole body, refused with 413 or 422. **Impersonation**: the author comes from the session, never from a field of the form. **Deleting others' comments**: `DELETE … WHERE id = $1 AND author_id = $2`. **Harmful links**: allow only `http` and `https`, because `javascript:` in a link is a script. Each of these gets one test.
+```
+? A password was pushed to GitHub and removed in the next commit five minutes later. What must happen?
+* The password must be changed
+- Nothing, it was removed in time
+- The commit message must be edited
+- The repository must be renamed
+= The old commit still holds it, and scanners find such things in minutes. Only a new password makes the old one worthless.
+
+# 8
+## 25 | Performance and Caching: Find the Slow Part, Then Fix It
+“The site is slow” is a feeling. “95 of 100 requests to `/products` take less than 180 ms, five take over 2 seconds” is a fact you can work with. Performance work has one rule that saves more time than any trick: **measure first**. The slow part is hardly ever where you think it is.
+
+@ Latency and throughput | Latency is the time between a request and the completion of its response. Throughput is the number of requests completed per unit of time. | Latency: how long I wait. Throughput: how many people get served. | A lift takes 40 seconds to the tenth floor (latency) and carries 90 people an hour (throughput). A second lift doubles the second number and changes nothing about the first.
+
+```picture flow Where the 400 ms of one page go
+antenna | Network | 60 ms there and back
+gear | Handler | 5 ms of your own code
+cabinet | Database | 320 ms in one bad query
+page | Drawing | 15 ms to write the JSON
+```
+
+### Averages lie, percentiles don't
+Nine requests take 100 ms and one takes 5 seconds. The average is 590 ms, a number nobody ever experienced. Sort the times and look at positions instead: the **median** (p50) is 100 ms, and the **p95** or p99 shows the unlucky ones. Users remember the unlucky ones.
+
+```worked How many users feel a slow p99?
+given: 1% of requests are slow (p99 is bad)
+given: One page makes 20 requests
+find: The chance that a page view meets at least one slow request
+- One request is fast | 0.99
+- All twenty are fast | 0.99²⁰ ≈ 0.818
+- At least one is slow | 1 − 0.818 = 0.182
+answer: 18% of page views. A problem of “only one percent” is felt by nearly every fifth visitor.
+```
+
+### Caching: don't work out the same thing twice
+A **cache** keeps an answer close to where it is needed. It exists at every level, and the nearest one that knows the answer wins.
+
+```diagram A request meets several caches on its way
+(Browser) -> {In the browser's cache?} : yes -> (Shown at once)
+{In the browser's cache?} : no -> {In the CDN?} : yes -> (Shown at once)
+{In the CDN?} : no -> Server -> {In Redis?} : yes -> (Shown at once)
+{In Redis?} : no -> [[Database]]
+```
+
+| Where | Typical time | Holds | Emptied by |
+| Browser | 0 ms | Files and pages of one person | `Cache-Control`, a new file name |
+| CDN | 10–30 ms | Public files near the user | Its time, or an order to purge |
+| Memory of the server | under 0.1 ms | Small, hot things | Restart |
+| Redis | 1 ms | Shared by all servers | Its time to live, or a delete |
+| Database | 5–50 ms and more | The truth | Never |
+
+The pattern used most is **cache-aside**: look in the cache; if it isn't there, ask the database, put the answer into the cache with a time to live, and return it.
+
+```tabs Cache-aside with Redis
+==> javascript
+async function product(id) {
+  const key = `product:${id}`;
+  const kept = await redis.get(key);
+  if (kept) return JSON.parse(kept);
+  const row = await db.product(id);
+  await redis.set(key, JSON.stringify(row), { EX: 60 });
+  return row;
+}
+==> python
+def product(id):
+    key = f"product:{id}"
+    if kept := redis.get(key):
+        return json.loads(kept)
+    row = db.product(id)
+    redis.set(key, json.dumps(row), ex=60)
+    return row
+==> go
+func product(ctx context.Context, id int) (Product, error) {
+	key := fmt.Sprintf("product:%d", id)
+	var p Product
+	if kept, err := rdb.Get(ctx, key).Bytes(); err == nil {
+		return p, json.Unmarshal(kept, &p)
+	}
+	p, err := db.Product(ctx, id)
+	if err != nil {
+		return p, err
+	}
+	data, _ := json.Marshal(p)
+	rdb.Set(ctx, key, data, time.Minute)
+	return p, nil
+}
+```
+
+### The hard part: when is it stale?
+The price changes from ₹900 to ₹700. For up to a minute, customers see ₹900. Is that all right? For the number of likes, certainly. For the price in the basket, no. So for each cached thing ask: *how wrong may it be, and for how long?* The answers are a **time to live**, a **delete on change**, or **no cache at all**.
+
+! Never put private data under a shared key. `cache["/profile"]` hands Asha's profile to Ravi. The user must be part of the key, or the page must say `Cache-Control: private`.
+
+### Before you add a cache
+A cache hides a slow query; it doesn't repair it. Try these first, in this order: add the missing **index**, ask for only the columns and rows you need (**paging**), remove the **N + 1** queries, and move work nobody waits for, such as sending an e-mail, into a **queue** that runs after the response.
+
+> Set a budget, such as “p95 under 300 ms”, and let a test fail when it is broken. Speed that nobody watches is lost one small change at a time.
+
+```exam
+2 | What is a cache hit ratio?
+The share of look-ups that the cache can answer: hits ÷ (hits + misses). With 900 hits in 1,000 look-ups it is 0.9.
+
+5 | A look-up takes 1 ms in Redis and 40 ms in the database. What is the average time at a hit ratio of 0.9, and at 0.99?
+A miss costs both: 1 + 40 = 41 ms. At 0.9: 0.9 × 1 + 0.1 × 41 = **5 ms**. At 0.99: 0.99 × 1 + 0.01 × 41 = **1.4 ms**. The last few percent matter most, since nearly all the time is spent in misses.
+
+10 | A product page takes 2 s. Describe how you find the reason and what you try, in order.
+1. **Measure**: log the time of each part of the request, or use a tracing tool; look at p95, not the average. 2. **Look at the queries**: how many run, and what does `EXPLAIN` say about the slowest? 3. **Index** the columns in `WHERE` and `JOIN`. 4. **Remove N + 1** with a join. 5. **Fetch less**: columns, a page of 20 rows. 6. **Move work out** of the request into a queue. 7. **Cache** what is read often and may be a little old, with a time to live and a delete on change. 8. **Send less**: compression, smaller pictures, a CDN. 9. **More machines** come last: they raise the throughput and leave the latency of a slow query as it is. After each step measure again, and keep only what helped.
+```
+? A list takes 3 s because of a query without an index. Someone adds a cache of 5 minutes. What remains true?
+* The first visitor after every 5 minutes still waits 3 s
+- The query is fast now
+- The data can never be old
+- The index is no longer useful
+= The cache moves the pain to whoever comes first, and adds old data. The index repairs the cause.
+
+# 9
+## 25 | Deploying: From Your Laptop to Everybody
+“It works on my machine” is where the work of deploying begins. Your laptop has your files, your database, your version of the language and your password in a file. The server has none of it. **Deploying** means making another machine run exactly what you tested, and being able to do it again tomorrow without fear.
+
+@ Deployment | Deployment is the repeatable process of building a version of a software system, transferring it to an environment, configuring it, starting it and making it available to its users. | Putting a new version where people can use it, the same way each time. | You push to GitHub. Ten minutes later the new version runs, and nobody noticed the change-over.
+
+```picture flow Think of a bakery that opens a second shop
+notebook | The recipe | source code in Git
+scales | The same scales | tests
+fire | One dough for all | the build, a container image
+truck | Delivery | to the server
+shop | Open the door | traffic goes to the new version
+```
+
+### Three environments
+**Development** is your laptop: fast to change, may break. **Staging** is a copy of the real thing with invented data: here you look once more. **Production** is what users see. The code is the same in all three. What differs, such as the database's address, keys and the log level, comes from **environment variables**. If you ever find yourself changing code because it goes to production, move that difference into configuration.
+
+### A container: the machine in a box
+A **container image** holds your program together with the exact version of the language and the libraries it needs. If it starts on your laptop, it starts on the server, because it brings its world along. A `Dockerfile` is the recipe.
+
+```text A Dockerfile for Node
+FROM node:22-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+USER node
+CMD ["node", "server.js"]
+```
+```text For Python
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+```text For Go: built in one image, run in a tiny one
+FROM golang:1.24 AS build
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -o /app
+FROM scratch
+COPY --from=build /app /app
+CMD ["/app"]
+```
+The order of the lines is deliberate. Docker keeps the result of each line, and starts again only from the first line that changed. The libraries change rarely, so they are copied and installed **before** your code.
+
+! A server in a container must listen on `0.0.0.0`. On `127.0.0.1` it hears only itself, and the outside sees “connection refused”.
+
+### The pipeline: no step by hand
+A step done by hand is a step forgotten on a Friday. **Continuous integration** runs the checks on every push. **Continuous delivery** builds the image and brings it out.
+
+```diagram From a push to production
+(Push) -> Lint and types -> Tests -> {All green?} : yes -> Build the image -> Staging -> {Looks right?} : yes -> (Production)
+{All green?} : no -> (Stop and tell the author)
+```
+
+### Changing the engine while driving
+Stop the old version, start the new one: for a few seconds nobody is served. Three ways avoid it.
+
+| Way | How | Back again | Costs |
+| Rolling | Replace the servers one after another | Roll the other way | Both versions run for a while |
+| Blue–green | A complete second set, then switch | Switch back in a second | Twice the machines |
+| Canary | 5% of users first, then more | Send the 5% back | Good measurements needed |
+
+```worked How long may you be down?
+given: A promise of 99.9% availability
+find: The minutes of downtime allowed in 30 days, and the number of deployments with 90 s of downtime that fit in
+- Minutes in 30 days | 30 × 24 × 60 = 43,200
+- Allowed downtime | 0.1% of 43,200 = 43.2 minutes
+- Deployments | 43.2 ÷ 1.5 = 28.8
+answer: 28 deployments, if nothing else ever fails. A team that deploys daily needs a way without downtime.
+```
+
+Two details make it work. A **health check**, usually `/health`, tells the platform when the new version is ready; only then does it get traffic. And a **graceful shutdown** lets the old version finish the requests it has begun before it ends.
+
+### The database comes along
+During a rolling deployment the old and the new code run against **one** database. Rename a column and the old code breaks at once. So change in small steps that both can live with: add the new column, write to both, copy the old data, read from the new one, and only then remove the old. This is called **expand and contract**.
+
+### After the deployment
+You can't look over a user's shoulder, so the program must tell you how it is. **Logs** say what happened, **metrics** say how much and how fast, **alerts** wake somebody when a number leaves its range. The first question after every deployment is: did the share of 5xx answers change?
+
+```exam
+2 | Why are configuration values kept in environment variables?
+So that one build runs in every environment, and secrets never stand in the code or in the repository.
+
+5 | Explain the difference between continuous integration and continuous delivery.
+**Integration**: every push is merged often and checked automatically: build, style, types, tests. It answers “is it correct?” **Delivery**: every version that passed is built into a package that can go to production at the press of a button, or by itself. It answers “can we release it now?” The first is possible without the second, never the other way round.
+
+10 | Compare rolling, blue–green and canary deployments. What must hold for the database in each?
+**Rolling** replaces servers one by one; no extra machines, but two versions run side by side and going back takes as long as going forward. **Blue–green** keeps a complete second environment and switches the traffic at once; going back is one switch, at double the cost. **Canary** sends a small share of users to the new version and grows it while the error rate stays normal; the damage of a bad version is small, but it needs good measurements.
+
+In all three, both versions meet the **same database** at some moment. Changes must therefore be compatible with the version before: add, never rename in one step; remove a column only when no running version reads it (expand and contract). A migration that locks a large table is planned separately.
+```
+? The container starts, its log says “listening on 127.0.0.1:3000”, and nobody can reach it. Why?
+* It listens only to requests from inside its own container
+- Port 3000 is forbidden
+- The image is too large
+- The tests failed
+= 127.0.0.1 is the container itself. Listening on 0.0.0.0 accepts connections from outside.

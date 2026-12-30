@@ -1,0 +1,1001 @@
+for: next
+
+# 1
+## 25 | Pages and Routes: A Folder Becomes a Website
+React draws components. It has no idea about addresses, about servers or about how the first page gets to the visitor. **Next.js** adds exactly these. Its first idea is so simple that it needs no configuration: the folders in your project **are** the addresses of your website. Put a file `page.jsx` into `app/about`, and `/about` exists.
+
+@ File-based routing | In file-based routing, the structure of a directory defines the routes of an application; in Next.js, each folder under `app` is a segment of the URL, and a file named `page` makes the segment publicly accessible. | The path in the address is the path on the disk. | `app/courses/physics/page.jsx` answers `/courses/physics`.
+
+```picture flow From a folder to a page
+folder | A folder | app/courses
+page | page.jsx | a component
+antenna | A visitor | asks for /courses
+picture | HTML | ready to read, at once
+```
+
+```text Four addresses
+app/
+  layout.jsx            around every page
+  page.jsx              /
+  about/page.jsx        /about
+  courses/
+    page.jsx            /courses
+    CourseCard.jsx      no address: not called page
+```
+Only the special names count. `CourseCard.jsx` can lie beside the page that uses it, and nobody can call it up. This is called **colocation**: what belongs together lies together.
+
+| File | Its job |
+| `page` | The content of an address |
+| `layout` | What stays around it |
+| `loading` | Shown while the page is being prepared |
+| `error` | Shown if something fails there |
+| `not-found` | The 404 of this area |
+| `route` | An API instead of a page |
+
+### A first page
+```jsx app/courses/page.jsx
+export const metadata = { title: "Courses", description: "All courses of the winter term." };
+
+export default function CoursesPage() {
+  return (
+    <main>
+      <h1>Courses</h1>
+      <p>Twelve courses start in January.</p>
+    </main>
+  );
+}
+```
+The component is the **default export**; its name is for you. The object `metadata` becomes `<title>` and `<meta>` in the head, individually for each page, which matters for search engines.
+
+### What the visitor receives
+```compare A React app without a framework | Next.js
+The first HTML | An empty `<div id="root">` | The finished text of the page
+Something to see | When all the JavaScript has run | When the HTML has arrived
+Search engines and previews | See little | See everything
+same: After loading, both behave as an app: links change the page without a white flash.
+```
+
+```worked When does the visitor see something?
+given: A phone: 0.3 s to the server and back, HTML 20 kB, JavaScript 300 kB, 150 kB/s, 0.8 s to run it
+find: The time until text is visible, in both cases
+- Without | 0.3 + 0.1 (HTML) + 2.0 (JS) + 0.8 (run) = 3.2 s, and the data is still missing
+- Next.js | 0.3 + 0.1 = 0.4 s
+answer: 0.4 s instead of over 3 s. The JavaScript then arrives in the background and makes the buttons work. This is called **hydration**.
+```
+
+### Static or for each visit?
+By default Next.js makes a page **once**, when you build the project, and hands out the same file to everybody. That's as fast as it gets. If the page depends on the visitor or on the moment (a cookie, the search text), it's made for each request. `next build` prints a list that shows for each page which of the two it is. Look at it.
+
+```diagram Made once or every time?
+(A page) -> {Needs cookies, headers or search parameters?} : yes -> [For each request]
+{Needs cookies, headers or search parameters?} : no -> [Once, at build time]
+```
+
+### Private folders and groups
+A folder that begins with an underscore, `_lib`, is never an address. A folder in brackets, `(shop)`, groups pages and does **not** appear in the address: `app/(shop)/cart/page.jsx` is `/cart`. That way, a shop and its administration can have different layouts.
+
+> `npx create-next-app@latest`, then `npm run dev`. Change a word in `app/page.jsx`, save, and look: the browser has it already.
+
+! Two pages can't have the same address. `app/(shop)/about/page.jsx` and `app/(blog)/about/page.jsx` are both `/about`, and the build stops.
+
+```exam
+2 | Which file makes the address `/team/members` in Next.js?
+`app/team/members/page.jsx` (or `.tsx`), with a component as its default export.
+
+5 | What is the difference between client-side rendering and pre-rendering?
+With **client-side rendering** the server sends an almost empty page, and the browser makes the content after loading the JavaScript. With **pre-rendering** the server (or the build) sends finished HTML that can be read at once; the JavaScript then attaches itself (hydration). The second is quicker to the first text and better for search engines.
+
+10 | Plan the folders for a college website with a public area and a student area. Explain special files and groups.
+~~~text Folders
+app/
+  layout.jsx                     html, body, fonts
+  not-found.jsx                  one friendly 404
+  (public)/
+    layout.jsx                   large header, footer
+    page.jsx                     /
+    courses/page.jsx             /courses
+    courses/[slug]/page.jsx      /courses/physics
+  (students)/
+    layout.jsx                   side menu, checks the session
+    timetable/page.jsx           /timetable
+    timetable/loading.jsx        grey rows meanwhile
+    marks/page.jsx               /marks
+    marks/error.jsx              “Marks can't be loaded”
+  _lib/db.js                     no address
+~~~
+The groups in brackets give two layouts without changing the addresses. `[slug]` serves all courses with one file. `loading` and `error` stand where they are needed, so that a failure of the marks doesn't break the timetable. Public pages are static; the student area is made for each request because of the session. The check in the layout is a convenience, and every query checks the user again.
+```
+? `app/blog/Post.jsx` exists, `app/blog/page.jsx` doesn't. What does `/blog` show?
+* A 404
+- The component `Post`
+- An empty page
+- The start page
+= Only a file named `page` makes an address.
+
+# 2
+## 25 | Layouts and Navigation: What Stays, and What Changes
+On nearly every website the header, the menu and the footer stay while the middle changes. In plain HTML you'd copy them into each file. In Next.js they live in a **layout**, one file around many pages. And because the layout really *stays*, the music goes on playing and the menu remains open when somebody clicks on a link.
+
+@ Layout | A layout is a component shared by several routes that receives the matched page as `children`; on navigation between those routes it is preserved, keeps its state and isn't rendered again. | A picture frame. The picture is changed, the frame isn't. | The side menu of the student area, around timetable, marks and library.
+
+```picture parts Frames within frames
+house | Root layout | html, body, for everything
+door | Area layout | the students' side menu
+picture | Page | changes with every click
+```
+
+```jsx app/layout.jsx, the only one you must have
+import Link from "next/link";
+import "./globals.css";
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>
+        <header><Link href="/">City College</Link></header>
+        {children}
+        <footer>© City College</footer>
+      </body>
+    </html>
+  );
+}
+```
+
+```diagram Which layouts are around /marks?
+[app/layout] -> [(students)/layout] -> [marks/page]
+[app/layout] -> [(public)/layout] -> [courses/page]
+```
+
+### Link: more than an anchor
+`<Link href="/courses">` becomes a real `<a>`, so a new tab, copying and the keyboard work. It does two more things. It changes the page without loading everything again. And it **fetches ahead**: as soon as the link comes into view, Next.js quietly loads what's behind it. When the click comes, it's already there.
+
+```worked Why does it feel immediate?
+given: The next page needs 250 ms to be fetched
+given: People look at a link for about 600 ms before they click
+find: The wait after the click with and without fetching ahead
+- Without | 250 ms
+- With | 250 − 600 < 0: it's there already
+answer: No wait at all. In development this is switched off; try it with `npm run build && npm start`.
+```
+
+| You want | Use |
+| A link | `<Link href="/courses">` |
+| Mark the open page in the menu | `usePathname()` and `aria-current="page"` |
+| Go on after an action, in the browser | `useRouter().push("/thanks")` |
+| Send away on the server | `redirect("/login")` |
+| Read `?q=physics` in a page | `const { q } = await searchParams` |
+
+### The menu knows where it is
+```jsx A small client component in a server layout
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+export function Menu({ items }) {
+  const path = usePathname();
+  return (
+    <nav aria-label="Main">
+      <ul>
+        {items.map(({ href, label }) => (
+          <li key={href}>
+            <Link href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+```
+The path is known only in the browser, hence `"use client"`. Note how small the part is that needs it: the layout around it stays on the server.
+
+### loading: something at once
+Put `loading.jsx` beside a page. Next.js shows it **immediately** while the page is still collecting its data, and swaps it afterwards. The layout, with its menu, can be used all the time.
+
+```compare loading.jsx | `<Suspense>`
+Covers | The whole page | Any part of it
+Written | As a file | Around a component
+Good for | A simple page | A page whose parts differ in speed
+same: Both show a placeholder first and the content when it's ready. The file is a short way of writing the other.
+```
+
+```diagram What the visitor sees after a click
+(Click) -> Layout stays -> Placeholder -> {Data there?} : yes -> (Page)
+{Data there?} : failed -> (error.jsx with “Try again”)
+```
+
+### A layout doesn't notice everything
+Because it's kept, a layout doesn't run again when you go from page to page. That has two consequences. It doesn't know the **search parameters**, so `?page=2` is read in the page. And a check of the log-in *only* in the layout isn't made again at every click. Check where the data is read.
+
+> Need the frame, but *without* memory, for example for an animation at each change? The file `template.jsx` works like a layout and is made anew every time.
+
+! `<a href="/courses">` works, too, but loads the whole site again, and everything in the state is lost. Use `Link` for your own pages and `<a>` for foreign ones.
+
+```exam
+2 | What is `children` in a layout?
+The page, or the next inner layout, that is shown inside the frame.
+
+5 | What does `next/link` do beyond an ordinary link?
+It changes the page on the client without a complete reload, so layouts and state stay; it fetches the target ahead when it comes into view; and it takes care of the scroll position. It's rendered as an `<a>`, so everything a link can do still works.
+
+10 | An area `/dashboard` has a side menu, a slow statistics page and a quick settings page. Write the structure and explain what happens on navigation.
+~~~text Structure
+app/dashboard/layout.jsx            side menu
+app/dashboard/page.jsx              overview
+app/dashboard/stats/page.jsx        slow
+app/dashboard/stats/loading.jsx     placeholder in the shape of the charts
+app/dashboard/stats/error.jsx       a message and “Try again”
+app/dashboard/settings/page.jsx
+~~~
+From settings to statistics: the click changes the address, the layout **stays**, with its scroll position and an opened submenu, `loading.jsx` appears at once, the server prepares the page, and its HTML replaces the placeholder. If the visitor clicks elsewhere in the meantime, the navigation is dropped. If the data fails, `error.jsx` replaces only the middle, and the menu can still be used. Better still: the page consists of three charts, each in its own `<Suspense>`, so the quick ones don't wait for the slow one.
+```
+? You go from `/dashboard/a` to `/dashboard/b`. What happens to text typed into a field of `dashboard/layout.jsx`?
+* It stays
+- It is deleted
+- It is sent
+- It appears on page b only after a reload
+= The shared layout isn't made anew, so its state survives.
+
+# 3
+## 25 | Dynamic Routes: One File for a Thousand Pages
+A shop has 1,000 products. Nobody writes 1,000 files. All product pages look the same and differ in their data only, so one file with a **hole in the address** is enough. The hole is written in square brackets.
+
+@ Dynamic segment | A dynamic segment is a folder name in square brackets whose value is taken from the URL and handed to the page, layout or route handler as a parameter. | A blank in the address. | `app/products/[id]/page.jsx` answers `/products/1`, `/products/42` and all others.
+
+```picture flow A form letter
+letter | One text | the page component
+label | A blank | [id]
+people | A thousand names | the addresses
+printer | A thousand letters | the pages
+```
+
+```jsx app/products/[id]/page.jsx
+import { notFound } from "next/navigation";
+import { getProduct } from "@/lib/products";
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const product = await getProduct(id);
+  return { title: product?.name ?? "Not found" };
+}
+
+export default async function ProductPage({ params }) {
+  const { id } = await params;
+  const product = await getProduct(id);
+  if (!product) notFound();
+  return (
+    <main>
+      <h1>{product.name}</h1>
+      <p>₹{product.price}</p>
+    </main>
+  );
+}
+```
+`params` is a promise, so it is awaited. `notFound()` shows the file `not-found.jsx` **and** answers with the status 404, so that search engines don't remember an empty page.
+
+| Folder | Matches | `params` |
+| `[id]` | `/products/42` | `{ id: "42" }` |
+| `[...path]` | `/docs/a/b/c` | `{ path: ["a", "b", "c"] }` |
+| `[[...path]]` | `/docs` as well | `{}` or as above |
+| `[lang]/[slug]` | `/hi/physik` | `{ lang: "hi", slug: "physik" }` |
+
+! Parameters are always **text** and come from strangers. `/products/abc` and `/products/-1` will be asked for. Check and convert before you ask the database.
+
+### Slugs
+```compare A number | A slug
+Address | `/products/8841` | `/products/desk-lamp-red`
+Says something | No | Yes, to people and search engines
+When the name changes | Nothing | The address changes: a redirect is needed
+Unique | By itself | Must be ensured
+same: Both find exactly one page. Many shops combine them: `/products/desk-lamp-red-8841`.
+```
+
+### Made in advance
+If the products are known, the pages can be made at build time. `generateStaticParams` gives the list.
+
+```jsx The hundred most visited, ready before anybody asks
+export async function generateStaticParams() {
+  const products = await getTopProducts(100);
+  return products.map(({ id }) => ({ id: String(id) }));
+}
+```
+What about product 101? By default it's made on its **first** visit, stored, and handed out quickly from then on. With `export const dynamicParams = false`, everything that isn't on the list is a 404.
+
+```worked How many pages should be made in advance?
+given: 40,000 products; making a page takes 0.2 s, 8 at the same time
+given: 2% of the products get 90% of the visits
+find: The build time for all, and for the 2%
+- All | 40,000 × 0.2 ÷ 8 = 1,000 s ≈ 17 min for every deployment
+- 2% are 800 | 800 × 0.2 ÷ 8 = 20 s
+answer: 20 seconds, and 90% of the visitors get a finished page. The first visitor of a rare one waits 0.2 s, once.
+```
+
+### When the price changes
+A finished page is a photo. Two ways keep it up to date. **By time**: `export const revalidate = 3600`, at most an hour old. **By event**: whoever changes the product calls `revalidatePath("/products/42")` or `revalidateTag("product-42")`, and the next visitor gets a new one. The second is more exact, the first forgives mistakes.
+
+```diagram The way of a request
+(/products/42) -> {Finished page there?} : yes -> {Still fresh?} : yes -> (Send it)
+{Still fresh?} : no -> Send the old one, make a new one -> (Next visitor gets it)
+{Finished page there?} : no -> Make it, store it -> (Send it)
+```
+Look at “send the old one”: nobody waits. The visitor who comes after the time has run out still gets the old page and *triggers* the new one.
+
+### Read twice, asked once
+`generateMetadata` and the page both call `getProduct(id)`. Two queries? Wrap the function in React's `cache`: `export const getProduct = cache(async (id) => …)`. Within one request it then runs once for each `id`.
+
+> Design addresses for people. `/courses/physics/week-3` can be shortened by hand: `/courses/physics` exists, and `/courses` does as well.
+
+```exam
+2 | What does `notFound()` do?
+It ends the drawing of the page, shows the nearest `not-found` file and answers with the HTTP status 404.
+
+5 | What is `generateStaticParams` for?
+It returns the parameter values for which a dynamic page is made at build time. These pages are then static files. Others are made on their first request, or answered with 404 if `dynamicParams` is false.
+
+10 | Build the pages of a blog with 5,000 posts, two languages and frequent corrections. Discuss addresses, making in advance and updating.
+**Addresses**: `app/[lang]/blog/[slug]/page.jsx`, for example `/en/blog/first-exam` and `/hi/blog/pehli-pariksha`. The language is checked against a list of two, otherwise `notFound()`. Each version names the other one with `alternates.languages` in the metadata, for search engines. A changed slug leaves an entry in a table of redirects. **In advance**: `generateStaticParams` returns the 200 newest posts in both languages, 400 pages, about 10 seconds; the others appear on their first visit. **Updating**: the editor's save action calls `revalidatePath` for the post, the list and the start page; as a safety net `revalidate = 86400`. **Data**: `getPost` in `cache`, since metadata and page both need it. **Errors**: an unknown slug gives 404, a failed database `error.jsx`, while finished pages can still be read. **Metadata**: title, description, picture for previews. **Check**: `next build` lists the pages as static; if one of them suddenly is dynamic, somebody reads a cookie in a shared component.
+```
+? `/products/42` is static with `revalidate = 60`. The price changes, and somebody opens the page 5 minutes later, as the first since then. What does he see?
+* The old price, and the next visitor sees the new one
+- The new price at once
+- An error
+- An empty page
+= The old page is sent at once, and a new one is made in the background. `revalidatePath` after the change avoids this.
+
+# 4
+## 25 | Server and Client Components: Two Places to Work
+Until now every React component ran in the browser. In Next.js there are two kinds, and the difference isn't about style, but about **where** the code runs. Some components work in the kitchen and only the finished dish goes out. Others are at the table, because somebody must react to the guest.
+
+@ Server and client component | A server component is rendered only on the server; its code isn't sent to the browser, and it can access server resources directly. A client component is additionally loaded in the browser, where it can hold state and handle events. | Server: prepares. Client: reacts. | The product list comes from the kitchen, the heart button is at the table.
+
+```picture parts Kitchen and table
+cook | Server | database, secrets, large libraries
+plate | HTML | the finished dish
+hand | Client | clicks, typing, state
+```
+
+| | Server component | Client component |
+| Default in `app` | Yes | No, needs `"use client"` |
+| `useState`, `onClick`, `useEffect` | No | Yes |
+| `await db.query(…)` in the component | Yes | No |
+| Secrets, files | Yes | Never |
+| Costs the visitor JavaScript | No | Yes |
+| `window`, `localStorage` | No | Yes, in effects |
+
+```jsx Kitchen and table on one page
+// app/products/page.jsx: a server component
+import { db } from "@/lib/db";
+import { LikeButton } from "./LikeButton";
+
+export default async function Products() {
+  const products = await db.product.findMany({ take: 20 });
+  return (
+    <ul>
+      {products.map((p) => (
+        <li key={p.id}>{p.name} <LikeButton id={p.id} liked={p.liked} /></li>
+      ))}
+    </ul>
+  );
+}
+```
+```jsx app/products/LikeButton.jsx
+"use client";
+import { useState } from "react";
+
+export function LikeButton({ id, liked }) {
+  const [on, setOn] = useState(liked);
+  return <button aria-pressed={on} onClick={() => setOn(!on)}>{on ? "♥" : "♡"}</button>;
+}
+```
+No API, no loading state, no `useEffect` for the list: the component asks the database and waits. That sounds like the web of 2005, and it is, with the difference that single parts of the page are alive.
+
+### `"use client"` is a border
+It doesn't mean “this file only”. It means: **from here on**, everything this file imports belongs to the browser as well. If you write it into the top page “because of one button”, the whole page moves into the browser, with all its libraries. So put it as far **down** as possible, into the button.
+
+```worked What does the border cost?
+given: A page that formats an article with a Markdown library of 60 kB and highlights code with one of 200 kB; a “Copy” button of 1 kB
+find: The JavaScript for the visitor with the border at the page, and at the button
+- At the page | 60 + 200 + 1 = 261 kB
+- At the button | 1 kB
+answer: 260 kB less, with the same result on the screen. The libraries did their work in the kitchen.
+```
+
+### Passing things across the border
+From server to client travel **props**, as text. So they must be things that can be written down: strings, numbers, lists, plain objects, dates. Functions can't, except server actions. And everything you pass can be read by the visitor: hand over `{ name, city }`, and not the whole user object with its password hash.
+
+```diagram Server inside client? Yes, as children
+[Page: server] -> [Tabs: client]
+[Tabs: client] -> [children: server, already finished]
+```
+A client component can't *import* a server component, but it can *receive* one as `children`: `<Tabs><SlowReport /></Tabs>`. The report was made in the kitchen, and the tabs only open and close a lid.
+
+### “Hydration failed”
+The server makes HTML, and then the browser runs the client components once more and expects **the same**. `new Date().toLocaleTimeString()`, `Math.random()` or a look into `localStorage` give something different, and React complains. Remedy: calculate on the server and pass it as a prop, or set the value in a `useEffect` after the first drawing.
+
+```diagram Does this component need the browser?
+(A component) -> {State, events or effects?} : yes -> [Client]
+{State, events or effects?} : no -> {Needs window or a browser API?} : yes -> [Client]
+{Needs window or a browser API?} : no -> [Server]
+```
+
+> Write `import "server-only"` at the top of files with secrets or database access. If somebody imports them into a client component by mistake, the build stops, and not your security.
+
+! Client components are **also** run on the server, for the first HTML. `window.innerWidth` in their body is an error there. That's why browser things belong in effects.
+
+```exam
+2 | What does `"use client"` at the beginning of a file mean?
+That this module and everything it imports is also sent to the browser and may use state, effects and events there.
+
+5 | Name the advantages of server components.
+Direct access to the database and secrets; their code and libraries aren't sent, so pages are smaller; no waterfall of requests from the browser; finished HTML for the first view and for search engines.
+
+10 | Divide a product page with a description, picture gallery, stock, reviews and “Add to cart” into server and client components. Give reasons and show what is passed.
+**Server**: the page (loads the product), the description (Markdown, large library), the stock (a query, in `<Suspense>`, because it must be fresh), the reviews (a slow query, in its own `<Suspense>`). **Client**: the gallery's arrows and large view; the button with quantity and feedback. **Passed**: to the gallery `images: [{ src, alt }]`; to the button `productId`, `max`; nothing else, especially not the purchase price from the product's row. **Border**: at the gallery and at the button, not at the page. The pictures themselves can be server components handed to the gallery as `children`. **Result**: product and price are visible immediately, reviews follow, and the JavaScript is a few kilobytes. **Common mistakes**: `"use client"` in the page because of the button; passing the whole database object; `new Date()` in a client component without a fixed time.
+```
+? One button on a large page needs `onClick`. Where does `"use client"` go?
+* Into a small file with only this button
+- To the top of the page
+- Into the root layout
+- Into every file
+= Everything that file imports is sent to the browser. The smaller it is, the better.
+
+# 5
+## 25 | Data Fetching: Fresh, Stored, Streamed
+On the server, getting data is an ordinary `await`. The interesting questions are others: must it be new for every visitor, or may it be a minute old? What if one of three sources is slow? And who throws the old one away? Next.js has an answer to each, and mixing them up is the most common reason for “the page shows old data”.
+
+@ Caching and revalidation | Caching stores the result of work so that it can be reused; revalidation is the process of replacing a stored result by a fresh one, either after a time or in response to an event. | Keep it, and know when to throw it away. | A price list, one hour old at most, or renewed as soon as somebody changes a price.
+
+```picture flow Milk in the fridge
+milk | Buy | ask the database
+cabinet | Fridge | the cache
+calendar | Best before | revalidate after a time
+bin | Spilt? | throw it away at once
+```
+
+### Three kinds of data
+| Kind | Example | Treat it as |
+| The same for all, rarely changes | Courses, articles | Stored, renewed by event |
+| The same for all, changes often | Free seats | Stored for seconds |
+| Different for each visitor | Marks, cart | Never stored in a shared place |
+
+```jsx The three in code
+// 1. the same for all: stored, with a tag to find it again
+const courses = await fetch(`${API}/courses`, { next: { tags: ["courses"] }, cache: "force-cache" });
+
+// 2. at most 30 seconds old
+const seats = await fetch(`${API}/seats`, { next: { revalidate: 30 } });
+
+// 3. always new, for this visitor
+const marks = await fetch(`${API}/marks`, { headers: { cookie: (await cookies()).toString() }, cache: "no-store" });
+```
+For your own database, without `fetch`, there's `"use cache"` or `unstable_cache`, with the same ideas: a time and a tag. The names in this corner have changed with nearly every version. Learn the **three kinds**, and look up the words.
+
+### One after the other, or together?
+```worked Where do 900 ms go?
+given: A page needs the user (200 ms), his orders (300 ms) and recommendations (400 ms); only the orders need the user
+find: The time with three awaits in a row, and with a better plan
+- In a row | 200 + 300 + 400 = 900 ms
+- Recommendations beside the other two | max(200 + 300, 400) = 500 ms
+answer: 500 ms. `const reco = getReco(); const user = await getUser(); const orders = await getOrders(user.id); await reco;` The request starts at the call, and not at the `await`.
+```
+
+### Streaming: don't let the slowest decide
+Even 500 ms are long for an empty page. With `<Suspense>`, the server sends what it has, with placeholders for the rest, and pushes the parts afterwards through **the same connection**.
+
+```jsx Each part comes when it's ready
+export default function Dashboard() {
+  return (
+    <main>
+      <h1>Good morning</h1>
+      <Suspense fallback={<Rows count={3} />}><Orders /></Suspense>
+      <Suspense fallback={<Cards count={4} />}><Recommendations /></Suspense>
+    </main>
+  );
+}
+async function Orders() {
+  const orders = await getOrders();
+  return <ul>{orders.map((o) => <li key={o.id}>{o.title}</li>)}</ul>;
+}
+```
+```gantt What the visitor sees (time in ms)
+Without: empty page 0-500, everything 500-600
+Heading: visible 50-600
+Orders: placeholder 50-500, there 500-600
+Recommendations: placeholder 50-400, there 400-600
+```
+
+### Throwing away
+After a change, tell the cache: `revalidateTag("courses")` renews all pages and requests with this tag, `revalidatePath("/courses")` one page. That belongs in the function that **makes** the change, so that nobody can forget it.
+
+```diagram “Why do I see old data?”
+(Old data) -> {Only after a click, not after a reload?} : yes -> [The browser's router keeps pages for a moment: router.refresh()]
+{Only after a click, not after a reload?} : no -> {Is the page listed as static?} : yes -> [It was made at build time: revalidate]
+{Is the page listed as static?} : no -> {fetch with a cache?} : yes -> [Set revalidate or a tag]
+{fetch with a cache?} : no -> [Look at the database]
+```
+
+! Never store personal data under a shared key. If `getProfile()` is cached without the user's id, the second visitor sees the first one's profile. This has really happened to large companies.
+
+### In the browser, too?
+Most of the time you need no request from the browser. It's useful for things that change while somebody looks (a chat, a queue), and for endless lists. Take a library such as TanStack Query or SWR and give it the first data from the server, so that nothing flickers.
+
+> Ask of every piece of data: *how old may it be, before somebody is harmed or annoyed?* Write the number down beside the query. Then the choice makes itself.
+
+```exam
+2 | What does `next: { revalidate: 60 }` mean?
+The stored answer may be used for 60 seconds. After that, the next request still gets the old one, and it's renewed in the background.
+
+5 | What is streaming with Suspense, and what is it good for?
+The server sends the finished parts of the page at once and placeholders for the others, and delivers these through the same response when they're ready. The visitor sees something after milliseconds, and the slowest query no longer decides about the whole page.
+
+10 | A page for a train station shows departures (change every minute), a map (changes yearly), notices (written by staff at any time), and the visitor's own ticket. Choose a strategy for each and justify it.
+**Departures**: `revalidate: 20`. Up to 20 seconds old is harmless with a “as of 10:42”; 5,000 visitors cause three queries a minute. While looking, the browser refreshes every 30 seconds. **Map**: made at build time and stored for ever; the file's name contains a hash. **Notices**: stored with the tag `notices`; the staff's save action calls `revalidateTag("notices")`, so they're visible at the next request; `revalidate: 3600` as a safety net. **Ticket**: read with the session's cookie, `no-store`, in its own `<Suspense>`, so that the rest of the page isn't held up; never in a shared cache. **Together**: heading, map and notices at once, departures from the cache, the ticket follows. If the timetable service fails, the last stored departures are shown with their time and a remark, which is better than an error. **Check**: two accounts beside each other must see different tickets, and after changing a notice, a reload must show it.
+```
+? `getCart()` is cached without the user's id as part of the key. What can happen?
+* A visitor sees somebody else's cart
+- The cart is always empty
+- The cache gets full
+- Nothing
+= The cache only knows the key. Whatever depends on the person must be in it, or it must not be stored.
+
+# 6
+## 25 | Route Handlers: An API in the Same Project
+Server components ask the database themselves, so your own pages often need no API. Others do: a phone app, a payment company that reports “it's paid”, a script that fetches a CSV every night. For them there are **route handlers**, files that answer with data instead of a page.
+
+@ Route handler | A route handler is a function exported under the name of an HTTP method from a file named `route` in the `app` directory; it receives a Web `Request` and returns a Web `Response`. | A page for programs. | `app/api/seats/route.js` with `export async function GET()` answers `/api/seats`.
+
+```picture flow Who calls?
+phone | A phone app | wants the seats
+card | A payment company | reports: paid
+clock | A nightly job | fetches a report
+plug | route.js | answers them all
+```
+
+```jsx app/api/seats/route.js
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { getUser } from "@/lib/session";
+
+export async function GET(request) {
+  const floor = Number(request.nextUrl.searchParams.get("floor") ?? 1);
+  if (!Number.isInteger(floor)) return Response.json({ error: "floor must be a number" }, { status: 400 });
+  return Response.json(await db.seat.findMany({ where: { floor } }));
+}
+
+const Booking = z.object({ seat: z.number().int().positive(), hours: z.number().int().min(1).max(4) });
+
+export async function POST(request) {
+  const user = await getUser();
+  if (!user) return Response.json({ error: "Log in first" }, { status: 401 });
+  const read = Booking.safeParse(await request.json().catch(() => null));
+  if (!read.success) return Response.json({ errors: read.error.issues }, { status: 422 });
+  const booking = await db.book(user.id, read.data);
+  return booking
+    ? Response.json(booking, { status: 201 })
+    : Response.json({ error: "This seat has just been taken" }, { status: 409 });
+}
+```
+One function for each method. Others are answered with 405 by themselves. `Request` and `Response` are the standard objects of the web, the same as with `fetch` in the browser. In a dynamic folder, `[id]/route.js`, the second argument brings `params`.
+
+```diagram The same gate for every request
+(Request) -> {Logged in?} : no -> [401]
+{Logged in?} : yes -> {Input valid?} : no -> [422]
+{Input valid?} : yes -> {Allowed for this one?} : no -> [403 or 404]
+{Allowed for this one?} : yes -> [Do it] -> (200 or 201)
+```
+
+### Do I need one at all?
+```compare Server component or action | Route handler
+Caller | Your own pages | Anybody: apps, other servers, scripts
+Address of its own | No | Yes, a public contract
+Answers with | A page | JSON, a file, a stream
+Can be changed freely | Yes | No, others depend on it
+same: Both run on the server and must check who is asking and what he sends.
+```
+A common detour: a server component that calls `fetch("http://localhost:3000/api/products")`. The server telephones itself, during the build even in vain, because nobody has picked up yet. Put the query into a function in `lib/` and call it from both places.
+
+### Webhooks: when others call you
+A payment takes a minute, and the customer closes the window. So the payment company calls *you*: “order 981 is paid”. Anybody could send that. Therefore it's **signed**: the company adds a value that only somebody with your shared secret can work out.
+
+```jsx app/api/payment/route.js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export async function POST(request) {
+  const body = await request.text();                       // the raw text, not json()
+  const sent = Buffer.from(request.headers.get("x-signature") ?? "", "hex");
+  const own = createHmac("sha256", process.env.PAYMENT_SECRET).update(body).digest();
+  if (sent.length !== own.length || !timingSafeEqual(sent, own)) return new Response("No", { status: 401 });
+
+  const event = JSON.parse(body);
+  await db.markPaid(event.orderId, event.id);              // does nothing if event.id is known
+  return new Response("OK");
+}
+```
+Three things in it are asked in interviews. The signature is made over the **raw** text; read it with `json()` and write it again, and a space may differ. The comparison takes the same time for every input, so nobody can guess it letter by letter. And the same event may arrive **twice**, since the sender repeats it if your “OK” got lost. So `markPaid` must be idempotent.
+
+```worked Why must it answer quickly?
+given: The sender waits for 5 s, then counts it as failed, and tries up to 8 times
+given: Your handler marks the order (20 ms), makes a PDF (4 s) and sends an email (2 s)
+find: What happens, and the remedy
+- Time | 0.02 + 4 + 2 = 6.02 s, more than 5
+- The sender repeats | up to 8 PDFs and 8 emails
+- Mark, put “PDF and email” into a queue, answer | 30 ms
+answer: Do only what is necessary at once. `after(() => …)` from `next/server` runs work after the answer has been sent; for important things, take a real queue.
+```
+
+### Other answers than JSON
+```jsx A file to download
+export async function GET() {
+  const rows = await db.booking.findMany();
+  const csv = ["seat,hours", ...rows.map((r) => `${r.seat},${r.hours}`)].join("\n");
+  return new Response(csv, {
+    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="bookings.csv"' },
+  });
+}
+```
+
+> If others use your API, put a version in the address, `/api/v1/seats`. You may add fields at any time, but never rename or remove one: somewhere, a phone app from last year is still running.
+
+```exam
+2 | How do you make an endpoint `DELETE /api/notes/7` in Next.js?
+In `app/api/notes/[id]/route.js`: `export async function DELETE(request, { params }) { const { id } = await params; … }`.
+
+5 | When do you use a route handler instead of a server action or a server component?
+When somebody other than your own pages calls: a phone app, a webhook, a script; when a certain address, method and status are required; or when the answer is a file or a stream. For your own pages, components read directly and actions change.
+
+10 | Design a public API for the free seats of a library: endpoints, checks, status codes, limits, versions.
+`GET /api/v1/floors` → 200 with a list, `Cache-Control: public, max-age=15`. `GET /api/v1/seats?floor=2&free=true` → 200; 400 for an unknown floor. `POST /api/v1/bookings { seat, hours }` → 201 with `Location`; 401 without a token; 422 with a list of problems; 409 if it has just been taken. `DELETE /api/v1/bookings/:id` → 204; 404 also for somebody else's booking. **Checks** with a schema; the user comes from the token, never from the body. **Limits**: 60 requests a minute for each token, then 429 with `Retry-After`. **Double sending**: a header `Idempotency-Key` with POST. **Two people, one seat**: a unique constraint in the database decides, not a query before. **Errors** always in one form: `{ "error": { "code": "seat_taken", "message": "…" } }`, the code for programs, the text for people. **Versions**: fields may be added, everything else is v2, and v1 lives on for a year. **Documentation**: an OpenAPI file from which examples are made. **Tests** for each status code.
+```
+? A server component needs products from the database. A colleague lets it `fetch` the project's own `/api/products`. What's better?
+* Call the function that reads the database directly
+- Make the component a client component
+- Call the API twice
+- Copy the products into the code
+= The detour costs a request and fails during the build. The API and the page can share one function.
+
+# 7
+## 25 | Forms and Server Actions: A Function Call Across the Network
+The usual way of a form in a React app: state for each field, `onSubmit`, `preventDefault`, `fetch`, an endpoint, JSON, errors, load the list again. **Server actions** cut out the middle. You write a function that runs on the server, and give it to the form. Next.js takes care of the journey.
+
+@ Server action | A server action is an asynchronous function marked with `"use server"` that runs on the server and can be called from forms and client components; the framework creates the network request for it. | A form that calls a function on the server. | `<form action={createNote}>`
+
+```sequence What happens on “Save”
+Browser -> Server : POST with the form's fields
+Server -> Server : check who, check what
+Server -> Database : store the note
+Server -> Server : revalidatePath("/notes")
+Server --> Browser : the answer and the new list, in one trip
+```
+
+```jsx The smallest useful form, without JavaScript in the browser
+// app/notes/page.jsx
+import { createNote } from "./actions";
+
+export default function NewNote() {
+  return (
+    <form action={createNote}>
+      <label htmlFor="title">Title</label>
+      <input id="title" name="title" required maxLength={100} />
+      <button>Save</button>
+    </form>
+  );
+}
+```
+```jsx app/notes/actions.js
+"use server";
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+
+export async function createNote(formData) {
+  const user = await requireUser();
+  const title = String(formData.get("title") ?? "").trim();
+  if (!title || title.length > 100) return { error: "Between 1 and 100 characters" };
+  await db.note.create({ data: { title, userId: user.id } });
+  revalidatePath("/notes");
+}
+```
+This form works **before** the JavaScript is loaded, and even without it. The browser sends it as it has done since 1995. With JavaScript it gets better: no white flash, and the list below is new.
+
+### An action is a public door
+It looks like a function call. It is an endpoint on the internet that anybody can call with any data, also without your form. So each action does the same three things **first**: Who are you? Is the input valid? May you do this with *this* note?
+
+```compare What it looks like | What it is
+`deleteNote(note.id)` | A function call | A POST request that anybody can send with any id
+A hidden field `userId` | A fixed value | A value the visitor can change
+`required` on the field | A rule | A favour of the browser
+same: Both columns describe the same lines of your code. Only the right column is what an attacker sees.
+```
+```jsx The owner belongs in the condition
+export async function deleteNote(id) {
+  const user = await requireUser();
+  await db.note.deleteMany({ where: { id: Number(id), userId: user.id } });
+  revalidatePath("/notes");
+}
+```
+
+### Showing messages and progress
+```jsx With useActionState
+"use client";
+import { useActionState } from "react";
+import { createNote } from "./actions";
+
+export function NoteForm() {
+  const [state, action, pending] = useActionState(createNote, null);
+  return (
+    <form action={action}>
+      <label htmlFor="title">Title</label>
+      <input id="title" name="title" aria-describedby="title-problem" defaultValue={state?.title} />
+      <p id="title-problem" role="alert">{state?.error}</p>
+      <button disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+    </form>
+  );
+}
+```
+The action then gets the previous state as its first argument: `createNote(previous, formData)`. After an error, the form is emptied by React, so send back what was typed (`title`) and put it in again.
+
+```diagram The states of the form
+[Ready] -> [Sending] : submit
+[Sending] -> [Ready, with a message] : problem
+[Sending] -> [Ready, list renewed] : stored
+[Sending] -> [Another page] : redirect
+```
+
+### Quicker than the server
+`useOptimistic` shows the new note at once, slightly pale, and takes it back if the action fails. Good for a heart or a note, wrong for a payment.
+
+```worked What does the detour through an API cost?
+given: One trip takes 150 ms, storing 20 ms, reading the list 30 ms
+find: The time until the new list is visible with POST and a second GET, and with an action and `revalidatePath`
+- POST, then GET | (150 + 20) + (150 + 30) = 350 ms
+- Action | 150 + 20 + 30 = 200 ms, since the answer brings the new list along
+answer: 200 instead of 350 ms, and 40 lines less.
+```
+
+### Redirecting
+After creating something, `redirect("/notes/42")` takes the visitor there. It works by throwing a special error, so it must **not** stand inside a `try`, or your `catch` swallows it.
+
+> Put all actions of an area into one file `actions.ts`, with one helper that checks the session and the schema. Then a missing check stands out.
+
+! Errors thrown in an action reach the browser only as “an error occurred” in production, so that no secrets leak. *Expected* problems (“title too long”) are therefore **returned**, and not thrown.
+
+```exam
+2 | What does `"use server"` at the beginning of a file mean?
+Every exported async function in it is a server action: it runs on the server and can be called from the browser through a request that the framework makes.
+
+5 | Why must a server action check the permission, although the page is protected?
+The action is an endpoint of its own. It can be called without the page, with any arguments. Only a check inside the action (session, valid input, ownership in the query) protects the data.
+
+10 | Write create, edit and delete for notes with server actions. Explain checks, messages, updating the view and double sending.
+~~~jsx One helper, three actions
+"use server";
+const Note = z.object({ title: z.string().trim().min(1, "Give it a title").max(100, "At most 100 characters") });
+
+export async function saveNote(_previous, formData) {
+  const user = await requireUser();
+  const read = Note.safeParse({ title: formData.get("title") });
+  if (!read.success) return { error: read.error.issues[0].message, title: formData.get("title") };
+  const id = Number(formData.get("id"));
+  if (id) await db.note.updateMany({ where: { id, userId: user.id }, data: read.data });
+  else await db.note.create({ data: { ...read.data, userId: user.id } });
+  revalidatePath("/notes");
+  return { saved: true };
+}
+~~~
+**Checks**: the session first, then the schema, then the owner in `where`; `updateMany` changes 0 rows for somebody else's note, and no information leaks. **Messages** are returned together with what was typed. **View**: `revalidatePath` renews the list in the same answer. **Double sending**: the button is disabled by `pending`; in addition, a hidden field with a random key and a unique constraint make a second click harmless. **Deleting** has a form of its own with a button that names the note (“Delete ‘Optics’”) and asks once more. **Without JavaScript** everything still works, since these are real forms. **Tests**: valid, empty, too long, foreign id, not logged in.
+```
+? An action reads `userId` from a hidden field. What's the problem?
+* The visitor can change it and act in somebody else's name
+- Hidden fields aren't sent
+- It's too slow
+- `userId` must be a number
+= Everything from the form can be forged. The user comes from the session.
+
+# 8
+## 25 | Images and Performance: Fast by Default, and Then by Care
+Next.js does much by itself: pages are split, links are fetched ahead, components stay on the server. Still there are slow Next.js sites, and the reasons are nearly always the same four: large pictures, foreign scripts, fonts, and too much `"use client"`. This chapter deals with them in the order in which they usually help.
+
+@ Largest Contentful Paint | LCP is the time from the start of loading to the rendering of the largest text block or image visible in the first screen; up to 2.5 seconds is rated good. | When is the main thing there? | On a shop's start page, usually the large photo.
+
+```picture parts The four usual suspects
+camera | Pictures | too large, too many
+robot | Foreign scripts | chat, advertising, statistics
+pencil | Fonts | text invisible or jumping
+box | Own code | “use client” too high up
+```
+
+### Pictures
+```syntax jsx next/image
+<Image src="/hero.jpg" alt="The new library" width={1600} height={900} priority sizes="100vw" />
+---
+Image | From `next/image`. It makes smaller versions and WebP or AVIF, on demand.
+width={1600} height={900} | The shape, so that the place is kept free. Not the size on the screen.
+priority | “This is the main thing”: fetched first, not lazily. For one picture only.
+sizes="100vw" | How wide it will stand, so that the browser takes the right version.
+```
+
+```worked What does the component save?
+given: A photo of 3 MB, shown 390 px wide on a phone with a dense screen (factor 3)
+find: The width the phone needs, and roughly the size of the file it gets
+- Width | 390 × 3 = 1,170 → the next step is 1,200 px
+- As WebP | about 90 kB
+- Saved | 3,000 − 90 = 2,910 kB, or 97%
+answer: 97% less, and nobody sees a difference. Without `sizes`, the browser assumes the full window and takes a much larger version for a small thumbnail.
+```
+Two mistakes are common. `priority` is missing on the large picture, so it comes last. Or it's on twenty pictures, and then none is first. For pictures from other sites, name their address in `next.config.js`, or anybody could have your server make pictures smaller at your expense.
+
+### Fonts
+```jsx app/layout.jsx
+import { Mukta } from "next/font/google";
+const mukta = Mukta({ subsets: ["latin", "devanagari"], weight: ["400", "700"], display: "swap" });
+// <body className={mukta.className}>
+```
+The font is downloaded **at build time** and comes from your own server. No request to another company, and the replacement font is adjusted so that the text hardly jumps when the real one arrives. Load two weights, not nine.
+
+### Foreign scripts
+```jsx Chat can wait
+import Script from "next/script";
+<Script src="https://chat.example.com/widget.js" strategy="lazyOnload" />
+```
+| `strategy` | Runs | For |
+| `beforeInteractive` | Before everything | Nearly never |
+| `afterInteractive` (default) | After the page works | Statistics |
+| `lazyOnload` | When the browser has time | Chat, social buttons |
+Every foreign script is a guest who brings friends. Ask once a year who invited it, and whether anybody still looks at the numbers.
+
+### Your own code
+`next build` prints the size of the JavaScript for each page. If one is over 200 kB, look for the culprit with `@next/bundle-analyzer`. Typically: a chart library on a page where the chart is closed; a date library for one format; an import that brings a whole package.
+
+```jsx Load the chart when somebody opens it
+import dynamic from "next/dynamic";
+const Chart = dynamic(() => import("./Chart"), { loading: () => <div style={{ height: 320 }} /> });
+```
+
+```diagram Where do I begin?
+(Slow page) -> {First byte over 600 ms?} : yes -> [Query, cache, streaming]
+{First byte over 600 ms?} : no -> {LCP is a picture?} : yes -> [priority, sizes, format]
+{LCP is a picture?} : no -> {Much JavaScript?} : yes -> [Border lower, dynamic, fewer scripts]
+{Much JavaScript?} : no -> [Fonts and jumps]
+```
+
+```compare Laboratory | Field
+Tool | Lighthouse on your computer | Measurements from real visitors
+Good for | Comparing before and after | Knowing how it really is
+Shows | One phone, one network | 75% of all, on cheap phones too
+same: Both give LCP, CLS and a value for reacting. If they disagree, believe the field.
+```
+
+> Set a limit in the automatic checks: “no page over 180 kB of JavaScript, LCP under 2.5 s on Slow 4G”. Then speed can't get lost unnoticed.
+
+! Never measure with `npm run dev`. The development version is many times larger and slower. Use `npm run build && npm start`.
+
+```exam
+2 | What does the attribute `priority` of `next/image` do?
+The picture is fetched with high priority and not lazily. It's meant for the largest picture of the first screen.
+
+5 | Which problems does `next/image` solve?
+It makes suitable sizes and modern formats for each screen, loads pictures lazily outside the first screen, keeps the space free through width and height (no jumping), and stores the results. The developer has to give `alt`, the shape, and `sizes` for pictures that aren't fixed.
+
+10 | The start page of a shop has an LCP of 5.8 s and 640 kB of JavaScript. Make a plan with expected effects.
+**Measure**: Lighthouse on the production build with a slow phone; the waterfall shows: first byte 0.9 s, the banner (2.4 MB) starts at 2.1 s, chat and three statistics scripts before it. **1. Banner**: `next/image` with `priority` and `sizes="100vw"`: 2.4 MB → 140 kB, starts at once: about −2.5 s. **2. First byte**: the page is dynamic only because the header reads the cart from a cookie. The cart moves into its own `<Suspense>`, the rest becomes static: −0.7 s. **3. Foreign scripts**: two of the statistics are unused and go, chat `lazyOnload`: −250 kB. **4. Own code**: the carousel library (90 kB) becomes CSS scroll snapping; `"use client"` moves from the page to two buttons: −180 kB. **5. Fonts**: `next/font` with two weights: no more jumping, CLS 0.18 → 0.02. **Expected**: LCP around 1.9 s, JavaScript 210 kB. **Afterwards**: limits in the automatic checks, and the field data after 28 days, since these count for search engines. The order follows the effect for each hour of work.
+```
+? The chat widget makes the page slow to react during loading. What is the best simple step?
+* `strategy="lazyOnload"`
+- `priority` on the widget
+- `beforeInteractive`
+- Two widgets
+= Nobody chats in the first second. The script waits until the browser is idle.
+
+# 9
+## 25 | A Complete Project: Notes With Accounts, From Zero to Online
+Now everything together. The project is small on purpose: people log in, write notes, find them again and can share one by a link. It contains every question a large application has: who are you, whose is this, what's stored where, what happens when it fails. If you've built this one well, you can build others.
+
+@ Full-stack application | A full-stack application comprises the user interface, the server logic and the data storage, developed and deployed as one product. | Everything from the button to the disk. | A note is typed in the browser, checked on the server and lies in PostgreSQL.
+
+```picture flow The layers of the project
+hand | Interface | server and client components
+shield | Actions | who, what, may he?
+brain | Rules | lib/notes: no HTTP in here
+cabinet | Data | PostgreSQL
+```
+
+### 1. What it does, and what it doesn't
+**Does**: register and log in, create, change, delete and search notes, share one read-only by a link. **Doesn't, for now**: folders, pictures, working together, an app. The second list is as important as the first.
+
+### 2. Data
+```sql Three tables
+CREATE TABLE users (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL);
+CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users ON DELETE CASCADE, expires_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE notes (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users ON DELETE CASCADE,
+  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 100),
+  body TEXT NOT NULL DEFAULT '',
+  share_key TEXT UNIQUE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ON notes (user_id, updated_at DESC);
+```
+`share_key` is empty as long as a note is private. Sharing means writing 128 random bits into it. A number that can be guessed, such as the `id`, would open all notes to everybody who can count.
+
+### 3. Folders
+```text The project
+app/
+  (auth)/login/page.jsx      (auth)/register/page.jsx
+  notes/layout.jsx           the list on the left
+  notes/page.jsx             “Choose a note”
+  notes/[id]/page.jsx        the editor
+  notes/actions.js           save, delete, share
+  s/[key]/page.jsx           shared, read-only, no log-in
+lib/
+  db.js   session.js   notes.js
+```
+
+### 4. The rules in one place
+```jsx lib/notes.js: every function wants to know who's asking
+import "server-only";
+import { sql } from "./db";
+
+export const listNotes = (userId, search = "") => sql`
+  SELECT id, title, updated_at FROM notes
+  WHERE user_id = ${userId} AND title ILIKE ${"%" + search + "%"}
+  ORDER BY updated_at DESC LIMIT 100`;
+
+export const getNote = async (userId, id) =>
+  (await sql`SELECT * FROM notes WHERE id = ${id} AND user_id = ${userId}`)[0] ?? null;
+```
+Nowhere in the project is there a function `getNote(id)` without the user. So nobody can forget the check, because there's no other way to get at a note. The values in `${}` become **parameters** by the tag `sql`; they aren't glued into the text.
+
+### 5. A slice first
+```diagram The order of work
+[Log in with one fixed user] -> [One note: create and show] -> [Online] -> [Real accounts] -> [List and search] -> [Sharing] -> [Polish]
+```
+The third box comes early on purpose. Deploying on the second day shows you the missing environment variable while the project is still small.
+
+```worked Test the riskiest thing first
+given: Five parts with an estimated effort (hours) and uncertainty: list 3 h/low, editor 4 h/low, accounts 6 h/high, sharing 2 h/low, deployment 3 h/high
+find: The order
+- High uncertainty first | deployment, accounts
+- Then what the user feels most | editor, list
+- Last, what can be left out | sharing
+answer: If the accounts take twice as long, you know it on day three, and not on the evening before you hand it in.
+```
+
+### 6. Everything that can go wrong
+| Case | What the visitor sees |
+| No notes yet | “Write your first note”, with a button |
+| Nothing found | “Nothing matches ‘entorpy’”, with “Clear” |
+| The session has run out while writing | The text stays, a window asks to log in |
+| Two tabs change one note | The second one gets “changed in another window” (compare `updated_at`) |
+| Somebody else's id in the address | 404, as if it didn't exist |
+| The database is away | A message, “Try again”, and the text is kept in the browser |
+
+### 7. Before it goes online
+```compare What you see | What you must check on purpose
+Looks | Fine on your laptop | A phone, dark mode, 200% zoom
+Data | Your five notes | 0 notes, 5,000 notes, a title with 100 letters
+Users | You | Two accounts beside each other
+Speed | localhost | “Slow 4G” in the developer tools
+same: The left column always works. Marks and customers are won in the right one.
+```
+Then: environment variables on the server, migrations run before the new version, HTTPS, a daily backup that you've restored once, and an address for errors to be reported to.
+
+> Write a README with a picture, three commands to start it, and a section “Decisions”: why sessions and not tokens, why `share_key` and not the id. That's what people ask you about.
+
+! The most frequent hole in projects of this kind: the *page* checks the session, and the *action* doesn't. Try it: log in as A, copy the id of a note, log in as B, and call `/notes/<id>`. Then try to delete it.
+
+```exam
+2 | Why does sharing use a random key and not the note's id?
+Ids can be guessed by counting. A key of 128 random bits can't, and it can be removed again without touching the note.
+
+5 | How do you make sure that a user sees only his own notes?
+The user's id comes from the session on the server. Every query contains `AND user_id = …`, also those for changing and deleting. All access goes through functions that demand the user as a parameter. A test with two accounts checks it for each function.
+
+10 | Present the architecture of your notes app as in an interview: layers, the way of a “save”, security, failure, and what you'd change for 100,000 users.
+**Layers**: pages and small client components; actions that check session and input; `lib/notes` with the rules; PostgreSQL. No layer knows more than the next one. **The way of “save”**: a click calls `saveNote`; the action reads the session from the cookie, checks the input with a schema, updates `WHERE id AND user_id AND updated_at = <old one>`; one row: `revalidatePath` and the new state; no row: “changed elsewhere”, and both versions are shown. **Security**: Argon2, sessions in HttpOnly cookies, parameters, owner in each query, a limit for log-in tries, text shown as text. **Failure**: the browser keeps the draft until the server has confirmed it; errors go to a log with a number that the visitor sees. **100,000 users**: measure first. The list is already served by an index; search over the text gets a full-text index instead of `ILIKE '%…%'`, which can't use one; connections through a pool; shared notes are the same for everybody and come from the cache with a tag; pictures, when they come, go into object storage. A second server needs no change, since sessions are in the database. **What I'd do differently**: begin with the conflict of two tabs earlier, for it changed the editor's design.
+```
+? User B opens `/notes/17`, which belongs to A. What should he get?
+* 404, as if the note didn't exist
+- The note without a button for editing
+- 200 with an empty page
+- A message with A's name
+= A 403 would already tell him that note 17 exists. 404 tells him nothing.

@@ -1,0 +1,1295 @@
+for: html
+
+# 1
+## 25 | What a Web Page Really Is
+Open any website, press Ctrl and U, and you see its secret: it is **text**. No picture, no colour, no button lives in that file, only words between angle brackets. The browser reads the text from top to bottom and builds a page from it. HTML, the **HyperText Markup Language**, is the set of marks you may use, and learning it means learning to describe *what things are* so that a machine can show them.
+
+@ HTML | HTML is a markup language in which a document is described as a tree of elements. Each element is written with a start tag, content and usually an end tag, and may carry attributes that give further information about it. | Text with labels that say what each part is. | `<p>Hello</p>` says: this text is a paragraph.
+
+```picture flow A page is built like a house
+page | The plan | the HTML file: what there is
+house | The house | the tree of elements in memory
+palette | The paint | CSS: how it looks
+plug | The switches | JavaScript: what it does
+```
+
+### The three languages and their jobs
+Three languages work on every page, and mixing up their jobs is the source of most early confusion. **HTML** says what something *is*: a heading, a list, a button. **CSS** says how it *looks*: large, blue, on the left. **JavaScript** says what it *does* when somebody clicks. If you ask “how do I make this heading red?”, that is a question for CSS. If you ask “is this a heading at all?”, that is HTML. A good page still makes sense when the other two are missing, and that is how search engines and screen readers read it.
+
+### The anatomy of an element
+```syntax html One link, taken apart
+<a href="notes.html">My notes</a>
+---
+<a | The start tag. `a` is the name of the element: an anchor, or link.
+href= | The name of an attribute: extra information about this element.
+"notes.html" | The attribute's value, always in quotes.
+> | The start tag ends here.
+My notes | The content: what the visitor sees.
+</a> | The end tag, with a slash. Without it, the rest of the page would be part of the link.
+```
+A few elements have no content and therefore no end tag: `<br>` breaks a line, `<img>` shows a picture, `<meta>` gives information about the page. They are called **void elements**.
+
+### The skeleton that every page shares
+```html The smallest complete page
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Asha's Notes</title>
+  </head>
+  <body>
+    <h1>Asha's Notes</h1>
+    <p>Physics, chemistry and maths, one page for each week.</p>
+  </body>
+</html>
+```
+Every line has a reason, and an examiner may ask for it.
+
+| Line | Why it is there | Without it |
+| `<!DOCTYPE html>` | “This is modern HTML” | The browser imitates the bugs of the 1990s |
+| `lang="en"` | The language of the text | A screen reader reads English with a wrong accent |
+| `charset="utf-8"` | Which number stands for which letter | ₹ and हिन्दी turn into “â‚¹” |
+| `viewport` | Use the phone's real width | The page is tiny on a phone |
+| `<title>` | The name on the tab and in search results | “Untitled” |
+
+The **head** holds facts *about* the page, and nothing in it is shown on the page. The **body** holds what is seen.
+
+### From text to a tree
+The browser doesn't keep your file. It turns it into a tree in memory, the **Document Object Model** or DOM. An element inside another one is its **child**. This is why tags must be closed in the reverse order of opening, like brackets: a box inside a box cannot stick out of it.
+
+```diagram The tree of the small page
+[html] -> [head] -> [title]
+[head] -> [meta]
+[html] -> [body] -> [h1]
+[body] -> [p]
+```
+
+```worked Count what the browser builds
+given: `<ul><li>Tea</li><li>Coffee <b>hot</b></li></ul>`
+find: The number of elements, the depth of the tree, and the children of the second `li`
+- Elements | ul, li, li, b = 4
+- Depth | ul (1), li (2), b (3) = 3
+- Children of the second li | the text “Coffee ” and the element b = 2
+answer: 4 elements, 3 levels, 2 children. Text counts as a node of the tree as well.
+```
+
+### Browsers forgive, and that is dangerous
+Forget an end tag and the page will usually still appear, because browsers guess. Each browser follows the same rules of guessing, but *you* don't know them, so the tree may be different from what you believe. Styles then hit the wrong things, and you look for the mistake in the CSS. When something looks strange, check the tree first: right click, **Inspect**. What you see there is the truth, not what you wrote.
+
+> Indent each level by two spaces. The browser doesn't care. The person who reads your file next month does, and that is you.
+
+! `<title>` and `<h1>` are not the same. The title is for the tab, the bookmark and the search result; the heading is on the page.
+
+```exam
+2 | What is the difference between an element, a tag and an attribute?
+A **tag** is the mark in angle brackets. An **element** is the whole: start tag, content and end tag. An **attribute** is a name with a value inside the start tag, such as `href="notes.html"`.
+
+5 | Explain the purpose of `head` and `body`, with two examples each.
+The **head** holds information about the document that isn't displayed: `<title>` for the tab, `<meta charset>` for the encoding, links to style sheets. The **body** holds the content: headings such as `<h1>`, paragraphs `<p>`, pictures and forms. Each page has exactly one of each, both inside `<html>`.
+
+10 | Write a valid page about your college with a title, two headings, a paragraph and a link, and explain how the browser processes it.
+~~~html A college page
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>City Engineering College</title>
+  </head>
+  <body>
+    <h1>City Engineering College</h1>
+    <p>Founded in 1987, with 3,200 students.</p>
+    <h2>Admissions</h2>
+    <p>Read the <a href="rules.html">rules for this year</a>.</p>
+  </body>
+</html>
+~~~
+**Processing.** 1. The browser receives bytes and turns them into letters using UTF-8. 2. It cuts them into tokens: start tags, text, end tags. 3. It builds the DOM tree from the tokens. 4. It fetches what the page names, such as styles and pictures. 5. It works out the size and place of each box and paints the page. Clicking the link repeats all of it with `rules.html`.
+```
+? A page shows “â‚¹500” instead of “₹500”. What is most likely missing?
+* `<meta charset="utf-8">`
+- `<!DOCTYPE html>`
+- `<title>`
+- An end tag
+= The bytes were stored as UTF-8 and read with another table of letters.
+
+# 2
+## 25 | Text With Meaning: Headings, Paragraphs and Emphasis
+Take a page from a textbook and squint. You no longer read the words, and yet you know where the chapter begins, which lines are headings and what is important. That is **structure**. On paper it is made with size and weight. In HTML you say it in words, and the browser, the search engine and the screen reader each use it in their own way.
+
+@ Semantic markup | Semantic markup is the use of elements according to their meaning rather than their default appearance, so that the structure and the purpose of the content can be determined by software. | Say what it is, not how it should look. | A section title is an `<h2>`, even if you would like it small.
+
+```picture parts The same page, three readers
+eye | You | see sizes and bold letters
+ear | A screen reader | jumps from heading to heading
+magnifier | A search engine | learns what the page is about
+```
+
+### Headings are the table of contents
+There are six levels, `<h1>` to `<h6>`. Think of them as the numbering of a book: the `h1` is the title, an `h2` is a chapter, an `h3` is a section within it. A blind student presses the key H and hears only the headings, which is how she decides where to read. So two rules follow. Use **one `h1`** for the subject of the page. And **never skip a level** on the way down: after an `h2` comes an `h3`, not an `h4`, or she wonders which part she missed.
+
+```diagram The outline that headings make
+[h1 Photosynthesis] -> [h2 What it is]
+[h1 Photosynthesis] -> [h2 The light reactions] -> [h3 Where they happen]
+[h2 The light reactions] -> [h3 What they make]
+[h1 Photosynthesis] -> [h2 Questions]
+```
+
+! Choosing `<h4>` because it looks nicely small is the classic mistake. Choose the level by the outline, then set the size with CSS.
+
+### Paragraphs and white space
+A paragraph is one thought, in `<p>…</p>`. The browser treats any run of spaces, tabs and new lines as **one space**. Press Enter ten times in your file and nothing changes on the page. This surprises everybody once, and it is useful: you may arrange your file for your own eyes. If you need a new line *within* a thought, as in an address or a poem, use `<br>`. If you use `<br><br>` to make a gap between paragraphs, stop: that gap is the job of CSS.
+
+### Emphasis: strong and em against b and i
+```compare strong and em | b and i
+Mean something | Yes: importance, stress | No: only a different look
+`<strong>` / `<b>` | “This is important” | Bold, for example a keyword
+`<em>` / `<i>` | “Stress this word” | Italic, for example a Latin name
+A screen reader | May change its voice | Usually reads on as before
+same: In a browser without CSS they look the same in pairs, which is why people mix them up.
+```
+Say these aloud: “*I* didn't take it”, “I didn't *take* it”. The words are equal, the meaning isn't. That stress is what `<em>` carries.
+
+### The smaller elements worth knowing
+| Element | For | Example |
+| `<blockquote>` | A longer quotation from somewhere | A paragraph from a speech |
+| `<q>` | A short quotation in a sentence | He said <q>later</q> |
+| `<code>` | Computer code | `print("hi")` |
+| `<pre>` | Text whose spaces and lines count | A program, a poem |
+| `<abbr title="…">` | An abbreviation | HTML with its long form |
+| `<time datetime="…">` | A date a machine can read | 26 January |
+| `<sub>`, `<sup>` | Lower and upper small text | H₂O, x² |
+| `<hr>` | A change of subject | A line between two scenes |
+
+### Characters that need a costume
+`<` begins a tag, so to *show* it you must write it differently. These are **character references**.
+
+| You want | You write |
+| < | `&lt;` |
+| > | `&gt;` |
+| & | `&amp;` |
+| © | `&copy;` or simply © with UTF-8 |
+| A space that doesn't break | `&nbsp;` |
+
+```worked What does the browser show?
+given: `<p>5 &lt; 7   and
+   7 &gt; 5</p>`
+find: The text on the page
+- The references become characters | 5 < 7 and 7 > 5
+- Three spaces and the line break become one space | “7 and 7”
+answer: 5 < 7 and 7 > 5, on one line.
+```
+
+### Example: from a wall of text to a page
+```html Before: everything is a paragraph
+<p>Exam rules</p>
+<p><b>Before the exam</b></p>
+<p>Come 30 minutes early. Bring your hall ticket. No phones.</p>
+```
+```html After: the structure is said
+<h1>Exam Rules</h1>
+<h2>Before the Exam</h2>
+<p>Come <strong>30 minutes early</strong> and bring your hall ticket.</p>
+<p>Phones stay outside. They <em>cannot</em> be kept in your pocket.</p>
+```
+On the screen the two look nearly the same. For everybody who cannot see the screen, only the second one is a page with parts.
+
+```exam
+2 | Why should a page have only one `h1`?
+It names the subject of the whole page, as the title does for a book. One clear subject helps search engines and people who navigate by headings.
+
+5 | Distinguish `<strong>` from `<b>` and `<em>` from `<i>`.
+`<strong>` marks importance, `<em>` marks spoken stress; both carry meaning that software can use. `<b>` and `<i>` change the look only, for keywords or foreign terms. Rule: if the meaning would be lost without the mark, use the semantic one.
+
+10 | What is semantic HTML? Discuss its advantages with examples.
+Semantic HTML chooses elements by meaning: `<h2>` for a section title instead of a `<div>` with large text, `<time>` for a date, `<blockquote>` for a quotation. **Advantages.** 1. *Accessibility*: screen readers list headings and announce lists. 2. *Search*: engines weigh headings and find dates. 3. *Less CSS*: elements come with sensible defaults. 4. *Maintenance*: the next developer reads the structure at a glance. 5. *Robustness*: without CSS, on an old device or in a reading mode, the page still makes sense. The limit: semantics describe structure, not design, so CSS is still needed.
+```
+? You want more space between two paragraphs. What do you do?
+* Set a margin with CSS
+- Write `<br><br>` between them
+- Press Enter several times
+- Use an empty `<p></p>`
+= The gap is a matter of looks. Empty paragraphs and breaks would be read aloud as nothing, or as pauses.
+
+# 3
+## 25 | Links and Images: What Made the Web a Web
+A book has pages in one order. The web has none: from any page you can go to any other, and that single idea, the **hyperlink**, gave the web its name. An image is a relative of the link. It too names a file somewhere else, but the browser fetches it at once and puts it on the page.
+
+@ Hyperlink | A hyperlink is a reference from one resource to another, activated by the user, whose destination is given as a URL in the `href` attribute of an `a` element. | A place you can click to go somewhere. | `<a href="https://example.com">Visit</a>`
+
+```picture flow What happens when you click a link
+hand | Click | on the text of the link
+map | Address | the browser works out the full URL
+antenna | Request | it asks for the new page
+page | New page | the old one goes into the history
+```
+
+### The parts of an address
+```fields char A URL and its parts
+https://:8 | shop.in:7 | /books/12:9 | ?sort=price:11 | #reviews:8
+```
+The **scheme** says how to talk (`https`, `mailto`, `tel`). The **host** names the computer. The **path** names the thing on it. The **query** adds settings. The **fragment** after `#` names a place *within* the page; it never leaves your browser.
+
+### Absolute and relative addresses
+An **absolute** address begins with the scheme and works from everywhere. A **relative** one is a direction from where you are: “the second door on the left” instead of a postal address. Inside your own site, relative addresses are better, because the whole site can then move to another domain unchanged.
+
+```worked Where does each link lead?
+given: The page is `https://shop.in/books/science/physics.html`
+find: The target of `maths.html`, `../history.html`, `/index.html` and `#prices`
+- `maths.html` | same folder: /books/science/maths.html
+- `../history.html` | one folder up: /books/history.html
+- `/index.html` | from the root: /index.html
+- `#prices` | this page, at the element with id="prices"
+answer: A leading `/` starts at the root, `..` climbs one folder, `#` stays on the page.
+```
+
+### Link text that says where it goes
+Someone who uses a screen reader can ask for a list of all links. If yours says “click here, click here, read more, click here”, the list is useless. The text of a link should make sense on its own: not “Click <u>here</u> for the timetable” but “See the <u>timetable for December</u>”.
+
+> Opening a new tab with `target="_blank"` takes the Back button away. Do it only when leaving would lose something, such as a half-filled form.
+
+### Images: four attributes with four reasons
+```syntax html A careful image
+<img src="lab.jpg" alt="Students at microscopes" width="800" height="600" loading="lazy">
+---
+src="lab.jpg" | Where the file is.
+alt="Students at microscopes" | The words that stand in for the picture: read aloud, and shown when it doesn't load.
+width="800" height="600" | The shape. The browser keeps the place free, so the text doesn't jump.
+loading="lazy" | Fetch it only when it comes near the screen.
+```
+What belongs in `alt`? Imagine reading the page to a friend on the phone. What would you say at this point? For a chart, say what it shows, not “chart”. For a decoration, say nothing: write `alt=""`, which tells a screen reader to skip it. **Leaving `alt` out** is the worst choice, since then the file name may be read: “I M G underscore four seven one one dot jay peg”.
+
+### Which format?
+| Format | Good for | Loses quality? | Transparent? |
+| JPEG | Photos | Yes, a little | No |
+| PNG | Screenshots, sharp edges | No | Yes |
+| WebP, AVIF | Nearly everything, 30–50% smaller | Either | Yes |
+| SVG | Logos and drawings, sharp at every size | No, it's a description | Yes |
+| GIF | Only old animations | Yes, 256 colours | Hardly |
+
+```worked Why does a photo from the phone make a page slow?
+given: A photo of 4000 × 3000 pixels, saved as a JPEG of 4 MB
+given: It is shown 400 px wide; the connection carries 1 MB per second
+find: The waiting time, and what remains after resizing to 800 px width
+- As it is | 4 MB ÷ 1 MB/s = 4 s
+- Pixels after resizing | 800 × 600 = 480,000 instead of 12,000,000, or 4%
+- About the size of the file | 4% of 4 MB = 160 kB
+- Time | 0.16 s
+answer: 25 times faster, and nobody sees a difference. 800 px, twice the shown width, keeps it sharp on a phone's dense screen.
+```
+
+### Different pictures for different screens
+```html The browser chooses the smallest that is sharp enough
+<img src="lab-800.jpg"
+     srcset="lab-400.jpg 400w, lab-800.jpg 800w, lab-1600.jpg 1600w"
+     sizes="(max-width: 600px) 100vw, 400px"
+     alt="Students at microscopes">
+```
+You list the files with their widths, and say how wide the picture will stand. The browser knows the screen, does the sum, and fetches one of them.
+
+```exam
+2 | What is the purpose of the `alt` attribute?
+It gives a text in place of the picture: for screen readers, for search engines, and when the file can't be loaded. A decoration gets an empty `alt=""`.
+
+5 | Explain absolute and relative URLs with examples. When do you use each?
+**Absolute**: `https://shop.in/books/12`, complete, works from anywhere; for other sites. **Relative**: `../img/logo.svg` or `/about`, worked out from the current page; for your own site, so it can move to another domain or run on `localhost` unchanged.
+
+10 | A page with 30 photos takes 20 s to load. Describe all the measures you would take in HTML and with the files.
+1. **Resize** every photo to at most twice its shown width. 2. **Compress** as WebP or AVIF with a JPEG as the fallback in a `<picture>` element. 3. **`srcset` and `sizes`**, so a phone loads the small file. 4. **`loading="lazy"`** for everything below the first screen, never for the first picture. 5. **`width` and `height`**, so nothing jumps while they arrive. 6. **SVG** for logos. 7. **A CDN and long caching** for files that never change. 8. **`alt`** texts, so the page is readable before the pictures come. Then measure again: total size, and the time until the largest thing on the first screen is visible.
+```
+? The page `/blog/2026/tips.html` contains `<img src="../logo.svg">`. Which file is asked for?
+* `/blog/logo.svg`
+- `/logo.svg`
+- `/blog/2026/logo.svg`
+- `/blog/2026/tips/logo.svg`
+= `..` climbs out of the folder `2026` into `blog`.
+
+# 4
+## 25 | Lists and Tables: Showing Things in Order
+Some information isn't prose. A recipe has ingredients and steps; a timetable has days and hours. Written as sentences they are painful to use. HTML has a shape for each, and choosing the right one is a small act of clear thinking: *is there an order? Are there two directions?*
+
+@ Table | A table presents data in two dimensions, in rows and columns, where the meaning of a cell results from the header of its row and the header of its column. | A grid in which each value has two names. | In a marks table, 78 means “Ravi” and “Physics” at the same time.
+
+```picture parts Which shape does the information have?
+cart | A shopping list | `ul`: the order doesn't matter
+ladder | A recipe | `ol`: the order matters
+book | A glossary | `dl`: a word and its meaning
+calendar | A timetable | `table`: two directions
+```
+
+### Three kinds of list
+```html One example of each
+<ul>
+  <li>Milk</li>
+  <li>Bread</li>
+</ul>
+
+<ol>
+  <li>Boil the water.</li>
+  <li>Add the tea leaves.</li>
+</ol>
+
+<dl>
+  <dt>RAM</dt>
+  <dd>Memory that forgets when the power goes.</dd>
+</dl>
+```
+A test decides between the first two: *shuffle the items. Is it still right?* A shuffled shopping list is fine, a shuffled recipe isn't. Inside `ul` and `ol`, the only children allowed are `li`. A list inside a list goes **into an `li`**, not between two of them.
+
+```html A list within a list
+<ol>
+  <li>Prepare
+    <ul>
+      <li>Wash the rice</li>
+      <li>Cut the onions</li>
+    </ul>
+  </li>
+  <li>Cook for 12 minutes</li>
+</ol>
+```
+Menus are lists as well. A screen reader then says “list, 5 items”, and the visitor knows at once how many choices there are.
+
+### A table that can be read aloud
+```html Marks of a class
+<table>
+  <caption>Marks in the first term</caption>
+  <thead>
+    <tr><th scope="col">Student</th><th scope="col">Maths</th><th scope="col">Physics</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Asha</th><td>91</td><td>84</td></tr>
+    <tr><th scope="row">Ravi</th><td>67</td><td>78</td></tr>
+  </tbody>
+  <tfoot>
+    <tr><th scope="row">Average</th><td>79</td><td>81</td></tr>
+  </tfoot>
+</table>
+```
+
+| Element | Its job |
+| `caption` | The table's title. The first thing a screen reader says |
+| `thead`, `tbody`, `tfoot` | The three parts; the head can be repeated on each printed page |
+| `tr` | A row. Tables are written row by row |
+| `th` | A cell that names a row or a column |
+| `scope` | Whether that name is for the row or the column |
+| `td` | A cell with data |
+
+With `scope`, a screen reader standing on 78 says “Ravi, Physics, 78”. Without it, it says “78”, and the listener has to count.
+
+### Cells that stretch
+`colspan="2"` makes a cell two columns wide, `rowspan="2"` two rows high. The cells it covers must then be **left out**, and that is where the mistakes happen.
+
+```worked How many cells must each row have?
+given: A table with 4 columns
+given: Row 1 has one cell with `colspan="2"`; its next cell has `rowspan="2"`
+find: The cells to write in row 1 and in row 2
+- Row 1 | 2 + 1 (rowspan) + 1 = 4 columns, written as 3 cells
+- Row 2 starts with one place taken from above | 4 − 1 = 3 cells
+answer: 3 cells in each row. Add up the spans in a row, plus what hangs down into it: the sum must be the number of columns.
+```
+
+```diagram Which element do I need?
+(Information) -> {Two directions?} : yes -> [table]
+{Two directions?} : no -> {Pairs of word and meaning?} : yes -> [dl]
+{Pairs of word and meaning?} : no -> {Does the order matter?} : yes -> [ol]
+{Does the order matter?} : no -> [ul]
+```
+
+### What tables are not for
+In the 1990s, whole pages were laid out with tables: the menu in the left cell, the text in the right. It broke on small screens and was read aloud in a senseless order. Layout belongs to CSS. The test: *would it make sense to put this into a spreadsheet?* If yes, it's a table.
+
+> A wide table on a phone: put it into a `<div>` with `overflow-x: auto`. It then scrolls sideways by itself, and the page stays still.
+
+```exam
+2 | When do you use `<ol>` instead of `<ul>`?
+When the order carries meaning: steps, a ranking, directions. If the items can be shuffled without loss, use `<ul>`.
+
+5 | Explain `rowspan` and `colspan` with a small example.
+`colspan` joins cells side by side, `rowspan` joins cells one above the other; the covered cells are omitted.
+~~~html Lunch across two columns
+<tr><th scope="row">Monday</th><td>Maths</td><td>Physics</td></tr>
+<tr><th scope="row">Tuesday</th><td colspan="2">Laboratory</td></tr>
+~~~
+Tuesday has one cell fewer because the laboratory takes the place of two.
+
+10 | Build a timetable with a caption, headers and one double period, and explain how it is made accessible.
+~~~html Timetable
+<table>
+  <caption>Timetable of class 3B</caption>
+  <thead>
+    <tr><th scope="col">Hour</th><th scope="col">Mon</th><th scope="col">Tue</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">9–10</th><td>Maths</td><td rowspan="2">Laboratory</td></tr>
+    <tr><th scope="row">10–11</th><td>English</td></tr>
+  </tbody>
+</table>
+~~~
+**Accessibility.** The `caption` names the table before anybody enters it. `th` with `scope` links each cell to its day and hour, so it is announced as “10 to 11, Monday, English”. `thead` separates names from data. Nothing is said by colour alone; if the laboratory is also green, the word still stands there. On a narrow screen the table scrolls in its own box. There are no empty cells used as spacing.
+```
+? A page shows a contact form in a table, labels left and fields right. What is the best comment?
+* It isn't data in two directions, so CSS should do the layout
+- It's right, forms need tables
+- It should be an `ol`
+- It needs a `tfoot`
+= Labels and fields are pairs for typing in, not a grid of values. A screen reader would announce rows and columns that mean nothing.
+
+# 5
+## 25 | Forms: How a Page Listens
+Until now the page spoke and the visitor listened. A **form** turns that round. Search boxes, log-ins, orders and exam registrations are all the same thing: a set of named fields and a button that sends them. Nearly all the money and nearly all the frustration of the web pass through forms, so small improvements count.
+
+@ Form control | A form control is an element through which the user enters or selects data. On submission, each control that has a name and is not disabled contributes a name–value pair to the request. | A box with a name. The name travels with what was typed. | `<input name="city">` with “Pune” sends `city=Pune`.
+
+```picture flow The way of a form
+pencil | Fill in | the visitor types
+check | Check | the browser looks for empty or wrong fields
+mailbox | Send | pairs of name and value
+computer | Handle | the server checks again
+page | Answer | a new page or a message
+```
+
+### The smallest honest form
+```html One question and one button
+<form action="/newsletter" method="post">
+  <label for="email">Your email address</label>
+  <input type="email" id="email" name="email" autocomplete="email" required>
+  <button>Subscribe</button>
+</form>
+```
+```syntax html Who belongs to whom
+<label for="email">Your email address</label><input type="email" id="email" name="email">
+---
+for="email" | Points to the field with the same id. A click on the words now puts the cursor into the field.
+type="email" | The phone shows a keyboard with @, and the browser checks the shape.
+id="email" | A name inside the page, for the label and for CSS. It isn't sent.
+name="email" | The name in the data that is sent. Without it, the field is silently left out.
+```
+
+! The most common bug of all: a field with an `id` and no `name`. Everything looks right, and the server never receives it.
+
+### A label is not a placeholder
+A **placeholder** is the grey text inside an empty field. It disappears with the first letter, exactly when you need it. Somebody who is interrupted in a long form comes back to a page of filled boxes without questions. Use a `<label>` for the question, and a placeholder, if at all, for an example of the format.
+
+### Choosing the right control
+| You ask | Control | Why |
+| A name, a city | `type="text"` | Anything may come |
+| A phone number | `type="tel"` | Number keys on phones, and `+` is allowed |
+| A quantity | `type="number"` with `min`, `max` | Arrows and limits |
+| A date | `type="date"` | A calendar, no confusion of day and month |
+| One of 2–5 | Radio buttons with the same `name` | All choices visible |
+| One of many | `<select>` | Saves space |
+| Yes or no, or several | Checkboxes | Each is independent |
+| A longer text | `<textarea>` | Several lines |
+| A secret | `type="password"` | Hidden while typing |
+
+A phone number is **not** a number: you never calculate with it, and a leading 0 would vanish. The same is true for a PIN code or an Aadhaar number.
+
+### GET or POST?
+```compare GET | POST
+Where the data travels | In the address, after `?` | In the body of the request
+Can be bookmarked | Yes | No
+Shown in the history | Yes, so never for passwords | No
+Meant for | Asking: search, filters | Changing: order, sign up
+Reload | Harmless | The browser asks first
+same: Neither is secret by itself. Only HTTPS hides the data on its way.
+```
+
+```worked What is sent?
+given: A form with `method="get"` and `action="/search"`
+given: Fields: name="q" with “red shoes”, name="size" with 8, and a field with id="note" and no name
+find: The address after the click
+- The pairs | q=red shoes, size=8
+- Spaces can't stand in an address | q=red+shoes
+- The field without a name | left out
+answer: `/search?q=red+shoes&size=8`
+```
+
+### Grouping what belongs together
+```html Radio buttons are one question with several answers
+<fieldset>
+  <legend>How will you pay?</legend>
+  <label><input type="radio" name="pay" value="upi" checked> UPI</label>
+  <label><input type="radio" name="pay" value="card"> Card</label>
+  <label><input type="radio" name="pay" value="cash"> Cash on delivery</label>
+</fieldset>
+```
+The shared `name` makes them exclude each other. The `legend` is the question; without it, a screen reader says only “UPI, radio button”, and nobody knows what for.
+
+> Ask only what you need. Every extra field costs some of your visitors. If you can work something out, such as the city from the PIN code, don't ask.
+
+```exam
+2 | What is the difference between `id` and `name` on an input?
+`id` identifies the element inside the page, for its label, CSS and scripts, and must be unique. `name` is the key under which the value is sent; several radio buttons share one.
+
+5 | When do you use GET and when POST in a form?
+**GET** for requests that only read, such as a search: the data stands in the address, can be bookmarked and repeated. **POST** for requests that change something or carry private or long data: it travels in the body, isn't kept in the history, and a reload warns the user. A password never goes through GET, since addresses are stored in histories and logs.
+
+10 | Design a registration form for a college fest: name, email, year of study, events (several), and a comment. Give the HTML and justify each choice.
+~~~html Registration
+<form action="/register" method="post">
+  <label for="n">Full name</label>
+  <input id="n" name="name" autocomplete="name" required>
+  <label for="e">Email</label>
+  <input id="e" name="email" type="email" autocomplete="email" required>
+  <label for="y">Year of study</label>
+  <select id="y" name="year" required>
+    <option value="">Choose…</option><option>1</option><option>2</option><option>3</option><option>4</option>
+  </select>
+  <fieldset>
+    <legend>Events</legend>
+    <label><input type="checkbox" name="event" value="quiz"> Quiz</label>
+    <label><input type="checkbox" name="event" value="dance"> Dance</label>
+  </fieldset>
+  <label for="c">Anything we should know?</label>
+  <textarea id="c" name="comment" rows="4" maxlength="500"></textarea>
+  <button>Register</button>
+</form>
+~~~
+`post` because a registration is created. `type="email"` gives the right keyboard and a first check. A `select` has a fixed set of answers, so no “3rd” and “third”. Checkboxes, because several events are allowed, all under one name. `autocomplete` lets the browser fill in what it knows. The comment has a limit. The server must check everything again.
+```
+? Two radio buttons can both be selected at the same time. What is wrong?
+* They have different `name` attributes
+- They have different `value` attributes
+- They have the same `name`
+- The `label` is missing
+= The browser treats buttons with one name as one question. With two names, they are two questions.
+
+# 6
+## 25 | Page Layout With Semantic Tags
+Look at ten websites. Nearly all have the same parts: something with a logo at the top, a menu, the main thing, perhaps something at the side, and small print at the bottom. For years every part was a `<div>`, a box without a meaning, and pages were nests of a hundred nameless boxes. HTML5 gave the parts names.
+
+@ Landmark | A landmark is a region of a page with a defined role, such as banner, navigation, main or complementary, that assistive technology exposes so that users can move directly to it. | A named part of the page that people can jump to. | A key press takes a screen-reader user past the menu, straight to `<main>`.
+
+```picture parts A page has parts like a newspaper
+flag | The masthead | `header`
+compass | The index | `nav`
+news | The stories | `main` with `article`
+bookmark | The box at the side | `aside`
+pencil | The imprint | `footer`
+```
+
+### The parts and what each one means
+| Element | Holds | How many |
+| `<header>` | The introduction of the page, or of an article | One for the page, more inside articles |
+| `<nav>` | The important links | One or a few; name them if there are several |
+| `<main>` | What this page is about | Exactly one |
+| `<article>` | Something complete in itself | As many as you like |
+| `<section>` | A part of something, with a heading | As many as you like |
+| `<aside>` | Related, but not needed | Any |
+| `<footer>` | Who, when, small print | Like `header` |
+| `<div>` | Nothing. A box for CSS | When none of the others fits |
+
+```html A complete page
+<body>
+  <a href="#main">Skip to the content</a>
+  <header>
+    <img src="logo.svg" alt="City College">
+    <nav aria-label="Main">
+      <ul><li><a href="/">Home</a></li><li><a href="/courses">Courses</a></li></ul>
+    </nav>
+  </header>
+  <main id="main">
+    <article>
+      <h1>New Physics Laboratory</h1>
+      <p>Opened on <time datetime="2026-07-01">1 July</time> …</p>
+      <section>
+        <h2>Opening Hours</h2>
+        <p>Monday to Friday, 9 to 17.</p>
+      </section>
+    </article>
+    <aside><h2>Related News</h2> … </aside>
+  </main>
+  <footer><p>© City College. <a href="/contact">Contact</a></p></footer>
+</body>
+```
+
+### Article or section or div?
+These three cause the most discussion, and three questions settle it.
+
+```diagram Three questions
+(A part of the page) -> {Would it make sense alone, in a feed or an email?} : yes -> [article]
+{Would it make sense alone, in a feed or an email?} : no -> {Does it have a heading of its own?} : yes -> [section]
+{Does it have a heading of its own?} : no -> [div]
+```
+A blog post, a comment, a product card or a news story is an **article**: cut it out, paste it elsewhere, and it still makes sense. “Opening Hours” alone doesn't, so it is a **section** of something. A box you need only to place two things side by side is a **div**, and there is nothing wrong with a `div` for that.
+
+### Who profits
+A person who listens to the page asks for the landmarks and hears: banner, navigation, main, complementary, content information. One key brings them to `main`. Without landmarks they hear the logo and all 30 menu entries again on **every** page. Search engines give the text in `<main>` more weight than the menu. Browsers find the article for their reading mode. And you find your way in your own file.
+
+```worked What repeated menus cost
+given: A menu with 30 links, read aloud in about 1 second each
+given: A student opens 40 pages of the site in an evening
+find: The time spent listening to the menu
+- For each page | 30 × 1 = 30 s
+- For the evening | 40 × 30 = 1,200 s
+answer: 20 minutes. One “Skip to the content” link and a `<main>` give them back.
+```
+
+> The order in the file is the order of reading. Put things where they make sense when read from top to bottom, and move them with CSS if they should stand elsewhere on the screen. Never the other way round.
+
+! `<section>` isn't a fancier `<div>`. If you can't think of a heading for it, it isn't a section.
+
+```exam
+2 | What is the difference between `<article>` and `<section>`?
+An article is complete in itself and could be published alone. A section is a thematic part of something larger and normally has its own heading.
+
+5 | Name four semantic layout elements and the role of each.
+`<header>`: introduction with logo or title. `<nav>`: the main links. `<main>`: the unique content of the page, once per page. `<footer>`: closing information such as author and copyright. (Also `<aside>` for related content.) They create landmarks to which assistive technology can jump.
+
+10 | Rewrite a page that uses only `div` elements with ids such as `top`, `menu`, `content`, `right` and `bottom`. Explain the gain and the limits.
+~~~html Rewritten
+<header>…</header>
+<nav aria-label="Main">…</nav>
+<main><article><h1>…</h1>…</article></main>
+<aside>…</aside>
+<footer>…</footer>
+~~~
+**Gain**: landmarks for screen readers; a clear main content for search engines and reading modes; shorter CSS selectors; a file that explains itself. **Limits**: the elements bring no layout, so the arrangement is still done with grid or flexbox; wrong use is worse than none, for example several visible `main` elements, or a `section` without a heading; and boxes needed purely for styling remain `div`. Existing CSS that used the ids has to be changed together with the HTML.
+```
+? A product card with a picture, name and price appears in a shop's list. Which element fits best?
+* `<article>`
+- `<section>`
+- `<aside>`
+- `<nav>`
+= The card makes sense alone, for example in an email or in search results. It is a small complete thing.
+
+# 7
+## 25 | Forms That Check Their Input
+A visitor fills in twelve fields and presses Send. After three seconds a page says “Error”. Which field? What is wrong with it? Everything typed is gone. Most people leave now. Good checking does the opposite: it notices a mistake early, says *where* and *what to do*, and never throws work away. The browser does half of this for you, for free.
+
+@ Constraint validation | Constraint validation is the browser's built-in checking of form controls against conditions declared as attributes, performed before submission; an invalid control blocks submission and is reported to the user. | Rules written on the field. The browser reads them out when they are broken. | `min="1"` on a number field refuses 0.
+
+```picture flow Three gates, one behind the other
+hand | While typing | the right keyboard and type
+check | Before sending | the browser's rules
+shield | On the server | the check that really counts
+```
+
+### Rules as attributes
+| Attribute | Says | Example |
+| `required` | Don't leave it empty | `<input required>` |
+| `type` | The shape of an email, a URL, a number | `type="email"` |
+| `min`, `max`, `step` | The range and the grid | `min="1" max="10" step="1"` |
+| `minlength`, `maxlength` | The length of the text | `minlength="8"` |
+| `pattern` | A shape of your own | `pattern="[0-9]{6}"` |
+
+```syntax html A field for an Indian PIN code
+<input name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" title="Six digits, for example 110001" required>
+---
+inputmode="numeric" | Shows number keys on a phone and keeps the value as text.
+pattern="[1-9][0-9]{5}" | One digit from 1 to 9, then exactly five digits. The whole value must match.
+title="Six digits, for example 110001" | Added to the browser's message, so the visitor knows what is wanted.
+```
+
+```worked Which values pass?
+given: `pattern="[A-Z]{2}[0-9]{2}[A-Z]{1,2}[0-9]{4}"`, the shape of a vehicle number
+find: Whether MH12AB1234, mh12ab1234, DL3CAB1234 and KA05M7788 pass
+- MH12AB1234 | 2 letters, 2 digits, 2 letters, 4 digits: passes
+- mh12ab1234 | small letters aren't in [A-Z]: fails
+- DL3CAB1234 | after DL come 3 and C, so two digits are missing: fails
+- KA05M7788 | one letter is allowed by {1,2}: passes
+answer: Two pass. The third is a real number from Delhi: a pattern that is too strict refuses real people. When in doubt, be generous here and careful on the server.
+```
+
+### Messages that help
+Compare: “Invalid input” and “The date is in the past. Choose a day from tomorrow on.” The second one says **what** is wrong and **what to do**. Put the message next to its field, in words, and connect the two so that a screen reader reads it with the field.
+
+```html A message that belongs to its field
+<label for="qty">Quantity</label>
+<input id="qty" name="qty" type="number" min="1" max="20"
+       aria-describedby="qty-help" aria-invalid="true">
+<p id="qty-help">At most 20 for each order. You typed 200.</p>
+```
+Colour alone is not enough. One man in twelve can't tell red from green well; a red frame without words tells him nothing.
+
+### When to say it
+Too early is rude: a field that turns red at the first letter of an email address scolds people for not having finished. Too late is costly. A good rhythm: say nothing while a field is filled in for the first time, check when the visitor **leaves** it, and once it is marked wrong, check at every key so that the message disappears the moment it is right.
+
+```diagram When to show a message
+(Field) -> {Has the visitor left it once?} : no -> [Stay quiet]
+{Has the visitor left it once?} : yes -> {Is it valid?} : yes -> [Remove the message]
+{Is it valid?} : no -> [Say what to do]
+```
+CSS knows the same moment: `:user-invalid` matches only after the visitor has touched the field, while `:invalid` matches from the start and paints an untouched form red.
+
+### The browser is a helper, not a guard
+Anyone can open the developer tools, delete `required` and `max`, and press Send. Or send the request without any page at all. So everything is checked **again** on the server. The check in the browser is for *politeness*: a quick answer without a trip. The check on the server is for *safety*. You need both, and they answer different questions.
+
+> Accept what people really type. `98765 43210`, `+91 98765-43210` and `09876543210` are the same number. Remove the spaces and dashes yourself, and don't make the visitor do it.
+
+```exam
+2 | Why is validation in the browser not enough?
+The user controls the browser and can remove the rules or send a request without the page. Only the server's check is binding.
+
+5 | Name four validation attributes and give one example for each.
+`required`: the name must not be empty. `type="email"`: the address needs an @. `min="18"`: an age of at least 18. `pattern="[0-9]{10}"`: exactly ten digits for a phone number. (Also `maxlength`, `step`.)
+
+10 | Design the validation of a train booking form: date, number of passengers (1–6), email, and age of each passenger. State the rule, the message and where it is checked.
+**Date**: `type="date"`, `min` is today, `max` is 60 days later; “Trains can be booked from today until 28 February”; browser and server, because “today” in the browser may be wrong. **Passengers**: `type="number" min="1" max="6"`; “One booking can have up to 6 passengers”; both. **Email**: `type="email" required`; “We send the ticket here. Please check the part after the @”; the shape in both, the existence only by sending a mail. **Age**: 0 to 120; “Children under 5 travel free”; both. **Seats left** and **no double booking** are rules only the server knows; it answers 409 and the page keeps everything that was typed. Messages stand under their field, are linked with `aria-describedby`, and the cursor goes to the first field with a problem.
+```
+? A form is red all over as soon as the page opens. Which selector was used in the CSS?
+* `:invalid`
+- `:user-invalid`
+- `:focus`
+- `:required:valid`
+= An empty required field is invalid from the first moment. `:user-invalid` waits until the visitor has been there.
+
+# 8
+## 25 | Audio, Video and Embeds
+A picture fetches one file and is finished. A video is a stream of thousands of pictures with sound that must stay together, on every phone, over every connection. HTML makes it one element, but the choices behind that element decide whether your visitors watch, wait, or run out of mobile data.
+
+@ Codec and container | A codec is a method of compressing and decompressing media data. A container is a file format that stores one or more encoded streams, such as video, audio and captions, together with timing information. | The codec is how it is squeezed. The container is the box it is delivered in. | An `.mp4` file is a box that often holds H.264 video and AAC sound.
+
+```picture flow What is inside a video file
+film | Pictures | 25 to 60 each second, compressed
+music | Sound | a stream of its own
+chat | Captions | text with times
+box | Container | all of it in one file, in step
+```
+
+### The video element
+```html A video for everybody
+<video controls width="1280" height="720" poster="lab.jpg" preload="metadata">
+  <source src="lab.webm" type="video/webm">
+  <source src="lab.mp4" type="video/mp4">
+  <track kind="captions" src="lab.en.vtt" srclang="en" label="English" default>
+  <p>Your browser can't play this. <a href="lab.mp4">Download the video</a>.</p>
+</video>
+```
+```syntax html What each part is for
+<video controls poster="lab.jpg" preload="metadata"><source src="lab.webm" type="video/webm"><track kind="captions" src="lab.en.vtt">
+---
+controls | Play, pause, volume and full screen, also with the keyboard.
+poster="lab.jpg" | The picture shown before it starts.
+preload="metadata" | Fetch the length and the size only, not the film.
+<source src="lab.webm" type="video/webm"> | The browser takes the first one it can play, from top to bottom.
+<track kind="captions" src="lab.en.vtt"> | Text for those who can't hear, or who sit in a library.
+```
+
+### How much data is that?
+```worked A lecture on mobile data
+given: A lecture of 45 minutes, encoded at 2 megabits per second
+given: A student has 1.5 GB of data a day
+find: The size of the lecture, and how many she can watch
+- Seconds | 45 × 60 = 2,700
+- Megabits | 2,700 × 2 = 5,400
+- Megabytes, 8 bits each | 5,400 ÷ 8 = 675 MB
+- Lectures a day | 1,500 ÷ 675 = 2.2
+answer: Two lectures use the whole day's data. At 0.8 Mbit/s, enough for slides and a voice, the same lecture has 270 MB and she can watch five.
+```
+The number to choose is the **bit rate**, and it depends on the content. Slides with a voice need little. A cricket match needs much, because everything moves.
+
+### Captions are not a favour
+Captions help people who can't hear. They also help in a noisy bus, in a quiet library, with a strong accent, and with a language one is still learning. Search engines can read them, too. The file is plain text:
+
+```text lab.en.vtt
+WEBVTT
+
+00:00:01.000 --> 00:00:04.000
+Today we look at an onion cell.
+
+00:00:04.500 --> 00:00:07.000
+[The microscope clicks into place]
+```
+The second one says a **sound**, not a word. That is the difference between captions and subtitles.
+
+### Autoplay
+Browsers block videos that start by themselves with sound, and rightly so. A silent loop may start: `autoplay muted loop playsinline`. Ask first whether it is needed. Movement at the edge of the eye makes reading hard, and the setting `prefers-reduced-motion` says that a person doesn't want it.
+
+### Embedding somebody else's page
+An `<iframe>` is a window in your page that shows another page: a map, a video from a platform, a form.
+
+```html An embed with a name and limits
+<iframe src="https://www.example.com/map?place=delhi"
+        title="Map of the way to the college"
+        width="600" height="400" loading="lazy"
+        sandbox="allow-scripts"></iframe>
+```
+The `title` is what a screen reader announces. `sandbox` takes rights away and gives back only what you list. `loading="lazy"` matters more than for pictures, since one embedded player often loads over a megabyte of scripts.
+
+```compare Your own video file | A player from a platform
+Quality for slow connections | You must prepare several versions | It adapts by itself
+Your visitors' privacy | Nobody else learns of the visit | The platform does
+Costs | You pay for the traffic | Free
+Advertising and suggestions | None | Possible
+same: Both need captions, a title and a sensible size on phones.
+```
+
+! A page with an embedded player often loads trackers before anybody presses Play. Show a picture with a play button, and put the iframe in only after the click.
+
+```exam
+2 | Why does a `<video>` element often have several `<source>` children?
+Browsers support different codecs. They take the first source they can play, so the smaller modern format stands first and a widely supported one last.
+
+5 | What is the difference between a codec and a container?
+A codec (H.264, VP9, AV1, AAC) compresses one kind of data. A container (MP4, WebM) holds compressed video, sound and text with their times in one file. The ending of a file names the container, so an `.mp4` may still not play if the browser lacks its codec.
+
+10 | A college wants to publish 200 recorded lectures. Discuss hosting them itself against a video platform, and state how the page should be built.
+**Self-hosting**: full control, no advertising, no tracking. But 200 lectures × 675 MB = 135 GB of storage, and 500 students watching one each make 337 GB of traffic; several bit rates have to be made and a CDN is needed. **Platform**: free storage, quality that adapts, apps for phones; in exchange, suggestions beside the lecture, tracking, and dependence on its rules. **Page**: one page for each lecture with a heading and summary; `poster`, `preload="metadata"`; captions in a `track`; a transcript as text, which can be searched; the player loaded after a click; `title` on an iframe; a download link for poor connections. A sensible middle way is a platform for delivery, with your own page, transcript and captions around it.
+```
+? A page with ten videos uses 80 MB before anybody has pressed Play. Which change helps most?
+* `preload="none"` or `"metadata"` on each video
+- A larger `width`
+- More `<source>` elements
+- `controls`
+= By default a browser may fetch a good part of each file in advance. Metadata is only the length and the size.
+
+# 9
+## 25 | Pages Everyone Can Use
+In India alone, tens of millions of people live with a disability that affects how they use a phone or a computer. Add everybody with a broken arm, bright sunlight on the screen, a baby on one arm, or eyes that are sixty years old. **Accessibility** isn't a special version for a few. It is the quality of the one version you have.
+
+@ Web accessibility | Web accessibility means that websites are designed and developed so that people with disabilities can perceive, understand, navigate and interact with them. | Everybody can use it, whatever they can see, hear or move. | A menu that can be opened with the keyboard, not only with a mouse.
+
+```picture parts Who meets your page
+eye | Can't see it | listens to a screen reader
+ear | Can't hear it | reads the captions
+hand | Can't use a mouse | uses keys or a switch
+brain | Is easily distracted | needs calm and clear words
+sun | Stands in the sun | needs strong contrast
+```
+
+### The four principles: POUR
+The international guidelines, WCAG, sort all their rules under four words.
+
+| Principle | Means | A question to ask |
+| Perceivable | It reaches at least one sense | Is there a text for each picture and sound? |
+| Operable | It can be used in several ways | Does it all work with the keyboard? |
+| Understandable | Words and behaviour are clear | Does the error say what to do? |
+| Robust | It works with other tools | Is the HTML valid, and are the elements the right ones? |
+
+The rules have three levels, A, AA and AAA. **AA** is what laws and contracts usually ask for.
+
+### The native element does the work
+```html The same button, twice
+<div class="btn" onclick="save()">Save</div>
+<button onclick="save()">Save</button>
+```
+They can look exactly the same. The second one can be reached with Tab, pressed with Enter or Space, is announced as “Save, button”, and can be disabled. The first does none of this. To repair the `div` you need a role, a `tabindex`, two key handlers and care, and you will forget one of them. So the first rule of accessibility is also the laziest: **use the element that exists**.
+
+### Contrast is a number
+Whether text can be read against its background isn't a matter of taste. It is a ratio between 1:1 (white on white) and 21:1 (black on white).
+
+$ contrast = (L₁ + 0.05) ÷ (L₂ + 0.05) | L₁ is the relative luminance of the lighter colour, L₂ of the darker one, both between 0 and 1.
+
+```worked Is this grey dark enough?
+given: Grey text #767676 on white. Its luminance is about 0.181; white has 1.0
+given: AA asks for 4.5:1 for normal text and 3:1 for large text
+find: The contrast, and whether it passes
+- Above | 1.0 + 0.05 = 1.05
+- Below | 0.181 + 0.05 = 0.231
+- Ratio | 1.05 ÷ 0.231 = 4.54
+answer: 4.54:1 passes, just. #767676 is the lightest grey you may use for normal text on white. The elegant light grey #aaaaaa reaches only 2.3:1.
+```
+
+### The keyboard test
+Put the mouse away and press Tab. Three questions, two minutes, and you find most of the problems of a page. **Where am I?** The element with the focus must be visible; never remove the outline without putting a better one in its place. **Can I get everywhere?** Every link, button, field and menu. **Can I get out again?** A window that opens must close with Escape, and the focus must return to where it was.
+
+```diagram A quick check of any page
+(Page) -> Tab through it -> {Focus always visible?} : yes -> Zoom to 200% -> {Nothing cut off?} : yes -> Read only the headings -> {Do they tell the story?} : yes -> (Good start)
+{Focus always visible?} : no -> [Repair the focus style]
+{Nothing cut off?} : no -> [Repair the layout]
+```
+
+### Not by colour alone
+“The fields in red are required.” “Click the green button.” For about 8% of men, red and green look much alike. Add a word, a sign or a shape. In a chart, name the lines directly instead of asking people to match colours with a legend.
+
+> Automatic tools find roughly a third of the problems: missing `alt`, weak contrast, a field without a label. They can't tell whether the `alt` text is *true*. The rest needs a person.
+
+```exam
+2 | What do the letters in POUR stand for?
+Perceivable, Operable, Understandable, Robust: the four principles of the Web Content Accessibility Guidelines.
+
+5 | Why is `<button>` better than a clickable `<div>`?
+It can be focused with Tab and pressed with Enter and Space, is announced with its role and name, supports `disabled`, and submits forms. A `div` has none of this; each part would have to be rebuilt with `role`, `tabindex` and key handlers.
+
+10 | You are asked to check a college website for accessibility. Describe your procedure and the most likely findings.
+**Procedure.** 1. Run an automatic checker for a first list. 2. Use the page with the keyboard only. 3. Zoom to 200% and use a narrow window. 4. Listen to it with a screen reader: headings, landmarks, forms. 5. Look at it in grey. 6. Ask a person who needs it.
+
+**Likely findings and repairs.** Pictures without `alt` (add text, or `alt=""` for decoration). Light grey text (at least 4.5:1). Fields without a `label`. “Click here” links. A menu that opens only when the mouse is over it (use a button). PDFs that are scanned pictures (publish HTML). No `lang` attribute. No visible focus. Videos without captions. Each finding is written down with the rule it breaks, its effect on a person, and how to repair it; the barriers that block a task completely, such as an admission form that needs a mouse, come first.
+```
+? A designer asks you to remove the blue outline around focused links because “it's ugly”. What do you answer?
+* Replace it with a visible style that fits the design
+- Remove it, a mouse user never sees it
+- Remove it on phones only
+- Add a `title` to each link
+= The outline tells keyboard users where they are. It may look different, but it must be there.
+
+# 10
+## 25 | Meta Tags and Search: How Pages Are Found
+You have built the best notes on thermodynamics in the country, and nobody comes. A search engine can't guess that they are good; it can only read. It sees text, links, a title and a few hidden lines in the head. **Search engine optimisation**, without its myths, is the work of making a page easy to find, to understand and to trust.
+
+@ Search engine index | A search engine index is a data structure built by crawling pages, which maps terms to the documents that contain them, together with signals used to rank those documents for a query. | A giant register, like the one at the end of a book, for the whole web. | “entropy” → 214 million pages, sorted by how likely they are to help you.
+
+```picture flow How a page gets into the results
+spider | Crawl | a program follows links and fetches pages
+notebook | Index | it notes which words are where
+scales | Rank | for each question, the best come first
+page | Show | title, address and two lines
+```
+
+### What stands in the head
+```html A head that does its job
+<title>Thermodynamics Notes for First Year | Asha's Notes</title>
+<meta name="description" content="Clear notes on heat, work and entropy with 24 solved problems. Free, for first-year engineering students.">
+<link rel="canonical" href="https://asha.in/notes/thermodynamics">
+<meta property="og:title" content="Thermodynamics Notes With 24 Solved Problems">
+<meta property="og:image" content="https://asha.in/img/thermo-card.png">
+```
+
+| Tag | Seen where | Good practice |
+| `title` | Tab, result, bookmark | 50–60 characters, the important words first, different on each page |
+| `description` | Under the title in results | 120–155 characters: a promise the page keeps |
+| `canonical` | Nowhere | The one true address, when several lead to the page |
+| `og:title`, `og:image` | The card in a chat or a social network | A picture of 1200 × 630 pixels |
+| `robots` | Nowhere | `noindex` for pages that shouldn't be found |
+
+The description doesn't move you up. It decides whether somebody **clicks** once you are there.
+
+```worked What a better title is worth
+given: A page is shown 10,000 times a month in results, at place 5
+given: With the title “Home” 1.5% click; with a clear title 5% do
+find: The additional visitors in a year
+- Now | 10,000 × 1.5% = 150 a month
+- Then | 10,000 × 5% = 500 a month
+- In a year | (500 − 150) × 12 = 4,200
+answer: 4,200 more readers for changing one line. The place in the list didn't even move.
+```
+
+### What really decides the order
+Hundreds of signals are used, and nobody outside knows their weights. What the search engines say in public is steady, though. **Does the page answer the question?** A page with the solution beats a page that repeats the search words. **Do others link to it?** A link is a recommendation. **Is it pleasant?** Quick, readable on a phone, without things that jump. **Is it trustworthy?** Who wrote it, and how do they know?
+
+```diagram Why a page may not appear at all
+(Page) -> {Does any page link to it?} : yes -> {Allowed by robots.txt?} : yes -> {No noindex?} : yes -> {Text in the HTML?} : yes -> (Can be found)
+{Does any page link to it?} : no -> [Link to it, add it to the sitemap]
+{Text in the HTML?} : no -> [Render on the server]
+```
+
+### Files at the root
+**robots.txt** tells crawlers where not to go. It is a request, not a lock: a private page needs a log-in, and naming it in `robots.txt` even tells everybody that it exists. **sitemap.xml** lists all pages with the date of their last change, which helps on a new site to which few others link.
+
+### Telling machines what they see
+You read “4.6 ★, ₹299, 90 minutes” and understand. A program needs it said. **Structured data** in JSON-LD does so with agreed words from schema.org.
+
+```html A course, described for machines
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "Course",
+  "name": "Thermodynamics in 24 Problems",
+  "provider": { "@type": "Person", "name": "Asha Verma" } }
+</script>
+```
+
+! Tricks work until they don't. Hidden text, bought links and pages stuffed with one word have been recognised for years, and the punishment is to vanish from the results.
+
+> Write the title last, when you know what the page really says. Then ask: would *I* click on this?
+
+```exam
+2 | What does `rel="canonical"` do?
+It names the main address of a page that can be reached under several, for example with and without `?sort=price`. The search engine then counts them as one.
+
+5 | Explain crawling, indexing and ranking.
+**Crawling**: a program follows links and downloads pages. **Indexing**: the text is analysed, and for each word it is recorded which pages contain it. **Ranking**: for a query, the matching pages are sorted by relevance, links, quality, speed and other signals. A page that isn't crawled can't be indexed, and one that isn't indexed can't rank.
+
+10 | A new college website doesn't appear in search results. Explain how you search for the reason and what you improve.
+**Reason.** Search for `site:college.in`: is anything indexed? Check `robots.txt` for `Disallow: /` left over from testing, and the pages for `noindex`. Look at the page's source: is the text there, or does a script write it later? Is there any link to the site? The search engine's own console shows errors. **Improve.** 1. A distinct title and description for each page. 2. One `h1`, clear headings, the words students really use (“fees”, not “financial obligations”). 3. A sitemap, sent in the console. 4. Links from the university and the departments. 5. Speed and a phone layout. 6. HTML instead of scanned PDFs. 7. Structured data for courses and events. It takes days to weeks before results change, so changes are written down with their date.
+```
+? A page must never be found by strangers. What protects it?
+* A log-in on the server
+- A line in `robots.txt`
+- `<meta name="robots" content="noindex">` alone
+- A long address
+= The other three only ask politely, or hope. Whoever has the address can still open the page.
+
+# 11
+## 25 | Fast Pages: What Happens Before You See Anything
+Somebody taps your link on a bus. A white screen. One second. Two. Three. By now many have gone back. What was the browser doing? It wasn't idle. It was waiting for things in an order that **you** decided, probably without knowing it.
+
+@ Critical rendering path | The critical rendering path is the sequence of steps a browser goes through to turn HTML, CSS and JavaScript into pixels: building the DOM and the CSSOM, combining them into the render tree, layout, and paint. | Everything that must happen before the first letter appears. | A style sheet in the head must arrive before anything is drawn.
+
+```picture flow From bytes to pixels
+page | HTML | becomes the DOM tree
+palette | CSS | becomes a tree of styles
+ruler | Layout | where and how large each box is
+picture | Paint | colours on the screen
+```
+
+### What blocks what
+**CSS blocks drawing.** Without the styles the page would appear naked for a moment and then jump, so the browser waits for every style sheet in the head. **A plain script blocks reading.** At `<script src="app.js">` the browser stops in the middle of the HTML, fetches the file and runs it, because the script might change the page. Two words lift that block.
+
+```compare defer | async
+Is fetched | Beside the reading of the HTML | Beside the reading of the HTML
+Runs | After the HTML is read, in order | As soon as it has arrived, in any order
+Good for | Your own scripts | Something independent, such as statistics
+same: Neither stops the reading of the page while the file is on its way.
+```
+
+```gantt Three ways to include the same script (time in ms)
+Plain: HTML 0-100, fetch 100-300, run 300-350, HTML 350-450
+defer: HTML 0-200, run 200-250
+async: HTML 0-120, run 120-170, HTML 170-250
+```
+
+### Three numbers for how a page feels
+Google measures three things on real phones and calls them **Core Web Vitals**.
+
+| Number | Asks | Good is |
+| LCP, Largest Contentful Paint | When is the main thing visible? | under 2.5 s |
+| INP, Interaction to Next Paint | How soon does it react to a tap? | under 200 ms |
+| CLS, Cumulative Layout Shift | How much does it jump? | under 0.1 |
+
+The third one you know from anger: you want to tap a link, a banner pushes in from above, and you tap the advertisement. It is avoided by giving everything its size in advance.
+
+```worked The budget of a page on a slow connection
+given: 1.6 Mbit/s, and a trip to the server and back takes 150 ms
+given: HTML 20 kB, CSS 40 kB, a font 60 kB, the main picture 180 kB, scripts 700 kB
+find: The time to fetch what the first screen needs, and what the scripts add if they come first
+- Speed in kilobytes | 1,600 ÷ 8 = 200 kB/s
+- First screen | (20 + 40 + 60 + 180) ÷ 200 = 1.5 s, plus a few trips ≈ 2 s
+- Scripts | 700 ÷ 200 = 3.5 s
+answer: 2 s without the scripts in the way, over 5 s with them. The same files, only another order.
+```
+
+### Tell the browser what is coming
+The browser finds the font only when it has read the CSS, and the picture only when it has reached it in the HTML. You know it before.
+
+```html Hints in the head
+<link rel="preconnect" href="https://cdn.example.com">
+<link rel="preload" href="/fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/main.css">
+<script src="/app.js" defer></script>
+```
+```html And on the main picture
+<img src="hero.webp" width="1200" height="600" fetchpriority="high" alt="The new library">
+```
+`fetchpriority="high"` belongs on **one** picture. If everything is important, nothing is. And never put `loading="lazy"` on the picture of the first screen: you would ask the browser to delay the very thing people wait for.
+
+### Send less, send it once
+**Compression** (gzip, Brotli) makes text files about four times smaller, and is one setting on the server. **Caching** means a file is fetched only once: give it a name that changes with its content, such as `app.3f9a.css`, and let it be kept for a year. **Not sending** is the best of all. A page that shows a timetable doesn't need 700 kB of scripts.
+
+```diagram Where to look first
+(Slow page) -> {Is the first byte slow?} : yes -> [Server or database]
+{Is the first byte slow?} : no -> {Is the main picture late?} : yes -> [Size, format, priority]
+{Is the main picture late?} : no -> {Does it react late?} : yes -> [Less JavaScript]
+{Does it react late?} : no -> [Fonts and jumps]
+```
+
+> Test on a cheap phone with the network slowed down, in the developer tools. Your own laptop in the college network tells you nothing about your visitors.
+
+```exam
+2 | What is the difference between `async` and `defer`?
+Both fetch without stopping the HTML. `defer` runs after the document is read, in the order written. `async` runs as soon as the file is there, in any order.
+
+5 | Explain LCP, INP and CLS.
+**LCP**: the time until the largest element of the first screen is painted (good: 2.5 s). **INP**: the delay between an input and the next frame that shows its effect (200 ms). **CLS**: the sum of unexpected movements of the layout (0.1). Together they describe loading, reacting and stability, measured with real users.
+
+10 | A page has an LCP of 6 s. Explain the critical rendering path and derive the measures.
+**Path.** HTML → DOM; CSS → CSSOM; both → render tree → layout → paint. CSS blocks painting, a plain script blocks the parser. **Measures along the path.** 1. *First byte*: caching on the server or a CDN. 2. *HTML*: small and rendered on the server, so text is there at once. 3. *CSS*: one small file, unused rules removed, no `@import` chains. 4. *Scripts*: `defer`, split into parts, what isn't needed at first loaded later. 5. *The picture*: WebP, right size, `fetchpriority="high"`, not lazy, not hidden in the CSS. 6. *Fonts*: `preload`, `font-display: swap`. 7. *All text files*: Brotli and long caching. Measure after each step; often the picture and the scripts bring most of the gain.
+```
+? The largest picture of the first screen has `loading="lazy"`. What is the effect?
+* It starts later than it could, so the LCP gets worse
+- It is fetched first
+- It uses no data
+- The layout jumps less
+= Lazy loading waits until the layout shows that the picture is near. For the first screen this is a detour.
+
+# 12
+## 25 | ARIA and the Keyboard: When HTML Has No Word for It
+HTML has a word for a button, a link and a checkbox. It has none for a set of tabs, a menu that opens, or a message that appears by itself. Developers build these from `div`s, and on the screen they look fine. For a screen reader they are silent boxes. **ARIA** gives such boxes a name, a role and a state. It is powerful, easy to get wrong, and the last thing to reach for.
+
+@ ARIA | WAI-ARIA (Accessible Rich Internet Applications) is a specification of attributes that expose roles, states and properties of user-interface elements to assistive technology when the host language cannot express them. | Extra words for things HTML can't say. | `aria-expanded="false"` on a button says: something is folded up here.
+
+```picture parts What a screen reader needs to know
+label | Name | “Menu”
+gear | Role | “button”
+plug | State | “collapsed”
+hand | Keys | Enter opens it
+```
+
+### The five rules
+1. If a native element does it, use the native element.
+2. Don't change what an element means. A heading stays a heading.
+3. Everything that can be clicked can be used with the keyboard.
+4. Never hide something that can have the focus.
+5. Everything interactive has a name.
+
+And the sentence every expert repeats: **no ARIA is better than bad ARIA**. The attribute `role="button"` changes what is *said*, not what *happens*. If you say “button” and Enter does nothing, you have told a lie.
+
+### The attributes you will really use
+| Attribute | Says | Used on |
+| `aria-label` | A name that isn't visible | A button with only an icon |
+| `aria-labelledby` | “My name stands over there” | A region named by its heading |
+| `aria-describedby` | “More about me over there” | A field and its message |
+| `aria-expanded` | Open or closed | The button that opens something |
+| `aria-current="page"` | You are here | The active entry of a menu |
+| `aria-hidden="true"` | Skip this | A decorative icon |
+| `aria-live="polite"` | Read changes aloud | “3 results found” |
+
+### Example: a part that folds open
+```html The button says what it controls and whether it's open
+<h3>
+  <button aria-expanded="false" aria-controls="rules">Exam rules</button>
+</h3>
+<div id="rules" hidden>
+  <p>Bring your hall ticket. Phones stay outside.</p>
+</div>
+```
+```javascript Six lines keep word and deed together
+const button = document.querySelector("[aria-controls=rules]");
+const panel = document.getElementById("rules");
+button.addEventListener("click", () => {
+  const open = button.getAttribute("aria-expanded") === "true";
+  button.setAttribute("aria-expanded", String(!open));
+  panel.hidden = open;
+});
+```
+Since it is a real `<button>`, the keyboard works without another line. And do look for the native element first: `<details><summary>` does all of this with no script at all.
+
+### The dance of the keyboard
+**Tab** moves between controls. **Arrow keys** move within one, such as from tab to tab or from day to day in a calendar. **Enter** and **Space** press. **Escape** closes. People who use the keyboard every day rely on these habits, so a set of tabs is *one* stop for Tab, not eight.
+
+```html Roving tabindex: one stop, arrows inside
+<div role="tablist" aria-label="Semester">
+  <button role="tab" aria-selected="true"  tabindex="0">First</button>
+  <button role="tab" aria-selected="false" tabindex="-1">Second</button>
+</div>
+```
+| `tabindex` | Effect |
+| `0` | In the natural order. For something you made interactive yourself |
+| `-1` | Not with Tab, only from a script. For headings and dialogs |
+| 1 and more | Don't. It tears the order of the page apart |
+
+```worked How many key presses to the content?
+given: A header with a logo link, 8 menu entries, a set of 6 tabs built as 6 stops, then the content
+find: The presses of Tab to the first link of the content, and after two improvements
+- Now | 1 + 8 + 6 + 1 = 16
+- Tabs as one stop | 1 + 8 + 1 + 1 = 11
+- With a “Skip to the content” link | 1 press, Enter, 1 press = 3
+answer: From 16 to 3, on every page.
+```
+
+### Dialogs: where the focus goes
+When a window opens over the page, the focus must go **into** it, stay in it, and return to the button afterwards. The element `<dialog>` with `showModal()` does the first two by itself, closes with Escape, and makes the rest of the page unreachable. Before it existed, this took a hundred lines, and most of them were wrong.
+
+```diagram The way of the focus
+(Button pressed) -> Dialog opens -> Focus moves inside -> {Escape or Close?} : yes -> Dialog closes -> (Focus back on the button)
+```
+
+! `aria-hidden="true"` on something that contains a button makes a trap: the keyboard still reaches the button, and the screen reader says nothing there.
+
+```exam
+2 | What is the first rule of ARIA?
+If a native HTML element or attribute already has the meaning and behaviour you need, use it instead of adding ARIA to another element.
+
+5 | Explain role, state and property with an example.
+In `<button role="switch" aria-checked="true" aria-describedby="hint">`, the **role** says what it is (a switch), the **state** says how it is now and changes (`aria-checked`), the **property** describes a relation that rarely changes (`aria-describedby`).
+
+10 | Describe an accessible tab component: markup, keyboard and focus.
+**Markup.** A container `role="tablist"` with a name; each tab is a `<button role="tab">` with `aria-selected` and `aria-controls`; each content has `role="tabpanel"` and `aria-labelledby` pointing to its tab; panels that aren't shown are `hidden`. **Keyboard.** Tab enters on the selected tab, a second Tab goes on into the panel; left and right arrows change the tab, Home and End go to the first and last. **Focus.** Roving `tabindex`: 0 on the selected tab, −1 on the others; the focus is visible. **Test.** With a screen reader one should hear “Semester, First, tab, selected, 1 of 2”. **Alternative.** If there are only two short parts, headings one below the other are simpler for everybody and need no script.
+```
+? A button shows only a magnifying glass. A screen reader says “button”. What is the best repair?
+* `aria-label="Search"` on the button
+- `role="search"` on the picture
+- `tabindex="1"`
+- `aria-hidden="true"` on the button
+= It has a role and lacks a name. The label gives it one without changing what is seen.
+
+# 13
+## 25 | A Site of Many Pages: Plan, Build, Check, Publish
+One page is an exercise, ten pages are a project. Suddenly there are new questions. How are the pages ordered? How does the visitor know where she is? What happens when the telephone number changes and stands on all ten? None of this is about tags. It is about **planning**, and an hour of it saves a week.
+
+@ Information architecture | Information architecture is the organisation, labelling and linking of the content of a site so that its users can find information and complete tasks. | Deciding what goes where and what it's called. | “Fees” in the main menu, because it is what most visitors come for.
+
+```picture flow From an idea to a site
+chat | Ask | who comes, and what for?
+map | Plan | pages and their links
+pencil | Sketch | boxes on paper
+coder | Build | one page, then the rest
+check | Check | links, phone, keyboard
+rocket | Publish | and look again
+```
+
+### Begin with the visitors, not with the pages
+Write down who comes and what each one wants to **do**. For a college: a school leaver wants to know fees and dates; a student wants the timetable; a parent wants the address and a phone number. Three sentences like these decide your menu. A menu made from the chart of the departments helps only the people who drew it.
+
+```diagram The map of a small college site
+[Home] -> [Courses] -> [One course]
+[Home] -> [Admissions] -> [Fees]
+[Admissions] -> [Apply]
+[Home] -> [Students] -> [Timetable]
+[Home] -> [Contact]
+```
+Two rules of thumb: five to seven entries in the main menu, and nothing important more than three clicks away.
+
+### Folders and names
+```text A folder that explains itself
+college/
+  index.html
+  courses/
+    index.html
+    physics.html
+  admissions/
+    index.html
+    fees.html
+  img/
+    logo.svg
+  css/
+    main.css
+```
+The file `index.html` is what a server sends for a folder, so `/courses/` is a complete address. Names are small letters with hyphens: `first-year.html`, never `First Year.html`. On your Windows laptop, `Logo.SVG` and `logo.svg` are the same file. On the Linux server they aren't, and the picture that worked at home is missing online.
+
+### The part that repeats
+Header, menu and footer are the same everywhere. Copying them into ten files works until something changes.
+
+```worked The price of copying
+given: 40 pages with the same menu; one change needs 2 minutes for each page
+given: The menu changes 6 times a year
+find: The hours for one year by hand, and with one shared part
+- For one change | 40 × 2 = 80 minutes
+- For a year | 6 × 80 = 480 minutes = 8 hours
+- With one shared part | 6 × 2 = 12 minutes
+answer: 8 hours against 12 minutes, and by hand at least one page is forgotten.
+```
+This is the moment to use a tool. A **static site generator** such as Eleventy or Hugo puts the shared part into each page once, when the site is built, and the result is still plain HTML. A framework or a server language does it as well. Loading the menu with JavaScript in the visitor's browser is the weakest way: it appears late, and not at all when the script fails.
+
+### Where am I?
+Every page answers three questions without a click: **What site is this?** (the logo, linked to the start). **Which page is this?** (one `h1`, and the menu entry marked with `aria-current="page"`). **Where can I go?** (the menu, and on deeper pages a trail such as Home › Admissions › Fees).
+
+```html A trail back up
+<nav aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/">Home</a></li>
+    <li><a href="/admissions/">Admissions</a></li>
+    <li aria-current="page">Fees</li>
+  </ol>
+</nav>
+```
+
+### Before you publish
+| Check | How |
+| Valid HTML | The validator of the W3C |
+| No dead links | A link checker, or click them all |
+| Each page has its own title | Open them side by side in tabs |
+| Works on a phone | A real one, not only a narrow window |
+| Works with the keyboard | Tab through each kind of page |
+| Pictures have `alt` and are small | Look into the network tab |
+| A 404 page that helps | Open an address that doesn't exist |
+
+> A good 404 page says sorry in one line, and offers a search and the three most visited pages. It is the only page every site has and hardly anybody writes.
+
+! Addresses are promises. Others link to `/fees.html`. If you rename it, set a redirect (301) from the old address to the new one.
+
+```exam
+2 | Why is the start page called `index.html`?
+When a folder is requested, a web server looks for this file by default. So `/courses/` sends `/courses/index.html`, and the address stays short.
+
+5 | Name five things to check before a site is published, and why.
+Valid HTML (browsers guess differently from you), working links (dead ends cost trust), individual titles (search results and tabs), the view on a phone (most visitors), use with the keyboard (accessibility). Also small pictures with `alt`, and a helpful 404 page.
+
+10 | Plan a website for a student club with events, members and photos. Give the structure, the files and the way you avoid repetition.
+**Visitors**: newcomers (“what do they do, when do they meet?”), members (“what's next?”), sponsors (“who are they?”). **Pages**: Home with the next event, Events with a page for each, About with the members, Photos, Join. **Menu**: these five, in this order, since most people come for events. **Files**: a folder for each part with an `index.html`, `img/`, `css/`; small letters and hyphens. **Repetition**: header, menu and footer in one layout of a static site generator; an event is a small text file with a title, date and place, from which its page *and* the list are made, so nothing is typed twice. **Quality**: one `h1`, semantic parts, `time` elements for dates, `alt` for photos, 200 kB for a page at most. **After publishing**: redirects when addresses change, a check for dead links once a month, and one person who is responsible, since an events page with last year's dates is worse than none.
+```
+? A picture shows on your Windows laptop and is missing on the server. The page says `img/Logo.png`, the file is `img/logo.png`. Why?
+* The server's file system tells capital and small letters apart
+- PNG isn't supported on servers
+- The picture is too large
+- The `alt` text is missing
+= Windows ignores the difference, Linux doesn't. Small letters everywhere avoid the question.

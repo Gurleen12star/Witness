@@ -1,0 +1,980 @@
+for: react vue ng
+
+# 1
+## 25 | Components: Building a Page From Parts of Your Own
+HTML gives you about a hundred elements: a button, a list, a table. It has no `<ProductCard>`, no `<SeatMap>`, no `<ChatMessage>`. Wouldn't it be good if it had? A **component** is exactly that: an element you invent yourself, with its look, its behaviour and its data in one place. React, Vue and Angular differ in many details. In this idea they are the same.
+
+@ Component | A component is a self-contained, reusable unit of a user interface that encapsulates markup, logic and often styles, receives inputs and renders output from them. | An element of your own. | `<SeatCard seat={seat} />` stands forty times on the page and was written once.
+
+```picture parts A page made of building blocks
+blocks | Building blocks | components
+house | The page | many of them, inside each other
+wrench | One repair | changes every place it's used
+```
+
+### Why frameworks exist
+You have seen the pattern in plain JavaScript: keep the truth in a variable, and draw the page from it. With a counter that's five lines. With a shop you write hundreds of lines that say *find this element, change that text, remove that class*, and each is a chance to forget one. A framework turns it round. You describe **what the page looks like for a given state**, and it works out which changes are needed.
+
+```compare Imperative | Declarative
+You say | How to change the page | What the page is
+Example | “Find #count and set its text to 5” | “Here stands the count”
+When the state changes | You update each place | It updates all of them
+same: In the end, the same DOM methods are called. The question is by whom.
+```
+
+### The same component in three frameworks
+```tabs A card for a seat
+==> jsx | React: a function that returns markup
+export function SeatCard({ seat }) {
+  return (
+    <article className="seat">
+      <h3>Seat {seat.number}</h3>
+      <p>{seat.free ? "Free" : "Taken"}</p>
+    </article>
+  );
+}
+==> html | Vue: one file with script and template
+<script setup>
+defineProps({ seat: { type: Object, required: true } });
+</script>
+<template>
+  <article class="seat">
+    <h3>Seat {{ seat.number }}</h3>
+    <p>{{ seat.free ? "Free" : "Taken" }}</p>
+  </article>
+</template>
+==> javascript | Angular: a class with a template
+@Component({
+  selector: "app-seat-card",
+  template: `
+    <article class="seat">
+      <h3>Seat {{ seat().number }}</h3>
+      <p>{{ seat().free ? "Free" : "Taken" }}</p>
+    </article>`,
+})
+export class SeatCard { seat = input.required<Seat>(); }
+```
+Look for the common parts: a **name**, an **input** (`seat`), and a **template** with holes. Curly braces mean “here comes a value”: one pair in React, two in Vue and Angular.
+
+### Markup that isn't quite HTML
+JSX looks like HTML and is JavaScript. So `class` is called `className` and `for` is called `htmlFor`, since the plain words mean something else in JavaScript. Every tag must be closed: `<br />`. And a component returns **one** root; if you need two, wrap them in `<>…</>`. Vue and Angular use real HTML with additions such as `v-if` and `@if`. In all three, component names begin with a capital letter or contain a hyphen, and that is how the framework tells yours from HTML's.
+
+### Cutting a page into components
+Take a pencil and draw boxes around the parts of a design. Each box that has a name is a candidate.
+
+```diagram A library page as a tree of components
+[LibraryPage] -> [Header]
+[LibraryPage] -> [Filters]
+[LibraryPage] -> [SeatList] -> [SeatCard]
+[LibraryPage] -> [Summary]
+```
+How small? Too few, and a file has 800 lines. Too many, and you open 15 files to understand a button. Three signs that something wants to be a component: it appears **more than once**, it has a **life of its own** (opens, loads, is typed into), or the file no longer fits on a screen.
+
+```worked What reuse saves
+given: A price is shown in 34 places as “₹1,299.00”
+given: The design changes: paise are no longer shown when they're 00
+find: The number of places to change with copies, and with a component `<Price>`
+- Copies | 34, in 12 files
+- Component | 1
+answer: One place, and none can be forgotten. The other 33 weren't “less work the first time” but a debt.
+```
+
+### Text is safe
+Whatever you put between the braces is inserted as **text**. If a student's name is `<script>…`, the letters appear and nothing runs. The door you have to open on purpose is called `dangerouslySetInnerHTML` in React, `v-html` in Vue and `[innerHTML]` in Angular (which cleans it first). Don't open it for text from users.
+
+> Name components by what they are for the user (`SeatCard`, `BookingForm`), not by how they look (`BlueBox`). The design changes, the purpose stays.
+
+! Never define a component inside another one. In React it is a *new* component at each drawing, so the old one is thrown away together with whatever was typed into it.
+
+```exam
+2 | What is a component?
+A reusable part of a user interface that has its markup, logic and data in one unit, takes inputs, and can be used like an element.
+
+5 | Explain the difference between imperative and declarative user interfaces with an example.
+**Imperative**: `document.querySelector("#n").textContent = count` in each place where `count` changes; the programmer keeps state and page in step. **Declarative**: `<p>{count}</p>`; the programmer describes the page for any count, and the framework applies the difference. The second scales, since forgotten updates can't happen.
+
+10 | Divide a page of a hospital's doctors (search, list with photo, name, speciality and “Book”, details of the chosen doctor) into components. Draw the tree and justify it.
+~~~diagram Components of the page
+[DoctorsPage] -> [SearchBar]
+[DoctorsPage] -> [DoctorList] -> [DoctorCard] -> [BookButton]
+[DoctorsPage] -> [DoctorDetails] -> [BookButton]
+~~~
+`DoctorsPage` knows the search text and who is chosen, since three children need them. `SearchBar` shows the text and reports changes; it can be used elsewhere. `DoctorList` only repeats. `DoctorCard` appears often and is one thing to look at. `BookButton` is used in two places and has a life of its own (waiting, booked, failed). `DoctorDetails` is separate because it's shown only for a choice. Not separate: the photo or the name, which are single elements without behaviour. Test of the cut: each component can be described in one sentence without “and”.
+```
+? Forty cards need a new border. How many files do you change if the card is a component?
+* One
+- Forty
+- None, components can't be changed
+- One for each page
+= The forty places use the component. Only its own file says how it looks.
+
+# 2
+## 25 | Props and State: What Comes From Outside, and What Changes Inside
+A component that always looks the same is a stamp. Two things bring it to life. **Props** are handed in from outside: *this card shows seat 14*. **State** is what the component remembers by itself: *the menu is open*. Nearly every question in front-end work, “why doesn't it update?”, “where do I put this?”, is a question about these two words.
+
+@ Props and state | Props are the inputs a parent passes to a component; the component treats them as read-only. State is data owned by a component that may change over time; a change causes it to be rendered again. | Props: what you're told. State: what you remember. | A lamp is *told* its brightness by the dimmer. The dimmer *remembers* its position.
+
+```picture flow Down as data, up as a message
+inbox | Parent | owns the state
+satellite | Props | go down
+hand | The user clicks | in the child
+bell | An event | goes up
+loop | New state | everything is drawn again
+```
+
+### The one-way street
+Data flows **down**, messages go **up**. A child never changes its props. It says: something has happened. The parent decides what follows, changes its state, and new props flow down.
+
+```diagram One round
+[Parent: count = 2] -> [Child shows 2]
+[Child shows 2] -> {Click on +} : event -> [Parent: count = 3]
+[Parent: count = 3] -> [Child shows 3]
+```
+That seems a detour. It pays off as soon as something is wrong: if a number is false, only its owner can have made it so.
+
+```tabs A counter with an owner
+==> jsx | React
+function Counter({ value, onChange }) {
+  return <button onClick={() => onChange(value + 1)}>{value}</button>;
+}
+function Page() {
+  const [votes, setVotes] = useState(0);
+  return <Counter value={votes} onChange={setVotes} />;
+}
+==> html | Vue
+<script setup>
+const props = defineProps({ value: Number });
+const emit = defineEmits(["change"]);
+</script>
+<template><button @click="emit('change', props.value + 1)">{{ value }}</button></template>
+<!-- In the parent: const votes = ref(0);  <Counter :value="votes" @change="votes = $event" /> -->
+==> javascript | Angular
+@Component({ selector: "app-counter", template: `<button (click)="changed.emit(value() + 1)">{{ value() }}</button>` })
+export class Counter { value = input.required<number>(); changed = output<number>(); }
+// In the parent: votes = signal(0);  <app-counter [value]="votes()" (changed)="votes.set($event)" />
+```
+
+### Changing state: tell the framework
+The framework draws again only if it **notices** the change. In React you call the setter; `votes = 3` changes a variable that nobody watches. In Vue you change `votes.value`, in Angular `votes.set(3)`. And in React, objects and lists must be **new** ones, since React asks “is it another object?” and doesn't look inside.
+
+```jsx Three ways to change a list in React
+todos.push(item); setTodos(todos);        // wrong: the same list, nothing happens
+setTodos([...todos, item]);               // right: a new list
+setTodos((old) => [...old, item]);        // best: works even if two changes come at once
+```
+
+```worked Why does the counter go up by one only?
+given: In React, one click runs `setN(n + 1); setN(n + 1); setN(n + 1);` with n = 5
+find: The new value, and the value with `setN((old) => old + 1)` three times
+- `n` is a constant of *this* drawing: 5 in all three lines | 6, 6, 6 → 6
+- With a function, each gets the result of the one before | 5 → 6 → 7 → 8
+answer: 6 against 8. State isn't a variable that changes under your hands. It is a photo of the moment.
+```
+
+### Where should the state live?
+As **low** as possible, as high as necessary. If only one component needs it, it lives there. If two need it, it moves up to their **nearest common parent**. This is called *lifting state up*.
+
+| The state | Lives in |
+| Is this menu open? | The menu |
+| What is typed into this field? | The form |
+| Which seat is chosen, if list and details need it? | Their common parent |
+| Who is logged in? | At the very top, or in a store |
+| Which page, which filter? | In the **address**, so it can be shared |
+
+### Don't store what you can calculate
+```compare Stored twice | Calculated
+State | `items`, `total`, `count` | `items`
+After a change | Three things to update | Nothing to do
+Can contradict itself | Yes: total ₹0 with three items | No
+same: The page looks the same, as long as nobody forgets anything.
+```
+`const total = items.reduce(…)` in the component is enough. Vue calls this `computed`, Angular too, React has `useMemo` for the rare case that the calculation is slow. Rule of thumb: for each piece of state ask, *could I work it out from the others?*
+
+> Props you only pass on through three levels to reach a grandchild are called **prop drilling**. Two levels are fine. For more, pass the finished child instead, or use a context or store.
+
+! Copying a prop into state, `useState(props.value)`, takes the value of the *first* moment. When the parent changes it later, your copy doesn't. This is a bug in half of all first projects.
+
+```exam
+2 | What is the difference between props and state?
+Props come from the parent and can't be changed by the component. State belongs to the component, which can change it; a change draws it again.
+
+5 | What does “lifting state up” mean? Give an example.
+If two components need the same data, the state is moved to their nearest common parent, which passes it down as props and receives changes through events. Example: a search field and a result list; the text lives in the page, not in the field.
+
+10 | A shop has a list with quantities, a sum in the head, and a button “Clear”. Decide on the state, its place, and what is calculated. What goes wrong with other choices?
+**State**: one list of `{ id, quantity }`, in the page above list and head. **Calculated**: the sum, the number of items, whether “Clear” is active. **Down**: each row gets its item and quantity; the head gets the sum. **Up**: `quantityChanged(id, n)`, `cleared()`. The change makes a new list: `items.map((i) => i.id === id ? { ...i, quantity: n } : i)`.
+**Other choices.** Quantity in the row: the head can't know the sum. The sum as a state of its own: it's forgotten when “Clear” is pressed, and shows ₹2,300 for an empty cart. Two copies, in the list and the head: which one is true? Changing the object in place: React doesn't notice, and the page stays as it was. All of it in a global store: works, but every part then depends on it, and it's unnecessary for one page.
+```
+? A list is filtered by a text. What belongs in the state?
+* The whole list and the text
+- Only the filtered list
+- The list, the text and the filtered list
+- Nothing
+= The filtered list follows from the two others. Stored on its own, it could be out of date.
+
+# 3
+## 25 | Lists and Conditions: Showing Many, Showing Some
+Ninety percent of what a page shows are lists: messages, products, results. And lists have moods. They're empty, they're loading, one entry is selected, another one is sold out. This chapter is about repeating and choosing, and about the small word `key`, whose neglect causes the strangest bugs you'll ever see.
+
+@ Key | A key is an identifier that is stable and unique among siblings, by which a framework matches the elements of a list between two renderings, so that existing ones are moved instead of rebuilt. | A name tag for each entry. | The seat with the id 14 is still the same seat when it moves from place 3 to place 1.
+
+```picture flow Without name tags, chaos in the cloakroom
+shirt | Ten coats | ten entries
+label | A number on each | the key
+shuffle | Somebody sorts them | the order changes
+check | Each finds its owner | what was typed stays with its row
+```
+
+### Repeating and choosing
+```tabs A list with three moods
+==> jsx | React: it's plain JavaScript
+function Seats({ seats }) {
+  if (seats.length === 0) return <p>No free seats right now.</p>;
+  return (
+    <ul>
+      {seats.map((seat) => (
+        <li key={seat.id}>
+          Seat {seat.number} {seat.window && <span>by the window</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+==> html | Vue: v-if and v-for
+<p v-if="seats.length === 0">No free seats right now.</p>
+<ul v-else>
+  <li v-for="seat in seats" :key="seat.id">
+    Seat {{ seat.number }} <span v-if="seat.window">by the window</span>
+  </li>
+</ul>
+==> html | Angular: control flow in the template
+<ul>
+  @for (seat of seats(); track seat.id) {
+    <li>Seat {{ seat.number }} @if (seat.window) { <span>by the window</span> }</li>
+  } @empty {
+    <li>No free seats right now.</li>
+  }
+</ul>
+```
+
+### What the key is really for
+The framework has two lists, the old and the new, and must find out what has happened. Without names it compares *place by place*. If a new entry comes in **at the front**, every place looks different.
+
+```worked How many rows are touched?
+given: A list of 1,000 rows, and a new one is put in at the front
+find: The rows changed with the index as the key, and with an id
+- Index | place 0 was Asha and is now the new one, place 1 was Ravi and is now Asha …: 1,000 changed + 1 new
+- Id | 1,000 are known and only move: 1 new
+answer: 1,001 against 1. And that isn't even the worst part.
+```
+The worst part: rows have **memory**. Somebody has typed half a comment in row 0. With the index as the key, the text stays in *place* 0, and now it stands beside another person. With ids, it wanders along with its owner.
+
+! The index is allowed as a key only if the list never changes its order and nothing is put in or taken out. A random number as a key is worst of all: every entry is new at every drawing, and the field loses its focus at every letter.
+
+### The 0 that appears from nowhere
+In React, `{messages.length && <List />}` shows a lonely **0** if there are no messages. `&&` gives back its left side when it is falsy, and 0 is a value that can be shown. Write `messages.length > 0 && …`.
+
+### Four moods, thought of before
+```diagram Which view?
+(The list) -> {Loading?} : yes -> [Placeholder rows]
+{Loading?} : no -> {Error?} : yes -> [Message and “Try again”]
+{Error?} : no -> {Empty?} : yes -> [Invitation]
+{Empty?} : no -> [The entries]
+```
+There are even two kinds of empty. *“You have no notes yet. Write the first one.”* and *“No note matches ‘entorpy’. Clear the search.”* They need different words, because the user can do different things.
+
+```compare Not in the page (`v-if`, `&&`) | Hidden (`v-show`, CSS)
+The element | Doesn't exist | Exists, invisible
+What was typed in it | Lost | Kept
+Costs | When it's switched | Once, at the start
+Good for | Rarely shown, or not allowed | Switched often, such as tabs
+same: The user sees no difference at first.
+```
+
+### Sorting and filtering
+Calculate the shown list from the full one, at every drawing: `const shown = seats.filter(isFree).toSorted(byNumber)`. Mind the word `toSorted`. `sort` changes the original list, which is a prop or a state, and that is not yours to change in passing.
+
+### Very long lists
+10,000 rows make a page heavy, whatever the framework: each is several elements that need memory and layout. Nobody reads 10,000 rows. Show pages of 50, or use a **virtual list**: only the 20 rows in sight exist, and they are filled anew while scrolling.
+
+| Entries | What to do |
+| Up to 200 | Just show them |
+| Up to 2,000 | Pages, or “Show more” |
+| More | Search first, a virtual list, or paging on the server |
+
+> Pull a row out into a component of its own as soon as it has a button. It then gets its own state, its own name and its own test.
+
+```exam
+2 | Why does an element of a list need a key?
+So the framework can match old and new entries when the list changes. It then moves elements instead of rebuilding them, and their state stays with the right entry.
+
+5 | Why is the index a poor key? Show the problem.
+List: 0 Asha, 1 Ravi, with a text field in each row; a note is typed at Asha. Meena is added at the front: 0 Meena, 1 Asha, 2 Ravi. For the framework, key 0 is the same element as before, so the note now stands beside Meena. With `key={person.id}` the row moves together with its note.
+
+10 | Write a component for search results with loading, error, two kinds of empty, and the list. Explain the order of the conditions.
+~~~jsx Results with all moods
+function Results({ query, state, onRetry, onClear }) {
+  if (state.status === "loading") return <Rows count={5} />;
+  if (state.status === "error")
+    return <p role="alert">The search didn't work. <button onClick={onRetry}>Try again</button></p>;
+  if (state.items.length === 0)
+    return query
+      ? <p>Nothing matches “{query}”. <button onClick={onClear}>Clear the search</button></p>
+      : <p>Type a subject to begin.</p>;
+  return <ul>{state.items.map((item) => <li key={item.id}>{item.title}</li>)}</ul>;
+}
+~~~
+**Order**: loading first, since as long as nothing has arrived one can't say “empty”. Then the error, which must never look like “nothing found”. Then empty, told apart by whether something was searched for. The normal case stands last and unindented. Each mood offers a next step. `status` is **one** value with three possibilities instead of `isLoading` and `isError`, which could both be true. `role="alert"` makes the message heard.
+```
+? In a to-do list with the index as the key, you delete the first entry, and the tick moves to the wrong one. Why?
+* The tick belongs to place 0, not to the entry
+- Ticks can't be stored
+- The list is too short
+- `filter` is broken
+= Key 0 still exists after deleting and keeps its state. With the entry's id as the key, its state goes with it.
+
+# 4
+## 25 | Forms in Components: Who Owns the Text?
+A field in plain HTML looks after itself: the browser stores what you type. A component wants to know it as well, so that it can check, count and send. So who owns the text, the field or the component? There are two answers, and both are right in their place.
+
+@ Controlled input | A controlled input is a form element whose value is determined by component state and whose changes are reported back to that state, making the state the single source of truth. | The field shows what the program knows, letter by letter. | You type “a”, the state becomes “a”, the field shows the state.
+
+```picture flow The loop of one letter
+pencil | You type | an input event
+bell | Reported | the new text goes to the state
+brain | Remembered | the state changes
+picture | Shown | the field gets the state's value
+```
+
+```compare Controlled | Uncontrolled
+Truth is in | The state | The field
+You know the text | At every letter | When it's sent
+Good for | Live checks, counters, dependent fields | Simple forms: read once on submit
+Code | More | Less
+same: Both send the same data in the end.
+```
+
+### Binding a field
+```tabs A field bound to the state
+==> jsx | React: value and onChange, written out
+const [email, setEmail] = useState("");
+<label htmlFor="email">Email</label>
+<input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+==> html | Vue: v-model does both
+<label for="email">Email</label>
+<input id="email" type="email" v-model.trim="email" />
+==> html | Angular: a typed control
+<label for="email">Email</label>
+<input id="email" type="email" [formControl]="email" />
+<!-- email = new FormControl("", { nonNullable: true, validators: [Validators.required, Validators.email] }) -->
+```
+Two traps in React: with `value` and no `onChange`, the field is **frozen**. And with `useState()` without a start value, it's `undefined`, the field begins uncontrolled, and a warning appears at the first letter. Start with `""`.
+
+### What the state of a form consists of
+Not only the values. A pleasant form knows three things about each field.
+
+| Knows | For |
+| The value | Sending |
+| Touched: has the visitor left it once? | Not scolding too early |
+| The problem, **calculated** from the value | Showing the message |
+And about the whole form: is it being sent, has it been sent, what did the server say?
+
+```diagram The life of a form
+[Filling in] -> {Press Send} : valid -> [Sending] -> {Answer?} : ok -> (Done)
+{Press Send} : problems -> [Show them, focus the first] -> [Filling in]
+{Answer?} : 422 -> [Show the server's messages] -> [Filling in]
+{Answer?} : no network -> [Keep everything, offer “Try again”] -> [Filling in]
+```
+
+### A complete small form in React
+```jsx Booking a seat
+function Booking({ onBooked }) {
+  const [form, setForm] = useState({ name: "", hours: "2" });
+  const [touched, setTouched] = useState({});
+  const [status, setStatus] = useState("idle");
+  const problems = {
+    ...(form.name.trim() ? {} : { name: "Tell us your name" }),
+    ...(+form.hours >= 1 && +form.hours <= 4 ? {} : { hours: "Between 1 and 4 hours" }),
+  };
+  async function submit(event) {
+    event.preventDefault();
+    setTouched({ name: true, hours: true });
+    if (Object.keys(problems).length || status === "sending") return;
+    setStatus("sending");
+    try { onBooked(await book(form)); }
+    catch { setStatus("failed"); }
+  }
+  /* … fields, each with its message if touched … */
+}
+```
+`problems` isn't state. It follows from the values, so it can never be out of date. And the values are **text**, also the hours; they become a number when they're used.
+
+```worked How many drawings does typing cause?
+given: A page with a form and a table of 2,000 rows in the same component; one drawing of the table takes 40 ms
+given: A fast typist makes 8 letters a second
+find: The time for each second of typing, and the remedy
+- Each letter changes the state and draws the whole component | 8 × 40 = 320 ms a second
+- One letter is delayed by | 40 ms: the field feels sticky
+- With the form in a component of its own | the table isn't touched
+answer: Put the state where it is used. Splitting the component costs two lines and solves it completely, without any `memo`.
+```
+
+### Checks: twice, with different aims
+In the browser for a quick, kind answer. On the server because it can't be trusted. If both are in JavaScript, share the rules: a **schema** (with Zod or Valibot, for example) stands in one file and is used by both. And some things only the server can know: is this email already in use? So a form must be able to show the server's messages beside the right field.
+
+### Small things that make it good
+Enter sends, because it's a real `<form>` with a `submit` event. The button says what it does (“Book the seat”), and “Booking…” while it does. It isn't greyed out while something is missing, for nobody would know why; pressing it shows what's missing. After an error, everything typed is still there. `autocomplete="email"` saves 20 letters.
+
+> For three fields, write it by hand. For thirty fields with steps and dependent rules, take a library such as React Hook Form or VeeValidate. In Angular, reactive forms are built in.
+
+```exam
+2 | What is a controlled input?
+A field whose value comes from the component's state and whose changes update that state, so the state is always what is seen.
+
+5 | When is an uncontrolled form enough? Show how it's read.
+If nothing has to react while typing, for example a simple contact form. On submit: `const data = Object.fromEntries(new FormData(event.currentTarget));`. The fields need `name` attributes. Less code and no drawing at each letter; live checks and dependent fields are harder.
+
+10 | Design a form in which the city depends on the chosen state (Bundesland, province), the PIN must have six digits, and the email may already exist. Describe state, checks and messages.
+**State**: `{ state, city, pin, email }`, `touched`, `status`, `serverProblems`. **Dependence**: when the state changes, the city is cleared in the *same* change, or “Pune in Kerala” remains. The list of cities is calculated from the state, not stored. **Checks in the browser**, calculated at each drawing: state and city chosen; `/^[1-9]\d{5}$/` for the PIN; the shape of the email. Shown only for touched fields, and for all after pressing Send. **On the server**: everything again, and the uniqueness of the email, answered with 409 or 422 and `{ email: "This address already has an account. Log in?" }`; the message disappears when the field changes. **While sending**: the button says “Creating…”, a second press does nothing. **Failure**: everything stays. **Accessibility**: labels, `aria-invalid`, `aria-describedby`, focus on the first problem. Not asked: the state, if it can be worked out from the PIN.
+```
+? In React, a field shows a value, but nothing you type appears. What is missing?
+* An `onChange` that updates the state
+- A `name` attribute
+- A `key`
+- `preventDefault`
+= The field shows the state. If the state doesn't change, neither does the field.
+
+# 5
+## 25 | Fetching Data in Components: Loading, Late and Out of Date
+The data for your page isn't there yet when the page is drawn. It's in Mumbai, and it needs 300 milliseconds on a good day. A component must draw something *now*, and again when the answer comes. In between, the user may have gone somewhere else. Three quarters of the difficulty of front-end work lies in this gap.
+
+@ Side effect | A side effect is an interaction of a component with something outside its rendering, such as a network request, a timer or a subscription, which must be started and cleaned up at defined moments of its life. | Anything besides drawing. | Start a request when the component appears, cancel it when it goes.
+
+```picture flow A parcel that's on its way
+hand | Order | the request goes out
+hourglass | Waiting | show something calm
+package | It arrives | state changes, draw again
+house | You've moved | ignore a late parcel
+```
+
+### The basic form
+```tabs Load the seats of a floor
+==> jsx | React: an effect with a clean-up
+function Seats({ floor }) {
+  const [state, setState] = useState({ status: "loading" });
+  useEffect(() => {
+    const stop = new AbortController();
+    setState({ status: "loading" });
+    getSeats(floor, stop.signal).then(
+      (seats) => setState({ status: "ready", seats }),
+      (error) => { if (error.name !== "AbortError") setState({ status: "error" }); },
+    );
+    return () => stop.abort();
+  }, [floor]);
+  /* … draw by state.status … */
+}
+==> html | Vue: watch the input, clean up
+<script setup>
+const props = defineProps({ floor: Number });
+const state = ref({ status: "loading" });
+watch(() => props.floor, async (floor, _old, onCleanup) => {
+  const stop = new AbortController();
+  onCleanup(() => stop.abort());
+  state.value = { status: "loading" };
+  try { state.value = { status: "ready", seats: await getSeats(floor, stop.signal) }; }
+  catch (error) { if (error.name !== "AbortError") state.value = { status: "error" }; }
+}, { immediate: true });
+</script>
+==> javascript | Angular: a resource does it for you
+floor = input.required<number>();
+seats = httpResource<Seat[]>(() => `/api/floors/${this.floor()}/seats`);
+// In the template: seats.isLoading(), seats.error(), seats.value()
+```
+The list at the end of React's effect, `[floor]`, says: *do it again when the floor changes*. Leave the list out, and it runs after **every** drawing. The effect changes the state, the state draws again, the effect runs again: an endless loop, and a server that wonders.
+
+### The late answer
+```worked Which floor is shown?
+given: The user clicks “Floor 1”, and 0.2 s later “Floor 2”
+given: The answer for floor 1 takes 1.5 s, for floor 2 only 0.3 s
+find: What is on the screen after 2 s, without and with a clean-up
+- Floor 2 arrives | at 0.2 + 0.3 = 0.5 s: shown
+- Floor 1 arrives | at 1.5 s: overwrites it
+- With `abort` in the clean-up | the request for floor 1 is cancelled at 0.2 s
+answer: Without it, the heading says “Floor 2” and the seats are those of floor 1. This is a **race condition**. It never shows on your laptop, where the server is one millisecond away.
+```
+
+### One status, not three flags
+`isLoading`, `isError` and `data` as three separate states allow eight combinations, and most of them are nonsense: loading *and* failed *with* data? One value `status` with the words `loading`, `error`, `ready` allows three. Impossible things should be impossible to write.
+
+### A cache instead of effects
+If you load like this in ten components, each loads for itself. The user goes back and waits again for what he saw a second ago. Libraries such as **TanStack Query** (for all three frameworks) or SWR treat data from the server as what it is: a **copy** that gets old.
+
+```jsx The same with a query
+const { data: seats, isPending, isError, refetch } = useQuery({
+  queryKey: ["seats", floor],
+  queryFn: ({ signal }) => getSeats(floor, signal),
+  staleTime: 30_000,
+});
+```
+| Built in | By hand, you'd have to |
+| The same request only once | Share a store |
+| Shown at once from the cache, then refreshed | Write a cache |
+| Late answers ignored | Cancel everywhere |
+| Try again after a failure | Loops with waits |
+| Refresh when the window comes back | Listen for events |
+
+```compare State of the page | State of the server
+Owner | You | Somebody else; others change it, too
+Example | Menu open, text in a field | Seats, orders, profile
+Out of date? | Never | From the first second
+Tool | `useState`, `ref`, `signal` | A query with a cache
+same: Both are shown in the same way. Mixing them in one store causes much of the trouble in large apps.
+```
+
+### Changing data
+After “Book seat 14”, the list is out of date. Either load it again (`invalidateQueries(["seats"])`), which is simple and right. Or show the result **at once** and take it back if the server says no: an *optimistic update*. That's right for a heart, and wrong for a payment.
+
+```diagram An optimistic update
+(Click on the heart) -> Show it red -> Send -> {Server says yes?} : yes -> (Keep it)
+{Server says yes?} : no -> Show it as before -> (Say why)
+```
+
+### Waterfalls
+If the page loads the user, then a child loads his orders, and a grandchild loads the pictures, each waits for the one before. Three times 300 ms is nearly a second of placeholders. Load what's independent **side by side**, as high up as possible, best on the server before the page is sent.
+
+> Show placeholders in the *shape* of what will come, with the same height. Then nothing jumps. And show them only after about 200 ms: a flash of grey is worse than a short pause.
+
+```exam
+2 | What is the list of dependencies in React's `useEffect` for?
+It names the values the effect uses. The effect runs again when one of them has changed. An empty list means only once, no list means after every drawing.
+
+5 | What is a race condition when loading data, and how is it avoided?
+Two requests are on the way, and the *older* one answers last and overwrites the newer data. Remedy: cancel the older request in the clean-up (`AbortController`), or ignore its answer by a mark; query libraries do it through the key.
+
+10 | Compare loading with an effect and with a query library for a page with a list, details and a “like”. Discuss caching, errors, updates.
+**Effect**: list and details each need three states, a clean-up against late answers and a way to try again; going back loads again; after a like, the list and the details must both be told. About 80 lines, and three places for the race condition. **Library**: `["posts"]` and `["post", id]` as keys; the details can begin with the data from the list and refresh themselves; going back is immediate; errors are tried again three times. The like is a mutation: optimistically change both entries in the cache, on failure put them back, afterwards mark both as stale. About 25 lines. **Against it**: one more dependency of 12 kB, and new terms (stale, garbage time). **Judgement**: for one request on one page, an effect or the framework's own means are enough; from three on, the library pays off. State of the page itself, such as an open menu, doesn't belong in it.
+```
+? A React component loads data in an effect without a list of dependencies and stores it in the state. What happens?
+* It loads again and again without end
+- It loads once
+- It never loads
+- It loads when the floor changes
+= Storing draws the component again, and without a list the effect runs after every drawing.
+
+# 6
+## 25 | Routing: Many Pages in One
+Click on a link in a classic website: white flash, everything is loaded again, the music stops. In an app built from components, only the middle changes. The address does change, though, and Back works, and the link can be sent to a friend. The part that makes this happen is the **router**.
+
+@ Client-side routing | Client-side routing intercepts navigation, updates the URL through the History API without requesting a new document, and renders the component assigned to the new path. | Change the address and the content, keep the page. | From `/books` to `/books/42`: only the main part is drawn anew.
+
+```picture flow What a click on a link does now
+hand | Click | the router catches it
+map | Address | /books/42, without loading
+magnifier | Look up | which component belongs to it?
+picture | Draw | only that part
+```
+
+### The table of routes
+```tabs Three routes, one of them with a parameter
+==> jsx | React Router
+const router = createBrowserRouter([
+  { path: "/", element: <Layout />, children: [
+    { index: true, element: <Home /> },
+    { path: "books", element: <Books /> },
+    { path: "books/:id", element: <Book /> },
+    { path: "*", element: <NotFound /> },
+  ] },
+]);
+// in Book: const { id } = useParams();
+==> javascript | Vue Router
+const router = createRouter({ history: createWebHistory(), routes: [
+  { path: "/", component: Home },
+  { path: "/books", component: Books },
+  { path: "/books/:id", component: Book, props: true },
+  { path: "/:rest(.*)*", component: NotFound },
+] });
+==> javascript | Angular Router
+export const routes: Routes = [
+  { path: "", component: Home },
+  { path: "books", component: Books },
+  { path: "books/:id", loadComponent: () => import("./book").then((m) => m.Book) },
+  { path: "**", component: NotFound },
+];
+```
+`:id` is a hole in the address. `/books/42` and `/books/7` show the **same** component with another number. That has a consequence: when you go from 42 to 7, the component isn't built anew. It gets a new parameter, and must load again because of it.
+
+### Links, not buttons
+Use the router's own link: `<Link to>`, `<RouterLink to>`, `routerLink`. It becomes a real `<a href>`, so opening in a new tab, copying and the keyboard all work. A `<div onClick={() => navigate("/books")}>` can do none of this.
+
+| You want | Use |
+| Take the user somewhere | A link |
+| Go on after something succeeded | `navigate("/orders/981")` in code |
+| Replace, so that Back doesn't return to it | `navigate(…, { replace: true })`, after a log-in |
+
+### The address is state, too
+Search for “red shoes”, choose size 8, sort by price, go to page 3. Then press reload, or send the link to a friend. If all of it is gone, the state was in the wrong place. What a person might **share, bookmark or go back to** belongs in the address: `/shoes?q=red&size=8&sort=price&page=3`.
+
+```compare In the address | In the component
+Survives a reload | Yes | No
+Can be sent to somebody | Yes | No
+Back undoes it | Yes | No
+Good for | Search, filter, page, tab | Menu open, half-typed text
+same: Both draw the page anew when they change.
+```
+
+### Layouts that stay
+Header and menu don't change from page to page. They belong in a **layout** with a hole (`<Outlet />`, `<router-view>`, `<router-outlet>`) in which the current page appears. Holes can be nested: a settings page with its own side menu has a second one.
+
+```diagram Nested layouts
+[Layout: header and footer] -> [Home]
+[Layout: header and footer] -> [Books]
+[Layout: header and footer] -> [Settings: side menu] -> [Profile]
+[Settings: side menu] -> [Password]
+```
+
+### Load a page only when it's needed
+```worked What does splitting by route save?
+given: An app of 900 kB of JavaScript: a core of 180 kB, 12 pages of 60 kB each
+given: A phone on 1.6 Mbit/s, that is 200 kB/s
+find: The time until the first page can be used, in one piece and split
+- In one piece | 900 ÷ 200 = 4.5 s
+- Core and one page | (180 + 60) ÷ 200 = 1.2 s
+- Each further page | 60 ÷ 200 = 0.3 s, or nothing if fetched when the pointer touches the link
+answer: 1.2 s instead of 4.5 s. Most visitors see two or three of the twelve pages.
+```
+
+### Private pages
+A guard sends people without a log-in to `/login?next=/orders`, and the log-in page sends them on to where they wanted to go. But it's only a **courtesy**. The code of the page is on the visitor's computer and can be read. Real protection is on the server, which doesn't send the *data* without a session.
+
+! Everything works, you deploy, and then `/books/42` gives a 404 after a **reload**. The router lives in the page, and the server knows no file `books/42`. Tell the server to send `index.html` for all unknown paths. This is a setting (“rewrite”), and everybody forgets it once.
+
+### What the browser did for you before
+With a real page change, the browser moves to the top, reads the new title aloud and puts the focus at the beginning. In your app, you must do it: set `document.title`, scroll to the top (but to the old place on Back), and move the focus to the new page's `h1`. Otherwise somebody with a screen reader clicks a link and hears nothing at all.
+
+> Plan the addresses before the pages. `/courses/physics/lessons/3` can be read, guessed and shortened by hand. `/page?id=8841` can't.
+
+```exam
+2 | What is a route parameter?
+A variable part of a path, such as `:id` in `/books/:id`. Its value from the address is handed to the component.
+
+5 | Why does a single-page app often show a 404 after a reload, and what is the remedy?
+The router works only in the loaded page. On a reload, the browser asks the server for `/books/42`, which doesn't exist as a file. Remedy: the server sends `index.html` for unknown paths, and the router takes over; real 404s are then shown by the app.
+
+10 | Design the routes for an online examination: list of exams, an exam with questions, result, a teacher's area. Consider layout, protection, state in the address and losing work.
+**Routes**: `/exams`, `/exams/:id`, `/exams/:id/questions/:n`, `/exams/:id/result`, `/teach/exams`, `/teach/exams/:id/edit`, `*`. **Layouts**: one with a menu for lists; one **without** a menu for the exam, with a clock and the numbers of the questions; one for teachers. **Address**: the question's number is in it, so that Back goes to the previous question and a reload stays there; the answers are *not* in it. **Protection**: a guard for log-in, another for the role; the server checks both again and sends a question only while the exam is running. **Losing work**: answers are stored after each change; leaving with unsaved ones asks first; the end of the time is decided by the server's clock. **Afterwards**: `replace` to the result, so that Back doesn't lead into the finished exam. **Loading**: the teacher's area is a part of its own, since students never need it. **Focus** goes to the question's heading after each change.
+```
+? You go from `/books/42` to `/books/7`, and the page still shows book 42. Why?
+* The component stays and doesn't react to the new parameter
+- The address is wrong
+- The server is slow
+- `:id` allows one value only
+= The same component is used for both. Loading must depend on `id`: in React by the list of the effect, in Vue by a watch.
+
+# 7
+## 25 | Shared State, and What It Costs to Draw
+Two problems arrive together when an app grows. First: more and more parts, far away from each other, need the same thing, such as the user, the cart or the language. Second: it gets slower, because a small change draws a large part of the page. They belong together, for the way you share state decides how much is drawn.
+
+@ Store | A store is an object outside the component tree that holds shared state, offers defined ways to change it, and notifies the components that read it. | A notice board that everybody can read. | The cart: the icon in the header, the page and the button all look at one list.
+
+```picture parts Ways to share
+satellite | Props | from hand to hand
+umbrella | Context | over a whole part of the tree
+clipboard | A store | a board on the wall
+map | The address | everybody can see it
+```
+
+### First ask whether it must be shared
+Most state is needed by one component and its children. Keep it there. Before reaching for a store, try two simpler ways: **lift it up** to the common parent, or **pass the finished part** as a child, so that the levels in between needn't know about it.
+
+```diagram Where does this state belong?
+(A piece of state) -> {Comes from a server?} : yes -> [A query with a cache]
+{Comes from a server?} : no -> {Should a link carry it?} : yes -> [The address]
+{Should a link carry it?} : no -> {Needed by one component?} : yes -> [In it]
+{Needed by one component?} : no -> {Do they have a near parent?} : yes -> [Lift it up]
+{Do they have a near parent?} : no -> [A store or context]
+```
+
+### The same cart in three worlds
+```tabs A small store
+==> javascript | React, with Zustand
+export const useCart = create((set) => ({
+  items: [],
+  add: (item) => set((s) => ({ items: [...s.items, item] })),
+  clear: () => set({ items: [] }),
+}));
+// in the header: const count = useCart((s) => s.items.length);
+==> javascript | Vue, with Pinia
+export const useCart = defineStore("cart", () => {
+  const items = ref([]);
+  const count = computed(() => items.value.length);
+  const add = (item) => items.value.push(item);
+  return { items, count, add };
+});
+==> javascript | Angular, a service with signals
+@Injectable({ providedIn: "root" })
+export class CartService {
+  private readonly list = signal<Item[]>([]);
+  readonly items = this.list.asReadonly();
+  readonly count = computed(() => this.list().length);
+  add(item: Item) { this.list.update((all) => [...all, item]); }
+}
+```
+Notice what they share: the list is changed **only** through named actions. Nobody writes `cart.items = …` from somewhere. If the cart is wrong one day, there are three functions to look at, and not the whole program.
+
+Angular gives the service to whoever asks for it in the constructor or with `inject(CartService)`. This is **dependency injection**: a component says *what* it needs, not how to make it, and a test can hand it a stand-in.
+
+### What “drawing” costs
+A framework doesn't paint the screen anew. It runs the component, gets a description, compares it with the last one, and changes the few elements that differ. The comparison is quick, but it isn't free.
+
+```compare React | Vue and Angular with signals
+After a change of state | Runs the component *and all its children* | Runs only what has read the value
+You have to think of | Not drawing too much | Not losing the connection (`toRefs`, calling the signal)
+Tools | `memo`, `useMemo`, the React Compiler | `computed`
+same: In both, elements of the page that haven't changed aren't touched.
+```
+
+```worked Is it worth a memo?
+given: A dashboard with a clock that changes every second, beside a chart that needs 60 ms to be calculated and 200 small parts that need 0.05 ms each
+find: The time each second, and after two different measures
+- Everything together | 60 + 200 × 0.05 = 70 ms
+- With `useMemo` for the chart's calculation | 0 + 10 = 10 ms
+- With the clock in a component of its own | only the clock: 0.05 ms
+answer: The second measure is free, and better than the first. Move the state **down** to where it changes, before you begin to remember results.
+```
+
+### Remembering
+`useMemo` keeps a *result*, `useCallback` keeps a *function*, `memo` keeps a *component* that got the same props. All three compare by “the same object?”. So `<Chart options={{ color: "red" }} />` is never “the same”, for the braces make a new object every time. The React Compiler, which more and more projects use, puts such memories in by itself. In Vue and Angular, `computed` does the job, and it's the normal way to write a value that follows from others.
+
+! Don't put `useMemo` everywhere “to be safe”. Each one costs memory, a comparison and readability. Measure with the profiler of the developer tools, and treat what is really slow, over 16 ms.
+
+### When not to
+Data from a server in a store is a copy that nobody refreshes. The text of a field in a store draws half the app at every letter. And a store that knows everything is a global variable with a nicer name.
+
+> Read as little as possible from a store: `useCart((s) => s.items.length)` draws the icon only when the *number* changes. `useCart()` draws it at every change of anything.
+
+```exam
+2 | What is prop drilling?
+Handing props through several levels of components that don't need them, only to reach a deep child.
+
+5 | Name three ways to share state and when each fits.
+**Lifting up**: two components with a near common parent. **Context or provide/inject**: a value for a whole part of the tree that rarely changes, such as the theme. **Store**: many distant parts read and change it, such as a cart. (Also the address, for filters and pages.)
+
+10 | An app with 60 components has become slow and its state is hard to follow. Plan the improvement.
+**1. See.** Record a typical action in the profiler: which components are drawn, how long, why? Write a list of all state: what, who changes it, who reads it. **2. Sort it.** Data from the server into a query cache; in most apps this empties half of the store. Filters, page and tab into the address. Open menus and texts into their components. What's left, perhaps user, cart and language, stays in the store. **3. Tidy the store.** Private data, named actions, calculated values as `computed` or selectors, never stored. **4. Draw less.** Move fast-changing state down; pass finished parts as children; read small pieces from the store; split the slow list from the field above it; a virtual list for 5,000 rows. **5. Only now** `memo` for the few parts that are still over 16 ms. **6. Check** with the same recording, and set a limit in a test. Order matters: moving state solves both problems at once, while memory only hides one of them.
+```
+? The search text is in a global store. Each letter draws the whole page. What is the best first step?
+* Keep the text in the search component, and share only the finished search
+- Wrap every component in `memo`
+- A faster computer
+- Remove the search
+= State that changes quickly belongs close to where it is used. Others need the result, not each letter.
+
+# 8
+## 25 | Tested and Quick: Trusting Components
+A component is a small machine with levers and a display. How do you check a machine? You don't open it and count the wheels. You press a lever and look at the display. Good component tests do the same: they do what a user does, and look at what a user sees. The second half of this chapter is about the user's patience, the other thing you can measure.
+
+@ Component test | A component test renders a component in a (real or simulated) browser environment, interacts with it through its accessible interface and asserts on its visible output or emitted events. | Press, look, compare. | Click on “Add”, and the text “1 item” appears.
+
+```picture flow A test sees what the user sees
+hand | Render | put it on the bench
+magnifier | Find | by role and name
+hand | Use | click, type
+eye | Look | is the text there?
+```
+
+### A test like a user
+```tabs Adding a seat to the booking
+==> jsx | React with Testing Library
+test("books a free seat", async () => {
+  const onBook = vi.fn();
+  render(<SeatCard seat={{ number: 14, free: true }} onBook={onBook} />);
+  await userEvent.click(screen.getByRole("button", { name: "Book seat 14" }));
+  expect(onBook).toHaveBeenCalledWith(14);
+});
+test("a taken seat can't be booked", () => {
+  render(<SeatCard seat={{ number: 14, free: false }} />);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.getByText("Taken")).toBeVisible();
+});
+==> javascript | Vue with Testing Library
+test("books a free seat", async () => {
+  const { emitted } = render(SeatCard, { props: { seat: { number: 14, free: true } } });
+  await userEvent.click(screen.getByRole("button", { name: "Book seat 14" }));
+  expect(emitted().book[0]).toEqual([14]);
+});
+==> javascript | Angular with Testing Library
+test("books a free seat", async () => {
+  const book = vi.fn();
+  await render(SeatCard, { inputs: { seat: { number: 14, free: true } }, on: { book } });
+  await userEvent.click(screen.getByRole("button", { name: "Book seat 14" }));
+  expect(book).toHaveBeenCalledWith(14);
+});
+```
+
+### Find things as people do
+| Order | Search by | Because |
+| 1 | Role and name: `getByRole("button", { name: "Book" })` | A screen reader finds it the same way |
+| 2 | Label: `getByLabelText("Email")` | For fields |
+| 3 | Text: `getByText("Taken")` | For content |
+| 4 | `getByTestId` | Only if nothing else works |
+
+A test that looks for `.btn-primary > span:nth-child(2)` breaks at the next design and tells you nothing. And if `getByRole` *can't* find your button, that is a finding: a blind user can't find it either.
+
+```compare Tests behaviour | Tests the inside
+Checks | “After the click it says 1 item” | “The state `count` is 1”
+After a rewrite with the same behaviour | Green | Red
+After a real mistake | Red | Perhaps green
+same: Both run code. Only the first one tells you whether a user can work with it.
+```
+
+### Requests in tests
+Don't ask a real server; it's slow and answers differently every day. Replace the **network**, not your own function: a tool such as MSW answers `GET /seats` with what you give it. Then the whole way is tested, including the reading of the answer. And test the failure: answer with 500, and expect the message and the button “Try again”.
+
+```diagram Which kind of test for what?
+(Something to check) -> {A calculation?} : yes -> [Unit test of the function]
+{A calculation?} : no -> {One part and its behaviour?} : yes -> [Component test]
+{One part and its behaviour?} : no -> {A way across several pages?} : yes -> [Browser test, few]
+```
+
+### Keeping it quick
+Now patience. People notice a delay from about **100 ms**. After a second, their thoughts begin to wander. Three questions cover most cases: how much code is loaded, how much is drawn, and what blocks.
+
+```worked Where does the time go?
+given: Opening a page takes 3.2 s on a cheap phone: loading 700 kB of scripts takes 1.4 s, running them 1.0 s, the data 0.5 s, drawing 2,000 rows 0.3 s
+find: The time after three measures: only this page's code (200 kB), data requested together with the code, 30 rows instead of 2,000
+- Loading | 1.4 × 200 ÷ 700 = 0.4 s
+- Running | 1.0 × 200 ÷ 700 ≈ 0.3 s
+- Data | arrives beside the loading: 0.5 − 0.4 = 0.1 s more
+- Drawing | under 0.01 s
+answer: About 0.8 s instead of 3.2 s. Three quarters of the gain come from *sending less code*.
+```
+| Problem | Remedy |
+| Much code at the start | Split by route, load heavy parts later (`lazy`, `defineAsyncComponent`, `@defer`) |
+| A library for one function | Write the function; look at what the bundle consists of |
+| Too much is drawn | Move the state down, virtual lists |
+| A field stutters | Put off the expensive part: `useDeferredValue`, debounce |
+| A pure display of a value | Angular: a **pure pipe** calculates again only for a new input. Vue: `computed` |
+
+### Angular's pipes in one minute
+A **pipe** changes a value for display: `{{ price | currency:"INR" }}`, `{{ day | date:"d MMM" }}`. Pure pipes are asked again only if their input is a new value, so they are quick. A *method* in the template, `{{ format(price) }}`, runs at every check. That is the classic reason for a slow Angular page.
+
+> Write the test first when you repair a bug. And before you make something faster, write down the number you have now. Without a number before, there's no success after.
+
+```exam
+2 | Why does one search for `getByRole("button", { name: "Save" })` and not for a class?
+Because users find it by role and name, too. The test survives changes of the design and checks accessibility along the way.
+
+5 | What should a component test check, and what not?
+**Yes**: what is seen for given props; what happens after a click or input; which events are sent; the moods loading, empty and error. **No**: names of internal variables, the number of drawings, CSS classes, or the framework itself.
+
+10 | Write the test plan for a search component (field, results, server) and measures if it becomes slow. 
+**Tests.** 1. Empty at the start with a hint. 2. After typing “phy”, one request goes out (with a false clock for the debounce) and three results appear. 3. No result: “Nothing matches”. 4. Server answers 500: a message, and “Try again” works. 5. A late answer: the first search takes longer than the second, and the second one's results stay. 6. Keyboard: arrow down and Enter open a result. 7. An automatic check of accessibility. All with a simulated network. One browser test covers the way from the search to the opened page.
+**If it's slow**: measure whether network, code or drawing is to blame. Network: debounce, cache by search text, only 20 results from the server. Drawing: rows as small components, the text separate from the list, `useDeferredValue` or a virtual list. Code: load the component only when the field is focused. Afterwards, compare the same measurement on the same phone.
+```
+? A test looks for `.card > div > span`. The design is changed, the behaviour isn't, and the test fails. What does that show?
+* The test checks the structure instead of the behaviour
+- The component is broken
+- The framework has a bug
+- Tests are useless
+= A good test fails when a user would notice something. Nobody uses a page by counting `div`s.
+
+# 9
+## 25 | A Complete Project: From an Empty Folder to a Link You Can Send
+You know the parts. A project is something else: the first day without an exercise that tells you what to do. Where do you begin? What do you leave out? When is it finished? This chapter goes the whole way with one example, a page for free seats in the college library, and gives you an order you can use for anything.
+
+@ Minimum viable product | A minimum viable product is the smallest version of a product that lets real users accomplish the core task, so that assumptions can be tested before more is built. | The smallest thing that's useful. | Show free seats. No accounts, no map, no reminders. Yet.
+
+```picture flow From a question to a link
+chat | Ask | one user, one problem
+pencil | Sketch | on paper, in ten minutes
+blocks | Cut | into components and data
+coder | Build | invented data first, then the real server
+check | Check | tests, phone, keyboard
+rocket | Send | a link to three people
+```
+
+### 1. One sentence
+“A student who's standing in the hall sees within five seconds on which floor a seat is free.” It names who, what and how well. Everything that doesn't serve this sentence goes on a list called *later*. The map, the statistics, the dark theme: later.
+
+### 2. Data before design
+Which data does the page need? Write it down as you would like to get it. This is the contract between the front end and the back end, and two people can now work at the same time.
+
+```text What the server will send
+GET /api/floors
+[
+  { "id": 1, "name": "Ground floor", "seats": 60, "free": 12, "updated": "2026-02-03T10:41:00Z" },
+  { "id": 2, "name": "First floor",  "seats": 80, "free": 0,  "updated": "2026-02-03T10:40:10Z" }
+]
+```
+
+### 3. Components and state
+```diagram The tree
+[SeatsPage] -> [Filter: only free]
+[SeatsPage] -> [FloorList] -> [FloorCard] -> [FreeBar]
+[SeatsPage] -> [UpdatedAt]
+```
+| State | Where | Why |
+| The floors | Query cache, refreshed every 60 s | Belongs to the server |
+| “Only floors with free seats” | In the address: `?free=1` | Can be shared |
+| The sum of free seats | Calculated | Follows from the floors |
+
+### 4. Build with invented data
+Write a function `getFloors()` that returns a fixed list, and later make a real request in the same place. You can then show the page on the first evening, and you can show **every mood**: no floor, all full, an error, a name with 40 letters.
+
+```text Folders by topic, not by kind
+src/
+  floors/
+    FloorList.jsx   FloorCard.jsx   FloorCard.test.jsx   floors-api.js
+  ui/
+    Button.jsx      Message.jsx
+  App.jsx
+```
+What changes together lies together. A folder `components/` with 80 files helps nobody.
+
+### 5. A slice through everything
+Don't build all of the front end, then all of the back end. Build **one thin slice** from the click to the database, and bring it online on the second day, ugly as it is. The nasty surprises, CORS, environment variables, the 404 after a reload, come now, when they're small.
+
+```worked How much is realistic?
+given: 4 weeks beside your studies, 8 hours a week
+given: Experience: plans are too short by a factor of 2; a quarter of the time goes to deploying, testing and repairing
+find: The hours for new features, and the number of features of 4 hours each
+- Total | 4 × 8 = 32 h
+- Without the quarter | 24 h
+- Halved, for honesty | 12 h
+- Features | 12 ÷ 4 = 3
+answer: Three. The list with floors, the refresh, the filter. Choose the three best and do them well.
+```
+
+### 6. Before you show it
+| Check | How |
+| All moods | Turn off the network, empty the data |
+| Phone | A real one, in your hand, in the sun |
+| Keyboard | Without the mouse from top to bottom |
+| Slow | Throttle the network to “Slow 4G” |
+| Text | Read it aloud. “Error: undefined” is out |
+| Tests | The three things that must never break |
+| README | A stranger starts it in five minutes |
+
+### 7. Watch, don't explain
+Give it to three people and say only: *find a free seat*. Then be quiet. Where do they hesitate? Where do they click in vain? Three people find most of the big problems. What they **do** counts more than what they say.
+
+> In an interview you'll be asked about this project. The best stories aren't “I used React”, but “I thought X, the users did Y, so I changed Z”. Keep a file `DECISIONS.md` with three lines for each important choice.
+
+! The last 10% take half of the time: icons, moods, error texts, the small phone. Plan for them, or your project stays “nearly finished” for ever, like most projects on GitHub.
+
+```exam
+2 | What is an MVP?
+The smallest version with which real users can do the core task, built to learn quickly whether the idea is right.
+
+5 | Why does one build a “vertical slice” first?
+A thin function through all layers, from the interface to the database and online, shows early whether the parts fit together. Problems of deployment and interfaces are found when little depends on them, and there is always something that can be shown.
+
+10 | Plan a web app for lost and found objects at your college: goal, data, components, state, order of work, checks, and what you leave out.
+**Goal**: whoever has lost something sees in ten seconds whether it was handed in. **Data**: `item { id, what, place, foundOn, photo, status }`. **Pages**: the list with search, one item, “I found something”. **Components**: `ItemsPage`, `SearchBar`, `ItemList`, `ItemCard`, `ItemPage`, `FoundForm`, `Message`. **State**: items in the query cache; search and category in the address; the form in its component. **Order**: 1. list with invented data; 2. the slice: one item from the database, online; 3. the form with a photo; 4. search; 5. “Picked up”. **Checks**: empty list, wrong file, 10 MB photo made smaller in the browser, slow network, keyboard; tests for the form and the search; the server checks everything again. **Left out**: accounts (the office confirms the pick-up), chat, automatic recognition of photos. **Privacy**: no names of finders in public; photos of identity cards are refused with a hint to the office. **Success**: after a month, the number of returned things, compared with the notebook in the office.
+```
+? You have four weeks and ten ideas for features. What do you do first?
+* One thin slice of the most important one, online
+- The database for all ten
+- The design for all ten
+- The log-in
+= A slice that works shows whether the plan holds, and from then on every week ends with something useful.

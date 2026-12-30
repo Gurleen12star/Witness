@@ -1,0 +1,1384 @@
+for: js
+
+# 1
+## 25 | Values, Variables and Output: What a Program Remembers
+A calculator knows two numbers and forgets them when you press C. A program can do better: it gives things **names** and finds them again. Nearly every line you'll ever write does one of three things: makes a value, stores it under a name, or shows it. This chapter is about these three, and about the surprises that JavaScript hides in them.
+
+@ Variable | A variable is a named binding that refers to a value. In JavaScript the type belongs to the value, not to the variable. | A label stuck on a value. | `let score = 10;` sticks the label `score` on the number 10. `score = 12;` moves the label.
+
+```picture flow A label, not a box
+label | The name | score
+pushpin | The binding | points at a value
+abacus | The value | 10
+loop | Assignment | the label moves to 12
+```
+
+### The types you'll meet every day
+| Type | Example | `typeof` says |
+| Number | `42`, `3.14`, `-7` | `"number"` |
+| String | `"Pune"`, `'Pune'`, `` `Pune` `` | `"string"` |
+| Boolean | `true`, `false` | `"boolean"` |
+| Undefined | A variable nobody has filled | `"undefined"` |
+| Null | “Nothing, on purpose” | `"object"`, an old mistake that can't be repaired |
+| Object, array | `{ age: 19 }`, `[1, 2]` | `"object"` |
+
+`undefined` means *nobody has said anything*. `null` means *somebody has said: nothing*. An empty field in a form that was never shown is the first; “no middle name” is the second.
+
+### let and const
+```compare const | let
+Can be assigned again | No | Yes
+Must have a value at once | Yes | No
+Use it | Always, unless it must change | For counters and sums
+same: Both exist only inside the braces in which they are made. `var`, the old way, ignores braces and causes puzzles, so it isn't used any more.
+```
+`const` promises less than people think. It fixes the *label*, not the thing it points at. `const list = []; list.push(1);` is fine: the same list, with something in it.
+
+### Numbers that aren't exact
+```worked Why is 0.1 + 0.2 not 0.3?
+given: JavaScript stores every number in binary with 53 significant digits
+find: What `0.1 + 0.2` gives, and how to add money correctly
+- 0.1 in binary never ends, as 1/3 never ends in decimal | it is rounded
+- The sum of two rounded numbers | 0.30000000000000004
+- With paise instead of rupees | 10 + 20 = 30, exactly
+answer: Store money in the smallest unit as a whole number. Divide by 100 only when you show it.
+```
+Whole numbers are exact up to 9,007,199,254,740,991. That is enough for everything except some identifiers, which you should keep as text anyway.
+
+### Text, and how to put values into it
+```javascript Three ways to write the same sentence
+const name = "Asha";
+const marks = 91;
+
+console.log("Hello " + name + ", you have " + marks + " marks.");
+console.log(`Hello ${name}, you have ${marks} marks.`);
+console.log("Hello", name, "you have", marks);
+```
+The second one, a **template literal** with backticks, is the clearest. Between `${` and `}` may stand anything that has a value, even a calculation. It may also run over several lines.
+
+### The plus sign has two jobs
+`2 + 3` is 5. `"2" + 3` is `"23"`. As soon as one side is text, `+` glues. The other signs only calculate, so `"6" / "2"` is 3. What comes from a form or a file is **always text**, so convert it first.
+
+| You have | You want | Write |
+| `"42"` | A number | `Number("42")` |
+| `"42px"` | The number at the start | `parseInt("42px", 10)` |
+| `"abc"` | – | `Number("abc")` gives `NaN`, “not a number” |
+| `42` | Text | `String(42)` |
+
+`NaN` isn't equal to anything, not even to itself. Test with `Number.isNaN(x)`.
+
+```diagram What does a + b do?
+(a + b) -> {Is one of them text?} : yes -> [Glue them together]
+{Is one of them text?} : no -> [Add the numbers]
+```
+
+### Showing something
+`console.log` writes into the developer tools, and it's for you. For a list of similar things, `console.table(list)` draws a table. When something goes wrong, print the *name* as well: `console.log({ total })` shows `{ total: 42 }`, and you know which of your ten outputs it was.
+
+> Names are for people. `const d = 7` needs a comment. `const daysUntilExam = 7` doesn't.
+
+```exam
+2 | What is the difference between `null` and `undefined`?
+`undefined` is the value of something that was never set. `null` is set by the programmer to say “there is no value here”.
+
+5 | What do these give, and why: `"5" + 2`, `"5" - 2`, `"5" * "2"`, `5 + 2 + "a"`?
+`"52"`: one side is text, so + glues. `3`: minus only calculates, so "5" becomes 5. `10`: both become numbers. `"7a"`: from the left, 5 + 2 = 7, then 7 + "a" glues.
+
+10 | Explain variables, scope and the difference between `let`, `const` and `var` with examples. Which should be used, and why?
+A **variable** binds a name to a value. **Scope** is the part of the program where the name is known. `let` and `const` belong to the block, the nearest `{ }`; `var` belongs to the whole function.
+~~~javascript Three scopes
+if (true) { var a = 1; let b = 2; }
+console.log(a); // 1: var has left the block
+console.log(b); // ReferenceError
+~~~
+`const` can't be assigned again, though the object behind it may change. `let` can. `var` may be declared twice and can be read before its line, where it is `undefined`; `let` and `const` give an error there, which shows the mistake at once. **Recommendation**: `const` by default, since a reader then knows that the name keeps its meaning; `let` for what must change; never `var`.
+```
+? `const total = "10" + 5 - 5;` What is `total`?
+* 100
+- 10
+- "1055"
+- NaN
+= "10" + 5 is the text "105". Minus turns it into the number 105, and 105 − 5 = 100.
+
+# 2
+## 25 | Making Decisions: If This, Then That
+A program that always does the same is a recording. It becomes interesting when it can choose: a student with 33 marks passes, one with 32 doesn't; a member pays less; an empty basket shows another message. All choice in all programs comes from one small question that has only two answers: **true or false?**
+
+@ Condition | A condition is an expression whose value is converted to a Boolean and determines which of several branches of a program is executed. | A yes-or-no question that decides the way. | `if (marks >= 33)` asks, and only one of the two blocks runs.
+
+```picture flow A fork in the road
+road | One road | the program runs down
+question | A signpost | marks >= 33 ?
+check | Left | pass
+cross | Right | try again
+```
+
+### Comparing
+| Sign | Means | Example that is true |
+| `===` | Same value and same type | `5 === 5` |
+| `!==` | Not the same | `5 !== "5"` |
+| `<`, `<=`, `>`, `>=` | Order | `3 < 7` |
+| `&&` | Both | `age >= 18 && hasId` |
+| `!` | The opposite | `!isFull` |
+
+For *at least one of the two*, the sign is `||`: `isSunday || isHoliday` is true on both kinds of free day.
+
+There is also `==` with two signs. It converts before it compares, by rules nobody remembers: `0 == ""` is true, `0 == "0"` is true, and `"" == "0"` is false. Use three signs, always.
+
+```javascript Marks to a grade
+function grade(marks) {
+  if (marks < 0 || marks > 100) return "Not a mark";
+  if (marks >= 90) return "A";
+  if (marks >= 75) return "B";
+  if (marks >= 33) return "C";
+  return "Try again";
+}
+```
+Read how the second condition, `marks >= 75`, doesn't ask `marks < 90` as well. It doesn't have to: whoever had 90 has left already. The **order** of the conditions carries information. Turn it round, begin with 33, and everybody gets a C.
+
+```diagram The same as a flowchart
+(marks) -> {below 0 or above 100?} : yes -> [Not a mark]
+{below 0 or above 100?} : no -> {90 or more?} : yes -> [A]
+{90 or more?} : no -> {75 or more?} : yes -> [B]
+{75 or more?} : no -> {33 or more?} : yes -> [C]
+{33 or more?} : no -> [Try again]
+```
+
+### Truthy and falsy
+A condition needn't be a comparison. `if (name)` asks: is there a name? Eight values count as false: `false`, `0`, `-0`, `0n`, `""`, `null`, `undefined`, `NaN`. **Everything** else counts as true, also `"0"`, `"false"`, an empty list `[]` and an empty object `{}`.
+
+! `if (list)` doesn't ask whether the list has entries. An empty list is truthy. Ask `if (list.length > 0)`.
+
+### Choosing a value
+```javascript Three short forms
+const label = count === 1 ? "item" : "items";     // one of two values
+const shown = nickname || "Guest";                  // if empty, null or 0
+const limit = settings.limit ?? 20;                 // only if null or undefined
+```
+
+```worked `||` or `??`
+given: A student sets the number of questions a day to 0, because she is on holiday
+given: `const a = settings.daily || 10` and `const b = settings.daily ?? 10`
+find: Both values
+- 0 is falsy, so `||` takes the other side | a = 10
+- 0 isn't null or undefined, so `??` keeps it | b = 0
+answer: `||` ignores her wish. Use `??` when 0, false or "" are real answers.
+```
+
+### Leave early
+Nested conditions are hard to read, because you must keep all of them in your head. Turn them round: deal with the special cases first and leave. What remains is the normal case, without any indentation.
+
+```javascript Before
+function pay(order) {
+  if (order) {
+    if (order.items.length > 0) {
+      if (!order.paid) {
+        return charge(order);
+      }
+    }
+  }
+}
+```
+```javascript After: guards at the door
+function pay(order) {
+  if (!order) return;
+  if (order.items.length === 0) return;
+  if (order.paid) return;
+  return charge(order);
+}
+```
+
+### switch, or a table
+When one value is compared with many fixed ones, `switch` reads well, if you don't forget the `break`. Often a small object is better still, because it is data and not code.
+
+```javascript A table instead of ten branches
+const DAYS = { mon: "Physics", tue: "Maths", wed: "Chemistry" };
+const today = DAYS[day] ?? "No class";
+```
+
+### Joining conditions
+`&&` stops at the first false, `||` at the first true. This isn't only quicker, it is used on purpose: `user && user.name` never asks for the name of nobody. Shorter today: `user?.name`.
+
+> De Morgan's rule, for when you turn conditions round: *not (A and B)* is *not A or not B*. “Not (rich and famous)” means: not rich, or not famous.
+
+```exam
+2 | What is the difference between `==` and `===`?
+`==` converts both sides to a common type before comparing, so `5 == "5"` is true. `===` compares value and type without converting. The second is safer.
+
+5 | Which values are falsy? Why is `if (count)` dangerous when counting?
+`false, 0, -0, 0n, "", null, undefined, NaN`. If `count` is 0, which is a valid answer, the branch is skipped as if there were no count. Write `if (count !== undefined)` or `count ?? …`.
+
+10 | Write a function for a ticket price: under 5 free, 5 to 11 half price, 60 and older 40% off, members 10% off on top; the full price is ₹400. Explain the order of the conditions and test the borders.
+~~~javascript Ticket price
+function price(age, member) {
+  if (!Number.isInteger(age) || age < 0) throw new Error("Not an age");
+  if (age < 5) return 0;
+  let rupees = 400;
+  if (age < 12) rupees = 200;
+  else if (age >= 60) rupees = 240;
+  return member ? rupees * 0.9 : rupees;
+}
+~~~
+**Order.** The impossible first, so nothing below has to think of it. Then the free case, which leaves at once. Then the two that exclude each other, in `else if`. The member discount comes last, since it applies to whatever is left. **Borders**: 4 → 0; 5 → 200; 11 → 200; 12 → 400; 59 → 400; 60 → 240; 60 and member → 216; −1 → an error. Mistakes live on the borders (`<` or `<=`), so a test takes each border and its neighbour.
+```
+? What does `[] ? "yes" : "no"` give?
+* "yes"
+- "no"
+- undefined
+- An error
+= An empty list is an object, and all objects are truthy.
+
+# 3
+## 25 | Repeating With Loops: Do It Until It's Done
+Add up the marks of three students and you write three lines. Add up a million and you need a loop. Repeating without getting tired or bored is what computers do best, and nearly every program that does something useful has a loop at its heart. The art is not in repeating. It is in **stopping at the right moment**.
+
+@ Loop | A loop is a control structure that executes a block of statements repeatedly as long as a condition holds or once for each element of a collection. | Do this again and again, until I say enough. | `for (const mark of marks) sum += mark;`
+
+```picture flow One turn of a loop
+flag | Start | i = 0
+question | Check | i < 5 ?
+gear | Work | the body runs
+plus | Step | i becomes i + 1
+loop | Again | back to the check
+```
+
+### The parts of a for loop
+```syntax javascript Three parts between two semicolons
+for (let i = 0; i < 5; i++) { console.log(i); }
+---
+let i = 0 | Once, before the first turn. Counting starts at 0, as places in a list do.
+i < 5 | Before every turn. If it's false, the loop is over.
+i++ | After every turn. The same as i = i + 1.
+console.log(i); | The body: 0, 1, 2, 3, 4. Five turns, and 5 itself isn't printed.
+```
+
+### Which loop for what?
+| Loop | Use it when | Example |
+| `for…of` | You want every element | `for (const name of names)` |
+| `for` with `i` | You need the place, or only a part | `for (let i = 1; i < a.length; i++)` |
+| `while` | You don't know how often | Until the guess is right |
+| `do…while` | At least one turn | Ask, then check |
+| `for…in` | The keys of an object | Never for lists |
+
+```sim Adding up marks, turn by turn
+==> javascript
+let marks = [70, 85, 91];
+let sum = 0;
+for (let i = 0; i < marks.length; i++) {
+  sum = sum + marks[i];
+}
+console.log(sum);
+```
+
+### The pattern of the collector
+Look at the program above: a variable is made **before** the loop, changed **in** it, and used **after** it. This shape is everywhere, and only the start value and the change differ.
+
+| Task | Start with | In each turn |
+| Sum | `0` | `sum += x` |
+| Product | `1` | `p *= x` |
+| Largest | The first element | `if (x > best) best = x` |
+| Count | `0` | `if (…) count++` |
+| New list | `[]` | `out.push(…)` |
+
+Starting the largest with 0 is a classic mistake. For the temperatures −8, −3 and −12 it says 0, which isn't even in the list.
+
+### How long does it take?
+```worked Count the steps of two loops
+given: `for` each of n students, compare with each of the n students
+given: One comparison takes 10 nanoseconds
+find: The time for 1,000 and for 100,000 students
+- 1,000 | 1,000 × 1,000 = 1 million × 10 ns = 0.01 s
+- 100,000 | 10¹⁰ × 10 ns = 100 s
+answer: A hundred times more students, ten thousand times more time. Before you write a loop inside a loop, ask whether a `Set` or an object could answer the inner question at once.
+```
+
+### Leaving and skipping
+`break` leaves the loop at once: you have found what you were looking for. `continue` skips the rest of *this* turn: this one doesn't interest me, next please.
+
+```javascript Find the first free seat
+let free = null;
+for (const seat of seats) {
+  if (seat.broken) continue;
+  if (!seat.taken) { free = seat; break; }
+}
+```
+
+### Loops that never end
+```diagram Three questions against an endless loop
+(while loop) -> {Is the condition ever false?} : no -> [Endless]
+{Is the condition ever false?} : yes -> {Does the body move towards it?} : no -> [Endless]
+{Does the body move towards it?} : yes -> {Can a step jump over the end?} : yes -> [Use < instead of !==]
+{Can a step jump over the end?} : no -> (It ends)
+```
+`for (let i = 0; i !== 10; i += 3)` goes 0, 3, 6, 9, 12 and never meets 10. In a browser, an endless loop freezes the whole tab, since nothing else gets a turn.
+
+### Off by one
+The most common mistake in all of programming has a name. A list with 5 elements has the places 0 to 4. `i <= a.length` reads one too many and gets `undefined`. `i < a.length - 1` leaves the last one out. Check with a list of **one** element, and with an **empty** one. If both work, the middle nearly always does.
+
+> Say what is true at the start of each turn: “`sum` holds the marks of all students before number i”. This sentence is called the **loop invariant**. If you can say it, you understand the loop.
+
+```exam
+2 | What is the difference between `break` and `continue`?
+`break` ends the whole loop. `continue` ends only the current turn and goes on with the next one.
+
+5 | Convert into a `while` loop: `for (let i = 10; i > 0; i -= 2) console.log(i);` What is printed?
+~~~javascript With while
+let i = 10;
+while (i > 0) { console.log(i); i -= 2; }
+~~~
+10, 8, 6, 4, 2. At 0 the condition is false before anything is printed.
+
+10 | Write a program that finds the largest and the second largest of a list in one pass. Trace it for `[7, 3, 9, 9, 5]` and name the special cases.
+~~~javascript Two leaders
+function topTwo(a) {
+  let first = -Infinity, second = -Infinity;
+  for (const x of a) {
+    if (x > first) { second = first; first = x; }
+    else if (x > second && x !== first) second = x;
+  }
+  return [first, second];
+}
+~~~
+**Trace.** 7: (7, −∞). 3: (7, 3). 9: (9, 7). 9: equal to first, nothing. 5: not above 7. Result **[9, 7]**. **Invariant**: after each turn, `first` and `second` are the two largest different values seen so far. **Cost**: one pass, n steps; sorting would need n log n. **Special cases**: an empty list and a list with one value leave −Infinity, which must be answered as “there is none”; equal largest values, handled by `x !== first`; negative numbers, handled by starting at −Infinity instead of 0.
+```
+? How often does the body of `for (let i = 3; i <= 9; i += 2)` run?
+* 4 times
+- 3 times
+- 6 times
+- 7 times
+= i is 3, 5, 7 and 9. The end is included because of `<=`.
+
+# 4
+## 25 | Functions: Giving a Piece of Work a Name
+You know how to make tea. You don't think “take a pot, open the tap, wait until it is half full”. You think *make tea*. A **function** does this for a program. It packs steps into a word, and from then on you may use the word without thinking of the steps. Large programs are only possible because of this one idea.
+
+@ Function | A function is a reusable, named block of code that receives values as parameters, executes its statements and returns a value to the place from which it was called. | A machine: something goes in, something comes out. | `area(3, 4)` goes in with 3 and 4 and comes out as 12.
+
+```picture flow A machine with a slot and a tray
+inbox | Input | the arguments: 3 and 4
+gear | Work | the body of the function
+outbox | Output | what `return` hands back
+```
+
+### The parts
+```syntax javascript A function and its call
+function area(width, height) { return width * height; } const wall = area(3, 4);
+---
+function area | The name, a verb or what it gives back.
+(width, height) | Parameters: names for what will be handed in.
+return width * height; | Ends the function and hands the value back.
+area(3, 4) | The call. 3 and 4 are the arguments. The whole expression becomes 12.
+```
+A **parameter** is the empty seat, an **argument** is who sits in it. A function without `return` gives back `undefined`, which is the reason for many surprised faces.
+
+```compare return | console.log
+Goes to | The place of the call | The screen of the developer
+Can be used further | Yes: `2 * area(3, 4)` | No
+Ends the function | Yes | No
+same: Both seem to “give” a value when you try things out in the console, and that's why beginners mix them up.
+```
+
+### Three ways to write one
+```javascript The same function
+function double(x) { return x * 2; }         // declaration: may be called before its line
+const double2 = function (x) { return x * 2; };
+const double3 = (x) => x * 2;                 // arrow: short, returns by itself without braces
+```
+Use the declaration for the main parts of a program and arrows for small ones that you hand to somebody else: `names.map((n) => n.toUpperCase())`.
+
+### Functions are values
+You can store a function in a variable, put it in a list, and give it to another function. That one is then told **what to do**, and not only with what.
+
+```javascript The same walk, different work
+function repeat(times, action) {
+  for (let i = 0; i < times; i++) action(i);
+}
+repeat(3, (i) => console.log("Line", i));
+repeat(2, () => ring());
+```
+Every click handler, every `map` and every timer works like this. Note the difference: `action` is the machine, `action()` starts it. `button.onclick = save()` runs `save` at once and stores its result. It should be `= save`.
+
+### Scope: who can see what?
+A function can see its own variables and those around it. Those around it can't look in. That is protection: two functions may both use `i`.
+
+```diagram Looking for a name
+(Name is used) -> {In this function?} : yes -> [Use it]
+{In this function?} : no -> {In the function around it?} : yes -> [Use it]
+{In the function around it?} : no -> {At the top level?} : yes -> [Use it]
+{At the top level?} : no -> (ReferenceError)
+```
+
+### Closures: a function with a memory
+```javascript Each counter has its own count
+function makeCounter() {
+  let count = 0;
+  return () => { count += 1; return count; };
+}
+const visitors = makeCounter();
+const orders = makeCounter();
+visitors(); visitors(); orders();   // 1, 2, and 1
+```
+`makeCounter` ended long ago, and `count` still lives, because the inner function can see it. Nobody else can: `count` is truly private. This is a **closure**, and interviewers love it.
+
+### Pure functions
+```worked What do these calls give?
+given: `let tax = 5; const a = (x) => x + tax; const b = (x, t) => x + t;`
+given: `a(100)`, then `tax = 18`, then `a(100)`; and `b(100, 5)` twice
+find: The four results
+- a, first | 100 + 5 = 105
+- a, after the change | 100 + 18 = 118
+- b, both times | 105 and 105
+answer: `a` gives two answers to one question, `b` never does. A function that depends only on its parameters and changes nothing outside is called **pure**. It is easy to test, and you can trust it.
+```
+
+### How large should a function be?
+One job. The test: say what it does in one sentence, without “and”. `checkAndSaveAndMail` is three functions. If you need a comment to explain a block of lines, that comment is often the name of a function that wants to be born.
+
+> More than three parameters are hard to remember. Hand in an object: `createUser({ name, email, city })`. The names then stand at the call, and the order doesn't matter.
+
+```exam
+2 | What is the difference between a parameter and an argument?
+A parameter is the name in the definition, an argument is the value given in the call.
+
+5 | What is a closure? Give an example and a use.
+A closure is a function together with the variables of the place where it was made. `makeCounter` returns a function that goes on using `count` after `makeCounter` has ended. Uses: private state, functions with a setting built in (`const addTax = taxer(18)`), and handlers that remember for which row they were made.
+
+10 | Refactor a function that reads marks from a text, works out the average and shows it. Explain the principles.
+~~~javascript Three functions with one job each
+const parseMarks = (text) => text.split(",").map((part) => Number(part.trim())).filter((n) => !Number.isNaN(n));
+const average = (marks) => (marks.length ? marks.reduce((a, b) => a + b, 0) / marks.length : null);
+const showAverage = (value) => (value === null ? "No marks yet" : `Average: ${value.toFixed(1)}`);
+
+output.textContent = showAverage(average(parseMarks(input.value)));
+~~~
+**One job each**: reading, calculating, showing. **Pure**: all three depend only on their input, so each can be tested with one line: `average([])` is null, `parseMarks("1, x, 3")` is `[1, 3]`. **Special cases** have a place: the empty list is caught in `average`, its words in `showAverage`. **Side effects at the edge**: only the last line touches the page. **Reuse**: `average` now also serves the report. The original, one function of 20 lines, could be tested only by typing into the page.
+```
+? `setTimeout(greet(), 1000)` greets at once instead of after a second. Why?
+* The brackets call `greet` immediately and hand over its result
+- 1000 is too small
+- `greet` must be an arrow function
+- `setTimeout` runs everything at once
+= Hand over the function itself: `setTimeout(greet, 1000)`.
+
+# 5
+## 25 | Arrays: Many Things Under One Name
+One student has a name. A class has a list of names. As soon as there is more than one of anything, messages, orders, pixels, you need a list, and in JavaScript that is the **array**. You'll use it more than anything else in the language, so it pays to know its methods as a cook knows the knives.
+
+@ Array | An array is an ordered collection of values, in which each value is accessed by its integer index, starting at 0. | A row of numbered boxes. | `const days = ["Mon", "Tue"]`: `days[0]` is "Mon", `days.length` is 2.
+
+```picture parts A train is an array
+train | The train | the array
+label | Carriage 0, 1, 2 | the index
+person | A passenger | the value
+ruler | How many carriages | length
+```
+
+### Reading and changing
+| You want | Write | Changes the array? | Cost |
+| The first, the last | `a[0]`, `a.at(-1)` | No | 1 step |
+| Add at the end | `a.push(x)` | Yes | 1 step |
+| Remove the last | `a.pop()` | Yes | 1 step |
+| Add at the front | `a.unshift(x)` | Yes | n steps: all move up |
+| Remove the first | `a.shift()` | Yes | n steps |
+| A part as a copy | `a.slice(1, 3)` | No | as many as copied |
+| Cut out or put in | `a.splice(2, 1, x)` | Yes | up to n |
+| Is it in there? | `a.includes(x)` | No | up to n |
+
+`slice` and `splice` differ by one letter and by everything else. **Slice** hands you a piece and leaves the cake alone. **Splice** cuts into the cake.
+
+### The three great methods
+```javascript From orders to a sentence
+const orders = [
+  { item: "Lamp", price: 900, paid: true },
+  { item: "Pen",  price: 20,  paid: false },
+  { item: "Bag",  price: 1400, paid: true },
+];
+const total = orders
+  .filter((order) => order.paid)        // which ones?      → Lamp, Bag
+  .map((order) => order.price)          // what of them?    → 900, 1400
+  .reduce((sum, price) => sum + price, 0); // into one value → 2300
+```
+**filter** keeps some, **map** changes each, **reduce** folds all into one. Read from top to bottom, it is nearly a sentence: *of the orders, the paid ones, their prices, added up.* A loop could do it as well, and you would have to read it to find out what it does.
+
+```worked Follow reduce by hand
+given: `[900, 1400, 50].reduce((sum, price) => sum + price, 0)`
+find: The value of `sum` in each turn
+- Start | sum = 0
+- 900 | 0 + 900 = 900
+- 1400 | 900 + 1400 = 2300
+- 50 | 2300 + 50 = 2350
+answer: 2350. Without the 0 at the end, an empty list would throw an error, so always give the start value.
+```
+
+| Method | Gives back | Question it answers |
+| `map` | A list of the same length | What does each become? |
+| `filter` | A shorter list, or the same | Which ones? |
+| `find` | One element or `undefined` | Where is the first that …? |
+| `some`, `every` | true or false | Does one …? Do all …? |
+| `reduce` | Anything | What do they add up to? |
+| `forEach` | Nothing | Only do something with each |
+
+### Sorting has a trap
+`[10, 9, 1].sort()` gives `[1, 10, 9]`. Without instructions, `sort` compares as **text**, and "10" comes before "9". Tell it how to compare: a negative number means “a first”.
+
+```javascript Three sorts
+marks.toSorted((a, b) => a - b);                       // numbers, small to large
+students.toSorted((a, b) => b.marks - a.marks);        // best first
+names.toSorted((a, b) => a.localeCompare(b, "en-IN")); // text, as people expect
+```
+`sort` changes the list itself, `toSorted` gives a sorted copy.
+
+### Copy or the same thing?
+```diagram What does the assignment do?
+[a] -> [[1, 2, 3]]
+[b = a] -> [[1, 2, 3]]
+[c = [...a]] -> [[1, 2, 3 (a copy)]]
+```
+`const b = a` makes a second label for the **same** list. Whatever you do to `b` happens to `a`. `[...a]` makes a new list. But only one level deep: if the list holds objects, both lists hold the same objects.
+
+! `const b = a; b.push(4)` changes `a` as well. Half of all “it changes by magic” bugs are this one.
+
+### Unpacking
+```javascript Names instead of numbers
+const [first, second, ...rest] = ["Asha", "Ravi", "Meena", "Dev"];
+const [lat, lon] = position;
+[a, b] = [b, a];               // swap without a third variable
+```
+
+> Need “is it in there?” many times? `new Set(list)` answers in one step what `includes` needs n for. It also removes duplicates: `[...new Set(list)]`.
+
+```exam
+2 | What is the difference between `slice` and `splice`?
+`slice(start, end)` returns a copy of a part and changes nothing. `splice(start, count, …)` removes or inserts in the array itself and returns what was removed.
+
+5 | Explain `map`, `filter` and `reduce` with one example each.
+`[1,2,3].map(x => x * 2)` → `[2,4,6]`: a new list, each element changed. `[1,2,3].filter(x => x > 1)` → `[2,3]`: only those for which the test is true. `[1,2,3].reduce((s, x) => s + x, 0)` → `6`: everything folded into one value, from a start value.
+
+10 | From a list of students with name, city and marks, make: the names of those who passed (33 or more), the average, and the number for each city. Discuss the cost.
+~~~javascript Three answers
+const passed = students.filter((s) => s.marks >= 33).map((s) => s.name);
+const average = students.length ? students.reduce((sum, s) => sum + s.marks, 0) / students.length : null;
+const perCity = students.reduce((count, s) => {
+  count[s.city] = (count[s.city] ?? 0) + 1;
+  return count;
+}, {});
+~~~
+**How**: `filter` then `map` reads as “those who passed, their names”. The average needs a check for an empty list, or it is 0 ÷ 0 = NaN. The count folds into an object: for each city, one more than before, beginning at 0 with `??`. **Cost**: each walks once through the list, so n steps each, together about 4n. A single loop could do all in one walk; that is hardly quicker and much harder to read. It would matter only if the inner step were expensive. A loop within a loop, such as counting each city with a new `filter`, would cost n × cities and should be avoided.
+```
+? What does `[3, 20, 100].sort()` give?
+* [100, 20, 3]
+- [3, 20, 100]
+- [100, 3, 20]
+- An error
+= Compared as text, "100" comes before "20", and "20" before "3".
+
+# 6
+## 25 | Objects: Things With Named Parts
+A list is right for “the third one”. It is wrong for a person: nobody wants to remember that place 0 is the name and place 4 the PIN code. An **object** gives every part a name. With lists and objects together you can describe nearly anything, and data on the web, JSON, consists of nothing else.
+
+@ Object | An object is a collection of properties, each an association between a key, usually a string, and a value, which may be of any type including functions and other objects. | A form with labelled fields. | `{ name: "Asha", age: 19 }`: the field `name` says "Asha".
+
+```picture parts A student as an object
+card | The card | the object
+label | “Name” | a key
+pencil | “Asha” | its value
+pin | The address | an object in the object
+clipboard | The marks | an array in the object
+```
+
+### Making, reading, changing
+```javascript One student
+const student = {
+  name: "Asha",
+  marks: [91, 84],
+  address: { city: "Pune", pin: "411001" },
+};
+student.address.city;        // "Pune"
+student.phone;               // undefined: it isn't there, and that's no error
+student.phone = "98…";       // now it is
+delete student.phone;
+"name" in student;           // true
+```
+With a dot you write the key itself. With brackets you may use a **variable**: `student[field]`. Mixing them up is common: `student.field` looks for a key that is really called "field".
+
+### Asking safely
+`student.parent.name` throws an error if there is no parent: “Cannot read properties of undefined”. This is the most frequent error message in JavaScript. The question mark stops in time.
+
+```javascript Stop at the first missing part
+const city = student.parent?.address?.city ?? "unknown";
+```
+
+```diagram What `a?.b` does
+(a?.b) -> {Is a null or undefined?} : yes -> [undefined]
+{Is a null or undefined?} : no -> [a.b]
+```
+
+### Taking apart and putting together
+```javascript Destructuring and spread
+const { name, address: { city }, phone = "none" } = student;
+
+const older = { ...student, age: 20 };       // a copy with one change
+const { password, ...safe } = user;           // everything but the password
+```
+The order matters in the copy: what comes later wins. `{ age: 20, ...student }` would bring the old age back.
+
+```worked What is in the copy?
+given: `const a = { x: 1, tags: ["new"] }; const b = { ...a, x: 2 }; b.tags.push("sale");`
+find: `a.x`, `b.x` and `a.tags`
+- `x` is a number and was copied | a.x = 1, b.x = 2
+- `tags` is a list: the *label* was copied, not the list | both point at one list
+- So the push shows in both | a.tags = ["new", "sale"]
+answer: Spread copies one level. For all levels there is `structuredClone(a)`.
+```
+
+### Walking through an object
+```javascript Keys, values, or both
+const stock = { pen: 40, book: 12 };
+Object.keys(stock);      // ["pen", "book"]
+Object.values(stock);    // [40, 12]
+for (const [item, count] of Object.entries(stock)) console.log(item, count);
+```
+These turn an object into a list, and then you have `map`, `filter` and `reduce` again. The way back is `Object.fromEntries`.
+
+### Objects as dictionaries
+Counting words, finding a student by number, remembering what has been seen: all of this is “key to value” and takes one step instead of a walk through a list.
+
+```javascript From a list to a dictionary
+const byId = Object.fromEntries(students.map((s) => [s.id, s]));
+byId["S42"].name;      // one step, however many students there are
+```
+```compare Object | Map
+Keys | Text only | Anything, also objects
+Size | `Object.keys(o).length` | `m.size`
+Order | As inserted, but whole numbers first | As inserted
+Best for | A thing with known parts, JSON | A dictionary that grows and shrinks
+same: Both find a value by its key in about one step.
+```
+
+### Methods and `this`
+A function inside an object is called a **method**. `this` is the object before the dot *at the call*.
+
+```javascript this depends on the call
+const account = {
+  balance: 500,
+  pay(amount) { this.balance -= amount; return this.balance; },
+};
+account.pay(100);          // 400: this is account
+const pay = account.pay;
+pay(100);                  // an error: nothing stands before a dot
+```
+Arrow functions have no `this` of their own. They take it from outside, which is right for a callback inside a method and wrong for the method itself.
+
+### JSON
+`JSON.stringify(object)` makes text for sending or storing, `JSON.parse(text)` makes an object again. Functions and `undefined` don't survive the journey, and a date becomes text. Broken text throws an error, so parse what comes from outside in a `try`.
+
+! Two objects with the same content aren't equal: `{} === {}` is false. The comparison asks “the *same* object?”, not “an equal one?”.
+
+```exam
+2 | When do you need brackets instead of a dot?
+When the key is in a variable (`o[key]`) or isn't a plain word (`o["first name"]`).
+
+5 | What is a shallow copy? How does it differ from a deep copy?
+A shallow copy (`{ ...o }`) is a new object whose nested objects and arrays are still shared with the original, so a change there shows in both. A deep copy (`structuredClone(o)`) copies every level; the two are independent.
+
+10 | An order is given as an object with a customer, an address and items with price and quantity. Write functions for the total, for a copy with one more item, and for safe output. Explain each technique.
+~~~javascript Working with an order
+const total = ({ items = [] }) => items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
+const withItem = (order, item) => ({ ...order, items: [...order.items, item] });
+const label = (order) => `${order.customer?.name ?? "Guest"}, ${order.address?.city ?? "no address"}: ₹${total(order)}`;
+~~~
+`total` takes the order apart in the parameter and has a default for missing items. `withItem` doesn't change the order: it copies the object and the list in it, since a spread of the object alone would share the list. Interfaces such as React need this, because they notice a change by asking “is it another object?”. `label` asks with `?.` and has a replacement with `??`, so a guest order without an address gives no error. Prices are whole paise in a real shop. Test: an empty order gives 0; after `withItem`, the old order still has its old length.
+```
+? `const key = "name"; const o = { key: "Asha" };` How do you read "Asha"?
+* `o.key`
+- `o.name`
+- `o[key]`
+- `o["name"]`
+= The object's key is really called "key". `{ [key]: "Asha" }` would have used the variable.
+
+# 7
+## 25 | The DOM: Your Program Meets the Page
+Until now your programs lived in the console. The **DOM** is the bridge to the page. The browser has turned the HTML into a tree of objects, and JavaScript can walk through it, read it and change it. Change the tree, and the screen follows at once. Everything that moves on a web page is this one trick.
+
+@ DOM | The Document Object Model is a language-independent interface that represents a document as a tree of nodes and lets programs read and modify its structure, content and style. | The page as objects you can touch. | `document.querySelector("h1").textContent = "Hi"` changes the heading on the screen.
+
+```picture flow From a program to the screen
+magnifier | Find | the element
+pencil | Change | its text, class or attributes
+tree | Tree | the DOM is different now
+picture | Screen | the browser paints it again
+```
+
+### Find, then do
+```javascript The two functions you need most
+const title = document.querySelector("h1");            // the first match, or null
+const cards = document.querySelectorAll(".card.new");  // all of them, as a list
+```
+You use the selectors you know from CSS. If nothing matches, you get `null`, and `null.textContent` is the famous error. The usual reason: the script ran before the HTML was read. `<script defer>` solves that.
+
+### Change
+| You want | Write | Remember |
+| Text | `el.textContent = "…"` | Safe: tags are shown, not run |
+| A class | `el.classList.add("open")`, `.toggle`, `.remove` | Better than single styles |
+| An attribute | `el.setAttribute("aria-expanded", "true")` | |
+| A form's value | `input.value` | Always text |
+| Own data | `el.dataset.id` for `data-id="42"` | |
+| A style | `el.style.setProperty("--x", "20px")` | Only for calculated values |
+| Remove it | `el.remove()` | |
+
+Say **what** it is with a class, and leave it to CSS **how** it looks. A script full of `el.style.color = …` is a style sheet in the wrong place.
+
+### Make something new
+```javascript A list from data
+const names = ["Asha", "Ravi", "Meena"];
+const list = document.querySelector("#names");
+
+list.replaceChildren(
+  ...names.map((name) => {
+    const li = document.createElement("li");
+    li.textContent = name;
+    return li;
+  }),
+);
+```
+
+### The danger of innerHTML
+```compare textContent | innerHTML
+`<b>Hi</b>` is | Shown as letters | Read as HTML: a bold Hi
+Text from a user | Safe | An open door for scripts
+Good for | Nearly everything | HTML that you wrote yourself
+same: Both replace everything that was inside.
+```
+If a user's name is `<img src=x onerror=steal()>` and you write it with `innerHTML`, his script runs in every visitor's browser. Text from people goes into `textContent`. Always.
+
+### The tree and its neighbours
+```diagram Relations in the tree
+[ul] -> [li 1]
+[ul] -> [li 2] -> [a]
+[ul] -> [li 3]
+```
+From `li 2`: `parentElement` is the `ul`, `nextElementSibling` is `li 3`, `children` are the links in it. The most useful one is `closest(".card")`: climb up until something matches. From a small icon in a card you reach the card, however deep the icon lies.
+
+### Data first, page second
+Beginners store the truth in the page: they read the number from the screen, add one, and write it back. That works until two places show the same number. Better: keep the truth in a **variable**, change the variable, and draw the page from it.
+
+```javascript State, then render
+let count = 0;
+const render = () => { output.textContent = `${count} ${count === 1 ? "vote" : "votes"}`; };
+
+button.addEventListener("click", () => { count += 1; render(); });
+render();
+```
+This pattern, *state → render*, is exactly what React and Vue are built on. If you understand these five lines, you know why frameworks exist.
+
+```worked How often does the browser work out the layout?
+given: 1,000 new rows, each added with `list.append(row)` and followed by reading `list.offsetHeight`
+given: One layout takes 2 ms
+find: The time, and the time when all rows are added at once
+- Each reading forces a layout | 1,000 × 2 ms = 2 s
+- With `list.append(...rows)` and one reading | 2 ms
+answer: 2 seconds against 2 milliseconds. Collect the changes, write once, and don't alternate between writing and measuring.
+```
+
+> In the developer tools, `$0` in the console is the element you've just clicked in the inspector. Try your line there before you put it into the file.
+
+```exam
+2 | What does `querySelector` return if nothing matches?
+`null`. Reading a property of it then throws a TypeError, so check first or use `?.`.
+
+5 | Why is `textContent` preferred to `innerHTML` for text from users?
+`innerHTML` reads the string as HTML, so tags with event handlers in it are created and may run a script (cross-site scripting). `textContent` inserts it as mere characters. It is also quicker, since nothing has to be parsed.
+
+10 | Write a small to-do list: add, tick, remove, and show the number that is left. Use one array as the state and explain the design.
+~~~javascript A to-do list
+let todos = [];
+const add = (text) => { todos = [...todos, { id: crypto.randomUUID(), text, done: false }]; render(); };
+const toggle = (id) => { todos = todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)); render(); };
+const remove = (id) => { todos = todos.filter((t) => t.id !== id); render(); };
+
+function render() {
+  list.replaceChildren(...todos.map((t) => {
+    const li = document.createElement("li");
+    li.dataset.id = t.id;
+    li.classList.toggle("done", t.done);
+    li.textContent = t.text;
+    return li;
+  }));
+  left.textContent = `${todos.filter((t) => !t.done).length} left`;
+}
+~~~
+**One truth**: the array; the page is only its picture, so the number and the list can't disagree. **Three small functions** each make a new array and call `render`. **Ids** instead of places, since places change when something is removed. **Safety**: `textContent`. **Look**: only a class; CSS strikes the text through. **Storage** is now one line: `localStorage.setItem("todos", JSON.stringify(todos))` in `render`. **Limit**: everything is drawn again for each change. For 50 entries nobody notices, for 5,000 one would change only what is different, and that is what frameworks do.
+```
+? A script in the head says `document.querySelector("#save")` is null, though the button is in the page. What helps?
+* `<script src="app.js" defer>`
+- `innerHTML`
+- Another id
+- A longer name
+= The script ran before the browser had read the button. `defer` waits until the document is complete.
+
+# 8
+## 25 | Events: Waiting for Something to Happen
+Most programs you have written so far started, ran and ended. A page is different. It is drawn, and then it **waits**, perhaps for minutes, until somebody clicks, types or scrolls. Your code isn't in charge any more. It is called when needed, like a doctor on duty.
+
+@ Event | An event is an object dispatched by the browser to signal that something has happened to a target, such as a user action or a change of state; registered listeners are called with it. | “Something happened, here is what I know about it.” | A click carries the element, the position, and whether Ctrl was held.
+
+```picture flow A doorbell
+hand | Somebody presses | the event
+bell | It rings | the browser creates an event object
+ear | You hear it | your listener is called
+door | You open | your code runs
+```
+
+### Listening
+```syntax javascript Adding a listener
+button.addEventListener("click", (event) => save(event.currentTarget));
+---
+button | Who should listen? The target.
+"click" | For what? The kind of event, in small letters.
+(event) => | A function that is called later. It gets the event object.
+event.currentTarget | The element the listener was added to.
+```
+
+| Event | When | Typical use |
+| `click` | Mouse, finger, Enter or Space on a button | Nearly everything |
+| `input` | At every change of a field | Search while typing |
+| `change` | When a field is left after a change | A select, a checkbox |
+| `submit` | A form is sent, also with Enter | Listen here, not on the button |
+| `keydown` | A key goes down | Shortcuts, games |
+| `focusout` | The focus leaves | Checking a field |
+
+### Stopping the browser's own idea
+A link wants to go somewhere, a form wants to load a new page. `event.preventDefault()` says: thank you, I'll do this myself.
+
+```javascript A form without a new page
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(form));
+  button.disabled = true;
+  try { await send(data); message.textContent = "Saved."; }
+  catch { message.textContent = "That didn't work. Please try again."; }
+  finally { button.disabled = false; }
+});
+```
+Three details of good manners are in it: the button can't be pressed twice, there is an answer in both cases, and the button always comes back.
+
+### Bubbling: an event climbs up
+Click on a word in a button in a card. The button hears it first, then the card, then the list, then the page. The event **bubbles** up through all ancestors.
+
+```diagram The way of a click
+(Click on the icon) -> button -> card -> list -> body -> document
+```
+```compare event.target | event.currentTarget
+Is | Where it really happened | Where the listener stands
+On a click on the icon in a button | The icon | The button
+Changes while bubbling | No | Yes, with every level
+same: They are equal only if the click hit the element itself, and not something inside it.
+```
+
+### Delegation: one listener for a thousand rows
+Because events climb, one listener on the **list** can serve all entries, also those that don't exist yet.
+
+```javascript One ear for the whole list
+list.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const id = button.closest("li").dataset.id;
+  if (button.dataset.action === "remove") remove(id);
+  if (button.dataset.action === "toggle") toggle(id);
+});
+```
+`closest` is the key: the click may have hit the icon *in* the button.
+
+### Too many events
+`input` fires at every key, `scroll` up to 60 times a second. If each one asks a server, you ask it 12 times for a word of 12 letters.
+
+```worked Wait until the fingers rest
+given: A student types “photosynthesis”, 14 letters, one every 150 ms
+given: Each search request takes 200 ms on the server; debounce waits for 300 ms of quiet
+find: The number of requests without and with debounce
+- Without | one for each letter = 14
+- With: the pause between letters is 150 ms, less than 300 | the timer starts again each time
+- After the last letter | one request
+answer: 1 instead of 14, and it arrives 300 ms after she has stopped, which nobody feels.
+```
+```javascript Debounce in five lines: a closure at work
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
+}
+field.addEventListener("input", debounce(search, 300));
+```
+Its brother **throttle** lets one through every so many milliseconds. Debounce waits for the *end* (search), throttle keeps a *rhythm* (position while scrolling).
+
+### Clean up
+A listener keeps everything alive that it can see. If a window opens a hundred times and each time adds a listener to `document`, a hundred of them answer. Remove them with `removeEventListener` and the same function, or give them all one signal: `addEventListener("keydown", close, { signal })`, and `controller.abort()` removes them together.
+
+> Listen for `click` and not for `mousedown` or `touchstart`. A click also comes from the keyboard and from a screen reader. You get accessibility for free.
+
+```exam
+2 | What does `event.preventDefault()` do?
+It stops the browser's default action for this event, such as following a link or sending a form. The event still bubbles.
+
+5 | Explain event bubbling and event delegation.
+**Bubbling**: after the target, the event is delivered to each ancestor up to the document. **Delegation** uses this: one listener on a common ancestor checks with `event.target.closest(…)` which child was meant. Advantages: little memory, and it works for children added later.
+
+10 | A search field should ask a server while typing. Discuss the problems and write a solution.
+**Problems.** 1. Too many requests: debounce. 2. An empty or very short text: don't ask. 3. **Answers in the wrong order**: the answer to “ph” may arrive after that to “photo” and overwrite it. 4. Errors and waiting must be visible. 5. Results must be reachable by keyboard and announced.
+~~~javascript Search while typing
+let running;
+field.addEventListener("input", debounce(async () => {
+  running?.abort();
+  const text = field.value.trim();
+  if (text.length < 2) return show([]);
+  running = new AbortController();
+  try {
+    const res = await fetch(`/search?q=${encodeURIComponent(text)}`, { signal: running.signal });
+    show(await res.json());
+  } catch (error) {
+    if (error.name !== "AbortError") status.textContent = "The search isn't working right now.";
+  }
+}, 300));
+~~~
+The `AbortController` cancels the older request, so only the newest can answer. `encodeURIComponent` protects special characters such as `&`. The status line has `aria-live="polite"`, so a screen reader says “7 results”.
+```
+? A list has a listener. A click hits the `<svg>` inside a button inside the list. What is `event.target`?
+* The `<svg>`, or something inside it
+- The button
+- The list
+- The document
+= The target is the innermost element that was hit. That is why `closest("button")` is used.
+
+# 9
+## 25 | Asynchronous Code: Doing Something While You Wait
+You put rice on the stove. It takes 15 minutes. Do you stand there and look at it? You cut the vegetables, and the whistle calls you. JavaScript works like this cook. It has only **one pair of hands**, and it never waits. It says “call me when it's done” and goes on. This one decision explains everything strange about the language.
+
+@ Asynchronous operation | An asynchronous operation is started now and completes later, without blocking the thread that started it; its completion is handled by a callback, a promise or `await`. | Order now, collect later. | `fetch(url)` comes back at once with a promise. The data arrives when it arrives.
+
+& event-loop
+
+### One hand, several queues
+The **call stack** holds what is running right now. When a timer runs out or data arrives, the function for it doesn't interrupt anything. It joins a **queue**. The **event loop** looks: is the stack empty? Then the next one, please. Promises have a queue of their own, and it goes first.
+
+```picture flow The kitchen with one cook
+cook | The cook | the call stack: one thing at a time
+fire | The stove | timers, network: they work alone
+bell | The whistle | “done!”: joins a queue
+loop | The cook looks up | the event loop takes the next
+```
+
+```worked In which order are the numbers printed?
+given: `log(1); setTimeout(() => log(2), 0); Promise.resolve().then(() => log(3)); log(4);`
+find: The order
+- The script runs to its end first | 1, 4
+- Then all promises | 3
+- Then one timer | 2
+answer: 1, 4, 3, 2. “0 milliseconds” means “as soon as possible, but after everything that is already there”.
+```
+
+### Promises
+A **promise** is a receipt. It is *pending*, and later it is either *fulfilled* with a value or *rejected* with an error, once and for ever.
+
+```diagram The life of a promise
+(pending) -> {How does it end?} : well -> [fulfilled with a value] -> (then or await goes on)
+{How does it end?} : badly -> [rejected with an error] -> (catch)
+```
+
+### async and await
+```javascript It reads like ordinary code
+async function showProfile(id) {
+  try {
+    const user = await getUser(id);
+    const orders = await getOrders(user.id);
+    render(user, orders);
+  } catch (error) {
+    showMessage("The profile couldn't be loaded.");
+  }
+}
+```
+`await` means: leave this function here, let others work, and come back when the promise is settled. The **page doesn't freeze**, only this function pauses. An `async` function always returns a promise. So `const user = getUser(1)` without `await` gives you the receipt and not the rice, and `user.name` is `undefined`. This is mistake number one.
+
+### One after the other, or together?
+```worked Three requests
+given: The weather needs 300 ms, the news 500 ms, the timetable 200 ms
+find: The time with three `await`s in a row, and with `Promise.all`
+- In a row | 300 + 500 + 200 = 1,000 ms
+- Together | the longest of them: 500 ms
+answer: Half the time, and no line more. Only wait in a row if the second needs the first one's answer.
+```
+```javascript Started together, waited for together
+const [weather, news, plan] = await Promise.all([getWeather(), getNews(), getPlan()]);
+```
+
+| Function | Ends when | If one fails |
+| `Promise.all` | All are fulfilled | Fails at once |
+| `Promise.allSettled` | All have ended | Tells you for each |
+| `Promise.race` | The first has ended | Its result counts, good or bad |
+| `Promise.any` | The first *success* | Ignores it, unless all fail |
+
+`all` is right when you need all of them. If the news fail but the timetable should still appear, take `allSettled`.
+
+### Errors that nobody catches
+A rejected promise without a `catch` is an “unhandled rejection”: the page simply does nothing, and the user waits. Every chain of `await` needs a `try` somewhere above it, best where you can say something helpful. And beware of `forEach`: it doesn't wait for `async` functions.
+
+```javascript forEach forgets the promises
+items.forEach(async (item) => { await save(item); });   // “done” is printed too early
+for (const item of items) await save(item);              // one after the other
+await Promise.all(items.map((item) => save(item)));      // all together
+```
+
+### What blocks after all
+Asynchronous code helps with *waiting*. It doesn't help with *calculating*. A loop of two seconds holds the only pair of hands, and the page is frozen, also inside an `async` function. Long calculations belong into a **worker**, a second cook in another room.
+
+> Never use `setTimeout` to wait “long enough” for something. On your laptop 500 ms are plenty, on a train they aren't. Wait for the thing itself.
+
+```exam
+2 | What does an `async` function return?
+Always a promise. A returned value fulfils it, a thrown error rejects it.
+
+5 | Explain the event loop with the call stack and the two queues.
+The **stack** holds the running functions. Finished waits put their functions into queues: promises into the **microtask queue**, timers and events into the **task queue**. When the stack is empty, the loop empties the microtask queue completely, then takes one task, and so on. That is why a promise comes before a timer of 0 ms, and why a long calculation delays everything.
+
+10 | Load a user, his orders and the weather, show partial results, and give up after 5 seconds. Write the code and explain it.
+~~~javascript Together where possible, in order where needed
+async function load(id) {
+  const signal = AbortSignal.timeout(5000);
+  const get = async (url) => {
+    const res = await fetch(url, { signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  };
+  const [shop, weather] = await Promise.allSettled([
+    get(`/users/${id}`).then(async (user) => ({ user, orders: await get(`/orders?user=${user.id}`) })),
+    get("/weather"),
+  ]);
+  showShop(shop.status === "fulfilled" ? shop.value : null);
+  showWeather(weather.status === "fulfilled" ? weather.value : null);
+}
+~~~
+The orders **need** the user, so these two run one after the other. The weather needs nobody, so it runs beside them. `allSettled` instead of `all`: missing weather mustn't hide the orders. `AbortSignal.timeout` ends all requests after five seconds. `res.ok` is checked because `fetch` doesn't fail on a 404 or 500. Time: max(user + orders, weather) instead of the sum of all three.
+```
+? `const data = fetch("/api"); console.log(data);` What is printed?
+* A pending promise
+- The data
+- undefined
+- An error
+= Without `await` you hold the receipt. The answer isn't there yet.
+
+# 10
+## 25 | Talking to Servers: fetch, JSON and Everything That Goes Wrong
+Your page is on a phone in Nagpur, the data lies on a computer in Mumbai. Between them are a mobile network, a tunnel and a few hundred other people. `fetch` is one line, and it works on your laptop. The craft begins with the questions: what if it takes ten seconds? If the server says no? If the train enters the tunnel?
+
+@ HTTP request from a script | With the Fetch API a script sends an HTTP request and receives a promise for a `Response`, whose status, headers and body can be read; the body is itself read asynchronously. | Ask a server from inside the page, without loading a new page. | A like button: a heart turns red, and the rest of the page doesn't move.
+
+```sequence A like button, from click to heart
+Page -> Server : POST /likes with { post: 42 }
+Server --> Page : 201 Created { likes: 18 }
+Page -> Page : show 18 and a red heart
+```
+
+### Reading, in two steps
+```javascript Two awaits, and a check between them
+async function getBooks() {
+  const response = await fetch("/api/books?sort=title");
+  if (!response.ok) throw new Error(`The server answered ${response.status}`);
+  return response.json();
+}
+```
+Why two? The first promise is fulfilled when the **headers** have arrived. The body may still be on its way, and `json()` waits for it and turns the text into an object.
+
+! `fetch` fails only when **no answer** came: no network, wrong address, blocked. A 404 or a 500 is an answer, and the promise is fulfilled. If you leave out `response.ok`, an error page is treated as data.
+
+### Sending
+```syntax javascript A POST with JSON
+fetch("/api/books", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Optics" }) })
+---
+method: "POST" | Without it, fetch asks with GET.
+"Content-Type": "application/json" | Tells the server how to read the body.
+JSON.stringify({ title: "Optics" }) | The body must be text. An object as it is would arrive as “[object Object]”.
+```
+
+### Four states, not one
+Beginners draw the page for the case that data is there. A user sees four.
+
+| State | Shows | Often forgotten |
+| Loading | A calm placeholder in the final size | Nothing jumps when it arrives |
+| Error | What happened, and a button to try again | “Something went wrong” helps nobody |
+| Empty | An invitation: “No books yet. Add the first.” | An empty white area looks broken |
+| Data | The list | |
+
+```diagram Which one do I show?
+(Request sent) -> {Answer there?} : no -> [Loading]
+{Answer there?} : yes -> {ok?} : no -> [Error with a way out]
+{ok?} : yes -> {Any entries?} : no -> [Empty]
+{Any entries?} : yes -> [Data]
+```
+
+### Try again, but politely
+Networks hiccup. A second try often works. But if ten thousand phones all try again every second, they finish off a server that is just getting up. So wait longer each time, and not everybody equally long.
+
+```worked Waiting with exponential backoff
+given: A first wait of 0.5 s, doubled each time, 4 further tries, each request takes 0.2 s and fails
+find: The waits and the total time
+- Waits | 0.5, 1, 2, 4 s
+- Sum of the waits | 7.5 s
+- Requests | 5 × 0.2 = 1 s
+answer: After 8.5 s the user gets an honest message. A random part (“jitter”) is added to each wait, so that not all return in the same moment.
+```
+Repeat only what is safe to repeat: GET, PUT and DELETE. A POST that got no answer may have arrived all the same. Repeat it, and the order exists twice.
+
+### CORS: the question everybody asks once
+“Blocked by CORS policy.” Your page comes from `localhost:3000`, the API from `localhost:8000`. For the browser, these are two **origins**, and a page may not read answers from another origin unless that one allows it. The permission is a header **of the server**: `Access-Control-Allow-Origin: http://localhost:3000`. So you can't solve it in your page. It isn't a lock for the server either: other programs can ask it as they like. It protects *the user*, so that a strange page can't read his mail with his cookies.
+
+```compare Same origin | Another origin
+Example, from shop.in | shop.in/api | api.shop.in, or port 8000
+Reading the answer | Allowed | Only with permission in the header
+Cookies go along | Yes | Only with `credentials` and permission
+same: The request itself is often sent in both cases. What is held back is the answer.
+```
+
+### Secrets
+Everything in your JavaScript can be read by everybody. A key for a paid service in the page's code is a gift. The key stays on **your** server, and your page asks your server.
+
+> Look into the Network tab before you look into your code. It shows what was really sent and what really came back. Half of all problems are solved there.
+
+```exam
+2 | Why do you check `response.ok` after `fetch`?
+Because `fetch` counts every answer as a success, also 404 and 500. `ok` is true only for 200 to 299.
+
+5 | What is CORS, and where is it configured?
+Cross-Origin Resource Sharing is the browser's rule by which a page may read answers of another origin (scheme, host or port differ) only if that server permits it by the header `Access-Control-Allow-Origin`. It is configured on the server that answers. For some requests the browser first asks with an OPTIONS request, the preflight.
+
+10 | Write a function `getJson(url)` with a time limit, a check of the status and up to three repeats for temporary failures. Explain your decisions.
+~~~javascript A robust request
+async function getJson(url, { tries = 4, limit = 8000 } = {}) {
+  for (let n = 0; ; n++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(limit) });
+      if (res.ok) return await res.json();
+      if (res.status < 500 && res.status !== 429) throw Object.assign(new Error(`HTTP ${res.status}`), { final: true });
+      throw new Error(`HTTP ${res.status}`);
+    } catch (error) {
+      if (error.final || n + 1 >= tries) throw error;
+      await new Promise((done) => setTimeout(done, 500 * 2 ** n * (0.5 + Math.random())));
+    }
+  }
+}
+~~~
+**Time limit**: without it, a dead connection waits for minutes. **Which errors are repeated?** Network failures, 5xx and 429 are temporary. A 404 or 403 will be the same in a second, so it is final. **Backoff with jitter**: 0.5, 1 and 2 s, scattered. **Only GET**: repeating a POST could create something twice. **In the end** the error is thrown on, because only the caller knows what to tell the user. Test it with a server that answers 503 twice and then 200.
+```
+? A page calls an API on another domain and gets a CORS error. Who has to change something?
+* The server of the API, by a header
+- The page, by a different `fetch`
+- The user, by a setting
+- Nobody, a reload helps
+= The permission must come from the one whose data is read. If it isn't your server, let your own server ask it.
+
+# 11
+## 25 | Modules and Tooling: From One File to a Project
+A program of 3,000 lines in one file is like a flat without walls. Everything is in reach, and nothing can be found. **Modules** are the walls: each file is a room, with a door that you decide about. And the **tools** around them, npm, a bundler, a linter, are the electricians and cleaners of a modern project. You'll meet them on your first day at work.
+
+@ Module | A module is a file with its own scope that explicitly exports some of its bindings and imports bindings from other modules. | A file that shows only what others may use. | `export function price()` can be used outside. Everything else in the file is private.
+
+```picture parts A project is a house
+house | The project | a folder with package.json
+door | A module | what it exports is its door
+box | A package | a room that others have built
+broom | The tools | keep it clean and ready
+```
+
+### Export and import
+```javascript price.js
+const TAX = 0.18;                                  // private: nobody outside sees it
+export const withTax = (amount) => amount * (1 + TAX);
+export const format = (amount) => `₹${amount.toFixed(2)}`;
+```
+```javascript cart.js
+import { withTax, format } from "./price.js";
+export const total = (items) => format(withTax(items.reduce((s, i) => s + i.price, 0)));
+```
+In the page, only the entry is named: `<script type="module" src="cart.js"></script>`. Modules are always `defer` and run once, however often they are imported.
+
+```compare Named export | Default export
+Written | `export const total = …` | `export default total`
+Imported | `import { total } from …` | `import anyName from …`
+Name | The same everywhere, easy to find | Each file may choose another
+How many in a file | Many | One
+same: Both make something visible outside. Many teams use only named ones, since a search for the name then finds everything.
+```
+
+### Which way may the arrows point?
+```diagram Dependencies go one way
+[page.js] -> [cart.js] -> [price.js]
+[page.js] -> [api.js]
+[cart.js] -> [api.js]
+```
+Small, general modules stand at the bottom and know nothing of those above. If `price.js` imports something from `page.js`, you have a **circle**, and one of the two sees the other half finished. The way out is to move the shared part into a third file.
+
+### npm and package.json
+**npm** is a warehouse of over two million packages. `npm install dayjs` fetches one into `node_modules` and writes it down in `package.json`.
+
+```text package.json
+{
+  "name": "notes",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "test": "node --test" },
+  "dependencies": { "dayjs": "^1.11.13" },
+  "devDependencies": { "vite": "^7.0.0" }
+}
+```
+A version has three numbers: **major.minor.patch**. Patch: a mistake repaired. Minor: something new. Major: something works differently now.
+
+```worked What does `^1.11.13` allow?
+given: The published versions 1.11.12, 1.11.13, 1.12.0, 1.13.5 and 2.0.0
+find: The versions allowed by `^1.11.13` and by `~1.11.13`
+- `^`: same major, not older | 1.11.13, 1.12.0, 1.13.5
+- `~`: same minor, not older | 1.11.13
+answer: `^` could bring 1.13.5 today and something else tomorrow. That's why `package-lock.json` exists: it notes the exact versions. Commit it, and use `npm ci` on the server.
+```
+`node_modules` is **not** committed. It can be made again at any time from the lock file.
+
+### What the tools do
+| Tool | Its job | Without it |
+| Bundler (Vite) | Many files into few small ones | Hundreds of requests |
+| Dev server | Shows changes at once | Reload by hand |
+| Linter (ESLint) | Finds likely mistakes | A forgotten `await` goes live |
+| Formatter (Prettier) | One style for all | Quarrels about spaces |
+| Type checker (TypeScript) | Finds wrong types before running | `undefined is not a function` |
+| Test runner | Checks behaviour | Hope |
+
+**Tree shaking** means that a bundler leaves out exports nobody imports. **Code splitting** means that parts are loaded only when they're needed: `const chart = await import("./chart.js")`.
+
+### Before you install something
+Every package is code by strangers that runs with all your rights. Ask: could I write this in ten lines? Is it maintained? How large is it? How many others does it bring along? `npm audit` reports known holes.
+
+> The first files of every project: `package.json`, the lock file, a `.gitignore` with `node_modules` and `.env`, and a README with three lines: what is it, how do I start it, how do I test it.
+
+```exam
+2 | What is the difference between `dependencies` and `devDependencies`?
+`dependencies` are needed when the program runs. `devDependencies` only while developing and building, such as a bundler or a test runner, and are left out on the server.
+
+5 | Why is a lock file committed, and `node_modules` not?
+The lock file records the exact version of every package, also of the indirect ones, so every machine gets the same. `node_modules` is large, depends on the operating system, and can be recreated from the lock file.
+
+10 | Split a file of 900 lines for a shop (prices, cart, requests, page) into modules. Describe the structure, the rules and the steps.
+**Structure.** `price.js` (pure calculations), `cart.js` (the state and its changes), `api.js` (all requests), `view.js` (draws the page), `main.js` (connects them). **Rules.** Arrows only downwards: `main → view, cart, api`, `cart → price`. Named exports. Nothing that is private is exported. No module does something merely by being imported, except `main.js`. **Steps.** 1. Commit the working state and write a few tests for the main functions. 2. Move the pure functions first, since they depend on nothing. 3. Then the requests. 4. Collect the global variables in `cart.js` behind functions. 5. After each step: tests, look at the page, commit. **Traps**: circles between `cart` and `view`, solved by letting `main` pass in a function; names used twice; `this` in moved functions; opening the file directly from the disk, where modules are blocked, so a dev server is needed. **Gain**: `price.js` can be tested without a page, two people can work at the same time, and the bundler can leave out what isn't used.
+```
+? A colleague can't start the project: “Cannot find package 'dayjs'”. What did he forget?
+* `npm install`
+- `npm publish`
+- To commit `node_modules`
+- To delete the lock file
+= The packages aren't in the repository. The command fetches what the lock file names.
+
+# 12
+## 25 | Testing Your Code: Sleep Well Before a Release
+You change one line in the price calculation. Is everything else still right? You could click through the shop: put something in the cart, use a coupon, be a member, order from abroad. Or you press one key, and 300 small programs do it in two seconds. Tests don't prove that a program is right. They prove that what worked yesterday still works today, and that is worth nearly as much.
+
+@ Test-driven development | Test-driven development is a way of working in short cycles: write a failing test for the next bit of behaviour, write the simplest code that makes it pass, then improve the code while the tests stay green. | First say what should happen, then make it happen. | “An empty cart costs 0” is written down before the function exists.
+
+```picture flow Red, green, clean
+cross | Red | a test that fails
+check | Green | the simplest code that passes
+broom | Clean | make it nicer, still green
+loop | Next | the next small wish
+```
+
+### A first test
+```javascript With Node's own test runner, nothing to install
+import test from "node:test";
+import assert from "node:assert/strict";
+import { total } from "./cart.js";
+
+test("an empty cart costs nothing", () => {
+  assert.equal(total([]), 0);
+});
+test("adds price times quantity", () => {
+  assert.equal(total([{ price: 900, quantity: 2 }, { price: 20, quantity: 1 }]), 1820);
+});
+test("refuses a negative quantity", () => {
+  assert.throws(() => total([{ price: 900, quantity: -1 }]), /quantity/);
+});
+```
+`node --test` runs them. Read the names of the tests one after the other: they are a description of the cart, and unlike a document they can't be out of date.
+
+### Which cases?
+Don't test every number. Divide the inputs into groups that behave the same, take one of each, and add the **borders** between them.
+
+```worked Cases for a discount
+given: From ₹1,000 there is 10% off, from ₹5,000 20%
+find: The amounts to test, with the expected results
+- No discount, and just below the border | 500 → 500; 999 → 999
+- On the border, and inside | 1,000 → 900; 3,000 → 2,700
+- Just below, on, and above the second | 4,999 → 4,499.1; 5,000 → 4,000; 8,000 → 6,400
+- Special | 0 → 0; −1 → an error
+answer: Nine tests. A wrong `>` instead of `>=` is found by 1,000 and 5,000 only, never by 500 or 3,000.
+```
+Did you notice? Whoever buys for ₹4,999 pays more than somebody who buys for ₹5,000. The test has found a question for the shop's owner.
+
+### Code that can be tested
+```compare Hard to test | Easy to test
+The price | Read from the page in the middle of the function | Comes in as a parameter
+The time | `new Date()` somewhere inside | Comes in as a parameter
+Its jobs | Calculates, saves and shows | One; the others are functions of their own
+same: Both work. Only the second can be asked a question without a browser, a clock and a database.
+```
+If something is hard to test, that's a message about the *code*. Keep the logic pure, and push the page, the network and the clock to the edges.
+
+### Stand-ins
+Some things can't be asked for real: a payment, the weather, midnight. A **stub** is a stand-in that always gives the same answer. A **spy** also writes down how it was called.
+
+```javascript The time and the network are handed in
+export async function greet(name, { now = new Date(), load = fetch } = {}) { /* … */ }
+
+test("says good evening after 18:00", async () => {
+  const text = await greet("Asha", { now: new Date("2026-01-01T19:00") });
+  assert.match(text, /Good evening/);
+});
+```
+
+### What a good test is like
+| Quality | Means | Sign that it's missing |
+| Fast | Milliseconds | Nobody runs them |
+| Independent | Any order, any one alone | It passes alone and fails with the others |
+| Repeatable | The same result every time | “Just run it again” |
+| Clear | The name says what broke | `test("works")` |
+| About behaviour | What comes out, not how | It breaks at every rewrite |
+
+A test that sometimes fails without a reason is called **flaky**, and it is worse than none: it teaches people to ignore red.
+
+```diagram A bug is reported
+(Bug report) -> Write a test that shows it -> {Does it fail?} : yes -> Repair the code -> {Green?} : yes -> (Commit both)
+{Does it fail?} : no -> [You haven't understood the bug yet]
+```
+
+### Coverage: a map of what you forgot
+`node --test --experimental-test-coverage` shows which lines no test has touched. Red lines tell you something: here nobody has looked. Green lines tell you little. 80% with thought is better than 100% with tests that check nothing.
+
+> Break your code on purpose: turn a `<` into a `<=`. If all tests stay green, a test is missing there. Done by a tool, this is called mutation testing.
+
+! Don't copy the calculation into the test. `assert.equal(total(x), x.price * x.quantity)` repeats the same mistake on both sides. Write the number.
+
+```exam
+2 | What does “red, green, refactor” mean?
+Write a failing test (red), make it pass with simple code (green), improve the code without changing its behaviour while the tests stay green (refactor).
+
+5 | How do you choose test cases? Explain equivalence classes and boundary values.
+**Equivalence classes**: groups of inputs that the program should treat alike; one from each group is enough. **Boundary values**: the values at and beside the edges of the groups, where `<` and `<=` are confused. For “pass from 33”: classes 0–32 and 33–100; borders 0, 32, 33, 100, and the invalid −1 and 101.
+
+10 | Test-drive a function `passwordProblems(text)` that returns a list of problems: at least 10 characters, a digit, not the word “password”. Show the steps.
+**1. Red**: `assert.deepEqual(passwordProblems("abc1"), ["Use at least 10 characters"])`. **Green**: return the message if `text.length < 10`. **2. Red**: `passwordProblems("abcdefghij")` gives `["Add a digit"]`. **Green**: `!/\d/.test(text)`. **3. Red**: `"Password123"` gives `["Don't use the word password"]`. **Green**: `/password/i.test(text)`. **4. Clean**:
+~~~javascript Rules as data
+const RULES = [
+  [(t) => t.length < 10, "Use at least 10 characters"],
+  [(t) => !/\d/.test(t), "Add a digit"],
+  [(t) => /password/i.test(t), "Don't use the word password"],
+];
+export const passwordProblems = (text) => RULES.filter(([broken]) => broken(text)).map(([, say]) => say);
+~~~
+All tests stay green. **5. More cases**: a good one gives `[]`; `""` gives two problems; exactly 10 and exactly 9 characters for the border; an emoji, whose length may be 2. The tests have shaped the design: a list of problems instead of true or false, because a user wants to know *what* to change.
+```
+? A test passes alone and fails when all tests run together. What is the likely reason?
+* Tests share something that one of them changes
+- The computer is too slow
+- The name is too long
+- There are too many tests
+= A global variable, a file or a database row survives from one test to the next. Each test should set up its own.

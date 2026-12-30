@@ -1,0 +1,681 @@
+for: git
+
+# 1
+## 25 | Saving Work With Git: A Time Machine for Files
+Look into the folder of any student's project: `report.docx`, `report_final.docx`, `report_final2_REAL.docx`. Everybody invents a way to keep old versions, and it always ends like this. **Git** does it properly. It keeps every version you ask it to keep, with your words on why, and can bring any of them back. It is also the first thing you'll be asked about at work.
+
+@ Version control | A version control system records changes to a set of files over time, together with author, date and message, so that specific versions can be recalled, compared and combined later. | A history for a folder. | “Show me how `cart.js` looked last Tuesday, and who changed line 40.”
+
+```picture flow Packing a parcel
+pencil | You work | files change in the folder
+box | You choose | `git add` puts them in the box
+label | You label it | `git commit -m "…"`
+cabinet | It's stored | for ever, in order
+```
+
+### Three places
+This is the idea that makes the rest easy. A file of yours can be in three places at the same time, in three different versions.
+
+```diagram The way of a change
+[Working folder] -> [Staging area] : git add
+[Staging area] -> [[Repository]] : git commit
+[[Repository]] -> [Working folder] : git restore
+```
+The **working folder** is what you see and edit. The **staging area** is the box you're packing for the next commit. The **repository** is the hidden folder `.git` with all commits. Why the box in between? Because you often change two things at once: you repair a bug and, on the way, correct a typing mistake. With the box you make two commits of it, each with one meaning.
+
+### The commands of every day
+| Command | Asks or does |
+| `git init` | Start a history in this folder |
+| `git status` | What has changed? What is in the box? |
+| `git diff` | What exactly has changed? |
+| `git add cart.js` | Put this version into the box |
+| `git commit -m "…"` | Store the box |
+| `git log --oneline` | What has happened so far? |
+| `git restore cart.js` | Throw my changes to this file away |
+
+```shell A first session, with Git's answers shortened
+$ git init
+Initialized empty Git repository
+$ git status
+Untracked files: index.html
+$ git add index.html
+$ git commit -m "Add the start page"
+[main (root-commit) 3f9a1c2] Add the start page
+ 1 file changed, 12 insertions(+)
+$ git log --oneline
+3f9a1c2 Add the start page
+```
+
+### What a commit really is
+A commit is a **photo of the whole project**, not a list of changes, with an author, a time, a message, and the name of the commit before it. Its name, such as `3f9a1c2…`, is a hash made from all of this. Change one letter anywhere in the past, and all later names would be different. That is why nobody can quietly change the history. And since unchanged files are stored only once, a thousand photos of a project need surprisingly little space.
+
+```worked How much space do 100 commits need?
+given: A project with 200 files of 10 kB each; each commit changes 3 files
+find: The space with complete copies of the folder, and with Git's way of storing each version of a file once
+- Copies | 100 × 200 × 10 kB = 200 MB
+- Git | 200 × 10 kB + 99 × 3 × 10 kB = 2,000 + 2,970 kB ≈ 5 MB
+- With compression, for text about four times smaller | ≈ 1.2 MB
+answer: Less than one hundredth, with every version still complete.
+```
+
+### Messages for a tired person
+Someone reads your message in a year, at night, because something is broken. Most likely it's you. “fix” helps nobody. Finish the sentence *If applied, this commit will …*
+
+| Poor | Good |
+| `update` | `Show the price with GST in the cart` |
+| `fix bug` | `Stop the cart from accepting a quantity of 0` |
+| `asdf` | `Remove the unused discount table` |
+
+The first line has at most about 60 characters. If there is a reason worth knowing, leave a line empty and write it below: not *what* you changed, since the diff shows that, but **why**.
+
+### What doesn't belong in it
+A file `.gitignore` names what Git shouldn't see: `node_modules/`, `dist/`, `.env`, `*.log`. The rule: don't store what can be **made again**, and never store what is **secret**. A password that was committed once stays in the history, even if you delete it in the next commit.
+
+> Commit small and often: one thought, one commit. A good size is one you can describe without the word “and”.
+
+! `git restore file` throws your changes away without asking. What was never committed can't be brought back. When in doubt, commit first.
+
+```exam
+2 | What is the difference between `git add` and `git commit`?
+`git add` puts the current version of a file into the staging area. `git commit` stores everything in the staging area as a new version in the repository, with a message.
+
+5 | Explain the three areas of Git with the commands that move changes between them.
+**Working folder**: the files as you edit them. **Staging area**: what goes into the next commit. **Repository**: all commits. `git add` moves from the first to the second, `git commit` from the second to the third. `git restore --staged f` takes a file out of the box, `git restore f` brings back the last stored version.
+
+10 | Why is version control needed? Describe the life of a small project from `init` to the tenth commit, including a mistake that is undone.
+**Why**: bring back old versions, see who changed what and why, work together without overwriting, try things without fear, a copy on every computer. **Life.** `git init`, a `.gitignore`, first commit “Add the project skeleton”. Then for each small step: edit, `git status`, `git diff`, `git add` the files that belong together, `git commit` with a message that says the purpose. **A mistake**: commit 7 broke the search. `git log --oneline` shows the commits, `git show 7ab12cd` the change. `git revert 7ab12cd` makes a *new* commit that undoes it; the history stays honest, which matters if others already have commit 7. An unwanted change that isn't committed yet is dropped with `git restore`. **After ten commits**, the log reads like a diary of the project, and each entry is a state that worked.
+```
+? You changed two files, ran `git add a.js`, and then `git commit`. What is in the commit?
+* The change in `a.js` only
+- Both changes
+- Nothing
+- The whole folder again, twice
+= Only what is in the staging area is stored. The other file waits in the working folder.
+
+# 2
+## 25 | Branches: Trying Things Without Fear
+You want to try a completely new menu. It might take a week, and it might be a bad idea. Meanwhile, the shop has to go on working and a small bug has to be repaired today. A copy of the folder? Git has something better: a **branch**. It costs nothing, takes a millisecond, and lets several versions of the project grow side by side.
+
+@ Branch | A branch in Git is a movable name that points to a commit; making a commit on a branch moves the name to the new commit. | A bookmark that walks along with your work. | `git switch -c new-menu` puts a second bookmark on the same page and walks on with that one.
+
+```picture flow A path in the woods
+road | The main road | `main`, always passable
+seedling | A side path | a branch for one idea
+bridge | Back to the road | merge, when it's good
+bin | Or forgotten | delete it, nothing is lost on the road
+```
+
+### Only a name
+People imagine a branch as a copy. It isn't. Commits form a chain, each pointing to the one before. A branch is a **file with 40 letters** in it: the name of one commit. `HEAD` says which branch you're on.
+
+```diagram Two branches after a few commits
+[A] -> [B] -> [C] -> [D : main]
+[C] -> [X] -> [Y : new-menu]
+```
+`C` is where they parted. `D` was made on `main`, `X` and `Y` on `new-menu`. Nobody knows of the other's commits yet, and nothing was copied.
+
+| Command | Does |
+| `git switch -c new-menu` | Make a branch and go there |
+| `git switch main` | Go back: your files change in front of your eyes |
+| `git branch` | Which are there? The star shows where you are |
+| `git merge new-menu` | Bring its commits into the branch you're on |
+| `git branch -d new-menu` | Remove the name, once it's merged |
+
+### Switching changes your files
+Try it with the folder open beside the terminal. After `git switch main`, the files of the new menu **vanish**. The first time, this is a shock. They are safe: they are in the commits of the other branch, and `git switch new-menu` brings them back.
+
+What if you have changes that aren't committed? If they would be overwritten, Git refuses to switch. Commit them, or put them aside with `git stash` and fetch them later with `git stash pop`.
+
+### Bringing it together
+```compare Fast-forward | Merge commit
+When | `main` hasn't moved since the branch began | Both have new commits
+What happens | The name `main` jumps forward | A new commit with two parents
+The history | A straight line | A visible join
+same: Afterwards, `main` contains the work of both.
+```
+
+```worked Which kind of merge is it?
+given: A → B on `main`; a branch from B gets the commits X and Y
+given: Case 1: `main` is still at B. Case 2: `main` has got a commit C
+find: The kind of merge, and the number of commits on `main` afterwards
+- Case 1 | B is an ancestor of Y: fast-forward. A, B, X, Y = 4
+- Case 2 | both have moved: a merge commit M. A, B, C, X, Y, M = 6
+answer: In the second case Git compares both ends with B, the common ancestor. Lines changed on one side only are taken over by themselves.
+```
+
+### How to use them
+One branch for one task, with a name that says which: `fix/empty-cart`, `feature/new-menu`. Keep it **short-lived**. A branch of one day merges without trouble. A branch of two months meets a `main` it no longer knows. And `main` should always work, so that anybody can start from it at any time.
+
+```diagram The rhythm of a day
+(main) -> New branch -> Small commits -> {Tests green?} : yes -> Merge -> Delete the branch -> (main)
+{Tests green?} : no -> Small commits
+```
+
+> Forgot to make a branch and already committed on `main`? `git switch -c my-work` makes the branch where you are, and `git branch -f main origin/main` puts `main` back. Commits belong to no branch; names can be moved.
+
+! Commits you made without any branch (“detached HEAD”) are cleaned up after some weeks. If Git shows this message, make a branch at once: `git switch -c rescue`. And if something seems lost, `git reflog` lists where you have been.
+
+```exam
+2 | What does `HEAD` mean in Git?
+A pointer to where you are now, normally to a branch, which points to its newest commit. The next commit is added there.
+
+5 | Explain why creating a branch in Git is nearly free.
+A branch isn't a copy of the files but a small file with the name of a commit. Creating it means writing 40 characters. Files are written only when you switch, and only those that differ. New commits store only the changed files anew.
+
+10 | You're working on a new feature when an urgent bug is reported. Describe with commands what you do, and draw the history afterwards.
+~~~shell An interruption
+$ git commit -am "Half of the new menu"
+$ git switch main
+$ git switch -c fix/empty-cart
+$ git commit -am "Stop the cart from accepting 0"
+$ git switch main
+$ git merge fix/empty-cart
+$ git branch -d fix/empty-cart
+$ git switch new-menu
+$ git merge main
+~~~
+~~~diagram Afterwards
+[A] -> [B] -> [F : main]
+[B] -> [M1 half menu] -> [M2 merge : new-menu]
+[F] -> [M2 merge : new-menu]
+~~~
+The half-finished work is safe in its own branch and doesn't reach `main`. The repair starts from `main`, so it contains nothing of the menu. Its merge is a fast-forward, since `main` hadn't moved. Then `main` is merged into `new-menu`, so that the repair is there as well and the branches don't drift apart. Instead of the first commit, `git stash` would have done, but a commit has a name and can't be forgotten.
+```
+? You're on `new-menu` and type `git merge main`. What changes?
+* `new-menu` gets the commits of `main`
+- `main` gets the commits of `new-menu`
+- Both get everything
+- `new-menu` is deleted
+= Merge always brings the named branch into the one you are on.
+
+# 3
+## 25 | GitHub: Your History on Another Computer
+Your laptop falls into the river. Is your project gone? With Git alone, yes: the history lies in a hidden folder on that very disk. **GitHub** keeps a copy on another computer. And because a copy can be shared, it became more: the place where teams work together, where open source lives, and where an employer looks before he invites you.
+
+@ Remote repository | A remote is a named reference to another copy of the repository, usually on a server, with which commits are exchanged by push, fetch and pull. | The same history, on another machine. | `origin` is the usual name for the copy on GitHub.
+
+```compare Git | GitHub
+Is | A program on your computer | A website and a company
+Works without the internet | Yes | No
+Stores | Versions | Copies of repositories, plus discussions, reviews, automation
+Others like it | Mercurial | GitLab, Bitbucket
+same: GitHub speaks Git. You can use Git for years without GitHub, but not the other way round.
+```
+
+```sequence A day with a remote
+You -> GitHub : git clone (once)
+You -> You : edit, add, commit
+You -> GitHub : git push
+Colleague -> GitHub : git push
+You -> GitHub : git fetch
+GitHub --> You : the colleague's commits
+```
+
+### The five words
+| Command | Does |
+| `git clone <address>` | Fetches a whole repository with all its history |
+| `git push` | Sends your commits |
+| `git fetch` | Gets the others' commits, changes none of your files |
+| `git pull` | Fetch, then merge into your branch |
+| `git remote -v` | Which copies do I know? |
+
+**Fetch is safe**, at any time. It only updates `origin/main`, Git's note of where `main` stood on the server when you last asked. `git log main..origin/main` then shows what is new there, before you take it.
+
+### “Rejected”: the first scare
+You push and read: *rejected … fetch first*. Nothing is broken. A colleague pushed before you, and the server refuses to forget her work. So take hers in first.
+
+```diagram Rejected, and what to do
+(git push) -> {Rejected?} : no -> (Done)
+{Rejected?} : yes -> git pull --rebase -> {Conflict?} : no -> (git push)
+{Conflict?} : yes -> Solve it -> (git push)
+```
+`--rebase` puts your commits on top of the new ones, as if you had started a little later. The history stays a straight line.
+
+! `git push --force` makes the server take *your* version and forget the others'. On a shared branch it deletes the work of colleagues. If you must, on a branch of your own, use `--force-with-lease`: it stops if somebody else has pushed in the meantime.
+
+### Logging in
+GitHub doesn't accept your password for `git push`. The usual way is an **SSH key**, a pair of files: the public one is given to GitHub, the private one stays with you and never leaves the laptop. `ssh-keygen -t ed25519` makes the pair. Or use the program `gh` and its `gh auth login`.
+
+### The page that people see
+A repository without a README is a shop with a closed shutter. In half a minute, a visitor wants to know three things: **what is it, what does it look like, how do I start it?**
+
+```text README.md
+# Seat Finder
+Shows free seats in the college library, updated every minute.
+
+![The map with free seats in green](docs/map.png)
+
+## Start it
+    git clone https://github.com/asha/seat-finder
+    npm install
+    npm run dev        # http://localhost:5173
+
+## How it works
+React in front, Express behind, PostgreSQL for the seats. See docs/design.md.
+```
+
+```worked What does your profile say?
+given: An employer has 90 seconds for a profile and opens 3 repositories
+given: Repository A has 40 commits, a README with a picture and tests; B has one commit “first commit” with 9,000 lines
+find: What can be learned in 30 seconds from each
+- A | what it does, how it looks, how the work was done, that it can be started
+- B | that somebody uploaded a folder
+answer: Two projects like A are worth more than twenty like B. Pin them at the top of the profile.
+```
+
+### Public or private?
+Public is good for learning and for being found. Before you make something public, look for keys and passwords in the **whole history**, not only in the current files. Add a licence, such as MIT, if others may use the code. Without one, they legally may not.
+
+> Push at the end of every day. A commit on your disk is a diary; a commit on the server is a safe.
+
+```exam
+2 | What is the difference between `git fetch` and `git pull`?
+`fetch` downloads new commits and leaves your branch and files alone. `pull` does the same and then merges them into your branch.
+
+5 | Explain Git and GitHub to somebody who thinks they're the same.
+Git is a program that keeps versions on your own computer, without the internet. GitHub is a website that stores copies of Git repositories and adds things for working together: access rights, pull requests, issues, automatic checks. A commit is Git, a pull request is GitHub.
+
+10 | Two students work on one repository. Describe a whole day with both, including a rejected push, and state the rules that avoid trouble.
+**Morning**: both `git pull`. Asha works on `feature/map`, Ravi on `feature/login`: different branches, different files. **Noon**: Asha merges and pushes `main`. **Afternoon**: Ravi merges and pushes: *rejected*. The server's `main` has Asha's commit, his hasn't. He runs `git pull --rebase`, his commits move on top, he runs the tests, since both changes together have never been run, and pushes. **What if he had used `--force`?** Asha's commit would be gone from the server; it still exists on her laptop, and she would have to push it again. **Rules**: 1. Pull before you begin. 2. One branch for each task. 3. Small commits, pushed daily. 4. Never force on a shared branch. 5. `main` always works; protect it on GitHub, so that only checked pull requests get in. 6. Talk before both change the same file.
+```
+? `git status` says “Your branch is ahead of 'origin/main' by 2 commits”. What does that mean?
+* You have two commits that aren't on GitHub yet
+- GitHub has two commits you don't have
+- Two files have changed
+- Two branches exist
+= Ahead: you have more. Behind: the server has more. `git push` sends them.
+
+# 4
+## 25 | Pull Requests: Asking Others to Look
+You have finished a feature. It works, for you. Should it go live? In nearly every company the answer is: not before a second person has looked at it. A **pull request** is the polite question, “I'd like to bring this in. What do you think?”, with the changes, the discussion and the automatic checks on one page.
+
+@ Pull request | A pull request proposes merging the commits of one branch into another and provides a place for review, discussion and automated checks before the merge. | “Please look at my work, and if it's good, take it in.” | PR #42, *Show free seats on a map*: 6 files, 3 comments, all checks green, merged.
+
+```picture flow A dish leaves the kitchen
+cook | Cook | you finish the work
+plate | On the pass | open a pull request
+eye | The chef looks | a review
+pencil | “A little salt” | you change it
+plate | It goes out | merge
+```
+
+### From branch to merge
+```diagram The life of a pull request
+(Branch) -> Push -> Open the PR -> {Checks green?} : no -> Repair and push -> {Checks green?}
+{Checks green?} : yes -> Review -> {Approved?} : no -> Repair and push
+{Approved?} : yes -> Merge -> (Delete the branch)
+```
+Further commits on the same branch appear in the pull request by themselves. You don't open a new one.
+
+### A description that helps
+The reviewer wasn't in your head. Three paragraphs are enough.
+
+```text A good description
+Show free seats on a map
+
+Why: students walk through three floors to find a seat (issue #31).
+What: a new endpoint /seats/free, and a map that asks it every 60 s.
+How to check: npm run dev, open /map, click a seat to take it.
+
+I'm unsure about the 60 seconds. Too slow?
+```
+The last line is worth gold. It tells the reviewer where to look, and it shows that you think.
+
+### Small is kind
+```worked How large should it be?
+given: A careful reader checks about 300 changed lines in an hour, and gets tired after an hour
+given: One pull request of 1,500 lines, or five of 300
+find: What happens to each
+- 1,500 lines | 5 hours: nobody does this. After 400 lines comes “looks good to me”
+- 5 × 300 lines | one hour each, on five days, each really read
+answer: The large one is approved faster and read less. Studies of reviews agree: the more lines, the fewer mistakes are found for each line.
+```
+If a feature is large, cut it into slices that are each complete: first the endpoint, then the map, then the clicking.
+
+### Reviewing: what to look for
+| Look for | Ask |
+| Does it do what it says? | Did I try it out? |
+| The edges | What if the list is empty? If two click at once? |
+| Safety | Is the owner checked? Is input used as code? |
+| Names and structure | Would I understand this in a year? |
+| Tests | Would they fail if the code were wrong? |
+| Not: spaces, quotes | A formatter does that |
+
+### How to say it
+You're talking about the **code**, not about the person. Compare: “This is wrong.” and “If `items` is empty, this line throws an error. Shall we return 0?” The second one names the case, the consequence and a proposal. Ask when you're not sure: “I don't understand why this is sorted twice, is there a reason?” Often there is one. Say what matters and what doesn't: many teams begin small remarks with *nit:*, for nitpicking. And praise what is good. It costs nothing.
+
+And when you are the one being reviewed: comments aren't marks. Answer each one, with a change or with a reason. The best programmers in the world get comments every day.
+
+### Three ways to merge
+| Way | `main` gets | Good when |
+| Merge commit | All commits, and a join | The steps are worth keeping |
+| Squash | One commit for the whole PR | The commits were “wip”, “fix”, “fix 2” |
+| Rebase | All commits in a straight line | Each commit is clean |
+
+> Read your own pull request first, on the web page, as if a stranger had written it. You'll find a forgotten `console.log` in every second one.
+
+```exam
+2 | What is a pull request?
+A request to merge a branch into another one, with a view of the changes, a discussion and automatic checks.
+
+5 | Name five things a reviewer checks.
+Whether it does what the description says; edge cases such as empty or double input; safety, such as missing permission checks; readability, meaning names and structure; tests that would really fail. Formatting is left to tools.
+
+10 | Describe how you would introduce code reviews in a student team of five. Discuss gains, costs and rules.
+**Gains**: mistakes are found before they go live; two people know every part, so nobody is irreplaceable; beginners learn by reading and by comments; one style. **Costs**: waiting, and perhaps an hour a day. **Rules**: 1. `main` is protected: no push without a PR, one approval and green checks. 2. At most 300 lines. 3. A description with why, what, how to check. 4. An answer within a day, otherwise ask in person. 5. Tools check style, people check meaning. 6. Remarks are about code, with a reason and a proposal; “nit” marks what may be ignored. 7. Whoever opened it merges it. **Beginning**: take turns, so that everybody reviews everybody, also the weaker the stronger: a question by a beginner often finds an unclear spot. **After a month** look back: how long did PRs wait, what did reviews find? If they wait long, they're too large.
+```
+? You get a comment on your open pull request and repair the code. How does it get into the pull request?
+* Commit and push on the same branch
+- Close it and open a new one
+- Send the file by mail
+- Push to `main`
+= The pull request shows the branch, so every push to the branch appears there.
+
+# 5
+## 25 | Merging and Conflicts: When Two People Change the Same Line
+“CONFLICT (content): Merge conflict in cart.js.” The first time, your heart stops. It shouldn't. A conflict isn't an error and nothing is lost. Git is saying: *two people have changed the same place, and I'm not clever enough to know what you both meant. Please decide.*
+
+@ Merge conflict | A merge conflict occurs when changes from two branches affect the same region of a file and cannot be combined automatically; the user must choose or write the result. | Two answers to one question. You decide. | Asha sets the delivery to ₹40, Ravi to ₹50. Git can't know which is right.
+
+```picture flow Two people edit one shopping list
+notebook | The old list | the common ancestor
+pencil | Asha's list | 2 litres of milk
+pencil | Ravi's list | 3 litres of milk
+chat | Talk | 3, because guests are coming
+check | The new list | the merge commit
+```
+
+### How Git merges
+Git compares **three** versions, not two: yours, theirs, and the last one you had in common, called the **merge base**. For each part of the file it asks who has changed it.
+
+| Yours | Theirs | Result |
+| Unchanged | Changed | Theirs |
+| Changed | Unchanged | Yours |
+| Changed in the same way | Changed in the same way | That |
+| Changed | Changed differently | **Conflict** |
+
+```worked Will there be a conflict?
+given: A file of 100 lines. Asha changes line 10 and line 80
+given: Ravi changes line 12 in branch 1, line 50 in branch 2, line 80 in branch 3
+find: What happens when each of his branches is merged with hers
+- Branch 1 | lines 10 and 12 are too close: Git treats them as one region: often a conflict
+- Branch 2 | far away from both: merges by itself
+- Branch 3 | the same line, different content: a conflict
+answer: Conflicts are about places, not about files. Two people can work in one file all day if they stay apart.
+```
+
+### Reading the marks
+```text cart.js during a conflict
+<<<<<<< HEAD
+const delivery = 40;
+=======
+const delivery = total > 500 ? 0 : 50;
+>>>>>>> feature/free-delivery
+```
+```syntax text The marks
+<<<<<<< HEAD
+=======
+>>>>>>> feature/free-delivery
+---
+<<<<<<< HEAD | Here begins the version of the branch you are on.
+======= | Here it ends, and the other one begins.
+>>>>>>> feature/free-delivery | Here the other version ends, with the name of its branch.
+```
+Edit the file until it says what it should say, and remove all three marks. The right answer is often **neither** of the two, but a third one that keeps both intentions: `total > 500 ? 0 : 40`.
+
+### Step by step
+1. `git status` lists the files with conflicts. All others are finished.
+2. Open each one. Understand **why** each side was changed: `git log --merge -p` shows it. If you don't know, ask the person.
+3. Write the right version and remove the marks.
+4. Run the tests. Git can only check lines, not meaning.
+5. `git add cart.js`, then `git commit`.
+
+And if it gets too confusing: `git merge --abort` puts everything back to where you were before. Always. Knowing this takes the fear away.
+
+! A merge without a conflict can still be wrong. Asha renames the function `price` to `cost`, Ravi uses `price` in a new file. No common line, no conflict, and the program is broken. That's why the tests run **after** the merge.
+
+### Merge or rebase?
+```compare Merge | Rebase
+What it does | Joins two lines with a new commit | Lifts your commits off and puts them on top of the other line
+The history | As it really was, with knots | A straight line, as if you had begun later
+Your commits | Stay as they are | Become new ones, with new names
+Conflicts | All at once | Commit by commit
+same: The files are the same in the end.
+```
+```diagram Before and after a rebase
+[A] -> [B] -> [C : main]
+[B] -> [X] -> [Y : mine, before]
+[C] -> [X'] -> [Y' : mine, after]
+```
+The golden rule: **never rebase commits that others already have**. They would keep the old ones, you'd have the new ones, and both would meet in the next merge. On your own branch that nobody else uses, rebase as you like.
+
+### Fewer conflicts
+Small, short-lived branches. Bring `main` into your branch every day. One formatter for all, or somebody's editor changes the spaces in 200 lines and collides with everybody. And don't sort, rename and repair in one commit.
+
+> Set `git config --global merge.conflictStyle zdiff3`. The marks then also show the **original** between the two versions, and you see at once who changed what.
+
+```exam
+2 | When does a merge conflict occur?
+When both branches have changed the same region of a file differently since their common ancestor, or one has deleted what the other has changed.
+
+5 | Describe the steps for solving a conflict.
+`git status` to see the files; open them and look at both versions between the marks; find out the purpose of each; write the combined version and remove the marks; run the tests; `git add` and `git commit`. `git merge --abort` returns to the start at any time.
+
+10 | Compare merge and rebase. When do you use which? Why is rebasing shared commits dangerous?
+**Merge** creates a commit with two parents. It is honest (the history as it was) and safe (no commit changes), but many small merges make the log hard to read. **Rebase** copies your commits one after the other onto the new end. The log becomes a line that reads well, and `git bisect` works better, but the copies are new commits with other names.
+**Which?** To bring your *own, unshared* branch up to date: rebase. To bring a finished branch into `main`: merge or squash. For a branch on which several people work: merge.
+**Danger.** Suppose Ravi has based work on your commit X. You rebase and force-push; X is now X′. Ravi's history still contains X. When he merges, Git sees X and X′ as different commits with the same change: duplicates and strange conflicts, and in the worst case somebody “solves” them by throwing work away. So: only what nobody else has.
+```
+? In the middle of a merge with six conflicts you realise that you should ask somebody first. What do you type?
+* `git merge --abort`
+- `git push --force`
+- `git branch -d main`
+- `git commit -m "later"`
+= It restores the state before the merge. The conflicts can wait until tomorrow.
+
+# 6
+## 25 | Working in a Team: Agreements Beat Heroes
+Alone, you can do as you like. With five people, every habit meets four others. One commits once a week, one has 40 branches, one pushes to `main` on a Friday evening. Git allows all of it. A team needs a few **agreements**, and the good ones are short enough to be remembered.
+
+@ Workflow | A Git workflow is an agreed convention on how branches are named, created, reviewed, merged and released. | House rules for the repository. | “Branch from `main`, open a pull request, one approval, squash, delete the branch.”
+
+```picture parts What a team has to agree on
+seedling | Branches | when, and what they're called
+pencil | Messages | how they're written
+eye | Reviews | who looks, and how soon
+rocket | Releases | when it goes out
+shield | Protection | what nobody can do by accident
+```
+
+### Three known workflows
+| Workflow | Branches | Fits |
+| Trunk-based | `main`, and branches of hours | Many releases a day, good tests |
+| GitHub flow | `main`, and a branch for each task, with a PR | Most web teams, and yours |
+| Git flow | `main`, `develop`, `feature/*`, `release/*`, `hotfix/*` | Software with version numbers that customers install |
+
+Beginners like Git flow because the drawing looks impressive. For a website that is released several times a week it's a burden: every change has to be merged twice. **Start with GitHub flow.**
+
+```diagram GitHub flow
+[main] -> [Branch] -> [Commits] -> [Pull request] -> {Checks and review?} : yes -> [main] -> (Release)
+{Checks and review?} : no -> [Commits]
+```
+
+### A protected main
+A setting in GitHub does more than ten reminders. Under *branch protection*: nobody pushes directly, one approval is needed, all checks must be green, no force. It isn't about distrust. It protects you from yourself at one o'clock in the morning.
+
+### Messages with a system
+**Conventional Commits** put a word in front that says the kind: `feat: show free seats`, `fix: refuse a quantity of 0`, `docs:`, `test:`, `refactor:`, `chore:`. A tool can then write the list of changes and even choose the next version number.
+
+```worked Which version comes next?
+given: The last version is 2.4.1
+given: Since then: `fix: …`, `feat: …`, `docs: …`; and in a second case also `feat!: …` with a “BREAKING CHANGE”
+find: The next version in both cases
+- `fix` raises the last number, `feat` the middle one, `!` the first | the largest counts
+- Case 1 | a feature: 2.5.0
+- Case 2 | something breaks: 3.0.0
+answer: 2.5.0 and 3.0.0. Whoever uses your library reads from the number whether an update is dangerous.
+```
+
+### Issues: the shared memory
+What isn't written down is forgotten, or done twice. An **issue** describes one problem or wish: what happens, what should happen, how to see it. Link it in the pull request, “Closes #31”, and it closes itself with the merge. Years later, the way leads from a strange line to its commit, to the pull request, to the issue: *that's* why.
+
+```text An issue that can be worked on
+The cart accepts a quantity of 0
+
+1. Open /cart with one lamp
+2. Set the quantity to 0 and press Enter
+Seen: the lamp stays, the total is ₹0, “Pay” works
+Expected: it asks whether to remove the lamp
+Browser: Chrome 143 on Android 15
+```
+
+### Finding out who, when and why
+| Question | Command |
+| Who wrote this line, and when? | `git blame cart.js` |
+| When was the word `delivery` added? | `git log -S delivery` |
+| Since which commit is it broken? | `git bisect` |
+| What did I do an hour ago? | `git reflog` |
+
+`git bisect` is a binary search through time. You name a good commit and a bad one, and Git shows you one in the middle: good or bad?
+
+```worked How many tries does bisect need?
+given: 1,000 commits between “worked” and “broken”
+find: The number of checks one by one in the worst case, and with bisect
+- One by one | up to 1,000
+- Halving each time: 1,000, 500, 250, … 1 | log₂ 1,000 ≈ 10
+answer: Ten checks. This works only if every commit on `main` can be started, one more reason to keep it that way.
+```
+
+### Undoing, without hurting others
+```compare git revert | git reset
+How | A new commit that undoes an old one | Moves the branch back, as if it hadn't happened
+The history | Stays, and tells the truth | Is changed
+On shared branches | Yes | No
+same: The files look as before.
+```
+
+> Nobody deploys on Friday afternoon. Not because Git is worse then, but because nobody wants to repair it on Saturday.
+
+```exam
+2 | What is the difference between `git revert` and `git reset`?
+`revert` adds a new commit that undoes an earlier one, so it's safe on shared branches. `reset` moves the branch to an earlier commit and removes later ones from its history; only for commits nobody else has.
+
+5 | Describe GitHub flow.
+`main` can always be released. For each task a branch is made from it, commits are pushed, and a pull request is opened. After automatic checks and a review it's merged, released, and the branch is deleted. There are no long-lived branches beside `main`.
+
+10 | Write the working agreement for a team of six on a college app: branches, messages, reviews, protection, releases, emergencies. Give reasons.
+**Branches**: from `main`, named `feat/…` or `fix/…` with the issue's number, at most three days old, because old branches make conflicts. **Messages**: Conventional Commits, so that the list of changes writes itself. **Reviews**: one approval within a working day, under 300 lines; larger only after talking. **Protection**: no direct push, checks required, no force on `main`. **Merging**: squash, so that one commit on `main` is one finished thing and can be reverted alone. **Releases**: every merge goes to staging, production on Monday to Thursday at the press of a button. **Emergency**: first `git revert` of the last merge and release, which takes minutes; then look for the cause calmly in a new branch; then write down what happened, without blaming anybody. **Secrets**: never in the repository; whoever finds one says so at once, and it is changed. **Review of the rules**: once a month; a rule nobody follows is dropped or explained. The agreement fits on one page in `CONTRIBUTING.md`, because a longer one isn't read.
+```
+? A commit from yesterday broke the shop, and three colleagues have already pulled it. How do you undo it?
+* `git revert <commit>` and push
+- `git reset --hard` and force-push
+- Delete the repository
+- `git stash`
+= Revert adds to the history, and everybody gets it with the next pull. A reset would only be yours.
+
+# 7
+## 25 | Automation: Let Machines Do What People Forget
+“Did you run the tests?” – “I think so.” On a bad day, the person who has to remember ten steps remembers nine. A machine remembers ten, at three in the morning, for the thousandth time. **GitHub Actions** is such a machine: a file in your repository describes what should happen, and when, and a fresh computer in the cloud does it.
+
+@ Continuous integration | Continuous integration is the practice of merging changes frequently into a shared branch, where each change is verified by an automated build and automated tests. | Each push is checked at once, by a machine. | You push. Two minutes later there's a green tick, or a red cross with the name of the test.
+
+```picture flow A robot at the gate
+bell | Something happens | a push or a pull request
+computer | A fresh machine | it knows nothing of your laptop
+clipboard | A list of steps | install, check, test
+check | The verdict | green or red, for all to see
+```
+
+### A workflow, line by line
+```syntax text .github/workflows/check.yml
+name: check
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+---
+name: check | The name on the web page.
+on: [push, pull_request] | The events that start it.
+runs-on: ubuntu-latest | A new, empty Linux computer. It is thrown away afterwards.
+uses: actions/checkout@v4 | A step that others have written: fetch the repository.
+run: npm ci | A command, exactly as you would type it.
+```
+The steps run one after the other, and the first one that fails stops the job. The **fresh machine** is the point. If your program needs a file that you forgot to commit, it works for you and fails here. This is the end of “it works on my machine”.
+
+! YAML counts spaces. Two too few, and the step belongs to something else. Never use tabs.
+
+### What to automate
+| When | What | Why |
+| Before the commit, on your laptop | Format, quick lint | Nobody discusses spaces |
+| At each push | Types, tests, build | Mistakes are cheapest now |
+| At a merge into `main` | Bring it to staging | It's always up to date |
+| By a button or a tag | Production | A person decides *when*, not *how* |
+| At night | Slow tests, security of packages | Too slow for each push |
+
+```diagram A pipeline
+(Push) -> [Lint] -> [Build]
+(Push) -> [Unit tests] -> [Build]
+(Push) -> [Types] -> [Build]
+[Build] -> [Browser tests] -> {On main?} : yes -> (Staging)
+{On main?} : no -> (Only a tick)
+```
+
+### Fast feedback
+```worked Twelve minutes, or four?
+given: Lint 1 min, types 2 min, unit tests 3 min, browser tests 6 min
+given: Installing the packages takes 1 min, 15 s with a cache
+find: The time one after the other, and with parallel jobs where the browser tests are split into 3 parts
+- In a row | 1 + 1 + 2 + 3 + 6 = 13 min
+- In parallel, each with its own install from the cache | the longest: 3 min 15 s
+- Browser tests in three parts, beside the others | 0:15 + 2:00
+answer: 3 minutes 15 seconds. After 13 minutes you've started something else and forgotten what it was about. After three you're still there.
+```
+
+### Secrets
+A workflow that deploys needs a key. It never stands in the file. It is stored in the settings of the repository and appears in the workflow as `${{ secrets.DEPLOY_KEY }}`; in the output it is shown as `***`. Workflows of pull requests from strangers don't get secrets, for a good reason: somebody could send a change that prints them.
+
+Pin the actions of others, and give the job only the rights it needs: `permissions: { contents: read }`.
+
+### Deploying
+```text A second job that waits for the first
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./deploy.sh
+        env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+```
+`needs` makes the order, `if` the condition. For `environment: production` you can demand that a person approves.
+
+### When it's red
+Red isn't a disgrace, it's a message. Read the **first** error, not the last; the others often follow from it. Can you see it on your laptop? If not, look for the difference: the version of the language, a file that isn't committed, capital letters in a file's name, the time zone. The agreement: whoever makes `main` red repairs or reverts it before anything else. A `main` that is red for days teaches everybody to look away.
+
+> If you have done something by hand three times, write it down. The fifth time, let a workflow do it.
+
+```exam
+2 | What is a “runner” in GitHub Actions?
+The computer on which a job runs, usually a fresh virtual machine that is discarded afterwards.
+
+5 | Name the parts of a workflow and explain them.
+**Event** (`on`): what starts it, for example a push. **Job**: a group of steps on one machine; jobs run in parallel unless `needs` orders them. **Step**: a command (`run`) or a ready action (`uses`). **Runner**: the machine. **Secrets**: values that aren't in the file.
+
+10 | Design the automation for a web app with Node and PostgreSQL, from the push to production. Say what stops a faulty version at each stage.
+**Laptop**: a hook formats and lints changed files; stops untidy code. **Push and pull request**, in parallel: lint and types (forgotten `await`, wrong types); unit tests (wrong logic); integration tests with a PostgreSQL started as a service beside the job (wrong SQL, missing migration); build (missing files). **Branch protection** demands these and one review; it stops unread code. **Merge**: an image is built *once*, tagged with the commit's hash and brought to staging; there, migrations run and a few browser tests click through log-in and order. **Production**: a person approves; the *same* image is rolled out step by step; a health check stops the change-over if the new version doesn't answer. **Afterwards**: the rate of 5xx answers is watched for ten minutes; above a limit, the previous image comes back by itself. **At night**: `npm audit` and slow tests. **Secrets** are in the environments, not in files; the job for pull requests has none. **Time goal**: under five minutes until the tick, under fifteen until staging.
+```
+? The tests pass on your laptop and fail in the workflow with “Cannot find module './config.js'”. What is the most likely reason?
+* `config.js` was never committed
+- The runner is too slow
+- Node is missing on your laptop
+- The tests are wrong
+= The runner knows only what is in the repository. `git status`, or a line in `.gitignore`, shows the file.

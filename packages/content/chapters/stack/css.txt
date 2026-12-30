@@ -1,0 +1,1099 @@
+for: css
+
+# 1
+## 25 | Selectors and the Cascade: Who Decides How It Looks?
+You write `p { color: blue; }` and the paragraph stays black. Nothing is broken. Another rule won. CSS stands for **Cascading** Style Sheets, and the first word is the important one: several rules may speak about the same element, and a fixed procedure decides which of them is heard. Once you know the procedure, CSS stops being magic.
+
+@ Cascade | The cascade is the algorithm that resolves the value of each property for each element when several declarations apply, by comparing their origin and importance, their cascade layer, their specificity and finally their order of appearance. | A referee for rules that contradict each other. | `p { color: black }` and `.note { color: green }`: the paragraph with the class is green, since a class is more specific.
+
+```syntax css A rule and its parts
+nav a:hover { color: orange; padding: 4px 8px; }
+---
+nav a:hover | The selector: which elements? Links inside a nav, while the pointer is over them.
+color: orange; | A declaration: a property, a colon, a value, a semicolon.
+padding: 4px 8px; | A second one. The semicolon keeps them apart.
+```
+
+### Choosing elements
+| Selector | Chooses | Example |
+| `p` | Every element of that name | All paragraphs |
+| `.note` | Every element with that class | `<p class="note">` |
+| `#total` | The one element with that id | `<b id="total">` |
+| `[type="email"]` | By an attribute | Email fields |
+| `nav a` | Links anywhere inside a nav | Also deep inside |
+| `nav > a` | Links that are direct children | Not deeper |
+| `h2 + p` | The paragraph right after an h2 | The first one |
+| `li:first-child` | By position | The first entry |
+| `a:hover`, `:focus-visible` | By state | Under the pointer, reached by key |
+
+### The referee's four questions
+```diagram How the winner is found
+(Several rules for one property) -> {One is !important?} : yes -> [It wins]
+{One is !important?} : no -> {One is in a later layer?} : yes -> [It wins]
+{One is in a later layer?} : no -> {One is more specific?} : yes -> [It wins]
+{One is more specific?} : no -> [The later one in the file wins]
+```
+**Specificity** is counted, not felt. Write three numbers: ids, then classes (with attributes and pseudo-classes such as `:hover`), then element names. Compare from the left, as you compare dates written year, month, day.
+
+```worked Which colour does the link get?
+given: A: `#menu a { color: red }`, B: `nav ul li a.active { color: green }`, C: `a { color: blue }`, in this order
+given: The link stands in `<nav id="menu"><ul><li><a class="active">`
+find: The winner
+- A | 1 id, 0 classes, 1 element = 1,0,1
+- B | 0 ids, 1 class, 4 elements = 0,1,4
+- C | 0,0,1
+- Compare from the left | 1 beats 0 at the first number
+answer: Red. A single id beats any number of classes. That is why experienced people avoid ids in style sheets.
+```
+
+### Inheritance: what children get for free
+Set `font-family` on `body`, and every paragraph has it. Set `border` on `body`, and the paragraphs have none. Some properties are **inherited**, mostly those of text: `color`, `font`, `line-height`, `text-align`. Those of boxes aren't: `margin`, `padding`, `border`, `width`. You can guess it by asking: *would it be silly if every child had this?* Buttons and fields are an exception. They have their own font by default, so a common line in a style sheet is `button, input { font: inherit; }`.
+
+An inherited value is weaker than **any** direct rule, even `* { }`. If a paragraph refuses to take the colour of its parent, look for a rule that speaks to the paragraph itself.
+
+### Where rules may stand
+```compare A style sheet file | A style attribute
+Written | `<link rel="stylesheet" href="main.css">` | `<p style="color:red">`
+Used for | All pages | One element
+Strength | By its selector | Beats every selector
+Reuse | Yes, and cached | None
+same: Both are declarations. The attribute has no selector, since it already knows its element.
+```
+
+> When something looks wrong, open the developer tools and click the element. You see every rule that applies, in order of strength, with the losers struck through. That is the referee's notebook.
+
+! `!important` is an emergency brake. The next problem then needs a second one, and after a year nobody can change anything any more.
+
+```exam
+2 | What does specificity mean? Give the value of `ul li.new a:hover`.
+It is the weight of a selector as ids, classes and elements. Here: 0 ids; `.new` and `:hover` make 2; `ul`, `li` and `a` make 3: **0,2,3**.
+
+5 | Explain inheritance with two properties that are inherited and two that are not.
+A child takes the value of its parent if it has none of its own. Inherited: `color`, `font-family` (text properties). Not inherited: `border`, `margin` (box properties), since otherwise each nested element would draw its own frame. `inherit` can force it.
+
+10 | Explain the cascade in full. Why does a rule sometimes have no effect, and how do you find the reason?
+**Cascade.** For each property the browser collects all matching declarations and compares: 1. origin and importance (browser, author, `!important`); 2. layer; 3. specificity; 4. order. If none matches, the property is inherited or takes its initial value. **Reasons for no effect**: a more specific rule elsewhere; a later rule of equal weight; a typing mistake, for a declaration that isn't understood is silently ignored; a selector that doesn't match; a property that has no meaning here, such as `width` on an inline element; a cached old file. **Finding it**: inspect the element. Is the rule listed? If not, the selector or the file is wrong. Is it struck through? Then look at the rule above it. Is it marked with a warning? Then the value isn't valid.
+```
+? `.card p { color: grey }` comes first, `p { color: black }` comes later in the file. A paragraph in a card is …
+* grey, since a class outweighs a later rule
+- black, since the last rule always wins
+- both, mixed
+- the colour of the browser
+= Order decides only when the specificity is equal. 0,1,1 beats 0,0,1.
+
+# 2
+## 25 | Colours and Text: Making It Pleasant to Read
+A page is mostly text, and most text on the web is a little hard to read: too small, too grey, in lines that never end. Nobody complains, they just leave. Good typography isn't art for its own sake. It is a handful of numbers that you can learn in an hour.
+
+@ Line length | The measure, or line length, is the number of characters in a line of set text; 45 to 75 characters, including spaces, are generally considered comfortable for continuous reading. | Not too wide, or the eye loses the next line. | `max-width: 65ch` keeps a paragraph near 65 characters.
+
+```picture parts What makes text easy to read
+ruler | Length | 45 to 75 characters
+ladder | Line height | about 1.5
+sun | Contrast | at least 4.5 to 1
+scales | Size | 16 px or more
+```
+
+### Four ways to name a colour
+| Way | Example | Good for |
+| Name | `tomato` | A quick try |
+| Hex | `#c8440f` | What designers send you |
+| RGB | `rgb(200 68 15 / 50%)` | With transparency |
+| HSL | `hsl(17 86% 42%)` | Making a family of colours |
+| OKLCH | `oklch(56% 0.17 42)` | The same, with even steps for the eye |
+
+A **hex** colour is three numbers from 0 to 255, for red, green and blue, each written with two digits in the system of sixteen: 0–9, then a–f.
+
+```worked Read a hex colour
+given: `#c8440f`
+find: The amounts of red, green and blue
+- c8 | 12 × 16 + 8 = 200
+- 44 | 4 × 16 + 4 = 68
+- 0f | 0 × 16 + 15 = 15
+answer: Much red, a little green, hardly any blue: a burnt orange. `#000000` is no light at all, `#ffffff` all of it.
+```
+With **HSL** you think as people do: which hue on the colour circle (0 red, 120 green, 240 blue), how strong, how light. A darker version of a button for `:hover` is the same colour with a smaller last number.
+
+### Sizes: px, rem, em
+```compare rem | em
+Is measured against | The text size of the page | The text size of this element
+Nested elements | Always the same | Grow with every level
+Use for | Text, distances of the layout | Padding of a button that should follow its text
+same: Both follow the reader's own setting. `px` for text ignores somebody who has set larger letters.
+```
+
+```worked How large is the text?
+given: The browser's text size is 16 px. `.box { font-size: 1.25em }`, and a box stands in a box
+find: The size in the outer and in the inner box, and with `rem` instead
+- Outer | 16 × 1.25 = 20 px
+- Inner | 20 × 1.25 = 25 px
+- With 1.25rem | 16 × 1.25 = 20 px in both
+answer: `em` multiplies with every level, `rem` doesn't. A person who sets 20 px in the browser gets 25 px and 25 px with `rem`.
+```
+
+### Fonts: ask for them in order
+```css A font stack ends with a family every computer has
+@font-face {
+  font-family: "Mukta";
+  src: url("/fonts/mukta.woff2") format("woff2");
+  font-display: swap;
+}
+body {
+  font-family: "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
+  line-height: 1.55;
+}
+```
+The browser takes the first family that has the **letter** it needs. That matters in India: a font made for English has no हिन्दी, and the browser then takes these letters from the next one in the list. `font-display: swap` shows the text at once in a replacement and swaps it when the font has arrived. Without it, the page is empty for a moment.
+
+### A scale instead of guessing
+If every heading gets a size by feeling, a page soon has eleven sizes. Choose a factor and multiply: 16, 20, 25, 31, 39. Each step is 1.25 times the one before, and the sizes look related, because they are.
+
+```css A text that is a pleasure to read
+article { max-width: 65ch; margin-inline: auto; font-size: 1.125rem; line-height: 1.6; }
+h1 { font-size: 2.44rem; line-height: 1.15; text-wrap: balance; }
+h2 { font-size: 1.56rem; line-height: 1.25; margin-top: 2em; }
+```
+Note that large text wants **less** line height. A heading with 1.6 falls apart into single lines. Note also the margin above the `h2`: it is larger than the one below, so the heading belongs to what follows.
+
+> Justified text (`text-align: justify`) looks tidy in books, because books hyphenate. In a narrow column on a phone it tears holes between the words. Keep it on the left.
+
+! Text over a photo is readable on your photo. On the next one it isn't. Put a half-transparent dark layer between them.
+
+```exam
+2 | Why is `rem` better than `px` for text?
+`rem` is relative to the text size set in the browser, so a reader who has chosen larger letters gets them. `px` ignores that choice.
+
+5 | Convert `rgb(255, 128, 0)` to hex and describe the colour.
+255 = 15 × 16 + 15 = **ff**; 128 = 8 × 16 + 0 = **80**; 0 = **00**. Hex: `#ff8000`. Full red with half green and no blue: orange.
+
+10 | A blog has grey text of 13 px in lines of 140 characters. State the problems and give improved CSS with reasons.
+**Problems.** 13 px is too small; it ignores the reader's setting. Lines of 140 characters make the eye lose the next line. Light grey probably misses a contrast of 4.5:1.
+~~~css Improved
+body { font-size: 1.0625rem; line-height: 1.6; color: #222; background: #fff; }
+article { max-width: 66ch; margin-inline: auto; padding-inline: 1rem; }
+h2 { margin-block: 2em 0.5em; line-height: 1.25; }
+~~~
+**Reasons.** About 17 px, and it grows with the setting. `66ch` limits the measure, whatever the screen. `1.6` gives the eye a way back. `#222` on white has a contrast of about 16:1. More space above a heading than below ties it to its text. The padding keeps the text from the edge of a phone. Check by zooming to 200% and by reading a page on a phone in sunlight.
+```
+? A paragraph has `line-height: 24px`. A reader doubles the text size. What happens?
+* The lines run into each other
+- Nothing changes
+- The line height doubles as well
+- The text gets smaller
+= A fixed line height doesn't grow with the text. Written without a unit, `1.5` is multiplied with whatever size there is.
+
+# 3
+## 25 | The Box Model: Everything Is a Rectangle
+Every element on a page is a rectangle, even a round button and a single word. Around the content lie three rings: padding, border and margin. Nine out of ten layout puzzles, “why is there a gap?”, “why does it stick out?”, are answered by knowing which ring you are looking at.
+
+@ Box model | The CSS box model describes the rectangular boxes generated for elements: a content area, optionally surrounded by padding, border and margin areas, whose sizes together determine the space the element occupies. | Content, cushion, frame, distance. | A picture on a wall: photo, white mat, wooden frame, and the gap to the next picture.
+
+```picture flow From the inside to the outside
+picture | Content | the text or the photo
+thread | Padding | the mat around it
+door | Border | the frame
+ruler | Margin | the distance to the neighbours
+```
+
+& box-model
+
+### The four rings in detail
+| Ring | Has the background? | Can be clicked? | May be negative? |
+| Content | Yes | Yes | No |
+| Padding | Yes | Yes | No |
+| Border | Under the line | Yes | No |
+| Margin | No, always see-through | No | Yes |
+
+So: to make a **button larger to touch**, use padding. To keep it **away from the next one**, use margin.
+
+### How wide is it really?
+By default, `width` means the *content* only. Padding and border are added outside. That is why three boxes of 33.33% break into two lines as soon as they get a border.
+
+```worked Two ways to count
+given: `.card { width: 300px; padding: 20px; border: 2px solid; margin: 10px }`
+find: The visible width with `content-box` and `border-box`, and the space taken in the row
+- content-box | 300 + 2 × 20 + 2 × 2 = 344 px
+- border-box | 300 px, and the content shrinks to 300 − 44 = 256 px
+- In the row, with margins | 344 + 20 = 364 px, or 300 + 20 = 320 px
+answer: With `border-box` the box is as wide as you said. That is why nearly every style sheet begins with it.
+```
+```css The first lines of most style sheets
+*, *::before, *::after { box-sizing: border-box; }
+```
+
+### Short ways of writing
+`padding: 10px` means all four sides. Two values mean top-and-bottom, then left-and-right. Four values go like a clock: top, right, bottom, left. The logical names are better still: `padding-inline` is left and right, `padding-block` is top and bottom, and in an Urdu page, which runs from right to left, “start” and “end” change sides by themselves.
+
+### Margins that collapse
+Put a paragraph with 20 px below it above one with 30 px above it. The gap is not 50. It is **30**: the larger one. Vertical margins between blocks **collapse** into one. It sounds strange, and it is kind: a text of paragraphs, headings and lists gets even gaps without any sums.
+
+```diagram Do these two margins collapse?
+(Two vertical margins touch) -> {Is one in a flex or grid container?} : yes -> [Both count]
+{Is one in a flex or grid container?} : no -> {Padding or border between them?} : yes -> [Both count]
+{Padding or border between them?} : no -> [The larger one counts]
+```
+The surprise comes with parents: the margin of the first child can fall *out through the top* of its parent, and the whole parent moves down. A padding of 1 px, or `display: flow-root` on the parent, stops it. In flexbox and grid there is no collapsing, and the property `gap` does the spacing cleanly.
+
+### Too much content
+A box with a fixed height and too much text overflows. `overflow` decides how.
+
+| Value | What happens |
+| `visible` | The text runs out over the neighbours (the default) |
+| `hidden` | It is cut off, and gone for the reader |
+| `auto` | A scroll bar when needed |
+| `clip` | Cut off, and can't be scrolled by a script either |
+
+> Don't set a height for boxes with text. Use `min-height` if they shouldn't be too small. Text grows: with another language, with larger letters, with a longer name.
+
+### Inline boxes play by other rules
+A `<span>` or a link inside a text is an **inline** box. `width` and `height` do nothing. Its padding to the left and right pushes the neighbours away, but the padding above and below is painted *over* the lines around it. If you want a box in a line that obeys a width, use `display: inline-block`.
+
+! `margin: 0 auto` centres a block only if it has a width smaller than its parent. A block without a width already fills the line, and there is nothing to centre.
+
+```exam
+2 | What does `box-sizing: border-box` change?
+`width` and `height` then include padding and border, so the box is exactly as large as stated and the content area shrinks.
+
+5 | Calculate the total space of `width: 200px; padding: 15px; border: 5px solid; margin: 0 10px` in both sizing models.
+**content-box**: 200 + 30 + 10 = 240 px visible, + 20 margin = **260 px**. **border-box**: 200 px visible (content 160), + 20 = **220 px**.
+
+10 | Explain the box model with a sketch, margin collapsing and overflow. Why do beginners' layouts break, and which habits prevent it?
+~~~layers The rings, from outside
+Margin | Distance to others. See-through. Vertical ones may collapse.
+Border | The line. Counts towards the visible size.
+Padding | Inner distance. Shows the background and can be clicked.
+Content | Text, picture, children.
+~~~
+**Collapsing**: touching vertical margins of blocks become one, the larger; not in flex or grid, and not across padding or border. **Overflow**: content larger than its box runs out, is cut or scrolls. **Why layouts break**: percentages plus padding exceed 100% in `content-box`; fixed heights with growing text; gaps made of margins on every child, so the last one sticks out; margins of children that move the parent. **Habits**: `border-box` for everything; `gap` instead of margins inside flex and grid; `min-height` instead of `height`; `max-width: 100%` for pictures; and a look into the box drawing of the developer tools before guessing.
+```
+? Two paragraphs: the upper one has `margin-bottom: 24px`, the lower one `margin-top: 16px`. How large is the gap?
+* 24 px
+- 40 px
+- 16 px
+- 20 px
+= Touching vertical margins collapse to the larger one.
+
+# 4
+## 25 | Display and Position: Flowing and Stepping Out
+Leave a page without any layout rules and it still has one. Blocks stack from top to bottom, words run from left to right and break at the edge. This is the **normal flow**, and it is a gift: it adapts to any screen without your help. Layout in CSS means steering that flow, and stepping out of it only where you must.
+
+@ Normal flow | Normal flow is the default way in which boxes are laid out: block-level boxes one after another in the block direction, inline-level boxes side by side within line boxes. | Paragraphs stack, words line up. | An unstyled page of text on a phone: long, but perfectly readable.
+
+### Display has two halves
+Every element answers two questions: how do I behave **among my neighbours**, and how do I arrange **my children**?
+
+| `display` | Among neighbours | Inside |
+| `block` | A line of its own, full width | Flow |
+| `inline` | In the text | Flow |
+| `inline-block` | In the text, but with width and height | Flow |
+| `flex` | A line of its own | One row or column |
+| `grid` | A line of its own | Rows and columns |
+| `none` | Gone, for everybody | Gone |
+
+```compare display: none | visibility: hidden
+Takes space | No | Yes, an empty place
+Read aloud | No | No
+Can be focused | No | No
+Good for | Closed menus | Keeping a layout steady
+same: Neither is seen. `opacity: 0` is different again: invisible, but still there to be clicked and read aloud.
+```
+
+### Five positions
+```picture parts Position, told with people in a queue
+person | static | stands in the queue
+runner | relative | leans out, the place stays reserved
+balloon | absolute | left the queue, tied to a post
+star | fixed | painted on your glasses
+flag | sticky | walks along, then holds on
+```
+
+| Value | Measured from | Leaves a gap? | Typical use |
+| `static` | – | – | Everything, by default |
+| `relative` | Its own place | Yes | Being the post for absolute children |
+| `absolute` | The nearest positioned ancestor | No | A badge on a corner |
+| `fixed` | The window | No | A help button |
+| `sticky` | Its place, until it reaches an edge | Yes | A heading that stays while you scroll |
+
+### The post and the balloon
+The most common use, and the most common mistake: you want a small “New” on the corner of a card, write `position: absolute; top: 0; right: 0`, and it flies to the corner of the **page**. An absolute element looks upwards for the nearest ancestor that is *not* static. If the card isn't one, the search goes on to the very top.
+
+```css The card becomes the post
+.card  { position: relative; }
+.badge { position: absolute; top: 8px; right: 8px; }
+```
+
+```worked Where does the badge stand?
+given: The card starts at (100, 200) on the page and is 300 px wide; the badge is 40 px wide
+given: `top: 8px; right: 8px` on the badge
+find: The left upper corner of the badge, with and without `position: relative` on the card, on a page 1,000 px wide
+- With it, from the card | x = 100 + 300 − 8 − 40 = 352, y = 200 + 8 = 208
+- Without it, from the page | x = 1,000 − 8 − 40 = 952, y = 8
+answer: (352, 208) on the card, or (952, 8) far away in the corner of the page.
+```
+
+### Who lies on top?
+When boxes overlap, `z-index` orders them. It works on positioned elements and on children of flex and grid. And then somebody writes `z-index: 99999` and the menu is *still* behind the picture. The reason is the **stacking context**: a group that is stacked as a whole. A child can't leave its group, just as page 900 of volume 1 stands before page 1 of volume 2.
+
+```diagram Volumes and pages
+[Page] -> [Header, z 1] -> [Menu, z 99999]
+[Page] -> [Main, z 2] -> [Picture, z 0]
+```
+The picture lies above the menu, since volume 2 lies above volume 1. A new context is opened by a `z-index` on a positioned element, by `opacity` below 1, by `transform`, and by `isolation: isolate`, which exists for exactly this purpose.
+
+### Sticky, and why it sometimes doesn't stick
+```css A table's head stays while the rows go by
+thead th { position: sticky; top: 0; background: white; }
+```
+It needs three things: an edge (`top: 0`), a parent that is taller than itself, and **no ancestor with `overflow: hidden`** between it and what scrolls. If it doesn't stick, the third is nearly always the reason.
+
+> Before you write `position: absolute`, ask whether grid or flexbox can do it. An absolute box takes no part in the layout: when the text grows, it doesn't move, and things begin to overlap.
+
+```exam
+2 | What is the difference between `display: none` and `visibility: hidden`?
+With `none` the element takes no space at all; with `hidden` it is invisible and its place stays empty.
+
+5 | Explain the five values of `position`.
+**static**: in the flow. **relative**: shifted from its own place, which stays reserved. **absolute**: out of the flow, placed against the nearest positioned ancestor. **fixed**: placed against the window, doesn't scroll. **sticky**: in the flow until it reaches an edge, then it stays there within its parent.
+
+10 | Build a card with a badge and a page header that stays at the top. Explain what can go wrong.
+~~~css Card, badge and header
+.site-header { position: sticky; top: 0; z-index: 10; background: white; }
+.card { position: relative; isolation: isolate; }
+.badge { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; }
+~~~
+**What can go wrong.** Without `relative` on the card, the badge is placed against the page. Without a background, text shows through the header. If an ancestor of the header has `overflow: hidden`, it doesn't stick. If the badge has a high `z-index` and the card opens no context of its own, the badge slides *over* the header while scrolling; `isolation: isolate` keeps it inside its card. Long text can run under the badge, so the title needs padding on the right. A jump to `#prices` hides the heading behind the header, which `scroll-margin-top` on the headings repairs.
+```
+? A dialog has `z-index: 9999` and lies behind a picture with `z-index: 2`. What is the likely reason?
+* The dialog is inside a stacking context that lies below the picture
+- 9999 is too large
+- Pictures always lie on top
+- `z-index` works only for text
+= Its number counts only inside its own group. The group's number has to be raised, or the dialog moved out of it. `<dialog>` with `showModal()` avoids the question.
+
+# 5
+## 25 | Flexbox: One Row, Fairly Shared
+Put a logo on the left and a menu on the right, both in the middle of the bar. For fifteen years this needed tricks. With flexbox it is two lines. The idea: the **parent** arranges its children along one line and shares out the space that is left.
+
+@ Flex container | A flex container lays out its in-flow children, the flex items, along a main axis, and can distribute free space among them and align them on the cross axis. | A parent that lines up its children and shares the space. | `display: flex; justify-content: space-between` pushes a logo and a menu to the two ends.
+
+& flexbox
+
+### Two axes, and they turn
+Everything in flexbox hangs on two arrows. The **main axis** is the direction in which the children are lined up. The **cross axis** stands across it. With `flex-direction: row`, main is horizontal. With `column`, main is vertical, and *both* properties below change their direction with it. Most confusion comes from learning “justify is horizontal”. It isn't. Justify is **along the line**.
+
+| On the parent | Works on | Values you'll use |
+| `justify-content` | Main axis | `flex-start`, `center`, `space-between` |
+| `align-items` | Cross axis | `stretch`, `center`, `flex-start`, `baseline` |
+| `gap` | Between children | `1rem` |
+| `flex-wrap` | When it's too narrow | `wrap` |
+
+```css Centre anything in both directions
+.hero { display: flex; justify-content: center; align-items: center; min-height: 60vh; }
+```
+
+### Growing and shrinking
+Each child has three numbers, and `flex: 1 1 200px` sets them together.
+
+```syntax css The three numbers of a flex item
+.item { flex: 2 1 200px; }
+---
+2 | flex-grow: how many shares of the free space it takes.
+1 | flex-shrink: how much it gives up when there isn't enough.
+200px | flex-basis: the size it begins with.
+```
+
+```worked Share out the space
+given: A row of 1,000 px, `gap: 20px`, three children with a basis of 200 px
+given: `flex-grow` is 1, 1 and 2
+find: The width of each child
+- Used before growing | 3 × 200 + 2 × 20 = 640 px
+- Free | 1,000 − 640 = 360 px
+- One share | 360 ÷ (1 + 1 + 2) = 90 px
+- Widths | 200 + 90, 200 + 90, 200 + 180
+answer: 290, 290 and 380 px. Together with the gaps: 290 + 290 + 380 + 40 = 1,000.
+```
+Notice that the third child isn't twice as wide. It gets twice as much of the **free space**. If you want widths in the ratio 1 : 1 : 2, begin from zero: `flex: 1`, `flex: 1`, `flex: 2`, since `flex: 1` means a basis of 0.
+
+### Why does it stick out? `min-width: 0`
+A long web address in a flex child, and the row is suddenly wider than the page. By default an item refuses to become smaller than its content's smallest width, and a word without spaces can't be broken. The line `min-width: 0` on the child lifts the refusal, and then `overflow-wrap: anywhere` or an ellipsis can work. It is the least known and most needed line in flexbox.
+
+### Patterns worth keeping
+```css A header, a footer at the bottom, and cards that wrap
+.bar   { display: flex; align-items: center; gap: 1rem; }
+.bar .menu { margin-left: auto; }            /* pushes itself to the right */
+
+.page  { display: flex; flex-direction: column; min-height: 100vh; }
+.page main { flex: 1; }                      /* the footer goes to the bottom */
+
+.cards { display: flex; flex-wrap: wrap; gap: 1rem; }
+.cards > * { flex: 1 1 16rem; }              /* as many in a row as fit */
+```
+The `auto` margin is a small wonder: in flexbox it swallows all free space on its side.
+
+```diagram Flexbox or grid?
+(A layout) -> {One direction, sizes come from the content?} : yes -> [Flexbox]
+{One direction, sizes come from the content?} : no -> {Rows and columns must line up?} : yes -> [Grid]
+{Rows and columns must line up?} : no -> [Normal flow]
+```
+
+> `order` changes what is *seen*, not what is *read*. The keyboard and the screen reader follow the file. If order matters, change the file.
+
+! In a column, `justify-content: center` shows no effect? The container is only as high as its children, so there is no free space. Give it a `min-height`.
+
+```exam
+2 | What do `justify-content` and `align-items` control?
+`justify-content` distributes the items along the main axis, `align-items` places them on the cross axis. Which one is horizontal depends on `flex-direction`.
+
+5 | A row of 700 px has two items: `flex: 1 1 100px` and `flex: 3 1 200px`, without a gap. Calculate their widths.
+Free: 700 − 300 = 400. Shares: 1 + 3 = 4, so 100 each. First: 100 + 100 = **200 px**. Second: 200 + 300 = **500 px**.
+
+10 | Develop a page header with a logo, a menu and a log-in button that also works on a phone. Explain each property.
+~~~css A header
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; padding: 0.75rem 1rem; }
+.head nav { flex: 1 1 20rem; min-width: 0; }
+.head nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.head .login { margin-left: auto; }
+~~~
+`display: flex` puts logo, menu and button into one row; `align-items: center` places them on one middle line although they differ in height. `gap` makes the distances, different for rows and columns, with no margin at the ends. The menu has a basis of 20rem: if there isn't that much space beside the logo, `flex-wrap` moves it into a second row by itself, without a media query. `flex: 1` lets it take the free space, `min-width: 0` lets it shrink. `margin-left: auto` keeps the button at the right in every arrangement. The order in the file, logo, menu, button, is the order of the keyboard.
+```
+? In a container with `flex-direction: column`, which property centres the children horizontally?
+* `align-items: center`
+- `justify-content: center`
+- `text-align: center`
+- `flex-wrap: center`
+= The main axis is vertical now, so horizontal is the cross axis.
+
+# 6
+## 25 | Grid: Rows and Columns at the Same Time
+Flexbox thinks in one line. A page often needs two: a photo gallery whose rows *and* columns line up, a dashboard with a wide chart and four small tiles, a form with labels on one side. **Grid** lets you draw the lines first and then place things between them.
+
+@ Grid | CSS grid layout is a two-dimensional layout system in which a container defines rows and columns, and its children are placed into the resulting cells, by the browser or explicitly. | You draw a table of lines, the children move in. | `grid-template-columns: 200px 1fr` makes a fixed menu and a flexible content.
+
+```picture flow How to think in grid
+pencil | Draw columns | how many, how wide
+stairs | Let rows come | as many as needed
+pushpin | Place a few | the rest finds its own place
+```
+
+### The unit fr
+`fr` means a **fraction of the free space**, after everything fixed has been taken away.
+
+```worked How wide are the columns?
+given: A container of 1,000 px, `grid-template-columns: 200px 1fr 2fr`, `gap: 20px`
+find: The three widths
+- Fixed and gaps | 200 + 2 × 20 = 240 px
+- Free | 1,000 − 240 = 760 px
+- One fraction | 760 ÷ 3 = 253.3 px
+answer: 200, 253.3 and 506.7 px. With percentages you would have to subtract the gaps yourself, and get it wrong.
+```
+
+### The most useful line in all of CSS
+```css As many columns as fit, without a media query
+.gallery { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
+```
+```syntax css Read it from the inside
+repeat(auto-fit, minmax(min(16rem, 100%), 1fr))
+---
+min(16rem, 100%) | At least 16rem, but never wider than the container, so that a narrow phone doesn't overflow.
+1fr | At most an equal share.
+auto-fit | As many columns as fit; empty ones close up.
+repeat | The same column again and again.
+```
+
+```worked How many columns at each width?
+given: A minimum of 256 px (16rem), a gap of 16 px
+find: The number of columns at 360, 768 and 1,200 px
+- n columns need | n × 256 + (n − 1) × 16
+- At 360 | one: 256, two: 528 → 1 column
+- At 768 | two: 528, three: 800 → 2 columns
+- At 1,200 | four: 1,072, five: 1,344 → 4 columns
+answer: 1, 2 and 4. One line serves the phone, the tablet and the laptop.
+```
+
+### Naming the areas
+For whole pages, you can *draw* the layout in the style sheet. It reads like a plan.
+
+```css The page as a picture made of words
+.page {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  grid-template-areas:
+    "head head"
+    "menu main"
+    "foot foot";
+  gap: 1rem;
+}
+.page > header { grid-area: head; }
+.page > nav    { grid-area: menu; }
+.page > main   { grid-area: main; min-width: 0; }
+.page > footer { grid-area: foot; }
+
+@media (max-width: 45rem) {
+  .page { grid-template-columns: 1fr; grid-template-areas: "head" "main" "menu" "foot"; }
+}
+```
+
+### Placing by lines
+Lines are numbered from 1. `grid-column: 1 / 3` goes from line 1 to line 3, which is **two** columns. `grid-column: span 2` says the same without fixing where. `grid-column: 1 / -1` goes from the first to the last line, whatever their number: perfect for a heading over the full width.
+
+```fields char Three columns have four lines: 1, 2, 3 and 4
+line 1 to 2:8 | line 2 to 3:8 | line 3 to 4:8
+1 / 3 covers two:16 | free:8
+```
+
+### Aligning inside the cells
+The words are those of flexbox: `justify-` for the row direction, `align-` for the column. `-items` speaks to things *in their cells*, `-content` to the *whole grid* in its container. The shortest way to centre one thing: `display: grid; place-items: center`.
+
+### Subgrid: lining up across cards
+Three cards side by side, titles of one, two and three lines, and the prices all stand at different heights. With `subgrid`, the cards share the rows of their parent, and all titles, texts and prices are on common lines.
+
+```css Every card uses the parent's three rows
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.card  { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+```
+
+```compare Flexbox | Grid
+Thinks in | One line | Rows and columns
+Sizes come from | The content | The container's columns
+Best for | Menus, buttons, a row of tags | Pages, galleries, forms
+Wrapped rows | Know nothing of each other | Line up
+same: Both have `gap` and the same words for alignment, and they are often nested in each other.
+```
+
+! A child with a wide table or a long word pushes its `1fr` column out of the page. `1fr` means “at least as wide as the content”. Write `minmax(0, 1fr)`, or `min-width: 0` on the child.
+
+```exam
+2 | What does `1fr 3fr` mean?
+The free space is divided into 4 parts; the first column gets one, the second gets three.
+
+5 | Explain `repeat(auto-fit, minmax(200px, 1fr))`.
+The grid makes as many columns as fit, each at least 200 px wide. The space that is left is shared equally by `1fr`. When the container becomes narrower than n × 200 px plus the gaps, a column disappears and its items move to the next row: a responsive layout without a media query.
+
+10 | Design a dashboard with a heading over the full width, four small tiles in a row, and a wide chart beside a narrow list. Give the CSS for laptop and phone.
+~~~css A dashboard
+.dash { display: grid; gap: 1rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dash > h1    { grid-column: 1 / -1; }
+.dash > .chart { grid-column: span 3; }
+.dash > .list  { grid-column: span 1; }
+@media (max-width: 48rem) {
+  .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash > .chart, .dash > .list { grid-column: 1 / -1; }
+}
+~~~
+Four equal columns are the common measure: a tile takes one, the chart three, the list one, the heading all. `minmax(0, 1fr)` keeps a wide chart from stretching its column. On a phone there are two columns, so the tiles stand two by two, and the chart and the list take the full width. No child needs a width in pixels, and all edges line up by themselves.
+```
+? `grid-column: 2 / 4` in a grid of four columns covers …
+* columns 2 and 3
+- columns 2, 3 and 4
+- columns 2 and 4
+- two rows
+= The numbers are lines. From line 2 to line 4 lie two columns.
+
+# 7
+## 25 | Responsive Design: One Page, Every Screen
+In 2010 many companies had two websites, one for computers and one, a poor one, for phones. Then came watches, televisions, folding phones and tablets held sideways. Nobody can build a site for each. **Responsive design** turns the question round: don't ask how wide the device is, ask *at which width this content stops looking good*.
+
+@ Responsive design | Responsive web design is an approach in which a page's layout adapts to the viewing environment by means of fluid grids, flexible media and media or container queries. | One page that fits itself to the space it gets. | Water takes the shape of the glass.
+
+```picture parts The same water, different glasses
+phone | Phone | one column, large targets
+notebook | Tablet | two columns
+computer | Laptop | three, with a menu at the side
+tv | Television | far away, large text
+```
+
+### Begin with the phone
+**Mobile first** means the plain rules are for the narrow screen, and wider screens add to them. It is less work, because a phone's layout is mostly the normal flow, which costs nothing. The other way round, you first build columns and then take them apart again.
+
+```css Mobile first: add when there is room
+.cards { display: grid; gap: 1rem; }
+
+@media (width >= 40rem) { .cards { grid-template-columns: 1fr 1fr; } }
+@media (width >= 64rem) { .cards { grid-template-columns: repeat(3, 1fr); } }
+```
+
+! Without `<meta name="viewport" content="width=device-width, initial-scale=1">` in the head, a phone pretends to be 980 px wide, shrinks the page to a stamp, and none of your queries fires.
+
+### Let sizes flow with clamp
+A heading of 48 px is right on a laptop and absurd on a phone. `clamp` gives a smallest value, a flowing one and a largest.
+
+```syntax css A heading that grows with the screen
+font-size: clamp(1.75rem, 1rem + 3vw, 3rem);
+---
+1.75rem | Never smaller than this: 28 px.
+1rem + 3vw | In between it grows by 3% of the window's width, from a base of 16 px.
+3rem | Never larger than this: 48 px.
+```
+
+```worked Follow the heading across three screens
+given: `clamp(28px, 16px + 3vw, 48px)`
+find: The size at 360, 800 and 1,440 px, and the width at which it reaches its maximum
+- 360 | 16 + 10.8 = 26.8, below 28 → 28 px
+- 800 | 16 + 24 = 40 px
+- 1,440 | 16 + 43.2 = 59.2, above 48 → 48 px
+- The maximum | (48 − 16) ÷ 0.03 = 1,067 px
+answer: 28, 40 and 48 px, without one media query. The `rem` part keeps it growing when a reader enlarges the text; with `vw` alone, zooming would do nothing.
+```
+
+### Container queries: ask the box, not the window
+A card may stand in the wide middle or in the narrow side column. The window is equally wide in both cases, so a media query can't tell them apart. A **container query** asks about the space the card has got.
+
+```css The card looks at its own place
+.slot { container-type: inline-size; }
+
+.card { display: grid; gap: 0.75rem; }
+@container (width >= 28rem) { .card { grid-template-columns: 10rem 1fr; } }
+```
+```compare Media query | Container query
+Asks | How wide is the window? | How wide is my container?
+Good for | The frame of the page | A part that is used in many places
+Also knows | Dark mode, reduced motion, printing | Only sizes and styles
+same: Both apply rules under a condition, and both are read from top to bottom by the cascade.
+```
+
+### Pictures, tables, fingers
+**Pictures**: `img { max-width: 100%; height: auto; }` stops every picture from sticking out. **Tables**: put them into a box with `overflow-x: auto`. **Fingers**: a mouse hits one pixel, a finger covers about 40. Make targets at least 24 × 24 px, better 44 × 44, with space between them. And remember that a finger can't hover: whatever appears only on `:hover` doesn't exist on a phone. The query `@media (hover: hover)` tells the two apart.
+
+### Other wishes a page should respect
+| Query | The visitor has said | You |
+| `prefers-color-scheme: dark` | I like it dark | Swap the colours |
+| `prefers-reduced-motion: reduce` | Movement makes me ill | Leave animations out |
+| `prefers-contrast: more` | I need strong contrast | Darker text, clear borders |
+| `print` | I'm printing | Hide menus, black on white |
+
+```diagram Where do I put a breakpoint?
+(Make the window slowly wider) -> {Does it look stretched or empty?} : no -> (Make the window slowly wider)
+{Does it look stretched or empty?} : yes -> [A breakpoint belongs here] -> (Go on from there)
+```
+
+> Test at 320 px, not only at 390. That is the smallest phone still in use, and also what a laptop shows when somebody zooms to 400%. A page that fits there fits everywhere.
+
+```exam
+2 | What does “mobile first” mean?
+The base rules describe the narrow layout; media queries with a minimum width add columns and extras for wider screens.
+
+5 | Distinguish media queries from container queries with an example.
+A media query asks about the window: “from 64rem on, show the side menu”. A container query asks about the parent: a product card shows picture and text side by side when its slot is at least 28rem wide, and one below the other in a narrow side column, on the same page at the same time.
+
+10 | Make a fixed page of 1,200 px responsive. Describe the steps and the usual traps.
+1. **Viewport tag** in the head. 2. **Widths**: `width: 1200px` becomes `max-width: 75rem; margin-inline: auto; padding-inline: 1rem`. 3. **Columns** become `minmax(0, 1fr)` or `auto-fit`, one column as the base. 4. **Pictures**: `max-width: 100%`, `srcset`. 5. **Text**: `rem` and `clamp`, lines of at most 70 characters. 6. **Menu**: wraps or folds behind a real button. 7. **Tables and code** scroll inside their own box. 8. **Touch**: targets of 44 px, nothing only on hover. 9. **Test** at 320, 375, 768, 1,024 and 1,440 px, sideways, and with 200% zoom.
+**Traps**: one element with a fixed width makes the *whole* page scroll sideways; `100vw` includes the scroll bar and is a little too wide; `100vh` on phones ignores the address bar, `100dvh` doesn't; a long word or link breaks out without `overflow-wrap: anywhere`.
+```
+? A page scrolls sideways on a phone by 24 px. How do you find the cause quickest?
+* Look in the developer tools for the element whose right edge lies outside the window
+- Add `overflow-x: hidden` to the body
+- Make all text smaller
+- Remove the viewport tag
+= Hiding the overflow hides the symptom, and may cut off something important. One element is too wide, and it can be found.
+
+# 8
+## 25 | Transitions and Animation: Movement With a Reason
+A drawer that slides open tells you where it came from. A list entry that shrinks away tells you that *it* was deleted, and not its neighbour. Movement can explain. It can also annoy, distract and make people ill. The difference is whether it answers a question the eye would ask.
+
+@ Transition and animation | A CSS transition interpolates a property between two values when it changes, over a given duration. A CSS animation runs through a sequence of keyframes, independent of a change of state, and can repeat. | A transition moves from A to B when something happens. An animation plays a small film. | A button that gets darker under the pointer; a dot that pulses while a file is loading.
+
+```picture flow A transition in four parts
+palette | What | which property
+stopwatch | How long | 150 to 300 ms
+chart-up | In which rhythm | the easing
+hourglass | After what wait | the delay
+```
+
+### A transition
+```css The button answers the pointer
+.button { background: #c8440f; transition: background 160ms ease-out, transform 160ms ease-out; }
+.button:hover  { background: #a8380b; }
+.button:active { transform: translateY(1px); }
+```
+The `transition` stands on the **normal** state, not on `:hover`. Written there, it would run only on the way in, and jump on the way out.
+
+### How long?
+| What moves | Time | Why |
+| A colour, a tick | 100–150 ms | An answer to a finger must feel immediate |
+| A menu, a tooltip | 150–250 ms | Long enough to see where it comes from |
+| A whole panel | 250–400 ms | A longer way needs more time |
+| Anything over 500 ms | Rarely | The visitor waits for your decoration |
+
+### Easing: nothing in nature starts at full speed
+With `linear`, a thing moves like a machine. **ease-out** starts quickly and brakes: right for things that *arrive*. **ease-in** starts slowly and speeds up: right for things that *leave*. **ease-in-out** does both and suits what moves from one place on the screen to another.
+
+```plot Position over time for three easings | time | way
+linear: 0,0 0.25,0.25 0.5,0.5 0.75,0.75 1,1
+ease-out: 0,0 0.25,0.47 0.5,0.78 0.75,0.94 1,1
+ease-in: 0,0 0.25,0.06 0.5,0.22 0.75,0.53 1,1
+```
+
+### What is cheap and what is dear
+A screen shows 60 pictures a second, many show 120. For each, the browser may go through up to three steps: **layout** (where is everything?), **paint** (which colours?) and **composite** (put the layers together).
+
+```worked How much time is there for one frame?
+given: 60 pictures a second; then 120
+given: Changing `left` costs 9 ms of layout and paint, changing `transform` costs 1 ms
+find: The time for each picture, and which property keeps up
+- At 60 | 1,000 ÷ 60 = 16.7 ms
+- At 120 | 1,000 ÷ 120 = 8.3 ms
+- `left` | 9 ms: fits at 60, too slow at 120, and no time is left for anything else
+- `transform` | 1 ms: fits both
+answer: Animate `transform` and `opacity`. They only move finished layers, often on the graphics chip.
+```
+| Changes | Steps | Examples |
+| Composite only | 1 | `transform`, `opacity` |
+| Paint and composite | 2 | `background`, `color`, `box-shadow` |
+| Layout, paint, composite | 3 | `width`, `height`, `top`, `margin` |
+
+So a box that should slide moves with `transform: translateX(100px)`, not with `left: 100px`. To grow, it uses `scale`.
+
+### Keyframes: a small film
+```css A placeholder that breathes while the text loads
+@keyframes breathe { 50% { opacity: 0.45; } }
+.skeleton { background: #ddd; border-radius: 6px; animation: breathe 1.4s ease-in-out infinite; }
+```
+The start and the end aren't written, so the browser takes the normal state for both. That makes the loop smooth.
+
+### Some people get dizzy
+For people with a disorder of the inner ear, large movements on a screen cause real nausea. Their system can say so, and you must listen.
+
+```css Respect the wish, without removing the information
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+```
+
+```diagram Should this move?
+(An idea for a movement) -> {Does it explain what happened?} : yes -> {Under 400 ms?} : yes -> {Works without it?} : yes -> (Build it)
+{Does it explain what happened?} : no -> [Leave it out]
+{Works without it?} : no -> [Rethink: movement mustn't carry the only message]
+```
+
+> One movement at a time. A page where everything fades in while you scroll makes you wait for text that has been there all along.
+
+! `transition: all` also animates things you never thought of, and it costs time. Name the properties.
+
+```exam
+2 | Where do you write `transition` for a hover effect, and why?
+On the element itself, not on `:hover`, so that it applies on the way in and on the way out.
+
+5 | Why should one animate `transform` instead of `left`?
+`left` changes the layout: position and paint are worked out again for each frame. `transform` moves a finished layer in the composite step, often on the graphics processor, within the 16.7 ms that a frame has at 60 Hz. The result looks the same and doesn't stutter.
+
+10 | Design a side menu that slides in, with CSS and the state in a button. Consider performance, accessibility and reduced motion.
+~~~css The menu
+.menu { position: fixed; inset: 0 auto 0 0; width: min(20rem, 85vw); transform: translateX(-100%); visibility: hidden;
+  transition: transform 260ms ease-out, visibility 0s 260ms; }
+.menu[data-open] { transform: none; visibility: visible; transition: transform 260ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .menu { transition: none; } }
+~~~
+**Performance**: only `transform` moves, so there is no layout. **Accessibility**: the button is a `<button aria-expanded aria-controls>`; `visibility: hidden` takes the closed menu out of the keyboard's order (moving it off the screen alone wouldn't); the delay keeps it visible until it has slid away. Escape closes it and gives the focus back. **Width**: `min(20rem, 85vw)` leaves an edge of the page in sight on a phone. **Reduced motion**: it appears without sliding; the function stays. **Rhythm**: `ease-out` when it arrives.
+```
+? A list stutters while its entries grow by changing `height`. What is the best first step?
+* Animate with `transform` where possible
+- Make the animation longer
+- Use `transition: all`
+- Add a `z-index`
+= Each change of `height` moves everything below it: a layout for every frame.
+
+# 9
+## 25 | Custom Properties and Themes: Name It Once
+The brand's orange stands in 140 places of your style sheet. On Monday it becomes a slightly different orange. You search and replace, and miss the one that was written `#C8440F`. **Custom properties**, often called CSS variables, give the colour a name. You change one line, and the rest follows, even while the page is open.
+
+@ Custom property | A custom property is an author-defined property whose name begins with two hyphens. It takes part in the cascade and is inherited like any inherited property, and its value is inserted with the function `var()`. | A name for a value, which children receive from their parents. | `--brand: #c8440f;` and later `color: var(--brand);`
+
+```picture flow One pot of paint for the whole house
+pot | The pot | --brand on :root
+house | Every room | var(--brand) in each part
+palette | A new colour | one line changes, all rooms follow
+```
+
+### Defining and using
+```css Names on the root, values where they're needed
+:root {
+  --brand: #c8440f;
+  --space: 0.5rem;
+  --radius: 10px;
+}
+.button {
+  background: var(--brand);
+  padding: var(--space) calc(var(--space) * 2);
+  border-radius: var(--radius);
+}
+.badge { color: var(--accent, black); }   /* black if --accent isn't set */
+```
+
+### They cascade, and that is the point
+A variable of a preprocessor such as Sass is replaced when the file is built, and then it is gone. A custom property **lives** in the page. It can have another value in one corner, and everything inside that corner follows.
+
+```worked Which colour does each button get?
+given: `:root { --brand: orange }`, `.sale { --brand: green }`, `.button { background: var(--brand) }`
+given: Button A in the body, button B inside `<div class="sale">`, button C in the same div with `style="--brand: red"`
+find: The three backgrounds
+- A | inherits from the root: orange
+- B | the nearest ancestor that sets it is `.sale`: green
+- C | sets it itself: red
+answer: Orange, green, red, with one single rule for the button.
+```
+
+```compare Custom property | Sass variable
+Exists | In the browser, at run time | Only while building
+Different on parts of a page | Yes, by the cascade | No
+Can be changed by JavaScript | Yes | No
+Inside a media query | Can change its value | Fixed
+same: Both give a value a name and save you from repeating it.
+```
+
+### Two layers of names
+Beginners write `--orange: #c8440f` and use it everywhere. Then comes the dark theme, where buttons should be lighter, and `--orange` is no longer orange. The way out is two layers: **what it is**, and **what it's for**.
+
+```css First the paints, then the jobs
+:root {
+  /* paints */
+  --orange-600: #c8440f; --orange-400: #ff8a4c; --grey-50: #f7f7f5; --grey-900: #161616;
+  /* jobs */
+  --page: var(--grey-50);
+  --text: var(--grey-900);
+  --action: var(--orange-600);
+}
+[data-theme="dark"] {
+  --page: var(--grey-900);
+  --text: var(--grey-50);
+  --action: var(--orange-400);
+}
+body { background: var(--page); color: var(--text); }
+```
+The components know only the jobs. A theme is then nothing but a second list of values. These named decisions are called **design tokens**, and designers and developers can talk about them with the same words.
+
+### Following the system, and the visitor
+```diagram Which theme is shown?
+(Page opens) -> {Has the visitor chosen here before?} : yes -> [That theme]
+{Has the visitor chosen here before?} : no -> {Does the system prefer dark?} : yes -> [Dark]
+{Does the system prefer dark?} : no -> [Light]
+```
+```css Tell the browser as well
+:root { color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page: #161616; --text: #f7f7f5; } }
+```
+`color-scheme` makes scroll bars, date pickers and the background of an empty page follow. The visitor's own choice is stored, and must be applied by a tiny script in the head **before** the first paint. Otherwise a dark page flashes white at every load.
+
+### Dark isn't inverted
+White on pure black glows at the edges for many readers. Use a very dark grey and a slightly dimmed white. Shadows are invisible on dark, so height is shown by a *lighter* surface. Strong colours look louder on dark, so they are taken a little lighter and paler. And check the contrast again: every pair, in both themes.
+
+> Test: search your components for `#`. Every colour written directly there is one that the next theme will forget.
+
+! `var(--size)px` doesn't work. `--size: 16` with `calc(var(--size) * 1px)` does.
+
+```exam
+2 | How is a custom property defined and used?
+`--brand: #c8440f;` in a rule, often on `:root`, and `color: var(--brand, black);` where it is needed, with an optional replacement.
+
+5 | What is the difference between a CSS custom property and a Sass variable?
+A Sass variable is replaced during the build and is the same everywhere. A custom property exists in the browser: it follows the cascade, is inherited, can be different in a part of the page or a media query, and can be changed by a script while the page is open.
+
+10 | Build a system for a light and a dark theme. Explain the layers, the choice of the visitor and the pitfalls.
+**Layers.** Paints (`--grey-900`) name values. Roles (`--page`, `--text`, `--action`, `--line`) name tasks and refer to paints. Components use roles only. A theme redefines the roles on `[data-theme="dark"]`. **Choice.** No stored choice: `prefers-color-scheme`. A stored choice wins; a small script in the head sets `data-theme` before the first paint. A button with a name (“Dark theme”) and `aria-pressed` changes and stores it. **Pitfalls.** White flash: script too late. Colours written directly in components stay light. Pictures with a white background shine: give them a frame, or a second version. Shadows vanish. Contrast has to be measured for both themes, also for placeholder text and disabled buttons. Charts need their own colours in each theme. `color-scheme` is forgotten, and scroll bars stay white.
+```
+? `.card { --gap: 8px }` and a paragraph *outside* any card uses `margin: var(--gap, 20px)`. What is its margin?
+* 20 px
+- 8 px
+- 0
+- 28 px
+= Custom properties are inherited downwards. Outside a card nobody has set it, so the replacement counts.
+
+# 10
+## 25 | Architecture: Style Sheets That Survive a Year
+The first 200 lines of CSS are a joy. At 5,000 lines something changes: people stop changing rules and only add new ones, because nobody dares to delete. “If I touch this, what breaks?” is a question about **architecture**. The language gives you no walls, since every rule can reach every element, so you must build them yourself.
+
+@ CSS architecture | CSS architecture is a set of conventions for naming, organising and limiting the scope of styles so that a style sheet stays predictable, reusable and maintainable as it grows. | House rules, so that ten people can live in one style sheet. | “A component's styles are in its own file and use only its own class.”
+
+```picture flow How a style sheet gets out of hand
+seedling | Week 1 | .title
+tree | Month 3 | .page .box .title
+fire | Month 9 | #main .title !important
+bin | Year 2 | “Let's rewrite it”
+```
+
+### The disease has a name: a war of specificity
+You style `.title`. Someone needs a different title in the side column and writes `.sidebar .title`. A third person needs an exception and writes `.sidebar .promo .title`. Each rule is heavier than the last, and the next one must be heavier still. The cure is to keep all rules **equally light**: one class each. Then the order decides, and order is something you can see.
+
+```worked Watch the weight grow
+given: `.title` (0,1,0), `.sidebar .title` (0,2,0), `#page .promo .title` (1,2,0)
+find: What it takes to win against the third one with classes only
+- Compare from the left | 1 id against 0
+- Any number of classes | 0,99,0 still loses against 1,0,0
+answer: It can't be done. The one id has forced every later developer to use an id as well, or `!important`.
+```
+
+### Naming: BEM
+**Block, Element, Modifier** is a way of naming that makes the structure visible in the HTML.
+
+```syntax css A BEM name
+.card__title--large
+---
+card | The block: a part that can stand alone.
+__title | The element: a part of the block, meaningless without it.
+--large | The modifier: a variation.
+```
+```html The names tell you what belongs together
+<article class="card card--sold-out">
+  <h3 class="card__title">Desk Lamp</h3>
+  <p class="card__price">₹900</p>
+</article>
+```
+Every selector is one class. Nothing depends on where the card stands. If you delete the card, you can search for `card` and delete all of its CSS with a clear conscience.
+
+### Four ways to build walls
+| Way | The idea | Good | Less good |
+| BEM | Discipline in names | No tools needed | Long names, nobody checks |
+| CSS Modules | The build makes each class unique | Clashes are impossible | Needs a build |
+| Utility classes (Tailwind) | Small ready classes in the HTML | No naming, the file stops growing | Long class lists |
+| Cascade layers | An order of whole groups | Built into the browser | Only orders, doesn't isolate |
+
+```css Layers settle quarrels in advance
+@layer reset, base, components, utilities;
+
+@layer base       { a { color: blue; } }
+@layer components { .button { color: white; } }
+@layer utilities  { .hidden { display: none; } }
+```
+A later layer beats an earlier one, *whatever the specificity*. A library's heavy selectors go into an early layer, and a single class of yours wins against them.
+
+### Where does a rule belong?
+```diagram Find the right place
+(A new rule) -> {For bare elements like p or a?} : yes -> [base]
+{For bare elements like p or a?} : no -> {For one part of the page?} : yes -> [That component's file]
+{For one part of the page?} : no -> {Does exactly one thing?} : yes -> [utilities]
+{Does exactly one thing?} : no -> [A layout class]
+```
+
+One more principle keeps components free: **a component styles its inside, never its outside**. A card has padding, not margin. How far it stands from its neighbours is decided by whoever places it, usually with `gap`. A button that brings its own `margin-top: 20px` fits in exactly one place.
+
+### Deleting
+```compare CSS that only grows | CSS that can shrink
+Who uses this rule? | Nobody knows | The component of the same name
+Deleting a feature | HTML goes, CSS stays | Both are in one folder
+After two years | 400 kB, 80% unused | As much as is needed
+same: Both looked equally good on the first day.
+```
+
+> Three times is a pattern. Use a value twice and copy it. At the third time, give it a name. Abstractions made too early are harder to remove than copies.
+
+```exam
+2 | What does BEM stand for? Name each part of `.menu__item--active`.
+Block, Element, Modifier. Block `menu`, element `item`, modifier `active`.
+
+5 | Why are ids and deep selectors avoided in large style sheets?
+They have a high specificity, so later rules must be heavier still, up to `!important`. Deep selectors also tie the style to a certain nesting of the HTML: move the element and it loses its look. A single class is light, independent of the place, and easy to find and delete.
+
+10 | A style sheet of 9,000 lines has 230 uses of `!important`. Plan its rescue without stopping the team.
+**Measure**: size, number of colours, `!important`, selectors by weight, unused rules from the coverage tool. **Stop the bleeding**: a linter that forbids new ids and `!important`, so it can't get worse. **Put it in order**: wrap all of the old CSS in one layer, `@layer legacy`; new layers come after it, so one new class wins against any old rule without a fight. **Tokens**: replace the 60 greys by six custom properties. **Move part by part**: whoever works on a component gives it its own file with light selectors and deletes the old rules at once. **Safety**: screenshots of the main pages before and after each step, compared automatically. **Finish**: when the legacy layer is empty, it goes. The work is spread over months and the product goes on; a complete rewrite would have stopped it and repeated old mistakes.
+```
+? A button component contains `margin-top: 24px`. What is the disadvantage?
+* It fits only in places that need exactly this distance
+- Margins aren't allowed on buttons
+- The button becomes larger
+- It raises the specificity
+= The distance is a matter between the button and its neighbours. The parent should decide it, for example with `gap`.
+
+# 11
+## 25 | Modern CSS: What You No Longer Need JavaScript For
+A few years ago, “style a card differently if it contains a picture” needed a script. So did a dialog, a drop-down that knows where the edge is, and an accordion where only one part is open. CSS and HTML have learned all of these. Knowing them saves code that would otherwise have to be loaded, tested and kept alive.
+
+@ Baseline | Baseline is a label that states since when a web feature has worked in all major browser engines: newly available, or widely available after 30 months. | An answer to “may I use this yet?” | Container queries became widely available in 2025.
+
+```picture parts Work that moved from scripts to styles
+family | `:has()` | a parent that knows its children
+box | `@container` | a part that knows its space
+blocks | Nesting | rules inside rules
+door | `<dialog>` | a window with manners
+```
+
+### `:has()`: finally a parent selector
+For 25 years CSS could only look downwards: “a paragraph in a card”. `:has()` looks the other way, and further: it can ask about anything.
+
+```css Four questions that needed a script
+.card:has(img) { grid-template-columns: 8rem 1fr; }
+label:has(:checked) { background: #fff0e8; border-color: #c8440f; }
+form:has(:user-invalid) .submit { opacity: 0.5; }
+body:has(dialog[open]) { overflow: hidden; }
+```
+Read `A:has(B)` as “an A that has a B”. The rule applies to A.
+
+### Nesting
+```css Rules in rules, without a preprocessor
+.menu {
+  display: flex;
+  & a { padding: 0.5rem 1rem; }
+  & a:hover { background: #eee; }
+  @media (width < 40rem) { flex-direction: column; }
+}
+```
+The `&` stands for the outer selector. It keeps a part and its states together. Two levels are pleasant, four are a maze, and each level adds weight.
+
+### Colours that calculate
+```css A family from one colour
+:root { --brand: oklch(58% 0.18 40); }
+.button:hover { background: color-mix(in oklch, var(--brand), black 12%); }
+.soft { background: color-mix(in oklch, var(--brand), white 88%); }
+.ghost { background: oklch(from var(--brand) l c h / 15%); }
+```
+One token, and the hover, the soft background and the transparent version follow by themselves.
+
+```worked What does color-mix give?
+given: `color-mix(in srgb, rgb(200 68 15), white 80%)`
+find: The colour
+- The first part keeps | 100 − 80 = 20%
+- Red | 0.2 × 200 + 0.8 × 255 = 244
+- Green | 0.2 × 68 + 0.8 × 255 = 217.6
+- Blue | 0.2 × 15 + 0.8 × 255 = 207
+answer: rgb(244 218 207), a pale peach. The percentage belongs to the colour it stands beside.
+```
+
+### Dialogs and popovers without a library
+```html A menu that opens, closes and sits on top, with no script
+<button popovertarget="more">More</button>
+<div id="more" popover>
+  <a href="/share">Share</a>
+  <a href="/print">Print</a>
+</div>
+```
+A `popover` lies in the **top layer**, above every `z-index`. It closes with Escape and with a click outside. For a window that must be answered, `<dialog>` with `showModal()` also locks the page behind it.
+
+| You need | Use | Closes by a click outside | Page behind is locked |
+| A hint, a small menu | `popover` | Yes | No |
+| A question that must be answered | `<dialog>` modal | No | Yes |
+| Text that folds open | `<details>` | No | No |
+
+### Logical directions
+Hindi and English run from left to right, Urdu from right to left. `margin-left` is wrong in half of these. `margin-inline-start` means “before the text begins” and is right in all of them. Write `inline` and `block` from the start, and a translated page needs no second style sheet.
+
+### May I use it?
+```diagram Deciding about a new feature
+(A new feature) -> {Widely available?} : yes -> [Use it]
+{Widely available?} : no -> {Is the page fine without it?} : yes -> [Use it as an extra]
+{Is the page fine without it?} : no -> {Is there a fallback with @supports?} : yes -> [Use both]
+{Is there a fallback with @supports?} : no -> [Wait]
+```
+```css Ask the browser first
+.nav { position: static; }
+@supports (position-anchor: --x) { .nav { position: fixed; position-anchor: --menu; } }
+```
+A browser that doesn't understand a declaration skips it and reads on. So a simple value first, and the modern one after it, is often all the fallback you need. This is **progressive enhancement**: everybody gets a page that works, and newer browsers get a nicer one.
+
+> Once a year, walk through your scripts and ask of each: could the browser do this by itself now? Deleted code has no bugs.
+
+! `:has()` is powerful and easy to overdo. `body:has(…)` has to be checked again after every change anywhere on the page. Use it near the place where it works.
+
+```exam
+2 | What does `.card:has(img)` select?
+All elements with the class `card` that contain at least one `img`. The rule styles the card, not the picture.
+
+5 | What are the advantages of `popover` over a drop-down of your own?
+It lies in the top layer, so no `z-index` or `overflow: hidden` can cover it; it closes with Escape and a click outside; the button and its content are linked for assistive technology; opening and closing need no script. What remains to do is the look and the place.
+
+10 | Show with three examples how modern CSS replaces JavaScript, and discuss how you deal with older browsers.
+**1. State of a form**: `form:has(:user-invalid) .hint { display: block }` replaces listeners on each field. **2. Layout by space**: `@container (width >= 28rem)` replaces a ResizeObserver that sets classes. **3. Windows**: `<dialog>` and `popover` replace libraries with their focus and layer logic. **Gain**: less code to load, no flash before the script runs, correct behaviour of the keyboard, fewer bugs. **Older browsers**: check whether the feature is Baseline; unknown declarations are skipped, so a simple version stands first; `@supports` separates larger pieces; a missing extra must never block a task, so the hint in example 1 is additionally given by the browser's own message. Then test once with the feature switched off.
+```
+? Which rule paints a whole label when the checkbox inside it is ticked?
+* `label:has(:checked) { background: gold }`
+- `:checked label { background: gold }`
+- `label > :checked { background: gold }`
+- `label:checked { background: gold }`
+= The label itself is never checked. `:has()` asks about what is inside it and styles the label.

@@ -1,0 +1,940 @@
+for: pg mysql
+
+# 1
+## 25 | Storing Data: Tables, Types and Promises
+Where do the marks of 3,000 students live? In a spreadsheet, somebody types “ninety”, somebody else deletes a row, and two people save at the same time. A **relational database** is a very strict librarian. It takes only what fits the rules, never forgets what it has confirmed, and answers questions about millions of rows in milliseconds.
+
+@ Relation | A relation is a set of rows (tuples) that all have the same named columns (attributes), each with values from a defined domain. A relational database stores data as relations, called tables. | A table in which every column has a name and a type. | `students(id, name, city, born)`: each row is one student.
+
+```picture parts The words of a table
+cabinet | Table | all students
+card | Row | one student
+label | Column | the city of each
+key | Primary key | the number nobody else has
+```
+
+### A first table
+```sql Students
+CREATE TABLE students (
+  id     INT PRIMARY KEY,
+  name   VARCHAR(100) NOT NULL,
+  email  VARCHAR(200) NOT NULL UNIQUE,
+  city   VARCHAR(80),
+  born   DATE CHECK (born > '1950-01-01')
+);
+INSERT INTO students VALUES (1, 'Asha Verma', 'asha@college.in', 'Pune', '2007-03-14');
+```
+Each word after a type is a **promise** the database makes to you. From now on you never have to write code for “what if there's no name?”. There can't be such a row.
+
+| Constraint | Promises | Without it |
+| `NOT NULL` | There is a value | Every query must think of gaps |
+| `UNIQUE` | No two are alike | Two accounts with one email |
+| `PRIMARY KEY` | Unique and not null: the row's identity | Which Asha do you mean? |
+| `CHECK` | A condition of yours holds | Marks of 940 |
+| `DEFAULT` | A value if none is given | |
+| `FOREIGN KEY` | It points to something that exists | Orders of nobody |
+
+### Choosing types
+```diagram Which type?
+(A value) -> {Do I calculate with it?} : no -> [Text: VARCHAR]
+{Do I calculate with it?} : yes -> {Money or exact decimals?} : yes -> [NUMERIC(12,2)]
+{Money or exact decimals?} : no -> {Whole?} : yes -> [INT or BIGINT]
+{Whole?} : no -> [DOUBLE PRECISION]
+```
+A phone number is **text**: you never add two of them, and a leading zero would vanish. Money is never a floating-point number, for 0.1 + 0.2 isn't 0.3 there. A moment in time is `TIMESTAMPTZ` in PostgreSQL (with time zone) and `TIMESTAMP` or `DATETIME` in UTC in MySQL. A birthday is a `DATE`, since it has no time and no zone.
+
+```worked How large can a counter grow?
+given: `INT` has 4 bytes, one bit of it for the sign; `BIGINT` has 8
+given: A sensor writes 1,000 rows a second
+find: How long the numbers last
+- INT | 2³¹ − 1 = 2,147,483,647 rows ÷ 1,000 ÷ 86,400 = 24.9 days
+- BIGINT | 2⁶³ − 1 ≈ 9.2 × 10¹⁸ rows: 292 million years
+answer: The INT is full after 25 days, and then no row can be stored. For tables that grow, take BIGINT; it costs 4 bytes a row.
+```
+
+### Numbers that count themselves
+```tabs An identity column
+==> sql | PostgreSQL
+id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY
+==> sql | MySQL
+id BIGINT AUTO_INCREMENT PRIMARY KEY
+```
+```compare A counting number | A random UUID
+Example | 42 | 0196b7f2-…
+Size | 8 bytes | 16 bytes
+Can be guessed | Yes: 43 exists as well | No
+Can be made by the client | No | Yes, even offline
+same: Both identify a row for ever. Neither should have a meaning, such as the year, for meanings change.
+```
+
+### NULL isn't zero and isn't empty
+`NULL` means **unknown**. And unknown poisons everything it touches: `NULL + 5` is NULL, and `NULL = NULL` is not true but NULL again. Are two unknown cities equal? Nobody knows. So ask with `IS NULL`, never with `= NULL`.
+
+| Expression | Result |
+| `5 = NULL` | NULL (unknown) |
+| `NULL = NULL` | NULL |
+| `NULL IS NULL` | true |
+| `COUNT(city)` | Counts only rows with a city |
+| `COUNT(*)` | Counts all rows |
+
+! `WHERE city <> 'Pune'` leaves out students whose city is NULL, since “unknown is not Pune” is unknown. Write `WHERE city IS DISTINCT FROM 'Pune'` in PostgreSQL, or add `OR city IS NULL`.
+
+> Make every column `NOT NULL` at first. Remove it only where you can say what “unknown” means there.
+
+```exam
+2 | What is a primary key?
+A column, or a combination, that identifies each row: unique, never NULL, and best never changed.
+
+5 | Explain four constraints with an example of each.
+`NOT NULL`: `name VARCHAR(100) NOT NULL`, no student without a name. `UNIQUE`: `email … UNIQUE`, no two accounts with one address. `CHECK`: `CHECK (marks BETWEEN 0 AND 100)`, no 940. `FOREIGN KEY`: `course_id INT REFERENCES courses(id)`, no enrolment in a course that doesn't exist. The database refuses any change that breaks one, whichever program sends it.
+
+10 | Why use a database instead of files? Design a table for library books with types and constraints, and justify them.
+**Files** have no rules for content, no protection when two people write at once, no recovery in the middle of a write, no quick search, and every program has to know their format. A **DBMS** offers constraints, transactions, recovery, indexes, access rights, and one language, SQL.
+~~~sql Books
+CREATE TABLE books (
+  id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  isbn      CHAR(13) NOT NULL UNIQUE,
+  title     VARCHAR(300) NOT NULL,
+  published SMALLINT CHECK (published BETWEEN 1450 AND 2100),
+  price     NUMERIC(8,2) CHECK (price >= 0),
+  copies    INT NOT NULL DEFAULT 1 CHECK (copies >= 0)
+);
+~~~
+The ISBN is text with a fixed length: nobody calculates with it, and it may begin with 0. It's unique but not the primary key, since old books have none and it could be corrected. The year may be unknown, so NULL is allowed. The price is exact. `copies` can't be negative, so a mistake while lending can't give out a copy that isn't there.
+```
+? A table has 100 students; 10 have no city. How many does `SELECT COUNT(*) FROM students WHERE city <> 'Pune'` count if 30 live in Pune?
+* 60
+- 70
+- 90
+- 100
+= 30 are in Pune and 10 are unknown. The comparison isn't true for NULL, so 100 − 30 − 10 = 60.
+
+# 2
+## 25 | Reading Data: Asking in SQL
+With SQL you say **what** you want, not how to get it. “The names of all students from Pune, by age.” How the database finds them, by which way and in which order, is its own business. That's unusual if you come from JavaScript or Java, where you write the loop yourself. It's also why SQL from 1975 still runs quickly on machines of today.
+
+@ Query | A query is a declarative expression that specifies the properties of the desired result, from which the database management system derives an execution plan. | A question. The database thinks about the way. | `SELECT name FROM students WHERE city = 'Pune'`
+
+```picture flow A sieve, step by step
+cabinet | FROM | all rows of the table
+magnifier | WHERE | keep some of them
+box | GROUP BY | sort them into boxes
+ruler | HAVING | keep some of the boxes
+pencil | SELECT | write down what's asked
+stairs | ORDER BY | put them in order
+```
+
+### Written in one order, done in another
+```sql A complete query
+SELECT   city, COUNT(*) AS students, AVG(marks) AS average
+FROM     students
+WHERE    year = 2
+GROUP BY city
+HAVING   COUNT(*) >= 5
+ORDER BY average DESC
+LIMIT    3;
+```
+| Step | Clause | What is there afterwards |
+| 1 | `FROM` | All rows |
+| 2 | `WHERE` | Rows of the second year |
+| 3 | `GROUP BY` | One group for each city |
+| 4 | `HAVING` | Groups with at least 5 students |
+| 5 | `SELECT` | Three columns for each group |
+| 6 | `ORDER BY` | Sorted |
+| 7 | `LIMIT` | The first three |
+
+Two puzzles solve themselves with this. Why can't `WHERE` use the name `average`? Because step 2 comes before step 5, and the name doesn't exist yet. Why can `ORDER BY`? It comes after.
+
+```compare WHERE | HAVING
+Filters | Single rows | Whole groups
+Comes | Before grouping | After it
+May use `COUNT`, `AVG` | No | Yes
+same: Both keep what fulfils a condition. What `WHERE` can do should stand there, since then fewer rows are grouped.
+```
+
+### Conditions
+| You ask | Write |
+| One of several | `city IN ('Pune', 'Nagpur')` |
+| A range, both ends included | `marks BETWEEN 60 AND 75` |
+| Begins with “As” | `name LIKE 'As%'` |
+| Unknown | `email IS NULL` |
+| Both, one, not | `AND`, `OR`, `NOT`, with brackets |
+
+`AND` binds more strongly than `OR`. `city = 'Pune' OR city = 'Nagpur' AND year = 1` means *all* of Pune, and the first year of Nagpur. When you mix them, write brackets.
+
+```worked Work out a grouping by hand
+given: Rows (city, marks): (Pune, 80), (Pune, 60), (Nagpur, 90), (Nagpur, NULL), (Goa, 50)
+find: `SELECT city, COUNT(*), COUNT(marks), AVG(marks) … GROUP BY city HAVING COUNT(*) > 1`
+- Pune | 2 rows, 2 marks, (80 + 60) ÷ 2 = 70
+- Nagpur | 2 rows, 1 mark, 90 ÷ 1 = 90: NULL isn't counted, not even as 0
+- Goa | 1 row: thrown out by HAVING
+answer: Pune 2, 2, 70 and Nagpur 2, 1, 90. If a missing mark should count as 0, say so: `AVG(COALESCE(marks, 0))` gives 45.
+```
+
+### The golden rule of GROUP BY
+After grouping, one row stands for many. So in `SELECT` there may be only what is **the same for the whole group** (the columns in `GROUP BY`) or what is **calculated from it** (`COUNT`, `SUM`, `AVG`, `MIN`, `MAX`). `SELECT city, name … GROUP BY city` asks: which name, of the 40? PostgreSQL refuses, and so does MySQL in its standard mode.
+
+### Order is a wish you must express
+Without `ORDER BY`, the rows come as the database finds them, and tomorrow it may find them differently. For pages of results, the order must also be **unambiguous**, or a row appears on two pages: `ORDER BY marks DESC, id`.
+
+```diagram Paging: two ways
+(Page 1000 of 20 rows) -> {How?} : OFFSET 19980 -> [Reads and throws away 19,980 rows]
+{How?} : WHERE id > last seen -> [Jumps there with the index]
+```
+
+### Joining questions
+A result is a table again, so it can be asked again. A **common table expression** gives the step in between a name, and you read from top to bottom.
+
+```sql Better than the average of their city
+WITH city_average AS (
+  SELECT city, AVG(marks) AS average FROM students GROUP BY city
+)
+SELECT s.name, s.marks, c.average
+FROM students s JOIN city_average c ON c.city = s.city
+WHERE s.marks > c.average;
+```
+
+> Never write `SELECT *` in a program. It fetches columns you don't need, and changes its result when somebody adds one. At the prompt, to look around, it's fine, with a `LIMIT`.
+
+```exam
+2 | What is the difference between `COUNT(*)` and `COUNT(column)`?
+`COUNT(*)` counts rows. `COUNT(column)` counts only rows in which the column isn't NULL.
+
+5 | Give the logical order in which a SELECT is processed, and explain one consequence.
+FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT. Consequence: an alias made in SELECT can't be used in WHERE, but can in ORDER BY; and aggregates can stand in HAVING, not in WHERE.
+
+10 | Tables `students(id, name, dept, year)` and `marks(student_id, subject, score)`. Write: (a) the average for each department; (b) departments with an average above 70 and at least 10 students; (c) for each subject, the best score and who has it.
+~~~sql Three answers
+-- (a)
+SELECT s.dept, AVG(m.score) AS average
+FROM students s JOIN marks m ON m.student_id = s.id GROUP BY s.dept;
+-- (b)
+SELECT s.dept, AVG(m.score) AS average
+FROM students s JOIN marks m ON m.student_id = s.id
+GROUP BY s.dept
+HAVING AVG(m.score) > 70 AND COUNT(DISTINCT s.id) >= 10;
+-- (c)
+SELECT m.subject, s.name, m.score
+FROM marks m JOIN students s ON s.id = m.student_id
+WHERE m.score = (SELECT MAX(score) FROM marks WHERE subject = m.subject);
+~~~
+In (b), `DISTINCT` is needed since each student has several rows of marks; `COUNT(*)` would count marks, not students. (c) can't be done by grouping alone, for the name isn't the same within a subject; the subquery finds the maximum for each subject, and the outer query everybody who has it, so ties appear with all names.
+```
+? `SELECT dept, name FROM students GROUP BY dept` is refused. Why?
+* A department has many names, and it isn't said which one to show
+- `GROUP BY` needs `ORDER BY`
+- `name` is text
+- `dept` must be a number
+= One row for each department has room for one name. Ask for `MIN(name)`, `COUNT(*)`, or group by both.
+
+# 3
+## 25 | Changing Data: Insert, Update, Delete, and Sleep Well
+Reading can't break anything. Writing can. One forgotten line, and 80,000 customers have the same address. Every experienced person has a story like that. This chapter is about the three commands that change data, and about the habits that keep you out of such stories.
+
+@ Data manipulation | Data manipulation comprises the SQL statements INSERT, UPDATE and DELETE (and MERGE or upsert variants), which add, change and remove rows, subject to the constraints of the schema. | Adding, changing, removing. | `UPDATE students SET city = 'Nashik' WHERE id = 7`
+
+```picture parts Three commands and their dangers
+plus | INSERT | twice instead of once
+pencil | UPDATE | too many rows
+bin | DELETE | gone is gone
+shield | WHERE | the most important word
+```
+
+### INSERT
+```sql One, many, or from another table
+INSERT INTO courses (id, title) VALUES (1, 'Physics');
+INSERT INTO courses (id, title) VALUES (2, 'Maths'), (3, 'Chemistry');
+INSERT INTO alumni (id, name) SELECT id, name FROM students WHERE left_on < '2026-01-01';
+```
+Always name the columns. Without them, the values go in by position, and the day somebody adds a column, your program puts the city into the phone number.
+
+```worked One by one, or together?
+given: 10,000 rows; each statement needs 1 ms for the trip to the server and back, and 0.02 ms of work a row
+find: The time for single inserts, and for groups of 1,000
+- Single | 10,000 × (1 + 0.02) = 10,200 ms ≈ 10 s
+- In groups | 10 × 1 ms + 10,000 × 0.02 ms = 210 ms
+answer: 50 times quicker. Most of the time was spent travelling. For millions, `COPY` (PostgreSQL) and `LOAD DATA` (MySQL) are quicker still.
+```
+
+### UPDATE and DELETE need a WHERE
+```sql Without the second line, everybody moves
+UPDATE students SET city = 'Nashik'
+WHERE id = 7;
+```
+The database doesn't ask “are you sure?”. A routine that has saved many careers:
+
+```diagram Before each change by hand
+(I want to change something) -> SELECT with the same WHERE -> {Are these the right rows?} : no -> SELECT with the same WHERE
+{Are these the right rows?} : yes -> BEGIN -> UPDATE -> {Number of rows as expected?} : yes -> (COMMIT)
+{Number of rows as expected?} : no -> (ROLLBACK)
+```
+Between `BEGIN` and `COMMIT` nobody else sees your change, and `ROLLBACK` makes it undone.
+
+### Calculate in the database
+```compare Read, calculate, write | One statement
+How | `SELECT stock` → 5, the program subtracts, `UPDATE … SET stock = 4` | `UPDATE … SET stock = stock - 1 WHERE id = 9 AND stock > 0`
+Two at the same time | Both read 5, both write 4: one sale is lost | One after the other: 5 → 4 → 3
+Trips | 2 | 1
+same: With a single user, both give the same result. That's why the mistake isn't found in the test.
+```
+Look at `AND stock > 0`. If the statement says “0 rows changed”, there was nothing left, and you know it without asking first.
+
+### Insert or update: the upsert
+Count the visits of a page. Is there a row for today already? Asking first leaves a gap in which somebody else may be quicker. Say both in one sentence.
+
+```tabs If it exists, change it
+==> sql | PostgreSQL, SQLite
+INSERT INTO visits (page, day, count) VALUES ('/home', CURRENT_DATE, 1)
+ON CONFLICT (page, day) DO UPDATE SET count = visits.count + 1;
+==> sql | MySQL
+INSERT INTO visits (page, day, count) VALUES ('/home', CURRENT_DATE, 1)
+ON DUPLICATE KEY UPDATE count = count + 1;
+```
+It works only if there's a `UNIQUE` or primary key on `(page, day)`, for how else would the database know what “exists already” means?
+
+### Getting something back
+PostgreSQL gives the changed rows at once: `INSERT … RETURNING id`, `DELETE … RETURNING *`. MySQL has `LAST_INSERT_ID()` for the number just given.
+
+### Deleting, or only marking?
+| Way | Good | Less good |
+| `DELETE` | Really gone, small tables | Can't be brought back; related rows |
+| `deleted_at` is set | Can be undone, history | Every query must think of it; privacy laws may demand real deletion |
+| Move into an archive table | Small main table, history kept | More work |
+
+`TRUNCATE` empties a whole table at once, without looking at the rows. `DROP TABLE` removes the table itself. They're quick, and mercilessly final.
+
+! Every query with `deleted_at` needs `WHERE deleted_at IS NULL`. Make a **view** `active_students` for it, or one day a removed student is on the exam list.
+
+> Change large amounts in portions: 5,000 rows, a short pause, the next 5,000. One UPDATE over ten million rows holds locks for minutes, and everybody waits.
+
+```exam
+2 | What is the difference between DELETE, TRUNCATE and DROP?
+`DELETE` removes selected rows and can have a condition. `TRUNCATE` empties the whole table quickly. `DROP` removes the table with its structure.
+
+5 | Explain the “lost update” with stock as an example, and avoid it.
+Stock 5. A and B both read 5. A writes 4, B writes 4: two sold, one counted. Remedy: calculate in the statement, `UPDATE items SET stock = stock - 1 WHERE id = 9 AND stock > 0`; the database lets the changes of one row happen one after the other. The number of changed rows says whether there was something left.
+
+10 | A price list with 20,000 entries comes as a file each night. Describe how you bring it into the table `products` so that new ones are added, known ones changed, and missing ones marked. Consider errors.
+1. Load the file into an empty table `incoming` with `COPY` or `LOAD DATA`, all columns as text. 2. **Check**: count rows; refuse the file if there are 30% fewer than yesterday; list rows with an invalid price. 3. In **one transaction**: upsert the valid rows,
+~~~sql Upsert and mark
+INSERT INTO products (sku, title, price, seen_on)
+SELECT sku, title, price::numeric, CURRENT_DATE FROM incoming WHERE valid
+ON CONFLICT (sku) DO UPDATE SET title = EXCLUDED.title, price = EXCLUDED.price, seen_on = EXCLUDED.seen_on;
+UPDATE products SET available = FALSE WHERE seen_on < CURRENT_DATE;
+~~~
+4. Compare the numbers (new, changed, marked) with what is usual, then `COMMIT`, or `ROLLBACK` and a message. Missing products are marked, not deleted, since old orders refer to them. If the job runs twice in a night, nothing changes: it is **idempotent**. `sku` has a unique constraint, and one keeps the file for a month to be able to look back.
+```
+? `UPDATE items SET stock = stock - 1 WHERE id = 9 AND stock > 0` answers “0 rows”. What does it mean?
+* There was no stock left, or no such item, and nothing was changed
+- The stock is now −1
+- The database is broken
+- One was sold
+= The condition didn't hold for any row. The program can say “sold out” without a second query.
+
+# 4
+## 25 | Relationships: Splitting Data and Joining It Again
+Put everything into one table and you'll write “Physics, Dr. Rao, Room 12” four hundred times, once for each student in the course. Dr. Rao gets another room, and you change 400 rows and forget three. The relational idea: every fact stands in **one** place, and rows point to each other. A **join** puts them together again when you need them.
+
+@ Foreign key | A foreign key is a column, or a set of columns, whose values must match a primary key or unique key of a referenced table, or be NULL. | A pointer to a row in another table that the database checks. | `orders.customer_id = 7` is allowed only if there is a customer 7.
+
+```picture parts Three kinds of relationship
+card | One to one | a student and her ID card
+person | One to many | a customer and his orders
+people | Many to many | students and courses
+```
+
+### One to many
+The key goes to the **many** side. An order belongs to one customer, so the order carries the customer's number. The other way round, the customer would need a list of orders in one column, and lists in columns can't be searched, checked or joined properly.
+
+### Many to many needs a table of its own
+A student takes many courses, a course has many students. Neither side can hold the key. So there's a third table, whose rows each say one thing: *this student takes this course*.
+
+```sql The table in the middle
+CREATE TABLE enrolments (
+  student_id INT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  course_id  INT NOT NULL REFERENCES courses(id)  ON DELETE RESTRICT,
+  enrolled_on DATE NOT NULL DEFAULT CURRENT_DATE,
+  grade      CHAR(1),
+  PRIMARY KEY (student_id, course_id)
+);
+```
+The primary key of both columns together prevents a double enrolment. And the table is the natural home of facts about the *relationship*: the date and the grade belong neither to the student nor to the course.
+
+```diagram Three tables, two one-to-many relationships
+[students] -> [enrolments] : 1 to many
+[courses] -> [enrolments] : 1 to many
+```
+
+### What happens to the children?
+| `ON DELETE` | If the parent goes | Use for |
+| `RESTRICT` / `NO ACTION` | It's refused while there are children | Customers with invoices |
+| `CASCADE` | The children go as well | An order and its lines |
+| `SET NULL` | The pointer becomes empty | An author who has left; the articles stay |
+
+### Joins
+& join
+
+```compare INNER JOIN | LEFT JOIN
+Shows | Pairs that match | Every row of the left table
+Without a partner | Left out | Shown, with NULL on the right
+Question | “Students and their courses” | “All students, and their courses if they have any”
+same: Each student with three courses appears three times.
+```
+
+```worked How many rows does each join give?
+given: students: Asha, Ravi, Meena. Enrolments: Asha–Physics, Asha–Maths, Ravi–Physics. Courses: Physics, Maths, Art
+find: The rows of `students INNER JOIN enrolments`, `students LEFT JOIN enrolments`, and `courses LEFT JOIN enrolments`
+- INNER | Asha 2, Ravi 1 = 3
+- students LEFT | the 3, and Meena with NULL = 4
+- courses LEFT | Physics 2, Maths 1, Art with NULL = 4
+answer: 3, 4 and 4. A join multiplies: a row appears once for each partner.
+```
+
+### Finding what isn't there
+```sql Students without a course
+SELECT s.name
+FROM students s LEFT JOIN enrolments e ON e.student_id = s.id
+WHERE e.student_id IS NULL;
+```
+The left join keeps everybody, and the ones without a partner have NULLs on the right. This **anti-join** answers many questions of daily work: products never sold, customers who haven't paid.
+
+! A condition on the right table in `WHERE` turns a LEFT JOIN into an INNER JOIN: `WHERE e.grade = 'A'` isn't true for NULL, so Meena vanishes. Put it into the `ON`: `LEFT JOIN enrolments e ON e.student_id = s.id AND e.grade = 'A'`.
+
+### The trap of the double join
+Join customers with their orders *and* with their complaints. Three orders and two complaints make 3 × 2 = 6 rows, and the sum of the orders is twice too large. Add up each table first, then join the sums.
+
+> Name keys the same way everywhere: `id` in the table itself, `customer_id` where it's pointed at. Then nobody has to look up what belongs together.
+
+```exam
+2 | Why does a many-to-many relationship need a third table?
+A column can hold only one value, so neither side can refer to many. The third table has one row for each pair and carries the attributes of the relationship.
+
+5 | Explain INNER, LEFT, RIGHT and FULL JOIN with the tables above.
+**INNER**: only pairs: Asha (2), Ravi (1). **LEFT** (students): also Meena with NULL. **RIGHT** (students RIGHT JOIN …): all rows of the right table, those without a partner with NULL on the left. **FULL**: both, so also Meena and courses without students. MySQL has no FULL JOIN; it is built from LEFT and RIGHT with UNION.
+
+10 | Design tables for a hospital: doctors, patients, appointments, and medicines prescribed at an appointment. Give keys, relationships, delete rules, and a query for all patients of a doctor without a prescription.
+~~~sql A small hospital
+CREATE TABLE doctors  (id INT PRIMARY KEY, name VARCHAR(100) NOT NULL);
+CREATE TABLE patients (id INT PRIMARY KEY, name VARCHAR(100) NOT NULL, born DATE NOT NULL);
+CREATE TABLE appointments (
+  id INT PRIMARY KEY,
+  doctor_id  INT NOT NULL REFERENCES doctors(id)  ON DELETE RESTRICT,
+  patient_id INT NOT NULL REFERENCES patients(id) ON DELETE RESTRICT,
+  starts_at  TIMESTAMP NOT NULL,
+  UNIQUE (doctor_id, starts_at)
+);
+CREATE TABLE medicines (id INT PRIMARY KEY, name VARCHAR(100) NOT NULL UNIQUE);
+CREATE TABLE prescriptions (
+  appointment_id INT REFERENCES appointments(id) ON DELETE CASCADE,
+  medicine_id    INT REFERENCES medicines(id),
+  dose VARCHAR(100) NOT NULL,
+  PRIMARY KEY (appointment_id, medicine_id)
+);
+SELECT DISTINCT p.name
+FROM patients p JOIN appointments a ON a.patient_id = p.id
+WHERE a.doctor_id = 3 AND NOT EXISTS (
+  SELECT 1 FROM appointments b JOIN prescriptions r ON r.appointment_id = b.id
+  WHERE b.patient_id = p.id AND b.doctor_id = 3);
+~~~
+Doctors and patients are many-to-many, and the appointment is the table between them, with an id of its own because the same pair meets often. `UNIQUE (doctor_id, starts_at)` prevents double booking. Medical data mustn't vanish, hence RESTRICT; a prescription is a part of its appointment, hence CASCADE. The dose belongs to the prescription and not to the medicine.
+```
+? A customer has 3 orders and 2 complaints. You join all three tables and add up the orders. The sum is …
+* twice too large
+- right
+- three times too large
+- zero
+= Each order appears once for each complaint. Add up first, then join.
+
+# 5
+## 25 | Indexes: The Difference Between 3 Seconds and 3 Milliseconds
+Find “photosynthesis” in a book of 900 pages. You can turn every page, or look at the end: *photosynthesis, 412*. A database has the same choice. Without an index it reads **every row**, for each question, again and again. With one, it takes three or four steps. No other line of SQL gives so much for so little work.
+
+@ Index | An index is an additional, ordered data structure, usually a B-tree, that maps values of one or more columns to the positions of their rows, so that matching rows can be found without scanning the table. | The register at the end of the book. | `CREATE INDEX ON students (city)`
+
+```picture flow Looking things up
+book | The table | 900 pages in no useful order
+bookmark | The index | words in order, with page numbers
+magnifier | Look up | three steps
+page | One page | the row itself
+```
+
+### Why a tree?
+A sorted list could be searched by halving. But a disk reads whole **pages** of 8 or 16 kB, and it would be a waste to look at one value on each. So a B-tree puts hundreds of values on a page, each with an arrow to the next one down. It's flat and very wide.
+
+```diagram A small B-tree
+[30 | 60] -> [10 | 20]
+[30 | 60] -> [40 | 50]
+[30 | 60] -> [70 | 80 | 90]
+[40 | 50] -> [[rows of 40 and 50]]
+```
+
+```worked How many steps for 100 million rows?
+given: A page holds 300 entries; the table has 100,000,000 rows, 100 of them on each page
+find: The pages read without an index and with one
+- Without | 100,000,000 ÷ 100 = 1,000,000 pages
+- Levels of the tree | 300⁰ = 1, 300, 90,000, 27,000,000, 8.1 × 10⁹: 4 levels are enough
+- With | 4 pages of the tree + 1 of the table = 5
+answer: 5 instead of a million. And with ten times as many rows it's still 5.
+```
+
+### See what the database does
+```sql Ask for the plan
+EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 7;
+-- before:  Seq Scan on orders  (rows=2,000,000)   412 ms
+-- after:   Index Scan using orders_customer_id_idx  (rows=12)   0.1 ms
+```
+`Seq Scan` (in MySQL: `type: ALL`) means *I read everything*. On a small table that is fine and even quicker. On a large one, for a few rows, an index is missing.
+
+### Which columns?
+| Column | Index? | Why |
+| Primary key, `UNIQUE` | Is there by itself | Needed for checking |
+| **Foreign keys** | Nearly always | Joins and deletes. PostgreSQL doesn't make it by itself, MySQL does |
+| Often in `WHERE` with few hits | Yes | That's what it's for |
+| Used for `ORDER BY … LIMIT` | Yes | The order is ready |
+| Few different values (`paid` yes/no) | Hardly | Half of the table is read anyway |
+| Tiny tables | No | One page is one page |
+
+### Several columns: the order counts
+An index on `(city, year)` is like a telephone book: sorted by surname, then by first name. You find all Vermas, and Verma, Asha. All *Ashas* you don't find. This is the **leftmost prefix** rule.
+
+| Query | Index on `(city, year)` |
+| `city = 'Pune'` | Yes |
+| `city = 'Pune' AND year = 2` | Yes, perfectly |
+| `year = 2` | No |
+| `city = 'Pune' ORDER BY year` | Yes, no sorting needed |
+
+Rule of thumb: first the columns with `=`, then the one with a range or the sorting.
+
+### Why an index isn't used
+```sql Four questions that hide the column
+WHERE LOWER(email) = 'asha@x.in'      -- a function: make an index on LOWER(email)
+WHERE created_at::date = '2026-02-03' -- use a range: >= '2026-02-03' AND < '2026-02-04'
+WHERE name LIKE '%verma'              -- unknown beginning: no order helps
+WHERE phone = 98765                   -- text compared with a number: converted row by row
+```
+The index holds the *column*, not what you make of it.
+
+### The price
+```compare Reading | Writing
+With an index | Much quicker | A little slower: the index must be changed as well
+With ten indexes | No quicker than with the two right ones | Much slower
+Space | – | Often as much as the table itself
+same: An index never changes the result, only the time.
+```
+So: don't index every column “to be safe”. Look at your slow queries, add the index, measure, and remove those that nobody uses.
+
+> An index that already contains everything asked for needn't look into the table at all: `CREATE INDEX ON orders (customer_id) INCLUDE (total)` in PostgreSQL; in MySQL, put the column at the end. This is a **covering index**.
+
+```exam
+2 | What is the disadvantage of an index?
+It takes space, and every INSERT, UPDATE and DELETE has to keep it up to date, so writing gets slower.
+
+5 | Explain the leftmost prefix rule for an index on (a, b, c).
+The entries are sorted by a, then b, then c. It helps for conditions on a; a and b; a, b and c. It doesn't help for b alone or c alone. For `a = 1 AND c = 3` it is used for a only, and c is checked afterwards.
+
+10 | `SELECT * FROM orders WHERE customer_id = 7 AND status = 'open' ORDER BY created_at DESC LIMIT 20` takes 2.5 s with 8 million rows. Find the reason, propose an index and explain why it helps. What do you check afterwards?
+**Reason**: `EXPLAIN ANALYZE` shows a sequential scan and a sort; all 8 million rows are read, a few hundred remain, and are sorted. **Index**:
+~~~sql The right order
+CREATE INDEX CONCURRENTLY orders_open_idx ON orders (customer_id, status, created_at DESC);
+~~~
+First the two columns with `=`, then the one that is sorted. The database goes down the tree to (7, open), where the entries already stand in the wanted order, reads **20** of them and stops. No sorting, no counting. `(created_at, customer_id)` would be worse: it would walk through the newest orders of all customers. If open orders are rare, a partial index `(customer_id, created_at DESC) WHERE status = 'open'` is smaller still. `SELECT *` could become the needed columns. **Check**: the plan now shows an index scan and under 1 ms; also with a customer who has 50,000 orders; the time for inserting; whether the older index on `(customer_id)` can go, since the new one begins with the same column. `CONCURRENTLY` doesn't block writing while it's built.
+```
+? There's an index on `(last_name, first_name)`. Which query can't use it well?
+* `WHERE first_name = 'Asha'`
+- `WHERE last_name = 'Verma'`
+- `WHERE last_name = 'Verma' AND first_name = 'Asha'`
+- `ORDER BY last_name, first_name`
+= The Ashas are scattered over all surnames, as in a telephone book.
+
+# 6
+## 25 | Transactions: All or Nothing
+Asha sends Ravi ₹500. The program takes 500 from her account. The power fails. When it's back, 500 rupees are nowhere: not with her, not with him. Somebody has to promise that this can't happen, and that promise is called a **transaction**. Without it there would be no banks, no railway tickets and no online shop.
+
+@ Transaction | A transaction is a sequence of operations treated as a single logical unit of work that satisfies atomicity, consistency, isolation and durability. | Several steps that count as one. | Take, give, note: all three, or none.
+
+```picture flow A sealed envelope
+letter | BEGIN | open an envelope
+pencil | Steps | put in slip after slip
+question | All right? | check
+mailbox | COMMIT | post it: valid at once, for all
+bin | ROLLBACK | tear it up: it never existed
+```
+
+```sql A transfer
+BEGIN;
+UPDATE accounts SET balance = balance - 500 WHERE id = 1 AND balance >= 500;
+UPDATE accounts SET balance = balance + 500 WHERE id = 2;
+INSERT INTO transfers (from_id, to_id, amount) VALUES (1, 2, 500);
+COMMIT;
+```
+The program looks after the first statement: were 0 rows changed? Then `ROLLBACK`, for she doesn't have 500.
+
+### ACID
+| Letter | Promises | If it were missing |
+| **A**tomicity | All or nothing | 500 rupees nowhere |
+| **C**onsistency | All rules hold before and after | A balance below 0 |
+| **I**solation | Others don't see half-finished things | A report counts the 500 twice |
+| **D**urability | After COMMIT it's there, even if the power fails | “Paid” on the receipt, nothing in the bank |
+
+How can a computer without power remember something? Before it changes the tables, it writes into a **log** (write-ahead log, redo log) what it is about to do, and waits until this is really on the disk. After a crash it reads the log: finished transactions are done again, unfinished ones undone.
+
+### Two at the same time
+Isolation is the hard one. If everybody waited for everybody, it would be right and slow. So there are levels, and you choose how much disturbance you allow.
+
+```sequence A lost seat
+Asha -> Database : how many seats are free? 1
+Ravi -> Database : how many seats are free? 1
+Asha -> Database : book it, set free = 0
+Ravi -> Database : book it, set free = 0
+Database --> Asha : fine
+Database --> Ravi : fine, too
+```
+
+| What can happen | Means |
+| Dirty read | You see something that's later undone |
+| Non-repeatable read | You read the same row twice and it's different |
+| Phantom | You ask twice, and there's a new row |
+| Lost update, write skew | Two decide on the same old state |
+
+| Level | Dirty | Non-repeatable | Phantom |
+| READ COMMITTED (PostgreSQL's default) | No | Possible | Possible |
+| REPEATABLE READ (MySQL's default) | No | No | Hardly, by snapshots |
+| SERIALIZABLE | No | No | No: as if one after the other |
+
+### Three remedies for the last seat
+```tabs One seat, two people
+==> sql | Calculate in the statement: the simplest
+UPDATE trips SET free = free - 1 WHERE id = 9 AND free > 0;  -- 1 row: yours. 0 rows: full
+==> sql | Lock the row while you think
+BEGIN;
+SELECT free FROM trips WHERE id = 9 FOR UPDATE;  -- everybody else waits here
+UPDATE trips SET free = free - 1 WHERE id = 9;
+COMMIT;
+==> sql | Note a version, and notice a disturbance
+UPDATE trips SET free = 0, version = 8 WHERE id = 9 AND version = 7;  -- 0 rows: somebody was quicker
+```
+The second is called **pessimistic** (I expect trouble, so I lock), the third **optimistic** (it'll be fine, I check at the end).
+
+### Deadlock
+A holds row 1 and wants row 2. B holds row 2 and wants row 1. Both wait for ever.
+
+```diagram A circle of waiting
+[A holds 1] -> [wants 2] -> [B holds 2] -> [wants 1] -> [A holds 1]
+```
+The database notices the circle and stops one of them with an error. That isn't a catastrophe: the program begins the transaction **again**. And you make it rare by always locking in the **same order**, for example the smaller account number first.
+
+```worked How long may a transaction take?
+given: A popular row (the stock of a new phone) is locked for the whole transaction
+given: Version 1 asks the payment company in the middle, 800 ms; version 2 only changes rows, 4 ms
+find: The most sales in a second
+- Version 1 | 1,000 ÷ 800 = 1.25
+- Version 2 | 1,000 ÷ 4 = 250
+answer: Never wait for a network or a person within a transaction. Reserve first, commit, ask for the payment, and then confirm or release.
+```
+
+> A SERIALIZABLE transaction may fail with “could not serialize”. That's part of the agreement: try it again. Write one function for it, and use it everywhere.
+
+! Forgotten `COMMIT`: you see your change, nobody else does, and your locks stay. If “the database hangs”, look for an open transaction in a forgotten window first.
+
+```exam
+2 | What do the letters of ACID stand for?
+Atomicity, Consistency, Isolation, Durability.
+
+5 | Explain a deadlock and two ways to deal with it.
+Two transactions each hold a lock the other one needs. The DBMS recognises the circle and rolls one back. **Avoid**: take locks always in the same order and keep transactions short. **Handle**: catch the error and repeat the transaction.
+
+10 | Two people book the last seat of a train at the same moment. Show the problem, and discuss three solutions with advantages and disadvantages.
+**Problem**: both read “1 free”, both write “0 free”: two tickets, one seat, a lost update; READ COMMITTED doesn't prevent it. **1. Atomic UPDATE** `… free = free - 1 WHERE id = 9 AND free > 0`: short, no reading before, the row lock orders the two; the second gets 0 rows. Enough if only a number counts. **2. `SELECT … FOR UPDATE`**: good if something has to be decided between reading and writing, such as choosing a window seat; others wait, and with careless order there are deadlocks. **3. Optimistic, with a version**: no locks while people think; the loser must repeat, which is costly for a very popular train. **In addition, a constraint**: a table `tickets` with `UNIQUE (trip_id, seat)`. Whatever a program does wrong, the second INSERT is refused. In practice one combines the constraint as a guarantee with 1 or 2, keeps the payment outside, and gives the reservation a time limit of ten minutes.
+```
+? A transaction reserves stock, asks a payment service for 2 s, and then commits. What is the main problem?
+* The locks are held for 2 s, and all others who want this item wait
+- The payment may be too cheap
+- COMMIT doesn't work after 2 s
+- The stock becomes negative
+= Locks live as long as the transaction. Everything slow belongs outside.
+
+# 7
+## 25 | Designing a Schema: Every Fact in One Place
+A bad schema doesn't hurt on the first day. It hurts after a year, when the same address stands in five places with three spellings, and nobody knows which is right. **Normalisation** is the craft of cutting tables so that contradictions become impossible. It has a frightening name and one simple idea: *say everything once*.
+
+@ Normalisation | Normalisation is the process of organising the columns and tables of a relational schema so that dependencies are properly enforced, thereby reducing redundancy and avoiding update anomalies. | Cut the tables so that each fact has one home. | The teacher's room stands with the teacher, not with each of his 400 students.
+
+```picture parts Three troubles of a table that knows too much
+pencil | Change | 400 rows for one fact
+plus | Add | no course without a student
+bin | Delete | the last student goes, and the course with him
+```
+
+### The table that knows everything
+| student | name | course | teacher | room | grade |
+| 1 | Asha | Physics | Rao | 12 | A |
+| 1 | Asha | Maths | Iyer | 7 | B |
+| 2 | Ravi | Physics | Rao | 12 | C |
+
+Rao moves to room 15: you must find **all** his rows. A new course without students can't be entered. If Ravi and Asha leave, nobody knows any more that Rao teaches physics. These are the update, insert and delete **anomalies**.
+
+### The question behind the normal forms
+*What depends on what?* If you know the student, you know the name. If you know the course, you know the teacher. If you know the teacher, you know the room. If you know student **and** course, you know the grade. These are **functional dependencies**, written with an arrow.
+
+```diagram The dependencies
+[student] -> [name]
+[course] -> [teacher] -> [room]
+[student + course] -> [grade]
+```
+
+| Form | Demands | Violated in our table by |
+| 1NF | One value in each cell, no lists | `courses = "Physics, Maths"` would |
+| 2NF | No column depends on only a *part* of the key | `name` depends on the student only |
+| 3NF | No column depends on another *non-key* column | `room` depends on the teacher |
+
+An old joke says it all: every column depends on **the key, the whole key, and nothing but the key**, so help me Codd.
+
+```sql The same facts, each once
+students (id, name)
+teachers (id, name, room)
+courses  (id, title, teacher_id → teachers)
+enrolments (student_id → students, course_id → courses, grade)   -- key: both together
+```
+
+```worked What does it save?
+given: 4,000 students with 6 courses each, 200 courses, 80 teachers
+find: The rows to change when a teacher with 3 courses gets another room
+- One large table | about 3 × (24,000 ÷ 200) = 360 rows
+- Normalised | 1 row in `teachers`
+answer: 1 instead of 360. More important than the time: 359 chances for a contradiction have disappeared.
+```
+
+### From words to tables
+Listen to the people who do the work, and underline. **Nouns** become tables: student, course, teacher. **Verbs** between them become relationships: a student *enrols in* a course. **Adjectives and numbers** become columns. Then ask for each relationship, from both sides: one or many? And ask for the exceptions: can a course have two teachers? Can somebody repeat it? The answers decide the keys.
+
+### Copies that are allowed
+An order stores the **price at that time**, although the product has a price. Is that redundant? No. “What does it cost?” and “What did she pay?” are two different facts, and tomorrow the first one changes. The same goes for the address on an invoice.
+
+```compare Normalised | Denormalised
+A fact stands | Once | Several times
+Writing | Simple and safe | All copies must be changed
+Reading | Joins | Quick, everything together
+Good for | The daily business | Reports, counters, search
+same: Both contain the same information. Start normalised, and make copies only where a measured query needs them.
+```
+If you store a counter, `likes_count` for example, write down who keeps it right: a trigger, or the same transaction that adds the like.
+
+### Common mistakes
+| Mistake | Better |
+| `phone1, phone2, phone3` | A table `phones` |
+| `tags = "sql,web"` | A table in the middle, or an array in PostgreSQL |
+| A column `type` and 40 columns, 30 of them always NULL | Tables of their own for each kind |
+| `data JSON` for everything | Columns for what you search; JSON for the rest |
+| Names such as `tbl1`, `flag2` | Words from the language of the users |
+
+> Draw the schema and explain it to somebody who does the work, without a computer word. If he says “but sometimes …”, you've saved yourself a month.
+
+```exam
+2 | State the third normal form.
+A table is in 2NF, and no non-key column depends on another non-key column (no transitive dependency).
+
+5 | What are update, insert and delete anomalies? Give an example of each.
+In a table (student, course, teacher, room): **Update**: the teacher's new room must be changed in many rows; one is forgotten. **Insert**: a new course can't be stored without a student. **Delete**: with the last student of a course, the information about its teacher vanishes.
+
+10 | Normalise step by step to 3NF: `order(order_no, date, customer_no, customer_name, city, pin, items: [product_no, product_name, price, quantity])`.
+**1NF**: remove the list. One row for each item: key (order_no, product_no), all columns repeated. **2NF**: columns that depend on a part of the key move out. From order_no: date, customer_no, customer_name, city, pin → `orders`. From product_no: product_name, price → `products`. What remains is `order_items(order_no, product_no, quantity)`. **3NF**: in `orders`, customer_no → customer_name, city, pin: a transitive dependency → `customers(customer_no, name, pin)`. Strictly, pin → city as well → `pins(pin, city)`; in practice one often leaves the city with the customer, since a PIN never moves and the join isn't worth it. That decision is written down.
+**Result**: `customers`, `orders(order_no, date, customer_no)`, `products(product_no, name, price)`, `order_items(order_no, product_no, quantity, unit_price)`. `unit_price` is added on purpose: the price at the time of the order is a fact of its own. **Check**: a new price changes one row and no old invoice; a product without orders can be stored; a deleted order takes no customer with it.
+```
+? An order's line stores the unit price, though the product has a price, too. Is this a mistake?
+* No, the price at the time of the order is another fact than today's price
+- Yes, it violates 3NF
+- Yes, prices belong only to products
+- No, but only for cheap products
+= Tomorrow's price must not change yesterday's invoice.
+
+# 8
+## 25 | Backups and Safety: Preparing for the Worst Day
+Disks die. People type `DELETE` without `WHERE`. Somebody clicks on a link in an email, and in the morning all files are encrypted. It isn't a question of *whether*, but of *when*. On that day, a company is divided into those who have a backup **that they have tried**, and those who had one.
+
+@ Backup and recovery | A backup is a copy of data from which its state at a certain time can be restored after loss or corruption. RPO is the maximum tolerable amount of lost data, expressed as time; RTO the maximum tolerable time until operation is restored. | RPO: how much may be lost? RTO: how long may it take? | “At most five minutes of orders, and back within an hour.”
+
+```picture flow What can happen, and what helps
+battery | The disk dies | a second server takes over
+hand | Somebody deletes | go back to 14:02
+fire | The building burns | a copy in another city
+bug | Encrypted | a copy that can't be changed
+```
+
+### Replication isn't a backup
+A second server that copies everything at once helps when the first one dies. If you delete a table by mistake, it's gone on the second one 20 milliseconds later. You need **both**: the replica against broken machines, the backup against broken data.
+
+```compare Logical backup | Physical backup
+Is | SQL commands that rebuild everything | A copy of the files
+Tools | `pg_dump`, `mysqldump` | `pg_basebackup`, Percona XtraBackup
+Single table | Yes | No
+Other version or machine | Yes | No
+500 GB | Many hours to restore | Quick
+same: Both must be made at one consistent moment, not while half of a transfer is written.
+```
+
+### Going back to any second
+A nightly copy loses up to a day. But the database writes every change into its **log** before it's done. Keep the log, and you can take last night's copy and play the changes up to 14:01:59, the second before the mistake. This is **point-in-time recovery**.
+
+```gantt Restore to the second before the mistake
+Copy: 02:00 full 2-3
+Log: kept 3-14
+Mistake: DELETE 14-15
+Restore: load copy 15-16, play log to 14:01 16-17
+```
+
+```worked How long does it take to get back?
+given: A copy of 400 GB from 02:00; the network carries 100 MB/s; the log grows by 6 GB an hour and is played at 50 MB/s
+given: The mistake happened at 14:00
+find: The time to restore, and the lost data
+- Copy the files | 400,000 ÷ 100 = 4,000 s ≈ 67 min
+- The log of 12 hours | 72 GB ÷ 50 MB/s = 1,440 s = 24 min
+- Together with thinking and checking | about 2 hours
+- Lost | only the mistake itself
+answer: If one hour was promised, this plan doesn't keep it. Copies every 6 hours shorten the log; a replica that lags on purpose by an hour would be quicker still.
+```
+
+### The rule 3-2-1
+**Three** copies, on **two** kinds of storage, **one** of them in another place. Today one adds: one that nobody can change for 30 days, not even an administrator, because blackmailers look for the backups first.
+
+### A backup that nobody has restored is a hope
+Once a month, by a script: fetch the newest copy, restore it on an empty machine, count the rows, compare with yesterday, and measure the time. The most frequent reason for lost data isn't a missing backup, but one that had been failing for months without anybody noticing.
+
+```diagram The monthly test
+(Newest copy) -> Restore on an empty machine -> {Does it start?} : yes -> {Row counts plausible?} : yes -> Write down the time -> (Good)
+{Does it start?} : no -> (Alarm)
+{Row counts plausible?} : no -> (Alarm)
+```
+
+### Who may do what
+| Role | May | May not |
+| The web application | Read and change its tables | Create or drop tables |
+| Migrations | Change the schema | Be used by the application |
+| Reports | Read, best on a replica | Change anything |
+| A person | Read, with a name of his own | Share a password |
+
+```sql Least privilege
+CREATE ROLE app LOGIN PASSWORD '…';
+GRANT SELECT, INSERT, UPDATE, DELETE ON orders, customers TO app;
+CREATE ROLE report LOGIN PASSWORD '…';
+GRANT SELECT ON orders TO report;
+```
+If the application is broken into, it can't drop tables. The database itself doesn't belong on the internet: only the application's server may reach it, over TLS.
+
+### Personal data
+A backup contains everything a database contains, so it must be **encrypted** and guarded as well. And if a person demands to be deleted, think of the copies: usually one deletes in the running system at once and lets the copies expire after, say, 30 days. For tests, invent data or replace names. The real customer table on a student's laptop is how newspapers get their stories.
+
+! Try the restore command **today**, while you're calm. At three in the morning with your boss behind you isn't the time to read a manual for the first time.
+
+> Before every risky change: a backup, a transaction, and a written way back. If you can't say how to undo it, you're not ready to do it.
+
+```exam
+2 | What do RPO and RTO mean?
+RPO: the greatest loss of data one can accept, as a span of time. RTO: the longest time until the system works again.
+
+5 | Why does a replica not replace a backup?
+A replica copies every change at once, also mistaken deletions and damaged data. It protects against the failure of a machine. A backup keeps an earlier state and protects against errors, attacks and the loss of a place.
+
+10 | Write a backup plan for a shop with 200 GB, an RPO of 5 minutes and an RTO of 1 hour. Include tests, access and cost.
+**Copies**: a physical full copy every night, incremental ones every 6 hours; the log is shipped continuously, so at most a few minutes are missing (RPO). **RTO**: restoring 200 GB at 200 MB/s takes 17 minutes, 6 hours of log about 10; with checking, 40 minutes. For the failure of a machine there's a replica that takes over within a minute. **Places**: 3-2-1, one copy in another region, locked against changes for 30 days. **Keeping**: daily for 14 days, weekly for 8 weeks, monthly for a year. **Security**: encrypted, the key not beside the copy, a separate account for backups, so that whoever breaks into the shop doesn't reach them. **Tests**: a script restores the newest copy every week on a small machine, compares row counts and the latest order, and reports the time; twice a year the team plays the real case with a stopwatch. **Alarm** if a copy is missing or 20% smaller than the day before. **Instructions**: one page with commands and telephone numbers, also printed. **Cost**: storage for about 14 × 60 GB of increments, a small test machine for an hour a week; far less than one hour without the shop.
+```
+? At 15:20 somebody drops the table `orders`. You have a replica and a nightly copy without logs. What is lost?
+* All orders since the nightly copy
+- Nothing, the replica has them
+- All orders for ever
+- Only the last five minutes
+= The replica has dropped the table, too. Without the logs, you can only go back to the night.
+
+# 9
+## 25 | Scaling: When One Server Isn't Enough
+Your app is in the newspaper, and instead of 500 there are 50,000 people. The database gets slow. The reflex is: we need sharding, twelve servers, something modern! The truth is that one good server with good indexes serves more than most companies will ever need. Scaling is a **ladder**, and you climb it rung by rung, never two at a time.
+
+@ Scalability | Scalability is the ability of a system to handle growing load by adding resources: vertically, by a larger machine, or horizontally, by more machines. | Can it grow with its success? | A larger oven, or more ovens.
+
+```picture flow The ladder
+magnifier | 1. Better questions | indexes, no N + 1
+box | 2. A cache | don't ask twice
+computer | 3. A larger machine | the easiest money
+books | 4. Copies for reading | replicas
+scissors | 5. Dividing | partitions, then shards
+```
+
+### First rung: measure
+```worked What does a query really cost?
+given: From the statistics: query A takes 900 ms and runs 40 times an hour; query B takes 6 ms and runs 900,000 times an hour
+find: The total time of each in an hour
+- A | 40 × 0.9 = 36 s
+- B | 900,000 × 0.006 = 5,400 s
+answer: B needs 150 times more, although it looks quick. Halve B, and the whole server breathes. `pg_stat_statements` and MySQL's `performance_schema` show this list.
+```
+
+### Connections
+Each connection costs memory, in PostgreSQL even a process. 2,000 connections aren't quicker than 50, they're slower, because the processors spend their time switching. A **pool** (built into the application, or PgBouncer, ProxySQL) lets thousands of clients share a few dozen.
+
+### Replicas: more readers
+Nine out of ten requests only read. One server, the **primary**, takes all changes and passes them on to **replicas**, which answer the readers.
+
+```diagram One writes, many read
+(Application) -> [Primary] : writes
+[Primary] -> [Replica 1] : changes
+[Primary] -> [Replica 2] : changes
+(Application) -> [Replica 1] : reads
+(Application) -> [Replica 2] : reads
+```
+The catch: replicas are a little behind, usually milliseconds, under load seconds. Asha changes her name, the page loads again, asks a replica, and shows the old one. She changes it again, annoyed. The remedy is called **read your own writes**: whoever has just changed something reads from the primary for a few seconds.
+
+```compare Synchronous | Asynchronous
+COMMIT waits for | The replica as well | Only the primary
+If the primary dies | Nothing is lost | The last moments may be missing
+Each write | Slower | Quick
+same: Both copy everything. Often one replica is synchronous and the others aren't.
+```
+
+### Partitions: one table in drawers
+A table with five billion measurements is cut by month. The database knows the drawers: a question about March opens one of them, and the data of 2023 disappears in a millisecond with `DROP TABLE measurements_2023_03` instead of a DELETE that runs for hours. It all stays on **one** server.
+
+```sql A table in monthly drawers
+CREATE TABLE measurements (at TIMESTAMPTZ NOT NULL, sensor INT, value REAL) PARTITION BY RANGE (at);
+CREATE TABLE measurements_2026_02 PARTITION OF measurements
+  FOR VALUES FROM ('2026-02-01') TO ('2026-03-01');
+```
+
+### Shards: the last rung
+Now the data is spread over **several servers**, by a **shard key** such as `customer_id`. Each has a part and takes the writes for it. That is the only way to grow in writing without a limit, and it costs a lot.
+
+| What was easy before | Is now |
+| A join of two customers' data | A question to several servers, put together by you |
+| A transaction over two accounts | A protocol with two phases, or a chain of steps |
+| `UNIQUE (email)` | Only within one shard |
+| “All orders of today” | Ask everybody |
+
+The key decides everything. By **country**: India has 80% of the customers, and its server glows. By **date**: today's server gets all writes. By **customer**, scattered by a hash: even, as long as no single customer is half of the business.
+
+```worked How many shards, and what if there's one more?
+given: 1,000 customers, spread by `customer_id mod 4`, then by `mod 5`
+find: The share that has to move
+- A number stays if n mod 4 = n mod 5 | true for 4 of 20 numbers: 0, 1, 2, 3
+- They move | 16 of 20 = 80%
+answer: 80% of the data travels. Therefore one makes 1,024 small shards at the start and spreads *them* over 4 servers. With a fifth server, only a fifth of them move.
+```
+
+### Before you climb
+Is the data that is asked for so often always the same? A cache. Are reports slowing down the shop? A replica for the reports. Is the table full of things nobody needs? Archive them. Is a search over texts slow? A search engine beside the database. Each of these is a week. Sharding is a year.
+
+> Large companies have written honestly about it: many ran on one primary with replicas until they had tens of millions of users. When someone wants to shard at 10,000, ask for the numbers.
+
+```exam
+2 | What is the difference between vertical and horizontal scaling?
+Vertical: a stronger machine. Simple, but with an upper limit and a rising price. Horizontal: more machines. Without a limit in principle, but the data has to be distributed.
+
+5 | What is replication lag, and which problem does it cause?
+The delay until a change of the primary arrives at the replica. A user who has just saved something may read the old state from the replica. Remedies: read from the primary for a short time after writing, or wait until the replica has reached the position of the write.
+
+10 | A learning platform has 2 million users; at 8 in the evening the database is at 100%. Describe your approach step by step, up to sharding, with reasons for each step.
+**1. Measure**: which queries need the most total time? Processor, disk or locks? **2. Queries**: missing indexes, N + 1, `SELECT *`, unnecessary polling. Often this alone brings a factor of 3 to 10. **3. Connections**: a pool with 50 instead of 2,000. **4. Cache**: courses and lessons hardly change; with a hit ratio of 0.95, 95% of these reads vanish. **5. Larger machine**: one evening of work, buys a year. **6. Replicas**: lists, reports and search read there; one's own progress is read from the primary for 5 seconds after saving. **7. Smooth the peak**: progress is collected and written in groups; emails go into a queue. **8. Partition** the table of answers by month, and move old ones into cheap storage. **9. Sharding** only if *writing* still exceeds one server: by `user_id`, since nearly every question concerns one user; courses are copied to every shard; statistics over all users are made in a separate warehouse; 1,024 logical shards on 4 servers. After each step the numbers are compared, and one stops as soon as the goal, say p95 under 200 ms at double the load, is reached.
+```
+? A shop reads 50 times more often than it writes and the server is busy with reading. What is the next sensible step after good indexes?
+* A cache or read replicas
+- Sharding by country
+- Fewer indexes
+- A transaction around everything
+= Both take reading off the primary. Sharding helps mainly with writing, and costs far more.
