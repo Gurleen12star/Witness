@@ -1,0 +1,521 @@
+# 6
+## 20 | What a Data Analyst Really Does All Day
+A shop owner says: “Sales feel weak.” That is not a number, not even a question. The analyst's job begins here: turn a feeling into a question, the question into data, the data into an answer, and the answer into something the owner can **do** on Monday morning. The tools, Excel, SQL, Python, change every few years. This chain has been the same for a hundred years.
+
+@ Data analysis | Data analysis is the process of inspecting, cleaning, transforming and interpreting data in order to answer a question and support a decision. | From “I have a feeling” to “do this, because of that”. | “Weekday evenings lost 18% since the metro station moved. Open an hour later and advertise there.”
+
+```picture flow From a feeling to a decision
+chat | A feeling | “sales feel weak”
+question | A question | where, since when, how much?
+cabinet | Data | bills of 12 months
+magnifier | An answer | weekday evenings, −18%
+handshake | A decision | new opening hours
+```
+
+### Four kinds of question
+| Kind | Asks | Example | Difficulty |
+| Descriptive | What happened? | Sales fell by 6% in June | Low |
+| Diagnostic | Why? | Only on weekdays after 18:00 | Medium |
+| Predictive | What will happen? | August will be 4% lower | High |
+| Prescriptive | What should we do? | Open from 11 to 21 | Highest |
+
+This track goes through them in this order, and for a good reason: whoever predicts before he can describe predicts nonsense very precisely.
+
+### What data is made of
+A **row** is one thing or event: one bill, one student. A **column** is one property. Before you calculate anything, ask of each table: *what is one row?* “One row is one product on one bill” and “one row is one bill” give different totals when you count rows, and mixing them up is behind half of all wrong reports.
+
+| Kind of value | Example | You may |
+| Nominal | City, colour | Count |
+| Ordinal | Small, medium, large | Count, sort |
+| Interval | Temperature in °C, date | Also subtract |
+| Ratio | Price, age, weight | Everything: twice as much makes sense |
+
+A PIN code looks like a number and is nominal. The average PIN code of your customers is a number, and it means nothing.
+
+### The six steps, with a small case
+A canteen asks: *should we open on Saturdays?*
+
+```diagram The way of an analysis
+(Question) -> Define the success -> Get data -> Clean it -> Explore -> {Does it answer the question?} : yes -> Tell it in one sentence -> (Decision)
+{Does it answer the question?} : no -> Get data
+```
+
+```worked Is it worth opening on Saturdays?
+given: On four trial Saturdays there were 62, 71, 58 and 69 guests; each spent ₹85 on average
+given: Food costs 40% of the income; staff and energy cost ₹3,000 for each Saturday
+find: The average result of a Saturday
+- Guests | (62 + 71 + 58 + 69) ÷ 4 = 65
+- Income | 65 × 85 = ₹5,525
+- After food | 5,525 × 0.6 = ₹3,315
+- After fixed costs | 3,315 − 3,000 = ₹315
+answer: About ₹315 for each Saturday: hardly anything, and with 58 guests it's a loss. Honest advice: only if Saturdays bring something else, such as guests for the week, or if staff costs fall.
+```
+Notice what the answer contains: a number, how sure we are (four Saturdays are few), and a recommendation with a condition.
+
+### Where data lies
+**Sampling**: you ask people in the canteen whether they like it, and those who don't are elsewhere. **Definition**: “active user” means three things in three departments. **Missing**: the evening shift often forgets to enter the number of guests. **Change**: since April, the till counts returned dishes separately. None of these shows in a chart. You learn about them by **talking** to those who make the data.
+
+```compare Correlation | Cause
+Says | Two things move together | One makes the other happen
+Example | Ice cream and sunburn | Sun and sunburn
+Shown by | Looking at data | An experiment, or careful reasoning
+same: In a table of numbers, both look the same.
+```
+
+> Write the answer you expect *before* you look. If the result surprises you, you learn something: either about the business or about a mistake in your query. Both are worth the minute.
+
+! A precise number isn't a true number. “37.42% of our customers” sounds like science. If it comes from 19 answers, say “7 of 19”.
+
+```exam
+2 | What is the difference between descriptive and predictive analysis?
+Descriptive analysis summarises what has happened. Predictive analysis estimates what will happen, with a model built from past data.
+
+5 | Explain the four levels of measurement with an example and a permitted calculation.
+**Nominal**: city; count, most frequent value. **Ordinal**: satisfaction 1 to 5; also median. **Interval**: temperature in °C; also differences and mean, but 20° isn't “twice as warm” as 10°. **Ratio**: income; also ratios, since zero really means none.
+
+10 | A gym asks: “Why do people leave?” Describe the whole analysis from the question to the recommendation.
+**Make it exact**: who counts as having left? A membership that wasn't renewed within 30 days, in the last 12 months. **Success**: the share that leaves each month, now 6%, goal 4%. **Data**: contracts, visits by the turnstile, courses, complaints; one row for each member and month. **Clean**: students who move away in summer are marked; test accounts out. **Explore**: share by months since joining, by visits in the first month, by contract. Say it shows: of those with fewer than 4 visits in the first month, 41% leave within half a year, of the others 12%. **Reason?** Perhaps few visits aren't the cause but a sign of weak interest. So try it: from the next 200 new members, a random half gets an appointment with a trainer in week one. **Tell it**: “Whoever comes fewer than four times in the first month leaves three times as often. We propose a free appointment in week one, for 8 weeks, at a cost of ₹30,000, and will know in June whether it helps.” **Limits**: nobody who had already left was asked.
+```
+? A table has one row for each product on each bill. What does the number of rows tell you?
+* The number of lines on all bills, not the number of bills
+- The number of bills
+- The number of customers
+- The turnover
+= A bill with five products has five rows. For bills, count the different bill numbers.
+
+# 1
+## 20 | One Number for Many: Mean, Median and Spread
+You can't show your boss 10,000 delivery times. You show one number, perhaps two. Every such number throws nearly everything away, and the art lies in throwing away the right things. “On average 31 minutes” can mean that everybody waits about 31 minutes. It can also mean that half wait 10 and the other half are furious.
+
+@ Central tendency and dispersion | A measure of central tendency describes a typical value of a distribution; a measure of dispersion describes how far the values lie from each other. | Where is the middle, and how wide is it spread? | Median 28 minutes, and half of all deliveries between 22 and 39.
+
+& outlier
+
+### Three middles
+**Mean**: add up and divide. Every value counts, so one extreme one can pull it far away. **Median**: sort, and take the middle. Extreme values don't disturb it. **Mode**: the most frequent value, the only one that works for colours and cities.
+
+```worked Seven salaries
+given: Monthly pay in thousand rupees: 28, 30, 31, 33, 35, 38, 260
+find: Mean, median, and which one describes “a typical employee”
+- Sum | 28 + 30 + 31 + 33 + 35 + 38 + 260 = 455
+- Mean | 455 ÷ 7 = 65
+- Median | the fourth of seven: 33
+answer: Six of seven earn far less than the mean. “We pay ₹65,000 on average” is true, and it's a lie in effect. The median says it honestly: ₹33,000.
+```
+
+```compare Mean | Median
+Extreme values | Pull it strongly | Hardly matter
+Can be added up again | Yes: mean × number = total | No
+Good for | Totals, budgets, symmetric data | Income, prices, times
+same: In a symmetric distribution they're equal. If they differ much, the distribution has a long tail on one side.
+```
+
+### How wide?
+Two buses are 10 minutes late on average. One is always between 8 and 12 minutes late: you can live with it. The other is sometimes on time and sometimes 40 minutes late: you miss your exam. The mean is the same. The difference is the **spread**.
+
+| Measure | How | Says |
+| Range | Largest − smallest | Depends on two values only |
+| Quartiles, IQR | Middle half: from 25% to 75% | Robust; the box in a box plot |
+| Variance | Mean of the squared distances | For calculating on |
+| Standard deviation | Root of the variance | In the unit of the data |
+
+```worked Standard deviation by hand
+given: Delays 2, 4, 4, 6, 9 minutes
+find: Mean and standard deviation
+- Mean | 25 ÷ 5 = 5
+- Distances | −3, −1, −1, 1, 4
+- Squared | 9, 1, 1, 1, 16: sum 28
+- For the whole group: divide by 5 | 5.6, root 2.37
+- As a sample for others: divide by 4 | 7, root 2.65
+answer: About 2.4 or 2.6 minutes. Dividing by n − 1 corrects for the fact that a sample's own mean lies a little too close to its values.
+```
+Why squared? So that −3 and +3 don't cancel out, and large distances weigh more.
+
+### Percentiles: for people who wait
+For waiting times the middle interests nobody. “95% of deliveries arrive within 48 minutes” is a promise a customer understands. That number is the **95th percentile**. The 50th is the median.
+
+```diagram Which number do I report?
+(A column of numbers) -> {Do I need the total from it?} : yes -> [Mean]
+{Do I need the total from it?} : no -> {Long tail or extreme values?} : yes -> [Median and quartiles]
+{Long tail or extreme values?} : no -> {Somebody waits or suffers?} : yes -> [95th percentile]
+{Somebody waits or suffers?} : no -> [Mean and standard deviation]
+```
+
+### Weighted means
+Class A has 20 students with an average of 80, class B has 60 with 60. Together it isn't 70. It's (20 × 80 + 60 × 60) ÷ 80 = 65. The larger group pulls more. Whoever averages averages forgets how many stand behind them.
+
+### Outliers: an error or the best thing in the data?
+A common rule marks everything beyond 1.5 IQR from the box. That's a reason to **look**, not to delete. An order of ₹9,00,000 may be a typing mistake, or your most important customer. Decide case by case, write it down, and show the result with and without.
+
+> Always give three things: the middle, the spread, and the **number** of values. “Median 28 minutes (22–39), n = 1,240.”
+
+! Look at the picture before the number. Four data sets can share the same mean, deviation and correlation and look completely different. The statistician Francis Anscombe built such a quartet in 1973 to convince his colleagues.
+
+```exam
+2 | When is the median better than the mean?
+With skewed distributions and extreme values, such as incomes, house prices and waiting times, since a few extreme values don't move it.
+
+5 | Marks: 35, 60, 62, 65, 68, 70, 95. Find mean, median, range and quartiles.
+Sum 455, mean **65**. Median: the fourth, **65**. Range 95 − 35 = **60**. Lower half 35, 60, 62: Q1 = **60**; upper half 68, 70, 95: Q3 = **70**; IQR = 10. (Other definitions of quartiles give slightly different values.)
+
+10 | Two delivery services: A mean 30, standard deviation 4; B mean 27, standard deviation 12 minutes. Which one do you choose if you promise 40 minutes? State your assumptions and what else you would check.
+Suppose the times are roughly normally distributed. **A**: (40 − 30) ÷ 4 = 2.5 deviations above the mean: about 0.6% come too late. **B**: (40 − 27) ÷ 12 = 1.08: about 14% come too late. With 1,000 deliveries: 6 against 140 broken promises. **A**, although it's slower on average: for a promise, the spread decides. **Checks**: delivery times usually have a tail to the right, so the normal assumption is too friendly; better count directly how many took over 40 minutes. Look at rush hours and rain separately, for that's where the late ones gather. How many deliveries stand behind the numbers, and do both serve the same districts? B may have the longer routes. **Report**: the share over 40 minutes, with n, for each service and time of day.
+```
+? The mean income of a street is ₹90,000, the median ₹40,000. What do you conclude?
+* A few households earn very much more than the others
+- Most earn ₹90,000
+- The data is wrong
+- Half earn less than ₹90,000 exactly
+= A mean far above the median is the sign of a long tail to the right.
+
+# 2
+## 20 | Clean Before You Count
+“We have 12,400 customers.” Have you? Asha registered twice, once with a capital letter in her email. Forty are test accounts by a developer. Three hundred have the birthday 1 January 1900. Every one of these goes into your average, politely and without a warning. Experienced analysts spend more than half of their time on cleaning, and it's the half that decides whether the rest is worth anything.
+
+@ Data quality | Data quality is the degree to which data is fit for its intended use, commonly judged by completeness, validity, uniqueness, consistency, accuracy and timeliness. | Can I trust it for this question? | A phone list without area codes is fine for counting customers and useless for calling them.
+
+```picture parts Six questions to every table
+puzzle | Complete? | what's missing
+check | Valid? | 31 February
+people | Unique? | twice Asha
+handshake | Consistent? | Bombay and Mumbai
+target | Accurate? | does it agree with the world
+clock | Up to date? | from last year
+```
+
+### First look: ten minutes that save ten hours
+1. How many rows, and does that agree with what you were told?
+2. What is **one row**?
+3. For each column: how many are empty, how many different values, smallest, largest?
+4. Sort each column and look at both ends. Mistakes live there.
+5. Read twenty random rows, slowly, like a letter.
+
+```run The first look at a small table: add a wrong row and see what shows it
+rows = [
+    ("Asha", "Pune", "2007-03-14", 91), ("asha ", "pune", "2007-03-14", 91),
+    ("Ravi", "Goa", "1900-01-01", 45), ("Meena", "", "2006-11-02", 172),
+    ("Dev", "Goa", "2006-07-21", 66),
+]
+print("rows", len(rows))
+print("empty city", sum(1 for r in rows if not r[1].strip()))
+print("cities", sorted({r[1] for r in rows}))
+print("marks from", min(r[3] for r in rows), "to", max(r[3] for r in rows))
+seen = set()
+for name, city, born, marks in rows:
+    key = (name.strip().lower(), born)
+    if key in seen:
+        print("twice:", name, born)
+    seen.add(key)
+```
+
+### Missing is not the same as missing
+Why is the value missing? The answer decides what you may do.
+
+| Kind | Example | Danger |
+| By pure chance | A page got lost | Little: leave these rows out |
+| Depends on something you know | Older people often leave the email empty | Leaving out shifts the age |
+| Depends on the value itself | High earners don't state their income | The average is wrong, and no trick saves it |
+
+```worked What does filling in with the mean do?
+given: Ages 20, 22, 24, 26, 28 and five missing ones; the mean of the known is 24
+find: Mean and spread after filling the gaps with 24
+- Mean | still 24
+- Squared distances | 16 + 4 + 0 + 4 + 16 + 5 × 0 = 40
+- Standard deviation before | √(40 ÷ 5) = 2.83
+- After | √(40 ÷ 10) = 2.0
+answer: The mean stays, the spread shrinks by 30%. The data now looks surer than it is. So mark filled values in a column of their own, and say how many there are.
+```
+
+### Duplicates
+Exact copies are easy. Difficult are “Asha Verma” and “A. Verma” at the same address. Decide on a **rule** (same email in small letters, or same phone and date of birth), apply it, and look at twenty pairs by hand. And decide which one stays: usually the newest, completed by what only the older one has.
+
+### Impossible, and merely unusual
+```diagram A strange value
+(A strange value) -> {Impossible?} : yes -> {Can the right one be found?} : yes -> [Correct, note it]
+{Can the right one be found?} : no -> [Set to missing, note it]
+{Impossible?} : no -> [Keep it, and mark it]
+```
+Marks of 172 out of 100 are impossible. An order of ₹3,00,000 is unusual. The first may go, the second stays until somebody knows better.
+
+### Leave a trail
+Never change the raw file. Do the cleaning in a script or in separate columns, in a fixed order, and count: 12,400 rows in, 212 duplicates out, 40 tests out, 12,148 left; 1,103 without a city. This table of counts belongs in every report. If somebody asks “why does your number differ from finance's?”, it answers in a minute what otherwise takes a day.
+
+```compare Cleaning by hand | Cleaning by a script
+Next month | From the beginning | One key
+Can be checked | No | Line by line
+A mistake | Stays unnoticed | Is found and corrected for all
+same: For 20 rows once, by hand is quicker. It rarely stays at once.
+```
+
+> When the same mistake appears each month, don't clean it a twelfth time. Go to where it's made: a field that should be a list, a form without a check.
+
+! Cleaning can also be cheating. If you remove “outliers” until the result is as wished, you've written the result yourself. Fix the rules *before* you see what they do to the answer.
+
+```exam
+2 | Name four dimensions of data quality.
+Completeness, validity, uniqueness, consistency (also accuracy and timeliness).
+
+5 | Explain three reasons for missing values and how to treat each.
+**Completely at random**: leaving out the rows costs only size. **Depending on other known columns**: compare or fill within groups, for example by age. **Depending on the missing value itself**: neither leaving out nor filling is right; say so clearly, estimate a range, or collect it again. In each case, mark what was filled in.
+
+10 | You receive the member list of an association with 9,000 rows: names, birthdays, fees, cities, joining dates. Write a cleaning plan with rules, tests and a report.
+**Look**: one row = one member? Count, empties, extremes, spellings. **Rules**: 1. names trimmed, form unified; 2. duplicates by (email in small letters) or (name + birthday), the newest stays; 3. birthday before 1920 or after today → missing, noted; 4. fee: text to number, negative → ask, 0 → allowed (honorary members); 5. cities by a mapping table; 6. joining date after today or before the birthday → missing. **Order**: first unify, then look for duplicates, or “asha ” isn't recognised. **Tests**: no birthday after a joining date; the sum of the fees equals the bank's list; the number of members ± 2% of last month. **Report**: 9,000 in; 143 duplicates; 11 test entries; 8,846 left; birthdays missing 612 (7%), of which 580 were 1 January 1900; cities unclear 34. **Consequence for the answer**: statements on age rest on 93% of the members; those who joined before 1995 are missing more often, so the average age is probably too low. **For the future**: birthday as a required date field, city as a list.
+```
+? You fill 40% missing incomes with the average. What happens to later results?
+* The spread looks smaller than it is, and groups look more alike
+- Nothing
+- The average rises
+- They become more accurate
+= Forty percent of the rows now carry the same invented value. That pulls every group towards the middle.
+
+# 3
+## 20 | Comparing Segments: Shares, Rates and the Trap of the Whole
+“Our conversion fell from 5% to 4%.” The whole company is excited. Then somebody splits it: on phones it **rose**, on computers it rose as well. Both rose, and the total fell? It's possible, it happens every month, and it has a name. Comparing is the analyst's most important movement, and it's full of trapdoors.
+
+@ Segment | A segment is a subset of the units under study defined by a shared characteristic, used to compare behaviour between groups. | A part of the whole that has something in common. | Customers by city; users by device; orders by weekday.
+
+```picture flow Cut the cake before you judge it
+cake | The whole | one average for all
+knife | Cut | by device, city, age
+eye | Compare | who is different?
+question | Why? | now the work begins
+```
+
+### Counts mislead, rates compare
+City A had 300 accidents, city B 90. Is A more dangerous? It has 3 million inhabitants, and B 300,000. For 100,000 people: A 10, B 30. **To compare groups of different size, divide by something.** By what? That is the whole question: by inhabitants, by kilometres driven, by cars? Each one answers something else.
+
+| You have | Divide by | You get |
+| Orders | Visitors | Conversion rate |
+| Complaints | Deliveries | Complaint rate |
+| Turnover | Customers | Turnover per customer |
+| Accidents | Kilometres | Risk of driving |
+
+### Shares, points and percent
+A share rises from 20% to 25%. That's **5 percentage points**, or **25 percent** more. Both are right, and mixing them up is a favourite trick of headlines. Say “from 20% to 25%”, and nobody can misunderstand you.
+
+```worked Is the difference real?
+given: Pune: 48 of 1,200 visitors bought. Nagpur: 9 of 150
+find: The rates, and how much chance alone could explain
+- Pune | 48 ÷ 1,200 = 4.0%
+- Nagpur | 9 ÷ 150 = 6.0%
+- Wobble of a rate, roughly √(p(1−p)÷n) | Pune 0.6 points, Nagpur 1.9 points
+- Difference of 2 points against a wobble of about 2.0 | one deviation
+answer: Nagpur *looks* better by half. But three buyers fewer, and it would be at 4%. Say: “no difference visible yet”, and wait for more visitors.
+```
+
+### Simpson's paradox
+```worked How can both rise and the total fall?
+given: May: 1,000 phone visitors with 20 orders, 1,000 computer visitors with 80 orders
+given: June: 3,000 phone visitors with 66 orders, 1,000 computer visitors with 85 orders
+find: The rates in each segment and in total
+- Phone | 2.0% → 2.2%: up
+- Computer | 8.0% → 8.5%: up
+- Total | 100 ÷ 2,000 = 5.0% → 151 ÷ 4,000 = 3.8%: down
+answer: Nothing got worse. The **mix** has changed: many more visitors come by phone, where fewer buy. The total mixes behaviour with composition.
+```
+```diagram The total has changed. Why?
+(The total has changed) -> Split it into segments -> {Did the rates within them change?} : yes -> [Behaviour: something got better or worse]
+{Did the rates within them change?} : no -> {Did their sizes change?} : yes -> [Mix: other people came]
+```
+
+### Which comparison is fair?
+Members spend three times as much as non-members. Does membership make people spend? Probably, people who spend a lot become members. The groups were **different before**. Compare like with like: members and non-members with the same number of orders *before* joining.
+
+```compare Absolute | Relative
+Says | How large? | How much compared to something?
+Example | 40 complaints more | +200%
+Misleads if | Groups differ in size | The base is tiny: from 1 to 3
+same: Give both. “From 20 to 60 complaints, +200%, among 90,000 deliveries.”
+```
+
+### Many segments, many accidents
+Split by 5 devices, 20 cities and 4 age groups, and you get 400 cells. With so many, some look dramatic by pure chance. The more you cut, the fewer remain in each piece, and the wilder they jump. Decide on three or four cuts that somebody could act upon, and treat what you find by digging as a **guess to be checked** with next month's data.
+
+> First sort segments by *size × difference*. A tiny group with a huge difference is a story. A large one with a small difference is money.
+
+! “Our best customers are 45 to 54” – with 4 people in the group. Write n beside every rate, and grey out what stands on fewer than 30.
+
+```exam
+2 | What is the difference between percent and percentage points?
+From 20% to 25% is an increase of 5 percentage points, which is 25 percent of the original value.
+
+5 | What is Simpson's paradox? How do you recognise it?
+A relation that holds in every group reverses in the total because the groups have different sizes or compositions. You recognise it by splitting: compare the rates within the segments and the sizes of the segments separately.
+
+10 | Two hospitals: A saves 900 of 1,000 patients, B 950 of 1,000. With severe cases: A 210 of 300, B 30 of 50. With mild ones: A 690 of 700, B 920 of 950. Which one do you choose? Explain.
+**Total**: A 90%, B 95%: B seems better. **Severe**: A 210 ÷ 300 = 70%, B 30 ÷ 50 = 60%: A better. **Mild**: A 690 ÷ 700 = 98.6%, B 920 ÷ 950 = 96.8%: A better. So A is better in **both** groups and worse in total, because 30% of its patients are severe cases, at B only 5%. Whoever judges by the total punishes the hospital that takes the difficult patients. **Choice**: A, whether my case is mild or severe. **A fair total**: apply both hospitals' rates to the same mix, say 20% severe: A 0.2 × 70 + 0.8 × 98.6 = 92.9%; B 0.2 × 60 + 0.8 × 96.8 = 89.4%. **Reservations**: is “severe” judged in the same way in both? B's 50 severe cases are few: the wobble is about 7 points. Age may play a role as well. **Lesson**: before comparing totals, ask who stands behind them.
+```
+? A rate rises within every segment and falls in total. What has changed?
+* The sizes of the segments
+- Nothing, it's a mistake
+- The definition of the total
+- Only the largest segment
+= More weight on a segment with a low rate pulls the total down, though each one improved.
+
+# 4
+## 20 | Then and Now: Comparing Over Time
+“Up 40% on last month!” Last month was February, with 28 days, a holiday and a broken payment page. Every comparison over time contains a second, hidden question: *compared with what?* Choose the base, and you choose the message. An honest analyst chooses it before he sees the result.
+
+@ Growth rate | A growth rate expresses the change of a quantity between two periods relative to its value in the earlier period. | How much more, measured by what there was. | From 200 to 230 is (230 − 200) ÷ 200 = 15%.
+
+$ growth = (new − old) ÷ old | Relative to the *old* value. Turned round, the result is another one: from 230 back to 200 is −13%.
+
+```picture parts Four things that hide in a curve
+chart-up | Trend | the slow direction
+rainbow | Season | it returns every year, every week
+gift | Events | a festival, a strike
+dice | Noise | chance
+```
+
+### Which base?
+| Compare with | Good for | Beware of |
+| The period before | A quick look | Seasons, different lengths |
+| The same period last year | Seasonal business | Last year was perhaps odd |
+| The average of several periods | Quiet judgement | Hides turning points |
+| The plan | Steering | The plan may have been wrong |
+
+Diwali moves between October and November. If it lay in October last year and in November this year, October looks terrible and November wonderful. Compare both months **together**.
+
+### Months are not equally long
+```worked Did February really fall?
+given: January ₹62,00,000 in 31 days; February ₹58,80,000 in 28 days
+find: The change in total and for each day
+- In total | (58.8 − 62) ÷ 62 = −5.2%
+- For each day | 62 ÷ 31 = 2.00 lakh; 58.8 ÷ 28 = 2.10 lakh: +5%
+answer: It *grew* by 5% a day. For a shop that sells mostly on weekends, count weekends as well: a month with five Sundays wins without having done anything.
+```
+
+### Smoothing
+Daily numbers jump. A **moving average** over 7 days contains each weekday once, so the weekly pattern disappears and the direction shows. The price: it's a few days late. A turn is seen only when it's in the average.
+
+```run Seven days smooth the week away: change a value and watch how long it echoes
+sales = [20, 22, 21, 24, 30, 48, 45, 21, 23, 22, 26, 33, 52, 49, 24, 25, 24]
+for i in range(6, len(sales)):
+    window = sales[i - 6 : i + 1]
+    print(i + 1, sales[i], round(sum(window) / 7, 1))
+```
+
+### Growth on growth
+```worked Twice 10% isn't 20%
+given: 1,000 customers, +10% a month for a year
+find: The number after 12 months, and how long doubling takes
+- After one | 1,000 × 1.1 = 1,100; after two 1,210
+- After twelve | 1,000 × 1.1¹² = 3,138
+- Doubling, by the rule of 72 | 72 ÷ 10 ≈ 7 months
+answer: 3,138, more than three times as many. And +50% followed by −50% isn't zero: 100 → 150 → 75.
+```
+For an average growth over several years, use the **CAGR**: from 200 to 338 in 3 years is (338 ÷ 200)^(1/3) − 1 = 19%. The mean of the yearly percentages is too high.
+
+$ CAGR = (end ÷ start)^(1 ÷ years) − 1 | The steady yearly rate that leads from the start to the end.
+
+### Index: comparing different sizes
+Company A grows from 10 to 14 million, B from 200 to 220. On one chart A is a flat line at the bottom. Set both to 100 at the start: A 140, B 110. Now you see *growth*, and no longer size. Say from when 100 counts, for whoever chooses the start chooses the winner.
+
+```diagram The curve makes a jump. What now?
+(A jump) -> {Did the counting change?} : yes -> [Not a real change: mark it]
+{Did the counting change?} : no -> {Same time last year as well?} : yes -> [Season]
+{Same time last year as well?} : no -> {Is there an event?} : yes -> [Note it, wait]
+{Is there an event?} : no -> {Larger than the usual wobble?} : yes -> [Look for a reason]
+{Larger than the usual wobble?} : no -> [Noise: leave it]
+```
+
+> Keep a list of dates: price change, new till, strike, festival, outage. A curve without it makes everybody invent explanations.
+
+! The current month is **never finished**. A chart whose last point falls steeply on the 9th frightens the whole office. Leave the running period out, or draw it dashed.
+
+```exam
+2 | Why compare with the same month of last year?
+Because seasonal effects such as holidays and weather are about the same in both, so the remaining difference says more about the development.
+
+5 | A shop's sales: 400, 440, 396 (thousand). Calculate the monthly growth rates and the change over both months. Why don't the rates simply add up?
++10% and −10%. Overall 396 ÷ 400 − 1 = **−1%**. The second rate refers to a larger base (440), so the same percentage is a larger amount. Rates multiply: 1.1 × 0.9 = 0.99.
+
+10 | An app's daily users: a jump of +30% on 1 March. The team celebrates a new feature. Examine whether it's true.
+**1. Counting**: was the measuring changed on 1 March? Look at the definition of “user”, a new version of the tracking, bots. If visits per user fall at the same time by the same share, users are being counted twice. **2. Calendar**: 1 March after a weekend, beginning of the month, exams? Compare with the same weekday for 8 weeks and with last year. **3. Reach**: does the jump exist for users who *have* the feature, and not for those who don't (old versions)? That is the decisive split. If both rise, it isn't the feature. **4. Origin**: new or old users? If only new ones from one source: an advertisement or an article. **5. Lasting**: look at days 8 to 14; the curious leave again. **6. Best**: if a part of the users got the feature later, compare the two groups. **Answer**, for example: “Of the 30%, 22 points come from a campaign that started the same day. Users with the feature open the app 6% more often than comparable ones without. We'll know in two weeks whether that lasts.”
+```
+? Sales fall by 20% and then rise by 20%. Where do they end?
+* At 96% of the beginning
+- At 100%
+- At 104%
+- At 80%
+= 0.8 × 1.2 = 0.96. The rise is calculated from a smaller base.
+
+# 5
+## 20 | Why Did It Change? Finding the Cause With a Tree
+“Turnover is down by ₹12 lakh. Why?” Now ten people have ten opinions: the weather, the competition, the new website. Before you collect opinions, take the number apart. Turnover *is* customers × orders × amount. One of these has fallen, and it can be calculated which. Opinions come afterwards, and then they're about the right thing.
+
+@ Metric decomposition | Metric decomposition expresses a metric as an exact combination of component metrics, so that a change in the whole can be attributed to changes in the parts. | Take the number apart like a clock. | Turnover = visitors × conversion × average order.
+
+```diagram A metric tree
+[Turnover] -> [Orders]
+[Turnover] -> [Amount for each order]
+[Orders] -> [Visitors]
+[Orders] -> [Conversion]
+[Amount for each order] -> [Items]
+[Amount for each order] -> [Price for each item]
+```
+
+### How much does each part explain?
+```worked Split a loss among three factors
+given: May: 50,000 visitors, 4.0% conversion, ₹1,000 an order. June: 48,000, 3.5%, ₹1,050
+find: The turnover, and the part of each factor, changed one after the other
+- May | 50,000 × 0.04 × 1,000 = ₹20,00,000
+- Visitors change | 48,000 × 0.04 × 1,000 = 19,20,000: −80,000
+- Then conversion | 48,000 × 0.035 × 1,000 = 16,80,000: −2,40,000
+- Then the amount | 48,000 × 0.035 × 1,050 = 17,64,000: +84,000
+- Together | −2,36,000
+answer: The conversion explains the whole loss; the higher amount roughly balances the visitors. Now ask only about the conversion. (In another order the parts shift a little. Agree on one order and keep to it.)
+```
+
+### Down the tree, one cut at a time
+You know now: it's the conversion. **Where?** Split it by device, city, page, new and old customers, and look for the one cut in which one piece carries nearly all of the change.
+
+| Cut | Finding | Goes on? |
+| Device | Phone −0.9 points, computer 0 | Yes: phone |
+| Browser on the phone | Only one of them | Yes |
+| Day | Since 12 June | Yes: what happened on the 11th? |
+| City | All about equally | No: not a question of place |
+
+Three cuts, and out of “turnover is down” comes: *“Since 12 June, payment fails in one browser on phones.”* That's no longer an opinion. Somebody can repair it this afternoon.
+
+```picture flow From the smoke to the fire
+cloud | Smoke | turnover −12%
+magnifier | Which part? | conversion
+magnifier | Where? | phones, one browser
+calendar | Since when? | 12 June
+fire | Fire | the payment page
+```
+
+### From “together with” to “because of”
+You now know *where* and *when*. *Why* is still a conclusion. Ask four questions of every explanation: Did the cause come **before** the effect? Is the effect **strong** where the cause is strong, and absent where it's absent? Is there **another** thing that explains both? And does it **come back** when the cause is removed?
+
+```compare A story | A tested explanation
+Sounds | Convincing | Often dull
+Says what it forbids | No | Yes: “then computers mustn't be affected”
+Can be wrong | Nobody would notice | Would show
+same: Both begin as an idea. The second one is asked a question to which “no” is possible.
+```
+
+### Five times why
+The payment fails. Why? A field isn't sent. Why? The new version renamed it. Why wasn't that noticed? There's no test for this browser. Why not? Nobody is responsible for the list of browsers. The first why repairs today, the last one prevents the next time. Stop when the answer is something you can change.
+
+> Look for **where it did not happen**. The groups in which nothing changed exclude most explanations at once: if computers are fine, it isn't the price, the product or the season.
+
+! After the event, everybody finds a reason. If sales had risen, the same rain would have been the explanation. Write down what else must be true if your explanation holds, and go and look.
+
+```exam
+2 | What is a metric tree?
+A diagram that takes a main number apart into factors or summands from which it can be calculated exactly, down to those that somebody can influence.
+
+5 | Turnover rose from 300 to 330 (customers 100 → 120, turnover for each customer 3.00 → 2.75). Split the change.
+Customers first: (120 − 100) × 3.00 = **+60**. Then the amount: 120 × (2.75 − 3.00) = **−30**. Together +30. So the growth comes from new customers, and they, or all, spend less; next one looks at old and new customers separately.
+
+10 | A food delivery service: complaints rose from 2% to 3.5% of orders within a month. Show your search for the cause from the tree to the measure.
+**Tree**: complaints = late + cold + wrong + missing. Say late rose from 0.8 to 2.2 points, the others are unchanged: 1.4 of 1.5 points explained. **Late** = kitchen time + waiting for the rider + ride. Kitchen 14 → 14 min, waiting 4 → 11, ride 17 → 17. So riders arrive too late or are missing. **Where**: evenings 19 to 21 h, in two of nine districts. **When**: since the 6th. **What happened**: on the 5th, the pay for each ride was changed to one by distance; in these two districts the routes are short. **Test of the explanation**: then riders in these districts must work fewer hours since the 6th (check: −35%), in districts with long routes not (check: +2%), and at noon there must be no effect, since there are enough riders. All three are true. **Another explanation**, a new competitor in the same districts: would also draw riders away at noon; not the case. **Proposal**: a minimum pay for each ride in the two districts, for two weeks, in one of them first; goal: waiting under 6 minutes, complaints under 2.3%. **Beyond**: before pay is changed, simulate it for each district.
+```
+? Turnover = visitors × conversion × amount. Visitors and amount are unchanged, turnover fell by 10%. What do you examine next?
+* Where and since when the conversion has fallen
+- The number of visitors in detail
+- The price of the products
+- The whole company
+= The tree has excluded two of three branches. Go down the one that changed.

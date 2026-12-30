@@ -1,0 +1,1004 @@
+# 1
+## 20 | Asking a Table a Question: Thinking in Sets
+Imagine 100,000 paper cards, one for each order. “Give me those from Pune over ₹1,000, the largest first.” You don't tell your assistant to pick up card one, look at it, put it down. You say what you want. **SQL** is this way of speaking to a database: you describe the result, and it finds the way. For an analyst it's the most useful language of all, since it's where the data already is.
+
+@ SQL query | A SELECT statement describes a result table by naming its columns, the source tables and the conditions the rows must satisfy; the database chooses how to compute it. | Say what, not how. | `SELECT city, amount FROM orders WHERE amount > 1000`
+
+```picture flow A question to a room full of cards
+cabinet | FROM | which drawer?
+magnifier | WHERE | which cards?
+stairs | ORDER BY | in which order?
+scissors | SELECT | which lines of each card?
+```
+
+### The first question is always: what is one row?
+Before any query, write this sentence: *“One row of `orders` is one order.”* Or is it one product in an order? `SELECT COUNT(*)` counts rows, and rows are what they are, not what you hope. Look with `SELECT * FROM orders LIMIT 5`, then count, then compare the count with the number of different ids. If they differ, one row isn't one order.
+
+```query Look, count, compare: is one row one order?
+CREATE TABLE orders (order_id INT, product TEXT, city TEXT, amount INT);
+INSERT INTO orders VALUES (1,'Lamp','Pune',900),(1,'Pen','Pune',20),(2,'Bag','Goa',1400),(3,'Pen',NULL,40),(4,'Lamp','Pune',900);
+SELECT COUNT(*) AS rows, COUNT(DISTINCT order_id) AS orders, COUNT(city) AS with_city, SUM(amount) AS total FROM orders;
+```
+
+### Conditions, and the third truth value
+`WHERE` keeps rows for which the condition is **true**. In SQL there are three answers: true, false and *unknown*. A missing city is NULL, and `NULL <> 'Pune'` isn't true, it's unknown. So “not from Pune” silently loses all orders without a city.
+
+| You mean | Write |
+| From Pune or Goa | `city IN ('Pune','Goa')` |
+| Not from Pune, unknown ones included | `city IS DISTINCT FROM 'Pune'` |
+| City is missing | `city IS NULL` |
+| February 2026 | `day >= '2026-02-01' AND day < '2026-03-01'` |
+| Name contains “lamp” | `product ILIKE '%lamp%'` |
+
+! `day BETWEEN '2026-02-01' AND '2026-02-28'` loses the whole evening of the 28th if the column has a time. Use “from the first, up to but not including the next first”.
+
+### New columns
+In `SELECT` you may calculate: `amount * 0.18 AS gst`. With `CASE` you make groups out of numbers, the most useful trick of daily work.
+
+```sql From numbers to groups
+SELECT order_id, amount,
+       CASE WHEN amount >= 1000 THEN 'large'
+            WHEN amount >= 100  THEN 'medium'
+            ELSE 'small' END AS size
+FROM orders
+ORDER BY amount DESC, order_id
+LIMIT 20;
+```
+Conditions are tried from the top; the first true one counts. A second column in `ORDER BY` decides between equals, so that the list looks the same tomorrow.
+
+```worked Integer division bites
+given: 3 returned orders out of 8, both columns whole numbers
+find: `returned / orders`, and the right share
+- Whole by whole gives whole | 3 / 8 = 0
+- With a decimal number | 3 * 1.0 / 8 = 0.375
+- As percent, rounded | ROUND(100.0 * 3 / 8, 1) = 37.5
+answer: Write `100.0 *` first. A share of 0 everywhere in a report is nearly always this. And `NULLIF(orders, 0)` below the line prevents a division by zero.
+```
+
+### Written and executed
+```diagram The order in which it's worked out
+(FROM) -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY -> (LIMIT)
+```
+That's why `WHERE size = 'large'` fails: the name `size` doesn't exist yet when `WHERE` runs. Repeat the expression, or put the first query in a CTE.
+
+```compare In Excel | In SQL
+You change | The sheet itself | Nothing: a query only reads
+Steps are | Hidden in clicks | Written down, can be repeated and checked
+Size | About a million rows | Billions
+same: Filtering, sorting and calculating a column are the same ideas.
+```
+
+> Write the comment first: `-- orders over 1,000 from Pune, February 2026, one row = one order`. If you can't write it, you're not ready to write the query.
+
+```exam
+2 | Why does `WHERE city <> 'Pune'` not return rows with a NULL city?
+The comparison with NULL gives *unknown*, and `WHERE` keeps only rows for which the condition is true.
+
+5 | Write: the ten largest orders of February 2026 from Goa with 18% tax, largest first. Explain the date condition.
+~~~sql Ten largest
+SELECT order_id, amount, ROUND(amount * 1.18, 2) AS with_tax
+FROM orders
+WHERE city = 'Goa' AND day >= '2026-02-01' AND day < '2026-03-01'
+ORDER BY amount DESC, order_id
+LIMIT 10;
+~~~
+The upper limit is *less than* 1 March, so every moment of the last day of February is included, whether it has 28 or 29.
+
+10 | You're given an unknown table `events` with 40 million rows. Describe your first ten queries and what each protects you from.
+1. `SELECT * … LIMIT 5`: see columns and forms. 2. `COUNT(*)`: size; does it agree with what you were told? 3. `COUNT(DISTINCT id)`: is the key unique? 4. For a user and minute, how many rows? Double events. 5. `MIN(day), MAX(day)`: period, dates in the future. 6. Rows for each day: gaps and jumps, a day without data. 7. `COUNT(*) - COUNT(col)` for each important column: missing. 8. `GROUP BY type ORDER BY COUNT(*) DESC`: which values exist, spellings. 9. Extreme values of numbers. 10. Ten rows of one real user in order of time: does the story make sense? On 40 million rows, restrict the first looks to one day, since every scan costs time and money. The answers are written at the top of the analysis: “one row = one event; 0.3% duplicates removed; 14 January missing”.
+```
+? All shares in your result are 0. What is the most likely reason?
+* Whole numbers were divided by whole numbers
+- There are no returned orders
+- The table is empty
+- `ORDER BY` is missing
+= 3 / 8 is 0 in whole numbers. `100.0 * 3 / 8` is 37.5.
+
+# 2
+## 20 | Grouping: One Row for Many
+“How much did each city buy?” The table has a row for each order. The answer has a row for each **city**. Between the two lies one operation, `GROUP BY`, and one change of thinking: afterwards, a row is no longer an order. It's a whole heap of them. Forget that, and you'll write queries that the database refuses, or worse, accepts.
+
+@ GROUP BY | GROUP BY partitions the rows into groups with equal values in the grouping columns; aggregate functions then compute one value per group. | Sort into heaps, write one number on each heap. | Heap “Pune”: 412 orders, ₹3,90,000.
+
+```picture flow Heaps on a table
+receipt | Orders | one card each
+box | Heaps | by city
+abacus | A number | on each heap
+scales | HAVING | small heaps go away
+```
+
+### The five aggregates, and what they do with NULL
+| Function | Ignores NULL? | Empty group gives |
+| `COUNT(*)` | No, counts rows | 0 |
+| `COUNT(x)` | Yes | 0 |
+| `COUNT(DISTINCT x)` | Yes | 0 |
+| `SUM(x)` | Yes | **NULL**, not 0 |
+| `AVG(x)` | Yes, also in the denominator | NULL |
+| `MIN(x)`, `MAX(x)` | Yes | NULL |
+
+```worked Two averages from one column
+given: Ratings: 5, 4, NULL, NULL, 3
+find: `AVG(rating)`, and the average if “no rating” counts as 0
+- AVG | (5 + 4 + 3) ÷ 3 = 4.0
+- `AVG(COALESCE(rating, 0))` | 12 ÷ 5 = 2.4
+answer: 4.0 or 2.4. The first says how satisfied those are who answered. Which one is asked for is not a question for the database.
+```
+
+### Filtering twice
+`WHERE` throws away cards **before** the heaps are made, `HAVING` throws away whole heaps **afterwards**.
+
+```sql Cities with at least 50 paid orders, by average
+SELECT city, COUNT(*) AS orders, ROUND(AVG(amount)) AS average
+FROM orders
+WHERE status = 'paid'
+GROUP BY city
+HAVING COUNT(*) >= 50
+ORDER BY average DESC;
+```
+
+### Counting with conditions
+Several questions with one walk through the table: put the condition **into** the aggregate. This replaces five queries, and you'll use it daily.
+
+```query Shares for each city in one go: add a column for orders over 1,000
+CREATE TABLE orders (id INT, city TEXT, amount INT, status TEXT);
+INSERT INTO orders VALUES (1,'Pune',900,'paid'),(2,'Pune',1200,'returned'),(3,'Goa',300,'paid'),(4,'Goa',1500,'paid'),(5,'Pune',400,'paid');
+SELECT city,
+       COUNT(*) AS orders,
+       COUNT(*) FILTER (WHERE status = 'returned') AS returned,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE status = 'returned') / COUNT(*), 1) AS returned_pct,
+       SUM(amount) FILTER (WHERE status = 'paid') AS paid
+FROM orders GROUP BY city ORDER BY city;
+```
+Not every database knows `FILTER`. `SUM(CASE WHEN status = 'returned' THEN 1 ELSE 0 END)` works everywhere.
+
+### Nothing missing
+Group by day, and a day without orders isn't there. In a chart, the line then runs straight over the gap as if nothing had happened. Make a list of all days first, and join the orders to it.
+
+```sql Every day, even the empty ones (PostgreSQL)
+SELECT d::date AS day, COUNT(o.id) AS orders
+FROM generate_series('2026-02-01'::date, '2026-02-28', '1 day') AS d
+LEFT JOIN orders o ON o.day = d
+GROUP BY d ORDER BY d;
+```
+Note `COUNT(o.id)` and not `COUNT(*)`: an empty day still has one row, with NULLs.
+
+### Subtotals
+`GROUP BY ROLLUP (city, product)` gives each combination, a total for each city and a grand total. In the total rows, `product` is NULL; `GROUPING(product)` tells you whether it's a total or a missing product.
+
+```diagram May this column stand in SELECT?
+(A column) -> {In GROUP BY?} : yes -> (Allowed)
+{In GROUP BY?} : no -> {Inside COUNT, SUM, AVG, …?} : yes -> (Allowed)
+{Inside COUNT, SUM, AVG, …?} : no -> [Not allowed: which of the many values?]
+```
+
+```compare COUNT(user_id) | COUNT(DISTINCT user_id)
+Counts | Visits | Visitors
+Can be added over days | Yes | **No**: whoever comes twice would count twice
+same: Both have “user” in them, and in reports both are called “users”.
+```
+
+> Check every grouping with one sum: the groups together must give the total without `GROUP BY`. If they don't, something was lost in a join or a NULL.
+
+! Never take the average of averages. Keep `SUM` and `COUNT` in your summary table, and divide at the very end.
+
+```exam
+2 | What is the difference between WHERE and HAVING?
+`WHERE` filters rows before grouping, `HAVING` filters groups after it and may use aggregates.
+
+5 | For each month: number of orders, number of different customers, turnover, share of orders over ₹1,000. Write the query.
+~~~sql By month
+SELECT DATE_TRUNC('month', day) AS month, COUNT(*) AS orders,
+       COUNT(DISTINCT customer_id) AS customers, SUM(amount) AS turnover,
+       ROUND(100.0 * SUM(CASE WHEN amount > 1000 THEN 1 ELSE 0 END) / COUNT(*), 1) AS large_pct
+FROM orders GROUP BY 1 ORDER BY 1;
+~~~
+
+10 | The sum of daily active users of a month is 90,000, the number of monthly active users 21,000. A manager thinks one of them is wrong. Explain, and show which tables you'd store.
+Both are right. *Daily* users count a person once for each day, so somebody who comes on 20 days counts 20 times in the sum. *Monthly* counts him once. 90,000 ÷ 30 = 3,000 users on an average day; 3,000 ÷ 21,000 = 14%: a typical user comes about four days a month. That ratio, DAU ÷ MAU, is itself a well-known measure of habit. **What can be added?** Orders, turnover and minutes can. Distinct counts can't, for days, cities or devices: a person with two devices would be counted twice. **Tables**: a daily table `user_day(user_id, day, orders, minutes)` with one row for each active user and day. From it, every distinct count for any period can be worked out, and sums as well. A table with only `day, users` would be small, and could never answer the monthly question. For billions of rows there are approximate sketches (HyperLogLog), which can be combined, with an error of about 1 to 2%.
+```
+? `SELECT day, COUNT(*) … GROUP BY day` shows 27 days for February. What happened?
+* One day had no orders and therefore no group
+- The database is broken
+- The day had 0 written in it
+- `COUNT` ignores Sundays
+= Groups are made from rows that exist. Start from a list of all days and join.
+
+# 3
+## 20 | Joins That Don't Lie: Fan-Out and Lost Rows
+Turnover for each region: orders are in one table, regions in another. You join them, and turnover has risen by 30%. Nobody bought more. Your join has **multiplied** rows. It's the most expensive beginner's mistake in analytics, since the result looks perfectly normal. This chapter shows how it comes about, and a habit that catches it every time.
+
+@ Join cardinality | Join cardinality describes how many rows of one table match a row of the other: one-to-one, many-to-one, one-to-many or many-to-many; the last two multiply rows. | How many partners does each one find? | An order finds one customer. A customer finds many orders.
+
+& join
+
+### Four joins in one picture
+| Join | Keeps | Use when |
+| `INNER` | Only pairs | Both must exist |
+| `LEFT` | All of the left table | “All customers, with orders if any” |
+| `FULL` | Everything | Comparing two sources |
+| `CROSS` | Every with every | Building a grid of day × city |
+
+### How fan-out happens
+```worked A sum that grows
+given: Order 1: ₹900. The table `payments` has two rows for order 1 (₹500 and ₹400)
+find: `SUM(o.amount)` after `orders JOIN payments`
+- Rows after the join | order 1 appears twice, each time with ₹900
+- Sum | 900 + 900 = 1,800
+answer: Twice too much. The join is right; adding up a column of the *one* side after joining the *many* side is wrong.
+```
+```query See it, then repair it: first sum, then join
+CREATE TABLE orders (id INT, amount INT);
+CREATE TABLE payments (order_id INT, paid INT);
+INSERT INTO orders VALUES (1, 900), (2, 300);
+INSERT INTO payments VALUES (1, 500), (1, 400), (2, 300);
+SELECT 'wrong' AS how, SUM(o.amount) AS total FROM orders o JOIN payments p ON p.order_id = o.id
+UNION ALL
+SELECT 'right', SUM(o.amount) FROM orders o
+JOIN (SELECT order_id, SUM(paid) AS paid FROM payments GROUP BY order_id) p ON p.order_id = o.id;
+```
+The rule: **bring every table to the same grain first, then join.** One row for each order on the left, one row for each order on the right.
+
+### The habit: count before and after
+```diagram Four numbers for every join
+(Before) -> Rows and sum of the left table -> Join -> Rows and sum again -> {Equal?} : yes -> (Good)
+{Equal?} : more rows -> [Duplicates on the right: look at the key]
+{Equal?} : fewer rows -> [INNER lost some: who?]
+```
+```sql Is the right side unique?
+SELECT customer_id, COUNT(*) FROM customers GROUP BY customer_id HAVING COUNT(*) > 1;
+```
+If this returns a row, your lookup table isn't one. Find out why before you go on.
+
+### LEFT JOIN, undone by accident
+```compare Condition in ON | Condition in WHERE
+Written | `LEFT JOIN orders o ON o.customer_id = c.id AND o.day >= '2026-01-01'` | `WHERE o.day >= '2026-01-01'`
+Customers without a new order | Stay, with NULL | Vanish: NULL isn't ≥ anything
+same: Both look as if they said the same thing.
+```
+A condition on the **right** table belongs into `ON`. The one exception is on purpose: `WHERE o.id IS NULL` finds customers *without* orders, the anti-join.
+
+### Keys that don't meet
+`'0042'` and `42`, `'Pune '` and `'Pune'`, NULL and NULL: none of these pairs match. After each left join, count the rows without a partner. 0.2% can be ignored if you say so. 12% can't.
+
+### Joining on ranges
+Which price was valid on the day of the order? The condition needn't be an equation: `JOIN prices p ON p.product = o.product AND o.day >= p.valid_from AND o.day < p.valid_to`. If two periods overlap, an order gets two prices, and you have fan-out again. So check that they don't.
+
+### A table with itself
+Employees and their bosses are in the same table. Give it two names: `FROM staff s LEFT JOIN staff b ON b.id = s.boss_id`. `LEFT`, because the head of the company has no boss and should still appear.
+
+> `SELECT DISTINCT` isn't a repair. If a query has duplicates and `DISTINCT` makes them go away, the reason is still there, and the next sum will be wrong.
+
+! Many-to-many: joining all of a customer's clicks with all of his orders gives clicks × orders rows. 1,000 clicks and 50 orders make 50,000 rows for one person. If a query suddenly takes forever, it's usually this.
+
+```exam
+2 | What is meant by fan-out in a join?
+A row of one table matches several rows of the other and is repeated, so sums and counts of its columns become too large.
+
+5 | Write a query for customers who have never ordered, in two ways.
+~~~sql Anti-join
+SELECT c.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL;
+SELECT c.id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id);
+~~~
+`NOT IN` with a subquery returns nothing if the subquery contains a NULL, so it's avoided.
+
+10 | Tables: `customers`, `orders`, `order_items`, `returns` (several for each order possible). Wanted for each region: turnover, returned amount, return rate. Write it without fan-out and prove it.
+~~~sql Same grain first
+WITH item_sum AS (
+  SELECT order_id, SUM(quantity * price) AS turnover FROM order_items GROUP BY order_id
+), return_sum AS (
+  SELECT order_id, SUM(amount) AS returned FROM returns GROUP BY order_id
+)
+SELECT c.region, SUM(i.turnover) AS turnover, SUM(COALESCE(r.returned, 0)) AS returned,
+       ROUND(100.0 * SUM(COALESCE(r.returned, 0)) / NULLIF(SUM(i.turnover), 0), 1) AS rate
+FROM orders o
+JOIN item_sum i ON i.order_id = o.id
+JOIN customers c ON c.id = o.customer_id
+LEFT JOIN return_sum r ON r.order_id = o.id
+GROUP BY c.region;
+~~~
+Items and returns are each brought to *one row for an order* before anything is joined; so an order with 3 items and 2 returns stays one row, instead of 6. `LEFT` for returns, since most orders have none; `INNER` for customers only after checking that every order has one. **Proof**: the sum of turnover over all regions equals `SELECT SUM(quantity * price) FROM order_items`; the same for returns; the number of orders before and after the joins is equal; `customers.id` is unique. Orders without items are lost by the first `JOIN`: count them and mention them.
+```
+? After a join, the sum of the order amounts has doubled. What is most likely?
+* The joined table has two rows for many orders
+- The amounts were stored wrongly
+- `SUM` counts NULL
+- A `WHERE` is missing
+= Each order appears once for each partner. Aggregate the other table first.
+
+# 4
+## 20 | Subqueries and CTEs: One Step After the Other
+Some questions can't be answered in one breath. “Which customers spend more than the average customer?” First you need each customer's sum, then the average of these sums, then a comparison. In your head you do three steps. A good query shows exactly these three, each with a name. That is what CTEs are for, and they are the difference between a query and a riddle.
+
+@ Common table expression | A common table expression (CTE) is a named, temporary result defined by WITH at the start of a statement, which later parts of the statement can refer to like a table. | A step with a name. | `WITH spent AS (…) SELECT … FROM spent`
+
+```picture flow A recipe instead of one long sentence
+scissors | Step 1 | the sum for each customer
+pot | Step 2 | the average of these sums
+scales | Step 3 | compare
+plate | Result | who's above?
+```
+
+```query Read it from the top: then change “above” to “twice above”
+CREATE TABLE orders (customer TEXT, amount INT);
+INSERT INTO orders VALUES ('Asha',900),('Asha',1200),('Ravi',300),('Meena',700),('Meena',150),('Dev',4000);
+WITH spent AS (
+  SELECT customer, SUM(amount) AS total FROM orders GROUP BY customer
+), usual AS (
+  SELECT AVG(total) AS average FROM spent
+)
+SELECT s.customer, s.total, ROUND(u.average) AS average
+FROM spent s CROSS JOIN usual u
+WHERE s.total > u.average
+ORDER BY s.total DESC;
+```
+
+### Three places for a query in a query
+| Place | Returns | Example |
+| In `WHERE`, one value | A number | `amount > (SELECT AVG(amount) FROM orders)` |
+| In `WHERE`, a list | Many values | `customer IN (SELECT customer FROM vip)` |
+| In `FROM` | A table | `FROM (SELECT …) AS spent` |
+| In `SELECT`, correlated | One value for each row | `(SELECT MAX(day) FROM orders o WHERE o.c = c.id)` |
+
+### Correlated: asked again for each row
+A **correlated** subquery refers to the row outside. In your mind it runs once for each of them. It's short to write and can be slow.
+
+```worked How often does the inner query run?
+given: 200,000 customers; a correlated subquery for the last order; 0.05 ms with an index, 30 ms without
+find: The time for all
+- With an index | 200,000 × 0.05 ms = 10 s
+- Without | 200,000 × 30 ms = 6,000 s, or 100 minutes
+- Instead one GROUP BY over the orders and a join | about 1 s
+answer: Ask once for all, and not 200,000 times for one. (Databases often rewrite it like this by themselves, but not always.)
+```
+
+### EXISTS, IN and the NULL
+“Customers with at least one order over ₹1,000”: `EXISTS` stops at the first hit and never multiplies rows, unlike a join. For the opposite use `NOT EXISTS`. `NOT IN` looks equal and has a trap: if the list contains one NULL, *nothing* comes back, because “is 5 not equal to something unknown?” can't be answered.
+
+```compare Nested subqueries | CTEs
+Read | From the inside out | From top to bottom
+One step alone | Must be cut out | `SELECT * FROM step2`
+The same step twice | Written twice | Named once
+same: The result, and mostly the speed, are equal.
+```
+
+### Building and testing
+Write the first step and look at it. Then the second one. At each point you can end with `SELECT * FROM spent LIMIT 20` and check: is one row still one customer? Is the total still right? You find mistakes where they arise, and not in the 80th line.
+
+```diagram How to write a long query
+(Question) -> Name the grain of the result -> Write step 1 -> {Rows and sum right?} : yes -> Write the next step -> {Finished?} : yes -> (Done)
+{Rows and sum right?} : no -> Write step 1
+{Finished?} : no -> {Rows and sum right?}
+```
+
+### Recursive CTEs: following a chain
+Who works under whom, over any number of levels? Which places can be reached from here? A **recursive** CTE begins with a first set and adds what follows from it, until nothing new comes.
+
+```sql Everybody below Meena, with the level
+WITH RECURSIVE below AS (
+  SELECT id, name, 0 AS level FROM staff WHERE name = 'Meena'
+  UNION ALL
+  SELECT s.id, s.name, b.level + 1 FROM staff s JOIN below b ON s.boss_id = b.id
+)
+SELECT * FROM below;
+```
+If somebody is by mistake his own boss, this never ends. A limit, `WHERE b.level < 20`, is cheap insurance.
+
+> Name the steps after what **one row** is: `customer_totals`, `first_orders`, `paid_orders`. `t1`, `t2` and `final2` help nobody, not even you on Thursday.
+
+! A CTE isn't stored. If three later steps use an expensive one, it may be calculated three times. For heavy work, write it into a temporary table.
+
+```exam
+2 | What is a correlated subquery?
+A subquery that uses a column of the outer query, so it's logically evaluated once for each outer row.
+
+5 | Find the second highest salary in `staff(name, salary)`, in two ways.
+`SELECT MAX(salary) FROM staff WHERE salary < (SELECT MAX(salary) FROM staff);` and `SELECT DISTINCT salary FROM staff ORDER BY salary DESC OFFSET 1 LIMIT 1;`. The first gives NULL if there is none, the second no row. `DISTINCT` matters: with two people at the top, the second row would be the highest salary again.
+
+10 | For each customer: first order, amount of the first order, number of further orders within 90 days. Then the average of these further orders by month of the first order. Write it in steps and test each.
+~~~sql In four steps
+WITH numbered AS (
+  SELECT customer_id, day, amount, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY day, id) AS n FROM orders
+), first_orders AS (
+  SELECT customer_id, day AS first_day, amount AS first_amount FROM numbered WHERE n = 1
+), later AS (
+  SELECT f.customer_id, f.first_day, f.first_amount, COUNT(o.id) AS more
+  FROM first_orders f
+  LEFT JOIN orders o ON o.customer_id = f.customer_id AND o.day > f.first_day AND o.day <= f.first_day + 90
+  GROUP BY 1, 2, 3
+)
+SELECT DATE_TRUNC('month', first_day) AS month, COUNT(*) AS customers, ROUND(AVG(more), 2) AS more_orders
+FROM later WHERE first_day <= CURRENT_DATE - 90 GROUP BY 1 ORDER BY 1;
+~~~
+**Tests**: `first_orders` has as many rows as `COUNT(DISTINCT customer_id)`. `later` has the same number: the `LEFT JOIN` with the condition in `ON` keeps customers without a further order at 0. The last condition is essential: customers from the last 90 days **couldn't** have had their full time yet; without it the newest months would look bad. A second order on the same day isn't counted by `>`; whether that's right must be asked. One customer is checked by hand from beginning to end.
+```
+? `SELECT … WHERE id NOT IN (SELECT customer_id FROM orders)` returns nothing, though there are customers without orders. Why?
+* `orders.customer_id` contains a NULL
+- `NOT IN` works only with text
+- The subquery returns too many rows
+- There's no index
+= “Not equal to unknown” is unknown for every row. `NOT EXISTS` has no such problem.
+
+# 5
+## 20 | Window Functions: Looking Left and Right Without Losing the Row
+“Show each order, and beside it the customer's total.” `GROUP BY` can't: it melts the orders together. You want to **keep** every row and still see something of its group. That's what window functions do. Interviewers ask about them more than about anything else in SQL, since they separate those who have really worked with data from those who have read about it.
+
+@ Window function | A window function computes a value for each row from a set of rows related to it, defined by OVER with an optional partition, order and frame, without collapsing the rows. | Each row looks out of the window at its neighbours. | `SUM(amount) OVER (PARTITION BY customer_id)`
+
+```picture flow GROUP BY against a window
+people | A class | 40 students
+box | GROUP BY | one photo for each row of benches
+eye | Window | each student sees his bench, and stays himself
+```
+
+```syntax sql The parts of a window
+SUM(amount) OVER (PARTITION BY city ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)
+---
+SUM(amount) | What to calculate.
+PARTITION BY city | Whose neighbours? Only rows of the same city.
+ORDER BY day | In which order?
+ROWS BETWEEN 6 PRECEDING AND CURRENT ROW | How far does the view go? The last seven rows.
+```
+
+### Three families
+| Family | Functions | Question |
+| Numbering | `ROW_NUMBER`, `RANK`, `DENSE_RANK`, `NTILE` | Which place? |
+| Neighbours | `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE` | What was before, what comes after? |
+| Aggregates | `SUM`, `AVG`, `COUNT`, `MAX` … `OVER` | How much so far, how much of all? |
+
+```worked Three ways of counting places
+given: Marks 95, 90, 90, 85
+find: ROW_NUMBER, RANK and DENSE_RANK
+- ROW_NUMBER | 1, 2, 3, 4: always different, arbitrary among equals
+- RANK | 1, 2, 2, 4: as in sport, a place is skipped
+- DENSE_RANK | 1, 2, 2, 3: no gap
+answer: “The three highest *marks*” needs DENSE_RANK, “three *people*” ROW_NUMBER with a clear rule for equals.
+```
+
+### The top three of each group
+The classic. A window can't stand in `WHERE`, for it's calculated later. So number first, and filter outside.
+
+```query The two largest orders of each city: change it to one
+CREATE TABLE orders (id INT, city TEXT, day DATE, amount INT);
+INSERT INTO orders VALUES (1,'Pune','2026-02-01',900),(2,'Pune','2026-02-02',1200),(3,'Goa','2026-02-01',300),
+ (4,'Pune','2026-02-03',400),(5,'Goa','2026-02-04',1500),(6,'Goa','2026-02-05',800);
+WITH numbered AS (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY city ORDER BY amount DESC, id) AS place,
+         ROUND(100.0 * amount / SUM(amount) OVER (PARTITION BY city), 1) AS share
+  FROM orders
+)
+SELECT city, id, amount, share FROM numbered WHERE place <= 2 ORDER BY city, place;
+```
+The same pattern with `place = 1` is the cleanest way to remove duplicates: *keep the newest row for each key*.
+
+### Before and after
+`LAG(amount) OVER (ORDER BY month)` brings the value of the month before into the same row, and growth becomes simple arithmetic: `amount / LAG(amount) OVER (ORDER BY month) - 1`. In the first row there's nobody before, so the result is NULL, and that's right.
+
+### Running totals and moving averages
+```diagram What does the frame contain?
+(SUM … OVER) -> {ORDER BY given?} : no -> [The whole partition]
+{ORDER BY given?} : yes -> {A frame given?} : no -> [From the first to the current row, equals included]
+{A frame given?} : yes -> [Exactly what you say]
+```
+The middle branch is a trap. With `ORDER BY day` and no frame, **all rows of the same day** are counted at once, because the default is `RANGE`. For a sum row by row, write `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. And `LAST_VALUE` without a frame gives the *current* row, not the last.
+
+### Sessions: islands and gaps
+When does a visitor's visit begin? If more than 30 minutes have passed since his last click. With `LAG` you find the gaps, with a running sum you number the islands.
+
+```sql Give each visit a number
+WITH marked AS (
+  SELECT user_id, at, CASE WHEN at - LAG(at) OVER (PARTITION BY user_id ORDER BY at) <= INTERVAL '30 minutes' THEN 0 ELSE 1 END AS starts
+  FROM clicks
+)
+SELECT user_id, at, SUM(starts) OVER (PARTITION BY user_id ORDER BY at ROWS UNBOUNDED PRECEDING) AS visit FROM marked;
+```
+This idea, *mark the beginnings, add them up*, solves half of all difficult interview questions: longest series of days, periods without rain, streaks in a game.
+
+```compare GROUP BY | Window
+Rows afterwards | One for each group | As many as before
+The single row | Lost | Still there
+“Total and each part beside each other” | Two queries and a join | One line
+same: Both calculate over groups, and they can be combined: `SUM(SUM(amount)) OVER ()`.
+```
+
+> Read a window aloud: “for each city, in the order of days, over the last seven rows, the average”. If the sentence sounds right, the query is.
+
+! `ROWS 6 PRECEDING` counts *rows*, not days. If a day is missing, the window reaches further back. Fill the gaps first, or use `RANGE INTERVAL '6 days' PRECEDING`.
+
+```exam
+2 | Why can't a window function be used in WHERE?
+`WHERE` is evaluated before windows are. One calculates it in a subquery or CTE and filters outside (some databases have `QUALIFY`).
+
+5 | Sales by month: write the running total of the year and the growth on the previous month.
+~~~sql Running total and growth
+SELECT month, amount,
+       SUM(amount) OVER (PARTITION BY EXTRACT(YEAR FROM month) ORDER BY month ROWS UNBOUNDED PRECEDING) AS so_far,
+       ROUND(100.0 * (amount / LAG(amount) OVER (ORDER BY month)::numeric - 1), 1) AS growth_pct
+FROM monthly ORDER BY month;
+~~~
+
+10 | Table `logins(user_id, day)`, one row for each user and day. Find for each user the longest series of consecutive days. Explain the idea with an example.
+~~~sql Islands
+WITH numbered AS (
+  SELECT user_id, day, day - (ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY day))::int AS island FROM logins
+), series AS (
+  SELECT user_id, island, COUNT(*) AS days, MIN(day) AS first_day FROM numbered GROUP BY user_id, island
+)
+SELECT user_id, MAX(days) AS longest FROM series GROUP BY user_id;
+~~~
+**Idea.** In a series without gaps, the date and the number both grow by one, so *date − number* stays the same. After a gap, the date jumps and the number doesn't, so the difference changes. **Example**: days 3, 4, 5, 8, 9; numbers 1, 2, 3, 4, 5; differences 2, 2, 2, 4, 4. Two islands: 3 days and 2 days; the longest is **3**. **Conditions**: one row for each day, or the number runs ahead; so first `SELECT DISTINCT`. **Variants**: the current series is the island whose last day is today or yesterday; “weekdays only” needs a calendar table that numbers working days.
+```
+? You need the newest row for each customer from a table with several versions. Which is the usual way?
+* `ROW_NUMBER() OVER (PARTITION BY customer ORDER BY changed_at DESC)` and keep number 1
+- `GROUP BY customer` with `SELECT *`
+- `SELECT DISTINCT customer`
+- `ORDER BY changed_at LIMIT 1`
+= The number starts anew for each customer, and 1 is the newest, with all its columns.
+
+# 6
+## 20 | Dates and Cohorts: Following a Group Through Time
+“We have 40% more users than last year.” Good? Perhaps new ones pour in at the front and run out at the back. To see it, you don't look at all users of today, but follow **one group**: everybody who came in January. How many are still there in February, in March, in April? Such a group is called a **cohort**, and the table that comes of it is one of the most honest pictures a company can have of itself.
+
+@ Cohort | A cohort is a group of subjects who share a defining event within the same period, observed over time. | A school class: they started together. | All customers whose first order was in January.
+
+```picture flow A class through the years
+student | January | 100 begin
+runner | After a month | 42 are still here
+runner | After two | 31
+trophy | After six | 25: they stay
+```
+
+### Dates in SQL without surprises
+| You want | PostgreSQL |
+| First of the month | `DATE_TRUNC('month', at)` |
+| Days between | `day2 - day1` |
+| Add a month | `day + INTERVAL '1 month'` |
+| Weekday (Monday = 1) | `EXTRACT(ISODOW FROM day)` |
+| Local day of a moment | `(at AT TIME ZONE 'Asia/Kolkata')::date` |
+
+The last one is the most important. Servers store moments in **UTC**. An order in Pune at 2 a.m. on 1 March is stored as 28 February, 20:30. Group without a time zone, and five and a half hours of every day land on the day before, and every month's figures are slightly wrong.
+
+```worked Which day is it?
+given: `2026-02-28 20:30 UTC`; India is 5 hours 30 minutes ahead
+find: The local time and the month it belongs to
+- 20:30 + 5:30 | 02:00 on the next day
+- 2026 isn't a leap year | 1 March, 02:00
+answer: March. For a whole day, the orders between midnight and 5:30 are concerned. At a food delivery service that's little, at a streaming service a lot.
+```
+
+### Months between: count the calendar
+For “month 0, 1, 2 …” subtract calendar months: `(year2 − year1) × 12 + (month2 − month1)`. It's simple and the same for everybody, though month 1 can begin one day after a start on the 31st. Exact alternatives count periods of 30 days from each person's own start.
+
+### Building a cohort table
+```diagram Four steps
+(Orders) -> [First month of each customer] -> [Each activity with its distance to the first month] -> [Count different customers for cohort and distance] -> (Divide by month 0)
+```
+```query A small cohort table: read each row from left to right
+CREATE TABLE orders (customer INT, day DATE);
+INSERT INTO orders VALUES (1,'2026-01-03'),(1,'2026-02-10'),(1,'2026-03-05'),(2,'2026-01-20'),(3,'2026-01-25'),(3,'2026-03-02'),
+ (4,'2026-02-07'),(4,'2026-03-08'),(5,'2026-02-18');
+WITH first AS (
+  SELECT customer, MIN(DATE_TRUNC('month', day)) AS cohort FROM orders GROUP BY customer
+), active AS (
+  SELECT DISTINCT f.customer, f.cohort,
+    (EXTRACT(YEAR FROM o.day) - EXTRACT(YEAR FROM f.cohort)) * 12 + EXTRACT(MONTH FROM o.day) - EXTRACT(MONTH FROM f.cohort) AS m
+  FROM first f JOIN orders o USING (customer)
+)
+SELECT cohort::date, COUNT(*) FILTER (WHERE m = 0) AS m0, COUNT(*) FILTER (WHERE m = 1) AS m1, COUNT(*) FILTER (WHERE m = 2) AS m2
+FROM active GROUP BY cohort ORDER BY cohort;
+```
+
+### Reading the table
+| Started | Customers | Month 1 | Month 2 | Month 3 |
+| January | 1,000 | 42% | 31% | 28% |
+| February | 1,200 | 41% | 30% | – |
+| March | 1,500 | 52% | – | – |
+
+**Along a row**: how quickly does a group shrink, and where does it become flat? A curve that levels off at 25% means a core that stays. One that goes to zero means that no advertising can save the business. **Down a column**: do later groups do better at the same age? March has 52% after one month instead of 42%. What changed in March? That's a real success, and the total number of users wouldn't have shown it.
+
+! The lower right corner isn't zero, it's **not yet known**. Leave it empty. A manager who sees “0%” in the newest cells calls an emergency meeting.
+
+```compare Total users over time | Cohorts
+Shows | How many are there | How each group behaves
+New ones at the front hide | Losses at the back | Nothing
+Good for | Size | Quality
+same: Both come from the same table of activities.
+```
+
+> Decide what “active” means before you count. Opened the app? Ordered? Paid? The strictest definition that still happens often enough is usually the best.
+
+```exam
+2 | What is a cohort?
+A group with the same starting event in the same period, such as customers whose first purchase was in January, followed over time.
+
+5 | Why must time zones be considered when grouping by day? Give an example and the remedy.
+Moments are stored in UTC. 1 March, 02:00 in India is 28 February, 20:30 UTC, and would be counted for the wrong day and month. Remedy: convert before cutting, `DATE_TRUNC('day', at AT TIME ZONE 'Asia/Kolkata')`, and mention the zone in the report.
+
+10 | Interpret this table and give a recommendation. January 1,000: 42, 31, 28, 27%. February 1,100: 40, 30, 27%. March 3,000: 22, 12%. April 1,150: 43%.
+**Along the rows**: January loses quickly in the first two months and is flat at about 27 to 28%: there's a loyal core. February does the same. **March** is three times as large and loses twice as fast: 22%, then 12%. **April** is back at 43% with the usual size. So the product didn't get worse in March; **other people** came, probably through a campaign or a discount. **In absolute numbers** after two months: February 1,100 × 0.30 = 330; March 3,000 × 0.12 = 360. So March brought in hardly more lasting customers than a normal month, for the price of a large campaign. **To do**: 1. split March by source: were the organic ones as good as always? 2. cost for each customer *still there after two months*, not for each sign-up; 3. stop this kind of campaign or change whom it addresses; 4. work on the first 30 days, where 58% leave, since every point gained there remains to the end. **Caution**: the last cells of each row are the youngest; April's 43% rests on a full month? Only if everybody has had 30 days.
+```
+? In a cohort table, the values of a column rise from cohort to cohort. What does it mean?
+* Later groups stay better at the same age
+- The groups get larger
+- Old customers come back
+- Nothing
+= A column compares different groups at the same age. That is where you see whether the product has improved.
+
+# 7
+## 20 | Funnels: Where Do People Get Lost?
+1,000 people open the product page, and 31 buy. Is that good? The question is badly put. Better: *where* do the other 969 go? A purchase is a chain of steps, and at each one some leave. Written one below the other, the numbers narrow like a funnel, and the narrowest place tells you where work pays off.
+
+@ Funnel analysis | Funnel analysis measures how many users complete each step of a defined sequence, and the conversion between successive steps. | How many are still there after each door? | Page 1,000 → cart 220 → address 140 → paid 31.
+
+```picture flow Four doors
+people | See | 1,000
+cart | Into the cart | 220
+pencil | Address | 140
+card | Pay | 31
+```
+
+```worked Two percentages for each step
+given: 1,000 → 220 → 140 → 31
+find: The conversion from step to step, and from the beginning
+- Into the cart | 220 ÷ 1,000 = 22%
+- Address | 140 ÷ 220 = 64%; from the beginning 14%
+- Paid | 31 ÷ 140 = 22%; from the beginning 3.1%
+answer: Two doors lose about 78%. But they aren't equal: many only look at a page, that's normal. Who has typed in his address *wants* to buy. 109 lost there hurt most, so look at the payment first.
+```
+
+### Same people, right order
+A naive funnel counts how many people have ever done each thing. Somebody who paid in January and looked at a page in March spoils it. A proper one asks: **after** step 1, did the *same* person take step 2, within a certain time?
+
+```query Step by step, in order, within a day
+CREATE TABLE events (usr INT, name TEXT, at TIMESTAMP);
+INSERT INTO events VALUES (1,'view','2026-02-01 10:00'),(1,'cart','2026-02-01 10:05'),(1,'pay','2026-02-01 10:09'),
+ (2,'view','2026-02-01 11:00'),(2,'cart','2026-02-01 11:20'),(3,'pay','2026-02-01 09:00'),(3,'view','2026-02-01 12:00'),(4,'view','2026-02-01 13:00');
+WITH v AS (SELECT usr, MIN(at) AS at FROM events WHERE name = 'view' GROUP BY usr),
+c AS (SELECT v.usr, MIN(e.at) AS at FROM v JOIN events e ON e.usr = v.usr AND e.name = 'cart' AND e.at > v.at AND e.at < v.at + INTERVAL '1 day' GROUP BY v.usr),
+p AS (SELECT c.usr, MIN(e.at) AS at FROM c JOIN events e ON e.usr = c.usr AND e.name = 'pay' AND e.at > c.at AND e.at < c.at + INTERVAL '1 day' GROUP BY c.usr)
+SELECT (SELECT COUNT(*) FROM v) AS viewed, (SELECT COUNT(*) FROM c) AS cart, (SELECT COUNT(*) FROM p) AS paid;
+```
+User 3 paid before he looked, and doesn't count.
+
+### Decisions that change the number
+| Decision | Options | Effect |
+| Who is counted? | Users or visits | Whoever comes three times counts once or three times |
+| Within which time? | An hour, a day, a week | The longer, the higher |
+| Must it be in order? | Strictly, or any | Strict is lower and more honest |
+| May something come in between? | Yes, usually | |
+
+None of these is wrong. Changing them between two reports is.
+
+### Compare funnels
+One funnel says *where*. Two beside each other say *who*: phone and computer, new and old, before and after a change.
+
+| Step | Computer | Phone |
+| View → cart | 24% | 21% |
+| Cart → address | 70% | 62% |
+| Address → paid | **41%** | **14%** |
+
+Down to the address they're similar. Then the phone breaks away. Now you know *who* and *where*, and can go and try to pay on a phone yourself. In five minutes you'll often see what no table shows: the keyboard covers the button.
+
+```diagram From the number to the reason
+(Narrowest step) -> Split by device, source, new or old -> {One group much worse?} : yes -> Do it yourself, on this device -> (Watch five real users)
+{One group much worse?} : no -> [It's the step itself: price, trust, effort]
+```
+
+### What a point is worth
+```worked Which door should be repaired?
+given: 1,000 → 220 → 140 → 31, an order is worth ₹1,200
+find: The additional orders if a) view → cart rises from 22 to 25%, b) address → paid from 22 to 30%
+- a | 250 → 159 → 35.2: +4 orders
+- b | 140 × 0.30 = 42: +11 orders
+answer: b brings nearly three times as much, ₹13,200 for each 1,000 visitors. Whoever only looks at the largest loss would have begun with a.
+```
+
+```compare Funnel | Paths
+Assumes | An order you've decided on | Nothing
+Shows | Losses at each step | What people really do
+Danger | Real ways look like losses | A picture like a plate of noodles
+same: Both use the same events. Begin with paths if you don't know the ways yet.
+```
+
+> Not everybody who leaves is lost. Some look today and buy on Friday. Look at the time between the steps before you set the limit.
+
+! Fewer steps aren't always better. A page that asks for less at first and more later only moves the exit.
+
+```exam
+2 | What is a conversion rate?
+The share of those who complete a certain step among those who could have, for example buyers among visitors.
+
+5 | 5,000 visitors → 1,500 → 600 → 300. Calculate step and total conversions. Which step would you examine first, and why?
+30%, 40%, 50%; total 6%. The first step loses the most, but it contains many who only look around. One compares with last month and between segments; where a step is clearly worse than before or than in another group, one begins. Without a comparison, no step is “bad”.
+
+10 | Plan the funnel analysis for registration in an app (install → open → phone number → code → name → first use). Definitions, query, splits, conclusions.
+**Definitions**: one row for each installation; order strict; within 24 hours; only installations older than 24 hours, or the youngest look bad. **Query**: for each user, the first time of each event by `MIN(at) FILTER (WHERE name = …)` in one pass, then count who fulfils `t2 > t1` and so on. **Suppose**: 10,000 → 8,100 → 5,900 → 3,600 → 3,400 → 2,300. Steps: 81, 73, **61**, 94, 68%. **Narrowest**: number → code. **Splits**: by network operator (one at 31%, others 70%), hour, version, city. So codes of one operator arrive late or not at all; time until the code arrives: median 4 s, there 95 s, while the screen says “expired” after 60 s. **Conclusion**: a technical reason, not a lack of interest. **Measure**: extend to 180 s, a second way (a call), “Send again” after 20 s. **Expected**: if this operator reaches 65%, +900 users for each 10,000. **Afterwards** the 68% at “first use”: whoever is registered and doesn't begin doesn't know what for; that's a question for design and not for SQL. **Check**: the same funnel a week later, only new installations with the new version.
+```
+? A funnel counts everybody who ever paid as “paid”, whatever came before. What is wrong?
+* The payment may have happened before the first step
+- Too few are counted
+- Funnels can't count payments
+- The order doesn't matter
+= Each step must come after the previous one, for the same person, within the time you've set.
+
+# 8
+## 20 | Query Performance: Why It Takes So Long
+Your query has been running for eleven minutes. In a company with a cloud warehouse, that's not only annoying: somebody pays for it. The good news is that nearly all slow queries are slow for one of four reasons, and you can recognise them by looking at the **plan**, the database's own description of what it's going to do.
+
+@ Execution plan | An execution plan is the sequence of physical operations, such as scans, joins and sorts, that the optimiser has chosen to compute a query's result, with estimated and actual costs. | The route the database will drive. | `EXPLAIN ANALYZE SELECT …`
+
+```picture flow Where the time goes
+cabinet | Reading | too many rows from the disk
+link | Joining | many with many
+stairs | Sorting | more than fits into memory
+satellite | Sending | too many columns over the wire
+```
+
+### Four reasons, four remedies
+| Reason | You see in the plan | Remedy |
+| Reads everything | `Seq Scan` with millions of rows, few remain | Filter early, an index, a partition |
+| A join explodes | More rows after it than before | Same grain first |
+| Sorts a huge amount | `external merge Disk` | Fewer columns, filter, no needless `DISTINCT` |
+| Asks again and again | `loops=200000` | One join instead of a correlated subquery |
+
+Read plans **from the inside out**, and look for the first place where *estimated* and *actual* rows are far apart. There the database was mistaken, and everything after it is built on the mistake. Often `ANALYZE table` helps, which renews its statistics.
+
+```worked What does a filter on a calculated column cost?
+given: 40 million rows over 400 days, 100,000 a day; an index on `at`
+find: The rows read for `WHERE DATE(at) = '2026-02-03'` and for a range
+- `DATE(at)` | the index knows `at`, not `DATE(at)`: 40,000,000 rows
+- `at >= '2026-02-03' AND at < '2026-02-04'` | 100,000 rows
+answer: 400 times less, for the same result. Leave the column alone on one side of the comparison.
+```
+
+### Columns or rows? Two kinds of database
+```compare Row store (PostgreSQL, MySQL) | Column store (BigQuery, Snowflake, DuckDB)
+A row lies | Together | Scattered: each column for itself
+“Everything about order 7” | Fast | Slow
+“Average of one column over 100 million” | Slow | Very fast
+`SELECT *` | A bit wasteful | Expensive: reads every column
+Indexes | Yes, important | Hardly; partitions and clusters instead
+same: You speak to both in SQL.
+```
+In a column store you often **pay by data read**. `SELECT *` with `LIMIT 10` still reads everything there. Name your columns.
+
+```worked What does a careless query cost?
+given: A table of 2 TB with 50 equally large columns, partitioned into 400 days; ₹500 for each terabyte
+find: The price of `SELECT *`, of 3 columns, and of 3 columns for 7 days
+- Everything | 2 TB: ₹1,000
+- 3 of 50 columns | 0.12 TB: ₹60
+- and 7 of 400 days | 0.0021 TB: about ₹1
+answer: ₹1,000 or ₹1. If a dashboard asks it every ten minutes, that's ₹1,44,000 or ₹144 a day.
+```
+
+### Less work, the same answer
+Filter **before** you join. Aggregate before you join. Take `EXISTS` when you only want to know whether something is there. `UNION ALL` instead of `UNION` when there are no duplicates, since `UNION` sorts everything to find them. `COUNT(DISTINCT x)` over billions: `APPROX_COUNT_DISTINCT` is off by about one percent and ten times quicker.
+
+```diagram A slow query lands on your desk
+(Slow query) -> EXPLAIN ANALYZE -> {Reads far more rows than it needs?} : yes -> [Filter, index, partition]
+{Reads far more rows than it needs?} : no -> {Rows grow at a join?} : yes -> [Repair the grain]
+{Rows grow at a join?} : no -> {Is it asked often?} : yes -> [Store the result]
+{Is it asked often?} : no -> (Leave it)
+```
+
+### Store what is asked for daily
+If twenty dashboards add up the same 40 million rows each morning, add them up **once**: a summary table by day and city, or a materialised view, renewed at night. 40 million rows become 400 × 30 = 12,000. Say in the dashboard how old it is.
+
+> Develop with a small piece: one day, or 1%. When the logic is right, take off the limit. Nobody finds mistakes by waiting eleven minutes for each.
+
+! First correct, then fast. A quick query with a fan-out gives a wrong number sooner.
+
+```exam
+2 | What does `EXPLAIN` show?
+The plan by which the database will execute the query: which scans, joins and sorts, with estimated rows and costs. `EXPLAIN ANALYZE` also runs it and shows the actual ones.
+
+5 | Why does `WHERE YEAR(day) = 2025` often not use an index, and how do you rewrite it?
+The index is sorted by `day`, not by the result of a function on it, so every row must be calculated. `WHERE day >= '2025-01-01' AND day < '2026-01-01'` is a range in the index.
+
+10 | A daily report needs 45 minutes: it joins 200 million clicks with 5 million users and 3 million orders, uses `SELECT DISTINCT`, and shows the last 30 days by city. Improve it step by step.
+**Look at the plan**: clicks are read completely (all 3 years), then joined with users, then with orders (each user's clicks × orders: 2 billion rows), then `DISTINCT` sorts everything. **1. Filter first**: only 30 days: 200 → 6 million clicks, by partition. **2. Same grain**: clicks added up by user, orders added up by user, *then* joined to users: no multiplication, and `DISTINCT` is no longer needed; it had only hidden the fan-out. **3. Columns**: only `user_id`, `city`. **4. Order**: the city is joined last, to at most 5 million rows. Expected: from 45 minutes to about one. **5. Prepare**: a table `user_day_clicks` that adds only *yesterday* each night; the report then reads 30 small partitions. **6. Prove it**: compare the numbers of old and new for a week. They will differ! The old sums were too high because of the fan-out. So first explain to the users which number is right and why, and then replace the report. **7. Watch**: a limit for time and data read, with a message if it's exceeded.
+```
+? A warehouse stores by columns. Which query is the most wasteful?
+* `SELECT * FROM events LIMIT 10`
+- `SELECT AVG(amount) FROM events`
+- `SELECT city FROM events WHERE day = '2026-02-03'`
+- `SELECT COUNT(*) FROM events`
+= It has to touch every column of the table, and the limit is often applied only at the end.
+
+# 9
+## 20 | SQL and pandas: Two Languages for the Same Thoughts
+Filter, group, join, sort. In SQL you write it as a sentence, in pandas as a chain of calls. The thoughts are the same, and once you see that, you've learned the second language for half the price. The more interesting question is **which one, when**. The answer has little to do with taste and much with where the data is.
+
+@ Pushdown | Pushdown means performing filtering and aggregation in the database where the data resides, so that only the reduced result is transferred to the client. | Let the kitchen cook, and carry only the plate. | 40 million rows stay there, 300 come to your notebook.
+
+```picture flow Where should the work be done?
+cabinet | Warehouse | 40 million rows: filter, join, add up
+satellite | The wire | as little as possible
+notebook | Notebook | 300 rows: model, chart, text
+```
+
+### A small dictionary
+| Thought | SQL | pandas |
+| Choose columns | `SELECT a, b` | `df[["a", "b"]]` |
+| Filter | `WHERE x > 5` | `df[df.x > 5]` or `df.query("x > 5")` |
+| New column | `x * 2 AS y` | `df.assign(y=df.x * 2)` |
+| Group | `GROUP BY city` | `df.groupby("city")` |
+| Several sums | `SUM(a), COUNT(*)` | `.agg(total=("a", "sum"), n=("a", "size"))` |
+| Join | `LEFT JOIN … USING (id)` | `df.merge(b, on="id", how="left")` |
+| Rank in a group | `ROW_NUMBER() OVER …` | `.groupby("g").cumcount()` after sorting |
+| The one before | `LAG(x)` | `.groupby("g").x.shift()` |
+| Sort, first ten | `ORDER BY x DESC LIMIT 10` | `.nlargest(10, "x")` |
+
+### Three differences that hurt
+```compare SQL | pandas
+Missing values as a key | NULL never joins with NULL | NaN joins with NaN
+A group for “missing” | `GROUP BY` makes one | `groupby` leaves it out, unless `dropna=False`
+A whole column with a gap | Stays whole numbers | Becomes decimal, unless `Int64` is used
+Order of the result | None without `ORDER BY` | Sorted by the group
+same: The same data, the same question, and two different totals.
+```
+The second line costs a day of searching again and again: the sum of the groups in pandas is smaller than the total, and nobody knows why.
+
+```run The lost group: add dropna=False and compare the sums
+import pandas as pd
+
+df = pd.DataFrame({"city": ["Pune", None, "Goa", "Pune"], "amount": [900, 500, 300, 100]})
+print("total", df.amount.sum())
+print(df.groupby("city").amount.sum())
+print("sum of the groups", df.groupby("city").amount.sum().sum())
+```
+
+### How much fits into memory?
+```worked Load it all?
+given: 40 million rows with 12 columns, about 8 bytes for each number, 60 for each text (3 of the 12 are text)
+find: The memory needed in pandas
+- Numbers | 9 × 8 = 72 bytes
+- Texts | 3 × 60 = 180 bytes
+- In total | 252 × 40,000,000 ≈ 10 GB
+- For joins and copies | two to three times as much
+answer: Not on a laptop with 16 GB. Summed up by day and city in the database: 12,000 rows, less than 1 MB. Ask the question *there*.
+```
+
+### Who does what?
+```diagram Where do I do it?
+(A task) -> {Data in a database, and large?} : yes -> {Filter, join, add up?} : yes -> [SQL]
+{Filter, join, add up?} : no -> [SQL reduces it, Python does the rest]
+{Data in a database, and large?} : no -> {Statistics, models, charts, odd formats?} : yes -> [pandas]
+{Statistics, models, charts, odd formats?} : no -> [Whatever your team reads more easily]
+```
+**DuckDB** builds a bridge: it runs SQL directly on files and on DataFrames in your notebook, `duckdb.sql("SELECT city, SUM(amount) FROM df GROUP BY 1").df()`, often quicker than pandas.
+
+### Parameters, here as well
+```python A value from outside is never glued into the text
+import pandas as pd
+from sqlalchemy import text
+
+query = text("SELECT city, SUM(amount) AS total FROM orders WHERE day >= :start GROUP BY city")
+df = pd.read_sql(query, engine, params={"start": "2026-02-01"})
+```
+
+### Chains that can be read
+A pandas analysis in twenty cells, half of them run twice, can't be repeated. Write it as **one** chain with a name for each step, like a CTE: `(df.query(…).assign(…).groupby(…).agg(…).reset_index())`. And in merges use `validate="many_to_one"`: pandas then checks the key and stops if the right side isn't unique. SQL has no such seat belt.
+
+> For an interview, practise translating: take ten SQL questions and answer each in pandas. The mistakes you make are precisely the three differences above.
+
+! Results from two tools should be compared **once** at the beginning of a project, on the same small sample. After three weeks, nobody finds the reason any more.
+
+```exam
+2 | What does “pushdown” mean?
+Filtering and aggregating where the data lies, in the database, so that only the small result travels.
+
+5 | Translate into pandas: `SELECT city, COUNT(*) AS n, AVG(amount) AS mean FROM orders WHERE status = 'paid' GROUP BY city HAVING COUNT(*) >= 10 ORDER BY mean DESC`.
+~~~python The same in pandas
+(orders.query("status == 'paid'")
+       .groupby("city", dropna=False)
+       .agg(n=("amount", "size"), mean=("amount", "mean"))
+       .query("n >= 10")
+       .sort_values("mean", ascending=False))
+~~~
+`size` counts rows like `COUNT(*)`, `count` would leave out missing amounts. `dropna=False` keeps the group without a city, as SQL does.
+
+10 | An analyst loads 25 GB of orders each morning, computes for 40 minutes in pandas, and often runs out of memory. Redesign the process.
+**What's needed at the end?** A forecast for each city and week, and a chart. So 30 cities × 104 weeks = 3,120 rows. **In the database**: a query with filters, joins and `GROUP BY city, week`, checked against last month's result; stored as a table that adds only the new day each night. **Transferred**: 3,120 rows, under a second. **In Python**: gaps filled, model, chart: a minute. **Safety**: a test compares the sum of the table with the source; the number of cities; no week missing. **Transition**: both ways side by side for a week, differences explained; probably those are the orders without a city, which `groupby` had dropped. **If the raw data really is needed**, for example for texts: only the necessary columns, `category` types, in pieces (`chunksize`), Parquet instead of CSV, or DuckDB, which reads 25 GB from a disk without loading them. **Gain**: from 40 minutes and crashes to 2 minutes; and the logic is now where others can find it.
+```
+? In pandas, the sum of all groups is smaller than the total. What is the most likely reason?
+* Rows with a missing key were left out by `groupby`
+- `sum` rounds
+- The index is wrong
+- pandas can't group text
+= `dropna=False` keeps them. SQL would have made a group for NULL.
+
+# 10
+## 20 | Modelling Data: Facts, Dimensions and a Shared Truth
+Sales says 1,204 new customers, marketing says 1,391, finance 1,150. All three have asked the same database. Each wrote a query of its own, with its own idea of “new”. The remedy isn't a better query. It's a **model**: tables that are cleaned, named and defined once, so that everybody who asks gets the same answer.
+
+@ Dimensional model | A dimensional model organises analytical data into fact tables, which record events with numeric measures, and dimension tables, which describe the who, what, where and when of these events. | Events in the middle, descriptions around them. | `fact_sales` with `dim_customer`, `dim_product`, `dim_date`.
+
+```diagram A star
+[dim_date] -> [fact_sales]
+[dim_customer] -> [fact_sales]
+[dim_product] -> [fact_sales]
+[dim_shop] -> [fact_sales]
+```
+
+```compare Fact table | Dimension table
+A row is | An event: one line of a bill | A thing: one product
+Columns | Keys and numbers | Texts and properties
+Rows | Millions, growing daily | Thousands, changing slowly
+In a question | “how much?” | “by what? of which?”
+same: Both have one clear grain, and it's written down.
+```
+
+### The most important sentence
+Decide on the **grain** of the fact table before anything else, and write it at the top: *“One row is one product on one bill.”* Take the finest that you can get. From bill lines you can always make bills and days. From days you can never go back to products.
+
+### Which numbers can be added?
+| Measure | Over products | Over time |
+| Amount, quantity | Yes | Yes |
+| Stock, account balance | Yes | **No**: Monday's plus Tuesday's stock is nonsense |
+| Price, margin in % | No | No: store the parts, divide at the end |
+| Number of customers | No | No: distinct |
+
+```worked Margin of a total
+given: Lamps: turnover 1,000, profit 400. Pens: turnover 9,000, profit 900
+find: The margin of each and in total
+- Lamps | 40%
+- Pens | 10%
+- Total | 1,300 ÷ 10,000 = 13%
+answer: 13%, and not the mean of 25%. So the fact table stores turnover and profit, and never the margin.
+```
+
+### When a dimension changes
+Asha moves from Pune to Goa. Do her old orders now belong to Goa? If you overwrite the city, yes, and last year's report changes behind your back. **Slowly changing dimensions** give the usual answers.
+
+| Type | What happens | Old reports |
+| 1 | Overwrite | Change |
+| 2 | A new row with `valid_from`, `valid_to` and a key of its own | Stay |
+| 3 | A second column “previous city” | Only one step back |
+
+```text dim_customer, type 2
+key  customer  name  city  valid_from   valid_to     current
+101  7         Asha  Pune  2024-03-01   2026-01-15   no
+204  7         Asha  Goa   2026-01-15   9999-12-31   yes
+```
+Each order stores the **key** that was valid then: 101 or 204. “Orders by city at that time” then works without any date condition.
+
+### A date table, really?
+Yes. One row for each day, with month, week, weekday, holiday, financial year (in India from April), school holidays. “Compare working days without holidays” is then a filter, and not forty lines of code in every query.
+
+### From raw to ready, in layers
+```picture flow Three rooms, one direction
+inbox | Raw | as delivered, never changed
+broom | Cleaned | types, names, duplicates
+cabinet | Marts | facts and dimensions, for questions
+chart-up | Reports | only from the marts
+```
+Tools such as **dbt** keep this as code: each table is a `SELECT` in a file, with tests (`unique`, `not_null`, “every order has a customer”) and a description. If a definition is changed, it's changed in one place, with a name and a date.
+
+### Definitions are the real work
+```diagram “How many new customers?”
+(The question) -> {Is there a definition?} : no -> [Sit down with all three departments]
+{Is there a definition?} : yes -> {Is it in the model?} : no -> [Build it in once]
+{Is it in the model?} : yes -> (Everybody gets 1,204)
+```
+*New customer: first paid order that wasn't cancelled within 14 days; the day of the order counts, Indian time.* Three hours of discussion for one sentence, and it's the most valuable thing you'll do that week.
+
+> Begin with one star, for the question that's asked most. A perfect model of the whole company is finished when the company no longer exists.
+
+! Don't join two fact tables directly. Sales and returns, each with many rows for a product, multiply. Sum up each to the same grain, then join over the shared dimensions.
+
+```exam
+2 | What is the grain of a fact table?
+The meaning of one row, for example “one product on one bill”. It decides which questions can be answered and which sums are allowed.
+
+5 | Explain facts and dimensions with a library as an example.
+Fact `loans`: one row for each loan; keys of book, member, branch, date; measures: days lent, fee. Dimensions: `book` (title, subject, author), `member` (class, year), `branch`, `date`. Question: average days by subject and class = measure from the fact, groups from the dimensions.
+
+10 | Design a model for a food delivery service that answers: turnover by restaurant and week; late deliveries by district and rider; repeat orders by month of the first order. State the grain, keys, history and definitions.
+**Fact 1** `fact_orders`: one row = one order. Keys: customer, restaurant, rider, district, date, hour. Measures: amount, discount, fee, promised and actual minutes, `is_late` (0/1), `is_cancelled`. **Fact 2** `fact_order_items`: one row = one dish of an order, for questions about dishes; it isn't joined with fact 1, but shares its dimensions. **Dimensions**: `dim_restaurant` (type 2: cuisine, commission level), `dim_rider` (type 1; vehicle type 2), `dim_district`, `dim_customer` with `first_order_month` (never changes), `dim_date` with holidays. **Questions**: 1 → sum of the amount by restaurant and `week`; 2 → `SUM(is_late) ÷ COUNT(*)` by district and rider, from the sums and never as an average of rates; 3 → different customers by `first_order_month` and distance in months. **Definitions**: “late” = more than 5 minutes after the promise; the promise given *at the order*, not a later one. “Turnover” = before discount, without cancelled orders. “District” = place of delivery. **Tests**: order number unique; each key exists; the sum of the day equals the payment system ±0.1%; actual minutes between 5 and 180. **History**: commission as at the time of the order through the type 2 key. **Start**: fact 1 with four dimensions; items later.
+```
+? A report adds up the stock of all days of a month. What is wrong?
+* Stock is a state, and states can't be added over time
+- Stock can't be added over products
+- The month is too short
+- Nothing
+= Take the last day, or the average of the days. The sum counts the same lamp thirty times.
