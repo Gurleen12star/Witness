@@ -157,6 +157,8 @@ const clampScore = (value: number) => Math.max(1, Math.min(5, Math.round(value))
 function quote(turns: Turn[], pattern: RegExp): string | null {
   const sentences = turns
     .flatMap((turn) => turn.answer.split(/(?<=[.!?])\s+/))
+    // What Witty wrote for work that was handed in isn't something the student said.
+    .filter((sentence) => !/^(?:My code is in the editor|It passes \d)/.test(sentence))
     .filter((sentence) => pattern.test(sentence.toLowerCase()) && wordsOf(sentence).length >= 4)
     .sort((a, b) => a.length - b.length);
   const found = sentences[0];
@@ -290,18 +292,28 @@ const list = (items: string[]): string =>
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join("; ")}; and ${items[items.length - 1] ?? ""}`;
 
+/** A short idea can be named; a long one would give the answer away. */
 const PROBES = [
-  (idea: string) => `Good so far. Say something about this as well: ${idea}.`,
-  (idea: string) => `I'd like to hear one more thing: ${idea}. What would you say?`,
-  (idea: string) => `You left something out: ${idea}. How does it come in here?`,
+  (idea: string) => `Good so far. And what about ${idea}?`,
+  (idea: string) => `I'd like to hear one more thing. How does ${idea} come in here?`,
+  (idea: string) => `You left something out. What would you say about ${idea}?`,
+];
+const WIDER = [
+  "Good so far. There's one more thing I'd expect here. What else matters?",
+  "Can you make that concrete? Give me one real example, with the numbers or names in it.",
+  "Suppose a colleague disagrees with you. What would they say, and what's your answer?",
 ];
 /** The interviewer's next question when an idea is missing, or null when nothing is. */
 export function probeFor(judged: Judged, turn: number): string | null {
-  const idea = judged.missing[0];
-  if (!idea) return null;
+  const missing = judged.missing[0];
+  if (!missing) return null;
   if (judged.mark.score === 0)
-    return `Let's take it step by step. Start with this: ${idea}. What can you say about it?`;
-  return (PROBES[turn % PROBES.length] ?? PROBES[0]!)(idea);
+    return "Let's take it step by step. What does the main word in the question mean, in your own words?";
+  return /^(?:an?|the)\s/i.test(missing) && missing.split(/\s+/).length <= 5
+    ? (PROBES[turn % PROBES.length] ?? PROBES[0]!)(
+        `${missing[0]?.toLowerCase() ?? ""}${missing.slice(1).replace(/[.?!]$/, "")}`,
+      )
+    : (WIDER[turn % WIDER.length] ?? null);
 }
 
 /** Hints for a question, each a little more than the one before; the last gives the start away. */

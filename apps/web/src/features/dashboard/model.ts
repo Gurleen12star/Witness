@@ -84,7 +84,7 @@ export function searchFor(route: Route): string {
   else if (route.tab === "roadmaps" && route.roadmap) params.set("map", route.roadmap);
   if ((route.tab === "repo" || route.tab === "hiring") && route.round)
     params.set("round", route.round);
-  if ((route.tab === "college" || route.tab === "contests") && route.view)
+  if ((["college", "contests", "hiring"] as TabId[]).includes(route.tab) && route.view)
     params.set("view", route.view);
   const text = params.toString();
   return text ? `?${text}` : "?";

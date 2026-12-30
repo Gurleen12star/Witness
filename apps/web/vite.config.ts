@@ -138,7 +138,8 @@ export default defineConfig({
     },
   },
   // PostgreSQL (PGlite) loads its own files; bundling them ahead of time would break that.
-  optimizeDeps: { exclude: ["@electric-sql/pglite"] },
+  // The libraries of student apps are read as text; bundling them in dev would change what they are.
+  optimizeDeps: { exclude: ["@electric-sql/pglite", "@react18", "@react-dom18"] },
   worker: { format: "es" },
   build: {
     // A small file is written into the CSS as a data: address, which our security policy refuses

@@ -3,18 +3,21 @@ import type { CourseId } from "@witness/shared";
 import { HiringTab, type HiringDesk } from "@/features/hiring/HiringTab";
 import type { LearnSource } from "@/features/workspace/source";
 import type { DashboardData } from "./DashboardPage";
-import { taskHref, testHref, type Route } from "./model";
+import { InterviewTab } from "@/features/interview/InterviewTab";
+import { searchFor, taskHref, testHref, type Route } from "./model";
 
 /** The Hiring tab with the full stack track's companies, courses and problems. */
 export function FullStackHiring({
   data,
   source,
   journey,
+  view,
   onNavigate,
 }: {
   data: DashboardData;
   source: LearnSource;
   journey: string | null;
+  view: string | null;
   onNavigate: (route: Route) => void;
 }) {
   const to = (route: Partial<Route> & Pick<Route, "tab">) =>
@@ -33,7 +36,27 @@ export function FullStackHiring({
     testHref,
     onOpen: (round) => to({ tab: "hiring", round }),
     onLearn: (course) => to({ tab: "learn", course: course as CourseId }),
+    interviewHref: searchFor({
+      tab: "hiring",
+      course: null,
+      practiceCourse: null,
+      view: "interview",
+    }),
+    onInterview: () => to({ tab: "hiring", view: "interview" }),
     onRepo: () => to({ tab: "repo", round: null }),
   };
+  if (view === "interview")
+    return (
+      <div className="grid min-w-0 gap-6">
+        <button
+          type="button"
+          onClick={() => to({ tab: "hiring" })}
+          className="w-fit text-[0.875rem] font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
+        >
+          All of Hiring
+        </button>
+        <InterviewTab track="full_stack" source={source} />
+      </div>
+    );
   return <HiringTab desk={desk} source={source} journey={journey} />;
 }

@@ -1,4 +1,5 @@
 import {
+  codeQuestions,
   emptyInterviewIntegrity,
   followUpFor,
   hintsFor,
@@ -11,6 +12,7 @@ import {
   type Judged,
   type Turn,
   type Verdict,
+  type WrittenPoint,
 } from "@witness/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WittyMood } from "@/features/workspace/coach/mood";
@@ -36,7 +38,18 @@ export type Feedback = {
   probe: string | null;
 };
 /** A turn with what the report shows beside it. */
-export type StudioTurn = Turn & { model?: string; score?: number; hints?: number; part?: string };
+export type StudioTurn = Turn & {
+  model?: string;
+  score?: number;
+  hints?: number;
+  part?: string;
+  /** Seconds into the interview when the question was asked, to find it in the recording. */
+  at?: number;
+};
+/** Work handed in: how many tests passed, the code, and what Witty wants to know about it. */
+export type Solved = { passed: number; total: number; code: string; probes?: Probe[] };
+/** A further question, with what a good answer holds where that's known. */
+export type Probe = { text: string; points?: WrittenPoint[]; model?: string };
 export type Said = { who: "witty" | "you"; text: string; at: number };
 
 /** A block of text this long arriving in one input event, without pasting, isn't typing. */
@@ -51,6 +64,12 @@ const THANKS = [
   "Got it. Next question.",
   "Thanks, that's noted. Let's move on.",
   "Okay. Here's the next one.",
+];
+/** After an answer given in the middle of the work: short, so the work can go on. */
+const NOTED = [
+  "Okay, go on. I'm watching.",
+  "Thanks, noted. Carry on.",
+  "Good to know. Keep going.",
 ];
 const PRAISE: Record<NonNullable<Verdict>, string[]> = {
   right: ["That's a strong answer.", "Yes, exactly.", "Very good, that covers it."],
@@ -85,6 +104,13 @@ export function useInterview({
   const [now, setNow] = useState(0);
   const [index, setIndex] = useState(0);
   const [followUp, setFollowUp] = useState<string | null>(null);
+  /** Asked while the student works; the work goes on beside it. */
+  const [aside, setAside] = useState<string | null>(null);
+  /** What Witty still wants to know about the work that was handed in. */
+  const [queue, setQueue] = useState<Probe[]>([]);
+  /** The follow-up that's open, when it has an answer key of its own. */
+  const [key, setKey] = useState<Probe | null>(null);
+  const askedAt = useRef(0);
   const [turns, setTurns] = useState<StudioTurn[]>([]);
   const [said, setSaid] = useState<Said[]>([]);
   const [draft, setDraft] = useState("");
@@ -107,7 +133,7 @@ export function useInterview({
   const wantsVoice = useRef(false);
 
   const asked = questions[index];
-  const question = followUp ?? asked?.text ?? "";
+  const question = aside ?? followUp ?? asked?.text ?? "";
   const live = started !== null && !report;
   const elapsed = started ? Math.max(0, Math.round((now - started) / 1000)) : 0;
   const left = Math.max(0, minutes * 60 - elapsed);
@@ -188,6 +214,7 @@ export function useInterview({
 
   const begin = (options: { aloud: boolean; voice: boolean }) => {
     const time = Date.now();
+    askedAt.current = time;
     setStarted(time);
     setNow(time);
     setAloud(options.aloud);
@@ -223,12 +250,16 @@ export function useInterview({
   );
 
   const ask = (text: string, before = "") => {
+    askedAt.current = Date.now();
     tell(before ? `${before} ${text}` : text);
     say(before ? `${before} ${text}` : text, aloud, () => voiceNow.current && hear());
   };
   const move = (all: StudioTurn[], words: string) => {
     setFeedback(null);
     setFollowUp(null);
+    setAside(null);
+    setQueue([]);
+    setKey(null);
     setHints(0);
     if (index + 1 >= questions.length) {
       void finish(all);
@@ -239,7 +270,7 @@ export function useInterview({
   };
 
   /** Takes an answer: judged in practice, and met with a follow-up or the next question. */
-  const send = async (solved?: { passed: number; total: number; code: string }) => {
+  const send = async (solved?: Solved) => {
     const answer = (
       solved
         ? draft.trim() ||
@@ -255,20 +286,21 @@ export function useInterview({
       if (seconds > 0 && answer.length / seconds > TOO_FAST) note("tooFast");
     }
     firstKey.current = null;
-    const isFollowUp = followUp !== null;
+    const at = started ? Math.max(0, Math.round((askedAt.current - started) / 1000)) : 0;
+    const onTheSide = aside !== null && !solved;
+    const isFollowUp = followUp !== null || onTheSide;
     setSaid((all) => [...all, { who: "you", text: answer, at: Date.now() }]);
     setThinking(true);
     setMood("thinking");
     const written = solved?.code ?? code.trim();
+    const probes = solved ? (solved.probes ?? codeQuestions(solved.code).slice(0, 2)) : [];
     let reply: { verdict: Verdict; why: string; followUp: string | null; coach: string };
     if (solved) {
       const share = solved.total ? solved.passed / solved.total : 0;
       reply = {
         verdict: share === 1 ? "right" : share >= 0.4 ? "partly" : "wrong",
         why: `${solved.passed} of ${solved.total} tests pass.`,
-        followUp: isFollowUp
-          ? null
-          : "What is the time and the memory of your solution, and which input would you try next?",
+        followUp: isFollowUp ? null : (probes[0]?.text ?? null),
         coach: "",
       };
     } else {
@@ -302,13 +334,18 @@ export function useInterview({
     // with the first answer, since together they are the whole of it.
     const first = isFollowUp ? turns[turns.length - 1] : undefined;
     const judged =
-      asked?.points && !asked.task
-        ? judgeAnswer([first?.answer, answer].filter(Boolean).join(" "), asked.points)
-        : null;
+      onTheSide || solved
+        ? null
+        : key?.points && isFollowUp
+          ? judgeAnswer(answer, key.points)
+          : asked?.points && !asked.task && !asked.repo
+            ? judgeAnswer([first?.answer, answer].filter(Boolean).join(" "), asked.points)
+            : null;
     const verdict = reply.verdict ?? judged?.verdict ?? null;
     const why = reply.why || (judged?.why ?? "");
+    const more = isFollowUp && !onTheSide ? queue : [];
     const probe = isFollowUp
-      ? null
+      ? (more[0]?.text ?? null)
       : judged && !reply.verdict
         ? probeFor(judged, index)
         : reply.followUp;
@@ -319,23 +356,40 @@ export function useInterview({
       ...(isFollowUp ? { followUp: true } : {}),
       verdict,
       ...(why ? { why } : {}),
-      ...(asked?.model && !isFollowUp ? { model: asked.model } : {}),
+      ...(isFollowUp
+        ? key?.model && !onTheSide
+          ? { model: key.model }
+          : {}
+        : asked?.model
+          ? { model: asked.model }
+          : {}),
       ...(judged ? { score: Math.max(0, judged.score - (isFollowUp ? 0 : hints)) } : {}),
       ...(hints && !isFollowUp ? { hints } : {}),
       ...(asked?.part ? { part: asked.part } : {}),
+      at,
     };
     const all = [...turns, turn];
     setThinking(false);
     setMood("idle");
     setTurns(all);
     setDraft("");
+    if (onTheSide) {
+      setAside(null);
+      const words = one(NOTED, turns.length);
+      tell(words);
+      say(words, aloud);
+      return;
+    }
+    setAside(null);
+    setQueue(solved ? probes.slice(1) : more.slice(1));
+    setKey((solved ? probes[0] : more[0]) ?? null);
     if (mode === "practice") {
       setFeedback({
         verdict,
         why,
         coach: reply.coach,
         judged,
-        model: asked?.model ?? "",
+        model: (isFollowUp ? key?.model : asked?.model) ?? "",
         probe,
       });
       const words = verdict ? one(PRAISE[verdict], index) : one(THANKS, index);
@@ -347,6 +401,25 @@ export function useInterview({
       setFollowUp(probe);
       ask(probe);
     } else move(all, one(THANKS, index));
+  };
+
+  /** Something said while working, that answers nothing in particular: it goes into the transcript. */
+  const remark = () => {
+    const text = draft.trim();
+    if (!text) return;
+    hush();
+    setSaid((all) => [...all, { who: "you", text, at: Date.now() }]);
+    setDraft("");
+    firstKey.current = null;
+    setMood("idle");
+  };
+
+  /** A question in the middle of the work, unless one is open or Witty is busy already. */
+  const interject = (text: string): boolean => {
+    if (!live || aside || followUp || feedback || thinking) return false;
+    setAside(text);
+    ask(text);
+    return true;
   };
 
   /** Practice only: on to the follow-up, the same question again, or the next. */
@@ -439,6 +512,10 @@ export function useInterview({
     index,
     question,
     followUp,
+    aside,
+    interject,
+    remark,
+    startedAt: started,
     turns,
     said,
     draft,

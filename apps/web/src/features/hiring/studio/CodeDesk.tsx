@@ -34,12 +34,15 @@ export function CodeDesk({
   taskId,
   onCode,
   onPaste,
+  onAsk,
   controls,
 }: {
   source: LearnSource;
   taskId?: string | undefined;
   onCode: (code: string) => void;
   onPaste: () => void;
+  /** Asks something about the work. False when it isn't a good moment. */
+  onAsk?: ((text: string) => boolean) | undefined;
   controls: Ref<CodeDeskControls>;
 }) {
   const [task, setTask] = useState<PublicTask | null>(null);
@@ -82,6 +85,31 @@ export function CodeDesk({
       };
     },
   }));
+  // Witty reads along: once when the writing starts, and once more after a long silence.
+  const watch = useRef({ asked: 0, changed: 0 });
+  const [begun, setBegun] = useState(false);
+  const ask = useRef(onAsk);
+  useEffect(() => {
+    ask.current = onAsk;
+  }, [onAsk]);
+  useEffect(() => {
+    if (!taskId) return;
+    const seen = watch.current;
+    const opened = Date.now();
+    seen.changed = opened;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const quiet = (now - seen.changed) / 1000;
+      if (seen.asked === 0 && begun && now - opened > 40_000 && quiet > 4) {
+        if (ask.current?.("Before you go further: what's your idea, in a sentence or two?"))
+          seen.asked = 1;
+      } else if (seen.asked < 2 && quiet > 100) {
+        if (ask.current?.("Tell me where you are. What are you thinking about right now?"))
+          seen.asked = 2;
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [taskId, begun]);
   const file = Object.keys(editor.files)[0] ?? "main.py";
   if (problem)
     return (
@@ -116,6 +144,8 @@ export function CodeDesk({
         editor={editor}
         onChange={(next) => {
           setEditor(next);
+          watch.current.changed = Date.now();
+          setBegun(true);
           onCode(Object.values(next.files).join("\n"));
         }}
         mode={task ? "task" : "lesson"}

@@ -30,6 +30,7 @@ export * from "./syllabus.js";
 export * from "./projects.js";
 export * from "./logic.js";
 export * from "./interviewer.js";
+export * from "./interview-live.js";
 export * from "./mentor.js";
 export * from "./roadmap-custom.js";
 export * from "./written.js";

@@ -12,6 +12,8 @@ export type StudioQuestion = {
   code?: { file: string; line: number; text: string };
   /** A problem to solve in the editor instead of an answer in words. */
   task?: string;
+  /** A repository to work in, by its room's id: `fs-…` or `sim-…`. */
+  repo?: string;
 };
 
 /** The kinds of round with an editor, and with a whiteboard. */

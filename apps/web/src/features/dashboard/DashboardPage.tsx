@@ -305,6 +305,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               data={data}
               source={source}
               journey={route.round ?? null}
+              view={route.view ?? null}
               onNavigate={navigate}
             />
           )}

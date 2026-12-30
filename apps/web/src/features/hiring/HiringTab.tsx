@@ -6,6 +6,7 @@ import { practisedBy } from "./skills";
 import { Tabs } from "@/components/ui/Tabs";
 import type { LearnSource } from "@/features/workspace/source";
 import { readNote, writeNote } from "@/lib/notebook";
+import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import { JourneyPage } from "./JourneyPage";
 import { practisedOf, ROUND_ICON, scoresOf } from "./hiring-scores";
 
@@ -34,6 +35,9 @@ export type HiringDesk = {
   onOpen: (journey: string | null) => void;
   onLearn: (course: string) => void;
   onRepo: () => void;
+  /** The AI interview, made for one job. */
+  interviewHref: string;
+  onInterview: () => void;
 };
 
 type Props = { desk: HiringDesk; source: LearnSource; journey: string | null };
@@ -68,6 +72,34 @@ export function HiringTab({ desk, source, journey }: Props) {
   const found = desk.journeys.find((entry) => entry.id === journey);
   if (found) return <JourneyPage key={found.id} desk={desk} source={source} journey={found} />;
   return <HiringIndex desk={desk} />;
+}
+
+function InterviewBanner({ desk }: { desk: HiringDesk }) {
+  return (
+    <a
+      href={desk.interviewHref}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+        event.preventDefault();
+        desk.onInterview();
+      }}
+      className="studio-stage dash-rise dash-lift group grid min-w-0 items-center gap-5 overflow-hidden rounded-2xl p-6 text-white sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:p-8"
+    >
+      <WittyOrb mood="idle" size={92} />
+      <span className="min-w-0">
+        <span className="block text-[1.5rem] leading-tight font-semibold tracking-[-0.02em]">
+          The AI interview
+        </span>
+        <span className="mt-1.5 block max-w-[62ch] text-[0.9375rem] text-pretty text-white/75">
+          Paste a job advert and get an interview for it: a conversation, live coding, and a change
+          in a real repository, with Witty watching and asking why.
+        </span>
+      </span>
+      <span className="inline-flex min-h-11 w-fit items-center rounded-lg bg-white px-5 text-[0.9375rem] font-semibold text-[#111] transition-transform group-hover:-translate-y-0.5">
+        Set it up
+      </span>
+    </a>
+  );
 }
 
 /** Companies offered before a student searches or asks for more. */
@@ -108,6 +140,8 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
   return (
     <div className="space-y-8">
       <TabHeading title={desk.title ?? "Hiring journeys"} lead={desk.lead} />
+
+      <InterviewBanner desk={desk} />
 
       <section
         aria-labelledby="pick-title"

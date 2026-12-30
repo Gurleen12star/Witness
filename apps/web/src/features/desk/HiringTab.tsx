@@ -16,6 +16,7 @@ import { simResults } from "../sim/scores";
 import { CompanyCheckView } from "./CompanyCheckView";
 import { DESKS } from "./desks";
 import { loadNotes, saveNotes, type HiringNotes } from "./hiring-store";
+import { InterviewTab } from "../interview/InterviewTab";
 import { HiringTab as Journeys, type HiringDesk } from "../hiring/HiringTab";
 import { plainClick, searchFor, taskHref, testPage, tasksById, type DeskRoute } from "./model";
 import { Arrow, ViewHead } from "./parts";
@@ -26,6 +27,7 @@ import { TopicsView } from "./TopicsView";
 
 const PARTS = [
   { view: undefined, label: "Companies" },
+  { view: "interview", label: "AI interview" },
   { view: "roles", label: "Role paths" },
   { view: "topics", label: "Questions by topic" },
   { view: "check", label: "Check a job advert" },
@@ -105,6 +107,8 @@ export function HiringTab({
     onOpen: (journey) => onNavigate({ tab: "hiring", ...(journey ? { round: journey } : {}) }),
     onLearn: (course) =>
       onNavigate({ tab: "learn", ...(isDeskCourseId(course) ? { course } : {}) }),
+    interviewHref: searchFor({ tab: "hiring", view: "interview" }),
+    onInterview: () => onNavigate({ tab: "hiring", view: "interview" }),
     onRepo: () => onNavigate({ tab: "simulation", ...(mine ? { role: mine } : {}) }),
   };
   if (route.role)
@@ -121,6 +125,23 @@ export function HiringTab({
   // A link from before, to a company's sheet, opens its journey.
   const journey = route.round ?? (route.company ? `${JOURNEY[track]}${route.company}` : null);
   if (journey) return <Journeys desk={desk} source={source} journey={journey} />;
+  if (route.view === "interview" && track !== "ai_ml" && track !== "data_science")
+    return (
+      <div className="grid min-w-0 gap-6">
+        <a
+          href={searchFor({ tab: "hiring" })}
+          onClick={(event) => {
+            if (!plainClick(event)) return;
+            event.preventDefault();
+            onNavigate({ tab: "hiring" });
+          }}
+          className="w-fit text-[0.875rem] font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
+        >
+          All of Hiring
+        </a>
+        <InterviewTab track={track} source={source} />
+      </div>
+    );
   if (route.topic) return <TopicsView topic={route.topic} onNavigate={onNavigate} />;
   if (track !== "ai_ml" && track !== "data_science")
     return <Journeys desk={desk} source={source} journey={null} />;
@@ -134,7 +155,9 @@ export function HiringTab({
         view={view}
         onNavigate={onNavigate}
       />
-      {view === "check" ? (
+      {view === "interview" ? (
+        <InterviewTab track={track} source={source} />
+      ) : view === "check" ? (
         <CompanyCheckView notes={notes} onNotes={keep} fallback={mine} onNavigate={onNavigate} />
       ) : view === "topics" ? (
         <TopicsView topic={undefined} onNavigate={onNavigate} />

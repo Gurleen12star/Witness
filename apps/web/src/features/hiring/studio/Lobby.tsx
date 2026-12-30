@@ -5,6 +5,7 @@ import { canListen, canSpeak, speak, stopSpeaking } from "@/features/workspace/c
 import { primaryButton, quietButton } from "@/features/desk/styles";
 import { LevelBars, SelfView } from "./SelfView";
 import type { Media } from "./use-media";
+import { canRecord } from "./use-recorder";
 import { LEAVES_ALLOWED, type StudioMode } from "./use-interview";
 
 const Row = ({
@@ -42,6 +43,7 @@ export function Lobby({
   count,
   minutes,
   media,
+  parts,
   onStart,
   onClose,
 }: {
@@ -52,11 +54,14 @@ export function Lobby({
   count: number;
   minutes: number;
   media: Media;
-  onStart: (options: { aloud: boolean; voice: boolean }) => void;
+  /** The parts of the interview, in order. */
+  parts: readonly string[];
+  onStart: (options: { aloud: boolean; voice: boolean; record: boolean }) => void;
   onClose: () => void;
 }) {
   const [aloud, setAloud] = useState(canSpeak);
   const [voice, setVoice] = useState(false);
+  const [record, setRecord] = useState(false);
   const real = mode === "real";
   const micText =
     media.mic === "on"
@@ -89,7 +94,7 @@ export function Lobby({
           className="mx-auto mt-6 aspect-video w-full max-w-[22rem]"
         />
         <p className="mt-3 text-center text-[0.75rem] text-white/60">
-          Your camera is only shown to you. Nothing is recorded or sent.
+          Your camera is only shown to you, and nothing is ever sent.
         </p>
       </div>
       <div className="min-w-0">
@@ -112,6 +117,24 @@ export function Lobby({
             </li>
           )}
         </ul>
+        {parts.length > 1 && (
+          <ol aria-label="Parts of the interview" className="mt-5 flex flex-wrap gap-2">
+            {parts.map((part, i) => (
+              <li
+                key={part}
+                className="flex items-center gap-2 rounded-full border border-line-strong py-1 pr-3 pl-1 text-[0.8125rem] font-medium"
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 place-items-center rounded-full bg-surface-strong font-mono text-[0.75rem]"
+                >
+                  {i + 1}
+                </span>
+                {part}
+              </li>
+            ))}
+          </ol>
+        )}
         <ul
           className="mt-5 divide-y divide-line border-y border-line"
           aria-label="Before you start"
@@ -188,6 +211,22 @@ export function Lobby({
               </span>
             )}
           </Row>
+          {canRecord() && (
+            <Row
+              on={record}
+              title="Record yourself"
+              text="Watch yourself afterwards, question by question. The film stays in this tab and is gone when you close the report."
+            >
+              <button
+                type="button"
+                aria-pressed={record}
+                className={quietButton}
+                onClick={() => setRecord((value) => !value)}
+              >
+                {record ? "Don't record" : "Record"}
+              </button>
+            </Row>
+          )}
         </ul>
         {canListen() && (
           <fieldset className="mt-5">
@@ -217,7 +256,7 @@ export function Lobby({
             className={`${primaryButton} h-12 px-6`}
             onClick={() => {
               media.stopMic();
-              onStart({ aloud, voice });
+              onStart({ aloud, voice, record });
             }}
           >
             {real ? "Start the real interview" : "Start practising"}

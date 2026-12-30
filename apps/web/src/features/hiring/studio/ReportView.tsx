@@ -1,14 +1,17 @@
 import {
   INTERVIEW_SIGNALS,
   integrityLevel,
+  sectionScores,
+  type AiFluency,
   type InterviewIntegrity,
   type InterviewReport,
 } from "@witness/shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollPre } from "@/components/ui/ScrollPre";
 import { primaryButton, quietButton } from "@/features/desk/styles";
 import { VERDICT_STYLE } from "./questions";
-import { LEAVES_ALLOWED, type StudioMode, type StudioTurn } from "./use-interview";
+import { LEAVES_ALLOWED, type Said, type StudioMode, type StudioTurn } from "./use-interview";
+import type { Recording } from "./use-recorder";
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -23,6 +26,10 @@ export function ReportView({
   signals,
   endedEarly,
   passMark,
+  ai,
+  said,
+  startedAt,
+  recording,
   onAgain,
   onClose,
 }: {
@@ -34,10 +41,43 @@ export function ReportView({
   signals: InterviewIntegrity;
   endedEarly: boolean;
   passMark: number | undefined;
+  /** How the student worked with the assistant, after a repository. */
+  ai: AiFluency | null;
+  said: readonly Said[];
+  startedAt: number | null;
+  recording: Recording | null;
   onAgain: () => void;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const film = useRef<HTMLVideoElement>(null);
+  const [talk, setTalk] = useState(false);
+  /** To a moment of the interview: in the film if there is one, and in the transcript. */
+  const show = (at: number) => {
+    setTalk(true);
+    if (film.current) {
+      film.current.currentTime = at;
+      void film.current.play().catch(() => undefined);
+    }
+    window.setTimeout(() => {
+      const lines = [...document.querySelectorAll<HTMLElement>("[data-said]")];
+      const line = lines.filter((entry) => Number(entry.dataset.said) <= at + 1).at(-1) ?? lines[0];
+      line?.scrollIntoView({ block: "center", behavior: "smooth" });
+      line?.focus({ preventScroll: true });
+    }, 60);
+  };
+  const Moment = ({ at }: { at: number | undefined }) =>
+    at === undefined ? null : (
+      <button
+        type="button"
+        onClick={() => show(at)}
+        aria-label={`Go to ${clock(at)} in the interview`}
+        className="h-6 shrink-0 self-start rounded-md bg-surface-strong px-1.5 font-mono text-[0.75rem] tabular-nums hover:bg-signal-soft"
+      >
+        {clock(at)}
+      </button>
+    );
+  const parts = sectionScores(turns);
   const level = integrityLevel(signals);
   const noted = (Object.keys(signals) as (keyof InterviewIntegrity)[]).filter(
     (key) => signals[key] > 0,
@@ -129,6 +169,57 @@ export function ReportView({
           {report.summary}
         </p>
       )}
+      {parts.length > 1 && (
+        <section aria-labelledby="studio-parts" className="min-w-0">
+          <h2 id="studio-parts" className="text-[1.125rem] font-semibold">
+            Part by part
+          </h2>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {parts.map((part) => (
+              <li
+                key={part.title}
+                className="grid min-w-0 grid-cols-[minmax(0,12rem)_minmax(0,1fr)_3.5rem] items-center gap-4 py-3"
+              >
+                <span className="min-w-0 text-[0.9375rem] font-medium break-words">
+                  {part.title}
+                </span>
+                <span aria-hidden="true" className="h-2 rounded-full bg-surface-strong">
+                  <span
+                    className={`block h-full rounded-full ${(part.score ?? 0) >= 60 ? "bg-success" : "bg-signal"}`}
+                    style={{ width: `${String(part.score ?? 0)}%` }}
+                  />
+                </span>
+                <span className="text-right font-mono text-[0.9375rem] font-semibold tabular-nums">
+                  {part.score ?? "–"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {parts.some((part) => part.score === null) && (
+            <p className="mt-2 text-[0.8125rem] text-muted">
+              A dash means the answers have no single right one, so they weren&apos;t marked.
+            </p>
+          )}
+        </section>
+      )}
+      {ai && (
+        <section aria-labelledby="studio-ai" className="min-w-0">
+          <h2 id="studio-ai" className="text-[1.125rem] font-semibold">
+            How you worked with the assistant
+          </h2>
+          <ul className="mt-3 grid min-w-0 gap-4 md:grid-cols-3">
+            {ai.map((line) => (
+              <li key={line.name} className="min-w-0 rounded-2xl border border-line p-4">
+                <p className="flex items-baseline justify-between gap-3">
+                  <span className="font-semibold">{line.name}</span>
+                  <span className="font-mono text-[0.9375rem] tabular-nums">{line.score}/5</span>
+                </p>
+                <p className="mt-1.5 text-[0.875rem] text-pretty text-muted">{line.note}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {(good.length > 0 || weak.length > 0) && (
         <section className="grid min-w-0 gap-6 md:grid-cols-2">
           <div className="min-w-0">
@@ -139,9 +230,10 @@ export function ReportView({
                   <span aria-hidden="true" className="font-semibold text-success">
                     ✓
                   </span>
-                  <span className="min-w-0 text-pretty break-words">
+                  <span className="min-w-0 flex-1 text-pretty break-words">
                     {good.length ? turn.question : "You answered, and that's where it starts."}
                   </span>
+                  <Moment at={turn.at} />
                 </li>
               ))}
             </ul>
@@ -158,12 +250,13 @@ export function ReportView({
                     aria-hidden="true"
                     className="mt-2 size-1.5 shrink-0 rounded-full bg-signal"
                   />
-                  <span className="min-w-0 text-pretty break-words">
+                  <span className="min-w-0 flex-1 text-pretty break-words">
                     {turn.question}
                     {turn.why && (
                       <span className="block text-[0.8125rem] text-muted">{turn.why}</span>
                     )}
                   </span>
+                  <Moment at={turn.at} />
                 </li>
               ))}
             </ul>
@@ -251,6 +344,66 @@ export function ReportView({
             </li>
           ))}
         </ol>
+      </section>
+      <section aria-labelledby="studio-replay" className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="studio-replay" className="text-[1.125rem] font-semibold">
+            The whole interview
+          </h2>
+          <button
+            type="button"
+            aria-expanded={talk}
+            className={quietButton}
+            onClick={() => setTalk((value) => !value)}
+          >
+            {talk ? "Hide the transcript" : "Show the transcript"}
+          </button>
+        </div>
+        {recording && (
+          <div className="mt-3 grid min-w-0 gap-2">
+            {/* The student's own words, said a moment ago: the transcript below is the text of it. */}
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+            <video
+              ref={film}
+              controls
+              playsInline
+              src={recording.url}
+              className="max-h-80 w-full rounded-2xl bg-black"
+            />
+            <a
+              href={recording.url}
+              download={`interview.${recording.type.includes("mp4") ? "mp4" : "webm"}`}
+              className="w-fit text-[0.875rem] font-medium text-signal underline-offset-4 hover:underline"
+            >
+              Save the film to this computer
+            </a>
+          </div>
+        )}
+        {talk && (
+          <ol className="mt-4 grid gap-3">
+            {said.map((line, i) => {
+              const at = Math.max(0, Math.round((line.at - (startedAt ?? line.at)) / 1000));
+              return (
+                <li
+                  key={i}
+                  data-said={at}
+                  tabIndex={-1}
+                  className="grid min-w-0 grid-cols-[3rem_minmax(0,1fr)] gap-3 rounded-lg text-[0.9375rem] outline-offset-4"
+                >
+                  <span className="pt-0.5 font-mono text-[0.75rem] text-muted tabular-nums">
+                    {clock(at)}
+                  </span>
+                  <p className="min-w-0 text-pretty break-words whitespace-pre-wrap">
+                    <b className={line.who === "witty" ? "text-signal" : ""}>
+                      {line.who === "witty" ? "Witty" : "You"}:
+                    </b>{" "}
+                    {line.text}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </section>
       <section aria-label="Integrity" className="min-w-0 border-t border-line pt-5 text-[0.875rem]">
         <p className="font-semibold">
