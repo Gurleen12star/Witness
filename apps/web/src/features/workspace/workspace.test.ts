@@ -44,7 +44,7 @@ describe("where a student is", () => {
     });
     expect(neighbours(courses, { kind: "task", id: "html-13-hard" }).next).toEqual({
       kind: "lesson",
-      id: "css-1-1",
+      id: "css-1-book",
     });
   });
 
@@ -76,8 +76,8 @@ describe("where a student is", () => {
       lessons: ["html-1-book", "html-1-1"],
       tasks: { "html-1-easy": { points: 100, solved: true } },
     });
-    expect(share).toBeCloseTo(2 / 66);
-    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(10 / 66);
+    expect(share).toBeCloseTo(3 / 79);
+    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(12 / 79);
   });
 
   it("reads only well-formed ids from the address", () => {
