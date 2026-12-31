@@ -104,8 +104,8 @@ const fewerFiles = [
   { name: "sheets-of-a-hundred", test: /content\/dist\/desk\/series\/data\/(?!load)/, priority: 1 },
   {
     name: (id: string) =>
-      /text\/(?:html|css|javascript|git)\.js$/.test(id) ? "chapters-1" : "chapters-2",
-    test: /content\/dist\/chapters\/text\/\w+\.js$/,
+      /(?:html|css|javascript|js|git)\.js$/.test(id) ? "chapters-1" : "chapters-2",
+    test: /content\/dist\/chapters\/(?:text|more)\/\w+\.js$/,
     priority: 1,
   },
   {
