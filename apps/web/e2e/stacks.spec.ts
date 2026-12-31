@@ -53,14 +53,15 @@ async function pasteCode(page: Page, text: string, file?: string) {
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
   if (file?.endsWith(".py")) {
-    // Python's meaning is in its spaces, and typing adds to them: really paste it.
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.evaluate((code) => navigator.clipboard.writeText(code), text);
-    await page.keyboard.press("ControlOrMeta+V");
-    await page.waitForTimeout(800);
-    return;
-  }
-  await page.keyboard.insertText(text);
+    // Python's meaning is in its spaces, and the editor adds some after each line: a line is
+    // typed over them. (Pasting into a task is refused.)
+    for (const [index, line] of text.split("\n").entries()) {
+      if (index > 0) await page.keyboard.press("Enter");
+      await page.keyboard.press("Shift+Home");
+      if (line) await page.keyboard.insertText(line);
+      else await page.keyboard.press("Delete");
+    }
+  } else await page.keyboard.insertText(text);
   // The editor takes this as typing: a bracket it closed on an earlier line is left after the text.
   await page.keyboard.press("ControlOrMeta+Shift+End");
   await page.keyboard.press("Delete");

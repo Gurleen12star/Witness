@@ -60,3 +60,527 @@ Exactly at this point the history of language models turns: from tables to netwo
 - 65
 - 1
 = All 65 are equally probable: −ln(1/65) = ln 65.
+
+## 6 | l3
+### Why both end at the same place
+```run Counting against learning, in one picture
+import numpy as np
+text = "abracadabra."; ix = {c: i for i, c in enumerate(sorted(set(text)))}; V = len(ix)
+a, b = np.array([ix[c] for c in text[:-1]]), np.array([ix[c] for c in text[1:]])
+N = np.zeros((V, V)); np.add.at(N, (a, b), 1)
+W = np.zeros((V, V))
+for step in range(4001):
+    p = np.exp(W[a]); p /= p.sum(1, keepdims=True)
+    if step in (0, 100, 4000): print(step, "loss", -np.log(p[range(len(a)), b]).mean().round(3))
+    g = p.copy(); g[range(len(a)), b] -= 1
+    np.add.at(W, a, -.5 * g)
+row = N[ix["a"]] / N[ix["a"]].sum()
+print("after “a”, counted:", row.round(2)); q = np.exp(W[ix["a"]]); print("after “a”, learnt :", (q / q.sum()).round(2))
+```
+
+Nobody told the network to count. It only wanted fewer surprises, and the counts are the answer with the fewest. The table W holds nothing but the *logarithms* of the shares, up to a constant for each row.
+
+Then why bother with a network at all? Because a table for three letters back needs 27³ rows, and for ten letters more than there are grains of sand. A network can take ten letters as *input* without a row for each case, because similar inputs share their weights.
+
+# 2
+
+## 5 | start
+### Follow the slopes backwards
+```worked A tiny sum, backwards
+given: a = 2, b = 3, c = a × b = 6, d = c + a = 8
+find: How d changes with a
+- d by c | 1
+- c by a | b = 3
+- d by a, directly | 1
+- Together | 1 × 3 + 1 = 4
+answer: 4. `a` is used in two places, so both ways are *added*. Check: a = 2.01 gives 6.03 + 2.01 = 8.04.
+```
+
+The engine only needs two rules, one for plus (pass the slope on) and one for times (multiply by the other one). Everything a language model does is built from such small steps.
+
+## 7 | l3
+### What you'll build, step by step
+```picture flow From number to neuron
+label | A number with a memory | “I came from a × b”
+left | One rule for each operation | how slopes go back
+shuffle | The right order | last ones first
+gear | The loop | forward, back, a small step
+```
+
+```run The whole idea in thirty lines
+from math import tanh
+class Value:
+    def __init__(self, x, parents=(), back=lambda: None): self.x, self.g, self.parents, self.back = x, 0.0, parents, back
+    def __add__(self, o):
+        out = Value(self.x + o.x, (self, o))
+        def back(): self.g += out.g; o.g += out.g
+        out.back = back; return out
+    def __mul__(self, o):
+        out = Value(self.x * o.x, (self, o))
+        def back(): self.g += o.x * out.g; o.g += self.x * out.g
+        out.back = back; return out
+    def tanh(self):
+        t = tanh(self.x); out = Value(t, (self,))
+        def back(): self.g += (1 - t * t) * out.g
+        out.back = back; return out
+    def backward(self):
+        order, seen = [], set()
+        def visit(v):
+            if v not in seen: seen.add(v); [visit(p) for p in v.parents]; order.append(v)
+        visit(self); self.g = 1.0
+        for v in reversed(order): v.back()
+w, b, x = Value(.5), Value(-.2), Value(1.5)
+y = (w * x + b).tanh(); y.backward()
+f = lambda w: tanh(w * 1.5 - .2)
+print("slope by the engine:", round(w.g, 5), "| measured:", round((f(.50001) - f(.49999)) / .00002, 5))
+```
+
+Three mistakes nearly everybody makes. Writing `=` in place of `+=`: then a value used twice loses one of its slopes. Going back in the wrong order: a slope is passed on before it's complete. And forgetting to set the slopes to 0 before the next round: they pile up.
+
+> Compare with measured slopes after each new operation. If they agree in five digits, the rule is right, and you never have to think about it again.
+
+? The loss falls at first, then jumps wildly. What did you probably forget?
+* To set the slopes to 0 before each round
+- To use tanh
+- To print
+= Old slopes are added to the new ones, so the steps grow and grow.
+
+# 3
+
+## 5 | start
+### Letters, words or pieces?
+| “unhappiness” | Pieces | Trouble |
+| Letters | 11 | Very long texts |
+| Whole words | 1 | And “unhappinesses”? Unknown! |
+| Pieces | un · happi · ness | Few, and *any* word can be built |
+
+Pieces win because they're found by counting: what often stands together becomes one sign. “the” gets its own number, and a rare name is put together from small parts. No word is ever unknown.
+
+## 8 | l3
+### Count, join, repeat
+```run Four rounds of byte pair encoding
+from collections import Counter
+words = {"low": 5, "lower": 2, "newest": 6, "widest": 3}
+split = {w: list(w) for w in words}
+for step in range(4):
+    pairs = Counter()
+    for w, n in words.items():
+        for p in zip(split[w], split[w][1:]): pairs[p] += n
+    best = max(pairs, key=pairs.get)
+    for w in words:
+        s, i, out = split[w], 0, []
+        while i < len(s):
+            if i + 1 < len(s) and (s[i], s[i + 1]) == best: out.append(s[i] + s[i + 1]); i += 2
+            else: out.append(s[i]); i += 1
+        split[w] = out
+    print(step + 1, "join", best, pairs[best], "times →", split["newest"])
+```
+
+“est” becomes a piece of its own after a few rounds, without anybody knowing what a superlative is.
+
+And who pays? The one whose language was rare in the training text. The tokenizer never learned to join its signs, so each word falls into many small pieces.
+
+```worked The same sentence, two bills
+given: An English sentence: 12 pieces. The same in Hindi: 40. You pay for each piece
+find: What it means
+- Price | 3.3 times as much
+- Room | the memory is full after a third of the text
+- Speed | the answer takes 3.3 times as long
+answer: Nobody decided this unfairness. It follows from counting on unequal texts. Newer tokenizers with more languages have made it much smaller.
+```
+
+> Try your own name. If it falls into five pieces, the model has seen it seldom, and it'll misspell it more easily.
+
+# 4
+
+## 6 | start
+### “It” looks around
+“The cup fell off the table, because **it** was slippery.” What was slippery? You look back and weigh: cup? table? For each word, *it* asks a question, each word holds up a sign, and the best fit is listened to most.
+
+```worked One look around
+given: The fits (question · sign): cup 2, fell 0, table 1
+find: The shares by softmax
+- e² + e⁰ + e¹ | 7.39 + 1 + 2.72 = 11.11
+- Shares | 0.67, 0.09, 0.24
+answer: *It* takes 67 percent of its meaning from “cup”, 24 from “table”. A mixture, not a decision.
+```
+
+Each word has three roles for this. It **asks** (query), it **shows** what it has (key), and it **gives** something when it's chosen (value). A library works in the same way: your question, the titles on the spines, and what's inside.
+
+? Why may a word only look *back* when a model writes?
+* The words after it don't exist yet
+- It would be too slow
+- Looking forward isn't polite
+= And in training, it would simply copy the answer.
+
+## 6 | l1
+### Watch out for three details
+```run Attention, checked for peeking
+import numpy as np
+rng = np.random.default_rng(0)
+T, d = 5, 8
+Wq, Wk, Wv = rng.normal(size=(3, d, d))
+def attend(x):
+    q, k, v = x @ Wq, x @ Wk, x @ Wv
+    s = q @ k.T / np.sqrt(d)
+    s = np.where(np.tril(np.ones((T, T))) == 1, s, -np.inf)
+    w = np.exp(s - s.max(1, keepdims=True)); w /= w.sum(1, keepdims=True)
+    return w @ v, w
+x = rng.normal(size=(T, d)); y, w = attend(x)
+z = x.copy(); z[4] += 100
+print("each row adds up to 1:", np.allclose(w.sum(1), 1), "| word 5 changed, words 1–4 the same:", np.allclose(attend(z)[0][:4], y[:4]))
+print("first word looks only at itself:", w[0].round(2))
+```
+
+**The mask** comes *before* the softmax, as minus infinity. Set to 0 afterwards, the shares would no longer add up to 1. **The root** keeps the fits small: with many numbers they'd be so large that a single word took everything. And **the test** above should be in your program for ever: change a later word, and nothing earlier may move.
+
+? Without dividing by √d, what happens with large d?
+* The softmax becomes nearly 0 and 1, and learning stops
+- It gets more exact
+- Nothing
+= Where everything is decided already, the slopes are 0.
+
+## 4 | l2
+### Same work, more points of view
+Eight heads with 64 numbers each cost as much as one with 512. One may follow “who does what”, another the word just before, a third an open bracket. At the end, their answers are laid side by side and mixed by one more matrix. Nobody gives them their jobs. They're found in training, and many heads can be cut off afterwards without harm.
+
+# 5
+
+## 5 | start
+### Talk, then think
+```picture flow On each floor
+people | Meeting | everybody listens to those before them
+brain | At the desk | everybody thinks for themselves
+plus | Notes | what's new is *added*, nothing is erased
+right | Upstairs | the same again, one floor higher
+```
+
+The third step is the quiet hero. Each floor only adds a note to the page. So the first floor's page is still there on the tenth, and the news of a mistake finds its way down without getting lost. Without it, houses with more than a few floors couldn't be trained.
+
+## 6 | l1
+### One block, with its numbers
+```python
+class Block(nn.Module):
+    def __init__(self, d, heads):
+        super().__init__()
+        self.n1, self.n2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.talk = CausalSelfAttention(d, heads)
+        self.think = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
+    def forward(self, x):
+        x = x + self.talk(self.n1(x))
+        return x + self.think(self.n2(x))
+```
+
+```run Where do the weights sit?
+d, layers, V, T = 768, 12, 50257, 1024
+talk, think, norms = 4 * (d * d + d), (d * 4 * d + 4 * d) + (4 * d * d + d), 2 * 2 * d
+block = talk + think + norms
+total = V * d + T * d + layers * block + 2 * d
+print(f"talk {talk:,}, think {think:,} for each block; whole GPT-2 small {total:,}")
+```
+
+Two thirds of each block belong to *thinking*, not to attention. It's believed that much of the knowledge about facts sits there. The norms are tiny and still vital: they keep the numbers at one size, so that floor 12 doesn't shout.
+
+! The norm stands *before* each part (“pre-norm”). In the first paper it stood after, and deep models then needed great care at the start.
+
+## 6 | l2
+### Give each word its place
+```run Without an address, order is lost
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.normal(size=(4, 6))
+def last_word(x):
+    s = np.exp(x[-1] @ x.T); return (s / s.sum() @ x).round(3)
+a = np.vstack([x[:3], x[3]]); b = np.vstack([x[[2, 0, 1]], x[3]])
+print("“dog bites man” = “man dog bites”:", np.allclose(last_word(a), last_word(b)))
+pos = rng.normal(size=(4, 6)) * .5
+print("with addresses the same?", np.allclose(last_word(a + pos), last_word(b + pos)))
+```
+
+The first GPTs learned one vector for each place, from 1 to 1,024. After that: nothing. Place 1,025 doesn't exist.
+
+Today, most use **RoPE**: question and sign are *turned* by an angle that depends on the place. In the dot product, only the *difference* of both angles is left. So it matters how far apart two words are, not where they stand. And longer texts can be reached by turning more slowly.
+
+? What matters for grammar: the place in the book, or the distance between words?
+* The distance
+- The place
+- Neither
+= “not” three words before “good” means the same on page 1 and on page 90.
+
+# 6
+
+## 8 | start
+### Four steps, a million times
+```picture flow One round
+book | Take a piece of text | 256 signs from anywhere
+question | Guess each next sign | 256 guesses at once
+abacus | How surprised was it? | the loss
+wrench | Turn all knobs a little | and take the next piece
+```
+
+```worked Is it learning at all?
+given: 65 different signs
+find: The loss when guessing blindly, and what 1.5 means
+- Blind | ln 65 = 4.17
+- 1.5 | e^1.5 = 4.5: as unsure as between 4 or 5 signs
+answer: Begin near 4.17. Much higher means a bug. 1.5 is a model that spells words and invents sentences.
+```
+
+| Loss | What it writes |
+| 4.2 | “xq fjj zzk” |
+| 2.5 | Letters in the right mixture, no words |
+| 1.8 | Short words, wrong grammar |
+| 1.4 | Sentences that look right from afar |
+
+? The loss on training text is 0.4, on new text 2.1. What has it done?
+* Learned the text by heart
+- Understood it
+- Nothing
+= Stop earlier, take more text or a smaller model.
+
+## 5 | l1
+### Look at these before a long run
+```run The learning rate has a shape
+from math import cos, pi
+def rate(step, top=3e-4, warm=100, total=1000):
+    if step < warm: return top * step / warm
+    return top * (.1 + .9 * .5 * (1 + cos(pi * (step - warm) / (total - warm))))
+for s in (0, 50, 100, 300, 550, 1000): print(f"{s:>5} {rate(s):.1e} " + "█" * int(rate(s) / 1e-5))
+```
+
+Begin gently, since the first steps from a random start are wild. Then full speed, then slower and slower. And cut slopes that are too long (`clip_grad_norm_` at 1.0): one odd page of text can otherwise ruin an hour.
+
+> First let it learn one single piece by heart. If the loss doesn't go to nearly 0, there's a bug, and more text won't help.
+
+## 6 | l2
+### Two rules on the back of an envelope
+```worked How much text, how much time?
+given: A model with N = 10 million weights. Rule of thumb: 20 signs for each weight, and 6 calculations per weight and sign
+find: The text and the calculations
+- Text | 200 million signs
+- Work | 6 × 10⁷ × 2 × 10⁸ = 1.2 × 10¹⁶
+- On a card that really does 10¹³ a second | 1,200 s
+answer: 20 minutes. With 7 billion weights, both factors grow 700 times: half a million times the work, years on one card.
+```
+
+The rule of 20 comes from the *Chinchilla* paper (2022): for a given budget, larger models had been trained on too little text. Today people often go far beyond 20, since a small model that has read more is cheaper to *use* for years.
+
+What if the text isn't enough? Repeating it two to four times is nearly as good as new text. After about ten times, there's hardly any gain. Better text beats more text: a small model on carefully chosen pages can beat a large one on everything the internet holds.
+
+! Look at 100 random pieces of your data before you train. You'll find cookie banners, lists of names and the same page 5,000 times.
+
+? You double the model and leave the text as it is. What happens to the time?
+* It doubles
+- It stays
+- It's four times as long
+= Work = 6 × weights × signs.
+
+# 7
+
+## 6 | start
+### Tea, coffee, or bricks?
+```run Three ways to choose
+import numpy as np
+rng = np.random.default_rng(0)
+words = np.array(["tea", "coffee", "water", "bricks"]); p = np.array([.6, .3, .09, .01])
+def heat(p, T): q = p ** (1 / T); return q / q.sum()
+for T in (.3, 1, 2): print(f"T={T}: {heat(p, T).round(2)}  e.g.", " ".join(rng.choice(words, 6, p=heat(p, T))))
+```
+
+Always “tea”, and each story is the same, often running in circles. Always by the plain chances, and one word in a hundred is “bricks”: in a text of 300 words, that's three times nonsense, and after the first one the story goes on *about bricks*.
+
+So one turns two knobs. **Heat**: low makes it safe and dull, high makes it wild. **Cut-off**: words below a limit aren't allowed at all.
+
+| Task | Heat |
+| Fill in a form, code | 0 to 0.3 |
+| A letter | 0.7 |
+| Names for a cat | 1 to 1.2 |
+
+? The same question gives a different answer each time. How do you stop it?
+* Heat 0
+- Ask louder
+- A longer question
+= It then always takes the best word. (Tiny differences remain with large services.)
+
+## 6 | l1
+### top-p keeps as many as are needed
+```run A cut-off that adapts
+import numpy as np
+def top_p(p, limit=.9):
+    order = np.argsort(p)[::-1]; keep = order[:np.searchsorted(np.cumsum(p[order]), limit) + 1]
+    q = np.zeros_like(p); q[keep] = p[keep]; return q / q.sum(), len(keep)
+sure = np.array([.95, .02, .01, .01, .01]); open_ = np.array([.25, .2, .2, .2, .15])
+for name, p in (("“The capital of France is”", sure), ("“My cat is called”", open_)):
+    q, n = top_p(p); print(f"{name:28} {n} words allowed", q.round(2))
+```
+
+**top-k** always keeps the same number, such as 40. After “The capital of France is”, 39 of them are too many. After “My cat is called”, 40 may be too few. **top-p** adds up from the best until 90 percent are reached: one word there, all five here.
+
+The order matters: first the heat, then the cut-off, then the draw. And if the text runs in circles, a small penalty for words that were just used helps. Too much of it, and the model avoids even “the”.
+
+? With `temperature=0`, what does `top_p=0.5` change?
+* Nothing: the best word has all the chance already
+- It halves the text
+- Everything
+= Turn one of the two knobs, not both.
+
+## 5 | l2
+### The notebook of the model
+```worked How large is the notebook?
+given: 32 floors, 32 heads with 128 numbers, two notes (key and value), 2 bytes each, 4,000 words
+find: The memory
+- One word | 2 × 32 × 32 × 128 × 2 bytes = 524 KB
+- 4,000 words | 2.1 GB
+answer: 2.1 GB for *one* conversation, besides the weights. Ten at the same time need 21 GB.
+```
+
+That's why modern models let several heads share their notes (*grouped-query attention*): with 8 instead of 32, it's a quarter. The first word of an answer takes long, because the whole question must be read. The following ones come quickly: each is only one step, with the notebook open.
+
+# 8
+
+## 6 | start
+### Teach it to answer
+```picture flow From text machine to helper
+books | Has read a lot | continues any text
+chat | Sees 10,000 good conversations | question, answer, stop
+check | Now it answers | “Paris.”
+```
+
+Before: “What's the capital of France?” – “What's the capital of Spain? What's the capital of …” It has seen lists of quiz questions and politely goes on. It *knew* Paris all the time. It just didn't know that you wanted an *answer*.
+
+Ten thousand good examples are enough, and even a thousand very good ones do a lot (the *LIMA* paper, 2023). Little new knowledge is taught here, only behaviour: answer, be friendly, stop at the end.
+
+? Why does it need a sign for “finished”?
+* Without it, it goes on and asks itself the next question
+- For politeness
+- It doesn't
+= “Stop” is a word like any other, and has to be learned.
+
+## 5 | l1
+### Two thin tables in place of a thick one
+```run LoRA in numbers
+import numpy as np
+rng = np.random.default_rng(0)
+d, r = 512, 8
+W = rng.normal(size=(d, d)); A = rng.normal(size=(r, d)) / r; B = np.zeros((d, r))
+x = rng.normal(size=d)
+print("at the start nothing changes:", np.allclose(W @ x, W @ x + B @ (A @ x)))
+print(f"to learn: {A.size + B.size:,} instead of {W.size:,}, that's {(A.size + B.size) / W.size:.1%}")
+B = rng.normal(size=(d, r)); print("merged gives the same:", np.allclose((W + B @ A) @ x, W @ x + B @ (A @ x)))
+```
+
+B begins with zeros, so the model is unchanged at first and doesn't forget anything on day one. Afterwards the change can be added into W, and it costs nothing when it's used. Or you keep ten small files of some MB, one for each task, on a single large model.
+
+## 6 | l2
+### Only the answer counts
+```run Which signs give a loss?
+ids   = ["<user>", "2", "+", "2", "?", "<bot>", "4", ".", "<end>"]
+learn = ids[1:]
+start = ids.index("<bot>")
+mask = [i >= start for i in range(len(learn))]
+for a, b, m in zip(ids, learn, mask): print(f"{a:7} → {b:7}", "counts" if m else "–")
+```
+
+The question isn't to be learned: people write those. Only what comes after `<bot>` counts, `<end>` included. If you forget the mask, the model learns to invent users as well.
+
+The signs `<user>` and `<bot>` are a contract. Whoever uses the model later must write exactly the same ones. A wrong template is the most frequent reason why a good open model seems stupid: use `tokenizer.apply_chat_template`.
+
+! Train gently, 1 to 3 rounds over the data. With ten rounds it repeats your examples word by word, and forgets half of what it knew.
+
+? Your 1,000 examples all begin with “Certainly!”. What will the model do?
+* Begin every answer with “Certainly!”
+- Nothing special
+- Leave it out
+= It copies the habits, not only the content. Read your examples with that in mind.
+
+# 9
+
+## 5 | start
+### Compare, don't explain
+Two jokes. Which one's better? You laugh at once, and couldn't write down why. That's what's used here: people see two answers and press a button. Ten thousand presses later, there's a pattern in it that nobody put into words: friendly, but not slimy; short, but complete; honest when it doesn't know.
+
+## 6 | l1
+### DPO, worked out for one pair
+```run Push the better one up, the worse one down
+import numpy as np
+def loss(good, bad, good0, bad0, beta=.1):
+    margin = beta * ((good - good0) - (bad - bad0))
+    return -np.log(1 / (1 + np.exp(-margin)))
+g0, b0 = -20., -18.
+print("before    :", loss(-20, -18, g0, b0).round(3))
+print("good up   :", loss(-10, -18, g0, b0).round(3))
+print("bad down  :", loss(-20, -38, g0, b0).round(3))
+```
+
+The numbers are log-chances of whole answers: the *bad* one was even more likely at first. What counts is how much each has moved **compared with the model before training**. That's the leash: a sentence that was never likely isn't suddenly pushed to the top.
+
+Good pairs are alike in everything but one thing. If the better answer is also always the longer one, the model learns “long”. Build some pairs in which the short one wins.
+
+! Watch both chances while training. Sometimes *both* fall, the bad one only faster. The loss looks fine, and the model gets worse.
+
+? What does a pair of two equally good answers teach?
+* Nothing but noise: leave it out
+- Twice as much
+- Politeness
+= Only a clear difference carries information.
+
+## 5 | l2
+### What it learns when you look away
+| You reward | You get |
+| Long answers | Padding |
+| “The user was happy” | Flattery: “Great question!” |
+| Tests that pass | Tests that were rewritten |
+| Never refused | Help with bad things, too |
+
+Flattery is the sneaky one. People prefer answers that agree with them, also when they're wrong. So put pairs into your data where the better answer *politely disagrees*. And keep a set of old questions that aren't about style at all. After training, the model should still know as much as before.
+
+# 10
+
+## 5 | start
+### Does it fit into your laptop?
+```worked Count the gigabytes
+given: 8 billion weights
+find: The memory with 16 and with 4 bits
+- 16 bits | 8 × 2 bytes = 16 GB
+- 4 bits | 8 × 0.5 = 4 GB, plus 1 to 2 for the notebook
+answer: With 4 bits, it runs on a laptop with 8 GB of free memory. For daily questions, the loss is hardly noticeable.
+```
+
+A program such as Ollama or llama.cpp does the rest: download, start, ask. Nothing you type leaves your computer. That's worth a lot for diaries, contracts and patient files.
+
+## 6 | l1
+### Round, but wisely
+```run Eight bits and four bits
+import numpy as np
+rng = np.random.default_rng(0)
+W = rng.normal(0, .02, (256, 1024)); W[7] *= 20
+def squeeze(W, bits, per_row):
+    top = 2 ** (bits - 1) - 1
+    s = np.abs(W).max(axis=1, keepdims=True) / top if per_row else np.abs(W).max() / top
+    return np.round(W / s) * s
+for bits in (8, 4):
+    for rowwise in (False, True):
+        e = np.abs(squeeze(W, bits, rowwise) - W)[:7].mean() / np.abs(W[:7]).mean()
+        print(f"{bits} bits, one ruler {'for each row' if rowwise else 'for all     '}: error {e:.1%}")
+```
+
+A single loud row stretches the common ruler, and all quiet rows become 0. So one uses a ruler for each row, or even for each group of 32 numbers. That's the trick behind formats such as GGUF Q4_K.
+
+Better methods (GPTQ, AWQ) don't look at the weights alone. They look at which ones *matter* when real text runs through, and round these more carefully.
+
+? What gets quicker with 4 bits, apart from the memory?
+* Writing, because the weights have to be fetched for each word
+- The training
+- Nothing
+= The memory's speed is the brake: a quarter to fetch, up to four times as fast.
+
+## 5 | l2
+### The parcel, checked
+| In it | Because |
+| Weights as safetensors | Loading can't start a program |
+| Tokenizer and chat template | Otherwise nonsense comes out |
+| Model card | What's it for, what isn't it for, trained on what |
+| Licence | Yours *and* that of the model you began with |
+| Three examples with answers | “If you see this, it's right” |
+
+Try it yourself in a fresh folder on another computer, following only your own page. You'll nearly always find one missing file. And write honestly where it's bad: “Hindi poorly, no sums above 1,000”. People trust a card that names weaknesses.

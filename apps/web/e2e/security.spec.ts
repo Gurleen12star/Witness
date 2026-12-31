@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * Serves the built pages with the Content-Security-Policy the build wrote for hosts, and fails on
@@ -58,6 +58,12 @@ for (const path of [
   });
 }
 
+/** Witty waits behind its button until a student asks for it. */
+async function openWitty(page: Page) {
+  const button = page.getByRole("button", { name: "Ask Witty", exact: true });
+  if (await button.isVisible()) await button.click();
+}
+
 test("students' code runs under the production policies, apart from Witness", async ({
   page,
 }, testInfo) => {
@@ -91,6 +97,7 @@ test("students' code runs under the production policies, apart from Witness", as
   // On a tablet, the lesson, the code and Witty are three tabs at the bottom.
   const tabs = testInfo.project.name.startsWith("tablet");
   if (tabs) await page.getByRole("button", { name: "Witty", exact: true }).click();
+  await openWitty(page);
   await page.getByLabel("Ask Witty").fill("add a numbered list");
   await page.keyboard.press("Enter");
   if (tabs) {

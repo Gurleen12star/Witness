@@ -47,6 +47,9 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
         const style = getComputedStyle(node);
         if (style.display === "none" || style.visibility === "hidden") return false;
         if (Number(style.opacity) === 0) return false;
+        // For screen readers only from some width on: one pixel, cut off.
+        if (style.position === "absolute" && node.clientWidth <= 1 && node.clientHeight <= 1)
+          return false;
       }
       return true;
     };

@@ -52,7 +52,7 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
         >
           <path d="M6 13h4M6.5 15h3M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.2V11h4v-.1c0-.5.2-.9.6-1.2A4.5 4.5 0 0 0 8 1.5Z" />
         </svg>
-        <span>
+        <span className="@max-[28rem]/code:sr-only">
           {busy === "hint" ? "Getting a hint…" : task.hintsLeft === 0 ? "No hints" : "Hint"}
           {/* In a narrow column the count gives way, so that Submit always fits. */}
           {!busy && (
@@ -87,7 +87,7 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
         onClick={onSubmissions}
         aria-label="Submissions"
         title="Submissions"
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] font-medium text-muted hover:bg-surface hover:text-ink"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] font-medium text-muted hover:bg-surface hover:text-ink @max-[28rem]/code:hidden"
       >
         <svg
           aria-hidden="true"
@@ -100,7 +100,7 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
         >
           <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />
         </svg>
-        <span className="hidden @[46rem]/code:inline">Submissions</span>
+        <span className="hidden @[54rem]/code:inline">Submissions</span>
       </button>
       <Confirm
         open={asking === "hint"}

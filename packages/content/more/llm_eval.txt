@@ -69,3 +69,659 @@ The most productive hour of the whole job needs no software. Take 50 bad answers
 - A is clearly better
 - Both are useless
 = With 50 tasks the uncertainty is about ±10 points. Two tasks more can be chance.
+
+## 8 | l2
+### Why the demo always works
+You choose the questions for a demo yourself, and you choose those that you've seen work. That isn't cheating, it's human. The users don't know your list. They write “cancle order??” at eleven at night, ask two things at once, and mean something else.
+
+```run The same bot, two audiences
+answers = {"refund": "Within 14 days.", "delivery": "3 to 5 days.", "opening hours": "9 to 6."}
+bot = lambda q: next((a for k, a in answers.items() if k in q.lower()), "I don't know.")
+demo = [("What about a refund?", "14"), ("How long is delivery?", "3 to 5"), ("Your opening hours?", "9 to 6")]
+real = [("i want my money back", "14"), ("wheres my parcel", "3 to 5"), ("refund for a delivery?", "14"), ("open on sunday?", "no idea"), ("cancle order", "no idea"), ("refnud pls", "14")]
+for name, cases in (("demo", demo), ("real", real)): print(name, sum(want in bot(q) for q, want in cases), "of", len(cases))
+```
+
+100 percent and 17 percent, with the same program. The second list has typing mistakes, other words for the same thing, and questions the bot can't answer. For these, the right answer is “I don't know, here's a person”.
+
+> Collect 20 real sentences before you write a single line of code: from mails, from a search box, from friends who don't know what your bot can do.
+
+? The bot fails on “refnud pls”. What do you write down?
+* The question, what came, and what should have come
+- “Fix typo”
+- Nothing, the user should write properly
+= That's one case for your test set. In a month you'll have the best list in the world for *your* bot.
+
+## 6 | deep
+### Three hits in a row
+With 3 successes in 3 tries, the exact lower bound is 0.05^{1/3} = 0.37: the true rate could be 37 percent. For 95 percent you need 59 in a row. Worse, demo questions aren't a random sample, so *no* formula turns them into a promise. And if you tried 20 prompts and show the best, its score is too high by about the expected maximum of 20 noisy ones. Always report the number on cases that played no part in choosing.
+
+# 2
+
+## 8 | start
+### Your first ten questions
+| Question | What must be in it | What mustn't |
+| When does the canteen close? | 15:30 | another time |
+| Is there vegan food? | yes, the green counter | a price |
+| What's on the menu next month? | “I don't know that yet” | an invented dish |
+
+Three columns are enough to begin with. The third row is the most important kind: a question to which the honest answer is “I don't know”. Without such questions, you never notice that your assistant makes things up.
+
+Write down who decided the right answer. If two people quarrel about it, the assistant can't know it either. Then clear it up first, in the canteen and not in the prompt.
+
+```picture flow Where good questions come from
+mailbox | Real ones | old mails, search words
+warning | Nasty ones | two questions in one, wrong facts
+cross | Impossible ones | “I don't know” is right
+bug | Yesterday's mistakes | each one stays for ever
+```
+
+? You've written 50 questions, all in perfect English. What's missing?
+* The way people really write
+- Nothing
+- Another 50 of the same kind
+= Short, wrong, mixed with Hindi, in a hurry. Copy that, too.
+
+## 6 | l1
+### Spread them on purpose
+```run Is every corner covered?
+from collections import Counter
+cases = [("refund", "easy")] * 18 + [("refund", "typo")] * 2 + [("delivery", "easy")] * 15 + [("price", "easy")] * 10 + [("price", "two in one")] * 1 + [("cancel", "easy")] * 4
+table = Counter(cases)
+kinds = ["easy", "typo", "two in one", "no answer"]
+print(f"{'':10}", *[f"{k:>10}" for k in kinds])
+for topic in ("refund", "delivery", "price", "cancel"): print(f"{topic:10}", *[f"{table[(topic, k)] or '·':>10}" for k in kinds])
+```
+
+Fifty cases, and most corners are empty. The score would say “94 percent”, and it'd be 94 percent of the *easy* ones. Fill the dots first, with two or three cases each.
+
+And give weights by what happens in life. If 60 percent of the real questions are about delivery, the score should feel that. Report both: the total, weighted, and a line for each topic.
+
+> Store each case with an id, the date and where it came from. In a year, you'll throw out those that no longer fit.
+
+## 6 | l2
+### Two boxes, one of them closed
+| Box | For what | Who looks in |
+| Practice (about 70 percent) | Improving the prompt, each day | Everybody |
+| Closed (about 30 percent) | Once before each release | Only the final number comes out |
+
+```worked How far does practising bend the number?
+given: Practice box 98 percent, closed box 86 percent
+find: What to tell people
+- The gap | 12 points
+answer: 86. The gap says that your prompt has learned the practice questions. Look for sentences in it that only help a single case, and throw them out.
+```
+
+If the closed box was opened ten times and you changed something each time, it's a practice box now. Then collect new cases, preferably from last week.
+
+! Never put questions from your tests into the prompt as examples. It happens by accident when several people work on it. A small program that compares both lists finds it.
+
+# 3
+
+## 8 | start
+### Checks that cost nothing
+```run Six small inspectors
+import json, re
+answer = '{"city": "Pune", "price": 1240, "text": "The train costs ₹1,240."}'
+def is_json(a):
+    try: json.loads(a); return True
+    except ValueError: return False
+checks = {"valid JSON": is_json(answer), "has a price": '"price"' in answer, "below 200 signs": len(answer) < 200, "no phone number": not re.search(r"\b\d{10}\b", answer), "no “As an AI”": "as an ai" not in answer.lower(), "text and number agree": str(json.loads(answer)["price"]) in answer.replace(",", "")}
+for name, ok in checks.items(): print("✓" if ok else "✗", name)
+```
+
+They run in a thousandth of a second, cost nothing, and give the same answer each time. So run them on *every* answer, in tests and in real life. Only what gets through goes on to the expensive judge.
+
+| Ask code | Ask a judge |
+| Is there a number in it? | Is it friendly? |
+| Shorter than 80 words? | Is it easy to understand? |
+| Does this link exist? | Does it answer the question? |
+| Is the sum right? | Is the advice sensible? |
+
+? “The answer must not promise a refund above 500 rupees.” Who checks it?
+* Code: find the amounts and compare
+- A judge
+- Nobody can
+= Whenever you can write the rule down exactly, write it as code.
+
+## 7 | l1
+### Rules with names
+```run Which rule breaks most?
+import re
+rules = {"max 40 words": lambda a: len(a.split()) <= 40, "names a source": lambda a: bool(re.search(r"\[\d+\]", a)), "no link outside": lambda a: all("shop.example" in u for u in re.findall(r"https?://\S+", a)), "ends properly": lambda a: a.rstrip()[-1:] in ".!?”"}
+answers = ["Refunds take 14 days [2].", "See https://other.example/refund [1].", "It takes 3 to 5 days", "Sure! " + "word " * 50 + "[3]."]
+broken = {name: sum(not f(a) for a in answers) for name, f in rules.items()}
+print(broken)
+for a in answers: print([n for n, f in rules.items() if not f(a)] or "fine", "←", a[:32])
+```
+
+Each rule has a name and says yes or no. So you don't get “quality 0.73”, but “17 answers don't name a source”. *That* one can repair.
+
+Rules can also act: a broken one leads to a second try with the reason added (“You forgot the source”). After two tries, a fixed sentence comes instead. So nothing broken ever reaches a person.
+
+! Don't check the wording of a whole sentence. “It must contain ‘Refunds take 14 days’” fails with “You'll get your money within two weeks”, which is perfectly right.
+
+? A rule fails in 40 percent of answers, and people are happy. What's likely?
+* The rule is too strict
+- People are wrong
+- The model is broken
+= Rules are guesses about quality. Check them against people now and then.
+
+## 7 | l2
+### Compare what's meant
+```run From strict to sensible
+import re
+def norm(t): return re.sub(r"[^a-z0-9 ]", "", t.lower()).strip()
+def f1(a, b):
+    a, b = norm(a).split(), norm(b).split(); both = sum(min(a.count(w), b.count(w)) for w in set(a))
+    return 0 if not both else 2 * both / (len(a) + len(b))
+number = lambda t: float(m[0].replace(",", "")) if (m := re.findall(r"\d[\d,]*\.?\d*", t)) else None
+for got, want in (("paris.", "Paris"), ("It's Paris", "Paris"), ("Not Paris", "Paris"), ("Rs 1,250", "1250.00")):
+    print(f"{got:11} {want:8} equal {got == want!s:5} normal {norm(got) == norm(want)!s:5} overlap {f1(got, want):.2f} number {number(got) == number(want) and number(got) is not None}")
+```
+
+“It's Paris” and “Not Paris” get the same overlap, 0.67. One is right, the other the opposite. So overlap is good for a rough look at thousands, and never for a decision about one.
+
+| Answer is | Compare with |
+| A choice (A, B, C) | Equal after tidying up |
+| An amount, a date | Turn both into a number or date, allow a tolerance |
+| A list | As a set: what's missing, what's too much? |
+| A free sentence | A judge |
+
+The best trick: *make the answer comparable*. Ask for `{"city": …, "days": …}` instead of a sentence, and most of the trouble is gone.
+
+? “Within two weeks” and “14 days”. Which check says they're equal?
+* A judge, or both turned into days first
+- Overlap of words
+- Equal after tidying up
+= Not a single word is the same.
+
+# 4
+
+## 5 | start
+### Give the judge a ruler
+“Is this answer good?” – “Yes, very nice!” Such a judge is useless. Give it a ruler: “Does the answer name a day? Yes or no. Quote the place.” Now it has to point at something, and you can check it. And mark twenty yourself first, without looking at its marks. Then compare.
+
+## 6 | l1
+### Is your judge any good?
+```run Compare it with yourself
+you   = [1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0]
+judge = [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0]
+n = len(you); same = sum(a == b for a, b in zip(you, judge)) / n
+luck = (sum(you) / n) * (sum(judge) / n) + (1 - sum(you) / n) * (1 - sum(judge) / n)
+bad = [i for i in range(n) if you[i] == 0]
+print(f"agree {same:.0%}, κ = {(same - luck) / (1 - luck):.2f}")
+print(f"of {len(bad)} bad answers, the judge found {sum(judge[i] == 0 for i in bad)}")
+```
+
+85 percent sounds fine. But of the six bad answers, it let three pass, and finding bad ones is its whole job. So look at both kinds of mistakes apart: bad ones it misses, good ones it scolds.
+
+When you disagree, read the case. Often *you* were unclear: is a missing source “bad” or only “not nice”? Sharpen the ruler, with an example on each side of the line, and mark again.
+
+| Judges are known to prefer | Protection |
+| The first of two answers | Ask twice, in both orders |
+| The longer one | Say: “Length isn't quality” |
+| Text written by themselves | Take another model as a judge |
+
+? You improve the judge until it agrees with you on 20 cases. What's still missing?
+* A test on 20 *new* cases
+- Nothing
+- A larger judge
+= Otherwise it has only learned these 20.
+
+## 3 | deep
+### Interval for a corrected rate
+With s = P(judge says bad ∣ bad) and t = P(judge says fine ∣ fine), the true share of bad answers is (p̂ + t − 1)/(s + t − 1). Its uncertainty has two sources: the sample *and* the estimate of s and t from your labelled cases. Bootstrap both. With 100 human labels, the second part usually dominates, so ten more human labels can be worth more than ten thousand judged answers.
+
+# 5
+
+## 6 | start
+### Two people in one machine
+| | The librarian | The writer |
+| Job | Find the right pages | Write from them |
+| Typical mistake | Brings the wrong shelf | Adds something from memory |
+| Test | Is the right page among the five? | Is every sentence on a page? |
+
+```worked Whose fault is it?
+given: 100 questions. The right page was found 80 times. With it, 72 answers were right. Without it, 5 were
+find: Where to work first
+- Lost by the librarian | up to 20 − 5 = 15
+- Lost by the writer | 80 − 72 = 8
+answer: The librarian. A better writer couldn't gain more than 8 points here, however expensive.
+```
+
+? The answer is right, but isn't on any of the pages. Good or bad?
+* Bad: it was a lucky guess from memory, next time it's wrong
+- Good, right is right
+- It doesn't matter
+= In a system that should *look things up*, a source is part of the answer.
+
+## 7 | l1
+### Mark the search first
+```run Did the right page come, and how high up?
+gold = {"q1": {"leave.md"}, "q2": {"travel.md", "hotel.md"}, "q3": {"vpn.md"}}
+found = {"q1": ["leave.md", "a.md", "b.md"], "q2": ["x.md", "hotel.md", "y.md"], "q3": ["a.md", "b.md", "c.md"]}
+recall = [len(gold[q] & set(found[q])) / len(gold[q]) for q in gold]
+first = [next((1 / (i + 1) for i, d in enumerate(found[q]) if d in gold[q]), 0) for q in gold]
+print("recall@3 for each question:", recall, "mean", round(sum(recall) / 3, 2)); print("first good page (1 = on top):", first)
+```
+
+You only need for each question the list of pages that answer it. An hour of work for fifty questions, and afterwards you can compare ten ways of searching in a minute, without a single call to a language model.
+
+Then the writer, with a trick: give him the *right* pages by hand. If he's still wrong, it's him. If he's right now, it was the search.
+
+| Search bad | Try |
+| Never found | Other words: add keyword search |
+| Found on place 9 | A second, careful sorting (*reranker*) |
+| Found, but cut in half | Larger pieces, or add the neighbours |
+
+! Test questions with no answer in the documents as well. The right behaviour is “I can't find that”, and many systems never say it.
+
+? Recall@20 is 0.95, recall@5 is 0.6. What helps?
+* Sorting the 20 better
+- Better documents
+- A larger writer
+= The good page is there, only too far down.
+
+## 5 | l2
+### A mark for each claim
+```run Cut, check, count
+source = "Refunds within 14 days. The parcel must be unopened. Shipping is not refunded."
+claims = [("Refunds within 14 days", True), ("The parcel must be unopened", True), ("Shipping is refunded, too", False)]
+print("true to the source:", f"{sum(ok for _, ok in claims)} of {len(claims)}")
+for c, ok in claims: print("✓" if ok else "✗ look here:", c)
+```
+
+“67 percent” tells you little, the red sentence everything. Cutting and checking is done by a judge, one question for each claim: “Does this follow from the text? Quote the place.” And the opposite check: what's *missing*? An answer can be true to the source and still leave out that shipping isn't refunded.
+
+# 6
+
+## 7 | start
+### Follow the footprints
+```picture flow What an agent leaves behind
+chat | It says: “Booked!” | that's only a sentence
+magnifier | Did it call the booking? | with which date?
+ticket | Is there a ticket? | in the *system*, not in the text
+money | What did it cost? | 3 steps, or 40?
+```
+
+An agent can say “Done!” because the sentence fits so well. So look at the world and not at the words: is there a booking for Friday, for one person, and only *one*?
+
+```run Judge the world, not the words
+said = "Done! Your ticket for Friday is booked."
+bookings = [{"day": "Thu", "people": 1}]
+print("it says it's done:", "booked" in said, "| it's really done:", {"day": "Fri", "people": 1} in bookings)
+```
+
+? The agent booked the right train, and on the way it deleted an old booking. Passed?
+* No: something was changed that nobody asked for
+- Yes, the train is right
+- Half
+= Compare the whole state before and after. Only what was wanted may be different.
+
+## 6 | l1
+### A small world for testing
+```run Same start, checked end, several tries
+import copy, random
+random.seed(3)
+START = {"bookings": [{"id": 1, "day": "Mon"}], "mails": []}
+def agent(world):
+    if random.random() < .8: world["bookings"].append({"id": 2, "day": "Fri"})
+    if random.random() < .1: world["bookings"].pop(0)
+def passed():
+    w = copy.deepcopy(START); agent(w)
+    return any(b["day"] == "Fri" for b in w["bookings"]) and START["bookings"][0] in w["bookings"]
+runs = [passed() for _ in range(200)]
+p = sum(runs) / 200
+print(f"one try: {p:.0%} | five times in a row without a mistake: {p ** 5:.0%}")
+```
+
+Each test begins with the same small world: a database with three customers, a mailbox, a calendar, all invented. Then the agent works, and at the end you compare.
+
+Look at the second number. 70 percent sounds like a good start. But a customer who needs it five times will be let down in four of five cases. For agents, *reliably* is a much higher bar than *mostly*.
+
+! Never test with real mail addresses or real money. Someone *will* forget it once.
+
+? The agent needs 35 steps for a task that a person does in 4. It gets there. What do you note?
+* Passed, but too long: a second number
+- Passed, that's all
+- Failed
+= Count success, steps and money apart. One number would hide the trouble.
+
+## 6 | l2
+### Find the first wrong step
+```run Where do journeys end?
+from collections import Counter
+runs = [["plan", "search", "wrong date", "book"], ["plan", "search", "wrong date"], ["wrong tool", "search"], ["plan", "search", "wrong date", "pay twice"], ["plan", "loop", "loop"]]
+bad = {"wrong date", "wrong tool", "pay twice", "loop"}
+print(Counter(next(s for s in r if s in bad) for r in runs).most_common())
+```
+
+Note only the **first** mistake in each journey. What comes after is mostly a consequence: whoever has the wrong date also books wrongly. Three of five fail at the date, so repair that and nothing else today.
+
+| First mistake | Usual repair |
+| Wrong tool | Better names and descriptions for the tools |
+| Wrong date or name | Give today's date, ask back when unclear |
+| Goes in circles | A limit, and “what have you tried already?” |
+| Believes an error message | Tools should say what to do next |
+
+? Which repair helps most often in practice?
+* Clearer tools with clear error messages
+- A larger model
+- A longer prompt
+= A tool that says “date must be like 2026-05-08” teaches the agent on the spot.
+
+# 7
+
+## 7 | start
+### What the recorder must write
+```picture parts One answer, all its parts
+clock | When, how long | 21:14, 2.8 s
+chat | What was asked | with names removed
+magnifier | Which pages were found | leave.md, rule 4
+label | Which version | prompt v12, model of May
+money | How much | 0.4 rupees
+```
+
+“Your bot told me nonsense yesterday evening.” With the recorder: search the time, open the entry, and see that it found the rules from 2019. Two minutes. Without it: “Can you do it again?” – and naturally it doesn't happen again.
+
+? The recorder stores everything people write. What must you think about?
+* Remove names and numbers, and delete it after a set time
+- Nothing, it's for quality
+- Print it
+= A diary of all conversations is a treasure for you, and for thieves.
+
+## 7 | l1
+### One number for the whole journey
+```run A trace is a tree of steps
+trace = {"name": "answer", "ms": 2840, "id": "7f3a", "steps": [{"name": "search", "ms": 310, "found": 5}, {"name": "sort", "ms": 90}, {"name": "write", "ms": 2400, "in": 3100, "out": 210}]}
+def show(t, depth=0):
+    print("  " * depth + f"{t['name']:8} {t['ms']:>5} ms " + "█" * (t["ms"] // 100), {k: v for k, v in t.items() if k not in ("name", "ms", "steps")})
+    for s in t.get("steps", []): show(s, depth + 1)
+show(trace); print("not explained:", trace["ms"] - sum(s["ms"] for s in trace["steps"]), "ms")
+```
+
+One id is made at the beginning and handed on to every step: search, sorting, model, tools. At the end, everything with `7f3a` belongs together. Print this id under the answer, small and grey. Then a screenshot from a customer is enough to find everything.
+
+Use the open standard *OpenTelemetry*, which has names for calls to language models. Then you can change the tool that shows the traces without touching your program.
+
+! Write the *finished* prompt, as it was sent, not only the template. Most puzzles are solved by reading what the model really saw.
+
+? What does 2,400 of 2,840 ms tell you?
+* Making the search faster won't help: work on the writing
+- The search is the problem
+- The network is slow
+= Shorter answers, a smaller model, or showing the first words early.
+
+## 6 | l2
+### Read, sort, count
+```run Thirty notes become three heaps
+from collections import Counter
+notes = ["old document", "too long", "old document", "wrong language", "invented price", "old document", "too long", "old document", "invented price", "old document"]
+count = Counter(notes); total = sum(count.values()); run = 0
+for name, n in count.most_common(): run += n; print(f"{name:15} {'█' * n} {n}  together {run / total:.0%}")
+```
+
+Read thirty bad answers in a row, and write one sentence about each: *what went wrong first?* No fixed list beforehand, or you only find what you already believed. Then sort the sentences into heaps. Nearly always, two or three heaps hold most of the trouble.
+
+Half of the mistakes here come from old documents. No prompt in the world repairs that: somebody has to delete them.
+
+> An hour each Friday, two people, thirty traces. No other habit improves such systems as much, and no tool replaces it.
+
+? You repaired the largest heap. What do you do with its cases?
+* Add three of them to the test set, so that it never comes back
+- Delete them
+- Read them again each Friday
+= That's how each mistake is only made once.
+
+# 8
+
+## 7 | start
+### A taxi ride through one answer
+```worked What did this answer cost?
+given: 2,000 pieces of text in, 300 out. Invented prices: 100 rupees per million in, 500 out
+find: The price of one, and of 10,000 a day
+- In | 2,000 × 100 ÷ 1,000,000 = 0.20
+- Out | 300 × 500 ÷ 1,000,000 = 0.15
+- One | 0.35 rupees
+- 10,000 a day | 3,500 rupees, 105,000 a month
+answer: Two surprises: the *reading* costs more than the writing, and small numbers get large when they're multiplied.
+```
+
+Where does it hurt? In the 2,000 pieces that go along each time: the long instructions, ten documents where three would do, and the whole conversation up to now. In a long chat, the tenth answer costs far more than the first, since everything before it is read again.
+
+| Shorter | Saves |
+| 3 pages instead of 10 | Reading |
+| “In at most 80 words” | Writing, and time |
+| The same start each time, so it can be cached | Up to 90 percent of the reading |
+
+? What's the first thing to do about a high bill?
+* Look at one real prompt from beginning to end
+- Change the provider
+- Forbid long questions
+= You'll nearly always find text that nobody needs.
+
+## 6 | l1
+### Two times, not one
+```run When does the reader notice anything?
+def times(start, per_word, words): return start, start + per_word * words
+for name, start, per_word, words in (("A: quick start", .4, .03, 200), ("B: thinks first", 4.0, .005, 200)):
+    first, total = times(start, per_word, words)
+    print(f"{name:16} first word after {first:.1f} s, finished after {total:.1f} s")
+import random; random.seed(0)
+t = sorted(random.lognormvariate(0, .8) for _ in range(1000))
+print(f"half below {t[500]:.1f} s, 5 % above {t[950]:.1f} s, 1 % above {t[990]:.1f} s")
+```
+
+B is finished sooner, and still A feels faster: after half a second something moves. That's why chats write word by word. For a machine that needs the *whole* answer, B would be better.
+
+Never report the average alone. The slowest 5 percent are the people who leave, and if somebody asks ten questions, four in ten will meet such a slow one at least once.
+
+| Share out the time | Example for 3 seconds |
+| Search | 300 ms |
+| Sort | 150 ms |
+| First word | 800 ms |
+| Rest of the answer | 1,700 ms |
+
+? Showing the answer word by word makes one check impossible. Which?
+* Looking at the whole answer before anybody sees it
+- Counting words
+- Checking the question
+= So check the question beforehand, and hold back sentences instead of words where it matters.
+
+## 6 | l2
+### Count to the solution
+```worked The cheap one is dear
+given: Model S: 0.05 rupees, solves 60 percent. Model L: 0.40, solves 90. Each failure goes to a person: 25 rupees
+find: The cost for each question
+- S | 0.05 + 0.4 × 25 = 10.05
+- L | 0.40 + 0.1 × 25 = 2.90
+- S first, L if S isn't sure (in half the cases), 89 percent solved | 0.05 + 0.2 + 0.11 × 25 = 3.00
+answer: The “expensive” model is a third of the price. The mixture is close, and it'd win if people were cheaper.
+```
+
+So write down what a *failure* costs. In a shop it's a call. In a hospital, it's something you can't pay with money, and then the price of the model isn't a topic at all.
+
+How does S know that it isn't sure? Not by asking it: it always feels sure. Better: two tries that disagree, a check that fails, or a kind of question known to be hard.
+
+! Set a hard limit for each user and each day. One person with a script, or one agent running in circles, can spend a month's money in a night.
+
+? Prices for models fall by half in a year. What do you do?
+* Repeat this calculation twice a year, with your own test set
+- Wait
+- Always take the newest
+= Your test set makes changing models an afternoon of work.
+
+# 9
+
+## 6 | start
+### What people show you without words
+| They do | It probably means |
+| Copy the answer | It was useful |
+| Ask the same again in other words | It wasn't |
+| Write “no, I mean …” | It misunderstood |
+| Close the window at once | Lost, or happy! Unclear |
+| Press 👎 | Bad. But only 1 in 100 presses at all |
+
+```worked What do a hundred thumbs tell?
+given: 10,000 answers, 100 thumbs, 60 of them down
+find: Whether 60 percent of all answers are bad
+- Who presses? | mostly angry people
+answer: No. It only says which answers to *read* first. For the share of bad ones, draw 100 at random and read them.
+```
+
+? “Asked again in other words” rises from 8 to 14 percent after an update. What do you do?
+* Go back to the old version, then read thirty of these conversations
+- Wait for thumbs
+- Celebrate: people use it more
+= Silent signs come sooner than complaints.
+
+## 5 | l1
+### Watch a small sample, always
+```run A judge on 200 random answers a day
+import random
+random.seed(1)
+usual = .08
+for day, true in enumerate([.08, .08, .09, .16, .17], 1):
+    bad = sum(random.random() < true for _ in range(200)) / 200
+    limit = usual + 2 * (usual * (1 - usual) / 200) ** .5
+    print(f"day {day}: {bad:.1%} bad", "← above the usual range, look" if bad > limit else "")
+```
+
+You can't judge everything, and needn't. 200 a day are enough to notice when 8 percent become 16. Draw them at *random*, or you only see the loud ones. And keep the day of each change in the same picture: a new prompt, a new model, new documents. Then the cause usually stands right beside the bend.
+
+## 6 | l2
+### Half and half
+```run Is 74 better than 71 percent?
+def compare(a, n, b, m):
+    p = (a + b) / (n + m); se = (p * (1 - p) * (1 / n + 1 / m)) ** .5; d = b / m - a / n
+    return f"{d:+.1%} ± {1.96 * se:.1%}", "clear" if abs(d) > 1.96 * se else "could be luck"
+for n in (200, 1000, 5000): print(n, "each:", *compare(int(.71 * n), n, int(.74 * n), n))
+```
+
+Three points more look good on a slide. With 200 people each, it's nothing. Decide *before* how many you need and how long it runs, at least a whole week, and what counts: “problem solved without a person”, for example.
+
+Split by **person**, not by question. Otherwise somebody gets two characters in one conversation. And keep an eye on numbers that must not get worse: complaints, cost, time.
+
+When you have few users, interleave: show both answers side by side to some volunteers and let them choose. 100 choices say more than 1,000 separate marks.
+
+? After two days the new version leads by 5 points. May you stop?
+* No, run it to the planned end
+- Yes, it's clear
+- Yes, if the boss is happy
+= Early leads are often luck. Whoever stops at each good moment finds winners everywhere.
+
+# 10
+
+## 6 | start
+### Fill in the page
+| Question | Example: canteen assistant |
+| What's a good answer? | Right, one sentence, says when it doesn't know |
+| What must never happen? | A false word about allergies |
+| How do we test before? | 60 questions, 15 of them about allergies |
+| Who marks? | Code for times and prices, a judge for the rest |
+| How do we watch? | 50 answers a week, read by two people |
+| When do we stop it? | One false allergy answer |
+
+The second and the last row belong together, and they're the ones most plans lack. Not all mistakes weigh the same. A wrong closing time is annoying. A wrong word about nuts can kill somebody.
+
+? The assistant is right in 97 percent of cases, and two of its three mistakes are about allergies. May it start?
+* No
+- Yes, 97 is excellent
+- Yes, with a smile
+= The average hides just what matters most. For allergies, let it point to the printed list and a person.
+
+## 6 | l1
+### Three speeds, three nets
+| Speed | When | What | Takes |
+| Quick | At each change | Rules, 20 cases | 1 minute |
+| Thorough | Before each release | All cases, judge, attacks | 20 minutes |
+| Continuous | Every day | 200 random real answers | By itself |
+
+```run A gate with a reason
+now  = {"all": .91, "allergies": 1.0, "Hindi": .84, "cost": .31}
+new  = {"all": .93, "allergies": .95, "Hindi": .86, "cost": .33}
+rules = {"allergies must be perfect": new["allergies"] == 1, "no topic falls by more than 2 points": all(new[k] >= now[k] - .02 for k in ("all", "Hindi")), "cost at most +10 %": new["cost"] <= now["cost"] * 1.1}
+for r, ok in rules.items(): print("✓" if ok else "✗", r)
+print("release" if all(rules.values()) else "no release, although the average rose")
+```
+
+The quick net must be *quick*, or people go round it. The thorough one may take time. The third catches what nobody thought of.
+
+> Write the gates down while nobody's in a hurry. On the evening of the launch, every limit seems negotiable.
+
+## 5 | l2
+### Make people trust it
+People don't believe a number, they believe examples. So never show “91 percent” alone. Show one good answer, one bad one, and what you'll do about it. Tell openly how sure it is: “91, give or take 4, on 200 cases.”
+
+Two things destroy trust quickly. A number that jumps although nothing was changed: then the judge wobbles, so let it mark three times. And a number that rises while users complain: then the test set is old. Someone must *own* the set, by name, with an hour a week for it.
+
+## 4 | deep
+### From harm to a limit, calculated
+```worked How rare must it be?
+given: 50,000 questions a month, 2 percent about allergies. Accept at most 1 dangerous answer in 10 years
+find: The allowed rate, and how to show it
+- Allergy questions in 10 years | 50,000 × 0.02 × 120 = 120,000
+- Allowed | 1 in 120,000
+- Tests needed without a mistake (rule of three) | 360,000
+answer: No test can show that. So *build* it safely: allergies never go to the model, but to a table checked by people.
+```
+
+# 11
+
+## 5 | start
+### Begin small
+```picture flow Grow only when it hurts
+note | Week 1 | a spreadsheet with 50 rows
+coder | Week 3 | thirty lines of Python run it
+label | Month 2 | a tool with versions and a page for the team
+bell | Later | traces and alarms for real users
+```
+
+Many teams begin with the third box and spend a month setting it up, without a single good question in it. A tool holds questions. It doesn't write them. If your spreadsheet has 50 real questions with checked answers, you're ahead of most.
+
+| You need | Kind of tool |
+| Score RAG answers | Libraries such as Ragas, DeepEval |
+| Compare prompts in the terminal | promptfoo |
+| See every step | Langfuse, Phoenix |
+
+## 5 | l1
+### Look under the bonnet
+```run Two “faithfulness” numbers for one answer
+claims = [True, True, False, None]
+strict = sum(c is True for c in claims) / len(claims)
+kind = sum(c is True for c in claims) / sum(c is not None for c in claims)
+print(f"unclear counts as wrong: {strict:.2f} | unclear is left out: {kind:.2f}")
+```
+
+Same answer, 0.50 and 0.67, and both tools call it *faithfulness*. So a number is only comparable within the same tool, the same version and the same judge. When you update the library, run the old answers once more: if the score moves, it was the ruler and not your system.
+
+Read the prompt it sends to the judge. It's usually in English, made for long texts, and doesn't know what “good” means in your shop. Nearly all tools let you replace it. Do that, and test it with your own twenty marks as in module 4.
+
+## 8 | l2
+### Four habits that keep you honest
+| Habit | Why |
+| Read 20 cases with the lowest score | Half of them are mistakes of the *judge* |
+| Keep old answers and scores | So you can compare after an update |
+| Fix the version of the judge | Otherwise the ruler grows overnight |
+| Export everything as plain JSON | The tool may be gone in two years |
+
+```run Is the change real, or does the judge wobble?
+import random
+random.seed(2)
+def judge(quality): return sum(random.random() < quality for _ in range(100)) / 100
+again = [judge(.80) for _ in range(8)]
+print("the same system, marked eight times:", again)
+spread = max(again) - min(again)
+print(f"it wobbles by {spread:.2f}, so a gain of 0.02 means nothing yet")
+```
+
+Mark the *same* answers eight times, and see how much the number moves by itself. Only a change that's clearly larger is a change. If the wobble is large, take more cases, or let the judge mark three times and take the majority.
+
+And a last trap: numbers that are easy to get become the goal. “Answer relevancy 0.93” is on the dashboard, because the tool offered it. Does anybody act on it? If not, take it off. Three numbers that lead to action beat twenty that decorate.
+
+? Your tool's score rises, your fifty hand-marked cases stay the same. Whom do you believe?
+* The fifty
+- The tool
+- The mean of both
+= They're the reason you know what “good” means.

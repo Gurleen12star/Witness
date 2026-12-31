@@ -331,7 +331,7 @@ function FlowCanvas({ chart, onChange, readOnly, cursorLine, onSelect, active = 
           <Controls showInteractive={false} />
         </ReactFlow>
         {current.nodes.length === 0 && (
-          <p className="pointer-events-none absolute inset-x-4 top-6 text-center text-[0.8125rem] text-muted">
+          <p className="pointer-events-none absolute inset-x-14 top-6 text-center text-[0.8125rem] text-muted">
             {readOnly
               ? "No flowchart."
               : "Plan before you code: add a Start box, then a box for each step."}

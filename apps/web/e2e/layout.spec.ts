@@ -20,6 +20,9 @@ async function answer(page: Page, label: string, next?: string) {
 /** Answers the questionnaire up to `upTo` questions in. */
 async function answerUpTo(page: Page, upTo: number) {
   await page.goto("/start/");
+  // The questions are asked once: answers from the width before would skip them.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
   await expect(question(page)).toHaveText("What are you here for?");
   const steps: [string, string][] = [
     ["Start learning", "Which track"],

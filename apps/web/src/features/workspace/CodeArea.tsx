@@ -839,7 +839,7 @@ export function CodeArea({
             >
               <path d="M5.500 2h5v3h-5zM8 5v2.500M8 7.500l3 2.500-3 2.500-3-2.500zM11 10h2.500v3.500M5 10H2.500v3.500" />
             </svg>
-            <span className="sr-only @[42rem]/code:not-sr-only">Flowchart</span>
+            <span className="sr-only @[58rem]/code:not-sr-only">Flowchart</span>
           </button>
         )}
         {actions}

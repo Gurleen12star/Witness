@@ -34,6 +34,12 @@ const skipTour = (page: Page) =>
     }
   });
 
+/** Witty waits behind its button until a student asks for it. */
+async function openWitty(page: Page) {
+  const button = page.getByRole("button", { name: "Ask Witty", exact: true });
+  if (await button.isVisible()) await button.click();
+}
+
 test("a new student gets the tour, and it doesn't come back once skipped", async ({ page }) => {
   await page.goto("/learn/");
   const tour = page.getByRole("dialog", { name: "Your course map" });
@@ -74,9 +80,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(check.getByText("Not quite.")).toBeVisible();
     await check.getByText("</p>", { exact: true }).click();
     await expect(check.getByText("Right.")).toBeVisible();
-    await expect(page.getByText("Answer the quick check to finish.")).toBeVisible();
-    const second = page.getByRole("group", { name: "Check your understanding" }).nth(1);
-    await second.getByText("Welcome, as a big heading").click();
+    await expect(page.getByText(/^Answer .*quick checks? to finish\.$/)).toBeVisible();
+    // The chapter asks more: try each answer until it's right.
+    const checks = page.getByRole("group", { name: "Check your understanding" });
+    for (let index = 1; index < (await checks.count()); index += 1) {
+      const options = checks.nth(index).locator("label");
+      for (let option = 0; option < (await options.count()); option += 1) {
+        await options.nth(option).click();
+        await expect(checks.nth(index).getByText(/^(Not quite|Right)\./)).toBeVisible();
+        if (await checks.nth(index).getByText("Right.").isVisible()) break;
+      }
+    }
     await finish.click();
     await expect(page.getByText("Lesson done.")).toBeVisible();
     await page.getByRole("button", { name: /^Next:/ }).click();
@@ -407,6 +421,7 @@ test.describe("writing and running code", () => {
     await page.goto("/learn/?lesson=css-3-1");
     await page.getByRole("button", { name: "Start in the editor" }).click();
     await expect(page.locator("[data-editor=monaco] .view-lines")).toBeVisible({ timeout: 30_000 });
+    await openWitty(page);
     await page.getByRole("button", { name: "Make a centred column" }).click();
     await expect(page.getByRole("tab", { name: "style.css" })).toHaveAttribute(
       "aria-selected",
@@ -424,6 +439,7 @@ test.describe("writing and running code", () => {
     await page.goto("/learn/?lesson=html-1-1");
     await page.getByRole("button", { name: "Start in the editor" }).click();
     await expect(page.locator("[data-editor=monaco] .view-lines")).toBeVisible({ timeout: 30_000 });
+    await openWitty(page);
     const ask = page.getByLabel("Ask Witty");
     await ask.fill("please add a numbered list");
     await page.getByRole("button", { name: "Send" }).click();
@@ -441,6 +457,7 @@ test.describe("writing and running code", () => {
     await typeCode(page, "function area(width, height) {\nreturn widht * height;");
     await page.getByRole("button", { name: /^Run/ }).click();
     await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("0/2");
+    await openWitty(page);
     await page.getByLabel("Ask Witty").fill("write the code for me");
     await page.keyboard.press("Enter");
     await expect(
@@ -502,6 +519,7 @@ test.describe("writing and running code", () => {
     await page.goto("/learn/?task=js-2-medium");
     // The editor closes the brace itself.
     await typeCode(page, "function largest(a, b, c) {\nlet best = a;");
+    await openWitty(page);
     await page.getByRole("button", { name: "Is my code right so far?" }).click();
     const talk = page.getByRole("list", { name: "Conversation with Witty" });
     await expect(talk.getByText(/looks fine as far as it goes/)).toBeVisible();
