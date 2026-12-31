@@ -1,3 +1,162 @@
+# 1
+
+## 8 | start
+### Last in, first out
+```run Do the brackets fit?
+def fits(text):
+    pairs, pile = {")": "(", "]": "[", "}": "{"}, []
+    for c in text:
+        if c in "([{": pile.append(c)
+        elif c in pairs and (not pile or pile.pop() != pairs[c]): return False
+    return not pile
+for t in ("{[()]}", "([)]", "((", ")"): print(t, fits(t))
+```
+
+Whatever was opened **last** must be closed **first**: that's exactly what a pile does. There are three ways to fail, and each has its own place in the code: the wrong one is on top, the pile is empty, or something's left at the end.
+
+You use piles all day. The *back* button takes the page you saw last. *Undo* takes back your last change. And when a function calls another, the computer puts a note on a pile about where to go on.
+
+? Which operation can't a stack do quickly?
+* Look at the lowest plate
+- Put one on top
+- Take the top one
+= For that, all others have to come off first.
+
+## 6 | deep
+### Remember the smallest with each plate
+```run Push, pop and smallest in one step each
+class MinStack:
+    def __init__(self): self.s = []
+    def push(self, x): self.s.append((x, min(x, self.s[-1][1]) if self.s else x))
+    def pop(self): return self.s.pop()[0]
+    def smallest(self): return self.s[-1][1]
+m = MinStack()
+for x in (5, 3, 7, 3): m.push(x)
+print(m.smallest(), end=" "); m.pop(); m.pop(); m.pop(); print(m.smallest())
+```
+
+One variable for the smallest isn't enough: when it's taken away, who's next? So each plate carries a note: “The smallest from here down is …” When the plate goes, its note goes with it, and the one below it is still right.
+
+That's a principle you'll often need: store *with each state* what was true at that moment, and going back costs nothing.
+
+## 4 | t2
+### Test yourself
+```worked Shorten a path
+given: “/a/./b/../../c/”
+find: The pile step by step
+- a, then `.` nothing, b | a, b
+- `..` twice | empty
+- c | c
+answer: “/c”. Split at the slashes, skip empty pieces and `.`, and pop for `..` (if there's something there).
+```
+
+# 2
+
+## 8 | start
+### First come, first served
+```run A line that's quick at both ends
+from collections import deque
+line = deque(["Asha", "Dev"])
+line.append("Meera")
+print(line.popleft(), "is served; waiting:", list(line))
+line.appendleft("in a hurry"); print(list(line))
+```
+
+With a normal list, `pop(0)` makes everybody move up one place: with 100,000 people, 100,000 steps for each one served. A `deque` has two open ends and does both in one step.
+
+How can a line be built in an array? As a **ring**: two fingers, front and back, and when the back finger reaches the end, it goes on at place 0 (`% size`). Nobody ever moves. Only the fingers do.
+
+| | Takes out | Used for |
+| Stack | The newest | Undo, brackets, depth-first |
+| Queue | The oldest | Orders, breadth-first |
+| Priority queue | The most important | Hospitals, shortest ways |
+
+? Two stacks can make one queue. How?
+* Push into the first; to take out, tip all into the second when that one's empty
+- It's impossible
+- Always sort them
+= Each element is moved at most twice, so it's O(1) on average.
+
+## 5 | deep
+### Who's waiting for a taller one?
+```run Next larger, and the largest in each window
+from collections import deque
+def next_larger(xs):
+    out, pile = [-1] * len(xs), []
+    for i, x in enumerate(xs):
+        while pile and xs[pile[-1]] < x: out[pile.pop()] = x
+        pile.append(i)
+    return out
+def window_max(xs, k):
+    q, out = deque(), []
+    for i, x in enumerate(xs):
+        while q and xs[q[-1]] <= x: q.pop()
+        q.append(i)
+        if q[0] == i - k: q.popleft()
+        if i >= k - 1: out.append(xs[q[0]])
+    return out
+print(next_larger([2, 1, 5, 3, 4])); print(window_max([1, 3, -1, -3, 5, 3], 3))
+```
+
+The pile holds all who are still waiting. When a taller one comes, everybody smaller gets an answer and leaves. Each goes on once and off once: 2n steps, although a loop stands in a loop.
+
+## 5 | t2
+### Test yourself
+```worked The largest rectangle under a skyline
+given: Heights 2, 1, 5, 6, 2, 3
+find: The idea and the answer
+- For each bar | how far left and right until a *lower* one?
+- 5 | reaches over 5 and 6: 5 × 2 = 10
+- 2 (the fifth) | from 5 to 3: 2 × 4 = 8
+answer: 10. “Next smaller” on both sides, that is, the same pile as above with the sign turned round.
+```
+
+# 3
+
+## 8 | start
+### Calculate without brackets
+```run A pile does the sums
+def rpn(text):
+    pile = []
+    for t in text.split():
+        if t in "+-*/":
+            b, a = pile.pop(), pile.pop()
+            pile.append({"+": a + b, "-": a - b, "*": a * b, "/": a / b if b else None}[t])
+        else: pile.append(int(t))
+        print(f"  {t:>2} → {pile}")
+    return pile[0]
+print(rpn("2 3 4 * +"))
+```
+
+2 + 3 × 4 becomes `2 3 4 * +`: numbers go onto the pile, a sign takes the top two and puts the result back. No rules about what comes first and no brackets are needed, since the *order* says it all.
+
+Take care with the order of a and b: the one on top is the *second*. `5 3 -` is 2, not −2. With + and × nobody notices, so test with − and ÷.
+
+Real programs work like this. Python turns your formula into just such small steps before it runs it.
+
+? What's `4 2 / 3 *`?
+* 6
+- 8
+- 0.67
+= 4 ÷ 2 = 2, then 2 × 3.
+
+## 5 | deep
+### Read it from left to right
+```run + − * in one walk
+def calc(s):
+    pile, num, sign = [], 0, "+"
+    for i, c in enumerate(s):
+        if c.isdigit(): num = num * 10 + int(c)
+        if c in "+-*" or i == len(s) - 1:
+            if sign == "*": pile.append(pile.pop() * num)
+            else: pile.append(num if sign == "+" else -num)
+            num, sign = 0, c
+    return sum(pile)
+print(calc("3 + 2*4 - 1"), calc("10-2*3*2"))
+```
+
+`sign` is always the one *before* the number. Times is done at once, plus and minus are put off by keeping signed parts. At the end, everything is added up. With brackets, call the same function for the inside, or put the state onto a second pile.
+
 # 4
 ## 10 | start
 ### Plates and people

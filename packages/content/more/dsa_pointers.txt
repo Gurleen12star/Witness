@@ -64,3 +64,138 @@ answer: The hash table. If the list were sorted already, or memory were scarce, 
 - Both at once
 - Neither, there's no solution
 = With every other partner the smallest would give an even smaller sum. So it can go.
+
+## 6 | deep
+### Prove that nothing gets lost
+```run The largest puddle between two walls
+def water(h):
+    l, r, best = 0, len(h) - 1, 0
+    while l < r:
+        best = max(best, (r - l) * min(h[l], h[r]))
+        if h[l] < h[r]: l += 1
+        else: r -= 1
+    return best
+print(water([1, 8, 6, 2, 5, 4, 8, 3, 7]))
+```
+
+Why move the *lower* wall? With this wall, any other partner stands closer, and the water never rises above the wall itself. So all of its other pairs are worse, and one may cross it out for good. Each move strikes a whole row of pairs, so n moves settle all n²/2 of them. In an interview, *this sentence* is what's being asked for.
+
+## 4 | t2
+### Test yourself
+```worked Three that make zero
+given: [−1, 0, 1, 2, −1, −4]
+find: All different triples with sum 0
+- Sort | −4, −1, −1, 0, 1, 2
+- Hold one, two pointers for the rest | −1 with (−1, 2) and (0, 1)
+- Skip equal neighbours | no triple comes twice
+answer: (−1, −1, 2) and (−1, 0, 1), in n² steps instead of n³.
+```
+
+# 2
+
+## 8 | start
+### One in, one out
+```run Best three days in a row
+def best3(xs, k=3):
+    s = best = sum(xs[:k])
+    for i in range(k, len(xs)):
+        s += xs[i] - xs[i - k]
+        best = max(best, s)
+    return best
+print(best3([4, 2, 9, 7, 1, 8]))
+```
+
+The window moves by one: a new day comes in on the right, the oldest falls out on the left. The two in the middle needn't be touched. With a window of 1,000 days, you save 998 additions at each step.
+
+It works for whatever can be added *and taken away*: sums, counts, the number of different letters. The largest value can't be taken away so simply: when it leaves, who's the largest now? For that, there's a special queue in the chapter on stacks.
+
+? xs has 10 days, the window 3. How many windows are there?
+* 8
+- 7
+- 10
+= 10 − 3 + 1. The +1 is forgotten most often.
+
+## 6 | deep
+### Grow on the right, shrink on the left
+```run At most two kinds of fruit
+from collections import Counter
+def longest(xs, kinds=2):
+    inside, l, best = Counter(), 0, 0
+    for r, x in enumerate(xs):
+        inside[x] += 1
+        while len(inside) > kinds:
+            inside[xs[l]] -= 1
+            if not inside[xs[l]]: del inside[xs[l]]
+            l += 1
+        best = max(best, r - l + 1)
+    return best
+print(longest([1, 2, 1, 2, 3, 2, 2]))
+```
+
+There's a loop in a loop, and still it's only 2n steps: both ends move forward only. Don't forget the `del`: a counter at 0 would still count as a kind.
+
+It needs one property: if a window is broken, each larger one around it is broken as well. With negative numbers and sums, that isn't true. There, prefix sums with a dictionary help.
+
+## 4 | t2
+### Test yourself
+```worked The shortest with a sum of at least 7
+given: [2, 3, 1, 2, 4, 3]
+find: The windows, step by step
+- 2, 3, 1, 2 = 8 | length 4, shrink: 3, 1, 2 = 6
+- + 4 | 10, shrink to 1, 2, 4 = 7 (3), then 2, 4 = 6
+- + 3 | 9, shrink to 4, 3 = 7: length 2
+answer: 2. For the *shortest*, measure while it's still good, before each shrinking. For the *longest*, measure when it's repaired.
+```
+
+# 3
+
+## 8 | start
+### Turn it into marks first
+```run Longest stretch without a bad day
+def longest(xs, bad, allowed=0):
+    marks = [bad(x) for x in xs]
+    l = count = best = 0
+    for r, m in enumerate(marks):
+        count += m
+        while count > allowed: count -= marks[l]; l += 1
+        best = max(best, r - l + 1)
+    return best
+rain = [0, 3, 0, 0, 12, 0, 0, 0]
+print(longest(rain, lambda mm: mm > 0), longest(rain, lambda mm: mm > 0, allowed=1))
+```
+
+As soon as each day is only a 1 (bad) or a 0 (fine), the numbers don't matter any more. “Longest stretch with at most one bad day” is then the same task for rain, primes, vowels or typing mistakes. Solve it once, and exchange only the little function `bad`.
+
+So the first question about a strange task is: *which yes-or-no hides in it?*
+
+? “Turn at most k zeros into ones, how long can the run of ones get?” What's a bad day here?
+* A zero, and k are allowed
+- A one
+- Each change
+= It's the program above with `allowed = k`. You needn't really turn anything.
+
+## 6 | deep
+### Exactly k, by subtracting
+```run Exactly two odd numbers
+def at_most(xs, k):
+    l = odd = n = 0
+    for r, x in enumerate(xs):
+        odd += x % 2
+        while odd > k: odd -= xs[l] % 2; l += 1
+        n += r - l + 1
+    return n
+xs = [1, 1, 2, 1, 1]
+print("at most 2:", at_most(xs, 2), "| at most 1:", at_most(xs, 1), "| exactly 2:", at_most(xs, 2) - at_most(xs, 1))
+```
+
+“Exactly” is hard for a window, since it's unclear when to shrink. “At most” is easy. And *exactly 2 = at most 2 minus at most 1*. The line `n += r - l + 1` counts all good windows that end at r: from each start between l and r. Learn these two sentences, and a whole family of hard tasks becomes easy.
+
+**More than half**: hold a candidate and a counter, +1 for the same, −1 for another. At 0, take a new candidate. Whoever makes up more than half survives. Check it afterwards if it isn't guaranteed.
+
+## 4 | t2
+### Test yourself
+? How many windows (stretches) does a list with n elements have?
+* n(n + 1) ÷ 2
+- n²
+- 2ⁿ
+= For n = 4: 4 + 3 + 2 + 1 = 10. Subsets would be 2ⁿ: they may have gaps.

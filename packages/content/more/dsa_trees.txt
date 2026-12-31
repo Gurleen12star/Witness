@@ -1,3 +1,176 @@
+# 1
+
+## 7 | start
+### Draw it, and name the parts
+```diagram A small tree
+[8 (root)] -> [3] : left
+[8 (root)] -> [10] : right
+[3] -> [1] : left
+[3] -> [6] : right
+```
+
+8 is the **root**. 1, 6 and 10 have no children: they're **leaves**. 3 is the parent of 1 and 6. The **height** is the longest way down: two steps here.
+
+```run Ask the same question of each node
+class Node:
+    def __init__(self, v, left=None, right=None): self.v, self.left, self.right = v, left, right
+t = Node(8, Node(3, Node(1), Node(6)), Node(10))
+def count(n): return 0 if n is None else 1 + count(n.left) + count(n.right)
+def height(n): return -1 if n is None else 1 + max(height(n.left), height(n.right))
+print("nodes", count(t), "| height", height(t))
+```
+
+Nearly every tree program looks like these two lines: *what do I say for nothing?* And: *what do I make of the answers of my two children?* You never have to think about the whole tree.
+
+? A tree with 1,000 nodes: how high is it at least?
+* 9
+- 500
+- 999
+= A full tree of height 9 has 1,023 places. At worst, it's a chain with height 999.
+
+## 5 | t1
+### A walk with your own pile
+```run Smallest first, without recursion
+class Node:
+    def __init__(self, v, left=None, right=None): self.v, self.left, self.right = v, left, right
+t = Node(8, Node(3, Node(1), Node(6)), Node(10))
+def inorder(n):
+    pile = []
+    while pile or n:
+        while n: pile.append(n); n = n.left
+        n = pile.pop(); yield n.v
+        n = n.right
+print(list(inorder(t)))
+```
+
+“As far left as possible, take one, one step right.” The pile holds the ancestors who still wait for their turn. Because it's a generator, you can stop after the third element: the *third-smallest* in a search tree, without seeing the rest.
+
+## 5 | deep
+### Floor by floor
+```run Level order, and what it shows
+from collections import deque
+tree = {8: (3, 10), 3: (1, 6), 10: (None, 14), 1: (None, None), 6: (None, None), 14: (None, None)}
+q, floors = deque([8]), []
+while q:
+    floors.append([q[i] for i in range(len(q))])
+    for _ in range(len(q)):
+        q.extend(c for c in tree[q.popleft()] if c is not None)
+print(floors, "| seen from the right:", [f[-1] for f in floors])
+```
+
+The trick is `range(len(q))`: at the start of each round, exactly *one* floor is in the queue. Many tasks are this program with another last line: the view from the right, the mean of each floor, the zigzag.
+
+## 6 | t2
+### Test yourself
+```worked Rebuild it in your head
+given: Preorder 8 3 1 6 10, inorder 1 3 6 8 10
+find: The tree
+- Preorder begins with the root | 8
+- In inorder, left of 8 | 1 3 6; right of it: 10
+- Next in preorder | 3 is the root of the left part, with 1 and 6
+answer: The tree from above. Preorder *and* postorder together aren't always enough: with a single child, nobody knows whether it's left or right.
+```
+
+? Which walk do you need to delete a whole tree?
+* Postorder: children first
+- Preorder
+- Inorder
+= Otherwise you've lost the way to the children.
+
+# 2
+
+## 8 | start
+### Carry the rest down
+```run Is there a way with sum 12?
+class Node:
+    def __init__(self, v, left=None, right=None): self.v, self.left, self.right = v, left, right
+t = Node(5, Node(4, Node(3), Node(1)), Node(8))
+def way(n, rest):
+    if n is None: return False
+    rest -= n.v
+    if not n.left and not n.right: return rest == 0
+    return way(n.left, rest) or way(n.right, rest)
+print(way(t, 12), way(t, 13), way(t, 9))
+```
+
+12 = 5 + 4 + 3, 13 = 5 + 8. And 9 = 5 + 4 is *no*, since the 4 isn't a leaf. This is the usual trap: only at a **leaf** may you ask whether it's 0. If you ask at “nothing”, a node with one child gives a wrong yes.
+
+Going down, you *carry* something with you (what's left). Going up, you *bring* something back (yes or no). For any tree task, decide first what goes down and what comes up.
+
+? You want *all* such ways, not only yes or no. What do you carry along as well?
+* The list of nodes up to here, and you take each back after leaving it
+- Nothing more
+- The whole tree
+= Choose, go on, take it back: the same as with toppings.
+
+## 5 | deep
+### The diameter, in one walk
+```run Bring back one number, keep another
+class Node:
+    def __init__(self, v, left=None, right=None): self.v, self.left, self.right = v, left, right
+def diameter(t):
+    best = 0
+    def depth(n):
+        nonlocal best
+        if n is None: return 0
+        l, r = depth(n.left), depth(n.right)
+        best = max(best, l + r)
+        return 1 + max(l, r)
+    depth(t); return best
+print(diameter(Node(1, Node(2, Node(3, Node(4)), Node(5, None, Node(6)))))) 
+```
+
+The longest way (4–3–2–5–6, four steps) doesn't even touch the root. So each node asks: “How long is the way *through me*?”, writes it down if it's the best, and tells its parent only the longer of its two arms, since a way can't go back.
+
+## 4 | t2
+### Test yourself
+? “Is the tree balanced?” Calling height() at each node takes how long at worst?
+* n²; done from below in one walk, it's n
+- n
+- log n
+= Let the function return the height, or −1 for “not balanced”.
+
+# 3
+
+## 6 | start
+### Search like in a phone book
+```run Find, insert, and a wrong tree
+class Node:
+    def __init__(self, v): self.v, self.left, self.right = v, None, None
+def insert(n, v):
+    if n is None: return Node(v)
+    if v < n.v: n.left = insert(n.left, v)
+    elif v > n.v: n.right = insert(n.right, v)
+    return n
+def steps(n, v, k=1): return k if n is None or n.v == v else steps(n.left if v < n.v else n.right, v, k + 1)
+good = bad = None
+for v in (4, 2, 6, 1, 3, 5, 7): good = insert(good, v)
+for v in range(1, 8): bad = insert(bad, v)
+print("mixed order: 7 found after", steps(good, 7), "| sorted order:", steps(bad, 7))
+```
+
+Each step leaves one half behind, *if* both halves are about equal. Put sorted numbers in, and it becomes a chain, as slow as a list. The remedy is the balanced trees of the next module.
+
+? Is it enough to check that each left child is smaller and each right one larger than its parent?
+* No: *all* nodes in the left part must be smaller
+- Yes
+- Only for small trees
+= Check with limits that you carry down: `low < n.v < high`.
+
+## 4 | deep
+### The lowest common ancestor
+In any tree: ask both sides “have you found p or q?” If both say yes, it's *you*. If only one does, pass its answer up. One walk, n steps. In a **search** tree, it's even simpler: walk down from the root. While both values are smaller, go left. While both are larger, go right. The first node where they part is the answer, after as many steps as the tree is high. Sorted data saves work here as well.
+
+## 5 | t2
+### Test yourself
+```worked Delete a node with two children
+given: Delete 8 from a tree with 3 on the left, and 10 and 14 on the right
+find: Who takes its place
+- The next larger one | go right once, then left as far as possible: 10
+- Copy 10 upwards, then delete the old 10 | it has at most one child: easy
+answer: The order stays: 1 3 6 10 14. (The next smaller one, 6, would do as well.)
+```
+
 # 4
 ## 10 | start
 ### Everything that branches is a tree
@@ -84,3 +257,34 @@ print("levels:", height(t), " nodes:", count(t), " sum:", total(t))
 - 51
 - That can't be known
 = Every node except the root has exactly one edge to its parent.
+
+# 5
+
+## 8 | start
+### Turn the mobile
+```worked One rotation
+given: 1, 2 and 3 were put in one after the other: 1 → 2 → 3, all to the right
+find: The tree after one rotation to the left at 1
+- 2 goes up | it becomes the new root
+- 1 becomes its left child, 3 stays its right one
+- If 2 had had a left child | it becomes the right child of 1
+answer: 2 with 1 and 3. Three arrows changed, and the order from left to right is the same as before: 1, 2, 3.
+```
+
+An **AVL tree** does this as soon as one side is two floors deeper than the other. So with a million entries, it's never higher than about 28. A **red-black tree** is a bit more relaxed and turns less often. It's what's behind Java's `TreeMap` and C++'s `std::map`.
+
+In an interview, hardly anybody asks you to write one. They ask *when* you'd need one: if you need things sorted all the time, “the next larger one”, or ranges, while new ones keep coming. For plain finding, a hash table is quicker.
+
+? Which question can a `TreeMap` answer and a `HashMap` can't, except slowly?
+* “What's the first appointment after 3 p.m.?”
+- “What's stored under key 7?”
+- “How many entries are there?”
+= The hash knows no neighbours.
+
+## 4 | t2
+### Test yourself
+? Which case needs *two* rotations in an AVL tree?
+* The new node lies on the inner side: left, then right
+- On the outer side
+- Never
+= First turn the lower one so that all three lie on a line, then turn the upper one.

@@ -1,3 +1,185 @@
+# 1
+
+## 7 | start
+### Count with one line
+```run Which one comes most often?
+votes = ["tea", "dosa", "tea", "idli", "tea", "dosa"]
+count = {}
+for v in votes: count[v] = count.get(v, 0) + 1
+print(count, "→", max(count, key=count.get))
+```
+
+A dictionary works out from the key *where* it lies: the drawer number. So finding takes the same time with ten entries and with ten million. `count.get(v, 0)` means: “What's there already, and 0 if nothing is.”
+
+Without it, you'd compare each vote with each other one: 36 comparisons here, a trillion with a million votes. With it, each vote is touched once.
+
+? What's a good key?
+* Something that can't change: a number, a text, a tuple
+- A list
+- Anything
+= If the key changed, its drawer number would be wrong, and nobody would find it again.
+
+## 6 | t1
+### First that comes only once
+```run Two walks
+from collections import Counter
+def first_single(text):
+    n = Counter(text)
+    return next((i for i, c in enumerate(text) if n[c] == 1), -1)
+print(first_single("swiss"), first_single("aabb"))
+```
+
+In the first walk you count, in the second you ask in the *original order*. One walk isn't enough: when you meet the first w, you can't know whether another one follows. Two walks are still O(n): twice as much isn't another growth.
+
+## 6 | deep
+### When all land in one drawer
+```run A bad hash and a good one
+def longest(hash_, keys, size=101):
+    d = [0] * size
+    for k in keys: d[hash_(k) % size] += 1
+    return max(d)
+keys = [f"item{i}" for i in range(500)]
+print("by length:", longest(len, keys), "in the fullest drawer | by mixing:", longest(lambda s: sum(ord(c) * 31 ** i for i, c in enumerate(s)), keys))
+```
+
+500 keys in 101 drawers should give about 5 each. With the length as the hash, nearly all lie in one drawer, and searching is as slow as in a list. When the table gets about two thirds full, it moves into a larger one. That's one slow moment among many quick ones, so on average each insert still costs the same.
+
+## 6 | t2
+### Test yourself
+```worked Do two words use the same letters?
+given: “listen”, “silent”, n letters each
+find: Time and memory by sorting and by counting
+- Sorting both | n log n
+- Counting up and down in one table of 26 | n, and only 26 numbers
+answer: Counting. If the lengths differ, say no at once.
+```
+
+? A task says: “Is there any number that appears twice?” Shortest solution?
+* `len(set(xs)) != len(xs)`
+- Two loops
+- Sort and search
+= Or stop at the first one that's already in the set: often much earlier.
+
+# 2
+
+## 8 | start
+### Who's my partner?
+```run Two prices that make 100
+def pair(prices, goal):
+    seen = {}
+    for i, p in enumerate(prices):
+        if goal - p in seen: return seen[goal - p], i
+        seen[p] = i
+print(pair([40, 15, 70, 60, 30], 100)); print(pair([50, 20], 100), pair([50, 50], 100))
+```
+
+At each price, don't ask “who fits?”, but “has the *one* who'd fit already been here?” For 60 that's 40. A look into the dictionary, and you're done. One walk instead of all pairs.
+
+**First ask, then write yourself in.** The other way round, a single 50 would find itself as its partner. The last two calls test exactly this.
+
+? The list has 10,000 prices. How many look-ups does it take at most?
+* 10,000
+- 50 million
+- 100
+= One for each price. All pairs would be 50 million.
+
+## 6 | deep
+### Count pairs as they arrive
+```run Three questions of one kind
+from collections import Counter
+def equal_pairs(xs):
+    seen, n = Counter(), 0
+    for x in xs: n += seen[x]; seen[x] += 1
+    return n
+def diff_pairs(xs, k):
+    seen, n = Counter(), 0
+    for x in xs: n += seen[x - k] + seen[x + k]; seen[x] += 1
+    return n
+print(equal_pairs([1, 1, 2, 1, 2]), diff_pairs([1, 5, 3, 4, 2], 2))
+print("divisible by 60:", equal_pairs([30, 30]), "→ partner of r is (60 − r) % 60")
+```
+
+Each new item forms a pair with *all* fitting ones before it. So add their number, not 1. For “sum divisible by 60”, use the remainder as the key, and the partner of remainder 0 is 0 itself: that's what the outer `% 60` is for.
+
+## 6 | t2
+### Test yourself
+```worked Four lists, sum 0
+given: Lists A, B, C, D with 200 numbers each. How many a + b + c + d = 0?
+find: A way that's quick enough
+- All four | 200⁴ = 1.6 billion
+- Count all a + b | 40,000 sums in a dictionary
+- For each c + d ask for −(c + d) | 40,000 questions
+answer: 80,000 steps. Splitting a search into two halves that meet in the middle often turns n⁴ into n².
+```
+
+? In “two sum”, the list is already sorted, and no extra memory is allowed. What do you use?
+* Two pointers from both ends
+- A dictionary
+- Three loops
+= Sorted data knows which way to go.
+
+# 3
+
+## 7 | start
+### The same balance twice
+```run A stretch with sum 0
+def zero_stretch(moves):
+    balance, seen = 0, {0: -1}
+    for i, m in enumerate(moves):
+        balance += m
+        if balance in seen: return seen[balance] + 1, i
+        seen[balance] = i
+print(zero_stretch([4, 2, -3, 1, 6]), zero_stretch([1, 2, 3]))
+```
+
+Your account showed 104 on Monday and again 104 on Thursday. Then everything in between adds up to 0. That's the whole idea: *compare balances instead of adding up stretches*.
+
+The entry `{0: -1}` stands for “before the first day, the balance was 0”. Without it, you'd miss stretches that begin at the very start. Forgetting this line is the most common mistake with this trick.
+
+? You want the *longest* such stretch. What do you store for a balance that comes up again?
+* Only the first day on which it appeared
+- The last day
+- All days
+= The earlier the beginning, the longer the stretch. So don't overwrite it.
+
+## 4 | t1
+### Count the stretches with sum k
+```run How many stretches add up to k?
+def count_k(xs, k):
+    seen, s, n = {0: 1}, 0, 0
+    for x in xs:
+        s += x; n += seen.get(s - k, 0); seen[s] = seen.get(s, 0) + 1
+    return n
+print(count_k([1, 1, 1], 2), count_k([3, 4, -7, 7], 7))
+```
+
+Works with negative numbers as well, where a sliding window fails.
+
+## 6 | deep
+### Give each thing a +1 or −1
+```run As many a as b
+def balanced(text):
+    s, first, best = 0, {0: -1}, 0
+    for i, c in enumerate(text):
+        s += 1 if c == "a" else -1
+        if s in first: best = max(best, i - first[s])
+        else: first[s] = i
+    return best
+print(balanced("aababbb"), balanced("aaaa"))
+```
+
+“As many of these as of those” becomes “sum 0”. “Divisible by k” becomes “the same remainder”. “At most two letters odd” becomes a mask of bits that's the same twice. Once you see the balance in it, all of them are the same ten lines.
+
+## 6 | t2
+### Test yourself
+```worked By hand
+given: [5, 0, 5, −5], k = 5
+find: The stretches with sum 5
+- Balances | 0, 5, 5, 10, 5
+- Pairs with a difference of 5 (later − earlier) | (0,5), (0,5), (0,5), (5,10), (5,10)
+answer: 5: [5], [5, 0], [5, 0, 5, −5], [0, 5], [5]. Check it by writing them out. With small examples, that's the best test.
+```
+
 # 4
 ## 10 | start
 ### The idea: calculate where it must lie

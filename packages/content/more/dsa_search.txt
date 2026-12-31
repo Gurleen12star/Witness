@@ -1,3 +1,175 @@
+# 1
+
+## 7 | start
+### Halve, halve, halve
+```run Watch the range shrink
+def search(xs, x):
+    l, r = 0, len(xs) - 1
+    while l <= r:
+        m = (l + r) // 2
+        print(f"  {l}–{r}: look at {xs[m]}")
+        if xs[m] == x: return m
+        if xs[m] < x: l = m + 1
+        else: r = m - 1
+    return -1
+print(search([3, 8, 12, 19, 25, 31, 40], 31)); print(search([3, 8, 12], 9))
+```
+
+Each look throws half of the rest away. Seven elements need at most 3 looks, a million 20, a billion 30. The price: the data must be **sorted**, and you must be able to jump to any place.
+
+Two lines decide whether it's right: `l <= r` (one element left still has to be looked at) and `m + 1`, `m − 1` (the middle has been checked). Write `l = m`, and it can run for ever.
+
+? What comes out if the value appears several times?
+* Any of them: whichever the middle hits first
+- Always the first
+- All of them
+= For the *first* one, you need the border version of the next section.
+
+## 5 | deep
+### One pattern for all borders
+```run The first place where it turns to yes
+def first(lo, hi, ok):
+    while lo < hi:
+        m = (lo + hi) // 2
+        if ok(m): hi = m
+        else: lo = m + 1
+    return lo
+xs = [2, 4, 4, 4, 7, 9]
+a = first(0, 6, lambda i: xs[i] >= 4); b = first(0, 6, lambda i: xs[i] > 4)
+print("first 4 at", a, "| after the last at", b, "| how many:", b - a)
+print("root of 2,000,000:", first(0, 2_000_000, lambda k: (k + 1) ** 2 > 2_000_000))
+```
+
+no, no, no, **yes**, yes, yes: whenever a question has this shape, you can halve. If the answer is `len(xs)`, nothing fits. Learn this one form with `lo < hi` and `hi = m` by heart, and you never have to think about ±1 again.
+
+# 2
+
+## 7 | start
+### Two piles, always the smaller one
+```run Merge, and sort with it
+def merge(a, b):
+    out, i, j = [], 0, 0
+    while i < len(a) and j < len(b):
+        if a[i] <= b[j]: out.append(a[i]); i += 1
+        else: out.append(b[j]); j += 1
+    return out + a[i:] + b[j:]
+def sort(xs):
+    if len(xs) < 2: return xs
+    m = len(xs) // 2
+    return merge(sort(xs[:m]), sort(xs[m:]))
+print(merge([2, 5, 9], [1, 5, 6])); print(sort([5, 2, 9, 1, 5, 6]))
+```
+
+Only the two top cards matter: the smallest of all is one of them. So merging n cards takes n steps.
+
+Sorting then almost happens by itself. Split in halves until each pile has one card (it's sorted already!), and merge back. That's log₂ n floors with n steps each: **n log n**. For a million cards, 20 million steps, and not the 500 billion of comparing everybody with everybody.
+
+`<=` and not `<`: among equals, the left one goes first. So they keep their order, and the sort is *stable*.
+
+? What does merge sort need that others don't?
+* A second pile of the same size as memory
+- A sorted beginning
+- Numbers without doubles
+= O(n) extra. For linked lists, it needs hardly any.
+
+## 6 | t1
+### Several wishes at once
+```run Marks down, name up
+students = [("Asha", 82), ("Dev", 91), ("Meera", 82), ("Ravi", 55)]
+print(sorted(students, key=lambda s: (-s[1], s[0])))
+from functools import cmp_to_key
+nums = ["3", "30", "34", "5", "9"]
+print("".join(sorted(nums, key=cmp_to_key(lambda a, b: -1 if a + b > b + a else 1))))
+```
+
+A tuple is compared from left to right: first the marks, and only for equal ones the name. The minus turns the direction for numbers. For texts, there's no minus: then sort twice, first by the less important one. That works because the sort is stable.
+
+The second example can't be done with a key. “3 before 30?” depends on *both*: 330 or 303? So one hands over a comparison. It must be consistent (if a before b and b before c, then a before c), or the result is chance.
+
+## 6 | deep
+### Quicksort, and picking the k-th
+```run Partition around a pivot
+import random
+random.seed(1)
+def kth(xs, k):
+    p = random.choice(xs)
+    small, same = [x for x in xs if x < p], xs.count(p)
+    if k < len(small): return kth(small, k)
+    if k < len(small) + same: return p
+    return kth([x for x in xs if x > p], k - len(small) - same)
+xs = [9, 1, 7, 3, 7, 5]
+print("smallest", kth(xs, 0), "| median-like", kth(xs, 3), "| largest", kth(xs, 5))
+```
+
+Quicksort sorts both sides, quickselect only goes into *one*: n + n/2 + n/4 … = 2n steps on average. The random pivot protects against the worst case, a list that's sorted already and always split into 0 and n − 1.
+
+What does your language really use? Python: Timsort, a merge sort that uses stretches which are sorted already. Java: Timsort for objects, a quicksort for numbers. No sort that only compares can beat n log n. Counting sort can, when the values are small whole numbers.
+
+## 3 | t2
+### Test yourself
+? Sort words by length, equal ones in the old order. What do you need?
+* A stable sort with the length as key
+- Any sort
+- A sort for each length
+= Python's `sorted(words, key=len)` is stable.
+
+# 3
+
+## 7 | start
+### Try a speed, not a pile
+```run How slowly may Koko eat?
+from math import ceil
+piles, hours = [3, 6, 7, 11], 8
+def enough(speed): return sum(ceil(p / speed) for p in piles) <= hours
+lo, hi = 1, max(piles)
+while lo < hi:
+    m = (lo + hi) // 2
+    print(f"  speed {m}: {sum(ceil(p / m) for p in piles)} hours →", "enough" if enough(m) else "too slow")
+    if enough(m): hi = m
+    else: lo = m + 1
+print("slowest:", lo)
+```
+
+You don't search in the *piles*, you search among the possible *answers*, 1 to 11. Whether one speed is enough is easy to check. And if 4 is enough, 5 is as well: no, no, no, yes, yes, yes. So it can be halved.
+
+Whenever a task says “smallest … so that it's still possible”, and checking a guess is easy, use this trick. Ships and days, painters and boards, cables and lengths: always the same ten lines, only `enough` changes.
+
+? Why does `hi = max(piles)` suffice as the upper limit?
+* She only touches one pile an hour, so faster brings nothing more
+- It's a guess
+- Because of the hours
+= Choose limits you can *prove*: at `hi`, the answer must surely be yes.
+
+## 6 | deep
+### Cut a list into k parts
+```run The largest part as small as possible
+def parts(xs, limit):
+    n, s = 1, 0
+    for x in xs:
+        if s + x > limit: n, s = n + 1, 0
+        s += x
+    return n
+def split(xs, k):
+    lo, hi = max(xs), sum(xs)
+    while lo < hi:
+        m = (lo + hi) // 2
+        lo, hi = (lo, m) if parts(xs, m) <= k else (m + 1, hi)
+    return lo
+print(split([7, 2, 5, 10, 8], 2), split([1, 2, 3], 3))
+```
+
+The check is greedy: fill a part until the next one doesn't fit any more. The lower limit is `max(xs)`, since the largest element has to fit somewhere. Time: n for each check, log(sum) checks.
+
+The mirror image, “the smallest distance as large as possible”, turns yes and no round: yes, yes, yes, **no**. Then search for the *last* yes, and round the middle up: `m = (lo + hi + 1) // 2`, or it runs for ever.
+
+## 2 | t2
+### One more
+? The answer is a decimal number, such as a length of cable. When do you stop?
+* After a fixed number of halvings, such as 60
+- When lo == hi
+- Never
+= With decimals, lo and hi may never become equal.
+
 # 4
 ## 10 | start
 ### Guess my number
@@ -84,3 +256,40 @@ print("smallest capacity:", low, "with", days(low), "days; one less needs", days
 - The list gets unsorted
 - Nothing, both mean the same
 = With low = 4 and high = 5, mid is 4 again, and nothing changes any more.
+
+## 3 | t2
+### One more
+? 1,000 sorted names, one search. Another time: 1,000 unsorted names, one search. What do you use?
+* Binary for the first, linear for the second
+- Sort first in both cases
+- Linear in both
+= Sorting costs n log n. For a single search, it isn't worth it. For a hundred, it is.
+
+# 5
+
+## 6 | start
+### Like cards in your hand
+```run Insertion sort, step by step
+def insertion(xs):
+    for i in range(1, len(xs)):
+        x, j = xs[i], i
+        while j and xs[j - 1] > x: xs[j] = xs[j - 1]; j -= 1
+        xs[j] = x; print("  ", xs)
+    return xs
+insertion([5, 2, 4, 1])
+```
+
+The left part is always sorted. Each new card slides left until it fits. For a nearly sorted hand, that's hardly any work: n steps. For one in reverse order, n²/2.
+
+That's why it's still in use today. For fewer than about 40 elements, it beats the clever ones, since it has no overhead. So Timsort uses it for its small pieces.
+
+| Sort | Idea |
+| Bubble | Swap neighbours until nothing moves |
+| Selection | Find the smallest, put it at the front |
+| Insertion | Slide each one into place |
+
+? Which one does the *fewest swaps*?
+* Selection: at most n − 1
+- Bubble
+- Insertion
+= Useful when moving is expensive, such as heavy boxes.

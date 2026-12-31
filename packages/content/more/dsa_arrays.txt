@@ -1,3 +1,126 @@
+# 1
+
+## 6 | start
+### Why the first box is number 0
+```worked Where's box 5?
+given: The row begins at address 1,000, each box takes 4 bytes
+find: The address of box 5
+- 1,000 + 5 × 4 | 1,020
+answer: One multiplication and one addition, whether the row has ten boxes or ten million. The index says how *far* the box is from the beginning, so the first one is 0 away.
+```
+
+That's the strength of arrays: jump anywhere in one step. The weakness: to put something in at the front, all others must move by one. A thousand elements, a thousand moves. At the end, it costs hardly anything.
+
+? What does `xs[len(xs)]` give?
+* An error: the last one is at `len(xs) - 1`
+- The last one
+- The first one
+= Off by one is the most common mistake in all of programming.
+
+## 6 | deep
+### Say the question in one sentence
+```run Best profit with one purchase and one sale
+def profit(prices):
+    lowest, best = prices[0], 0
+    for p in prices[1:]:
+        best = max(best, p - lowest)
+        lowest = min(lowest, p)
+    return best
+print(profit([7, 1, 5, 3, 6, 4]), profit([7, 6, 4]))
+```
+
+At each day, ask: “If I sold *today*, when should I have bought?” On the cheapest day so far. So one number is all you must remember about the past. All pairs would be n²/2 comparisons, and this is n.
+
+The order of the two lines matters: first sell, then update the lowest. Otherwise you could buy and sell on the same day. It makes no difference here, but it does when a real gain is demanded.
+
+# 2
+
+## 7 | start
+### Prepare once, answer a hundred times
+```run Sales between any two days
+sales = [5, 3, 8, 2, 7]
+P = [0]
+for s in sales: P.append(P[-1] + s)
+print(P)
+def between(l, r): return P[r + 1] - P[l]
+print(between(1, 3), "= 3 + 8 + 2", "|", between(0, 4), "= everything")
+```
+
+`P[i]` is the sum of the first i days. Two such numbers, subtracted, give any stretch in between. A hundred questions about a million days: 100 million steps without the preparation, and about a million with it.
+
+The extra 0 at the front saves you a special case for stretches that begin on the first day. With it, P is one longer than the list, and that's where the `+ 1` comes from.
+
+? A single day is corrected. How many entries of P change?
+* All from that day on
+- One
+- None
+= So prefix sums are for data that stands still. If it changes all the time, there's the Fenwick tree.
+
+## 6 | deep
+### Read and write with two fingers
+```run Zeros to the end, order kept
+def zeros_last(a):
+    write = 0
+    for read in range(len(a)):
+        if a[read] != 0:
+            a[write], a[read] = a[read], a[write]; write += 1
+    return a
+print(zeros_last([0, 3, 0, 5, 9])); print(zeros_last([0, 0])); print(zeros_last([1, 2]))
+```
+
+`read` looks at each element, `write` marks the next free place for a good one. Everything before `write` is finished: that sentence stays true in each round (the *invariant*), so the end result must be right.
+
+The same two fingers remove doubles from a sorted list (`if a[read] != a[write - 1]`), throw out a value, or keep at most two of each. Only the condition changes.
+
+# 3
+
+## 7 | start
+### Is the past helping or hurting?
+```run The best stretch, with its days
+def best_stretch(xs):
+    best, run, start, where = xs[0], 0, 0, (0, 0)
+    for i, x in enumerate(xs):
+        if run <= 0: run, start = 0, i
+        run += x
+        if run > best: best, where = run, (start, i)
+    return best, where
+print(best_stretch([2, -5, 4, -1, 3, -6, 2])); print(best_stretch([-4, -2, -7]))
+```
+
+At each day there's one question: “Does the sum up to yesterday help me?” If it's positive, take it along. If it's negative, leave it behind and begin anew today. This is **Kadane's algorithm**, a single walk, where trying all stretches takes n² steps.
+
+The second call is the famous edge: only losses. The answer is −2, the smallest loss, and not 0, unless the task allows an empty stretch. *Ask*.
+
+? The run is at −3 and today brings 10. What's the new run?
+* 10: starting again is better than 7
+- 7
+- −3
+= A negative past only pulls you down.
+
+## 7 | deep
+### Walk through a grid without falling off
+```run Neighbours and turning
+g = [[1, 2, 3], [4, 5, 6]]
+rows, cols = len(g), len(g[0])
+def near(r, c): return [g[r + a][c + b] for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1)) if 0 <= r + a < rows and 0 <= c + b < cols]
+print("around 1:", near(0, 0), "| around 5:", near(1, 1))
+print("turned right:", [list(x) for x in zip(*g[::-1])])
+print("down the diagonals:", [[g[r][c] for r in range(rows) for c in range(cols) if r + c == d] for d in range(rows + cols - 1)])
+```
+
+- **Rows first**: `g[r][c]`, never x and y. Give the variables these names, and half of all mistakes are gone.
+- **Check the borders before you look**: in Python, −1 is no error. It quietly gives the last row.
+- `[[0] * cols] * rows` makes *one* row with several names. Write `[[0] * cols for _ in range(rows)]`.
+- All cells on one diagonal have the same r + c, on the other one the same r − c.
+
+```worked Search a sorted grid
+given: Rows and columns rise. Search 5 in [[1, 4, 7], [2, 5, 8], [3, 6, 9]], beginning at the top right
+find: The way
+- 7 > 5 | go left: 4
+- 4 < 5 | go down: 5 ✓.
+answer: Each step throws out a whole row or column, so at most rows + columns steps.
+```
+
 # 4
 ## 10 | start
 ### A street where all houses are equally wide

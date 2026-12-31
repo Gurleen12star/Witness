@@ -1,3 +1,113 @@
+# 1
+
+## 5 | start
+### Count the steps, not the seconds
+```run The same question, two ways
+def by_loop(n): return sum(range(n + 1)), n + 1
+def by_formula(n): return n * (n + 1) // 2, 1
+for n in (10, 1000, 100_000): print(n, "loop: steps", by_loop(n)[1], "| formula: step", by_formula(n)[1], "| equal:", by_loop(n)[0] == by_formula(n)[0])
+```
+
+Seconds depend on the computer. Steps don't. So we ask: if the input gets ten times as large, how many times more steps? For the loop ten times, for the formula none at all.
+
+## 6 | deep
+### Read the limit, know the answer
+```worked Which growth is allowed?
+given: About 10⁸ simple steps a second. The task says n ≤ 200,000 and one second
+find: What's still possible
+- n² | 4 × 10¹⁰: 400 s, no
+- n log n | 200,000 × 18 = 3.6 million: fine
+- n | fine
+answer: Sorting is allowed, two loops inside each other aren't. The limit in the text is the best hint there is.
+```
+
+| n up to | Usually meant |
+| 20 | 2ⁿ: try all subsets |
+| 500 | n³ |
+| 5,000 | n² |
+| 10⁵ to 10⁶ | n log n or n |
+| 10¹⁸ | log n: halving, or a formula |
+
+# 2
+
+## 7 | start
+### Three small notebooks
+```run Sum, best and count in one walk
+def look(xs):
+    total, best, big = 0, xs[0], 0
+    for x in xs:
+        total += x
+        if x > best: best = x
+        if x > 10: big += 1
+    return total, best, big
+print(look([4, 12, 7, 30])); print(look([-5, -2]))
+```
+
+Each notebook begins with a sensible value. A sum begins at 0. The *best* begins with the first element, not with 0: otherwise the second call would say that the largest of −5 and −2 is 0. A product would begin at 1.
+
+Ask of any first problem: “What do I have to remember while I walk?” One number? Two? A list? If it's only a handful, one loop is enough, and the memory stays the same for ten elements and for ten million.
+
+? You're looking for the *second* largest. How many notebooks do you need?
+* Two: the best and the second best
+- One
+- The whole sorted list
+= If a new one beats the best, the old best moves down to second place.
+
+## 6 | deep
+### Digit by digit
+```run Sum, reverse, palindrome
+def digits(n):
+    while n: n, d = divmod(n, 10); yield d
+n = 12_321
+rev = 0
+for d in digits(n): rev = rev * 10 + d
+print("sum", sum(digits(n)), "| reversed", rev, "| palindrome", rev == n, "| count", len(list(digits(n))))
+print("trap:", list(digits(0)), "← 0 has a digit, too")
+```
+
+The number loses a digit with each round, so a number n has about log₁₀ n rounds: 18 rounds for a billion billion. In other bases, only the 10 changes: with 2, you get the bits.
+
+In Java and C++, watch the size when you build a new number: `rev * 10 + d` can become larger than an `int`. Check it *before* multiplying, or use `long`. And −7 % 10 is −7 there, while Python says 3.
+
+# 3
+
+## 7 | start
+### Only search up to the root
+```run All divisors, in pairs
+def divisors(n):
+    small, large, i = [], [], 1
+    while i * i <= n:
+        if n % i == 0:
+            small.append(i)
+            if i != n // i: large.append(n // i)
+        i += 1
+    return small + large[::-1]
+print(divisors(36), divisors(97))
+```
+
+For 36, you only look at 1 to 6. For a trillion, it's a million steps instead of a trillion. Each divisor below the root brings its partner above it along, for free. The one special case is 6 × 6: it must count only once.
+
+A number with exactly two divisors is a **prime**. So the test is the same loop: if nothing divides it up to the root, nothing does. That 1 isn't a prime, and 2 is the only even one, are the two edges on which tests love to trip people up.
+
+? Why is it enough to stop at the root?
+* If both factors were larger than the root, their product would be larger than n
+- Larger ones are rare
+- It's only a guess
+= One of the two is always at most √n.
+
+## 6 | deep
+### Subtract until it fits
+```run Euclid, watched
+def gcd(a, b):
+    while b: print(f"{a} = {a // b} × {b} + {a % b}"); a, b = b, a % b
+    return a
+g = gcd(84, 36); print("gcd", g, "| lcm", 84 * 36 // g)
+```
+
+Whatever divides both numbers also divides the remainder. So the question about 84 and 36 is the same as about 36 and 12, and then 12 and 0. The numbers at least halve every two rounds, so even with 100 digits it takes only some hundreds of steps.
+
+It's good for: shortening fractions, “after how many days do both buses meet again?” (lcm), and whether a jump of k around a circle of n places reaches all of them (only if gcd(n, k) = 1). For the lcm, divide *before* you multiply, or the number gets needlessly large.
+
 # 4
 ## 12 | start
 ### A problem isn't a program yet

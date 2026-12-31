@@ -202,7 +202,7 @@ For a folder, the letters mean something slightly different. `r` lets you see th
 ## 5 | start
 ### Four ways to talk
 | Way | Like | Good for |
-| Pipe | A tube from one to the other | `ls \| wc -l` |
+| Pipe | A tube from one to the other | counting what `ls` lists, with `wc -l` |
 | Message queue | A letter box | Letters wait until somebody reads them |
 | Shared memory | One notebook for both | The fastest, but needs a lock |
 | Socket | A telephone | Works between two computers as well |

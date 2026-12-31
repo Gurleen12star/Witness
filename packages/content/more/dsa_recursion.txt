@@ -83,3 +83,141 @@ same: Each can be turned into the other, if need be with a stack of one's own.
 - It runs once and stops
 - The computer finds a simple case itself
 = Without an end, one slip after another is put on the pile.
+
+## 6 | deep
+### Count the calls
+```run The same function, with and without a memory
+from functools import lru_cache
+calls = 0
+def fib(n):
+    global calls; calls += 1
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+fib(20); print("without:", calls, "calls")
+@lru_cache(None)
+def quick(n): return n if n < 2 else quick(n - 1) + quick(n - 2)
+quick(20); print("with a memory:", quick.cache_info().misses)
+```
+
+Two questions give you the cost of any recursion: *how many calls?* and *how much work in each?* Two calls with half the size and n steps: n log n (merge sort). Two calls with size minus 1: 2ⁿ. One call with half the size: log n.
+
+The memory is as deep as the tree, not as large. In Python, it ends at a depth of about 1,000: `sys.setrecursionlimit` moves the wall, and a loop with your own stack removes it.
+
+## 3 | t2
+### Test yourself
+? `def f(n): return n * f(n - 1)`. What's missing?
+* The end: `if n == 0: return 1`
+- A loop
+- Nothing
+= Without it, it falls into the negative numbers until the memory is full.
+
+# 2
+
+## 8 | start
+### Yes or no for each topping
+```run All sets, as a tree of decisions
+def sets(items, i=0, chosen=()):
+    if i == len(items): return [chosen]
+    return sets(items, i + 1, chosen) + sets(items, i + 1, chosen + (items[i],))
+all_ = sets(["olives", "cheese", "corn"])
+print(len(all_)); print(all_)
+```
+
+Three toppings, twice as many sets with each: 2 × 2 × 2 = 8. The empty one belongs to them, a plain pizza.
+
+The function trusts itself. It decides about *one* topping and hands the rest to a copy of itself, which does the same with one fewer. When there are none left, a finished set is there. Draw this tree on paper once, with all 8 leaves. After that, you can read any program of this kind.
+
+With 20 toppings, it's a million sets, with 40 a trillion. So such tasks always come with small numbers, and a small limit in the text is a hint that it's meant to be done this way.
+
+? How many of the 8 sets contain cheese?
+* 4
+- 3
+- 8
+= Half: for each set without it, there's one with it.
+
+## 6 | deep
+### One list, shared by all
+```run Orders, and sets with doubles
+def orders(xs):
+    out, now, used = [], [], [False] * len(xs)
+    def go():
+        if len(now) == len(xs): out.append(now[:]); return
+        for i, x in enumerate(xs):
+            if used[i] or (i and xs[i] == xs[i - 1] and not used[i - 1]): continue
+            used[i] = True; now.append(x)
+            go()
+            now.pop(); used[i] = False
+    xs.sort(); go(); return out
+print(orders([1, 2, 1])); print(len(orders([1, 2, 3, 4])))
+```
+
+Choose, go on, **take it back**. After `go()`, everything must be as it was before, or the next branch inherits rubbish. And `now[:]`, a copy: otherwise all results are the same list, and it's empty at the end.
+
+The strange condition skips equal neighbours, so that 1, 1, 2 doesn't come out twice. For it to work, the list has to be sorted.
+
+## 3 | t2
+### Test yourself
+? How many orders of 5 different books are there?
+* 120
+- 25
+- 32
+= 5 × 4 × 3 × 2 × 1. And 32 = 2⁵ would be the sets.
+
+# 3
+
+## 8 | start
+### Turn back early
+```run Sum 10, with and without looking ahead
+def find(xs, goal, cut):
+    steps, out = 0, []
+    def go(i, now, s):
+        nonlocal steps; steps += 1
+        if s == goal: out.append(now); return
+        for j in range(i, len(xs)):
+            if cut and s + xs[j] > goal: break
+            if s < goal or not cut: go(j + 1, now + [xs[j]], s + xs[j])
+    go(0, [], 0); return out, steps
+xs = [2, 3, 5, 7, 8, 9, 11, 12, 14, 15]
+for cut in (False, True): r, n = find(xs, 10, cut); print("cutting:", cut, "| found", r, "| steps", n)
+```
+
+The list is sorted and all numbers are positive. So if 7 is already too much, 8 and 9 are, too: *break*, and not just skip. The same answers with a fraction of the steps.
+
+A good cut asks two things: “Can this still become a solution?” and “Can I prove that it can't?” A cut that's only a feeling loses solutions, and that's worse than being slow.
+
+? There are negative numbers in the list. Is the cut still right?
+* No: a sum above 10 could come down again
+- Yes
+- Only with zeros
+= Each cut rests on a condition. Say it aloud.
+
+## 6 | t1
+### Four queens, watched
+```run One queen for each row
+def queens(n):
+    out = []
+    def go(r, cols, d1, d2, now):
+        if r == n: out.append(now); return
+        for c in range(n):
+            if c not in cols and r + c not in d1 and r - c not in d2:
+                go(r + 1, cols | {c}, d1 | {r + c}, d2 | {r - c}, now + [c])
+    go(0, set(), set(), set(), []); return out
+for n in (4, 6, 8): print(n, "queens:", len(queens(n)), "ways", queens(n)[:1])
+```
+
+Three sets replace every search over the board. All squares on one diagonal have the same `r + c`, on the other one the same `r - c`. One queen for each row is built in by the way we go through it, so rows needn't be checked.
+
+Placing 8 queens anywhere would be 4 billion boards. With one for each row, 16 million, and with the cuts only about 2,000 steps. For Sudoku, go further: fill the cell with the *fewest* possibilities first.
+
+## 4 | deep
+### Walk through a maze and back
+In a maze, mark a cell when you enter it, and *unmark* it when you leave without success, if you're looking for all ways. If you only want to know whether there *is* a way, leave the mark: a cell that failed once will always fail. This tiny difference decides between 2ⁿ and n steps. So ask yourself: “Does the result from here depend on how I got here?” If not, never come back.
+
+## 4 | t2
+### Test yourself
+```worked Which cut is right?
+given: Cut a text into words from a list. “aaaaab”, list: a, aa, aaa
+find: Why it takes so long, and the cure
+- Many ways lead to the same rest | “aab” is tried again and again
+- The rest “b” can never be cut
+answer: Remember for each beginning whether it can work: n beginnings instead of 2ⁿ ways. That's no longer cutting: it's the step to dynamic programming.
+```

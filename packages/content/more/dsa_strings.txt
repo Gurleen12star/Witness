@@ -1,3 +1,145 @@
+# 1
+
+## 7 | start
+### Everything you know from arrays
+```run Count, turn, compare
+text = "banana"
+print(text[0], text[-1], len(text), text[1:4], text[::-1])
+print({c: text.count(c) for c in sorted(set(text))})
+words = "tea is good".split()
+print(" ".join(w[::-1] for w in words), "|", " ".join(reversed(words)))
+```
+
+One thing is different from a list: a text **can't be changed**. `text[0] = "B"` is an error. Each “change” makes a new text. So don't build a long one with `s += c` in a loop: with 100,000 letters, that may copy again and again. Collect the pieces in a list, and join them at the end with `"".join(parts)`.
+
+The same holds for Java (use `StringBuilder`). In C++, texts can be changed in place.
+
+? How long does it take to compare two texts of 1,000 letters?
+* Up to 1,000 steps
+- One step
+- 1,000,000
+= Letter by letter, until one differs. People forget this when they put comparisons into loops.
+
+## 6 | deep
+### Shift letters with numbers
+```run Caesar, and groups of anagrams
+def shift(s, k): return "".join(chr((ord(c) - 97 + k) % 26 + 97) if c.islower() else c for c in s)
+print(shift("tea at xyz", 3), "→", shift(shift("tea at xyz", 3), -3))
+groups = {}
+for w in ("eat", "tea", "tan", "ate", "nat"):
+    key = tuple(w.count(chr(97 + i)) for i in range(26))
+    groups.setdefault(key, []).append(w)
+print(list(groups.values()))
+```
+
+`ord(c) - 97` turns a–z into 0–25, so a list of 26 numbers can replace a dictionary: quicker, and always the same size. As a key, such a counter costs n steps for a word, against n log n for sorting its letters.
+
+! This only works for a–z. With “É” or “न”, the number lies far outside. Ask which letters may come, or take a dictionary.
+
+# 2
+
+## 7 | start
+### Two fingers move inwards
+```run Clean on the way
+def palindrome(s):
+    l, r = 0, len(s) - 1
+    while l < r:
+        if not s[l].isalnum(): l += 1
+        elif not s[r].isalnum(): r -= 1
+        elif s[l].lower() != s[r].lower(): return False
+        else: l += 1; r -= 1
+    return True
+print(palindrome("A man, a plan, a canal: Panama"), palindrome("tea"), palindrome(""))
+```
+
+`s == s[::-1]` is shorter and needs a copy of the text. The two fingers need no extra memory, and they stop at the first difference: for a long text that differs at the very beginning, after a single step.
+
+The variation they like to ask: “May it be one after removing *one* letter?” At the first difference, there are only two chances: leave out the left one or the right one. Check both rests, and you're done, still in one walk.
+
+? How many comparisons does a palindrome of 9 letters need?
+* 4
+- 9
+- 8
+= The middle one is alone and always fits.
+
+## 6 | deep
+### Middles, odd and even
+```run The longest one inside
+def longest(s):
+    best = ""
+    for m in range(len(s)):
+        for l, r in ((m, m), (m, m + 1)):
+            while l >= 0 and r < len(s) and s[l] == s[r]: l -= 1; r += 1
+            if r - l - 1 > len(best): best = s[l + 1:r]
+    return best
+print(longest("babad"), longest("cbbd"), longest("forgeeksskeegfor"))
+```
+
+A palindrome grows from its middle, which is a letter (“bab”) or a gap (“bb”). There are 2n − 1 middles, and each grows by at most n/2 steps: n² in all. Trying all pieces and checking each would be n³. After the loop, both fingers stand one *too far*: hence `l + 1` and `r - l - 1`.
+
+There's also a way with n steps (Manacher). Know its name and its idea (use what you know from the mirrored side), and nobody will ask for more.
+
+## 5 | t2
+### Test yourself
+```worked Can these letters make a palindrome?
+given: “aabbc”, and “aabc”
+find: The answer without trying any order
+- Odd counts in “aabbc” | only c: one is allowed, in the middle
+- Odd counts in “aabc” | b and c: too many
+answer: Yes, no. Rule: at most one letter may come an odd number of times. Count and look: n steps.
+```
+
+# 3
+
+## 8 | start
+### One letter at a time
+```run Take numbers out of a text
+def numbers(text):
+    out, now = [], 0; inside = False
+    for c in text + " ":
+        if c.isdigit(): now = now * 10 + int(c); inside = True
+        elif inside: out.append(now); now, inside = 0, False
+    return out
+print(numbers("3a12b007"), numbers("tea"), numbers("42"))
+```
+
+Two notebooks: the number so far, and whether we're *inside* one. At each letter, decide: does it go on, or is something finished? The space added at the end closes the last number, so that it isn't forgotten. That's a small trick for nearly every task of this kind.
+
+The same pattern squeezes texts: “aaabcc” → “a3b1c2”. Go on while the letter is the same, write it down when it changes, and don't forget the last group.
+
+| Task | What do you carry along? |
+| Read numbers | The number so far |
+| Squeeze | The letter and how often |
+| Longest word | The length now and the best |
+| Brackets | A pile of the open ones |
+
+? What does the function give for “007” when you leave out `inside`?
+* It can't tell 0 from “no number”
+- 7, all is well
+- An error
+= A value that also means “nothing” is always a trap.
+
+## 5 | deep
+### KMP, seen at work
+```run How far back after a mismatch?
+def borders(p):
+    b, k = [0] * len(p), 0
+    for i in range(1, len(p)):
+        while k and p[i] != p[k]: k = b[k - 1]
+        k += p[i] == p[k]; b[i] = k
+    return b
+def find(t, p):
+    b, k = borders(p), 0
+    for i, c in enumerate(t):
+        while k and c != p[k]: k = b[k - 1]
+        k += c == p[k]
+        if k == len(p): return i - k + 1
+    return -1
+print(borders("ababac"), find("abababac", "ababac"))
+```
+
+After “ababa”, a b instead of a c doesn't mean starting again: “aba” at the end is also a beginning, so go on from there. The finger in the text never moves back: n + m steps.
+
 # 4
 ## 10 | start
 ### Beads with numbers on them
