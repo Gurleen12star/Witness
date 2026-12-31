@@ -1,3 +1,176 @@
+# 1
+
+## 4 | start
+### Which one lives where?
+```cpp
+void f() {
+    int n = 5;                               // stack: gone at the closing brace
+    std::vector<int> v(1'000'000);           // the vector: stack; its numbers: heap
+    auto p = std::make_unique<Order>(17);    // the pointer: stack; the order: heap
+}                                            // everything is given back here
+```
+
+The stack is a pile beside you: one movement, about a nanosecond. The heap is a warehouse: somebody has to look for a free shelf, 20 to 100 ns, and sometimes far more. So in the hot path, one takes nothing from the warehouse. Everything's fetched *before* the market opens.
+
+## 6 | deep
+### Undefined means: anything
+```cpp
+int& bad() { int x = 5; return x; }        // x is gone: a reference to nothing
+std::vector<int> v{1, 2, 3};
+int& first = v[0];
+v.push_back(4);                            // may move everything
+std::cout << first;                        // perhaps 1, perhaps rubbish
+```
+
+It may work a thousand times, and crash on the day of the demo. The compiler is even allowed to assume that it *never* happens, and to throw away your checks because of it.
+
+Two helpers find most of it: `-fsanitize=address,undefined` in tests, and `-Wall -Wextra`. Rule for interviews: whenever you see a reference or a pointer, ask “who owns it, and does the owner live long enough?”
+
+## 5 | t2
+### Test yourself
+```worked How large is this struct?
+given: `struct A { char a; double b; char c; int d; };`
+find: The size, and a better order
+- a, 7 gaps, b (8), c, 3 gaps, d (4) | 24 bytes
+- Large ones first: b, d, a, c, 2 gaps | 16 bytes
+answer: 24 against 16. In 64 bytes, four fit instead of two and a half: a third less has to be fetched from memory.
+```
+
+# 2
+
+## 8 | start
+### The door that closes itself
+```cpp
+void write(const std::string& path) {
+    std::ofstream file(path);        // opened
+    std::lock_guard lock(m);         // locked
+    if (nothing_to_do()) return;     // both are given back
+    file << compute();               // even if compute() throws
+}                                    // and here as well
+```
+
+There's no `close()` and no `unlock()`, and nobody can forget them. The object took the thing when it was born, and gives it back when it dies. And in C++, you know *exactly* when it dies: at the closing brace, in reverse order.
+
+The same idea for memory: a `unique_ptr` is a box with one owner. When the owner goes, the content goes, too. It costs nothing compared with a naked pointer. A `shared_ptr` has several owners and counts them. Counting costs time, since it has to be safe between threads.
+
+| Take | When |
+| A plain object | Nearly always |
+| `unique_ptr` | It's large, or its kind is only known later |
+| `shared_ptr` | There really isn't *one* owner |
+| `new` and `delete` | Only inside such a class |
+
+? What happens with an exception between `new` and `delete`?
+* `delete` is never reached: the memory is lost
+- Nothing
+- The compiler repairs it
+= That's exactly why RAII exists.
+
+## 4 | deep
+### Copy or move?
+```cpp
+std::vector<int> a(1'000'000);
+auto b = a;              // copies 4 MB
+auto c = std::move(a);   // takes over three pointers; a is empty now
+```
+
+`std::move` moves nothing by itself. It only says “you may plunder this one”. The moving is done by the move constructor, if there's one. Mark it `noexcept`: otherwise a vector copies its elements while growing, to be on the safe side. And don't write `return std::move(x)`: it *prevents* the compiler from building the result in the right place at once.
+
+## 4 | t2
+### Test yourself
+? A class has a raw pointer and a destructor with `delete`, and nothing else. What happens after `auto b = a;`?
+* Both point to the same thing, and it's deleted twice
+- A deep copy
+- It doesn't compile
+= The rule of five: if you write one of them, think about all five. Or the rule of zero: use `unique_ptr` and write none.
+
+# 3
+
+## 6 | start
+### Why the simple one wins
+```worked Find something among 1,000
+given: vector (sorted, 4 KB in one piece) and map (1,000 nodes, scattered)
+find: The trips to memory
+- Sorted vector | 10 halvings, the last ones within a single line of cache
+- map | 10 steps, each to another place: up to 10 × 80 ns
+answer: The vector is often five times as fast, with the *same* number of comparisons. What counts isn't the steps but the trips.
+```
+
+The processor fetches 64 bytes at once and guesses that you'll want the neighbours next. In a vector, it's right. In a tree or a list, it's wrong at every step.
+
+So: `vector` unless there's a reason. `reserve` if you know the size. For looking up by key, `unordered_map`, or a sorted vector if it's small or seldom changes. A `list` almost never.
+
+? When is `std::map` right after all?
+* You need the order all the time, while things come and go
+- For small amounts
+- Always
+= “The next larger key” is something an `unordered_map` can't tell.
+
+## 5 | deep
+### What dies when?
+| After `push_back` | |
+| `vector` | If it had to grow: *all* pointers, references and iterators |
+| `deque` | Iterators die, references to elements live |
+| `list`, `map` | Nothing dies |
+| `unordered_map` | After growing: iterators die, references live |
+
+```cpp
+for (auto it = v.begin(); it != v.end(); )
+    it = *it < 0 ? v.erase(it) : it + 1;   // erase gives back the next valid one
+std::erase_if(v, [](int x) { return x < 0; });   // since C++20: one line, and only n steps
+```
+
+The first loop is correct and still slow: each `erase` moves everything behind it, n² in all.
+
+## 4 | t2
+### Test yourself
+? 10,000 elements are pushed into a vector without `reserve`. How many times does it move, if it doubles each time?
+* About 14
+- 10,000
+- Once
+= 2¹⁴ = 16,384. All moves together copy fewer than 20,000 elements: *amortised* O(1), with single slow moments.
+
+# 4
+
+## 7 | start
+### One pattern, many functions
+```cpp
+template <typename T>
+T larger(T a, T b) { return b > a ? b : a; }
+
+larger(3, 7);        // the compiler writes larger<int>
+larger(2.5, 1.5);    // and larger<double>
+larger("a", "b");    // compiles, and compares addresses!
+```
+
+You write it once, and for each type you use, the compiler makes its own version, as fast as if written by hand. Nothing is decided any more when the program runs.
+
+The third call shows the danger: whatever fits by its *form* is accepted. Since C++20, you can say what you expect: `template <std::totally_ordered T>`. Then the error message says what's missing, instead of filling three screens.
+
+`std::vector<int>`, `std::sort`, `std::max`: the whole standard library is made like that. That's why `std::sort` with a small lambda is faster than C's `qsort`, which calls a function pointer for each comparison.
+
+? What's the price of templates?
+* Longer compiling and larger programs
+- Slower running
+- More memory when running
+= Each type gets its own copy of the code.
+
+## 4 | deep
+### What a virtual call costs
+```cpp
+struct Strategy { virtual double signal(const Book&) = 0; };       // decided when running
+template <class S> double run(S& s, const Book& b) { return s.signal(b); }   // decided when compiling
+```
+
+The call itself: two loads and a jump, 1 to 3 ns. The larger loss is a hidden one: the compiler can't look inside, so it can't *inline* and simplify. In a loop over a million elements, that's a lot. In something that happens once for each message, it isn't. If the set of kinds is fixed, `std::variant` with `std::visit` is a good middle. And `final` often lets the compiler skip the table.
+
+## 4 | t2
+### Test yourself
+? `constexpr int f(int n) { return n < 2 ? 1 : n * f(n - 1); }` and `std::array<int, f(5)> a;`. What happens?
+* f(5) = 120 is worked out while compiling
+- An error
+- It's worked out at the start
+= Tables that are finished before the program starts cost nothing in the hot path.
+
 # 5
 ## 10 | start
 ### Why there's a language for hurry

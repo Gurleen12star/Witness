@@ -1,3 +1,216 @@
+# 1
+
+## 7 | start
+### The bookshelf and the library
+| Where | Time | Like |
+| L1 (32–48 KB) | 1 ns | The book in your hand |
+| L2 (1–2 MB) | 4 ns | On the table |
+| L3 (tens of MB) | 15–40 ns | On the shelf |
+| Memory | 80–100 ns | In the library across town |
+
+```worked Is it worth thinking about?
+given: A million steps, each needs one piece of data
+find: The time if all of it lies in L1, or all in memory
+- L1 | 1 ms
+- Memory | 90 ms
+answer: 90 times as long, for the same program with the same number of steps. Only the *place* of the data is different.
+```
+
+You never fetch a single byte. A line of 64 comes along. So put together what's used together, and walk through it in order: then the processor guesses the next line and has it ready before you ask.
+
+? A table has 1,000 × 1,000 numbers, stored row by row. Which loop is quicker?
+* Rows outside, columns inside
+- Columns outside
+- Both the same
+= The other way, each step jumps to another line: often 5 to 10 times as slow.
+
+## 5 | t2
+### Test yourself
+```worked Array of structs, or struct of arrays?
+given: 1 million orders with 64 bytes each. A loop only adds up the prices (8 bytes)
+find: The lines to fetch
+- Whole orders side by side | 1 million lines
+- All prices side by side | 8 MB ÷ 64 = 125,000
+answer: An eighth. For “all about one order”, the first form is better. So first ask: which question does the hot loop ask?
+```
+
+# 2
+
+## 7 | start
+### Guess right, or start again
+```worked What does a wrong guess cost?
+given: A loop with an `if`, a million rounds, 15 cycles for each wrong guess, 4 GHz
+find: The loss with sorted and with random data
+- Sorted (no, no, …, yes, yes) | about 2 wrong guesses: nothing
+- Random | 500,000 × 15 = 7.5 million cycles = 1.9 ms
+answer: The same program on the same numbers is several times as fast after sorting them. This was once the most famous question on Stack Overflow.
+```
+
+The belt begins the next 200 instructions before it knows how the `if` ends. It remembers what happened at this place before, and is right in 95 to 99 percent of cases. Loops, error checks, “is it empty?”: nearly free. Only a real coin toss is expensive.
+
+? Which `if` do you leave alone?
+* One that's true in 999 of 1,000 cases
+- One that's true in half of them
+- All must go
+= It's predicted. Replacing it would even make things slower.
+
+## 5 | t1
+### Choose without a fork
+```cpp
+int larger = a > b ? a : b;                    // the compiler often makes a cmov of it
+sum += x & -(x > limit);                       // adds x or 0, without a branch
+count += (x > limit);                          // true counts as 1
+static constexpr char grade[] = "FFFFDCBA AA"; // a table in place of five ifs
+```
+
+Look at what the compiler made of it (godbolt.org) before you write tricks by hand. It's often there already. And measure with *your* data: with predictable data, the version with the branch is quicker, since it does nothing at all in the usual case.
+
+## 4 | t2
+### Test yourself
+? Dividing by 8 or by 7: which one is much cheaper?
+* By 8: a shift. By a fixed 7: a multiplication and a shift. Only an *unknown* divisor costs 20 cycles and more
+- Both the same
+- By 7
+= So ring buffers have a size of 2ᵏ, and `i & (size - 1)` replaces `%`.
+
+# 3
+
+## 6 | start
+### One writer, one reader, no lock
+```run A ring buffer, in slow motion
+size = 4; ring = [None] * size; head = tail = 0
+def put(x):
+    global tail
+    if tail - head == size: return "full"
+    ring[tail & size - 1] = x; tail += 1; return "ok"
+def get():
+    global head
+    if head == tail: return "empty"
+    x = ring[head & size - 1]; head += 1; return x
+print([put(i) for i in range(5)], get(), get(), put(9), ring)
+```
+
+Only the writer changes `tail`, only the reader changes `head`. So they never fight over the same thing, and nobody waits. In real C++, one thing must be added: the writer must show the new `tail` only *after* the data is written (`release`), and the reader must look at it before it reads the data (`acquire`). Without that, the reader may find the number and not yet the order.
+
+And keep both counters 64 bytes apart. If they lie in the same line, the two cores tear it away from each other all the time (*false sharing*).
+
+? With *two* writers, is this still right?
+* No: both could take the same place
+- Yes
+- Only if it's fast
+= Then one needs `fetch_add` or `compare_exchange`, and it gets much harder.
+
+# 4
+
+## 7 | start
+### From the cable to your program
+```sequence The usual way
+Card -> Kernel : interrupt, there's a packet
+Kernel -> Kernel : check, sort, copy
+Kernel -> Program : wake up, here it is
+```
+
+Each step costs: the interrupt, the copying, the waking up. Together 10 to 50 µs, and not always the same.
+
+The short way leaves out the kernel. The card writes the packet directly into the program's memory, and the program *looks there all the time*, without ever sleeping (*kernel bypass*, *busy polling*: DPDK, OpenOnload, ef_vi). That takes 1 to 2 µs. The price: one core works at 100 percent, even when nothing's happening.
+
+It's like the post. Normally, the postman rings and you walk to the door. If you're waiting for the most important letter of your life, you stand at the open door.
+
+? Why doesn't everybody do it like this?
+* It eats a whole core and gives up the kernel's protection and tools
+- It's forbidden
+- It's slower
+= For a web shop, 50 µs are nothing. For a race, they're everything.
+
+## 5 | t1
+### A core for yourself
+| Setting | Keeps away |
+| `isolcpus`, `nohz_full` | Other programs and the timer |
+| Interrupts moved to other cores | Sudden visits |
+| `taskset`, `pthread_setaffinity_np` | Moving to a cold core |
+| Huge pages, `mlockall` | Page faults and TLB misses |
+| Hyper-threading off | A neighbour in the same kitchen |
+
+Do them one after the other and measure after each one: about half bring something on your machine, and it's a different half each time.
+
+## 4 | deep
+### Hunting the slowest thousandth
+The mean is 2 µs, and one in a thousand takes 200. Usual culprits, in this order: memory fetched while running, a lock that was taken for once, a page touched for the first time, the kernel on *your* core, a log written to the disk. Find them with a stamp at each stage and a ring in memory that keeps the last 1,000 stamps: when one is slow, save the ring. Without this, you only know *that* it happened.
+
+## 4 | t2
+### Test yourself
+? What's faster between Mumbai and Chennai: glass fibre or a radio link?
+* Radio: light travels a third faster through air than through glass
+- Glass fibre
+- Both the same
+= About 1,030 km: 5.1 ms in glass, 3.4 in air, one way. That's why there are masts between Chicago and New York.
+
+# 5
+
+## 8 | start
+### Ask the program, not your belly
+```worked Where are the 40 microseconds?
+given: The profile says: 55 % parsing, 25 % logging, 12 % book, 5 % your clever map, 3 % rest
+find: What to repair first
+- Making the map twice as fast | 40 → 39 µs
+- Logging in another thread | 40 → 30 µs
+- Parsing twice as fast | 40 → 29 µs
+answer: First the logging: it takes an hour. Then the parsing. Your map can stay as it is, however much you'd love to work on it.
+```
+
+```shell Two minutes that save a week
+perf record -g ./engine < day.bin
+perf report --stdio | head -30
+perf stat -e cache-misses,branch-misses ./engine < day.bin
+```
+
+The first two lines show *where* the time goes, the third *why*. Many cache misses: rearrange the data. Many branch misses: think about the forks. Neither: do less.
+
+Always measure with a program built as for real life (`-O3`), on a machine that does nothing else, with real data of a busy day.
+
+? The mean fell from 10 to 8 µs, p99 rose from 20 to 90. Better?
+* Hardly: the bad moments come when it matters
+- Yes
+- It's the same
+= They come when the market is busy. Always look at the slow end.
+
+## 7 | t1
+### Measure one short piece
+```cpp
+auto t0 = std::chrono::steady_clock::now();
+auto r = work(input);
+benchmark::DoNotOptimize(r);            // or the compiler throws it all away
+auto t1 = std::chrono::steady_clock::now();
+```
+
+The clock itself costs about 20 ns. So for something that takes 5 ns, run it a thousand times and divide. `rdtsc` reads the processor's own counter in some 10 ns.
+
+| Report | Not |
+| p50, p99, p99.9, max | Only the mean |
+| Under load, at the real rate | One call after another |
+| The spread over ten runs | The best run |
+
+! **Coordinated omission**: your test waits for each answer before it sends the next question. If the system hangs for a second, you note *one* slow answer and not the thousand that should have come in that second. Send by the clock, and count from the moment when it *should* have been sent.
+
+? Your measurement shows 0 ns. What happened?
+* The compiler removed the work, since nobody used the result
+- It's extremely fast
+- The clock is broken
+= Use the result, or tell the compiler that you do.
+
+## 3 | deep
+### Why the second run is faster
+The first thousand rounds fill the caches, teach the branch predictor and wake the processor from saving energy. So let it warm up first, and fix the clock speed (`performance` governor, no turbo while comparing). But then ask what's true in life: if an order comes once a second, the code is *cold* each time, and your warm number is a fairy tale. Some firms send harmless practice orders through the hot path all the time, just to keep it warm.
+
+## 4 | t2
+### Test yourself
+```worked How many samples for p99.9?
+given: You want at least 100 values beyond it
+find: The number of measurements
+- 100 ÷ 0.001 | 100,000
+answer: 100,000. With 1,000 measurements, “p99.9” is simply the single largest value, and changes each time.
+```
+
 # 6
 ## 10 | start
 ### One cook, and a kitchen with long ways
@@ -70,3 +283,23 @@ Even experienced people guess wrongly where the time goes. So: a measurement fir
 - Because the compiler removes the loop
 - Because arrays lie in registers
 = One access brings 64 bytes. And a regular pattern is recognised and fetched beforehand.
+
+# 7
+
+## 8 | start
+### A letter, or a loudspeaker?
+| | TCP: letter with a receipt | UDP multicast: loudspeaker |
+| Arrives | Surely, in order | Probably |
+| For 1,000 listeners | 1,000 letters | Said once |
+| If somebody's slow | The sender waits | Their problem |
+| For | My orders | Prices for all |
+
+An exchange can't write a letter to each firm for every price change. It would take too long, and the thousandth would get his later than the first. With the loudspeaker, all hear it at the same time, and that's *fair*.
+
+But you might miss a word. So each sentence has a number. If 17 comes after 15, you know that 16 is missing, and ask for it, or take it from the second loudspeaker that says the same a moment later.
+
+? Why are orders not sent with UDP?
+* Not a single one may be lost or come twice
+- It's too fast
+- UDP is forbidden
+= “Did my order arrive?” is a question on which money hangs.

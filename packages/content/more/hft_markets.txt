@@ -1,3 +1,160 @@
+# 1
+
+## 5 | start
+### Watch one trade happen
+| Buyers want | Price | | Price | Sellers offer |
+| 300 | 99.95 | | 100.00 | 200 |
+| 500 | 99.90 | | 100.05 | 400 |
+
+Somebody buys 300 “at any price”. She gets 200 at 100.00 and 100 at 100.05, so 100.017 on average. Now 100.05 is the best offer, and the price “has risen”, although no news came at all. A price is only the last place where two wishes met.
+
+The gap between 99.95 and 100.00 is the **spread**. Whoever wants to trade *now* pays it. Whoever can wait puts up a wish of their own, and perhaps gets the better price, or nothing.
+
+? You offer to buy at 99.97. What changes in the book?
+* The best buying price is now 99.97, the spread is smaller
+- Nothing
+- You buy at once
+= Nobody sells at 99.97 yet, so your wish stands and waits, at the very front.
+
+## 5 | deep
+### Your place in the line
+```worked Will my order be filled?
+given: At 99.95 stand 300 (first) and 200 (yours). A seller comes with 350, limit 99.95
+find: Who gets what
+- First in line | 300
+- You | 50, and 150 stay in the line
+answer: 50. Whoever comes later at the same price waits. That's why a few microseconds matter: they decide about the *place*, not about the price.
+```
+
+If you raise the quantity of a waiting order, you usually lose your place. If you lower it, you keep it. An **iceberg** shows only 100 of 1,000: the hidden part goes to the back each time a new piece comes up.
+
+## 6 | t2
+### Test yourself
+```worked Read the market
+given: Bids 101 × 200, 100 × 500. Asks 102 × 100, 103 × 700. A market order buys 300
+find: What it pays, and the new best prices
+- 100 at 102, 200 at 103 | 30,800, on average 102.67
+- New best ask | 103 with 500 left
+answer: The spread was 1 and is now 2. The buyer paid 0.67 more than the price she saw: that's *slippage*.
+```
+
+? What's safer in a thin market: a market order or a limit order?
+* A limit order: it never trades at a worse price than you said
+- A market order
+- Both are the same
+= A market order takes whatever is there, also at 130.
+
+# 2
+
+## 8 | start
+### Four prices at the same moment
+```worked Which one is it?
+given: Bid 99.90 for 100 pieces, ask 100.10 for 900 pieces. The last trade was at 100.10
+find: Last, mid and microprice
+- Last | 100.10: somebody bought, perhaps a minute ago
+- Mid | 100.00
+- Microprice | (99.90 × 900 + 100.10 × 100) ÷ 1,000 = 99.92
+answer: 900 want to sell, only 100 want to buy. So the next move is more likely downwards, and the microprice says it.
+```
+
+So “the price” depends on the question. For the newspaper, last. For the value of what you hold, mid, or the bid if you must sell. For a guess about the next second, the microprice.
+
+A share that hasn't traded since noon still shows its noon price as “last”. If you work with it, you believe in a calm that doesn't exist.
+
+? You hold 1,000 pieces in this market and must sell now. What are they worth?
+* Less than 99,900: only 100 pieces are wanted at 99.90
+- 100,100
+- 100,000
+= The value for *you* is what you'd really get.
+
+## 5 | deep
+### What a large order costs
+```worked Impact, by a rule of thumb
+given: Daily volume 1 million, daily movement 2 percent. You want to buy 40,000
+find: The impact by the square-root rule, factor 1
+- 2 percent × √(40,000 ÷ 1,000,000) | 2 × 0.2 = 0.4 percent
+answer: About 0.4 percent, far more than the spread. Four times the order costs twice as much for each piece, so large orders are cut up over the day.
+```
+
+Then the opposite danger grows: while you're waiting, the price may run away. Every execution program weighs these two against each other.
+
+## 4 | t2
+### Test yourself
+? You bought at 100.05. Mid was 100.00, and a minute later it's 100.03. What did you pay, and who earned what?
+* Effective half-spread 0.05; 0.03 was information, so only 0.02 is left for the seller
+- 0.05, and the seller earned 0.05
+- Nothing
+= Realised spread = effective spread minus the move afterwards.
+
+# 3
+
+## 7 | start
+### The shopkeeper of the market
+```worked One quiet day, one bad day
+given: Buys at 99, sells at 101. Quiet: 500 of each. Bad: buys 500, then the price falls to 95
+find: The result of both days
+- Quiet | 500 × 2 = +1,000
+- Bad | 500 × (95 − 99) = −2,000
+answer: One bad day eats two good ones. So her whole art is *not to hold much*.
+```
+
+She doesn't guess where the price goes. She earns from being there when others are in a hurry, like the money changer at the airport. If she holds too much, she lowers both prices a little: now more people buy from her and fewer sell to her, and the pile shrinks.
+
+What does the market get out of it? Without her, you'd wait until somebody wants just the opposite of you, at the same second.
+
+? She has bought far too much. How does she move her two prices?
+* Both down
+- Both up
+- Bid up, ask down
+= A cheap offer finds buyers, and a poor bid finds no more sellers.
+
+## 4 | t1
+### Quotes that lean
+```run Move the prices with the inventory
+def quote(mid, inventory, half=.05, lean=.0001): c = mid - lean * inventory; return round(c - half, 3), round(c + half, 3)
+for inv in (0, 300, -300): print(f"holds {inv:>4}: buys at {quote(100, inv)[0]}, sells at {quote(100, inv)[1]}")
+```
+
+With 300 in hand, the centre moves down by 0.03. The spread stays, only its middle leans.
+
+## 4 | deep
+### People who know more
+Some of those who buy from you know something: news you haven't read, a large order that's coming. After their trades, the price moves *against* you (*adverse selection*). You can't see who they are. But you can measure it: the mean move one minute after your trades, separately for each kind of counterparty and size. If it's larger than half of the spread, you're paying to be there. Then widen the spread, show less, or stay away before news.
+
+## 4 | t2
+### Test yourself
+```worked Is it worth it?
+given: Half-spread 0.05, adverse move 0.03, fees 0.01 for each piece, 20,000 pieces a day
+find: The expected gain a day
+- 0.05 − 0.03 − 0.01 | 0.01
+- × 20,000 | 200
+answer: 200 a day, on average, from 1,000 of spread. Tiny margins and many trades: that's the whole business.
+```
+
+# 4
+
+## 5 | start
+### Which one is you?
+Ask yourself what you'd do on a free Sunday. Play with a data set until it gives something up? *Research.* Make a program twice as fast, for the joy of it? *Development.* Play poker and enjoy quick decisions? *Trading.* Ask what everybody forgot? *Risk.*
+
+Nobody expects a degree in finance. They expect somebody who can think aloud, admits mistakes quickly, and stays calm when something loses money at 11 o'clock.
+
+## 4 | t1
+### What a trade costs in India
+A broker's fee, STT (a tax on selling), exchange charges, GST on the fees, stamp duty, SEBI's fee: each looks tiny. Added up, they decide which strategies exist at all. A strategy that earns 0.02 percent for each trade is dead if a round trip costs 0.05. So a backtest without the real, current costs isn't a backtest. Look them up at the exchange, since they change.
+
+## 4 | deep
+### Rules you must know
+**Spoofing**: showing large orders you never want filled, to move others. It's forbidden, and people have gone to prison for it. **Insider trading**: using what the public doesn't know yet. **Wash trades**: buying from yourself to feign activity. A strategy may do none of these, not even by accident. That's why each order is stored with its reason, and why someone who *didn't* write the program checks it.
+
+## 4 | t2
+### Test yourself
+? An algorithm lost 440 million dollars in 45 minutes in 2012 (Knight Capital). What was the main lesson?
+* A switch that stops everything, and a release that's checked on *all* machines
+- Faster computers
+- Fewer strategies
+= Old code was woken up on one of eight servers, and nobody had a quick way to stop it.
+
 # 5
 ## 10 | start
 ### Two people who need each other
@@ -66,3 +223,35 @@ Fair question. For quick trading, one can say: spreads have become much narrower
 - That nobody has an opinion
 - That the farmer sleeps badly
 = His profit per share is tiny. One move against a large stock eats up thousands of such profits.
+
+# 6
+
+## 7 | start
+### Two shops, one phone
+```worked Is it really free money?
+given: Bought for 20,000, sold for 20,300. Fees 0.1 percent on each side, delivery 100
+find: What's left
+- Fees | 20 + 20.30
+- Left | 300 − 40.30 − 100 = 159.70
+answer: 159.70. If you notice a second later that the second shop only pays 20,150, it's a small loss.
+```
+
+In markets, the two shops are two exchanges, or a share and its *future*, or a fund and the 50 shares inside. The gap is there for thousandths of a second, since many are looking for it. By closing it, they see to it that a thing costs the same everywhere: that's their use for everybody else.
+
+The real danger is the *second leg*. You've bought here, and over there it's gone. Now you own something you never wanted.
+
+? NSE shows 100.00/100.05, BSE 100.10/100.15. What do you do?
+* Buy at 100.05 on NSE, sell at 100.10 on BSE
+- Buy at 100.00, sell at 100.15
+- Nothing, both are equal
+= You always *pay* the ask and *get* the bid.
+
+## 3 | t2
+### Test yourself
+```worked A future that's too dear
+given: Share 1,000, interest 8 percent, 3 months. The future stands at 1,030
+find: The fair price and the trade
+- Fair | 1,000 × e^(0.08 × 0.25) = 1,020.20
+- Trade | borrow 1,000, buy the share, sell the future
+answer: 9.80 for each share, minus costs, whatever the price does. Everything's fixed today.
+```

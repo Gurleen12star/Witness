@@ -63,3 +63,195 @@ Tests usually deduct a point for a mistake. So leave out what would take you lon
 - 2,504
 - 2,396
 = 50² − 2² = 2,500 − 4.
+
+## 4 | deep
+### Three tricks, used
+```worked In your head
+given: 98 × 96, 17 percent of 350, √(50)
+find: The way
+- 98 × 96 | 100 − 2 − 4 = 94, and 2 × 4 = 08: 9,408
+- 17 % of 350 | 35 + 17.5 + 7 = 59.5
+- √50 | 7 + 1 ÷ 14 = 7.07
+answer: In tests, speed comes from *seeing the shape* and not from calculating faster. Collect the shapes in a small book.
+```
+
+## 3 | t2
+### Two minutes against the clock
+```worked Do these five, then look
+given: 25 × 48, 1 − 0.375, 7/8 as a decimal, 65², 1,001 × 37
+find: The answers
+- 25 × 48 | 100 × 12 = 1,200
+- 1 − 0.375 | 0.625
+- 7/8 | 0.875
+- 65² | 6 × 7 = 42, then 25: 4,225
+- 1,001 × 37 | 37,037
+answer: Under 30 seconds is a good start. Do ten each day, not a hundred on Sunday.
+```
+
+# 2
+
+## 8 | start
+### Look at the gaps
+```worked Three sequences, step by step
+given: 2, 6, 12, 20, 30 — 3, 6, 12, 24 — 1, 1, 2, 3, 5, 8
+find: The next number of each
+- First | gaps 4, 6, 8, 10, so 12 next: 42
+- Second | gaps 3, 6, 12: they're the sequence itself, so it's doubling: 48
+- Third | gaps 0, 1, 1, 2, 3: again itself, moved by one: 5 + 8 = 13
+answer: 42, 48, 13. Whatever the gaps look like already tells you the family.
+```
+
+If the gaps are constant, it's a line. If the gaps *of the gaps* are constant, it's a square. If the gaps look like the sequence, something is multiplied or added to itself. If they jump wildly, look at every second number: perhaps two sequences are mixed.
+
+Give yourself 40 seconds. If nothing shows, go on, and come back at the end. The points for an easy one are the same.
+
+? 5, 10, 20, 35, 55, ?
+* 80
+- 75
+- 110
+= Gaps 5, 10, 15, 20, so 25 next.
+
+## 6 | t1
+### A plan for 30 seconds
+1. **Gaps.** Constant? Rising evenly?
+2. **Ratios.** 2, 6, 18 … or nearly doubling, as in “times 2 plus 1”: 3, 7, 15, 31.
+3. **Every second one.** 1, 10, 2, 20, 3 → 30.
+4. **Squares, cubes, primes, ± 1.** 0, 7, 26, 63 = n³ − 1.
+5. **The digits.** 1, 11, 21, 1211: said aloud, “one one, two ones …”
+
+```worked Two from the hard end
+given: 4, 7, 15, 29, 59, ? and 1, 4, 10, 20, 35, ?
+find: The rule
+- First | × 2 − 1, × 2 + 1, × 2 − 1, × 2 + 1, so × 2 − 1 = 117
+- Second | gaps 3, 6, 10, 15 (triangles), so 21: 56
+answer: 117 and 56.
+```
+
+A strict mathematician would say that *any* number can come next. The test wants the *simplest* rule. If you need three special cases to explain it, it isn't the one.
+
+## 5 | deep
+### Mixed and twisted
+```run Let the computer find the family
+def next_by_gaps(xs):
+    rows = [xs]
+    while len(rows[-1]) > 1 and len(set(rows[-1])) > 1: r = rows[-1]; rows.append([b - a for a, b in zip(r, r[1:])])
+    x = 0
+    for r in reversed(rows): x += r[-1]
+    return x, len(rows) - 1
+for s in ([2, 6, 12, 20, 30], [1, 8, 27, 64, 125], [1, 4, 10, 20, 35]): print(s, "→", next_by_gaps(s)[0], "| constant after", next_by_gaps(s)[1], "rows of gaps")
+```
+
+Any polynomial of degree d gets constant after d rows. So 5 numbers with constant third gaps are cubes in disguise. If it doesn't get constant after three rows, stop: it's another family.
+
+## 6 | t2
+### Test yourself
+? 2, 3, 5, 8, 12, 17, ?
+* 23
+- 22
+- 25
+= Gaps 1, 2, 3, 4, 5, 6.
+
+? 81, 27, 9, 3, ?
+* 1
+- 0
+- −3
+= Divided by 3 each time.
+
+? 1, 2, 6, 24, 120, ?
+* 720
+- 240
+- 600
+= × 2, × 3, × 4, × 5, × 6.
+
+? 7, 10, 8, 11, 9, 12, ?
+* 10
+- 13
+- 11
+= + 3, − 2, + 3, − 2: or two sequences, 7, 8, 9, 10 and 10, 11, 12.
+
+# 3
+
+## 6 | start
+### Tea in Mumbai, out loud
+```worked From people to cups
+given: Nothing but what you know
+find: Cups of tea a day
+- People | about 20 million
+- Drink tea | 70 percent: 14 million
+- Cups for each | 2 to 3
+- Together | 35 million
+answer: “About 35 million, probably between 20 and 60.” Say each factor aloud, so that somebody can correct *one* of them.
+```
+
+Why does it work, although each factor is a guess? Mistakes go in both directions and partly cancel out. With four factors, each wrong by up to a third, the result is seldom wrong by more than a factor of 2.
+
+Always check by a second way. All the tea stalls: 50,000 stalls with 300 cups are 15 million, and as much at home and in offices. That fits.
+
+? Which mistake costs the most in such an estimate?
+* A forgotten factor, or a wrong power of ten
+- 70 instead of 65 percent
+- Rounding
+= Millions and billions. Say the units along with it.
+
+## 5 | t1
+### From an estimate to two prices
+```worked “How many piano tuners are in Kolkata? Make me a market.”
+given: Your estimate is 60, and you're unsure: between 30 and 120
+find: Two prices at which you'd buy and sell
+- Width | from 45 to 85
+- They buy at 85 | they think that it's more: move upwards, 75 to 110
+answer: Your spread shows how sure you are, and each trade of the other side is *news*. Whoever leaves their prices unchanged after three buys in a row hasn't listened.
+```
+
+## 4 | deep
+### Kelly for guesses
+If you're 60 percent sure that it's above 85, would you sell at 85? No: you'd expect to lose. Buy? The expected gain counts, not only the chance: if it's above, by how much? In such games, they watch three things. Do you quote *both* sides without hesitating? Is your spread sensible? And do you make smaller bets when you know less? Being right is only fourth.
+
+## 5 | t2
+### Test yourself
+```worked Three quick ones
+given: Seconds in a year; litres in a swimming pool of 25 × 10 × 2 m; sheets of paper in a pile as high as a room (3 m)
+find: The order of size
+- Seconds | 60 × 60 × 24 × 365 ≈ 3.15 × 10⁷
+- Pool | 500 m³ = 500,000 litres
+- Paper | 500 sheets are 5 cm: 60 × 500 = 30,000
+answer: 30 million, half a million, 30,000. The first is worth knowing by heart: “π times ten million”.
+```
+
+# 4
+
+## 6 | start
+### All three questions, on one puzzle
+A chessboard, two opposite corners sawn off. Can 31 dominoes cover the other 62 squares?
+
+**Make it small.** A 2 × 2 board without opposite corners: two squares that don't touch. No. **What stays the same?** Each domino covers one white and one black square, always. **From the end:** at the end, 31 white and 31 black would have to be covered. But opposite corners have the *same* colour, so 32 of one and 30 of the other are left. Impossible, and proved without trying a single position.
+
+That was an **invariant**: something no move can change. Whenever a puzzle asks “is it possible?”, look for one.
+
+? 9 cups stand upside down. You always turn 2 at once. Can all stand upright at some point?
+* No: the number of cups upside down always stays odd
+- Yes, after many moves
+- Only with luck
+= Each move changes it by −2, 0 or +2.
+
+## 4 | t1
+### Weighing, counted
+```worked 12 coins, one is false
+given: One is heavier *or* lighter. Three weighings
+find: Whether it can be possible at all
+- Cases | 12 × 2 = 24
+- What three weighings can tell apart | 3³ = 27
+answer: 24 ≤ 27: possible, but only just. So each weighing must split the cases into nearly equal thirds: 4 against 4 first, not 6 against 6.
+```
+
+## 3 | deep
+### One classic, solved from behind
+**100 pirates, 100 coins**, votes from the oldest down; without a majority, he goes overboard. Begin with 1 pirate: he takes all. With 2: the older one votes for himself, half is enough, he takes all. With 3: he only needs one more vote, and buys it from the one who'd get nothing with 2. From there it goes on like a zip: with 5, he keeps 98. Whoever starts with 100 never sees it. *Start with one.*
+
+## 4 | t2
+### Test yourself
+? Two ropes burn for an hour each, but unevenly. How do you measure 45 minutes?
+* Light one at both ends and the other at one end; when the first is gone, light the second end of the other
+- Cut them into quarters
+- It's impossible
+= The first is gone after 30 minutes. The other has 30 left, and burns up in 15.

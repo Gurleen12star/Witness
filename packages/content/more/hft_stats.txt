@@ -72,3 +72,203 @@ answer: After one year, one can't tell skill from luck. For a Sharpe of 1, one n
 - 2%
 - 4%
 = 2% × √16 = 8%.
+
+## 5 | deep
+### Fat tails, seen
+```run How rare is a 5-sigma day?
+import numpy as np
+from statistics import NormalDist
+rng = np.random.default_rng(0)
+n = 1_000_000
+t = rng.standard_t(3, n) / np.sqrt(3)
+for k in (2, 3, 5): print(f"beyond {k} sigma: bell curve 1 day in {1 / (2 * (1 - NormalDist().cdf(k))):>12,.0f}, like a market 1 in {1 / (np.abs(t) > k).mean():,.0f}")
+```
+
+By the bell curve, a 5-sigma day comes once in 7,000 years. Markets have one every few years. And calm days cluster, as wild ones do: so estimate the spread from *recent* days, and even then keep a reserve for the day that isn't in your data.
+
+## 6 | t2
+### Test yourself
+```worked Is the strategy real?
+given: Sharpe ratio 1 a year, 4 years of data
+find: The t-value and your judgement
+- t ≈ Sharpe × √years | 1 × 2 = 2
+answer: Just “significant”, *if* it was the only one you tried. If you tried 20, one of them gets t = 2 by luck. For t = 3, you'd need nine years.
+```
+
+? Mean 0.05 percent a day, standard deviation 1 percent. Sharpe ratio a year (256 days)?
+* 0.8
+- 0.05
+- 12.8
+= 0.05 × 16.
+
+# 2
+
+## 6 | start
+### Play an old film, without peeking
+```run Buy when it rose yesterday
+import numpy as np
+rng = np.random.default_rng(0)
+r = rng.normal(0, .01, 5000)
+honest = np.sign(r[:-1]) * r[1:]; peek = np.sign(r) * r
+print(f"decides with yesterday: {honest.mean() * 256:+.1%} a year | decides with today's own return: {peek.mean() * 256:+.0%}")
+print(f"honest, with costs of 0.05 % for each change: {(honest.mean() - .0005 * (np.diff(np.sign(r[:-1])) != 0).mean() * 2) * 256:+.1%}")
+```
+
+These returns are pure chance: there's nothing to be found. The honest test says about nothing. The one that peeks says that you'd be rich. A single day's shift makes the difference, and nobody sees it in the finished curve.
+
+So before you believe a beautiful backtest, look for the mistake. In nine of ten cases, there is one.
+
+? A test uses the list of today's 50 largest companies for the last ten years. What's wrong?
+* You only took those that made it: the failed ones are missing
+- Nothing
+- 50 are too few
+= *Survivorship bias*. In 2016, nobody knew who'd be in the list today.
+
+## 7 | t1
+### Count the costs, then the tries
+```worked What's left of 12 percent?
+given: 12 percent a year before costs, the whole portfolio is turned over 100 times a year, 0.05 percent each way (sell and buy)
+find: The return after costs
+- 100 × 2 × 0.05 % | 10 percent
+answer: 2 percent. With a slightly worse price for each trade, nothing. So write *break-even costs* beside every backtest: “It earns up to 0.06 percent a trade.”
+```
+
+Then the tries. If you test 200 rules that are all useless, the best has a Sharpe ratio of about 1.4 over 4 years, by luck alone. So note how many you tried, keep the last two years closed until the very end, and open them only *once*.
+
+| Good sign | Bad sign |
+| Neighbouring settings work, too | Only 17 days work, not 16 or 18 |
+| There's a reason somebody pays you | “It works in the data” |
+| Works in several markets | In one single share |
+
+? The rule earns a lot in 2020 and nothing in the other nine years. What do you conclude?
+* It's one bet that went well once, not ten years of proof
+- It's a good rule
+- Trade more
+= Cut the result into years, always.
+
+## 6 | deep
+### Walk forward, day by day
+```run The best of many useless rules
+import numpy as np
+rng = np.random.default_rng(1)
+past, future = rng.normal(0, .01, (2, 200, 1000))
+sharpe = lambda r: r.mean(axis=1) / r.std(axis=1) * 16
+best = sharpe(past).argmax()
+print(f"the best of 200 in the past: {sharpe(past)[best]:.1f} | the same one afterwards: {sharpe(future)[best]:.1f}")
+```
+
+Choosing is learning, too. The more you choose from, the more of the result is luck, and luck doesn't come along into the future. The *deflated* Sharpe ratio (Bailey and López de Prado) takes the number of tries into account.
+
+A subtle leak: scaling with the mean of *all* years, or filling gaps with later values. Every number that goes into the decision of 5 May must have existed on 5 May, at that hour, in that version.
+
+## 6 | t2
+### Test yourself
+? Your backtest buys at the closing price that also gave the signal. What's the most honest repair?
+* Buy at the next opening price, with costs
+- Leave it
+- Buy at the lowest price of the day
+= At the moment when you know the closing price, the market is closed.
+
+```worked How long must you wait for certainty?
+given: A true Sharpe ratio of 0.5
+find: The years until t = 2
+- (2 ÷ 0.5)² | 16 years
+answer: 16 years. That's why no single curve ever *proves* anything, and why a reason and many markets count more.
+```
+
+# 3
+
+## 6 | start
+### Take the market out
+```worked How much was yours?
+given: Your share +3 percent, the market +2.5, beta 1.2
+find: What the market explains, and the rest
+- By the market | 1.2 × 2.5 = 3.0
+- Rest (alpha) | 0
+answer: Nothing was yours. With a beta of 0.8, it would have been 2.0, and 1 percent of your own.
+```
+
+**Beta** is the slope of a line: market returns across, your share's upwards. Beta 1.2 means: if the market moves by 1, the share moves by 1.2 on average, in both directions.
+
+It's useful at once. If you hold shares for 10 lakh with beta 1.2 and don't want to bet on the market, sell index futures for 12 lakh. What's left is only your opinion about *this* share.
+
+? A fund earned 15 percent in a year in which the market made 15, with beta 1.5. Good?
+* No: 22.5 would have been normal for this risk
+- Very good
+- Average
+= It took more risk than the market and got the same.
+
+## 4 | t2
+### Test yourself
+? Two shares that aren't related show a regression with R² = 0.8 between their *prices*. Why?
+* Both wander, and wandering things often look related: use returns
+- They're related after all
+- It's a mistake in the calculation
+= *Spurious regression*. Only if a combination of both stays near a fixed value (cointegration) do they belong together.
+
+# 4
+
+## 7 | start
+### From scores to positions
+```worked Five shares, one signal
+given: Scores: A 2, B 1, C 0, D −1, E −2. 100 to spend on each side
+find: Positions that don't bet on the market
+- Buy in proportion | A 67, B 33
+- Sell in proportion | D 33, E 67
+answer: Long 100, short 100. If the whole market falls by 5 percent, both sides move and cancel out. You only earn if A and B do *better* than D and E.
+```
+
+That's called market-neutral. Each single bet is weak, perhaps right in 51 of 100 cases. With one share, that's worthless. With 500 shares and 250 days, it's 125,000 small bets, and a small edge becomes nearly certain. The casino works in the same way.
+
+? What spoils this lovely picture?
+* If all bets are really the same one, for example all long in banks
+- Too many shares
+- Small scores
+= Then 500 shares count like one. So also balance sectors and size.
+
+## 5 | deep
+### Two halves are better than one whole
+```worked Mix two strategies
+given: Both Sharpe 1, both 10 percent swings, correlation 0
+find: Sharpe of the mixture, half and half
+- Return | the mean of both
+- Swings | 10 ÷ √2 = 7.1 percent
+answer: 1 × √2 = 1.41. With a correlation of 0.5, it's still 1.15. With 1, nothing's gained. So a third, *different* strategy with Sharpe 0.5 may help more than improving the first one.
+```
+
+Set the size by risk and not by opinion: each strategy may swing by the same amount. And watch how it's doing: if a loss is larger than the backtest ever showed, stop and think. It may be bad luck. More often, the world has changed.
+
+## 4 | t2
+### Test yourself
+```worked The fundamental law
+given: Correlation of forecast and result (IC) 0.03, 400 independent bets a year
+find: The information ratio, and how to double it
+- 0.03 × √400 | 0.6
+- Double | twice the skill, or *four* times as many bets
+answer: 0.6. More independent bets are usually easier to find than twice the skill.
+```
+
+# 5
+
+## 8 | start
+### Storms come in groups
+```run Yesterday's weather, today's weather
+import numpy as np
+rng = np.random.default_rng(0)
+s2, r = 1e-4, []
+for _ in range(20_000):
+    x = rng.normal() * s2 ** .5; r.append(x); s2 = 2e-6 + .1 * x * x + .88 * s2
+r = np.array(r)
+print("direction, today with yesterday:", np.corrcoef(r[1:], r[:-1])[0, 1].round(2))
+print("size, today with yesterday     :", np.corrcoef(np.abs(r[1:]), np.abs(r[:-1]))[0, 1].round(2))
+```
+
+Whether it goes up or down tomorrow can't be guessed from today. *How much* it moves can. That's the most reliable fact about markets, and the basis for nearly all risk management: after a wild day, hold less.
+
+The recipe behind it is called **GARCH**: tomorrow's variance = a bit of constant + 10 percent of today's surprise + 88 percent of today's variance. Calm slowly returns, with a half-life of some weeks.
+
+? The last days were wild. What do you do with the size of your positions, if you want the same risk?
+* Make them smaller
+- Larger
+- Leave them
+= Risk = size × spread. If one doubles, halve the other.

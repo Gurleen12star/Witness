@@ -1,3 +1,165 @@
+# 1
+
+## 6 | start
+### Follow four messages
+```run A tiny order book
+orders, levels = {}, {}
+def add(i, side, price, qty): orders[i] = [side, price, qty]; levels[side, price] = levels.get((side, price), 0) + qty
+def reduce(i, qty):
+    o = orders[i]; o[2] -= qty; levels[o[0], o[1]] -= qty
+    if o[2] == 0: del orders[i]
+    if levels[o[0], o[1]] == 0: del levels[o[0], o[1]]
+def best(): return max((p for s, p in levels if s == "B"), default=None), min((p for s, p in levels if s == "S"), default=None)
+add(17, "B", 9995, 300); add(18, "S", 10000, 200); add(19, "B", 9990, 500); print("best", best())
+reduce(17, 100); print("17 has", orders[17][2], "left"); reduce(17, 200); print("best", best())
+```
+
+“Order 17 was traded, 100 pieces” gives only the *number*. So the first thing you need is a table: number → order. The second: price → how many stand there. When a level gets empty, the next one becomes the best.
+
+Prices are whole numbers here: 9995 *ticks*, not 99.95. Decimals can't hold 99.95 exactly, and a book that's off by a hair finds its own levels no more.
+
+? A cancel comes for order 99, which you've never seen. What happened?
+* You've missed a message: the book can't be trusted now
+- Nothing, ignore it
+- A mistake by the exchange
+= Stop quoting, build it anew from a snapshot.
+
+## 5 | t1
+### Where are the busy levels?
+```worked Why a simple array wins
+given: 90 percent of all changes happen within 10 ticks of the best price
+find: A structure for the hot part
+- An array over ticks | price − base = place: one step
+- Best price moves | look at the neighbours: usually 1 to 2 steps
+- Far away levels | a map, seldom touched
+answer: The array fits into some lines of the cache. A tree has a better “O” on paper and loses in practice.
+```
+
+## 4 | t2
+### Test yourself
+? How do you find out whether your book is right, while it's running?
+* Compare it with the exchange's snapshot, and check that best bid < best ask
+- You can't
+- By eye
+= A crossed book (bid ≥ ask) is the surest sign of a lost message.
+
+# 2
+
+## 7 | start
+### Listen to two loudspeakers
+```run Line A and line B, put together
+def merge(packets):
+    want, held, out = 1, {}, []
+    for line, n in packets:
+        if n < want or n in held: continue
+        held[n] = line
+        while want in held: out.append(f"{want}{held.pop(want)}"); want += 1
+    return out, "waiting for " + str(want) if held else "complete"
+print(merge([("A", 1), ("B", 1), ("A", 2), ("A", 4), ("B", 2), ("B", 3), ("B", 4)])); print(merge([("A", 1), ("A", 3)]))
+```
+
+Both say the same. Whoever comes first is taken, the second one is thrown away. Number 3 was lost on A and came on B: nobody noticed anything.
+
+Number 4 came *before* 3. It mustn't be used at once, because perhaps 3 says “order 17 is gone” and 4 “17 was changed”. So it's kept until the gap is closed.
+
+? Both lines have lost number 3. What do you do?
+* Ask for it, or fetch a snapshot; don't trade until then
+- Go on with 4
+- Guess
+= A book with a gap is worse than none: it looks right.
+
+## 4 | t1
+### Decode without copying
+```cpp
+struct __attribute__((packed)) Add { uint64_t id; uint32_t price, qty; char side; };
+const auto& m = *reinterpret_cast<const Add*>(buffer + offset);   // a view, not a copy
+uint32_t price = __builtin_bswap32(m.price);                      // if the other side writes big-endian
+```
+
+The bytes lie there already in the right form. So lay a template on top and read, instead of taking them apart. (Strictly, C++ wants `std::memcpy` or `std::bit_cast` here; the compiler makes the same quick code of it.) Test with recorded real days, and with broken lengths as well.
+
+## 4 | deep
+### Snapshot and changes, joined without a seam
+```worked When may I go on?
+given: A snapshot “as of message 1,000”. You've been collecting changes since 980
+find: What to apply
+- 980 to 1,000 | throw away: they're in the snapshot
+- 1,001 onwards | apply in order
+- If your first one were 1,005 | a gap: wait for the next snapshot
+answer: So *first* begin collecting, and *then* ask for the snapshot. In the other order, you'd miss what's said in between.
+```
+
+## 4 | t2
+### Test yourself
+? Messages come in at 2 million a second for a moment, and you manage 1 million. What grows, and what helps?
+* The queue, and with it the age of your prices; only keep the *latest state* for each level
+- Nothing grows
+- More memory helps
+= Combining changes (*conflation*) is right for a screen. For an order book by orders, you need every one of them.
+
+# 3
+
+## 5 | start
+### A conversation with numbers
+```sequence A morning at the gateway
+Firm -> Exchange : Log on, my next number is 1
+Exchange --> Firm : Welcome
+Firm -> Exchange : 2, buy 100 at 99.95, my name for it: A17
+Exchange --> Firm : A17 accepted, my name: 88123
+Exchange --> Firm : A17: 60 traded, 40 left
+Firm -> Exchange : 3, cancel A17
+```
+
+Two names for each order: yours, so that you can ask before there's an answer, and the exchange's. And be prepared for crossing messages: while your cancel is on its way, the other 40 may still trade. “Cancelled” is only true once it's *confirmed*.
+
+## 4 | t1
+### Read a FIX message
+| Tag | Means | Here |
+| 35=D | New order | |
+| 11=A17 | My name for it | |
+| 55, 54, 38, 44 | What, side (1 = buy), how many, price | INFY, buy, 100, 1,500 |
+| 34=215 | Number of this message | If 217 follows, ask for 216 |
+
+It's text, easy to read and slow: some microseconds to take apart. For the quick way, exchanges offer binary protocols with fixed places. Most firms use both: the binary one for orders, FIX for everything around it.
+
+## 4 | deep
+### The line is dead. What do I own?
+After a break, three questions: which orders are still standing? What was traded in the meantime? Is my position right? Don't guess and don't send anything again blindly. Log on, let the missing numbers be sent, ask for the state of all orders, compare. Until everything agrees, no new orders. Many exchanges cancel all your orders when the line breaks (*cancel on disconnect*): switch it on, unless you've got a very good reason.
+
+## 4 | t2
+### Test yourself
+? You sent an order, and there's no answer for two seconds. What do you do?
+* Ask for its state by your own number; count it as *possibly live* until then
+- Send it again
+- Forget it
+= Sending it again could mean buying twice.
+
+# 4
+
+## 5 | start
+### Six belts and braces
+```run Every order passes these
+def check(o, s):
+    if s["stopped"]: return "stopped"
+    if o["qty"] > 1000: return "too large"
+    if abs(o["price"] - s["last"]) > .05 * s["last"]: return "price far off"
+    if abs(s["position"] + o["qty"]) > 5000: return "position limit"
+    if s["sent_this_second"] >= 100: return "too many orders"
+    return "send"
+s = {"stopped": False, "last": 100, "position": 4500, "sent_this_second": 3}
+for o in ({"qty": 100, "price": 100.2}, {"qty": 10_000, "price": 100}, {"qty": 100, "price": 10}, {"qty": 600, "price": 100}): print(o, "→", check(o, s))
+```
+
+Five comparisons take some nanoseconds and may save the company. They belong *between* the strategy and the exchange, written by somebody else than the strategy. And whoever wants a higher limit needs a second person's yes.
+
+## 3 | t1
+### Release like a surgeon
+One change at a time. First on yesterday's recording: same decisions as before, except where you wanted something else? Then live without sending (*shadow*). Then with the smallest size, for a day. The old version stays ready, and *everybody* in the room knows how to go back. Never on a Friday, never before a big announcement.
+
+## 4 | deep
+### Replay: the same day, again and again
+If the program only decides on what comes in (messages, clock, settings), and all of this is recorded, then yesterday can be repeated *exactly*. So never read the clock in the middle of the logic: hand the time in with the message. Then you can ask: “Why did we buy at 10:14:03.120?”, set a breakpoint there, and see it. Or run 200 recorded days over a new version at night and look at every single difference in the morning. It's the best test a trading system can have.
+
 # 5
 ## 10 | start
 ### From a price to an order: the way through the house
@@ -80,3 +242,11 @@ answer: 4%, and nobody who has seen such a morning argues about it.
 - That the exchange closes
 - That the price stays the same
 = Until the exchange confirms the cancellation, the order lives, and can be filled at any moment.
+
+## 3 | t2
+### One more
+? Which part of the system may be slow?
+* The report of the evening, the log writer, the screen: everything that isn't in the way of an order
+- The risk check
+- The book
+= Draw one line: *in the hot path* or not. Everything outside may take its time.

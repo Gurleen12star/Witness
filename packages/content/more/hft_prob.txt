@@ -1,3 +1,337 @@
+# 1
+
+## 6 | start
+### Count, don't feel
+```run Two dice, two questions
+from itertools import product
+rolls = list(product(range(1, 7), repeat=2))
+print("sum 7:", sum(a + b == 7 for a, b in rolls), "of", len(rolls))
+print("at least one 6:", sum(6 in r for r in rolls), "of", len(rolls), "=", 36, "−", 25)
+```
+
+For the second, count the opposite: *no* six in both, 5 × 5 = 25. “At least one” is nearly always easier from behind.
+
+Take care that all cases are equally likely. The *sums* 2 to 12 aren't: there's one way to make 2 and six to make 7. The *pairs* are.
+
+? Two coins. How likely is exactly one head?
+* 1/2
+- 1/3
+- 1/4
+= HH, HT, TH, TT: two of four. “0, 1 or 2 heads” are three cases, but not equal ones.
+
+## 4 | t1
+### Order or not?
+```worked Four questions with 5 people
+given: 5 people
+find: A row of 3; a team of 3; captain and vice; codes with 3 letters from 5, repeats allowed
+- Row | 5 × 4 × 3 = 60
+- Team | 60 ÷ 3! = 10
+- Captain and vice | 20
+- Codes | 5³ = 125
+answer: Ask two things: “Does order matter?” and “May something come twice?”
+```
+
+## 4 | deep
+### Three events that fool each other
+```worked Pairwise isn't enough
+given: Two coins. A: first is heads. B: second is heads. C: both are equal
+find: Independent?
+- Any two of them | 1/4 = 1/2 × 1/2 ✓.
+- All three | P(A, B, C) = 1/4, not 1/8
+answer: If you know A and B, you know C. *Pairwise* independent, and not independent. Interviewers love it.
+```
+
+## 5 | t2
+### Test yourself
+```worked The birthday question
+given: 23 people
+find: The chance that two share a birthday
+- All different | 365/365 × 364/365 × … × 343/365 = 0.493
+- At least one pair | 0.507
+answer: More than half. There are 253 *pairs*, and it's pairs that count. Rule of thumb: about 1.2 × √365.
+```
+
+? A drawer: 10 black and 10 white socks, in the dark. How many must you take for a sure pair?
+* 3
+- 11
+- 2
+= Two colours, three socks: two must be equal.
+
+# 2
+
+## 7 | start
+### What would you pay?
+```worked A game with one die
+given: You get the number in rupees. If you don't like it, you may throw once more, and must take the second
+find: What it's worth
+- One throw | 3.5
+- When do you throw again? | with 1, 2, 3, since 3.5 is better
+- Worth | 1/2 × 5 + 1/2 × 3.5 = 4.25
+answer: 4.25. First work out the *end*, then decide what's better before it. With three throws, the limit is 4.25: keep only 5 and 6, worth 4.67.
+```
+
+An expected value needn't be possible: nobody throws 3.5. It's what's left for each game after a thousand games.
+
+? A lottery ticket: 1 in 10,000 wins 50,000 rupees. It costs 10. Fair?
+* No: it's worth 5
+- Yes
+- It's worth more
+= 50,000 ÷ 10,000.
+
+## 6 | deep
+### Add up small ones
+```worked The hats of the guests
+given: n guests get their hats back in random order
+find: How many get their own, on average
+- One guest | 1/n
+- All n, added | n × 1/n = 1
+answer: 1, for 5 guests and for 5 million. They depend on each other, and it doesn't matter: expectations *always* add up.
+```
+
+```run The coupon collector
+import random
+random.seed(0)
+def packs(n=6):
+    seen, k = set(), 0
+    while len(seen) < n: seen.add(random.randrange(n)); k += 1
+    return k
+print("formula", sum(6 / i for i in range(1, 7)), "| tried out", sum(packs() for _ in range(20000)) / 20000)
+```
+
+The first is new for sure, the second with 5/6 … the last with 1/6: 6 throws for it alone.
+
+## 6 | t2
+### Test yourself
+```worked Mean and variance of a sum
+given: 100 throws of a die (mean 3.5, variance 2.92)
+find: The sum: mean, standard deviation, and a range for 95 percent
+- Mean | 350
+- Standard deviation | √292 = 17.1
+- Range | 350 ± 34
+answer: 316 to 384. Variances add up (independent!), standard deviations don't.
+```
+
+? X and Y are +1 or −1, always opposite. What's the variance of X + Y?
+* 0
+- 2
+- 4
+= The sum is always 0. Perfect opposites are a perfect hedge.
+
+# 3
+
+## 6 | start
+### Two children, told in two ways
+```worked List the cases
+given: BB, BG, GB, GG, all equally likely
+find: The chance for two girls with two different hints
+- “At least one is a girl” | BG, GB, GG are left: 1/3
+- “The *older* one is a girl” | GB, GG: 1/2
+answer: The hints sound alike and aren't. The first one removes one case, the second two.
+```
+
+That's the whole of conditional probability: cross out what's no longer possible, and count in what's left. If in doubt, write all cases down. Pride costs more points than a list of four.
+
+And ask *how* you learned it. If you meet one child by chance in the street and it's a girl, it's 1/2 again: with GG, you'd meet a girl twice as easily.
+
+? Three cards: red–red, white–white, red–white. You see a red side. How likely is the other side red?
+* 2/3
+- 1/2
+- 1/3
+= There are three red *sides*, and two of them belong to the red–red card.
+
+## 3 | t1
+### The usual test for a rare illness
+1 in 1,000 is ill, the test finds 99 percent and is wrong for 1 percent of the healthy. Of 100,000: 100 ill, 99 found; 99,900 healthy, 999 false alarms. A positive test means 99 ÷ 1,098 = 9 percent. Say it with *people* and not with a formula, and nobody gets lost, you included.
+
+## 6 | deep
+### Multiply the odds
+```worked A coin, fair or with two heads?
+given: 1 of 100 coins has two heads. You throw heads 5 times in a row
+find: The chance that it's the false one
+- Odds before | 1 : 99
+- Each head | × 2 (1 against 1/2)
+- After five | 32 : 99
+- Chance | 32 ÷ 131 = 24 percent
+answer: 24 percent. After seven, it's 128 : 99, more likely than not. In your head, odds are far quicker than fractions with long denominators.
+```
+
+As logarithms, it becomes adding: each head brings one *bit* of evidence. That's how a naive Bayes filter works, and how one stops a test early in a sensible way (Wald, 1945).
+
+## 6 | t2
+### Test yourself
+```worked Three doors
+given: You take door 1. The host, who knows, opens door 3: a goat
+find: Whether to change
+- Car behind 1 (1/3) | he opens 2 or 3
+- Car behind 2 (1/3) | he *must* open 3
+- Odds 1 : 2 | 1/2 against 1
+answer: Change: 2/3. If the host had opened a door by chance and there happened to be a goat, it'd be 1/2. His *knowledge* is the information.
+```
+
+# 4
+
+## 7 | start
+### How far does he get?
+```run A thousand drunkards
+import random
+random.seed(1)
+def walk(n): return sum(random.choice((-1, 1)) for _ in range(n))
+for n in (100, 400, 1600): d = [walk(n) for _ in range(1000)]; print(f"{n:>5} steps: mean {sum(d) / 1000:5.1f}, typical distance {(sum(x * x for x in d) / 1000) ** .5:.1f}")
+```
+
+On average, he's exactly where he began. But hardly any single one is. The typical distance grows with the **root**: four times the steps, twice the distance. So he needs 10,000 steps to get about 100 away.
+
+Prices are often described like this. It explains why the risk over a year isn't 250 times that of a day, but only 16 times.
+
+? He stands at a wall and can only step away from it or bump into it. Does he come back again and again?
+* Yes: on a line, he returns with certainty, though it may take very long
+- No
+- Exactly once
+= In the plane as well. In three dimensions, only with about 34 percent (Pólya).
+
+## 4 | t1
+### The gambler's end
+```worked Fair game, 30 rupees against 70
+given: You have 30, the other 70, each round ± 1, fair coin
+find: Your chance to win all, and the length
+- Chance | 30 ÷ 100 = 30 percent
+- Average length | 30 × 70 = 2,100 rounds
+answer: The more money you have, the likelier you win all. That's why the casino needs no luck, only patience.
+```
+
+## 5 | deep
+### Look at one step
+```worked How many throws until two heads in a row?
+given: A fair coin. E = expected number, A = after one head
+find: E
+- From the start | E = 1 + ½ A + ½ E
+- After a head | A = 1 + ½ × 0 + ½ E
+- Put in | E = 1 + ½ + ¼ E + ½ E, so ¼ E = 1.5
+answer: 6. And until *heads, tails*? 4 only! After HT fails with another H, you still hold an H. After HH fails with a T, you begin at zero.
+```
+
+Write down the states, look *one step* ahead, solve the equations. Nearly every “how long until” gives way to it.
+
+## 5 | t2
+### Test yourself
+```worked An ant on a cube
+given: It walks along a random edge each time. How long until it reaches the opposite corner?
+find: The mean, by distance 3, 2, 1
+- From distance 3, all ways lead to 2 | E3 = 1 + E2
+- From 2, one way leads back | E2 = 1 + ⅓ E3 + ⅔ E1
+- From 1, one way leads to the goal | E1 = 1 + ⅔ E2
+answer: E3 = 10. Because of the symmetry, 8 corners shrink to 4 states: that's the actual trick.
+```
+
+# 5
+
+## 7 | start
+### Hear the story, know the shape
+| The story | Shape | Example |
+| How many of n? | Binomial | 7 of 10 trades win |
+| How many in a time? | Poisson | 3 orders a second |
+| How long until the first? | Geometric, exponential | Until the next trade |
+| Many small things added | Normal | The error of a scale |
+| Everything equally likely | Uniform | A random moment |
+
+```worked Poisson, in use
+given: 2 orders a second on average
+find: The chance for none in a second, and for none in 3 seconds
+- One second | e⁻² = 13.5 percent
+- Three | e⁻⁶ = 0.25 percent
+answer: The waiting time is then exponential with a mean of half a second, and it has no memory: having waited for a second already doesn't make it come sooner.
+```
+
+? You come to the bus stop at a random time. Buses come every 10 minutes *on average*, at random. How long do you wait on average?
+* 10 minutes
+- 5 minutes
+- 0
+= Without memory, it doesn't matter when the last one came. With an exact timetable, it'd be 5.
+
+## 6 | deep
+### Where does it settle?
+```run A market with two moods
+import numpy as np
+P = np.array([[.9, .1], [.3, .7]])
+p = np.array([1., 0])
+for day in range(1, 31):
+    p = p @ P
+    if day in (1, 2, 5, 30): print(f"day {day:>2}: calm {p[0]:.3f}, wild {p[1]:.3f}")
+```
+
+It settles at 3/4 and 1/4, wherever it began. By hand: as much must flow in as out, so calm × 0.1 = wild × 0.3. This *balance* is the quickest way in an interview.
+
+And how long does a wild time last? 1 ÷ 0.3 = 3.3 days on average, since each day ends it with a chance of 30 percent.
+
+## 5 | t2
+### Test yourself
+? The largest of two uniform numbers from 0 to 1: what's its expected value?
+* 2/3
+- 1/2
+- 3/4
+= The largest of n lies at n ÷ (n + 1) on average, the smallest at 1 ÷ (n + 1).
+
+? A share moves by 1 percent a day. How much in a year of 256 days?
+* About 16 percent
+- 256 percent
+- 1 percent
+= √256 = 16. Variances add up, not standard deviations.
+
+# 6
+
+## 7 | start
+### A good game that ruins you
+```run 60 percent heads, and three sizes of courage
+import random
+random.seed(3)
+def play(share, rounds=200):
+    m = 100.
+    for _ in range(rounds): m *= 1 + share if random.random() < .6 else 1 - share
+    return m
+for share in (.05, .2, .5): r = sorted(play(share) for _ in range(1001)); print(f"bets {share:.0%}: the middle player has {r[500]:,.2f}, below 1 rupee: {sum(x < 1 for x in r) / 1001:.0%}")
+```
+
+The same good coin each time. Whoever bets half of everything ends up with nearly nothing. A loss of 50 percent needs a gain of 100 to be made up for, and losses come regularly.
+
+**Kelly** says: bet *edge ÷ odds*, here 20 percent. More than that adds risk and *takes away* growth. Less is slower and lets you sleep. Most professionals take half of it or less, since they don't know their real edge exactly.
+
+? The coin only pays 1 : 1 and shows heads in 50 percent. How much do you bet?
+* Nothing
+- 20 percent
+- 50 percent
+= No edge, no bet. No clever size turns a bad game into a good one.
+
+## 5 | t1
+### Kelly with other odds
+```worked Pays 3 : 1, wins in 30 percent
+given: p = 0.3, b = 3
+find: The share to bet
+- p − (1 − p) ÷ b | 0.3 − 0.7 ÷ 3 = 0.067
+answer: 6.7 percent. The edge for each rupee: 0.3 × 3 − 0.7 = 0.2, the same as with the coin before. But since you lose more often, you bet only a third as much.
+```
+
+If you overestimate the chance by five points (35 percent), you'd bet 13 percent, twice too much: and twice Kelly means *no growth at all*. So be careful with your estimates, not only with your money.
+
+## 5 | deep
+### The mean lies, the middle tells
+```worked Up 50 or down 40, half and half
+given: 100 rupees, 2 rounds
+find: Mean and the typical course
+- Mean a round | (1.5 + 0.6) ÷ 2 = 1.05: +5 percent
+- One up, one down | 1.5 × 0.6 = 0.9: −10 percent
+answer: On average it grows, and nearly everybody gets poorer. A few very lucky ones pull the mean up. For *one* life, the growth of the middle counts: E[ln(1 + r)].
+```
+
+Several bets at once that don't hang together give the same growth with less wobbling. If they do hang together, as in a crash, it's really *one* large bet.
+
+## 4 | t2
+### Test yourself
+? Kelly says 24 percent, and you bet 12. How much of the best growth do you keep?
+* Three quarters, with half of the swings
+- Half
+- A quarter
+= Near its top, the curve is flat. That's the best argument for half Kelly.
+
 # 7
 ## 10 | start
 ### Which mathematics do you really need?
