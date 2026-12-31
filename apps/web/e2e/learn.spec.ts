@@ -53,7 +53,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await skipTour(page);
     const problems = collectProblems(page);
-    await page.goto("/learn/");
+    // The chapter comes first for a new student; this lesson has code and questions.
+    await page.goto("/learn/?lesson=html-1-1");
     const title = page.locator("#lesson-title");
     await expect(title).toHaveText("What a web page is made of");
     // The lesson's code runs once as it opens: scan after that, not while Run is dimmed mid-run.

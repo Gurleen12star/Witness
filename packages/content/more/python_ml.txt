@@ -149,3 +149,974 @@ answer: The last name is missing, and worse: from the middle on, *all prices bel
 - [(1, 'a'), (2, 'b'), (3, None)]
 - [1, 2, 3, 'a', 'b']
 = The shorter one decides, without any message.
+
+## 6 | l2
+### Four accumulators worth knowing by heart
+```run Total, count, best and list in one walk
+marks = [48, 91, 35, 77, 62]
+total, count, best, passed = 0, 0, marks[0], []
+for m in marks:
+    total += m
+    count += m >= 40
+    best = max(best, m)
+    if m >= 40:
+        passed.append(m)
+print("total", total, "| passed", count, "| best", best, "| list", passed)
+```
+
+Look at where `best` starts: with the first mark, not with 0. For temperatures in Leh in January, a start at 0 would report a highest value that nobody ever measured.
+
+? A loop should find the largest of several negative numbers and starts with `best = 0`. What comes out?
+* 0, although it isn't in the list
+- The largest negative number
+- An error
+= No negative number is larger than 0, so the start value is never replaced. Start with the first element.
+
+## 6 | deep
+### Measure, then choose
+```worked What does a loop over ten million rows cost?
+given: 10,000,000 additions, 40 ns each in Python, 0.4 ns each in NumPy
+find: Both times
+- Python | 10⁷ × 40 ns = 0.4 s
+- NumPy | 10⁷ × 0.4 ns = 0.004 s
+answer: Both are short once. In a training loop that runs a thousand times, it's 400 seconds against 4.
+```
+
+```worked How much do eight cores bring?
+given: 90 percent of the work can be split, 8 cores
+find: The speed-up by Amdahl's law
+- Time left | 0.1 + 0.9 ÷ 8 = 0.2125
+- Speed-up | 1 ÷ 0.2125 = 4.7
+answer: Not 8 but 4.7. Making the serial tenth twice as fast would bring more than doubling the cores.
+```
+
+> Never guess where the time goes. `python -m cProfile -s cumtime script.py` lists the functions by time, and it's nearly always one or two of them.
+
+# 2
+
+## 7 | start
+### The same function, once bad and once good
+```run Who changes whose list?
+def bonus_bad(marks):
+    for i in range(len(marks)):
+        marks[i] += 5
+    print("done")
+
+def bonus_good(marks):
+    """Return new marks, each 5 higher."""
+    return [m + 5 for m in marks]
+
+a = [40, 50]
+result = bonus_bad(a)
+print("bad: returns", result, "and the original is now", a)
+b = [40, 50]
+result = bonus_good(b)
+print("good: returns", result, "and the original is still", b)
+```
+
+The bad one has two faults at once. It changes a list that belongs to somebody else, and it gives back `None`, so nobody can go on with the answer. Run it twice by accident, and everybody has 10 points more.
+
+| Question before you write | Example |
+| What goes in? | A list of marks, perhaps empty |
+| What comes out? | A new list of the same length |
+| What must not happen? | The old list changes |
+
+? A function prints the average, and its caller writes `x = average(marks) + 1`. What happens?
+* An error, because the function gives back `None`
+- `x` is the average plus 1
+- `x` is 1
+= Printing shows a value to people. Only `return` hands it to the program.
+
+## 5 | l1
+### Defaults that wait for you
+```run The trap, seen
+def add(item, basket=[]):
+    basket.append(item)
+    return basket
+
+print(add("tea"), add("milk"))
+
+def add_safely(item, basket=None):
+    basket = [] if basket is None else list(basket)
+    return basket + [item]
+
+print(add_safely("tea"), add_safely("milk"))
+```
+
+Both calls of the first function share the one list that was made when Python read the `def` line. `None` as the default, and a new list inside, is the usual repair.
+
+## 6 | l2
+### Write the examples first
+```run A plan that became a function
+def moving_average(values, k):
+    if k < 1 or k > len(values):
+        return []
+    window = sum(values[:k])
+    out = [window / k]
+    for i in range(k, len(values)):
+        window += values[i] - values[i - k]
+        out.append(window / k)
+    return out
+
+print(moving_average([10, 20, 30, 40], 3))
+print(moving_average([5, 5, 5], 1), moving_average([1, 2], 3))
+```
+
+```worked Why carry the sum along?
+given: A million values and a window of 1,000
+find: The additions for both ways
+- Sum anew each time | about 10⁶ × 1,000 = 10⁹
+- One in, one out | about 2 × 10⁶
+answer: 500 times less work, from one line of thinking before typing.
+```
+
+## 7 | deep
+### Leakage you can see
+```run Scaling before and after the split
+from statistics import mean, pstdev
+train, test = [10, 12, 14, 16], [40, 44]
+def scale(values, m, s):
+    return [round((v - m) / s, 2) for v in values]
+everything = train + test
+print("fit on all  :", scale(test, mean(everything), pstdev(everything)))
+print("fit on train:", scale(test, mean(train), pstdev(train)))
+```
+
+With the first line, the test rows look harmless (about 1.4). The honest second line says: these values are far outside of everything the model has seen. Whoever fits on everything hides exactly the warning they needed.
+
+| Contract | How to check it in code |
+| Same number of rows out as in | `assert len(out) == len(rows)` |
+| No missing values | `assert not any(x is None for x in out)` |
+| Order of rows doesn't matter | Shuffle, compute again, compare |
+| Fit only on training rows | `fit` takes the training part, and nothing else is in reach |
+
+# 3
+
+## 7 | start
+### The right box makes the code short
+```run The same question to two containers
+import time
+n = 20_000
+as_list, as_set = list(range(n)), set(range(n))
+wanted = range(n - 200, n + 200)
+for name, box in (("list", as_list), ("set", as_set)):
+    start = time.perf_counter()
+    hits = sum(x in box for x in wanted)
+    print(name, "found", hits, "in", "under 1 ms" if time.perf_counter() - start < 0.001 else "clearly more than 1 ms")
+```
+
+A list is searched from the front, element by element. A set works out from the value *where* it would have to lie, and looks only there.
+
+```worked Which container for a class register?
+given: Roll number → name, look-ups by number, order of admission matters
+find: The container
+- Look up by a key | a `dict`
+- Order | a `dict` keeps the order of insertion, too
+answer: `{101: "Asha", 102: "Dev"}`. A list of pairs would work, but each look-up would walk through it.
+```
+
+? You need the different cities in 10,000 addresses, the order doesn't matter. What fits?
+* A set
+- A tuple
+- A list, checking each time whether the city is in it
+= A set keeps each value once by itself. The list works as well, but takes far longer.
+
+## 6 | l1
+### Two names, one list
+```run Copy or label?
+a = [82, 67, 91]
+b = a
+c = a.copy()
+a.append(100)
+print("b:", b)
+print("c:", c)
+grid = [[0] * 3] * 2
+grid[0][0] = 9
+print(grid, "← one row, twice")
+grid = [[0] * 3 for _ in range(2)]
+grid[0][0] = 9
+print(grid)
+```
+
+`b = a` doesn't copy anything. It puts a second label on the same box. The same trap waits in `[[0] * 3] * 2`: two labels on one row.
+
+! Keys of a dictionary and elements of a set must be unchangeable: numbers, text, tuples. A list as a key gives `unhashable type`.
+
+## 6 | l2
+### Counting and sorting in practice
+```run The three most frequent things
+from collections import Counter, defaultdict
+orders = [("Asha", "tea"), ("Dev", "dosa"), ("Asha", "dosa"), ("Meera", "tea"), ("Dev", "tea")]
+print(Counter(item for _, item in orders).most_common(2))
+by_person = defaultdict(list)
+for person, item in orders:
+    by_person[person].append(item)
+print(dict(by_person))
+print(sorted(by_person, key=lambda p: (-len(by_person[p]), p)))
+```
+
+The key in the last line is a pair: first the number of orders, with a minus so that large comes first, then the name for ties. Tuples are compared from left to right, so one key can hold any number of rules.
+
+> A comprehension that needs two lines to read should be a loop. Short isn't the aim, clear is.
+
+## 6 | deep
+### A decision with numbers
+```worked Keep a sorted list, or sort at the end?
+given: 100,000 values arrive one by one, the ten largest are wanted at the end
+find: The work for three ways
+- Insert each into a sorted list | about n²/4 moves = 2.5 × 10⁹
+- Append, sort at the end | n log₂ n ≈ 1.7 × 10⁶
+- A heap of ten | n log₂ 10 ≈ 3.3 × 10⁵, and only ten values in memory
+answer: The heap: `heapq.nlargest(10, stream)`. It even works for a stream that never fits into memory.
+```
+
+```run Heap and bisect
+import heapq, bisect
+print(heapq.nlargest(3, (x * 37 % 101 for x in range(1000))))
+limits, grades = [40, 60, 80], "DCBA"
+print([grades[bisect.bisect_right(limits, m)] for m in (39, 40, 75, 90)])
+```
+
+# 4
+
+## 7 | start
+### Read four lines by hand, then with code
+```run A file with a trap
+import csv, io
+text = 'name,city,marks\nAsha,"Pune, West",82\nDev,Delhi,\n'
+print("cut at commas:", text.split("\n")[1].split(","))
+for row in csv.DictReader(io.StringIO(text)):
+    print(row)
+```
+
+The first line shows why cutting by hand fails: the comma inside the quotes belongs to the city. The `csv` module knows the rule. And look at Dev: the missing mark is an *empty text*, not 0. Whoever turns it into 0 gives him the worst mark of the class.
+
+| Trap in a CSV | What you see | Remedy |
+| Comma in a value | One column too many | `csv` module |
+| Everything is text | `"9" > "10"` is true | `int(…)`, `float(…)` |
+| Wrong encoding | `Ã©` instead of é | `encoding="utf-8"` |
+| Pin codes, phone numbers | The leading 0 is gone | Leave them as text |
+
+? The file holds `marks` with an empty cell. What should the program do?
+* Treat it as missing, and count how many there are
+- Use 0
+- Skip the check, because it's rare
+= A missing value isn't a value. How many are missing is itself a finding.
+
+## 6 | l1
+### Types come from you
+```run Turn text into numbers, and say what failed
+rows = [{"name": "Asha", "marks": "82"}, {"name": "Dev", "marks": ""}, {"name": "Meera", "marks": "9o"}]
+good, bad = [], []
+for number, row in enumerate(rows, start=2):
+    try:
+        good.append((row["name"], int(row["marks"])))
+    except ValueError:
+        bad.append((number, row["marks"]))
+print("good:", good)
+print("bad lines:", bad)
+```
+
+Counting starts at 2, because line 1 of the file is the header. Whoever opens the file then finds the bad line at once. The letter o in “9o” is a real classic of typed lists.
+
+> Save with `open(path, "w", newline="", encoding="utf-8")`. Without `newline=""`, Windows puts an empty line after each row.
+
+## 6 | l2
+### From nested to flat
+```run One row for each thing in an order
+import json
+order = json.loads('{"id": 7, "customer": {"name": "Asha"}, "items": [{"what": "pen", "price": 10}, {"what": "book", "price": 120}]}')
+rows = [{"order": order["id"], "name": order["customer"]["name"], **item} for item in order["items"]]
+for row in rows:
+    print(row)
+print("no phone?", order["customer"].get("phone", "not given"))
+```
+
+A table needs one row for each *thing*. So the values of the order (number, name) repeat in each row. That's not waste, that's what a flat table is.
+
+| JSON | Python |
+| `null` | `None` |
+| `true` | `True` |
+| Object | `dict`, keys are always text |
+| No dates | Text such as `2026-12-31`, which you convert |
+
+## 6 | deep
+### Why analytics files are columnar
+```worked How much must be read for one average?
+given: 50 columns of 8 bytes each, 100 million rows, the average of one column is wanted
+find: The bytes for a row format and a column format
+- Row by row | 50 × 8 × 10⁸ = 40 GB
+- One column | 8 × 10⁸ = 0.8 GB
+- Compressed about 1 : 4 | 0.2 GB
+answer: 200 times less. That's why Parquet answers in a second what takes minutes with CSV.
+```
+
+Values of one column resemble each other, so they compress well: a city is stored once in a *dictionary*, and each row holds a small number. Each block also carries its smallest and largest value. A query for December skips the blocks that end in November without opening them.
+
+? A service appends single events all day. Which format is right for writing?
+* JSON lines or a log, packed into Parquet later
+- Parquet, one file for each event
+- A pickle file
+= Columnar files are written in large blocks and never changed. Thousands of tiny files are slower than CSV.
+
+# 5
+
+## 7 | start
+### An error message is a letter to you
+```run Read it from the bottom
+def average(marks):
+    return sum(marks) / len(marks)
+
+for case in ([80, 90], [], ["80", "90"]):
+    try:
+        print(case, "→", average(case))
+    except ZeroDivisionError:
+        print(case, "→ no marks at all")
+    except TypeError as error:
+        print(case, "→", error)
+```
+
+Each kind of error has its own answer. An empty class is normal on the first day of term. Text instead of numbers is a mistake in the step before.
+
+```compare Expect it | Never do it
+Catch | `except ValueError:` | `except:`
+Then | Say what was wrong | `pass`
+Where | Where you know what to do | “Somewhere”
+same: Both keep the program running. Only one of them tells you the truth.
+```
+
+? A program catches every error with `except: pass`. What's the worst about it?
+* Wrong results arrive, and nobody notices
+- It's slow
+- Python forbids it
+= A program that stops is annoying. One that quietly goes on with half of the data costs trust and money.
+
+## 6 | l1
+### Checks at the door
+```run A guard for incoming marks
+def checked(marks):
+    if not marks:
+        raise ValueError("no marks given")
+    wrong = [m for m in marks if not 0 <= m <= 100]
+    if wrong:
+        raise ValueError(f"{len(wrong)} marks outside 0–100, for example {wrong[0]}")
+    return marks
+
+for case in ([70, 80], [70, -1, 105], []):
+    try:
+        print(sum(checked(case)) / len(case))
+    except ValueError as error:
+        print("stopped:", error)
+```
+
+A good message names *what*, *how many* and *an example*. “Invalid input” sends the reader on a search; “2 marks outside 0–100, for example −1” is nearly the repair.
+
+! `assert` is for mistakes of the programmer, and it disappears when Python runs with `-O`. Check the data of other people with `raise`.
+
+## 6 | l2
+### Edges first
+```run Tests at the borders
+def grade(marks):
+    return "A" if marks >= 80 else "B" if marks >= 60 else "C" if marks >= 40 else "F"
+
+cases = {0: "F", 39: "F", 40: "C", 59: "C", 60: "B", 79: "B", 80: "A", 100: "A"}
+for marks, wanted in cases.items():
+    assert grade(marks) == wanted, (marks, grade(marks), wanted)
+print(len(cases), "cases pass")
+```
+
+Eight cases, and each stands directly at a border. A mistake like `>` instead of `>=` shows itself at 40, 60 and 80, and nowhere else. A test with 50, 70 and 90 would pass happily.
+
+| Always try | Because |
+| The empty input | Dividing by its length |
+| One element | Loops that begin with the second |
+| All the same | Spread is 0 |
+| The bug from last week | It wants to come back |
+
+> With `pytest`, a file `test_grade.py` with functions named `test_…` is enough. It finds and runs them by itself.
+
+## 5 | deep
+### Comparing numbers that are never exact
+```run Tolerance, and a property
+from math import isclose, exp
+import random
+print(0.1 + 0.2 == 0.3, isclose(0.1 + 0.2, 0.3))
+def softmax(xs):
+    top = max(xs)
+    e = [exp(x - top) for x in xs]
+    return [v / sum(e) for v in e]
+random.seed(1)
+for _ in range(1000):
+    xs = [random.uniform(-900, 900) for _ in range(5)]
+    assert isclose(sum(softmax(xs)), 1.0, rel_tol=1e-9)
+print("1000 random inputs sum to 1")
+```
+
+The property test found something no single example shows: without subtracting the largest value, `exp(900)` overflows.
+
+# 6
+
+## 7 | start
+### From a dictionary to a kind of thing
+```run A student that can answer
+class Student:
+    def __init__(self, name, marks):
+        self.name = name
+        self.marks = list(marks)
+
+    def average(self):
+        return sum(self.marks) / len(self.marks)
+
+asha, dev = Student("Asha", [80, 90]), Student("Dev", [60, 70, 65])
+for s in (asha, dev):
+    print(s.name, round(s.average(), 1))
+asha.marks.append(100)
+print(asha.average(), "and Dev still", dev.average())
+```
+
+`Student` is the form, `asha` and `dev` are two filled forms. Each has its own marks. `self` means “the one that was asked”: for `asha.average()`, `self` is Asha.
+
+| Use a class when | Stay with a dict or function when |
+| Data and actions belong together | You only pass a few values around |
+| There are many of the same kind | There's one, and only once |
+| Rules must hold (a balance never below 0) | No rules |
+
+? In `asha.average()`, what's in `self`?
+* The object `asha`
+- The class `Student`
+- The list of marks
+= Python passes the object before the dot as the first argument, without you writing it.
+
+## 6 | l1
+### Rules live inside
+```run An account that can't go wrong
+class Account:
+    def __init__(self, owner, balance=0):
+        self.owner, self._balance = owner, balance
+
+    def withdraw(self, amount):
+        if amount <= 0 or amount > self._balance:
+            raise ValueError(f"can't withdraw {amount} of {self._balance}")
+        self._balance -= amount
+
+    def __repr__(self):
+        return f"Account({self.owner!r}, {self._balance})"
+
+a = Account("Asha", 500)
+a.withdraw(200)
+print(a)
+try:
+    a.withdraw(400)
+except ValueError as e:
+    print(e)
+```
+
+With a dictionary, any line anywhere could write a negative balance. Here there's one door, and the rule stands at it. The underscore in `_balance` says “please don't touch from outside”; Python doesn't enforce it, people keep to it.
+
+`__repr__` decides what you see when you print the object. Write it early: `Account('Asha', 300)` in an error message saves you a search.
+
+## 7 | l2
+### What the decorator writes for you
+```run Compare, sort, copy
+from dataclasses import dataclass, replace, field
+
+@dataclass(frozen=True, order=True)
+class Reading:
+    day: str
+    celsius: float
+    tags: tuple = ()
+
+a, b = Reading("2026-05-01", 41.5), Reading("2026-05-02", 39.0)
+print(a)
+print(a == Reading("2026-05-01", 41.5), sorted([b, a])[0].day)
+print(replace(a, celsius=42.0))
+try:
+    a.celsius = 0
+except Exception as e:
+    print(type(e).__name__)
+
+@dataclass
+class Basket:
+    items: list = field(default_factory=list)
+print(Basket().items is Basket().items)
+```
+
+- `order=True` compares field by field from the left, so the readings are sorted by day.
+- `replace` makes a changed copy, and the original stays as it is.
+- A list as a default needs `field(default_factory=list)`. Otherwise all baskets would share one list, and Python refuses it.
+
+| Kind | When |
+| `tuple` | Two or three values, used right here |
+| `dataclass` | A record with names that travels through the program |
+| Class by hand | There's behaviour and rules |
+
+## 6 | deep
+### Build one that keeps the contract
+```run A scaler in twelve lines
+class Scaler:
+    def __init__(self, center=True):
+        self.center = center
+
+    def fit(self, X, y=None):
+        cols = list(zip(*X))
+        self.mean_ = [sum(c) / len(c) if self.center else 0 for c in cols]
+        self.scale_ = [(sum((v - m) ** 2 for v in c) / len(c)) ** 0.5 or 1.0 for c, m in zip(cols, self.mean_)]
+        return self
+
+    def transform(self, X):
+        return [[(v - m) / s for v, m, s in zip(row, self.mean_, self.scale_)] for row in X]
+
+train = [[1, 10], [3, 10], [5, 10]]
+s = Scaler().fit(train)
+print(s.mean_, [round(v, 3) for v in s.scale_])
+print(s.transform([[7, 12]]))
+```
+
+Notice `or 1.0`: the second column is constant, its spread is 0, and without it the program would divide by 0. Notice also `return self`: it allows `Scaler().fit(train).transform(train)`.
+
+? Why may the constructor not work anything out?
+* Tools copy a model by reading its settings, and make it anew for each fold
+- It would be slow
+- Python forbids it
+= Cross-validation clones the unfitted model. Whatever was learnt in the constructor would leak into every fold.
+
+# 7
+
+## 7 | start
+### Watch it wait
+```run Nothing happens until you ask
+def readings():
+    for day, celsius in [("Mon", 31), ("Tue", 45), ("Wed", 33)]:
+        print("  … reading", day)
+        yield day, celsius
+
+stream = readings()
+print("made, nothing read yet")
+print(next(stream))
+for day, c in stream:
+    if c > 40:
+        print("hot:", day)
+        break
+```
+
+Wednesday was never read, because the loop stopped before. With a list, everything would have been read first.
+
+| | List | Generator |
+| Memory | All values | One value |
+| Walk through it twice | Yes | No, it's empty afterwards |
+| `len(…)` | Yes | No |
+| Endless | Impossible | Fine |
+
+? You sum a generator, and then sum it again. What's the second result?
+* 0, because it's used up
+- The same sum
+- An error
+= A generator runs once. If you need the values twice, make a list, or call the function again.
+
+## 7 | l1
+### A pipeline for a large log
+```run Count errors without holding the file
+def lines():
+    for i in range(100_000):
+        yield f"{i % 24:02d}:00 {'ERROR' if i % 997 == 0 else 'INFO'} request {i}"
+
+def only(word, source):
+    return (line for line in source if word in line)
+
+errors = only("ERROR", lines())
+hours = {}
+for line in errors:
+    hours[line[:2]] = hours.get(line[:2], 0) + 1
+print(sum(hours.values()), "errors, most at hour", max(hours, key=hours.get))
+```
+
+```worked What does it save?
+given: 100,000 lines of about 80 bytes each
+find: The memory
+- As a list | 8 MB of text, and more for the list
+- As a stream | one line, about 80 bytes
+answer: For a file of 200 GB the list is impossible, and the stream still needs 80 bytes.
+```
+
+An open file already *is* such a stream: `for line in open(path)` reads one line at a time.
+
+! Close what you open. `with open(path) as f:` does it even when an error happens halfway.
+
+## 7 | l2
+### Pipes put together
+```run Twelve months, in blocks
+from itertools import chain, islice, groupby, count
+
+jan, feb = iter([3, 5, 4]), iter([7, 6])
+print(list(chain(jan, feb)))
+
+def batches(source, size):
+    source = iter(source)
+    while block := list(islice(source, size)):
+        yield block
+print(list(batches(range(1, 8), 3)))
+
+words = sorted(["tea", "dal", "tuk", "dosa", "idli"], key=lambda w: w[0])
+print({k: list(g) for k, g in groupby(words, key=lambda w: w[0])})
+print(list(islice(count(100, 5), 4)))
+```
+
+`batches` is the heart of every training loop: read a block, learn from it, forget it. The last block is smaller (just 7), and good code can handle that.
+
+! `groupby` only puts *neighbours* together. Without sorting first, “t” would come up twice, and the second group would overwrite the first.
+
+```picture flow A stream from file to model
+page | Lines | one at a time
+magnifier | Keep the good ones | `if`
+box | Blocks of 32 | `islice`
+chip | Learn | and forget
+```
+
+? Your data fits into memory three times. Is a generator still the better choice?
+* Not necessarily: a list can be used several times and is easier to look into
+- Yes, always
+- No, generators are slower by a factor of a thousand
+= Streams solve a problem of size. Without that problem, simple wins.
+
+## 7 | deep
+### Reservoir sampling, tried out
+```run A fair sample from a stream of unknown length
+import random
+from collections import Counter
+
+def reservoir(stream, k, rng):
+    kept = []
+    for i, x in enumerate(stream):
+        if i < k:
+            kept.append(x)
+        elif (j := rng.randrange(i + 1)) < k:
+            kept[j] = x
+    return kept
+
+rng = random.Random(7)
+seen = Counter(x for _ in range(6000) for x in reservoir(range(10), 3, rng))
+print({x: round(seen[x] / 6000, 2) for x in range(10)})
+```
+
+Each of the ten elements is kept in about 30 percent of the runs, the first as often as the last, although the function never knew how many would come.
+
+```worked Why is it fair?
+given: k = 3, element number 5 arrives, later 6 to 10 follow
+find: The chance that it's in the sample at the end
+- Gets in | 3 ÷ 5
+- Survives 6 to 10 | (5 ÷ 6)(6 ÷ 7)(7 ÷ 8)(8 ÷ 9)(9 ÷ 10) = 5 ÷ 10
+- Together | 3 ÷ 5 × 5 ÷ 10 = 3 ÷ 10
+answer: k ÷ n for everybody. The middle terms cancel each other out.
+```
+
+# 8
+
+## 6 | start
+### The same line, three times
+```run Which would you like to inherit?
+d = [38, 41, 77]
+x = [i for i in d if i > 39]
+
+PASS_MARK = 40
+marks = [38, 41, 77]
+passed = [mark for mark in marks if mark >= PASS_MARK]
+print(x == passed, passed)
+```
+
+Both give the same today. Next year the pass mark becomes 45. In the second version it's one line. In the first you search for 39, 40 and 41 in the whole program, and wonder which of them meant the pass mark.
+
+| Smell | Repair |
+| A number without a name | A constant: `PASS_MARK` |
+| A function that needs scrolling | Cut it into three |
+| The same five lines, twice | One function |
+| A comment that explains *what* | A better name. Keep comments for *why* |
+
+? Which comment is worth keeping?
+* `# The bank rounds half up, so round() would be off by a paisa`
+- `# add 1 to i`
+- `# loop over the marks`
+= The code already says what happens. The reason behind it is in nobody's code.
+
+## 7 | l1
+### Rename until no comment is needed
+```run Before and after
+def f(l, t):
+    r = []
+    for x in l:
+        if x[1] > t:
+            r.append(x[0])
+    return r
+
+def students_above(results, limit):
+    return [name for name, marks in results if marks > limit]
+
+results = [("Asha", 82), ("Dev", 39), ("Meera", 61)]
+print(f(results, 60) == students_above(results, 60), students_above(results, 60))
+```
+
+- **Things** get nouns: `results`, `orders_by_city`.
+- **Functions** get verbs or say what they give back: `load_orders`, `students_above`.
+- **Yes or no** reads like a question: `is_paid`, `has_tax`.
+- **Units** go into the name: `delay_ms`, `price_paise`. Whole missions have failed because one side read pounds and the other newtons.
+
+| Style | For | By PEP 8, Python's style guide |
+| `snake_case` | Variables, functions | Yes |
+| `CapWords` | Classes | Yes |
+| `UPPER_CASE` | Constants | Yes |
+
+> Don't argue about spaces and quotes. Let `ruff format` do it, for everybody in the same way.
+
+? Which name says the most about `t = 0.25`?
+* `timeout_seconds`
+- `time`
+- `t_value`
+= Name and unit together. Whoever reads it knows whether 250 would be right.
+
+## 7 | l2
+### Hints a checker can use
+```run Reading the types of a function
+from typing import get_type_hints
+
+def total(prices: dict[str, float], wanted: list[str], discount: float | None = None) -> float:
+    amount = sum(prices[name] for name in wanted)
+    return amount if discount is None else amount * (1 - discount)
+
+print(total({"pen": 10.0, "book": 120.0}, ["pen", "book"]))
+for name, kind in get_type_hints(total).items():
+    print(f"{name:9} {kind}")
+```
+
+| Hint | Meaning |
+| `list[str]` | A list of texts |
+| `dict[str, float]` | Text → number |
+| `float ∣ None` | A number, or nothing. The checker makes you handle both |
+| `Callable[[int], str]` | A function that takes a number and gives text |
+
+What does a checker find that a test doesn't? `total(prices, "pen")` runs over the letters p, e, n and fails with a strange `KeyError`. A checker marks the line before anything runs: `str` isn't `list[str]`.
+
+> Begin with the functions that other files use. Hints on every small helper variable only make noise.
+
+## 6 | deep
+### A status that can't be wrong
+```run Parse once, trust afterwards
+from dataclasses import dataclass
+from enum import Enum
+
+class Status(Enum):
+    DRAFT = "draft"
+    SENT = "sent"
+
+@dataclass(frozen=True)
+class Invoice:
+    number: int
+    paise: int
+    status: Status
+
+def parse(row: dict) -> Invoice:
+    return Invoice(int(row["number"]), round(float(row["rupees"]) * 100), Status(row["status"]))
+
+print(parse({"number": "7", "rupees": "99.50", "status": "sent"}))
+try:
+    parse({"number": "8", "rupees": "10", "status": "snet"})
+except ValueError as e:
+    print(e)
+```
+
+The typing mistake “snet” is caught at the border of the program. Behind it, every function can rely on the status being one of two. Without the `Enum`, the invoice would sit in no list at all, and somebody would ask in March where the money is.
+
+# 9
+
+## 7 | start
+### See the two ways side by side
+```run Forty pupils, one sentence
+import numpy as np
+marks = np.array([48, 91, 35, 77, 62])
+print(marks + 5)
+print(marks >= 40)
+print(marks[marks >= 40].mean())
+print((marks - marks.mean()).round(1))
+```
+
+No `for` anywhere. The second line asks everybody at once and gets a row of True and False. The third uses this row as a sieve.
+
+```worked How often does Python have to think?
+given: One million marks, each gets 5 points
+find: The steps Python itself takes
+- Loop | 1,000,000 times: fetch, look up the type, add, store
+- Vector | 1 time: “add 5 to this block”
+answer: The additions are the same. What disappears is the talking about them.
+```
+
+| In words | In NumPy |
+| Everybody 5 more | `marks + 5` |
+| Who passed? | `marks >= 40` |
+| How many passed? | `(marks >= 40).sum()` |
+| At most 100 | `np.minimum(marks, 100)` |
+
+? What's `np.array([1, 2]) + np.array([10, 20])`?
+* `[11 22]`
+- `[1 2 10 20]`
+- 33
+= Arrays add element by element. Two *lists* would be joined with the same sign.
+
+## 6 | l1
+### Types that bite
+```run Small types overflow silently
+import numpy as np
+a = np.array([200, 100], dtype=np.uint8)
+print(a + np.uint8(100), "← a byte ends at 255")
+print(np.array([1, 2, 3]).dtype, np.array([1, 2.5]).dtype, np.array([1, "2"]).dtype)
+print(np.array([1, 2, 3], dtype=np.float32).nbytes, "bytes instead of", np.array([1.0, 2, 3]).nbytes)
+```
+
+The price of speed is one type for all elements. A picture from a camera comes as `uint8`, and 200 + 100 becomes 44, without any message. Turn pictures into `float32` before you compute. And one single text in the data turns the whole array into text.
+
+## 6 | l2
+### The fourth shape: carry something along
+```run Without a loop, too
+import numpy as np
+sales = np.array([10, 20, 5, 40, 30])
+print("running total:", sales.cumsum())
+print("change       :", np.diff(sales))
+print("best so far  :", np.maximum.accumulate(sales))
+prices = np.array([80, 120, 250])
+print("tax          :", np.where(prices > 100, prices * 0.18, 0))
+print("three bands  :", np.select([prices < 100, prices < 200], ["low", "mid"], "high"))
+```
+
+| Loop you'd write | Vector |
+| `total += x` in each step | `cumsum` |
+| `x[i] − x[i−1]` | `np.diff` |
+| `if … else` for each | `np.where` |
+| Count by category | `np.bincount`, `np.unique(…, return_counts=True)` |
+
+! Some loops can't be turned: when each step needs the *result* of the last one in a complicated way, such as simulating a queue. Then `numba` compiles the loop, and it's as fast as C.
+
+## 6 | deep
+### Broadcasting is a stride of 0
+```run Look under the bonnet
+import numpy as np
+a = np.arange(6, dtype=np.int64).reshape(2, 3)
+print("strides", a.strides, "| transposed", a.T.strides, "| every 2nd", a[:, ::2].strides)
+row = np.broadcast_to(np.array([10, 20, 30], dtype=np.int64), (2, 3))
+print("broadcast strides", row.strides, "→ the same row, read twice")
+b = a[0]
+b[0] = 99
+print("a view writes through:", a[0, 0])
+x = np.array([1e8, 1.0, -1e8], dtype=np.float32)
+print("sum in float32:", x.sum(), "| in float64:", x.astype(np.float64).sum())
+```
+
+The last line is a lesson of its own. The 1 vanishes next to a hundred million, because `float32` only has about seven digits.
+
+# 10
+
+## 7 | start
+### A diary beats a guess
+```run Log instead of print
+import logging, sys
+logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(levelname)s %(message)s", force=True)
+log = logging.getLogger("import")
+rows = ["82", "x", "91"]
+good = 0
+for number, value in enumerate(rows, 1):
+    if value.isdigit():
+        good += 1
+    else:
+        log.warning("line %d skipped: %r", number, value)
+log.info("read %d of %d rows", good, len(rows))
+log.debug("this one is only shown when you look for bugs")
+```
+
+The levels are a volume control. At night you write INFO. When something is wrong, you turn on DEBUG without changing a line of the program.
+
+| Level | Meaning |
+| DEBUG | Details for the search |
+| INFO | It's going as planned |
+| WARNING | Strange, but it goes on |
+| ERROR | A part failed |
+
+? The nightly program skipped half of the rows. Where should you be able to see it?
+* In the log: “read 500 of 1,000 rows”
+- In the finished chart
+- On the screen of the computer it runs on
+= Nobody sits in front of that screen at 3 a.m. A count at the start and at the end is the cheapest alarm there is.
+
+## 7 | l1
+### A script with a front door
+```run Paths, arguments and a main function
+import argparse
+from pathlib import Path
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Average of a marks file")
+    p.add_argument("file", type=Path)
+    p.add_argument("--pass-mark", type=int, default=40)
+    args = p.parse_args(argv)
+    print(args.file.name, args.file.suffix, args.file.parent, args.pass_mark)
+    return 0
+
+main(["data/marks.csv", "--pass-mark", "45"])
+print(Path("data") / "2026" / "marks.csv")
+```
+
+`main(argv)` takes its arguments as a list, so a test can call it like above. In the real file, the last two lines are `if __name__ == "__main__": raise SystemExit(main())`. The number it gives back tells other programs whether it worked: 0 means yes.
+
+| Never in the code | But |
+| `C:\Users\asha\…` | An argument, or a path from the folder of the script |
+| A password | An environment variable: `os.environ["DB_PASSWORD"]` |
+| “It needs pandas, I think” | `requirements.txt` with versions |
+
+! A password once pushed to GitHub counts as stolen, even if you delete it a minute later. Programs search new commits all the time. Change it.
+
+? Your colleague's computer says `ModuleNotFoundError`. What was missing in your folder?
+* The list of the packages with their versions
+- A newer Python
+- The data
+= `python -m venv .venv` and `pip install -r requirements.txt` make her environment equal to yours.
+
+## 6 | l2
+### Two dates that look alike
+```run Naive and aware
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+ist = ZoneInfo("Asia/Kolkata")
+moment = datetime(2026, 1, 15, 18, 30, tzinfo=timezone.utc)
+print(moment.astimezone(ist).isoformat())
+print(datetime.fromisoformat("2026-01-31") + timedelta(days=30))
+try:
+    print(moment - datetime(2026, 1, 1))
+except TypeError as e:
+    print("mixed:", e)
+```
+
+One date knows its zone, the other doesn't, and Python refuses to subtract them. That's a gift: a silent answer would be 5½ hours off.
+
+There's no `timedelta(months=1)`, because a month has no fixed length: what's 31 January plus one month? Decide it yourself, and write the rule down.
+
+## 6 | deep
+### Run it twice, get it once
+```run Writing that survives a crash
+import json, os, tempfile
+from pathlib import Path
+
+folder = Path(tempfile.mkdtemp())
+target = folder / "2026-12-31.json"
+
+def save(day_total):
+    part = target.with_suffix(".part")
+    part.write_text(json.dumps({"total": day_total}))
+    os.replace(part, target)
+
+for _ in range(3):
+    save(4200)
+print(target.read_text(), [p.name for p in folder.iterdir()])
+```
+
+Three runs, one result. The name comes from the *day*, so the second run replaces the first instead of adding to it. And `os.replace` switches the name in one step: a reader sees the old file or the new one, never half of one.
+
+? A job adds the day's sales to a total in the database. It crashes after adding, and is started again. What's wrong?
+* The day is counted twice. It should write “the total of 31 Dec is …” instead
+- Nothing, it's repeated
+- The database is slow
+= Adding isn't idempotent, setting is.

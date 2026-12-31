@@ -153,6 +153,55 @@ Without `ORDER BY`, the rows come in *any* order. That it was the right one yest
 - 0
 = Only Delhi. With NULL, the comparison is unknown, and unknown isn't let through.
 
+## 9 | l2
+### NULL: the value that isn't one
+```query Three filters, three surprises
+CREATE TABLE students (name text, city text, marks int);
+INSERT INTO students VALUES ('Asha', 'Pune', 82), ('Dev', NULL, 55), ('Meera', 'pune', NULL), ('Ravi', 'Delhi', 40);
+SELECT name, city, marks,
+       marks > 50 AS above_50,
+       city <> 'Pune' AS not_pune,
+       lower(city) = 'pune' AS pune_any_case,
+       coalesce(city, 'unknown') AS shown
+FROM students;
+```
+
+Look at Dev: `city <> 'Pune'` is neither true nor false but *unknown*. `WHERE` only lets through what's true, so Dev appears in neither list: not among those from Pune, and not among the others.
+
+| You write | You get | Better |
+| `city = NULL` | Never a row | `city IS NULL` |
+| `city <> 'Pune'` | Loses the unknown ones | `city IS DISTINCT FROM 'Pune'` |
+| `marks NOT IN (1, NULL)` | Never a row at all | `NOT EXISTS (…)` |
+| `city = 'Pune'` | Misses “pune” and “Pune ” | `trim(lower(city)) = 'pune'` |
+
+### Text patterns and dates
+- `LIKE 'A%'` finds everything that begins with A; `_` stands for exactly one letter; `ILIKE` ignores case in PostgreSQL.
+- A date is compared as a date: `day >= '2026-05-01'`. Text such as `'01/05/2026'` sorts by its first digit, and then 1 May comes before 2 January.
+- `extract(month FROM day)` and `date_trunc('month', day)` cut a date to its month. Prefer the second one: the first puts May 2025 and May 2026 together.
+
+```query Dates, calculated
+SELECT date '2026-05-31' + interval '1 month' AS a_month_later,
+       date '2026-05-31' - date '2026-05-01' AS days_between,
+       date_trunc('month', timestamp '2026-05-17 14:30') AS month_start;
+```
+
+? A table has 100 rows, 30 with `city = 'Pune'` and 50 with `city <> 'Pune'`. Where are the other 20?
+* Their city is NULL
+- Lost through a mistake in the database
+- They're duplicates
+= A comparison with NULL is unknown, and `WHERE` drops it on both sides.
+
+## 5 | deep
+### The order explains the errors
+```worked Why does this fail?
+given: SELECT price * 1.18 AS gross FROM items WHERE gross > 100
+find: The step at which the name is missing
+- FROM | the rows of items
+- WHERE | asks for `gross`, which doesn't exist yet
+- SELECT | only here does the name come into being
+answer: “column gross does not exist”. Repeat the expression in WHERE, or put the query into a CTE. In ORDER BY the name works, since that comes after SELECT.
+```
+
 # 2
 ## 8 | start
 ### Many rows in, few rows out
@@ -206,6 +255,47 @@ And one more trap: two whole numbers divided give a whole number. `7 / 2` is 3. 
 - 5
 = One row per pile, however many lie in it.
 
+## 5 | l1
+### WHERE before, HAVING after
+```query Two filters at two moments
+CREATE TABLE sales (city text, amount int);
+INSERT INTO sales VALUES ('Pune', 700), ('Pune', 90), ('Delhi', 300), ('Delhi', 950), ('Kochi', 80), ('Pune', 1200);
+SELECT city, count(*) AS n, sum(amount) AS money, round(avg(amount)) AS average
+FROM sales
+WHERE amount >= 100
+GROUP BY city
+HAVING sum(amount) > 1000
+ORDER BY money DESC;
+```
+
+`WHERE` throws out single rows before they're grouped: the small sales are gone. `HAVING` throws out whole groups when their sum is known. Kochi disappeared already at the first step.
+
+## 5 | l2
+### Rank, total so far, change
+```query One query, three windows
+CREATE TABLE sales (day date, city text, amount int);
+INSERT INTO sales VALUES ('2026-05-01', 'Pune', 100), ('2026-05-02', 'Pune', 150), ('2026-05-03', 'Pune', 120), ('2026-05-01', 'Delhi', 90), ('2026-05-02', 'Delhi', 200);
+SELECT city, day, amount,
+       rank() OVER (PARTITION BY city ORDER BY amount DESC) AS place,
+       sum(amount) OVER (PARTITION BY city ORDER BY day) AS so_far,
+       amount - lag(amount) OVER (PARTITION BY city ORDER BY day) AS change
+FROM sales ORDER BY city, day;
+```
+
+The first day of each city has no change: nobody comes before it, and `lag` gives NULL. That's right, and not a 0.
+
+## 6 | deep
+### Averages of averages
+```query The same shops, two “averages”
+CREATE TABLE orders (city text, amount numeric);
+INSERT INTO orders SELECT 'Pune', 100 FROM generate_series(1, 90);
+INSERT INTO orders SELECT 'Leh', 500 FROM generate_series(1, 10);
+SELECT (SELECT round(avg(amount), 1) FROM orders) AS all_orders,
+       (SELECT round(avg(a), 1) FROM (SELECT avg(amount) AS a FROM orders GROUP BY city) t) AS average_of_cities;
+```
+
+140 or 300? Both are right, for different questions: the typical *order* and the typical *city*. Reports go wrong when a summary table only stores averages, and somebody averages them again. Store the **sum and the count**: these can be added up later over any groups. Averages, medians and numbers of different customers can't.
+
 # 3
 ## 9 | start
 ### Two lists that belong together
@@ -257,3 +347,615 @@ With a `LEFT JOIN` there's a great difference. `ON o.customer_id = c.id AND o.am
 - customers CROSS JOIN orders
 - orders LEFT JOIN customers
 = The table whose rows must all stay stands on the left.
+
+## 5 | l1
+### Count before and after
+```query What does each join keep?
+CREATE TABLE customers (id int, name text);
+CREATE TABLE orders (customer_id int, amount int);
+INSERT INTO customers VALUES (1, 'Asha'), (2, 'Dev'), (3, 'Meera');
+INSERT INTO orders VALUES (1, 100), (1, 50), (2, 70), (9, 30);
+SELECT c.name, o.amount
+FROM customers c LEFT JOIN orders o ON o.customer_id = c.id
+ORDER BY c.id;
+```
+
+Asha appears twice (two orders), Meera with NULL (none). The order of customer 9 is gone, because the left table decides. Change `LEFT` to `FULL`, and it comes back without a name.
+
+! A condition on the *right* table belongs into `ON`. In `WHERE`, `o.amount > 60` throws Meera out again, and the LEFT JOIN has become an INNER one.
+
+## 6 | l2
+### The same join on both sides
+```run Pandas checks what SQL doesn't
+import pandas as pd
+customers = pd.DataFrame({"id": [1, 2, 3], "name": ["Asha", "Dev", "Meera"]})
+orders = pd.DataFrame({"customer_id": [1, 1, 2, 9], "amount": [100, 50, 70, 30]})
+both = customers.merge(orders, left_on="id", right_on="customer_id", how="outer", indicator=True, validate="one_to_many")
+print(both[["name", "amount", "_merge"]].to_string(index=False))
+```
+
+`validate="one_to_many"` stops with an error if a customer is in the first table twice. `indicator=True` says where each row came from. Together they find in a second what otherwise shows itself as a wrong total in March.
+
+| Do it in SQL | Do it in pandas |
+| Filter, join, group millions of rows | Reshape, fill gaps, draw |
+| What others need, too | What only you need, now |
+| Always the same report | Trying things out |
+
+? The merge has more rows than the orders. What's the likely reason?
+* A key appears more than once on the customers' side
+- NULLs in the amounts
+- Pandas added an index
+= Each order matches all customers with that key. Look for duplicates of the key first.
+
+## 4 | deep
+### Repair a fan-out
+```query Wrong and right
+CREATE TABLE orders (customer int, amount int);
+CREATE TABLE payments (customer int, paid int);
+INSERT INTO orders VALUES (1, 100), (1, 200);
+INSERT INTO payments VALUES (1, 50), (1, 60), (1, 70);
+SELECT 'joined directly' AS way, sum(amount) AS ordered, sum(paid) AS paid
+FROM orders JOIN payments USING (customer)
+UNION ALL
+SELECT 'summed first', o.s, p.s
+FROM (SELECT customer, sum(amount) s FROM orders GROUP BY 1) o
+JOIN (SELECT customer, sum(paid) s FROM payments GROUP BY 1) p USING (customer);
+```
+
+900 and 360 against 300 and 180. Rule: bring each “many” side down to one row for each key *before* joining.
+
+# 4
+
+## 6 | start
+### Two questions, one inside the other
+```query Who earns more than the average?
+CREATE TABLE staff (name text, salary int);
+INSERT INTO staff VALUES ('Asha', 60), ('Dev', 40), ('Meera', 90), ('Ravi', 50);
+SELECT name, salary, (SELECT avg(salary) FROM staff)::int AS average
+FROM staff
+WHERE salary > (SELECT avg(salary) FROM staff);
+```
+
+The database answers the inner question first (60) and puts the number in its place. Then the outer one is quite ordinary: `WHERE salary > 60`. Read any nested query like that: from the inside out, and replace each bracket by its answer.
+
+| The inner part gives | It may stand |
+| One value | Where a number could stand: `> ( … )` |
+| A list | After `IN ( … )` |
+| A table | After `FROM ( … ) AS t` |
+
+? What if the inner query of `salary > (SELECT salary FROM staff)` gives four rows?
+* An error, because one value was expected
+- The largest one is used
+- Each is compared, and any match counts
+= For “larger than all of them”, write `> ALL ( … )`, or compare with `max(salary)`.
+
+## 6 | l1
+### Is there one? EXISTS
+```query Customers who never ordered, two ways
+CREATE TABLE customers (id int, name text);
+CREATE TABLE orders (customer_id int);
+INSERT INTO customers VALUES (1, 'Asha'), (2, 'Dev'), (3, 'Meera');
+INSERT INTO orders VALUES (1), (NULL);
+SELECT 'NOT EXISTS' AS way, string_agg(name, ', ') AS found FROM customers c
+WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)
+UNION ALL
+SELECT 'NOT IN', string_agg(name, ', ') FROM customers
+WHERE id NOT IN (SELECT customer_id FROM orders);
+```
+
+One order without a customer number is enough, and `NOT IN` finds nobody. It asks “is 2 different from NULL?”, and the answer is unknown. `NOT EXISTS` only asks whether there's a matching row. Get used to it.
+
+## 6 | l2
+### Steps with names
+```query From orders to good customers, in three steps
+CREATE TABLE orders (customer text, day date, amount int);
+INSERT INTO orders VALUES ('Asha', '2026-04-02', 300), ('Asha', '2026-05-02', 500), ('Dev', '2026-05-03', 100), ('Meera', '2026-05-09', 900), ('Meera', '2026-05-10', 50);
+WITH may AS (
+  SELECT * FROM orders WHERE day >= '2026-05-01' AND day < '2026-06-01'
+), totals AS (
+  SELECT customer, sum(amount) AS money FROM may GROUP BY customer
+)
+SELECT customer, money, round(100.0 * money / (SELECT sum(money) FROM totals)) AS percent
+FROM totals
+WHERE money >= 200
+ORDER BY money DESC;
+```
+
+To look for a mistake, replace the last part with `SELECT * FROM may` and check step by step. With nested brackets you'd have to take the query apart first.
+
+! Old versions of PostgreSQL (before 12) worked out each CTE by itself, which could be slow. Newer ones melt it into the query, unless you use it twice or write `MATERIALIZED`.
+
+## 5 | deep
+### Recursion: the boss of the boss
+```query A tree of employees
+CREATE TABLE staff (id int, name text, boss int);
+INSERT INTO staff VALUES (1, 'Asha', NULL), (2, 'Dev', 1), (3, 'Meera', 1), (4, 'Ravi', 2), (5, 'Zoya', 4);
+WITH RECURSIVE tree AS (
+  SELECT id, name, 0 AS depth, name AS path FROM staff WHERE boss IS NULL
+  UNION ALL
+  SELECT s.id, s.name, t.depth + 1, t.path || ' > ' || s.name
+  FROM staff s JOIN tree t ON s.boss = t.id
+)
+SELECT depth, path FROM tree ORDER BY path;
+```
+
+The first part is the start, the second is repeated with the rows found last, until nothing new comes. A circle in the data would run for ever: use `UNION` instead of `UNION ALL`, a limit on the depth, or the `CYCLE` clause.
+
+# 5
+
+## 6 | start
+### Keep the rows, note something beside them
+```query GROUP BY against OVER
+CREATE TABLE marks (name text, class text, marks int);
+INSERT INTO marks VALUES ('Asha', 'A', 80), ('Dev', 'A', 60), ('Meera', 'B', 90), ('Ravi', 'B', 70), ('Zoya', 'B', 50);
+SELECT name, class, marks,
+       round(avg(marks) OVER (PARTITION BY class)) AS class_average,
+       marks - round(avg(marks) OVER (PARTITION BY class)) AS difference
+FROM marks ORDER BY class, marks DESC;
+```
+
+With `GROUP BY class` you'd get two rows and lose the names. Here all five stay, and each knows how its class did. Read `OVER (PARTITION BY class)` as “among those of my class”.
+
+? What does `OVER ()` with empty brackets mean?
+* Over all rows of the result
+- An error
+- Over no rows
+= Without PARTITION BY there's one single window: everybody. `amount / sum(amount) OVER ()` is the share of the total.
+
+## 7 | l1
+### Three ways of ranking
+```query What happens in a tie?
+CREATE TABLE run (name text, seconds int);
+INSERT INTO run VALUES ('Asha', 58), ('Dev', 61), ('Meera', 61), ('Ravi', 65);
+SELECT name, seconds,
+       row_number() OVER (ORDER BY seconds, name) AS row_number,
+       rank()       OVER (ORDER BY seconds) AS rank,
+       dense_rank() OVER (ORDER BY seconds) AS dense_rank
+FROM run ORDER BY seconds, name;
+```
+
+`rank` is sport: two silver medals, and then the 4th place. `dense_rank` leaves no gap. `row_number` numbers strictly, and with a tie *you* have to say who comes first; otherwise the order may change from run to run.
+
+```query A moving average over three days
+CREATE TABLE sales (day date, amount int);
+INSERT INTO sales SELECT date '2026-05-01' + i, 100 + (i * 37) % 60 FROM generate_series(0, 6) i;
+SELECT day, amount,
+       round(avg(amount) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1) AS last_three
+FROM sales;
+```
+
+The frame says which neighbours count. On the first day there's only one. If the start should be left empty, check `count(*) OVER (…) = 3`.
+
+! A window can't be used in `WHERE`: it's worked out later. Put the query into a CTE and filter outside.
+
+? You want the third-highest *different* salary. Which function?
+* `dense_rank`
+- `row_number`
+- `rank`
+= With ties, `rank` may skip the 3, and `row_number` counts people instead of salaries.
+
+## 6 | l2
+### The pattern, ready to copy
+```query The last order of each customer
+CREATE TABLE orders (id int, customer text, day date, amount int);
+INSERT INTO orders VALUES (1, 'Asha', '2026-05-01', 100), (2, 'Asha', '2026-05-09', 250), (3, 'Dev', '2026-04-20', 80), (4, 'Dev', '2026-04-20', 95);
+WITH numbered AS (
+  SELECT *, row_number() OVER (PARTITION BY customer ORDER BY day DESC, id DESC) AS n
+  FROM orders
+)
+SELECT customer, day, amount FROM numbered WHERE n = 1;
+```
+
+`id DESC` breaks the tie between Dev's two orders of the same day. Without it, you'd sometimes get 80 and sometimes 95, and nobody would understand why the report changes.
+
+| Question | Change |
+| The first order | `ORDER BY day, id` |
+| The last three | `n <= 3` |
+| The three most expensive in each city | `PARTITION BY city ORDER BY amount DESC` |
+| Remove duplicates | Keep `n = 1`, delete the rest |
+
+## 6 | deep
+### Gaps and islands
+```query Longest series of days with a visit
+CREATE TABLE visits (day date);
+INSERT INTO visits VALUES ('2026-05-01'), ('2026-05-02'), ('2026-05-03'), ('2026-05-06'), ('2026-05-07'), ('2026-05-10');
+WITH marked AS (
+  SELECT day, day - (row_number() OVER (ORDER BY day))::int AS island FROM visits
+)
+SELECT min(day) AS begins, max(day) AS ends, count(*) AS days
+FROM marked GROUP BY island ORDER BY begins;
+```
+
+The trick: within a series, the date and the row number both rise by 1, so their *difference* stays the same. It changes with each gap. That difference is the name of the island. This is how streaks in a learning app are counted.
+
+# 6
+
+## 7 | start
+### Groups by their first month
+```query From visits to a cohort
+CREATE TABLE visits (person text, day date);
+INSERT INTO visits VALUES ('Asha', '2026-01-05'), ('Asha', '2026-02-11'), ('Asha', '2026-03-02'), ('Dev', '2026-01-20'), ('Meera', '2026-01-25'), ('Meera', '2026-03-09'), ('Ravi', '2026-02-02'), ('Ravi', '2026-03-15');
+WITH first AS (SELECT person, date_trunc('month', min(day)) AS start FROM visits GROUP BY person)
+SELECT to_char(start, 'YYYY-MM') AS came_in, to_char(date_trunc('month', day), 'YYYY-MM') AS seen_in, count(DISTINCT person) AS people
+FROM visits JOIN first USING (person)
+GROUP BY 1, 2 ORDER BY 1, 2;
+```
+
+Read the first three rows: three people came in January. One of them was seen in February, two in March. So 67 percent were back in the third month, although only 33 percent showed up in the second.
+
+! The youngest cohort always looks bad: its people haven't had the time to come back yet. Compare only months that *all* cohorts have already lived through.
+
+? Why `count(DISTINCT person)`?
+* Someone who comes ten times in March is still one person
+- It's faster
+- Otherwise NULLs would be counted
+= A cohort counts people and not visits.
+
+## 6 | l1
+### The half-open month
+```query Which one catches the last afternoon?
+CREATE TABLE sales (at timestamp, amount int);
+INSERT INTO sales VALUES ('2026-03-01 00:00', 10), ('2026-03-31 14:00', 500), ('2026-04-01 00:00', 7);
+SELECT (SELECT sum(amount) FROM sales WHERE at BETWEEN '2026-03-01' AND '2026-03-31') AS with_between,
+       (SELECT sum(amount) FROM sales WHERE at >= '2026-03-01' AND at < '2026-04-01') AS half_open;
+```
+
+10 against 510. “From the first, up to *before* the next first” works for days, months and leap years, without knowing how long a month is.
+
+```query Days without sales must show up, too
+CREATE TABLE sales (day date, amount int);
+INSERT INTO sales VALUES ('2026-05-01', 100), ('2026-05-04', 60);
+SELECT d::date AS day, coalesce(sum(amount), 0) AS amount
+FROM generate_series(date '2026-05-01', date '2026-05-05', interval '1 day') d
+LEFT JOIN sales ON sales.day = d::date
+GROUP BY d ORDER BY d;
+```
+
+`GROUP BY` only knows days that exist in the data. For an honest average over the week, build the calendar first and join the sales to it.
+
+## 6 | l2
+### Retention as a table people can read
+```query One row for each cohort
+CREATE TABLE visits (person int, month int);
+INSERT INTO visits VALUES (1,1),(1,2),(1,3),(2,1),(2,3),(3,1),(4,2),(4,3),(5,2),(6,3);
+WITH first AS (SELECT person, min(month) AS start FROM visits GROUP BY person)
+SELECT start AS cohort,
+       count(DISTINCT person) FILTER (WHERE month = start) AS people,
+       count(DISTINCT person) FILTER (WHERE month = start + 1) AS month_1,
+       count(DISTINCT person) FILTER (WHERE month = start + 2) AS month_2
+FROM visits JOIN first USING (person) GROUP BY start ORDER BY start;
+```
+
+`FILTER` lets each column count its own rows. Read across: how one group fades. Read down: whether newer groups stay longer than older ones. The second is what tells you whether the product got better.
+
+| Shape of the curve | Meaning |
+| Falls to 0 | People try it once |
+| Falls, then flat at 20 percent | A core that stays: healthy |
+| Rises again | A season, or a mistake in the query |
+
+## 5 | deep
+### Time zones in the grouping
+```query The same sale, two days
+SET TIME ZONE 'UTC';
+SELECT t AS stored,
+       (t AT TIME ZONE 'UTC')::date AS day_in_utc,
+       (t AT TIME ZONE 'Asia/Kolkata')::date AS day_in_india
+FROM (VALUES (timestamptz '2026-03-31 20:15+00')) v(t);
+```
+
+A sale at 1:45 at night in India falls on the day before in UTC, and here even into the month before. Store `timestamptz`, and turn it into the *business's* zone before you cut it to a day. An index on `at` can't be used for that expression, so filter with borders in UTC and group with the local day.
+
+# 7
+
+## 7 | start
+### Three steps, two losses
+```worked Where's the largest leak?
+given: 1,000 look, 300 put it into the basket, 100 pay
+find: The share from step to step
+- Look → basket | 300 ÷ 1000 = 30 percent
+- Basket → pay | 100 ÷ 300 = 33 percent
+- Altogether | 10 percent
+answer: Both steps lose about two thirds. A usual shop has 5–10 percent at the first and 30 at the second, so whoever compares with others looks at the paying first.
+```
+
+```query The same from single events
+CREATE TABLE events (person int, step text);
+INSERT INTO events VALUES (1,'look'),(1,'basket'),(1,'pay'),(2,'look'),(2,'look'),(2,'basket'),(3,'look'),(4,'look');
+SELECT count(DISTINCT person) FILTER (WHERE step = 'look') AS looked,
+       count(DISTINCT person) FILTER (WHERE step = 'basket') AS basket,
+       count(DISTINCT person) FILTER (WHERE step = 'pay') AS paid
+FROM events;
+```
+
+Person 2 looked twice and counts once. Without `DISTINCT`, the funnel would measure restlessness.
+
+? 1,000 → 300 → 100. The team doubles the number of visitors with an advert, and the payers rise to 110. What happened?
+* The new visitors aren't people who want to buy
+- The payment is broken
+- Everything is fine, the number went up
+= More came in at the top, and the share fell. Look at the funnel for each source separately.
+
+## 6 | l1
+### Order matters
+```query Only what came after counts
+CREATE TABLE events (person int, step text, at int);
+INSERT INTO events VALUES (1,'look',1),(1,'basket',2),(1,'pay',3),(2,'pay',1),(2,'look',2),(3,'look',1),(3,'basket',5);
+WITH l AS (SELECT person, min(at) AS at FROM events WHERE step = 'look' GROUP BY 1),
+b AS (SELECT e.person, min(e.at) AS at FROM events e JOIN l USING (person) WHERE e.step = 'basket' AND e.at > l.at GROUP BY 1),
+p AS (SELECT e.person, min(e.at) AS at FROM events e JOIN b USING (person) WHERE e.step = 'pay' AND e.at > b.at GROUP BY 1)
+SELECT (SELECT count(*) FROM l) AS looked, (SELECT count(*) FROM b) AS basket, (SELECT count(*) FROM p) AS paid;
+```
+
+Person 2 paid *before* looking: perhaps an old order. Counting each step by itself would show two payers and only two baskets, a perfect last step that never happened.
+
+> Add a time limit, too: “paid within 7 days after looking”. Otherwise old cohorts look better, only because they had more time.
+
+## 6 | l2
+### Write a metric like a contract
+| Part | Example |
+| Name | Weekly active learners |
+| Who | Signed-up people, without our own team |
+| Did what | Solved at least one task |
+| In which time | Monday to Sunday, Indian time |
+| Doesn't count | Opening the app |
+
+```query One metric, three definitions
+CREATE TABLE log (person int, what text);
+INSERT INTO log VALUES (1,'open'),(1,'solve'),(2,'open'),(3,'open'),(3,'open'),(4,'solve'),(5,'open');
+SELECT count(DISTINCT person) AS anyone,
+       count(DISTINCT person) FILTER (WHERE what = 'open') AS opened,
+       count(DISTINCT person) FILTER (WHERE what = 'solve') AS solved
+FROM log;
+```
+
+5, 4 or 2 “active users”, all from the same seven rows. Put the definition next to the number, always.
+
+! Choose a second number that would suffer if somebody cheated on the first. More messages sent? Watch the unsubscribes, too.
+
+## 6 | deep
+### Window functions instead of self-joins
+```query A funnel in one pass
+CREATE TABLE events (person int, step int, at int);
+INSERT INTO events VALUES (1,1,10),(1,2,20),(1,3,30),(2,1,10),(2,2,900),(3,1,5),(3,3,6);
+SELECT person,
+       min(at) FILTER (WHERE step = 1) AS look,
+       bool_or(step = 2 AND at - first_look BETWEEN 1 AND 100) AS basket_in_time
+FROM (SELECT *, min(at) FILTER (WHERE step = 1) OVER (PARTITION BY person) AS first_look FROM events) e
+GROUP BY person ORDER BY person;
+```
+
+One sort for each person instead of a join for each step. For billions of events, that decides whether a report takes minutes or hours.
+
+Percentages of percentages need care: from 2 to 3 percent is **one percentage point**, or 50 percent more. Say which one you mean. And a ratio of sums isn't an average of ratios: a person with 1 visit and 1 order would count as much as somebody with 500.
+
+# 8
+
+## 6 | start
+### Ask the database for its plan
+```query Before and after an index
+CREATE TABLE people (id int, name text);
+INSERT INTO people SELECT i, 'name' || i FROM generate_series(1, 20000) i;
+ANALYZE people;
+EXPLAIN SELECT * FROM people WHERE name = 'name777';
+```
+
+`Seq Scan` means: it reads the entire book. Add the line `CREATE INDEX ON people (name);` before `ANALYZE`, run it again, and it says `Index Scan` or `Bitmap`: it goes to the right page at once.
+
+```worked How many steps?
+given: A million names
+find: The comparisons without and with order
+- Page by page | up to 1,000,000
+- Always halving | log₂ 1,000,000 ≈ 20
+answer: 20 instead of a million. That's why an index is a sorted list, and why it doesn't come for free: each new row has to be put into the right place.
+```
+
+? What does an index cost?
+* Space, and time with each insert or change
+- Nothing
+- It makes reading slower
+= So: an index for what's searched often, and not one for each column.
+
+## 5 | l1
+### Which column first?
+```query An index for two columns
+CREATE TABLE orders (customer int, day date, amount int);
+INSERT INTO orders SELECT i % 500, date '2026-01-01' + i % 365, i FROM generate_series(1, 30000) i;
+CREATE INDEX ON orders (customer, day);
+ANALYZE orders;
+EXPLAIN SELECT * FROM orders WHERE customer = 7 AND day >= '2026-06-01';
+```
+
+It's sorted like a phone book: by family name, then by first name. With `customer` you find the page, and within it the days are in order. For `WHERE day = …` alone it hardly helps: that would be a search for everyone called Asha.
+
+! `WHERE lower(name) = 'asha'` can't use an index on `name`. Build one on the expression: `CREATE INDEX ON people (lower(name))`.
+
+## 5 | l2
+### Pages instead of piles
+```query Page 500, slow and fast
+CREATE TABLE posts (id int PRIMARY KEY, title text);
+INSERT INTO posts SELECT i, 'post ' || i FROM generate_series(1, 20000) i;
+ANALYZE posts;
+EXPLAIN ANALYZE SELECT * FROM posts ORDER BY id LIMIT 20 OFFSET 10000;
+```
+
+It reads 10,020 rows to show 20. With `WHERE id > 10000 ORDER BY id LIMIT 20`, the index jumps to the place and reads 20. The website remembers the last id shown instead of a page number.
+
+| Habit | Saves |
+| Name the columns, no `SELECT *` | Bytes, and it's clear what's needed |
+| `EXISTS` instead of `count(*) > 0` | Stops at the first match |
+| Many rows in one `INSERT` | A round trip for each |
+
+## 4 | deep
+### When the planner is wrong
+```worked An estimate gone wrong
+given: 1 million rows. City = Pune holds for 10 percent, language = Marathi for 10 percent. Nearly everybody in Pune has Marathi
+find: The planner's estimate and the truth
+- Assumes independence | 0.1 × 0.1 × 10⁶ = 10,000
+- Truth | about 90,000
+answer: Nine times too few, and so it may choose a nested loop where a hash join belongs. `CREATE STATISTICS` on both columns tells it about the relation. In `EXPLAIN ANALYZE`, always compare `rows=` (guess) with the actual rows.
+```
+
+# 9
+
+## 7 | start
+### One question in both languages
+```run Total for each city
+import pandas as pd
+sales = pd.DataFrame({"city": ["Pune", "Delhi", "Pune", "Kochi"], "amount": [700, 300, 1200, 80]})
+result = (sales[sales["amount"] > 100]
+          .groupby("city", as_index=False)["amount"].sum()
+          .sort_values("amount", ascending=False))
+print(result.to_string(index=False))
+```
+
+```query And in SQL
+CREATE TABLE sales (city text, amount int);
+INSERT INTO sales VALUES ('Pune', 700), ('Delhi', 300), ('Pune', 1200), ('Kochi', 80);
+SELECT city, sum(amount) AS amount
+FROM sales WHERE amount > 100
+GROUP BY city ORDER BY amount DESC;
+```
+
+In SQL you say *what* you want, and the database chooses the way. In pandas you say *how*, step by step, and the steps run in the order in which they stand there. That's why the filter comes first.
+
+? Which of both filters after grouping?
+* `HAVING` in SQL, a second filter on the result in pandas
+- `WHERE` in both
+- It isn't possible in pandas
+= In pandas, the result is simply another table: filter it like the first one.
+
+## 7 | l1
+### A phrase book
+| SQL | pandas |
+| `WHERE city = 'Pune' AND amount > 100` | `df[(df.city == "Pune") & (df.amount > 100)]` |
+| `ORDER BY amount DESC LIMIT 3` | `df.nlargest(3, "amount")` |
+| `count(DISTINCT city)` | `df["city"].nunique()` |
+| `CASE WHEN … THEN …` | `np.where(…)`, `np.select(…)` |
+| `UNION ALL` | `pd.concat([a, b])` |
+| `row_number() OVER (PARTITION BY …)` | `df.groupby(…).cumcount() + 1` |
+| `sum(x) OVER (PARTITION BY …)` | `df.groupby(…)["x"].transform("sum")` |
+
+```run Windows without SQL
+import pandas as pd
+df = pd.DataFrame({"city": ["Pune", "Pune", "Delhi", "Pune"], "amount": [100, 300, 50, 200]})
+df["share"] = (df["amount"] / df.groupby("city")["amount"].transform("sum")).round(2)
+df["place"] = df.groupby("city")["amount"].rank(ascending=False).astype(int)
+print(df.to_string(index=False))
+```
+
+`transform` keeps every row, like a window function. `agg` makes one row for each group, like `GROUP BY`. Whoever knows this one difference has understood half of pandas.
+
+! The brackets around each condition in `df[(…) & (…)]` are needed. `&` binds more tightly than `==`, and without them you get a confusing error.
+
+## 7 | l2
+### Let the data stay where it is
+```worked What travels over the network?
+given: 200 million rows of 60 bytes each, 500 cities, a line with 100 MB a second
+find: The time for both ways
+- Everything to pandas | 12 GB ÷ 100 MB = 120 s, and 12 GB of memory
+- Sum in the database | 500 rows, about 10 KB: nothing
+answer: Two minutes against an instant, plus the laptop doesn't crash.
+```
+
+```run A query with a parameter, never glued text
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE sales (city TEXT, amount INT); INSERT INTO sales VALUES ('Pune', 700), ('Delhi', 300), ('Pune', 90);")
+city = "Pune' OR '1'='1"
+print("glued     :", db.execute(f"SELECT sum(amount) FROM sales WHERE city = '{city}'").fetchone())
+print("parameter :", db.execute("SELECT sum(amount) FROM sales WHERE city = ?", (city,)).fetchone())
+```
+
+With glued text, the visitor writes a part of your query: he gets the total of *all* cities. With `?`, his input stays a value, and there's no such city. This is **SQL injection**, the oldest hole on the web, and it's closed with one question mark.
+
+? A dashboard needs the monthly total of 300 million rows, each morning. Where should it be worked out?
+* In the database, stored as a small table each night
+- In pandas on each click
+- In the visitor's browser
+= Work it out once, close to the data, and read the few resulting rows as often as you like.
+
+## 6 | deep
+### Three traps when moving code
+```run NaN, integers and duplicates
+import pandas as pd, numpy as np
+a = pd.DataFrame({"k": [1, np.nan], "x": ["a", "b"]})
+b = pd.DataFrame({"k": [1, np.nan], "y": ["c", "d"]})
+print("rows after merge:", len(a.merge(b, on="k")), "(SQL would give 1)")
+print("groups:", pd.Series([1, 1, 1]).groupby([1.0, np.nan, np.nan]).sum().to_dict(), "| with dropna=False:", len(pd.Series([1, 1, 1]).groupby([1.0, np.nan, np.nan], dropna=False).sum()))
+print("integers become", pd.Series([1, None]).dtype, "| nullable:", pd.Series([1, None], dtype="Int64").dtype)
+print("7 / 2 =", 7 / 2, "in pandas; 3 in PostgreSQL")
+```
+
+Compare both sides once with the same small table before you trust a translated report: the number of rows, the total, and the number of NULLs in each column. Three numbers find nearly everything.
+
+# 10
+
+## 6 | start
+### Move house once, not forty times
+```query The address in one place
+CREATE TABLE customers (id int PRIMARY KEY, name text, city text);
+CREATE TABLE bills (id int PRIMARY KEY, customer_id int REFERENCES customers, amount int);
+INSERT INTO customers VALUES (1, 'Asha', 'Pune'), (2, 'Dev', 'Delhi');
+INSERT INTO bills VALUES (1, 1, 100), (2, 1, 250), (3, 2, 80);
+UPDATE customers SET city = 'Kochi' WHERE id = 1;
+SELECT b.id, c.name, c.city, b.amount FROM bills b JOIN customers c ON c.id = b.customer_id ORDER BY b.id;
+```
+
+One changed row, and both bills are right. Try to add `INSERT INTO bills VALUES (4, 9, 10)`: customer 9 doesn't exist, and the database refuses. That's what `REFERENCES` is for.
+
+? A student can take many courses, and a course has many students. How many tables?
+* Three: students, courses, and one for who takes what
+- Two
+- One, with the courses in a list
+= The third holds one row for each pair, plus what belongs to the *pair*: the mark, the date.
+
+## 6 | l1
+### Three questions find most mistakes
+```worked Take a table apart
+given: orders(order, customer, city, product, product_price, quantity)
+find: The tables without repeating
+- City depends on | the customer → customers(customer, city)
+- Price depends on | the product → products(product, price)
+- Quantity depends on | order *and* product → lines(order, product, quantity, price_then)
+- Who ordered depends on | the order → orders(order, customer, day)
+answer: Four tables. And one repetition on purpose: `price_then` in the line, because tomorrow's price must not change yesterday's bill.
+```
+
+| Problem in one large table | Name |
+| Asha has two cities | Update anomaly |
+| A new product can't be stored before someone buys it | Insert anomaly |
+| Delete the last order, and the customer is gone | Delete anomaly |
+
+? Which column depends only on a *part* of the key (order, product)?
+* The price of the product
+- The quantity
+- None
+= It needs the product only. That breaks the second normal form.
+
+## 6 | l2
+### Versions of a customer
+```query The city on the day of the sale
+CREATE TABLE customer_versions (customer text, city text, valid_from date, valid_to date);
+CREATE TABLE sales (customer text, day date, amount int);
+INSERT INTO customer_versions VALUES ('Asha', 'Pune', '2025-01-01', '2026-03-01'), ('Asha', 'Delhi', '2026-03-01', '9999-12-31');
+INSERT INTO sales VALUES ('Asha', '2025-08-10', 500), ('Asha', '2026-04-02', 300);
+SELECT v.city, sum(s.amount) AS money
+FROM sales s JOIN customer_versions v
+  ON v.customer = s.customer AND s.day >= v.valid_from AND s.day < v.valid_to
+GROUP BY v.city ORDER BY v.city;
+```
+
+Pune keeps its 500, Delhi gets the 300. Again the half-open form: the end of one version is the beginning of the next, without a gap and without a double day.
+
+! Two versions that overlap would count a sale twice. PostgreSQL can forbid it with an `EXCLUDE` constraint; elsewhere, write a test that runs each night.
+
+## 4 | deep
+### A star, and why it's fast
+```picture parts One fact table, small tables around it
+receipt | Facts: sales | A billion narrow rows: keys and numbers
+calendar | Date | 3,650 rows for ten years
+shop | Shop | City, region, opened when
+package | Product | Brand, group, size
+```
+
+A question such as “tea in Kerala in May” first filters three small tables, and then reads only the matching facts. Before you build anything, write down the **grain** in one sentence: “one row is one product on one receipt.” Whoever mixes grains (a delivery fee for the *whole* receipt in each line) counts it several times.

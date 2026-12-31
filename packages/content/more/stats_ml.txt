@@ -123,3 +123,839 @@ If every value gets 5 more, the mean rises by 5, and the spread *doesn't change*
 - It doubles
 - It falls
 = All move by the same amount, so their distances from one another don't change.
+
+## 7 | l2
+### The outlier rule, by hand
+```worked Which waiting time is strange?
+given: Minutes: 8, 10, 11, 12, 13, 14, 15, 16, 48
+find: The outliers by the 1.5 × IQR rule
+- Quartiles | Q1 = 11, Q3 = 15
+- IQR | 15 − 11 = 4
+- Limits | 11 − 6 = 5 and 15 + 6 = 21
+answer: 48 lies outside. Turn 48 into 480, and nothing changes: the limits don't move, because no quartile did.
+```
+
+```run Two rules, one very large value
+import numpy as np
+x = np.array([8, 10, 11, 12, 13, 14, 15, 16, 48])
+z = (x - x.mean()) / x.std()
+q1, q3 = np.percentile(x, [25, 75])
+print("largest z-score:", z.max().round(2), "→ below 3, so not flagged")
+print("by the IQR rule:", x[(x < q1 - 1.5 * (q3 - q1)) | (x > q3 + 1.5 * (q3 - q1))])
+```
+
+The z-score misses it. The outlier itself blew up the standard deviation it's measured with: it hides behind its own noise.
+
+! An outlier is a question and not a mistake. Look first: a typing error is repaired, the one large customer stays.
+
+## 6 | deep
+### Simpson's paradox, in numbers
+```worked Which clinic is better?
+given: Clinic A: 90 of 100 easy cases healed, 300 of 900 hard ones. B: 800 of 900 easy, 30 of 100 hard
+find: The success by group and in total
+- Easy | A 90 percent, B 88.9 percent
+- Hard | A 33.3 percent, B 30 percent
+- Total | A 390 ÷ 1000 = 39 percent, B 830 ÷ 1000 = 83 percent
+answer: A is better in *both* groups and looks far worse in total, because it takes the hard cases. Which number is right depends on what caused what, not on the arithmetic.
+```
+
+```run One bad value in a hundred
+import numpy as np
+from statistics import median
+x = list(range(1, 100))
+for bad in (100, 10_000, 10**9):
+    data = x + [bad]
+    print(f"bad value {bad:>10}: mean {np.mean(data):>12.1f}  median {median(data)}")
+```
+
+# 2
+
+## 6 | start
+### The clouds, in numbers
+```worked From 30 to about 80 percent
+given: Rain on 30 of 100 days. Black clouds before 27 of these 30, and on 7 of the 70 dry days
+find: The chance of rain, once you see black clouds
+- Days with black clouds | 27 + 7 = 34
+- Of these with rain | 27
+- Share | 27 ÷ 34 = 79 percent
+answer: Only the days that fit what you see count. Count within these, and Bayes' rule is done.
+```
+
+Three words help you to read any text about it. The **prior** is what you believed before (30 percent). The **evidence** is what you saw. The **posterior** is what you believe now (79 percent). Tomorrow, today's posterior is the new prior.
+
+? You see the clouds, and then a neighbour says her knee hurts, which it does on rainy and dry days alike. What happens to the 79 percent?
+* Nothing
+- They rise
+- They fall
+= Evidence that's equally common in both cases says nothing.
+
+## 6 | l1
+### Count people, not percentages
+```run Ten thousand people take the test
+people, ill_share = 10_000, 0.01
+ill = int(people * ill_share); healthy = people - ill
+for catches, false_alarm in [(0.99, 0.01), (0.99, 0.05), (0.90, 0.001)]:
+    true, false = ill * catches, healthy * false_alarm
+    print(f"catches {catches:.0%}, false alarms {false_alarm:.1%}: {true:.0f} right + {false:.0f} wrong → {true / (true + false):.0%} of the positives are ill")
+```
+
+The false alarm rate matters more than the catching rate, because there are so many healthy people. A second test on the positives changes everything: now one in two is ill, no longer one in a hundred.
+
+! “99 percent of the ill test positive” and “99 percent of the positives are ill” are two different sentences. Courts and newspapers mix them up again and again.
+
+? Fraud happens in 1 of 1,000 payments. A detector catches all of it and sounds a false alarm in 1 percent. What share of the alarms is real?
+* About 9 percent
+- 99 percent
+- 50 percent
+= Of 1,000 payments: 1 real alarm and about 10 false ones. 1 ÷ 11.
+
+## 7 | l2
+### How many trials are enough?
+```run The birthday question, with more and more trials
+import random
+random.seed(3)
+def shared(n=23):
+    days = [random.randrange(365) for _ in range(n)]
+    return len(set(days)) < n
+for trials in (10, 100, 1_000, 20_000):
+    p = sum(shared() for _ in range(trials)) / trials
+    print(f"{trials:>6} trials: {p:.3f}  ± {2 * (p * (1 - p) / trials) ** 0.5:.3f}")
+print("exact: 0.507")
+```
+
+Among 23 people, two share a birthday more often than not. Nobody guesses this, and anybody can simulate it.
+
+```worked How precise do you want it?
+given: The error is about 1 ÷ √n
+find: The trials for an error of 0.01 and of 0.001
+- 0.01 | n = 10,000
+- 0.001 | n = 1,000,000
+answer: One more digit costs a hundred times the work. That's why simulating gives you a good idea quickly and a precise number slowly.
+```
+
+- Fix the **seed**, so that others get your numbers.
+- Test the simulation on a question with a known answer first.
+- For rare events (1 in a million), plain simulation is hopeless: you'd nearly always see 0.
+
+? A simulation of 100 trials gives 0. Is the event impossible?
+* No. It's only likely to be rarer than about 3 percent
+- Yes
+- Its chance is exactly 1 percent
+= The “rule of three”: after n trials without a hit, the chance is below 3 ÷ n with 95 percent confidence.
+
+## 6 | deep
+### Naive Bayes with odds
+```worked Is this mail spam?
+given: Prior odds 1 : 4. “offer” is 6 times as common in spam, “meeting” 5 times as common in good mail, “free” 4 times as common in spam
+find: The odds for a mail with all three words
+- Multiply | 1/4 × 6 × 1/5 × 4 = 1.2
+- As a chance | 1.2 ÷ 2.2 = 55 percent
+answer: Undecided, and rightly so. With logarithms, the product turns into a sum: that's a linear classifier with a weight for each word.
+```
+
+The assumption is that words are independent once the class is known. It's plainly wrong (“credit” and “card” come together), so the same evidence is counted twice, and the probabilities run to 0.001 or 0.999. The *order* is still mostly right. So use it to sort, and calibrate it before you trust the percentages.
+
+# 3
+
+## 6 | start
+### Two dice, counted
+```run All 36 pairs
+from collections import Counter
+ways = Counter(a + b for a in range(1, 7) for b in range(1, 7))
+for s in range(2, 13):
+    print(f"{s:>2} {'█' * ways[s]} {ways[s]}/36")
+```
+
+There are six ways to roll a 7 (1+6, 2+5, …) and only one to roll a 12. The shape comes from counting, and from nothing else.
+
+```worked What do you expect on average?
+given: A game pays the sum of two dice in rupees and costs 8
+find: The average win
+- One die | (1 + 2 + 3 + 4 + 5 + 6) ÷ 6 = 3.5
+- Two | 7
+- Minus the stake | 7 − 8 = −1
+answer: You lose 1 rupee a game on average. Not each time, but surely over a hundred games.
+```
+
+? Which one follows the shape “all equally likely”?
+* The last digit of a phone number
+- The height of adults
+- The sum of ten dice
+= Sums pile up in the middle. A single fair digit doesn't.
+
+## 6 | l1
+### Which one is it?
+```run Four stories, four shapes
+import numpy as np
+rng = np.random.default_rng(0)
+n = 100_000
+print("clicks among 20 visitors, 10 % each :", np.bincount(rng.binomial(20, .1, n))[:5] / n)
+print("calls in an hour, 2 on average      :", np.bincount(rng.poisson(2, n))[:5] / n)
+wait = rng.exponential(30, n)
+print("minutes until the next call, mean 30: longer than 30 in", (wait > 30).mean().round(2))
+```
+
+Binomial and Poisson look nearly the same here, and that's no accident: many trials with a small chance each *are* Poisson. And the wait is longer than its average in only 37 percent of cases: a few long waits pull the average up.
+
+| Ask yourself | Then |
+| Yes or no, n times? | Binomial |
+| How many in an hour, a page, a metre? | Poisson |
+| How long until the next? | Exponential |
+| A sum of many small things? | Normal |
+
+## 7 | l2
+### From z to a probability
+```run Without a table
+from statistics import NormalDist
+height = NormalDist(mu=165, sigma=7)
+print("taller than 180:", f"{1 - height.cdf(180):.1%}", "| z =", round((180 - 165) / 7, 2))
+print("between 158 and 172:", f"{height.cdf(172) - height.cdf(158):.0%}")
+print("the tallest 5 % start at", round(height.inv_cdf(0.95), 1), "cm")
+```
+
+```worked Which mark is better?
+given: Physics 72 (class average 60, σ 8). English 80 (average 75, σ 10)
+find: The z-scores
+- Physics | 12 ÷ 8 = 1.5
+- English | 5 ÷ 10 = 0.5
+answer: Physics, although the number is smaller. A z-score makes values from different scales comparable.
+```
+
+| Within | Share |
+| 1 σ | 68 percent |
+| 2 σ | 95 percent |
+| 3 σ | 99.7 percent |
+
+! These shares hold for the bell curve only. Incomes, waiting times and daily returns on the stock exchange have far more extreme values. A “6-sigma day” should come once in millions of years, and comes every few.
+
+? A value has the z-score −2. What do you know?
+* It lies two standard deviations below the average
+- It's 2 percent of the average
+- It's negative
+= The sign says below or above, the number how far.
+
+## 5 | deep
+### Fat tails and the average that never settles
+```run Normal against Cauchy
+import numpy as np
+rng = np.random.default_rng(5)
+for name, x in (("normal", rng.normal(size=10**6)), ("Cauchy", rng.standard_cauchy(10**6))):
+    print(name, [round(float(x[:n].mean()), 2) for n in (100, 1_000, 10_000, 100_000, 1_000_000)])
+```
+
+The average of Cauchy values is itself Cauchy, for any n: more data doesn't help, since the expected value doesn't exist. Check the tail before you quote a mean.
+
+# 4
+
+## 7 | start
+### Two spoons, one good, one bad
+```run Stirred and not stirred
+import numpy as np
+rng = np.random.default_rng(1)
+pot = np.concatenate([rng.normal(40, 5, 9000), rng.normal(90, 5, 1000)])
+print("whole pot       :", pot.mean().round(1))
+print("100 at random   :", rng.choice(pot, 100).mean().round(1))
+print("the first 5,000 :", pot[:5000].mean().round(1))
+```
+
+The large sample is worse than the small one. It was only taken from the top, where the soup isn't salty. *How* you pick beats *how many*.
+
+A famous case: in 1936 a magazine asked over two million Americans who'd win the election, and was completely wrong. Its addresses came from phone books and car lists, and in 1936 these were the rich. George Gallup asked about 50,000, chosen well, and was right.
+
+| Bad spoon | What's missing |
+| Asking your friends | Everybody who isn't like you |
+| Reviews on a website | All who were neither angry nor thrilled |
+| “Who's here?” at 9 a.m. | The late ones |
+| Only companies that still exist | The ones that failed |
+
+? You want to know how long students of your college sleep. What's the best spoon?
+* 100 names drawn from the list of all students
+- 1,000 students who answer a post
+- Everybody in the library at midnight
+= Drawn from the full list, everybody has the same chance.
+
+## 6 | l1
+### The size of the spoon
+```run How far off are averages of n people?
+import numpy as np
+rng = np.random.default_rng(0)
+income = rng.exponential(30_000, 1_000_000)
+for n in (25, 100, 400, 1600):
+    means = rng.choice(income, (2000, n)).mean(axis=1)
+    print(f"n={n:<5} spread of the averages {means.std():6.0f}   σ/√n = {income.std() / n ** .5:6.0f}")
+```
+
+Four times as many people make it twice as exact. This spread has a name, the **standard error**, and σ ÷ √n is its formula.
+
+```worked Does India need a larger sample than Goa?
+given: A poll with 1,000 people, once among 1.5 million, once among 1.4 billion
+find: The error of a share near 50 percent
+- Both | √(0.5 × 0.5 ÷ 1000) = 1.6 percent
+answer: The same for both. A spoon tells you as much about a large pot as about a small one, if it's well stirred.
+```
+
+## 6 | l2
+### Watch it appear
+```run Lopsided values, neat averages
+import numpy as np
+rng = np.random.default_rng(0)
+def lopsided(x):
+    return round(float((((x - x.mean()) / x.std()) ** 3).mean()), 2)
+for n in (1, 5, 30, 200):
+    print(f"average of {n:<3}: skew {lopsided(rng.exponential(1, (50_000, n)).mean(axis=1))}")
+```
+
+A skew of 0 is a perfectly even bell. Single values have 2, averages of 200 nearly 0. This is why so many tests and intervals may use the normal curve, although the data itself isn't normal.
+
+! Three limits. The values must be independent (200 clicks by one person are one opinion). Very lopsided data needs more than the famous 30. And it's about *averages*: the largest value or the median follow other laws.
+
+? Your order values are very lopsided. What becomes bell-shaped with much data?
+* The average order value of repeated samples
+- The order values
+- The highest order value
+= The data stays as it is. The estimate settles down.
+
+## 5 | deep
+### Bounds that always hold
+```worked How many samples for a promise?
+given: Shares between 0 and 1, an error of at most 0.05, with 95 percent certainty
+find: n by Hoeffding and by the CLT
+- Hoeffding | n ≥ ln(2 ÷ 0.05) ÷ (2 × 0.05²) = 738
+- CLT | n ≥ (1.96 × 0.5 ÷ 0.05)² = 385
+answer: The guarantee for *every* n and every distribution costs about twice as much data. Learning theory needs the first, a poll takes the second.
+```
+
+# 5
+
+## 7 | start
+### Draw the range yourself
+```worked 62 percent of 1,000
+given: 620 of 1,000 say yes
+find: The 95 percent range
+- Standard error | √(0.62 × 0.38 ÷ 1000) = 0.0153
+- Twice that | 0.03
+- Range | 0.59 to 0.65
+answer: “62 percent, give or take 3.” With 100 people, it would be give or take 10.
+```
+
+```run Does the range really catch the truth?
+import random
+random.seed(1)
+truth, hits = 0.6, 0
+for _ in range(2000):
+    p = sum(random.random() < truth for _ in range(500)) / 500
+    edge = 1.96 * (p * (1 - p) / 500) ** 0.5
+    hits += p - edge <= truth <= p + edge
+print(f"{hits / 2000:.1%} of 2,000 polls caught it")
+```
+
+That's what “95 percent” means: the *method* catches the truth in 95 of 100 polls. You never know whether yours is one of the five.
+
+? One poll says 62 ± 3, another 58 ± 3. Do they contradict each other?
+* Not necessarily, the ranges overlap
+- Yes, one of them is wrong
+- The first is better, because it's higher
+= Two honest spoons from the same pot rarely give exactly the same.
+
+## 6 | l1
+### What it says, and what it doesn't
+```run An interval for an average
+import numpy as np
+marks = np.array([48, 62, 55, 41, 70, 58, 49, 66, 53, 60])
+m, se = marks.mean(), marks.std(ddof=1) / len(marks) ** .5
+t = 2.262
+print(f"{m:.1f}, from {m - t * se:.1f} to {m + t * se:.1f}")
+```
+
+With only 10 values, the factor is 2.262 instead of 1.96. The spread itself is only estimated, and Student's *t* pays for this extra doubt. From about 50 values on, there's hardly any difference.
+
+| Sentence | Right? |
+| “The average of all pupils lies probably between 49.9 and 62.5” | In daily speech, yes |
+| “95 percent of pupils lie in it” | No, single marks spread far more |
+| “If we repeat it, 95 of 100 such ranges catch the truth” | Yes, exactly this |
+
+> Narrower? Take more data (four times for half the width), measure more precisely, or accept less certainty.
+
+## 6 | l2
+### Most likely, found by trying
+```run Try every chance from 0 to 1
+import numpy as np
+buyers, visitors = 7, 50
+p = np.linspace(0.01, 0.99, 99)
+loglik = buyers * np.log(p) + (visitors - buyers) * np.log(1 - p)
+print("most likely chance:", p[loglik.argmax()].round(2), "| share:", buyers / visitors)
+for q in (0.05, 0.14, 0.30):
+    print(f"p={q}: log-likelihood {buyers * np.log(q) + 43 * np.log(1 - q):.1f}")
+```
+
+The winner is simply the share, 7 ÷ 50. For shares and averages, maximum likelihood gives what common sense would. Its value shows where common sense stops: for a logistic regression with 30 weights, the same idea still works.
+
+```worked Why the logarithm?
+given: 1,000 observations, each with a chance of about 0.1
+find: The product and the sum of logarithms
+- Product | 10⁻¹⁰⁰⁰, which a computer rounds to 0
+- Sum | 1000 × (−2.3) = −2,300
+answer: The highest point is at the same place, and the numbers survive.
+```
+
+? In 3 visits nobody bought. What does maximum likelihood say, and is it sensible?
+* A chance of 0, which nobody would believe after 3 visits
+- 1 in 3
+- It has no answer
+= With little data it believes only the data. A prior helps, as you'll see in module 9.
+
+# 6
+
+## 5 | start
+### Let guessing play against him
+```run Ten thousand people who only guess
+import random
+random.seed(0)
+scores = [sum(random.random() < 0.5 for _ in range(10)) for _ in range(10_000)]
+for limit in (8, 9, 10):
+    print(f"{limit} or more by luck: {sum(s >= limit for s in scores) / 10_000:.1%}")
+```
+
+8 of 10 happens to about one guesser in eighteen. If 20 friends try, one will do it by luck, and he's the one who tells the story. 10 of 10 would be another matter: one in a thousand.
+
+## 6 | l1
+### Shuffle the labels
+```run A test you can invent yourself
+import numpy as np
+rng = np.random.default_rng(0)
+clicks = np.array([1] * 38 + [0] * 362)
+seen = 23 / 200 - 15 / 200
+diffs = []
+for _ in range(10_000):
+    rng.shuffle(clicks)
+    diffs.append(clicks[:200].mean() - clicks[200:].mean())
+print(f"seen {seen:.3f}; by chance at least as large: {np.mean(np.abs(diffs) >= seen - 1e-9):.0%}")
+```
+
+In about a quarter of all shuffles, chance alone makes a difference this large. So the new button may be better, but these 400 visitors don't show it. This **permutation test** needs no formula and hardly any assumption.
+
+! A p-value of 0.24 isn't “a 24 percent chance that they're equal”. It says: *if* they were equal, you'd see this in 24 of 100 cases. And “not shown” isn't “shown to be equal”.
+
+## 6 | l2
+### Peeking, seen
+```run Two equal buttons, looked at every day
+import numpy as np
+rng = np.random.default_rng(1)
+def false_alarm(looks):
+    wrong = 0
+    for _ in range(2000):
+        a, b = rng.random(4000) < .1, rng.random(4000) < .1
+        for n in np.linspace(4000 / looks, 4000, looks).astype(int):
+            p = (a[:n].mean() + b[:n].mean()) / 2
+            se = (2 * p * (1 - p) / n) ** .5
+            if abs(a[:n].mean() - b[:n].mean()) > 1.96 * se:
+                wrong += 1; break
+    return wrong / 2000
+print("looked once:", false_alarm(1), "| looked 20 times and stopped at the first win:", false_alarm(20))
+```
+
+The buttons are equal. Looking once is wrong in 5 percent. Looking twenty times and stopping at the first success finds a “winner” in about a quarter of cases. Decide the size before, or use methods made for looking (sequential tests).
+
+? Your test ran 3 of the planned 14 days, and p is 0.03. What do you do?
+* Let it run to the end, as planned
+- Stop, it's significant
+- Stop, and run it again until it's 0.03 again
+= Early wins often fade away. And Monday people aren't Sunday people: run whole weeks.
+
+## 6 | deep
+### Twenty tests at once
+```worked How many false alarms?
+given: 20 numbers are tested, nothing really changed, α = 0.05
+find: The chance of at least one “find”
+- None | 0.95²⁰ = 0.36
+- At least one | 0.64
+answer: Whoever looks at twenty numbers nearly always has news. Bonferroni asks for 0.05 ÷ 20 = 0.0025 each. Benjamini–Hochberg is milder: it limits the *share* of false finds among the finds.
+```
+
+```run Sample size in one line
+from statistics import NormalDist
+z = NormalDist().inv_cdf
+def per_group(p1, p2, alpha=.05, power=.8):
+    return round((z(1 - alpha / 2) + z(power)) ** 2 * (p1 * (1 - p1) + p2 * (1 - p2)) / (p1 - p2) ** 2)
+for to in (.12, .11, .105):
+    print(f"10 % → {to:.1%}: {per_group(.10, to):>6} for each group")
+```
+
+Half the difference needs four times the people. That's the reason small sites should test bold changes.
+
+# 7
+
+## 6 | start
+### Ask three questions about every headline
+```picture parts “People who eat breakfast earn more”
+shuffle | The other way round? | Who earns well has time for breakfast
+people | A third thing? | Age: older people do both
+dice | Chance? | How many were asked?
+```
+
+```run A third thing makes a link
+import numpy as np
+rng = np.random.default_rng(0)
+sun = rng.normal(size=2000)
+ice, burn = sun + rng.normal(size=2000) * .5, sun + rng.normal(size=2000) * .5
+print("ice cream and sunburn:", np.corrcoef(ice, burn)[0, 1].round(2))
+same = np.abs(sun) < 0.1
+print("on days with the same sun:", np.corrcoef(ice[same], burn[same])[0, 1].round(2))
+```
+
+Hold the sun fixed, and the link is gone. That's the cleverest thing one can do without an experiment: compare like with like.
+
+? Towns with more storks have more babies. What's behind it?
+* Larger villages have more of both
+- Storks bring babies
+- Babies attract storks
+= Size is the third thing.
+
+## 6 | l1
+### Look before you trust the number
+```run Four pictures and their r
+import numpy as np
+x = np.linspace(-3, 3, 200)
+rng = np.random.default_rng(0)
+for name, y in {"line": 2 * x, "noisy line": 2 * x + rng.normal(0, 3, 200), "parabola": x ** 2, "circle": np.sqrt(9 - x ** 2) * rng.choice([-1, 1], 200)}.items():
+    print(f"{name:11} r = {np.corrcoef(x, y)[0, 1]: .2f}")
+```
+
+The parabola is a perfect law, and r says 0. One single far-off point can also make 0.9 out of nothing. In 1973, Frank Anscombe built four data sets with the same averages, spreads and correlation, and completely different pictures. Draw first, always.
+
+| r | Rough meaning |
+| ± 0.9 | Close to a line |
+| ± 0.5 | Visible in a drawing |
+| ± 0.1 | Only with much data, and mostly useless for one person |
+
+r² is the share of the spread the line explains: r = 0.5 explains only a quarter.
+
+## 6 | l2
+### The shoes, with and without age
+```run One coefficient changes its mind
+import numpy as np
+rng = np.random.default_rng(0)
+age = rng.uniform(6, 14, 500)
+shoe = 20 + 1.5 * age + rng.normal(0, 1, 500)
+reading = 10 * age + rng.normal(0, 8, 500)
+fit = lambda *cols: np.linalg.lstsq(np.column_stack([np.ones(500), *cols]), reading, rcond=None)[0].round(1)
+print("shoes only   :", fit(shoe))
+print("shoes and age:", fit(shoe, age))
+```
+
+Alone, each shoe size seems to bring about 6 points of reading. With age in the table, the shoes drop to nearly 0, and age gets its true 10.
+
+! “Hold the others fixed” is only as good as your columns. What you didn't measure can't be held fixed. And don't put in what lies *between* cause and effect, or you throw away what you're looking for.
+
+? A regression of house prices has “rooms” and “m²”. The weight of rooms is negative. Why can this be right?
+* For the same area, more rooms mean smaller ones
+- It's always a mistake
+- More rooms make a house worthless
+= The weight speaks about houses of *equal size*, and not about houses in general.
+
+## 6 | deep
+### Frisch–Waugh–Lovell, and measurement error
+```run A coefficient is a regression of leftovers
+import numpy as np
+rng = np.random.default_rng(1)
+n = 5000
+z = rng.normal(size=n); x = z + rng.normal(size=n); y = 2 * x + 3 * z + rng.normal(size=n)
+o = np.ones(n)
+left = lambda t, c: t - np.column_stack([o, c]) @ np.linalg.lstsq(np.column_stack([o, c]), t, rcond=None)[0]
+full = np.linalg.lstsq(np.column_stack([o, x, z]), y, rcond=None)[0][1]
+rx, ry = left(x, z), left(y, z)
+print("full model", full.round(4), "| leftovers on leftovers", (rx @ ry / (rx @ rx)).round(4))
+noisy = x + rng.normal(size=n)
+print("x measured badly:", np.linalg.lstsq(np.column_stack([o, noisy, z]), y, rcond=None)[0][1].round(2))
+```
+
+A badly measured column gets a weight that's too small (*attenuation*): here the reliability is ½ given z, and 2 turns into 1. The columns correlated with it take over the rest, and look important without being so.
+
+# 8
+
+## 5 | start
+### Draw with replacement, by hand
+Five waiting times: 5, 9, 14, 20, 42. Write them on slips. Draw one, note it, **put it back**, five times. Perhaps you get 9, 9, 42, 5, 14: the median is 9. Again: 20, 14, 14, 42, 5: 14. After a thousand rounds you've got a thousand medians, and the middle 95 percent of them are your range.
+
+Why put them back? Without it, you'd draw the same five each time, and always get 14.
+
+## 6 | l1
+### Ten lines for any number
+```run Median, percentile, ratio: the same recipe
+import numpy as np
+rng = np.random.default_rng(0)
+wait = rng.exponential(20, 80)
+def interval(stat, data, times=5000):
+    draws = [stat(rng.choice(data, len(data))) for _ in range(times)]
+    return np.percentile(draws, [2.5, 97.5]).round(1)
+print("median", np.median(wait).round(1), interval(np.median, wait))
+print("mean  ", wait.mean().round(1), interval(np.mean, wait), "| formula ±", (1.96 * wait.std(ddof=1) / 80 ** .5).round(1))
+print("p90   ", np.percentile(wait, 90).round(1), interval(lambda d: np.percentile(d, 90), wait))
+```
+
+For the mean, both ways agree. That's a good test of the recipe. The 90th percentile has a far wider range, since only eight values lie above it.
+
+! Draw *units* that are independent. For 10 visits of each of 50 customers, draw customers, not visits. Otherwise the range comes out too narrow.
+
+## 6 | l2
+### Compare two models on the same rows
+```run Is 84 against 82 percent real?
+import numpy as np
+rng = np.random.default_rng(3)
+n = 200
+a = rng.random(n) < 0.84
+b = np.where(rng.random(n) < 0.2, rng.random(n) < 0.7, a)
+print("A", a.mean(), "B", b.mean().round(3))
+diffs = []
+for _ in range(5000):
+    i = rng.integers(0, n, n)
+    diffs.append(a[i].mean() - b[i].mean())
+print("difference, 95 % range:", np.percentile(diffs, [2.5, 97.5]).round(3), "| A better in", f"{np.mean(np.array(diffs) > 0):.0%}")
+```
+
+Drawing the *same* rows for both takes out the luck of easy and hard rows. When the range includes 0, say so: “no clear difference on 200 rows.” That's a result, too.
+
+| Question | Resample |
+| How sure is this accuracy? | Test rows |
+| Is A better than B? | The same test rows for both |
+| How stable is the training? | Training rows, and train again |
+
+? Your range for the difference is −1 to +5 percent. What do you tell your boss?
+* Probably better, not proven; more test data would tell
+- A is better by 5 percent
+- Both are equal
+= The honest sentence contains the range and the next step.
+
+## 6 | deep
+### Where it fails, shown
+```run The maximum of a uniform sample
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.random(50)
+boot = np.array([rng.choice(x, 50).max() for _ in range(5000)])
+print("share of draws equal to the sample maximum:", (boot == x.max()).mean().round(2), "| 1 − 1/e =", round(1 - np.exp(-1), 2))
+```
+
+63 percent of all draws return the same number, and none a larger one. The bootstrap can't see beyond the data. For the edge of a range you need theory (or the m-out-of-n bootstrap).
+
+For smooth statistics, the *studentised* bootstrap reaches an error of O(1/n) for one-sided intervals against O(1/√n) of the normal approximation. That's its real advantage, and not only its convenience.
+
+# 9
+
+## 6 | start
+### The restaurant, worked out
+```worked One review, then 200
+given: You begin with the belief “4.0, worth 10 reviews”
+find: Your estimate after one 5-star review, and after 200 with the average 4.8
+- After 1 | (10 × 4.0 + 5) ÷ 11 = 4.09
+- After 200 | (10 × 4.0 + 200 × 4.8) ÷ 210 = 4.76
+answer: One review hardly moves you, 200 nearly convince you. Large film and shop lists sort by a formula of this kind.
+```
+
+? Two people start with different beliefs and see the same thousand reviews. What happens?
+* They end up nearly at the same place
+- They stay apart for ever
+- The first one is right
+= Data drowns the starting guess. With little data, the start counts, and one should say openly what it was.
+
+## 6 | l1
+### Two sellers, two curves
+```run Draws from both beliefs
+import numpy as np
+rng = np.random.default_rng(0)
+new, old = rng.beta(5 + 8, 0 + 2, 200_000), rng.beta(480 + 8, 20 + 2, 200_000)
+print("new:", new.mean().round(3), np.percentile(new, [5, 95]).round(2))
+print("old:", old.mean().round(3), np.percentile(old, [5, 95]).round(2))
+print("chance that the new one is better:", (new > old).mean().round(2))
+```
+
+The start belief here is Beta(8, 2): like ten earlier reviews, eight of them good. The new seller's curve is wide, the old one's narrow. The update is only counting: good ones to the first number, bad ones to the second.
+
+! Say what you started with, and try a second start. If the answer changes with it, the data hasn't decided yet, and *that's* the finding.
+
+## 6 | l2
+### Money instead of p-values
+```run Better by how much, and what if not?
+import numpy as np
+rng = np.random.default_rng(0)
+a, b = rng.beta(1 + 120, 1 + 1080, 200_000), rng.beta(1 + 140, 1 + 1060, 200_000)
+print("B better:", (b > a).mean().round(3))
+print("expected gain:", ((b - a).mean() * 100).round(2), "points")
+print("expected loss if we take B and it's worse:", (np.maximum(a - b, 0).mean() * 100).round(3), "points")
+```
+
+The last number is the most useful one. Taking B costs only 0.06 points on average, counting all the cases in which it's worse: that's a risk one can take. For a medicine, one would ask for much more.
+
+| Question | Read off |
+| Is B better? | Share of draws with b > a |
+| At least one point better? | Share with b − a > 0.01 |
+| Which of ten versions? | How often each is the best one |
+
+? B is better with 90 percent, and switching costs 10 lakh rupees. What's still missing?
+* How large the gain is, in rupees
+- A p-value
+- More decimals
+= A sure but tiny gain can be worth less than the change.
+
+## 4 | deep
+### Metropolis in ten lines
+```run Sampling without the integral
+import numpy as np
+rng = np.random.default_rng(0)
+logp = lambda t: 7 * np.log(t) + 3 * np.log(1 - t) if 0 < t < 1 else -np.inf
+t, chain = 0.5, []
+for _ in range(60_000):
+    new = t + rng.normal(0, .2)
+    if np.log(rng.random()) < logp(new) - logp(t): t = new
+    chain.append(t)
+print(np.mean(chain[1000:]).round(3), "exact:", round(8 / 12, 3))
+```
+
+Only the *ratio* of two densities is needed, so the unknown constant cancels out.
+
+# 10
+
+## 7 | start
+### The neighbour who didn't change
+```worked Did the metro raise the rents?
+given: Near the metro: 10,000 → 13,000. A similar part of the town without it: 9,000 → 11,000
+find: The effect
+- With metro | +3,000
+- Without | +2,000
+- Difference of the differences | +1,000
+answer: 2,000 would have come anyway. Only 1,000 belong to the metro.
+```
+
+| When no coin can be tossed | Idea |
+| A similar group without it | Difference in differences |
+| A sharp limit (scholarship from 80 marks on) | Compare 79 with 81 |
+| Chance from outside (a lottery for places) | Winners against losers |
+| Many facts about each person | Find a twin for everybody |
+
+The question is always the same: **what would have happened otherwise?** Nobody ever sees it. All methods look for the best stand-in.
+
+? A course says: “Our students earn 40 percent more than others.” What's missing?
+* What the same people would have earned without the course
+- The number of students
+- The price
+= Whoever books a course is perhaps more eager anyway.
+
+## 6 | l1
+### Difference in differences as a regression
+```run The effect is the last coefficient
+import numpy as np
+rng = np.random.default_rng(2)
+n = 4000
+city, after = rng.integers(0, 2, n), rng.integers(0, 2, n)
+rides = 100 + 20 * city + 15 * after + 8 * city * after + rng.normal(0, 10, n)
+X = np.column_stack([np.ones(n), city, after, city * after])
+print(np.linalg.lstsq(X, rides, rcond=None)[0].round(1))
+```
+
+Read the four numbers: the start, how the city always differed, how much time changed everybody, and what the free buses did.
+
+! It rests on one assumption: without the change, both cities would have moved **in parallel**. You can't prove it, but you can look: draw both lines for the two years before. If they already drifted apart then, the method is dead.
+
+? In which case is the comparison spoiled?
+* The neighbour city opened a new metro in the same month
+- The neighbour city is smaller
+- The free buses began on a Wednesday
+= A different level is fine. A different *event* at the same time isn't.
+
+## 7 | l2
+### Hold fixed, or keep your hands off
+```run A collider makes a link out of nothing
+import numpy as np
+rng = np.random.default_rng(0)
+talent, looks = rng.normal(size=20_000), rng.normal(size=20_000)
+famous = talent + looks > 1.5
+print("everybody  :", np.corrcoef(talent, looks)[0, 1].round(2))
+print("only famous:", np.corrcoef(talent[famous], looks[famous])[0, 1].round(2))
+```
+
+Talent and looks have nothing to do with each other. Among famous people they seem to be opposites: whoever has little of one needs much of the other to get in. *Choosing* your data by a common effect is enough to create this.
+
+| Shape | Example | Put it into the model? |
+| Fork: cause of both | Age → shoes, age → reading | Yes |
+| Chain: in between | Advert → visits → sales | No, if you want the whole effect |
+| Collider: effect of both | Talent → fame ← looks | No, never |
+
+? You want the effect of training on salary. Which column would spoil it?
+* “Promotion”, which comes from the training
+- Age
+- Salary before the training
+= Promotion is part of the way training works. Holding it fixed removes a part of the effect.
+
+# 11
+
+## 7 | start
+### Read one real line
+| | coef | std err | t | P>∣t∣ | [0.025 | 0.975] |
+| rooms | 4.20 | 0.80 | 5.25 | 0.000 | 2.6 | 5.8 |
+| balcony | 1.10 | 1.30 | 0.85 | 0.400 | −1.5 | 3.7 |
+
+Aloud: “Each extra room goes with 4,200 rupees more rent, probably between 2,600 and 5,800. For the balcony we can't tell: it might bring 3,700 or cost 1,500.”
+
+```worked Where does t come from?
+given: rooms: coef 4.20, std err 0.80
+find: t and the range
+- t | 4.20 ÷ 0.80 = 5.25
+- Range | 4.20 ± 1.96 × 0.80 = 2.6 to 5.8
+answer: Everything in the row follows from the first two numbers. t asks: how many standard errors away from 0?
+```
+
+! 0.000 doesn't mean zero, only smaller than 0.0005. And a small p-value doesn't mean a *large* effect. With a million rows, even 3 rupees are “significant”.
+
+## 6 | l1
+### Standard errors, built by hand
+```run What statsmodels prints
+import numpy as np
+rng = np.random.default_rng(0)
+n = 200
+rooms, balcony = rng.integers(1, 5, n), rng.integers(0, 2, n)
+rent = 5 + 4 * rooms + 0.3 * balcony + rng.normal(0, 6, n)
+X = np.column_stack([np.ones(n), rooms, balcony])
+b = np.linalg.solve(X.T @ X, X.T @ rent)
+left = rent - X @ b
+s2 = left @ left / (n - 3)
+se = np.sqrt(np.diag(s2 * np.linalg.inv(X.T @ X)))
+for name, c, e in zip(("const", "rooms", "balcony"), b, se):
+    print(f"{name:8} {c:6.2f}  se {e:.2f}  t {c / e:6.2f}")
+```
+
+n − 3, since three numbers were estimated from the data. The errors shrink with more rows, less noise, and when the columns aren't copies of each other.
+
+> In real work: `smf.ols("rent ~ rooms + balcony", df).fit().summary()`. The formula reads like the sentence you'd say.
+
+## 6 | l2
+### Four pictures of leftovers
+```run Find the curve in the residuals
+import numpy as np
+rng = np.random.default_rng(0)
+x = np.linspace(1, 10, 300)
+y = 3 * x ** 2 + rng.normal(0, 5, 300)
+X = np.column_stack([np.ones(300), x])
+b = np.linalg.lstsq(X, y, rcond=None)[0]
+left = y - X @ b
+print("R²", (1 - left.var() / y.var()).round(3))
+print("mean leftover, first / middle / last third:", [float(part.mean().round(1)) for part in np.split(left, 3)])
+```
+
+R² is over 0.9, and the model is wrong all the same: too low at both ends, too high in the middle. A good number doesn't replace the look at the picture.
+
+| Leftovers look like | Meaning | Remedy |
+| A smile | It's a curve | x², or a logarithm |
+| A funnel | Spread grows with size | log(y), or robust errors: `cov_type="HC3"` |
+| Waves over time | Neighbouring days resemble each other | A time series model, or `HAC` errors |
+| One point far away | A mistake or a special case | Look at it, compute with and without |
+
+## 3 | deep
+### Reading a logistic coefficient
+```worked From coefficient to words
+given: Churn, coefficient of “complaint” 0.69, base chance 10 percent
+find: The new chance
+- Odds ratio | e^0.69 = 2
+- Odds before | 0.1 ÷ 0.9 = 0.111, after 0.222
+- Chance | 0.222 ÷ 1.222 = 18 percent
+answer: The *odds* double, not the chance.
+```

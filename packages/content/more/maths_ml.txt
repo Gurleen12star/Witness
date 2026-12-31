@@ -136,3 +136,823 @@ Every additional column makes the space larger, and the points in it lonelier. W
 - They're at right angles
 - One of them must be random
 = One can be calculated exactly from the other: they're dependent (with a constant).
+
+## 7 | l2
+### Nearest neighbour, all steps
+```worked Which flat is most like yours?
+given: Yours: 60 m², 2 rooms. A: 65 m², 2 rooms. B: 60 m², 5 rooms
+find: The distances, raw and scaled (m² ÷ 10)
+- A raw | √(5² + 0²) = 5
+- B raw | √(0² + 3²) = 3
+- A scaled | √(0.5² + 0²) = 0.5
+- B scaled | √(0² + 3²) = 3
+answer: Raw, B with its five rooms looks closer. Scaled, it's A, as anybody would say. Distance only means something when the units are comparable.
+```
+
+```run Two kinds of distance
+import numpy as np
+a, b = np.array([0, 0]), np.array([3, 4])
+print("straight line:", np.linalg.norm(a - b), "| along the streets:", np.abs(a - b).sum())
+rows = np.array([[1, 2], [4, 6], [2, 2]])
+d = np.linalg.norm(rows - np.array([2, 3]), axis=1)
+print(d.round(2), "nearest is row", d.argmin())
+```
+
+! Before any distance: bring the columns to the same scale. Otherwise the column with the largest numbers decides alone.
+
+## 7 | deep
+### High dimensions, measured
+```run Everybody is equally far away
+import numpy as np
+rng = np.random.default_rng(0)
+for d in (2, 10, 100, 1000):
+    X = rng.random((500, d))
+    dist = np.linalg.norm(X[1:] - X[0], axis=1)
+    print(f"d={d:4}  nearest/farthest = {dist.min() / dist.max():.2f}")
+```
+
+In two dimensions the nearest neighbour is far closer than the farthest one. In a thousand, both are nearly the same, and the word “near” loses its meaning. That's why nearest-neighbour methods first reduce the dimensions, or rely on data that really lies on a thin surface.
+
+```worked Where's the volume of a ball?
+given: A ball with radius 1, and the part within 0.95 of the radius
+find: The share of the volume inside, for d = 3 and d = 100
+- d = 3 | 0.95³ = 0.857
+- d = 100 | 0.95¹⁰⁰ = 0.006
+answer: In 100 dimensions, 99.4 percent of the volume is in the thin outer shell. Nearly every point is an outlier in some direction.
+```
+
+# 2
+
+## 6 | start
+### Two friends, by hand
+```worked Do they like the same films?
+given: Three films. Asha: (1, −1, 0.5). Dev: (0.8, −0.6, 1). Meera: (−1, 1, 0)
+find: The dot products
+- Asha · Dev | 0.8 + 0.6 + 0.5 = 1.9
+- Asha · Meera | −1 − 1 + 0 = −2
+answer: Dev has Asha's taste, Meera the opposite. If Dev loved a fourth film, recommend it to Asha.
+```
+
+```run The same in one line
+import numpy as np
+asha, dev, meera = np.array([1, -1, .5]), np.array([.8, -.6, 1]), np.array([-1, 1, 0])
+print(asha @ dev, asha @ meera)
+```
+
+This tiny calculation runs inside almost everything called AI today. A language model does it many billions of times for one answer: which earlier word fits this one?
+
+? Two vectors have the dot product 0. What does it mean?
+* They stand at a right angle and say nothing about each other
+- They're equal
+- One of them must be the zero vector
+= 0 is the point between “alike” and “opposite”.
+
+## 6 | l1
+### Two formulas, one number
+```worked Check both ways
+given: a = (3, 0), b = (2, 2)
+find: a·b by parts and by the angle
+- By parts | 3 × 2 + 0 × 2 = 6
+- Lengths | |a| = 3, |b| = √8 = 2.83
+- Angle | b points exactly halfway up: 45°, cos = 0.707
+- By the angle | 3 × 2.83 × 0.707 = 6
+answer: The same. Computers use the first form, and people think in the second.
+```
+
+```run A prediction is a dot product
+import numpy as np
+weights = np.array([0.5, 30, -2])
+flat = np.array([60, 2, 10])
+print("rent in hundreds:", weights @ flat)
+flats = np.array([[60, 2, 10], [45, 1, 3]])
+print("all flats:", flats @ weights)
+```
+
+The last line is a whole linear model: one dot product for each row.
+
+! `*` multiplies element by element and gives an array. `@` multiplies *and adds*. Mixing them up often raises no error, only a wrong shape later.
+
+## 6 | l2
+### Search in six lines
+```run Direction, not length
+import numpy as np
+docs = {"short phone review": [1, 2, 0], "long phone review": [5, 10, 1], "cooking": [0, 1, 9]}
+query = np.array([1, 2, 0])
+for name, v in docs.items():
+    v = np.array(v)
+    print(f"{name:20} dot {query @ v:3}  cosine {query @ v / np.linalg.norm(query) / np.linalg.norm(v):.2f}")
+```
+
+By the dot product, the long review wins, only because it's long. By the cosine, both phone reviews are nearly equal, and cooking is far away.
+
+```worked The shadow of one arrow on another
+given: a = (3, 4), onto b = (1, 0)
+find: The projection and the rest
+- Along b | (a·b ÷ b·b) b = 3 × (1, 0) = (3, 0)
+- Rest | (3, 4) − (3, 0) = (0, 4)
+- Check | (3, 0)·(0, 4) = 0
+answer: Every vector splits into a part along b and a part that has nothing to do with b. Linear regression does exactly this with the target.
+```
+
+## 6 | deep
+### Gram–Schmidt and distance with correlation
+```run An orthonormal basis, step by step
+import numpy as np
+A = np.array([[1., 1], [1, 0], [0, 1]])
+Q = []
+for a in A.T:
+    for q in Q:
+        a = a - (q @ a) * q
+    Q.append(a / np.linalg.norm(a))
+Q = np.array(Q).T
+print((Q.T @ Q).round(10))
+S = np.array([[4, 1.8], [1.8, 1]])
+for x in (np.array([2, 1]), np.array([2, -1])):
+    print(x, "plain", round(np.linalg.norm(x), 2), "Mahalanobis", round(float(x @ np.linalg.inv(S) @ x) ** .5, 2))
+```
+
+Both points have the same plain distance from the centre. But height and weight rise together: tall and heavy is common, tall and very light is strange. The Mahalanobis distance knows this, and calls the second point an outlier.
+
+# 3
+
+## 6 | start
+### One matrix, four movements
+```run What does each do to the point (2, 1)?
+import numpy as np
+moves = {"stretch": [[2, 0], [0, 1]], "mirror": [[-1, 0], [0, 1]], "quarter turn": [[0, -1], [1, 0]], "lean": [[1, 1], [0, 1]]}
+for name, M in moves.items():
+    print(f"{name:13}", np.array(M) @ np.array([2, 1]))
+```
+
+You can read a matrix without computing: the **first column** is the place where the arrow (1, 0) lands, the **second column** the place of (0, 1). For the quarter turn, (1, 0) goes to (0, 1): up. That's all a matrix has to say.
+
+```worked By hand
+given: The lean [[1, 1], [0, 1]] and the point (2, 1)
+find: Where it lands
+- First row | 1 × 2 + 1 × 1 = 3
+- Second row | 0 × 2 + 1 × 1 = 1
+answer: (3, 1). The height stays, and the top moves to the right, like a pile of books pushed over.
+```
+
+? A matrix has the columns (3, 0) and (0, 3). What does it do?
+* It makes everything three times as large
+- It turns by 3 degrees
+- It moves everything 3 to the right
+= Both unit arrows become three times as long, so everything does. A matrix can't shift: (0, 0) always stays.
+
+## 6 | l1
+### What the determinant tells
+```worked How does the area change?
+given: A = [[2, 1], [0, 3]]
+find: The new area of the unit square
+- Determinant | 2 × 3 − 1 × 0 = 6
+answer: Every area becomes six times as large. A determinant of 0 means that the plane was pressed flat onto a line: that can't be undone. A minus sign means mirrored.
+```
+
+? Which matrix can't be undone?
+* `[[1, 2], [2, 4]]`
+- `[[0, 1], [1, 0]]`
+- `[[1, 5], [0, 1]]`
+= Its second column is twice the first, the determinant is 4 − 4 = 0, and everything lands on one line.
+
+## 7 | l2
+### Order matters
+```run Turn and stretch, stretch and turn
+import numpy as np
+turn = np.array([[0, -1], [1, 0]])
+stretch = np.array([[2, 0], [0, 1]])
+print("first stretch, then turn:\n", turn @ stretch)
+print("first turn, then stretch:\n", stretch @ turn)
+```
+
+Read `turn @ stretch` from right to left: the matrix next to the vector works first. It's like socks and shoes: both orders are possible, with different results.
+
+```worked Do the shapes fit?
+given: A is 100 × 3, B is 3 × 16, C is 16 × 1
+find: The shape of A B C, and the cost of both ways of bracketing
+- Shape | 100 × 1 (the inner numbers must match and disappear)
+- (A B) C | 100 × 3 × 16 + 100 × 16 × 1 = 6,400 multiplications
+- A (B C) | 3 × 16 × 1 + 100 × 3 × 1 = 348
+answer: The same result with a twentieth of the work. Order of the *matrices* can't be changed, but the brackets can.
+```
+
+This is a neural network without its bends: a table of 100 rows runs through a layer of 16 to one output. Without anything between the layers, B C could be worked out beforehand, and two layers would be no better than one. That's why networks need activation functions.
+
+? A is 4 × 2 and B is 4 × 3. Which product exists?
+* `A.T @ B`, with shape 2 × 3
+- `A @ B`
+- `B @ A`
+= The inner numbers have to match: (2 × 4)(4 × 3). Turning A round makes them fit.
+
+## 6 | deep
+### Low rank in practice
+```run A picture of rank 2, plus noise
+import numpy as np
+rng = np.random.default_rng(1)
+clean = rng.normal(size=(60, 2)) @ rng.normal(size=(2, 40))
+noisy = clean + 0.3 * rng.normal(size=(60, 40))
+U, s, Vt = np.linalg.svd(noisy, full_matrices=False)
+print("largest singular values:", s[:5].round(1))
+best = (U[:, :2] * s[:2]) @ Vt[:2]
+print("error before", np.linalg.norm(noisy - clean).round(1), "after", np.linalg.norm(best - clean).round(1))
+print("numbers stored:", 60 * 40, "→", 2 * (60 + 40 + 1))
+```
+
+After two large values comes a cliff: the rest is noise. Cutting there gives a table that's *closer to the truth* than the measured one, in a twelfth of the space. LoRA, the usual way of adapting large language models, trusts the same fact: the needed change has a low rank.
+
+# 4
+
+## 6 | start
+### The tea bill, solved
+```worked Two bills, two prices
+given: 2 teas + 1 samosa = 50, 1 tea + 1 samosa = 35
+find: The prices
+- Subtract | 1 tea = 15
+- Put in | 15 + samosa = 35, so samosa = 20
+- Check | 2 × 15 + 20 = 50 ✓.
+answer: Tea 15 rupees, samosa 20.
+```
+
+```run The same for a computer
+import numpy as np
+A = np.array([[2, 1], [1, 1]])
+print(np.linalg.solve(A, np.array([50, 35])))
+```
+
+What if the second bill had been 4 teas and 2 samosas for 100? Then it says nothing new, only the first bill twice. One statement for two unknowns: endlessly many answers. And 4 teas and 2 samosas for 90? Then somebody made a mistake, and there's no answer at all.
+
+? You have three unknown prices. How many bills do you need at least?
+* Three that really say something different
+- Two
+- Any three
+= A bill that follows from the others adds nothing. Counting the *independent* ones is what's called the rank.
+
+## 6 | l1
+### Elimination, as a computer does it
+```worked Pens and books
+given: 2p + b = 5, p + 3b = 10
+find: p and b by clearing the first column
+- Second row − ½ × first row | 0p + 2.5b = 7.5
+- From below | b = 3
+- Put in | 2p + 3 = 5, p = 1
+answer: p = 1, b = 3 (in tens of rupees). Clear downwards, then solve upwards: that's *Gaussian elimination*.
+```
+
+In pictures, each equation is a line, and the solution is where they cross. Parallel lines never cross: no solution. The same line twice: endlessly many.
+
+> Use `np.linalg.solve(A, b)`, never `np.linalg.inv(A) @ b`. It's faster and loses fewer digits.
+
+## 6 | l2
+### Count what the columns really say
+```run Rank finds the copy
+import numpy as np
+cm = np.array([150, 160, 170, 180.])
+X = np.column_stack([cm, cm / 2.54, [50, 55, 70, 72]])
+print("columns", X.shape[1], "rank", np.linalg.matrix_rank(X))
+A = np.array([[2., 1], [1, 1]])
+print(np.linalg.inv(A), "\n", (np.linalg.inv(A) @ A).round(10))
+```
+
+Height in centimetres and height in inches are the same column in two costumes. The rank is 2, not 3. For linear regression, that means: the weight can be shared between both in endlessly many ways, and the numbers it prints mean nothing.
+
+```worked Undo a movement
+given: A = [[2, 1], [1, 1]], determinant 1
+find: The inverse by the 2 × 2 rule
+- Swap the diagonal, change the other signs | [[1, −1], [−1, 2]]
+- Divide by the determinant | ÷ 1
+answer: [[1, −1], [−1, 2]]. With a determinant of 0, you'd divide by 0: there's no way back.
+```
+
+## 6 | deep
+### Lost digits, counted
+```run A harmless system that isn't
+import numpy as np
+A = np.array([[1, 1], [1, 1.0001]])
+print("condition", round(np.linalg.cond(A)))
+print(np.linalg.solve(A, [2, 2.0001]), "and with 0.0001 more:", np.linalg.solve(A, [2, 2.0002]))
+B = A + 0.01 * np.eye(2)
+print("with ridge: condition", round(np.linalg.cond(B)), np.linalg.solve(B, [2, 2.0001]).round(2), np.linalg.solve(B, [2, 2.0002]).round(2))
+```
+
+A change in the fifth digit turns the answer from (1, 1) to (0, 2). As a rule of thumb, a condition of 10ᵏ costs k digits. Ridge regression adds a little to the diagonal: a tiny error on purpose, and a stable answer in return.
+
+And XᵀX has the *square* of the condition of X. So good libraries solve least squares with QR or SVD on X itself.
+
+# 5
+
+## 6 | start
+### Try it with a rubber sheet
+```run Which arrows keep their direction?
+import numpy as np
+A = np.array([[3, 1], [0, 2]])
+for v in ([1, 0], [0, 1], [1, 1], [1, -1]):
+    w = A @ np.array(v)
+    same = v[0] * w[1] == v[1] * w[0]
+    print(v, "→", w, "keeps its direction" if same else "turns")
+```
+
+(1, 0) comes out three times as long, (1, −1) twice as long. So 3 and 2 are the eigenvalues. All other arrows turn towards the stronger direction.
+
+```worked By hand
+given: A = [[3, 1], [0, 2]], v = (1, −1)
+find: A v
+- First row | 3 × 1 + 1 × (−1) = 2
+- Second row | 0 × 1 + 2 × (−1) = −2
+answer: (2, −2) = 2 × (1, −1). The direction stays, the factor is 2.
+```
+
+Apply the matrix again and again, and every arrow swings to the eigenvector with the largest eigenvalue. The first Google ranked web pages this way: the ranking *is* the eigenvector of the link table.
+
+## 7 | l1
+### Find them on paper
+```worked Eigenvalues of a 2 × 2 matrix
+given: A = [[2, 1], [1, 2]]
+find: λ with det(A − λI) = 0
+- Determinant | (2 − λ)² − 1 = 0
+- So | 2 − λ = ±1, λ = 1 or 3
+- For 3 | v₁ = v₂: direction (1, 1)
+- For 1 | v₁ = −v₂: direction (1, −1)
+answer: Stretched threefold along the diagonal, untouched across it. Quick check: the eigenvalues add up to the diagonal (4) and multiply to the determinant (3).
+```
+
+```run Power iteration
+import numpy as np
+A = np.array([[2, 1], [1, 2.]])
+v = np.array([1, 0.])
+for step in range(1, 7):
+    v = A @ v
+    v /= np.linalg.norm(v)
+    print(step, v.round(3), "stretch", round(float(v @ A @ v), 3))
+```
+
+Six multiplications, and the direction is nearly (0.707, 0.707) with the factor 3. For a matrix with a billion rows, this simple loop is the only way that's left.
+
+? A matrix makes areas 6 times as large, and one eigenvalue is 2. What's the other?
+* 3
+- 4
+- 12
+= The product of the eigenvalues is the determinant: 2 × 3 = 6.
+
+## 6 | l2
+### PCA without a library
+```run Thirty lines of theory in five of code
+import numpy as np
+rng = np.random.default_rng(0)
+ability = rng.normal(size=200)
+X = np.column_stack([ability * 10 + 60, ability * 8 + 55, rng.normal(size=200) * 5 + 50]) + rng.normal(size=(200, 3))
+Z = X - X.mean(axis=0)
+values, vectors = np.linalg.eigh(np.cov(Z.T))
+order = values.argsort()[::-1]
+print("share of the spread:", (values[order] / values.sum()).round(2))
+print("first axis:", vectors[:, order[0]].round(2))
+```
+
+Physics and maths marks rise together, so one axis carries most of both. The third subject goes its own way and gets its own axis.
+
+| Rule | Why |
+| Centre first | Otherwise the first axis just points to the mean |
+| Scale when units differ | Rupees would beat metres |
+| Fit on training rows only | It's a learnt step, too |
+| PCA ignores the target | A small axis may be the important one |
+
+## 6 | deep
+### Courant–Fischer, by experiment
+```run The quotient never leaves its bounds
+import numpy as np
+rng = np.random.default_rng(2)
+B = rng.normal(size=(6, 6)); A = (B + B.T) / 2
+w, Q = np.linalg.eigh(A)
+x = rng.normal(size=(10000, 6))
+r = np.einsum("ij,jk,ik->i", x, A, x) / (x ** 2).sum(1)
+print("eigenvalues  ", w.round(2))
+print("quotients in ", r.min().round(2), "…", r.max().round(2))
+print("rebuild error", np.abs(Q @ np.diag(w) @ Q.T - A).max() < 1e-12)
+```
+
+Ten thousand random directions, and none beats the first or last eigenvector. PCA is this theorem applied to the covariance matrix: “the direction with the most spread” *is* the maximum of the quotient.
+
+Convergence of the power method: the error shrinks by |λ₂/λ₁| each step. With 0.99, that's about 230 steps for one more digit, which is why Lanczos methods, that keep all earlier vectors, are used instead.
+
+# 6
+
+## 6 | start
+### A speedometer from two photographs
+```worked How fast at second 3?
+given: Position s = t² metres after t seconds
+find: The speed at t = 3, more and more exactly
+- From 3 to 4 | (16 − 9) ÷ 1 = 7
+- From 3 to 3.1 | (9.61 − 9) ÷ 0.1 = 6.1
+- From 3 to 3.01 | (9.0601 − 9) ÷ 0.01 = 6.01
+answer: It runs towards 6. The rule “t² has the slope 2t” says it at once: 2 × 3.
+```
+
+| Function | Slope | In words |
+| 5 | 0 | What never changes has no speed |
+| 5x | 5 | Always the same |
+| x² | 2x | The farther out, the steeper |
+| eˣ | eˣ | Grows as fast as it's large |
+| ln x | 1 ÷ x | Flatter and flatter |
+
+? The slope of a function is 0 at a place. What may be there?
+* A top, a bottom, or a flat place on the way
+- Always the lowest point
+- The function is 0 there
+= Flat means only: right now it neither rises nor falls. What comes before and after decides.
+
+## 6 | l1
+### Slope with a tiny push
+```run Any function, two calls
+def slope(f, x, h=1e-5):
+    return (f(x + h) - f(x - h)) / (2 * h)
+
+print(round(slope(lambda x: x ** 2, 3), 4), "should be 6")
+print(round(slope(lambda x: x ** 3 - 4 * x, 2), 4), "should be", 3 * 4 - 4)
+profit = lambda price: (price - 5) * (100 - 2 * price)
+for p in (20, 27.5, 35):
+    print(p, "profit", profit(p), "one rupee more brings", round(slope(profit, p), 2))
+```
+
+The last lines read like advice: at 20 rupees, raise the price; at 27.50, stay; at 35, lower it. Where the slope is 0, the profit is highest.
+
+| Rule | Example |
+| Sum: slope by slope | x³ − 4x → 3x² − 4 |
+| Factor stays | 7x² → 14x |
+| Product | x·eˣ → eˣ + x·eˣ |
+
+## 6 | l2
+### Elasticity: sensitivity in percent
+```worked Is the customer sensitive to the price?
+given: Demand 100 − 2p. The price is 20, then 40
+find: How many percent of the demand is lost for 1 percent more on the price
+- Slope | −2 pieces for each rupee
+- At 20 | −2 × 20 ÷ 60 = −0.67
+- At 40 | −2 × 40 ÷ 20 = −4
+answer: At 20 rupees, one percent more costs only 0.67 percent of the customers: raising pays. At 40, it costs 4 percent: that hurts.
+```
+
+! A slope is only valid close by. “One rupee more brings 80” doesn't mean that 100 rupees more bring 8,000. For large steps, compute the function itself.
+
+? The slope of the profit at today's price is +80 for each rupee. What do you do?
+* Raise the price a little, and measure again
+- Raise it by 100 rupees
+- Lower it
+= The slope gives the direction and says nothing about far away.
+
+## 6 | deep
+### Finding the best step for h
+```run Truncation against rounding
+from math import sin, cos
+for k in range(1, 14, 2):
+    h = 10.0 ** -k
+    one = abs((sin(1 + h) - sin(1)) / h - cos(1))
+    two = abs((sin(1 + h) - sin(1 - h)) / (2 * h) - cos(1))
+    print(f"h=1e-{k:<2}  one-sided {one:.0e}  central {two:.0e}")
+```
+
+Both curves fall and then rise again. The error first shrinks with h, then rounding takes over. The best h is about √ε ≈ 10⁻⁸ for the one-sided form and ε^{1/3} ≈ 10⁻⁵ for the central one. A gradient check with h = 10⁻¹² is worse than one with 10⁻⁵.
+
+# 7
+
+## 5 | start
+### Walk one step down
+```run A hill, its slopes and a step
+def height(x, y):
+    return x ** 2 + 3 * y ** 2
+def gradient(x, y):
+    return 2 * x, 6 * y
+x, y = 2.0, 1.0
+gx, gy = gradient(x, y)
+print("height", height(x, y), "| steepest up:", (gx, gy))
+x, y = x - 0.1 * gx, y - 0.1 * gy
+print("after one step against it:", (round(x, 2), round(y, 2)), "height", round(height(x, y), 2))
+```
+
+From 7 down to 3.04 in one step, without ever seeing the map. That's how every neural network learns, only with a billion directions instead of two.
+
+## 6 | l1
+### One weight at a time, then all at once
+```worked Partial derivatives by hand
+given: Loss L = (2w + b − 7)², at w = 1, b = 1
+find: Both slopes
+- Inside | 2 + 1 − 7 = −4
+- For b | 2 × (−4) × 1 = −8
+- For w | 2 × (−4) × 2 = −16
+answer: ∇L = (−16, −8). Both weights are too small, and w matters twice as much, because its input is 2.
+```
+
+```run Check it with small pushes
+L = lambda w, b: (2 * w + b - 7) ** 2
+h = 1e-6
+print(round((L(1 + h, 1) - L(1 - h, 1)) / (2 * h), 3), round((L(1, 1 + h) - L(1, 1 - h)) / (2 * h), 3))
+```
+
+> For a partial derivative, all other letters are plain numbers. Cover them with a finger if it helps.
+
+## 6 | l2
+### Backwards through a small network
+```worked Multiply along the chain
+given: z = w x with w = 3, x = 2. a = z² . L = a − 10
+find: How L changes with w
+- Forwards | z = 6, a = 36, L = 26
+- dL/da | 1
+- da/dz | 2z = 12
+- dz/dw | x = 2
+- Together | 1 × 12 × 2 = 24
+answer: Push w by 0.01, and L moves by 0.24. *Backpropagation* is exactly this, from the end to the beginning, keeping what's already worked out.
+```
+
+```run Paths add up
+f = lambda x: (x ** 2) * (3 * x)
+x, h = 2.0, 1e-6
+print("two paths:", 2 * x * (3 * x) + (x ** 2) * 3, "| measured:", round((f(x + h) - f(x - h)) / (2 * h), 3))
+```
+
+When a value is used in two places, the slopes of both paths are **added**. A forgotten path is the most common mistake in a gradient written by hand.
+
+! A chain of many factors below 1 shrinks to nothing: 0.25²⁰ is a millionth of a millionth. That's the vanishing gradient.
+
+## 6 | deep
+### Jacobian-vector products
+```run Never build the whole matrix
+import numpy as np
+rng = np.random.default_rng(0)
+W = rng.normal(size=(4, 3))
+f = lambda x: np.tanh(W @ x)
+x = rng.normal(size=3)
+J = (1 - f(x) ** 2)[:, None] * W
+v, u = rng.normal(size=3), rng.normal(size=4)
+h = 1e-6
+print("forward  J v :", (J @ v).round(4), ((f(x + h * v) - f(x - h * v)) / (2 * h)).round(4))
+print("backward uᵀJ:", (u @ J).round(4), (((1 - f(x) ** 2) * u) @ W).round(4))
+```
+
+For a loss (one output, n inputs), one backward pass gives all n slopes at about the cost of four forward passes, whatever n is. Forward mode would need n passes. This asymmetry (Baur and Strassen, 1983) is the reason why models with billions of weights can be trained at all.
+
+# 8
+
+## 6 | start
+### Down into the valley with closed eyes
+```run Three step sizes
+def walk(rate, steps=8, x=5.0):
+    path = [x]
+    for _ in range(steps):
+        x -= rate * 2 * x
+        path.append(round(x, 2))
+    return path
+for rate in (0.01, 0.3, 1.1):
+    print(rate, walk(rate))
+```
+
+The mistake here is x², with the lowest place at 0. With 0.01 you get there next week. With 0.3 it takes a few steps. With 1.1 you jump over the valley, higher each time.
+
+| Word | In the story |
+| Loss | How high you stand |
+| Gradient | Which way is up |
+| Learning rate | How long your step is |
+| Epoch | You've used all the data once |
+
+? The loss gets larger from step to step. What do you try first?
+* A smaller learning rate
+- More data
+- A larger model
+= Growing numbers mean jumping over the valley. Divide the rate by ten and look again.
+
+## 6 | l4
+### Check your gradient before you train
+```worked The first step by hand
+given: Two orders: 1 km took 14 minutes, 3 km took 24. Start at w = 0, b = 0, rate 0.05
+find: w and b after one step (mean squared error)
+- Errors | 0 − 14 = −14, 0 − 24 = −24
+- Slope for w | 2 ÷ 2 × (−14 × 1 − 24 × 3) = −86
+- Slope for b | 2 ÷ 2 × (−14 − 24) = −38
+- Step | w = 4.3, b = 1.9
+answer: After one step, 3 km are predicted as 14.8 minutes instead of 0. The best line for these two is 5 minutes a km plus 9.
+```
+
+Print these three numbers in your own loop for the first step. If they match your paper, the loop is right, and everything else is patience.
+
+| What you see | Likely reason |
+| `nan` after a few steps | Rate too large |
+| The loss doesn't move | You forgot to write the new value back |
+| w is right, b is far off | b learns slowly when x isn't centred: more steps |
+
+## 6 | l5
+### Why the plain one zigzags
+```run Steps until the loss is below 0.001
+import numpy as np
+c = np.array([1.0, 25.0])
+def run(kind, rate):
+    p, m, v = np.array([10.0, 1.0]), np.zeros(2), np.zeros(2)
+    for t in range(1, 2001):
+        g = c * p
+        if kind == "plain": p = p - rate * g
+        elif kind == "momentum":
+            m = 0.9 * m + g; p = p - rate * m
+        else:
+            m = 0.9 * m + 0.1 * g; v = 0.999 * v + 0.001 * g * g
+            p = p - rate * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+        if (c * p * p).sum() / 2 < 1e-3: return t
+print({k: run(k, r) for k, r in (("plain", 0.07), ("momentum", 0.03), ("adam", 0.3))})
+```
+
+The steep direction allows a rate of at most 2 ÷ 25 = 0.08. With that, the flat direction only crawls. Momentum gathers speed along the flat one, and Adam gives each direction its own step size.
+
+! Which one wins depends on the rates. Compare optimisers only after tuning the rate of *each*; otherwise you compare your patience.
+
+## 6 | deep
+### KKT on one page
+```worked The nearest point in a half-plane
+given: Minimise x² + y² with x + y ≥ 2
+find: The solution by the KKT conditions
+- Lagrangian | L = x² + y² − μ(x + y − 2), μ ≥ 0
+- Slopes 0 | 2x = μ, 2y = μ, so x = y
+- Slackness | μ(x + y − 2) = 0. μ = 0 would give (0, 0), which isn't allowed
+- So | x + y = 2: x = y = 1, μ = 2
+answer: (1, 1) with the value 2. μ is a price: relax the 2 to 1.9, and the best value falls by about 2 × 0.1 = 0.2. (Exactly: 2 − 1.805 = 0.195.)
+```
+
+The support vector machine is this calculation with many constraints: μ > 0 only for the points *on* the margin, and these are the support vectors. All other points could be deleted without changing the result.
+
+For the rate: with the condition κ = L/μ, plain descent needs about κ ln(1/ε) steps, Nesterov's √κ ln(1/ε). For κ = 10,000, that's 10,000 against 100.
+
+# 9
+
+## 6 | start
+### Three slopes in one line
+```run For each weight, and for all at once
+import numpy as np
+X = np.array([[1., 2], [3, 1], [2, 2]])
+y = np.array([5., 5, 6])
+w = np.array([1., 1])
+miss = X @ w - y
+one_by_one = [2 / 3 * sum(miss[i] * X[i, j] for i in range(3)) for j in range(2)]
+print("one by one:", np.round(one_by_one, 3))
+print("at once   :", (2 / 3 * X.T @ miss).round(3))
+```
+
+Read `X.T @ miss` in words: for each column, add up the mistakes, weighted by the values of that column. A column that's large where the mistake is large gets a large slope: it's the one to blame.
+
+| Known from numbers | For whole tables |
+| a·x has the slope a | aᵀx → a |
+| x² → 2x | xᵀx → 2x |
+| a·x² → 2a·x | xᵀA x → 2A x (A symmetric) |
+
+? The table has 1,000 rows and 20 columns. What's the shape of the gradient for the weights?
+* 20, one slope for each weight
+- 1,000
+- 1,000 × 20
+= A gradient always has the shape of the thing you're changing. It's the best check there is.
+
+## 6 | l1
+### Check the shapes, then the numbers
+```worked Follow the shapes
+given: X is n × d, w is d, y is n
+find: Whether 2/n · Xᵀ(X w − y) fits
+- X w | (n × d)(d) = n
+- X w − y | n
+- Xᵀ( … ) | (d × n)(n) = d
+answer: d, the shape of w. If you write X instead of Xᵀ, it doesn't fit, and you see the mistake before running anything.
+```
+
+```run A gradient check for any loss
+import numpy as np
+rng = np.random.default_rng(0)
+X, y, w = rng.normal(size=(50, 4)), rng.normal(size=50), rng.normal(size=4)
+loss = lambda w: ((X @ w - y) ** 2).mean()
+exact = 2 / 50 * X.T @ (X @ w - y)
+E = np.eye(4) * 1e-6
+measured = np.array([(loss(w + e) - loss(w - e)) / 2e-6 for e in E])
+print("largest difference below 1e-7:", np.abs(exact - measured).max() < 1e-7)
+```
+
+> Write this check once for each loss you derive by hand. It finds a forgotten 2, a lost minus and a wrong ÷ n in a second.
+
+## 6 | l2
+### The normal equations on two points of paper
+```worked Three points, one line
+given: (0, 1), (1, 3), (2, 4). Columns: ones and x
+find: The best intercept and slope
+- XᵀX | [[3, 3], [3, 5]]
+- Xᵀy | (8, 11)
+- Row 2 − row 1 | 2 × slope = 3, slope 1.5
+- Row 1 | 3 × intercept + 4.5 = 8, intercept 1.17
+answer: y = 1.17 + 1.5x. The misses are 0.17, −0.33, 0.17: they add up to 0, and multiplied by x, too. That's the right angle.
+```
+
+| | Normal equations | Gradient descent |
+| Few columns (up to some thousands) | In one go | Needless |
+| A million columns | XᵀX has 10¹² cells | The only way |
+| Other losses, such as log loss | No formula | Works the same |
+| Two equal columns | Breaks. Use `lstsq` or ridge | Finds one of many |
+
+! `np.linalg.lstsq(X, y)` rather than `inv(X.T @ X) @ X.T @ y`: the same answer, with far fewer lost digits.
+
+## 6 | deep
+### One derivation with differentials
+```worked Maximum likelihood for a covariance matrix
+given: ℓ(Σ) = −n/2 ln det Σ − n/2 tr(Σ⁻¹S), S the sample covariance
+find: The best Σ
+- d ln det Σ | tr(Σ⁻¹ dΣ)
+- d tr(Σ⁻¹S) | −tr(Σ⁻¹ dΣ Σ⁻¹ S) = −tr(Σ⁻¹SΣ⁻¹ dΣ)
+- Together | dℓ = −n/2 tr[(Σ⁻¹ − Σ⁻¹SΣ⁻¹) dΣ]
+- Set the bracket to 0 | Σ⁻¹ = Σ⁻¹SΣ⁻¹, so Σ = S
+answer: The best covariance is the one of the sample, dividing by n. Four lines, and no index anywhere.
+```
+
+```run Check the determinant rule
+import numpy as np
+X = np.array([[2., .5], [.3, 1]]); D = np.array([[1., 2], [3, 4]]) * 1e-6
+num = np.log(np.linalg.det(X + D)) - np.log(np.linalg.det(X))
+print(round(num * 1e6, 4), round(np.trace(np.linalg.inv(X) @ D) * 1e6, 4))
+```
+
+# 10
+
+## 6 | start
+### Guess a number with as few questions as possible
+```worked Which number between 1 and 8?
+given: Eight equally likely numbers, only yes-or-no questions
+find: The questions needed
+- “Larger than 4?” | 4 are left
+- “Larger than …?” | 2 are left
+- “Larger than …?” | 1 is left
+answer: Three questions, and −log₂(1 ÷ 8) = 3 bits. A bit *is* one good yes-or-no question.
+```
+
+```run Surprise of a few messages
+from math import log2
+for text, p in [("heads", 1/2), ("a six", 1/6), ("sunrise", 0.999999), ("snow in Chennai", 1e-6)]:
+    print(f"{text:16} {-log2(p):6.2f} bits")
+```
+
+? Which question about a number from 1 to 8 is a bad first question?
+* “Is it 3?”
+- “Is it even?”
+- “Is it larger than 4?”
+= It nearly always gets “no”, and then 7 numbers are left. A good question splits the chances in half. Decision trees choose their questions in exactly this way.
+
+## 7 | l1
+### Entropy: the average surprise
+```worked Three weather towns
+given: Rain with 50 percent, 90 percent, 100 percent
+find: The entropy H = Σ p × surprise
+- 50 percent | 0.5 × 1 + 0.5 × 1 = 1 bit
+- 90 percent | 0.9 × 0.152 + 0.1 × 3.32 = 0.47 bits
+- 100 percent | 0 bits
+answer: Where the weather is certain, the forecast tells you nothing. Entropy is largest when everything is equally likely.
+```
+
+```run A tree chooses its question
+from math import log2
+def H(ps):
+    return -sum(p * log2(p) for p in ps if p > 0)
+before = H([9/14, 5/14])
+wind = 8/14 * H([6/8, 2/8]) + 6/14 * H([3/6, 3/6])
+sky = 5/14 * H([2/5, 3/5]) + 4/14 * H([1]) + 5/14 * H([3/5, 2/5])
+print(f"before {before:.3f} | gain by wind {before - wind:.3f} | gain by sky {before - sky:.3f}")
+```
+
+Asking about the sky removes more uncertainty, so the tree asks it first. The difference is called *information gain*.
+
+? Which text can be packed smallest?
+* `aaaaaaaabaaaaaaa`
+- `q7Zk0pXw2LmT9vRb`
+- All texts of 16 letters equally
+= Nearly every letter is expected, so it carries little information. Zip programs live from low entropy.
+
+## 6 | l2
+### Why this is the loss of every classifier
+```worked What does one wrong and sure answer cost?
+given: The truth is “spam”. Three models say 0.9, 0.5 and 0.01
+find: The cross-entropy −ln p
+- 0.9 | 0.105
+- 0.5 | 0.693
+- 0.01 | 4.605
+answer: Being sure and wrong costs 44 times as much as being sure and right. So the model learns to be honest about its doubts.
+```
+
+```run Cross-entropy = entropy + waste
+from math import log2
+truth, belief = [.5, .5], [.1, .9]
+h = -sum(p * log2(p) for p in truth)
+ce = -sum(p * log2(q) for p, q in zip(truth, belief))
+print(f"entropy {h:.3f}, cross-entropy {ce:.3f}, waste (KL) {ce - h:.3f} bits a day")
+```
+
+The entropy is the price of the world: nobody gets below it. The waste (*KL divergence*) is the price of a wrong belief, and only that can be learnt away.
+
+! KL isn't symmetric: KL(p, q) ≠ KL(q, p). And if q says 0 for something that happens, it's infinite.
+
+## 5 | deep
+### Mutual information, estimated
+```run How much does x tell about y?
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.integers(0, 4, 200_000)
+y = np.where(rng.random(x.size) < 0.8, x, rng.integers(0, 4, x.size))
+J = np.histogram2d(x, y, bins=4)[0] / x.size
+px, py = J.sum(1, keepdims=True), J.sum(0, keepdims=True)
+print("I(x; y) =", round(float((J * np.log2(J / (px * py))).sum()), 3), "of at most 2 bits")
+```
+
+By the data-processing inequality, no function of x can carry more about y than x itself: features can lose information or make it easier to use, but never create it.
