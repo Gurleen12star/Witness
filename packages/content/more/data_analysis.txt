@@ -142,6 +142,56 @@ print("same result:", abs(s1 - s2) / s1 < 1e-9, "| at least 5 times quicker:", s
 - It becomes (6, 2)
 = The number of elements must stay the same.
 
+## 6 | l2
+### The rule, applied by hand
+```worked Which shapes go together?
+given: Compare the shapes from the right. Equal, or one of them is 1, is fine
+find: The result for three pairs
+- (100, 3) and (3,) | 3 = 3, so (100, 3)
+- (4, 1) and (1, 5) | (4, 5)
+- (100, 3) and (100,) | 3 against 100: error
+answer: The last one is the classic. You wanted something for each *row*, so you need (100, 1): `x[:, None]` or `keepdims=True`.
+```
+
+```run Each row, each column, each pair
+import numpy as np
+X = np.array([[1., 10], [2, 20], [3, 60]])
+print("columns centred:\n", X - X.mean(axis=0))
+print("rows as shares:\n", (X / X.sum(axis=1, keepdims=True)).round(2))
+a, b = np.array([1, 5, 9]), np.array([2, 4])
+print("all distances:\n", np.abs(a[:, None] - b[None, :]))
+```
+
+The last line compares everybody with everybody, without a loop. For 10,000 against 10,000, that's 100 million numbers and 800 MB: broadcasting is quick to write and quickly too large.
+
+? `X` has the shape (50, 4). Which line subtracts each row's own mean?
+* `X - X.mean(axis=1, keepdims=True)`
+- `X - X.mean(axis=0)`
+- `X - X.mean()`
+= `axis=1` runs along the row, and `keepdims` keeps the shape (50, 1), which fits.
+
+## 6 | deep
+### A view that wrote into the original
+```run Who shares memory with whom?
+import numpy as np
+X = np.arange(12.).reshape(3, 4)
+part, picked = X[:2, :2], X[[0, 1]][:, [0, 1]]
+print("slice shares:", np.shares_memory(X, part), "| index list shares:", np.shares_memory(X, picked))
+part += 100
+print(X[0], "← changed through the slice")
+total = 0.0
+for _ in range(10):
+    total += 0.1
+print("0.1 added ten times equals 1?", total == 1, "| difference", 1 - total)
+```
+
+Such a bug is nasty, because the wrong line is far away from the wrong number. Rule: when a function changes an array it was given, it says so in its name or copies first.
+
+| Need | Use |
+| Sum of many small numbers | `math.fsum`, or `float64` |
+| log of a tiny product | Add logarithms |
+| 1 − cos x near 0 | A rewritten form: 2 sin²(x ÷ 2) |
+
 # 2
 ## 8 | start
 ### A table that knows its names
@@ -205,6 +255,75 @@ print(df.sort_values("total", ascending=False).to_string(index=False))
 - An error
 = Two pairs of brackets mean “these columns”, even if it's just one. With a single pair you get a Series.
 
+## 7 | l1
+### loc, iloc and masks
+```run Five questions to one table
+import pandas as pd
+df = pd.DataFrame({"name": ["Asha", "Dev", "Meera", "Ravi"], "city": ["Pune", "Delhi", "Pune", "Kochi"], "marks": [82, 55, 91, 40]}).set_index("name")
+print(df.loc["Dev", "marks"], df.iloc[0, 1])
+print(df[df["marks"] > 60])
+print(df.sort_values("marks", ascending=False).head(2))
+print(df.groupby("city")["marks"].agg(["mean", "count"]))
+```
+
+| | Picks by | The end of a range |
+| `loc["Asha":"Meera"]` | Name | Included |
+| `iloc[0:2]` | Position | Not included |
+| `df[mask]` | True or False for each row | |
+
+? `df[df.marks > 60 & df.city == "Pune"]` gives an error or nonsense. Why?
+* The brackets around each condition are missing
+- You have to write `and`
+- Text can't be compared
+= `&` binds more tightly than `>` and `==`. Write `(df.marks > 60) & (df.city == "Pune")`.
+
+## 7 | l2
+### Fill, but remember that you did
+```run Three ways to handle a gap
+import pandas as pd, numpy as np
+df = pd.DataFrame({"city": ["Pune", "Pune", "Leh", "Leh"], "temp": [30, np.nan, 5, np.nan]})
+print(df.isna().sum().to_dict())
+df["was_missing"] = df["temp"].isna()
+df["overall"] = df["temp"].fillna(df["temp"].mean())
+df["by_city"] = df["temp"].fillna(df.groupby("city")["temp"].transform("mean"))
+print(df)
+```
+
+The overall mean gives Leh 17.5 degrees, which nobody there ever felt. The mean of its own city is far closer. And `was_missing` keeps the memory: that a value was missing often says more than the filled number.
+
+```run New columns, as many as you like
+import pandas as pd
+df = pd.DataFrame({"kg": [60, 80], "cm": [165, 180]})
+df = df.assign(m=df.cm / 100, bmi=lambda d: (d.kg / d.m ** 2).round(1), group=lambda d: pd.cut(d.bmi, [0, 25, 100], labels=["to 25", "above"]))
+print(df)
+```
+
+! `df["a"]["b"] = 5` changes a copy, and nothing happens. Write `df.loc["b", "a"] = 5`: one step, one table.
+
+? You drop all rows with any gap. 40 columns, each 2 percent missing. How many rows stay?
+* About 45 percent
+- 98 percent
+- 80 percent
+= 0.98⁴⁰ ≈ 0.45. Small gaps in many columns add up to a large loss.
+
+## 6 | deep
+### Labels decide
+```run The same numbers, another order
+import pandas as pd
+a = pd.Series([1, 2, 3], index=["x", "y", "z"])
+b = pd.Series([10, 20, 30], index=["z", "y", "w"])
+print((a + b).to_dict())
+print(a.add(b, fill_value=0).to_dict())
+print("without labels:", (a.to_numpy() + b.to_numpy()).tolist())
+```
+
+pandas put x to x and z to z, and made gaps where one side is missing. After a filter or a sort, the index is full of holes, and `df["new"] = some_list` goes by position while `df["new"] = some_series` goes by label. If a new column is suddenly full of `NaN`, that's nearly always the reason.
+
+| dtype | Memory for 1 million cities |
+| `object` (text) | about 55 MB |
+| `category` | about 1 MB |
+| `string[pyarrow]` | about 10 MB |
+
 # 3
 ## 8 | start
 ### Don't trust a file you haven't seen
@@ -264,3 +383,648 @@ CSV can be read everywhere and forgets all types: tomorrow the date's a text aga
 - The file is too large
 - pandas doesn't know prices
 = A single cell that isn't a number turns the whole column into text.
+
+## 7 | l1
+### Five commands, one real file
+```run The first two minutes with any data
+import pandas as pd, io
+text = "id,city,amount,day\n1,Pune,700,2026-05-01\n2,Delhi,,2026-05-02\n3,Pune,1200,2026-05-02\n3,Pune,1200,2026-05-02\n4,kochi,-50,02/05/2026\n"
+df = pd.read_csv(io.StringIO(text))
+print(df.shape)
+print(df.dtypes.to_dict())
+print(df.isna().sum().to_dict())
+print(df["amount"].describe()[["min", "mean", "max"]].to_dict())
+print(df["city"].value_counts().to_dict(), "| duplicates:", df.duplicated().sum())
+```
+
+Read the answers like a doctor. `day` is text and not a date. One amount is missing, and one is negative: a refund or a mistake? “kochi” is written small. Order 3 is there twice. Four findings, before you've computed a single thing.
+
+| Command | Question it answers |
+| `df.shape` | How large? |
+| `df.dtypes` | What did pandas take it for? |
+| `df.isna().sum()` | Where are the gaps? |
+| `df.describe()` | Are smallest and largest possible at all? |
+| `df[col].value_counts()` | Which values exist, how are they written? |
+
+> Also look at real rows: `df.sample(10)`. Numbers about the data don't replace looking at it.
+
+? `describe()` shows an age of 199 as the maximum. What's the next step?
+* Look at that row, and find out where it comes from
+- Delete the column
+- Replace it by the mean
+= One wrong value often points to a rule: perhaps 199 means “unknown” in that system.
+
+## 7 | l2
+### Repair the file from before
+```run Types, dates, duplicates
+import pandas as pd
+df = pd.DataFrame({"id": [1, 2, 3, 3, 4], "amount": ["700", "n/a", "1,200", "1,200", "-50"], "day": ["2026-05-01", "2026-05-02", "2026-05-02", "2026-05-02", "02/05/2026"]})
+df["amount_n"] = pd.to_numeric(df["amount"].str.replace(",", ""), errors="coerce")
+df["day_n"] = pd.to_datetime(df["day"], format="%Y-%m-%d", errors="coerce")
+print(df)
+print("not understood:", df["amount_n"].isna().sum(), "amounts,", df["day_n"].isna().sum(), "dates")
+print("after duplicates:", len(df.drop_duplicates(subset="id", keep="last")))
+```
+
+`errors="coerce"` turns what it can't read into a gap. **Count these gaps**, and look at them. Otherwise 3 percent of your sales disappear, quietly.
+
+! 02/05/2026 is 2 May in India and 5 February in America. Name the format. If you let pandas guess, it may read each row differently.
+
+```picture flow Which row stays?
+question | What's one real thing? | an order number
+magnifier | Same id, same rest? | a true copy: delete
+warning | Same id, other rest? | two versions: ask which counts
+```
+
+? The order 3 is there twice, once with 1,200 and once with 1,350. What do you do?
+* Find out which one is newer or right, before deleting
+- `drop_duplicates()` takes care of it
+- Add them up
+= `drop_duplicates()` without `subset` only removes completely equal rows. Different versions are a question for people.
+
+## 6 | deep
+### A contract for a file
+```run Refuse a wrong file at the door
+import pandas as pd, io
+text = "pin,country,amount\n011001,NA,10.5\n411001,IN,20\n"
+print(pd.read_csv(io.StringIO(text)).to_dict("records"))
+df = pd.read_csv(io.StringIO(text), dtype={"pin": "string", "country": "string", "amount": "float64"}, keep_default_na=False, na_values={"amount": [""]})
+print(df.to_dict("records"))
+rules = {"pin has 6 digits": df["pin"].str.fullmatch(r"\d{6}").all(), "amount not negative": (df["amount"] >= 0).all(), "at least one row": len(df) > 0}
+print([name for name, ok in rules.items() if not ok] or "all rules hold")
+```
+
+Write such rules once for each source, and run them with each delivery. Tools such as Pandera or Great Expectations are this idea with reports. The day the supplier changes a column, you hear it from your program, and not from an angry reader.
+
+# 4
+
+## 5 | start
+### Clean a list of cities
+```run From six spellings to two cities
+import pandas as pd
+raw = pd.Series(["Pune", " pune", "PUNE ", "Bombay", "mumbai", "Mumbai"])
+clean = raw.str.strip().str.title().replace({"Bombay": "Mumbai"})
+print(raw.nunique(), "→", clean.nunique(), clean.value_counts().to_dict())
+```
+
+Keep the raw column until the end. Then you can show for each value what became of it, and why.
+
+## 6 | l1
+### Rules that search for you
+```run Impossible values, column by column
+import pandas as pd
+df = pd.DataFrame({"age": [34, 0, 199, 28], "born": ["1991-02-01", "2025-07-01", "1990-01-01", "1997-05-05"], "joined": ["2020-01-01", "2026-01-01", "1985-06-01", "2021-03-03"]})
+df[["born", "joined"]] = df[["born", "joined"]].apply(pd.to_datetime)
+checks = {"age between 1 and 110": df["age"].between(1, 110), "joined after birth": df["joined"] > df["born"]}
+for rule, ok in checks.items():
+    print(f"{rule}: {(~ok).sum()} wrong, rows {df.index[~ok].tolist()}")
+```
+
+Rules within a column find 0 and 199. Rules *between* columns find someone who joined five years before being born. The second kind is the one most people forget.
+
+| Suspicious | Often means |
+| 0, −1, 999, 1970-01-01 | “Unknown”, written as a number |
+| A peak at 1 January | Only the year was known |
+| Very many round numbers | Guessed, not measured |
+
+## 6 | l2
+### What filling with the mean does
+```run The spread shrinks
+import numpy as np
+rng = np.random.default_rng(0)
+income = rng.lognormal(10, .6, 5000)
+gap = rng.random(5000) < (income > np.percentile(income, 70)) * .6
+seen = income[~gap]
+filled = np.where(gap, seen.mean(), income)
+print(f"true mean {income.mean():,.0f} | after dropping {seen.mean():,.0f} | after filling {filled.mean():,.0f}")
+print(f"true spread {income.std():,.0f} | after filling {filled.std():,.0f}")
+```
+
+Rich people left the field empty more often. Then neither dropping nor filling repairs it: the mean stays too low, and the spread becomes too small. The data can't tell you this. Only knowledge of how it came about can.
+
+? Which gap can you fill best from other columns?
+* The city, when the pin code is there
+- The income, when only the name is there
+- A lost sensor value of last year
+= Fill what other columns really determine, and say so in the report.
+
+## 4 | deep
+### Multiple imputation in one picture
+```worked Combine five filled tables
+given: Five filled versions give the effects 2.0, 2.4, 1.8, 2.2, 2.1, each with variance 0.04
+find: The estimate and its variance by Rubin's rules
+- Mean | 2.1
+- Within | 0.04
+- Between | 0.05
+- Total | 0.04 + (1 + 1/5) × 0.05 = 0.10
+answer: 2.1 ± 0.63 instead of ± 0.4. Filling once pretends to know the missing values; the second part is the price of not knowing them.
+```
+
+# 5
+
+## 6 | start
+### Long and wide
+```run The same six numbers in two shapes
+import pandas as pd
+long = pd.DataFrame({"city": ["Pune", "Pune", "Delhi", "Delhi"], "month": ["Jan", "Feb", "Jan", "Feb"], "sales": [100, 120, 80, 95]})
+wide = long.pivot(index="city", columns="month", values="sales")
+print(wide)
+print(wide.reset_index().melt(id_vars="city", value_name="sales").sort_values(["city", "month"]).to_string(index=False))
+```
+
+**Long**: one row for each measurement. Programs like it: filter, group, draw. **Wide**: one row for each city. People like it: they can compare across. So compute in long, and turn it to wide for the report.
+
+? You want to draw one line for each city with seaborn. Which shape?
+* Long, with a column for the city
+- Wide
+- Both work equally well
+= In the long shape, “colour by city” is one word: the name of the column.
+
+## 6 | l1
+### Several answers at once
+```run A summary with proper names
+import pandas as pd
+df = pd.DataFrame({"city": ["Pune", "Pune", "Delhi", "Delhi", "Delhi"], "customer": [1, 1, 2, 3, 3], "amount": [100, 300, 50, 70, 180]})
+print(df.groupby("city").agg(orders=("amount", "size"), customers=("customer", "nunique"), money=("amount", "sum"), median=("amount", "median")))
+df["share"] = df["amount"] / df.groupby("city")["amount"].transform("sum")
+print(df.round(2).to_string(index=False))
+big = df.groupby("city").filter(lambda g: g["amount"].sum() > 350)
+print("only cities above 350:", big["city"].unique().tolist())
+```
+
+| Afterwards you want | Use |
+| One row for each group | `agg` |
+| The old rows, with a group value beside | `transform` |
+| Whole groups thrown out | `filter` |
+
+! Rows with a missing key disappear from `groupby` without a word. `dropna=False` shows them as a group of their own.
+
+## 6 | l2
+### Check a merge in three lines
+```run A doubled customer doubles the money
+import pandas as pd
+orders = pd.DataFrame({"customer": [1, 1, 2, 5], "amount": [100, 50, 70, 30]})
+customers = pd.DataFrame({"customer": [1, 1, 2], "city": ["Pune", "Poona", "Delhi"]})
+m = orders.merge(customers, on="customer", how="left")
+print("rows", len(orders), "→", len(m), "| money", orders.amount.sum(), "→", m.amount.sum())
+try:
+    orders.merge(customers, on="customer", how="left", validate="many_to_one")
+except pd.errors.MergeError as e:
+    print("stopped:", str(e).split(";")[0])
+clean = customers.drop_duplicates("customer")
+m = orders.merge(clean, on="customer", how="left", indicator=True)
+print(m["_merge"].value_counts().to_dict())
+```
+
+Three lines after each merge: rows before and after, the total before and after, and how many didn't match. 250 rupees became 400, and nothing gave an error.
+
+! Keys of different types never meet: `"1"` isn't `1`. pandas complains today, but text with a trailing space still slips through.
+
+## 5 | deep
+### Pre-aggregate, then join
+```worked How large does the merge get?
+given: 1 million customers with 20 visits and 5 orders each
+find: The rows for a direct join and with summing first
+- Direct | 10⁶ × 20 × 5 = 100 million
+- Summed first | 1 million on each side, 1 million after
+answer: A hundredth of the rows, and the sums are right. For orders within 24 hours after a visit, use `merge_asof`: it finds the nearest earlier row, with sorted keys and one pass.
+```
+
+# 6
+
+## 6 | start
+### Play detective for five minutes
+```run Ask, look, ask again
+import pandas as pd, numpy as np
+rng = np.random.default_rng(1)
+df = pd.DataFrame({"hour": rng.integers(8, 22, 400), "city": rng.choice(["Pune", "Delhi"], 400)})
+df["wait"] = 10 + 8 * df["hour"].isin([12, 13, 19]) + 12 * ((df["city"] == "Delhi") & (df["hour"] == 19)) + rng.normal(0, 2, 400)
+print("overall", df["wait"].mean().round(1))
+print(df.groupby("hour")["wait"].mean().round(1).nlargest(4).to_dict())
+print(df[df["hour"] == 19].groupby("city")["wait"].mean().round(1).to_dict())
+```
+
+The average of about 12 minutes says nothing. By hour: noon and evening are slow. In the evening by city: it's Delhi. Three questions, and each one came out of the answer before.
+
+? You find that long waits happen at 19:00. What's the best next question?
+* What else is different at 19:00?
+- Is 19 a prime number?
+- How can I make the chart prettier?
+= Each finding asks for its reason. Go on until somebody could *do* something with it.
+
+## 5 | l1
+### Look inside the groups
+```run A trend that turns round
+import numpy as np, pandas as pd
+rng = np.random.default_rng(0)
+parts = []
+for level, base in enumerate([20, 40, 60]):
+    x = rng.uniform(0, 10, 100) + level * 8
+    parts.append(pd.DataFrame({"class": level, "homework": x, "marks": 90 - base + 1.5 * (x - level * 8) + rng.normal(0, 2, 100)}))
+df = pd.concat(parts)
+print("all together:", df["homework"].corr(df["marks"]).round(2))
+print({int(k): round(float(g["homework"].corr(g["marks"])), 2) for k, g in df.groupby("class")})
+```
+
+All together: more homework, worse marks. In each class: more homework, better marks. The harder classes simply get more of it. Always split by the most important group before you believe a trend.
+
+## 5 | l2
+### Rewrite the finding
+| First version | Better |
+| “There's a correlation between wait and rating” | “Above 20 minutes of waiting, ratings fall from 4.5 to 3.1” |
+| “Delhi performs badly” | “In Delhi, evening orders wait 12 minutes longer than in Pune” |
+| “The data shows interesting patterns” | Say which one, or leave it out |
+
+```worked What's it worth?
+given: 300 evening orders a day in Delhi, 8 percent are cancelled above 20 minutes, 350 rupees each
+find: The loss in a month
+- A day | 300 × 0.08 × 350 = 8,400
+- 30 days | 252,000
+answer: “A second cook in the evening costs 25,000 a month and could save up to 2.5 lakh.” *That's* a sentence somebody acts on.
+```
+
+## 6 | deep
+### How many findings are luck?
+```run 20 columns of pure noise
+import numpy as np
+rng = np.random.default_rng(0)
+finds = []
+for _ in range(200):
+    X = rng.normal(size=(100, 20))
+    C = np.corrcoef(X.T)[np.triu_indices(20, 1)]
+    finds.append((np.abs(C) > 0.197).sum())
+print("pairs tested: 190 | “significant” ones on average:", np.mean(finds))
+X = rng.normal(size=(200, 20))
+A, B = np.corrcoef(X[:100].T), np.corrcoef(X[100:].T)
+i, j = np.unravel_index(np.abs(np.triu(A, 1)).argmax(), A.shape)
+print("strongest in half A:", A[i, j].round(2), "| the same pair in half B:", B[i, j].round(2))
+```
+
+Explore in one half, confirm in the other. The strongest find in noise melts away at once. A real one stays, a little smaller (*regression to the mean*).
+
+# 7
+
+## 7 | start
+### One moment, six clues
+```run What a person sees in a date
+import pandas as pd
+df = pd.DataFrame({"at": pd.to_datetime(["2026-12-25 23:40", "2026-07-07 09:10"])})
+df["weekday"] = df["at"].dt.day_name()
+df["weekend"] = df["at"].dt.dayofweek >= 5
+df["night"] = df["at"].dt.hour.isin([22, 23, 0, 1, 2, 3, 4])
+df["days_to_new_year"] = (pd.Timestamp("2027-01-01") - df["at"]).dt.days
+print(df.T)
+```
+
+| Raw | Better clues |
+| Built 1998, sold 2020 | Age at the sale: 22 |
+| Price and m² | Price per m² |
+| “2 BHK, sea view” | Rooms = 2, view = yes |
+| Position of the shop | Metres to the next station |
+
+A clue is good when an expert would ask for it. So ask experts: a taxi driver knows more useful columns for the travel time than any program.
+
+? Which clue helps to predict tomorrow's sales, and is still unfair?
+* Tomorrow's number of visitors
+- Whether tomorrow is a holiday
+- The weekday
+= The holiday is known beforehand, the visitors only afterwards. A model with it would look brilliant and be useless.
+
+## 6 | l1
+### A straight line can't bend, but you can
+```run The same model, better columns
+import numpy as np
+rng = np.random.default_rng(0)
+built, sold = rng.integers(1960, 2015, 500), rng.integers(2016, 2026, 500)
+price = 100 * 0.97 ** (sold - built) + rng.normal(0, 2, 500)
+def r2(*cols):
+    X = np.column_stack([np.ones(500), *cols])
+    left = price - X @ np.linalg.lstsq(X, price, rcond=None)[0]
+    return round(1 - left.var() / price.var(), 3)
+age = sold - built
+print("both years:", r2(built, sold), "| age, squared too:", r2(age, age ** 2), "| the right shape:", r2(0.97 ** age))
+```
+
+The linear model reached what a large one would, only through better questions. For trees, products and ratios help the most: a tree needs many cuts to imitate a ÷ b.
+
+> Make it, measure it, keep it or throw it out. One new column at a time, on validation data.
+
+## 6 | l2
+### Fit once, use for ever
+```run The pipeline remembers the training
+import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.compose import make_column_transformer
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.linear_model import LinearRegression
+import pandas as pd
+train = pd.DataFrame({"m2": [50, np.nan, 80, 65], "city": ["Pune", "Delhi", "Pune", "Delhi"]})
+model = make_pipeline(make_column_transformer((make_pipeline(SimpleImputer(), StandardScaler()), ["m2"]), (OneHotEncoder(handle_unknown="ignore"), ["city"])), LinearRegression())
+model.fit(train, [20, 25, 32, 27])
+print(model.predict(pd.DataFrame({"m2": [np.nan, 70], "city": ["Kochi", "Pune"]})).round(1))
+```
+
+The new row has a gap *and* a city that nobody has seen before. Both go through, with the mean and the list of cities from training. Save this one object, and nothing can drift apart between notebook and server.
+
+! `pd.get_dummies` on a single new row makes one column, where the model expects two. That's why it doesn't belong into a model that will be used.
+
+## 5 | deep
+### Target encoding without leaking
+```run In-fold against naive
+import numpy as np
+rng = np.random.default_rng(0)
+n = 2000
+shop = rng.integers(0, 500, n); y = rng.normal(size=n)
+naive = np.bincount(shop, y)[shop] / np.bincount(shop)[shop]
+fold, safe = rng.integers(0, 5, n), np.zeros(n)
+for f in range(5):
+    t = fold != f
+    for i in np.where(~t)[0]:
+        same = t & (shop == shop[i])
+        safe[i] = y[same].sum() / (same.sum() + 10)
+print("the shop means nothing. Correlation, naive:", np.corrcoef(naive, y)[0, 1].round(2), "| out of fold:", np.corrcoef(safe, y)[0, 1].round(2))
+```
+
+Naively, a column of pure noise looks like the best one of all, because each row's own answer sits in it.
+
+# 8
+
+## 7 | start
+### Make the habits visible
+```run The week inside the data
+import pandas as pd, numpy as np
+days = pd.date_range("2026-03-02", periods=56)
+rng = np.random.default_rng(0)
+sales = pd.Series(100 + np.arange(56) * .5 + 40 * (days.dayofweek >= 5) + rng.normal(0, 4, 56), index=days)
+print(sales.groupby(sales.index.day_name()).mean().round(0).sort_values(ascending=False).to_dict())
+print(sales.resample("W").sum().round(0).head(4).tolist())
+```
+
+First the week: Saturday and Sunday stand out. Then the sum for each week: with the week's pattern gone, the slow rise becomes visible. Two views of the same numbers.
+
+| Pattern | Look for it with |
+| Weekday, hour | `groupby` on that part of the date |
+| Slow rise or fall | `resample("ME").sum()`, or a rolling mean over 7 days |
+| Same time last year | `pct_change(365)`, or better 364 (same weekday) |
+
+? Sales on Monday are 30 percent below those on Sunday. Is something wrong?
+* Compare with other Mondays first
+- Yes, look for a bug
+- Yes, the trend is falling
+= Monday against Sunday shows the week. Monday against Monday shows the change.
+
+## 7 | l1
+### Cut, shift, gather
+```run A series with a missing day
+import pandas as pd
+s = pd.Series([10, 12, 20, 18], index=pd.to_datetime(["2026-03-01", "2026-03-02", "2026-03-04", "2026-03-05"]))
+daily = s.asfreq("D")
+print(daily.tolist())
+print("yesterday:", daily.shift(1).tolist())
+print("mean of the last 3 days, if at least 2 are there:", daily.rolling(3, min_periods=2).mean().round(1).tolist())
+print("March only:", s.loc["2026-03"].sum())
+```
+
+Before anything else: is each day there, exactly once? `asfreq("D")` shows the gap. Then decide: closed (0), or not measured (unknown)? Both look the same in the data and mean opposite things.
+
+```worked Which month grew faster?
+given: February 2026: 2,800 orders, March: 3,100
+find: The growth, honestly
+- Raw | 3,100 ÷ 2,800 = +10.7 percent
+- For each day | 100 against 100
+answer: Nothing grew, March only has three more days. Compare daily averages, and count the weekends, too.
+```
+
+! `rolling(7)` counts rows, `rolling("7D")` counts days. With gaps in the data, these are two different numbers.
+
+## 6 | l2
+### Shift first, then roll
+```run Peeking makes any model look good
+import numpy as np, pandas as pd
+rng = np.random.default_rng(0)
+s = pd.Series(rng.normal(size=1000))
+peek, honest = s.rolling(3).mean(), s.shift(1).rolling(3).mean()
+print("noise that can't be predicted. With today inside:", peek.corr(s).round(2), "| only the past:", honest.corr(s).round(2))
+```
+
+The first number is an illusion: a third of the “forecast” *is* the answer. The same happens when you scale with the mean of the whole year, or fill a gap with the value that came after it.
+
+| Feature for tomorrow | Allowed? |
+| Sales of the last 7 days | Yes |
+| Weekday, holiday | Yes, known beforehand |
+| Weather forecast from today | Yes |
+| Tomorrow's measured weather | No |
+
+> Ask of each column: “When exactly would I have had this number?” If the answer is “later”, it's out.
+
+## 5 | deep
+### As-of joins
+```run What was known at that moment
+import pandas as pd
+prices = pd.DataFrame({"at": pd.to_datetime(["2026-01-01", "2026-02-10", "2026-03-05"]), "price": [100, 110, 95]})
+orders = pd.DataFrame({"at": pd.to_datetime(["2026-02-09", "2026-02-10", "2026-04-01"]), "id": [1, 2, 3]})
+print(pd.merge_asof(orders, prices, on="at"))
+print(pd.merge_asof(orders, prices, on="at", allow_exact_matches=False)["price"].tolist())
+```
+
+For each order the last price *before or at* the moment. When a value is only published in the evening, `allow_exact_matches=False` is the honest version. Feature stores do nothing else, for hundreds of columns.
+
+# 9
+
+## 6 | start
+### The four remedies, in numbers
+```worked From 6 GB to 200 MB
+given: 10 million rows, 40 columns, 6 GB in memory. Needed: 5 columns, one year of five
+find: The memory step by step
+- 5 of 40 columns | 6 GB × 5 ÷ 40 = 750 MB
+- One of five years | 150 MB
+- Text as `category` | below 60 MB
+answer: A hundredth, without a larger machine. The first two steps are only: don't load what you don't need.
+```
+
+```run Piece by piece
+import pandas as pd, io
+text = "city,amount\n" + "\n".join(f"{'Pune' if i % 3 else 'Delhi'},{i % 100}" for i in range(30_000))
+total = pd.Series(dtype=float)
+for piece in pd.read_csv(io.StringIO(text), chunksize=10_000):
+    total = total.add(piece.groupby("city")["amount"].sum(), fill_value=0)
+print(total.to_dict())
+```
+
+Sums, counts and maxima can be put together from pieces. A median can't: for that, you need another tool.
+
+## 6 | l1
+### Weigh your columns
+```run Where does the memory go?
+import pandas as pd, numpy as np
+n = 200_000
+rng = np.random.default_rng(0)
+df = pd.DataFrame({"city": rng.choice(["Pune", "Delhi", "Kochi"], n).astype(object), "age": rng.integers(1, 90, n), "price": rng.random(n) * 1000})
+mb = lambda d: (d.memory_usage(deep=True) / 1e6).round(1).drop("Index").to_dict()
+print("before", mb(df))
+small = df.assign(city=df["city"].astype("category"), age=pd.to_numeric(df["age"], downcast="integer"), price=df["price"].astype("float32"))
+print("after ", mb(small))
+```
+
+| Values | Smallest type |
+| 0 to 255 | `uint8`, 1 byte |
+| −32,768 to 32,767 | `int16`, 2 bytes |
+| Few different texts | `category` |
+| Measurements | `float32`, about 7 digits |
+
+! Don't shrink money and IDs into `float32`: 16,777,217 becomes 16,777,216 there.
+
+? A column has 1 million *different* texts. Does `category` help?
+* No, it even needs a little more
+- Yes, always
+- Only for numbers
+= The saving comes from repetition: each text once, plus small numbers. Without repetition, there's nothing to save.
+
+## 6 | l2
+### The same sum, three speeds
+```run Loop, apply, vector
+import pandas as pd, numpy as np, time
+df = pd.DataFrame({"a": np.arange(20_000.), "b": np.arange(20_000.) * 2})
+def clock(f):
+    t = time.perf_counter(); f(); return time.perf_counter() - t
+loop = clock(lambda: [row["a"] * row["b"] for _, row in df.iterrows()])
+apply = clock(lambda: df.apply(lambda r: r["a"] * r["b"], axis=1))
+vector = clock(lambda: df["a"] * df["b"])
+print(f"loop is {'over 100' if loop / vector > 100 else 'some'} times as slow as the vector, apply {'over 50' if apply / vector > 50 else 'some'} times")
+```
+
+Before you write a loop, look for the word that already exists: `np.where` for if–else, `map` for a look-up table, `str.…` for texts, `dt.…` for dates, `groupby().transform()` for groups.
+
+> If it really must be a loop, use `itertuples()`: several times faster than `iterrows()`, and it keeps the types.
+
+# 10
+
+## 7 | start
+### A small birth certificate
+| Question | Example of an answer |
+| Where from? | Export of the shop system, 2026-12-01 |
+| One row is…? | One order line |
+| Who's missing? | Orders by phone |
+| Column 7? | `net`: rupees without tax, after discount |
+| Known problems? | 3 to 9 March are missing (outage) |
+| May I pass it on? | No, there are phone numbers in it |
+
+Six lines, written on the day you make the table. Half a year later, nobody can reconstruct them, you included.
+
+```run A fingerprint for a data set
+import hashlib, pandas as pd
+df = pd.DataFrame({"id": [1, 2, 3], "net": [10.0, 20.5, 7.25]})
+print("rows", len(df), "| sum", df["net"].sum(), "| fingerprint", hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:12])
+df.loc[2, "net"] = 7.26
+print("one cent changed:", hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:12])
+```
+
+Write the fingerprint next to each result. Then you can prove which data a chart was made from.
+
+? A column is called `status` with the values 1, 2 and 3. What's missing most?
+* A list of what they mean
+- More rows
+- A chart
+= Whoever guesses that 3 is “done”, when it's “cancelled”, builds everything on a mistake.
+
+## 6 | l1
+### Agreement beyond luck
+```worked Cohen's kappa
+given: 100 complaints. Both say “urgent” for 20, both “not” for 60, they disagree on 20. Each says “urgent” 30 times
+find: κ
+- Seen agreement | 0.8
+- By luck | 0.3 × 0.3 + 0.7 × 0.7 = 0.58
+- κ | (0.8 − 0.58) ÷ (1 − 0.58) = 0.52
+answer: 80 percent sounds good, and more than half of it is luck. Below about 0.6, improve the instructions first and label again later.
+```
+
+Look at the 20 they disagree on, together with both people. Usually it's one unclear rule: “is a threat to cancel urgent?” Decide it, write it into the instructions with an example, and half of the disagreement is gone.
+
+> Label 50 things yourself before you give the task to others. You'll meet the unclear cases, and learn how long it really takes.
+
+? Two labellers agree on 95 percent, and 95 percent of all mails are harmless. How good is it?
+* Possibly no better than luck
+- Excellent
+- As good as 95 percent accuracy
+= If both always say “harmless”, they agree nearly always, and find nothing.
+
+## 6 | l2
+### Split by people
+```run How much does the leak pretend?
+import numpy as np
+rng = np.random.default_rng(0)
+people = np.repeat(np.arange(200), 10)
+face = rng.normal(size=(200, 20))[people] + rng.normal(size=(2000, 20)) * .3
+ill = rng.integers(0, 2, 200)[people]
+def nearest(train, test):
+    d = ((face[test][:, None] - face[train][None]) ** 2).sum(-1)
+    return (ill[train][d.argmin(1)] == ill[test]).mean().round(2)
+mix = rng.permutation(2000)
+print("pictures at random:", nearest(mix[:1600], mix[1600:]))
+print("split by person   :", nearest(np.where(people < 160)[0], np.where(people >= 160)[0]))
+```
+
+The illness here is pure chance, so nobody can predict it. Still, the first split reports a perfect model: it recognises *people*, not illness. `GroupKFold` from scikit-learn splits by person for you.
+
+| Data | Split by |
+| Several pictures of one patient | Patient |
+| Sentences from articles | Article |
+| Sensors over time | Time |
+| Nearly equal pictures | First remove the doubles |
+
+## 3 | deep
+### How much label noise is bearable?
+A model can be better than its labels, since random mistakes average out: with 20 percent random errors and enough data, the best classifier stays the same. *Systematic* mistakes don't average out, they're learnt. And the measured accuracy is capped by the test labels: with 5 percent wrong ones, nobody gets above 95. So put the effort for careful labels into the test set first.
+
+# 11
+
+## 6 | start
+### The same question, three voices
+| | “Average amount for each city, only paid orders” |
+| pandas | `df[df.paid].groupby("city")["amount"].mean()` |
+| Polars | `df.filter(pl.col("paid")).group_by("city").agg(pl.col("amount").mean())` |
+| DuckDB | `duckdb.sql("SELECT city, avg(amount) FROM df WHERE paid GROUP BY city")` |
+
+DuckDB reads your pandas table directly, by the name of the variable. There's no server and nothing to install besides the package. It's a database that lives inside your program, as SQLite does, but built for sums over many rows.
+
+? You know SQL well, and have a folder of Parquet files. Where do you start?
+* DuckDB: `SELECT … FROM 'folder/*.parquet'`
+- Load everything into pandas
+- Set up a database server
+= It reads only the needed columns, straight from the files.
+
+## 4 | l1
+### Why they're faster
+```worked Where do the seconds go?
+given: Read 10 GB, filter to 5 percent, group. 8 cores, disk 1 GB/s
+find: pandas against a lazy engine, roughly
+- pandas | reads 10 GB (10 s), computes on 1 core (20 s)
+- Lazy | reads 2 of 20 columns (1 s), skips blocks, 8 cores (2 s)
+answer: Three seconds against thirty. Two thirds of the win come from *not reading*, and only the rest from the cores.
+```
+
+## 6 | l2
+### Which file, which tool?
+```worked A year of sales as a file
+given: 50 million rows, 12 columns
+find: Typical sizes and times for reading one column
+- CSV | 4 GB, about 40 s, all of it must be read
+- Parquet | 600 MB, under 1 s, only that column
+answer: Seven times smaller and forty times faster. And the types are stored: a pin code stays a text.
+```
+
+| Situation | Tool |
+| Up to some 100 MB, trying out | pandas |
+| Some GB on your laptop | Polars or DuckDB |
+| You think in SQL | DuckDB |
+| Hundreds of GB, many machines | Spark or a cloud warehouse |
+| Someone wants to open it in Excel | CSV or .xlsx, as the last step |
+
+> Partition large data by what you filter most: `sales/year=2026/month=12/…`. A question about December then opens one folder.
+
+! Don't switch because of a benchmark. If pandas takes three seconds, it's done. Your time costs more.
+
+## 5 | deep
+### Streaming and sorting in lazy engines
+An engine can work out the average of a file ten times larger than memory, because sum and count need only a few bytes for each group. A *sort* or a distinct count needs all values: good engines then write sorted runs to disk and merge them (external sort). So the question isn't “how large is the file?” but “how large is the *state* of the operation?” A join keeps the smaller side in a hash table; put the small table there, or let the optimiser do it, and check with `.explain()` whether it did.

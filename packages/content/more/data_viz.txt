@@ -126,3 +126,872 @@ A line between two points says: “In between it was probably like this.” Betw
 - A line over the customer numbers
 - One bar per customer
 = Age is a number: cut it into ranges and count.
+
+## 8 | l2
+### The three distortions, side by side
+```run The same two numbers, drawn twice
+import matplotlib.pyplot as plt
+fig, (a, b) = plt.subplots(1, 2, figsize=(7, 3))
+for ax, bottom, title in ((a, 98, "Axis from 98"), (b, 0, "Axis from 0")):
+    ax.bar(["A", "B"], [100, 102], color=["#94a3b8", "#c2410c"])
+    ax.set_ylim(bottom, 104); ax.set_title(title)
+plt.tight_layout(); plt.show()
+print("B is", f"{102 / 100 - 1:.0%}", "larger. On the left it looks", (102 - 98) / (100 - 98), "times as tall.")
+```
+
+Both charts show 100 and 102. Nobody wrote a false number on the left, and still everyone who glances at it believes that B is twice as large.
+
+| Distortion | Why it works | Repair |
+| Bars that don't begin at 0 | The eye compares lengths | Begin at 0, or draw points |
+| Two scales, left and right | Where the lines cross depends only on the scales chosen | Two charts, one above the other |
+| 3D and tilted pies | What's in front looks larger | Flat bars |
+| Only the good months | The fall before is missing | Show the whole time, mark the part |
+
+A line chart is allowed to begin elsewhere: there, the *slope* speaks, not the length. Nobody would draw body temperature from 0 degrees.
+
+? A chart with two y-axes shows that ice cream sales and drownings “run together”. What's the trick?
+* The scales were chosen so that the lines lie on each other
+- The data is wrong
+- Lines can't be compared
+= Any two rising lines can be made to match by choosing two scales. It proves nothing.
+
+## 5 | deep
+### Try it on yourself
+```run Length, angle, area
+import matplotlib.pyplot as plt
+v = [23, 21, 19, 20, 17]
+fig, ax = plt.subplots(1, 3, figsize=(9, 3))
+ax[0].barh(list("ABCDE"), v, color="#c2410c"); ax[0].set_title("length")
+ax[1].pie(v, labels=list("ABCDE")); ax[1].set_title("angle")
+ax[2].scatter(range(5), [0] * 5, s=[x * 25 for x in v], color="#c2410c"); ax[2].set_title("area"); ax[2].set_yticks([])
+plt.tight_layout(); plt.show()
+print("largest to smallest:", sorted(zip(v, "ABCDE"), reverse=True))
+```
+
+Put the five in order, from each picture. With bars it takes a second. In the pie, B, D and C can hardly be told apart, and with circles nearly nothing. That's Cleveland's experiment, repeated in half a minute.
+
+# 2
+
+## 7 | start
+### Your first finished chart
+```run Paper, frame, pencil, words
+import matplotlib.pyplot as plt
+days, visits = ["Mon", "Tue", "Wed", "Thu", "Fri"], [120, 132, 128, 170, 210]
+fig, ax = plt.subplots(figsize=(6, 3.2))
+ax.plot(days, visits, marker="o", color="#c2410c")
+ax.set_ylabel("visits")
+ax.set_ylim(0)
+ax.set_title("Visits grew by three quarters in one week", loc="left")
+ax.spines[["top", "right"]].set_visible(False)
+plt.show()
+print("growth:", f"{visits[-1] / visits[0] - 1:.0%}")
+```
+
+Read it line by line: take paper and frame, draw, label the axis, begin at 0, say what it means, take away two borders that carry nothing. These six steps are nearly every chart you'll ever make.
+
+> Write the title last, and write what one *sees*, not what's drawn: “Visits grew by three quarters”, and not “Visits by day”.
+
+? You want two charts next to each other. What do you ask for?
+* One figure with two axes: `plt.subplots(1, 2)`
+- Two figures
+- One axes, drawn on twice
+= The paper is one, the frames are two.
+
+## 8 | l1
+### Two charts on one sheet
+```run Lines on the left, bars on the right
+import matplotlib.pyplot as plt
+import numpy as np
+x = np.arange(12)
+rng = np.random.default_rng(0)
+online, shop = 50 + 4 * x + rng.normal(0, 3, 12), 80 - x + rng.normal(0, 3, 12)
+fig, (left, right) = plt.subplots(1, 2, figsize=(9, 3.2), width_ratios=[2, 1])
+left.plot(x + 1, online, color="#c2410c"); left.plot(x + 1, shop, color="#475569")
+left.text(12.1, online[-1], "online", color="#c2410c"); left.text(12.1, shop[-1], "shop", color="#475569")
+left.set_xlabel("month"); left.set_xlim(1, 14)
+right.bar(["online", "shop"], [online.sum(), shop.sum()], color=["#c2410c", "#475569"])
+right.set_title("whole year", loc="left")
+fig.tight_layout(); plt.show()
+print("online overtakes in month", int(np.argmax(online > shop)) + 1)
+```
+
+The names stand at the lines, in the colour of the lines. A legend in a corner would make the eye jump back and forth.
+
+| You want to change | Call |
+| Labels | `ax.set_xlabel`, `ax.set_title` |
+| Range | `ax.set_xlim`, `ax.set_ylim` |
+| Ticks | `ax.set_xticks([1, 6, 12])` |
+| Grid | `ax.grid(axis="y", alpha=0.3)` |
+| Save | `fig.savefig("chart.svg", bbox_inches="tight")` |
+
+! `plt.plot(…)` draws into “the current frame”, whichever that is. With two frames, that's a guess. Always use `ax.plot(…)`.
+
+? The labels are cut off at the edge. What helps?
+* `fig.tight_layout()`
+- A larger font
+- `plt.show()` twice
+= It moves the frames until all words fit. When saving, `bbox_inches="tight"` does the same.
+
+## 8 | l2
+### Point at the one thing
+```run A note that explains the peak
+import matplotlib.pyplot as plt
+import numpy as np
+day = np.arange(1, 31)
+visits = 100 + 5 * np.sin(day) + 160 * np.exp(-((day - 17) ** 2) / 2)
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.plot(day, visits, color="#c2410c")
+ax.annotate("Newspaper article\n17 May", xy=(17, visits[16]), xytext=(20, 230), arrowprops={"arrowstyle": "->"})
+ax.set_ylim(0); ax.set_title("One article brought two and a half times the visits", loc="left")
+plt.show()
+print("peak on day", day[visits.argmax()], "with", visits.max().round())
+```
+
+Without the note, everybody asks the same question. With it, the chart answers before anybody asks.
+
+```run Eight cities without spaghetti
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(3)
+cities = ["Pune", "Delhi", "Kochi", "Agra", "Surat", "Indore", "Patna", "Leh"]
+data = rng.normal(0.3, 2, (8, 24)).cumsum(axis=1) + 20
+fig, axes = plt.subplots(2, 4, figsize=(9, 4), sharex=True, sharey=True)
+for i, ax in enumerate(axes.flat):
+    ax.plot(data.T, color="#cbd5e1", linewidth=0.7)
+    ax.plot(data[i], color="#c2410c", linewidth=2)
+    ax.set_title(cities[i], fontsize=9)
+fig.tight_layout(); plt.show()
+print("highest at the end:", cities[data[:, -1].argmax()])
+```
+
+Each small frame shows one city in orange and all others in grey behind it. So you see the city *and* where it stands. `sharey=True` is what makes the comparison honest: the same height means the same number everywhere.
+
+| Put a note where | Leave it out where |
+| A peak or a break has a reason | It repeats what the axis says |
+| A target or limit exists | There'd be more than three of them |
+
+? Eight frames, each with its own y-scale. What happens?
+* A small rise in one looks like a large one in another
+- They're easier to read
+- Nothing changes
+= Different scales are only right if you want to compare *shapes*, and then say so in the title.
+
+## 5 | deep
+### One style for all your charts
+```run Settings once, not in each chart
+import matplotlib.pyplot as plt
+with plt.rc_context({"axes.spines.top": False, "axes.spines.right": False, "axes.titlelocation": "left", "axes.grid": True, "grid.alpha": 0.25, "font.size": 10, "axes.prop_cycle": plt.cycler(color=["#c2410c", "#475569", "#0f766e"])}):
+    fig, ax = plt.subplots(figsize=(5, 2.6))
+    ax.plot([1, 3, 2, 5]); ax.plot([2, 2, 3, 3]); ax.set_title("House style")
+    plt.show()
+print(plt.rcParams["axes.spines.top"], "← outside, the old setting is back")
+```
+
+Put such a dictionary into one file of the project (`style.mplstyle`), and a hundred charts look like one report. Set `figsize` to the real width in the document, so that 10 point in the chart is 10 point on the page.
+
+# 3
+
+## 7 | start
+### The same mean, three classes
+```run Look at the shape first
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(0)
+classes = {"all alike": rng.normal(50, 4, 300), "spread out": rng.normal(50, 17, 300), "two groups": np.concatenate([rng.normal(25, 6, 150), rng.normal(75, 6, 150)])}
+fig, axes = plt.subplots(1, 3, figsize=(9, 2.8), sharex=True, sharey=True)
+for ax, (name, x) in zip(axes, classes.items()):
+    ax.hist(x, bins=range(0, 101, 5), color="#c2410c"); ax.axvline(x.mean(), color="black"); ax.set_title(name)
+    print(f"{name:11} mean {x.mean():.0f}")
+plt.tight_layout(); plt.show()
+```
+
+Three times about 50, and three different schools. In the third, nobody is average at all: half need help, half are bored. A teacher who only sees the mean plans a lesson for a student who doesn't exist.
+
+? A histogram has two humps. What do you ask first?
+* Which two groups are in it?
+- How can I smooth it?
+- Which outliers can I delete?
+= Two humps nearly always mean two kinds of things in one column: men and women, weekdays and weekends.
+
+## 9 | l1
+### Bins decide what you see
+```run Three widths, one data set
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(1)
+wait = np.concatenate([rng.normal(12, 2, 400), rng.normal(33, 5, 80)])
+fig, axes = plt.subplots(1, 3, figsize=(9, 2.8))
+for ax, bins in zip(axes, (3, 25, 200)):
+    ax.hist(wait, bins=bins, color="#c2410c"); ax.set_title(f"{bins} bins")
+plt.tight_layout(); plt.show()
+q1, m, q3 = np.percentile(wait, [25, 50, 75])
+print(f"quartiles {q1:.1f} / {m:.1f} / {q3:.1f}, mean {wait.mean():.1f}, share above 25: {(wait > 25).mean():.0%}")
+```
+
+With 3 bins, the second group is only a tail. With 200, noise is all that's left. Always try two or three widths before you believe a shape.
+
+### Reading a box plot
+```run Box and points together
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(1)
+pune, delhi = rng.normal(20, 4, 60), np.concatenate([rng.normal(14, 2, 30), rng.normal(27, 2, 30)])
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.boxplot([pune, delhi], showfliers=False)
+for i, x in enumerate((pune, delhi), 1):
+    ax.scatter(i + rng.uniform(-.12, .12, len(x)), x, s=10, alpha=.5, color="#c2410c")
+ax.set_xticks([1, 2], ["Pune", "Delhi"]); ax.set_ylabel("minutes"); plt.show()
+print("medians", np.median(pune).round(1), np.median(delhi).round(1))
+```
+
+- The **box** holds the middle half, the line in it is the median.
+- The **whiskers** reach to the last value within 1.5 boxes, and single points beyond are candidates for outliers.
+- What it **hides**: two groups. Delhi's box looks calm, and there's nobody in its middle.
+
+? The mean is far above the median. What does the histogram look like?
+* A long tail to the right
+- Even on both sides
+- A long tail to the left
+= A few very large values pull the mean up. Incomes and waiting times look like this.
+
+## 8 | l2
+### A line through a cloud, with its doubt
+```run Points, line, and how sure it is
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(2)
+km = rng.uniform(1, 10, 60); minutes = 9 + 3 * km + rng.normal(0, 4, 60)
+fig, ax = plt.subplots(figsize=(6, 3.4))
+ax.scatter(km, minutes, s=14, color="#475569")
+grid = np.linspace(1, 10, 50)
+for _ in range(60):
+    i = rng.integers(0, 60, 60)
+    ax.plot(grid, np.polyval(np.polyfit(km[i], minutes[i], 1), grid), color="#c2410c", alpha=.08)
+w, b = np.polyfit(km, minutes, 1)
+ax.plot(grid, w * grid + b, color="#c2410c")
+ax.set_xlabel("km"); ax.set_ylabel("minutes"); plt.show()
+print(f"each km takes {w:.1f} minutes, plus {b:.1f} for the kitchen")
+```
+
+The faint lines come from drawing the data again and again (*bootstrap*). Where they spread, the line is less sure: at both ends.
+
+Four things spoil a trend line: one far-off point that pulls it round; a curve that's treated as straight; going on beyond the last point; and two groups that each have another trend. You see all four with one look at the points, and none of them in the formula. So never show the line without its points.
+
+! “10 km take 39 minutes” is a reading within the data. “40 km take 126 minutes” is a guess: nobody in the data drove that far.
+
+? The points form a funnel: narrow on the left, wide on the right. What does it mean?
+* The prediction gets less sure for large x
+- The line is wrong
+- There are too few points
+= The line can be right on average, and still be off by a lot on the right.
+
+## 5 | deep
+### 50,000 points
+```run From ink blot to picture
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.normal(size=50_000); y = .6 * x + rng.normal(size=50_000) * .8
+fig, ax = plt.subplots(1, 3, figsize=(9, 3), sharex=True, sharey=True)
+ax[0].scatter(x, y, s=4); ax[0].set_title("points")
+ax[1].scatter(x, y, s=2, alpha=.03); ax[1].set_title("transparent")
+ax[2].hexbin(x, y, gridsize=35, cmap="Oranges", mincnt=1); ax[2].set_title("counted in cells")
+plt.tight_layout(); plt.show()
+print("share within 1 of the centre:", ((x ** 2 + y ** 2) < 1).mean().round(2))
+```
+
+The first picture only shows the edge, that is, the rare points. The third shows where the people are.
+
+# 4
+
+## 7 | start
+### Spaghetti, untangled
+```run Eight lines, then one that matters
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(5)
+lines = rng.normal(0, 1, (8, 30)).cumsum(axis=1)
+fig, (a, b) = plt.subplots(1, 2, figsize=(9, 3), sharey=True)
+a.plot(lines.T); a.set_title("Everybody shouts")
+b.plot(lines.T, color="#cbd5e1"); b.plot(lines[2], color="#c2410c", linewidth=2.5); b.set_title("One speaks")
+plt.tight_layout(); plt.show()
+print("same data in both:", lines.shape)
+```
+
+Colour works because it's rare. If everything is coloured, nothing stands out. **Grey is the most important colour** in a chart: it says “I'm only here for comparison”.
+
+| Too many lines? | Try |
+| One of them is the story | Grey for the rest |
+| All matter equally | Small multiples |
+| Only start and end matter | A slope chart: two points for each |
+
+? Twelve products, and your boss asks about one. What do you draw?
+* Eleven grey lines and one orange
+- Twelve colours with a legend
+- Twelve pies
+= The question decides who gets the colour.
+
+## 7 | l1
+### Order is information, too
+```run Not by alphabet
+import matplotlib.pyplot as plt
+import numpy as np
+cities = np.array(["Agra", "Delhi", "Indore", "Kochi", "Patna", "Pune"]); late = np.array([12, 31, 9, 6, 22, 15])
+fig, (a, b) = plt.subplots(1, 2, figsize=(8.5, 3))
+a.barh(cities, late, color="#94a3b8"); a.set_title("By alphabet")
+o = late.argsort()
+b.barh(cities[o], late[o], color=["#c2410c" if v > 20 else "#94a3b8" for v in late[o]]); b.set_title("By size")
+for y, v in enumerate(late[o]): b.text(v + .5, y, f"{v} %", va="center")
+b.set_xlim(0, 36); plt.tight_layout(); plt.show()
+print("above 20 %:", cities[late > 20].tolist())
+```
+
+Sort bars by size, unless the categories have an order of their own (months, age groups). For small multiples, sort the *frames* as well: the worst city first, not Agra.
+
+With the same axes for all, one city that's ten times as large presses the others flat. Then show the change instead of the amount (January = 100), or give shapes their own scale and say so in the subtitle.
+
+## 6 | l2
+### Three kinds of scales
+```run Categories, amounts, and a middle
+import matplotlib.pyplot as plt
+import numpy as np
+fig, ax = plt.subplots(3, 1, figsize=(6, 2.6))
+ramp = np.linspace(0, 1, 256)[None]
+for a, name, cmap in zip(ax, ("amount: light to dark", "around a middle: two colours", "rainbow: false edges"), ("Oranges", "PuOr", "jet")):
+    a.imshow(ramp, aspect="auto", cmap=cmap); a.set_yticks([]); a.set_xticks([]); a.set_title(name, fontsize=9, loc="left")
+plt.tight_layout(); plt.show()
+grey = plt.get_cmap("jet")(np.linspace(0, 1, 5))[:, :3] @ [.3, .59, .11]
+print("brightness along the rainbow:", grey.round(2), "→ up and down again")
+```
+
+Print the rainbow in black and white, and 20 percent looks like 80. With light-to-dark, more ink always means more.
+
+! About one man in twelve can't tell red from green well. Never let colour alone carry the meaning: add a word, a sign or a different line style.
+
+## 4 | deep
+### Contrast, computed
+```run Can people read this text?
+def lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c]
+    return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+def ratio(a, b):
+    a, b = sorted((lum(a), lum(b)), reverse=True)
+    return (a + .05) / (b + .05)
+for name, color in (("yellow", "#facc15"), ("orange", "#ea580c"), ("dark orange", "#c2410c"), ("slate", "#475569")):
+    r = ratio(color, "#ffffff"); print(f"{name:12} {r:4.1f} : 1  {'text' if r >= 4.5 else 'marks only' if r >= 3 else 'neither'}")
+```
+
+WCAG asks for 4.5 : 1 for text and 3 : 1 for lines and marks. Check both backgrounds if your page has a dark mode.
+
+# 5
+
+## 7 | start
+### Three lights are enough
+| Panel | Question | When does somebody act? |
+| Orders today against last Friday | Is it running? | Below 70 percent |
+| Failed payments | Is something broken? | Above 3 percent |
+| Waiting time, slowest tenth | Do customers suffer? | Above 40 minutes |
+
+Three numbers, and each has a limit and a person who does something then. A number that nobody would ever act on belongs into a report, not on a dashboard.
+
+```run Is today unusual?
+fridays = [412, 398, 430, 405, 421]
+today = 296
+mean = sum(fridays) / len(fridays)
+print(f"today {today}, usual Friday {mean:.0f}, that's {today / mean:.0%}", "→ look now" if today / mean < .8 else "→ fine")
+```
+
+“296 orders” means nothing by itself. “72 percent of a usual Friday” can be understood in one second, even by somebody who came yesterday.
+
+? Which number belongs at the top left?
+* The one that decides whether anybody has to act
+- The largest one
+- The one that was easiest to compute
+= Eyes begin there, and many never get further.
+
+## 6 | l1
+### Plan it on paper first
+```picture flow From person to panel
+person | Who opens it? | shift manager
+clock | When? | 8 a.m., on a phone
+question | What do they decide? | call more riders?
+chart-up | Which number shows it? | orders each hour
+```
+
+If you can't fill the third box, there's no dashboard to build. Then a weekly mail with two sentences is better.
+
+```worked How many panels?
+given: The manager has 30 seconds, one panel takes about 5
+find: The number that will really be read
+- Seconds | 30 ÷ 5 = 6
+answer: At most six. The seventh doesn't inform anybody, it hides the other six.
+```
+
+> After a month, look at who opened it. A dashboard nobody opens gets deleted, without mourning. That's part of the work.
+
+## 6 | l2
+### A big number needs company
+```run A tile with everything it needs
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(4)
+week = 3.0 + rng.normal(0, .25, 30); week[-3:] += [1, 1.6, 2.1]
+fig, ax = plt.subplots(figsize=(4.4, 2))
+ax.plot(week, color="#94a3b8"); ax.scatter([29], [week[-1]], color="#c2410c", zorder=3); ax.axhline(4, color="#c2410c", linewidth=.8, linestyle="--")
+ax.axis("off"); ax.set_title(f"Failed payments  {week[-1]:.1f} %", loc="left", fontsize=13)
+ax.text(0, 4.1, "limit 4 %", fontsize=8); plt.show()
+print("days above the limit:", int((week > 4).sum()), "| usual:", np.median(week).round(1), "%")
+```
+
+Number, name, unit, a line for the last month, and the limit. Without the line, 5 percent could be a catastrophe or quite normal.
+
+| What breaks it | Protection |
+| The data is from yesterday | “As of 08:05”, turning red when old |
+| A source fails, and 0 is shown | “No data” looks different from 0 |
+| Two dashboards, two numbers | One definition, one query for both |
+
+? The tile shows “0 orders” since 9 o'clock. What might it be?
+* No orders, or no data. The tile should tell which
+- Surely no orders
+- Surely a mistake in the chart
+= Whoever can't tell both apart either panics for nothing or sleeps through the real thing.
+
+## 5 | deep
+### Limits from the data itself
+```run A control chart
+import numpy as np
+rng = np.random.default_rng(1)
+x = rng.normal(100, 5, 40); x[30:] += 10
+base = x[:25]
+sigma = np.abs(np.diff(base)).mean() / 1.128
+low, high = base.mean() - 3 * sigma, base.mean() + 3 * sigma
+print(f"limits {low:.0f} to {high:.0f}")
+print("outside on days", np.where((x < low) | (x > high))[0].tolist())
+runs = [i for i in range(7, 40) if (x[i - 7:i + 1] > base.mean()).all()]
+print("8 in a row above the mean, first on day", runs[0] if runs else None)
+```
+
+With three sigma, a calm process raises a false alarm about once in 370 days. Two sigma would be once in three weeks for each tile, and with 20 tiles nearly daily. After a month of that, nobody looks any more: *alarm fatigue* is a design mistake.
+
+# 6
+
+## 7 | start
+### Find the trick
+```run The same sales, told two ways
+import matplotlib.pyplot as plt
+import numpy as np
+m = np.arange(1, 25); sales = 100 - 1.2 * m + 8 * np.sin(m / 3.2)
+fig, (a, b) = plt.subplots(1, 2, figsize=(9, 3))
+a.plot(m[14:21], sales[14:21], color="#0f766e", linewidth=3); a.set_title("“Sales are climbing!”")
+b.plot(m, sales, color="#475569"); b.plot(m[14:21], sales[14:21], color="#0f766e", linewidth=3); b.set_ylim(0); b.set_title("The whole two years")
+plt.tight_layout(); plt.show()
+print("month 1:", sales[0].round(), "| month 24:", sales[-1].round())
+```
+
+Left: true numbers, a true axis, and a false impression. The trick is what's *missing*. So ask of any chart: what came before the first point, and who chose it?
+
+Then go through the rest: does the bar begin at 0? Are both axes labelled? Is it people or percent? Out of how many? Four questions, ten seconds, and most tricks are found.
+
+? “Our app is used twice as much!” What do you ask?
+* Twice as much as when, and as how much?
+- Which colour does the chart have?
+- Who programmed it?
+= From 3 to 6 people is also “twice as much”.
+
+## 7 | l1
+### Lie factor
+```worked How strong is the trick?
+given: A fuel saving from 18 to 27.5 miles a gallon, drawn as lines of 0.6 and 5.3 inches (a famous newspaper chart of 1978)
+find: Edward Tufte's lie factor
+- In the picture | (5.3 − 0.6) ÷ 0.6 = 783 percent
+- In the data | (27.5 − 18) ÷ 18 = 53 percent
+- Factor | 783 ÷ 53 = 14.8
+answer: The picture exaggerates nearly fifteenfold. An honest chart has a factor near 1.
+```
+
+| Trick | Look for |
+| Pictures that grow in height *and* width | Twice the number, four times the area |
+| Running totals | A line that can only go up, even while sales die |
+| Percent of percent | “50 percent more risk”: from 2 to 3 in a million |
+| A map coloured by area | Large empty regions shout louder than cities |
+
+! You'll do it, too, without meaning to: libraries cut the axis by themselves. Check your own charts with the same questions.
+
+? A doubled price is shown as a coin twice as wide and twice as high. How much larger does it look?
+* Four times
+- Twice
+- Eight times
+= The eye sees the area: 2 × 2.
+
+## 6 | l2
+### Show how many, and how sure
+```run 80 percent of how many?
+from math import sqrt
+def wilson(k, n, z=1.96):
+    p = k / n; d = 1 + z * z / n
+    mid, half = (p + z * z / (2 * n)) / d, z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return mid - half, mid + half
+for k, n in ((4, 5), (80, 100), (8000, 10000)):
+    lo, hi = wilson(k, n)
+    print(f"{k:>5} of {n:<6} = 80 %, honestly between {lo:.0%} and {hi:.0%}")
+```
+
+Three times “80 percent prefer it”, and only the third is worth a headline. Write `n = 5` under the chart: it costs four characters and protects the reader.
+
+And say what you left out: “without orders below 50 rupees”, “March is missing because of an outage”. Readers forgive gaps. They don't forgive finding them by themselves.
+
+## 5 | deep
+### Funnel plots for small groups
+```run Why small schools are the best, and the worst
+import numpy as np
+rng = np.random.default_rng(0)
+size = rng.integers(20, 2000, 1000)
+rate = rng.binomial(size, .6) / size
+order = rate.argsort()
+print("size of the 20 best :", np.median(size[order[-20:]]))
+print("size of the 20 worst:", np.median(size[order[:20]]), "| all:", np.median(size))
+z = (rate - .6) / np.sqrt(.24 / size)
+print("really outside of 3 standard errors:", int((np.abs(z) > 3).sum()), "of 1000")
+```
+
+All schools are equal here. Still, the top and the bottom of the list are full of small ones: chance swings more there. Draw rate against size with the limits as a funnel, and only what lies outside deserves a visit.
+
+# 7
+
+## 7 | start
+### Twelve charts become one sentence
+```picture flow A story in four steps
+house | Where are we? | 1,000 orders a day
+warning | What's wrong? | every third is lost at paying
+magnifier | Why? | the OTP page fails on old phones
+key | What now? | fix it in a week: + 200 orders
+```
+
+Each step is one sentence. Say the four aloud before you open any program. If you can't do it without charts, the charts won't save it.
+
+| Twelve charts | A story |
+| Shows what you did | Shows what they should do |
+| In the order of your work | In the order of their questions |
+| “As you can see here …” | “We lose every third customer” |
+
+? Where does the most important sentence belong?
+* At the beginning
+- At the end, as a surprise
+- Into the appendix
+= Whoever leaves after two minutes should have heard it. It's not a crime novel.
+
+## 5 | l1
+### From a chart title to a claim
+```worked Three rounds of a title
+given: A line chart of cancelled orders
+find: A title that needs no speaker
+- Round 1 | “Cancellations by month”
+- Round 2 | “Cancellations have doubled”
+- Round 3 | “Cancellations doubled since the new payment page in March”
+answer: The third says what, how much and since when. Everything in the chart that doesn't support it can go.
+```
+
+> The test of the headlines: read only the titles of all pages, one after the other. Do they make a text that convinces? Then the report is good.
+
+## 6 | l2
+### One finding, three voices
+| For | Text |
+| The manager | “The new page costs us 2.5 lakh a month. I need two developers for a week.” |
+| The team | “The OTP field doesn't take pasted codes on Android below 10. 38 percent of failures. Steps to repeat: …” |
+| The next analyst | “Orders from 1 March, without tests. Failure = no payment within 30 minutes. Query: …” |
+
+The finding is the same, the *question of the reader* isn't: What does it cost? What's broken? Can I trust it?
+
+! Don't put all three into one document. The manager drowns, and the analyst is bored. One page, and links to the rest.
+
+? A manager asks in the middle: “How sure are you?” What's the best answer?
+* “Quite sure that it's the page. The amount could be between 1.8 and 3.2 lakh”
+- “The p-value is 0.003”
+- “100 percent”
+= Say what's certain and what isn't, in the unit they decide with.
+
+## 5 | deep
+### Load, measured in charts
+Working memory holds about four things. A legend with six colours is already too much, because the reader must hold colour *and* name while searching. Direct labels move this work from the head to the paper. Two more findings help: people remember a chart by its **title** (Borkin and others, 2016, followed their eyes), and a picture together with *spoken* words works better than the same words on the slide *and* spoken (Mayer's redundancy principle). So say it or write it, but don't read it aloud.
+
+# 8
+
+## 7 | start
+### Overview, zoom, details
+The best-known rule for interactive charts is from Ben Shneiderman: **overview first, zoom and filter, then details on demand.** A map does exactly this. First you see the country, then your city, and only when you touch a shop do its opening hours appear.
+
+```picture flow A map does it right
+globe | Overview | the whole picture
+magnifier | Zoom and filter | my city, this year
+pin | Details | only for what I touch
+```
+
+What must *never* hide behind a touch: the main finding. Most people never touch anything, and on paper or in a screenshot it's gone.
+
+| On a computer | On a phone |
+| Hover shows details | There's no hover: tap |
+| Small points are fine | A finger needs about 44 pixels |
+| Wide tables | One column at a time |
+
+? Your chart will be printed in a newspaper, too. What do you do with the tooltips?
+* Write the two most important values into the chart
+- Print the tooltips of all points
+- Nothing
+= The printed chart needs to work alone. Interaction is an extra.
+
+## 6 | l1
+### Ask three questions first
+```worked Is it worth making it interactive?
+given: 28 states, each reader cares about their own, 5 years
+find: The choices with and without interaction
+- Still picture | 28 lines, or 28 small charts
+- With a choice | one line against the average, the reader picks the state
+answer: Worth it. With 4 states, a still picture would do: everything at a glance, nothing to discover.
+```
+
+| Good reason | Bad reason |
+| “And my city?” | It looks modern |
+| Exact values on demand | I couldn't decide what to show |
+| Trying out: what if the price rises? | Someone asked for “something interactive” |
+
+Start with something chosen. An empty chart with “Please select a state” loses half of the readers. Show the most populous one, or the reader's own, if you know it.
+
+> Put the choice into the address (`?state=kerala`). Then people can send each other exactly what they see.
+
+## 6 | l2
+### Fewer points, same picture
+```run Keep the peaks, drop the rest
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.normal(0, 1, 100_000).cumsum(); x[54_321] += 400
+every = x[::200]
+blocks = x.reshape(500, 200)
+minmax = np.stack([blocks.min(1), blocks.max(1)], 1).ravel()
+print(f"all {len(x):,}: max {x.max():.0f}")
+print(f"every 200th ({len(every)}): max {every.max():.0f}  ← the peak is gone")
+print(f"lowest and highest of each block ({len(minmax)}): max {minmax.max():.0f}")
+```
+
+A screen is about 1,000 pixels wide: more than two points for each pixel can't be seen. But *how* you thin out matters. Taking every 200th loses exactly the outage you're looking for.
+
+For everybody: reach it with the Tab key, put the numbers into a table below, and write one sentence that says what the chart shows. Blind readers get this sentence, and so do people in a hurry.
+
+## 5 | deep
+### State that can be shared and undone
+Treat an interactive chart as a small program: *state* (choice, zoom, sorting) → *picture*. If the picture is worked out from the state alone, you get undo, links and tests for nothing. For millions of rows, cut the work in layers: a pre-aggregated cube for brushing (Falcon and imMens answer in below 50 ms, whatever the number of rows), tiles for maps, and the database only for the final detail. Budget: 16 ms for moving, 100 ms for a click, 1 s for a new question. Above that, show at once that something is happening.
+
+# 9
+
+## 7 | start
+### Two forecasts, one of them honest
+```run A line and a fan
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(3)
+past = 50 + rng.normal(0, 2, 30).cumsum()
+paths = past[-1] + rng.normal(0, 2, (2000, 15)).cumsum(axis=1)
+t = np.arange(30, 45)
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.plot(past, color="#475569")
+for lo, hi, a in ((5, 95, .2), (25, 75, .35)):
+    ax.fill_between(t, *np.percentile(paths, [lo, hi], axis=0), color="#c2410c", alpha=a, linewidth=0)
+ax.set_title("The farther ahead, the wider", loc="left"); plt.show()
+print("90 % range tomorrow:", np.percentile(paths[:, 0], [5, 95]).round(), "| in 15 days:", np.percentile(paths[:, -1], [5, 95]).round())
+```
+
+The dark band catches the truth in half of all cases, the light one in nine of ten. The fan says something that no single line can: tomorrow I know, in two weeks I'm guessing.
+
+? A forecast says 40, “90 percent between 35 and 46”. It turns out to be 48. Was it bad?
+* Not necessarily: 1 in 10 lies outside
+- Yes, it was wrong
+- No, 48 is close enough to be right
+= Judge a forecaster over many forecasts. If 9 of 10 lie within, it's honest.
+
+## 6 | l1
+### Which range do you show?
+```run Three ranges for the same data
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.normal(540, 80, 50)
+sd, se = x.std(ddof=1), x.std(ddof=1) / 50 ** .5
+print(f"single values (mean ± 2 SD) : {x.mean() - 2 * sd:.0f} to {x.mean() + 2 * sd:.0f}")
+print(f"the mean (± 2 SE)           : {x.mean() - 2 * se:.0f} to {x.mean() + 2 * se:.0f}")
+print(f"the mean (± 1 SE)           : {x.mean() - se:.0f} to {x.mean() + se:.0f}")
+```
+
+All three get drawn as “error bars”, and they differ by a factor of 14. Write below which one it is, always. For planning, people need the first (how will *one* month be?), and for comparing two groups the second.
+
+! Bars that overlap don't prove that there's no difference. Draw the **difference** and its range: if 0 isn't in it, there is one.
+
+## 5 | l2
+### Icons instead of percent
+```run 100 people, 10 alarms
+ill, found, false_alarms = 1, 1, 9
+row = "🟥" * found + "🟧" * false_alarms + "⬜" * (100 - found - false_alarms)
+print("\n".join(row[i:i + 20] for i in range(0, 100, 20)))
+print("Of 10 people with an alarm, 1 is ill.")
+```
+
+“Of 100 people, 10 get an alarm, and 1 of them is ill”: that's understood by everybody, doctors included. “The sensitivity is 99 percent at a prevalence of 1 percent” is understood by hardly anyone, doctors included.
+
+| Hard | Easy |
+| 0.8 percent | 8 of 1,000 |
+| 50 percent more risk | 3 instead of 2 of 1,000 |
+| Probability 0.3 | On 3 of 10 days like this |
+
+> Keep the same “of how many” in one text. “1 of 200 against 3 of 1,000” forces the reader to calculate, and most choose the wrong one.
+
+## 5 | deep
+### Quantile dot plots
+```run Twenty dots instead of a curve
+import numpy as np
+rng = np.random.default_rng(0)
+arrive = rng.gamma(9, 1.3, 100_000)
+dots = np.percentile(arrive, np.arange(2.5, 100, 5))
+for m in range(4, 23, 2):
+    n = int(((dots >= m) & (dots < m + 2)).sum())
+    print(f"{m:>2}–{m + 2:<2} min {'●' * n}")
+print("dots before minute 8:", int((dots < 8).sum()), "of 20 → leave by then, and you miss the bus", f"{(dots < 8).mean():.0%} of the time")
+```
+
+In experiments (Kay and others, 2016; Fernandes and others, 2018), people decided better about buses with twenty dots than with a density curve: they *count* instead of guessing areas.
+
+# 10
+
+## 7 | start
+### One patient, treated
+```run Before and after the visit
+import matplotlib.pyplot as plt
+import numpy as np
+names = np.array(["Pune", "Agra", "Delhi", "Kochi"]); v = np.array([42, 18, 57, 25])
+fig, (a, b) = plt.subplots(1, 2, figsize=(9, 3))
+a.bar(names, v, color=["red", "green", "blue", "yellow"], edgecolor="black", linewidth=2); a.grid(True); a.set_title("Complaints"); a.set_ylim(10, 60)
+o = v.argsort()
+b.barh(names[o], v[o], color=["#94a3b8"] * 3 + ["#c2410c"])
+for y, k in enumerate(v[o]): b.text(k + 1, y, str(k), va="center")
+b.spines[["top", "right", "bottom"]].set_visible(False); b.set_xticks([]); b.set_title("Delhi has the most complaints: 57 in May", loc="left")
+plt.tight_layout(); plt.show()
+print("changes: sorted, axis from 0, one colour, numbers at the bars, a title that says something")
+```
+
+Five small cuts, no new data. Go through them in this order for any chart, and stop as soon as the message is clear.
+
+? You removed the grid, the border and three colours. The boss says: “It looks empty.” What do you answer with?
+* “How long did you need to see that Delhi is the worst?”
+- You put everything back
+- “That's modern”
+= Measure a chart by how fast it's understood, not by how full it is.
+
+## 5 | l1
+### Seven patients, seven recipes
+| Complaint | Recipe |
+| Pie with nine slices | Sorted bars |
+| Two y-axes | Two charts, same time axis |
+| Legend with ten colours | Labels at the lines, grey for the rest |
+| Slanted names below bars | Turn the chart round: horizontal bars |
+| 3D | Flat |
+| Numbers with six decimals | Two digits that matter |
+| “Figure 3” as a title | The finding as a sentence |
+
+> Show your chart to somebody for five seconds, take it away and ask: “What did it say?” The answer is the truth about your chart.
+
+## 6 | l2
+### A checklist you can run
+```run Let a program do the boring part
+import matplotlib.pyplot as plt
+def check(ax):
+    todo = []
+    if not ax.get_title() and not ax.get_title(loc="left"): todo.append("no title")
+    if not ax.get_ylabel(): todo.append("no unit on the y-axis")
+    if ax.patches and ax.get_ylim()[0] != 0: todo.append("bars don't begin at 0")
+    if len({p.get_facecolor() for p in ax.patches}) > 4: todo.append("more than four colours")
+    return todo or ["ready"]
+fig, ax = plt.subplots()
+ax.bar(["A", "B"], [100, 102]); ax.set_ylim(98)
+print(check(ax))
+ax.set_ylim(0); ax.set_ylabel("orders"); ax.set_title("B is slightly ahead")
+print(check(ax)); plt.close()
+```
+
+What no program sees: is it *true*? So compute one number of the chart by a second way, for example with a pocket calculator from the raw table. Most embarrassing mistakes are found by this one minute.
+
+- Does it work in black and white? Print it once.
+- Can it be read on a phone, at arm's length?
+- Is the source below, with the date?
+
+? The chart is right, the title is wrong: “rose by 50 percent”, from 40 to 50. What's right?
+* By 25 percent
+- By 10 percent
+- By 50 percent
+= 10 ÷ 40. The title is what people repeat. Check it twice.
+
+## 4 | deep
+### A picture test
+Store a rendered chart as a reference and compare each new version pixel by pixel (`matplotlib.testing.compare.compare_images`, with a tolerance). It catches a changed default, a lost font or a swapped colour after an update. Test the *data* separately and harder: the sum of the bars equals the sum of the table, no category has disappeared, and the axis holds every point. The first test finds ugliness, the second finds lies.
+
+# 11
+
+## 6 | start
+### What the helpers save you
+```run One line against twelve
+import matplotlib.pyplot as plt
+import numpy as np
+rng = np.random.default_rng(0)
+city = rng.choice(["Pune", "Delhi"], 200); km = rng.uniform(1, 9, 200)
+minutes = 8 + 3 * km + 6 * (city == "Delhi") + rng.normal(0, 3, 200)
+fig, ax = plt.subplots(figsize=(6, 3))
+for name, color in (("Pune", "#c2410c"), ("Delhi", "#475569")):
+    m = city == name
+    ax.scatter(km[m], minutes[m], s=12, color=color, label=name)
+    ax.plot([1, 9], np.polyval(np.polyfit(km[m], minutes[m], 1), [1, 9]), color=color)
+ax.legend(); plt.show()
+print('seaborn: sns.lmplot(df, x="km", y="minutes", hue="city")')
+```
+
+Matplotlib: you say *how* to draw each part. Seaborn: you say *what* the columns mean, and it does the loop, the colours, the lines and even the range of doubt. Under the bonnet it's the same matplotlib, so `ax.set_title(…)` still works afterwards.
+
+? You need a chart that a customer can zoom into on a website. What do you take?
+* Plotly
+- seaborn
+- A screenshot
+= seaborn makes pictures. Plotly makes a small page that reacts.
+
+## 5 | l1
+### Which seaborn call for which question?
+| Question | Call |
+| How is it spread? | `sns.histplot(df, x="wait", hue="city")` |
+| Do groups differ? | `sns.boxplot(df, x="city", y="wait")` |
+| Do two columns move together? | `sns.scatterplot(df, x="km", y="wait", hue="city")` |
+| Everything against everything | `sns.pairplot(df, hue="city")` |
+| One small chart for each city | `sns.relplot(df, x="day", y="wait", col="city", col_wrap=4, kind="line")` |
+| A table as colours | `sns.heatmap(table, annot=True, fmt=".0f")` |
+
+Notice the pattern: always the table first, then *columns by name*. The table must be long: one row for each observation. If seaborn is a fight, the reason is nearly always a wide table: `melt` it first.
+
+! `sns.barplot` draws *means*, not sums, with a thin line for the doubt. Whoever expects totals reads it wrongly. `estimator="sum"` changes it.
+
+## 5 | l2
+### A complete Plotly chart
+```python
+import plotly.express as px
+fig = px.line(df, x="day", y="wait", color="city",
+              title="Delhi waits longer every evening",
+              labels={"wait": "minutes", "day": ""},
+              hover_data={"orders": True})
+fig.update_layout(hovermode="x unified")
+fig.write_html("wait.html", include_plotlyjs="cdn")
+```
+
+`hovermode="x unified"` shows all cities for one day in a single box, instead of one after the other. `write_html` makes a file that opens in any browser, without Python. With `include_plotlyjs="cdn"` it's some kilobytes but needs the internet; without it, about 4 MB and works anywhere.
+
+| Goes into | Export |
+| A mail or Word document | `fig.write_image("chart.png", scale=2)` |
+| A website | `write_html`, or the JSON for the page's own script |
+| An app with filters | Dash or Streamlit |
+
+! Everything in the file can be read by the receiver, also the columns you only used for hovering. Take out names and phone numbers before.
+
+## 4 | deep
+### Defaults that change the message
+`sns.regplot` draws a 95 percent band from 1,000 bootstrap draws: seeded differently each time unless you set `seed`. `sns.kdeplot` smooths beyond the data, so waiting times below 0 appear; use `cut=0` or `clip`. `px.histogram` sums instead of counting as soon as you pass `y`. And both libraries drop rows with gaps in *any* column used, without a word: compare the number of points drawn with `len(df)` once. The rule: for each high-level call, know the **statistic**, the **interval** and the **missing-value policy**, or compute the numbers yourself and only draw them.
