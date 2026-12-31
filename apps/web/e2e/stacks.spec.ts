@@ -566,8 +566,8 @@ test("SQL: the result tab shows the rows of the student's query", async ({ page 
   await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("0/1", {
     timeout: 120_000,
   });
-  await page.getByRole("tab", { name: /Result/ }).click();
-  const panel = page.getByRole("tabpanel", { name: "Result" });
+  await page.getByRole("tab", { name: "Result", exact: true }).click();
+  const panel = page.getByRole("tabpanel", { name: "Result", exact: true });
   await expect(panel.getByRole("table")).toBeVisible({ timeout: 120_000 });
   await expect(panel.getByRole("cell", { name: "Asha" })).toBeVisible();
   await expect(panel.getByRole("cell", { name: "78" })).toBeVisible();
