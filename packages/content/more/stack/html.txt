@@ -258,3 +258,906 @@ A photo from a phone is 4,000 dots wide, your page shows 400. So you make people
 - `alt="line"`
 - `alt="image"`
 = Empty means “please skip”. Without the attribute the file name is read out.
+
+# 4
+## 7 | 1
+### Which list is the right one?
+Ask one question: does something get lost if I shuffle the items? If yes, it's an ordered list, `<ol>`: a recipe, the way to the station, the winners of a race. If not, it's an unordered one, `<ul>`: ingredients, hobbies, the links of a menu. The numbers and dots are only the look, and CSS can change them. What stays is the *meaning*, and that's what a screen reader says aloud: “List with five items. One of five …”. With a row of lines that only begin with a dash, a blind person hears nothing of the kind.
+
+There's a third list that hardly anybody knows. The description list, `<dl>`, has pairs: a term `<dt>` and what belongs to it, `<dd>`. It fits a glossary, the data of a product, or the questions and answers of an FAQ.
+
+```html Three lists, three meanings
+<ol>
+  <li>Soak the rice</li>
+  <li>Grind it</li>
+  <li>Let it rest overnight</li>
+</ol>
+
+<dl>
+  <dt>Calories</dt>
+  <dd>168</dd>
+  <dt>Contains</dt>
+  <dd>Rice, lentils</dd>
+</dl>
+```
+
+### A list within a list
+A sub-list belongs *inside* the item it explains, before its closing tag, and not between two items. That's the most frequent mistake with lists. The browser shows it nearly the same, but the relation is lost: the sub-points belong to nobody.
+
+```html The inner list stands within the li
+<ul>
+  <li>Breakfast
+    <ul>
+      <li>Dosa</li>
+      <li>Upma</li>
+    </ul>
+  </li>
+  <li>Lunch</li>
+</ul>
+```
+
+### Small attributes that save work
+| Attribute | Effect |
+| `<ol start="4">` | Begins with 4, for a list that was interrupted |
+| `<ol reversed>` | Counts down: 3, 2, 1 |
+| `<ol type="a">` | a, b, c, when the letters mean something (as in a contract) |
+| `<li value="10">` | This item is number 10 |
+
+### Menus are lists too
+Look into the source text of a large site: the navigation is nearly always a `<ul>` within a `<nav>`. The dots are removed with CSS. This way the reader learns at once how many entries there are, and can skip them all with one key.
+
+! Only `<li>` may stand directly within `<ul>` and `<ol>`. A heading or a `<div>` between the items is wrong; put it into an item, or in front of the list.
+
+> If you catch yourself typing “1.”, “2.”, “3.” by hand, stop. Insert a step later, and you'd have to change every number. `<ol>` counts by itself.
+
+## 7 | 2
+### When is something a table?
+When the *place* of a value says what it means. “91” alone is nothing; in the row “Asha” and the column “Maths” it's a mark. If you need both directions to understand a cell, it's a table. A page layout with a menu on the left isn't one, even if it looks like two columns: that's a job for CSS.
+
+```html A complete small table
+<table>
+  <caption>Marks in the first test</caption>
+  <thead>
+    <tr>
+      <th scope="col">Name</th>
+      <th scope="col">Maths</th>
+      <th scope="col">Physics</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Asha</th>
+      <td>91</td>
+      <td>84</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+Note the name in the row: it's a `<th>` too, because it's a heading for everything to its right. `scope` says in which direction a heading works. With this, a screen reader can say “Asha, Physics, 84” when somebody moves into the cell, and that's exactly what you do with your eyes.
+
+### Cells that span
+`colspan="2"` makes a cell two columns wide, `rowspan="2"` two rows high. The other cells then have to give up their place: in a row with a `colspan="2"`, there's one cell fewer. If a table looks frayed at the edge, count the cells of each row, with the wide ones counted double. It must be the same number everywhere.
+
+```worked Does the row fit?
+given: The head has 5 columns. One row has: a `<th>`, a `<td colspan="3">`, a `<td>`
+find: The number of columns in this row
+- The heading | 1
+- The wide cell | 3
+- The last one | 1
+answer: 1 + 3 + 1 = 5. It fits, although there are only three cells.
+```
+
+### On a phone
+A table with eight columns doesn't fit into 360 pixels, and squeezing it makes it unreadable. The simplest good answer: put it into a box that can be scrolled sideways, so the page itself stays still. Give the box a name and make it reachable with the keyboard, otherwise people without a mouse can't see the right half.
+
+```html The table scrolls, not the page
+<div role="region" aria-label="Marks" tabindex="0" style="overflow-x: auto">
+  <table> … </table>
+</div>
+```
+
+| Right for numbers | Why |
+| Aligned to the right | Units stand under units, tens under tens |
+| Same number of decimals | 4.50 under 12.00 |
+| The unit in the head, not in each cell | “Price (₹)” once instead of thirty times |
+
+> Read one row of your table aloud, with the headings. “Asha, Maths 91, Physics 84”: that works. If you have to explain a cell with “well, that's …”, a heading is missing.
+
+# 5
+## 7 | 1
+### What happens when you press Send
+A form is an envelope. Each field is a slip in it, and on each slip stands a **name** and a value. When you press Send, the browser collects the slips and takes them to the address in `action`. Fields without a `name` are left behind. That's the most frequent reason for “the value doesn't arrive”: `id` is there, `name` isn't.
+
+```picture flow From the field to the server
+pencil | Typed | Asha, 21
+label | Named | name=Asha, age=21
+letter | Packed | in the address or in the body
+office | Received | the server reads by name
+```
+
+```compare method="get" | method="post"
+Where the values stand | In the address, for all to see | In the body of the request
+Can be bookmarked | Yes | No
+Good for | Search, filters | Log in, order, anything that changes something
+Reload | Harmless | The browser asks first
+same: Both send names and values. Neither is encrypted by itself: HTTPS does that.
+```
+
+### `id`, `name` and `for`: who talks to whom
+Three attributes that are easy to mix up. `name` is for the server. `id` is for this page: it's unique, and the label refers to it. `for` in the label contains the `id` of its field. With this link, a click on the text puts the cursor into the field, and a screen reader says “Email, edit” instead of “edit”.
+
+```html One field, done properly
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="email" required />
+```
+
+### The type decides the keyboard
+On a phone, the type of a field is more than a check. `email` shows a keyboard with @, `tel` large digits, `number` digits with a decimal point, and `date` a calendar. That's a free improvement for everyone who types with a thumb on the bus.
+
+| Type | Use it for | Don't use it for |
+| `email`, `url`, `tel` | Exactly this | |
+| `number` | Amounts you calculate with | Postcodes, card numbers: they aren't amounts |
+| `date` | A day in the near future or past | A date of birth: three fields are faster |
+| `password` | Secrets | |
+
+For a postcode, use `type="text" inputmode="numeric"`: digits on the keyboard, but no little arrows, and a leading zero stays.
+
+! A `placeholder` isn't a label. It vanishes with the first letter, and then nobody knows any more what the field was for. It's fine for an example: “asha@example.com”.
+
+> `autocomplete` with the right word (`name`, `email`, `street-address`, `one-time-code`) lets the browser fill in half of the form. For a student at a bus stop, that's the difference between ordering and giving up.
+
+## 7 | 2
+### One of many, some of many, one of very many
+Three elements, and the number of choices tells you which one to take.
+
+| You want | Take | Up to about |
+| Exactly one | Radio buttons | 6 |
+| None, one or several | Checkboxes | 8 |
+| Exactly one of many | `<select>` | 20 |
+| One of hundreds | A text field with suggestions (`<datalist>`) | |
+
+Whatever is visible gets chosen faster. A dropdown hides its choices behind a click, so with three sizes take radio buttons, and leave the dropdown for the 28 states.
+
+### What makes radio buttons a group
+They share the same **name**. That's how the browser knows that choosing one lets go of the other. If the names differ, all of them can be on at once, a classic mistake. The value that's sent is in `value`; without it, the server receives a useless `on`.
+
+```html A group with a heading that belongs to it
+<fieldset>
+  <legend>Size</legend>
+  <label><input type="radio" name="size" value="s" /> Small</label>
+  <label><input type="radio" name="size" value="m" checked /> Medium</label>
+  <label><input type="radio" name="size" value="l" /> Large</label>
+</fieldset>
+```
+
+`<fieldset>` and `<legend>` look old-fashioned, and they do something nothing else can: they connect the *question* with the answers. A screen reader says “Size, Medium, radio button, 2 of 3”. Without them it says “Medium”, and medium what?
+
+### Checkboxes and what they send
+A checkbox that isn't ticked sends **nothing at all**, not “no”. The server must know that a missing name means no. Several boxes with the same name send several values: `topping=onion&topping=cheese`. And a box that must be ticked, such as the terms, may never be ticked in advance; in many countries that isn't even allowed.
+
+### A dropdown, with a first line that isn't an answer
+```html The empty first choice
+<label for="state">State</label>
+<select id="state" name="state" required>
+  <option value="">Please choose</option>
+  <option value="PB">Punjab</option>
+  <option value="KL">Kerala</option>
+</select>
+```
+
+Because the first value is empty, `required` works: nobody can go on without choosing. Without this line, the first state in the alphabet is chosen for everybody who didn't look, and your statistics are full of people from Andhra Pradesh.
+
+! Every button in a form is a send button unless it says `type="button"`. A “Show password” button without it sends the form.
+
+> Test the whole form without a mouse: Tab goes on, Space ticks, the arrow keys move within a radio group. If you get stuck, so do others.
+
+# 6
+## 7 | 1
+### Rooms in a house
+A page made of `<div>`s is a house without signs on the doors. You see where the kitchen is, because you see the stove. Somebody who can't see hears “room, room, room, room”. The **landmarks** are the signs, and a screen reader has a list of them: one key, and you're in the main part.
+
+```layers A page, from top to bottom
+header | logo, search, what's on every page
+nav | the ways to other pages
+main | what this page is about: once
+aside | related, but not needed
+footer | contact, imprint, copyright
+```
+
+```html The skeleton you'll write a hundred times
+<body>
+  <a class="skip" href="#content">Skip to the content</a>
+  <header>
+    <a href="/">Chai Point</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="/menu" aria-current="page">Menu</a></li>
+        <li><a href="/shops">Shops</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>Menu</h1>
+  </main>
+  <footer>© 2026 Chai Point</footer>
+</body>
+```
+
+### The rules, and why they exist
+`<main>` appears once, because there's one thing the page is about. What's on every page (menu, footer) doesn't belong in it. If there are two `<nav>`s, each gets a name with `aria-label`, or the list says “navigation, navigation”. `<header>` and `<footer>` may also stand within an article; then they're its head and foot, and not those of the page.
+
+### The skip link
+Someone who moves with the Tab key has to go through all fourteen menu entries on every page before he reaches the text. A link at the very beginning, “Skip to the content”, saves him from that. It's hidden until it gets the focus. Press Tab once on a large news site, and you'll see one appear.
+
+```compare div | Landmark
+What it says | Nothing | “Here's the navigation”
+Look | None of its own | None of its own
+When to use it | When you need a box for CSS | When the part has a role on the page
+same: For the eye, both are equal. That's why the mistake goes unnoticed for so long.
+```
+
+### Search engines read them as well
+A search engine wants to know what a page is about. It gives less weight to what's in the menu and the footer, since that's the same on 500 pages, and more to `<main>`. So the tags help the blind and your visibility at the same time. It costs you nothing but four words.
+
+> Take a page you like and write down only its landmarks and headings, like a table of contents. If you can still tell what the page is about, it's well built.
+
+## 7 | 2
+### Three boxes with different promises
+All three group things, and all three look like nothing. The difference is the promise they make.
+
+| Element | Promise | Test |
+| `<article>` | Complete in itself | Would it make sense on its own, sent to a friend? |
+| `<section>` | A chapter of something | Would it have a heading in the table of contents? |
+| `<aside>` | Beside the point | Would the text be complete without it? |
+| `<div>` | None | Only there for CSS |
+
+A blog post, a comment, a product card, a tweet: `<article>`. “Opening hours”, “Our team”: `<section>`. A box “You may also like”: `<aside>`. A wrapper that places two things beside each other: `<div>`, with a good conscience.
+
+```html A post with everything
+<article>
+  <header>
+    <h2>Why our chai takes nine minutes</h2>
+    <p>By Meena, <time datetime="2026-03-14">14 March</time></p>
+  </header>
+  <p>Most people take the pot off too early …</p>
+  <section>
+    <h3>The right pot</h3>
+    <p>Thick at the bottom, thin at the rim …</p>
+  </section>
+  <aside>
+    <p>We sell the pot in our shop in Pune.</p>
+  </aside>
+</article>
+```
+
+### Nesting works in both directions
+A `<section>` “Latest posts” contains three `<article>`s. One of these articles contains two `<section>`s of its own. Both are right. Think of a newspaper: the sports pages (section) contain reports (article), and a long report has chapters (section).
+
+### Headings follow the depth
+Each step inwards goes down one level: `h1` for the page, `h2` for the article, `h3` for its chapters. No level is left out. The browser's own sizes tempt you to choose by look (“h4 is nicely small”). Resist: the level says where you are, and CSS says how large.
+
+```worked Find the mistake
+given: `<h1>Menu</h1>`, then `<h3>Drinks</h3>`, then `<h4>Chai</h4>`, then `<h2>Contact</h2>`
+find: What's wrong with the outline
+- Menu → Drinks | from 1 to 3: a level is missing
+- Drinks → Chai | from 3 to 4: fine
+- Chai → Contact | from 4 up to 2: going up is always allowed
+answer: Drinks must be an `h2`, and Chai an `h3`. Somebody who lists the headings would otherwise search for the missing chapter.
+```
+
+### Dates for people and for machines
+`<time datetime="2026-03-14">14 March</time>` says the same thing twice, once for you and once for a calendar or a search engine. “03/04” is March in one country and April in another; the attribute has no such doubt.
+
+! A `<section>` without a heading is mostly a `<div>` in disguise. If you can't think of a heading, that's your answer.
+
+# 7
+## 7 | 1
+### The browser checks for free
+A few attributes, and the browser refuses to send nonsense, shows a message in the user's own language, and puts the cursor into the first wrong field. No JavaScript. That's worth a lot, since a program of your own for this has a hundred lines and three mistakes.
+
+| Attribute | Lets through |
+| `required` | Not empty |
+| `type="email"` | Something with @ and text on both sides |
+| `minlength="8"`, `maxlength="80"` | A length within limits |
+| `min="1" max="10"` | Numbers and dates within limits |
+| `step="0.5"` | 1, 1.5, 2 and so on |
+
+```html A field that knows what it wants
+<label for="qty">Pieces <small>(1 to 10)</small></label>
+<input id="qty" name="qty" type="number" min="1" max="10" step="1" value="1" required />
+```
+
+### Say the rule before, not after
+A person fills in a field, presses Send and only then learns that a password needs a digit. That's annoying, and it's avoidable: write the rule beside the field. `aria-describedby` connects the hint with the field, so it's read aloud as well.
+
+```html The hint belongs to the field
+<label for="pw">Password</label>
+<input id="pw" name="pw" type="password" minlength="10" aria-describedby="pw-hint" required />
+<p id="pw-hint">At least 10 characters. A sentence is easier to remember than a riddle.</p>
+```
+
+### It's a courtesy, not a guard
+Everything the browser checks can be got around in five seconds: open the developer tools, delete `required`, send. Or don't use a browser at all. So the server must check **everything again**. The check in the browser is there for the honest user who has made a typing mistake. The one on the server is there for everybody.
+
+```compare Check in the browser | Check on the server
+For | Speed and kindness | Truth and safety
+Can be bypassed | Yes, easily | No
+If it's missing | Users are annoyed | Your data is broken
+same: The same rules, best written down once and used in both places.
+```
+
+> `novalidate` on the form switches the browser's checks off. That's useful while testing the server: only then do you see whether it says no by itself.
+
+## 7 | 2
+### When type and length aren't enough
+A PIN code has six digits, and the first isn't 0. A number plate, a roll number, an order number: each has a shape. With `pattern` you describe it as a **regular expression**, a small language for shapes of text.
+
+| Sign | Means | Example |
+| `[0-9]` | One digit | |
+| `[A-Z]{2}` | Exactly two capital letters | `PB`, `KL` |
+| `[1-9][0-9]{5}` | A PIN code | `160014` |
+| `[a-z]{3,8}` | Three to eight small letters | `asha` |
+| `(cm∣mm)` | One or the other | `cm` |
+| `.?` | Perhaps one character more | |
+
+```html A PIN code
+<label for="pin">PIN code</label>
+<input
+  id="pin" name="pin" inputmode="numeric" autocomplete="postal-code"
+  pattern="[1-9][0-9]{5}" title="Six digits, the first one isn't 0" required
+/>
+```
+
+The browser adds the text from `title` to its message. Without it, the user reads “Please match the requested format” and has no idea which one. Note that the whole field must fit the pattern, not only a part.
+
+```worked Does it fit?
+given: The pattern `[A-Z]{2}[0-9]{2}[A-Z]{1,2}[0-9]{4}` for a number plate
+find: Which of PB65AB1234, pb65ab1234, PB6AB1234 go through
+- PB65AB1234 | PB, 65, AB, 1234: fits
+- pb65ab1234 | small letters: doesn't fit
+- PB6AB1234 | only one digit after the letters: doesn't fit
+answer: Only the first. Whether you should refuse small letters is another question. Be generous: accept them and turn them into capitals on the server.
+```
+
+### Don't be stricter than the world
+Patterns for names, addresses and phone numbers do more harm than good. There are names with one letter, with an apostrophe, with a space, and people with only one name. Whoever demands `[A-Za-z]{2,}` locks out Amélie, O'Brien and नेहा. For emails, `type="email"` is enough: whether an address exists is something only a message sent to it can tell.
+
+### Ranges and lists of suggestions
+`<input type="range">` is a slider: good where the exact value doesn't matter (volume), bad where it does (price), since on a phone nobody hits 1,499. `<datalist>` offers suggestions and still allows anything to be typed:
+
+```html Suggestions, not a cage
+<label for="city">City</label>
+<input id="city" name="city" list="cities" />
+<datalist id="cities">
+  <option value="Chandigarh"></option>
+  <option value="Pune"></option>
+</datalist>
+```
+
+! Never reset the form when something is wrong. Whoever has typed twenty fields and gets them back empty doesn't come back.
+
+# 8
+## 7 | 1
+### A film without a player
+In the past, videos needed an additional program. Today two tags are enough, and the browser brings the buttons along. `controls` shows them; without it, your visitor sees a picture that can't be started.
+
+```html A video, complete
+<video controls width="640" height="360" poster="kitchen.jpg" preload="metadata">
+  <source src="chai.webm" type="video/webm" />
+  <source src="chai.mp4" type="video/mp4" />
+  <track kind="captions" src="chai.en.vtt" srclang="en" label="English" default />
+  <p>Your browser can't play this. <a href="chai.mp4">Download the video</a> (12 MB).</p>
+</video>
+```
+
+The browser takes the first `source` it understands. So the small modern format comes first, and the one that everybody can play comes last. `width` and `height` reserve the place, so the text doesn't jump when the film has loaded.
+
+| Attribute | Effect | Good to know |
+| `poster` | The picture before the start | Otherwise often a black box |
+| `preload="metadata"` | Only length and size at first | `auto` loads megabytes nobody asked for |
+| `muted` | Without sound | Needed for `autoplay` |
+| `loop` | Again and again | For short silent clips |
+| `playsinline` | Not full screen on an iPhone | |
+
+### Autoplay: better not
+Browsers block films that start by themselves with sound, and rightly so. A silent short clip as a decoration is allowed, but it must be possible to stop it: moving pictures make some people ill, and they draw everybody's eyes away from the text.
+
+### Captions aren't only for the deaf
+Most people watch videos in the bus without sound. Captions are a small text file with times:
+
+```text chai.en.vtt
+WEBVTT
+
+00:00:01.000 --> 00:00:04.000
+First, warm the pot.
+
+00:00:04.500 --> 00:00:08.000
+[Water boils] Now the ginger.
+```
+
+Sounds that matter are written in brackets. That's the difference between captions (everything you'd hear) and subtitles (a translation of what's said).
+
+```worked How heavy is a video?
+given: 60 seconds of video at 2 megabits a second; the visitor has 1.5 GB of data for a day
+find: The size, and how many visits use up a tenth of his data
+- Size | 60 × 2 = 120 megabits = 15 megabytes
+- A tenth of his data | 150 megabytes
+- Visits | 150 ÷ 15 = 10
+answer: 15 MB. That's as much as 30 pages of text with pictures. So load it only when somebody presses Play.
+```
+
+> For audio, everything works the same with `<audio controls>`. Write a transcript below it: it can be searched, skimmed and read in the library.
+
+## 7 | 2
+### A window to another house
+An `<iframe>` shows a foreign page within yours: a map, a video, a payment form. It really is a page of its own, with its own cookies and its own rules. Your CSS doesn't reach in, and its scripts don't reach out.
+
+```html A map, safely
+<iframe
+  src="https://maps.example/embed?place=pune"
+  title="Map: our shop in Pune"
+  width="600" height="400"
+  loading="lazy"
+  sandbox="allow-scripts allow-same-origin"
+  referrerpolicy="no-referrer"
+></iframe>
+```
+
+`title` is what a screen reader says instead of “frame”. `loading="lazy"` waits until somebody scrolls near it; a page with five maps would otherwise load five programs. And `sandbox` takes everything away from the foreign page and gives back only what you list.
+
+| In `sandbox` | Allows |
+| (empty) | Nothing: no scripts, no forms |
+| `allow-scripts` | Programs |
+| `allow-forms` | Sending forms |
+| `allow-popups` | New windows |
+| `allow-top-navigation` | Taking your visitor somewhere else: rarely a good idea |
+
+### The price of convenience
+An embedded video brings along its player, its cookies and its tracking: often more than a megabyte before anybody presses Play. And in many countries you need consent for it. A friendly solution is a *facade*: a picture with a play button, and only the click loads the real thing.
+
+```compare Embed at once | Facade first
+Loaded on opening | 1 MB and more | A picture of 40 KB
+Cookies from others | At once | Only after the click
+Work | None | An hour
+same: After the click, the visitor sees the same film.
+```
+
+### Why some pages refuse
+You embed a bank, and the frame stays empty. That's intended. The bank sends a header (`X-Frame-Options` or `frame-ancestors`) that forbids it. Otherwise somebody could put the real page, invisible, over a game: you think you're catching a balloon, and you're clicking on “Transfer”. This trick is called *clickjacking*. Send this header for your own pages as well.
+
+### Before you embed, ask
+Does it have to be a frame? A link to the map opens the visitor's own map app, with his own route from where he stands. That's often more useful than a small window in which two fingers fight with the page for every scroll.
+
+! Never embed a page you don't trust, sandbox or not. It can still show whatever it likes, including something that looks like your login.
+
+# 9
+## 7 | 1
+### The picture that isn't there
+Turn off the pictures for a moment. What must stand in its place, so that nothing is lost? That sentence is the `alt` text. It doesn't describe the photo, it takes over its *job*.
+
+| Picture | Bad | Good |
+| Logo that links to the start | `alt="logo"` | `alt="Chai Point, home"` |
+| Magnifier in a button | `alt="magnifying glass"` | `alt="Search"` |
+| Chart of the sales | `alt="chart"` | `alt="Sales doubled from January to March"` |
+| Decoration, a wave | `alt="wave"` | `alt=""` |
+| Photo of a dish | `alt="IMG_2231"` | `alt="Dosa with red chutney on a banana leaf"` |
+
+An empty `alt=""` isn't the same as none at all. Empty means “skip it, it's decoration”. Without the attribute, a screen reader reads the file name aloud, letter by letter if need be: “I M G underscore two two three one”.
+
+Leave out “picture of”: it's already announced as a picture. And keep it to one sentence. If a chart needs more, write the numbers as a table below it, for everybody.
+
+### Labels, once more, because it's the most frequent mistake
+On about half of all start pages, at least one field has no label. For someone who can't see, the form then consists of “edit, edit, edit, button”. There are three ways to give a name, in this order:
+
+```html From best to last resort
+<!-- 1. visible: helps everybody -->
+<label for="q">Search</label> <input id="q" name="q" />
+
+<!-- 2. another text on the page already says it -->
+<h2 id="news">Newsletter</h2>
+<input aria-labelledby="news" name="email" type="email" />
+
+<!-- 3. there's no room for a text -->
+<button aria-label="Close"><svg aria-hidden="true">…</svg></button>
+```
+
+### Listen to it yourself
+Every phone and every computer has a screen reader: VoiceOver on Apple's, TalkBack on Android, NVDA for Windows (free). Switch it on, close your eyes, and try to order a tea on your own page. Ten minutes of this teach more than a book. Learn beforehand how to switch it off again.
+
+```worked How many people is that?
+given: 100,000 visitors a month. About 1 in 6 people live with a disability; not all of them affect using a website: say a third do
+find: How many visitors are concerned
+- With a disability | 100,000 ÷ 6 ≈ 16,700
+- For whom the web matters | 16,700 ÷ 3 ≈ 5,600
+answer: About 5,600 people each month. And that doesn't yet include those with a broken arm, a baby on the arm, or the sun on the screen.
+```
+
+> Lists of `alt` texts are quickly checked: read only them, one after the other, without the pictures. Do you still understand the page?
+
+## 7 | 2
+### A button isn't a painted box
+You can make a `<div>` look exactly like a button. What it lacks can't be seen: it can't be reached with Tab, doesn't react to Enter and Space, isn't announced as a button, and isn't greyed out while a form is being sent. To add all of this takes twenty lines and some experience. `<button>` has it for nothing.
+
+```compare <button> | <a href> | <div onclick>
+What it does | Something happens *here* | Goes *somewhere* | Whatever you program
+Reached by keyboard | Yes | Yes | No
+Open in a new tab | No | Yes | No
+Announced as | Button | Link | Nothing
+same: CSS can make all three look alike. So choose by what it does.
+```
+
+The rule of thumb for the first two: does the address change? Then it's a link. If not, it's a button. “Delete” as a link is dangerous, by the way, since browsers and search engines like to visit links in advance.
+
+### The focus must be visible
+The frame around the element that's just active is the mouse pointer of everybody who uses the keyboard. Designers find it ugly and remove it with `outline: none`. It's as if you made the pointer invisible for everybody else. Make it beautiful instead:
+
+```css A frame that fits your design
+:focus-visible {
+  outline: 3px solid #c2410c;
+  outline-offset: 2px;
+}
+```
+
+`:focus-visible` shows it only where it's needed: with the keyboard, not after each click.
+
+### The order of the page is the order of the Tab key
+Tab goes through the page as it stands in the HTML, not as it looks. If CSS puts the third box in first place, the focus jumps wildly to and fro. So put the HTML into a sensible order first, then style it. `tabindex` with a number greater than 0 never helps: it moves one element to the front and confuses all the others.
+
+### Colour alone says nothing
+“Fields in red must be filled in” is no help to one in twelve men, who can't tell red from green. Add a sign or a word: “* required”. The same goes for contrast: ordinary text needs at least 4.5 to 1 against its background. Light grey on white is elegant and can't be read in the sun.
+
+| Contrast | Example | Enough for |
+| 21 : 1 | Black on white | Everything |
+| 4.5 : 1 | Medium grey on white | Ordinary text |
+| 3 : 1 | A lighter grey | Large text, icons, frames |
+| 2 : 1 | Light grey on white | Nothing |
+
+! Test today: put the mouse aside and use your page for five minutes with Tab, Shift+Tab, Enter, Space and the arrow keys only. Wherever you lose sight of where you are, there's work to do.
+
+# 10
+## 7 | 1
+### Two lines that decide about a click
+Your page is entry number four on a list of results. The person sees a title and two lines of text, for about two seconds. That's your whole advertisement, and you write it in the `<head>`.
+
+```html The visiting card of a page
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Masala Dosa Recipe in 30 Minutes | Chai Point</title>
+  <meta name="description" content="Crisp dosa without an overnight rest: ingredients, five steps, and the mistake that makes them stick." />
+  <link rel="canonical" href="https://chaipoint.example/recipes/masala-dosa" />
+</head>
+```
+
+| Part | Good length | Rule |
+| Title | Up to about 60 characters | The important words first, the brand last |
+| Description | Up to about 155 characters | What do I get here, and why here? |
+| Both | | Different on every page |
+
+Twelve pages with the title “Home” are twelve missed chances, and twelve open tabs nobody can tell apart. The description doesn't change your rank directly. But it changes how many people click, and it's shown when you share the link.
+
+### Canonical: which of the four is the real one?
+The same page can often be reached in several ways: with and without `www`, with `?ref=whatsapp`, with a slash at the end. For a machine these are four pages with the same content, competing with each other. `canonical` names the original, and everything counts for that one.
+
+```worked How many addresses does one page have?
+given: `www` or not; slash at the end or not; with `?ref=…` or without
+find: The number of addresses
+- Combinations | 2 × 2 × 2 = 8
+answer: Eight addresses for one recipe. Without `canonical`, the links from other sites are spread among eight pages, and none looks important.
+```
+
+### What search engines want
+There are no secrets, only things that are tedious to do: a page that answers a question, better than others do. Real text instead of text in pictures. Headings with a structure. Links that say where they lead (“our prices”, not “click here”). Fast on a phone. Reachable through ordinary `<a href>` links. Whoever promises you “place 1 in a week” is selling something else.
+
+> Search for `site:your-address` to see which of your pages are known, and how they look in the list. Rewrite the worst title today.
+
+## 7 | 2
+### How a link gets its picture
+You paste a link into a chat, and a card with a picture and a title appears. No magic: the chat's server has fetched your page and read a few lines of its head. They're called **Open Graph**.
+
+```html Four lines for a card
+<meta property="og:title" content="Masala Dosa in 30 Minutes" />
+<meta property="og:description" content="Crisp, without resting overnight." />
+<meta property="og:image" content="https://chaipoint.example/og/dosa.jpg" />
+<meta property="og:url" content="https://chaipoint.example/recipes/masala-dosa" />
+<meta name="twitter:card" content="summary_large_image" />
+```
+
+Three things go wrong again and again. The picture needs a *complete* address with https, since the chat doesn't know what `/og/dosa.jpg` refers to. It should be 1200 × 630 pixels and below about 300 KB, or some apps leave it out. And the card is remembered for days: after a change you'll still see the old one, and you need the app's own “debugger” page to refresh it.
+
+### Data that a machine understands
+A person sees “4.6 ★ (212) · 30 min” and knows what it means. A search engine sees characters. **Structured data** says it explicitly, as JSON in a script tag, with the words of schema.org.
+
+```html A recipe, for machines
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  "name": "Masala Dosa",
+  "totalTime": "PT30M",
+  "recipeIngredient": ["2 cups rice flour", "1 cup lentils"],
+  "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.6", "ratingCount": "212" }
+}
+</script>
+```
+
+From this, a result with stars, a time and a picture can be made. There are types for products, events, jobs, courses and questions. `PT30M` is a duration in a standard: “period, time, 30 minutes”.
+
+```compare Open Graph | Structured data
+Read by | Chats and social networks | Search engines
+Result | A card when sharing | Stars, prices, dates in the results
+Form | `<meta>` tags | JSON in a script
+same: Both must say what the page says. Neither guarantees anything.
+```
+
+! Only state what's visible on the page. Invented ratings are against the rules, and in many places against the law, and the search engine removes the site instead of the stars.
+
+> Both have test pages: “Rich Results Test” and the sharing debuggers. Run them before you tell anybody about the page, not afterwards.
+
+# 11
+## 7 | 1
+### Pictures are most of the weight
+On an average page, more than half of what's loaded is pictures. So nothing you do in your code brings as much as five minutes with the images. Four questions, in this order: is it needed at all? Is it no larger than it's shown? Is it in a good format? Is it loaded only when it's needed?
+
+| Format | For | Size compared with JPEG |
+| AVIF | Photos | About half |
+| WebP | Photos, pictures with transparency | About two thirds |
+| JPEG | Photos, everywhere | 1 |
+| PNG | Screenshots, sharp edges | Often much larger |
+| SVG | Logos, icons, diagrams | Tiny, and sharp at every size |
+
+```worked A photo straight from the phone
+given: A photo of 4,000 × 3,000 pixels with 5 MB; it's shown 400 pixels wide on a screen with double density
+find: How wide it must be, and what's left of the size
+- Width needed | 400 × 2 = 800 pixels
+- Share of the pixels | (800 ÷ 4,000)² = 4 percent
+- Size | 5 MB × 0.04 = 200 KB
+- As WebP | about 130 KB
+answer: 130 KB instead of 5 MB: nearly forty times less, and nobody sees a difference.
+```
+
+### The text that jumps
+You're about to click on a link, a picture loads above it, everything slides down, and you've clicked on an advertisement. The reason: the browser didn't know how high the picture would be. With `width` and `height` it does, and it reserves the place. They don't fix the size (CSS may still change it), they tell the *ratio*.
+
+```html All that a picture needs
+<img
+  src="dosa-800.webp" alt="Dosa on a banana leaf"
+  width="800" height="600"
+  loading="lazy" decoding="async"
+/>
+```
+
+```css And in CSS
+img { max-width: 100%; height: auto; }
+```
+
+### Lazy, but not the first one
+`loading="lazy"` waits until the picture comes near the visible part. For everything further down that's a gift. For the large picture at the top it's a mistake: it's needed at once, and would start later than necessary. There, use the opposite, `fetchpriority="high"`.
+
+> Open the network tab, sort by size, and look at the first five lines. On most sites, three of them are pictures that could be a tenth of that.
+
+## 7 | 2
+### One picture doesn't fit all
+A phone with 360 pixels and a screen with 2,560 load the same photo of 2,400 pixels. For the phone, that's nearly everything for nothing. With `srcset` you offer several sizes, and the browser picks. You don't decide, because you don't know what it knows: the width of the window, the density of the screen, perhaps even that the line is slow.
+
+```html A choice of three
+<img
+  src="dosa-800.jpg"
+  srcset="dosa-400.jpg 400w, dosa-800.jpg 800w, dosa-1600.jpg 1600w"
+  sizes="(max-width: 600px) 100vw, 50vw"
+  alt="Dosa on a banana leaf" width="800" height="600"
+/>
+```
+
+`400w` says how wide the file is. `sizes` says how wide the picture will be *shown*: on narrow windows the full width, otherwise half. The browser needs this, because it chooses the picture before it has read your CSS.
+
+```worked What does the browser take?
+given: A phone 400 pixels wide with a density of 2; the example above
+find: Which file is loaded
+- Shown width | 100vw = 400 pixels
+- Real pixels | 400 × 2 = 800
+- The smallest file that's enough | dosa-800.jpg
+answer: `dosa-800.jpg`. A desktop with 1,400 pixels and a density of 1 shows it 700 wide and takes the same one.
+```
+
+### `<picture>`: when it's really another picture
+Sometimes it's not about size. A wide group photo on a phone shows eight tiny heads; there you want a detail. Or you want to offer a modern format and keep the old one in reserve. That's what `<picture>` is for: here *you* decide, and the first line that fits is taken.
+
+```html First the format, then the shape
+<picture>
+  <source type="image/avif" srcset="team.avif" />
+  <source media="(max-width: 600px)" srcset="team-close.jpg" />
+  <img src="team.jpg" alt="Our kitchen team" width="1200" height="500" />
+</picture>
+```
+
+```compare srcset | picture
+Who decides | The browser | You
+Same picture? | Yes, other sizes | It may be another one
+Use it for | Nearly every photo | Other formats, other crops
+same: Both need the `<img>` inside, with alt, width and height.
+```
+
+### Nobody makes these files by hand
+Three sizes times three formats are nine files for each photo. Tools such as `sharp` do it during the build, and image services do it by address (`?w=800&format=auto`). What's important is that you know what they should produce, and look at whether they do.
+
+! If you leave out `sizes`, the browser assumes the picture fills the whole window. In a grid of four columns, each picture is then loaded four times too wide.
+
+# 12
+## 7 | 1
+### No ARIA is better than bad ARIA
+ARIA is a set of attributes that tell screen readers what something is and what state it's in. It changes *nothing else*: no look, no keyboard, no behaviour. `role="button"` on a `<div>` makes the reader say “button”, and then Enter does nothing. That's worse than before, because now a promise has been broken.
+
+So the first rule of ARIA is: don't use it if HTML already has the element.
+
+| Instead of | Write |
+| `<div role="button" tabindex="0">` | `<button>` |
+| `<div role="navigation">` | `<nav>` |
+| `<span role="checkbox" aria-checked>` | `<input type="checkbox">` |
+| `<div role="heading" aria-level="2">` | `<h2>` |
+
+Studies of millions of pages show it year after year: pages with ARIA have *more* mistakes on average than pages without. It's not the fault of ARIA. It's like a scalpel: excellent in the right hand.
+
+### What it's good for
+Three jobs that HTML can't do alone. **Names** for things without text, such as `aria-label="Close"` on a cross. **States** that change: `aria-expanded="true"`, `aria-current="page"`, `aria-pressed="false"`. **News**: `aria-live`, for something that changes far away from the focus.
+
+```picture parts What each kind says
+label | Role | what it is
+speaking | Name | what it's called
+lock | State | how it is right now
+bell | Live | listen, something has changed
+```
+
+### States must be kept up to date
+If you write `aria-expanded="false"` into the HTML, your program must turn it into `true` when the menu opens. A state that never changes is a lie. Good practice: let CSS look at the attribute, too. Then what's seen and what's said can't drift apart.
+
+```css The look follows the state
+[aria-expanded="true"] .arrow { transform: rotate(180deg); }
+```
+
+```worked Who gives the name?
+given: `<button aria-label="Close menu">×</button>`
+find: What the reader says
+- The text in the button | ×, read as “times” or “multiplication sign”
+- `aria-label` | replaces the text
+answer: “Close menu, button”. But careful: whoever sees the page and speaks to it (“click close menu”) must find these words too. If there's visible text, the label must contain it.
+```
+
+! `aria-hidden="true"` on something that can get the focus is a trap: the Tab key lands on it, and the reader is silent.
+
+> Look at the *accessibility* panel in your browser's developer tools. For each element it shows role, name and state, exactly as a screen reader gets them.
+
+## 7 | 2
+### Opening and closing, for nothing
+A question that shows its answer after a click: for this you need no JavaScript and no ARIA. `<details>` and `<summary>` can do it, with the keyboard, and even the page search finds text within them.
+
+```html An FAQ without a program
+<details>
+  <summary>Do you deliver on Sundays?</summary>
+  <p>Yes, from 9 to 14 o'clock.</p>
+</details>
+```
+
+With the same `name` on several `<details>`, opening one closes the other. For a real dialog there's `<dialog>` with `showModal()`: it keeps the focus inside, closes with Escape and darkens the rest. All three things are hard to build yourself.
+
+### If you build it yourself
+Then the state belongs in the attribute, and the keyboard is your job.
+
+```html A menu button with everything it needs
+<button aria-expanded="false" aria-controls="menu">Menu</button>
+<ul id="menu" hidden>
+  <li><a href="/shops">Shops</a></li>
+</ul>
+```
+
+| Key | What people expect |
+| Tab | On to the next thing |
+| Enter, Space | Press the button |
+| Escape | Close whatever is open, focus back to the button |
+| Arrow keys | Move within a group: tabs, radio buttons |
+
+The most forgotten one is the last part of the third line. If a window closes and the focus isn't put back, a keyboard user is thrown to the top of the page.
+
+### News from the other end of the page
+You put something in the basket, and at the top right a 2 turns into a 3. Whoever sees it knows that it has worked. Whoever hears the page notices nothing. A **live region** is read aloud whenever its content changes:
+
+```html Say it politely
+<p role="status" id="message"></p>
+<!-- later, from the program: message.textContent = "Dosa is in the basket" -->
+```
+
+`role="status"` waits until the reader has finished its sentence. `role="alert"` interrupts, so it's for real errors only. The element must be there from the start, empty; one that's inserted together with its text is overlooked by many readers.
+
+```compare status | alert
+Tone | “By the way …” | “Stop!”
+For | Saved, 3 results found | Payment failed
+same: Short sentences, once. A counter that ticks every second drives people out of the page.
+```
+
+! Don't move the focus without being asked. If the page jumps to another place while somebody is typing, he loses his thread, whether he sees or not.
+
+# 13
+## 7 | 1
+### Begin with a sheet of paper
+The first line of HTML comes late. Before it, there are three questions, and an hour with a pencil saves two days of rebuilding. *Who comes here? What do they want? What should they do next?* For a small restaurant: hungry people on a phone want the menu, the hours and the way there. Not the story of its founding; that may stand further down.
+
+```diagram Every page has one job
+(Search or link) -> [Start: what is this, and where next?]
+[Start: what is this, and where next?] -> [Menu]
+[Start: what is this, and where next?] -> [Visit us: map, hours]
+[Menu] -> (Call or order)
+[Visit us: map, hours] -> (Come by)
+```
+
+### Folders that explain themselves
+```text A small site
+site/
+  index.html
+  menu.html
+  visit.html
+  css/style.css
+  js/menu.js
+  img/dosa-800.webp
+```
+
+File names in small letters, with hyphens and no spaces. Your own computer may not care whether it's `Menu.html` or `menu.html`; the server does. “It works at home and gives 404 online” is this mistake in nine cases out of ten. `index.html` is what's shown when somebody asks for a folder.
+
+### What repeats
+Header, menu and footer are on every page. With five pages you can copy them; with the sixth change you'll curse. Then it's time for a tool that puts pages together from parts (a static site generator such as Eleventy or Astro). Until then: change it once, search and replace in all files, look at each page.
+
+```compare Absolute path | Relative path
+Written | `/css/style.css` | `../css/style.css`
+Starts from | The root of the site | This file
+Moving a page | Links stay right | Links break
+Opening the file by double click | Doesn't work | Works
+same: Both stay within your own site. For other sites, write the full https address.
+```
+
+### The content first, really
+Write the real text before you design. “Lorem ipsum” always fits. Real dish names are longer than you thought, one has no picture, and the opening hours have an exception on Mondays. A design that survives the real content is finished; one that only looks good with sample text isn't.
+
+> Show the paper sketch to somebody who isn't a programmer, and ask: “Where would you tap to find out whether they're open today?” His finger tells you more than any theory.
+
+## 7 | 2
+### The last hour before it goes live
+The page looks good on your screen. Now try to break it, systematically, with a list. Pilots do it before every flight, not because they've forgotten how to fly.
+
+| Look at | How | You often find |
+| HTML | validator.w3.org | Tags that aren't closed, double ids |
+| Links | Click each one, or let a tool do it | 404 after renaming |
+| Phone | A real one, not only the narrow window | Buttons too small, text too wide |
+| Keyboard | Without a mouse | Focus that can't be seen |
+| Speed | Lighthouse, with a slow line | Pictures of 4 MB |
+| Texts | Read aloud | Lorem ipsum, a wrong phone number |
+| Without pictures | Switch them off | Missing alt |
+
+Lighthouse is in Chrome's developer tools. It gives four marks up to 100. Take them as a hint, not as a goal: a page with 100 points can still be useless, and one with 91 excellent.
+
+### What happens at 404?
+Somebody will type a wrong address. Then he sees either the server's bare error page or yours: a friendly sentence, the menu, a search. It's one more file, `404.html`, and it keeps people who'd otherwise be gone.
+
+### Going live
+For pages of HTML, CSS and JavaScript there are free places: GitHub Pages, Netlify, Cloudflare Pages. You connect them with your repository, and each push is online after a minute. HTTPS is included. A name of your own costs a few hundred rupees a year and looks more serious than a long address on a CV.
+
+```picture flow From your folder to the world
+folder | Files | tested at home
+shuffle | Push | to GitHub
+robot | Service | copies them to its servers
+globe | Address | with https
+phone | You | look at it on your phone
+```
+
+### Afterwards
+A site isn't a poster, it's a garden. Put a note in your calendar: once a month click through the links, check hours and prices, look at the texts. A page that wishes a happy new year in April tells visitors that nobody's at home.
+
+```worked How long does a visitor wait?
+given: The page weighs 3 MB; the line manages 4 megabits a second
+find: The time until everything is there, and after shrinking the page to 600 KB
+- 3 MB in megabits | 3 × 8 = 24
+- Time | 24 ÷ 4 = 6 seconds
+- After shrinking | 0.6 × 8 ÷ 4 = 1.2 seconds
+answer: Six seconds, and most people have left by then. 1.2 seconds, and they stay.
+```
+
+> Ask three people to find something on your site while you watch. Don't help, don't explain, only write down where they hesitate. These are your next three tasks.

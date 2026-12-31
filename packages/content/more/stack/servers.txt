@@ -234,3 +234,619 @@ answer: All users come back. With a parameter (`WHERE name = $1`) the same text 
 - JavaScript is too slow
 - It's enough if the form is well made
 = The browser belongs to the visitor. What happens there, he decides.
+
+# 3
+## 9 | 1
+### A number that a program can act on
+The status is the first thing a client reads, often the only thing. A browser decides by it whether to show an error, a search engine whether to forget the page, a monitoring tool whether to wake somebody at night. So the number is not decoration on top of the message: it *is* the message, and the text is for the human who looks into it later.
+
+```picture flow Read the first digit first
+check | 2xx | it worked
+loop | 3xx | look somewhere else
+person | 4xx | you did something wrong
+factory | 5xx | we did something wrong
+```
+
+The border between 4 and 5 answers the most important question: *does it help to try the same again?* After a 4xx, no: the request itself must change. After a 5xx, perhaps: the server may have recovered a second later. Clients build on this. A program that answers 500 to a typo makes them repeat it for ever.
+
+### The twelve that are enough
+| Status | Say it when | Typical mistake |
+| 200 OK | Here's what you asked for | Sending 200 with `{"error": …}` in it |
+| 201 Created | Something new exists | Forgetting to say where (`Location`) |
+| 204 No Content | Done, nothing to show | Sending a body all the same |
+| 304 Not Modified | Your copy is still good | Recalculating everything first |
+| 400 Bad Request | I can't make sense of this | Using it for every mistake |
+| 401 Unauthorized | I don't know who you are | Mixing it up with 403 |
+| 403 Forbidden | I know you, and the answer is no | Betraying that something secret exists |
+| 404 Not Found | There's no such thing | Sending 200 and an empty page |
+| 409 Conflict | It clashes with what's there | Sending 500 for a double email |
+| 422 Unprocessable | I understand it, but the values are wrong | Naming only the first of five mistakes |
+| 429 Too Many Requests | Slow down | Not saying for how long |
+| 500 Internal Error | We've made a mistake | Sending the stack trace along |
+
+### An error that helps
+Think of the person who gets the answer at eleven at night. “Invalid input” sends them searching for an hour. “`price` must be greater than 0” is repaired in a minute. A good error answers three questions: what's wrong, where it is, and what would be right. And it has the same form for all routes, so that the front end needs one piece of code for it, not twenty.
+
+```text The same shape everywhere
+HTTP/1.1 422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "title": "Some fields are wrong",
+  "status": 422,
+  "errors": {
+    "price": "must be greater than 0",
+    "name": "is missing"
+  },
+  "request_id": "8f3a-11"
+}
+```
+
+The type `application/problem+json` is a standard (RFC 9457), so tools already know it. The `request_id` is a small gift to yourself: the user reads it to you on the phone, and you find the matching lines in the log.
+
+```worked Which status?
+given: Someone sends `POST /orders` with a valid token. The JSON is correct, the product exists, but only 2 pieces are left and 5 are ordered.
+find: The status that fits
+- Could the text be read? | yes, so not 400
+- Do we know the person, and may they order? | yes, so neither 401 nor 403
+- Are the values possible in themselves? | 5 is a fine number, so not 422
+- Does it clash with the present state? | yes: only 2 left
+answer: 409 Conflict. Tomorrow, with new stock, the same request would succeed. That's the sign of a conflict.
+```
+
+! Never show the internals. A stack trace tells an attacker your framework, its version, your folders and perhaps a password in a connection text. Log it in full, send the number and a friendly sentence.
+
+> For each route, write down its failures before you write its success. Three to five lines are enough. Most routes have one way to work and four ways to fail, and the four are where the users call you.
+
+## 9 | 2
+### PUT, PATCH, and what's left out
+Both change something that exists. `PUT` sends the *whole* new version: a field that's missing is gone afterwards. `PATCH` sends only the difference: a field that's missing stays as it was. Most apps want PATCH, because a form for the price shouldn't have to know the description.
+
+That brings up a question that has cost many teams a day: what does `null` mean? “Delete the description” and “I didn't mention the description” are two different wishes. In JSON they can be told apart, `{"description": null}` against `{}`, but many languages turn both into the same empty value. Check for the *key*, not for the value.
+
+```compare PUT | PATCH
+You send | Everything | Only what changes
+Missing field | Is emptied | Stays
+Sent twice | Same result | Mostly the same result
+Fits | Settings, whole documents | Single fields of large things
+same: Both need the id in the address, and both answer 404 if it isn't there.
+```
+
+### Deleting, twice
+A delete button gets clicked twice, or the first answer gets lost on the train and the app tries again. What should the second DELETE say? Many answer 404, since nothing's there any more. Others answer 204 again, since the wish is fulfilled. Both are defensible; choose one and stay with it. What isn't allowed is a 500, because the code trips over an empty result.
+
+### Two people, one row
+Asha and Ravi open the same product. Asha changes the price to 80 and saves. Ravi, who still sees 60, corrects a typing mistake in the name and saves as well, with the old price in his form. Asha's change has vanished, and nobody has noticed. This is the **lost update**.
+
+```sequence The lost update
+Asha -> Server : GET product 7 (price 60)
+Ravi -> Server : GET product 7 (price 60)
+Asha -> Server : PUT price 80
+Ravi -> Server : PUT price 60, better name
+```
+
+The remedy is a version. The server sends it along, for instance in the `ETag` header, and the client sends it back with `If-Match`. If the version has moved on in the meantime, the server answers 412 or 409, and the app says: “Somebody has changed this. Look at the new version.” In the database it's a single additional condition.
+
+```sql One condition prevents it
+UPDATE products
+SET name = 'Masala Dosa', version = version + 1
+WHERE id = 7 AND version = 3;
+-- 1 row: saved.  0 rows: somebody was faster, answer 409.
+```
+
+This is called **optimistic locking**: you assume that it goes well, and check at the end. It costs nothing while nobody collides, and collisions are rare. The other way, locking the row while somebody has it on the screen, fails with the first person who goes to lunch with the page open.
+
+### Unique means: let the database decide
+“Is this email free?” followed by “then insert it” is two steps, and between them a second request can slip in. Two accounts with one email are the result, and it happens every week in a busy system. Only the database sees both. So put a `UNIQUE` rule on the column, just insert, and turn its refusal into a 409.
+
+> The pattern behind it: don't ask first and act then. Act, and be ready for a no.
+
+# 4
+## 9 | 1
+### Why a list in memory isn't enough
+A list in a variable is wonderful for learning: no installation, and everything is visible. It has three faults that no amount of cleverness repairs. After a restart it's empty. A second copy of the server has a list of its own, so the user sees an order that disappears when the page is reloaded. And two requests at the same moment can change it halfway each.
+
+```picture parts Who remembers what
+brain | Variable | until the restart, for this one process
+notebook | File | survives, but two writers destroy it
+cabinet | Database | survives, sorts, searches, and keeps order among many
+```
+
+### The repository: one door to the data
+In a small program, SQL stands wherever it's needed. In a year, the same question is written in eleven places, and a renamed column means eleven repairs. A **repository** is a class or module with functions that are called what they mean: `find(id)`, `save(order)`, `open_orders(customer)`. The route doesn't know whether PostgreSQL, a file or a list stands behind it.
+
+```layers Each layer talks only to the next one
+Route | reads the request, picks the status
+Service | the rules: may this order be cancelled?
+Repository | the only place that knows SQL
+Database | keeps it
+```
+
+This isn't about beauty, but about two very practical moments. In tests you put a list in place of the database, and they run in milliseconds. And when a query is slow, you know in which file it stands.
+
+! A repository that has a function for every column (`find_by_name`, `find_by_city`, `find_by_name_and_city` …) has turned into a second database. Give it functions for what the program *does*.
+
+### Values never go into the text of a query
+The most expensive line in the history of the web looks harmless:
+
+```text Never like this
+"SELECT * FROM users WHERE email = '" + email + "'"
+```
+
+If somebody types `' OR '1'='1` as an email, the condition is always true, and all users come back. The cure isn't filtering quotes, but separating the two: the query with placeholders, and the values beside it. The database then never reads a value as an instruction, whatever it contains. Every library offers this, and object mappers do it by themselves, as long as you don't glue text together yourself.
+
+### Connections are expensive, so share them
+Opening a connection to a database takes several milliseconds, often longer than the query. A **pool** opens ten or so at the start and lends them out. If all are lent, the next request waits. That explains a typical outage: one slow query holds all ten, and suddenly even the simplest page hangs.
+
+```worked How many requests can ten connections carry?
+given: A pool of 10 connections; each request keeps one for 20 ms
+find: The most requests in a second
+- One connection serves | 1,000 ms ÷ 20 ms = 50 requests
+- Ten of them | 10 × 50 = 500 requests a second
+- If the query takes 200 ms instead | 10 × 5 = 50 requests a second
+answer: 500. And a query that's ten times slower takes nine tenths of your capacity away.
+```
+
+? A user sees his new order, reloads, and it's gone; after another reload it's back. Two copies of the server are running. What's the likely cause?
+* The orders are kept in a variable, and each copy has its own
+- The browser has a cache
+- The database is too slow
+- The id is wrong
+= Each process has a memory of its own. Only a database is shared by all copies.
+
+## 9 | 2
+### Never return everything
+`GET /products` works beautifully with twelve products. With 200,000, it reads for seconds, fills the server's memory, and sends the phone 60 megabytes. The problem isn't seen in development, because there it's twelve. So every list has a limit from the first day, even if nobody asked for one, and a highest limit that the client can't exceed.
+
+### Two ways to turn the page
+```compare Page number (offset) | Bookmark (cursor)
+Address | `?page=3&size=20` | `?after=1042&size=20`
+The database | Reads 40 rows, throws them away, gives 20 | Jumps to 1042 and gives 20
+Page 5,000 | Slow | As fast as page 1
+Something new on top | A row appears twice | Nothing shifts
+Jump to page 17 | Possible | Not possible
+same: Both need a fixed order, with a unique column at the end.
+```
+
+Page numbers suit an admin table with a few thousand rows. A feed that people scroll through without an end needs the bookmark. Notice the last line of the table: if you sort by date only, and three rows have the same date, the database may give them in another order each time. Then rows appear twice, or never. Add the id: `ORDER BY created DESC, id DESC`.
+
+```sql The bookmark, in SQL
+SELECT id, name, created
+FROM products
+WHERE (created, id) < ('2026-03-01', 1042)
+ORDER BY created DESC, id DESC
+LIMIT 21;   -- one more than shown: if it comes, there's a next page
+```
+
+The trick with the additional row saves you a second query. You ask for 21, show 20, and know whether to offer “Show more”.
+
+### Filters: a list of what's allowed
+Filters arrive as text from outside: `?city=Pune&sort=price`. The *values* go into placeholders, as always. But the name of a column can't be a placeholder. So keep a list of allowed names, and refuse everything else with a 400. Whoever puts `sort` directly into the query has built the same hole again that the placeholders closed.
+
+```text A dictionary is the guard
+sort = {"price": "price ASC", "-price": "price DESC", "new": "created DESC"}
+order = sort.get(wish)          # nothing found: answer 400
+```
+
+### How many are there in all?
+“Page 3 of 9,812” needs a count, and counting 200,000 rows takes longer than fetching twenty. Often nobody needs the number. “Next” is enough, or “more than 1,000”. If it has to be there, count only on the first page, and keep the result for a minute.
+
+> An index on the filtered and the sorted columns, in this order, turns both into a jump: `(city, created DESC, id DESC)`. Look at the query plan before and after. It's the most satisfying ten minutes of the week.
+
+# 5
+## 9 | 1
+### Two questions that are often confused
+**Authentication** asks who you are. **Authorisation** asks what you may do. The first happens once, at the door; the second at every single thing you touch. Both have their own status, 401 and 403, and most real holes are in the second: people check carefully who's logged in, and then let Ravi open `/orders/17`, which is Asha's.
+
+### A password is never stored
+You can't lose what you don't have. So the server keeps no passwords, only a fingerprint of each: a **hash**. From the password to the fingerprint is easy, backwards is impossible. At the next login, the typed password is hashed again and compared.
+
+```picture flow What happens to a password
+key | Password | typed by the user
+salt | + salt | random, different for everyone
+hourglass | Slow hash | a tenth of a second on purpose
+cabinet | Stored | salt and result
+```
+
+Two details decide. The **salt** is a random text for each user; without it, equal passwords would have equal fingerprints, and one table of the million most frequent ones would open them all. And the hash is **slow on purpose**: bcrypt, scrypt or Argon2, not SHA-256. For your login, 100 ms don't matter. For somebody who has stolen the table and wants to try ten thousand million passwords, it's the difference between an afternoon and a few centuries.
+
+```worked What slowness buys
+given: A thief tries 10,000,000,000 passwords for one account. SHA-256: 10,000,000,000 tries a second on a graphics card. bcrypt: about 20,000 a second.
+find: The time for each
+- SHA-256 | 10¹⁰ ÷ 10¹⁰ = 1 second
+- bcrypt | 10¹⁰ ÷ 20,000 = 500,000 seconds ≈ 6 days
+answer: One second against six days, for each single user, since every one has a salt of his own.
+```
+
+### Session or token
+After the login, the server hands out something that proves it next time. There are two kinds.
+
+```compare Session | Token (JWT)
+What the client has | A random number | A signed slip with data on it
+Where the data is | On the server | On the slip itself
+Checking it | Look it up | Verify the signature
+Log out everywhere | Delete the row | Hard: it's valid until it expires
+Good for | Websites | Many services, apps
+same: Whoever has it, is you. Send it over HTTPS only, and never in the address.
+```
+
+A JWT is **signed, not encrypted**. Everybody can read what's on it; nobody can change it without breaking the signature. So a user id and a role may stand there, a phone number or a secret must not. Because it can't be taken back, it lives for minutes, and a second, long-lived token that's stored on the server renews it.
+
+! In the browser, the safest place is a cookie with `HttpOnly`, `Secure` and `SameSite=Lax`. Then JavaScript can't read it, not even the malicious one that slipped in through a comment. In `localStorage`, every script on the page can.
+
+? Why does each user get a salt of his own?
+* So that equal passwords don't have equal hashes, and one prepared table doesn't fit all
+- So that the hash is shorter
+- So that the password can be read again
+- So that the login is faster
+= Without a salt, one list of prepared hashes opens every account with a popular password.
+
+## 9 | 2
+### Roles, rights, and whose it is
+“Admins may do everything, users nothing” holds for a week. Then there's a teacher who may enter marks, but only for his class, and a clerk who may see invoices, but not change them. Three questions, always in this order, cover nearly every case.
+
+```diagram Three gates before the work
+(Request) -> {Do I know you?}
+{Do I know you?} -> [401] : no
+{Do I know you?} -> {Does your role allow this?} : yes
+{Does your role allow this?} -> [403] : no
+{Does your role allow this?} -> {Is this thing yours?} : yes
+{Is this thing yours?} -> [404 or 403] : no
+{Is this thing yours?} -> (Do it) : yes
+```
+
+The first two can be answered before the route runs, by a guard that stands in front of many routes. The third can't: it needs the row from the database. That's why it gets forgotten, and why it leads the list of the most frequent holes in APIs, year after year. It has a name: *broken object level authorisation*. All an attacker does is count up the number in the address.
+
+### Put the owner into the question
+The safest check is one that can't be forgotten, because it's part of the query:
+
+```sql No second step that could be missing
+SELECT * FROM orders
+WHERE id = 17 AND customer_id = 42;   -- 42 comes from the token, never from the request
+```
+
+If nothing comes back, answer 404. Not 403! With 403 you'd be saying “order 17 exists, but isn't yours”, and that's already news to somebody who's fishing. And note the comment: who you are comes from the token. An id in the JSON body is a wish, not a proof.
+
+### Closed unless opened
+Write the rule so that forgetting makes it *too strict*. If every route is protected by default and the few public ones are marked, then a forgotten mark means that somebody complains within an hour. The other way round, a forgotten guard means that nobody complains, and you read about it in the newspaper.
+
+| Matrix | Student | Teacher | Admin |
+| See own marks | yes | yes | yes |
+| Enter marks | no | own class | yes |
+| Change a role | no | no | yes |
+
+Such a table belongs at the beginning of the project, on paper, agreed with the people who use it. From it you get the guards, and from it you get the tests: each cell is one test, including the ones that say no.
+
+> Test with two accounts. Log in as Asha, copy an address, log in as Ravi, paste it. This takes two minutes and finds more than most scanners.
+
+# 6
+## 9 | 1
+### What a test of a route really tests
+You could test each function alone, and all could be right, while the program is broken: the address has a typing mistake, the JSON field is called `Name` instead of `name`, the guard is missing. A test that *calls the route*, as a client would, goes through everything: address, reading, rules, database, status and answer. For a server, these are the tests with the best return for the effort.
+
+```layers From many and fast to few and slow
+End to end: a browser clicks through the shop | a handful
+Route tests: request in, response out | most of your tests
+Unit tests: one function with tricky rules | where the rules are tricky
+```
+
+### Three parts, one sentence
+Every good test has the same shape. **Arrange**: what's there before. **Act**: one call. **Assert**: what must be true afterwards. Its name is a sentence about behaviour, such as “a sold-out product can't be ordered”, so that a failing test reads like a complaint from a customer. If the name contains “and”, it's mostly two tests.
+
+```text The shape, in any language
+# a sold-out product can't be ordered
+create product with stock 0            arrange
+answer = POST /orders {product, 1}     act
+answer.status == 409                   assert
+stock is still 0                       assert that nothing changed
+```
+
+The last line is the one beginners leave out. After a refusal, look whether really *nothing* has happened. An order that answers 409 and lowers the stock all the same is worse than none.
+
+### The cases worth writing
+| Kind | Question | Example |
+| The good one | Does it do its job? | 201, and the thing can be read |
+| Nothing | What if it's missing or empty? | `{}`, an empty list |
+| The edges | What about the first, the last, zero? | quantity 0, 1, the last piece |
+| Someone else | What if it isn't his? | Ravi asks for Asha's order |
+| Twice | What about a repetition? | The same payment again |
+
+### Each test starts from zero
+Tests that build on each other are a house of cards: the third fails, and so do the twenty after it. Every test makes the data it needs and leaves nothing behind. The two usual ways: a fresh database in memory for each test, or a transaction that's rolled back at the end. Then they can run in any order, and side by side.
+
+! Don't test the framework. “Does the router find the route” has been tested by its makers. Test *your* rules: what you'd be ashamed of if it went wrong.
+
+? A test creates an order and expects 409 because the product is sold out. What should it check as well?
+* That no order was stored and the stock hasn't changed
+- That the server is written in the right language
+- How long the answer took
+- That the name of the product is short
+= A refusal must change nothing. An order that answers 409 and is stored all the same is the worst case.
+
+## 9 | 2
+### A red test is a gift with an address
+Beginners see red and start changing things. Stop, and read. The output has three facts, and they are always there: *which* test (the promise that was broken), *what was expected and what came*, and *where*, a file and a line. Read them aloud. In half of all cases, the sentence “I expected 201 and got 422” already tells you that it's the request that's wrong and not the program.
+
+```picture flow From red to green
+eye | Read | expected, got, where
+magnifier | Repeat | only this one test
+question | Guess | one cause, said aloud
+hammer | Change | one thing
+check | Run all | nothing else broken
+```
+
+### Make it small
+Run only the failing test. Then make the case smaller: does it fail with one order as well? With no discount? Each thing you can take away without the test turning green is not the cause. After five cuts, you're looking at three lines, and there the mistake has no place left to hide.
+
+### Which side is wrong?
+A test compares two things that people wrote: the program and the expectation. Both may be mistaken. Ask: what does the *rule* say? If the shop has decided that deleted products aren't shown, and the test still expects them, then the test is out of date. Changing an expectation is fine if you can name the decision behind it. Changing it because “then it's green” is like painting over the oil light in a car.
+
+```compare The test is right | The program is right
+You see | A user would complain too | The rule has changed
+You change | The program | The test, with a reason in the commit
+Danger | None | You've just switched off the alarm
+same: Say in one sentence what should happen, before you touch either.
+```
+
+### Now green, then red again
+A test that fails on some days and not on others is called *flaky*. It has a cause, always one of four: time (it compares with “now”), order (another test left something behind), chance (random values, unsorted results), or impatience (it waits 100 ms where 120 are needed). Find out which. Whoever runs it again until it's green teaches the whole team to ignore red.
+
+> When a user reports a mistake, first write the test that shows it. See it fail. Then repair. Now you know that it's repaired, and that it will never come back unnoticed.
+
+# 7
+## 9 | 1
+### The answer also carries instructions
+Headers aren't only for content types. With a few lines, the server tells the browser how careful it should be with this page. These lines cost nothing, and they close whole classes of attacks. Most sites forget them, and there are free pages that check yours in a second.
+
+| Header | What it tells the browser | Against |
+| Strict-Transport-Security | Come only over HTTPS, for a year | Listening in a café |
+| Content-Security-Policy | Run scripts only from here | Injected scripts |
+| X-Content-Type-Options: nosniff | Don't guess the type | Pictures that are programs |
+| X-Frame-Options: DENY | Don't show me in a frame | Hidden buttons on top of yours |
+| Referrer-Policy | Don't tell others where he came from | Leaking addresses |
+
+The strongest of them is the **Content Security Policy**. It says from where scripts, styles and pictures may come. If an attacker manages to put a `<script>` into a comment, the browser sees that it isn't on the list and doesn't run it. Begin with `default-src 'self'`, open only what's needed, and use the mode “report only” for a week before you switch it on.
+
+### CORS, the misunderstood one
+A page from `shop.example` calls the API at `api.example`. The browser blocks the answer and writes something red about CORS. Beginners think of the server's protection. It's the other way round: the rule protects the *user*. Without it, any page you open could read your mail in another tab, with your cookies.
+
+```sequence The browser asks first
+Browser -> API : OPTIONS /orders, I come from shop.example
+API --> Browser : shop.example may use GET and POST
+Browser -> API : POST /orders
+API --> Browser : 201 Created
+```
+
+The server names who may read its answers. `*` means everybody, and that's right only for data that's public anyway. With cookies, `*` isn't even allowed. And don't forget: CORS stops *browsers*. A script with `curl` ignores it completely, so it never replaces a login.
+
+### Fields that nobody should see
+Many frameworks turn a whole object into JSON with one line. It's convenient, and that's how `password_hash`, `is_admin` and the internal notes about a customer get into the answer. Nobody sees them on the page, and everybody can see them in the browser's network tab.
+
+So write a type of its own for what goes out, with exactly the fields that are allowed. The same applies in the other direction. If the route copies every field of the request into the row, somebody will send `"role": "admin"` along with his new name. This is called *mass assignment*, and in 2012 it opened up even a very well-known code host for a weekend.
+
+```compare List what's allowed | List what's forbidden
+A new secret column | Stays hidden by itself | Is visible until somebody remembers
+Work | One line for each new field | None, until it goes wrong
+same: Both need a test that looks at the raw answer.
+```
+
+> Open the network tab on your own app and read three answers slowly, field by field. Ask of each: would I print this on a postcard?
+
+## 9 | 2
+### Counting is the whole art
+A program that tries passwords doesn't get tired. One that has 1,000 tries a second goes through the 10,000 most popular passwords in ten seconds. With five tries a minute, it needs a day and a half for one account, and somebody notices. That's **rate limiting**: count who asks how often, and answer 429 when it's too much.
+
+```worked Five a minute
+given: A list of 10,000 frequent passwords; the login allows 5 tries a minute
+find: The time for the whole list
+- Tries in an hour | 5 × 60 = 300
+- Hours | 10,000 ÷ 300 ≈ 33
+answer: 33 hours for one account, against 10 seconds without a limit.
+```
+
+### Four ways to count
+| Way | How it works | Weak point |
+| Fixed window | 100 in each minute, then from 0 | 200 around the full minute |
+| Sliding window | Remember the times of the last requests | Memory for each user |
+| Token bucket | A bucket fills with 10 a second, each request takes one | Two numbers to keep, that's all |
+| Queue | Work one after the other | Everybody waits |
+
+The **token bucket** is the usual choice: it allows a short burst (a page that loads ten things at once) and holds the average. You store only two numbers for each user: how many tokens there are, and when you last looked.
+
+```run A bucket that holds 3 and gets 1 token a second
+tokens, last = 3.0, 0.0
+for now in [0.0, 0.1, 0.2, 0.3, 1.5, 1.6, 4.0]:
+    tokens = min(3, tokens + (now - last) * 1)
+    last = now
+    if tokens >= 1:
+        tokens -= 1
+        print(f"{now:3.1f} s  let through, {tokens:.1f} left")
+    else:
+        print(f"{now:3.1f} s  429, only {tokens:.1f} there")
+```
+
+### Count whom?
+By IP address, a whole college behind one router shares a limit. By account, an attacker tries one password on 10,000 accounts and never reaches it. So for a login take both: few tries for each account, and more for each address. Behind a proxy, the address that arrives is the proxy's; the real one is in a header, which you may trust only if your own proxy has written it.
+
+If there are several servers, each one's own memory isn't enough, because every copy would allow the full number. The counters then belong in a shared place, mostly Redis.
+
+### Say it kindly
+A 429 should contain `Retry-After: 30`. Good clients wait for exactly that long. Without it, they all try again at once, and the overload feeds itself. For the login, don't lock the account for good: otherwise anybody can lock out anybody else by typing wrong passwords. Slow down instead, with a waiting time that doubles.
+
+! Always answer a failed login with the same sentence, “Email or password is wrong”, and take the same time for it. “This email doesn't exist” gives an attacker a list of your customers for free.
+
+? A login allows 5 tries a minute for each account, and nothing else is counted. How does an attacker get around it?
+* He tries one popular password on very many accounts
+- He uses a longer password
+- He switches to HTTPS
+- He sends fewer headers
+= One try on each of 10,000 accounts stays below every account's limit. Count by address as well.
+
+# 8
+## 8 | 1
+### The fastest request is the one that isn't sent
+A page has a logo, a stylesheet, a list of cities. They didn't change today, and won't tomorrow. If the browser has them already, why fetch them again? With one header, `Cache-Control`, the server says how long a copy may be used without asking.
+
+| Value | Means | For |
+| `max-age=31536000, immutable` | A year, never ask | Files with a number in their name |
+| `max-age=60` | One minute | Lists that may be a little old |
+| `no-cache` | Keep it, but ask each time | HTML pages |
+| `no-store` | Don't keep it at all | Bank account, health data |
+| `private` | Only in the user's own browser | Everything with his name on it |
+
+`no-cache` is the most misleading name on the web: it *does* store the copy. Only `no-store` stores nothing. This is asked in interviews with a smile.
+
+### “Is my copy still good?”
+For things that may change at any time, there's a middle way. The server sends a fingerprint of the content, the **ETag**. Next time, the browser asks: “I have version `a1b2`. Is that still right?” If so, the answer is 304 without a body: a few bytes instead of 200 kilobytes.
+
+```sequence Asking with a fingerprint
+Browser -> Server : GET /cities
+Server --> Browser : 200, ETag "a1b2", 200 KB
+Browser -> Server : GET /cities, If-None-Match "a1b2"
+Server --> Browser : 304, nothing else
+```
+
+It saves the way over the line, not the work: to know the fingerprint, the server may have to produce the whole answer first. A version number or a “last changed” from the database makes that cheap as well.
+
+### How do I get rid of an old file?
+You can't reach into a million browsers. So don't change a file that has been cached for a year: give it a new *name*. `app.4f9c.js` becomes `app.77b0.js`, and the page, which is always asked for anew, names the new one. Build tools do this by themselves. The rule: **pages short, files long**.
+
+### The danger in the middle
+Between browser and server there may be shared caches: a company's proxy, a content network. If an answer with Asha's name is stored there without `private`, then Ravi gets Asha's page. This has happened to large shops on their busiest day. If the answer depends on who asks, say so: `private`, or `no-store` if it's sensitive.
+
+```worked What a cache saves
+given: 1,000,000 visits a day, each loads 400 KB of files; 80 percent of the visitors have been here before
+find: The data sent, with and without long caching
+- Without | 1,000,000 × 400 KB = 400 GB
+- With | 200,000 × 400 KB = 80 GB
+answer: 320 GB less each day, and for four of five visitors the page is simply there.
+```
+
+> Open the network tab and load your page twice. The second time, most lines should say “disk cache” or 304. Each line that doesn't is a question to you.
+
+## 9 | 2
+### Remember what was expensive
+The list of the ten best-selling products takes 400 ms, because a million orders are added up. It's asked for 50 times a second, and it changes hardly at all in a minute. So work it out once, and give the same answer for a minute. That's a cache on the server: a dictionary with an expiry date, in memory or in Redis.
+
+```picture flow Cache aside
+person | Request | best sellers, please
+cabinet | Look | is it there and fresh?
+factory | Miss | work it out, 400 ms
+box | Put in | for 60 seconds
+check | Hit | 1 ms
+```
+
+```worked Is it worth it?
+given: 50 requests a second; working it out takes 400 ms, a hit 1 ms; kept for 60 seconds
+find: The computing time for each minute
+- Without a cache | 50 × 60 × 0.4 s = 1,200 s
+- With | 1 × 0.4 s + 2,999 × 0.001 s ≈ 3.4 s
+answer: 1,200 seconds of work in each minute would need twenty processors. Now it's 3.4 seconds.
+```
+
+### The two hard things
+There's an old joke that computing has only two hard problems: naming things and getting rid of old cache entries. The second one is meant seriously. Three ways, from simple to exact:
+
+| Way | How | Price |
+| Let it expire | 60 seconds, done | Up to 60 seconds old |
+| Throw it out on change | Whoever writes, deletes the key | Easy to forget one place |
+| Version in the key | `products:v18` | Old entries lie around until they expire |
+
+Begin with expiry. Ask the people who use it, “may this be a minute old?”, and you'll be surprised how often the answer is yes. A price at the checkout may not, and it should come from the database every time.
+
+### When everybody misses at once
+The entry expires, and in the same moment 50 requests arrive. All find nothing, and all begin the expensive work. The database falls over, although there's a cache. It's called a **stampede**. The remedy: only the first may calculate, the others wait for its result or get the old one for another second. Also spread the expiry a little, 55 to 65 seconds instead of exactly 60, so that not everything expires together.
+
+### What doesn't belong there
+Not what's cheap: a query by primary key takes less than a millisecond, and a cache only adds a place for mistakes. Not what's different for everybody, because nobody hits it twice. And never the only copy: a cache may lose everything at any time, and the program must carry on, only slower. If it can't, it's not a cache but a database without a backup.
+
+! Watch out for the key. `orders` instead of `orders:42` shows every customer the orders of the first one. The key must contain *everything* the answer depends on: user, language, page, filter.
+
+? A cached list has 60 seconds to live. A shopkeeper changes a price and still sees the old one. Which is the most sensible first question?
+* May the list be a minute old, or must the change remove the entry?
+- How do we make the database faster?
+- Which language is the server written in?
+- Can the shopkeeper use another browser?
+= Often a minute is fine and nothing needs to be built. If not, whoever writes must remove the entry.
+
+# 9
+## 9 | 1
+### Two questions a machine asks your program
+In production, nobody looks at your program. Another program does, every few seconds: the load balancer, the container platform. It asks two different questions, and mixing them up causes outages.
+
+```compare Liveness: are you alive? | Readiness: can you work?
+Route | `/health` | `/ready`
+Checks | Only that it answers | Database, cache, migrations
+If it fails | It's restarted | It gets no more visitors for now
+Mistake | Asking for the database here | Always saying yes
+same: Both answer in milliseconds, and both are open without a login, so they reveal nothing.
+```
+
+Think it through. The database is away for ten seconds. If *liveness* checks the database, all copies are restarted at once, and when it's back, twenty programs start at the same time and knock it down again. If *readiness* checks it, they step aside, wait, and carry on. A small difference in a small route.
+
+### Settings come from outside
+The same program runs on your laptop, in tests and in production. What differs are addresses, passwords and switches. They belong in **environment variables**, not in the code. Three rules make it safe.
+
+One: check everything at the start. If `DATABASE_URL` is missing, stop at once with a clear sentence, not three hours later with the first order. Two: secrets never go into Git, not even for a minute, because the history keeps them for ever. Commit an `.env.example` with names and invented values. Three: write defaults for development only, never for a secret. A program that starts with the password `changeme` in production has been published.
+
+```text Stop early, say why
+$ start
+Missing setting: DATABASE_URL
+Example: postgres://user:password@localhost:5432/shop
+See .env.example
+```
+
+### Leave politely
+When a new version comes, the old one gets a signal, `SIGTERM`, and then a few seconds. If it stops at once, the customer whose payment was just running sees an error. So: accept nothing new, finish what's running, close the connections, go. This is called *graceful shutdown*. Many frameworks have it built in, but only if your own background jobs listen as well.
+
+### Logs that can be searched
+`print("here")` helps you today. In production there are forty copies writing at once, and one asks: what happened with request `8f3a`? So write one line for each event, as JSON, with time, level, request id, route, status and duration. And decide what never goes in: passwords, tokens, whole card numbers, health data. Logs are read by more people than the database.
+
+> Start your program with an empty environment. If it says in one sentence what's missing, the next colleague will thank you on his first day.
+
+? The database can't be reached for 20 seconds. Which route should fail, so that the copies aren't all restarted?
+* Readiness only
+- Liveness only
+- Both
+- Neither
+= A copy that isn't ready gets no visitors and waits. If liveness fails, it's restarted, which doesn't bring the database back.
+
+## 9 | 2
+### “Works on my machine” in a box
+Your laptop has a certain version of the language, certain libraries, a file somewhere that you've forgotten. A **container** packs all of that together with the program. What runs on your computer is, byte for byte, what runs in production. The recipe is a `Dockerfile`, and its order matters: what rarely changes comes first, so that it doesn't have to be built again each time.
+
+```layers A good order for the recipe
+Base image with the language | changes twice a year
+Libraries from the lock file | changes weekly
+Your code | changes twenty times a day
+Start command, as a user without rights | hardly ever
+```
+
+If you copy the code before installing the libraries, each changed comma installs everything again: four minutes instead of ten seconds. And run it as an ordinary user, not as root. If somebody breaks in, he should find an empty room.
+
+### The way out
+```picture flow From the commit to the customer
+notebook | Commit | small, with a sentence
+robot | Tests | nobody has to remember them
+box | Image | with the commit's name
+scales | Staging | like production, without customers
+rocket | Production | first a few percent
+eye | Watch | errors, speed, orders
+```
+
+Every step is automatic, and every step may say stop. The point isn't speed alone. If going live is boring, people do it five times a day with ten changed lines each. If it's an adventure, they do it once a month with four thousand, and nobody knows which one broke it.
+
+### Change the database first, and gently
+Old and new code run side by side for a few minutes. If you rename a column in one go, one of the two is broken in this time. So go in steps that both can live with: **add** the new column, write to both, copy the old values, read from the new one, and only then remove the old one. Four small deployments instead of one brave one. It's called *expand and contract*.
+
+### A way back
+Before each deployment, answer one question: how do we get back in five minutes? With images that's easy, start the previous one. With the database it isn't, and that's a further reason for the gentle steps. A **feature flag** is even faster: the new code is there, but switched off, and it's switched on for one percent of the users, then ten, then all.
+
+| Look at | In the first ten minutes | Go back if |
+| Share of 5xx | Before and after | It doubles |
+| Slowest one percent (p99) | Before and after | It gets much slower |
+| What the business counts | Orders a minute | It falls |
+
+! A green deployment only means that the program *starts*. Whether it works, the numbers tell you. Stay for ten minutes. And don't do it on a Friday at five.
+
+> Do a dress rehearsal: break something on purpose, on staging, and measure how long it takes until you're back at the old version. If nobody knows how, you've found the most important task of the week.

@@ -256,3 +256,758 @@ Never give text a fixed `height`. As soon as somebody chooses larger letters or 
 - `overflow: visible;`
 - `margin: 0;`
 = It may shrink with the column, and keeps its proportions.
+
+# 4
+## 7 | 1
+### Two kinds of behaviour
+Every element decides how it stands among the others. A **block** takes a line of its own and as much width as it can get: paragraphs, headings, sections. An **inline** element flows with the text like a word: links, `<strong>`, `<span>`. Most surprises in a layout come from giving one of them a job for the other.
+
+| | block | inline | inline-block |
+| Begins a new line | yes | no | no |
+| Width and height work | yes | **no** | yes |
+| Margin above and below | yes | **no** | yes |
+| Padding above and below | yes | painted, but overlaps the lines | yes |
+
+The bold ones explain a typical half hour: you give a link `height: 40px`, and nothing happens. A link is inline, and inline elements have no height of their own. `display: inline-block` solves it: it stands in the line and is a real box.
+
+```css A link that you can hit with a thumb
+.button {
+  display: inline-block;
+  padding: 0.7rem 1.2rem;
+}
+```
+
+### The gap nobody ordered
+Two `inline-block` boxes stand beside each other, with a small gap that no rule explains. It's the *space* between the tags in your HTML: like words, inline elements are separated by a blank. In the past people wrote comments between the tags to get rid of it. Today you take flexbox, which ignores such blanks, and set the distance on purpose with `gap`.
+
+### Margins that swallow each other
+Two paragraphs, one with 20 pixels below, the next with 30 above. The distance isn't 50, it's 30: the larger one wins. This **margin collapse** is meant for text, so distances don't double. It only happens above and below, only between blocks, and never within flex or grid.
+
+```worked How large is the distance?
+given: h2 with margin-bottom 24px; the following p with margin-top 16px; both in an ordinary section, then in a flex column
+find: The distance in both cases
+- Ordinary section | the larger one: 24px
+- In the flex column | they add up: 24 + 16 = 40px
+answer: 24 and 40 pixels. If a distance changes after you've added `display: flex`, this is why.
+```
+
+### Gone, or only invisible?
+```compare display: none | visibility: hidden | opacity: 0
+Takes up room | No | Yes | Yes
+Can be clicked | No | No | **Yes**
+Read aloud | No | No | Yes
+same: You don't see it. But only the first one is really gone.
+```
+
+> In the developer tools, look at `display` first whenever a size “doesn't work”. In half of all cases the answer stands there.
+
+## 8 | 2
+### Taking an element out of the row
+Normally the boxes stand one after the other, like people in a queue. This is the *normal flow*. `position` lets one step out. Five values, and one question for each: does it keep its place in the queue, and what is it measured from?
+
+| Value | Its place | Measured from | Typical use |
+| `static` | Kept | – | The default |
+| `relative` | Kept | Itself | As an anchor for others |
+| `absolute` | **Given up** | The nearest positioned parent | A badge on a card |
+| `fixed` | Given up | The window | A chat button |
+| `sticky` | Kept | Its place, until it reaches the edge | The head of a table |
+
+### The pair you'll use a hundred times
+A badge should sit at the top right corner of a card. `position: absolute` alone sends it to the corner of the *page*, because it looks for the nearest parent that is positioned and finds none. So the card gets `position: relative`. It doesn't move, but it becomes the anchor.
+
+```css The anchor and the badge
+.card  { position: relative; }
+.badge { position: absolute; top: 8px; right: 8px; }
+```
+
+! If something flies to the wrong corner, an anchor is missing. Go up the parents in the developer tools, and look which one is the first with a `position`.
+
+### Sticky, and why it doesn't stick
+`position: sticky; top: 0` flows along and stays at the edge. If it doesn't, it's one of three things. `top` is missing: without it, it doesn't know where to stop. A parent has `overflow: hidden` or `auto`: then it sticks to that one, which doesn't scroll. Or the parent isn't higher than the element, so there's no way along which it could stick.
+
+### Who lies on top?
+Positioned elements can cover each other. `z-index` decides, the larger number on top. Then comes the moment in which 9999 doesn't help. The reason is a **stacking context**: some properties (`opacity` below 1, `transform`, `position` with a `z-index`) make an element a closed box. Its children are only compared among themselves, and the whole box has one height to the outside.
+
+```layers Numbers that everybody on the team knows
+Messages | z-index 40
+Dialog | z-index 30
+Menu | z-index 20
+Sticky header | z-index 10
+Everything else | no z-index at all
+```
+
+Four fixed steps instead of a race with ever longer numbers. For a real dialog, take `<dialog>`: it lies on a layer of its own above everything, without any number.
+
+> Before you reach for `absolute`, ask whether flexbox or grid can do it. Absolute boxes don't know their neighbours, so with a longer text they lie on top of each other.
+
+# 5
+## 8 | 1
+### The parent arranges its children
+Before flexbox, people fought with floats and tables to put two boxes beside each other. Now it's one line on the *parent*: `display: flex`. The children become items and line up. You no longer say “put yourself there”, but “arrange yourselves like this”.
+
+```picture parts Two axes, that's all
+road | Main axis | the direction of the row: justify-content
+ruler | Cross axis | across to it: align-items
+shuffle | gap | the distance between two items
+```
+
+The names confuse everybody at first. Remember it this way: **justify** works *along* the row, **align** *across* it. If you turn the direction with `flex-direction: column`, both turn along. So `justify-content: center` centres horizontally in a row and vertically in a column.
+
+```css A header, complete
+.header {
+  display: flex;
+  align-items: center;             /* across: on one height */
+  justify-content: space-between;  /* along: one left, one right */
+  gap: 1rem;
+}
+```
+
+| `justify-content` | Result |
+| `flex-start` | All at the beginning |
+| `center` | All in the middle |
+| `space-between` | First and last at the edges, equal gaps between |
+| `space-evenly` | The same gap everywhere, at the edges too |
+
+### The famous centring
+For twenty years, “how do I centre a box vertically?” was the running joke of web design. Today it's three words long:
+
+```css Exactly in the middle
+.stage { display: grid; place-items: center; min-height: 100vh; }
+```
+
+### Equal heights as a gift
+Three cards beside each other, with texts of different length. Because `align-items` begins as `stretch`, all are as high as the highest. If the button should be at the bottom in each card, make the card a flex column too and give the button `margin-top: auto`: an automatic margin swallows all the free room. The same trick pushes the last entry of a menu to the right with `margin-left: auto`.
+
+> Draw a frame around the parent (`outline: 1px solid red`) while you try things out. Most confusion comes from not seeing how large the parent really is.
+
+## 8 | 2
+### Three numbers behind one word
+`flex: 1` stands in every tutorial, and few can say what it means. It's a short form of three questions to an item.
+
+| Part | Question | Default |
+| `flex-grow` | May you grow if there's room left? | 0: no |
+| `flex-shrink` | May you shrink if there's too little? | 1: yes |
+| `flex-basis` | How large would you like to be? | `auto`: your content |
+
+`flex: 1` means `1 1 0`: grow, shrink, and start from zero. So the *whole* width is shared equally, whatever is in it. `flex: auto` means `1 1 auto`: start with the content and share only the rest, so an item with more text gets wider.
+
+```worked Who gets how much?
+given: A row of 900px. Three items with a basis of 200px each and flex-grow 1, 1 and 2
+find: Their widths
+- Used by the bases | 3 × 200 = 600
+- Left over | 900 - 600 = 300
+- One part | 300 ÷ (1 + 1 + 2) = 75
+- Widths | 200 + 75, 200 + 75, 200 + 150
+answer: 275, 275 and 350 pixels. The numbers share the *rest*, not the whole.
+```
+
+### The text that won't get shorter
+A row with a long file name and a button: the name pushes the button out of the picture, although shrinking is allowed. The reason: an item doesn't get smaller than its content, `min-width: auto`. Take this limit away, and it works. This line is worth remembering, because the mistake looks so mysterious:
+
+```css The three lines for long names
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+```
+
+### Wrapping
+Without `flex-wrap: wrap`, ten labels squeeze themselves into one line until they're unreadable. With it, they flow on to the next like words. Combined with a basis, you get a grid that needs no media query:
+
+```css Cards that find their own number of columns
+.cards { display: flex; flex-wrap: wrap; gap: 1rem; }
+.cards > * { flex: 1 1 240px; }   /* at least about 240px, otherwise a new line */
+```
+
+One flaw remains: if one card is left alone in the last line, it becomes as wide as the page. If that bothers you, you want grid.
+
+```compare flex | grid
+Thinks in | One row | Rows and columns
+Who decides | The content | The grid
+Good for | Menus, buttons, labels | Pages, galleries, forms
+same: Both have gap, align and justify, and both may be nested into each other.
+```
+
+# 6
+## 8 | 1
+### First the grid, then the content
+With flexbox, the boxes decide how much room they take. With grid, you draw the lines first, like a sheet of squared paper, and then put things on it. This makes it right for whatever has to line up in *both* directions.
+
+```css A page with a sidebar
+.page {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1.5rem;
+}
+```
+
+`fr` is a share of the free room. The column with 220 pixels gets its part first, the rest goes to `1fr`. With `1fr 2fr`, the second is twice as wide as the first. Percentages would forget the gaps, and the whole would be wider than the page; `fr` subtracts them.
+
+```worked How wide are the columns?
+given: A width of 1,000px, columns `200px 1fr 2fr`, gap 20px
+find: The three widths
+- Gaps | 2 × 20 = 40
+- Free | 1,000 - 200 - 40 = 760
+- One fr | 760 ÷ 3 ≈ 253
+answer: 200, 253 and 507 pixels.
+```
+
+### Names instead of numbers
+The nicest part of grid: you draw the page as text. Whoever reads the CSS sees the layout.
+
+```css You can see it
+.page {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  grid-template-areas:
+    "head head"
+    "menu main"
+    "foot foot";
+}
+header { grid-area: head; }
+nav    { grid-area: menu; }
+main   { grid-area: main; }
+footer { grid-area: foot; }
+
+@media (max-width: 700px) {
+  .page { grid-template-columns: 1fr; grid-template-areas: "head" "main" "menu" "foot"; }
+}
+```
+
+For the phone, only the drawing changes. But remember that the Tab key follows the HTML and not the picture: if both differ a lot, keyboard users get lost.
+
+### Cells that span
+Lines are numbered from 1. `grid-column: 1 / 3` goes from line 1 to line 3, so over two columns. `grid-column: 1 / -1` goes from the first to the last, whatever their number: good for a heading over everything. `span 2` says “two, wherever you are”.
+
+! `1fr` really means `minmax(auto, 1fr)`: a long word or a wide table pushes the column open. `minmax(0, 1fr)` is the same without this limit, and it cures most grids that burst out of the page.
+
+> Firefox and Chrome draw the lines of a grid with their numbers over the page (developer tools, the small “grid” label). Switch it on, and half of the guessing is over.
+
+## 8 | 2
+### One line for every screen
+A gallery should have one column on a phone, three on a tablet, five on a large screen. In the past, that was four media queries. Now it's one line, and it even works for widths you've never thought of:
+
+```css The line to know by heart
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+```
+
+Read it from the inside out. *Each column at least 200 pixels, at most an equal share. As many of them as fit.* The browser does the arithmetic, on every change of the window.
+
+```worked How many columns fit?
+given: A width of 760px, columns of at least 200px, gap 16px
+find: The number of columns and their width
+- With 3 | 3 × 200 + 2 × 16 = 632: fits
+- With 4 | 4 × 200 + 3 × 16 = 848: doesn't fit
+- Width with 3 | (760 - 32) ÷ 3 ≈ 243
+answer: Three columns of 243 pixels.
+```
+
+! On a phone with 320 pixels and a padding of 40 on both sides, 200 still fits, but `minmax(300px, 1fr)` would stick out. The safe form is `minmax(min(300px, 100%), 1fr)`: never wider than the page.
+
+### auto-fill or auto-fit?
+They differ only when there are fewer items than places. With three pictures on a very wide screen, `auto-fill` keeps the empty columns, and the pictures stay small on the left. `auto-fit` closes them, and the three grow until they fill the row.
+
+```compare auto-fill | auto-fit
+Few items | Stay their size, room is left | Grow over the whole width
+Good for | Search results that may be few | A fixed row of three offers
+same: With many items, you see no difference.
+```
+
+### Pictures that all have the same shape
+Photos come in every format, and a gallery with ragged edges looks careless. `aspect-ratio` gives every box the same shape, and `object-fit: cover` fills it without distorting: what's too much is cut off.
+
+```css Same shape, nothing squashed
+.gallery img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+```
+
+For logos, take `contain` instead of `cover`: nothing may be cut off there, and white edges don't matter. With `object-position: top` you decide which part stays, important for portraits, or you cut off heads.
+
+> Pull the window slowly from very wide to very narrow, and watch. A good grid changes several times on the way, and never looks broken in between.
+
+# 7
+## 7 | 1
+### The web was flexible from the beginning
+A page of HTML without any CSS fits every screen. It's *we* who break it, mostly with one line: `width: 960px`. So responsive design isn't something you add at the end. It's what's left if you don't nail anything down.
+
+| Rigid | Fluid | Why |
+| `width: 600px` | `max-width: 600px` | At most, not exactly |
+| `height: 300px` | `min-height: 300px` | Longer text doesn't spill out |
+| `font-size: 16px` | `font-size: 1rem` | Follows the user's own setting |
+| `padding: 60px` | `padding: clamp(1rem, 5vw, 4rem)` | Small on a phone, generous on a desktop |
+
+### Which unit for what?
+```compare px | rem | % and fr | vw and vh
+Measured from | The screen | The font size of the page | The parent | The window
+Good for | Thin lines, shadows | Text, distances | Columns | Full-screen areas
+Trap | Ignores the user's settings | – | Of *which* parent? | The bar of the phone's browser
+same: All end up as pixels. The question is who may have a say.
+```
+
+Someone with weak eyes sets the font size of his browser to 24. With `px`, nothing happens on your page. With `rem`, everything grows along, including the distances. That's the reason for the unit, and the only one you need.
+
+`100vh` on a phone is higher than what you see, because the address bar is counted in. `100dvh` (dynamic) follows it.
+
+### The line that everything depends on
+```html Without it, all is in vain
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+```
+
+If it's missing, the phone pretends to be a screen of 980 pixels and shrinks the page to a postage stamp. Your media queries never see “narrow”. Add `maximum-scale=1`, and you forbid zooming: please don't.
+
+### Find what sticks out
+The page can be pushed sideways, only a little, and it looks cheap. Something is wider than the window, and it's always one of the same suspects: a picture without `max-width`, a table, a long web address, a code block. Look for it like this:
+
+```css A detective in one line
+* { outline: 1px solid red; }
+```
+
+```css And the usual cures
+img, video { max-width: 100%; height: auto; }
+p, li      { overflow-wrap: anywhere; }
+pre        { overflow-x: auto; }
+```
+
+! `overflow-x: hidden` on the body hides the problem and creates two new ones: `sticky` stops working, and whatever sticks out can't be reached any more.
+
+## 8 | 2
+### Ask the window
+A **media query** switches rules on when a condition is true. Begin with the phone, without any query, and add what a larger screen allows. This *mobile first* has a practical reason: the simple layout is the one without conditions. Going the other way, you have to take back everything you've set for the desktop.
+
+```css From small to large
+.cards { display: grid; gap: 1rem; }
+
+@media (min-width: 40rem) {
+  .cards { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 64rem) {
+  .cards { grid-template-columns: repeat(4, 1fr); }
+}
+```
+
+### Where are the breakpoints?
+Not at “iPhone” and “iPad”: there are thousands of devices, and next year there'll be new ones. Pull the window wider until your layout *looks bad*: lines too long, too much emptiness. There's your breakpoint. Mostly two or three are enough for a whole site. Written in `rem`, they also work for people who have enlarged their text.
+
+```worked Which columns does a tablet get?
+given: The rules above; a tablet in portrait format, 768px wide; 1rem = 16px
+find: The number of columns
+- First breakpoint | 40 × 16 = 640px: 768 is more, so it applies
+- Second | 64 × 16 = 1,024px: 768 is less, so it doesn't
+answer: Two columns. Turned sideways, with 1,024 pixels, it gets four.
+```
+
+### You can ask more than the width
+| Condition | True if | Use it for |
+| `(prefers-color-scheme: dark)` | The system is set to dark | Dark colours |
+| `(prefers-reduced-motion: reduce)` | Movement makes the person ill | Switching animations off |
+| `(hover: hover)` | There's a real mouse | Effects when hovering |
+| `(orientation: landscape)` | Wider than high | A game, a film |
+| `print` | It's being printed | Hide the menu, black on white |
+
+The third one is worth attention. On a phone there's no hovering. A menu that opens only on `:hover` can't be used there, and after a tap the effect sticks until you tap somewhere else.
+
+### Fingers are thick
+A mouse hits one pixel, a thumb about 45. So make buttons and links at least 44 pixels high, with some room between them. The most important ones belong at the bottom, where the thumb is, not in the top left corner.
+
+> Test on a real, cheap phone, with one hand, outdoors. The narrow window on your large monitor shows the layout, but neither the thumb nor the sun nor the slow line.
+
+# 8
+## 8 | 1
+### Why things should move at all
+A menu that's suddenly there makes you ask where it came from. If it slides out in 200 milliseconds, you know. Movement isn't decoration, it explains: this belongs to that, this has worked, this is on its way out. If a movement explains nothing, leave it out.
+
+```css A transition has four parts
+.button {
+  background: #ea580c;
+  transition: background-color 150ms ease-out;
+}
+.button:hover { background: #c2410c; }
+```
+
+*What* changes, *how long*, by *which curve*, and after which *delay*. The rule belongs in the normal state, not in `:hover`: otherwise it moves on the way there and jumps on the way back.
+
+### How long, and by which curve
+| Length | Feels like | For |
+| 100 to 150 ms | At once, but soft | Colour, hover |
+| 200 to 300 ms | You can follow it | Menus, dialogs |
+| 500 ms | Slow | Large areas, rarely |
+| Over 1 s | “Is it stuck?” | Never while somebody is waiting |
+
+Nothing in nature starts and stops abruptly. `ease-out` begins fast and ends gently: right for what *appears*. `ease-in` starts gently: right for what *disappears*. `linear` looks mechanical, and it's right for things that turn all the time, such as a loading circle.
+
+### Two properties that are free, and all the others
+The browser draws a page in steps: work out sizes, paint, put the layers together. If you animate `width` or `top`, everything has to be worked out anew, 60 times a second, and a cheap phone stutters. `transform` and `opacity` only move finished layers.
+
+```compare Smooth | Stutters
+Move | `transform: translateX(20px)` | `left: 20px`
+Enlarge | `transform: scale(1.05)` | `width: 105%`
+Show | `opacity` | `height: auto`
+same: The visitor sees the same movement, on a good computer.
+```
+
+```worked How much time is there for a picture?
+given: 60 pictures a second
+find: The time for one
+- 1,000 ms ÷ 60 | ≈ 16.7 ms
+answer: 16.7 ms for everything: your JavaScript, the calculation, the painting. If it takes 30, every second picture is missing, and that's what you see as stuttering.
+```
+
+> `transition: all` is convenient and a trap: it also animates things you'll add later, and the browser has to watch everything. Name the properties.
+
+## 8 | 2
+### A film with its own script
+A transition needs a trigger and two states. For anything that runs by itself, has several stations or repeats, there are **keyframes**. You write down what it looks like at certain moments; the browser invents the pictures in between.
+
+```css Appear from below
+@keyframes appear {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+.card { animation: appear 300ms ease-out both; }
+```
+
+| Part | Example | Effect |
+| Length | `300ms` | For one run |
+| Repetitions | `infinite`, `3` | |
+| Direction | `alternate` | There and back |
+| Before and after | `both` | Keeps the first and the last picture |
+| Delay | `100ms` | Waits; negative ones start in the middle |
+
+`both` is the word most people miss: without it, the card is fully visible for a moment, then vanishes, and appears again.
+
+### One after the other
+Cards that come in one by one look like a well-practised team. Each gets a slightly longer delay, best through a variable:
+
+```css A staggered entrance
+.card { animation-delay: calc(var(--i) * 60ms); }
+```
+
+Keep the sum in mind. With 30 cards the last one would wait for 1.8 seconds, and nobody has time for that. After the sixth, all should come together.
+
+### Ask first whether it's welcome
+For people with a disorder of balance, a page that slides and zooms isn't beautiful: it makes them dizzy, sometimes for hours. They have told their system about it once, and you can ask.
+
+```css The most polite rule in CSS
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+```
+
+Why 0.01 ms and not `none`? Because some programs wait for the event “animation finished”. With `none` it would never come, and a dialog might stay open for ever.
+
+### A loading circle, honestly
+```css Eight lines
+.loader {
+  width: 24px; aspect-ratio: 1; border-radius: 50%;
+  border: 3px solid #e5e7eb; border-top-color: #ea580c;
+  animation: turn 0.8s linear infinite;
+}
+@keyframes turn { to { transform: rotate(1turn); } }
+```
+
+It says “something's happening”, not how long it'll take. For more than a second, grey shapes in the form of the content (a *skeleton*) are better: they feel shorter, because the page seems to be there already.
+
+! Nothing on a page may flash more than three times a second. That can trigger epileptic seizures. This is not a question of taste.
+
+# 9
+## 8 | 1
+### One place for each decision
+The brand colour stands in 84 places. The boss wants a warmer orange. Search and replace finds 84, and three more that were written `#EA580C` with capitals, and one with an `rgba` that nobody finds. With a **custom property**, the colour has a name and one home.
+
+```css Defined once, used everywhere
+:root {
+  --brand: #ea580c;
+  --brand-dark: #c2410c;
+  --space: 1rem;
+  --radius: 12px;
+}
+.button { background: var(--brand); border-radius: var(--radius); }
+.button:hover { background: var(--brand-dark); }
+```
+
+`:root` is the whole page. The second value in `var(--brand, orange)` is taken when the first doesn't exist.
+
+### They're inherited, and that's their strength
+A variable in Sass is replaced while building, and after that it's gone. A custom property *lives* in the browser. It's inherited from parent to child, and any element may set it anew for itself and its children.
+
+```css A card that changes its own colour
+.card        { --accent: var(--brand); border-top: 4px solid var(--accent); }
+.card.danger { --accent: #b91c1c; }
+.card h3     { color: var(--accent); }
+```
+
+One line for the dangerous card, and line and heading change along. JavaScript can set them as well: `card.style.setProperty("--progress", "60%")`, and the CSS draws the bar. The program knows the number, the style knows the look, and neither has to know the other.
+
+### Two layers of names
+Large projects separate *what it is* from *what it's for*. `--orange-600` is a paint pot. `--button-background` is a job. If the button becomes blue, you give the job another pot, and no name lies.
+
+```layers From the pot to the button
+Button | background: var(--action)
+Jobs | --action: var(--orange-600)
+Pots | --orange-600: #ea580c
+```
+
+### Calculating with them
+```css The padding follows the radius
+.box { --r: 16px; border-radius: var(--r); padding: calc(var(--r) * 1.25); }
+```
+
+`calc` may mix units, and only the browser knows the result: `calc(100% - 220px)` is “everything except the sidebar”.
+
+! A custom property can't be used in the condition of a media query: `@media (min-width: var(--tablet))` doesn't work, because the query belongs to no element from which it could inherit.
+
+> Collect all colours of an older project (`grep -o '#[0-9a-f]\{6\}'`). 41 different ones, and 9 of them greys that nobody can tell apart? That's normal, and it's the best argument for this section.
+
+## 8 | 2
+### Dark isn't inverted
+Turning black into white and white into black gives you a page that glares. Pure white text on pure black flickers for many people. Shadows can't be seen on black, so depth must come from *lighter* areas instead: the higher something lies, the lighter it is. And strong colours shine too brightly on dark, so take a paler tone.
+
+| | Light | Dark |
+| Background | `#ffffff` | `#16181d` |
+| Card | `#ffffff` with a shadow | `#20232a`, a little lighter |
+| Text | `#1f2937` | `#e5e7eb`, not pure white |
+| Brand | `#c2410c` | `#fb923c`, a lighter orange |
+
+### Only the variables change
+If all colours are variables with *jobs* as names, the dark theme is one block, and no single component needs to know about it.
+
+```css Two themes, one block
+:root {
+  color-scheme: light dark;
+  --bg: #fff;      --text: #1f2937;  --brand: #c2410c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #16181d; --text: #e5e7eb; --brand: #fb923c; }
+}
+:root[data-theme="dark"] { --bg: #16181d; --text: #e5e7eb; --brand: #fb923c; }
+```
+
+The line `color-scheme` is easy to forget. It tells the browser to make its own parts dark as well: scroll bars, form fields, the background before your CSS is there.
+
+### The user's choice wins
+There are three states, not two: light, dark, and “as my system does”. Store the choice, and set it *before* the first picture is drawn, with a tiny script in the head. If it runs later, the page flashes white at night, and everybody hates that.
+
+```sequence Without a flash
+Browser -> Head : a tiny script reads the choice
+Head -> Page : data-theme="dark"
+Browser -> Page : draws, already dark
+```
+
+```worked Is the contrast enough?
+given: Contrast is (L1 + 0.05) ÷ (L2 + 0.05), with the brightness from 0 to 1. The dark background has 0.01, the pale orange 0.43, the strong one 0.14
+find: The contrast of both on dark
+- Pale orange | 0.48 ÷ 0.06 = 8
+- Strong orange | 0.19 ÷ 0.06 ≈ 3.2
+answer: 8 is excellent. 3.2 isn't enough for text, which needs 4.5. That's why the brand colour changes at night.
+```
+
+! Go through the pictures. A logo with black letters on a transparent background disappears in the dark. Offer a second one with `<picture>` and `media="(prefers-color-scheme: dark)"`.
+
+> Switch the theme on every page and look for a second. What stays glaring white has a colour written directly into it. That's how you find the last ones.
+
+# 10
+## 8 | 1
+### Why your rule doesn't work
+You write `color: red`, and the text stays blue. Another rule is stronger. How strong a selector is, is counted with three numbers: ids, classes, elements. They're compared from the left, like medals: one gold beats any amount of silver.
+
+| Selector | Ids, classes, elements |
+| `p` | 0, 0, 1 |
+| `.card p` | 0, 1, 1 |
+| `.card .title` | 0, 2, 0 |
+| `#shop .card p` | 1, 1, 1 |
+| `:where(.card) p` | 0, 0, 1 |
+
+```worked Which one wins?
+given: `#shop p { color: blue }` and `.page .main .card .text { color: red }` for the same paragraph
+find: Its colour
+- First | 1, 0, 1
+- Second | 0, 4, 0
+- Compare from the left | 1 against 0: the first wins
+answer: Blue. Four classes don't outweigh one id. That's why ids have no business in CSS.
+```
+
+### The race that nobody wins
+Somebody can't get through and writes a longer selector. The next one needs an even longer one. Then comes `!important`, then `!important` with an id. After two years nobody dares to delete anything. The way out is to keep *everything equally weak*: **one class for each thing**, and hardly ever more. Then the order decides, and that's something you can see.
+
+### Names that tell you where they belong
+The well-known scheme **BEM** has three parts: block, element, modifier.
+
+```css Read it like an address
+.card { }
+.card__title { }          /* a part of the card */
+.card--sold-out { }       /* a variant of the card */
+```
+
+The names are long, and that's the point. `.card__title` will never clash with a title elsewhere, and if the card is deleted, you know exactly which rules may go along. Name things by what they *are*, not how they look: `.price`, not `.big-red`. In a year the price is small and green.
+
+```compare By look | By meaning
+Name | `.red-text` | `.error`
+After a new design | A lie | Still right
+Found by the next colleague | By chance | At first try
+same: To the browser it doesn't matter. Names are for people.
+```
+
+! `!important` has one honest use: rules that must win over everything, such as the one for reduced motion, or `[hidden] { display: none !important }`. Anywhere else, it's an admission.
+
+> When a rule does nothing, look at it in the developer tools. If it's crossed out, a stronger one has won, and it stands above it. If it isn't there at all, the selector doesn't match.
+
+## 8 | 2
+### Decide the order yourself
+Your own `.button` loses to a library's `.btn-group .btn.btn-primary`. In the past, the only answer was an even longer selector. With **layers** you say once which *group* of rules has the last word, and the length of selectors only counts within a group.
+
+```css The first line decides everything
+@layer reset, library, components, utilities;
+
+@layer library    { .btn-group .btn.primary { background: navy; } }
+@layer components { .button { background: orangered; } }
+```
+
+The later layer wins: `components` over `library`, although its selector is much weaker. You'll never have to outdo a foreign selector again.
+
+```layers Who has the last word, from the top
+Rules without a layer | always strongest: use them sparingly
+utilities | small helpers: .hidden, .center
+components | card, button, menu
+library | bought or downloaded
+reset | levelling the browsers' differences
+```
+
+Two surprises to remember. Rules *without* a layer beat all layers. And with `!important`, the order is reversed: the earliest layer wins. That's intended: it lets a reset say “this one really must not be changed”.
+
+### Bringing in foreign CSS
+```css Straight into its layer
+@import url("library.css") layer(library);
+```
+
+That's the most useful line of all. The library lands in the cage before it has done anything.
+
+### A reset, short and with reasons
+```css What nearly every project needs
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; line-height: 1.5; }
+  img, video, svg { display: block; max-width: 100%; }
+  button, input, select, textarea { font: inherit; }
+  h1, h2, h3, p { overflow-wrap: break-word; }
+}
+```
+
+Each line repairs a well-known nuisance: widths that include padding, the margin of the page, the gap below pictures, forms with a tiny foreign font, words that stick out.
+
+### `:where` and `:is`
+Both shorten lists: `:is(h1, h2, h3) a`. The difference is their weight. `:is` counts as much as its strongest member, `:where` always counts zero. So write defaults that everybody may override with `:where`.
+
+> Introduce layers in an old project without fear: put all of the old CSS into one layer `legacy`, and the new into a later one. From then on, everything new wins, and you can clean up the old in peace.
+
+# 11
+## 8 | 1
+### Sizes that glide
+A heading with 48 pixels is right on a desktop and three words wide on a phone. With media queries, it jumps from 28 to 36 to 48. With `clamp`, it glides, between a smallest and a largest value.
+
+```css Smallest, wish, largest
+h1 { font-size: clamp(1.75rem, 1rem + 3vw, 3rem); }
+```
+
+The middle one is the wish. The part in `rem` is there so that zooming still works: text only in `vw` stays the same size, however much somebody enlarges the page.
+
+```worked What size does it get?
+given: `clamp(1.75rem, 1rem + 3vw, 3rem)`, 1rem = 16px; windows of 360, 800 and 1,600 pixels
+find: The size in each
+- 360 | 16 + 10.8 = 26.8, below 28: so 28px
+- 800 | 16 + 24 = 40px
+- 1,600 | 16 + 48 = 64, above 48: so 48px
+answer: 28, 40 and 48 pixels, and everything in between by itself.
+```
+
+### Lines you can read
+A line should have 45 to 75 characters. In longer ones, the eye doesn't find the beginning of the next. `max-width: 65ch` does it: `ch` is the width of a zero in the font used. Long lines need more distance, headings less: 1.6 for text, 1.15 for large headings.
+
+```css Breaks that look like a person made them
+h1, h2 { text-wrap: balance; }   /* lines of about the same length */
+p      { text-wrap: pretty; }    /* no single word on the last line */
+```
+
+### Keeping the shape
+`aspect-ratio: 16 / 9` keeps the shape at any width: for videos, cards, pictures that haven't loaded yet. In the past, one needed a trick with percentages in the padding that nobody understood.
+
+### `:has()`: a parent looks at its children
+For 25 years, CSS could only look downwards. “Style the card *if it contains a picture*” was impossible. `:has()` can do it, and it replaces quite a bit of JavaScript:
+
+```css Three examples from daily work
+.card:has(img)               { grid-template-columns: 120px 1fr; }
+form:has(:invalid) button    { opacity: 0.5; }
+body:has(dialog[open])       { overflow: hidden; }
+label:has(input:checked)     { border-color: var(--brand); }
+```
+
+The third one keeps the page from scrolling behind an open dialog. In the past, that was a program with two well-known mistakes.
+
+> Go through your JavaScript and look for places that only add or remove a class. Often it's a state that CSS can see for itself today: `:checked`, `:invalid`, `[open]`, `:has()`.
+
+## 8 | 2
+### Not the window, but the room it has
+A card looks good in the wide main column: picture on the left, text on the right. The same card in a narrow sidebar should have the picture on top. A media query can't do that, because the *window* is the same for both. What matters is how much room the card gets, and a **container query** asks for exactly that.
+
+```css The card asks its own container
+.slot { container-type: inline-size; }
+
+.card { display: grid; }
+
+@container (min-width: 28rem) {
+  .card { grid-template-columns: 10rem 1fr; }
+}
+```
+
+```compare Media query | Container query
+Asks | The window | The nearest container
+Good for | The large layout of the page | Parts that are used in several places
+Knows the user's wishes | Yes: dark, motion | No
+same: The same way of writing, and the same kinds of conditions.
+```
+
+The container and the card must be two elements: a thing can't ask itself for its width, since its width could depend on the answer. That's why there's a `.slot` around it. There are units as well: `5cqi` is five percent of the container's width.
+
+### Nesting, without a tool
+What Sass was used for over fifteen years, the browser can do now. Rules that belong together stand together:
+
+```css Everything about the card in one place
+.card {
+  padding: 1rem;
+
+  & h3 { margin: 0; }
+  &:hover { box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); }
+  &.sold-out { opacity: 0.6; }
+
+  @container (min-width: 28rem) { padding: 1.5rem; }
+}
+```
+
+`&` stands for the selector outside. Stop after two levels. Whoever nests five deep builds the long, strong selectors again that we've just got rid of.
+
+### May I use this already?
+New features reach all large browsers within months now, but old phones stay old. *Baseline* on MDN tells you since when something works everywhere. For the rest there's a question in CSS itself:
+
+```css Better, if possible
+.card { display: block; }
+@supports (container-type: inline-size) {
+  .card { display: grid; }
+}
+```
+
+This is **progressive enhancement**: everybody gets a page that works, and new browsers get a more beautiful one. Nobody sees what he's missing.
+
+> Take a component of your last project and put it into a frame of 200, 400 and 800 pixels. If it looks good in all three without knowing the page around it, it's a real component.
