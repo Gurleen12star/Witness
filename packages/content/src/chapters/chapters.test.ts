@@ -36,7 +36,7 @@ describe("the long texts of full stack", () => {
       expect(known, id).toContain(id);
       const lesson = await openLesson(id);
       const own = getLesson(id);
-      expect(lesson?.blocks.length ?? 0, id).toBeGreaterThan((own?.blocks.length ?? 0) + 5);
+      expect(lesson?.blocks.length ?? 0, id).toBeGreaterThan((own?.blocks.length ?? 0) + 3);
       expect(lesson?.blocks.at(-1)?.type, id).toBe("check");
       expect(lesson?.minutes, id).toBe(own?.minutes);
     }

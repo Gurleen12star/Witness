@@ -133,6 +133,31 @@ It works, and it shows at the same time why nobody does it like this. With 2 scr
 - That there's a validation pile
 = The inputs come from another world than the examples. The test result from the city says little about the village.
 
+## 7 | l2
+### Three kinds of dumb rivals
+Before you're proud of a model, let it play against somebody who has learned nothing. For numbers, that's the average. For classes, the most frequent class. For anything over time, yesterday's value. The third is the hardest: whoever says “tomorrow is like today” is right about the weather in two thirds of all cases.
+
+```compare MAE | MSE and RMSE | R²
+Says | On average I'm off by this much | Large mistakes count far more | What share of the ups and downs is explained
+Unit | The same as the target | Squared; RMSE is back in the unit | None
+An outlier | Counts once | Dominates everything | Pulls it down
+same: All three compare predictions with the truth on rows the model hasn't seen.
+```
+
+```worked Two models, two winners
+given: The mistakes of model A in ₹1,000: 2, 2, 2, 2, 2. Those of model B: 0, 0, 0, 0, 8
+find: MAE and RMSE of both
+- MAE of A | 10 ÷ 5 = 2
+- MAE of B | 8 ÷ 5 = 1.6
+- RMSE of A | √(20 ÷ 5) = 2
+- RMSE of B | √(64 ÷ 5) ≈ 3.6
+answer: By MAE, B is better; by RMSE, A is. If one mistake of 8,000 rupees costs you a customer, take A. The measure is a decision about your business, not about mathematics.
+```
+
+! R² can be negative. That isn't a bug: the model is worse than always saying the average.
+
+> Write the dumb rival into every report, in the first line. “MAE 1.6; the average alone has 5.2” can be understood by anybody.
+
 # 2
 ## 9 | start
 ### The straight line, with a pencil
@@ -197,6 +222,57 @@ R² is 0.95, wonderful. But the residuals are first plus, then minus, then plus:
 - The learning rate was too large
 = What's left over still contains a pattern that a better model could use.
 
+## 7 | l1
+### Why squares, of all things?
+You could just add up the distances. Squares have three advantages: plus and minus don't cancel out, one large miss hurts more than many small ones, and the curve is smooth, so there's exactly one lowest point that can be found by a formula. There's a deeper reason too: if the noise around the line has the shape of a bell curve, the line with the smallest squares is also the most *probable* one.
+
+```worked The best line by hand
+given: Hours studied 1, 2, 3 and marks 2, 4, 5
+find: Slope and intercept
+- Averages | x̄ = 2, ȳ = 11/3 ≈ 3.67
+- Products of the distances | (-1)(-1.67) + 0 + (1)(1.33) = 3
+- Squares of x | 1 + 0 + 1 = 2
+- Slope | 3 ÷ 2 = 1.5
+- Intercept | 3.67 - 1.5 × 2 = 0.67
+answer: marks = 0.67 + 1.5 × hours. Each additional hour goes with 1.5 marks more.
+```
+
+### Reading the numbers, and not too much into them
+The slope says: *among these people*, one hour more goes with 1.5 marks more. It doesn't say that an hour *causes* them; perhaps those who enjoy the subject study longer. And with several columns, each weight means “if everything else stays the same”. If two columns move together (rooms and square metres), the weights share the credit at random, and one may even become negative. That's called **multicollinearity**: the prediction is still fine, the explanation isn't.
+
+| Look at the leftovers (residuals) | It means |
+| A cloud without a shape | Good |
+| A bow | The relation isn't a line: add x² or a logarithm |
+| A funnel | The spread grows with the size: predict the logarithm |
+
+> Always draw the leftovers against the prediction. One picture shows what no single number can.
+
+## 7 | l2
+### Walking downhill in the fog
+You stand on a hill in the fog and want to get to the valley. You can't see it, but you feel with your foot where it goes down. Take a step in this direction, feel again. That's gradient descent. The slope under your foot is the **gradient**, the length of your step the **learning rate**.
+
+```worked Three steps by hand
+given: Loss L(w) = (w - 3)², its slope 2(w - 3); start w = 0, learning rate 0.25
+find: w after three steps
+- Step 1 | slope -6, w = 0 + 1.5 = 1.5
+- Step 2 | slope -3, w = 1.5 + 0.75 = 2.25
+- Step 3 | slope -1.5, w = 2.25 + 0.375 = 2.625
+answer: 2.625. Each step halves the distance to 3. With a rate of 1 it would jump between 0 and 6 for ever, and with more than 1 it would fly away.
+```
+
+### Why the columns must be of the same size
+If income goes up to 100,000 and age to 80, the valley is a long, narrow ravine. One rate is too large for one direction and too small for the other, and the path zigzags. After standardising, the valley is round, and it goes straight down. Without scaling: 10,000 steps. With it: 50.
+
+### All rows, one, or a few
+```compare All rows (batch) | One row (stochastic) | A few (mini-batch)
+A step costs | A lot | Nearly nothing | A little
+The path | Smooth | Drunk | Slightly shaky
+Used for | Small tables | Streams of data | Everything large
+same: On average, they all go in the same direction.
+```
+
+! If the loss becomes larger or `nan`, the rate is too large: divide it by ten. If it goes down in slow motion, multiply by three. This rule covers most evenings.
+
 # 3
 ## 8 | start
 ### A line isn't enough for yes and no
@@ -245,6 +321,58 @@ For the straight line, there was a formula. Here there isn't, and one walks down
 - 100%
 - That it can't be calculated
 = 1 ÷ (1 + e⁰) = 1 ÷ 2.
+
+## 7 | l1
+### Why not simply a line?
+A line for “leaves: 1, stays: 0” gives values such as 1.4 and -0.2. What's a chance of 140 percent? So the straight score is bent into the range from 0 to 1. The function that does it is called the **sigmoid**, and it has an S shape: far to the left nearly 0, far to the right nearly 1, in the middle steep.
+
+```worked From the score to the chance
+given: score = -4 + 0.5 × (complaints) + 0.02 × (days without an order); a customer with 3 complaints and 100 days
+find: The chance of leaving
+- Score | -4 + 1.5 + 2 = -0.5
+- Sigmoid | 1 ÷ (1 + e^0.5) = 1 ÷ 2.65
+answer: About 38 percent. One more complaint: score 0, exactly 50 percent.
+```
+
+### Reading a weight
+A weight changes the *odds*, not the chance. Odds are “for against against”: 38 percent are odds of 0.61. One complaint more multiplies them by e^0.5 ≈ 1.65. How many percentage points that makes depends on where you stand: in the middle a lot, at the edges hardly any. That's the most frequent question about logistic regression in interviews.
+
+### The border isn't at 50 percent by law
+The model gives a chance; you decide from where on you act. A call costs 50 rupees, a lost customer 2,000. Then it's worth calling from a chance of 50 ÷ 2,000 = 2.5 percent on, if the call always helps. Turning the chance into yes or no is a decision about money, and it belongs to the business.
+
+> If two classes can be separated perfectly, the weights grow without an end: the model wants to say 100 percent. A little regularisation (`C` in scikit-learn) stops that.
+
+## 7 | l2
+### A loss for people who are sure of themselves
+Accuracy only counts right and wrong, and it moves in jumps, so there's no slope to walk down. **Log loss** asks: how surprised are you by the truth? If you said 90 percent and it came true, a little. If you said 1 percent and it came true, a lot.
+
+```worked How much does being sure cost?
+given: The truth is 1. Three models say 0.9, 0.5 and 0.01
+find: The log loss of each
+- 0.9 | -ln 0.9 ≈ 0.11
+- 0.5 | -ln 0.5 ≈ 0.69
+- 0.01 | -ln 0.01 ≈ 4.6
+answer: 0.11, 0.69 and 4.6. A confident mistake costs more than forty times as much as a confident hit. 0.69 is the value of somebody who's tossing a coin.
+```
+
+### Four boxes
+| | Model says yes | Model says no |
+| Really yes | Found (TP) | Missed (FN) |
+| Really no | False alarm (FP) | Left in peace (TN) |
+
+**Precision**: of those I've raised the alarm for, how many were real? **Recall**: of the real ones, how many have I found? You can nearly always have more of one by paying with the other. A mail filter needs precision (no real mail in the spam folder), a cancer test recall (nobody overlooked).
+
+```run The border decides
+import numpy as np
+truth = np.array([1, 1, 1, 0, 0, 0, 0, 1])
+chance = np.array([0.95, 0.7, 0.4, 0.6, 0.3, 0.2, 0.1, 0.8])
+for border in (0.3, 0.5, 0.75):
+    said = chance >= border
+    hits = int((said & (truth == 1)).sum())
+    print(f"border {border}: precision {hits / said.sum():.2f}, recall {hits / truth.sum():.2f}")
+```
+
+! Set the border on validation data, not on the test. It's a setting like any other, and settings may only see the test once, at the very end.
 
 # 4
 ## 9 | start
@@ -309,6 +437,62 @@ print("five results:", scores, " mean:", round(sum(scores) / 5, 2))
 - 1% better would be perfect
 = “Always no” reaches 99% as well.
 
+## 7 | l1
+### The sentence behind each number
+| Number | The sentence |
+| Accuracy | How often am I right? |
+| Precision | If I shout, how often is something there? |
+| Recall | Of what's there, how much do I find? |
+| Specificity | How many of the innocent do I leave in peace? |
+| F1 | How good am I at both, with the weaker one counting more? |
+
+```worked A fraud detector
+given: 10,000 payments, 100 of them fraud. The model raises 150 alarms, 80 of them justified
+find: Accuracy, precision, recall, F1
+- Found, missed | TP 80, FN 20
+- False alarms | FP 70, so TN = 9,830
+- Accuracy | 9,910 ÷ 10,000 = 99.1 percent
+- Precision | 80 ÷ 150 = 53 percent
+- Recall | 80 ÷ 100 = 80 percent
+- F1 | 2 × 0.53 × 0.8 ÷ 1.33 ≈ 0.64
+answer: Accuracy looks brilliant, and says next to nothing: whoever never raises an alarm gets 99 percent.
+```
+
+F1 isn't the ordinary average. With precision 1 and recall 0.02, the average would be 0.51; F1 is 0.04. The weaker one pulls it down, and that's intended.
+
+### More than two classes
+With ten classes, you get these numbers for each one. *Macro* averages the classes: the rare ones count as much as the frequent ones. *Weighted* goes by frequency. If the two are far apart, your model is good at what's frequent and bad at the rest.
+
+> Put a price on each of the four boxes, in rupees. Then there's no more arguing about F1 against recall: take the model with the smallest sum.
+
+## 7 | l2
+### AUC as a game
+Draw one real case and one harmless one. The model gives each a score. How often does the real one have the higher score? That share is the **AUC**. 0.5 is a coin, 1.0 perfect. 0.8 means: in eight of ten pairs, the order is right.
+
+```worked AUC by counting pairs
+given: Scores of the real ones: 0.9, 0.6. Of the harmless ones: 0.7, 0.4, 0.2
+find: The AUC
+- Pairs | 2 × 3 = 6
+- With 0.9 | higher than all three: 3
+- With 0.6 | higher than 0.4 and 0.2: 2
+answer: 5 ÷ 6 ≈ 0.83.
+```
+
+### Two curves, two views
+```compare ROC curve | Precision-recall curve
+Axes | False alarms against hits | Recall against precision
+With 1 real case in 1,000 | Looks good all the same | Shows the misery
+A coin gives | 0.5 | The share of real cases: 0.001
+same: Both go through all borders, so neither depends on a single one.
+```
+
+With rare cases, look at the second. An AUC of 0.95 with one fraud in a thousand can still mean that nineteen of twenty alarms are false.
+
+### Only the top of the list counts
+Your team can call 200 people a week. It doesn't matter how the list looks from place 201 on. So measure **precision at 200**: how many of the top 200 were right? And *lift*: how many times better is that than calling 200 at random?
+
+! AUC says nothing about whether the chances themselves are right. Multiply all scores by a half: the AUC stays the same, and every “80 percent” is wrong.
+
 # 5
 ## 8 | start
 ### The pupil who learns by heart
@@ -361,3 +545,788 @@ Other brakes do the same in other words: limit the depth of a tree, stop a netwo
 - Collect ten times the data
 - Nothing: the two are close together
 = Both are bad and close together: that's bias. Brakes and more data would hardly change it.
+
+## 7 | l1
+### Two ways of being bad
+A student can fail in two ways. Either he hasn't understood it: bad in the exercises and in the exam. Or he's learned the exercises by heart: brilliant in them, helpless in the exam. The first is **underfitting**, the second **overfitting**. You can only tell them apart if you look at both marks.
+
+| Training | Validation | Diagnosis | Remedy |
+| Bad | Bad | Underfitting | More freedom, better columns |
+| Good | Bad | Overfitting | More data, less freedom |
+| Good | Good | Fine | Stop fiddling |
+| Bad | Good | Something's wrong | Look for a mistake in the split |
+
+```run Watch it happen
+import numpy as np
+rng = np.random.default_rng(3)
+x = np.linspace(0, 1, 12)
+y = np.sin(4 * x) + rng.normal(0, 0.15, 12)
+new_x = np.linspace(0.02, 0.98, 50)
+new_y = np.sin(4 * new_x)
+for degree in (1, 3, 9):
+    curve = np.polyfit(x, y, degree)
+    train = np.mean((np.polyval(curve, x) - y) ** 2)
+    fresh = np.mean((np.polyval(curve, new_x) - new_y) ** 2)
+    print(f"degree {degree}: seen {train:.3f}, new {fresh:.3f}")
+```
+
+Training only gets better with more freedom. On new points, there's a best place in the middle, and that's the one you're looking for.
+
+### Learning curves
+Train on 100, 200, 400, 800 rows, and draw both marks. If the gap closes, more data helps, and money for labels is well spent. If both lines lie close together on a poor level, a million rows won't help either: the model is too simple, or the columns don't contain the answer.
+
+> Before you ask for more data, draw this curve. It takes ten minutes and can save three months.
+
+## 7 | l2
+### Make size cost something
+loss = mistakes + λ × size of the weights. If a weight wants to be large, it must earn it. With λ = 0 everything's as before. With a huge λ, all weights are nearly 0, and the model always says the average. The best lies in between, and cross-validation finds it.
+
+```compare Ridge (L2) | Lasso (L1)
+Punishes | Squares of the weights | Their absolute values
+Effect | All become smaller | Some become exactly 0
+Good for | Many columns that all say a little | Few that matter: it chooses
+Two equal columns | Share the weight | One gets everything, at random
+same: Both need scaled columns, and the intercept isn't punished.
+```
+
+Why does the lasso reach 0 and ridge doesn't? Ridge pulls with a force that shrinks along with the weight; near 0, it hardly pulls any more. The lasso pulls with the same force all the time, down to the end.
+
+```worked One weight under both
+given: Without a penalty, w would be 0.3 (one column, loss (w - 0.3)²). Penalty 0.4
+find: w with ridge and with lasso
+- Ridge | minimise (w - 0.3)² + 0.4w²: w = 0.3 ÷ 1.4 ≈ 0.21
+- Lasso | minimise (w - 0.3)² + 0.4∣w∣: w = 0.3 - 0.2 = 0.1
+- With a penalty of 0.7 | ridge 0.18, lasso 0
+answer: Ridge shrinks it, the lasso subtracts and finally removes the column.
+```
+
+! Without scaling, the penalty is unfair: a length in millimetres gets a tiny weight and hardly pays anything, the same length in kilometres pays a fortune.
+
+# 6
+
+## 8 | start
+### How it chooses its question
+Imagine a basket with 5 apples and 5 oranges. A good question divides it so that afterwards each basket is *purer*. “Is it round?” doesn't help: both are. “Is the skin rough?” gives one basket of oranges and one of apples. A tree tries every question on every column and takes the one after which the baskets are purest.
+
+```worked How good is a question?
+given: 10 fruits, 5 of each. Gini = 1 - p² - q². Question 1 gives [4 apples, 1 orange] and [1, 4]. Question 2 gives [5, 0] and [0, 5]
+find: The impurity before and after
+- Before | 1 - 0.25 - 0.25 = 0.5
+- Question 1 | each basket 1 - 0.64 - 0.04 = 0.32
+- Question 2 | each basket 0
+answer: From 0.5 down to 0.32, or to 0. Question 2 wins.
+```
+
+### Why a crowd is smarter than one
+A single tree is like one person with strong opinions: change a few rows, and it tells quite another story. Ask a hundred trees that have each seen *something different*, and their quirks cancel out.
+
+```picture parts A forest
+shuffle | Other rows | each tree gets a random draw
+cards | Other columns | at each question, only a few are allowed
+raise | Vote | the majority decides
+```
+
+If all trees were equal, a hundred votes would be worth as much as one. The difference between them is what makes the forest good.
+
+| | One tree | Forest | Boosting |
+| Can be drawn on paper | Yes | No | No |
+| Tuning | A little | Hardly any | A lot |
+| Accuracy on tables | Fair | Good | Mostly best |
+
+> Draw a small tree for the people you work with, even if you use a forest in the end. “If older than 40 and no order for 60 days” is a sentence everybody can argue with.
+
+## 7 | l1
+### It grows until you stop it
+Without a limit, a tree asks on until every leaf holds a single row. Then it's learned everything by heart, including the typing mistakes. Three brakes: the depth, the smallest number of rows in a leaf, and pruning afterwards.
+
+| Setting | A good start |
+| `max_depth` | 3 to 6 for one tree |
+| `min_samples_leaf` | 20, or 1 percent of the rows |
+| `ccp_alpha` | Let cross-validation choose |
+
+```worked How many leaves?
+given: Depth 5, and 1,000 rows
+find: The most leaves, and the rows in each on average
+- Leaves | 2⁵ = 32
+- Rows | 1,000 ÷ 32 ≈ 31
+answer: 32 leaves with about 31 rows each. With depth 10 it would be 1,024 leaves and one row each: learned by heart.
+```
+
+### What trees can do, and what they can't
+They don't need scaling: “above 40,000” is the same question in rupees and in lakhs. They cope with outliers, because only the order matters. And they find combinations by themselves: “young *and* in the city”. What they can't do is a slanted line: they build it from many small stairs. And they never predict anything beyond what they've seen. If the highest price in training was 90 lakhs, no tree will ever say 95.
+
+! `feature_importances_` prefers columns with many different values. A random number gets a good place there. Measure with permutation instead.
+
+## 7 | l2
+### Side by side, or one after the other
+```compare Random forest | Gradient boosting
+Trees grow | Independently, all at once | Each repairs what the ones before got wrong
+Each tree | Deep, too sure of itself | Shallow, too simple
+Reduces | Variance | Bias
+More trees | Never hurt | Can overfit: stop early
+same: Both are sums of trees, and both need no scaling.
+```
+
+```worked Boosting by hand
+given: Truth 100. Start: 60. Each tree predicts the rest exactly; learning rate 0.5
+find: The prediction after three trees
+- After tree 1 | rest 40, half of it: 80
+- After tree 2 | rest 20: 90
+- After tree 3 | rest 10: 95
+answer: 95. With a rate of 1 it would be 100 at once, and would have copied every mistake in the data along with it. Small steps are more careful.
+```
+
+### A free examination
+In a random forest, each tree doesn't see about a third of the rows (they weren't drawn). So these can test it. The **out-of-bag** score comes close to a cross-validation and costs nothing.
+
+### What to turn first
+For a forest: 300 trees, and `max_features`. For boosting: a learning rate of 0.05, as many trees as early stopping allows, then depth (4 to 8), then the smallest leaf. Everything else brings decimals.
+
+> Begin with a forest without tuning. If boosting isn't clearly better after an hour of tuning, keep the forest. It breaks less often.
+
+# 7
+
+## 8 | start
+### What does “near” mean?
+Everything hangs on this word. Two flats are near if they're similar in size, floor and district. But 10 square metres and 10 floors aren't the same distance. So bring all columns to the same scale first, or the one with the largest numbers decides alone.
+
+```worked Who's the neighbour?
+given: You: 30 years, ₹40,000. Asha: 31 years, ₹45,000. Ravi: 60 years, ₹40,500
+find: The nearer one, raw and after scaling (years ÷ 10, rupees ÷ 10,000)
+- Raw, Asha | √(1² + 5,000²) ≈ 5,000
+- Raw, Ravi | √(30² + 500²) ≈ 501: Ravi
+- Scaled, Asha | √(0.1² + 0.5²) ≈ 0.51
+- Scaled, Ravi | √(3² + 0.05²) ≈ 3.0: Asha
+answer: Raw, Ravi is nearer, though he's twice your age. Scaled, it's Asha.
+```
+
+### How many neighbours?
+With one, you believe every eccentric. With all of them, you always get the average of the town. Small k: a jagged border. Large k: a smooth one. Take an odd number for two classes, and let cross-validation find it.
+
+```picture flow No learning, only looking
+pin | New case | where does it stand?
+ruler | Measure | the distance to everybody
+person | The nearest 5 | who are they?
+speaking | Vote | or take the average
+```
+
+### The curse of many dimensions
+With 2 columns, neighbours are really near. With 200, *everybody* is about equally far away, because somewhere everybody differs. Then “nearest” means nothing any more. Reduce the columns first (PCA, or choose), or take embeddings, in which nearness was learned.
+
+> kNN is lazy: training costs nothing, every single answer costs a walk through all the data. For millions of rows, you need an index for nearness, and that's exactly what vector databases are.
+
+## 7 | l1
+### Fine-tuning a simple idea
+Should the fifth neighbour count as much as the first? With `weights="distance"`, the near ones count more. That makes the choice of k less important.
+
+| Distance | How | For |
+| Euclidean | As the crow flies | Numbers on one scale |
+| Manhattan | Along the streets | Many columns, outliers |
+| Cosine | The angle only | Texts, embeddings |
+
+```run k decides how smooth it gets
+import numpy as np
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.model_selection import cross_val_score
+from sklearn.datasets import make_moons
+x, y = make_moons(300, noise=0.3, random_state=1)
+for k in (1, 5, 15, 75, 201):
+    score = cross_val_score(KNeighborsClassifier(k), x, y, cv=5).mean()
+    print(f"k = {k:3}: {score:.3f}")
+```
+
+### Where it's really used
+In recommendations (“people like you bought …”), in searching with embeddings, for filling gaps (`KNNImputer`), and as a rival: if your network isn't better than asking five neighbours, something's wrong with the network.
+
+! Don't put a column such as the customer's number into the distance. 1001 and 1002 are neighbours by number and nothing else.
+
+## 7 | l2
+### The street, and who stands at its edge
+Of all lines that separate the two groups, take the one with the most room on both sides. It's the one that a small shake is least likely to break. Only the points right at the edge matter, the **support vectors**. All others could be deleted, and the line would stay.
+
+In real life the groups overlap. So let some points stand in the street, for a fine. The setting C is the size of the fine:
+
+```compare Small C | Large C
+Street | Wide | Narrow
+Mistakes in training | Allowed | Hardly any
+Danger | Too simple | Learned by heart
+same: The border depends only on the points at the edge.
+```
+
+### The trick with the kernel
+A ring of red points around blue ones: no line separates them. Give each point a height, x² + y², and the blue ones lie at the bottom, the red ones on top: now a flat board separates them. The **kernel trick** works as if you had gone into this higher room, without ever calculating the coordinates there. Only the similarity of two points is needed, and with the RBF kernel this is: near 1 when close, near 0 when far away.
+
+```worked How similar are they?
+given: RBF: exp(-γ × distance²) with γ = 0.5; two points at a distance of 1, and of 3
+find: Both similarities
+- Distance 1 | exp(-0.5) ≈ 0.61
+- Distance 3 | exp(-4.5) ≈ 0.011
+answer: 0.61 and 0.011. A large γ makes everyone short-sighted: each point only sees itself, and the model learns by heart.
+```
+
+> SVMs were the best there was around 2005. Today they're still good with a few thousand rows and many columns, such as short texts. With a million rows they get too slow.
+
+# 8
+
+## 8 | start
+### k-means, step by step
+```worked By hand, with five shops
+given: Sales 1, 2, 9, 10, 11; two flags at 1 and 2
+find: Where the flags end up
+- Round 1 | to 1: {1}; to 2: {2, 9, 10, 11}. New flags: 1 and 8
+- Round 2 | to 1: {1, 2}; to 8: {9, 10, 11}. New flags: 1.5 and 10
+- Round 3 | nobody moves any more
+answer: Flags at 1.5 and 10. It has found the small shops and the large ones, without anybody naming them.
+```
+
+Two steps, again and again: everybody goes to the nearest flag; each flag goes to the middle of its people. It always comes to an end, but not always at the best result: with an unlucky start, it stops in a poor one. That's why it's started ten times, and the best run is taken.
+
+### How many groups?
+Nobody tells you. Draw the sum of the distances for k = 1 to 10 and look for the bend, the “elbow”. Or ask the **silhouette**: is each point closer to its own group than to the next one? But the best question is a practical one: *with how many can you do something?* If the marketing team can write three different mails, seven groups are of no use.
+
+| k-means likes | It fails with |
+| Round groups | Long, bent ones |
+| About equal sizes | One huge and one tiny |
+| Scaled columns | One column with large numbers |
+| No outliers | A single millionaire who gets a group of his own |
+
+> Give every group a name after looking at ten of its members: “once a year, large order”. If you can't think of a name, it isn't a group.
+
+## 7 | l1
+### Groups that aren't round
+```compare k-means | DBSCAN | Hierarchical
+Idea | Nearest centre | Wherever it's crowded | Join the closest two, again and again
+You must say | How many | How close is close | Where to cut the tree
+Shape | Round | Any | Any
+Outliers | Get forced into a group | “Belongs nowhere” | End up alone
+same: None of them knows the truth. They only see distances.
+```
+
+DBSCAN needs two settings: a radius, and how many must stand within it. A good way to the radius: for every point, measure the distance to its fifth neighbour, sort, and look for the bend.
+
+```run The shape decides
+import numpy as np
+from sklearn.cluster import DBSCAN, KMeans
+from sklearn.datasets import make_moons
+from sklearn.metrics import adjusted_rand_score
+x, real = make_moons(200, noise=0.05, random_state=0)
+print("k-means:", round(adjusted_rand_score(real, KMeans(2, n_init=10, random_state=0).fit_predict(x)), 2))
+print("DBSCAN: ", round(adjusted_rand_score(real, DBSCAN(eps=0.2).fit_predict(x)), 2))
+```
+
+Two half moons that grip into each other. For k-means they're a riddle, for DBSCAN they're obvious.
+
+! Clustering always finds something, even in pure noise. Check whether the groups come back with *other* rows and with another random start. If not, you've found the shape of chance.
+
+## 7 | l2
+### Unusual isn't the same as wrong
+An outlier is a row unlike the others. That can be a broken sensor, a fraud, or your best customer. The method finds it, a person judges it.
+
+| Way | Idea | Good for |
+| Far from the middle | More than 3 spreads away, or beyond 1.5 × IQR | One column |
+| Isolation forest | Unusual ones are cut off with few questions | Many columns, many rows |
+| Local outlier factor | Emptier around it than around its neighbours | Groups of different density |
+| Autoencoder | What can't be rebuilt is strange | Pictures, machines |
+
+```worked How many cuts does an oddity need?
+given: Salaries 40, 42, 45, 43, 900 (thousands); a cut at a random place between the smallest and the largest
+find: The chance that the first cut already isolates the 900
+- The range | 900 - 40 = 860
+- The gap in front of it | 900 - 45 = 855
+answer: 855 ÷ 860 ≈ 99 percent. Ordinary ones need several cuts. That's the whole idea of the isolation forest.
+```
+
+### How do you measure it without labels?
+Show the top 50 to somebody who knows the subject. How many are really interesting? That's precision at 50. Collect these judgements: after a few weeks you have labels, and can train an ordinary classifier, which is mostly better.
+
+> Alarms have a budget. If three a day are checked, set the border so that there are three, and don't let the method's default decide.
+
+# 9
+
+## 8 | start
+### The leak that nobody sees
+You fill gaps with the average, *then* split into training and test. The average contains the test rows. So the model knows something about the exam. With averages it's harmless; with choosing columns it isn't:
+
+```run Something out of nothing
+import numpy as np
+from sklearn.feature_selection import SelectKBest
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+rng = np.random.default_rng(0)
+x, y = rng.normal(size=(60, 3000)), rng.integers(0, 2, 60)       # pure chance
+best = SelectKBest(k=20).fit_transform(x, y)                      # chosen with ALL rows
+print("chosen before:", round(cross_val_score(LogisticRegression(), best, y, cv=5).mean(), 2))
+honest = make_pipeline(SelectKBest(k=20), LogisticRegression())   # chosen within each fold
+print("in a pipeline:", round(cross_val_score(honest, x, y, cv=5).mean(), 2))
+```
+
+The data is pure noise. Whoever chooses first gets a wonderful result. In the pipeline, the truth comes out: a coin.
+
+```picture flow The recipe, always in this order
+bucket | Fill | learned from the training rows
+ruler | Scale | the same
+label | Encode | unknown towns become “other”
+brain | Model | at the end
+```
+
+With `fit`, each step learns from the training rows only. With `predict`, it applies what it has learned. One object, one file, no step forgotten.
+
+> Ask of every number you calculate from data: did it see the test? If you aren't sure, it did.
+
+## 8 | l1
+### Different columns, different treatment
+Numbers get filled and scaled, words encoded, texts counted. `ColumnTransformer` sends each group of columns through its own path and puts them side by side again.
+
+```python One object for everything
+prepare = ColumnTransformer([
+    ("numbers", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), ["age", "income"]),
+    ("words", OneHotEncoder(handle_unknown="ignore", min_frequency=20), ["city", "plan"]),
+])
+model = make_pipeline(prepare, LogisticRegression(max_iter=1000))
+model.fit(train, target)
+```
+
+`handle_unknown="ignore"` is what saves you on the day somebody from a new town appears. Without it, the program stops in the middle of the night.
+
+| A gap can mean | Then |
+| Not measured | Fill in the median, and add a column “was missing” |
+| Doesn't apply | A category of its own |
+| Zero | 0, but only if you're certain |
+
+```worked How many columns come out?
+given: 2 numbers, `city` with 30 towns seen at least 20 times and 200 rare ones, `plan` with 3 kinds
+find: The columns after preparing
+- Numbers | 2
+- city | 30 and one for the rare ones: 31
+- plan | 3
+answer: 36. Without `min_frequency` it would be 235, most of them nearly always 0.
+```
+
+! Store the whole pipeline, not only the model. And note the version of the library with it: a file from 1.4 may behave differently in 1.6, or not open at all.
+
+## 8 | l2
+### The exam must not be used for practising
+Three piles. **Training**: learn from it. **Validation**: choose with it. **Test**: look at it once. If you choose among 200 settings with the test, you'll find the one that happened to be lucky there.
+
+```picture parts Three piles
+book | Training | exercises, with answers
+notebook | Validation | mock exam, as often as you like
+lock | Test | the real one: once
+```
+
+With little data, take turns: five folds, each is the validation once. You get five marks, and their spread is as interesting as their mean. 0.82 ± 0.01 and 0.83 ± 0.06: which one would you take?
+
+### Who belongs together stays together
+| Data | Split |
+| Several rows for each patient | By patient (`GroupKFold`) |
+| Over time | The past trains, the future tests (`TimeSeriesSplit`) |
+| Rare class | The same share in each fold (`StratifiedKFold`) |
+
+If the same patient is in training and in test, the model recognises *him* and not the illness.
+
+```worked Grid or random?
+given: Two settings, of which only one matters; 9 tries
+find: How many different values of the important one are tried
+- Grid 3 × 3 | 3
+- Random | 9
+answer: Three times as many with the same effort. That's why random search wins, above all with many settings.
+```
+
+> Write each experiment down: data, settings, score, a sentence. After the thirtieth, you'll no longer remember why number 12 was better.
+
+# 10
+
+## 8 | start
+### Why it says nothing useful at first
+With 1 fraud in 10,000 payments, “always fine” is right 99.99 percent of the time. The model isn't stupid; it does what you ask for. Accuracy asks for the wrong thing. So the first step isn't a trick with the data, but a better question: *how many of the frauds do you find, and how many false alarms does each one cost?*
+
+```worked What does an alarm mean?
+given: 1,000,000 payments, 100 of them fraud. The model finds 90 of them, and raises a false alarm for 1 percent of the others
+find: The precision
+- Hits | 90
+- False alarms | 999,900 × 0.01 ≈ 9,999
+- Precision | 90 ÷ 10,089 ≈ 0.9 percent
+answer: Of 112 alarms, one is real. “99 percent right for the honest” sounded so good.
+```
+
+```picture parts Three levers, in this order
+scales | Costs | a missed one counts 100 times as much
+bars | Border | not at 50 percent
+shuffle | Rows | draw more of the rare ones, fewer of the others
+```
+
+! Whoever duplicates rare rows *before* splitting has copies of the same row in training and test. The score is wonderful, and worthless. First split, then change only the training part.
+
+> Before anything technical, ask who looks at the alarms and how many a day are possible. This number decides more than any algorithm.
+
+## 7 | l1
+### Costs instead of copies
+`class_weight="balanced"` makes the rare class count as much in total as the frequent one. That's the same as copying its rows, only without the copies. In boosting libraries it's called `scale_pos_weight`.
+
+```worked How large is the weight?
+given: 9,900 good and 100 bad ones; balanced: n ÷ (2 × number in the class)
+find: Both weights
+- Good | 10,000 ÷ 19,800 ≈ 0.51
+- Bad | 10,000 ÷ 200 = 50
+answer: One bad one counts about as much as 99 good ones.
+```
+
+```compare Oversampling and SMOTE | Undersampling | Weights
+How | Copy the rare, or invent some in between | Throw away many of the frequent | Count them differently
+Danger | Learns the copies by heart | Loses information | Hardly any
+Good with | Little data | Very much data | Nearly always: try it first
+same: All three shift the chances upwards. “60 percent” no longer means 60 percent.
+```
+
+The last line is what most people forget. If you need real chances, calibrate afterwards on data with the *true* mixture.
+
+### Move the border
+Often no trick is needed at all: train normally and move the border. From which chance on is an alarm worth it? If checking costs ₹20 and a missed fraud ₹5,000, from 20 ÷ 5,000 = 0.4 percent on.
+
+> Look at the 50 cases your model is most wrong about. With rare classes, a good part of them mostly turn out to be wrong *labels*.
+
+## 7 | l2
+### Do the promises hold?
+Take all days on which the forecast said “30 percent rain”. Did it rain on about 30 percent of them? If yes, it's **calibrated**. Draw the promised against the real share: the diagonal is perfect. Below it, the model promises too much.
+
+```worked Checking one bucket
+given: 200 customers with predictions between 0.75 and 0.85; 124 of them really left
+find: What the model promised and what came
+- Promised | about 80 percent
+- Came | 124 ÷ 200 = 62 percent
+answer: It exaggerates by 18 points. Whoever plans a budget with it plans too much.
+```
+
+Who exaggerates? Boosting and deep networks are often too sure of themselves. Forests are too cautious, since a mean of many trees hardly ever reaches 0 or 1. Logistic regression is mostly right, because its loss rewards precisely that.
+
+### Repairing it
+```compare Platt scaling | Isotonic | Temperature
+Bends with | An S curve: 2 numbers | Any rising staircase | One number for all classes
+Needs | Little data | Over 1,000 cases | Little data
+For | SVMs, small sets | Trees | Neural networks
+same: Learned on data that the model hasn't seen, and the order (AUC) stays nearly the same.
+```
+
+The **Brier score** measures both at once: the mean squared distance between chance and outcome. 0 is perfect; always saying 50 percent gives 0.25.
+
+! A calibrated model needn't be a good one. Whoever says “2 percent” for everybody, when it's 2 percent, is perfectly calibrated and no help at all.
+
+# 11
+
+## 7 | start
+### Four people, four questions
+“Why?” isn't one question. The *customer* wants to know what he could change. The *colleague* wants to know whether the model makes sense. The *boss* wants to know what matters in general. The *regulator* wants to know whether anybody is being treated unfairly. Each needs a different answer.
+
+| Who asks | Example of an answer |
+| Customer | “With 5,000 rupees less debt it would have been a yes” |
+| Team | “It leans on the postcode: is that a leak?” |
+| Boss | “Punctuality matters twice as much as income” |
+| Regulator | “Refusals for each group, and why they differ” |
+
+```compare Clear by itself | Explained afterwards
+Model | A line, a small tree | A forest, a network
+The explanation is | The model itself | A second, simpler model of it
+Can be wrong | No | Yes
+same: On many tables, the clear one is as good. Try it first.
+```
+
+```worked Reading a model that's clear by itself
+given: points = 20 + 3 × (years with us) - 15 × (unpaid bills); yes from 30 on. Ravi: 6 years, 1 unpaid bill
+find: The decision, and what would change it
+- Points | 20 + 18 - 15 = 23: no
+- Without the unpaid bill | 38: yes
+answer: No, and “Please pay the open bill” is an answer that helps him. A black box couldn't say that so clearly.
+```
+
+> An explanation is good if the person can do something with it. If he only nods, it wasn't one.
+
+## 7 | l1
+### Shuffle, and look at the damage
+```run Shuffling by hand
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+rng = np.random.default_rng(0)
+x = rng.normal(size=(600, 3))
+y = 3 * x[:, 0] + x[:, 1] + rng.normal(0, 0.3, 600)       # the third column does nothing
+model = RandomForestRegressor(100, random_state=0).fit(x[:400], y[:400])
+base = np.mean((model.predict(x[400:]) - y[400:]) ** 2)
+for i, name in enumerate(["first", "second", "third"]):
+    mixed = x[400:].copy()
+    mixed[:, i] = rng.permutation(mixed[:, i])
+    print(name, round(np.mean((model.predict(mixed) - y[400:]) ** 2) - base, 2))
+```
+
+Do it on rows the model hasn't seen. On the training rows, even a column of pure chance seems important, since the model has learned it by heart.
+
+### The trap with twins
+Income and rent say nearly the same. If you shuffle income, the model takes rent, and the damage is small. Both look unimportant, although together they're decisive. So look at pairs that belong together, and shuffle them *together*.
+
+| You want to know | Look at |
+| What does it lean on? | Permutation importance |
+| In which direction? | Partial dependence: the average answer when one column is turned |
+| Does it differ by group? | ICE: one line for each person |
+
+! Partial dependence invents people who don't exist: 18 years old with 40 years of work. If columns hang together, prefer ALE plots.
+
+## 7 | l2
+### Share out the difference fairly
+On average the bank says 60 percent, for Ravi 35. Who's to blame for the 25 points? Let the columns join one after the other, and note what each one changes. Since the order matters, take the average over *all* orders. That's the **Shapley value**, and it comes from game theory: how do you share a profit fairly among players?
+
+```worked Two columns, by hand
+given: Without anything 60. With income alone 50. With debt alone 40. With both 35
+find: The share of each
+- Income first | 50 - 60 = -10; then debt 35 - 50 = -15
+- Debt first | 40 - 60 = -20; then income 35 - 40 = -5
+- Income | (-10 - 5) ÷ 2 = -7.5
+- Debt | (-15 - 20) ÷ 2 = -17.5
+answer: -7.5 and -17.5, together -25. It always adds up exactly: that's the promise of the method.
+```
+
+With 20 columns there are over a million combinations. **TreeSHAP** finds the exact value for trees quickly; for all others it's estimated by drawing.
+
+### “What would have to be different?”
+A *counterfactual* is often more useful than shares: “With ₹8,000 less debt it would have been a yes.” It must be possible (“be five years younger” isn't), change little, and be true.
+
+! These numbers explain the *model*, not the world. “Debt lowers the chance” means: the model reckons that way. Whether paying it back really helps is another question.
+
+# 12
+
+## 7 | start
+### What the 99 percent hide
+```worked The test that's right 99 percent of the time
+given: 1 in 1,000 is ill. The test finds 99 percent of the ill, and is right for 99 percent of the healthy. 100,000 people are tested
+find: How many of the positive ones are really ill
+- Ill | 100, of which 99 are found
+- Healthy | 99,900, of which 1 percent get a false alarm: 999
+- Positive in all | 99 + 999 = 1,098
+answer: 99 ÷ 1,098 ≈ 9 percent. If the test is positive, the chance of being healthy is still 91 percent.
+```
+
+That feels wrong, and nearly everybody gets it wrong, doctors too. We confuse “positive, if ill” (99 percent) with “ill, if positive” (9 percent). **Bayes' rule** turns one into the other, and for that it needs a third number, which people like to forget: how frequent is the thing at all?
+
+```picture flow New belief from old belief
+scales | Before | 1 in 1,000
+magnifier | Evidence | positive: 99 times as likely if ill
+scales | After | about 1 in 11
+```
+
+In odds it's a single multiplication: 1 : 999 becomes 99 : 999, or about 1 : 10. If a second, independent test is positive as well: 99 × 99 : 999, about 10 : 1. Now it's serious.
+
+> Think in people, not in percentages. Imagine 100,000 of them, sort them into boxes, and count. You'll never fall for it again.
+
+## 8 | l1
+### Naive, and surprisingly good
+```worked Is it spam?
+given: 40 percent of all mails are spam. “win” stands in 50 percent of spam and 2 percent of the others; “meeting” in 1 percent and 20 percent. A mail contains “win”, but not “meeting”
+find: The chance of spam
+- Spam | 0.4 × 0.5 × 0.99 = 0.198
+- Not spam | 0.6 × 0.02 × 0.8 = 0.0096
+- Together | 0.2076
+answer: 0.198 ÷ 0.2076 ≈ 95 percent.
+```
+
+It's called naive because it treats words as if they knew nothing of each other. That's wrong: “Hong” hardly ever comes without “Kong”. The chances get too extreme by it, but the *order* is mostly right all the same, and for yes or no that's enough.
+
+### The word that never came
+“Diwali” has never been in a spam mail. So the chance is 0, and 0 times anything is 0: one word decides everything. The remedy: count every word as if it had been seen once more. That's called **Laplace smoothing**.
+
+And add up logarithms instead of multiplying. With 500 words, the product of the chances is so small that the computer makes 0 of it.
+
+| Kind | Counts |
+| Multinomial | How often each word comes: longer texts |
+| Bernoulli | Whether it's there: short texts |
+| Gaussian | Measurements in the shape of a bell |
+
+> It trains in one pass, explains itself, and needs little data. For the first evening on a text problem, there's no better beginning.
+
+## 7 | l2
+### Two ways to tell cats from dogs
+One draws the *border*: “pointed ears and thin whiskers: cat”. The other learns what cats look like, and what dogs look like, and asks which picture the animal fits better. The first is **discriminative**, the second **generative**.
+
+```compare Discriminative | Generative
+Learns | p(class, given the data) | p(data, given the class) and how frequent it is
+Examples | Logistic regression, trees, networks | Naive Bayes, mixtures, LDA
+With much data | Mostly better | Its assumptions get in the way
+With little data | Shaky | Often better
+Can invent examples | No | Yes
+same: Both give you a class in the end.
+```
+
+Because the second knows what the data looks like, it can do more: say “I've never seen anything like this”, cope with missing columns, and make new examples.
+
+### Mixtures
+Heights of people: one hill, or two, men and women on top of each other? A **Gaussian mixture** finds the hills when nobody has written down who's who. It works like k-means with soft edges: “70 percent this group, 30 percent that one”. In turns, it guesses who belongs where, and then where the hills lie. This back and forth is the **EM algorithm**.
+
+```worked To whom does 172 cm belong?
+given: Two hills, equally large: mean 165 and 178, spread 6 each
+find: The share of the first
+- First | exp(-(7²) ÷ 72) = exp(-0.68) ≈ 0.51
+- Second | exp(-(6²) ÷ 72) = exp(-0.5) ≈ 0.61
+answer: 0.51 ÷ 1.12 ≈ 45 percent. It lies nearly in the middle, and the model admits it.
+```
+
+# 13
+
+## 7 | start
+### From a wish to a plan
+```picture flow Five questions before the first line
+question | What should change? | a number, today and tomorrow
+person | Who acts on it? | and what exactly will they do?
+clock | When is it needed? | in 50 ms, or each night
+coin | What do mistakes cost? | both kinds
+ruler | What's good enough? | written down beforehand
+```
+
+If nobody acts differently because of the prediction, don't build it. That's the most frequent reason why finished models are never used: they answer a question nobody asked.
+
+```worked Is it worth it at all?
+given: 2,000 customers leave each year, each is worth ₹3,000. The model finds half of them, and a call keeps every fifth. A call costs ₹50, and 5,000 calls are needed
+find: The gain in a year
+- Found and kept | 2,000 × 0.5 × 0.2 = 200
+- Worth | 200 × 3,000 = ₹600,000
+- Calls | 5,000 × 50 = ₹250,000
+answer: ₹350,000 a year. If two people work on it for a year, it doesn't pay. This sum takes five minutes and should come first.
+```
+
+| Sounds like machine learning | Is mostly |
+| “If the amount is over 50,000, ask the boss” | A rule |
+| “How many did we sell in March?” | A query |
+| “Which of 10,000 first?” | A model |
+
+> Write a page before you begin: goal, today's number, plan, what would make you stop. Have it read by the person who'll use the result. Half of all misunderstandings come up there, for free.
+
+## 7 | l1
+### The target decides
+“Customer leaves” sounds clear. Within which time? What if he only orders less? Does somebody who dies count? Write it so precisely that two people would mark the same rows.
+
+```worked One sentence, precise
+given: “Predict who will leave”
+find: A version that can be calculated
+- Who | everybody with an order in the last 90 days
+- When asked | on the first of each month, with data up to then
+- What | no order in the following 60 days
+answer: Now the target can be worked out from the past, and everybody knows what 1 means.
+```
+
+### What did you know at that moment?
+The most dangerous mistake of all: a column that contains the future. “Reason for cancellation” predicts leaving perfectly, because it's filled in *afterwards*. For each column ask: did this value already exist at the moment of the prediction? A model with an AUC of 0.99 on a hard problem isn't a triumph, it's a warning.
+
+| Kind | Example |
+| Filled in later | Discharge date in “will he get well?” |
+| The target in disguise | “Contract closed” |
+| Same person twice | In training and test |
+| Sorted by the outcome | Row number |
+
+! What you can measure isn't always what you want. Clicks instead of satisfaction, arrests instead of crimes. The model will optimise exactly what you wrote down, and nothing else.
+
+## 7 | l2
+### A ladder, not a jump
+```layers From the bottom to the top, and stop when it's enough
+Several models together | half a percent more, twice the trouble
+Boosting with good columns | the usual end
+Logistic regression | a day
+A rule | an afternoon
+What happens today | the bar that counts
+```
+
+Each step must beat the one below it clearly, on the same data. If the rule finds 60 percent and the network 62, the rule wins: it's understood by everybody, never breaks, and costs nothing.
+
+### Look at mistakes, not at scores
+Take 50 wrong predictions and write a word beside each: “new customer”, “wrong label”, “holiday”. Count the words. If 20 of 50 are new customers, you know what to do next, better than from any change of settings.
+
+```worked What brings most?
+given: 100 mistakes: 40 new customers, 25 wrong labels, 20 bulk orders, 15 others. For each kind, you could repair about half
+find: The most promising work
+- New customers | 20 mistakes fewer
+- Labels | 12
+- Bulk orders | 10
+answer: The new customers: a column “days since the first order”, or a model of their own. One afternoon, and more effect than a week of tuning.
+```
+
+### From the laptop into the world
+Let it run silently beside the old way first (*shadow*). Then for five percent of the people, with a comparison group (*A/B test*). The number from the notebook says whether it can predict. Only this test says whether it helps.
+
+> At the end, write down what didn't work. The next person, probably you, will otherwise try it again.
+
+# 14
+
+## 7 | start
+### Pass on what's missing
+```worked The jar of sweets, carried on
+given: Truth 520. Learning rate 0.5. Each helper guesses the rest perfectly. Start 400
+find: The estimate after four helpers
+- 1 | rest 120, half: 460
+- 2 | rest 60: 490
+- 3 | rest 30: 505
+- 4 | rest 15: 512.5
+answer: 512.5. Each one takes a small, careful step, and together they get there.
+```
+
+Boosting is this chain with small trees. Each new tree doesn't learn the target, but the **rest** that the others have left over. For other losses than the squared one, the rest is the slope of the loss, and that's why it's called *gradient* boosting: it walks downhill, and every tree is one step.
+
+```picture parts Three things that keep the chain in check
+snail | Learning rate | small steps, more trees
+ruler | Shallow trees | each knows only a little
+flag | Early stopping | when validation no longer improves
+```
+
+| Too many helpers | They begin to explain the noise |
+| Too large steps | One wrong helper ruins it |
+| Too deep trees | Each learns single customers by heart |
+
+> Whenever your data is a table (customers, payments, sensors), begin here and not with a neural network. On tables of ordinary size, boosted trees are still the ones to beat.
+
+## 8 | l1
+### Why they're so fast
+Trying every border in a million rows is slow. All three libraries sort the values into 255 **bins** and only try the borders between them. A salary of 41,200 and one of 41,300 fall into the same one: nothing's lost, and it's a hundred times faster.
+
+```compare XGBoost | LightGBM | CatBoost
+Grows | Level by level | The leaf with the largest gain | Symmetric trees
+Words as columns | Since 1.7 | Yes | Its strength: made for them
+Known for | Robust, everywhere | Speed with many rows | Good without tuning
+same: Similar accuracy. Data and columns matter more than the choice among the three.
+```
+
+```worked How large may a tree get?
+given: LightGBM with `num_leaves = 255` and no limit on the depth; 10,000 rows
+find: The rows in a leaf on average, and a sensible number
+- Average | 10,000 ÷ 255 ≈ 39
+- Danger | some leaves have only a handful
+- Sensible | `num_leaves = 31`, `min_child_samples = 50`
+answer: 31 leaves with about 320 rows each. LightGBM thinks in leaves, not in depth: 31 leaves correspond to a depth of about 5.
+```
+
+### Gaps are allowed
+Missing values needn't be filled in. Each question learns on which side those without a value should go. Sometimes just the gap says something: no phone number given.
+
+! Early stopping needs a validation set of its own. If you stop with the test, you've used the test for choosing.
+
+## 8 | l2
+### In which order to turn the knobs
+| Step | Setting | Range |
+| 1 | Learning rate 0.05, trees by early stopping | |
+| 2 | Leaves or depth | 15 to 127, or 3 to 10 |
+| 3 | Smallest leaf | 10 to 200 |
+| 4 | Share of rows and columns | 0.6 to 1 |
+| 5 | L2 penalty | 0.01 to 100, on a log scale |
+| 6 | At the end: rate 0.02, more trees | |
+
+```picture flow How Optuna searches
+dice | Try | the first ten at random
+map | Learn | where was it good?
+compass | Aim | try near the good ones, sometimes far away
+stop | Prune | end hopeless runs early
+```
+
+A search on a **log scale** matters for rates and penalties: between 0.001 and 0.01 there's as much to discover as between 0.1 and 1. On a normal scale, nine of ten tries would lie above 0.1.
+
+```worked Grid, or 60 clever tries?
+given: 5 settings with 4 values each; one training takes 2 minutes
+find: The time for both
+- Grid | 4⁵ = 1,024 × 2 min ≈ 34 hours
+- 60 tries, half of them pruned after a third of the time | 30 × 2 + 30 × 0.7 = 81 min
+answer: 34 hours against an hour and a half, and the result is mostly just as good.
+```
+
+> After 50 tries, the gain is mostly tiny. If you have another hour, put it into a new column. One good idea about the data beats a hundred about the settings.

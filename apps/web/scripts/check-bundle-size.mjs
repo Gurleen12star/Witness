@@ -109,7 +109,8 @@ const BUDGETS = [
   { label: "Workspace JavaScript", files: learn.js, maxBytes: 240 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
   // The notebook, which keeps answers and designs on the account, is 3 KB of it.
-  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 146 * KB },
+  // The names of 490 “Solved Problems” sections, which outlines and “continue” show, are 2 KB.
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 150 * KB },
   { label: "Dashboard CSS", files: dashboard.css, maxBytes: 39 * KB },
   // The desk of every track but full stack: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
