@@ -311,7 +311,7 @@ print("all cards equal:", all(np.allclose(c, cards[0]) for c in cards), "| same 
 
 Each card takes a quarter of the examples and works out its slopes. Then they tell each other, and all take the *mean*. So they stay exactly equal, without ever exchanging the weights.
 
-```shell
+```shell Start one copy for each card
 torchrun --nproc_per_node=4 train.py
 ```
 

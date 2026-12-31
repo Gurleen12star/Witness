@@ -74,3 +74,465 @@ same: One can make the left one from the right one, hardly ever the other way ro
 - SUM only works with 100 rows
 - The cells are locked
 = Text aligns to the left and is left out by SUM without a word. VALUE turns it into numbers.
+
+## 5 | deep
+### Copy one formula over a whole table
+```worked A multiplication table with one formula
+given: Numbers 1–10 in A2:A11 and in B1:K1. The formula goes into B2 and is copied everywhere
+find: Where the $ signs belong
+- Always column A, but its row changes | `$A2`
+- Always row 1, but its column changes | `B$1`
+- Formula | `=$A2*B$1`
+answer: One formula for a hundred cells. In K11, it has become `=$A11*K$1`. Without the signs, B3 would multiply the cell above by the one on the left.
+```
+
+Ask for each reference: “When I copy to the right, may the letter move? When I copy down, may the number move?” Put a $ before whatever has to stand still. Named ranges (`Tax`) and tables (`Orders[Price]`) take this thinking off you: they never move by accident.
+
+## 5 | t2
+### Test yourself
+? C2 holds `=A2*$F$1`. It's copied to C5. What stands there?
+* `=A5*$F$1`
+- `=A2*$F$1`
+- `=A5*$F$4`
+= The free part moves along with the row, the fixed one stays.
+
+? A cell shows `#REF!`. What happened?
+* The cell it pointed to was deleted
+- The number is too large
+- A text was multiplied
+= `#VALUE!` would be the text, `#DIV/0!` a division by 0, and `#####` only a column that's too narrow.
+
+? 0.1 + 0.2 − 0.3 shows 5.55E-17. Is Excel broken?
+* No: binary numbers can't hold 0.1 exactly. Round for comparing
+- Yes
+- The format is wrong
+= It's the same in every program. `=ROUND(…, 2)` helps.
+
+# 2
+
+## 7 | start
+### Read a formula like a sentence
+```worked Pass or fail, by hand
+given: B2 holds 38, the limit in F1 is 40
+find: `=IF(B2>=$F$1, "passed", "failed")`
+- Question | is 38 at least 40? No
+- So the second answer | “failed”
+answer: “failed”. With 40, it would be “passed”, because of the `=` in `>=`.
+```
+
+| In words | Formula |
+| How many are from Delhi? | `=COUNTIFS(B:B, "Delhi")` |
+| How much did Delhi bring? | `=SUMIFS(D:D, B:B, "Delhi")` |
+| … and only above 500? | `=SUMIFS(D:D, B:B, "Delhi", D:D, ">500")` |
+| The average | `=AVERAGEIFS(D:D, B:B, "Delhi")` |
+
+Notice the quotes around `">500"`: the sign and the number together form a text. And the limit belongs into a cell of its own. Then you change it once, and everybody can see it.
+
+? `=IF(B2>40, "passed", "failed")` with exactly 40 points?
+* failed
+- passed
+- An error
+= `>` doesn't include 40. Test exactly the limit, always.
+
+## 8 | t1
+### Build a condition step by step
+```worked Orders of May above the limit
+given: Dates in A, city in B, amount in D. F1 holds the limit, G1 holds 01.05.2026
+find: The sum for Delhi, May, from the limit on
+- Sum | `SUMIFS(D2:D99, …)`
+- City | `B2:B99, "Delhi"`
+- From the first | `A2:A99, ">="&G1`
+- Before the next first | `A2:A99, "<"&EDATE(G1, 1)`
+- Amount | `D2:D99, ">="&F1`
+answer: Five pieces, all joined by “and”. The & glues the sign to the content of the cell.
+```
+
+| You want | Trick |
+| Delhi **or** Pune | Two SUMIFS added, or `=SUM(SUMIFS(D:D, B:B, {"Delhi","Pune"}))` |
+| Begins with “AB” | `"AB*"` |
+| Not empty | `"<>"` |
+| Exactly a star | `"~*"` |
+
+! All ranges must have the same size. `D2:D99` with `B2:B100` gives `#VALUE!`.
+
+Nested IFs get unreadable after the third. Take `IFS`, or better a small table with the limits and a lookup: then a new grade is a new row and not a new formula.
+
+? Why is `">=F1"` wrong?
+* It compares with the text F1, not with the content of the cell
+- The quotes are missing
+- F1 must be fixed
+= The cell's name stands inside the quotes, so Excel doesn't look into it.
+
+## 6 | deep
+### Bands from a table
+```worked Which discount?
+given: Limits in F2:F4 (0, 1000, 5000), discounts in G2:G4 (0, 5, 10 percent). The order is 3,200
+find: `=LOOKUP(D2, $F$2:$F$4, $G$2:$G$4)`
+- Largest limit that's at most 3,200 | 1,000
+- Beside it | 5 percent
+answer: 160 rupees. The limits must be sorted upwards. For an exact match, use XLOOKUP with −1 as the match mode, which doesn't need sorting.
+```
+
+When a manager wants a fourth band, you add a row. Nobody has to touch a formula, and everyone sees the rules. A last check: put 999, 1,000 and 1,001 into three cells and look at the three answers.
+
+Two dates in one condition need care: `<=31.05.2026` loses everything after midnight on the 31st if the column holds times. `<01.06.2026` doesn't.
+
+## 6 | t2
+### Three from old interviews, in our words
+```worked Count the late ones
+given: Promised date in B, delivered in C, 200 rows. Some aren't delivered yet
+find: Late deliveries, and open ones that are overdue
+- Late | `=SUMPRODUCT((C2:C201>B2:B201)*(C2:C201<>""))`
+- Open and overdue | `=COUNTIFS(C2:C201, "", B2:B201, "<"&TODAY())`
+answer: COUNTIFS can't compare two columns row by row, SUMPRODUCT can. That's the point of the question.
+```
+
+? A SUMIFS gives 0, although you can see matching rows. What do you check first?
+* Whether the amounts or the cities are texts with spaces
+- The colour of the cells
+- The version of Excel
+= Numbers stored as text are aligned to the left. `=ISNUMBER(D2)` tells.
+
+# 3
+
+## 6 | start
+### Two lists, one question
+```worked Find the price by hand
+given: Order: code K-7, 3 pieces. Price list: K-3 → 40, K-7 → 55, K-9 → 10
+find: `=XLOOKUP(A2, Codes, Prices)` and the amount
+- Look for K-7 in the codes | row 2
+- Take the price of the same row | 55
+- Times pieces | 165
+answer: 165 rupees. The lookup does what your finger does: down one column, then across.
+```
+
+What if the code isn't there? You get `#N/A`, and that's *good*: it says that something's missing. Many hide it with `IFERROR(…, 0)`. Then the order costs 0 rupees and nobody notices. Better: `=XLOOKUP(A2, Codes, Prices, "no price")`.
+
+? Your lookup finds nothing, and K-7 stands plainly in both lists. What's likely?
+* A space behind it, or once a text and once a number
+- The list is too long
+- Lookups are broken
+= `=A2=F3` says FALSE, `=LEN(A2)` shows the hidden space.
+
+## 6 | t1
+### The same question, three formulas
+| | Formula |
+| VLOOKUP | `=VLOOKUP(A2, $F$2:$H$99, 3, FALSE)` |
+| INDEX and MATCH | `=INDEX($H$2:$H$99, MATCH(A2, $F$2:$F$99, 0))` |
+| XLOOKUP | `=XLOOKUP(A2, $F$2:$F$99, $H$2:$H$99)` |
+
+The `3` in VLOOKUP is the weak point. If somebody inserts a column, it points to the wrong one, without any error. And forget the `FALSE`, and it takes the *nearest* one, which looks right in many cases and is wrong in the rest.
+
+INDEX and MATCH are two simple steps: MATCH finds the row number, INDEX takes the cell. It works in every version and in both directions. If you understand this pair, all others are only shorthand.
+
+! With 50,000 rows and many lookups, the sheet gets slow. Look up the row number **once** with MATCH in a helper column, and let five INDEX formulas use it.
+
+## 4 | deep
+### The last price before a date
+A price list with a start date for each price: the right one is the *newest that isn't later* than the order. `=XLOOKUP(1, (Code=A2)*(From<=B2), Price, "none", 0, -1)` searches from the bottom, so a list sorted by date gives the latest match. It's the same idea as an *as-of join* in a database, and one of the few cases in which “the first match from below” is just what you want.
+
+## 5 | t2
+### Check a lookup in one minute
+1. **Count the failures**: `=SUMPRODUCT(--ISNA(E2:E999))`. Zero is suspicious, too, if nobody ever checked.
+2. **Count doubles in the list**: `=COUNTIF(Codes, F2)` above 1 means that only the first is ever found.
+3. **Compare sums**: does the total of the found prices agree with an earlier report?
+
+? The price list has K-7 twice, 55 and 60. What does the lookup give?
+* The first one it meets, 55
+- 60
+- An error
+= No warning at all. That's why step 2 belongs to it.
+
+# 4
+
+## 7 | start
+### Watch a messy cell become clean
+```worked “  delhi-K7  ”
+given: The cell A2 with two spaces before and behind
+find: City and code
+- `=TRIM(A2)` | “delhi-K7”
+- `=PROPER(TEXTBEFORE(TRIM(A2), "-"))` | “Delhi”
+- `=TEXTAFTER(TRIM(A2), "-")` | “K7”
+answer: Clean first, cut second. The other way round, the spaces travel along into both parts.
+```
+
+Keep the raw column. Put the clean one *beside* it, and hide the raw one at the end. If somebody asks why “Dilli” became “Delhi”, you can show it.
+
+| Trouble | Remedy |
+| Two kinds of the same city | A small list: wrong → right, and a lookup |
+| Invisible signs from a website | `=CLEAN(SUBSTITUTE(A2, CHAR(160), " "))` |
+| “12,5” as a text | `=NUMBERVALUE(A2, ",", ".")` |
+
+? `=LEN(A2)` shows 9 for “K7”. What's in there?
+* Seven signs you can't see
+- An error in Excel
+- A long number
+= Spaces, often the special one from web pages that TRIM doesn't remove.
+
+## 8 | t1
+### Dates are numbers in disguise
+```worked What's 46,143?
+given: Excel counts days from 1 January 1900
+find: What the cell shows as a date, and what follows
+- As a date | 1 May 2026
+- One week later | 46,150
+- Half a day later | 46,143.5 is 1 May, 12:00
+answer: Dates can be added and subtracted like numbers. `=B2-A2` is the number of days, and formatting is only clothing.
+```
+
+| Question | Formula |
+| First day of the month | `=EOMONTH(A2, -1)+1` |
+| Working days between | `=NETWORKDAYS(A2, B2, Holidays)` |
+| Weekday as a word | `=TEXT(A2, "ddd")` |
+| Age in full years | `=DATEDIF(A2, TODAY(), "Y")` |
+| Quarter | `=ROUNDUP(MONTH(A2)/3, 0)` |
+
+`TEXT` gives back a *text*. It looks like a date and can't be sorted or added any more. So format the cell instead, and use TEXT only inside sentences.
+
+! 03/04/2026 is 3 April in India and 4 March in America. When a file comes from elsewhere, tell the import which order holds, and look at the days above 12.
+
+? A date stands at the left edge of its cell. What does it tell you?
+* It's a text, not a date
+- It's in the past
+- It's a holiday
+= Real dates and numbers stand at the right edge by themselves.
+
+## 6 | deep
+### When there's no fixed place to cut
+```worked The code after the last dash
+given: “North-West-Pune-K7”
+find: The last part, and the rest
+- `=TEXTAFTER(A2, "-", -1)` | “K7”
+- `=TEXTBEFORE(A2, "-", -1)` | “North-West-Pune”
+answer: −1 counts from the end. In older versions, one replaced each dash by 99 spaces, took the last 99 signs and trimmed them: a trick you'll still meet in old files.
+```
+
+**Flash Fill** (Ctrl+E) guesses the pattern from two examples. It's wonderful for once, and useless for next month: it leaves values and no formula behind. For anything that comes back each month, use a formula or Power Query, and check three odd rows by eye.
+
+31 January plus one month? `EDATE` gives 28 February, and one month later 28 March, not the 31st. For month ends, always use `EOMONTH`.
+
+## 7 | t2
+### Test yourself
+? Which formula makes “asha RAO” into “Asha Rao”?
+* `=PROPER(A2)`
+- `=UPPER(A2)`
+- `=TRIM(A2)`
+= PROPER makes the first letter of each word large. For “McDonald” it's wrong, so look over names.
+
+? `=A2&B2` with 10 and 5 gives?
+* 105, as a text
+- 15
+- An error
+= & joins texts. For adding, use +.
+
+```worked Days until the invoice is due
+given: Invoice of 28 May 2026, payable in 30 days, today 20 June
+find: Due date and days left
+- Due | 28 May + 30 = 27 June
+- Left | 27 − 20 = 7
+answer: `=A2+30-TODAY()`. Format the cell as a number, or it shows a strange date in January 1900.
+```
+
+# 5
+
+## 5 | start
+### Four boxes to fill
+Say your question with the word *by*: “**Sales** by **city** and **month**, only **2026**.” Now each word finds its box. Sales go into *values*, city into *rows*, month into *columns*, and 2026 into the *filter*. If you can say it, you can drag it. And if you can't say it, no pivot will help.
+
+Want to see where a number comes from? Double-click it. Excel opens a new sheet with exactly the rows behind it. It's the quickest way to find a mistake in a report.
+
+## 7 | t1
+### From a wide sheet to a flat one
+```worked Why can't this table be pivoted?
+given: Columns: City, Jan, Feb, Mar with sales in them
+find: The flat form
+- Each cell becomes a row | City, Month, Sales
+- 5 cities × 3 months | 15 rows
+answer: In Power Query, choose City and then “Unpivot other columns”. Now “month” is a field you can drag, and April only means new rows.
+```
+
+| Setting | Why |
+| Make the source a table (Ctrl+T) | New rows come along by themselves |
+| Group dates by month **and year** | Otherwise January 2025 and 2026 get mixed |
+| “Show items with no data” | Months without sales stay visible |
+| Refresh when opening | A pivot shows the *old* state until it's refreshed |
+
+! “Count” instead of “Sum” appears as soon as one single cell in the column is a text or empty. It's a hint: look for that cell.
+
+? You need the number of *different* customers. What do you tick?
+* “Add to the data model”, then distinct count
+- Count
+- Average
+= An ordinary count counts rows, so a customer with ten orders counts ten times.
+
+## 6 | deep
+### A ratio the pivot gets wrong
+```worked Margin in percent
+given: Shop A: sales 100, profit 50. Shop B: sales 900, profit 90
+find: The average of the percentages and the true margin
+- Average | (50 + 10) ÷ 2 = 30 percent
+- True | 140 ÷ 1,000 = 14 percent
+answer: Never put a finished percentage into the values. Let the pivot sum up both columns and divide afterwards: a *calculated field* `=Profit/Sales`, or a measure.
+```
+
+A calculated field divides the *sums*, and that's what you want here. But it can't do things such as `price × pieces`, since it would multiply the sum of the prices by the sum of the pieces. That product belongs into the source, row by row.
+
+## 5 | t2
+### Test yourself
+? The grand total of “average price” is 47, and the average of the rows shown is 52. Which one's right?
+* 47: it's worked out from all single rows
+- 52
+- Neither
+= The total looks at all orders. Averaging averages forgets how many orders stand behind each.
+
+? Yesterday's orders are missing in the pivot. First thing to do?
+* Refresh, then check whether the source range includes them
+- Build it anew
+- Restart Excel
+= With a table as the source, the second question never comes up.
+
+# 6
+
+## 8 | start
+### One formula that fills a whole area
+```worked All open orders, by themselves
+given: A table with 200 orders, status in column E
+find: Only the open ones, newest first
+- `FILTER(A2:E201, E2:E201="open")` | perhaps 23 rows
+- `SORT(…, 1, -1)` around it | newest date on top
+answer: `=SORT(FILTER(A2:E201, E2:E201="open"), 1, -1)`. You type it into *one* cell, and it takes as much room as it needs. When an order is closed, it disappears from the list.
+```
+
+The area it fills is called a *spill*. If something stands in the way, you see `#SPILL!`: clear the cells below. With `G2#` you refer to the whole area, however long it is today, for example `=COUNTA(G2#)`.
+
+| Before | Now |
+| Copy a formula 500 times | One formula |
+| “Remove duplicates” by hand each week | `=UNIQUE(B2:B501)` |
+| Sort by hand after each change | `=SORT(…)` |
+
+? You want a list of all cities, sorted, without doubles.
+* `=SORT(UNIQUE(B2:B501))`
+- `=UNIQUE(B2:B501, SORT)`
+- A pivot is the only way
+= From the inside out: first unique, then sorted.
+
+## 9 | t1
+### A small report from three formulas
+```worked Sales by city that builds itself
+given: Table `Orders` with the columns City and Amount
+find: Three formulas for a report
+- H2 | `=SORT(UNIQUE(Orders[City]))`
+- I2 | `=SUMIFS(Orders[Amount], Orders[City], H2#)`
+- J2 | `=I2#/SUM(I2#)`
+answer: A new city in the data appears in the report by itself, with sum and share. No copying, no refreshing.
+```
+
+| Function | Use |
+| `SEQUENCE(12)` | 1 to 12, for months |
+| `TAKE(…, 5)` | Only the first five rows |
+| `VSTACK(a, b)` | Two lists below each other |
+| `TOCOL(…)` | A block into one column |
+| `GROUPBY(…)` | A pivot as a formula, in the newest versions |
+
+FILTER without a match gives `#CALC!`. So always give it the third part: `FILTER(…, …, "none")`.
+
+! Old versions of Excel don't know these functions, and the receiver sees `_xlfn.` and an error. Ask before you send it, or send the values.
+
+? `=SUM(H2#)` against `=SUM(H2:H10)`: what's better, and why?
+* The first: it grows along with the list
+- The second, it's fixed
+- Both are the same
+= Tomorrow there may be eleven cities.
+
+## 6 | deep
+### Give names to the steps
+```worked A formula people can read
+given: Bonus: 5 percent of sales above 100,000, at most 20,000
+find: Once without and once with LET
+- Without | `=MIN(20000, MAX(0, SUMIFS(D:D, B:B, H2)-100000)*5%)`
+- With | `=LET(sales, SUMIFS(D:D, B:B, H2), above, MAX(0, sales-100000), MIN(20000, above*5%))`
+answer: The same number. The second one can be read aloud, and the sum is only worked out once.
+```
+
+If you need a calculation more than twice, make a function of your own: `=LAMBDA(sales, MIN(20000, MAX(0, sales-100000)*5%))`, saved in the name manager as `Bonus`. Then `=Bonus(D2)` works in the whole file, and a new rule is changed in one place.
+
+For AND inside FILTER, multiply the conditions, for OR add them: TRUE counts as 1 and FALSE as 0. Each condition needs its own brackets.
+
+## 8 | t2
+### Test yourself
+? `=FILTER(A2:A9, (B2:B9="Delhi")+(C2:C9>100))` shows what?
+* Rows from Delhi, or above 100, or both
+- Rows from Delhi and above 100
+- An error
+= + is *or*. For *and*, you'd need *.
+
+? You see `#SPILL!`. What does it want?
+* Free cells below or beside it
+- More memory
+- A shorter formula
+= A forgotten space in a cell is enough to block it.
+
+```worked The three best customers in one cell
+given: Names in H2#, sums in I2#
+find: One formula for the top three with their sums
+- Put side by side | `HSTACK(H2#, I2#)`
+- Sort by column 2, downwards | `SORT(…, 2, -1)`
+- Take three | `TAKE(…, 3)`
+answer: `=TAKE(SORT(HSTACK(H2#, I2#), 2, -1), 3)`. What about a tie at place 3? Say aloud how you'd treat it: that's the part interviewers listen for.
+```
+
+# 7
+
+## 7 | start
+### A small model for a tea stall
+| | A | B |
+| 1 | Price of a cup | 12 |
+| 2 | Cups a day | 150 |
+| 3 | Milk and sugar for each cup | 5 |
+| 4 | Rent a day | 400 |
+| 6 | **Profit a day** | `=(B1-B3)*B2-B4` |
+
+650 rupees. Now play: the price goes up to 14, and only 130 come. `(14 − 5) × 130 − 400 = 770`. It was worth it. The model doesn't tell you *whether* 20 people will stay away. It tells you how many may stay away until it hurts: at 14 rupees, you need 117 cups for the same 650.
+
+That's the whole use of a model. It doesn't predict anything. It shows which of your guesses matters.
+
+? Why does the 5 stand in a cell of its own and not in the formula?
+* So that one can see it and change it
+- Formulas can't hold numbers
+- It's faster
+= A number hidden in a formula is a secret, and next year nobody finds it.
+
+## 7 | t1
+### Three tools, one after another
+```worked From which price on is there a profit of 1,000?
+given: The tea stall with 150 cups
+find: The price by hand, then with goal seek
+- Needed | (p − 5) × 150 − 400 = 1,000
+- So | p = 5 + 1,400 ÷ 150 = 14.33
+answer: Goal seek (Data → What-if) does it by trying: set B6 to 1000 by changing B1. It finds *one* answer for *one* cell.
+```
+
+**Data table**: shows many cases at once. Prices from 10 to 16 across, cups from 100 to 200 down, and the profit in each cell. One look, and you see where it turns red. For a talk with the owner, it's the most useful picture there is.
+
+**Solver**: for several cells and limits. “How many cups of tea and coffee bring the most, with 6 hours of work and 20 litres of milk?”
+
+| Scenario | Price | Cups |
+| Careful | 12 | 120 |
+| Likely | 13 | 145 |
+| Hopeful | 14 | 160 |
+
+! Goal seek stops at the first answer it finds. With curves that rise and fall, there may be a second one. Start once from below and once from above.
+
+## 4 | deep
+### Hand it over so that it survives you
+Write a first sheet: what it's for, where the data comes from, which cells may be changed (coloured), who checked it on which day. Protect the rest without a secret password. The point is to prevent slips, not to keep people out. And test it like a stranger: put 0, a negative number and a text into each input. If the result looks plausible in all three cases, the checks are missing.
+
+## 4 | t2
+### A question from practice
+```worked Break-even with a discount
+given: Fixed costs 60,000 a month. Price 250, cost for each piece 130. A campaign gives 10 percent off
+find: The pieces needed, before and with the discount
+- Before | 60,000 ÷ 120 = 500
+- With | price 225, 60,000 ÷ 95 = 632
+answer: 10 percent less on the price needs 26 percent more pieces, only to stand still. That's the sentence to say in the meeting.
+```
