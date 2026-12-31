@@ -73,6 +73,21 @@ Look at what the compiler made of it (godbolt.org) before you write tricks by ha
 - By 7
 = So ring buffers have a size of 2ᵏ, and `i & (size - 1)` replaces `%`.
 
+### One more
+```worked Sort the ifs
+given: Three checks: A true in 0.1 percent (5 ns), B true in 50 percent (1 ns), C true in 2 percent (1 ns). Any one of them ends the work
+find: The best order
+- Ends a lot, costs little | B first
+- Then | C, then A
+answer: B, C, A: on average about 1 + 0.5 + 2.5 = 4 ns. With A first, it'd be 5 + 1 + 0.5 = 6.5. *Cheap and decisive first* is a rule for life, too.
+```
+
+? What does `[[unlikely]]` do?
+* It moves the rare path out of the way, so that the usual one runs straight on
+- It forbids the branch
+- It makes the condition true
+= The hint is for the layout of the code. The predictor in the processor learns by itself.
+
 # 3
 
 ## 6 | start
@@ -133,6 +148,9 @@ It's like the post. Normally, the postman rings and you walk to the door. If you
 
 Do them one after the other and measure after each one: about half bring something on your machine, and it's a different half each time.
 
+### Measure where it's true
+Your program's own clock begins when it *has* the packet. What happened before stays invisible. So let the network card stamp the time on arrival (hardware timestamps, `SO_TIMESTAMPING`), and compare: out minus in, measured on the cable. That's the only number the outside world notices. Often it's twice as large as what the program believes.
+
 ## 4 | deep
 ### Hunting the slowest thousandth
 The mean is 2 µs, and one in a thousand takes 200. Usual culprits, in this order: memory fetched while running, a lock that was taken for once, a page touched for the first time, the kernel on *your* core, a log written to the disk. Find them with a stamp at each stage and a ring in memory that keeps the last 1,000 stamps: when one is slow, save the ring. Without this, you only know *that* it happened.
@@ -144,6 +162,16 @@ The mean is 2 µs, and one in a thousand takes 200. Usual culprits, in this orde
 - Glass fibre
 - Both the same
 = About 1,030 km: 5.1 ms in glass, 3.4 in air, one way. That's why there are masts between Chicago and New York.
+
+### One more
+```worked Where's the best place for the next rupee?
+given: Kernel 12 µs, your code 3 µs, cable 0.5 µs, jitter up to 50 µs
+find: The order of work
+- First | jitter: pin, isolate, fetch no memory
+- Then | kernel bypass: 12 → 1.5
+- Then | your code
+answer: Most people begin with the last one, because it's the most fun.
+```
 
 # 5
 
@@ -303,3 +331,6 @@ But you might miss a word. So each sentence has a number. If 17 comes after 15, 
 - It's too fast
 - UDP is forbidden
 = “Did my order arrive?” is a question on which money hangs.
+
+### Try both in your head
+You tell 30 classmates the date of the test. *Letter*: 30 envelopes, 30 receipts, surely done, slow. *Loudspeaker*: said once, heard by all, unless somebody was just coughing. So you say it twice, and number your sentences. Whoever has “3” and then “5” in their book asks for number 4. That's exactly what the programs at an exchange do, 100,000 times a second.

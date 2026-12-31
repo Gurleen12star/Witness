@@ -222,6 +222,10 @@ except SystemExit as e: print(e)
 
 It refuses to start, with a clear sentence. That's better than starting and failing at the first customer. Passwords come from a secret store or a file with narrow rights, never from the image and never from Git. And one program for each box: if web server and nightly job sit in one, you can't restart the one without the other.
 
+## 3 | deep
+### When it doesn't start
+Ask in this order: is it running (`docker compose ps`)? What does it say (`logs -f api`)? Can it reach its neighbour (`exec api getent hosts db`)? Two mistakes explain most cases. Inside a container, `localhost` means the container *itself*, not your laptop, so the database is `db:5432`. And a program that only listens on 127.0.0.1 can't be reached from outside: let it listen on 0.0.0.0.
+
 # 4
 
 ## 5 | start

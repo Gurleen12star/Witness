@@ -107,6 +107,16 @@ A million scores need memory for three. And they may come one by one, for ever.
 - Sort first
 = `heapq` only knows the smallest on top. The minus turns it round.
 
+### Follow the three chairs
+```worked The best 3 of 5, 1, 9, 3, 7
+given: A min-heap with three places
+find: Its content after each number
+- 5, 1, 9 | full; the weakest is 1
+- 3 | beats 1: 3, 5, 9
+- 7 | beats 3: 5, 7, 9
+answer: 5, 7, 9. Most new numbers fail at the first comparison and cost only one step. That's why it's so quick in practice.
+```
+
 ## 5 | deep
 ### What do you compare by?
 ```run Most frequent words, nearest points
@@ -155,6 +165,9 @@ Each new number costs log n steps. Sorting anew each time would be n log n, and 
 - The larger one
 - There isn't any
 = Decide beforehand which half may hold one more, and keep to it.
+
+### Keep them balanced
+After each new number: put it into the right half, then look. If one side has two more than the other, move its top across. So with 5 numbers it's 3 and 2, and the median is the top of the larger one. With 4, it's the mean of both tops. Three small steps for each number, and never sorting again.
 
 ## 7 | t1
 ### Tasks with a pause

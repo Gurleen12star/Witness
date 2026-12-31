@@ -180,6 +180,11 @@ Change the name to a longer one, and the frame grows with it, because its width 
 - A comma in `print` puts a space between two things.
 - `print()` with nothing makes an empty line.
 
+### Before you start, and after
+Draw the card on paper first, with a pencil, and mark what Python should *calculate* and what it should only *show*. Text goes between quotes, sums don't: `print("15 * 365")` shows the sum itself, `print(15 * 365)` shows 5475. That's the whole difference, and nearly every first mistake comes from it.
+
+When it works, send the card to a friend, and ask which line they'd change. Then change it, in under a minute. That's what programs are good for.
+
 ## 5 | l5
 ### Read the message like a detective
 | Python says | It usually means |
@@ -301,6 +306,9 @@ print(price * 0.05, "is the tax,", price * 1.05, "is the price with tax")
 print(price + 5, "is wrong: that adds five rupees")
 ```
 
+### What a finished bill can do
+Once everything stands at the top, new wishes become easy: a tip of 10 percent, a price for each person if three friends share. Add one name for each (`tip_rate`, `people`) and *one* line that uses it. If you ever need to change the same number in two places, stop: it needs a name.
+
 ## 5 | l5
 ### Dividing with a remainder
 ```worked 7,384 seconds, step by step
@@ -320,6 +328,18 @@ print("Is 17 even?", 17 % 2 == 0)
 This pair turns up again and again: change in coins, weeks and days, the pages of a list, who comes next in a round. When something “wraps round”, think of `%`.
 
 ! Hours first, then what's left. If you compute `7384 // 60`, you get 123 minutes: true, but not what you wanted.
+
+### Check it backwards
+```worked Is 2 h 3 min 4 s right?
+given: 7,384 seconds
+find: The way back
+- 2 hours | 2 × 3,600 = 7,200
+- 3 minutes | 3 × 60 = 180
+- Together with the 4 | 7,200 + 180 + 4 = 7,384 ✓.
+answer: It fits. Whenever you take something apart, put it together again: it's the cheapest test there is.
+```
+
+The same two signs also split days into weeks, paise into rupees, and eggs into boxes of 12.
 
 ## 6 | deep
 ### Money doesn't belong in floats
@@ -410,6 +430,9 @@ answer: ₹1,200. The common mistake: 250 × 8 = 2,000. Only the units *above* a
 
 Test your program at the edges: 0, 100, 101, 200, 201. If 101 units suddenly cost much more than 100, you've made the mistake above.
 
+### Test at the edges
+Mistakes with slabs always sit at the borders. So test 0, 1, 100, 101, 300 and 301 units, and work out each by hand: 0, 3, 300, 305, 1,300 and 1,308. If 101 gives 505, you've charged *all* units at the higher price, the most frequent mistake here. And a check without any calculating: one unit more must never make the bill jump by more than ₹8.
+
 ## 5 | l5
 ### Four years that test everything
 | Year | ÷ 4 | ÷ 100 | ÷ 400 | Leap year? |
@@ -424,6 +447,11 @@ Why so complicated? The earth needs 365.2422 days for one round. One day more ev
 for year in (2024, 2025, 1900, 2000):
     print(year, year % 4 == 0 and (year % 100 != 0 or year % 400 == 0))
 ```
+
+### Why the order matters
+`if` and `elif` stop at the first question that says yes. If you ask “divisible by 4?” first, then 1900 already says yes there, and nobody ever asks about the 100. So the *rarest, strongest* rule comes first: 400, then 100, then 4.
+
+As a single line, it reads: `year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)`. Read it aloud. If you stumble, keep the version with `elif`: whoever reads your program next will be grateful.
 
 ## 6 | deep
 ### Truth tables, printed
@@ -534,6 +562,16 @@ answer: Print these two rows first. If your loop shows 12,840 for year 1, it add
 A loop is needed because you don't know how often: `while money < goal`. Before you run it, ask: does each round bring me closer to the end? With 0 percent and nothing added, this loop would run for ever.
 
 > The “rule of 72”: money doubles in about 72 ÷ percent years. With 7 percent, that's about 10. It's a quick check for your result.
+
+### Look at what you've built
+```run How much does the rate matter?
+for rate in (.04, .07, .10):
+    money, year = 10_000, 0
+    while money < 50_000: money = money * (1 + rate) + 2_000; year += 1
+    print(f"{rate:.0%}: {year} years, {money:,.0f}")
+```
+
+If your loop never ends, look whether `money` really changes inside. Stop the program, put a `print` in the loop, and you'll see the same number again and again.
 
 ## 5 | l5
 ### Make a table of the rows
@@ -681,6 +719,11 @@ Decide what to do with an empty line: after `strip()` it's `""`, and `if name:` 
 
 > Print the number before and after cleaning. “14 lines, 9 guests” shows at once if you threw away too much.
 
+### What did you decide?
+Is “Asha Rao” the same guest as “asha rao ”? After tidying: yes. Is “A. Rao”? Your program can't know, and it shouldn't guess. So let it *show* what it wasn't sure about, instead of silently deleting a guest.
+
+The order of the steps is the real lesson: tidy, throw out empty ones, throw out repeats, sort. If you look for repeats before tidying, “Asha” and “asha ” both get a chair.
+
 ## 5 | l5
 ### Go round the end of the alphabet
 ```worked Why Z becomes C
@@ -697,6 +740,16 @@ print((ord("Y") - 65 + 3) % 26, chr((ord("Y") - 65 + 3) % 26 + 65))
 ```
 
 Spaces and full stops stay as they are: `if letter.isalpha()`. This cipher only looks secret. There are just 25 shifts, and a program tries them all in no time.
+
+### How safe is it?
+There are only 25 keys. Whoever finds your message can try them all in a second:
+
+```run Try every key
+secret = "khoor"; letters = "abcdefghijklmnopqrstuvwxyz"
+for key in range(1, 5): print(key, "".join(letters[(letters.find(c) - key) % 26] for c in secret))
+```
+
+One line can be read, and the secret is out. Real encryption has so many keys that all computers on Earth wouldn't get through them.
 
 ## 6 | deep
 ### How a list grows, and how long a text is
@@ -837,6 +890,9 @@ answer: These four find nearly every mistake in such a function.
 
 ! An empty list of marks has no average. Decide what the report says then, before the division by 0 decides for you.
 
+### Read a test like a wish
+`assert grade(70) == "B"` says: “I'd like 70 to be a B.” So before you write the function, read all the tests, and look for the edges: 85 is still an A, 84 isn't, an empty list gives 0. A test that fails isn't a scolding. It tells you which wish is still open, and as soon as all are green, you may tidy up without fear.
+
 ## 5 | l5
 ### A safe way to tidy up
 1. **Run it** and keep what it prints. That's your proof later on.
@@ -854,6 +910,11 @@ for name, price in (("tea", 12), ("dosa", 60), ("lassi", 40)):
 ```
 
 This is called **refactoring**: better inside, the same outside. If you change what it does *and* how it's written at the same time, you can't tell a mistake from an improvement.
+
+### Small steps, always running
+Don't rewrite everything at once. Make the function for the *first* block, run, compare. Then replace the second, run, compare. If the output is suddenly different, it can only have been the last step.
+
+At the end, ask yourself: “The discount is now 12 percent: how many places do I change?” If the answer is *one*, you're done. The program does nothing new, and yet it's worth twice as much.
 
 ## 6 | deep
 ### A function that remembers
@@ -975,6 +1036,16 @@ This one line, `d[k] = d.get(k, 0) + x`, answers “how much for each …?” fo
 - An error
 = Walking over a dictionary gives its keys, so it compares the words.
 
+### The three patterns, once more
+| Question | Pattern |
+| How much in all? | One name before the loop, add inside |
+| How much for each? | `earned[item] = earned.get(item, 0) + price` |
+| Which ones belong together? | `groups.setdefault(time, []).append(sale)` |
+
+With only these three, you can answer most of what a shop, a school or a hospital asks in the evening. Check at the end: all items added up must give the same total as the first question. If not, a sale has got lost or was counted twice.
+
+And think of a day without any sale: `max` of nothing is an error. What should your report say then?
+
 ## 5 | l5
 ### Two ideas, one better than the other
 ```worked listen and silent
@@ -988,6 +1059,11 @@ answer: Both are right. Sorting is shorter to write, counting needs only one wal
 To *group* a whole list, you need something that's equal for all words that belong together: the sorted letters. Use them as the key of a dictionary, and put each word into the list below its key. That trick, finding a **key** that's the same for equals, solves many interview questions.
 
 ! “Dormitory” and “dirty room” are anagrams, too, once capitals and spaces are gone. Clean first.
+
+### Which way is better?
+Sorting is shorter. Counting is quicker for very long words, since it only walks through once. For words of ten letters, nobody notices. So take the one you can explain, and say the other in one sentence: that's exactly what they want to hear in an interview.
+
+Think of the edges: “Listen” with a capital, a space inside, an empty word. Decide, and write it down.
 
 ## 6 | deep
 ### Watch two keys collide
@@ -1116,6 +1192,15 @@ print(best, "← started at 0, and nothing was larger")
 
 A bug without an error message is the expensive kind. Nobody notices it but the customer.
 
+### Four usual suspects
+| Bug | How it looks |
+| Off by one | The first or the last is missing |
+| `=` in the wrong place | The total starts from 0 again in each round |
+| The wrong comparison | `>` instead of `>=`: only the edge is wrong |
+| `return` too far inside | It stops after the first round |
+
+Look at your finding and say which of these it was. If you keep a small list of your own bugs, you'll soon notice that you always make the same two. Then you look there first, and find in a minute what used to take an hour.
+
 ## 5 | l5
 ### List what can go wrong first
 | Typed | Should say |
@@ -1129,6 +1214,11 @@ A bug without an error message is the expensive kind. Nobody notices it but the 
 Turn this list into tests before you write the calculator. Each row is a kind of failure with a sentence that helps the person go on. “Error!” isn't such a sentence.
 
 ! Never use `eval(text)` as a shortcut. It would run *anything* somebody types, including a line that deletes your files.
+
+### Try to break it
+Give it to a friend with only one sentence: “Make it crash.” They'll type `hello`, `5 /`, `5 / 0`, `5 x 3`, nothing at all, and `5/3` without spaces. For each one, decide: a friendly answer, or make it work?
+
+A good message says what was wrong *and* what would be right: “Please write it like this: 12 / 4”. And only catch errors you expect. An `except:` for everything also hides your own typing mistakes, and then you're searching in the dark.
 
 ## 6 | deep
 ### Halving, counted

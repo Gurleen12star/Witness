@@ -20,6 +20,9 @@ The same holds for Java (use `StringBuilder`). In C++, texts can be changed in p
 - 1,000,000
 = Letter by letter, until one differs. People forget this when they put comparisons into loops.
 
+### Don't glue in a loop
+`s += c` for a million letters copies the whole text each time in many languages: n² steps. Collect the pieces in a list and put them together once at the end, `"".join(parts)`. In Java, it's the `StringBuilder`. In an interview, say this sentence even if nobody asks.
+
 ## 6 | deep
 ### Shift letters with numbers
 ```run Caesar, and groups of anagrams
@@ -87,6 +90,15 @@ find: The answer without trying any order
 - Odd counts in “aabbc” | only c: one is allowed, in the middle
 - Odd counts in “aabc” | b and c: too many
 answer: Yes, no. Rule: at most one letter may come an odd number of times. Count and look: n steps.
+```
+
+### One more
+```worked How many palindromes are in “aaa”?
+given: Middles: 3 letters and 2 gaps
+find: The count
+- Letters | 1, 2, 1
+- Gaps | 1, 1
+answer: 6: three times “a”, twice “aa”, once “aaa”. Growing from each middle costs O(n²) in the worst case, and that's exactly this one.
 ```
 
 # 3

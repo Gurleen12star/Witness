@@ -19,6 +19,9 @@ Without it, you'd compare each vote with each other one: 36 comparisons here, a 
 - Anything
 = If the key changed, its drawer number would be wrong, and nobody would find it again.
 
+### When two names want the same drawer
+It happens, and it's called a **collision**. Then both lie in the same drawer, and one has to look through a few sheets. As long as there are more drawers than things, that's one or two. When it gets crowded, the table quietly builds itself a larger desk. So a search costs one step *on average*, not always. Good to know when somebody asks about the worst case: it's n.
+
 ## 6 | t1
 ### First that comes only once
 ```run Two walks
@@ -60,6 +63,15 @@ answer: Counting. If the lengths differ, say no at once.
 - Sort and search
 = Or stop at the first one that's already in the set: often much earlier.
 
+### One more
+```worked Is one text hidden in the other?
+given: Can “aab” be cut out of the letters of “banana”?
+find: The answer with counts
+- Needed | a 2, b 1
+- There | b 1, a 3, n 2
+answer: Yes: each needed count is at most the count that's there. O(n + m). In Python: `not Counter("aab") - Counter("banana")`.
+```
+
 # 2
 
 ## 8 | start
@@ -82,6 +94,16 @@ At each price, don't ask “who fits?”, but “has the *one* who'd fit already
 - 50 million
 - 100
 = One for each price. All pairs would be 50 million.
+
+### Follow it once
+```worked Prices 30, 80, 20, 70. Target 100
+given: The set of prices seen so far, at first empty
+find: The first pair
+- 30: is 70 there? | no, remember 30
+- 80: is 20 there? | no, remember 80
+- 20: is 80 there? | yes!
+answer: 80 and 20, after three looks. The pair 30 and 70 exists as well, but the 70 hasn't come yet. If you need the *places* and not only the values, use a dictionary: price → place.
+```
 
 ## 6 | deep
 ### Count pairs as they arrive
@@ -141,6 +163,9 @@ The entry `{0: -1}` stands for “before the first day, the balance was 0”. Wi
 - The last day
 - All days
 = The earlier the beginning, the longer the stretch. So don't overwrite it.
+
+### Don't forget the empty beginning
+A stretch may start at the very first place. Then there's no earlier balance to compare with, unless you've written one down: *before everything, the total was 0, once*. So `seen = {0: 1}`. Whoever forgets it loses exactly those stretches that begin at the start, and the first example usually works anyway. Test with `[5]` and k = 5.
 
 ## 4 | t1
 ### Count the stretches with sum k

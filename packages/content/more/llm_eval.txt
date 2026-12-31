@@ -334,6 +334,16 @@ for c, ok in claims: print("✓" if ok else "✗ look here:", c)
 
 “67 percent” tells you little, the red sentence everything. Cutting and checking is done by a judge, one question for each claim: “Does this follow from the text? Quote the place.” And the opposite check: what's *missing*? An answer can be true to the source and still leave out that shipping isn't refunded.
 
+## 3 | deep
+### Turn it into a repair plan
+```worked Which half is broken?
+given: 100 questions: right passage found in 70, and of those 63 answered correctly. Of the other 30, 6 correct
+find: What to improve
+- Answering, if found | 63 ÷ 70 = 90 percent
+- Finding | 70 percent
+answer: Repair the search. With 90 percent found, you'd be at about 83 right answers instead of 69. A better model for the answer could win 7 at most.
+```
+
 # 6
 
 ## 7 | start
@@ -610,6 +620,10 @@ When you have few users, interleave: show both answers side by side to some volu
 - Yes, it's clear
 - Yes, if the boss is happy
 = Early leads are often luck. Whoever stops at each good moment finds winners everywhere.
+
+## 3 | deep
+### A small habit that helps
+Take 50 random conversations each week, read them, and write one line about each. No dashboard replaces this. After a month, you'll know the five things that really go wrong, and you can count them automatically from then on. Mark which ones came from thumbs-down and which were random: the difference shows how much the thumbs hide.
 
 # 10
 

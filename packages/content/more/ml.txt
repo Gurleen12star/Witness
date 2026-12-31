@@ -602,6 +602,16 @@ answer: Ridge shrinks it, the lasso subtracts and finally removes the column.
 
 ! Without scaling, the penalty is unfair: a length in millimetres gets a tiny weight and hardly pays anything, the same length in kilometres pays a fortune.
 
+## 3 | core
+### Choose the strength by trying
+```worked Read the curve
+given: λ = 0.01, 0.1, 1, 10 with errors in cross-validation of 5.2, 4.8, 4.7, 6.9, each ± 0.2
+find: Which λ you take
+- Smallest error | λ = 1
+- Within ± 0.2 of it | 0.1 and 1
+answer: λ = 1: among those that are equally good, take the *stronger* one, since it gives the simpler model. Always scale the features before, or the penalty hits metres and millimetres differently.
+```
+
 # 6
 
 ## 8 | start

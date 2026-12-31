@@ -123,6 +123,21 @@ After each cleaning step, write two numbers: how many rows, and the total amount
 - The formatting
 = Two teas for 12 rupees on the same day aren't a double. An order *number* that appears twice is.
 
+### One more
+```worked The mean that hides a gap
+given: Incomes 20, 30, 40, and two people said nothing, both probably above 100
+find: Mean with the gaps left out, and what to write
+- Mean of three | 30
+- True mean, if both had 120 | 330 ÷ 5 = 66
+answer: 30 is wrong by half, because the gap *depends on the value*. No formula repairs it. Write how many are missing and in which direction it probably pulls, or give the median, with a range.
+```
+
+? After a join, you've more rows than before. What's the usual reason?
+* The key occurs several times on the other side
+- Missing values
+- The wrong sorting
+= One order × three addresses = three rows, and its amount is counted three times.
+
 # 3
 
 ## 6 | start
@@ -263,6 +278,15 @@ answer: No, 2.8 percent are missing. “−10, −10, +20 makes 0” is the trap
 - Competition
 = Compare for each day before you look for deeper reasons.
 
+### One more
+```worked Twelve months in one number
+given: +50 percent in one year, −40 percent in the next
+find: The mean growth a year
+- Factors | 1.5 × 0.6 = 0.9
+- Root | √0.9 = 0.949
+answer: −5.1 percent a year. The plain mean, +5 percent, would claim a growth that never happened.
+```
+
 # 5
 
 ## 7 | start
@@ -287,6 +311,9 @@ The first question saves you the most embarrassment. Half of all “falls” are
 - How were sales in Pune?
 - What's the yearly trend?
 = Place and time together usually already name the culprit.
+
+### Then split it up
+If it's real, ask *where*. All cities or one? All devices, or only Android since Tuesday's release? New customers or old ones? If one piece explains nearly everything, you've found the place, and now the reason is mostly quickly found, too. If it's spread evenly over everything, look for something that touches all: price, payment, a holiday, or the counting itself.
 
 ## 5 | t1
 ### Which factor moved the most?

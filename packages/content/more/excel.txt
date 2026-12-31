@@ -108,6 +108,21 @@ Ask for each reference: “When I copy to the right, may the letter move? When I
 - The format is wrong
 = It's the same in every program. `=ROUND(…, 2)` helps.
 
+### One more
+```worked A table of prices with one formula
+given: Prices in A3:A8, quantities in B2:F2
+find: The formula for B3 that can be copied across and down
+- The price: always column A, own row | `$A3`
+- The quantity: always row 2, own column | `B$2`
+answer: `=$A3*B$2`. Say it aloud before you type: “Which part must *not* move?” The dollar stands in front of exactly this part.
+```
+
+? You typed 5% and see 0.05 after changing the format. What happened?
+* Nothing: it's the same number, shown differently
+- The value was changed
+- Excel made a mistake
+= Format is clothing. The number underneath stays.
+
 # 2
 
 ## 7 | start
@@ -193,6 +208,15 @@ answer: COUNTIFS can't compare two columns row by row, SUMPRODUCT can. That's th
 - The version of Excel
 = Numbers stored as text are aligned to the left. `=ISNUMBER(D2)` tells.
 
+### One more
+```worked Count with two conditions
+given: Orders with city in B, amount in C, date in A
+find: How many orders from Pune in July 2026 were above 5,000?
+- From 1 July | `A:A,">="&DATE(2026,7,1)`
+- Before 1 August | `A:A,"<"&DATE(2026,8,1)`
+answer: `=COUNTIFS(B:B,"Pune",C:C,">5000",A:A,">="&DATE(2026,7,1),A:A,"<"&DATE(2026,8,1))`. Take “before the first of the next month” and not “until the 31st”: it's always right, also in February and with times of day.
+```
+
 # 3
 
 ## 6 | start
@@ -243,6 +267,15 @@ A price list with a start date for each price: the right one is the *newest that
 - An error
 = No warning at all. That's why step 2 belongs to it.
 
+### One more
+```worked Look up in both directions
+given: Months across in B1:M1, cities down in A2:A9
+find: The value for the city in P1 and the month in P2
+- Which row | `MATCH(P1,A2:A9,0)`
+- Which column | `MATCH(P2,B1:M1,0)`
+answer: `=INDEX(B2:M9,MATCH(P1,A2:A9,0),MATCH(P2,B1:M1,0))`. Or a lookup within a lookup: `=XLOOKUP(P1,A2:A9,XLOOKUP(P2,B1:M1,B2:M9))`.
+```
+
 # 4
 
 ## 7 | start
@@ -268,6 +301,9 @@ Keep the raw column. Put the clean one *beside* it, and hide the raw one at the 
 - An error in Excel
 - A long number
 = Spaces, often the special one from web pages that TRIM doesn't remove.
+
+### Look at what's really there
+If two cells look the same and Excel says they aren't, ask for their length: `=LEN(A2)`. “Pune” should have 4. If it says 5, there's a space, perhaps one that TRIM doesn't remove, since it came from a web page. Work in a new column beside the old one, and compare a few rows by eye before you throw the old one away.
 
 ## 8 | t1
 ### Dates are numbers in disguise
@@ -296,6 +332,9 @@ answer: Dates can be added and subtracted like numbers. `=B2-A2` is the number o
 - It's in the past
 - It's a holiday
 = Real dates and numbers stand at the right edge by themselves.
+
+### Dates are just numbers
+1 January 2026 is 46,023 to Excel, the days since 1900. So `B2-A2` gives the days between two dates, and `NETWORKDAYS(A2,B2)` only the working days. If a sum of hours shows 02:00 instead of 26:00, use the format `[h]:mm`: without the brackets, the clock begins again after 24.
 
 ## 6 | deep
 ### When there's no fixed place to cut
@@ -332,6 +371,21 @@ find: Due date and days left
 - Left | 27 − 20 = 7
 answer: `=A2+30-TODAY()`. Format the cell as a number, or it shows a strange date in January 1900.
 ```
+
+### One more
+```worked How old is somebody today?
+given: Birthday in A2
+find: Full years, and why dividing by 365 is wrong
+- Right | `=DATEDIF(A2,TODAY(),"y")`
+- Dividing | leap years add up: around the birthday it's off by a year
+answer: Take the function. For the last day of a month, `=EOMONTH(A2,0)`, and for the first of the next, one more day.
+```
+
+? A column of dates stands on the left side of its cells. What does this tell you?
+* They're text, not dates
+- They're from the future
+- Nothing
+= Numbers and dates stand on the right by themselves. Text on the left. It's the quickest check there is.
 
 # 5
 
@@ -391,6 +445,16 @@ A calculated field divides the *sums*, and that's what you want here. But it can
 - Restart Excel
 = With a table as the source, the second question never comes up.
 
+### One more
+```worked From a pivot to an answer
+given: Turnover by city and month. Your boss asks: “Where are we losing?”
+find: The settings
+- Rows and columns | city, month
+- Values | turnover, shown as *difference from the previous month, in percent*
+- Sort | by the last month
+answer: One right click, no formula. Then a double click on the worst number: Excel shows the single orders behind it in a new sheet. That's the quickest way from a number to its reason.
+```
+
 # 6
 
 ## 8 | start
@@ -415,6 +479,9 @@ The area it fills is called a *spill*. If something stands in the way, you see `
 - `=UNIQUE(B2:B501, SORT)`
 - A pivot is the only way
 = From the inside out: first unique, then sorted.
+
+### Leave room for the answer
+A formula that spills needs empty cells. If something stands in the way, you'll see `#SPILL!`: clear these cells. To work with the whole answer, whatever its size, write a hash behind the first cell: `=SUM(H2#)`. When the list grows tomorrow, everything built on it grows along. So such formulas stand *beside* a table and never inside one.
 
 ## 9 | t1
 ### A small report from three formulas
@@ -443,6 +510,9 @@ FILTER without a match gives `#CALC!`. So always give it the third part: `FILTER
 - The second, it's fixed
 - Both are the same
 = Tomorrow there may be eleven cities.
+
+### Build it from the inside out
+A long formula isn't written in one go. First `FILTER` alone, and look. Then put `SORTBY` around it, and look. Then `TAKE(…,5)` for the first five. As soon as the same piece occurs twice, give it a name with `LET`. It's quicker as well, since Excel works it out only once.
 
 ## 6 | deep
 ### Give names to the steps
@@ -481,6 +551,22 @@ find: One formula for the top three with their sums
 answer: `=TAKE(SORT(HSTACK(H2#, I2#), 2, -1), 3)`. What about a tie at place 3? Say aloud how you'd treat it: that's the part interviewers listen for.
 ```
 
+### One more
+```worked The three best sellers of one city
+given: Table T with City, Name, Sales. The city stands in H1
+find: One formula
+- Only this city | `FILTER(T[[Name]:[Sales]],T[City]=H1)`
+- Largest first | `SORT(…,2,-1)`
+- The first three | `TAKE(…,3)`
+answer: `=TAKE(SORT(FILTER(T[[Name]:[Sales]],T[City]=H1),2,-1),3)`. Change H1, and the list changes. If the city doesn't occur, give FILTER a third part: `"none"`.
+```
+
+? `=FILTER(A2:C9,(B2:B9="Pune")*(C2:C9>100))`: what does the star do?
+* Both must be true
+- One of them must be true
+- It multiplies the prices
+= True counts as 1, false as 0. Only 1 × 1 is 1. A plus would mean “or”.
+
 # 7
 
 ## 7 | start
@@ -501,6 +587,9 @@ That's the whole use of a model. It doesn't predict anything. It shows which of 
 - Formulas can't hold numbers
 - It's faster
 = A number hidden in a formula is a secret, and next year nobody finds it.
+
+### Try it on a tea stall
+Cup ₹12, costs ₹5, rent ₹9,000 a month. How many cups until nothing's lost? 9,000 ÷ 7 = 1,286. *Goal Seek* finds the same by trying: “set profit to 0 by changing cups”. Then a data table: what if tea costs 10, 12, 14? You'll see at once that the price matters far more than the rent.
 
 ## 7 | t1
 ### Three tools, one after another

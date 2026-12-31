@@ -45,6 +45,15 @@ print(list(inorder(t)))
 
 “As far left as possible, take one, one step right.” The pile holds the ancestors who still wait for their turn. Because it's a generator, you can stop after the third element: the *third-smallest* in a search tree, without seeing the rest.
 
+### Which walk for what?
+| Walk | Good for |
+| Preorder (me first) | Copying, saving a tree |
+| Inorder (me in the middle) | Sorted output of a search tree |
+| Postorder (me last) | Sizes, heights, deleting |
+| Level by level | The nearest first, the view from the side |
+
+Remember it by the question “When do I look at myself: before, between or after my children?”
+
 ## 5 | deep
 ### Floor by floor
 ```run Level order, and what it shows
@@ -76,6 +85,22 @@ answer: The tree from above. Preorder *and* postorder together aren't always eno
 - Preorder
 - Inorder
 = Otherwise you've lost the way to the children.
+
+### One more
+```worked Build the tree from two walks
+given: Preorder 5 2 1 4 9, inorder 1 2 4 5 9
+find: The tree
+- The first of preorder is the root | 5
+- Left of it in inorder | 1 2 4, right 9
+- Again with 2 1 4 | root 2, left 1, right 4
+answer: 5 with 2 (1, 4) and 9. With a dictionary “value → place in inorder”, it's O(n). Preorder and *postorder* alone aren't always enough: with a single child, nobody knows whether it's left or right.
+```
+
+? How much memory does the walk level by level need at most, for a full tree with n nodes?
+* About n ÷ 2: the whole last level
+- The height
+- 1
+= The opposite of walking deep: there, it's the height.
 
 # 2
 
@@ -129,6 +154,20 @@ The longest way (4–3–2–5–6, four steps) doesn't even touch the root. So 
 - n
 - log n
 = Let the function return the height, or −1 for “not balanced”.
+
+### One more
+```worked The dearest path
+given: Node −10 with children 9 and 20; 20 has 15 and 7
+find: The largest sum of a path
+- At 20 | 15 + 20 + 7 = 42
+- What 20 passes up | 20 + 15 = 35
+- At −10 | 9 − 10 + 35 = 34
+answer: 42. *Fork* where you measure, pass up only one side. And never pass up less than 0: leave out a branch that hurts.
+```
+
+## 3 | t1
+### Say it for a leaf and for nothing
+Two sentences decide everything: what does the function return for *nothing*, and what for a *leaf*? If height counts edges, nothing is −1 and a leaf is 0. If it counts nodes, they're 0 and 1. Both are fine, mixing them isn't. Test these two before anything else, then one node with only a left child.
 
 # 3
 

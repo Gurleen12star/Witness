@@ -169,6 +169,26 @@ Any polynomial of degree d gets constant after d rows. So 5 numbers with constan
 - 11
 = + 3, − 2, + 3, − 2: or two sequences, 7, 8, 9, 10 and 10, 11, 12.
 
+### Three from the hard end
+? 3, 5, 9, 17, 33, ?
+* 65
+- 49
+- 66
+= The gaps double: 2, 4, 8, 16, 32. Or “times 2 minus 1”.
+
+? 1, 4, 9, 61, 52, 63, ?
+* 94
+- 64
+- 49
+= The squares, read backwards: 16, 25, 36, 49. Look at the digits when nothing else fits.
+
+```worked Two in one
+given: 5, 3, 10, 6, 20, 12, 40, ?
+find: The next one
+- Every second | 5, 10, 20, 40 and 3, 6, 12
+answer: 24. When a sequence goes up *and* down, first look at every second number.
+```
+
 # 3
 
 ## 6 | start
@@ -255,3 +275,13 @@ answer: 24 ≤ 27: possible, but only just. So each weighing must split the case
 - Cut them into quarters
 - It's impossible
 = The first is gone after 30 minutes. The other has 30 left, and burns up in 15.
+
+### One more
+```worked 25 horses, 5 tracks
+given: No clock. Find the 3 fastest with as few races as possible
+find: The number
+- Five races | a ranking in each group
+- Race of the five winners | the fastest is known
+- Who can still be 2nd or 3rd? | 2nd and 3rd of the best group, 1st and 2nd of the second, 1st of the third: 5 horses
+answer: 7 races. The key: throw out all who already have three better ones before them.
+```

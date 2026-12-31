@@ -162,6 +162,15 @@ The strange condition skips equal neighbours, so that 1, 1, 2 doesn't come out t
 - 32
 = 5 × 4 × 3 × 2 × 1. And 32 = 2⁵ would be the sets.
 
+### One more
+```worked How many orders of A, A, B?
+given: Two are equal
+find: The count and the leaves without repeats
+- All orders | 3! = 6
+- Swapping both A changes nothing | 6 ÷ 2! = 3
+answer: AAB, ABA, BAA. In the program: sort, and skip a value if its equal neighbour *hasn't been used* at this level.
+```
+
 # 3
 
 ## 8 | start

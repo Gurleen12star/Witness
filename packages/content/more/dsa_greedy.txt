@@ -119,6 +119,17 @@ Trying all ways would be 2ⁿ. This is a single walk with one notebook. Why's it
 - Only with luck
 = 0 + 3, 1 + 2, 2 + 1, 3 + 0: each time 3.
 
+### Follow it once
+```worked 2, 0, 1, 0, 4
+given: Start at place 0
+find: Can you reach place 4?
+- Place 0 | farthest 2
+- Place 1 | 1 + 0: still 2
+- Place 2 | 2 + 1 = 3
+- Place 3 | 3 + 0 = 3. The end is 4
+answer: No. At place 4 you'd stand beyond the farthest reach. Trying every jump would take exponentially long in bad cases, this took four looks.
+```
+
 ## 6 | t1
 ### Petrol round the circle
 ```run Where should the tour begin?
@@ -173,6 +184,9 @@ The answer only needs the counts, so it takes n steps, and memory for the letter
 - 4
 = a a … b b b b, and the third a in the middle: 2 + 4 + 1.
 
+### Count it on “banana”
+b 1, a 3, n 2. Pairs: one of a, one of n: four places. One letter is left for the middle: 5. For example “anbna”. So the rule is: add up all counts, rounded down to even, plus 1 if anything was odd. For “aabb”, there's nothing left over, and it's 4. Forgetting this last point is the usual mistake.
+
 ## 7 | t1
 ### Join the short ones first
 ```run Ropes, and why it's a heap
@@ -219,3 +233,13 @@ print(parts("ababcbacadefegdehijhklij"))
 - For sorted data
 - For small numbers
 = Then you need dynamic programming.
+
+### One more
+```worked Remove two digits, keep the smallest number
+given: 4 1 9 2 8
+find: The smallest number with three digits
+- 1 comes, 4 is larger | take 4 away: 1 (one left)
+- 9, then 2 comes | take 9 away: 1 2
+- 8 | 1 2 8
+answer: 128. A stack that rises. If something's still to be removed at the end, cut it off at the back. And don't forget leading zeros.
+```

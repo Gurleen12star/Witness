@@ -277,6 +277,9 @@ print(df.groupby("city")["marks"].agg(["mean", "count"]))
 - Text can't be compared
 = `&` binds more tightly than `>` and `==`. Write `(df.marks > 60) & (df.city == "Pune")`.
 
+### Say it as a sentence
+“From the table, take the rows where the city is Pune, and of those only the column price, and give me the mean”: `df.loc[df["city"] == "Pune", "price"].mean()`. If you can say the sentence, you can write the line, from left to right. And always look at the number of rows after a filter: 0 rows usually means a space or a capital letter that doesn't fit.
+
 ## 7 | l2
 ### Fill, but remember that you did
 ```run Three ways to handle a gap
@@ -690,6 +693,11 @@ A clue is good when an expert would ask for it. So ask experts: a taxi driver kn
 - The weekday
 = The holiday is known beforehand, the visitors only afterwards. A model with it would look brilliant and be useless.
 
+### Three questions for each clue
+Would *you* be able to guess better with it? Do you know it at the moment of guessing, or only afterwards? And does it still mean the same next year? “Number of complaints until cancelling” fails at the second question: it's from the future.
+
+Try it on a taxi ride. Time of day, distance, rain, a holiday: good clues. The driver's final bill: that's the answer itself.
+
 ## 6 | l1
 ### A straight line can't bend, but you can
 ```run The same model, better columns
@@ -880,6 +888,17 @@ print("after ", mb(small))
 - Yes, always
 - Only for numbers
 = The saving comes from repetition: each text once, plus small numbers. Without repetition, there's nothing to save.
+
+### Count before you shrink
+```run Where does the memory go?
+import pandas as pd
+df = pd.DataFrame({"city": ["Pune", "Delhi"] * 50_000, "n": [1, 2] * 50_000})
+print("before", round(df.memory_usage(deep=True).sum() / 1e6, 1), "MB")
+small = df.astype({"city": "category", "n": "int8"})
+print("after ", round(small.memory_usage(deep=True).sum() / 1e6, 1), "MB")
+```
+
+Nothing was lost, only stored better. Do this first, and rent a machine second.
 
 ## 6 | l2
 ### The same sum, three speeds

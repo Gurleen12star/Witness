@@ -1217,6 +1217,10 @@ answer: Nothing's hidden, one just has to look. Two of the six tools were never 
 
 > Build it once by hand (the loop is 30 lines), then with the kit. After that you know what it does for you, and can decide.
 
+## 3 | core
+### Before you hide it behind a library
+Write the same chain once *without* the framework: search, put together, ask, check. It's about 40 lines. Afterwards you know what each piece of the library does, and you can find the mistake when it isn't in your part. Log for every question: the passages found, their scores, the full prompt, tokens, time and the answer. If an answer is wrong, look at the passages first. In most cases, the right one wasn't there.
+
 # 14
 
 ## 7 | start

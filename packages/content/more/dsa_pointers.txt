@@ -115,6 +115,16 @@ It works for whatever can be added *and taken away*: sums, counts, the number of
 - 10
 = 10 − 3 + 1. The +1 is forgotten most often.
 
+### By hand, once
+```worked Best three days in 4, 1, 7, 2, 9
+given: A window of 3
+find: The best sum
+- First window | 4 + 1 + 7 = 12
+- + 2 − 4 | 10
+- + 9 − 1 | 18
+answer: 18. Two steps for each move, whether the window holds 3 days or 3,000. Work out the *first* window completely, before you begin with moving.
+```
+
 ## 6 | deep
 ### Grow on the right, shrink on the left
 ```run At most two kinds of fruit
@@ -174,6 +184,9 @@ So the first question about a strange task is: *which yes-or-no hides in it?*
 - Each change
 = It's the program above with `allowed = k`. You needn't really turn anything.
 
+### The most useful marks
+“More likes than dislikes” becomes +1 and −1. “As many zeros as ones” becomes sum 0. “At most two different letters” becomes a count of kinds. Then ask which old problem this is: a longest window, a prefix sum, a count. Translating is half of the solution.
+
 ## 6 | deep
 ### Exactly k, by subtracting
 ```run Exactly two odd numbers
@@ -199,3 +212,12 @@ print("at most 2:", at_most(xs, 2), "| at most 1:", at_most(xs, 1), "| exactly 2
 - n²
 - 2ⁿ
 = For n = 4: 4 + 3 + 2 + 1 = 10. Subsets would be 2ⁿ: they may have gaps.
+
+### One more
+```worked Exactly two odd numbers in 1, 1, 2, 1, 1
+given: Marks 1 1 0 1 1
+find: The number of stretches with exactly two ones
+- At most 2 | 1 + 2 + 3 + 3 + 3 = 12
+- At most 1 | 1 + 1 + 2 + 2 + 1 = 7
+answer: 12 − 7 = 5. “Exactly” can't be done with a single window, since it can't decide whether to grow or shrink. The difference of two “at most” can.
+```

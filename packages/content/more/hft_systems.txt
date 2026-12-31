@@ -43,6 +43,13 @@ answer: The array fits into some lines of the cache. A tree has a better “O”
 - By eye
 = A crossed book (bid ≥ ask) is the surest sign of a lost message.
 
+### One more
+? Best bid 9995 has just become empty. Your book is an array over ticks with a bit for each level that isn't empty. How do you find the next one?
+* One instruction finds the next bit that's set
+- Go through all levels
+- Sort
+= `std::countl_zero` on a 64-bit word looks at 64 levels in about one nanosecond.
+
 # 2
 
 ## 7 | start
@@ -97,6 +104,16 @@ answer: So *first* begin collecting, and *then* ask for the snapshot. In the oth
 - More memory helps
 = Combining changes (*conflation*) is right for a screen. For an order book by orders, you need every one of them.
 
+### One more
+```worked How large must the buffer be?
+given: For 2 ms, 3 million messages a second come in; you manage 1 million. 50 bytes each
+find: The queue at the end, and the delay
+- Too many | 2 million × 0.002 s = 4,000
+- Memory | 200 KB
+- Time to work it off | 4 ms
+answer: 200 KB is nothing. The 4 ms are the problem: for so long, you trade on old prices. So plan for peaks, not for the mean.
+```
+
 # 3
 
 ## 5 | start
@@ -133,6 +150,13 @@ After a break, three questions: which orders are still standing? What was traded
 - Send it again
 - Forget it
 = Sending it again could mean buying twice.
+
+### One more
+? Your program was restarted. The number of the last message sent is lost. What helps?
+* It was written down *before* sending, and the exchange tells its own count when you log on
+- Begin again with 1
+- Guess
+= With too small a number, the exchange cuts the line. With too large a one, it asks for the missing ones. Write first, send afterwards.
 
 # 4
 

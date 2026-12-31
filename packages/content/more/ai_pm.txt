@@ -175,6 +175,10 @@ Difficult for people and difficult for the machine are two different lists. It e
 
 There's one way, and it takes an hour: twenty real cases, from easy to nasty, with your own judgement beside each. The edge usually lies elsewhere than you thought. Repeat it every half year. The edge moves outwards, and what failed in spring may be easy in autumn.
 
+## 3 | deep
+### Ask for a yes-or-no test
+Before you begin, let everyone write down one sentence: “We'll ship if it answers at least 90 of these 100 real questions correctly, and none of these ten dangerous ones wrongly.” Then the discussion about the best model takes an afternoon and not a month, and nobody has to argue with a league table from the internet.
+
 # 4
 
 ## 5 | start

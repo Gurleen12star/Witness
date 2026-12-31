@@ -165,6 +165,10 @@ for a in (0, 1):
 
 > If somebody tells you a method “can't do” something, ask: with one layer, or in general?
 
+## 3 | deep
+### What this means in practice
+A guarantee only for data that can be separated with a line. If not, the perceptron never comes to rest, and its last state may be worse than an earlier one: so keep the best so far (the *pocket* algorithm). The wide networks of today do separate nearly everything, and then the interesting question is a different one: *which* of the many solutions does the training choose? For linear models, gradient descent drifts towards the one with the widest margin, without anybody asking for it.
+
 # 2
 ## 8 | start
 ### Why one layer isn't enough
@@ -671,6 +675,10 @@ Instead of y = f(x), take y = **x + f(x)**. If the layer has nothing to say, f b
 
 > In transformers, the norm stands *before* the layer today, not after it. This “pre-norm” trains more calmly. If you read an older drawing, look which one it is.
 
+## 3 | core
+### One at a time
+Turning on five tricks at once teaches you nothing. Begin without any, until the network can learn 100 examples by heart. Only when the training is good and the validation bad do you add brakes: first more or changed data, then weight decay, then dropout. After each one, look at both curves. If the training error rises and the validation error doesn't fall, the brake was too strong: take it out again.
+
 # 7
 
 ## 7 | start
@@ -832,6 +840,12 @@ same: The network is the same. Only the way of choosing differs.
 While training, the writer gets the *right* previous word, even if it had guessed wrong (*teacher forcing*). At the test, it has to live with its own mistakes. That's like practising a dance with somebody who catches every wrong step: the first real evening is hard.
 
 > Try to translate one sentence with 40 words from memory. After that, nobody needs to explain the bottleneck to you.
+
+## 3 | core
+### Two things people forget
+**Clip the gradient.** Over 100 steps, a factor of 1.1 becomes 14,000. `clip_grad_norm_(…, 1.0)` costs one line. **Hide the filling.** Sentences in a batch have different lengths and are filled with zeros. Without `pack_padded_sequence` or a mask, the network reads the zeros as if they were words, and its last note is mostly about nothing.
+
+And today? For language, transformers have taken over. For small devices, sensors and streams that never end, a GRU with 100,000 weights is still a good choice: it needs the same small memory at every step.
 
 # 9
 
@@ -1315,3 +1329,16 @@ answer: Yes, with room to spare. And 3 MB instead of 12 also means that more peo
 Compare the *answers* of the converted model with those of the original on a hundred examples, not only the speed. If they differ, it's mostly the preparation: on the phone somebody scales to 0…1, and in training it was -1…1.
 
 ! Not every operation exists on the small device. Convert on the *first* day with an untrained network, not after three weeks of training.
+
+## 3 | core
+### How to decide
+Take what your team knows and what the model you want to build upon is written in. For most students in 2026, that's PyTorch, since nearly every paper and nearly every open model comes with it. Learn *one* properly. The ideas (tensor, gradient, layer, loop) are the same in all of them, and the second one takes a week.
+
+```worked Moving a trained model
+given: Trained in PyTorch, needed on an Android phone
+find: The way, and the check
+- Export | `torch.export`, then ExecuTorch or ONNX
+- Smaller | 8 bits instead of 32: a quarter of the size
+- Check | the same 100 inputs through both
+answer: The outputs may differ in the fourth digit, and not in the class. If they do, look at the image preparation first: order of colours, size, scaling. It's nearly always that.
+```

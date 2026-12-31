@@ -57,6 +57,22 @@ answer: More than half. There are 253 *pairs*, and it's pairs that count. Rule o
 - 2
 = Two colours, three socks: two must be equal.
 
+### One more
+```worked Two aces from a pack
+given: 52 cards, 5 in your hand
+find: The chance for exactly two aces
+- Two of the four aces | C(4, 2) = 6
+- Three of the other 48 | 17,296
+- All hands | 2,598,960
+answer: 103,776 ÷ 2,598,960 = 4 percent. First choose the special ones, then fill up with the rest, and multiply.
+```
+
+? How many different words can be made from the letters of “LEVEL”?
+* 30
+- 120
+- 60
+= 5! ÷ (2! × 2!) = 30: two L and two E.
+
 # 2
 
 ## 7 | start
@@ -77,6 +93,9 @@ An expected value needn't be possible: nobody throws 3.5. It's what's left for e
 - Yes
 - It's worth more
 = 50,000 ÷ 10,000.
+
+### Fair for whom?
+A fair price only means that nobody earns on average. Would you pay 50 lakh for a coin toss at 1 crore? The mean is right, and most people would still say no: losing hurts more than winning helps. For small amounts, played often, go by the mean. For large ones, played once, think about what's left if it goes wrong.
 
 ## 6 | deep
 ### Add up small ones
@@ -116,6 +135,16 @@ answer: 316 to 384. Variances add up (independent!), standard deviations don't.
 - 2
 - 4
 = The sum is always 0. Perfect opposites are a perfect hedge.
+
+### One more
+```worked How many different faces in six throws?
+given: A die, 6 throws
+find: The expected number of different faces
+- One face doesn't come | (5/6)⁶ = 0.335
+- It comes | 0.665
+- Six faces | 6 × 0.665 = 3.99
+answer: About 4. Add up six small “does it come?” and forget that they depend on each other.
+```
 
 # 3
 
@@ -277,6 +306,15 @@ And how long does a wild time last? 1 ÷ 0.3 = 3.3 days on average, since each d
 - 1 percent
 = √256 = 16. Variances add up, not standard deviations.
 
+### One more
+```worked How rare is a bad day?
+given: 1,000 orders, each fails with a chance of 0.2 percent
+find: The chance for five or more failures
+- Mean | 2, so Poisson with λ = 2
+- 0 to 4 | e⁻² × (1 + 2 + 2 + 1.33 + 0.67) = 0.947
+answer: 5.3 percent: about every 19th day, without anything being broken. So an alarm at five would ring too often. At eight, it's one day in 900.
+```
+
 # 6
 
 ## 7 | start
@@ -331,6 +369,21 @@ Several bets at once that don't hang together give the same growth with less wob
 - Half
 - A quarter
 = Near its top, the curve is flat. That's the best argument for half Kelly.
+
+### One more
+```worked Two bets at once
+given: Two independent coins with 60 percent each, paying 1 : 1
+find: Bet on both, or only on one?
+- One alone | Kelly 20 percent, growth 2.0 percent a round
+- Both at 19 percent each | nearly twice the growth
+answer: Both. They calm each other down. If they were the *same* coin, both together may only get 20 percent.
+```
+
+? You estimate an edge of 5 percent, ± 5. How much do you bet?
+* Clearly less than Kelly says: perhaps there's no edge at all
+- Exactly Kelly
+- Double
+= The formula believes your estimate completely. You shouldn't.
 
 # 7
 ## 10 | start

@@ -627,6 +627,10 @@ The last station decides whether it feels like a conversation. If somebody inter
 
 > Cloning a voice needs permission from the person it belongs to. And whoever speaks with a machine should be told so in the first sentence.
 
+## 3 | core
+### Ask for the place, too
+Whatever is read from a document should come with its *page and the wording it was taken from*. Then a person can check in two seconds, and a program can at least test whether this wording really occurs. For amounts, let ordinary code add up the lines and compare with the total. If it doesn't fit, a human looks at it. A model that reads 98 of 100 bills correctly is only useful if you know *which* two are wrong.
+
 # 8
 
 ## 7 | start

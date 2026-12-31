@@ -110,7 +110,7 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
     title: "Python for Data and ML",
     blurb:
       "The Python you actually use in data work: clean functions, collections, files and classes.",
-    hours: 28,
+    hours: 29,
     needs: [],
     tracks: ["data_science", "ai_ml", "hft"],
   },
@@ -396,7 +396,7 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
   dsa_hashing: {
     title: "Hashing",
     blurb: "Trade memory for time: counts, sets, groups and the subarray trick interviewers love.",
-    hours: 17,
+    hours: 18,
     needs: ["dsa_arrays"],
     tracks: ["dsa"],
   },
@@ -432,7 +432,7 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
     title: "Stacks and Queues",
     blurb:
       "Last in, first out; first in, first out; and the monotonic stack that solves the hard ones.",
-    hours: 17,
+    hours: 18,
     needs: ["dsa_arrays"],
     tracks: ["dsa"],
   },

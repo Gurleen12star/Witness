@@ -22,6 +22,9 @@ You use piles all day. The *back* button takes the page you saw last. *Undo* tak
 - Take the top one
 = For that, all others have to come off first.
 
+### Where you've met it already
+The back button of the browser. Undo in an editor. And every program: when `a` calls `b` and `b` calls `c`, then `c` must end first. The error message with its list of functions is nothing but this pile, read from top to bottom. In Python, a list is enough: `append` puts on, `pop()` takes off, both one step.
+
 ## 6 | deep
 ### Remember the smallest with each plate
 ```run Push, pop and smallest in one step each
@@ -76,6 +79,9 @@ How can a line be built in an array? As a **ring**: two fingers, front and back,
 - It's impossible
 - Always sort them
 = Each element is moved at most twice, so it's O(1) on average.
+
+### Two piles make a line
+A favourite question: build a queue from two stacks. Put new things on the first. If somebody's to be served, and the second is empty, turn the first one over onto it: now the oldest is on top. Every thing is moved at most twice, so it's still one step on average. Try it with four cards on the table.
 
 ## 5 | deep
 ### Who's waiting for a taller one?

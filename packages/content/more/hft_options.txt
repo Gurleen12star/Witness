@@ -96,6 +96,21 @@ answer: Buy the butterfly: you're *given* 1 rupee and may get up to 10 more. Con
 - If the price rises
 = You'd give up the time value and pay the strike earlier than you must. With a put or before a dividend, it can be worth it.
 
+### One more
+```worked A box that lends money
+given: Buy call 100, sell put 100, sell call 110, buy put 110. A year, 5 percent
+find: Its value at the end and today
+- At the end | (S − 100) − (S − 110) = 10, always
+- Today | 10 ÷ 1.05 = 9.52
+answer: 9.52. A *box* is a loan made of options: from its price, you read which interest rate the market really uses. If it costs 9.30, you've found 7.5 percent.
+```
+
+? Call 8, put 3, strike 100, share 104, no interest. Is there something to earn?
+* Yes: 8 − 3 = 5 against 4: sell the call, buy the put and the share
+- No
+- Yes, buy the call
+= One rupee, whatever happens, before costs.
+
 # 3
 
 ## 4 | start
@@ -145,6 +160,9 @@ answer: 6.05. Delta is the speed, gamma the acceleration, theta the rent for eac
 - Nothing
 = The bend is on your side. You pay for it with theta, on each quiet day.
 
+### Which way do they pull?
+Whoever *buys* options has gamma and vega on their side and pays theta: they want movement, soon. Whoever *sells* them collects a little each quiet day and pays a lot on a wild one. Neither is better. The question is only whether the price was right: does the market really move more than the option assumed?
+
 ## 4 | t1
 ### Hedge a book
 ```worked Three positions together
@@ -162,6 +180,16 @@ answer: Sell 1,400 shares. Gamma stays negative: large moves hurt you. Shares ha
 - 4
 - 200
 = 25 × move² = 200, so move = √8. If the market moves less, the time costs more.
+
+### One more
+```worked Earthquake or drizzle?
+given: Bought for 20 percent volatility. Realised: 25. Gamma 40, share 100, one day
+find: The expected gain of the hedged position a day
+- Move paid for | 100 × 0.20 ÷ 16 = 1.25
+- Real move | 1.56
+- ½ × 40 × (1.56² − 1.25²) | 17.6
+answer: About 17.6 a day. Not direction, but *more movement than paid for* earns here.
+```
 
 # 5
 ## 10 | start

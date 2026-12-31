@@ -713,6 +713,16 @@ Wednesday was never read, because the loop stopped before. With a list, everythi
 - An error
 = A generator runs once. If you need the values twice, make a list, or call the function again.
 
+### See when it works
+```run Nothing happens until you ask
+def tap():
+    for n in range(3): print("  making", n); yield n
+water = tap(); print("tap is there, nothing made yet")
+print("got", next(water)); print("the rest:", list(water)); print("again:", list(water))
+```
+
+The last line is empty: a tap that's run dry stays dry. If you need the values twice, make a list, or build a new tap.
+
 ## 7 | l1
 ### A pipeline for a large log
 ```run Count errors without holding the file

@@ -402,6 +402,17 @@ On rented machines that can be taken away at any time (*spot*, often 60 to 90 pe
 - Nothing
 = That's all a good save costs you.
 
+## 3 | deep
+### Put numbers in
+```worked How often should you save?
+given: Saving takes 2 minutes, one failure every 3 hours
+find: The interval and the loss
+- √(2 × 2 × 180) | about 27 minutes
+- Loss by saving | 2 ÷ 27 = 7.4 percent
+- Loss by failures | half an interval each: 13.5 ÷ 180 = 7.5 percent
+answer: Both losses are equal at the best point, together about 15 percent. If saving took 10 seconds, it'd be about 4.
+```
+
 # 7
 
 ## 6 | start

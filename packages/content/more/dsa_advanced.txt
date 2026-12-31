@@ -119,6 +119,23 @@ The last `join` says False: 0 and 2 were already together. In a graph, this line
 - With names in place of numbers
 = It can join, not split. (Often one can play the film backwards.)
 
+### One more
+```worked Follow the groups
+given: 6 people, joined: 1–2, 3–4, 2–3, 5–6, 1–4
+find: The number of groups after each
+- Start | 6
+- 1–2, 3–4, 2–3 | 5, 4, 3
+- 5–6 | 2
+- 1–4 | still 2: both were in the same group already
+answer: 2 groups. The last line has found a *circle*: that's how Kruskal knows which cable is superfluous.
+```
+
+? Why does one join by size, and not just anyhow?
+* So that the trees stay flat, at most log n high
+- For the order
+- To save memory
+= With path compression as well, it's practically one step.
+
 # 2
 
 ## 7 | start

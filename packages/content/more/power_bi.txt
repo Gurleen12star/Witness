@@ -92,6 +92,22 @@ Watch for *query folding*: with a database as the source, many steps are transla
 - Copy and paste
 = Merging looks something up. If both tables stay, a relationship keeps the file small.
 
+### One more
+```worked Twelve files, one table
+given: One sales file a month in a folder, all with the same columns
+find: The way that still works next month
+- Get data | from *folder*, not from file
+- Combine | the steps are written once, for a sample file
+- Check | rows for each file name
+answer: In January, only put the 13th file into the folder and refresh. Keep the file name as a column: if a number looks odd, you know at once where it came from.
+```
+
+? Where do you remove a column that nobody needs?
+* As early as possible, in Power Query
+- In the visual
+- With DAX
+= What's never loaded costs no memory and no time.
+
 # 2
 
 ## 6 | start
@@ -141,6 +157,15 @@ And the size: the city name “Thiruvananthapuram” would stand in a million ro
 - From the facts to the dimension
 - Always both
 = “Both” looks handy and leads to strange numbers as soon as there are two ways round.
+
+### One more
+```worked Draw the star
+given: Orders with date, customer, city of the customer, product, category, quantity, price
+find: Fact and dimensions
+- Fact | orders: date, customer id, product id, quantity, price
+- Dimensions | customer (city), product (category), calendar
+answer: Four tables, three lines, all filters run *towards* the fact. “City” stands once for each customer and not in a million rows. When a customer moves, one cell changes. Think first whether old orders should then move with him!
+```
 
 # 3
 
@@ -201,6 +226,13 @@ answer: The same number three times, Pune's. If only the row for Pune should sho
 - It isn't allowed
 = Remove only what you mean: `ALL(Product)`.
 
+### One more
+```dax Share of the category in everything
+Share % = DIVIDE( [Sales], CALCULATE( [Sales], ALLSELECTED( Products[Category] ) ) )
+```
+
+Above the line: this cell's sales. Below: the same, with the filter on the category lifted, but the slicers of the user still count. `ALL` instead would ignore the slicers, too. `DIVIDE` returns empty instead of an error if there's nothing below.
+
 # 4
 
 ## 8 | start
@@ -228,6 +260,9 @@ Change %  = DIVIDE([Change], [Last year])
 - Nothing
 = Ten days against 31. Cut last year at the same day.
 
+### Check it with your finger
+Put the month, the sales and the “last year” measure into a simple table. Then check two rows by hand: does “March 2026, last year” show the same as “March 2025, sales”? If it's empty, the calendar probably has gaps or isn't marked as a date table. Only when these two rows are right do you build a chart from it.
+
 ## 8 | t1
 ### Which function for which question?
 | Question | DAX |
@@ -254,6 +289,9 @@ answer: `TOTALYTD([Sales], 'Date'[Date], "31/3")`. And a column “FY 2026/27”
 - Months aren't allowed
 = A month has four or five Saturdays, and that alone moves the number.
 
+### An unfinished month
+On the 12th, “this month against last” compares 12 days with 30. Everybody gets a fright, every month anew. Cut the comparison: only count the days of last month up to the same day. Say it in the title as well: “1–12 July against 1–12 June”. The same goes for the current week and the current year.
+
 ## 4 | deep
 ### Hide the future
 ```dax Only where there are sales
@@ -277,6 +315,17 @@ find: The value for April and what it's for
 - (120 + 150 + 60) ÷ 3 | 110
 answer: It's calmer than the single month and always a bit late. Show both: the thin line for truth, the thick one for direction.
 ```
+
+### One more
+```dax Mean of the last three full months
+Mean 3M = AVERAGEX( DATESINPERIOD( 'Date'[Date], EOMONTH( MAX( 'Date'[Date] ), -1 ), -3, MONTH ), [Sales] )
+```
+
+? This gives the mean for each *day*, not for each month. How do you get months?
+* AVERAGEX over VALUES('Date'[Month]) within the period
+- Multiply by 3
+- Use SUM
+= AVERAGEX goes through whatever its first table holds. Days in, daily mean out.
 
 # 5
 
@@ -303,6 +352,9 @@ Often, `ALLSELECTED` is better: if the user has chosen only cold drinks, number 
 - Sum up the ranks
 - Leave it
 = `IF(ISINSCOPE(Product[Name]), …)`.
+
+### Two people on the same step
+If two have 900, `RANKX` gives both rank 1 and the next one rank 3. With `Dense`, the next one gets 2. Say which you want: for prizes, usually the first. And in a “Top 10” chart, always show a bar for *all others*, or the reader believes that the ten are everything.
 
 ## 8 | t1
 ### Top five and the rest
@@ -363,6 +415,9 @@ Ask of each chart: “Who'd miss it?” If nobody would, it goes. People never c
 - No
 = “Everything” usually means: “I'm afraid of missing something.”
 
+### Test it on a stranger
+Show the page to somebody for five seconds, take it away and ask: “What did you learn?” If they name your main number and whether it's good or bad, the page works. If they say “many colours”, take half of it away. The most frequent improvement isn't a new chart. It's one that's gone.
+
 ## 7 | t1
 ### Before you hand it out
 | Check | How |
@@ -400,3 +455,17 @@ answer: From 9 seconds to 1.5, without a larger server. Always measure first: th
 ```
 
 For rights, use *row-level security*: a rule such as `Shop[Manager] = USERPRINCIPALNAME()`. Test it with “View as” for two different people. Hiding a page or a column in the report isn't protection, since the data is still in the file.
+
+## 3 | t2
+### One more
+? The sales manager for the north may only see her own region. Where do you set this?
+* With a role on the model (row-level security), tested with “view as”
+- By hiding the page
+- With a slicer
+= Hidden pages and slicers aren't locks. A role works on every visual and also in exported data.
+
+? Eight visuals, each with its own title in the form “Sales by month”. What's better?
+* A title that says the answer: “Sales have fallen since May”
+- No title
+- Larger letters
+= The reader only then checks whether the picture agrees.

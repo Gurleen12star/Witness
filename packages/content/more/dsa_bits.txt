@@ -116,6 +116,16 @@ A dictionary would do it as well, with memory for every sock. This needs a singl
 - Only for even numbers
 = Count each bit modulo 3 instead.
 
+### Try it with four
+```worked 5, 3, 5
+given: 5 = 101, 3 = 011
+find: What's left after XOR
+- 0 ^ 5 | 101
+- ^ 3 | 110
+- ^ 5 | 011 = 3
+answer: 3. If each came *three* times instead of twice, XOR wouldn't help. Then count for each bit how many numbers have it, modulo 3.
+```
+
 ## 3 | deep
 ### Separate the two lonely ones
 ```run Two numbers come once
@@ -205,3 +215,12 @@ The state is “which shops, and where am I now?” The order in which I visited
 - It's prettier
 - Python demands it
 = Each state only depends on smaller masks.
+
+### One more
+```worked Which rights are left?
+given: `rwx` = 7. The file has 754, and you take writing away from everybody
+find: The new number
+- Write is bit 2 | `& ~2` for each digit
+- 7 → 5, 5 → 5, 4 → 4 | 554
+answer: 554. With `chmod a-w`, the computer does just that. Ask with &, set with ∣, delete with & ~, flip with ^: four moves for everything.
+```

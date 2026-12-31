@@ -288,3 +288,13 @@ The idea: “Whom can I reach?” and “Who can reach me?” (the same streets,
 - The longest
 - The one in the middle
 = On a circle, one can always go round the other way.
+
+### One more
+```worked The narrowest cut
+given: S→A 3, S→B 2, A→T 2, B→T 3, A→B 1
+find: The maximum flow
+- S→A→T | 2
+- S→B→T | 2
+- S→A→B→T | 1
+answer: 5. Everything that leaves S is full (3 + 2): that's the minimal cut, and the proof that it can't be more.
+```

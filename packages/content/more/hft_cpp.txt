@@ -129,6 +129,16 @@ The first loop is correct and still slow: each `erase` moves everything behind i
 - Once
 = 2¹⁴ = 16,384. All moves together copy fewer than 20,000 elements: *amortised* O(1), with single slow moments.
 
+### One more
+```worked How much memory for a million numbers?
+given: 4-byte int
+find: vector, list, unordered_map<int,int>
+- vector | 4 MB
+- list | 2 pointers + number + gap + overhead of new: 32 MB
+- unordered_map | about 40 MB with nodes and buckets
+answer: 4 against 32 and 40. And everything that's larger falls out of the cache sooner.
+```
+
 # 4
 
 ## 7 | start
@@ -170,6 +180,13 @@ The call itself: two loads and a jump, 1 to 3 ns. The larger loss is a hidden on
 - An error
 - It's worked out at the start
 = Tables that are finished before the program starts cost nothing in the hot path.
+
+### One more
+? Why must the code of a template stand in the header?
+* The compiler needs it in every file where it's used with a new type
+- It's a habit
+- For speed
+= Otherwise: “undefined reference” from the linker. The way out for fixed types: `template class Book<int>;` in one .cpp file.
 
 # 5
 ## 10 | start

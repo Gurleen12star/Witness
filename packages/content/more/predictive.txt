@@ -84,6 +84,15 @@ answer: Half the error of the rule. Look at the signs, too: +10, −10, +10: no 
 - Random is forbidden
 = In real life, you never know Wednesday when you're asked about Tuesday.
 
+### One more
+```worked Better than “as last week”?
+given: Real 100, 120, 110. Model 105, 112, 111. Last week 90, 118, 100
+find: Both mean errors
+- Model | (5 + 8 + 1) ÷ 3 = 4.7
+- Last week | (10 + 2 + 10) ÷ 3 = 7.3
+answer: 36 percent less error. Always give it this way: “better than the simple rule by …”.
+```
+
 # 2
 
 ## 7 | start
@@ -134,6 +143,14 @@ find: Which month was really stronger
 answer: November! *Seasonally adjusted*, December was weaker. That's how economists read unemployment, too.
 ```
 
+### One more
+```worked Which method fits?
+given: Ice cream sales grow by 10 percent a year; the summer peak was +50 in the first year, +100 in the fifth
+find: Additive or multiplicative?
+- The peak grows with the level | multiplicative
+answer: Multiplicative, or take logarithms first and add. If you take the additive one, every summer comes out too low and every winter too high. You see it in the leftovers: they should have no pattern any more.
+```
+
 # 3
 
 ## 6 | start
@@ -165,6 +182,9 @@ find: The elasticity
 answer: Beyond −1, so sales in rupees fall: 50,000 → 46,750. Between 0 and −1, a higher price brings more money.
 ```
 
+### Don't leave the garden
+The line was learned from prices between 40 and 60. It'll gladly give you an answer for a price of 5 or 500 as well, and it's nonsense. So note the range of each driver beside the formula. The same for combinations: if advertising *always* ran at weekends, the numbers can't say which of the two did it.
+
 ## 3 | deep
 ### Two causes that always come together
 If adverts only ran on weekends, no model can tell what came from the adverts and what from Saturday. The coefficients then jump with each new week, and one may even be negative. More rows of the same kind don't help. What helps is to *plan*: run an advert on a Tuesday now and then. Data in which causes were varied on purpose is worth ten times as much as data that merely piled up.
@@ -182,6 +202,17 @@ given: Coefficient 0.5 pieces for each 1,000 rupees, margin 40 rupees a piece
 find: The gain for 1,000 rupees
 - 0.5 × 40 | 20 rupees
 answer: 20 rupees back for 1,000 spent. Even if the coefficient is “highly significant”, stop it.
+```
+
+### One more
+```worked Elasticity, straight from two numbers
+given: Price 50 → 55, sales 1,000 → 880
+find: Elasticity and turnover
+- Change in price | +10 percent
+- Change in sales | −12 percent
+- Elasticity | −1.2
+- Turnover | 50,000 → 48,400
+answer: −1.2: people react strongly, and turnover falls. But if each piece costs you 35, the profit goes from 15,000 to 17,600. Always work out *both*.
 ```
 
 # 4
@@ -216,6 +247,15 @@ answer: 13 percent, not 50. The limit comes from three numbers of the business a
 
 If calls get dearer or the offer works better, the limit moves, and nobody has to train anything again.
 
+### Turn chances into money
+```worked From which score on do you call?
+given: A call costs 50. A saved customer brings 400. A call saves one in four of those who'd leave
+find: The limit
+- Expected gain | p × 0.25 × 400 = 100 p
+- Equal to the cost | p = 0.5
+answer: Call from a 50 percent chance of leaving on. If a call only cost 20, it would be 20 percent.
+```
+
 ## 3 | deep
 ### Is 30 percent really 30 percent?
 Put everybody with a score near 0.3 into a box and wait: did about 30 of 100 leave? If only 15 did, the model is too gloomy, and each sum built on it is wrong by half. The *order* can still be perfect. Boosted trees and models trained on “balanced” data are often off in this way. A small correction afterwards (Platt, isotonic) repairs it, on data that the model hasn't seen.
@@ -235,6 +275,13 @@ answer: “Every fourth call reaches somebody who'd leave” would be wrong: it'
 - Yes
 - Only with 1,000 customers
 = With rare events, accuracy is the wrong number.
+
+### One more
+? Of 100 customers with a score of 0.3, 45 left. What's wrong with the model?
+* It's badly calibrated, though its order may be perfect
+- Its AUC is bad
+- Nothing
+= For choosing the “top 100”, the order is enough. For calculating with money, 0.3 must really mean 30 of 100. Isotonic or Platt scaling repairs it.
 
 # 5
 
@@ -285,6 +332,16 @@ find: Which share of days should be covered for each
 - Bread | 10 ÷ 15 = 67 percent
 - Cake | 60 ÷ 150 = 40 percent
 answer: For bread, order above the median. For cake, below: it's better to be sold out now and then.
+```
+
+### One more
+```worked How many to order for one day?
+given: Buy for 6, sell for 10, leftovers are worth nothing. Demand about 100 ± 20
+find: The quantity
+- Missing one costs | 4. One too many costs 6
+- Share of days that should be covered | 4 ÷ (4 + 6) = 40 percent
+- 40 percent point | 100 − 0.25 × 20 = 95
+answer: 95: *less* than the mean, since leftovers hurt more. With a cost of 2 instead of 6, it'd be 117.
 ```
 
 # 6

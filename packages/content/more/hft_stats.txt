@@ -101,6 +101,14 @@ answer: Just “significant”, *if* it was the only one you tried. If you tried
 - 12.8
 = 0.05 × 16.
 
+### One more
+```worked How many trades until you know?
+given: Mean 0.02 percent a trade, standard deviation 0.5 percent
+find: n for t = 2
+- t = mean ÷ sd × √n | √n = 2 × 0.5 ÷ 0.02 = 50
+answer: 2,500 trades. With ten a day, it takes a year. That's a strong reason for many small trades: you learn sooner whether you're right.
+```
+
 # 2
 
 ## 6 | start
@@ -176,6 +184,13 @@ find: The years until t = 2
 answer: 16 years. That's why no single curve ever *proves* anything, and why a reason and many markets count more.
 ```
 
+### One more
+? Your rule works for “buy after 5 falling days”, but not for 4 or 6. What do you think?
+* Probably chance: a real effect has neighbours that work, too
+- 5 is the magic number
+- Test 5.5
+= Draw the result over all settings. You're looking for a hill, not for a needle.
+
 # 3
 
 ## 6 | start
@@ -205,6 +220,15 @@ It's useful at once. If you hold shares for 10 lakh with beta 1.2 and don't want
 - They're related after all
 - It's a mistake in the calculation
 = *Spurious regression*. Only if a combination of both stays near a fixed value (cointegration) do they belong together.
+
+### One more
+```worked A hedge from the slope
+given: Shares worth 20 lakh, beta 1.3 with a standard error of 0.1. The index falls by 4 percent
+find: The hedge and what remains uncertain
+- Sell index for | 26 lakh
+- Uncertain part of beta | 0.1 × 4 percent × 20 lakh = 8,000
+answer: 26 lakh. The direction of the market is gone, up to about 8,000. What the share does *by itself* stays, and that's what you wanted.
+```
 
 # 4
 

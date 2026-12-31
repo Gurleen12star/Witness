@@ -113,6 +113,15 @@ What does your language really use? Python: Timsort, a merge sort that uses stre
 - A sort for each length
 = Python's `sorted(words, key=len)` is stable.
 
+### One more
+```worked Make the largest number from 3, 30, 34
+given: An order of your own
+find: The rule for comparing a and b
+- “3” + “30” = 330, “30” + “3” = 303 | 3 comes first
+- “34” + “3” = 343 against 334 | 34 before 3
+answer: 34, 3, 30: 34330. Compare a + b with b + a, as texts. Sorting by size (34, 30, 3) would give 34303.
+```
+
 # 3
 
 ## 7 | start

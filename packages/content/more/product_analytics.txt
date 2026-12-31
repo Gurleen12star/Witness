@@ -116,6 +116,15 @@ Then put faces on the numbers. What do people *see* between cart and paying? Oft
 - No
 = From “see” to “cart”, 60 percent loss is excellent. From “pay” to “paid”, it's a disaster.
 
+### Where would one more help?
+```worked Two steps, one budget
+given: 1,000 visit, 400 put into the cart, 100 pay. You can improve one step by ten points
+find: Which one brings more
+- Visit → cart 40 → 50 percent | 500 × 25 percent = 125
+- Cart → pay 25 → 35 percent | 400 × 35 percent = 140
+answer: The second. Ten points matter more where the rate is lower.
+```
+
 ## 7 | t1
 ### Build one, and settle the rules
 ```query Each step after the one before
@@ -160,6 +169,15 @@ find: The extra orders for each
 answer: The same gain wherever you improve by 10 *percent of itself*! So choose the step where 10 percent is easiest: usually the worst one.
 ```
 
+### One more
+```worked Open or closed funnel?
+given: 1,000 on the start page, 300 on the product page, of whom 100 came directly from Google
+find: The rate from start to product
+- Naive | 30 percent
+- Only those who did both | 200 ÷ 1,000 = 20 percent
+answer: 20 percent. A *closed* funnel only counts those who took all steps in order. Say which one you mean, or two teams will argue about two right numbers.
+```
+
 # 3
 
 ## 7 | start
@@ -181,6 +199,9 @@ answer: 1,980. If you pour in more, the number rises. If you close the hole a li
 - It goes on growing
 - It stays
 = The tap hid the hole.
+
+### When does it stop leaking?
+Draw the share of people still there against the weeks. If the line falls for ever, the bucket has no bottom, and no advertising will help. If it gets flat at 25 percent, a quarter have found something they need: that's the best sign a young product can give. Then ask what these 25 percent did in their *first* week that the others didn't.
 
 ## 7 | t1
 ### Choose the right kind
@@ -253,6 +274,9 @@ find: The value over the whole time
 answer: If the leak falls from 10 to 8 percent, the stay is 12.5 months and the value 1,875. Two points of leak are worth more than most price rises.
 ```
 
+### Two traps
+**Mean churn.** New customers leave in droves, old ones hardly at all. One mean for all makes the good ones look worse and the new ones better. Work it out by cohort. **The future as a fact.** An LTV of five years for a company that's one year old is a wish. Look at the payback time instead: it can be checked.
+
 ## 4 | deep
 ### The next customer costs more
 The average cost for each new customer is 500. But the *last* 10,000 rupees perhaps brought only 8 customers: 1,250 each. This **marginal** cost decides whether you should spend more, and the average hides it. So raise the budget of one channel for two weeks, and count what comes on top. And don't trust the channel's own numbers: search, video and mail all claim the same customer. Added up, they often report twice as many orders as you had.
@@ -301,6 +325,21 @@ A handy rule: n for each group ≈ 16 × p(1 − p) ÷ d². For a rate of 5 perc
 - Take the larger group
 = By chance, that happens about once in 16,000 times. It's called a *sample ratio mismatch*.
 
+### One more
+```worked Is +0.4 points enough?
+given: 10,000 each, 5.0 against 5.4 percent buy
+find: The z-value
+- Standard error | √(2 × 0.052 × 0.948 ÷ 10,000) = 0.00314
+- z | 0.004 ÷ 0.00314 = 1.27
+answer: Not proved: such a difference comes by chance in one of five tests. For 80 percent certainty of finding it, you'd need nearly 50,000 for each group. Work this out *before* you begin.
+```
+
+? You look every day and stop as soon as p < 0.05. What happens?
+* You'll find “winners” far more often than in 5 percent of useless tests
+- You save time without any harm
+- Nothing
+= Every look is another lottery ticket.
+
 # 6
 
 ## 8 | start
@@ -326,6 +365,9 @@ So three things belong beside each result: **what it brings** in rupees, **what 
 - Choose the green one
 = Not knowing is a result, too. If both cost the same, take the simpler version.
 
+### Write it down in five lines
+What we saw, how sure we are, what we'll do, what would make us turn back, and who looks again and when. In half a year, nobody will remember why the button is green. This note does. And it protects against the quiet habit of remembering, afterwards, that one always knew.
+
 ## 5 | t1
 ### Compare with someone who didn't change
 ```worked Did the price campaign work?
@@ -334,6 +376,15 @@ find: The effect
 - With | +30
 - Without | +18
 answer: 12, not 30. The rest was the festival season. The words to remember: “compared with what would have happened anyway”.
+```
+
+### Difference in differences, by hand
+```worked Did the price cut in Pune work?
+given: Orders before and after. Pune 200 → 260, Nagpur (no cut) 180 → 210
+find: The effect
+- Pune | +60
+- Nagpur, the world without a cut | +30
+answer: 30 and not 60. But only if both moved alike *before*. Always draw the months before: if the lines weren't parallel then, the method doesn't hold.
 ```
 
 ## 4 | deep

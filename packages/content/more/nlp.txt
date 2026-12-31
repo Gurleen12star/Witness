@@ -170,6 +170,18 @@ answer: Five billion cells, of which 0.08 percent are filled. So only the filled
 
 ! Learn the word list from the *training* texts only. A word that first appears in the test is unknown; that's how it'll be in real life, too.
 
+## 3 | deep
+### Use the two laws
+```worked How large will the vocabulary be?
+given: 1 million words with 40,000 different ones, β = 0.5
+find: What to expect with 100 million words
+- V grows with √n | √100 = 10
+- 10 × 40,000 | 400,000
+answer: 400,000 different words, and the next million still brings new ones. A word list is never complete. That's why models today use *pieces* of words: 50,000 pieces can spell everything.
+```
+
+Zipf also tells you where the work is: the 100 most frequent words are about half of any text and say almost nothing about its topic.
+
 # 2
 
 ## 7 | start
@@ -783,6 +795,10 @@ Take Hindi sentences, replace some words with English ones by the rules people r
 
 > Ask the people who write like this whether an answer sounds natural. A model that answers in the Hindi of the evening news to “bhai kab aayega?” has lost.
 
+## 3 | deep
+### What to measure first
+Take 100 sentences in your language and the same ones in English, and count the tokens. If yours need three times as many, each request costs three times as much, is three times as slow, and only a third as much fits in. Then try a second model before you begin with fine-tuning. And let a native speaker read 50 answers: scores for translated tests hide that the text sounds like a translation.
+
 # 9
 
 ## 7 | start
@@ -1043,3 +1059,7 @@ answer: Keep the 12, and give the rest to a model. Rules are excellent servants 
 Your rules find 5,000 sure cases. With these you train a model, and it finds what the rules overlooked, because it learns from the *surroundings*. This is called weak supervision, and it saves weeks of marking by hand.
 
 > Write tests for both: 100 sentences with what should be found. Every new rule breaks an old one sooner or later.
+
+## 3 | deep
+### When something goes wrong at night
+Give each document an id and each stage a version. Store the output of each stage, at least for a week. Then you can ask: “Which stage lost the order number of document 5,812?”, and start again from there, instead of from the beginning. A text that can't be processed goes to a separate pile with its error message, and the rest goes on. Look at this pile every Monday: it's the best list of what to improve.

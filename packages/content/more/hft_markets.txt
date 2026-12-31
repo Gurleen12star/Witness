@@ -44,6 +44,13 @@ answer: The spread was 1 and is now 2. The buyer paid 0.67 more than the price s
 - Both are the same
 = A market order takes whatever is there, also at 130.
 
+### One more
+? Two orders wait at 99.95: yours with 100 since 10:00:01, another with 5,000 since 10:00:02. A sale of 100 comes. Who gets it?
+* You: you came first
+- The larger one
+- Both, half each
+= Price, then time. Some futures markets share out by size instead (*pro rata*): then large orders pay off. Always read the rules of the market first.
+
 # 2
 
 ## 8 | start
@@ -85,6 +92,16 @@ Then the opposite danger grows: while you're waiting, the price may run away. Ev
 - 0.05, and the seller earned 0.05
 - Nothing
 = Realised spread = effective spread minus the move afterwards.
+
+### One more
+```worked Five parts of the cost
+given: You decide at 100.00, the order goes out at 100.04, filled at 100.10, fee 0.02
+find: What the decision cost you
+- Waiting | 0.04
+- Trading | 0.06
+- Fee | 0.02
+answer: 0.12 altogether (*implementation shortfall*). Waiting was a third of it: nobody sees it on a bill.
+```
 
 # 3
 
@@ -139,6 +156,9 @@ Ask yourself what you'd do on a free Sunday. Play with a data set until it gives
 
 Nobody expects a degree in finance. They expect somebody who can think aloud, admits mistakes quickly, and stays calm when something loses money at 11 o'clock.
 
+### A day, by the clock
+Before nine: what happened overnight, are all systems up, which limits apply today? During trading: hardly anybody shouts. They watch, compare with expectations, and write down what looks odd. After closing: check positions with the exchange, count money, study the worst trades. Then research: one idea, one test, usually one disappointment. Whoever can't enjoy nine ideas out of ten failing will be unhappy there.
+
 ## 4 | t1
 ### What a trade costs in India
 A broker's fee, STT (a tax on selling), exchange charges, GST on the fees, stamp duty, SEBI's fee: each looks tiny. Added up, they decide which strategies exist at all. A strategy that earns 0.02 percent for each trade is dead if a round trip costs 0.05. So a backtest without the real, current costs isn't a backtest. Look them up at the exchange, since they change.
@@ -154,6 +174,15 @@ A broker's fee, STT (a tax on selling), exchange charges, GST on the fees, stamp
 - Faster computers
 - Fewer strategies
 = Old code was woken up on one of eight servers, and nobody had a quick way to stop it.
+
+### One more
+```worked Is it still worth it?
+given: 0.03 percent gain a trade before costs, 0.02 percent costs, 400 trades a day of 1 lakh each
+find: The gain a day, and with costs of 0.028
+- 0.01 % × 1 lakh | 10 rupees, × 400 = 4,000
+- 0.002 % | 800
+answer: Eight thousandths of a percent more in costs take away four fifths of the gain.
+```
 
 # 5
 ## 10 | start
