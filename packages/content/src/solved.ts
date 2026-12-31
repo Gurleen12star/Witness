@@ -1,4 +1,10 @@
-import type { Block, Difficulty, Task, TaskPrivate } from "@witness/shared";
+import {
+  pythonLiteral,
+  type Block,
+  type Difficulty,
+  type Task,
+  type TaskPrivate,
+} from "@witness/shared";
 import { EXPLAIN } from "./explain.js";
 
 /**
@@ -6,7 +12,12 @@ import { EXPLAIN } from "./explain.js";
  * way of thinking, program, the cases it must stand and the usual mistakes are the problem's own;
  * this file only chooses the problems that fit a module and sets them as a textbook would.
  */
-export type SolvedProblem = { task: Task; secret: TaskPrivate };
+export type SolvedProblem = {
+  task: Task;
+  secret: TaskPrivate;
+  /** Why the answer works, where somebody wrote it down. */
+  idea?: string;
+};
 export type SolvedModule = { id: string; title: string; text: string };
 
 const COMMON = new Set(
@@ -176,8 +187,89 @@ const DULL_LABEL =
   /^(?:Hidden case|Another (?:input|sheet)|This sheet|These tables|The same (?:tables|folders)|Gives the right rows|Works on other rows|It runs$|Test \d)/i;
 const HELP = /^One way to begin:/;
 
+/** What lists of nodes and trees need around them, short enough to be read. */
+const NODES = {
+  list: `
+
+class ListNode:
+    def __init__(self, val, next=None):
+        self.val = val
+        self.next = next
+
+
+def nodes(values):
+    head = None
+    for value in reversed(values):
+        head = ListNode(value, head)
+    return head
+
+
+def shown(node):
+    values = []
+    while node:
+        values.append(node.val)
+        node = node.next
+    return values
+`,
+  tree: `
+
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+def grown(values):
+    if not values:
+        return None
+    root = TreeNode(values[0])
+    row, rest = [root], iter(values[1:])
+    while row:
+        node = row.pop(0)
+        for side in ("left", "right"):
+            value = next(rest, None)
+            if value is not None:
+                child = TreeNode(value)
+                setattr(node, side, child)
+                row.append(child)
+    return root
+
+
+def drawn(node, depth=0):
+    if node:
+        drawn(node.right, depth + 1)
+        print("    " * depth + str(node.val))
+        drawn(node.left, depth + 1)
+`,
+};
+/** A problem whose function takes or gives nodes: its examples, called with real ones. */
+function calledWithNodes(task: Task): string | null {
+  const solve = task.solve;
+  if (!solve) return null;
+  const types = [...solve.fn.params.map(([, type]) => type), solve.fn.returns];
+  const kinds = (["list", "tree"] as const).filter((kind) => types.includes(kind));
+  if (!kinds.length) return null;
+  const calls = solve.cases.slice(0, 2).map(({ args }) => {
+    const given = args.map((value, i) => {
+      const type = solve.fn.params[i]?.[1];
+      const text = pythonLiteral(value);
+      return type === "list" ? `nodes(${text})` : type === "tree" ? `grown(${text})` : text;
+    });
+    const call = `${solve.fn.name}(${given.join(", ")})`;
+    return solve.fn.returns === "list"
+      ? `print(shown(${call}))`
+      : solve.fn.returns === "tree"
+        ? `drawn(${call})  # the root stands on the left`
+        : `print(${call})`;
+  });
+  return `${kinds.map((kind) => NODES[kind]).join("")}\n\n${calls.join("\n")}\n`;
+}
+
 /** Calls of the examples, printed under the finished program. */
 function printed(task: Task): string {
+  const nodes = calledWithNodes(task);
+  if (nodes) return nodes;
   const calls = task.examples
     .map(({ input }) => input)
     .filter(
@@ -211,7 +303,7 @@ export function solvedBlocks(
       text: `${COUNT[problems.length] ?? String(problems.length)} problems about ${about}, solved from the first thought to the finished answer. ${OPENING[turn % OPENING.length] ?? ""}`,
     },
   ];
-  problems.forEach(({ task, secret }, at) => {
+  problems.forEach(({ task, secret, idea }, at) => {
     blocks.push(
       {
         type: "h",
@@ -234,6 +326,7 @@ export function solvedBlocks(
         { type: "p", text: "**How to think about it**" },
         { type: "list", ordered: true, items: hints },
       );
+    if (idea) blocks.push({ type: "p", text: `**Why it works.** ${idea}` });
     const files = Object.entries(secret.solution).filter(
       ([path, code]) => (task.starter as Record<string, string>)[path] !== code,
     );
@@ -245,7 +338,7 @@ export function solvedBlocks(
           ? {
               type: "tryit",
               language: "python",
-              code: `${text}\n\n${calls}`,
+              code: `${text}\n${calls.startsWith("\n\n") ? "" : "\n"}${calls}`,
               prompt:
                 "The finished program. Run it, then change an input and guess the output first",
             }

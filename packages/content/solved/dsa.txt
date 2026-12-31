@@ -1,0 +1,1234 @@
+# dsa_basics.1 bas-between-digit-sum-even
+There's no trick to look for: go through every number of the range and ask one question about it. The work is in the question. A number's digits come out one after the other with two operations: `n % 10` is the last digit, and `n // 10` is the number without it. When nothing is left, all digits have been seen. Written as a function of its own, the question can be tested alone, and the loop around it stays one line long.
+---
+def solve(low, high):
+    def digit_sum(n):
+        total = 0
+        while n > 0:
+            total += n % 10
+            n //= 10
+        return total
+
+    count = 0
+    for number in range(low, high + 1):
+        if digit_sum(number) % 2 == 0:
+            count += 1
+    return count
+# dsa_basics.1 bas-seq-trib
+To know the next number you need the last three, and nothing older. So keep exactly three variables and let them move along: the second takes the place of the first, the third that of the second, and the new sum becomes the third. Python does this in one line, because the whole right side is worked out before anything is stored. The remainder is taken at every step; that changes nothing about the final remainder and keeps the numbers small.
+---
+def solve(n):
+    a, b, c = 1, 1, 2
+    for _ in range(n - 1):
+        a, b, c = b, c, (a + b + c) % 1000003
+    return a
+# dsa_basics.2 bas-digits-high-max
+Take the digits off one by one and keep the best that is allowed. The start value decides the case without an answer: beginning with -1 means that “none found” needs no extra line at the end. Beginning with 0 would be a mistake here, since 0 looks like a digit that was found.
+---
+def solve(n):
+    best = -1
+    while n > 0:
+        digit = n % 10
+        if digit > 4 and digit > best:
+            best = digit
+        n //= 10
+    return best
+# dsa_basics.2 bas-star-cross
+Don't think in spaces and stars, think in places. Every character has a row and a column. On the diagonal that falls to the right, row and column are equal. On the other one, they add up to n - 1. (Write down the places of a 4 × 4 square once, and you'll see it.) So the picture is two loops and one condition with “or”.
+---
+def solve(n):
+    lines = []
+    for row in range(n):
+        line = ""
+        for column in range(n):
+            on_cross = row == column or row + column == n - 1
+            line += "*" if on_cross else "."
+        lines.append(line)
+    return lines
+# dsa_basics.3 bas-div-prime-sum
+Divide out the smallest divisor again and again. If you begin with 2 and go up, each divisor you meet is prime: all smaller ones have been removed already. It's enough to go on while d × d ≤ n, since a number without a divisor up to its root is prime itself. That last prime is what is left over at the end, and forgetting it is the classic mistake: for 14, the loop finds 2, and 7 is the rest.
+---
+def solve(n):
+    total = 0
+    d = 2
+    while d * d <= n:
+        if n % d == 0:
+            total += d
+            while n % d == 0:
+                n //= d
+        d += 1
+    if n > 1:
+        total += n
+    return total
+# dsa_arrays.1 arr-last-negative
+Two ways lead there. Go from left to right and write down the place every time the rule holds; the last one written is the answer. Or go from the right and stop at the first hit. Both are O(n), but the second can stop early. A `return` within the loop ends the whole function, so the line after the loop is only reached if nothing was found.
+---
+def solve(nums):
+    for i in range(len(nums) - 1, -1, -1):
+        if nums[i] < 0:
+            return i
+    return -1
+# dsa_arrays.1 arr-runs-near-richest
+A run ends where two neighbours are more than 2 apart. So look at each number together with the one before it: either it belongs to the run, and its value is added, or it starts a new run, and the sum begins with it. After every step, compare the sum with the best so far. Comparing only when a run ends would forget the last run, which ends with the list.
+---
+def solve(nums):
+    best = current = nums[0]
+    for i in range(1, len(nums)):
+        if abs(nums[i] - nums[i - 1]) <= 2:
+            current += nums[i]
+        else:
+            current = nums[i]
+        best = max(best, current)
+    return best
+# dsa_arrays.2 arr-running-evens-suffix
+Counting again from every index would read the end of the list n times: O(n²). Notice instead how two neighbours in the answer are related: the count from index i is the count from i + 1, plus one if `nums[i]` is even. The answer at i needs the one at i + 1, so go through the list backwards, and each number is read once.
+---
+def solve(nums):
+    answer = [0] * len(nums)
+    count = 0
+    for i in range(len(nums) - 1, -1, -1):
+        if nums[i] % 2 == 0:
+            count += 1
+        answer[i] = count
+    return answer
+# dsa_arrays.2 arr-time-missing-steps
+Each number must be at least one more than the number before it, after that one has been raised. Raising a number further than needed never helps, because it only pushes the next ones up as well. So the smallest choice at every place is also the best for all that follow. That's a greedy solution, and this sentence is its proof. Keep the raised value of the last number in mind, not the original one.
+---
+def solve(prices):
+    steps = 0
+    last = prices[0]
+    for price in prices[1:]:
+        need = max(price, last + 1)
+        steps += need - price
+        last = need
+    return steps
+# dsa_arrays.3 arr-grid-column-distinct
+A grid is a list of rows, so rows come for free and columns have to be collected: for column c, take `row[c]` from every row. “How many different” is the question a set answers by itself, because it keeps each value once. Its length is the answer for this column.
+---
+def solve(grid):
+    answer = []
+    for c in range(len(grid[0])):
+        seen = set()
+        for row in grid:
+            seen.add(row[c])
+        answer.append(len(seen))
+    return answer
+# dsa_arrays.3 arr-rule-ends-seven-without
+Without the rule about 7, this is the famous largest sum of a stretch: at each number, either go on with the old stretch or start again, whichever is larger. A forbidden number is a wall. No stretch goes through it, so the running sum falls back to nothing. The best sum starts at 0, which covers the case that nothing worth taking exists.
+---
+def solve(nums):
+    best = 0
+    current = 0
+    for x in nums:
+        if abs(x) % 10 == 7:
+            current = 0
+            continue
+        current = max(current + x, 0)
+        best = max(best, current)
+    return best
+# dsa_hashing.1 hash-often-three-keep
+You can't decide about the first number before you've seen the last one. That calls for two passes: first count everything in a dictionary, then go through the list once more and keep what was counted three times or more. Two passes are still O(n), and the order is kept by itself, since the second pass reads the list as it stands.
+---
+def solve(nums):
+    count = {}
+    for x in nums:
+        count[x] = count.get(x, 0) + 1
+    return [x for x in nums if count[x] >= 3]
+# dsa_hashing.1 hash-words-length-first
+A group is known by a key, here the number of letters. Whether a group is new is a question to a set: has this key been seen? If not, the word is the first of its group. For other problems of this kind only the key changes: the sorted letters give groups of anagrams, the first letter gives an index of names.
+---
+def solve(words):
+    seen = set()
+    first = []
+    for word in words:
+        key = len(word)
+        if key not in seen:
+            seen.add(key)
+            first.append(word)
+    return first
+# dsa_hashing.2 hash-pair-xor-far
+For each number b, only one partner is possible: a XOR b = k means a = b XOR k. So instead of trying all pairs, ask a dictionary where this partner stood. For the largest distance, the earliest place of each value is the best one, so store a value only the first time it comes. Ask before you store, or a number could become its own partner.
+---
+def solve(nums, k):
+    first = {}
+    best = -1
+    for j, b in enumerate(nums):
+        partner = b ^ k
+        if partner in first:
+            best = max(best, j - first[partner])
+        first.setdefault(b, j)
+    return best
+# dsa_hashing.2 hash-bond-diff-square-count
+Every pair can be tried, since the list is short: two loops and one test. The test is where care is needed. The square root as a decimal may be slightly wrong for large numbers, so take the whole root with `isqrt`, square it again, and compare whole numbers. With counts of the values you could go over the few squares that are possible instead, and that's the better way for long lists.
+---
+from collections import Counter
+
+
+def solve(nums):
+    before = Counter()
+    span = max(nums) - min(nums)
+    squares = []
+    r = 0
+    while r * r <= span:
+        squares.append(r * r)
+        r += 1
+    pairs = 0
+    for x in nums:
+        for s in squares:
+            pairs += before[x - s]
+            if s > 0:
+                pairs += before[x + s]
+        before[x] += 1
+    return pairs
+# dsa_hashing.3 hash-piece-zero-longest
+Think of the running sum as a height while you walk. If you are at the same height at two moments, everything between them adds up to 0. So remember for each height the first moment you were there, and at each step ask how long ago that was. The height before the first number is 0, at place -1. Forgetting this start loses all stretches that begin at the beginning.
+---
+def solve(nums):
+    first = {0: -1}
+    height = 0
+    best = 0
+    for i, x in enumerate(nums):
+        height += x
+        if height in first:
+            best = max(best, i - first[height])
+        else:
+            first[height] = i
+    return best
+# dsa_hashing.3 hash-log-cover
+Let a window grow to the right until every word is in it. Then pull in its left end as long as nothing gets lost, and note the length. Go on growing. A dictionary counts the words in the window, and one more number says how many different ones are there, so that the check “complete?” costs one comparison. Both ends only move to the right, so in all it's O(n).
+---
+def solve(words):
+    need = len(set(words))
+    inside = {}
+    best = len(words)
+    left = 0
+    for right, word in enumerate(words):
+        inside[word] = inside.get(word, 0) + 1
+        while len(inside) == need:
+            best = min(best, right - left + 1)
+            old = words[left]
+            inside[old] -= 1
+            if inside[old] == 0:
+                del inside[old]
+            left += 1
+    return best
+# dsa_strings.1 str-char-digit-rows
+Count beginnings, not rows. A row of digits begins at a digit that has no digit before it. This works for one row or a hundred, needs no memory of where you are, and the end of the text is no special case. The same idea counts words, islands in a line, or periods of rain.
+---
+def solve(s):
+    rows = 0
+    for i, letter in enumerate(s):
+        begins = i == 0 or not s[i - 1].isdigit()
+        if letter.isdigit() and begins:
+            rows += 1
+    return rows
+# dsa_strings.1 str-word-short-remove
+Work with words instead of letters: `split` cuts the text at its spaces, the filter keeps the long words, and `join` puts one space between those that are left. Whoever deletes letters in the text itself fights with double spaces for the rest of the evening.
+---
+def solve(s):
+    kept = []
+    for word in s.split():
+        if len(word) > 3:
+            kept.append(word)
+    return " ".join(kept)
+# dsa_strings.2 str-pal-loud
+Let one finger start on the left and one on the right. Each skips whatever is neither a letter nor a digit. Then the two characters are compared as small letters. If they differ, you're done; otherwise both go one step inwards. No second text is built, so it needs no additional memory, and that's what the interviewer asks for next.
+---
+def solve(s):
+    left, right = 0, len(s) - 1
+    while left < right:
+        if not s[left].isalnum():
+            left += 1
+        elif not s[right].isalnum():
+            right -= 1
+        elif s[left].lower() != s[right].lower():
+            return False
+        else:
+            left += 1
+            right -= 1
+    return True
+# dsa_strings.2 str-bit-alternate
+There are only two results that alternate: 0101… and 1010…. For one of them, count the places where the text differs. Wherever it fits the first, it differs from the second, so the other count is the length minus this one. The smaller of the two wins. Seeing how few results are possible is the whole solution.
+---
+def solve(s):
+    wrong = 0
+    for i, bit in enumerate(s):
+        if bit != "01"[i % 2]:
+            wrong += 1
+    return min(wrong, len(s) - wrong)
+# dsa_strings.3 str-code-vowel-turn
+A dictionary from old letter to new one turns five conditions into one look-up, and `get(letter, letter)` says “or leave it as it is”. Doing it with five replacements one after the other goes wrong in a beautiful way: a becomes e, and in the next step this e becomes i.
+---
+def solve(s):
+    vowels = "aeiou"
+    turn = {v: vowels[(i + 1) % 5] for i, v in enumerate(vowels)}
+    return "".join(turn.get(letter, letter) for letter in s)
+# dsa_strings.3 str-kind-consonant-sum
+Turn the question round. Instead of asking what each stretch contains, ask in how many stretches each character lies. A stretch that contains place i has its left end at one of the i + 1 places up to i, and its right end at one of the n - i places from i on. Any left end goes with any right end, so it's their product. Add up the products of the special characters. This view (“what does each item contribute?”) turns O(n³) into O(n).
+---
+def solve(s):
+    n = len(s)
+    total = 0
+    for i, letter in enumerate(s):
+        if letter.isalpha() and letter.lower() not in "aeiou":
+            total += (i + 1) * (n - i)
+    return total
+# dsa_pointers.1 two-pair-more
+Put one finger on the smallest and one on the largest number. If their sum is greater than k, then the largest works with *every* number between the fingers too, since those are larger than the smallest. That's `right - left` pairs counted at once, and the largest is finished. If the sum is too small, the smallest won't work with anybody left, so it goes. Each step finishes one number: O(n).
+---
+def solve(nums, k):
+    left, right = 0, len(nums) - 1
+    pairs = 0
+    while left < right:
+        if nums[left] + nums[right] > k:
+            pairs += right - left
+            right -= 1
+        else:
+            left += 1
+    return pairs
+# dsa_pointers.1 two-lists-minus
+Both lists are sorted, so walk through them together, like comparing two guest lists at the door. For each number of a, let the finger in b move on until it's no longer smaller. If it then points to the same number, the guest is on both lists. Repeated numbers in a are skipped by looking at the last answer. Nobody ever goes back, hence O(n + m).
+---
+def solve(a, b):
+    answer = []
+    j = 0
+    for i, x in enumerate(a):
+        if i > 0 and x == a[i - 1]:
+            continue
+        while j < len(b) and b[j] < x:
+            j += 1
+        if j == len(b) or b[j] != x:
+            answer.append(x)
+    return answer
+# dsa_pointers.2 win-kind-three-fixed
+Two neighbouring windows differ in two numbers only: one enters on the right, one leaves on the left. So don't count each window again. Keep the count and correct it. The number that leaves stands at `right - k`; before the window is full, there's none, and that also covers a list that's shorter than k.
+---
+def solve(nums, k):
+    count = 0
+    best = 0
+    for right, x in enumerate(nums):
+        if x % 3 == 0:
+            count += 1
+        if right >= k and nums[right - k] % 3 == 0:
+            count -= 1
+        best = max(best, count)
+    return best
+# dsa_pointers.2 win-least-sum-shortest
+As long as the sum is too small, only a longer window can help, so take the next number in. As soon as it's large enough, a shorter one might do, so note the length and let the left end go, as often as the sum allows. This works because all numbers are positive: taking one away always makes the sum smaller. With negative numbers the argument breaks down, and you'd need running sums instead.
+---
+def solve(nums, k):
+    best = 0
+    total = 0
+    left = 0
+    for right, x in enumerate(nums):
+        total += x
+        while total >= k and left <= right:
+            length = right - left + 1
+            if best == 0 or length < best:
+                best = length
+            total -= nums[left]
+            left += 1
+    return best
+# dsa_pointers.3 win-kind-even-even
+A window with an even number of special numbers can become wrong by taking one more in, and right again by the next, so “shrink while it's wrong” doesn't work here. Use the parity of the count from the start instead. A stretch has an even number of special numbers exactly if the parity is the same before it and after it. So remember the first place of each parity, 0 or 1. It's the same idea as the stretch with sum 0.
+---
+def solve(nums):
+    first = {0: -1}
+    parity = 0
+    best = 0
+    for i, x in enumerate(nums):
+        if x % 2 == 0:
+            parity ^= 1
+        if parity in first:
+            best = max(best, i - first[parity])
+        else:
+            first[parity] = i
+    return best
+# dsa_search.1 bin-down-first
+Say in one sentence what the border is: “left of it, all numbers are greater than x”. In a descending list this is true for a while and then never again, and binary search finds the change. The middle is either still greater (go to the right of it) or not (it could be the answer, so keep it). At the end, look whether x really stands there. This form finds the *first* place without an extra loop.
+---
+def solve(nums, x):
+    low, high = 0, len(nums)
+    while low < high:
+        middle = (low + high) // 2
+        if nums[middle] > x:
+            low = middle + 1
+        else:
+            high = middle
+    return low if low < len(nums) and nums[low] == x else -1
+# dsa_search.1 bin-root-rounds
+There's no list here, and still you can search by halves: the days are in order, and the pages read by day d only grow. The formula 1² + 2² + … + d² = d(d + 1)(2d + 1) / 6 gives the total at once. So the question “is it enough by day d?” is no, no, no, yes, yes, …, and we want the first yes. Searching for the answer itself is one of the most useful ideas of all.
+---
+def solve(n):
+    low, high = 1, 1
+    pages = lambda d: d * (d + 1) * (2 * d + 1) // 6
+    while pages(high) < n:
+        high *= 2
+    while low < high:
+        middle = (low + high) // 2
+        if pages(middle) >= n:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+# dsa_search.2 sort-word-last-down
+Two wishes with different directions: the last letter descending, the word itself ascending. A pair as a key compares its first part first, and only for equal ones its second. To turn the direction of the letter round, use the negative of its number in the alphabet. The other way: sort twice, first by the less important wish. Python's sort is stable, so the first order survives among equals.
+---
+def solve(words):
+    return sorted(words, key=lambda word: (-ord(word[-1]), word))
+# dsa_search.2 bin-grid-less
+Stand in the lower left corner. If the number there is less than x, then so is everything above it in this column: count the whole column and go right. If not, then nothing to the right of it in this row can be less: go up. Each step finishes a row or a column. The two other corners don't work, because there both directions point the same way.
+---
+def solve(grid, x):
+    row, column = len(grid) - 1, 0
+    count = 0
+    while row >= 0 and column < len(grid[0]):
+        if grid[row][column] < x:
+            count += row + 1
+            column += 1
+        else:
+            row -= 1
+    return count
+# dsa_search.3 sort-order-progression
+If such an order exists, it's the sorted one (or its mirror image). So the question “is there an order” becomes “does the sorted order fit”, and that is one comparison for each pair of neighbours. Turning “any order” into “the sorted order” is a habit that solves many problems.
+---
+def solve(nums):
+    order = sorted(nums)
+    for i in range(2, len(order)):
+        if order[i] - order[i - 1] != order[1] - order[0]:
+            return False
+    return True
+# dsa_search.3 iv-remove
+Removing as few as possible is the same as keeping as many as possible. To keep many, always take the one that *ends* first: it leaves the most room for the rest. Sort by the end, and take each stretch that starts no earlier than the last one ended. Sorting by the start fails with a single long meeting that begins early and lasts all day.
+---
+def solve(times):
+    kept = 0
+    free_from = None
+    for start, end in sorted(times, key=lambda t: t[1]):
+        if free_from is None or start >= free_from:
+            kept += 1
+            free_from = end
+    return len(times) - kept
+# dsa_lists.1 ll-move-half
+To remove a node, its neighbour before it is all you need: let its arrow point one further. Here every node we keep removes the one after it, and then we go on with the next that's still there. The condition has two parts for lists of even and odd length: there must be a node, and there must be one after it.
+---
+def solve(head):
+    node = head
+    while node and node.next:
+        node.next = node.next.next
+        node = node.next
+    return head
+# dsa_lists.1 ll-ask-components
+Walk along with two numbers: the length of the present stretch and the best so far. If the next value is larger, the stretch grows; otherwise a new one begins, and its length is 1, not 0, because the node itself belongs to it. An empty list has no first node, so ask for that before anything else.
+---
+def solve(head):
+    if not head:
+        return 0
+    best = length = 1
+    while head.next:
+        length = length + 1 if head.next.val > head.val else 1
+        best = max(best, length)
+        head = head.next
+    return best
+# dsa_lists.2 ll-two-add-one-half
+Two jobs, one after the other. First walk along, adding up, and write the sum into each node. Then remove every second node. You could do both in one pass, but two simple loops are easier to get right, easier to read, and just as fast in O notation. Say that in the interview, and offer the single pass afterwards.
+---
+def solve(head):
+    total = 0
+    node = head
+    while node:
+        total += node.val
+        node.val = total
+        node = node.next
+    node = head
+    while node and node.next:
+        node.next = node.next.next
+        node = node.next
+    return head
+# dsa_lists.2 ll-ask-max
+The first node may be the one that moves, and then the list gets a new beginning. A dummy node in front of the list takes the fright out of this: every real node now has one before it. Find the node *before* the largest, and the end of the list. If the largest is the last already, there's nothing to do. Otherwise cut it out and hang it on at the end, in this order.
+---
+def solve(head):
+    if not head or not head.next:
+        return head
+    front = ListNode(0)
+    front.next = head
+    before = front
+    node = front
+    while node.next:
+        if node.next.val > before.next.val:
+            before = node
+        node = node.next
+    last = node
+    top = before.next
+    if top is last:
+        return front.next
+    before.next = top.next
+    top.next = None
+    last.next = top
+    return front.next
+# dsa_lists.3 ll-ask-sort-down
+Sorting a list of nodes calls for merge sort, since it only ever looks at the front of two lists and never jumps. Find the middle with a slow and a fast runner, cut there, sort both halves, and merge them by always taking the larger front. No additional memory for the values, and O(n log n). With arrays one would take quicksort; with lists its jumps would be slow.
+---
+def solve(head):
+    if not head or not head.next:
+        return head
+    slow, fast = head, head.next
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+    right = slow.next
+    slow.next = None
+    a, b = solve(head), solve(right)
+    front = end = ListNode(0)
+    while a and b:
+        if a.val >= b.val:
+            end.next, a = a, a.next
+        else:
+            end.next, b = b, b.next
+        end = end.next
+    end.next = a or b
+    return front.next
+# dsa_lists.3 ll-pair-add
+It's adding on paper: the lowest digits first, and the carry goes to the next place. The lists already have the right order for that. The loop goes on as long as one of three things is left: a digit of a, a digit of b, or a carry. Whoever forgets the third loses the leading 1 of 5 + 5.
+---
+def solve(a, b):
+    front = end = ListNode(0)
+    carry = 0
+    while a or b or carry:
+        total = carry
+        if a:
+            total += a.val
+            a = a.next
+        if b:
+            total += b.val
+            b = b.next
+        carry, digit = divmod(total, 10)
+        end.next = ListNode(digit)
+        end = end.next
+    return front.next
+# dsa_stacks.1 stk-brk-valid
+The bracket opened last must be closed first, and “last in, first out” is exactly what a stack does. Put each opening bracket on it. A closing one must fit the one on top. Three ways to fail: the wrong kind on top, nothing on the stack at all, and something left on it at the end. Most wrong answers forget one of the last two.
+---
+def solve(s):
+    partner = {")": "(", "]": "[", "}": "{"}
+    open_ones = []
+    for bracket in s:
+        if bracket not in partner:
+            open_ones.append(bracket)
+        elif not open_ones or open_ones.pop() != partner[bracket]:
+            return False
+    return not open_ones
+# dsa_stacks.1 stk-gone-mirror
+When three letters vanish, the letters before them may form a new group with what comes next. A stack of what's left handles this by itself: put each letter on it and look at the top three. If they are `aba` or `bab`, take them off. Each letter is put on once and taken off once, so it's O(n), although it looks like starting over again and again.
+---
+def solve(s):
+    left = []
+    for letter in s:
+        left.append(letter)
+        if "".join(left[-3:]) in ("aba", "bab"):
+            del left[-3:]
+    return "".join(left)
+# dsa_stacks.2 stk-previous-greater-sum
+Going from left to right, which earlier numbers can still be an answer for somebody? A number that has a larger or equal one to its right is hidden for all who come later. Throw it away. What remains on the stack falls from bottom to top, and after the small ones are gone, the top is the nearest greater number. Each number goes on and off once.
+---
+def solve(nums):
+    waiting = []
+    total = 0
+    for x in nums:
+        while waiting and waiting[-1] <= x:
+            waiting.pop()
+        if waiting:
+            total += waiting[-1]
+        waiting.append(x)
+    return total
+# dsa_stacks.2 stk-line-printer
+Play it as it's told. The queue holds places, not only priorities, because you want to recognise your own page among equal ones. The front page looks at all others: if one is more important, it goes to the back; otherwise it's printed and counted. A `deque` takes from the front in one step, while `pop(0)` on a list would move everybody.
+---
+from collections import deque
+
+
+def solve(nums, k):
+    mine = k % len(nums)
+    line = deque(range(len(nums)))
+    printed = 0
+    while line:
+        page = line.popleft()
+        if any(nums[other] > nums[page] for other in line):
+            line.append(page)
+            continue
+        printed += 1
+        if page == mine:
+            return printed
+    return printed
+# dsa_stacks.3 stk-sum-prefix
+Read from the right. Then, when a sign comes, its two numbers have already been worked out and lie on top of the stack. The first one you take is the left operand here, because it was put there last. For + and × it doesn't matter; for − it does, and that's the line to test first.
+---
+def solve(parts):
+    values = []
+    for part in reversed(parts):
+        if part in "+-*":
+            a = values.pop()
+            b = values.pop()
+            values.append(a + b if part == "+" else a - b if part == "-" else a * b)
+        else:
+            values.append(int(part))
+    return values.pop()
+# dsa_stacks.3 stk-part-sum-max
+Ask what each number contributes: it counts once for every stretch in which it's the largest. Such a stretch reaches to the left up to the previous greater number, and to the right up to the next one that's greater. With equal numbers, only one of them may count, so one side stops at “greater or equal” and the other at “greater”. The stack finds both borders in one pass: when a number is taken off, the one that pushed it out is its right border, and the one below it is its left border.
+---
+def solve(nums):
+    total = 0
+    waiting = []
+    for i in range(len(nums) + 1):
+        while waiting and (i == len(nums) or nums[waiting[-1]] <= nums[i]):
+            middle = waiting.pop()
+            left = waiting[-1] if waiting else -1
+            total += nums[middle] * (middle - left) * (i - middle)
+        waiting.append(i)
+    return total
+# dsa_recursion.1 rec-fn-mirror
+The rule is given in words that are nearly a program: a base case for 1, and a step that uses the text before. Work the smaller text out **once**, store it in a variable and use it twice. If the function called itself twice instead, the calls would double with every level. Swapping 0 and 1 is a small helper, and `[::-1]` reads a text backwards.
+---
+def solve(n):
+    if n == 1:
+        return "0"
+    before = solve(n - 1)
+    swapped = before.translate(str.maketrans("01", "10"))
+    return before + "1" + swapped[::-1]
+# dsa_recursion.2 rec-fn-case
+At each letter the way forks: small or capital. A digit has one way only. So the answer for a text is: for the first character, every form it may have, followed by every answer for the rest. The base case is the empty text, which has one form, the empty one. (Not zero! With an empty list here, everything above becomes empty too.)
+---
+def solve(s):
+    if not s:
+        return [""]
+    forms = {s[0].lower(), s[0].upper()}
+    rest = solve(s[1:])
+    return [form + tail for form in sorted(forms) for tail in rest]
+# dsa_recursion.2 rec-text-brackets-count
+Build the text from left to right and never step into a situation that can't end well. An opening bracket is allowed while there are some left; a closing one only if more have been opened than closed. Then every text that gets finished is balanced, and nothing has to be checked at the end. The state is only the number still to open and the number still to close, so remembered answers make it fast.
+---
+from functools import cache
+
+
+def solve(n):
+    if n % 2:
+        return 0
+
+    @cache
+    def ways(to_open, to_close):
+        if to_close == 0:
+            return 1
+        count = 0
+        if to_open > 0:
+            count += ways(to_open - 1, to_close)
+        if to_close > to_open:
+            count += ways(to_open, to_close - 1)
+        return count
+
+    return ways(n // 2, n // 2)
+# dsa_recursion.3 rec-sum-order-count
+Think about the *last* number of the sum. If it's x, then before it stands a combination that adds up to k - x. So the ways to reach k are the ways to reach k - x, added up over all x. Zero can be reached in one way: take nothing. Because the order counts, every number may be the last one each time; if it didn't count, you'd have to forbid going back to earlier numbers.
+---
+from functools import cache
+
+
+def solve(nums, k):
+    @cache
+    def ways(rest):
+        if rest == 0:
+            return 1
+        return sum(ways(rest - x) for x in nums if x <= rest)
+
+    return ways(k)
+# dsa_recursion.3 rec-gold
+From a cell there are up to four ways on, and the choice at the start decides what's possible later, so all must be tried. Mark the cell as empty while you're beyond it, so you can't step into it twice, and give the gold back when you return. This “mark, try, undo” is the whole pattern of backtracking. Forgetting to undo makes the first way right and all others wrong.
+---
+def solve(grid):
+    rows, columns = len(grid), len(grid[0])
+
+    def collect(r, c):
+        if not (0 <= r < rows and 0 <= c < columns) or grid[r][c] == 0:
+            return 0
+        gold, grid[r][c] = grid[r][c], 0
+        best = max(collect(r + 1, c), collect(r - 1, c), collect(r, c + 1), collect(r, c - 1))
+        grid[r][c] = gold
+        return gold + best
+
+    return max(collect(r, c) for r in range(rows) for c in range(columns))
+# dsa_trees.1 tree-fit-two-digit-max
+Trust the function for the two subtrees, and only decide what happens at one node: the answer is the best of three candidates, the left answer, the right answer, and the own value if it fits. An empty tree answers -1, “nothing found”. Since a fitting value could be negative (such as -25), -1 mustn't take part in the comparison, so collect the fitting values and take the largest at the end.
+---
+def solve(root):
+    fits = []
+
+    def visit(node):
+        if node:
+            if 10 <= abs(node.val) <= 99:
+                fits.append(node.val)
+            visit(node.left)
+            visit(node.right)
+
+    visit(root)
+    return max(fits) if fits else -1
+# dsa_trees.1 tree-walk-right-view
+Go through the tree level by level: the list `level` holds all nodes of one level from left to right. The last one of it is what you see from the right. Then build the next level from the children. Following only the right children is the tempting mistake: if the left side reaches deeper, you see its nodes at the bottom.
+---
+def solve(root):
+    seen = []
+    level = [root] if root else []
+    while level:
+        seen.append(level[-1].val)
+        level = [child for node in level for child in (node.left, node.right) if child]
+    return seen
+# dsa_trees.2 tree-way-ends-best
+The first value is the same for every way: the root's. So the question is only which leaf has the largest value. A leaf has no children; a node with one child is *not* a leaf, and that's what the hidden tests ask. If the root is the only node, it's both first and last, and it counts twice.
+---
+def solve(root):
+    if not root:
+        return 0
+
+    def best_leaf(node):
+        if not node.left and not node.right:
+            return node.val
+        return max(best_leaf(child) for child in (node.left, node.right) if child)
+
+    return root.val + best_leaf(root)
+# dsa_trees.2 tree-across-count-5
+From root to node, the values form a list, and a way that goes down is a stretch of this list. So it's the problem of stretches with a given sum, again with running sums: at a node with running sum t, every earlier sum t - 5 on the way is one hit. The dictionary may only hold the sums of the present way. So when you leave a node, take its sum out again.
+---
+def solve(root):
+    before = {0: 1}
+
+    def visit(node, total):
+        if not node:
+            return 0
+        total += node.val
+        found = before.get(total - 5, 0)
+        before[total] = before.get(total, 0) + 1
+        found += visit(node.left, total) + visit(node.right, total)
+        before[total] -= 1
+        return found
+
+    return visit(root, 0)
+# dsa_trees.3 tree-build-pre-in
+The first value of `before` is the root. In `middle`, everything left of it belongs to the left subtree. Now you know how many values that is, and the same applies to each part. Two things make it O(n): a dictionary says where a value stands in `middle`, and the values of `before` are simply used up one after the other. For this, the left subtree must be built before the right one.
+---
+def solve(before, middle):
+    place = {value: i for i, value in enumerate(middle)}
+    values = iter(before)
+
+    def make(low, high):
+        if low > high:
+            return None
+        node = TreeNode(next(values))
+        cut = place[node.val]
+        node.left = make(low, cut - 1)
+        node.right = make(cut + 1, high)
+        return node
+
+    return make(0, len(middle) - 1)
+# dsa_trees.3 bst-next
+Walk down from the root. If the node is greater than x, it could be the answer, but a smaller one may still stand to its left: note it and go left. Otherwise everything to its left is too small as well: go right. The last one you noted is the answer. You never look at both sides, so the time is the height of the tree, not its size.
+---
+def solve(root, x):
+    answer = -1
+    while root:
+        if root.val > x:
+            answer = root.val
+            root = root.left
+        else:
+            root = root.right
+    return answer
+# dsa_heaps.1 heap-play-ropes
+What's tied early is paid for in every later knot too, so the short ropes should be tied first. You need the two shortest again and again, and new ropes come in between: that's what a heap is for. Each knot costs two removals and one insertion, O(log n) each. By the way, it's the same rule by which Huffman codes give the frequent letters the short codes.
+---
+import heapq
+
+
+def solve(nums):
+    heapq.heapify(nums)
+    cost = 0
+    while len(nums) > 1:
+        knot = heapq.heappop(nums) + heapq.heappop(nums)
+        cost += knot
+        heapq.heappush(nums, knot)
+    return cost
+# dsa_heaps.1 heap-play-smash
+Every round asks for the two largest stones, and a new one may come back. Python's heap has the *smallest* on top, so store the negative weights: the heaviest stone is then the smallest number. Taking -a and -b off gives a and b back. If something is left of the stones, its negative goes in again.
+---
+import heapq
+
+
+def solve(nums):
+    heap = [-weight for weight in nums]
+    heapq.heapify(heap)
+    while len(heap) > 1:
+        a = -heapq.heappop(heap)
+        b = -heapq.heappop(heap)
+        if a > b:
+            heapq.heappush(heap, -(a - b))
+    return -heap[0] if heap else 0
+# dsa_heaps.2 heap-top-last-digit-small-rest
+“All except the first k” is easiest as a subtraction: the total minus the k that come first. For those, there's no need to sort everything; `heapq.nsmallest` keeps only k candidates in a heap. The order has two parts, so the key is a pair: the last digit, then the value.
+---
+import heapq
+
+
+def solve(nums, k):
+    first = heapq.nsmallest(k, nums, key=lambda x: (abs(x) % 10, x))
+    return sum(nums) - sum(first)
+# dsa_heaps.2 heap-job-longest-first
+Two orders are at work here: jobs *arrive* by time, but are *chosen* by length. So sort them by arrival, and keep those that have arrived in a heap with the longest on top. The worker's clock tells which ones may enter. If the heap is empty, the clock jumps to the next arrival, otherwise the loop would stand still for ever.
+---
+import heapq
+
+
+def solve(jobs):
+    order = sorted(range(len(jobs)), key=lambda i: jobs[i][0])
+    waiting = []
+    clock = 0
+    at = 0
+    while at < len(order) or waiting:
+        if not waiting:
+            clock = max(clock, jobs[order[at]][0])
+        while at < len(order) and jobs[order[at]][0] <= clock:
+            i = order[at]
+            heapq.heappush(waiting, (-jobs[i][1], i))
+            at += 1
+        minus, _ = heapq.heappop(waiting)
+        clock += -minus
+    return clock
+# dsa_heaps.3 heap-pair-sum-large
+The largest sum is the last of a with the last of b. After it, only two pairs can be next: one step down in a, or one step down in b. So don't build all pairs; keep a heap of candidates, and whenever a pair is taken, put its two neighbours in. The same pair can be reached on two ways, hence the set of what has been seen.
+---
+import heapq
+
+
+def solve(a, b, k):
+    if not a or not b:
+        return []
+    start = (len(a) - 1, len(b) - 1)
+    heap = [(-(a[-1] + b[-1]), *start)]
+    seen = {start}
+    answer = []
+    while heap and len(answer) < k:
+        minus, i, j = heapq.heappop(heap)
+        answer.append(-minus)
+        for x, y in ((i - 1, j), (i, j - 1)):
+            if x >= 0 and y >= 0 and (x, y) not in seen:
+                seen.add((x, y))
+                heapq.heappush(heap, (-(a[x] + b[y]), x, y))
+    return answer
+# dsa_heaps.3 heap-lists-sum
+Of all numbers, the smallest must be the first of some list. So a heap with one number from each list is enough. Take the smallest, add it, and let the next number of *its* list move up. That's why each entry carries three things: the value, which list it came from, and where it stood. The heap never holds more than one entry for each list.
+---
+import heapq
+
+
+def solve(lists, k):
+    heap = [(numbers[0], i, 0) for i, numbers in enumerate(lists) if numbers]
+    heapq.heapify(heap)
+    total = 0
+    while heap and k > 0:
+        value, i, at = heapq.heappop(heap)
+        total += value
+        k -= 1
+        if at + 1 < len(lists[i]):
+            heapq.heappush(heap, (lists[i][at + 1], i, at + 1))
+    return total
+# dsa_greedy.1 gre-fix-equal-delete
+To delete as few as possible, keep as many as possible: the value that occurs most often. All others go. Why is that right? In the end all numbers have the same value, and no value offers more copies than the most frequent one. One sentence of proof belongs to every greedy answer.
+---
+from collections import Counter
+
+
+def solve(nums):
+    return len(nums) - max(Counter(nums).values())
+# dsa_greedy.1 gre-pick-card
+Look at the smallest number that's left. It can't be the second or third of a group, since nothing smaller is there. So it must begin one, and the numbers after it are forced. There's no choice at all, and that's why the greedy way is right. Count the cards, go through the values from small to large, and take whole groups away at once.
+---
+from collections import Counter
+
+
+def solve(nums, k):
+    if len(nums) % k:
+        return False
+    left = Counter(nums)
+    for value in sorted(left):
+        groups = left[value]
+        if groups == 0:
+            continue
+        for card in range(value, value + k):
+            if left[card] < groups:
+                return False
+            left[card] -= groups
+    return True
+# dsa_greedy.2 gre-walk-lowest
+Walk along with a start of 0 and note the deepest point of the sum. The start value lifts the whole curve by x, so x must lift the deepest point to 1. The sum before the first number belongs to the curve too; that's why the deepest point starts at 0, and x is never less than 1.
+---
+def solve(nums):
+    total = 0
+    deepest = 0
+    for x in nums:
+        total += x
+        deepest = min(deepest, total)
+    return 1 - deepest
+# dsa_greedy.2 gre-text-append
+Match the letters of t one after the other, always at the earliest place in s that's still ahead of you. Taking a later one never helps, because it only leaves less of s for the rest. When there's none left in this copy, take a new copy and begin at its front. A letter that isn't in s at all makes it impossible, so ask that first.
+---
+def solve(s, t):
+    copies = 1
+    at = 0
+    for letter in t:
+        found = s.find(letter, at)
+        if found < 0:
+            copies += 1
+            found = s.find(letter)
+            if found < 0:
+                return -1
+        at = found + 1
+    return copies if t else 0
+# dsa_greedy.3 gre-num-squares
+A digit 7 can only be made by seven numbers with a 1 at this place, because each gives at most 1. So the largest digit is the least you need. And it's enough: for each round, put a 1 wherever something is still left, and subtract. After as many rounds as the largest digit, everything is gone. A lower limit and a way to reach it: that's a complete proof.
+---
+def solve(n):
+    return max(int(digit) for digit in str(n))
+# dsa_graphs.1 gra-land-8-smallest
+Find a land cell, walk over its whole island, count the cells, and sink them, so that they aren't found again. The walk uses a list of places still to visit instead of recursion, because a large island would go too deep for Python's stack. The eight neighbours are two small loops from -1 to 1; the cell itself is water by then and does no harm.
+---
+def solve(grid):
+    rows, columns = len(grid), len(grid[0])
+    best = 0
+    for r in range(rows):
+        for c in range(columns):
+            if grid[r][c] != 1:
+                continue
+            grid[r][c] = 0
+            to_visit, size = [(r, c)], 0
+            while to_visit:
+                y, x = to_visit.pop()
+                size += 1
+                for ny in range(max(0, y - 1), min(rows, y + 2)):
+                    for nx in range(max(0, x - 1), min(columns, x + 2)):
+                        if grid[ny][nx] == 1:
+                            grid[ny][nx] = 0
+                            to_visit.append((ny, nx))
+            best = size if best == 0 else min(best, size)
+    return best
+# dsa_graphs.1 gra-step-camel-goal
+Fewest moves with equal steps means breadth-first search: first everything one move away, then two moves, and so on. The first time you stand on the goal is the shortest way. Only the moves differ from the usual grid: eight jumps of (3, 1). Mark a cell when it enters the queue, not when it leaves it, or it will be put in several times.
+---
+from collections import deque
+
+
+def solve(grid):
+    rows, columns = len(grid), len(grid[0])
+    if grid[0][0] or grid[-1][-1]:
+        return -1
+    jumps = [(a * s, b * t) for a, b in ((3, 1), (1, 3)) for s in (1, -1) for t in (1, -1)]
+    moves = {(0, 0): 0}
+    line = deque([(0, 0)])
+    while line:
+        r, c = line.popleft()
+        if (r, c) == (rows - 1, columns - 1):
+            return moves[r, c]
+        for dr, dc in jumps:
+            y, x = r + dr, c + dc
+            if 0 <= y < rows and 0 <= x < columns and not grid[y][x] and (y, x) not in moves:
+                moves[y, x] = moves[r, c] + 1
+                line.append((y, x))
+    return -1
+# dsa_graphs.2 gra-net-from-zero
+Turn the list of lines into a list of neighbours for each point, in both directions. Then breadth-first search from 0 gives every distance in one go; there's no need to search again for each point. The list of answers does two jobs: -1 means “not reached yet”, and that's also the answer for those never reached.
+---
+from collections import deque
+
+
+def solve(n, lines):
+    neighbours = [[] for _ in range(n)]
+    for a, b in lines:
+        neighbours[a].append(b)
+        neighbours[b].append(a)
+    distance = [-1] * n
+    distance[0] = 0
+    line = deque([0])
+    while line:
+        point = line.popleft()
+        for other in neighbours[point]:
+            if distance[other] < 0:
+                distance[other] = distance[point] + 1
+                line.append(other)
+    return distance
+# dsa_graphs.2 gra-wave-rot
+Many sources at once: start the search with *all* rotten fruits in the queue, not with one after the other. Then each round of the queue is one minute. Count the fresh ones at the beginning and subtract as they rot. If some are left when the queue is empty, no wave reaches them. Without any fresh fruit, the answer is 0, not -1.
+---
+def solve(grid):
+    rows, columns = len(grid), len(grid[0])
+    cells = [(r, c) for r in range(rows) for c in range(columns)]
+    fresh = sum(grid[r][c] == 1 for r, c in cells)
+    wave = [(r, c) for r, c in cells if grid[r][c] == 2]
+    minutes = 0
+    while wave and fresh:
+        minutes += 1
+        after = []
+        for r, c in wave:
+            for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= y < rows and 0 <= x < columns and grid[y][x] == 1:
+                    grid[y][x] = 2
+                    fresh -= 1
+                    after.append((y, x))
+        wave = after
+    return -1 if fresh else minutes
+# dsa_graphs.3 gra-road-tree
+This is Kruskal's rule: look at the roads from short to long, and keep one whenever it joins two groups of towns that aren't connected yet. A road within one group would only close a circle. Whether two towns are in the same group is answered by union-find: each town points to a leader, and joining means one leader points to the other. n towns need exactly n - 1 roads.
+---
+def solve(n, roads):
+    leader = list(range(n))
+
+    def find(town):
+        while leader[town] != town:
+            leader[town] = leader[leader[town]]
+            town = leader[town]
+        return town
+
+    total = kept = 0
+    for a, b, length in sorted(roads, key=lambda road: road[2]):
+        x, y = find(a), find(b)
+        if x != y:
+            leader[x] = y
+            total += length
+            kept += 1
+    return total if kept == n - 1 else -1
+# dsa_dp.1 dp-stairs-1-2-cheap
+To stand on stair i, you came from i - 1 or i - 2, so its cheapest total is its own cost plus the smaller of those two. The ground is the start and costs nothing; both of the first two stairs can be reached from it. You only ever need the last two totals, so two variables are enough instead of a whole list.
+---
+def solve(cost):
+    before, last = 0, cost[0]
+    for i in range(1, len(cost)):
+        before, last = last, cost[i] + min(before, last)
+    return last
+# dsa_dp.1 dp-grid-horse-cheap
+A cell can only be entered from two others: from two up and one left, or from one up and two left. If the cheapest totals of those are known, its own is the smaller plus what it costs. Going through the rows from the top guarantees that they are known. Infinity stands for “can't be reached”; it survives every addition and loses every comparison, so no special cases are needed.
+---
+def solve(grid):
+    rows, columns = len(grid), len(grid[0])
+    never = float("inf")
+    cheapest = [[never] * columns for _ in range(rows)]
+    cheapest[0][0] = grid[0][0]
+    for r in range(rows):
+        for c in range(columns):
+            for y, x in ((r - 2, c - 1), (r - 1, c - 2)):
+                if y >= 0 and x >= 0:
+                    cheapest[r][c] = min(cheapest[r][c], cheapest[y][x] + grid[r][c])
+    answer = cheapest[-1][-1]
+    return -1 if answer == never else answer
+# dsa_dp.2 dp-bag-once-best
+For each thing there are two worlds: without it, or with it and that much less room. `best[room]` is the largest worth for this much room with the things seen so far. Go through the rooms from large to small. Then `best[room - weight]` still belongs to the time *before* this thing, and it can't be taken twice. In the other direction you'd solve the problem in which each thing may be taken as often as you like.
+---
+def solve(things, k):
+    best = [0] * (k + 1)
+    for weight, worth in things:
+        for room in range(k, weight - 1, -1):
+            best[room] = max(best[room], best[room - weight] + worth)
+    return best[k]
+# dsa_dp.2 dp-text-attendance
+What must you know about a text so far to continue it? How many A it has (0 or 1), and how many L it ends with (0, 1 or 2). That's six states, no matter how long the text is. For each new letter, every state passes its count on: P ends the row of L, L makes it longer, and A uses up the one that's allowed. Finding the smallest description of the past is the art of dynamic programming.
+---
+def solve(n):
+    rest = 1000003
+    counts = {(0, 0): 1}
+    for _ in range(n):
+        after = {}
+        for (absent, late), ways in counts.items():
+            options = [(absent, 0)]
+            if absent == 0:
+                options.append((1, 0))
+            if late < 2:
+                options.append((absent, late + 1))
+            for state in options:
+                after[state] = (after.get(state, 0) + ways) % rest
+        counts = after
+    return sum(counts.values()) % rest
+# dsa_dp.3 dp-two-piece-text
+Ask for each pair of places: how long is the common stretch that *ends* exactly here? If the letters differ, 0; if they're equal, one more than for the pair of places before. The largest number tells the length, and its place in a tells where it ends. Taking only strictly larger ones keeps the first of several. One row of the table is enough if you go through b from the right.
+---
+def solve(a, b):
+    row = [0] * (len(b) + 1)
+    length = end = 0
+    for i, letter in enumerate(a, 1):
+        for j in range(len(b), 0, -1):
+            row[j] = row[j - 1] + 1 if letter == b[j - 1] else 0
+            if row[j] > length:
+                length, end = row[j], i
+    return a[end - length:end]
+# dsa_dp.3 dp-text1-words-ways
+Look at the last word. If the text up to place i ends with a known word, then the ways for i include all ways for the text before this word. Different last words give different cuts, so they're added up. The empty text can be cut in one way. Trying to always take the longest word first is a trap: it finds one way at best, and sometimes none, although there is one.
+---
+def solve(s):
+    known = ["tea", "te", "a", "pot", "eat", "at", "pan"]
+    ways = [1] + [0] * len(s)
+    for i in range(1, len(s) + 1):
+        for word in known:
+            if s.endswith(word, 0, i):
+                ways[i] = (ways[i] + ways[i - len(word)]) % 1000003
+    return ways[-1]
+# dsa_advanced.1 adv-join-groups
+Every point points to somebody in its group, and the one who points to himself is the leader. Two points are in the same group if they find the same leader. Joining two groups makes one group less; joining a point with its own group changes nothing. While searching, let the points skip a step (`leader[x] = leader[leader[x]]`), so that later searches are short.
+---
+def solve(n, joins):
+    leader = list(range(n))
+
+    def find(x):
+        while leader[x] != x:
+            leader[x] = leader[leader[x]]
+            x = leader[x]
+        return x
+
+    groups = n
+    notes = []
+    for a, b in joins:
+        x, y = find(a), find(b)
+        if x != y:
+            leader[x] = y
+            groups -= 1
+        notes.append(groups)
+    return notes
+# dsa_advanced.1 adv-trie-contained
+Put all words into a trie: a tree in which each step down is a letter. A word is the beginning of a longer one exactly if its last node still has children. So insert everything first, then ask about each word. The marker for “a word ends here” isn't even needed, because we only ask about words we know. All together it takes as many steps as there are letters.
+---
+def solve(words):
+    trie = {}
+    for word in words:
+        node = trie
+        for letter in word:
+            node = node.setdefault(letter, {})
+    answer = []
+    for word in sorted(set(words)):
+        node = trie
+        for letter in word:
+            node = node[letter]
+        if node:
+            answer.append(word)
+    return answer
+# dsa_advanced.2 adv-live-min-add
+A running minimum breaks with the first change, and searching the stretch each time is slow. A segment tree stores the smallest number for each half, quarter, eighth and so on. The leaves stand at the positions n to 2n - 1, and node i has the children 2i and 2i + 1. A change only touches the way up to the root, and a question puts its stretch together from few whole blocks.
+---
+def solve(nums, commands):
+    n = len(nums)
+    tree = [0] * n + nums
+    for i in range(n - 1, 0, -1):
+        tree[i] = min(tree[2 * i], tree[2 * i + 1])
+    answers = []
+    for kind, a, b in commands:
+        if kind == 1:
+            i = a + n
+            tree[i] += b
+            while i > 1:
+                i //= 2
+                tree[i] = min(tree[2 * i], tree[2 * i + 1])
+        else:
+            low, high = a + n, b + n + 1
+            smallest = float("inf")
+            while low < high:
+                if low % 2:
+                    smallest = min(smallest, tree[low])
+                    low += 1
+                if high % 2:
+                    high -= 1
+                    smallest = min(smallest, tree[high])
+                low //= 2
+                high //= 2
+            answers.append(smallest)
+    return answers
+# dsa_advanced.2 adv-grow-sum-less
+Turn it round: keep a table with a place for each value, sorted by size, in which the sum of what has been seen is stored. Then the answer for x is the sum of all places before x's. A Fenwick tree gives such sums and takes changes, both in O(log n). Since only the order of the values matters, not their size, number them first: that's called coordinate compression.
+---
+def solve(nums):
+    place = {value: i + 1 for i, value in enumerate(sorted(set(nums)))}
+    tree = [0] * (len(place) + 1)
+    answer = []
+    for x in nums:
+        total = 0
+        i = place[x] - 1
+        while i > 0:
+            total += tree[i]
+            i -= i & -i
+        answer.append(total)
+        i = place[x]
+        while i < len(tree):
+            tree[i] += x
+            i += i & -i
+    return answer
+# dsa_advanced.3 adv-geo-box
+The rectangle must reach from the leftmost point to the rightmost, and from the lowest to the highest. Nothing else matters, not even how many points there are. The points may lie on one line; then the area is 0, and the formula gives that by itself.
+---
+def solve(points):
+    xs = [x for x, _ in points]
+    ys = [y for _, y in points]
+    return (max(xs) - min(xs)) * (max(ys) - min(ys))
+# dsa_advanced.3 adv-text-rotation
+Written twice in a row, the text contains all of its rotations as stretches. Two candidates i and j are compared letter by letter. If they differ after k equal letters, the one with the larger letter is out, and so are the k rotations that begin within what was compared, because the other one has a better partner for each of them. So the loser jumps k + 1 ahead, and it takes O(n) in all.
+---
+def solve(s):
+    n = len(s)
+    i, j, k = 0, 1, 0
+    while i < n and j < n and k < n:
+        a, b = s[(i + k) % n], s[(j + k) % n]
+        if a == b:
+            k += 1
+            continue
+        if a > b:
+            i += k + 1
+        else:
+            j += k + 1
+        if i == j:
+            j += 1
+        k = 0
+    start = min(i, j)
+    return s[start:] + s[:start]
+# dsa_bits.1 bit-no-neighbours-keep-list
+Push a number one place to the left, and each 1 stands where its neighbour was. If the number and its shifted copy have a 1 at the same place, there were two side by side. So one shift and one AND answer the question for all places at once, without a loop over the bits.
+---
+def solve(nums):
+    return [x for x in nums if x & (x << 1) == 0]
+# dsa_bits.1 bit-one-ones-to-n
+Look at one binary place at a time. At the place with the value p, the numbers go through a rhythm: p zeros, then p ones, again and again. From 0 to n there are n + 1 numbers: count the whole rounds, each with p ones, and add what the last round, which isn't complete, brings beyond its p zeros. Do that for each place.
+---
+def solve(n):
+    total = 0
+    p = 1
+    while p <= n:
+        whole, rest = divmod(n + 1, 2 * p)
+        total += whole * p + max(0, rest - p)
+        p *= 2
+    return total
+# dsa_bits.2 bit-list-kind-or-two-ones-parts
+Fix the right end. The OR of the stretches that end there only grows as they get longer, and each time it grows it gains at least one bit. So there are at most as many different values as bits, no matter how many stretches. Keep them in a dictionary with their counts, and combine all of them with the next number. O(n × bits) instead of O(n²).
+---
+def solve(nums):
+    ending = {}
+    count = 0
+    for x in nums:
+        after = {x: 1}
+        for value, ways in ending.items():
+            joined = value | x
+            after[joined] = after.get(joined, 0) + ways
+        ending = after
+        count += sum(ways for value, ways in ending.items() if bin(value).count("1") == 2)
+    return count
+# dsa_bits.3 bit-mask-size-sum
+With n places there are 2ⁿ choices, and each is a number from 0 to 2ⁿ - 1 whose bits say who's in. The sum of a choice needs no loop: take its lowest bit away, and you have a smaller choice whose sum is known already. The empty choice has the sum 0, so for k ≤ 0 the answer is 0.
+---
+def solve(nums, k):
+    n = len(nums)
+    sums = [0] * (1 << n)
+    best = -1 if k > 0 else 0
+    for mask in range(1, 1 << n):
+        low = mask & -mask
+        sums[mask] = sums[mask ^ low] + nums[low.bit_length() - 1]
+        if sums[mask] >= k:
+            size = bin(mask).count("1")
+            if best < 0 or size < best:
+                best = size
+    return best

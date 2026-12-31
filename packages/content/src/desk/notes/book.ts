@@ -218,6 +218,8 @@ export function putTraces(notes: [DeskCourseId, NotesModule[]][], traces: Traces
 export function addSolved(
   notes: [DeskCourseId, NotesModule[]][],
   problemsOf: (course: DeskCourseId) => SolvedProblem[],
+  /** Problems that were written for a module, by the module's id. */
+  written: ReadonlyMap<string, SolvedProblem[]>,
   more: Record<string, Block[]>,
   titleOf: (course: DeskCourseId, number: number) => string | undefined,
 ): [DeskCourseId, NotesModule[]][] {
@@ -238,7 +240,7 @@ export function addSolved(
     return [
       course,
       modules.map((module) => {
-        const problems = found.get(idOf(module));
+        const problems = written.get(idOf(module)) ?? found.get(idOf(module));
         if (!problems) return module;
         const blocks = solvedBlocks(problems, `“${named(module)}”`, module.number);
         const end = module.lessons.findIndex(

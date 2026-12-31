@@ -1,0 +1,716 @@
+# hft_cpp.2 cx-shared
+A shared pointer is a name plus a count. Keep a dictionary from each name to the object it owns, and the number of objects alive is the number of *different* objects that are still named. You don't need a real count for that: a set of the owned objects does it. Moving is copying and then emptying the giver; the giver must be emptied last only if both are the same name, so read the object first, then write.
+---
+def solve(ops):
+    owner = {"a": None, "b": None, "c": None}
+    alive = []
+    made = 0
+    for op in ops:
+        word, *names = op.split()
+        if word == "make":
+            made += 1
+            owner[names[0]] = made
+        elif word == "copy":
+            owner[names[1]] = owner[names[0]]
+        elif word == "move":
+            thing = owner[names[0]]
+            owner[names[0]] = None
+            owner[names[1]] = thing
+        else:
+            owner[names[0]] = None
+        alive.append(len({thing for thing in owner.values() if thing is not None}))
+    return alive
+# hft_cpp.2 cx-copies
+The table says it all: only a function that takes its parameter by value and gets a variable has to copy. Everything else moves or does nothing. In code, a dictionary with a pair for each kind of call is clearer than four conditions, and a missing case shows at once. Learn the table by heart; it's asked in nearly every interview about modern C++.
+---
+def solve(calls):
+    price = {
+        "value lvalue": (1, 0),
+        "value rvalue": (0, 1),
+        "cref": (0, 0),
+        "rref": (0, 1),
+    }
+    copies = sum(price[call][0] for call in calls)
+    moves = sum(price[call][1] for call in calls)
+    return [copies, moves]
+# hft_cpp.3 hash-group-first-largest
+Work out the key of each number, count how often each key comes, and take the largest count. The first digit is read most easily from the text of the number. In C++, an array of ten counters would do instead of a hash map, because there are only ten keys, and that's many times faster. Asking “how many keys can there be?” before reaching for a hash map is what a low-latency interviewer wants to hear.
+---
+def solve(nums):
+    count = {}
+    for x in nums:
+        key = str(abs(x))[0]
+        count[key] = count.get(key, 0) + 1
+    return max(count.values())
+# hft_cpp.3 hash-group-bits-champions
+One pass is enough: for each group keep only its champion, and compare every new member with it. No group has to be stored as a list. In the end, sort by the key, not by the value. In C++ the key would be `std::popcount(x)`, a single instruction, and a small array indexed by it.
+---
+def solve(nums):
+    best = {}
+    for x in nums:
+        key = bin(x).count("1")
+        best[key] = max(best.get(key, x), x)
+    return [best[key] for key in sorted(best)]
+# hft_cpp.4 stk-line-cards
+A pile where you take from the top and put under the bottom is a queue. `rotate(-k)` of a deque puts the first k cards behind the last, one after the other, just as the text says. Each round throws one card away, so there are n - 1 rounds.
+---
+from collections import deque
+
+
+def solve(n, k):
+    pile = deque(range(1, n + 1))
+    while len(pile) > 1:
+        pile.popleft()
+        pile.rotate(-k)
+    return pile[0]
+# hft_cpp.4 stk-line-last
+The Josephus problem. Playing it out takes n × k steps; there's a rule with n steps. If you know who survives among n - 1 people (counted from 0), then in a circle of n the first one to leave stands at k - 1, and counting starts again behind him, so everybody's number is moved by k. Hence: survivor(n) = (survivor(n - 1) + k) mod n, and survivor(1) = 0. Add 1 at the end, because the people are counted from 1.
+---
+def solve(n, k):
+    survivor = 0
+    for people in range(2, n + 1):
+        survivor = (survivor + k) % people
+    return survivor + 1
+# hft_lowlat.1 ll-order
+A line of 64 bytes holds 8 numbers of 8 bytes. Row by row, the first number of each line is a miss and the next seven are free: n² / 8 misses. Column by column, every step jumps a whole row ahead, into another line, and since there's only one line in the cache, each access is a miss: n². (With n = 8 a row is exactly one line, and it's still another line each time.) The same work, eight times the misses: that's the whole reason for looping over rows first.
+---
+def solve(n, rounds):
+    if n * n <= 8:
+        return [1, 1]
+    return [rounds * n * n // 8, rounds * n * n]
+# hft_lowlat.1 ll-direct
+Play the cache: a list with one entry for each line, which says which block stands there. For each address, work out the block and the only line where it may stand. The same block there is a hit; otherwise it's fetched and throws the old one out. Two addresses that are `lines × 64` bytes apart always throw each other out, however empty the rest of the cache is. That's a conflict miss.
+---
+def solve(touch, lines):
+    cache = [None] * lines
+    hits = 0
+    for address in touch:
+        block = address // 64
+        line = block % lines
+        if cache[line] == block:
+            hits += 1
+        else:
+            cache[line] = block
+    return hits
+# hft_lowlat.2 bit-at-read
+Push the number k places to the right, and the bit you want stands at the end. `& 1` cuts off everything else. The other way, `n & (1 << k)`, gives 0 or a large number, not 0 or 1; that's fine in a condition and wrong as an answer.
+---
+def solve(n, k):
+    return (n >> k) & 1
+# hft_lowlat.2 bit-list-pair-or-min
+The smallest OR has as few high bits as possible, so decide the bits from the top. For each bit ask: are there two numbers that have no 1 here, and none at the higher places already decided to be 0? If yes, the answer has a 0 here, and only those numbers stay in the race. If not, the bit must be 1, and nobody is excluded by it. Each bit costs one pass over the list.
+---
+def solve(nums):
+    if len(nums) < 2:
+        return 0
+    race = nums
+    answer = 0
+    for bit in range(max(nums).bit_length() - 1, -1, -1):
+        without = [x for x in race if not x >> bit & 1]
+        if len(without) >= 2:
+            race = without
+        else:
+            answer |= 1 << bit
+    return answer
+# hft_lowlat.3 ll-ring
+Head counts everything ever taken out, tail everything ever put in. So `tail - head` is the number of values in the ring: 0 means empty, `size` means full, and no slot has to be left free to tell the two apart. The slot is the last few bits of the counter; for a power of two, `& (size - 1)` replaces a division that costs 20 cycles or more. With one writer and one reader, each changes only its own counter, and that's why such a ring needs no lock.
+---
+def solve(ops, size):
+    slots = [0] * size
+    head = tail = 0
+    answers = []
+    for op in ops:
+        if op.startswith("put"):
+            if tail - head == size:
+                answers.append(0)
+                continue
+            slots[tail & (size - 1)] = int(op.split()[1])
+            tail += 1
+            answers.append(1)
+        elif head == tail:
+            answers.append(-1)
+        else:
+            answers.append(slots[head & (size - 1)])
+            head += 1
+    return answers
+# hft_lowlat.3 ll-false
+A cache line belongs to one core at a time when it's written. So remember for each line who wrote last, and to which address. Another thread means that the line has to travel, and that's slow. If the last write went to another address, the two threads don't share any data at all, only the line: false sharing. The cure is to put the two variables 64 bytes apart (`alignas(64)`).
+---
+def solve(writes):
+    last = {}
+    slow = false_sharing = 0
+    for thread, address in writes:
+        line = address // 64
+        if line in last and last[line][0] != thread:
+            slow += 1
+            if last[line][1] != address:
+                false_sharing += 1
+        last[line] = (thread, address)
+    return [slow, false_sharing]
+# hft_lowlat.5 ll-percentile
+Sort, then read at the right place. Percentiles tell what the average hides: one slow answer among a hundred doesn't move the mean much, but it's what the customer remembers and where the money is lost. The largest is reported too, since in a trading system the worst moment tends to come exactly when the market moves.
+---
+def solve(times):
+    order = sorted(times)
+    at = lambda q: order[min(len(order) - 1, len(order) * q // 100)]
+    return [at(50), at(99), order[-1]]
+# hft_lowlat.5 ll-budget
+Add up the parts of the way, each in nanoseconds. Light in glass needs about 5 ns for a metre, so 20 metres of cable cost as much as 400 cycles of work. Rounding up without decimals: `(cycles + 3) // 4`. A budget like this one, written down before the program, tells you where it's worth working at all.
+---
+def solve(metres, switches, cycles):
+    return metres * 5 + switches * 350 + (cycles + 3) // 4
+# hft_markets.2 arr-time-second
+Keep the two best while you walk through the list once. A new highest price pushes the old one to second place. A price between the two replaces the second. An equal price changes nothing, since different values are asked for, and that's the case most answers get wrong.
+---
+def solve(prices):
+    first = second = None
+    for price in prices:
+        if first is None or price > first:
+            first, second = price, first
+        elif price != first and (second is None or price > second):
+            second = price
+    return -1 if second is None else second
+# hft_markets.2 mk-tick
+Who was in a hurry? Whoever takes the offered price starts the trade. A trade at the ask was started by a buyer, one at the bid by a seller, and one in between can't be told from the quotes alone. This is called the quote rule. The sum of these signs over a minute is one of the simplest signals there are: it says which side is impatient.
+---
+def solve(trades):
+    signs = []
+    for trade in trades:
+        price, bid, ask = map(int, trade.split())
+        signs.append(1 if price >= ask else -1 if price <= bid else 0)
+    return signs
+# hft_markets.3 mk-fees
+Write down the money of one round trip: you earn the spread on every piece, and you pay the fee twice, once for each side. Fees are charged for each hundred that has been started, so 101 pieces cost as much as 200. Rounding up in whole numbers: `(pieces + 99) // 100`. With a narrow spread, this one line decides whether market making is a business or a hobby.
+---
+def solve(spread, pieces, fee):
+    hundreds = (pieces + 99) // 100
+    return spread * pieces - 2 * hundreds * fee
+# hft_markets.3 mk-basket
+The fund is the same thing as its basket of shares, so both should have the same price. Work out what the basket costs. If it differs from the fund's price, buy the cheaper one, turn it into the other, and sell that. The difference is the profit, no matter which side is cheaper, less the cost of all the trades. If the costs eat it up, you leave it alone: hence the `max` with 0.
+---
+def solve(pieces, prices, fund):
+    basket = sum(n * price for n, price in zip(pieces, prices))
+    cost = len(pieces) + 1
+    return max(0, abs(basket - fund) - cost)
+# hft_markets.4 mk-position
+A position is bought minus sold, added up for each name. A dictionary does the sums. At the end, those with a 0 are left out: you traded them, but you don't own any. In real systems, exactly this calculation runs all day beside the trading program, and it's compared with the exchange's own numbers. If the two ever differ, everything stops.
+---
+def solve(fills):
+    position = {}
+    for fill in fills:
+        name, side, pieces = fill.split()
+        change = int(pieces) if side == "B" else -int(pieces)
+        position[name] = position.get(name, 0) + change
+    return [f"{name} {position[name]}" for name in sorted(position) if position[name]]
+# hft_markets.4 mk-twap
+Give each moment its share: total × expected volume ÷ sum of all volumes. Multiply before you divide, so that nothing gets lost in between, and round down. The pieces lost by rounding must be bought as well; they go into the last moment. Check at the end that the parts add up to the total: with money, a missing piece is a mistake, not a detail.
+---
+def solve(volume, total):
+    everything = sum(volume)
+    parts = [total * v // everything for v in volume]
+    parts[-1] += total - sum(parts)
+    return parts
+# hft_mental.1 fr-compare
+Multiply crosswise: a/b is larger than c/d exactly if a × d is larger than c × b (for positive b and d). No decimals, no rounding, no doubt. In your head, look first at which one is near a half or a third; crosswise is for the close ones, such as 7/12 against 4/7: 49 against 48.
+---
+def solve(a, b):
+    left = a[0] * b[1]
+    right = b[0] * a[1]
+    return (left > right) - (left < right)
+# hft_mental.1 digits-product
+47 × 36 is (40 + 7) × (30 + 6), and each part of the first meets each part of the second: 1200 + 240 + 210 + 42. In your head, add from the largest to the smallest: 1200, 1440, 1650, 1692. This way the first digits stand early, and if time runs out, you already have a good estimate.
+---
+def solve(a, b):
+    tens_a, ones_a = a - a % 10, a % 10
+    tens_b, ones_b = b - b % 10, b % 10
+    return [tens_a * tens_b, tens_a * ones_b, ones_a * tens_b, ones_a * ones_b]
+# hft_mental.2 bas-digits-all-sum
+Take the last digit off with `% 10`, shorten the number with `// 10`, and go on until nothing is left. The sum of the digits has a use in your head as well: a number and its digit sum leave the same remainder when divided by 9. So a product can be checked in seconds: 47 × 36 → 2 × 0 = 0, and 1692 → 18 → 0. It fits.
+---
+def solve(n):
+    total = 0
+    while n > 0:
+        total += n % 10
+        n //= 10
+    return total
+# hft_mental.2 bas-div-even-sum
+Divisors come in pairs: if d divides n, then n / d does too. So it's enough to look for d up to the root of n and to take both. For a square number the pair is twice the same divisor, which may be counted only once. Then the condition “even” is asked for each of the two separately.
+---
+def solve(n):
+    total = 0
+    d = 1
+    while d * d <= n:
+        if n % d == 0:
+            for divisor in {d, n // d}:
+                if divisor % 2 == 0:
+                    total += divisor
+        d += 1
+    return total
+# hft_mental.3 bid-ask-ev
+A fair die is worth 3.5 on average, and averages add up, so n dice are worth 3.5 × n. If somebody sells below that, buy; if somebody pays more, sell; in between, pass. To stay with whole numbers, compare ten times everything: 35 × dice against bid and ask. One more thing to say aloud in the interview: the expected value tells whether to trade, the spread of the results tells how much.
+---
+def solve(dice, bid, ask):
+    fair = 35 * dice
+    if fair > ask:
+        return "buy"
+    if fair < bid:
+        return "sell"
+    return "pass"
+# hft_mental.3 mm-game
+Go through it trade by trade, with three numbers on your sheet: pieces, money, mid. If somebody buys from you, you have one piece less and get mid + 1. If somebody sells to you, you have one more and pay mid - 1. After that, move the mid. Moving it *after* the trade is essential: the order that reaches you is news, and those who buy tend to know why.
+---
+def solve(orders, mid):
+    pieces = money = 0
+    for order in orders:
+        if order == 1:
+            pieces -= 1
+            money += mid + 1
+        else:
+            pieces += 1
+            money -= mid - 1
+        mid += order
+    return [pieces, money, mid]
+# hft_mental.4 make-24
+Whatever the brackets are, the first thing that happens is that two of the numbers are combined into one. So try every pair with every operation, and you have the same problem with three numbers, then with two. With one number left, compare. Trying all pairs covers all brackets; no brackets have to be written at all. For minus, both orders count.
+---
+def solve(numbers, goal):
+    if len(numbers) == 1:
+        return numbers[0] == goal
+    for i in range(len(numbers)):
+        for j in range(len(numbers)):
+            if i == j:
+                continue
+            rest = [x for at, x in enumerate(numbers) if at not in (i, j)]
+            a, b = numbers[i], numbers[j]
+            for result in (a + b, a - b, a * b):
+                if solve(rest + [result], goal):
+                    return True
+    return False
+# hft_options.2 pos-straddle-end
+At the end one of the two options is worth something and the other nothing: the call if the stock is above the strike, the put if it's below. Together they're worth the distance from the strike, whatever the direction. Less what you paid, that's the profit. So a buyer of a straddle bets on *movement*, and loses most if nothing happens at all.
+---
+def solve(k, w, paid, s):
+    return abs(s - k) - paid
+# hft_options.2 pos-ratio-zone
+Write the profit as a function of the final price: one call with strike k that you own, two with strike k + w that you owe. Between k and k + w the profit rises, above it falls again, and it falls without an end. With only 2k + 1 whole prices, there's no need for formulas: work out each one and count. In an interview, draw the roof shape first, then name its two feet.
+---
+def solve(k, w, paid):
+    good = 0
+    for s in range(0, 2 * k + 1):
+        value = max(0, s - k) - 2 * max(0, s - k - w)
+        if value - paid > 0:
+            good += 1
+    return good
+# hft_options.3 op-call
+Take the formula apart and give each part a name; written in one line, nobody finds the mistake. d2 is the more intuitive one: N(d2) is the chance (in the world of the formula) that the call ends in the money. So the second part is “the chance that you pay the strike, times the strike”, and the first is what you get for it. Test it with a case you know: with no time and no movement left, the price must be the payoff.
+---
+from math import exp, log, pi, sqrt
+
+
+def normal(x):
+    t = 1 / (1 + 0.2316419 * abs(x))
+    d = exp(-x * x / 2) / sqrt(2 * pi)
+    p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+    return 1 - p if x >= 0 else p
+
+
+def solve(s, k, vol, days):
+    t = days / 365
+    sigma = vol / 100
+    d1 = (log(s / k) + sigma * sigma * t / 2) / (sigma * sqrt(t))
+    d2 = d1 - sigma * sqrt(t)
+    return s * normal(d1) - k * normal(d2)
+# hft_options.3 op-put
+The put has its own formula, the mirror image of the call's. There's a second way, and it's a good check: a call minus a put with the same strike is the same as the stock minus the strike (without interest). This is put-call parity, and it holds whatever the model says. So put = call - s + k. If your two answers differ, the mistake is in the formula, not in the market.
+---
+from math import exp, log, pi, sqrt
+
+
+def normal(x):
+    t = 1 / (1 + 0.2316419 * abs(x))
+    d = exp(-x * x / 2) / sqrt(2 * pi)
+    p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+    return 1 - p if x >= 0 else p
+
+
+def solve(s, k, vol, days):
+    t = days / 365
+    sigma = vol / 100
+    d1 = (log(s / k) + sigma * sigma * t / 2) / (sigma * sqrt(t))
+    d2 = d1 - sigma * sqrt(t)
+    call = s * normal(d1) - k * normal(d2)
+    return call - s + k
+# hft_options.4 op-delta
+Delta says how much the option's price moves when the stock moves by 1, and for a call it's simply N(d1). Far below the strike it's near 0, far above near 1, and at the strike a little over a half. That's also the number of shares to hold against one sold call. Rehearse the sentence “delta is roughly the chance to end in the money, but not exactly: that would be N(d2)”.
+---
+from math import exp, log, pi, sqrt
+
+
+def normal(x):
+    t = 1 / (1 + 0.2316419 * abs(x))
+    d = exp(-x * x / 2) / sqrt(2 * pi)
+    p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+    return 1 - p if x >= 0 else p
+
+
+def solve(s, k, vol, days):
+    t = days / 365
+    sigma = vol / 100
+    d1 = (log(s / k) + sigma * sigma * t / 2) / (sigma * sqrt(t))
+    return normal(d1)
+# hft_options.4 op-vega
+Vega is the change of the price when volatility goes up by one point. It's largest at the strike, since there nothing is decided yet, and it grows with the root of the time. The formula doesn't know whether it's a call or a put: by put-call parity, both have the same vega. The division by 100 turns “for 100 points” into “for one point”, and it's the most frequent slip.
+---
+from math import exp, log, pi, sqrt
+
+
+def solve(s, k, vol, days):
+    t = days / 365
+    sigma = vol / 100
+    d1 = (log(s / k) + sigma * sigma * t / 2) / (sigma * sqrt(t))
+    return s * exp(-d1 * d1 / 2) / sqrt(2 * pi) * sqrt(t) / 100
+# hft_options.5 op-greeks
+The Greeks of a book are the sums of the Greeks of its parts, each times its pieces. That's why they're so useful: thousands of options become two or three numbers. The hedge is the opposite of the delta, in whole shares. Rounding a half up without decimals: `(x + 50) // 100`, which works for negative numbers too, because `//` rounds down in Python.
+---
+def solve(book):
+    delta = sum(pieces * d for pieces, d, _ in book)
+    vega = sum(pieces * v for pieces, _, v in book)
+    return [delta, vega, (-delta + 50) // 100]
+# hft_options.6 op-var
+Value at risk is read off a sorted list: skip the worst few percent, and the next result is the limit. Its minus sign turns a loss into a positive number. Two things it doesn't tell you, and both are asked: how bad it gets *beyond* the limit (that's expected shortfall), and what a day will bring that has never happened before.
+---
+def solve(results, percent):
+    order = sorted(results)
+    skip = len(order) * percent // 100
+    return max(0, -order[skip])
+# hft_options.6 op-kelly
+Kelly's rule for small, frequent bets is mean over variance. The units are where it goes wrong: 1 basis point is 0.0001, so the mean is multiplied by 0.0001, and the *squared* spread by 0.0001². Half Kelly keeps three quarters of the growth and halves the swings, which is why nearly nobody bets the full amount: the mean is only an estimate.
+---
+def solve(mean, spread, part):
+    m = mean * 0.0001
+    s = spread * 0.0001
+    return m / (s * s) * part / 100
+# hft_prob.1 pr-birthday
+“At least two” has far too many cases. Its opposite has one: all birthdays are different. The first person may have any day, the second 364 of 365, the third 363, and so on; the product is the chance of the opposite. With 23 people it's already less than a half. The feeling that this is too few comes from thinking of *your* birthday, while 253 pairs are being compared.
+---
+def solve(n):
+    different = 1.0
+    for person in range(n):
+        different *= max(0, 365 - person) / 365
+    return 1 - different
+# hft_prob.1 pr-dice-least
+Build the chances of the sum one die at a time. If you know them for n - 1 dice, then with one more, each old sum is spread evenly over the next `faces` sums. A dictionary or a list of chances is all you carry along. Then add up everything from s on. For two dice this is the triangle everybody should know by heart: 7 has six ways, 6 and 8 have five.
+---
+def solve(n, faces, s):
+    chance = {0: 1.0}
+    for _ in range(n):
+        after = {}
+        for total, p in chance.items():
+            for face in range(1, faces + 1):
+                after[total + face] = after.get(total + face, 0) + p / faces
+        chance = after
+    return sum(p for total, p in chance.items() if total >= s)
+# hft_prob.2 ga-empty-boxes
+Don't look for the distribution; the expected value of a count is the sum of the chances of its parts. One given box stays empty if every ball misses it: ((b - 1) / b)ⁿ. All boxes are alike, so multiply by their number. The boxes depend on each other (not all can be empty), but the expected value doesn't care. This trick, linearity of expectation, is worth more than any formula in this module.
+---
+def solve(balls, boxes):
+    one_stays_empty = ((boxes - 1) / boxes) ** balls
+    return boxes * one_stays_empty
+# hft_prob.2 pr-order-stat
+n points cut the line from 0 to 100 into n + 1 pieces. No piece is special, so on average all are equally long: 100 / (n + 1). The k-th smallest point has k pieces to its left. Say this symmetry argument aloud instead of integrating; it's faster, and it shows that you see through the problem.
+---
+def solve(n, k):
+    return 100 * k / (n + 1)
+# hft_prob.3 pr-uniform-meet
+Two random times are a random point in a square with the side `hour`. They meet if the times are at most `wait` apart: that's a band along the diagonal. The two corners outside of it are triangles, and together they make a square with the side hour - wait. So the chance is 1 minus the ratio of the two squares. Draw the square first: a problem with two uniform numbers is nearly always a picture.
+---
+def solve(hour, wait):
+    if wait >= hour:
+        return 1.0
+    return 1 - ((hour - wait) / hour) ** 2
+# hft_prob.3 ga-duel
+Either A hits at once, or both miss, and then everything is as at the beginning. So w = a + (1 - a)(1 - b) · w, and solved for w: a / (1 - (1 - a)(1 - b)). “And then it's the same game again” replaces an endless sum by one equation; look for this moment in every game with rounds. If neither ever hits, nobody wins.
+---
+def solve(a, b):
+    a, b = a / 100, b / 100
+    both_miss = (1 - a) * (1 - b)
+    if both_miss == 1:
+        return 0.0
+    return a / (1 - both_miss)
+# hft_prob.4 pr-ruin-time
+Let t(i) be the expected number of rounds from i. One round is played for sure, then you're one up or one down: t(i) = 1 + (t(i - 1) + t(i + 1)) / 2, with t(0) = t(goal) = 0. The curve that fits is a parabola: i × (goal - i). Check it with goal = 2: from 1, a single round decides, and 1 × 1 = 1. The surprise is how long it takes: from 100 to 200, 10,000 rounds.
+---
+def solve(start, goal):
+    return start * (goal - start)
+# hft_prob.4 pr-ruin
+Let r = q / p, the ratio of losing to winning. The chance to reach the goal from i is (1 - rⁱ) / (1 - r^goal). In a fair game r = 1, and the formula says 0 / 0; there the answer is start / goal. The case p = 0 needs a line of its own as well. The lesson behind it: with 49 percent instead of 50, doubling 100 rupees in steps of 1 has a chance of about 2 percent. A tiny disadvantage, repeated often, is ruin.
+---
+def solve(start, goal, p):
+    if start >= goal:
+        return 1.0
+    if start <= 0 or p == 0:
+        return 0.0
+    if p == 50:
+        return start / goal
+    if p == 100:
+        return 1.0
+    r = (100 - p) / p
+    if r > 1:
+        # Divided by the largest power, so that nothing grows out of bounds.
+        return (r ** (start - goal) - r ** -goal) / (1 - r ** -goal)
+    return (1 - r ** start) / (1 - r ** goal)
+# hft_prob.5 pr-ants
+Two ants meet as soon as two neighbours walk towards each other. The only way without a meeting is that all walk the same way round: all left or all right. That's 2 of the 2ⁿ equally likely choices. In puzzles of this kind, don't count the bad cases; look for the few good ones.
+---
+def solve(n):
+    return 2 / 2 ** n
+# hft_prob.5 pr-hitting
+Let a and b be the expected steps from state 0 and state 1. Each takes one step, and then goes on from where it lands; the goal needs none. So a = 1 + p₀₀·a + p₀₁·b, and b = 1 + p₁₀·a + p₁₁·b. Two equations, two unknowns: solve them with Cramer's rule. “One step, then the rest” is the pattern for every question of the form “how long until”.
+---
+def solve(m):
+    p = [[value / 100 for value in row] for row in m]
+    # (1 - p00) a - p01 b = 1   and   -p10 a + (1 - p11) b = 1
+    a1, b1 = 1 - p[0][0], -p[0][1]
+    a2, b2 = -p[1][0], 1 - p[1][1]
+    det = a1 * b2 - a2 * b1
+    return (b2 - b1) / det
+# hft_prob.6 pr-kelly-pick
+Kelly's share is the edge divided by the odds: what you win on average for each rupee, over what you win if you win. A bet with a negative edge gets nothing, not even a small stake. Mind the unit: chances come in percent. And remember what the number means: it's the *most* you should bet if you know p exactly, and nobody does.
+---
+def solve(p, odds):
+    best = 0.0
+    for percent, o in zip(p, odds):
+        chance = percent / 100
+        best = max(best, (chance * o - (1 - chance)) / o)
+    return best
+# hft_prob.6 pr-secretary
+Suppose the best of all stands at place i, after the first r. You get him exactly if the best of the i - 1 before him was among the first r, since otherwise you would have taken that one. The chance for this is r / (i - 1). Each place is equally likely, so add up over all i and divide by n. With r = 0 you take the first one, and he's the best with 1 / n. The best r is about n / 2.718, and the chance is then about 37 percent, for 10 candidates as well as for a million.
+---
+def solve(n, r):
+    if r == 0:
+        return 1 / n
+    return sum(r / (i - 1) for i in range(r + 1, n + 1)) / n
+# hft_stats.1 qr-returns
+The return of a day is its change, divided by yesterday's price. In basis points that's times 10,000. Multiply first and divide last, and use `//`, which rounds down for negative numbers as well: -0.5 becomes -1. In C++ or Java, a division of whole numbers cuts towards 0 instead, so the same line gives another answer there. Such differences have cost real money.
+---
+def solve(prices):
+    return [
+        (today - before) * 10000 // before
+        for before, today in zip(prices, prices[1:])
+    ]
+# hft_stats.1 qr-log
+Log returns add up: ln(b/a) + ln(c/b) = ln(c/a), because everything in between cancels. So the sum over the whole series needs only the first and the last price. That's the reason why people in research use log returns, and also a hint for the interview: before you write a loop, look whether the terms cancel.
+---
+from math import log
+
+
+def solve(prices):
+    if len(prices) < 2:
+        return 0.0
+    return log(prices[-1] / prices[0])
+# hft_stats.2 qr-sharpe
+Mean over spread says how much you earn for the shaking you endure. Results grow with the number of days, their spread only with its root, so a daily ratio becomes a yearly one by multiplying with √252, the number of trading days. If nothing varies, there's nothing to divide by. A ratio of 1 is decent, 2 is good; whoever shows 8 from a backtest has most likely made a mistake.
+---
+from math import sqrt
+
+
+def solve(results):
+    n = len(results)
+    mean = sum(results) / n
+    spread = sqrt(sum((x - mean) ** 2 for x in results) / n)
+    return mean / spread * sqrt(252) if spread else 0.0
+# hft_stats.2 qr-drawdown
+Keep the running total and its highest value so far. At each day, the fall from this high is a candidate. One pass, two variables. Comparing only the highest and the lowest value of the whole curve is wrong, because the low may come *before* the high. The start at 0 counts as a high: whoever loses from the first day is in a drawdown too.
+---
+def solve(results):
+    total = high = worst = 0
+    for result in results:
+        total += result
+        high = max(high, total)
+        worst = max(worst, high - total)
+    return worst
+# hft_stats.3 qr-costs
+Two things happen each day: what you hold earns the change, and what you *changed* in your holding costs a fee. The first day counts as a trade from 0. Many a strategy that looks wonderful turns its position round every day, and the fee eats it. Selling everything on the last day isn't asked for here; in your own backtest, decide it and write it down.
+---
+def solve(position, change, fee):
+    profit = 0
+    before = 0
+    for held, moved in zip(position, change):
+        profit += held * moved
+        profit -= abs(held - before) * fee
+        before = held
+    return profit
+# hft_stats.3 qr-momentum
+On day i you may only use what is known on day i: the price then and the one k days earlier. What you earn is the *next* change. If you mix up the two and earn the change from i - 1 to i, you've looked into the future, and every strategy becomes a gold mine. This one line, the shift by a day, is the first thing an interviewer checks in a backtest.
+---
+def solve(p, k):
+    profit = 0
+    for i in range(k, len(p) - 1):
+        trend = p[i] - p[i - k]
+        move = p[i + 1] - p[i]
+        profit += move if trend > 0 else -move if trend < 0 else 0
+    return profit
+# hft_stats.4 qr-beta
+Beta says how much the stock moves for a move of 1 in the market. It's the slope of the best line through the points: how the two move together, over how the market moves alone. Both have the same divisor n, so it cancels, and you can leave it out. If the market never moves, there's no slope. A beta of 1.3 means: hedge 100 rupees of the stock with 130 of the index.
+---
+def solve(stock, market):
+    n = len(stock)
+    ms, mm = sum(stock) / n, sum(market) / n
+    together = sum((s - ms) * (m - mm) for s, m in zip(stock, market))
+    alone = sum((m - mm) ** 2 for m in market)
+    return together / alone if alone else 0.0
+# hft_stats.4 qr-ic
+The information coefficient is an ordinary correlation, between what you predicted and what came. It's covariance divided by both spreads, so it lies between -1 and 1, whatever the units are. In practice 0.02 to 0.05 is already worth something, if it holds up over thousands of predictions. A value of 0.5 means: look for the leak.
+---
+from math import sqrt
+
+
+def solve(signal, next):
+    n = len(signal)
+    ms, mn = sum(signal) / n, sum(next) / n
+    together = sum((s - ms) * (r - mn) for s, r in zip(signal, next))
+    vs = sum((s - ms) ** 2 for s in signal)
+    vn = sum((r - mn) ** 2 for r in next)
+    return together / sqrt(vs * vn) if vs and vn else 0.0
+# hft_stats.5 ts-resample
+Jump through the list in steps of k and add up each slice. Python's slices are kind at the end: if fewer than k values are left, you get those. Know what may be added, though: volumes, yes; prices, no. For prices you'd take the last of each group, and for highs the largest.
+---
+def solve(values, k):
+    return [sum(values[i : i + k]) for i in range(0, len(values), k)]
+# hft_stats.5 st-bayes
+Imagine 100,000 people instead of using the formula. With 10 ill in 1,000, a hit rate of 90 percent and 5 percent false alarms: 1,000 are ill, and 900 of them test positive. Of the 99,000 healthy ones, 4,950 test positive as well. So of 5,850 positive tests, only 900 are right: 15 percent. The rarer the thing you look for, the more of your alarms are false, and that's as true for trading signals as for tests.
+---
+def solve(ill, hit, false_):
+    sick = ill / 1000
+    right = sick * hit / 100
+    wrong = (1 - sick) * false_ / 100
+    return 100 * right / (right + wrong) if right + wrong else 0.0
+# hft_stats.6 qr-deflate
+Again the opposite is easier: none looks good, (1 - alpha)ⁿ. With 5 percent and 14 tries, at least one looks good with a chance of more than a half, although none has any skill. So whoever says “I found a strategy that works” must also say how many he has tried. The simplest remedy (Bonferroni) is to demand alpha / n of each.
+---
+def solve(tries, alpha):
+    return 100 * (1 - (1 - alpha / 100) ** tries)
+# hft_stats.6 qr-walk
+Walk forward: decide with the past, earn with the future, then move both on. The windows begin at 0, size, 2 × size, and so on. The test window of one round is the training window of the next, so no day is thrown away, and none is used for a decision about itself. If the last window isn't complete, slices give what's there.
+---
+def solve(r, size):
+    total = 0
+    for start in range(0, len(r) - size, size):
+        train = r[start : start + size]
+        test = r[start + size : start + 2 * size]
+        if sum(train) > 0:
+            total += sum(test)
+    return total
+# hft_systems.1 sy-itch
+Keep the book as a dictionary from the order's number to its side, price and pieces. Every kind of message is then one or two lines. Orders whose pieces reach 0 disappear. A replacement is a deletion and a new order, on the same side, at the *end* of the queue: the price of changing your mind is your place in line. Real feeds send exactly these five kinds, a few hundred million times a day.
+---
+def solve(messages):
+    book = {}
+    for message in messages:
+        kind, *rest = message.split()
+        if kind == "A":
+            number, side, price, pieces = rest
+            book[number] = [side, int(price), int(pieces)]
+        elif kind in "EX":
+            number, pieces = rest
+            book[number][2] -= int(pieces)
+            if book[number][2] <= 0:
+                del book[number]
+        elif kind == "D":
+            del book[rest[0]]
+        else:
+            old, new, price, pieces = rest
+            side = book.pop(old)[0]
+            book[new] = [side, int(price), int(pieces)]
+    total = {"B": 0, "S": 0}
+    for side, _, pieces in book.values():
+        total[side] += pieces
+    return [total["B"], total["S"]]
+# hft_systems.2 sy-gaps
+Put everything that arrived into a set, then ask for each number up to the largest whether it's there. The largest one seen is the limit, not the length of the list, because messages may arrive twice. In a real system you'd notice the gap at the first number that's too high, and ask for a repeat at once, while the messages behind it wait.
+---
+def solve(seq):
+    arrived = set(seq)
+    missing = [n for n in range(1, max(seq, default=0) + 1) if n not in arrived]
+    return missing[:50]
+# hft_systems.2 sy-reorder
+Keep the number you're waiting for, and a set of those that came too early. If the expected one arrives, hand it on, and then everything behind it that's already waiting, one after the other. That's the `while`. This is how TCP keeps its promise of order, and also why one lost packet holds up all the others: head-of-line blocking.
+---
+def solve(seq):
+    waiting = set()
+    expected = 1
+    handed = []
+    for number in seq:
+        if number >= expected:
+            waiting.add(number)
+        while expected in waiting:
+            waiting.remove(expected)
+            expected += 1
+        handed.append(expected - 1)
+    return handed
+# hft_systems.3 sy-checksum
+Encode the text to bytes, add them up, take the remainder by 256, and write it with leading zeros: `:03d`. Adding modulo 256 finds a changed character, but not two that were swapped, since a sum doesn't know about order. That's enough here, because TCP and Ethernet below have checks of their own.
+---
+def solve(text):
+    return f"{sum(text.encode()) % 256:03d}"
+# hft_systems.3 sy-fix
+Cut at the bars, then each field at its first equals sign, and you have a dictionary from tag to value. After that, the order of the fields doesn't matter, and unknown ones do no harm. Cut only *once* at the equals sign, since a value may contain one. FIX is easy to read and slow to parse; that's why exchanges offer binary protocols beside it.
+---
+def solve(text):
+    fields = dict(field.split("=", 1) for field in text.split("|") if field)
+    side = "buy" if fields["54"] == "1" else "sell"
+    return f"{fields['55']} {side} {fields['38']} {fields['44']}"
+# hft_systems.4 short-back
+Reading a number works the same in every base: what you have so far, times the base, plus the next digit. For `1a` in base 62 that's 1 × 62 + 10. A dictionary from digit to value makes each step one look-up. Seven such digits are enough for 3.5 million million addresses, which is the reason why short links are so short.
+---
+def solve(code):
+    digits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    value_of = {digit: i for i, digit in enumerate(digits)}
+    number = 0
+    for digit in code:
+        number = number * 62 + value_of[digit]
+    return number
+# hft_systems.4 limit-log-through
+Remember the times of the requests that were let through, the oldest in front. Before deciding, drop all that are too old: those at t - span or earlier. If fewer than `limit` are left, let this one through and note its time. Refused requests are *not* noted, as the text says; if they were, an impatient user would lock himself out for ever.
+---
+from collections import deque
+
+
+def solve(at, limit, span):
+    passed = deque()
+    answers = []
+    for t in at:
+        while passed and passed[0] <= t - span:
+            passed.popleft()
+        if len(passed) < limit:
+            passed.append(t)
+            answers.append(1)
+        else:
+            answers.append(0)
+    return answers
+# hft_systems.5 heap-stream-spread
+The largest and the smallest number *so far* can only be replaced, never lost, because nothing leaves the stream. So two variables are enough, and each arrival costs two comparisons. As soon as old values expire (“in the last 5 minutes”), this no longer works, and you need a queue that keeps its candidates in order. Ask which of the two is meant before you begin.
+---
+def solve(nums):
+    low = high = None
+    notes = []
+    for x in nums:
+        low = x if low is None else min(low, x)
+        high = x if high is None else max(high, x)
+        notes.append(high - low)
+    return notes
+# hft_systems.5 heap-stream-kth-large
+Keep the k largest numbers so far in a heap with the *smallest* on top. This top is the k-th largest. A new number goes in, and if there are more than k, the smallest goes out. It sounds the wrong way round and is exactly right: the one that's in danger of being pushed out must be at hand. Memory stays at k, however long the stream runs.
+---
+import heapq
+
+
+def solve(nums, k):
+    best = []
+    notes = []
+    for x in nums:
+        heapq.heappush(best, x)
+        if len(best) > k:
+            heapq.heappop(best)
+        notes.append(best[0] if len(best) == k else -1)
+    return notes
