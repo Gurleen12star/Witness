@@ -1,0 +1,387 @@
+for: ng
+# 2
+## 8 | 1
+### A value that people can subscribe to
+An ordinary variable is a note in a drawer. If you change it, nobody hears about it. A **signal** is a notice board: whoever has read it is noted down, and when something new is pinned up, exactly those are told. That's how Angular knows which parts of the page must be drawn anew, and which needn't.
+
+```javascript Three kinds of signals
+price = signal(60);                                   // a value of its own
+pieces = signal(2);
+total = computed(() => this.price() * this.pieces()); // worked out, always right
+log = effect(() => console.log("Total:", this.total()));  // does something when it changes
+```
+
+Reading looks like a call: `price()`. The brackets are no accident, because in this very moment Angular notes who's reading. Writing is `set(70)` for a new value, or `update((old) => old + 10)` if it depends on the old one.
+
+```picture flow Who tells whom
+pencil | set | price becomes 70
+bell | Told | total knows it's out of date
+gear | Read | total works itself out anew
+eye | Page | only this one number changes
+```
+
+### `computed` is lazy, and that's good
+It doesn't calculate when the price changes, but when somebody *asks*. And if nobody has changed anything, it gives the stored value. You can use `total()` ten times on a page, and it's worked out once.
+
+```worked How often is it calculated?
+given: The page shows `total()` in three places. `price` is set to 70, then to 80, in the same function
+find: How many times the computed function runs
+- After the first set | out of date, not calculated
+- After the second | still out of date
+- Drawing | the first reading calculates: 70 is never seen
+- The other two readings | the stored value
+answer: Once. Six ordinary calculations have become one.
+```
+
+### Never store what can be worked out
+If you keep `total` in a signal of its own and set it whenever something changes, you'll forget one place, and the page shows a wrong sum. Everything that follows from other values is a `computed`. Use `effect` only for things outside the signals: storing, logging, a chart library. An `effect` that sets another signal is nearly always a `computed` in the wrong clothes.
+
+! Objects in signals: `this.user().name = "Ravi"` changes the inside, and nobody's told, because the board still has the same sheet on it. Pin up a new one: `this.user.update((u) => ({ ...u, name: "Ravi" }))`.
+
+> If the page doesn't change, ask three questions. Have I called it with brackets in the template? Did I use `set` or `update`? Is it a new object?
+
+## 8 | 2
+### Down with data, up with messages
+A component is a department with a counter. On one side it's given what it needs, on the other it reports what has happened. What goes on inside is its own business. That's why you can use the same dish card on the menu, in the search and among the favourites.
+
+```picture parts Two directions, no more
+inbox | input() | from the parent, only to be read
+outbox | output() | a message to the parent
+handshake | model() | both, for things like a rating field
+```
+
+```javascript A card with a clear contract
+export class DishCard {
+  dish = input.required();          // must be given
+  compact = input(false);           // may be given
+  ordered = output();               // tells: somebody wants this
+
+  order() {
+    this.ordered.emit(this.dish().id);
+  }
+}
+```
+
+```html And how the parent uses it
+<app-dish-card [dish]="dish" (ordered)="addToBasket($event)" />
+```
+
+Square brackets: data goes in. Round brackets: a message comes out. Without square brackets, the *text* is handed over: `dish="dish"` gives the word “dish”. That's among the most frequent mistakes of the first week.
+
+### Why the child must not change its input
+The data belongs to the parent. If the child changed it, the same dish would have another price in the card than in the basket, and nobody could say who was to blame. So the child says “somebody pressed order”, and the *parent* decides what that means. On the menu it goes into the basket, in the admin area perhaps into a test order. The card doesn't know, and that's why it's reusable.
+
+```compare Input and output | A shared service
+Good for | Parent and child | Components far apart
+You see the connection | In the template, at once | Only when searching
+Too much of it | Data handed through five levels | Everybody depends on everything
+same: Begin with inputs. Take a service when a value is only being passed on.
+```
+
+### Content from outside
+Sometimes the parent should decide what's *in* the box, not only which values. `<ng-content />` is a hole into which the parent puts whatever stands between the tags: a card with a frame of its own and any content.
+
+> Write down a component's inputs and outputs before you write its inside. If there are more than seven, or two that always have to be set together, it's doing two jobs.
+
+# 3
+## 8 | 1
+### There, or not there at all
+`@if` doesn't hide anything. If the condition is false, the element *doesn't exist*: it isn't in the page, its component isn't made, its data isn't loaded. When it becomes true, everything is created from the beginning. That's economical, and it has a consequence: whatever the component remembered is lost each time.
+
+```html With everything that belongs to it
+@if (state().kind === "loading") {
+  <app-skeleton />
+} @else if (state().kind === "failed") {
+  <p role="alert">{{ state().message }}</p>
+} @else {
+  <app-menu [dishes]="state().dishes" />
+}
+```
+
+```compare @if | [hidden] or a class
+The element | Is created and destroyed | Is always there
+Remembers text and scroll position | No | Yes
+Costs | Creating it each time | Memory, all the time
+Good for | Rights, states, large things | Tabs that are changed often
+same: The visitor sees the same thing. Never use hiding for something he isn't allowed to have.
+```
+
+### Keep the value
+Often you check whether something's there and want to use it right away. With `as`, it gets a name, and inside the block it's certain to be there. That saves question marks and a second call:
+
+```html Asked once, used often
+@if (user(); as person) {
+  <h2>Welcome back, {{ person.name }}</h2>
+}
+```
+
+### What counts as nothing
+`@if (count())` is false for 0 as well. A basket with 0 pieces and a basket that isn't loaded yet are two different things. If you mean “is it there?”, write `count() !== undefined`. It's a small difference on which many an empty display is based.
+
+```worked What's shown?
+given: `@if (items().length) { A } @else { B }` with items = [], then with items = [0]
+find: What appears in each case
+- `[]` | length 0 is false: B
+- `[0]` | length 1 is true: A, although the only entry is a zero
+answer: B, then A. It's the length that's asked for, not the content.
+```
+
+### Many cases: `@switch`
+From the third `@else if` on, `@switch` is easier to read, above all for a status with fixed values. Add a `@default`, even if you think that it can't happen. One day the server sends a fourth status, and then something should be seen.
+
+! Conditions with three `&&` don't belong in the template. Give them a name in the class: `canOrder = computed(() => …)`. Then the template reads like a sentence, and the rule can be tested.
+
+> Go through a page of yours and look for things that are only *empty* instead of *absent*: a heading without a list, a frame without content. Put the condition around the whole thing.
+
+## 8 | 2
+### Each line needs an identity
+`@for` repeats a piece of template for each element. `track` is required, and it answers a question: *how do I recognise a line when the list has changed?* Angular compares the old with the new list, moves what's still there, removes what's gone, and builds only what's new.
+
+```html The id is the identity
+@for (dish of dishes(); track dish.id; let i = $index, last = $last) {
+  <li>{{ i + 1 }}. {{ dish.name }}</li>
+} @empty {
+  <li>Nothing on the menu today.</li>
+}
+```
+
+`@empty` is a small present: the case that's forgotten in other frameworks has its own place here.
+
+### What happens with the wrong track
+```worked Three lines with a text field each
+given: The lines A, B, C; in B's field somebody has typed “hello”. A is deleted. Once with `track dish.id`, once with `track $index`
+find: Where “hello” stands afterwards
+- By id | A's line is removed, B keeps its own: “hello” at B
+- By index | lines 0 and 1 stay, line 2 is removed; line 0 now shows B, line 1 shows C
+- The field | is still in line 1, which now shows C
+answer: With the index, “hello” stands at C. The text has moved to another dish, and nobody has seen an error.
+```
+
+`track $index` is right for lists that never change their order and have no fields in them. `track dish` (the object itself) goes wrong as soon as the data is loaded anew: all objects are new, and everything is rebuilt, although nothing has changed.
+
+| `track` by | When |
+| The id from the database | Nearly always |
+| The text itself | A list of different words |
+| `$index` | Fixed, without fields |
+
+### Sort and filter before, not within
+The template should show, not calculate. A `computed` gives the finished list:
+
+```javascript Finished before it reaches the template
+visible = computed(() =>
+  this.dishes()
+    .filter((dish) => dish.name.toLowerCase().includes(this.search().toLowerCase()))
+    .toSorted((a, b) => a.price - b.price),
+);
+```
+
+It only runs when the dishes or the search word change. As a function call in the template, it would run at every drawing.
+
+! `sort()` changes the original list. In a `computed` that's a hidden side effect. Take `toSorted()`, or `[...list].sort()`.
+
+> Add a text field to each line for a moment, type something, and then sort the list. If the text wanders off, `track` is wrong. This test takes one minute.
+
+# 5
+## 9 | 2
+### Three pictures, once and for all
+Every page that loads something needs the same three states. Written by hand on each page, one will be missing somewhere. So put them into a component of their own, and use it everywhere.
+
+```html Used like this
+<app-loaded [state]="menu()">
+  <app-dish-list [dishes]="menu().value" />
+</app-loaded>
+```
+
+Newer versions of Angular have `resource` and `httpResource`, which bring the states along: `isLoading()`, `error()`, `value()` and `reload()`. They fetch again by themselves when a signal changes on which the address depends, and they cancel the old request.
+
+```javascript Loading that follows a signal
+city = signal("Pune");
+menu = httpResource(() => `/api/menu?city=${this.city()}`);
+```
+
+If you change the city, the old request is stopped and a new one starts. Exactly the mistake with the late answer can't happen any more.
+
+### Say what helps
+| Situation | Not | But |
+| No network | “Error 0” | “You seem to be offline. We'll try again.” |
+| 404 | “Not found” | “This dish isn't on the menu any more. To the menu” |
+| 403 | “Forbidden” | “This page is for the kitchen team.” |
+| 500 | The text of the exception | “That was our fault. Please try again in a minute.” |
+
+An error message has two jobs: say what's going on, in words of the person who's reading, and offer a way out. “Try again” is a way out. So is a link.
+
+### One place for all errors
+An **interceptor** sees every request and every answer. It's the right place for what's always the same: attach the token, on 401 lead to the login, log 5xx, count the time. It's the wrong place for messages: only the page knows what was being attempted.
+
+```layers Who deals with what
+Interceptor | the token, 401, logging
+Service | turns the answer into your own types
+Component | says what it means for this page
+```
+
+### Empty is a state, too
+A new user opens “My orders”. A white area with the heading “My orders” looks like a mistake. “You haven't ordered anything yet. Today there's masala dosa for ₹60” is an invitation. The empty state is the first thing a new user sees of your app, and it's mostly the last thing that's built.
+
+```worked When does the skeleton appear?
+given: Answers arrive after 90 ms in the office and after 1,200 ms on the train. The skeleton is shown after a delay of 200 ms
+find: What people see
+- Office | 90 ms is under 200: the data at once, no flicker
+- Train | 200 ms nothing, then 1,000 ms skeleton, then the data
+answer: Nobody sees a flicker, and nobody sits in front of a white page for long.
+```
+
+! A skeleton has the size of what's coming. If it's smaller, everything jumps when the data arrives, and somebody clicks on the wrong line.
+
+> Let your service fail on purpose for a day: every fifth request throws an error. You'll repair more pages than in a week of careful thinking.
+
+# 7
+## 8 | 1
+### Don't fetch it yourself: have it brought
+A cook who first has to go shopping doesn't get around to cooking. He says what he needs, and somebody brings it. This is **dependency injection**: a class says what it needs, and Angular hands it over. It doesn't make it itself with `new`.
+
+```javascript Say what you need
+@Injectable({ providedIn: "root" })
+export class Basket {
+  private http = inject(HttpClient);
+  private readonly items = signal([]);
+
+  readonly count = computed(() => this.items().length);
+  add(dish) {
+    this.items.update((list) => [...list, dish]);
+  }
+}
+
+export class Header {
+  basket = inject(Basket);       // the same one as everywhere else
+}
+```
+
+### Why this detour?
+Two practical reasons. First, *the same instance for all*: with `providedIn: "root"` there's exactly one basket in the whole app. With `new Basket()`, every component would have its own, and the number in the header would always be 0. Second, *exchangeable*: in a test, you say “whoever asks for HttpClient gets this one”, and nothing goes over the network.
+
+```compare new Basket() | inject(Basket)
+How many | One for each call | One for all
+Who knows its parts | The caller must provide them | Angular
+In a test | Hard to replace | One line
+same: What you get is an ordinary object.
+```
+
+### What belongs in a service?
+| Component | Service |
+| What's shown, what's open | Data that several need |
+| Reacting to clicks | Talking to the server |
+| Everything that dies with the page | Everything that survives it |
+
+Keep the signals in it `private`, and give only read access outside. Otherwise anybody can empty the basket from anywhere, and you'll look for the culprit in forty files. With `add`, `remove` and `clear` there are three doors, and you can put a stop to each.
+
+### Not always root
+If you list a service in the `providers` of a component, each instance of it gets one of its own, and it dies along with it. That's right for a form in several steps: opened twice, there are two states, and none is left over.
+
+! Two services that need each other are a circle, and Angular stops with an error. Mostly there's a third thing hidden in it that both need. Take it out.
+
+> Ask of every service: could I explain in one sentence what it's for? `BasketService` yes. `DataService`, `CommonService`, `UtilService`: these are drawers in which everything ends up.
+
+## 9 | 2
+### Two tools with different strengths
+Signals know what something *is now*. Observables, from the library RxJS, know what *happens over time*. The basket, the user, the chosen city: signals. Keys being pressed, messages coming in, a request that's to be repeated: observables.
+
+```compare Signal | Observable
+Has a value | Always, right now | Perhaps later, perhaps many, perhaps none
+You read it | `count()` | `subscribe`
+Good at | State | Time: waiting, joining, cancelling
+Clearing up | By itself | Unsubscribe, or `takeUntilDestroyed()`
+same: `toSignal()` and `toObservable()` turn one into the other.
+```
+
+### The example that RxJS is made for
+A search that follows the typing. Wait until there's silence, skip the same word, cancel the old request, begin the new one. By hand that's forty lines and three mistakes. Here it's a pipe:
+
+```javascript Read from top to bottom
+results = toSignal(
+  toObservable(this.search).pipe(
+    debounceTime(300),             // silence for 300 ms
+    distinctUntilChanged(),        // really another word?
+    filter((word) => word.length > 1),
+    switchMap((word) => this.api.find(word)),   // cancels the previous one
+  ),
+  { initialValue: [] },
+);
+```
+
+`switchMap` is the word that people ask about in interviews. There are four relatives, and the difference is only what they do when something new arrives while the old one's still running:
+
+| Operator | When something new comes | For |
+| `switchMap` | Drop the old one | Search |
+| `concatMap` | Queue up | Saving in order |
+| `mergeMap` | Side by side | Independent things |
+| `exhaustMap` | Ignore the new one | The order button |
+
+```worked Two clicks on “Order”
+given: The first request takes 800 ms; the second click comes after 300 ms
+find: The number of orders with each operator
+- switchMap | the first is given up, but the server has perhaps stored it already: 1 or 2
+- mergeMap | 2
+- concatMap | 2, one after the other
+- exhaustMap | 1: the second click is ignored
+answer: `exhaustMap`. `switchMap` looks right, and it's dangerous when writing.
+```
+
+### Clearing up
+A subscription lives on, even when its component has long been gone. If you open a page ten times, ten listeners are running. `takeUntilDestroyed()` ends them in time, `toSignal` and the `async` pipe do it by themselves. Requests end by themselves after their answer; clocks, sockets and events never do.
+
+! Never write a `subscribe` within a `subscribe`. That's the sign that one of the four from the table is missing.
+
+> Use signals until you catch yourself writing `setTimeout` or a flag called `isRunning`. That's when RxJS begins to pay off, and not before.
+
+# 8
+## 8 | 1
+### The same value, dressed for the reader
+The database has `1499.5` and `2026-03-14T09:30:00Z`. People want `₹1,499.50` and `14 March, 3 pm`. A **pipe** changes the *look* at the very last moment, in the template. The value itself stays as it is, so you can go on calculating with it.
+
+```html Dressed at the last moment
+<p>{{ order.total | currency: "INR" }}</p>
+<p>{{ order.when | date: "d MMMM, h:mm a" }}</p>
+<p>{{ 0.183 | percent: "1.1-1" }}</p>
+<p>{{ dish.name | titlecase }}</p>
+```
+
+The strange `"1.1-1"` means: at least one digit before the point, and between one and one behind it. So `18.3%`.
+
+### In which country?
+In India it's `1,00,000`, in the USA `100,000`, in Germany `100.000`. The pipes know this, if you tell the app which language it speaks (`LOCALE_ID`). If you glue in the comma yourself, you'll be wrong in every other country, and in India as well from a lakh on.
+
+```worked How is 1234567.5 written?
+given: The number 1234567.5 with two decimals
+find: The way of writing it in India and in the USA
+- India | groups of two after the first three: 12,34,567.50
+- USA | groups of three: 1,234,567.50
+answer: 12,34,567.50 and 1,234,567.50. One and the same number.
+```
+
+### A pipe of your own
+```javascript “5 minutes ago”
+@Pipe({ name: "ago" })
+export class AgoPipe implements PipeTransform {
+  transform(when, now = new Date()) {
+    const minutes = Math.round((now - new Date(when)) / 60_000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    return `${Math.round(minutes / 60)} h ago`;
+  }
+}
+```
+
+The second parameter is there for the test: with a fixed `now`, the result is always the same.
+
+### Pure pipes only run when the input changes
+That's why they're fast, and it explains two surprises. “5 minutes ago” stays at 5, because the input hasn't changed; you need a clock signal as an input. And a list to which you *add* something with `push` is the same list for the pipe: nothing happens. Hand over a new one.
+
+```compare Pipe | Function in the template | computed
+Runs | When the input changes | At every drawing | When a signal changes
+Good for | The look of a single value | Nothing, really | Everything that's calculated
+same: All three can be used in double braces.
+```
+
+! Don't filter or sort with pipes. It looks practical, and it's slow and hard to follow. That belongs in a `computed`.
+
+> Look for places where you've built a price or a date with `+ " ₹"`. Each of them will be wrong in one language, and it's a line of work to repair it.

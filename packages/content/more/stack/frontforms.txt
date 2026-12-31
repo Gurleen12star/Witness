@@ -1,0 +1,258 @@
+for: ng vue
+# 4
+## 8 | 1
+### Two places that must agree
+A text field in the browser remembers by itself what was typed. Your component has a variable. As soon as there are two memories for one thing, they can contradict each other. **Two-way binding** ties them together: if you type, the variable changes; if the program changes the variable, the field shows it.
+
+```sequence Around in a circle
+Field -> Variable : the user has typed “As”
+Variable -> Page : everything that uses it is drawn anew
+Page -> Field : shows the value of the variable
+```
+
+Under the hood these are two ordinary arrows: a value down into the field, an event up from it. The short form is only sugar, and it's worth knowing the long one. Then you can step in between: turn it into capitals, cut off blanks, throw away letters in a phone number.
+
+### Every kind of field has its own opinion
+| Field | The variable is |
+| Text, text area | Text, always, even if digits are in it |
+| Number field | A number, or empty while nothing's there |
+| Checkbox alone | true or false |
+| Several checkboxes | A list of the chosen values |
+| Radio buttons | The value of the chosen one |
+| Dropdown | The value of the chosen line, mostly text |
+
+The first line is behind “5 + 3 = 53”. The last is behind a comparison that never fits: `"7"` from the dropdown isn't `7` from the database.
+
+### One object for a form
+Five loose variables for five fields work. An object `form` with five fields is better: you can send it in one go, reset it in one go, and compare it with what was loaded, to know whether there's anything to save.
+
+```javascript Is there something to save?
+const loaded = { name: "Asha", city: "Pune" };
+const form = { ...loaded };          // a copy, or you'd change the original while typing
+const changed = JSON.stringify(form) !== JSON.stringify(loaded);
+```
+
+The copy in the second line matters. Without it, the list in the background already shows the new name while somebody is still typing, and “Cancel” can't take it back any more.
+
+### When not to bind
+A search field for 50,000 lines, tied directly to the list, filters with every letter, and the letters appear late. Wait a moment after the last key (debounce), or let the filter work on a delayed copy of the word.
+
+! Don't write a value into the field *while* the user is typing in it, for instance by formatting a card number. The cursor jumps to the end, and correcting a digit in the middle becomes a torture. Format when the field is left.
+
+> Show the variable on the page while you build (`{{ form }}`, as JSON). You see with each key what the program sees. Take it out at the end.
+
+## 8 | 2
+### When should a form speak?
+You open a form, and everything is red: “Name is missing!” You haven't even begun. Or the opposite: you fill in eleven fields, press Send, and learn that the third was wrong. Good forms speak *at the right moment*, and for this a field needs a little memory.
+
+| State | Means |
+| touched | Was here once and has left |
+| dirty | The value has been changed |
+| valid | It follows all rules |
+| submitted | Send was pressed |
+
+The formula that has proved itself: show a mistake if the field is **invalid and (touched or submitted)**. Take it away as soon as it's right, while still typing, not only when the field is left. That feels like help instead of a scolding.
+
+### Where do the rules live?
+Not in the template. Rules are part of your subject, and they belong in a function or a schema that can be tested without a page.
+
+```javascript All rules in one place, all problems at once
+function problemsOf(form) {
+  const problems = {};
+  if (!form.name.trim()) problems.name = "Please tell us your name";
+  if (!/^\S+@\S+\.\S+$/.test(form.email)) problems.email = "This doesn't look like an email";
+  if (form.pieces < 1 || form.pieces > 20) problems.pieces = "Between 1 and 20 pieces";
+  return problems;                 // an empty object means: all fine
+}
+```
+
+It returns *all* problems, not the first one. Nobody wants to repair five mistakes in five rounds.
+
+Some rules concern two fields (“the end is after the beginning”, “both passwords are the same”). They belong to the form as a whole, and the message to the field where one would repair it. Others only the server knows: whether the email is taken. Then its answer must be able to appear at the field exactly as if the rule had been checked here.
+
+### A message is more than red
+```html Seen, heard, and connected
+<label for="email">Email</label>
+<input id="email" aria-invalid="true" aria-describedby="email-problem" />
+<p id="email-problem" role="alert">This doesn't look like an email. Example: asha@mail.com</p>
+```
+
+`aria-invalid` and `aria-describedby` tell a screen reader what the red frame tells the others. After a failed Send, put the cursor into the first wrong field: that saves everybody the search, and on a phone it may be far outside the picture.
+
+### While it's being sent
+Lock the button, show that something's happening, and keep all input. If it fails: unlock, say why, lose nothing. If it works: say so clearly, and lead on to somewhere. “Order 1042 has arrived, ready at 12:40” ends the matter. An empty form leaves people wondering whether it worked, and they send it again.
+
+! The check in the browser is a kindness, not protection. The server checks everything again, always.
+
+> Fill in your own form with the worst things you can think of: only blanks, an emoji as a name, 10,000 characters, a birthday in the future. Whatever gets through will come from a real person one day.
+
+# 5
+## 8 | 1
+### Four pictures for one page
+As soon as data comes from a server, a page is no longer one picture, but four: *it's loading*, *it's there*, *it's there but empty*, *it didn't work*. Draw all four before you program. If one is missing, your users will see a white page on that day, and white pages look like broken ones.
+
+```diagram Every loading goes through this
+(Page opens) -> [Loading]
+[Loading] -> {Answer?}
+{Answer?} -> [Show the list] : data
+{Answer?} -> [“Nothing here yet”] : empty
+{Answer?} -> [Say what happened, offer “Try again”] : error
+[Say what happened, offer “Try again”] -> [Loading]
+```
+
+### Three flags or one state?
+Many write three variables: `loading`, `error`, `data`. Three switches have eight positions, and only four of them make sense. What's “loading and error”? One variable with four values can't contradict itself:
+
+```javascript One state instead of three switches
+let state = { kind: "loading" };
+// { kind: "ready", dishes: [...] }
+// { kind: "failed", message: "…" }
+```
+
+This idea reaches far beyond loading: *make states that can't exist impossible to write down.*
+
+### Who starts loading, and when?
+When the component appears, and again whenever something changes on which the data depends: the id in the address, the filter, the page number. The second half gets forgotten. You go from dish 7 to dish 8, the component stays the same, and nothing is loaded, because it only did so at the beginning. You see dish 7 at the address of dish 8.
+
+### The old answer that comes late
+Two requests are under way, and the first one answers last. Then the old answer overwrites the new one. So either cancel the first when the second starts, or look before you store: is this still what's being asked for?
+
+```worked What's on the screen?
+given: The filter goes from “Pune” to “Delhi” after 100 ms. The answer for Pune takes 800 ms, the one for Delhi 300 ms
+find: Which list is there at the end
+- Delhi arrives | at 100 + 300 = 400 ms
+- Pune arrives | at 800 ms and overwrites it
+answer: The list for Pune, under the heading “Delhi”. It happens rarely, on slow lines, and never at your desk.
+```
+
+### Don't load everything again each time
+Somebody looks at a dish and goes back. The list is still the same as three seconds ago; so show the stored one at once and fetch a fresh one quietly in the background. This is called *stale while revalidate*, and there are libraries that do it well (TanStack Query exists for all large frameworks). They also take over retries, sharing among components, and the late answers from above.
+
+> A spinner that appears for 80 ms is a flicker. Wait 200 ms before you show it. If the answer is there by then, nobody noticed any waiting.
+
+# 6
+## 8 | 1
+### Pages without loading a page
+In an ordinary website, every click fetches a new document: the screen is white for a moment, and everything starts from the beginning. In an app with a **router**, the document stays. The router watches the address and exchanges only the middle part. The header stays, the music plays on, and the change takes no time.
+
+```sequence A click on a link
+Person -> Router : click on /orders
+Router -> Address : changes it, without loading
+Router -> Outlet : puts the page for /orders in
+```
+
+### Three parts
+**The table**: which address belongs to which page. **The outlet**: the hole in the frame where the page appears. **The links**: they look like `<a>` and *are* `<a>`, but they tell the router instead of fetching a document. If you take a plain `<a href>` by mistake, everything works too, only slowly, and all that was remembered is gone. If you take a `<div>` with a click, you lose “open in a new tab”, the preview at the bottom of the window, and everybody who uses the keyboard.
+
+| In the table | Fits |
+| `/orders` | Exactly this |
+| `/dishes/:id` | `/dishes/7`, `/dishes/dosa`: the part is called `id` |
+| `/admin/…` with children | Pages in a frame of their own |
+| Everything else | Your own page for “not found”, last in the table |
+
+### Frames in frames
+All admin pages have a menu on the left. So the admin frame has an outlet of its own, and its pages are put in there. When you change from “Users” to “Prices”, only the innermost part changes. The menu stays open, and its scroll position remains.
+
+### Load only what's visited
+Nobody needs the code for the admin area who only wants to see the menu. Routers can load each page's code at the first visit. It's mostly one line in the table, and it makes the beginning quicker for everybody.
+
+```worked What does splitting save?
+given: 600 KB in one file; the start page needs 180 KB of it; 70 percent of the visitors see only the start page
+find: The average amount loaded, if the rest comes only when needed
+- 70 percent | 180 KB
+- 30 percent | up to 600 KB
+- Average | 0.7 × 180 + 0.3 × 600 = 306 KB
+answer: 306 instead of 600 KB, and the start is more than three times quicker for everyone.
+```
+
+### What a real page does by itself
+When a document is loaded, the browser sets the title, begins at the top, and a screen reader announces the new page. In an app you must see to that yourself: change `document.title`, scroll up (but back to the old position with the back button), and put the focus on the main heading. Without the last one, a blind user clicks and hears *nothing*.
+
+! After putting it online, `/orders` works by clicking, and reloading gives 404. The server looks for a file with this name. Tell it to answer every unknown address with `index.html`.
+
+> Press the back button often while you test. It's the most used button in every browser and the least tested one in every app.
+
+## 8 | 2
+### The address is part of your state
+`/dishes?veg=yes&page=3` describes exactly what's to be seen. Copy it, send it to a friend, and he sees the same. Everything you'd want to share, bookmark or find again after reloading belongs up there: id, filter, search word, page, open tab. What doesn't belong there: a half-filled form, an open dropdown, and never anything secret, because addresses end up in logs and histories.
+
+```compare In the path | After the question mark
+Example | `/dishes/7` | `?sort=price`
+Says | Which thing | How you'd like to see it
+Missing | A different page | The default applies
+same: Both are text, and both can be changed by anybody.
+```
+
+Text, that is: the id in the address is `"7"`, not `7`. And it may be anything: `/dishes/abc`, `/dishes/-1`, `/dishes/99999`. Turn it into a number, check it, and have a page for “this dish doesn't exist”.
+
+### Guards at the door
+A guard is asked *before* a page appears. It may say yes, say no, or lead somewhere else. Typical: without a login, to the login page, and back again afterwards.
+
+```diagram To the orders, and back again
+(Click on /orders) -> {Logged in?}
+{Logged in?} -> [Orders] : yes
+{Logged in?} -> [/login?next=/orders] : no
+[/login?next=/orders] -> [Orders] : after the login
+```
+
+The part with `next` makes the difference between an app that works and one that's pleasant. Without it, after logging in you land on the start page and must search for your way again. Check the value, though: `next` may only be an address within your own app. Otherwise somebody builds a link that leads from *your* login to *his* page.
+
+### Leaving can be guarded too
+Half an hour of typing, one wrong click, everything's gone. A guard on the way out asks: “You haven't saved. Leave anyway?” Only when there's really something to lose. If it asks each time, people click it away without reading, and it protects nobody.
+
+### What a guard isn't
+! A guard in the browser is a sign on a door, not a lock. The code of the admin page has been loaded, and the server's addresses can be called without your app. If the server doesn't check, nothing is protected. The guard only spares honest people a page that would be empty for them.
+
+```worked Who can see the prices?
+given: The page `/admin/prices` has a guard. The server answers `GET /api/admin/prices` without asking who's calling
+find: Who can read them
+- With the app | only admins
+- With `curl`, or typing the address of the API into the browser | everybody
+answer: Everybody. The guard must stand at the server; the one in the browser is a courtesy.
+```
+
+> Open your app in a private window and paste each internal address into it. You should land at the login every time, and afterwards exactly where you wanted to go.
+
+# 8
+## 8 | 2
+### Drawing less is faster than drawing quickly
+A framework compares what was with what should be, and touches only the difference. That's quick. But it can only leave out what it *knows* to be unchanged. Most slow pages do too much, too often, with too many elements. In this order: fewer elements, fewer rounds, less work in each.
+
+### Fewer elements
+Ten thousand lines in a table are ten thousand times six cells, and nobody can read them all. Give out pages of fifty. Or draw only what's visible and move the window along while scrolling: that's *virtual scrolling*, and there are ready-made parts for it.
+
+```worked How many lines have to exist?
+given: A list with 10,000 lines of 40px each; a visible area of 800px; 5 lines in reserve above and below
+find: The lines that really have to be drawn
+- Visible | 800 ÷ 40 = 20
+- With reserve | 20 + 5 + 5 = 30
+answer: 30 instead of 10,000: more than three hundred times fewer, and the user notices nothing.
+```
+
+### Keys that stay
+In a list, every line needs a key of its own: the id from the database. Then the framework recognises each line when the order changes, and moves it. With the *position* as a key, line 3 is always line 3, whoever is in it. After deleting the first one, everything is rewritten, and what somebody typed into a field stays behind at the wrong line.
+
+```compare The id as key | The position as key
+After sorting | Lines are moved | All lines are rewritten
+Text in a field | Moves along | Stays at the wrong line
+Allowed when | Always | The list never changes
+same: On the first drawing, you see no difference. That's why it goes unnoticed.
+```
+
+### Later, or not at all
+Not everything is needed at once. Comments below the article, the map in the footer, the chart in the second tab: load them when they come near, when the browser has time, or on a click. Reserve their place, so nothing jumps.
+
+And don't calculate in the template. A function call there runs on *every* drawing, perhaps sixty times while somebody types a sentence. A computed value runs only when its inputs have changed.
+
+### Measure, then change
+Your feeling is wrong here, everybody's is. The *Performance* tab in the browser records what took how long; the framework's own tools colour the components that were drawn. Slow down the processor there by a factor of four, and you have an average phone in front of you.
+
+| You see | Mostly it's |
+| Everything flashes with each letter | State too far up |
+| One long yellow bar | A calculation in your code |
+| Long purple bars | Sizes being worked out: too many elements |
+| Nothing special, but slow all the same | The network |
+
+! Don't make things clever that are fast enough. Every shortcut is one more thing that can be out of date. Improve the one place that measures worst, and measure again.
+
+> The most effective line is often one that you delete. Ask of every part of a slow page: who'd miss it?

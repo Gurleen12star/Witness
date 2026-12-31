@@ -1,0 +1,99 @@
+for: next ng vue
+# 9
+## 8 | 1
+### From an idea to a list of files
+“An app for our canteen” isn't a plan, it's a wish. Between the two lie four short steps, and each fits on one page. Do them before the first component, because on paper a mistake costs a stroke of the pen, and in code it costs a day.
+
+```picture flow Four pages of paper
+person | Who and what | three sentences a user would say
+map | Pages | one line for each address
+blocks | Components | boxes around what repeats
+cabinet | Data | what's fetched, what's remembered
+```
+
+**Sentences.** “As a student I want to see what's on today, so that I can decide whether to come.” Three to five of these are a first version. Everything else goes onto a list called *later*, and most of it stays there without anybody missing it.
+
+**Pages.** Write down the addresses: `/`, `/dishes/7`, `/orders`, `/admin`. For each, one line: what does it show, and who may see it? The addresses are the skeleton of the app, and they last longer than any design.
+
+### Finding the components
+Draw a page roughly and put a box around everything that appears twice or has a name of its own. A *dish card* is one. A *price with a discount* is one, because it appears in the card, in the basket and on the bill. A box that's used once and has twelve lines isn't one: leave it where it is.
+
+```compare Cut too early | Cut too late
+You see | A component with eleven switches | A file with 600 lines
+Reason | Two things looked alike, but weren't | Nobody wanted to be the first
+Cure | Separate them again: copying is allowed | Take out one box, give it a name
+same: The third time something appears is a good moment to cut.
+```
+
+### Where does the data live?
+For each piece of data, ask who *owns* it. The answer decides nearly everything about the architecture.
+
+| Data | Owner | Lives in |
+| Dishes, orders, prices | The server | A cache in the app, fetched anew |
+| Filter, page, search word | The address | `?city=pune&page=2` |
+| Is the menu open? | One component | Its own state |
+| Who's logged in, light or dark | The whole app | Something shared |
+
+The second line is the one most forget. If the filter is in the address, the back button works, the page can be sent to a friend, and a reload loses nothing. If it's in a variable, none of this works.
+
+### Folders by topic
+```text By what it's about, not by what it is
+features/
+  menu/      cards, list, fetching, tests
+  orders/    form, history, tests
+shared/
+  button, price, dialog
+```
+
+If you work on orders, everything's in one folder. With `components/`, `services/`, `helpers/`, you'd jump among three. And if orders are dropped one day, you delete one folder, and nothing is left behind.
+
+> Build one thin slice through everything first: one page, one real piece of data from the server, one button that changes something, online at a real address. After that you know that all the parts fit together, and it's only the second evening.
+
+## 8 | 2
+### Finished means: finished for others
+On your computer it's been running for weeks. Now it should survive a slow phone, an old browser, somebody who clicks in the wrong order, and an evening on which the server doesn't answer. The last ten percent take a third of the time. Plan for them.
+
+| Look at | Question |
+| Loading | What do you see on a slow line? |
+| Empty | What does somebody see who's new here? |
+| Error | What if the server says no, or nothing at all? |
+| Rights | What happens if I paste the admin address? |
+| Phone | Can I do everything with one thumb? |
+| Keyboard | And without a mouse? |
+| Long texts | What does a name with 40 letters do? |
+
+Go through every page with this list. It isn't exciting, and it's precisely what separates a project for a portfolio from one that people like to use.
+
+### What a build does
+While you develop, a helpful server translates every file on request, with long names and warnings. For the world, a **build** turns it into a handful of small files: comments away, names shortened, unused code thrown out, cut into pieces that are loaded only when needed. So try the built version *before* you send it out: some mistakes only exist there.
+
+```picture flow From the source to the visitor
+folder | Source | many files, readable
+factory | Build | checked, shortened, cut
+box | Result | a few files with numbers in their names
+globe | Host | close to the visitor
+```
+
+### Settings, and what isn't secret
+The address of the server differs between your desk and production, so it comes from the environment. But remember: everything that ends up in the browser can be read by everybody. Frameworks therefore mark such variables with a prefix that you must write on purpose. A key for payments never carries it.
+
+! In 2024, researchers found thousands of valid keys in the JavaScript of public websites. None of them had been stolen. They had been published.
+
+### Watch the weight
+```worked How long until the page can be used?
+given: 900 KB of JavaScript, packed; a medium phone line with 8 megabits a second; the phone needs about 1 ms for each KB to unpack and read it
+find: The time until something reacts, and after halving it
+- Loading | 900 × 8 ÷ 8,000 = 0.9 s
+- Reading | 900 × 1 ms = 0.9 s
+- Together | 1.8 s; with 450 KB: 0.9 s
+answer: 1.8 seconds against 0.9. The second part, reading, can't be bought away with a faster line.
+```
+
+The largest pieces are easy to find: every build tool has a report that shows the packages as areas. Mostly there's one that nobody remembers installing.
+
+### Going online, and afterwards
+Connect the repository to a host. Each push to the main branch goes live after the tests; each other branch gets an address of its own for looking at. That makes reviews easy: colleagues click instead of imagining.
+
+Then put in something that tells you about errors in the browser. Your users won't write to you. They close the tab. And keep a small `README`: what it is, how to start it, where it runs, whom to ask. In half a year, that will be a letter from you to yourself.
+
+> Give your phone to somebody with the app open, and say only: “Please order something.” Keep quiet for three minutes. It's hard, and there's no better test.
