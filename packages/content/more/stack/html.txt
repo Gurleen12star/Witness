@@ -127,3 +127,134 @@ Press F12. In the “Elements” tab you see the tree the browser has *really* b
 - The viewport line
 - A Hindi keyboard
 = The bytes are read with the wrong table of characters.
+
+# 2
+## 7 | 1
+### An outline you can hear
+People who don't see let a program read the page aloud, and they don't listen from top to bottom. They jump from heading to heading, just as you skim a newspaper. If a page has none, or if what looks like a heading is only a bold paragraph, for them it's a book without chapters. Search engines read it in the same way.
+
+```worked Repair the outline
+given: h1 “Café”, h3 “Menu”, h4 “Breakfast”, h2 “Opening hours”, h1 “Contact”
+find: The mistakes and the right levels
+- h1 twice | one main title per page
+- From h1 to h3 | a level was skipped, probably because h2 looked too large
+- Right | h1 Café, h2 Menu, h3 Breakfast, h2 Opening hours, h2 Contact
+answer: The *level* says how things belong together, never how large something should be. The size is the job of CSS.
+```
+
+| Good for | Not good for |
+| The title of a section | Making a sentence larger |
+| Something you'd write into a table of contents | A price, a slogan |
+| Jumping by keyboard | A line over a picture |
+
+Try it out: read only the headings of your page, one after the other. Do they tell what it's about? Then the outline is right.
+
+? The text of an h2 looks too large to you. What do you do?
+* Change its size in CSS
+- Take an h4
+- Use a bold paragraph
+- Write it in small letters
+= The level carries the meaning, CSS carries the look.
+
+## 7 | 2
+### Meaning first, look second
+There are pairs of elements that look the same and *say* something different. `<strong>` means “important”, `<b>` merely “bold”. `<em>` means “stressed” and can turn a sentence round, `<i>` is for a foreign word or a title.
+
+```worked Where does the stress lie?
+given: “I didn't take *your* pen.” and “I didn't take your *pen*.”
+find: What's meant
+- your | somebody else's, then
+- pen | something else of yours
+answer: Two different confessions. That's what `<em>` is for: a screen reader stresses the word.
+```
+
+| You want | Element |
+| A long quotation | `<blockquote>`, with the source in `cite` |
+| A short one in a sentence | `<q>`: it sets the quotation marks itself |
+| An abbreviation | `<abbr title="…">` |
+| A piece of code | `<code>`, for several lines round it `<pre>` |
+| A time a machine can read | `<time datetime="2026-05-01">1 May</time>` |
+| Highlighted, as with a marker | `<mark>` |
+| An address or a poem | `<br>` at the end of a line: here it's right |
+
+Outside addresses and poems, `<br>` is nearly always wrong. Whoever makes distance with three `<br>` really wants a paragraph and a `margin`.
+
+A paragraph is *one* thought. On a screen, people read in portions. Four short paragraphs are read, one long one is skipped.
+
+? Why isn't `<br><br>` a good way to separate two paragraphs?
+* For programs it stays one paragraph, and the distance can't be controlled
+- It's forbidden
+- It loads slowly
+- It only works in old browsers
+= Two paragraphs are two thoughts: write two `<p>`.
+
+# 3
+## 7 | 1
+### Where a link can lead
+| `href` | Leads to |
+| `https://example.com` | Another website |
+| `menu.html` | A page next to this one |
+| `#hours` | The element with `id="hours"` on this page |
+| `menu.html#tea` | A place on another page |
+| `mailto:hi@cafe.example` | The mail program |
+| `tel:+919820000000` | The telephone: worth gold on a phone |
+
+If a link leads to a new tab (`target="_blank"`), the back button suddenly no longer works, and many are lost. So only when somebody would otherwise lose something, such as a half-filled form. In older browsers, the new page also got a handle on yours; `rel="noopener"` prevents that, and it's the standard today.
+
+```worked Which file is meant?
+given: You're in `/shop/tea/green.html`. Links: `black.html`, `../rice.html`, `/index.html`
+find: The addresses
+- No slash at the front | same folder: /shop/tea/black.html
+- .. | one folder up: /shop/rice.html
+- Slash at the front | from the very top: /index.html
+answer: If you move the page to another folder, only the last kind stays right.
+```
+
+### Link or button?
+```compare Link | Button
+Does | Leads somewhere | Does something
+Element | `<a href="…">` | `<button type="button">`
+Can be opened in a new tab | Yes | No
+Keyboard | Enter | Enter and space
+same: With CSS both can look alike. For people who can't see, they're two different promises.
+```
+
+? A page has a link to `#prices`, but nothing happens on clicking. What's most likely missing?
+* An element with id="prices"
+- The file prices.html
+- A stylesheet
+- JavaScript
+= The part after # is searched as an id on the page.
+
+## 7 | 2
+### What the alternative text is for
+It's read aloud, it appears if the picture doesn't load, and search engines see nothing else. The rule: write what you'd say on the telephone to somebody *for this place*.
+
+```worked The same picture, three pages
+given: A photo of a steaming cup on a wooden table
+find: A good `alt`
+- In a café's menu | “Masala chai in a clay cup”
+- As a button to the shop | “To the shop”: it's what it *does* that counts
+- Only for decoration | `alt=""`, empty but there: it's skipped
+answer: Three different texts. “Picture of a cup” is the worst of all: that it's a picture is known already.
+```
+
+If the attribute's missing altogether, a screen reader reads out the file name: “I M G underscore four seven one two dot jay peg”.
+
+### Why `width` and `height` belong there
+The text's there first, the pictures come later. If the browser doesn't know how much room to keep free, everything jumps downwards just as you want to click. With the two numbers it reserves the place, even if CSS scales the picture afterwards.
+
+| Format | For |
+| JPEG | Photos |
+| PNG | Screenshots, sharp edges, transparency |
+| WebP, AVIF | Both, markedly smaller |
+| SVG | Logos, icons: sharp at any size |
+
+A photo from a phone is 4,000 dots wide, your page shows 400. So you make people load a hundred times as many dots as they see. Shrink it before uploading. Further down on the page: `loading="lazy"`, and it's only fetched when somebody scrolls there.
+
+? A purely decorative line is an image. Which alt?
+* `alt=""`
+- No alt at all
+- `alt="line"`
+- `alt="image"`
+= Empty means “please skip”. Without the attribute the file name is read out.

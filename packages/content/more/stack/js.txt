@@ -144,3 +144,149 @@ Use small letters at the beginning and capitals for each new word: `totalPrice`.
 - The list stays empty
 - cart becomes "tea"
 = The label stays on the same list. The list's contents may change.
+
+# 2
+## 8 | 1
+### A crossroads
+Without decisions, a program always does the same. With `if` it comes to a crossroads and asks a question that has only two answers. The question stands in round brackets, what's to be done in curly ones.
+
+```javascript Three branches, borders thought of
+function ticket(age) {
+  if (age < 12) return 100;
+  if (age >= 60) return 150;
+  return 200;
+}
+console.log(ticket(11), ticket(12), ticket(60)); // 100 200 150
+```
+
+Look at how it's written: no `else` at all. Each exception leaves the function at once. What remains at the end is the normal case. This is called an *early return*, and it saves you three levels of brackets.
+
+| Comparison | Means |
+| `===`, `!==` | equal, unequal: strictly |
+| `<`, `<=`, `>`, `>=` | smaller, larger |
+| `a < b < c` | **Not** what you think |
+
+```worked Why is 5 < 3 < 2 … true?
+given: `console.log(5 < 3 < 2)`
+find: The result
+- 5 < 3 | false
+- false < 2 | false becomes 0, and 0 < 2 is true
+answer: true. A chain of comparisons isn't possible in JavaScript. Write `a < b && b < c`.
+```
+
+! `if (x = 5)` with *one* equals sign doesn't compare, it assigns, and it's always true. A linter finds it immediately.
+
+? Which condition is right for “from 18 up to and including 60”?
+* `age >= 18 && age <= 60`
+- `18 <= age <= 60`
+- `age > 18 && age < 60`
+- `age >= 18 || age <= 60`
+= Both must hold (&&), and both borders belong to it. With || every age would fit.
+
+## 8 | 2
+### Joining, and stopping early
+| Written | True if | Stops as soon as |
+| `a && b` | both | a is false |
+| `a OR b`, with two strokes | one of them | a is true |
+| `!a` | a is false | |
+
+That they stop early is used on purpose: `user && user.name` doesn't crash when there's no user, since the right side isn't even looked at. Shorter today: `user?.name`.
+
+### Choosing a value
+If you only want to choose between two *values*, the short form is right: `const label = stock > 0 ? "In stock" : "Sold out";`. Read it as a question with two answers. But don't put one inside the other: nobody reads that a second time.
+
+### When `else if` becomes a ladder
+```javascript A table in place of a ladder
+const names = { new: "Received", paid: "Being packed", sent: "On its way" };
+const label = names[status] ?? "Unknown";
+
+switch (status) {
+  case "new":
+  case "paid":
+    allowCancel();
+    break;             // forget it, and the next case runs too
+  default:
+    hideCancel();
+}
+```
+
+If every branch only delivers another *value*, an object is a table to look it up in: shorter, and a new entry is a line. `switch` is for the case in which each branch *does* something different. And its trap is the forgotten `break`.
+
+```worked Turn the condition round
+given: “Not (logged in and paid)” as code without brackets
+find: The equivalent
+- not (a and b) | (not a) or (not b)
+answer: `!loggedIn || !paid`. When the not goes inside, && turns into ||.
+```
+
+? `const name = input || "Guest"`. What's name if the input is an empty text?
+* "Guest"
+- ""
+- undefined
+- An error
+= The empty text counts as false. With `??` the empty text would remain.
+
+# 3
+## 8 | 1
+### The three parts, and when each has its turn
+```syntax javascript The most famous line of programming
+for (let i = 0; i < 5; i++) {
+---
+let i = 0 | once, at the very beginning
+i < 5 | before *each* round: go on?
+i++ | after each round
+{ | the block that's repeated
+```
+
+Follow it once: begin at 0; is 0 < 5? yes; do; become 1; is 1 < 5? … at 5 it's no, and it ends. So the block runs five times, with 0, 1, 2, 3, 4. After the last round i was 5, but no block saw it any more.
+
+```worked How often does each run?
+given: (a) i = 0; i < 10; i += 3, (b) i = 10; i > 0; i--, (c) i = 1; i <= n; i *= 2 with n = 100
+find: The number of rounds
+- (a) | 0, 3, 6, 9: four
+- (b) | 10 down to 1: ten
+- (c) | 1, 2, 4, 8, 16, 32, 64: seven
+answer: 4, 10, 7. Look at the last one: doubling is very quick at reaching a hundred. That's the logarithm, and it'll meet you again.
+```
+
+### Mostly you don't need a counter
+```javascript Three ways to visit everybody
+const items = ["tea", "rice", "milk"];
+for (const item of items) console.log(item);             // the thing itself
+for (const [i, item] of items.entries()) console.log(i, item);
+items.forEach((item) => console.log(item));              // no break possible
+```
+
+`for … of` for lists. `for … in` walks through the *names* in an object and is a trap with lists: there it gives "0", "1", "2" as texts.
+
+? `for (let i = 0; i <= items.length; i++)` with `items[i]` inside. What's wrong?
+* One round too many: the last one reads undefined
+- Nothing
+- It begins too late
+- It never ends
+= With 3 elements the places are 0, 1, 2. Write `<` in place of `<=`.
+
+## 7 | 2
+### As long as
+`while` is for everything where you don't know beforehand how often: until the password's right, until there's no page left. The check stands at the front, so perhaps it doesn't run at all. With `do … while` it stands at the back: at least once.
+
+```worked How many years until it doubles?
+given: ₹1,000 at 8% a year
+find: The number of years to 2,000
+- The loop | while (money < 2000) { money *= 1.08; years++; }
+- After 9 years | 1,999.00: just not enough
+- After 10 | 2,158.92
+answer: 10. By the rule of 70: 70 ÷ 8 ≈ 9. A good estimate, and the loop knows it exactly.
+```
+
+### Against endless loops
+Ask three questions of every `while`: What changes in each round? Does it move *towards* the end? Could it jump past it? `while (n !== 0) n -= 2` with an odd n never meets the 0. `while (n > 0)` does. In the browser, an endless loop freezes the whole tab, since drawing and clicking have to wait as well.
+
+A loop inside a loop multiplies: 1,000 × 1,000 are a million rounds. That's still quick. With 100,000 each it's ten billion, and your visitor goes for a coffee. If you see a loop in a loop over the same list, think of an object or a `Set` to look things up in.
+
+? What's the difference between while and do…while?
+* do…while runs the block at least once
+- None
+- while is faster
+- do…while never ends
+= It only checks after the first round.

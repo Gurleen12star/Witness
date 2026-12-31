@@ -157,3 +157,475 @@ answer: Two lines: `7` and `3 + 4`. In the shell, line 1 would have shown 7 as w
 - An error message
 - 10 * 5
 = Only the interactive shell shows a bare value. A script needs print.
+
+# 2
+## 9 | start
+### What really happens at the equals sign
+`price = 60` isn't a statement that price *is* 60, as in mathematics. It's a command, read from right to left: “Work out the right side, then stick the name on the left onto the result.” That's why `price = price + 5` makes sense, though in mathematics it'd be nonsense. The right side is worked out with the old value, 65 comes out, and the name moves there.
+
+```sim The name moves on
+==> python
+price = 60
+old = price
+price = price + 5
+print(price)
+print(old)
+```
+
+Look at `old`. It still shows 60. It was stuck onto the 60, not onto `price`. Names point to values, never to other names.
+
+### Swapping, the first small riddle
+```worked Exchange the contents of two names
+given: a = 3, b = 8. Somebody writes a = b, then b = a
+find: What a and b contain, and a way that works
+- a = b | a is 8, the 3 is gone
+- b = a | b is 8 as well
+- Repair | keep the 3: t = a, then a = b, then b = t
+answer: 8 and 8 rather than 8 and 3. Python can also do it in one line: a, b = b, a. The right side is worked out completely before anything's assigned.
+```
+
+### The types at a glance
+| Type | What for | Written | Traps |
+| `int` | Counting | `42`, `-7`, `1_000_000` | As large as you like |
+| `float` | Measuring | `3.14`, `2.0` | Not exact: `0.1 + 0.2` |
+| `str` | Text | `"Asha"`, `'60'` | `"60"` isn't a number |
+| `bool` | Yes or no | `True`, `False` | Capital letters |
+| `NoneType` | “Nothing” | `None` | Not the same as 0 or "" |
+
+The type decides what an operator *does*. `3 + 4` adds, `"3" + "4"` joins to `"34"`, `"ab" * 3` repeats, and `"3" + 4` is refused. Python doesn't guess what you mean.
+
+```run The same sign, four meanings
+print(3 + 4, "3" + "4", "ab" * 3, 7 // 2, 7 % 2, 7 / 2, 2 ** 10)
+print(int("60") + 5, str(60) + "5", float("2.5") * 2, int(3.99), round(3.99))
+print(type(7 / 7), bool(""), bool("False"))
+```
+
+Three surprises in there. `int(3.99)` is 3: it cuts off, it doesn't round. `7 / 7` is 1.0, a float, for `/` always gives a float. And `bool("False")` is True, because every text that isn't empty counts as yes.
+
+### `//` and `%`: a pair for life
+Whole division and remainder belong together, and you'll need them constantly: 137 minutes are `137 // 60 = 2` hours and `137 % 60 = 17` minutes. A number is even if `n % 2 == 0`. The last digit is `n % 10`. And the day of the week in 100 days is a remainder by 7.
+
+> If you're not sure what's in a variable, show it with `repr`: `print(repr(x))`. Then you can see the quotes and the invisible spaces: `'60 '` rather than 60.
+
+? After `x = 10`, `y = x`, `x = 20`: what's y?
+* 10
+- 20
+- Nothing
+- An error
+= y was stuck onto the value 10. That x moves on later doesn't concern y.
+
+# 3
+## 9 | start
+### From a rule to code
+A cinema: children under 12 pay ₹100, everybody else ₹200, and from 60 on ₹150. In words it's clear. In code, *order* suddenly counts, for Python takes the first branch that fits and doesn't look at the others any more.
+
+```run The first one that fits wins
+def ticket(age):
+    if age < 12:
+        return 100
+    elif age >= 60:
+        return 150
+    else:
+        return 200
+
+for age in (5, 11, 12, 59, 60, 80):
+    print(age, "->", ticket(age))
+```
+
+The ages in the test aren't chosen at random. 11 and 12, 59 and 60 are the *borders*, and mistakes live at the borders. Is it `<` or `<=`? “Under 12” means that the twelve-year-old pays in full. Write down your borders before you write code.
+
+```worked Why does everybody get a C?
+given: if marks >= 50: "C", elif marks >= 70: "B", elif marks >= 90: "A". Somebody has 95
+find: What's returned, and the repair
+- First question | 95 >= 50 is true: "C", finished
+- The others | are never asked
+answer: C. Either ask for the largest first (90, 70, 50), or state both borders: 50 <= marks < 70.
+```
+
+### `and`, `or`, `not`
+| Written | True if |
+| `a and b` | both are true |
+| `a or b` | at least one is true |
+| `not a` | a is false |
+| `18 <= age < 60` | age lies between the two: allowed in Python |
+
+The commonest beginner's mistake looks quite natural: `if city == "Pune" or "Delhi":`. In English one speaks like this. Python reads: “(city equals Pune) or (the text Delhi)”, and a text that isn't empty counts as yes. So the condition is *always* true. Right: `if city == "Pune" or city == "Delhi":`, or shorter `if city in ("Pune", "Delhi"):`.
+
+### Turning a sentence round
+“Not (rainy and cold)” means “not rainy *or* not cold”. When turning round, *and* becomes *or* and the other way round. These are De Morgan's rules, and you need them whenever a condition with `not` gives you a headache.
+
+```run Check the rule for all four cases
+for rain in (True, False):
+    for cold in (True, False):
+        left = not (rain and cold)
+        right = (not rain) or (not cold)
+        print(rain, cold, left, right, "same" if left == right else "DIFFERENT")
+```
+
+### Nested or flat
+Three ifs inside one another are hard to read. Often it can be laid flat by dealing with the exceptions first: “If the basket is empty: say so, finished. If nobody's logged in: say so, finished. *Now* the actual work.” Each exception leaves at once, and the good case stands at the end without any indentation.
+
+> For decisions with three or more conditions, draw a table with all the combinations before the code. The forgotten case jumps out at you.
+
+? `if x == 1 or 2:` When is this condition true?
+* Always
+- Only if x is 1 or 2
+- Never
+- Only if x is 1
+= The part after `or` is simply the number 2, and every number except 0 counts as true.
+
+# 4
+## 9 | start
+### Two kinds of repeating
+Sometimes you know how often: “for each of the 30 pupils”. Then it's a `for`. Sometimes you only know when it's enough: “until the PIN is right”. Then it's a `while`. When in doubt, take `for`, since it ends by itself.
+
+```compare for | while
+Question | For what? | As long as what?
+Number of rounds | Fixed beforehand | Open
+Can it run for ever? | Practically not | Yes, if nothing changes
+Typical | Lists, ranges | Input, games, waiting
+same: What's indented is repeated.
+```
+
+### The three great patterns
+Nearly every loop does one of three things. If you recognise them, you no longer have to invent anything.
+
+```run Collect, count, find
+temps = [31, 35, 29, 41, 38]
+
+total = 0                       # collect: begin with 0
+for t in temps:
+    total = total + t
+
+hot = 0                         # count: +1 if it fits
+for t in temps:
+    if t > 34:
+        hot = hot + 1
+
+highest = temps[0]              # find: begin with the first, not with 0
+for t in temps:
+    if t > highest:
+        highest = t
+
+print("average", total / len(temps), "| hot days", hot, "| highest", highest)
+```
+
+Why does the third begin with the first element and not with 0? Imagine winter in Ladakh: −12, −7, −20. With 0 at the start, the “highest” temperature would be 0, and that never occurred.
+
+### `range`, and the border that's missing
+`range(5)` gives 0, 1, 2, 3, 4: five numbers, but not the 5. `range(2, 10, 3)` gives 2, 5, 8. The end is never included. That seems odd and has advantages: `range(len(a))` gives exactly the valid places, and `range(0, 5)` and `range(5, 9)` fit together without a gap or overlap.
+
+```worked How many lines appear?
+given: for i in range(3): and inside it for j in range(4): print(i, j)
+find: The number of lines, and the first three
+- Outer loop | 3 rounds
+- Inner loop | 4 rounds in *each* of them
+- Together | 3 × 4 = 12
+answer: 12 lines, beginning with 0 0, 0 1, 0 2. The inner one runs like the minute hand, the outer one like the hour hand.
+```
+
+### When it never ends
+```python Three classics
+n = 5
+while n > 0:
+    print(n)          # n never changes: for ever
+
+while n != 0:
+    n = n - 2         # 5, 3, 1, -1 … jumps past 0
+
+while True:
+    pass              # only sensible with a break inside
+```
+
+If your program seems to hang, press Ctrl + C. Then ask of each `while`: what changes in every round, and does it certainly reach the end?
+
+### Leaving, skipping
+`break` leaves the loop for good, `continue` jumps to the next round. Both save nesting, and both only apply to the *innermost* loop. A rarity of Python: a loop can have an `else`, which only runs if there was *no* break. Useful for “searched everything, found nothing”.
+
+> Never change a list while you're going through it. Go through a copy, or build a new list.
+
+? What does `for i in range(1, 10, 4): print(i)` print?
+* 1, 5, 9
+- 1, 4, 8
+- 1, 5
+- 4, 8
+= It begins with 1, steps by 4, and stops before 10.
+
+# 5
+## 9 | start
+### Counting from zero, and from the back
+The number of a place isn't “the how-manieth” but “how many are in front of it”. In front of the first there are none, so 0. And from the back you count with minus: −1 is the last, −2 the one before.
+
+```text Two ways to count
+ list      "tea"  "rice"  "milk"  "salt"
+ forwards    0       1       2       3
+ backwards  -4      -3      -2      -1
+```
+
+If you ask for a place that doesn't exist, the program stops with `IndexError`. With 4 elements, `items[4]` is already one too far. This mistake is so frequent that it has a name: *off by one*.
+
+### Cutting pieces out
+`a[start:end]` takes from start *up to but not including* end. The gaps are numbered, not the elements: think of cuts between the fingers.
+
+```run Cutting, in every direction
+a = [10, 20, 30, 40, 50, 60]
+print(a[1:4], a[:2], a[4:], a[-2:])
+print(a[::2], a[::-1])
+print(a[2:100], a[5:2])         # no error: simply what's there
+word = "programming"
+print(word[:7], word[-4:], word[::-1])
+```
+
+A slice is always a *new* list. So `a[:]` is a copy of the whole.
+
+### Changing: who returns something, and who doesn't?
+| Command | Does | Returns |
+| `a.append(x)` | One more at the end | `None` |
+| `a.extend(b)` | All of b at the end | `None` |
+| `a.insert(i, x)` | In front of place i | `None` |
+| `a.pop()` | Takes the last one out | The element |
+| `a.remove(x)` | Deletes the *first* x | `None` |
+| `a.sort()` | Sorts the list itself | `None` |
+| `sorted(a)` | Leaves a alone | A new, sorted list |
+
+```worked Where has my list gone?
+given: names = ["Ravi", "Asha"]; names = names.sort(); print(names)
+find: What's printed
+- names.sort() | sorts in place and returns None
+- names = None | the label now sticks to None
+answer: None. Either only names.sort(), or names = sorted(names). Never both together.
+```
+
+### A string is a row too
+Reading, cutting, going through, `in` and `len` work exactly as with lists. The great difference: a string can't be *changed*. `word[0] = "P"` is refused. All its methods return a *new* string, and whoever forgets to keep it wonders: `name.strip()` alone has no effect, `name = name.strip()` does.
+
+```run Five tools for everyday text
+line = "  Asha Verma; Pune ;91 "
+parts = [p.strip() for p in line.split(";")]
+print(parts)
+name, city, marks = parts
+print(name.lower().replace(" ", "."), int(marks) + 1)
+print("-".join(["2026", "05", "01"]), "una" in "Pune", "un" in "Pune")
+```
+
+> `split` and `join` are opposites. One makes a list out of a line, the other a line out of a list. With this pair alone, you can tidy up half of all text files.
+
+? a = [1, 2, 3, 4, 5]. What's a[1:3]?
+* [2, 3]
+- [1, 2, 3]
+- [2, 3, 4]
+- [1, 2]
+= From place 1 up to, but not including, place 3.
+
+# 6
+## 9 | start
+### A machine with a slot and an outlet
+At the top you put something in, at the bottom something comes out, and what happens inside needn't interest you. That's a function. You've been using them all along: `len`, `print`, `sorted`. Now you build your own. The gain isn't only that you save typing. A piece of the work gets a *name*, and from then on you can think in larger steps.
+
+```syntax python The parts of a function
+def bill(price, count=1):
+    total = price * count
+    return total
+---
+def | here a new command is being defined
+bill | its name: best a verb or what comes out
+price | a parameter: a name for what's put in
+count=1 | a parameter with a standard value: may be left out
+return total | hands the result back, and ends the function
+```
+
+Defining isn't doing. The lines inside only run when somebody *calls*: `bill(60, 2)`. The names in the definition are called parameters, the values in the call arguments.
+
+### `return` and `print` aren't the same
+This is the most important distinction of the whole module. `print` shows something to a *person*. `return` gives something to the *program*, which can go on calculating with it.
+
+```run Showing isn't handing over
+def shows(a, b):
+    print(a + b)
+
+def returns(a, b):
+    return a + b
+
+x = shows(2, 3)
+y = returns(2, 3)
+print("x is", x, "- y is", y)
+print("y can be used:", y * 10)
+```
+
+A function without `return` returns `None`. If somewhere in your program a `None` turns up that you can't explain, look for a function that prints rather than returns.
+
+### What's inside stays inside
+```worked Which number is printed?
+given: n = 5; def f(): n = 10; then f() is called and print(n) follows
+find: The output
+- Inside f | a name of its own, n, is made with the value 10
+- When f ends | it vanishes
+- Outside | n was never touched
+answer: 5. Names inside a function are *local*. That's a protection, not an obstacle: otherwise you'd have to know all the names in the whole program.
+```
+
+If a function needs something from outside, give it in as a parameter. If it's to change something outside, let it return the new value.
+
+### Named arguments
+With `send(text, urgent=True, copies=2)` everybody sees at the place of the call what's meant. With `send(text, True, 2)` nobody does. From the third argument on, naming is a kindness.
+
+| Rule | Example |
+| Those without a name come first | `f(1, b=2)` works, `f(a=1, 2)` doesn't |
+| Those with a standard value stand last | `def f(a, b=2)` |
+| Several results | `return low, high` gives a pair |
+| Any number | `def f(*numbers)` |
+
+### How large should a function be?
+Say in one sentence what it does. If you need “and” for it, it's two. And if it's not possible to test it because it asks for something with `input` in the middle, take the asking out: let the function calculate, and ask outside.
+
+> Write the call first, then the function. `print(average(marks))`: that's how I want to use it. Now it's clear what has to go in and what comes out.
+
+? What does a function return that has no `return`?
+* None
+- 0
+- An error
+- The last value it calculated
+= Python adds `return None` in thought.
+
+# 7
+## 9 | start
+### Look it up instead of searching
+In a list, you find things by their *place*. In a dictionary by their *name*. If you want to know Asha's number, you don't want to know at which place she stands. `phone["Asha"]`, and there it is, equally quickly with ten entries or ten million.
+
+```syntax python Making and using one
+price = {"tea": 20, "rice": 60}
+price["milk"] = 30
+price["tea"] = 25
+---
+{"tea": 20, "rice": 60} | pairs of key and value
+price["milk"] = 30 | a new key: added
+price["tea"] = 25 | a known key: overwritten, never two of them
+```
+
+Keys are unique. As a key anything's allowed that can't change: texts, numbers, tuples. As a value simply everything, also a list or another dictionary.
+
+### Asking without stumbling
+`price["salt"]` stops the program with a `KeyError` if salt isn't there. Three ways out:
+
+| Written | If the key is missing | When |
+| `price["salt"]` | Error | It *must* be there |
+| `price.get("salt", 0)` | 0 | There's a sensible standard value |
+| `"salt" in price` | False | You want to decide differently |
+
+### Counting and grouping: the bread and butter
+```run Two patterns that you'll write a hundred times
+orders = [("Asha", "tea"), ("Ravi", "rice"), ("Asha", "milk"), ("Meera", "tea"), ("Asha", "tea")]
+
+how_many = {}
+for _, thing in orders:
+    how_many[thing] = how_many.get(thing, 0) + 1
+print(how_many)
+
+by_person = {}
+for person, thing in orders:
+    by_person.setdefault(person, []).append(thing)
+print(by_person)
+
+best = max(how_many, key=how_many.get)
+print("most wanted:", best)
+```
+
+`get(thing, 0) + 1` means: “What did I have so far? If nothing, then 0. Plus one.” `setdefault` does the same for lists: “Give me the list, and if there's none, make an empty one.”
+
+### Sets: only the question “is it in there?”
+A set is a dictionary without values. No repeats, no order, and very quick answers.
+
+```worked Who's missing?
+given: Enrolled = {Asha, Ravi, Meera, John}; present = {Ravi, John, Tom}
+find: Who's missing, who's too many, who's right
+- Missing | enrolled − present = {Asha, Meera}
+- Too many | present − enrolled = {Tom}
+- Right | enrolled & present = {Ravi, John}
+answer: Three questions, three signs, no loop. And `|` puts both together.
+```
+
+! `{}` is an empty *dictionary*. An empty set is written `set()`.
+
+### Which box?
+Does the order count, and may things repeat? A list. Do a few different things belong firmly together? A tuple. Do I look things up by name? A dictionary. Do I only ask whether something's there? A set. Whoever chooses rightly writes half as many lines.
+
+> When printing a dictionary with much in it: `for key, value in sorted(d.items()):`. Without `.items()` you only get the keys.
+
+? `d = {"a": 1, "a": 2}`. What's d["a"]?
+* 2
+- 1
+- [1, 2]
+- An error
+= Keys are unique, and the later value wins.
+
+# 8
+## 8 | start
+### A mistake is a message
+The red text isn't a scolding. It's the most helpful thing your computer has to say all day, if you know how to read it: *from the bottom to the top*.
+
+```text Read the last line first
+Traceback (most recent call last):
+  File "shop.py", line 12, in <module>
+    print(total(basket))
+  File "shop.py", line 7, in total
+    s = s + item["price"]
+KeyError: 'price'
+```
+
+1. The last line: *what*? A key called `price` is missing.
+2. Above it: *where*? Line 7, in the function `total`.
+3. Above that: *who called*? Line 12.
+
+So one of the articles has no price. Now you don't look at the whole program but at one line, and print what's in `item`.
+
+### The ten you'll meet
+| Name | In plain words | First guess |
+| SyntaxError | I can't read this | Bracket or colon missing, often in the line *above* |
+| IndentationError | The indentation is wrong | Tabs and spaces mixed |
+| NameError | I don't know that name | Typing error, or defined too late |
+| TypeError | That doesn't go with this kind | Text plus number |
+| ValueError | Right kind, impossible value | `int("twelve")` |
+| IndexError | That place doesn't exist | One too far |
+| KeyError | That key doesn't exist | Spelling, spaces |
+| AttributeError | It hasn't got that | You have a `None` in your hand |
+| ZeroDivisionError | Divided by zero | An empty list |
+| FileNotFoundError | There's no such file | You're standing in another folder |
+
+### If there's no message
+Then the program does exactly what you *wrote*, not what you *meant*. Halve the way: print the values in the middle of the program. Are they right there? Then the mistake lies behind it, otherwise in front. Again halve. With 1,000 lines, ten steps are enough.
+
+```run Find the bug: the average is too low
+def average(numbers):
+    total = 0
+    for i in range(1, len(numbers)):
+        total += numbers[i]
+    return total / len(numbers)
+
+print(average([10, 20, 30]))          # should be 20
+
+def repaired(numbers):
+    total = 0
+    for n in numbers:                 # no counting, no mistake with counting
+        total += n
+    return total / len(numbers)
+
+assert repaired([10, 20, 30]) == 20
+assert repaired([7]) == 7
+print("repaired:", repaired([10, 20, 30]))
+```
+
+It began with 1 and so left out the first one. Notice the two `assert` lines: they're silent as long as everything is right, and shout as soon as it isn't. If you break something in three weeks, *they* will find it, not your user.
+
+### The rules of the detective
+Change only *one* thing at a time, otherwise you don't know what helped. Make the example smaller, until the mistake just barely still appears. Believe no assumption, print it: “that's certainly a number” is the most frequent wrong sentence. And explain the program aloud, line by line, to a friend or a rubber duck. In every second case you'll stop in the middle of the sentence and know it.
+
+! Don't wrap everything in `try … except: pass`. The mistake is still there, you've only gagged it.
+
+> Keep a small list of your own mistakes with their cures. After a month you'll notice that it's always the same five.
+
+? The last line says `AttributeError: 'NoneType' object has no attribute 'lower'`. What's the likely reason?
+* The variable contains None, for example because a function returned nothing
+- Lower case isn't allowed
+- The text is too long
+- Python is out of date
+= Something that should be a text is None. Look for where it was made.

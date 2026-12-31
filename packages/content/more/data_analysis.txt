@@ -78,3 +78,126 @@ A slice such as `sales[0]` or `sales[:, 1:3]` doesn't copy anything. It's a **vi
 - (100, 3)
 - A single number
 = The axis that's named disappears: the 100 rows are averaged away, one mean per column is left.
+
+# 2
+## 8 | start
+### A table that knows its names
+NumPy knows only places: row 3, column 1. In a real table, columns are called `price` and `city`, one is a number and the other a text, and rows have a label too. This is what a **DataFrame** is for: a bundle of columns of equal length, each with a name and a type of its own. A single column by itself is called a **Series**.
+
+```run Make one, and get to know it
+import pandas as pd
+
+df = pd.DataFrame({
+    "name": ["Asha", "Ravi", "Meera", "John"],
+    "city": ["Pune", "Delhi", "Pune", "Kochi"],
+    "marks": [91, 78, None, 85],
+})
+print(df)
+print(df.shape, df["marks"].mean(), df["marks"].isna().sum())
+print(df.dtypes)
+```
+
+Meera has no mark. pandas writes `NaN` for it, and the mean leaves it out. One more thing's striking: `marks` has become a decimal type, because the ordinary whole-number type knows no gap.
+
+### Three ways to get at something
+| Written | Gives | Remember |
+| `df["city"]` | A column, as a Series | One name |
+| `df[["name", "city"]]` | A smaller table | Two pairs of brackets: a list of names |
+| `df[df["marks"] > 80]` | Rows for which it's true | A mask |
+| `df.loc[2, "name"]` | By label | The end of a slice *is included* |
+| `df.iloc[2, 0]` | By place | The end *isn't* |
+
+```worked loc and iloc, after sorting
+given: After `df.sort_values("marks")`, Ravi with the label 1 stands on top
+find: `df.loc[0]` and `df.iloc[0]`
+- loc[0] | whoever has the *label* 0: Asha
+- iloc[0] | whoever stands *first*: Ravi
+answer: Two different people. After sorting or filtering, the labels stay with their rows. If you want fresh numbers: reset_index(drop=True).
+```
+
+### Several conditions
+Put each into its own brackets, and join with `&`, with an upright stroke for “or”, and `~` for “not”: `df[(df.city == "Pune") & (df.marks > 80)]`. The words `and` and `or` don't work here, because they'd want a single yes or no and not a whole column of them. The message for it, “truth value of a Series is ambiguous”, is one of the most frequent of all.
+
+### New columns
+`df["passed"] = df["marks"] >= 40` calculates for all rows at once. No loop. If you find yourself writing `for i in range(len(df))`, stop: there's nearly always a way in one line, a hundred times as fast.
+
+```run Without a loop: three new columns
+import pandas as pd
+
+df = pd.DataFrame({"item": ["Tea", "rice ", "LAMP"], "price": [20, 60, 450], "count": [5, 2, 1]})
+df["total"] = df["price"] * df["count"]
+df["item"] = df["item"].str.strip().str.title()
+df["size"] = pd.cut(df["total"], [0, 100, 200, 10_000], labels=["small", "medium", "large"])
+print(df.sort_values("total", ascending=False).to_string(index=False))
+```
+
+! Change with `df.loc[mask, "price"] = 0`, in a single pair of brackets. `df[mask]["price"] = 0` changes a copy that vanishes at once.
+
+> The first five commands with every new table: `shape`, `head()`, `dtypes`, `isna().sum()`, `describe()`. One minute, and you know whom you're dealing with.
+
+? What does `df[["price"]]` give?
+* A table with one column
+- A Series
+- A number
+- An error
+= Two pairs of brackets mean “these columns”, even if it's just one. With a single pair you get a Series.
+
+# 3
+## 8 | start
+### Don't trust a file you haven't seen
+A file has a name, a sender and mostly a history nobody tells you. The first ten minutes decide whether everything afterwards is right. So first look at it as *text*: the first ten lines, just as they are. Is it separated by commas or semicolons? Is there a heading? Are there lines above it (“Report of 3 May”)? What's written for “missing”: nothing, `-`, `N/A`, `999`?
+
+```run The same file, read carelessly and carefully
+import io
+import pandas as pd
+
+raw = """Report of 3 May
+id;name;joined;amount
+007;Asha;05/08/2026;1.200,50
+012;Ravi;17/08/2026;-
+013;Meera;01/09/2026;90,00
+"""
+careless = pd.read_csv(io.StringIO(raw), sep=";", skiprows=1)
+print(careless.dtypes.to_dict())
+
+df = pd.read_csv(io.StringIO(raw), sep=";", skiprows=1, dtype={"id": "string"},
+                 na_values=["-"], thousands=".", decimal=",")
+df["joined"] = pd.to_datetime(df["joined"], format="%d/%m/%Y")
+print(df)
+print("sum:", df["amount"].sum())
+```
+
+Four traps in five lines. A line above the heading. An id with leading zeros that would become 7. A dash for “missing” that makes the whole column a text. And numbers in the way of writing used in Germany, where 1.200,50 means one thousand two hundred and a half.
+
+### Which date is 05/08?
+In India the fifth of August, in the USA the eighth of May. pandas will guess, and it guesses without a word. So always *say* the format. The test: does a “month” above 12 occur in one of the two places? Then you know which one is the day.
+
+### Ask it questions
+| Question | Command | You're looking for |
+| How large? | `df.shape` | As many as the sender said? |
+| What's what? | `df.dtypes` | Numbers that are `object` or `str`: text got in |
+| Where are gaps? | `df.isna().mean()` | Columns with more than, say, 30% |
+| Anything twice? | `df.duplicated("id").sum()` | Must be 0 for a key |
+| Which values? | `df["city"].value_counts()` | “Pune”, “pune”, “PUNE ” |
+| Sensible limits? | `df.describe()` | Age −1, or 999 |
+
+```worked What does this summary tell?
+given: age: count 9,800 of 10,000; min −1; 50% 31; max 999
+find: Three findings
+- 200 missing | why? Is it the same people as with other gaps?
+- −1 and 999 | nobody is that old: marks for “unknown”
+- The mean | is spoiled by both, the median hardly
+answer: First make −1 and 999 into gaps, then calculate. And write down how many there were.
+```
+
+### Which format for storing?
+CSV can be read everywhere and forgets all types: tomorrow the date's a text again. **Parquet** keeps the types, is about a fifth of the size, and reads single columns without touching the others. Exchange with others in CSV, your own work in Parquet. And the file you were sent is never changed: put it in a folder `raw` and keep your hands off it.
+
+> Write down the numbers of rows at every step: 10,000 loaded, 9,993 without duplicates, 9,801 with an age. If something breaks later, this list tells you where.
+
+? A column of prices has the type `object` (`str` in newer versions). What's the most likely reason?
+* At least one cell contains text such as “-” or “₹”
+- The prices are too high
+- The file is too large
+- pandas doesn't know prices
+= A single cell that isn't a number turns the whole column into text.

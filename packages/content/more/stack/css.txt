@@ -114,3 +114,145 @@ The tools of the browser answer the question in ten seconds. Guessing takes ten 
 - Both mixed
 - Black
 = The order in the attribute plays no part. Only the order in the CSS file counts.
+
+# 2
+## 8 | 1
+### Choosing colours without being a painter
+Three are enough: one for text and background (nearly black, nearly white), one tone of grey for everything minor, and *one* strong colour for what's to be clicked on. Whoever uses the strong one for everything has none left when it matters.
+
+| Way of writing | Example | Good for |
+| Name | `tomato` | Trying out |
+| Hex | `#ff6347` | Copying from a design |
+| rgb | `rgb(255 99 71 / 50%)` | With transparency |
+| hsl | `hsl(9 100% 64%)` | Thinking: same tone, darker |
+
+With `hsl`, you can calculate: tone 0 to 360 round the colour wheel, saturation, lightness. For the button under the mouse, lower the lightness by ten per cent. With hex, you'd have to guess.
+
+### Can everybody read it?
+Light grey on white looks elegant, and in the sun it's invisible. So contrast is *measured*: 21:1 is black on white, 1:1 nothing at all. For ordinary text, at least 4.5:1 is demanded, for large text 3:1.
+
+```run Measure the contrast
+def lum(hexa):
+    parts = [int(hexa[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    parts = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+def contrast(a, b):
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+for text in ("#000000", "#595959", "#767676", "#aaaaaa"):
+    c = contrast(text, "#ffffff")
+    print(text, "on white", round(c, 2), "fine" if c >= 4.5 else "too weak")
+```
+
+And never let colour *alone* say something. About one man in twelve can't tell red and green apart well. “Fields in red are wrong” needs a sign or a word as well.
+
+### Colours with names
+Write your colours once, at the top, as variables: `:root { --accent: #d9480f; }`, and use `color: var(--accent)` everywhere. For a dark design, you then only change these few lines, inside `@media (prefers-color-scheme: dark)`.
+
+? Text in #aaaaaa on white has a contrast of about 2.3. What does that mean?
+* Too weak: at least 4.5 is needed for ordinary text
+- Perfect
+- Too strong
+- Only important for printing
+= Many people can't read it, in sunlight nobody can.
+
+## 8 | 2
+### Four numbers that make text readable
+| Property | Good value | Why |
+| Size | 1rem to 1.125rem for running text | Smaller is tiring on a phone |
+| Line height | 1.5 to 1.7, *without* a unit | The eye finds the next line |
+| Width of the line | About 45 to 75 characters: `max-width: 65ch` | Longer, and one loses the line |
+| Distance between paragraphs | About one line | One sees where a thought ends |
+
+If you change nothing but these four, any page looks twice as good.
+
+```worked Why the line height needs no unit
+given: body has 16px and `line-height: 1.5em`. A heading in it has 40px
+find: Its line height
+- With em | it's worked out once at the body: 24px, and *inherited as 24px*
+- 40px letters in 24px lines | overlap
+- Without a unit | 1.5 is inherited: 60px
+answer: 24px against 60px. So always write it without a unit.
+```
+
+### Asking for fonts in order
+`font-family: "Inter", system-ui, sans-serif;` means: this one, if not then the system's, if not then any without serifs. The last must be a general family, otherwise the browser takes what it likes. A font of your own is a file that has to be loaded, often 100 KB per weight. With `font-display: swap`, a replacement is shown until then. Two families, three weights: that's enough for nearly everything.
+
+Italics are for a few words, capitals for abbreviations. Whole paragraphs in capitals are read noticeably more slowly, since the words lose their outline.
+
+> Look at your page on a real phone, at arm's length, in daylight. It's the most honest test.
+
+? Why `max-width: 65ch` for text?
+* Lines that are too long are hard to follow
+- So that it loads faster
+- Because of the font
+- For printing
+= ch is the width of a zero, so 65ch is about 65 characters per line.
+
+# 3
+## 8 | 1
+### From the inside to the outside
+```layers The four rings of every element
+Content | text, picture
+Padding | air inside, in the element's own background colour
+Border | the line
+Margin | air outside, always transparent
+```
+
+A framed picture on the wall: the picture, the mount, the frame, the distance to the next one. If you ask yourself “margin or padding?”, ask: should the background colour go along? Should one be able to click there? Then padding. Is it distance to *others*? Then margin.
+
+| Written | Means |
+| `margin: 10px` | All four sides |
+| `margin: 10px 20px` | Top and bottom 10, left and right 20 |
+| `margin: 1px 2px 3px 4px` | Top, right, bottom, left: clockwise |
+| `margin: 0 auto` | Centred, if it has a width |
+| `padding-inline: 1rem` | Left and right, also right in Arabic |
+
+### Margins that swallow each other
+```worked How large is the gap?
+given: A heading with margin-bottom 30px, below it a paragraph with margin-top 20px
+find: The distance
+- One would think | 50px
+- But vertical margins in the normal flow | collapse: the larger one wins
+answer: 30px. Not a mistake but intention: otherwise the distances between paragraphs would be doubled. In a flex or grid container it doesn't happen; there one takes `gap`.
+```
+
+? A button's clickable area should be larger without the text growing. What do you raise?
+* padding
+- margin
+- line-height of the page
+- border-radius
+= Padding belongs to the element and can be clicked, margin doesn't.
+
+## 7 | 2
+### The width that isn't one
+```worked Why does the box stick out?
+given: `width: 300px; padding: 20px; border: 5px solid`, in a column of 300px
+find: The visible width, in both ways of counting
+- content-box, the old standard | 300 + 2 × 20 + 2 × 5 = 350
+- border-box | 300, and the content gets 250
+answer: 350px: it sticks out. With `box-sizing: border-box`, width means what everybody thinks it means.
+```
+
+That's why practically every project begins with `*, *::before, *::after { box-sizing: border-box; }`.
+
+### Fixed is mostly wrong
+On a phone 390 dots, on a monitor 2,560. A box of `width: 800px` is wrong on both. Better say *limits*: `width: 100%; max-width: 800px`. As wide as there's room, but never wider than sensible.
+
+| Wish | Written |
+| Never wider than the parent | `max-width: 100%`, for pictures always |
+| Not taller than the text needs | No height at all! |
+| At least this high | `min-height: 200px` |
+| Growing between two limits | `width: clamp(16rem, 50%, 40rem)` |
+| A fixed ratio | `aspect-ratio: 16 / 9` |
+
+Never give text a fixed `height`. As soon as somebody chooses larger letters or the text is translated, it runs out at the bottom.
+
+? A picture is 1,200px wide and bursts the column on a phone. Which line helps?
+* `max-width: 100%; height: auto;`
+- `width: 1200px;`
+- `overflow: visible;`
+- `margin: 0;`
+= It may shrink with the column, and keeps its proportions.

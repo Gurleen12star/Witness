@@ -96,3 +96,108 @@ FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY
 - ORDER BY
 - LIMIT
 = WHERE sees single rows before they're grouped, HAVING sees the finished groups.
+
+# 2
+## 8 | start
+### Many rows in, few rows out
+“How much did we sell per city?” Before the answer stands a picture: sort the receipts into piles, one per city, and add up each pile. That's `GROUP BY`. The number of rows afterwards is the number of piles, no matter how many receipts there were.
+
+```picture flow Three hand movements
+receipt | Receipts | one row each
+folder | Piles | GROUP BY city
+abacus | One number per pile | sum, count, avg
+```
+
+From this follows the rule beginners stumble over: after grouping, each output row stands for a *whole pile*. So in `SELECT`, only two things make sense: what's the same in the whole pile (the column you grouped by), and what's calculated from the pile. “The customer” of a pile with forty customers doesn't exist, and the database says so: *must appear in the GROUP BY clause*.
+
+```query Three questions, one pile each
+CREATE TABLE sales (city text, item text, amount int);
+INSERT INTO sales VALUES
+  ('Pune', 'tea', 20), ('Pune', 'rice', 60), ('Pune', 'tea', 20),
+  ('Delhi', 'tea', 25), ('Delhi', 'lamp', 450), ('Agra', 'rice', NULL);
+SELECT city,
+       count(*)              AS receipts,
+       count(amount)         AS with_amount,
+       count(DISTINCT item)  AS different_items,
+       sum(amount)           AS money
+FROM sales
+GROUP BY city
+ORDER BY city;
+```
+
+Look at Agra: one receipt, none with an amount, and the sum isn't 0 but NULL. All aggregates leave NULL out, and the sum of nothing is “unknown”. If you want 0, write `coalesce(sum(amount), 0)`.
+
+### The average trap
+```worked Which average did you want?
+given: Deliveries take 10, 20 and NULL (not measured) minutes
+find: `avg(minutes)` and `sum(minutes) / count(*)`
+- avg | leaves out NULL: 30 ÷ 2 = 15
+- sum ÷ count(*) | 30 ÷ 3 = 10
+answer: 15 is right if the third simply wasn't measured. 10 would be right if NULL meant 0 minutes. The database can't know that; you must.
+```
+
+And one more trap: two whole numbers divided give a whole number. `7 / 2` is 3. Write `7 / 2.0` or `sum(x)::numeric / count(*)`.
+
+### Counting with a condition
+“How many orders, and how many of them cancelled?” That doesn't take two queries. Put the condition *into* the counting: `count(*) FILTER (WHERE status = 'cancelled')`, or in every database `sum(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END)`. So a table can be turned: one row per city, one column per status.
+
+> Check every grouping with the grand total: do all the piles together give the same as without `GROUP BY`? If not, rows have been lost or doubled on the way.
+
+? A table has 1,000 rows and a column `status` with 4 different values, no NULLs. How many rows does `GROUP BY status` return?
+* 4
+- 1,000
+- 250
+- 5
+= One row per pile, however many lie in it.
+
+# 3
+## 9 | start
+### Two lists that belong together
+On one sheet stand customers, on the other orders. On the order there's no name, only a number: customer 7. To write a letter, you look with your finger: number 7, there he is. A `JOIN` does that for all rows at the same time. The number is the bridge: in one table it's the **primary key** (occurs once), in the other a **foreign key** (as often as you like).
+
+```query Inner and left, on the same two tables
+CREATE TABLE customers (id int PRIMARY KEY, name text);
+CREATE TABLE orders (id int, customer_id int, amount int);
+INSERT INTO customers VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meera');
+INSERT INTO orders VALUES (10, 1, 700), (11, 1, 90), (12, 2, 300);
+SELECT c.name, o.id AS order_id, o.amount
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+ORDER BY c.id, o.id;
+```
+
+Asha appears twice, since she has two orders. Meera appears with empty cells. Now delete the word `LEFT` and run it again: Meera is gone.
+
+| Join | Keeps | Typical question |
+| `JOIN` | Only those with a partner | Orders with their customers' names |
+| `LEFT JOIN` | All on the left | All customers, also those without orders |
+| `RIGHT JOIN` | All on the right | The same, turned round: rarely used |
+| `FULL JOIN` | All on both sides | What's missing on which side? |
+| `CROSS JOIN` | Everybody with everybody | All days × all shops |
+
+### Who has *none*?
+A small trick you'll need for ever: a left join, and then keep only those *without* a partner: `WHERE o.id IS NULL`. Customers who've never ordered, products nobody buys, pupils without marks.
+
+### The multiplication nobody noticed
+```worked The turnover doubles overnight
+given: One order of ₹700, with two payments of ₹350 each and three delivery notes. Somebody joins all three tables and adds up the amount
+find: The sum that comes out
+- order × payments | 2 rows
+- × notes | 2 × 3 = 6 rows, each with 700
+- sum | 4,200
+answer: ₹4,200 in place of ₹700. Two “many” sides at once multiply each other. First bring each side down to one row per order (with a grouping of its own), then join.
+```
+
+The habit that protects: count the rows before and after. If the table on the left had 1,000 rows, and you're joining something to it that's unique, there must be 1,000 afterwards as well.
+
+### Condition in ON or in WHERE?
+With a `LEFT JOIN` there's a great difference. `ON o.customer_id = c.id AND o.amount > 500` means: join only large orders, but keep *all* customers. `WHERE o.amount > 500` means: throw away every row for which that isn't true, including those with empty cells. And so your left join has secretly become an ordinary one.
+
+> Read a join aloud, with the numbers: “one customer, many orders: so the result has one row per *order*”. Whoever can say what one row stands for makes no mistake when adding.
+
+? All customers are to appear, also those without orders. Which join?
+* customers LEFT JOIN orders
+- customers JOIN orders
+- customers CROSS JOIN orders
+- orders LEFT JOIN customers
+= The table whose rows must all stay stands on the left.

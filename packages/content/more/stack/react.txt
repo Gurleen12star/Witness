@@ -128,3 +128,163 @@ Data flows from the top to the bottom: the parent gives the child something, the
 - Math.random()
 - The text of the line, even if two can be equal
 = It must be unique and stay the same. A random number would be new at every drawing and destroy everything.
+
+# 2
+## 8 | 1
+### Props are the arguments of a component
+A component is a function, and props are what's put into it. The parent decides, the child reads. Think of a letter: you may read what's in it, but you don't rewrite somebody else's letter.
+
+```jsx Give, unpack, use a standard value
+function Price({ amount, currency = "₹", old }) {
+  return (
+    <p>
+      {old && <s>{currency}{old}</s>} <strong>{currency}{amount}</strong>
+    </p>
+  );
+}
+
+<Price amount={60} old={75} />
+<Price amount={20} />
+```
+
+| You want to pass | You write |
+| A text | `title="Tea"` |
+| Anything else | `price={60}`, `tags={["veg"]}`, `onBuy={buy}` |
+| Yes | `open`, the same as `open={true}` |
+| An object with everything | `<Card {...dish} />`: short, but one no longer sees what's passed |
+
+```worked What arrives here?
+given: `<Rating stars="5" />` and in the component `stars + 1`
+find: The result
+- In quotes | it's a text: "5"
+- "5" + 1 | "51"
+answer: "51". Numbers belong in curly brackets: stars={5}.
+```
+
+### Talking upwards
+If the child wants to report something, it gets a function: `<Search onSearch={setQuery} />`. It calls `onSearch("tea")` and doesn't know what happens then. That's why the same search field can be used in ten places.
+
+? A child component wants to change a value that belongs to its parent. How?
+* The parent passes down a function, and the child calls it
+- It overwrites the prop
+- It uses a global variable
+- That's impossible
+= Data flows down, events flow up.
+
+## 9 | 2
+### What a component remembers
+An ordinary variable in a component is forgotten at every drawing: the function starts from the beginning. `useState` is a drawer that React keeps for this component. It gives two things: the content now, and a function to put in something new *and* to have it drawn again.
+
+```worked Three clicks in one, and only one counts
+given: `setN(n + 1); setN(n + 1); setN(n + 1);` with n = 0, in a single click
+find: n afterwards
+- In this drawing | n is a photograph: 0, and stays 0
+- Three times | setN(0 + 1)
+answer: 1. If the new value depends on the old one, pass a function: `setN((n) => n + 1)`, three times: 3.
+```
+
+This is the idea that everything hangs on: *state is a snapshot*. After `setN(5)`, n is still the old one until the next drawing.
+
+### Change by making something new
+React compares: is it the *same* object? Then nothing has happened. That's why `items.push(x)` changes the list and nothing appears on the page.
+
+| You want | Not | But |
+| Add | `items.push(x)` | `setItems([...items, x])` |
+| Remove | `items.splice(i, 1)` | `setItems(items.filter((t) => t.id !== id))` |
+| Change one | `items[i].done = true` | `setItems(items.map((t) => t.id === id ? { ...t, done: true } : t))` |
+| A field of an object | `user.name = "A"` | `setUser({ ...user, name: "A" })` |
+
+### Does it belong into the state at all?
+Three questions. Does it change? If no, it's a constant. Does it come from the parent? If yes, it's a prop. Can it be *calculated* from what's already there? Then calculate it. The number of open tasks isn't state; it's `todos.filter((t) => !t.done).length`. Two states that have to agree will one day disagree.
+
+If two components need the same thing, move it up to their nearest common parent, and pass it down to both.
+
+! No hooks in ifs or loops. React recognises the drawers by their *order*, so it must be the same at every drawing.
+
+? `items.push("tea"); setItems(items);` Nothing changes on the page. Why?
+* It's still the same list, so React sees no change
+- push is too slow
+- setItems needs two arguments
+- “tea” is no valid value
+= Give it a new list: setItems([...items, "tea"]).
+
+# 3
+## 8 | 1
+### From a list of data to a list of elements
+`map` makes something new out of each element, and in JSX a list of elements is simply shown. So “for each dish a card” isn't a loop with commands but a *translation*: a dish goes in, a card comes out.
+
+```jsx First choose, then sort, then draw
+const shown = dishes
+  .filter((d) => d.name.toLowerCase().includes(query.toLowerCase()))
+  .toSorted((a, b) => a.price - b.price);
+
+return shown.length === 0 ? (
+  <p>Nothing found for “{query}”.</p>
+) : (
+  <ul>
+    {shown.map((d) => <li key={d.id}>{d.name}, ₹{d.price}</li>)}
+  </ul>
+);
+```
+
+`toSorted` returns a new list. The older `sort` changes the original, and that's your state: so write `[...dishes].sort(…)` if you need it.
+
+### The key once more
+| Key | When the list is changed |
+| `key={d.id}` | React recognises each line again, and moves it |
+| `key={index}` | After deleting the first, all have different contents under the same name |
+| `key={Math.random()}` | Everything is thrown away and rebuilt, at every drawing |
+
+```worked Where does the key belong?
+given: `{dishes.map((d) => <li><DishCard key={d.id} dish={d} /></li>)}`
+find: Is that right?
+- The outermost element in map | is the li
+- The key | stands further inside
+answer: No. It belongs to what `map` returns directly: `<li key={d.id}>`.
+```
+
+And one more thing: a component can't read its `key`. If it needs the id, pass it as a prop too.
+
+? You filter a list for display. What belongs into the state?
+* The list and the search word; the filtered list is calculated
+- Only the filtered list
+- All three
+- Nothing
+= The filtered list follows from the other two at every drawing.
+
+## 7 | 2
+### Four ways of “only if”
+| Situation | Written |
+| Something or nothing | `{isNew && <Badge />}` |
+| Either or | `{open ? <Menu /> : <Button />}` |
+| Whole component not at all | `if (!user) return null;` at the top |
+| Many cases | An object or a small component of its own |
+
+If it gets longer than one line, put it into a variable above the `return`. JSX should be readable like a page, not like a puzzle.
+
+### Every list has four moods
+People build the case “there's data”, and forget the three others.
+
+```jsx All four thought of
+if (error) return <p role="alert">Couldn't load the menu. <button onClick={retry}>Try again</button></p>;
+if (!dishes) return <MenuSkeleton />;
+if (dishes.length === 0) return <p>No dishes yet. Add the first one.</p>;
+return <Menu dishes={dishes} />;
+```
+
+**Loading**: show grey shapes in the size of what's coming, so nothing jumps. **Empty**: say what one can do now. **Error**: say what happened, and offer to try again. **Full**: the normal case, last. The order counts: with an error there's usually no data either, and otherwise it'd load for ever.
+
+```worked What's shown while loading?
+given: `const [dishes, setDishes] = useState([])` and `if (dishes.length === 0) return <p>No dishes</p>`
+find: What the visitor sees in the first second
+- Start | an empty list
+- The condition | is fulfilled
+answer: “No dishes”, although they're on their way. “Not known yet” (null) and “none” (an empty list) are two different states. Begin with null.
+```
+
+? In which order are the moods best checked?
+* Error, loading, empty, full
+- Full, empty, loading, error
+- Loading, full, error, empty
+- It doesn't matter
+= Otherwise a failed request would look like endless loading or an empty list.

@@ -116,7 +116,7 @@ const BUDGETS = [
   // It lists five tracks: 56 courses, some 2,000 lessons and 1,500 problems by title. The next step,
   // if it grows again, is a list for each track.
   // It also draws all five desks, so that changing the track downloads nothing and loads no page.
-  { label: "Desk JavaScript", files: desk.js, maxBytes: 346 * KB },
+  { label: "Desk JavaScript", files: desk.js, maxBytes: 356 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },
@@ -130,7 +130,7 @@ const BUDGETS = [
   // one lesson or task at a time. Splitting it by course is the next step if it grows again.
   { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 240 * KB },
   { label: "Preview practice bank", files: lazy.filter(isPracticeBank), maxBytes: 190 * KB },
-  { label: "AI course", files: lazy.filter(isCourse), maxBytes: 105 * KB, each: true },
+  { label: "AI course", files: lazy.filter(isCourse), maxBytes: 140 * KB, each: true },
   { label: "Rounds and lists", files: lazy.filter(isRole), maxBytes: 60 * KB, each: true },
   { label: "Preview course text and canvas", files: lazy.filter(isCourseText), maxBytes: 690 * KB },
   { label: "College experiments", files: lazy.filter(isExperiments), maxBytes: 145 * KB },

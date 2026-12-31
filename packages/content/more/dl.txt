@@ -135,3 +135,170 @@ At the beginning it knows nothing: the loss is 0.693, which is ln 2, the value o
 - It can only answer with negative numbers
 - It needs too much memory
 = Following a slope needs a slope. A step is flat to the left and right of its edge.
+
+# 2
+## 8 | start
+### Why one layer isn't enough
+A single neuron draws one straight line. A few side by side draw a few lines. Only when a *second* layer looks at the opinions of the first can the lines be put together: “above line 1 *and* below line 2”. From two lines comes a strip, from three a triangle, from many any shape you like. The layers in between are called **hidden**, since one sees neither their inputs nor their outputs in the data.
+
+```run “Either … or” with two helpers and a judge
+step = lambda z: int(z > 0)
+
+def network(x1, x2):
+    at_least_one = step(x1 + x2 - 0.5)
+    both = step(x1 + x2 - 1.5)
+    return step(at_least_one - both - 0.5)      # one, but not both
+
+for x1 in (0, 1):
+    for x2 in (0, 1):
+        print(x1, x2, "->", network(x1, x2))
+```
+
+What 15,625 settings of a single neuron couldn't do is solved here by three, with weights one can think up in the head. In reality, nobody thinks them up: they're learned.
+
+### A layer is a multiplication of matrices
+If you write the weights of all neurons of a layer under one another, you get a table W. The whole layer is then one line:
+
+$ h = f(W x + b) | W has as many rows as the layer has neurons, and as many columns as there are inputs.
+
+```worked Follow the shapes
+given: A batch of 32 examples with 10 features each, a hidden layer of 64, 3 classes
+find: All the shapes, and the number of parameters
+- Input X | (32, 10)
+- First layer | (32, 10) · (10, 64) = (32, 64); parameters 10 × 64 + 64 = 704
+- Second layer | (32, 64) · (64, 3) = (32, 3); parameters 64 × 3 + 3 = 195
+answer: 899 parameters. The 32 passes through everywhere and occurs in no weight: the size of the batch has nothing to do with the model.
+```
+
+### The last layer depends on the question
+| Question | Output | Function | Loss |
+| A number (price) | 1 neuron | None | Squared error |
+| Yes or no | 1 neuron | Sigmoid | Binary cross-entropy |
+| One of k classes | k neurons | Softmax | Cross-entropy |
+| Several at once (tags) | k neurons | Sigmoid, each by itself | Binary cross-entropy each |
+
+The difference between the last two is often got wrong. A picture is *either* a cat *or* a dog: softmax, the probabilities add up to 1. But a film can be funny *and* sad: then each tag is asked for by itself.
+
+### Broad or deep?
+With enough neurons, a single hidden layer can imitate any reasonable function, a famous theorem. It only says nothing about *how many* are needed, and whether one finds them. In practice, several layers get by with far fewer, because they reuse things: out of edges come corners, out of corners windows, out of windows houses. Begin with two hidden layers of 64 to 256 neurons, and only go further if the training mistake doesn't get small.
+
+? A layer has 20 inputs and 5 neurons. How many parameters?
+* 105
+- 100
+- 25
+- 120
+= 20 × 5 weights plus one bias per neuron.
+
+# 3
+## 9 | start
+### Who was to blame?
+A football team loses 0:3. The coach wants to know how much each player contributed to it. He goes *backwards*: the goalkeeper let it in, but the defender didn't block, and he was only out of position because the pass in midfield was bad. The blame is passed back from station to station. **Backpropagation** does the same with the mistake of a network, only that each station calculates *exactly* how much it contributed.
+
+The tool for it is the chain rule: if y changes 3 times as fast as x, and z 2 times as fast as y, then z changes 6 times as fast as x. Along a path, slopes are multiplied. If several paths lead to the same place, they're added.
+
+```worked One neuron, forwards and backwards
+given: x = 2, w = 3, b = 1, target 10, loss L = (ŷ − 10)², with ŷ = w x + b
+find: How L reacts to w and b
+- Forwards | ŷ = 7, L = 9
+- dL/dŷ | 2 × (7 − 10) = −6
+- dŷ/dw = x = 2 | dL/dw = −6 × 2 = −12
+- dŷ/db = 1 | dL/db = −6
+answer: −12 and −6. Negative means: if w grows, the loss sinks. One step with learning rate 0.01: w = 3.12, b = 1.06, ŷ = 7.3, L = 7.29. It's got better.
+```
+
+### Four rules are enough
+| Station | Passes back |
+| Plus | The same slope to both |
+| Times | To each the slope × the *other* value |
+| ReLU | The slope if it was active, otherwise 0 |
+| Two paths from one place | Add up |
+
+Whoever has these four in his head can work out any network by hand. Libraries do nothing else. They note, on the way forwards, what was calculated from what, and then go through the notes backwards.
+
+```run A tiny automatic differentiator, and the proof
+class Value:
+    def __init__(self, v, parents=()):
+        self.v, self.grad, self.parents = v, 0.0, parents
+    def __add__(self, o): return Value(self.v + o.v, ((self, 1.0), (o, 1.0)))
+    def __mul__(self, o): return Value(self.v * o.v, ((self, o.v), (o, self.v)))
+    def back(self, g=1.0):
+        self.grad += g                       # several paths: add
+        for p, slope in self.parents:
+            p.back(g * slope)                # along a path: multiply
+
+def loss(w, b):
+    d = w * Value(2.0) + b + Value(-10.0)
+    return d * d
+
+w, b = Value(3.0), Value(1.0)
+loss(w, b).back()
+eps = 1e-5
+numeric = (loss(Value(3 + eps), Value(1.0)).v - loss(Value(3 - eps), Value(1.0)).v) / (2 * eps)
+print("backwards:", w.grad, b.grad, "| by trying:", round(numeric, 4))
+```
+
+Fifteen lines, and it's the principle of the large libraries. And the last line shows how to *check* it: wiggle a weight a tiny bit up and down and look at how the loss moves. If the two numbers agree, the slopes are right.
+
+### Why backwards, and not forwards?
+One could wiggle every weight and look. With a million weights, that'd be a million runs *per step*. Going backwards gives all the slopes together, for about the price of two to three forward runs. Without this difference there would be no deep learning.
+
+! In long chains, slopes are multiplied many times. Many factors of 0.25 give nearly nothing (they vanish), many of 1.5 something enormous (they explode). Half of the inventions of the coming modules exist because of this one sentence.
+
+? Two paths lead from a weight to the loss, with slopes 3 and −1. What's the total slope?
+* 2
+- −3
+- 3
+- 4
+= Along a path one multiplies, across paths one adds.
+
+# 4
+## 8 | start
+### Downhill in the fog
+You stand on a mountain, in thick fog, and want to get down to the valley. You see nothing, but you feel under your feet where it goes down. So: a step in this direction, feel again, the next step. That's all of training. The mountain is the loss, your position is the weights, the slope under your feet is the gradient.
+
+$ w ← w − η × slope | η is the length of the step: the learning rate.
+
+```run Three step lengths in the same valley
+def walk(rate, steps=8):
+    w, path = 10.0, []
+    for _ in range(steps):
+        w = w - rate * 2 * w            # the valley is w², its slope 2w
+        path.append(round(w, 2))
+    return path
+
+for rate in (0.01, 0.3, 1.05):
+    print(rate, walk(rate))
+```
+
+Too small: after eight steps still nearly at the top. Suitable: quickly down. Too large: over the valley and up on the other side, higher each time. If your loss goes to `nan`, this is nearly always the reason. So try 0.1, 0.01, 0.001 and 0.0001 first, for a few minutes each, and take the largest one that still falls quietly.
+
+### Not all, not one, but a handful
+Calculating the slope from *all* a million examples is exact and slow. From a single one it's quick and wild. So one takes a **batch** of, say, 64. The direction is roughly right, and one can take 15,000 steps in the time of one.
+
+```worked How many steps is that?
+given: 50,000 examples, batches of 128, 20 epochs
+find: Steps altogether
+- Per epoch | 50,000 ÷ 128 = 390.6: so 391
+- Altogether | 391 × 20 = 7,820
+answer: 7,820 small corrections. An **epoch** is once through all the examples.
+```
+
+### Help on the way
+**Momentum**: a ball rolls on and doesn't let itself be thrown off course by each pebble. It averages the last directions. **Adam**: besides that, each weight gets a step length of its own; whoever moved a lot takes smaller ones. As a beginning, Adam with 0.001 is right for nearly everything. **Schedules**: large steps at first, small ones towards the end, so as not to stagger about on the valley floor. And with large networks a **warm-up**: the first few hundred steps small, till things have settled.
+
+### Reading the curve
+| The loss … | Probably |
+| falls quietly | Good: let it run |
+| falls too slowly | Learning rate too small |
+| jumps wildly or becomes nan | Too large |
+| doesn't move from the start | A bug: wrong labels, no `zero_grad`, wrong output |
+| falls in training, rises on new data | Learned by heart: stop, brake |
+
+> The best test before any long training: can the network learn *ten* examples by heart? If it doesn't get the loss to nearly 0 there, something's broken, and more data won't help.
+
+? The loss becomes larger from step to step, then nan. What do you try first?
+* A learning rate ten times smaller
+- More layers
+- More epochs
+- A larger learning rate
+= The steps leap over the valley. Shorter ones find their way in.

@@ -94,7 +94,7 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
   python_zero: {
     title: "Python From the First Line",
     blurb: "Never written code? Start here: what a program is, up to functions and small projects.",
-    hours: 34,
+    hours: 35,
     needs: [],
     tracks: ["data_science", "ai_ml", "dsa", "hft"],
   },
@@ -139,7 +139,7 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
   data_analysis: {
     title: "Data Analysis with NumPy and pandas",
     blurb: "Load, clean, reshape and explore a messy dataset until it tells you something true.",
-    hours: 26,
+    hours: 27,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
@@ -154,7 +154,7 @@ export const DESK_COURSES_INFO: Record<DeskCourseId, DeskCourseInfo> = {
     title: "Machine Learning",
     blurb:
       "Regression to ensembles, built from scratch first, then with scikit-learn, judged on held-out data.",
-    hours: 37,
+    hours: 38,
     needs: ["maths_ml", "stats_ml", "data_analysis"],
     tracks: ["data_science", "ai_ml"],
   },

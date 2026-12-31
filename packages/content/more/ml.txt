@@ -132,3 +132,232 @@ It works, and it shows at the same time why nobody does it like this. With 2 scr
 - That a model has parameters
 - That there's a validation pile
 = The inputs come from another world than the examples. The test result from the city says little about the village.
+
+# 2
+## 9 | start
+### The straight line, with a pencil
+You have five flats on squared paper: size to the right, price upwards. Take a ruler and lay it so that it goes through the cloud “as well as possible”. You've just done linear regression, and your eye did it astonishingly well. Now we want to say *exactly* what “as well as possible” means, so that a machine can do it with a hundred columns, where no eye can help any more.
+
+From each point, draw a vertical line to the ruler. Its length is the mistake for this flat, the **residual**. Square all of them, add them up. The line for which this sum is smallest wins.
+
+$ slope w = Σ (x − x̄)(y − ȳ) ÷ Σ (x − x̄)², intercept b = ȳ − w x̄ | Two formulas, and the best line stands there.
+
+```worked By hand, with four points
+given: x = 1, 2, 3, 4 and y = 3, 5, 6, 10
+find: The best line, and its prediction for x = 5
+- Means | x̄ = 2.5, ȳ = 6
+- Σ(x − x̄)(y − ȳ) | (−1.5)(−3) + (−0.5)(−1) + (0.5)(0) + (1.5)(4) = 4.5 + 0.5 + 0 + 6 = 11
+- Σ(x − x̄)² | 2.25 + 0.25 + 0.25 + 2.25 = 5
+- w | 11 ÷ 5 = 2.2
+- b | 6 − 2.2 × 2.5 = 0.5
+answer: ŷ = 2.2x + 0.5. For x = 5: 11.5.
+```
+
+The line always goes through the point of the two means. With that you can check every sketch.
+
+& least-squares
+
+### Why squares?
+| Alternative | Why not simply? |
+| Add up the mistakes as they are | Plus and minus cancel: a terrible line can have the sum 0 |
+| Without a sign, added up | Works, and is calmer with outliers, but has no simple formula |
+| Squared | One formula, one solution, and large mistakes count heavily |
+
+The last remark is both a virtue and a vice: a single flat with a typing error (900 lakh in place of 90) pulls the whole line towards itself. So look at the picture *before* you calculate.
+
+### Reading the two numbers
+w = 2.2 means: “In this data, flats that are one unit larger cost 2.2 more *on average*.” It doesn't mean: “If I enlarge my flat by one unit, it'll be worth 2.2 more.” The first is a comparison between different flats, the second a claim about an intervention. Larger flats may also lie in better areas.
+
+The intercept b is the prediction for size 0. For flats that's nonsense, and that doesn't matter: it only holds the line at the right height. Never read it as if there were a flat without floor space.
+
+### How good is it?
+$ R² = 1 − Σ(y − ŷ)² ÷ Σ(y − ȳ)² | Compared with “always the mean”: how much smaller has the mistake become?
+
+R² = 0.7 says: 70% of the differences in price are explained by the line. 0 says: no better than the mean. On *new* data it can even be negative, that is, worse than the mean. And a high R² proves nothing about the shape: a curve through which one lays a line can have 0.95 and still be systematically wrong at both ends.
+
+```run Look at the residuals: they tell what the line has missed
+import numpy as np
+
+x = np.arange(1, 11)
+y = x ** 2                                   # in truth a curve
+w, b = np.polyfit(x, y, 1)
+r = y - (w * x + b)
+print("R2 =", round(1 - (r ** 2).sum() / ((y - y.mean()) ** 2).sum(), 3))
+print("residuals:", r.round(0).astype(int))
+```
+
+R² is 0.95, wonderful. But the residuals are first plus, then minus, then plus: a pattern. A good model leaves behind *noise*, no pattern.
+
+> Draw the residuals over the predictions. A shapeless cloud: fine. An arch: something bent is missing. A funnel: the mistakes grow with the size, so try the logarithm of the price.
+
+? The residuals form a clear U shape. What does that tell you?
+* The relation isn't a straight line: a bent term is missing
+- The model is perfect
+- There's too much data
+- The learning rate was too large
+= What's left over still contains a pattern that a better model could use.
+
+# 3
+## 8 | start
+### A line isn't enough for yes and no
+Will this mail be spam? The answer isn't a number like 2.7 but yes or no. One could write spam as 1 and not-spam as 0 and draw the best straight line. But then the line says 1.4 for some mails and −0.3 for others. What's that supposed to mean? What we want is a number between 0 and 1 that can be read as a *probability*.
+
+The trick: first weigh and add as before, giving any number z. Then push z through a curve that bends everything into the range from 0 to 1.
+
+$ p = 1 ÷ (1 + e⁻ᶻ), z = w₁x₁ + w₂x₂ + … + b | Weigh, add, bend: logistic regression.
+
+| z | −4 | −2 | 0 | 2 | 4 |
+| p | 0.02 | 0.12 | 0.50 | 0.88 | 0.98 |
+
+At z = 0, the model is exactly undecided. In the middle, a small change has a great effect, at the edges hardly any: whoever's already sure isn't shaken by one more word.
+
+```worked How sure is the filter?
+given: w for “prize” is 2.0, for “meeting” −3.0, for each exclamation mark 0.5, b = −1. A mail contains “prize” and three exclamation marks
+find: The probability of spam
+- z | 2.0 + 3 × 0.5 − 1 = 2.5
+- p | 1 ÷ (1 + e^−2.5) = 1 ÷ 1.082 ≈ 0.92
+- If “meeting” stood in it too | z = −0.5, p ≈ 0.38
+answer: 92%. One word takes it down to 38%. And one sees *why*: every weight can be read.
+```
+
+### From probability to decision
+The model says 0.92. Whether the mail goes to the spam folder isn't decided by the model but by a **threshold**, and that's yours. 0.5 is only a habit. If a lost job offer is much worse than one advertisement more, take 0.95.
+
+```run The same model, three thresholds
+p =     [0.97, 0.92, 0.85, 0.70, 0.55, 0.40, 0.30, 0.10]
+truth = [1,    1,    0,    1,    1,    0,    0,    0]      # 1 = spam
+for t in (0.9, 0.5, 0.2):
+    caught = sum(q >= t and y for q, y in zip(p, truth))
+    wrong = sum(q >= t and not y for q, y in zip(p, truth))
+    print(f"threshold {t}: {caught} of {sum(truth)} spam caught, {wrong} good mails lost")
+```
+
+There's no setting at which both are ideal. Whoever wants to catch more also loses more. That's no weakness of this model but the nature of the thing.
+
+### How it learns
+For the straight line, there was a formula. Here there isn't, and one walks downhill: start somewhere, look in which direction the mistake gets smaller, take a small step, repeat. As a measure for the mistake, one takes the **log-loss**: whoever says 99% and is wrong pays dearly, whoever says 55% and is wrong pays little. So the model learns not only to be right, but also to be *honestly* sure.
+
+! Despite its name, logistic regression isn't a regression but a classifier. The name is a historical accident, and a popular trick question.
+
+? z = 0. What does the model say?
+* 50%: completely undecided
+- 0%
+- 100%
+- That it can't be calculated
+= 1 ÷ (1 + e⁰) = 1 ÷ 2.
+
+# 4
+## 9 | start
+### The guard who never raises the alarm
+Of 1,000 people, 10 have a rare illness. A test that tells *everybody* “you're healthy” is right 990 times: 99% accuracy! And it finds not a single ill person. Accuracy asks “how often right?” and doesn't care *which* mistakes. When one of the groups is rare, it's nearly worthless.
+
+So count the four cases separately.
+
+| | Test says ill | Test says healthy |
+| Is ill | True alarm (TP) | Missed (FN) |
+| Is healthy | False alarm (FP) | Rightly calm (TN) |
+
+$ recall = TP ÷ (TP + FN), precision = TP ÷ (TP + FP) | Of the ill, how many found? Of the alarms, how many genuine?
+
+```worked A better test
+given: 1,000 people, 10 ill. The test finds 9 of the ill, and wrongly alarms 90 of the healthy
+find: Accuracy, recall, precision
+- TP, FN, FP, TN | 9, 1, 90, 900
+- Accuracy | 909 ÷ 1,000 = 90.9%
+- Recall | 9 ÷ 10 = 90%
+- Precision | 9 ÷ 99 = 9.1%
+answer: By accuracy, it's *worse* than the useless one (99%). In truth, it's the only one that helps. Nine of ten alarms are false, though, so an alarm is a reason for a second test, not for treatment.
+```
+
+Why is the precision so low when the test is so good? Because the healthy ones are so many. One in eleven of 990 is more than nine in ten of 10. This surprises even doctors, and it holds for fraud, terrorism and rare defects in just the same way.
+
+### Which one counts for me?
+| Missing is expensive → recall | False alarm is expensive → precision |
+| Cancer screening | Spam filter |
+| Fire alarm | Blocking accounts |
+| Fraud with large sums | Advertising with a costly letter |
+
+If one number is demanded, one takes the F1 value, a kind of mean that's only high when *both* are high. With 90% and 9.1% it's 0.165, not 0.5. Better than any single number is the honest sentence: “finds nine of ten, and of ten alarms, one is genuine”.
+
+### One division is luck
+Divided once into training and test, the result depends on who happens to be where. **Cross-validation** makes five divisions: each time another fifth is the exam, and in the end there are five numbers. Their mean is steadier, and their spread tells how much one may trust it.
+
+```run Five exams instead of one
+import random
+
+random.seed(5)
+data = [(x, int(x + random.gauss(0, 12) > 50)) for x in (random.uniform(0, 100) for _ in range(100))]
+
+def learn(rows):                      # the best threshold on the training rows
+    return max(range(0, 101), key=lambda t: sum((x > t) == bool(y) for x, y in rows))
+
+scores = []
+for k in range(5):
+    test = data[k * 20:(k + 1) * 20]
+    train = data[:k * 20] + data[(k + 1) * 20:]
+    t = learn(train)
+    scores.append(sum((x > t) == bool(y) for x, y in test) / 20)
+print("five results:", scores, " mean:", round(sum(scores) / 5, 2))
+```
+
+! Whatever is learned from the data (means, scales, chosen columns) must be learned anew *inside each fold*, only from its training part. Otherwise the exam has been peeped at.
+
+? 1% of all payments are fraud. A model reaches 99% accuracy. What do you say?
+* That may be a model that never finds fraud: show me recall and precision
+- Excellent
+- Too good, certainly leakage
+- 1% better would be perfect
+= “Always no” reaches 99% as well.
+
+# 5
+## 8 | start
+### The pupil who learns by heart
+Two pupils prepare with ten old exams. One understands the way of solving. The other learns all the solutions by heart. In the test *with the old tasks* the second one is better: 100%. In the exam with new ones he fails. That's **overfitting**: the model has learned the noise and the coincidences of the examples as if they were rules.
+
+```run Ever more flexible curves through twelve points
+import numpy as np
+
+rng = np.random.default_rng(3)
+f = lambda x: np.sin(3 * x)
+x, xt = np.sort(rng.uniform(0, 2, 12)), np.linspace(0.1, 1.9, 200)
+y, yt = f(x) + rng.normal(0, 0.2, 12), f(xt) + rng.normal(0, 0.2, 200)
+for d in (1, 3, 5, 9):
+    c = np.polyfit(x, y, d)
+    e = lambda a, b: np.sqrt(np.mean((np.polyval(c, a) - b) ** 2))
+    print(f"degree {d}: training {e(x, y):.2f}   new data {e(xt, yt):.2f}")
+```
+
+The mistake on the training data only ever falls. The one on new data falls first, and then explodes. Between the two lies the best model, and it can be found *only* with data that wasn't learned from.
+
+### How do I recognise it?
+| Training | New data | Diagnosis | What helps |
+| Bad | Bad | Too simple | Better features, more flexible model |
+| Good | Good | Just right | Leave it alone |
+| Very good | Bad | Learned by heart | More data, simpler, brakes |
+
+It's remarkable how many people buy more data when the first line applies. It won't help: a ruler can't draw a curve, whether through ten points or ten thousand.
+
+### Brakes
+**Regularisation** means: a model pays for complexity. To the mistake, one adds a fine for large weights. A weight may only become large if it reduces the mistake by more than it costs.
+
+$ minimise: mistake + λ Σ w² (ridge), or mistake + λ Σ ∣w∣ (lasso) | λ is the strength of the brake.
+
+```compare Ridge (squares) | Lasso (absolute values)
+Makes weights | Small, but rarely 0 | Some exactly 0
+Good when | Many features each help a little | Only a few count
+Two nearly equal features | Shares it between them | Takes one, more or less by chance
+same: λ = 0 is no brake at all, λ very large makes everything 0.
+```
+
+Which λ? Try several, each ten times the one before (0.01, 0.1, 1, 10), and let cross-validation decide. And scale the features first: otherwise a column in millimetres is punished differently from the same one in metres.
+
+Other brakes do the same in other words: limit the depth of a tree, stop a network before it begins to learn by heart, leave out neurons at random, average many models.
+
+> Before you brake, check whether more *different* data can be had. It's the best remedy of all, and the only one without a price in accuracy.
+
+? Training error 12%, error on new data 13%, a person manages 3%. What do you do?
+* Make the model stronger or the features better: it's too simple
+- Brake harder
+- Collect ten times the data
+- Nothing: the two are close together
+= Both are bad and close together: that's bias. Brakes and more data would hardly change it.
