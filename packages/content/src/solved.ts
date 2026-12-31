@@ -185,6 +185,16 @@ function wordRows(problems: readonly SolvedProblem[]): string[][] {
 /** Names of checks that say nothing to a reader. */
 const DULL_LABEL =
   /^(?:Hidden case|Another (?:input|sheet)|This sheet|These tables|The same (?:tables|folders)|Gives the right rows|Works on other rows|It runs$|Test \d)/i;
+/** A tag in running text is shown as code, or the page would show its letters bare. */
+const asCode = (text: string) =>
+  text
+    .split(/(`[^`]*`)/)
+    .map((part) =>
+      part.startsWith("`")
+        ? part
+        : part.replace(/<\/?[a-z][^<>`]*>|<!--.*?-->|<!doctype[^<>`]*>/gi, "`$&`"),
+    )
+    .join("");
 const HELP = /^One way to begin:/;
 
 /** What lists of nodes and trees need around them, short enough to be read. */
@@ -324,7 +334,7 @@ export function solvedBlocks(
     if (hints.length)
       blocks.push(
         { type: "p", text: "**How to think about it**" },
-        { type: "list", ordered: true, items: hints },
+        { type: "list", ordered: true, items: hints.map(asCode) },
       );
     if (idea) blocks.push({ type: "p", text: `**Why it works.** ${idea}` });
     const files = Object.entries(secret.solution).filter(
@@ -356,10 +366,10 @@ export function solvedBlocks(
     if (labels.length > 1)
       blocks.push(
         { type: "p", text: "**The cases it must stand**" },
-        { type: "list", items: labels.slice(0, 7) },
+        { type: "list", items: labels.slice(0, 7).map(asCode) },
       );
     for (const text of (secret.commonMistakes ?? []).slice(0, 3))
-      blocks.push({ type: "note", tone: "warning", text: `A common mistake: ${text}` });
+      blocks.push({ type: "note", tone: "warning", text: `A common mistake: ${asCode(text)}` });
   });
   const rows = wordRows(problems);
   if (rows.length > 1)
