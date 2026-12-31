@@ -1,3 +1,172 @@
+# 1
+
+## 7 | start
+### Count the islands
+```run One bucket of paint for each
+def islands(g):
+    g = [list(r) for r in g]; n = 0
+    def paint(r, c):
+        if 0 <= r < len(g) and 0 <= c < len(g[0]) and g[r][c] == "1":
+            g[r][c] = "."
+            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)): paint(r + a, c + b)
+    for r in range(len(g)):
+        for c in range(len(g[0])):
+            if g[r][c] == "1": n += 1; paint(r, c)
+    return n
+print(islands(["11000", "11000", "00100", "00011"]))
+```
+
+Walk over the map. At the first bit of land, count 1 and pour paint over it: it flows to all connected land. What's painted isn't counted again. So the number of *buckets* is the number of islands.
+
+Each cell is painted at most once and looked at a few times, so rows × columns steps, however twisted the coast is.
+
+? Two pieces of land only touch at a corner. One island or two?
+* Two, if only up, down, left and right count. *Ask*
+- Always one
+- It depends on the size
+= With eight neighbours, it'd be one. The program changes by four pairs of numbers.
+
+## 6 | t1
+### Without recursion, and with a count
+```run The largest island, with your own pile
+def largest(g):
+    seen, best = set(), 0
+    for r in range(len(g)):
+        for c in range(len(g[0])):
+            if g[r][c] == "1" and (r, c) not in seen:
+                pile, size = [(r, c)], 0; seen.add((r, c))
+                while pile:
+                    y, x = pile.pop(); size += 1
+                    for a, b in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                        if 0 <= a < len(g) and 0 <= b < len(g[0]) and g[a][b] == "1" and (a, b) not in seen: seen.add((a, b)); pile.append((a, b))
+                best = max(best, size)
+    return best
+print(largest(["1101", "1001", "0111"]))
+```
+
+Mark a cell when you put it *on* the pile, not when you take it off. Otherwise, the same cell gets on it several times. A map with a million cells of land would crash the recursive version; this one doesn't mind.
+
+## 5 | deep
+### Three ways to store it
+| Way | Memory | “Are a and b connected?” | “Who are a's neighbours?” |
+| Table n × n | n² | 1 step | n steps |
+| List for each point | n + m | As many as a has | As many as a has |
+| List of all lines | m | m | m |
+
+A million people with 200 friends each: the table has 10¹² cells, the lists 200 million entries. So it's nearly always lists: `friends = defaultdict(list)`. The table is good for up to about 1,000 points, and when nearly everybody is connected with everybody.
+
+**Two colours?** Paint a point red, its neighbours blue, theirs red … If a neighbour already has your colour, it can't be done: there's a circle of odd length.
+
+## 4 | t2
+### Test yourself
+```worked How many roads are missing?
+given: 10 towns in 4 groups that aren't connected with each other
+find: The roads needed so that everybody can reach everybody
+- 4 groups | each new road joins two of them
+answer: 3. Always one fewer than there are groups.
+```
+
+# 2
+
+## 7 | start
+### Ring after ring
+```run Shortest way through a maze
+from collections import deque
+maze = ["S.#.", "..#.", "...E"]
+def steps(m):
+    q, dist = deque([(0, 0)]), {(0, 0): 0}
+    while q:
+        r, c = q.popleft()
+        if m[r][c] == "E": return dist[r, c]
+        for a, b in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= a < len(m) and 0 <= b < len(m[0]) and m[a][b] != "#" and (a, b) not in dist: dist[a, b] = dist[r, c] + 1; q.append((a, b))
+print(steps(maze))
+```
+
+First come all cells at distance 1, then all at 2, then 3 … Since the queue is first in, first out, nobody can push in. So when you reach the goal *for the first time*, it was the shortest way.
+
+With a pile instead of the queue, it would be depth-first: that also finds a way, only not the shortest. One word in the program changes the meaning completely.
+
+Mazes aren't always made of walls. “From *cat* to *dog* by changing one letter at a time” is a maze as well: words are the cells.
+
+? All steps cost the same. What if some cost 5 and others 1?
+* Then the first arrival isn't always the cheapest: Dijkstra
+- It still works
+- Take a pile
+= Ring after ring only works with equal steps.
+
+## 5 | deep
+### An order for things that need each other
+```run Kahn's way, with a check for circles
+from collections import deque
+def order(needs):
+    waiting = {t: len(n) for t, n in needs.items()}; opens = {t: [] for t in needs}
+    for t, n in needs.items():
+        for x in n: opens[x].append(t)
+    q, out = deque(t for t in needs if not waiting[t]), []
+    while q:
+        t = q.popleft(); out.append(t)
+        for u in opens[t]:
+            waiting[u] -= 1
+            if not waiting[u]: q.append(u)
+    return out if len(out) == len(needs) else "a circle!"
+print(order({"python": [], "databases": ["python"], "web": ["python"], "project": ["databases", "web"]})); print(order({"a": ["b"], "b": ["a"]}))
+```
+
+Take whatever needs nothing more, cross it out in all others, go on. If something's left at the end, it waits for itself in a circle.
+
+## 4 | t2
+### Test yourself
+```worked Rotten oranges
+given: A crate, several are rotten. Each minute, their neighbours rot. When's everything rotten?
+find: The approach
+- Several starts | *all* rotten ones go into the queue at once, with minute 0
+- Ring after ring | the last number is the answer
+- Something fresh left? | never
+answer: One search with many beginnings, not one for each orange.
+```
+
+# 3
+
+## 8 | start
+### Always the nearest next
+```run Dijkstra on a small map
+import heapq
+roads = {"home": {"park": 2, "shop": 6}, "park": {"shop": 3, "school": 8}, "shop": {"school": 2}, "school": {}}
+def shortest(start):
+    dist, h = {}, [(0, start)]
+    while h:
+        d, here = heapq.heappop(h)
+        if here in dist: continue
+        dist[here] = d; print(f"  {here} is settled at {d}")
+        for there, w in roads[here].items():
+            if there not in dist: heapq.heappush(h, (d + w, there))
+    return dist
+shortest("home")
+```
+
+The shop looks like 6 at first. By way of the park, it's only 5. That's why a place is only settled when it's *taken out* of the heap: at this moment, it's the nearest of all open ones, and every detour would be longer still.
+
+This last thought needs roads that are never negative. If one brought you 4 back, a “settled” place could become cheaper after all. For that, there's Bellman–Ford: slower, but honest.
+
+? When's the shortest way to *school* certain?
+* When school comes out of the heap
+- When it first goes in
+- At the very end only
+= It may go in several times. Only the smallest counts.
+
+## 5 | deep
+### Pick the tool in ten seconds
+| Clue in the text | Tool |
+| “Fewest steps”, all roads equal | BFS |
+| “Cheapest”, no negative ones | Dijkstra |
+| Some roads cost 0, others 1 | BFS with a deque: 0 to the front |
+| Negative roads, or “at most k stops” | Bellman–Ford, k rounds |
+| All pairs, up to 400 points | Floyd–Warshall, three loops |
+| “Connect all as cheaply as possible” | Minimum spanning tree |
+
+The last one gets mixed up with shortest ways. A spanning tree uses the least cable *altogether*. The way between two houses in it may still be a long detour. **Kruskal**: sort the roads, take the cheapest, skip it if both ends are already connected (union–find).
+
 # 4
 ## 10 | start
 ### Points and lines, nothing more
@@ -83,3 +252,39 @@ while queue:
 - Sorting the edges
 - Any of them
 = It visits the points in order of their distance, so the first arrival is the shortest.
+
+# 5
+
+## 8 | start
+### Can everybody get back?
+```run Strong groups in one-way streets
+streets = {1: [2], 2: [3], 3: [1, 4], 4: [5], 5: [4], 6: [5]}
+def reach(g, s):
+    seen, pile = {s}, [s]
+    while pile:
+        for v in g.get(pile.pop(), []):
+            if v not in seen: seen.add(v); pile.append(v)
+    return seen
+back = {}
+for a, bs in streets.items():
+    for b in bs: back.setdefault(b, []).append(a)
+print({tuple(sorted(reach(streets, s) & reach(back, s))) for s in streets})
+```
+
+From 1 you get to 4, but never back. {1, 2, 3} are a group in which everybody can reach everybody, {4, 5} another, and 6 is alone.
+
+The idea: “Whom can I reach?” and “Who can reach me?” (the same streets, turned round). Whoever's in both sets belongs to my group. For large maps, one doesn't do this for each point. Kosaraju needs two walks altogether, Tarjan one. If you press each group into one point, the rest has no circles, and can be put in order.
+
+? A map has one single strong group. What does it mean for a taxi driver?
+* From anywhere, you get to anywhere
+- All streets are two-way
+- There's one street
+= One-way streets are fine, as long as they close in circles.
+
+## 4 | t2
+### Test yourself
+? Which street, when it's closed, cuts the town in two?
+* One that lies on no circle: a *bridge*
+- The longest
+- The one in the middle
+= On a circle, one can always go round the other way.

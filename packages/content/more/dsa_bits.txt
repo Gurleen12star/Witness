@@ -76,3 +76,132 @@ for mask in range(1 << len(things)):
 - 18
 - It depends on the order
 = Equal pairs cancel to 0, and 0 ^ 9 is 9.
+
+## 5 | deep
+### Watch one bit disappear
+```run Count ones, find the lowest, test for powers
+def ones(n):
+    k = 0
+    while n: print(f"  {n:06b}"); n &= n - 1; k += 1
+    return k
+print(ones(44)); print("lowest one of 44:", 44 & -44, "| power of two?", [n for n in range(1, 40) if n & (n - 1) == 0])
+```
+
+44 is 101100. Subtracting 1 turns the lowest one into 0 and all zeros behind it into ones: 101011. *And* of both removes just this one. So the loop runs as often as there are ones, not as often as there are places.
+
+`n & -n` keeps *only* the lowest one. That's the little engine in the Fenwick tree.
+
+! In Java and C++, a shift by 32 or more places does strange things, and `1 << 31` is negative. Write `1L << k` there. Python's numbers have no end, so `~5` is −6, and one often adds `& 0xFFFFFFFF`.
+
+# 2
+
+## 8 | start
+### Pairs vanish
+```run The lonely sock
+from functools import reduce
+from operator import xor
+socks = [4, 7, 2, 4, 2]
+x = 0
+for s in socks: x ^= s; print(f"  ^ {s} → {x:03b} = {x}")
+print("alone:", x, "| missing from 0–5:", reduce(xor, range(6)) ^ reduce(xor, [0, 1, 3, 4, 5]))
+```
+
+XOR of a bit with itself is 0, with 0 it stays. The order doesn't matter. So think of 4 ^ 7 ^ 2 ^ 4 ^ 2 as (4 ^ 4) ^ (2 ^ 2) ^ 7, and only the 7 is left.
+
+A dictionary would do it as well, with memory for every sock. This needs a single number. The second part finds a missing one: put all that *should* be there together with all that *are*. What came twice disappears.
+
+? Each number comes *three* times, one comes once. Does plain XOR work?
+* No: three equal ones leave one over
+- Yes
+- Only for even numbers
+= Count each bit modulo 3 instead.
+
+## 3 | deep
+### Separate the two lonely ones
+```run Two numbers come once
+def two(xs):
+    x = 0
+    for v in xs: x ^= v
+    low, a = x & -x, 0
+    for v in xs:
+        if v & low: a ^= v
+    return sorted((a, a ^ x))
+print(two([1, 2, 1, 3, 2, 5]))
+```
+
+x = 3 ^ 5 = 110. Any 1 in it is a place where both *differ*. Sort all numbers by this one bit: 3 and 5 land in different piles, and each pair stays together. Then it's twice the simple task.
+
+## 5 | t2
+### Test yourself
+```worked XOR of a stretch
+given: [3, 8, 2, 6], many questions “XOR from l to r”
+find: The preparation, and the answer for places 1 to 3
+- Prefix | 0, 3, 11, 9, 15
+- P[4] ^ P[1] | 15 ^ 3 = 12
+- Check | 8 ^ 2 ^ 6 = 12 ✓.
+answer: Like prefix sums, only that *taking away* is again XOR.
+```
+
+# 3
+
+## 7 | start
+### A set in one number
+```run Who's coming to the cinema?
+friends = ["Asha", "Dev", "Meera"]
+for mask in range(1 << 3):
+    print(f"{mask:03b}", [f for i, f in enumerate(friends) if mask >> i & 1])
+```
+
+Counting from 0 to 7 goes through all eight groups, without recursion. Read it from the right: the last place stands for Asha.
+
+| Question | In bits |
+| Is Dev in it? | `mask >> 1 & 1` |
+| Add Meera | `mask ∣ 1 << 2` |
+| Take out Asha | `mask & ~1` |
+| Everybody | `(1 << 3) - 1` |
+| How many? | `bin(mask).count("1")` |
+
+A set as a number can be a key in a table, be compared in one step, and combined with a second one in one step as well. With up to about 20 members, that's the best form there is.
+
+? How many groups of 20 friends exist?
+* About a million
+- 400
+- 20
+= 2²⁰ = 1,048,576. That's fine. With 40, it's a trillion, and you need another idea.
+
+## 5 | t1
+### Walk through the parts of a set
+```run Only the subsets of 1011
+m = 0b1011; s = m
+while True:
+    print(f"{s:04b}", end=" ")
+    if s == 0: break
+    s = (s - 1) & m
+print("\nsum over all sets:", 3 ** 4, "pairs (set, subset) for 4 members")
+```
+
+`(s − 1) & m` jumps from one subset to the next smaller one and skips everything that isn't in m. Over *all* sets and all their parts, that's 3ⁿ steps and not 4ⁿ, since each member is either outside, in the set only, or in both.
+
+## 3 | deep
+### Visit all shops
+```run The shortest round trip for four shops
+D = [[0, 10, 15, 20], [10, 0, 35, 25], [15, 35, 0, 30], [20, 25, 30, 0]]
+n, INF = 4, float("inf")
+best = [[INF] * n for _ in range(1 << n)]; best[1][0] = 0
+for mask in range(1 << n):
+    for last in range(n):
+        if best[mask][last] < INF:
+            for nxt in range(n):
+                if not mask >> nxt & 1: m = mask | 1 << nxt; best[m][nxt] = min(best[m][nxt], best[mask][last] + D[last][nxt])
+print(min(best[-1][i] + D[i][0] for i in range(1, n)))
+```
+
+The state is “which shops, and where am I now?” The order in which I visited them doesn't matter any more. 2ⁿ × n states with n steps each: for 15 shops, 7 million instead of 1,300 billion orders.
+
+## 4 | t2
+### Test yourself
+? Why does `mask` run from small to large in the program above?
+* Adding a shop always makes the number larger, so what's needed is ready
+- It's prettier
+- Python demands it
+= Each state only depends on smaller masks.

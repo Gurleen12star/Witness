@@ -80,3 +80,174 @@ And if a simple greedy rule were right, you wouldn't need any of it. So try to b
 - All numbers are positive
 - There's only one solution
 = If every smaller case occurs just once, as in merge sort, there's nothing to be saved.
+
+## 6 | deep
+### Stairs, from the slow way to two numbers
+```run Four versions of one idea
+from functools import lru_cache
+@lru_cache(None)
+def ways(n): return 1 if n < 2 else ways(n - 1) + ways(n - 2)
+def table(n):
+    d = [1, 1] + [0] * (n - 1)
+    for i in range(2, n + 1): d[i] = d[i - 1] + d[i - 2]
+    return d[n]
+def two(n):
+    a, b = 1, 1
+    for _ in range(n - 1): a, b = b, a + b
+    return b
+def rob(houses):
+    skip = take = 0
+    for h in houses: skip, take = max(skip, take), skip + h
+    return max(skip, take)
+print(ways(10), table(10), two(10), "| robbing:", rob([2, 7, 9, 3, 1]))
+```
+
+Always in this order: say the recursion aloud, add a memory, turn it into a table, and at the end see how much of the table you really need. Only the last two? Then two variables are enough.
+
+## 2 | t2
+### One more
+? What are the two signs that a task wants dynamic programming?
+* The same smaller questions come up again, and the best whole is made of best parts
+- It's long and has numbers
+- It has a sorted list
+= If the parts never repeat, plain recursion is enough.
+
+# 2
+
+## 8 | start
+### Which amounts can be paid?
+```run Fill in a row of yes and no
+def payable(coins, top):
+    can = [True] + [False] * top
+    for x in range(1, top + 1): can[x] = any(c <= x and can[x - c] for c in coins)
+    return can
+r = payable([3, 5, 7], 12); print([x for x, ok in enumerate(r) if ok])
+def fewest(coins, x):
+    d = [0] + [float("inf")] * x
+    for v in range(1, x + 1): d[v] = min((d[v - c] + 1 for c in coins if c <= v), default=float("inf"))
+    return d[x]
+print("fewest for 11 with 1, 5, 6:", fewest([1, 5, 6], 11), "| for 10:", fewest([1, 5, 6], 10))
+```
+
+“Can I pay 11?” Yes, if I can pay 8, 6 or 4: the *last* coin was one of the three. And whether 8 works is already written down, since I'm going from small to large.
+
+All questions about coins have this shape. For “*can* I?”, use *or*. For “fewest?”, take the smallest plus one. For “how many ways?”, add up.
+
+Note 10: greedy would say 6 + 1 + 1 + 1 + 1, five coins. The table finds 5 + 5.
+
+? What stands in the row at place 0, and why?
+* Yes: with no coin at all, you've paid 0
+- No
+- It doesn't matter
+= Everything grows from this first yes. If it's wrong, all is wrong.
+
+## 5 | deep
+### Once: from the right. Often: from the left
+```run Only the direction differs
+def bag(things, room, again):
+    d = [0] * (room + 1)
+    for w, v in things:
+        for r in (range(w, room + 1) if again else range(room, w - 1, -1)): d[r] = max(d[r], d[r - w] + v)
+    return d[room]
+things = [(3, 40), (4, 50), (5, 70)]
+print("each once:", bag(things, 8, False), "| as often as you like:", bag(things, 9, True))
+```
+
+Going up, `d[r - w]` may already hold the *same* thing: it's used again. Going down, it's still the state from before, so each comes once. This one line is the most frequent exam question on this topic.
+
+“Can the list be split into two equal halves?” is the bag as well: each number once, room = half of the sum, value = weight.
+
+## 5 | t2
+### Test yourself
+```worked How many ways to pay 5?
+given: Coins 1, 2, 5
+find: The ways if order doesn't count
+- Coins outside, amounts inside | 5, 2 + 2 + 1, 2 + 1 + 1 + 1, five ones
+answer: 4. With the loops exchanged, 2 + 1 and 1 + 2 would count separately: 9 ways. The outer loop decides whether order matters.
+```
+
+# 3
+
+## 6 | start
+### Turn one word into another
+```run Edit distance, with the table
+def edit(a, b):
+    d = [[i + j if i * j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = d[i - 1][j - 1] if a[i - 1] == b[j - 1] else 1 + min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1])
+    return d
+for row in edit("tea", "ten"): print(row)
+print(edit("kitten", "sitting")[-1][-1])
+```
+
+`d[i][j]` answers: “How many changes turn the first i letters into the first j?” Equal letters cost nothing: go diagonally. Otherwise take the best of three neighbours, plus one: delete, insert, replace.
+
+The first row and column are easy: from nothing to “ten” takes three insertions. Everything else follows from its neighbours, and the corner at the bottom right is the answer. Spell checkers live from this table, and biologists compare genes with it.
+
+? Which cell tells you the distance between “te” and “t”?
+* Row 2, column 1
+- Row 1, column 2
+- The corner
+= Row = letters used of the first word, column = of the second.
+
+## 4 | deep
+### Lengths first
+```run The longest palindrome with gaps
+def lps(s):
+    n = len(s); d = [[int(i == j) for j in range(n)] for i in range(n)]
+    for size in range(2, n + 1):
+        for i in range(n - size + 1):
+            j = i + size - 1
+            d[i][j] = 2 + (d[i + 1][j - 1] if size > 2 else 0) if s[i] == s[j] else max(d[i + 1][j], d[i][j - 1])
+    return d[0][n - 1]
+print(lps("bbbab"), lps("cbbd"))
+```
+
+A stretch from i to j needs shorter stretches *inside* it. So the outer loop runs over the length, not over i. For “which matrix product first?” or “which balloon last?”, add a loop for the cut in the middle: n³.
+
+## 3 | t2
+### Test yourself
+? The longest common subsequence of “tea” and “team” is 3. What's the edit distance if only insertions and deletions are allowed?
+* 3 + 4 − 2 × 3 = 1
+- 3
+- 7
+= Whatever isn't common has to be deleted or inserted.
+
+# 4
+
+## 7 | start
+### Take a good photo
+```worked Shares with one day of rest
+given: After selling, you must wait a day. Prices 1, 2, 3, 0, 2
+find: The states
+- Do I hold a share? | yes or no
+- May I buy today? | not on the day after a sale
+answer: Three states: *hold*, *just sold*, *free*. From these, everything follows for tomorrow.
+```
+
+```run The three states, day by day
+hold, sold, free = float("-inf"), 0, 0
+for p in [1, 2, 3, 0, 2]:
+    hold, sold, free = max(hold, free - p), hold + p, max(free, sold)
+    print(f"price {p}: hold {hold}, just sold {sold}, free {free}")
+print("best:", max(sold, free))
+```
+
+The test for a state: imagine somebody wakes you up on day 3 and shows you only this photo. Can you go on as well as possible? If you'd have to ask “but did I sell yesterday?”, that belongs in the photo. If something's in it that never matters, throw it out: each extra bit doubles the table.
+
+? “At most 2 purchases” is added. What changes?
+* The state also counts the purchases so far: 0, 1, 2
+- Nothing
+- The prices
+= Each new rule about the past becomes a part of the state.
+
+## 5 | t2
+### Test yourself
+```worked A party without bosses and their staff together
+given: A tree of employees, each with a “fun” value. Nobody may come with their direct boss
+find: What each node must report upwards
+- With me | my value + for each child: its *without*
+- Without me | for each child: the better of both
+answer: Two numbers from below, one walk. That's robbing houses on a tree.
+```

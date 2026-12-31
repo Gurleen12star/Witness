@@ -74,3 +74,166 @@ What union-find *can't* do: separate again. Whoever has been joined stays joined
 - So that letters aren't doubled
 - To sort the words
 = After “card” is entered, the path “car” exists as well, whether or not “car” was ever put in.
+
+## 6 | deep
+### Two tools you can write in a minute
+```run A trie and a union–find
+class Trie:
+    def __init__(self): self.root = {}
+    def add(self, w):
+        n = self.root
+        for c in w: n = n.setdefault(c, {})
+        n["$"] = True
+    def starts(self, p):
+        n = self.root
+        for c in p:
+            if c not in n: return []
+            n = n[c]
+        out, pile = [], [(n, p)]
+        while pile:
+            n, w = pile.pop()
+            for c, m in n.items(): out.append(w) if c == "$" else pile.append((m, w + c))
+        return sorted(out)
+t = Trie(); [t.add(w) for w in ("tea", "team", "ten", "dosa")]; print(t.starts("te"))
+parent = list(range(6))
+def find(x):
+    while parent[x] != x: parent[x] = parent[parent[x]]; x = parent[x]
+    return x
+def join(a, b): a, b = find(a), find(b); parent[a] = b; return a != b
+print([join(*p) for p in ((0, 1), (1, 2), (3, 4), (0, 2))], "groups:", len({find(x) for x in range(6)}))
+```
+
+The last `join` says False: 0 and 2 were already together. In a graph, this line would have closed a circle.
+
+## 5 | t2
+### Test yourself
+? 100,000 words are given. How many steps to check whether one begins with “comp”?
+* 4
+- 100,000
+- 17
+= One for each letter of the beginning, however many words there are.
+
+? When is union–find *not* enough?
+* When connections are also taken away
+- When there are many
+- With names in place of numbers
+= It can join, not split. (Often one can play the film backwards.)
+
+# 2
+
+## 7 | start
+### Sums that may change
+```run The Fenwick tree in eight lines
+class Fenwick:
+    def __init__(self, n): self.t = [0] * (n + 1)
+    def add(self, i, x):
+        i += 1
+        while i < len(self.t): self.t[i] += x; i += i & -i
+    def upto(self, i):
+        i += 1; s = 0
+        while i: s += self.t[i]; i -= i & -i
+        return s
+f = Fenwick(8)
+for i, x in enumerate([5, 3, 8, 2, 7, 1, 4, 6]): f.add(i, x)
+print("days 0–3:", f.upto(3)); f.add(2, 10); print("after +10 on day 2:", f.upto(3), "| days 2–5:", f.upto(5) - f.upto(1))
+```
+
+With prefix sums, a question costs 1 step and a change n. In a plain list, it's the other way round. The tree makes both log n: with a million days, 20 steps for each.
+
+How does it do that? Each place holds the sum of a stretch whose length is a power of two. Place 6 holds two days, place 8 holds eight. Any beginning can be put together from a few such stretches, as any number from powers of two.
+
+? 100,000 questions and 100,000 changes for 100,000 days. How many steps, roughly?
+* 3.4 million
+- 10 billion
+- 200,000
+= 200,000 × 17. With prefix sums, the changes alone would be 10 billion.
+
+## 4 | deep
+### A segment tree in ten lines
+```run Smallest in any range, with changes
+class Seg:
+    def __init__(self, xs):
+        self.n = len(xs); self.t = [0] * self.n + xs
+        for i in range(self.n - 1, 0, -1): self.t[i] = min(self.t[2 * i], self.t[2 * i + 1])
+    def set(self, i, x):
+        i += self.n; self.t[i] = x
+        while i > 1: i //= 2; self.t[i] = min(self.t[2 * i], self.t[2 * i + 1])
+    def low(self, l, r):
+        l += self.n; r += self.n + 1; best = float("inf")
+        while l < r:
+            if l & 1: best = min(best, self.t[l]); l += 1
+            if r & 1: r -= 1; best = min(best, self.t[r])
+            l //= 2; r //= 2
+        return best
+s = Seg([5, 3, 8, 2, 7, 1]); print(s.low(0, 2), s.low(2, 4)); s.set(1, 9); print(s.low(0, 2))
+```
+
+A Fenwick tree works for sums, since a beginning can be *subtracted*. The smallest value can't be subtracted, and there you need this one.
+
+## 5 | t2
+### Test yourself
+```worked Which tool?
+given: Four wishes on a list with 10⁵ numbers
+find: The simplest one that's enough
+- Sums, nothing changes | prefix sums
+- Sums, single changes | Fenwick
+- Smallest in a range, nothing changes | sparse table: O(1) for each question
+- Add 5 to a whole range, then ask | segment tree with *lazy* marks
+answer: Always take the first that's enough. The larger ones have more places for mistakes.
+```
+
+# 3
+
+## 8 | start
+### All primes at once
+```run A sieve, and factors for free
+def smallest_factor(n):
+    s = list(range(n + 1))
+    for p in range(2, int(n ** .5) + 1):
+        if s[p] == p:
+            for m in range(p * p, n + 1, p):
+                if s[m] == m: s[m] = p
+    return s
+s = smallest_factor(100)
+print([p for p in range(2, 50) if s[p] == p])
+def factors(x):
+    out = []
+    while x > 1: out.append(s[x]); x //= s[x]
+    return out
+print(84, factors(84), "| 97", factors(97))
+```
+
+Instead of testing each number, cross out multiples: 4, 6, 8 … then 9, 15, 21 … What's left is prime. Start at p × p, since smaller multiples were crossed out by smaller primes.
+
+If you note *who* crossed it out, you've got a table of smallest factors. Taking a number apart then takes at most log₂ n steps: divide, look up, divide. A million numbers take a second to prepare, and each question almost nothing.
+
+? Why is it enough to cross out up to √n?
+* A number without a factor up to its root is prime
+- For speed only
+- Larger ones aren't primes
+= One of two factors is always at most the root.
+
+## 4 | t1
+### Which way does it turn?
+```run The sign says it all
+def cross(a, b, c): return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+print(cross((0, 0), (2, 0), (2, 2)), cross((0, 0), (2, 0), (2, -2)), cross((0, 0), (1, 1), (3, 3)))
+def area(p): return abs(sum(p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1] for i in range(len(p)))) / 2
+print("area:", area([(0, 0), (4, 0), (4, 3), (0, 3)]))
+```
+
+Positive: left. Negative: right. 0: on one line. Only whole numbers, no angles, no rounding.
+
+## 4 | deep
+### Borders tell about repetition
+If a text of length n has a longest border b, and n is divisible by n − b, the text is one piece repeated: “abcabcabc” has the border 6, so the piece has length 3. “Shortest text that must be put in front to make a palindrome?” Build s + “#” + s reversed, and take its border. These two tricks turn hard-looking tasks into one line after the border table. The `#` keeps the border from reaching across both halves.
+
+## 5 | t2
+### Test yourself
+```worked Count with modulo
+given: C(5, 2) mod 7
+find: The value, and how one divides here
+- 5! ÷ (2! × 3!) | 10
+- 10 mod 7 | 3
+answer: 3. For large numbers, one can't divide after taking the remainder. One multiplies by the *inverse*: a^(p − 2) mod p, for a prime p. In Python: `pow(a, -1, p)`.
+```

@@ -63,3 +63,139 @@ One might insert n elements one by one: n log n. But it's quicker to put them al
 - A min-heap with all numbers
 - None: you must sort
 = The smallest of the five stands on top and is thrown out as soon as something larger arrives.
+
+## 6 | deep
+### A tree in a list
+```run Watch a new one climb
+def push(h, x):
+    h.append(x); i = len(h) - 1
+    while i and h[(i - 1) // 2] > h[i]:
+        p = (i - 1) // 2; h[p], h[i] = h[i], h[p]; i = p
+    return h
+h = []
+for x in (5, 3, 8, 1): print(push(h, x))
+```
+
+Children of place i lie at 2i + 1 and 2i + 2, the parent at (i − 1) // 2. No arrows, no gaps. A new element climbs at most as many floors as the tree has: log n. When the smallest is taken out, the last one jumps to the top and sinks.
+
+Making a heap out of a finished list takes only n steps (`heapify`), not n log n: half of all elements are leaves and needn't move at all.
+
+! A heap isn't sorted. Only the first place is certain. `h[1]` may be larger than `h[2]`.
+
+# 2
+
+## 8 | start
+### A small table for the winners
+```run The best three of many
+import heapq
+def best(stream, k=3):
+    h = []
+    for x in stream:
+        if len(h) < k: heapq.heappush(h, x)
+        elif x > h[0]: heapq.heapreplace(h, x)
+    return sorted(h, reverse=True)
+print(best([12, 40, 7, 33, 90, 21, 8])); print(best([5, 5]))
+```
+
+Only three chairs. The *weakest* of the three sits nearest to the door (`h[0]`). Whoever's better than him takes his chair, and everybody else is sent away after one look. That's why you need a heap with the *smallest* on top for the *largest* elements. It sounds wrong at first, and it's the key to the whole module.
+
+A million scores need memory for three. And they may come one by one, for ever.
+
+? You want the three *cheapest*. What do you do in Python?
+* Put in the negative price: −p
+- Take the same program
+- Sort first
+= `heapq` only knows the smallest on top. The minus turns it round.
+
+## 5 | deep
+### What do you compare by?
+```run Most frequent words, nearest points
+import heapq
+from collections import Counter
+words = "tea dosa tea idli dosa tea lassi idli".split()
+n = Counter(words)
+print(heapq.nsmallest(2, n, key=lambda w: (-n[w], w)))
+points = [(3, 3), (1, -1), (5, 1), (0, 2)]
+print(heapq.nsmallest(2, points, key=lambda p: p[0] ** 2 + p[1] ** 2))
+```
+
+Tuples are compared from left to right: first how often, then the name for ties. For distances, leave out the root: it doesn't change the order. And if two equal keys are followed by things that can't be compared (objects, dictionaries), Python crashes. Put a running number in between: `(distance, i, thing)`.
+
+## 4 | t2
+### Test yourself
+```worked Which is quickest?
+given: The 10 largest of 10 million numbers
+find: The steps of three ways
+- Sort | 10⁷ × 23 = 230 million
+- Heap of 10 | 10⁷ × at most 3.3, mostly one comparison: about 10 million
+- Quickselect | about 2 to 3 × 10⁷, but everything must be in memory
+answer: The heap, when they come as a stream. If they're in memory anyway, both are fine.
+```
+
+# 3
+
+## 8 | start
+### The middle of a growing list
+```run Two heaps, one on each side
+import heapq
+low, high = [], []
+def add(x):
+    heapq.heappush(low, -heapq.heappushpop(high, x))
+    if len(low) > len(high) + 1: heapq.heappush(high, -heapq.heappop(low))
+def median(): return -low[0] if len(low) > len(high) else (high[0] - low[0]) / 2
+for x in (5, 2, 9, 1, 7): add(x); print(f"+{x}: smaller half {sorted(-v for v in low)}, larger half {sorted(high)}, median {median()}")
+```
+
+Cut the numbers into a smaller and a larger half. You only need the *largest of the small ones* and the *smallest of the large ones*: the two that meet in the middle. That's just what two heaps have on top.
+
+Each new number costs log n steps. Sorting anew each time would be n log n, and inserting into a sorted list n.
+
+? With an even number of values, where's the median?
+* The mean of both tops
+- The larger one
+- There isn't any
+= Decide beforehand which half may hold one more, and keep to it.
+
+## 7 | t1
+### Tasks with a pause
+```run Fewest rounds until all is done
+from collections import Counter
+def rounds(tasks, pause):
+    n = Counter(tasks); top = max(n.values()); ties = sum(v == top for v in n.values())
+    return max(len(tasks), (top - 1) * (pause + 1) + ties)
+print(rounds("AAABBB", 2), rounds("AAABBCD", 1), rounds("AAAA", 3))
+```
+
+A · · A · · A: the most frequent task builds the frame, and the others fill the gaps. `(top − 1)` blocks of length `pause + 1`, and at the end all tasks that are as frequent. If there are more tasks than places, there simply isn't any pause.
+
+Another classic: **meeting rooms.** Sort by beginning. A heap holds the *ends* of running meetings. If the earliest end lies before the next beginning, its room is free again. The largest size of the heap is the number of rooms.
+
+? Why a heap for the rooms, and not a list?
+* You always need the *earliest* end, again and again
+- Lists are forbidden
+- For sorting the beginnings
+= “The smallest, repeatedly, while things come and go” is the sentence that means *heap*.
+
+## 5 | deep
+### Smallest pairs from two sorted lists
+```run Only look where the next one can be
+import heapq
+def pairs(a, b, k):
+    h, out = [(a[i] + b[0], i, 0) for i in range(min(k, len(a)))], []
+    heapq.heapify(h)
+    while h and len(out) < k:
+        s, i, j = heapq.heappop(h); out.append((a[i], b[j]))
+        if j + 1 < len(b): heapq.heappush(h, (a[i] + b[j + 1], i, j + 1))
+    return out
+print(pairs([1, 7, 11], [2, 4, 6], 4))
+```
+
+Think of rows: row i holds a[i] with each b, and it's sorted. The next smallest is always at the *front* of some row. That's merging k sorted lists again, in a new costume. For the k-th smallest in a sorted grid, it's the same program.
+
+## 4 | t2
+### Test yourself
+? How long does merging k sorted lists with n elements in all take?
+* n log k
+- n × k
+- n log n
+= The heap never holds more than k: one from each list.
