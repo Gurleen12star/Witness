@@ -21,7 +21,7 @@ export const QUESTION_COUNTS: Record<DeskCourseId, number> = {
   time_series: 100,
   recsys: 100,
   rl: 95,
-  data_eng: 81,
+  data_eng: 92,
   llm_scratch: 87,
   llm_eval: 89,
   ml_design: 81,

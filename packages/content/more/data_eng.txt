@@ -83,3 +83,529 @@ A program that crashes is harmless: everybody sees it. Bad is a pipe through whi
 - That it's written in Python
 - That it's a stream
 = Idempotent means a repeat leaves the same state as a single run.
+
+## 8 | l2
+### Four bins for four kinds of rows
+```picture parts Where does each row go?
+check | Good | goes on
+wrench | Repairable | `"1,200"` → 1200, and noted
+bin | Broken | into a list with its reason
+warning | Strange | goes on, but somebody looks
+```
+
+The rule of the lab: **no row disappears without a trace**. At the end, good + repaired + broken must be exactly the number of rows that came in. If one is missing, your pipeline has lied.
+
+```run A report that adds up
+rows = ["1;1200;paid", "2;1,350;paid", "3;abc;paid", "4;-50;paid", "1;1200;paid"]
+good, repaired, broken, seen = [], 0, [], set()
+for n, row in enumerate(rows, 1):
+    key, amount, _ = row.split(";")
+    if key in seen: broken.append((n, "double")); continue
+    clean = amount.replace(",", "")
+    try: value = int(clean)
+    except ValueError: broken.append((n, f"no number: {amount}")); continue
+    if value <= 0: broken.append((n, "below 0")); continue
+    seen.add(key); repaired += clean != amount; good.append(value)
+print(f"in {len(rows)} = good {len(good)} (repaired {repaired}) + broken {len(broken)}"); print(broken)
+```
+
+> A share of broken rows above 2 percent should stop the whole run. A few odd rows are life. Many mean that the sender changed something.
+
+? The number of broken rows is 0, every day, for a year. What do you think?
+* Perhaps the check doesn't work: send a bad row on purpose
+- Perfect
+- The sender is brilliant
+= A check that never rings must be tried out, like a smoke alarm.
+
+# 2
+
+## 6 | start
+### Put it there, or add it?
+| Job | Run twice |
+| “Add 100 to the total” | Wrong: 200 |
+| “The total for 5 May is 100” | Still right |
+| “Send the bill by mail” | Two mails, angry customer |
+| “Send bill 17 if it isn't marked as sent” | One mail |
+
+A light switch marked *on* and *off* can be pressed as often as you like. One that only says *change* can't. Build your jobs like the first one. The word for it is **idempotent**: twice is the same as once.
+
+? The job runs for the wrong day. What makes the repair easy?
+* Running it again for the right day simply replaces that day
+- Deleting everything
+- Subtracting by hand
+= If each day has its own place, repairing is running again.
+
+## 6 | l1
+### Two safe ways to write
+```run Crash in the middle, run again
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE sales (day TEXT, id INT, amount INT, PRIMARY KEY (day, id))")
+def load(day, rows, crash=False):
+    with db:
+        db.execute("DELETE FROM sales WHERE day = ?", (day,))
+        for i, r in enumerate(rows):
+            if crash and i == 1: raise RuntimeError("power cut")
+            db.execute("INSERT INTO sales VALUES (?, ?, ?)", (day, *r))
+rows = [(1, 100), (2, 50), (3, 70)]
+try: load("2026-05-05", rows, crash=True)
+except RuntimeError as e: print(e, "→ rows:", db.execute("SELECT count(*) FROM sales").fetchone()[0])
+load("2026-05-05", rows); load("2026-05-05", rows)
+print("after two more runs:", db.execute("SELECT count(*), sum(amount) FROM sales").fetchone())
+```
+
+**Delete the day and write it anew**, both in one transaction (`with db`): either everything happened or nothing. Or **upsert**: `INSERT … ON CONFLICT (id) DO UPDATE`, when single rows change.
+
+With files, write into a new folder first and rename at the end. Readers see the old one or the new one, never half.
+
+! `now()` inside a job makes it unrepeatable. Pass the day in as an argument, and yesterday can still be computed next month.
+
+## 6 | l2
+### Remember how far you got
+```run A bookmark with a safety strip
+source = [(1, 10), (2, 11), (3, 12)]
+store, bookmark = {}, 0
+def run(overlap=0):
+    global bookmark
+    new = [(i, t) for i, t in source if t > bookmark - overlap]
+    for i, t in new: store[i] = t
+    bookmark = max([bookmark] + [t for _, t in new])
+    return len(new)
+print("first run :", run())
+source += [(4, 13), (5, 11.5)]
+print("second run:", run(), "found, row 5 there?", 5 in store)
+print("with overlap 2:", run(2), "read again, row 5 there?", 5 in store)
+```
+
+Row 5 was written at 11.5 but arrived late, *after* the bookmark had moved to 12. So always read a strip again. Since writing is idempotent, reading twice does no harm.
+
+What about deleted rows? A “changed since” column never shows them: they're gone. Either compare all keys once a week, or read the database's own diary (*change data capture*), where each deletion is written down.
+
+? The source has no column with the time of the last change. What now?
+* Read everything, compare fingerprints of the rows, and write only what differs
+- Give up
+- Read only the last 100 rows
+= Reading everything is dear, but writing little still saves a lot.
+
+# 3
+
+## 5 | start
+### One table in the middle
+Think of a receipt. In the middle, the numbers: 3 pieces, 60 rupees. Around it, the words that explain them: *when* (Friday, holiday), *where* (Pune, station), *what* (tea, 250 g), *who* (member since 2024). Questions always have the same shape: a number from the middle, **by** words from the edge. “Sales by city and weekday.” That's why the tables have this shape, too.
+
+## 6 | l1
+### Say the grain aloud
+```worked What does the table hold?
+given: 1 million receipts a day, 5 lines each, 3 years
+find: The rows for two grains
+- One row is a receipt | 1.1 billion
+- One row is a line of a receipt | 5.5 billion
+answer: Take the finer one if you can. From lines you can always get receipts, but never the other way round.
+```
+
+```query A star at work
+CREATE TABLE d_shop (shop int, city text); CREATE TABLE d_day (day date, weekday text);
+CREATE TABLE f_sales (day date, shop int, pieces int, amount int);
+INSERT INTO d_shop VALUES (1, 'Pune'), (2, 'Delhi');
+INSERT INTO d_day VALUES ('2026-05-08', 'Fri'), ('2026-05-09', 'Sat');
+INSERT INTO f_sales VALUES ('2026-05-08', 1, 3, 60), ('2026-05-09', 1, 5, 100), ('2026-05-09', 2, 2, 40);
+SELECT city, weekday, sum(amount) AS money FROM f_sales JOIN d_shop USING (shop) JOIN d_day USING (day) GROUP BY 1, 2 ORDER BY 1, 2;
+```
+
+Give the shops a key of *your own* and don't use the number from the till. When two chains merge, both have a shop number 17.
+
+## 6 | l2
+### Three layers, three promises
+| Layer | Promise | Who may read |
+| Raw | Exactly what came, never changed | You |
+| Clean | One name and one type for each thing, no doubles | Analysts |
+| Ready | Answers for one team, with tested numbers | Everybody |
+
+Why keep the raw one? Because you'll find a mistake in your cleaning in three months. With the raw data, you repair the code and run it again. Without it, the mistake stays for ever.
+
+In *clean*, nothing is summed up yet. It only makes names and units equal: `cust_id`, `customerNo` and `KDNR` become `customer_id`, and all amounts are in paise. In *ready*, there's one table for each question. If two teams work out “active customer” differently, it's decided here, once.
+
+? An analyst builds a report directly on the raw table. What will happen?
+* It breaks as soon as the source renames a column
+- It's faster and better
+- Nothing
+= The clean layer is the buffer between their changes and your readers.
+
+## 3 | deep
+### Semi-additive, in one example
+A bank balance may be summed over customers, but not over days: 100 on Monday and 100 on Tuesday aren't 200. For such measures, reports take the *last value* of the period or the mean. Ratios are never summed: store numerator and denominator, and divide at the end. A tool that lets people drag “margin %” into a total will produce nonsense, unless the model forbids it.
+
+# 4
+
+## 5 | start
+### What the taster checks
+```run Five spoons
+rows = [{"id": 1, "amount": 50}, {"id": 2, "amount": None}, {"id": 2, "amount": 70}]
+yesterday = 1000
+checks = {"is there anything": len(rows) > 0, "about as much as yesterday": len(rows) > yesterday / 2, "each number once": len({r["id"] for r in rows}) == len(rows), "no gaps": all(r["amount"] is not None for r in rows)}
+for name, ok in checks.items(): print("✓" if ok else "✗", name)
+```
+
+These few catch most disasters: an empty file, half a file, doubles, a column that suddenly has gaps. Clever checks can wait.
+
+## 6 | l1
+### Where to put the checks
+```picture flow Three doors
+truck | On arrival | is it what we agreed?
+wrench | After cleaning | keys unique, no gaps
+chart-up | Before the report | does the sum equal the till?
+```
+
+The third one is the strongest: compare with a *second source*. The report says 4.21 lakh, the till says 4.21 lakh. No rule about single rows can give you this trust.
+
+```worked What does an early check save?
+given: A wrong file at 2 a.m., found at once, or at 10 a.m. in the board meeting
+find: The hours of work
+- At the door | 10 minutes: ask for it again
+- In the meeting | 6 jobs to undo, 3 people for a day, and trust
+answer: The later, the more things have been built on it.
+```
+
+Write each check with an owner and a sentence for the person who's woken: “`orders.city` has 14 percent gaps, usually 0.2. Probably the app release. Ask the app team.”
+
+## 6 | l2
+### How bad is it?
+| Found | Do |
+| No rows at all | Stop. Keep yesterday's report, and say so on it |
+| A key twice | Stop: every join would multiply |
+| 3 percent of cities unknown | Go on, show “unknown”, tell the owner |
+| 12 percent fewer rows than usual | Go on, and somebody looks at it in the morning |
+
+The question is always: what does more harm, *no* report or a *wrong* one? For a dashboard about trends, an old number is better than a false one. For a fire brigade, an unsure number is better than none.
+
+```run Build it aside, then swap
+live = {"day": "30 Dec", "rows": 1010}
+def publish(new):
+    global live
+    problems = [p for p, bad in (("empty", new["rows"] == 0), ("far too few", new["rows"] < live["rows"] / 2)) if bad]
+    if not problems: live = new
+    return problems or "live"
+print(publish({"day": "31 Dec", "rows": 90}), "→ readers still see", live)
+print(publish({"day": "31 Dec", "rows": 985}), "→ readers see", live)
+```
+
+Write first, check, and only then show (*write–audit–publish*). Nobody ever sees the bad version.
+
+? Each morning 40 yellow warnings come. What's the danger?
+* Nobody reads them any more, the important one included
+- None, more is better
+- They cost electricity
+= Delete warnings that never led to anything.
+
+# 5
+
+## 6 | start
+### A plan with arrows
+```picture flow A night in the data team
+truck | 2:00 Fetch | bills and customers
+soap | 2:20 Clean | only when *both* are there
+abacus | 2:35 Sum up | by city and day
+letter | 6:00 Report | in the inbox
+```
+
+An ordinary alarm clock rings at 2:20, whether the fetching is finished or not. On most days it works. On the day when the network is slow, it cleans yesterday's data, and nobody notices. The thinking one rings when the step *before* is done.
+
+It also writes a diary: when did each step begin, how long did it take, did it work? In the morning, one look at the coloured page is enough.
+
+? “Fetch customers” failed. What should happen to “Clean”?
+* It waits, and so does everything after it
+- It runs with yesterday's customers
+- It's deleted
+= No arrow may be walked before the box it comes from is green.
+
+## 6 | l1
+### Find the order, and what may run together
+```run From arrows to a timetable
+needs = {"join": {"orders", "customers"}, "report": {"join"}, "mail": {"report"}, "features": {"join"}, "orders": set(), "customers": set()}
+done, wave = set(), 1
+while len(done) < len(needs):
+    ready = sorted(t for t in needs if t not in done and needs[t] <= done)
+    if not ready: raise SystemExit("a circle!")
+    print("wave", wave, ready); done |= set(ready); wave += 1
+```
+
+Everything in one wave can run at the same time. The longest way through the arrows decides how long the night takes: making *mail* faster is useless if *join* takes three hours.
+
+The arrows must not make a circle: if A waits for B and B for A, nobody ever begins. That's why it's called a **DAG**, a graph with directions and without circles.
+
+```python
+@dag(schedule="0 2 * * *", start_date=datetime(2026, 1, 1), catchup=False)
+def night():
+    joined = join(fetch_orders(), fetch_customers())
+    report(joined) >> mail()
+```
+
+## 5 | l2
+### Try again, then call
+```worked How often does a retry help?
+given: A step fails by chance in 5 percent of nights
+find: The nights with trouble in a year, with 0 and with 2 retries
+- 0 retries | 365 × 0.05 = 18
+- 2 retries | 365 × 0.05³ = 0.05
+answer: From 18 bad mornings to one in twenty years. But only for mistakes that *pass*: a wrong password stays wrong.
+```
+
+Wait longer before each new try. Set a limit of time for each step: one that hangs is worse than one that fails, because nobody gets told. And if the report must be there at 6, let the alarm ring at 5, when there's still time.
+
+# 6
+
+## 6 | start
+### One place for each calculation
+```picture flow From 300 loose papers to one tree
+page | Each table is one file | with one SELECT
+link | They name each other | `ref('orders')`
+testtube | Tests stand beside them | “key is unique”
+book | A page explains each column | made by itself
+```
+
+Someone asks: “What's behind this number in the report?” Before, one searched for an afternoon. Now you click on the table and see the whole tree down to the source. And before you change a column, it tells you which 14 tables hang on it.
+
+? “Revenue” is worked out in five reports, in three different ways. What's the first step?
+* Agree on one definition and put it into one table
+- Average the three
+- Make a sixth report
+= Then all five read from this one table.
+
+## 6 | l1
+### Your first model
+```sql
+-- models/clean/orders.sql
+SELECT id                      AS order_id,
+       lower(trim(city))       AS city,
+       round(amount * 100)::int AS paise,
+       created_at::date        AS day
+FROM {{ source('shop', 'raw_orders') }}
+WHERE status <> 'test'
+```
+
+You write only the SELECT. The tool (dbt, SQLMesh) makes the table from it, in the right order, because `ref()` and `source()` tell it who needs whom.
+
+| Kind | Kept as | When |
+| view | Only the query | Small, or rarely read |
+| table | Computed anew each night | Read often |
+| incremental | Only the new days are added | Large |
+
+`dbt build` does everything: tables and tests, from the bottom up. If a test fails, whatever hangs on it isn't built. That's the taster, built in.
+
+! Don't write `prod.orders` into a query. With `ref`, your trial runs land in your own schema, and nobody's report breaks.
+
+## 6 | l2
+### Four tests, and a test of the rule itself
+```query The four, as plain SQL
+CREATE TABLE customers (id int); CREATE TABLE orders (id int, customer int, status text);
+INSERT INTO customers VALUES (1), (2);
+INSERT INTO orders VALUES (1, 1, 'paid'), (2, 9, 'paid'), (2, 2, 'payed'), (NULL, 1, 'open');
+SELECT 'not_null' AS test, count(*) AS bad FROM orders WHERE id IS NULL
+UNION ALL SELECT 'unique', count(*) FROM (SELECT id FROM orders WHERE id IS NOT NULL GROUP BY id HAVING count(*) > 1) t
+UNION ALL SELECT 'relationships', count(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer WHERE c.id IS NULL
+UNION ALL SELECT 'accepted_values', count(*) FROM orders WHERE status NOT IN ('paid', 'open');
+```
+
+A test is only a query that finds *bad* rows. Zero rows: passed. So you can write any rule of your firm in the same way: “No refund is larger than its order.”
+
+These test the *data*. For the *logic*, there are unit tests: three made-up rows in, two expected rows out. And to keep history (which city did the customer have in May?), a **snapshot** compares each night and closes the old row when something changed.
+
+? The test “unique” fails for `order_id`. Which numbers are wrong now?
+* All sums over tables joined with it
+- None
+- Only the number of orders
+= Each double multiplies whatever is joined to it.
+
+# 7
+
+## 5 | start
+### Counting with a hundred people
+Each counts one box and writes down: “A 312, B 288”. The leader only adds up a hundred small notes. The boxes stay where they are, the *notes* travel. That's the whole art: move little, count where the paper lies.
+
+What if you want to know how many *different* people voted? Then the notes don't suffice, since the same name can be in two boxes. All names have to be sorted into new boxes first: A–C here, D–F there. This moving is called *shuffle*, and it's what costs the time.
+
+## 6 | l1
+### Which steps are dear?
+| Cheap: each piece by itself | Dear: everything has to move |
+| `filter`, `select`, new columns | `groupBy`, `join`, `distinct`, `orderBy` |
+
+```run Sum first, then send
+import collections, random
+random.seed(0)
+pieces = [[(random.choice("ABC"), 1) for _ in range(100_000)] for _ in range(4)]
+print("rows sent without a note:", sum(map(len, pieces)))
+notes = [collections.Counter(k for k, _ in p) for p in pieces]
+print("rows sent with notes    :", sum(map(len, notes)), dict(sum(notes, collections.Counter())))
+```
+
+Spark is lazy: `filter` and `select` only write a plan. Work begins with `count()` or `write()`. So it can put the filter *before* the reading, and never load what isn't needed. `df.explain()` shows the plan: count the words `Exchange` in it. Each is a move.
+
+! Below about 100 GB, you probably don't need a cluster. DuckDB or Polars on one good machine is faster, cheaper, and you can go home earlier.
+
+## 6 | l2
+### Break up the giant
+```run Salt for the largest key
+from collections import Counter
+import random
+random.seed(1)
+keys = ["guest"] * 90_000 + [f"user{i}" for i in range(10_000)]
+def loads(ks, workers=10): c = Counter(hash(k) % workers for k in ks); return max(c.values()), min(c.values())
+random.seed(1)
+number = {k: i for i, k in enumerate(dict.fromkeys(keys))}
+print("largest and smallest pile:", loads([number[k] for k in keys]))
+salted = [(number[k] * 10 + random.randrange(10)) for k in keys]
+print("with salt 0–9            :", loads(salted))
+```
+
+One key (“guest”) has 90 percent of all rows, and all of them must go to the same helper. Add a random digit to the key, sum up in ten piles, and then add the ten sums.
+
+| Cause | Help |
+| One huge key | Salt, or treat it by itself |
+| Empty keys (NULL) | Filter them out before the join |
+| Large table with a small one | Send the small one to everybody (*broadcast join*), no shuffle |
+
+New versions of Spark split such piles by themselves (*adaptive execution*). First look at the page of the job: is one bar ten times as long as the others? Then it's this.
+
+? A table of 5 MB is joined with one of 2 TB. What's best?
+* Give the small one to every helper
+- Sort both
+- Salt both
+= Then the 2 TB stay where they are.
+
+# 8
+
+## 4 | start
+### When is the mail enough?
+Ask: “What would somebody do *in the same minute*?” For a stolen card: block it. For the sales of the week: nothing. A belt costs more, breaks more often and never sleeps. So only what's worth getting up for belongs on it.
+
+## 6 | l1
+### Read the diary where you left off
+```run Three readers, one diary
+log = ["login asha", "pay asha 90", "pay dev 40", "login zoya", "pay asha 9000"]
+offset = {"fraud": 0, "statistics": 0}
+def read(who, n):
+    part = log[offset[who]:offset[who] + n]; offset[who] += len(part); return part
+print("fraud     ", read("fraud", 5)); print("statistics", read("statistics", 2))
+print("where each one is:", offset)
+offset["statistics"] = 0
+print("begin again, after a bug was fixed:", len(read("statistics", 5)), "entries")
+```
+
+Nothing is taken *out* of the diary. Everybody has a bookmark of their own (*offset*). So a slow reader doesn't bother a fast one, and after a mistake you put the bookmark back and read again.
+
+Large diaries are cut into *partitions*. Within one, the order is certain, between two it isn't. So put everything about one card into the same partition, by using the card number as the key.
+
+! “Exactly once” is mostly “at least once” plus idempotent writing. Expect each message to come twice, and make sure it doesn't matter.
+
+## 5 | l2
+### Wait how long?
+```worked A window with patience
+given: Minutes 12:00–12:01. Payments at 12:00:10, 12:00:50, and one from 12:00:30 that arrives at 12:03
+find: The result when we wait 1 minute and when we wait 5
+- 1 minute | closed at 12:02: 2 payments, the third is too late
+- 5 minutes | closed at 12:06: 3 payments
+answer: Longer waiting is more exact and slower. For an alarm take the short one, for the bill the long one.
+```
+
+The line “everything up to this time has probably arrived” is called the **watermark**. Whatever comes after it goes into a list for late ones and is counted at night. So the quick number and the exact number live side by side.
+
+# 9
+
+## 5 | start
+### A clue has a date of birth
+“Orders in the last 7 days: 3.” Correct – but *as of when*? On Monday it was 1, today it's 3. For learning, you need the value of the day on which the question was asked. For the shop, the one from now. So a kitchen for clues stores each value with its time, and hands out the right one: the old one for learning, the fresh one for asking.
+
+## 6 | l1
+### For each day, only the past
+```query Orders in the 30 days before
+CREATE TABLE orders (customer text, day date);
+CREATE TABLE asks (customer text, day date, left_later boolean);
+INSERT INTO orders VALUES ('Asha', '2026-01-05'), ('Asha', '2026-01-20'), ('Asha', '2026-03-01'), ('Dev', '2026-02-10');
+INSERT INTO asks VALUES ('Asha', '2026-01-31', false), ('Asha', '2026-03-01', true), ('Dev', '2026-01-31', false);
+SELECT a.customer, a.day, count(o.day) AS orders_30, a.left_later
+FROM asks a LEFT JOIN orders o ON o.customer = a.customer AND o.day < a.day AND o.day >= a.day - 30
+GROUP BY 1, 2, 4 ORDER BY 1, 2;
+```
+
+`o.day < a.day` is the most important sign in the whole query. With `<=`, the order of the *same* day would be counted, and perhaps that's just what the model should predict. Dev has 0 and not nothing: thanks to the LEFT JOIN, people without orders stay in.
+
+Write the window into the name: `orders_30d`, not `recent_orders`. In half a year, nobody will remember what *recent* meant.
+
+## 6 | l2
+### A shelf with labels
+| Label | Example |
+| Name | `customer_orders_30d` |
+| Meaning | “Paid orders in the 30 days before, without returns” |
+| Key | `customer_id` |
+| Fresh | Each night, at most 26 hours old |
+| Owner | Team Sales Data |
+| Used by | Churn v7, coupon v2 |
+
+```worked Why share at all?
+given: 3 teams, each builds 40 features, 15 of them the same, 4 hours each
+find: The hours saved
+- The 15 are built once and not three times | 2 × 15 × 4 = 120 hours
+answer: Three weeks of work. More important: afterwards, all three mean the same thing.
+```
+
+The last row, “used by”, protects you. Before you change a feature, you see whose model would break. And never change the *meaning* under the same name: make `…_v2`, and let the old one live until nobody reads it.
+
+? Do you need a large feature store for the first model?
+* No: a tested table and a clear name are enough
+- Yes
+- Only for text
+= Think about it when several models share features, or when answers are needed in milliseconds.
+
+# 10
+
+## 4 | start
+### Old paper is dangerous
+A chatbot is asked about holidays. It finds the rules from 2019, since nobody removed them, and answers with great certainty. So the pipeline has to do more than *add*: it must notice when a document was replaced or deleted, and take out its pieces as well.
+
+## 6 | l1
+### From a page to pieces with a memory
+```run Cut at headings, and carry the title along
+doc = "# Leave\n## Sick leave\nTell your manager before 10 a.m.\nA note is needed from day 3.\n## Holidays\nYou get 24 days."
+pieces, title, head, text = [], "", "", []
+def close():
+    if text: pieces.append({"where": f"{title} › {head}", "text": " ".join(text)}); text.clear()
+for line in doc.split("\n"):
+    if line.startswith("## "): close(); head = line[3:]
+    elif line.startswith("# "): close(); title = line[2:]
+    else: text.append(line)
+close()
+for p in pieces: print(p)
+```
+
+“A note is needed from day 3.” By itself, this sentence can mean anything. With “Leave › Sick leave” in front, it can be found and understood.
+
+Keep with each piece: which file, which page, which version, who may read it. The last one must be checked *while searching*, not afterwards. Otherwise the assistant tells the trainee about the salaries of the board.
+
+Tables, scans and slides need their own way of reading. Look at 20 results by eye before you load 80,000. A table that became one long row of numbers answers nobody.
+
+## 6 | l2
+### Only touch what changed
+```run Compare fingerprints
+import hashlib
+h = lambda t: hashlib.sha256(t.encode()).hexdigest()[:8]
+store = {"leave.md": h("24 days"), "travel.md": h("2nd class"), "old.md": h("fax rules")}
+today = {"leave.md": "26 days", "travel.md": "2nd class", "remote.md": "2 days a week"}
+new = [f for f in today if f not in store]; changed = [f for f in today if f in store and h(today[f]) != store[f]]; gone = [f for f in store if f not in today]
+print("embed anew:", new + changed, "| remove:", gone, "| leave alone:", len(today) - len(new + changed))
+```
+
+```worked What does it save?
+given: 80,000 documents, 300 change a day, 0.02 rupees each for embedding
+find: The cost a month
+- Everything each night | 80,000 × 0.02 × 30 = 48,000
+- Only the changes | 300 × 0.02 × 30 = 180
+answer: 180 rupees. And the night job takes a minute.
+```
+
+If you change the *embedding model*, everything has to be done again: vectors of two models can't be compared. Build the new index beside the old one, test it with your fifty questions, and switch over at once.
+
+? A document is deleted because of a person's request. What else must go?
+* Its pieces and vectors, stored answers and copies
+- Only the file
+- Nothing, vectors aren't text
+= From vectors, texts can partly be rebuilt. They're personal data, too.
