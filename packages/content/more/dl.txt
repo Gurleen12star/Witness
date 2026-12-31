@@ -910,7 +910,7 @@ answer: Two thirds sit in the feed-forward part, not in the famous attention.
 Attention doesn't know the order. So each word gets its place added: with fixed waves (sine and cosine), with a learned list, or, as is usual today, by *rotating* queries and keys (**RoPE**). With rotation, only the distance of two words counts, and that carries over better to longer texts.
 
 ```compare Encoder (BERT) | Decoder (GPT) | Both (T5)
-May look | In both directions | Only back
+May look | In both directions | Only back | The reader both ways, the writer back
 Good at | Understanding, sorting | Writing | From text to text
 same: The blocks are the same. The mask makes the difference.
 ```
