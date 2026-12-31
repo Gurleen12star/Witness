@@ -1,3 +1,324 @@
+# 1
+
+## 7 | start
+### One large order spoils the average
+```worked Mean and median of the seven orders
+given: 200, 220, 240, 250, 260, 280, 5,000
+find: Both, and once more without the last one
+- Mean | 6,450 ÷ 7 = 921
+- Median (the middle one) | 250
+- Without 5,000 | mean 242, median 245
+answer: “An order is 921 rupees on average” is correct and describes nobody. The median hardly notices the giant.
+```
+
+So say both. If they lie far apart, there are a few very large values, and that's a finding: *who* ordered for 5,000? Perhaps a school, and it might do so each month.
+
+| You want to say | Take |
+| What's typical? | Median |
+| What comes in altogether? | Mean × number |
+| What's most frequent? | Mode (shirt sizes!) |
+
+? A shop owner wants to know how much money 100 further orders bring. Which one?
+* The mean: it's the only one that adds up to the total
+- The median
+- The mode
+= 100 × 250 would leave out the rare large orders.
+
+## 6 | t1
+### Spread, calculated once by hand
+```worked Two teams, same mean
+given: Team A: 28, 30, 32. Team B: 10, 30, 50 minutes
+find: Mean and standard deviation (divide by n − 1)
+- A | mean 30, squares 4 + 0 + 4 = 8, ÷ 2 = 4, root 2
+- B | mean 30, squares 400 + 0 + 400 = 800, ÷ 2 = 400, root 20
+answer: The same mean, and B is ten times as unreliable. A customer who has to plan will choose A.
+```
+
+Why n − 1? The mean was worked out from the same numbers, so they lie a little too close to it. Dividing by one less repairs that. With 1,000 values, it makes no difference.
+
+## 6 | deep
+### Compare spreads of different things
+```worked Which is more unsteady?
+given: Tea: 200 cups a day ± 20. Cakes: 15 a day ± 6
+find: The coefficient of variation
+- Tea | 20 ÷ 200 = 10 percent
+- Cakes | 6 ÷ 15 = 40 percent
+answer: Tea swings by more cups and is still far easier to plan. The share of the mean is what can be compared.
+```
+
+For lopsided data, take quartiles: “Half of all deliveries take between 24 and 37 minutes, one in ten more than 52.” Everybody understands this sentence. “Mean 31, standard deviation 11” invites the wrong picture of a bell, and predicts deliveries in −2 minutes.
+
+? The 90th percentile of the waiting time is 52 minutes. What does it mean?
+* 9 of 10 wait at most 52 minutes
+- 52 percent wait 90 minutes
+- The longest wait is 52
+= It's the promise you could keep in 9 of 10 cases.
+
+## 5 | t2
+### Test yourself
+```worked Read a small summary
+given: n = 400, min 0, Q1 18, median 24, mean 41, Q3 37, max 1,440
+find: Three things you'd say at once
+- Mean far above the median | a long tail to the right
+- Max 1,440 | that's a whole day in minutes: a default value?
+- Min 0 | delivered before it was ordered? Look
+answer: Before any chart, look at the rows with 0 and with 1,440. Both are probably mistakes in the clock.
+```
+
+? A salary list gets 10 percent more for everybody. What happens to the standard deviation?
+* It grows by 10 percent, too
+- It stays
+- It grows by 1 percent
+= Multiplying stretches the distances. Adding the same amount to all would leave it as it is.
+
+# 2
+
+## 6 | start
+### Ten minutes, seven answers
+```run Ask a new table
+import pandas as pd
+df = pd.DataFrame({"id": [1, 2, 2, 4], "day": ["2026-05-01", "2026-05-02", "2026-05-02", None], "city": ["Pune", "pune ", "pune ", "Delhi"], "amount": [100, 250, 250, -5]})
+print("rows, columns:", df.shape, "| doubles:", df.duplicated().sum()); print("missing:", df.isna().sum()[lambda s: s > 0].to_dict())
+print("from", df.day.min(), "to", df.day.max(), "| cities:", df.city.unique().tolist(), "| amounts from", df.amount.min(), "to", df.amount.max())
+```
+
+Four rows, and four troubles: a double, a missing day, two spellings of Pune, a negative amount. In a real table of 40,000 rows, you find the same four with the same three lines.
+
+Then ask the most important question, and no program can answer it: **who or what is *not* in this table?** Orders by phone? Shops that closed in March? People who gave up before paying? A table only shows what somebody wrote down.
+
+## 6 | t1
+### Decide, and write it down
+```worked What to do with 60 of 1,000 missing ages
+given: Missing in the app: 2 percent. Missing in the shop: 20 percent
+find: Whether leaving them out is harmless
+- Not by chance | the gap depends on *where* they bought
+- Left out | the shop's customers count for less, and they're older
+answer: Fill in within each group (median age of the shop), mark the filled ones, and work it out once without them. If both results agree, the gap doesn't matter for this question.
+```
+
+| Outlier | First ask |
+| 5,000 instead of 500 | A slipped key? Look at the receipt |
+| Age 199 | Impossible: treat as missing |
+| A real giant order | Leave it in, and say so |
+
+A log of cleaning has three columns: *what*, *how many rows*, *why*. “17 rows with negative amounts: returns, moved to their own table.” With that, anybody can follow you, and you can defend it in half a year.
+
+! Never delete an outlier because it spoils the picture. Delete it because it's *wrong*, and because you can show that it is.
+
+## 4 | deep
+### Rows and sums, before and after
+After each cleaning step, write two numbers: how many rows, and the total amount. 1,000 rows and 482,300 rupees before, 983 and 479,900 after. The difference (17 rows, 2,400) must be explained by what you did. If it isn't, something else happened, too: a merge that lost rows, a filter that caught too many. It takes ten seconds a step, and it's the habit that separates careful analysts from lucky ones.
+
+## 5 | t2
+### Test yourself
+? 30 percent of the people didn't state their income. Where are they probably?
+* At both ends: very high and very low
+- Evenly spread
+- All are rich
+= So the mean of those who answered can lie in either direction, and no formula repairs it.
+
+? You remove doubles, and the total falls by 12 percent. What do you check?
+* Whether some were two real, equal orders
+- Nothing, doubles are always wrong
+- The formatting
+= Two teas for 12 rupees on the same day aren't a double. An order *number* that appears twice is.
+
+# 3
+
+## 6 | start
+### Open the total
+```worked “Plus 4 percent”, opened
+given: Pune 100 → 130, Delhi 100 → 78, together 200 → 208
+find: What the total hides
+- Pune | +30 percent
+- Delhi | −22 percent
+answer: +4 percent sounds calm. In truth, one city is on fire in the good sense, and the other in the bad. Whoever only reads the total does nothing in both.
+```
+
+Take a total and cut it three times: by **place**, by **kind of product**, by **new and old customers**. One of these cuts nearly always shows something. If all parts moved in the same way, that's a finding as well: then the reason lies *outside* (a holiday, the weather, the price of petrol).
+
+? All cities fell by about 8 percent. Where do you look?
+* For something common to all: the app, the season, an outage
+- In each city by itself
+- Nowhere
+= Equal movement, common cause.
+
+## 7 | t1
+### Mix or rate?
+```worked Why did the average order fall?
+given: Before: 100 students × 200, 100 adults × 600. After: 300 students × 220, 100 adults × 620
+find: The average before and after
+- Before | 80,000 ÷ 200 = 400
+- After | 128,000 ÷ 400 = 320
+answer: Both groups buy *more* than before, and the average falls by 80. Only the mixture has changed: three times as many students came. That's good news in a bad-looking number.
+```
+
+So each change of an average has two parts. **Rate**: people behave differently. **Mix**: there are different people. To tell them apart, calculate what the average would be with the *old* mixture and the *new* rates: (220 + 620) ÷ 2 = 420. So the rate brings +20, the mix −100.
+
+| Index | Says |
+| Share 30 percent of sales, 20 percent of customers | Index 150: they buy more than average |
+
+! Compare percentages with points. From 10 to 12 percent is 2 *points* and 20 *percent* more.
+
+## 5 | deep
+### Pareto, worked out
+```run Who brings 80 percent?
+sales = sorted([900, 40, 610, 75, 30, 20, 15, 10, 220, 80], reverse=True)
+total, run = sum(sales), 0
+for n, s in enumerate(sales, 1):
+    run += s; print(f"{n:>2} {s:>4} {run / total:>4.0%}", "← 80 % reached" if run >= .8 * total > run - s else "")
+```
+
+Three of ten products bring more than 80 percent. The other seven aren't automatically useless: some bring people into the shop. So the list is where a conversation begins, not an order to delete.
+
+## 5 | t2
+### Test yourself
+```worked A paradox to explain
+given: Course A passes 80 of 100 beginners and 9 of 10 experts. Course B 7 of 10 beginners and 85 of 100 experts
+find: Which one's better?
+- Beginners | A 80, B 70 percent
+- Experts | A 90, B 85 percent
+- Together | A 89 ÷ 110 = 81 percent, B 92 ÷ 110 = 84 percent
+answer: A is better in both groups and worse in total, because it takes more beginners. Say it in this order, and nobody will be confused: groups first, then the mixture.
+```
+
+? Which number would you show to a student who's choosing?
+* The one for her own group
+- The total
+- Both totals
+= She's a beginner or she isn't. Nobody is an average.
+
+# 4
+
+## 7 | start
+### “Up 12 percent” – against what?
+```worked The same May, three comparisons
+given: April 100, May 112, May last year 120. May had five weekends, April four
+find: What each comparison says
+- Against April | +12 percent
+- Against May last year | −7 percent
+- For each day of opening | about the same as April
+answer: Three true sentences: “up”, “down” and “the same”. So always say *against what*, and choose it before you see which one is nicest.
+```
+
+For anything that has a season, the same month last year is the honest one. For anything that changes quickly (a new app), last week is. And if something special happened a year ago (a strike, a festival in another month), say it, or compare with two years.
+
+? Diwali was in November this year and in October last year. How do you compare?
+* October and November together, for both years
+- November with November
+- Not at all
+= Then the festival is in both sums.
+
+## 7 | t1
+### Growth over several years
+```worked From 100 to 172.8 in three years
+given: +50 percent, then −20, then +44
+find: The average growth a year
+- Factors | 1.5 × 0.8 × 1.44 = 1.728
+- Third root | 1.2
+answer: 20 percent a year. The ordinary mean (50 − 20 + 44) ÷ 3 = 24.7 is wrong, because growth multiplies.
+```
+
+| Tool | For |
+| Index (first month = 100) | Comparing large and small on one chart |
+| Moving average over 7 days | Taking out the week |
+| Same weekday | “Friday against Friday” |
+| Year to date | “Are we on our way to the goal?” |
+
+A moving average is always a little late: it still remembers what was a week ago. When sales suddenly fall, it bends only slowly. So draw the days as thin grey points behind it.
+
+! An index begins somewhere, and the beginning is a choice. If January was unusually weak, everything after it looks brilliant.
+
+## 5 | deep
+### Losses need larger gains
+```worked How much until you're back?
+given: A loss of 20, 50 and 80 percent
+find: The gain that makes up for it
+- 20 percent | 80 → 100: +25 percent
+- 50 percent | +100 percent
+- 80 percent | +400 percent
+answer: 1 ÷ (1 − loss) − 1. That's why a deep fall takes so long to repair, for sales as for savings.
+```
+
+On a chart with an ordinary scale, growth of 10 percent a year looks steeper and steeper. On a *logarithmic* one it's a straight line, and a bend means that the rate really changed. For long times, use that one, and write beside it what a step means.
+
+## 5 | t2
+### Test yourself
+? Visitors double each year. How long until there are a thousand times as many?
+* About 10 years
+- 500 years
+- 1,000 years
+= 2¹⁰ = 1,024.
+
+```worked A question from an interview
+given: Sales fell by 10 percent in each of two years and then rose by 20 percent
+find: Are they back?
+- Factor | 0.9 × 0.9 × 1.2 = 0.972
+answer: No, 2.8 percent are missing. “−10, −10, +20 makes 0” is the trap.
+```
+
+? February is always weaker than January. What's the first reason to exclude?
+* It has fewer days
+- The weather
+- Competition
+= Compare for each day before you look for deeper reasons.
+
+# 5
+
+## 7 | start
+### Minus 18 percent, before breakfast
+```picture flow Four questions, in this order
+question | Is it real? | is the data complete?
+magnifier | Where? | all cities, or one?
+clock | Since when? | suddenly, or slowly?
+warning | What else changed? | then, and there
+```
+
+The first question saves you the most embarrassment. Half of all “falls” are a file that came late: at nine in the morning, yesterday's night orders are still missing. So look at how many *rows* there are, hour by hour, before you wake anybody.
+
+| Shape | Usual reason |
+| Falls to nothing at 14:10 | Something broke |
+| Slides for weeks | A competitor, a habit, a season |
+| Only on iPhones | The last update of the app |
+| Only new customers | An advert ended |
+
+? Orders fell by 18 percent, only in Delhi, only since Tuesday evening. What's the next question?
+* What happened in Delhi on Tuesday evening?
+- How were sales in Pune?
+- What's the yearly trend?
+= Place and time together usually already name the culprit.
+
+## 5 | t1
+### Which factor moved the most?
+```worked Split a fall into its parts
+given: Visitors 1,000 → 950, conversion 4 → 3.2 percent, order 500 → 510
+find: Sales and the share of each factor
+- Before and after | 20,000 → 15,504, that's −22.5 percent
+- Factors | 0.95 × 0.8 × 1.02 = 0.775
+answer: Visitors −5 percent, conversion −20, order value +2. So look at the shop itself: which step between basket and paying got worse?
+```
+
+## 4 | deep
+### Correlation in time isn't proof
+“The fall began on the day of the update” is a strong hint and no proof. Three checks make it one: do people *without* the update show no fall? Did the same happen at the last update? And if you take it back for a tenth of the users, does it recover there? Say in your report how far you got: “very likely” and “shown” are two different words, and mixing them up costs you trust once and for all.
+
+## 5 | t2
+### A whole case, short
+```worked The weekend that vanished
+given: Sales on Saturday −30 percent. Rows complete. Only app, only version 5.2, since Friday 18:00. Release of 5.2: Friday 17:45
+find: Your report in three sentences
+- What | “Saturday's sales in the app were 30 percent lower: about 2.1 lakh rupees”
+- Why | “Since version 5.2, the button for UPI is missing on small screens”
+- What now | “Roll back today, repair by Monday. I'll check on Sunday at noon whether it recovers”
+answer: What, why, what now. And the amount in the first sentence, since it decides how quickly somebody reads on.
+```
+
+? What's still missing before you write “because”?
+* A look at people with 5.1: they shouldn't have the fall
+- A nicer chart
+- The opinion of the boss
+= The comparison group turns a suspicion into a reason.
+
 # 6
 ## 12 | start
 ### Four questions, each harder than the last

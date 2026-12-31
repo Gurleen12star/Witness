@@ -61,3 +61,342 @@ Who may see what? The manager in Pune should see only Pune. That isn't solved wi
 - In the source file, by hand
 - In the title of the chart
 = Only a measure is worked out again for each region, from the sums that remain after filtering.
+
+## 3 | t1
+### What a report is really for
+A report answers the same question again and again, for many people, with fresh data. An analysis answers a *new* question once. If you're asked for “a dashboard” and nobody will look at it a second time, write three sentences instead. If five people ask you the same thing each Monday, it's time to build one.
+
+## 4 | deep
+### Clean at the source of the steps
+```worked Why did the refresh fail?
+given: The step “Changed type” names the column “Umsatz”. Since today, the file calls it “Sales”
+find: The reason and a sturdier way
+- Reason | Power Query looks for a column by its name
+- Sturdier | rename first, in one single step, with a list; choose only the columns you need
+answer: The error message names the step. Click on it, and you see the table just before it broke.
+```
+
+Watch for *query folding*: with a database as the source, many steps are translated into SQL and run there. As soon as one step can't be, everything after it is done on your computer. So filter first.
+
+## 5 | t2
+### Test yourself
+? Twelve monthly files with the same columns. Append or merge?
+* Append: they go below each other
+- Merge: they go side by side
+- Neither
+= Best from a folder: next month's file is then included by itself.
+
+? You need the price for each order from a price list. Which one?
+* Merge, or better a relationship in the model
+- Append
+- Copy and paste
+= Merging looks something up. If both tables stay, a relationship keeps the file small.
+
+# 2
+
+## 6 | start
+### Sort tables by the question they answer
+| Table | Fact or dimension? | Because |
+| Receipts | Fact | Something happened, with a number and a date |
+| Shops | Dimension | Describes *where* |
+| Visits to the website | Fact | Events, and there are many |
+| Customers | Dimension | Describes *who* |
+| Calendar | Dimension | Describes *when*, one row a day |
+
+A test that nearly always works: do you want to **sum it up**, or **group by it**? Sums come from facts, groups from dimensions. Facts are long and narrow, millions of rows with few columns. Dimensions are short and wide.
+
+? You drag “city” from the receipts, and not from the shops. It works. What's the trouble?
+* A shop without sales disappears, and a second fact table can't be compared
+- None
+- It's slower only
+= Groups always come from the dimension: that's where *all* cities stand.
+
+## 3 | t1
+### Two facts, one calendar
+Sales and visits are both facts, and they don't get connected with each other. Both hang on the same calendar and the same shops. Then one chart can show both: sales by week from the one, visits by week from the other, and *conversion* as a measure over both. If you connect fact with fact, numbers multiply, and the total is wrong without any warning.
+
+## 5 | deep
+### The wide table that lied
+```worked Count the customers
+given: One large table: customer, city, order, item. Asha has 2 orders with 3 items each
+find: What `COUNT(customer)` and `SUM(order total)` give
+- Rows for Asha | 6
+- COUNT | 6 instead of 1
+- Order total, repeated in each item row | three times too much
+answer: In a star, each number stands at its own grain: order total in orders, amount in items. Then a sum can't be wrong.
+```
+
+And the size: the city name “Thiruvananthapuram” would stand in a million rows. In a star it stands once, and the million rows hold a small number. Files shrink to a fifth, and everything answers faster.
+
+## 5 | t2
+### Test yourself
+? The relationship is shown with a star on both sides. What does it mean?
+* On neither side is the key unique: look for doubles, or put a table in between
+- It's especially strong
+- It's normal
+= A dimension must have each key exactly once.
+
+? Filters should flow in which direction?
+* From the dimension to the facts
+- From the facts to the dimension
+- Always both
+= “Both” looks handy and leads to strange numbers as soon as there are two ways round.
+
+# 3
+
+## 6 | start
+### One formula, five answers
+```worked What does each cell calculate?
+given: Sales = SUM(Sales[Amount]). Rows: Pune, Delhi, Kochi, and a total. The page is filtered to 2026
+find: The question of each cell
+- Pune | amounts with city = Pune *and* year = 2026
+- Delhi, Kochi | the same with their city
+- Total | only year = 2026, no city
+answer: The total isn't the sum of the three cells. It's worked out by itself, from all rows of 2026. For a sum, both agree. For an average or a count of customers, they don't.
+```
+
+That's why a total can look “wrong” and be right. 40 customers bought in Pune, 30 in Delhi, and the total says 62: eight bought in both cities.
+
+? “Average order” is 300 in Pune, 500 in Delhi. The total says 340. Is that possible?
+* Yes: Pune has far more orders
+- No, it must be 400
+- Only with an error
+= The total averages all orders, not the two cities.
+
+## 3 | t1
+### Row context, in one sentence
+A *calculated column* walks through the table and sees one row at a time. A *measure* sees a filtered set and must sum it up. So `Amount = Sales[Pieces] * Sales[Price]` works as a column and not as a measure: *which* row's price? In a measure, you write `SUMX(Sales, Sales[Pieces] * Sales[Price])`: go through the rows, multiply, then add. Prefer the measure, since a column takes up memory for ever.
+
+## 6 | deep
+### Three kinds of “share”
+```dax Share of everything, of the selection, of the group
+Share of all      = DIVIDE([Sales], CALCULATE([Sales], ALL(Product)))
+Share of selected = DIVIDE([Sales], CALCULATE([Sales], ALLSELECTED(Product)))
+Share of category = DIVIDE([Sales], CALCULATE([Sales], ALLEXCEPT(Product, Product[Category])))
+```
+
+```worked The same cell, three numbers
+given: Tea sells 200. All products 1,000. The user has selected drinks and sweets (800). Drinks 500
+find: The three shares
+- Of all | 20 percent
+- Of the selection | 25 percent
+- Of its category | 40 percent
+answer: All three are right. Write into the title which one it is: “share of drinks”.
+```
+
+`DIVIDE` instead of `/`, since it gives an empty cell and no error when there's nothing to divide by.
+
+## 5 | t2
+### Test yourself
+```worked What does this measure show?
+given: `CALCULATE([Sales], City[Name] = "Pune")` in a table with the rows Pune, Delhi, Kochi
+find: The three cells
+- CALCULATE *replaces* the filter on City[Name]
+answer: The same number three times, Pune's. If only the row for Pune should show something, use `KEEPFILTERS(City[Name] = "Pune")`.
+```
+
+? Why is `CALCULATE([Sales], ALL(Sales))` dangerous?
+* It removes *every* filter on the facts, the date as well
+- It's slow
+- It isn't allowed
+= Remove only what you mean: `ALL(Product)`.
+
+# 4
+
+## 8 | start
+### Good or bad?
+```worked 40,000 in May, put into perspective
+given: May last year 32,000. April 41,000. Goal 45,000
+find: Three comparisons
+- Against last year | +25 percent
+- Against April | −2 percent
+- Against the goal | 89 percent
+answer: A tile that only says “40,000” makes everybody ask back. One that says “40,000, +25 % on last year, 89 % of the goal” answers.
+```
+
+For all this, Power BI needs a **calendar table**: one row for each day, without gaps, for whole years. The functions for time move a window over it: “the same days, a year earlier”. With gaps in the calendar they land beside it.
+
+```dax The three lines you need first
+Last year = CALCULATE([Sales], SAMEPERIODLASTYEAR('Date'[Date]))
+Change    = [Sales] - [Last year]
+Change %  = DIVIDE([Change], [Last year])
+```
+
+? On 10 May, the report compares May with the whole of last May. What does everybody see?
+* A terrible fall that isn't one
+- The truth
+- Nothing
+= Ten days against 31. Cut last year at the same day.
+
+## 8 | t1
+### Which function for which question?
+| Question | DAX |
+| Since January | `TOTALYTD([Sales], 'Date'[Date])` |
+| Same days last year | `SAMEPERIODLASTYEAR('Date'[Date])` |
+| Last 28 days | `DATESINPERIOD('Date'[Date], MAX('Date'[Date]), -28, DAY)` |
+| Previous month | `PREVIOUSMONTH('Date'[Date])` |
+| Three months earlier | `DATEADD('Date'[Date], -3, MONTH)` |
+
+They all do the same: hand CALCULATE another set of days. If you can read one, you can read all.
+
+```worked A financial year from April
+given: India's financial year begins on 1 April
+find: The year to date
+- Third part | the last day of the year
+answer: `TOTALYTD([Sales], 'Date'[Date], "31/3")`. And a column “FY 2026/27” in the calendar, so that one can group by it.
+```
+
+! Mark the calendar as a *date table*, and use its columns in all charts. If you take the date from the facts, the time functions quietly give the same number twice.
+
+? Sales with 28 days instead of “a month”: why?
+* 28 days always hold four of each weekday
+- It's shorter
+- Months aren't allowed
+= A month has four or five Saturdays, and that alone moves the number.
+
+## 4 | deep
+### Hide the future
+```dax Only where there are sales
+Sales YTD = VAR last = CALCULATE(MAX(Sales[Date]), ALL(Sales))
+RETURN IF(MIN('Date'[Date]) <= last, TOTALYTD([Sales], 'Date'[Date]))
+```
+
+Without the condition, the line for the running year goes on flat from today to December and looks as if sales had stopped. An empty value ends the line where the data ends. Small things like this decide whether people trust a report at first sight.
+
+## 5 | t2
+### Test yourself
+? “Last year” is empty for all days. What do you check first?
+* Whether the calendar reaches back to last year
+- The colour of the line
+- The password
+= No days, no numbers. Take whole years, from the first sale on.
+
+```worked Moving average over three months
+given: Jan 90, Feb 120, Mar 150, Apr 60
+find: The value for April and what it's for
+- (120 + 150 + 60) ÷ 3 | 110
+answer: It's calmer than the single month and always a bit late. Show both: the thin line for truth, the thick one for direction.
+```
+
+# 5
+
+## 8 | start
+### Who's first, and first among whom?
+```worked Ranks by hand
+given: Tea 900, coffee 700, juice 700, water 100
+find: The ranks with and without gaps
+- With gaps (`Skip`) | 1, 2, 2, 4
+- Without (`Dense`) | 1, 2, 2, 3
+answer: `RANKX(ALL(Product[Name]), [Sales], , DESC, Dense)`. Without `ALL`, each product would only be compared with itself, and everybody would be number 1.
+```
+
+That's the classic mistake: a table full of ones. In the row for tea, the filter only leaves tea. `ALL` opens it, so that tea sees the others.
+
+Often, `ALLSELECTED` is better: if the user has chosen only cold drinks, number 1 should be the best *of these*.
+
+| Show | Why |
+| Top 5 and “others” | The others give the scale |
+| The rank last month beside it | Movement is more interesting than place |
+
+? The rank looks right in the rows, and the total says 1. What do you do?
+* Hide it there: a rank of the total makes no sense
+- Sum up the ranks
+- Leave it
+= `IF(ISINSCOPE(Product[Name]), …)`.
+
+## 8 | t1
+### Top five and the rest
+```dax Two measures that always add up
+Top 5  = CALCULATE([Sales], KEEPFILTERS(TOPN(5, ALLSELECTED(Product[Name]), [Sales])))
+Others = CALCULATE([Sales], ALLSELECTED(Product[Name])) - CALCULATE([Sales], TOPN(5, ALLSELECTED(Product[Name]), [Sales]))
+```
+
+```worked Segments by value
+given: Customers: 12,000, 3,000 and 400 a year. Limits 10,000 and 1,000
+find: The segments
+- 12,000 | A
+- 3,000 | B
+- 400 | C
+answer: `SWITCH(TRUE(), [Sales] >= 10000, "A", [Sales] >= 1000, "B", "C")`. The order matters: the first condition that's true wins.
+```
+
+A segment as a *measure* changes with the filters: in January, nearly everybody is C. If a customer's class should stand firm, work it out once as a column, or in the source. Neither is wrong, but you must know which one you've built.
+
+To group by a segment in a chart, you need a small table with the names A, B, C, and a measure that counts for each: *dynamic segmentation*. It's a well-known pattern, and worth copying instead of inventing.
+
+? With ties at place 5, `TOPN(5, …)` gives six products. Why?
+* It never cuts in the middle of equals
+- It's a bug
+- It begins with 0
+= Add a second thing to sort by, such as the name, if you need exactly five.
+
+## 6 | deep
+### Titles that say something
+```dax A headline that changes with the data
+Headline = VAR change = [Change %]
+RETURN SELECTEDVALUE(City[Name], "All cities") & ": " & FORMAT([Sales], "#,0") & " rupees, "
+ & IF(ISBLANK(change), "no comparison", FORMAT(ABS(change), "0%") & IF(change >= 0, " more", " less") & " than last year")
+```
+
+It gives: “Pune: 40,000 rupees, 25% more than last year.” Put this measure into the title of the chart (the *fx* button). Whoever filters gets the right sentence for *their* view. Test it with nothing selected, with two cities, and with a month without a comparison: these are the three places where such texts get embarrassing.
+
+`FORMAT` returns a text, so use it only for words, never in a column you still want to sort.
+
+# 6
+
+## 7 | start
+### From fourteen charts to one page
+```picture flow Plan it on paper
+person | Who looks? | the shop manager, at 8 a.m.
+question | What do they decide? | order more, or call someone
+chart-up | The answer, large | today against a usual Friday
+clipboard | Then the reasons | which products, which hours
+```
+
+Cover the page with your hand and show only the top third. Does it already answer the question? Then it's built right: what matters at the top, details below, everything else on a second page or nowhere.
+
+Ask of each chart: “Who'd miss it?” If nobody would, it goes. People never complain that a chart is gone. They complain that they can't find anything.
+
+? The manager wants “everything on one page”. What do you offer?
+* One page with five numbers, and a click for each that leads to the details
+- Fourteen charts, only smaller
+- No
+= “Everything” usually means: “I'm afraid of missing something.”
+
+## 7 | t1
+### Before you hand it out
+| Check | How |
+| Are the numbers right? | Three of them against the source system, by hand |
+| Can it be read? | On a phone, and in black and white |
+| Is it clear what's filtered? | Show the filters at the top |
+| Is it fresh? | “As of 31 Dec, 6:00” on the page |
+| Does it work with the keyboard? | Tab order, texts for pictures |
+
+```worked Which chart?
+given: Sales by month for two years, a share of three products, 200 orders by price and size
+find: The kind for each
+- Months | lines, one for each year
+- Three shares | bars, not a pie with 12 slices
+- Orders | a scatter chart
+answer: Time → line, comparing → bars, relation → points. With these three, you get through a whole year.
+```
+
+! A colour means the same on every page. If Pune is orange on page 1 and blue on page 2, people read page 2 wrongly, and nobody tells you.
+
+? Users export everything to Excel. What does this tell you?
+* Something they need is missing: ask what they do with it there
+- They don't like you
+- It should be forbidden
+= The export is the best source of ideas for the next version.
+
+## 5 | deep
+### Find what's slow, then remove it
+```worked A page that takes nine seconds
+given: Performance analyser: chart A 0.4 s, a table with 12 measures 7.8 s, others 0.8 s
+find: What to do
+- The table | shows 4,000 rows nobody reads: top 20, and the rest by drill-through
+- Its measures | two use FILTER over the whole fact table: filter a column instead
+answer: From 9 seconds to 1.5, without a larger server. Always measure first: the slow thing is rarely what you believe.
+```
+
+For rights, use *row-level security*: a rule such as `Shop[Manager] = USERPRINCIPALNAME()`. Test it with “View as” for two different people. Hiding a page or a column in the report isn't protection, since the data is still in the file.

@@ -59,3 +59,250 @@ People know things that aren't in any table: a wedding in the hall next door, a 
 - It's off by 15%
 - It hits 115 of 100 days
 = Below 1 is better than the simple comparison, above 1 is worse. Then use the simple one.
+
+## 3 | t1
+### Which error for which reader?
+The **mean absolute error** is in pieces, and everybody understands it: “off by 12 breads”. The **RMSE** punishes large misses, so take it when one big mistake hurts more than ten small ones. **Percent** compares large with small shops, and breaks near 0. Give the reader one of them, always beside the error of the simple rule: “12, the rule has 19”.
+
+## 3 | deep
+### Two kinds of windows
+An *expanding* window learns from everything up to today; a *rolling* one only from the last year. If the world is steady, more data is better. If it changes, old data misleads. Test both on past dates: the one with the smaller error tells you what kind of world you're in. And keep a gap between learning and testing as long as your data takes to arrive.
+
+## 5 | t2
+### Test yourself
+```worked Judge a forecast
+given: Real 100, 120, 80. Forecast 110, 110, 90. Rule “like last week” 90, 100, 110
+find: Both mean errors and the verdict
+- Forecast | (10 + 10 + 10) ÷ 3 = 10
+- Rule | (10 + 20 + 30) ÷ 3 = 20
+answer: Half the error of the rule. Look at the signs, too: +10, −10, +10: no steady lean.
+```
+
+? Why mustn't you pick the test days at random?
+* The days around them would give the answer away
+- It's more work
+- Random is forbidden
+= In real life, you never know Wednesday when you're asked about Tuesday.
+
+# 2
+
+## 7 | start
+### Take a series apart with a pencil
+```worked Three things in seven numbers
+given: Mon–Sun last week: 80, 82, 81, 85, 90, 130, 125 (mean 96). The week before had a mean of 92
+find: Trend, season, rest
+- Trend | +4 a week
+- Season | Saturday is about 34 above the mean of its week
+- Forecast for next Saturday | (96 + 4) + 34 = 134
+answer: 134. No program needed. A program does the same with more weeks, and tells you how far off it usually is.
+```
+
+If the swings grow along with the sales (small shop ± 5, large shop ± 50), the season is a *factor*: Saturday is 1.35 times the mean. Then multiply: 100 × 1.35 = 135. Draw the series once, and you see which of the two fits.
+
+? What belongs to the *rest*?
+* A rainy Tuesday, a strike, chance
+- Christmas
+- Weekends
+= Whatever comes back regularly is season. The rest doesn't repeat.
+
+## 5 | t1
+### One step of smoothing
+```worked Level with α = 0.3
+given: Old level 100, today 120
+find: The new level and tomorrow's forecast
+- New | 0.3 × 120 + 0.7 × 100 = 106
+answer: 106. A third of the surprise is believed. If tomorrow brings 120 again, it becomes 110.2. After a week at 120, you're nearly there.
+```
+
+## 4 | deep
+### When smoothing falls behind
+Simple smoothing always lags behind a trend: with a rise of 5 a day and α = 0.3, it's about 5 ÷ 0.3 ≈ 17 too low in the long run. Holt's second number learns the slope and removes this lag. Holt–Winters adds the season. Which one? Not by taste: test all three on the last eight weeks, with the same rolling origin, and take the simplest one within a few percent of the best.
+
+## 5 | t2
+### Test yourself
+? December is always double. Sales have grown from 100 to 400. Add or multiply the season?
+* Multiply: “double” is a factor
+- Add
+- Neither
+= Added, December would be +100 for ever, far too little today.
+
+```worked Without a season
+given: December 480, seasonal factor 2.0. November 260, factor 1.0
+find: Which month was really stronger
+- December | 480 ÷ 2 = 240
+- November | 260
+answer: November! *Seasonally adjusted*, December was weaker. That's how economists read unemployment, too.
+```
+
+# 3
+
+## 6 | start
+### What if we lower the price?
+```worked Read a simple equation
+given: Sales = 200 − 2 × price + 0.5 × advert (in thousands) + 40 × weekend
+find: Saturday with price 30 and 20 thousand for adverts
+- 200 − 60 + 10 + 40 | 190
+- With price 25 | 200
+answer: 5 rupees less bring 10 pieces more. In money: 190 × 30 = 5,700 against 200 × 25 = 5,000. More pieces, less money: leave the price.
+```
+
+Each number says how much *its own* thing moves the result, with everything else unchanged. That's the difference to a chart of price against sales, in which weekends and adverts are mixed in.
+
+? The factor for “weekend” is 40. What does it mean?
+* On weekends, 40 more pieces at the same price and advert
+- 40 percent more
+- 40 rupees
+= The unit is that of the result: pieces.
+
+## 5 | t1
+### Elasticity without fear
+```worked Percent against percent
+given: Price 100 → 110, pieces 500 → 425
+find: The elasticity
+- Price | +10 percent
+- Pieces | −15 percent
+- Together | −15 ÷ 10 = −1.5
+answer: Beyond −1, so sales in rupees fall: 50,000 → 46,750. Between 0 and −1, a higher price brings more money.
+```
+
+## 3 | deep
+### Two causes that always come together
+If adverts only ran on weekends, no model can tell what came from the adverts and what from Saturday. The coefficients then jump with each new week, and one may even be negative. More rows of the same kind don't help. What helps is to *plan*: run an advert on a Tuesday now and then. Data in which causes were varied on purpose is worth ten times as much as data that merely piled up.
+
+## 5 | t2
+### Test yourself
+? R² is 0.9 on the old data and 0.3 on the new. What happened?
+* It learned the noise: too many columns for too few rows
+- The new data is wrong
+- 0.3 is good
+= Take fewer columns, and always judge on data it hasn't seen.
+
+```worked Is the advert worth it?
+given: Coefficient 0.5 pieces for each 1,000 rupees, margin 40 rupees a piece
+find: The gain for 1,000 rupees
+- 0.5 × 40 | 20 rupees
+answer: 20 rupees back for 1,000 spent. Even if the coefficient is “highly significant”, stop it.
+```
+
+# 4
+
+## 6 | start
+### From a customer to a number
+```worked How likely will Asha leave?
+given: Score z = −1 + 0.8 × complaints − 0.5 × orders last month. Asha: 3 complaints, 1 order
+find: Her chance 1 ÷ (1 + e^(−z))
+- z | −1 + 2.4 − 0.5 = 0.9
+- Chance | 1 ÷ (1 + 0.407) = 0.71
+answer: 71 percent. Dev with no complaint and 4 orders: z = −3, 5 percent. Now you know whom to call first.
+```
+
+The score isn't a verdict. Of 100 people with 71 percent, 29 stay even without a call. And it doesn't say *why*. But the ingredients give a hint: with three complaints, don't send Asha a coupon. Solve her problem.
+
+? You can only call 50 of 10,000 people. What do you need from the model?
+* A good order: the right ones at the top
+- An exact chance for everybody
+- A yes or no
+= For this, the sorting counts. For the sum of expected losses, the exact chance does.
+
+## 6 | t1
+### Choose the limit with money
+```worked From which chance on is a call worth it?
+given: A call costs 40. It keeps 30 percent of those who'd leave. A customer is worth 1,000
+find: The limit
+- Gain | p × 0.3 × 1,000 = 300p
+- Worth it if | 300p > 40, so p > 0.13
+answer: 13 percent, not 50. The limit comes from three numbers of the business and has nothing to do with the model.
+```
+
+If calls get dearer or the offer works better, the limit moves, and nobody has to train anything again.
+
+## 3 | deep
+### Is 30 percent really 30 percent?
+Put everybody with a score near 0.3 into a box and wait: did about 30 of 100 leave? If only 15 did, the model is too gloomy, and each sum built on it is wrong by half. The *order* can still be perfect. Boosted trees and models trained on “balanced” data are often off in this way. A small correction afterwards (Platt, isotonic) repairs it, on data that the model hasn't seen.
+
+## 5 | t2
+### Test yourself
+```worked Read the four boxes
+given: 1,000 customers, 100 leave. The model warns for 150, of whom 60 really leave
+find: Precision and recall
+- Precision | 60 ÷ 150 = 40 percent
+- Recall | 60 ÷ 100 = 60 percent
+answer: “Every fourth call reaches somebody who'd leave” would be wrong: it's two of five. Without a model, it'd be one of ten.
+```
+
+? Accuracy is 90 percent. Impressed?
+* No: “nobody leaves” also gets 90 percent
+- Yes
+- Only with 1,000 customers
+= With rare events, accuracy is the wrong number.
+
+# 5
+
+## 6 | start
+### Turn past misses into a range
+```worked An honest range by hand
+given: The last ten errors, sorted: −22, −15, −9, −6, −2, 1, 5, 8, 14, 25. Forecast 120
+find: A range that holds in 8 of 10 cases
+- Leave out one at each end | −15 to +14
+- Add to the forecast | 105 to 134
+answer: “Between 105 and 134, in 8 of 10 cases.” No formula, no bell curve, only your own past mistakes.
+```
+
+The range tells the buyer something the 120 can't: with 120 on the shelf, it's sold out on nearly half of all days. How many he takes now depends on what hurts more, an empty shelf or bread in the bin.
+
+? The range for next month is wider than for tomorrow. Is the model worse?
+* No: farther away is less certain, and it says so
+- Yes
+- It's a mistake
+= A forecast with the same width for all days is lying about the far ones.
+
+## 5 | t1
+### How much reserve?
+```worked Safety stock
+given: 100 pieces a day ± 20, delivery takes 4 days, 95 percent should be enough
+find: The reserve and the point at which to order
+- Spread over 4 days | 20 × √4 = 40
+- Reserve | 1.65 × 40 = 66
+- Order at | 4 × 100 + 66 = 466
+answer: 466 pieces. Four times the time needs only twice the reserve, since good and bad days partly cancel out.
+```
+
+## 3 | deep
+### The same newspapers, with another price
+Too few costs c_u = 6 (lost margin), too many c_o = 2 (paper thrown away). The best share of days covered is 6 ÷ (6 + 2) = 75 percent, so order the 75th percentile of demand. If the publisher takes back unsold copies for free, c_o goes to 0 and the best order goes up without a limit: which explains why publishers limit returns. The formula turns a quarrel about “enough” into a question about two costs.
+
+## 5 | t2
+### Test yourself
+? 95 percent ranges, 100 days, and the truth lay outside on 20 of them. What's wrong?
+* The ranges are too narrow
+- They're too wide
+- Nothing, that's 5 percent
+= 20 instead of 5. Widen them until past days fit.
+
+```worked Bread or cake?
+given: Bread: margin 10, waste 5. Cake: margin 60, waste 90
+find: Which share of days should be covered for each
+- Bread | 10 ÷ 15 = 67 percent
+- Cake | 60 ÷ 150 = 40 percent
+answer: For bread, order above the median. For cake, below: it's better to be sold out now and then.
+```
+
+# 6
+
+## 6 | start
+### Rules a computer can say aloud
+```worked A small tree for melons
+given: 10 melons, 6 ripe. Knock sounds dull: 5, all ripe. Sounds clear: 5, one ripe
+find: What the question “dull?” brings
+- Before | always say “ripe”: 6 of 10 right
+- After | dull → ripe (5 of 5), clear → not ripe (4 of 5)
+answer: 9 of 10 with a single question. Then it asks the next question *within* each group: “clear, but yellow below?”
+```
+
+That's how it learns: try every question on every column, take the one that sorts best, and go on in each half. The greengrocer does just this, only he can't tell you.
+
+? The tree asks 40 questions one after another until only one melon is left in each corner. What's wrong?
+* It has learned these ten melons by heart
+- Nothing, it's exact
+- It's too slow
+= Stop earlier: at least some melons in each corner.

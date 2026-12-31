@@ -67,3 +67,286 @@ Tuesday: minus 20%. Before you look for deep reasons, go through the shallow one
 - Orders per active user
 - Complaints per 1,000 orders
 = It only adds up. Even if everybody left tomorrow, it wouldn't fall.
+
+## 3 | t1
+### Test a number before you adopt it
+Ask four things. Can a beginner say it in one sentence? Would two people get the same result? Does it move within weeks when you do something? And what would somebody do to push it up *without* helping a customer? If the last one is easy (“just send more mails”), it needs a guard beside it. A good metric survives all four, and most ideas fail at the second.
+
+## 2 | deep
+### When the number becomes the goal
+Goodhart's law: as soon as a measure becomes a target, it stops being a good measure. A call centre is paid for short calls, so agents hang up. The way out isn't to stop measuring. Pair each target with its opposite: *short calls* with *solved at the first call*. Read some real cases each week, and change the target now and then, before everybody has learned its tricks.
+
+## 4 | t2
+### Test yourself
+```worked Choose a north star
+given: A language app. Candidates: downloads, minutes in the app, lessons finished a week, revenue
+find: The best one, and why
+- Downloads | say nothing about use
+- Minutes | can rise through confusion
+- Revenue | comes too late
+- Lessons finished by a person each week | value for the learner, moves within weeks
+answer: Lessons finished for each active learner a week. As a guard: how many can still do it after a month.
+```
+
+? The number of support mails falls by half. Good news?
+* Unclear: perhaps people found the answer, perhaps the button is hidden
+- Yes
+- No
+= One number, two stories. The second number (people who solved it) tells which.
+
+# 2
+
+## 8 | start
+### Follow a thousand people
+```worked Where do we lose the most?
+given: 1,000 see the product, 400 put it in the cart, 120 begin to pay, 90 pay
+find: The share from step to step
+- See → cart | 40 percent
+- Cart → begin to pay | 30 percent
+- Begin → paid | 75 percent
+- Altogether | 9 percent
+answer: The weakest step is cart → begin to pay. If it rose from 30 to 40 percent, there'd be 120 paid instead of 90: a third more, with the same visitors.
+```
+
+Then put faces on the numbers. What do people *see* between cart and paying? Often it's the shipping cost, shown for the first time. Or the demand to create an account. A funnel shows *where*. Why, you only learn by watching five people try it.
+
+? A step loses 60 percent. Is it bad?
+* Compare it: with last month, with phones against computers, with similar steps
+- Yes
+- No
+= From “see” to “cart”, 60 percent loss is excellent. From “pay” to “paid”, it's a disaster.
+
+## 7 | t1
+### Build one, and settle the rules
+```query Each step after the one before
+CREATE TABLE events (person int, step text, at int);
+INSERT INTO events VALUES (1,'see',1),(1,'cart',2),(1,'paid',9),(2,'see',1),(2,'cart',5),(3,'cart',1),(3,'see',2),(4,'see',3),(4,'see',4);
+WITH s AS (SELECT person, min(at) AS at FROM events WHERE step='see' GROUP BY person),
+c AS (SELECT s.person, min(e.at) AS at FROM s JOIN events e ON e.person=s.person AND e.step='cart' AND e.at > s.at GROUP BY s.person),
+p AS (SELECT c.person FROM c JOIN events e ON e.person=c.person AND e.step='paid' AND e.at > c.at GROUP BY c.person)
+SELECT (SELECT count(*) FROM s) AS see, (SELECT count(*) FROM c) AS cart, (SELECT count(*) FROM p) AS paid;
+```
+
+4, 2, 1. Person 3 had the cart *before* seeing the product, so it doesn't count here. With “any order”, there'd be three carts. Neither is wrong, but a report must say which rule it follows.
+
+Within which time? For a pizza, 30 minutes. For a car insurance, 30 days. If you change the window, the conversion changes, without anybody having behaved differently.
+
+! New customers fall into a funnel more often than old ones. If last month brought many new ones, the total gets worse, although each group stayed the same. Always look at both groups apart.
+
+## 5 | deep
+### Compare funnels of equal age
+```worked Why this week always looks bad
+given: People need up to 14 days to buy. Today is the 20th
+find: Which weeks may be compared
+- Those who came on the 1st to 6th | had their 14 days
+- Those who came on the 15th | had 5 days
+answer: Only compare groups that all had the full window. Otherwise conversion “falls” in each current week, and somebody starts a project against a ghost.
+```
+
+Then look at the *time* between steps as well. If the median from cart to paying rises from 3 to 11 minutes, something is confusing people, even before the conversion falls.
+
+## 5 | t2
+### Test yourself
+? Conversion rises from 2 to 2.6 percent, and orders stay equal. How?
+* Fewer visitors: perhaps an advert for the wrong people ended
+- A mistake in the calculation
+- Impossible
+= 10,000 × 2 percent = 200 = 7,692 × 2.6 percent.
+
+```worked Which repair first?
+given: Steps 40, 30 and 75 percent, 1,000 visitors. Each can be raised by a tenth of itself
+find: The extra orders for each
+- Any of them | 90 × 1.1 = 99
+answer: The same gain wherever you improve by 10 *percent of itself*! So choose the step where 10 percent is easiest: usually the worst one.
+```
+
+# 3
+
+## 7 | start
+### Count the leak
+```worked Ten thousand in, how many stay?
+given: 1,000 new ones each month. After a month, 40 percent are still there, after two 30, after three 28
+find: How many are active in month 4
+- Just come | 1,000
+- One month old | 400
+- Two | 300
+- Three | 280
+answer: 1,980. If you pour in more, the number rises. If you close the hole a little (50 instead of 40 percent), it rises as well, and *stays* up.
+```
+
+“We've got 50,000 users” can mean a full bucket or a strong tap. Only the look at one group, followed over time, tells them apart. So take everybody who came in January, and ask each month: how many of *these* are here?
+
+? Users grow each month, and retention falls. What happens when the adverts stop?
+* The number falls quickly
+- It goes on growing
+- It stays
+= The tap hid the hole.
+
+## 7 | t1
+### Choose the right kind
+| Product | “Active” means | Look at |
+| News | Reads an article | Day by day |
+| Groceries | Orders | Week by week |
+| Tax software | Finishes a return | Year by year |
+| Learning | Solves a task | Week by week |
+
+```worked Day 7, two ways
+given: 100 new ones. On exactly day 7, 18 are active. On day 7 *or later*, 35
+find: Both numbers and their use
+- Day-7 | 18 percent: strict, comparable, a little jumpy
+- Rolling | 35 percent: “not lost yet”
+answer: Both are called “retention”. If a competitor boasts of 35 percent, ask which one.
+```
+
+The best help for retention lies nearly always in the first day. Look for the moment after which people stay: “those who solved five tasks on day one stay twice as often”. It's a hint and not proof. Perhaps the eager ones do both. So *test* whether helping people to five tasks really makes them stay.
+
+! Take whole weeks for “active”. A person who comes each Sunday looks lost on every Wednesday.
+
+## 4 | deep
+### Flat or falling?
+If the curve flattens at, say, 25 percent, a quarter of the people have found something they need. Then growth pays: each new group leaves a layer behind, and the layers pile up. If it runs to 0, no advert in the world helps, only a better product. Look at the curves of *newer* groups against older ones: if each lies a little above the last, your work is having an effect. It's the most honest picture a young company can show.
+
+## 4 | t2
+### Test yourself
+```worked Which product is healthier?
+given: A: 60, 30, 15, 8 percent after 1 to 4 months. B: 35, 28, 26, 26
+find: Your judgement
+- A | halves each month: nearly nobody after half a year
+- B | loses many at first, then hardly anybody
+answer: B. A looks better in month 1, and that's when most people stop looking.
+```
+
+? Retention of the March group is far better than all others. First question?
+* Were there other people in March, for example from a recommendation?
+- What did we do right in April?
+- Is it a leap year?
+= A change in *who* comes looks just like a change in the product.
+
+# 4
+
+## 6 | start
+### When does a customer pay for themselves?
+```worked 500 rupees for a customer
+given: Cost to win one: 500. An order is 400 rupees, 25 percent margin, 1.5 orders a month
+find: The months until it's paid back
+- Margin a month | 400 × 0.25 × 1.5 = 150
+- Months | 500 ÷ 150 = 3.3
+answer: A bit more than three months. If the typical customer stays for two, you lose money with each one, and the more you sell, the faster.
+```
+
+Two words you'll hear daily. **CAC**: what it costs to win one. **LTV**: what one brings over their whole time, counted in *margin* and not in sales. A common rule of thumb asks for an LTV of three times the CAC. Like every rule of thumb, it's a start for a conversation.
+
+? Why count with margin and not with sales?
+* The goods themselves cost money, too
+- Because it's smaller
+- Sales are secret
+= Of 400 rupees, 300 go on to the supplier.
+
+## 5 | t1
+### LTV with a leak
+```worked How long does a customer stay?
+given: Margin 150 a month, 10 percent leave each month
+find: The value over the whole time
+- Average stay | 1 ÷ 0.1 = 10 months
+- Value | 150 × 10 = 1,500
+- Against 500 | three times
+answer: If the leak falls from 10 to 8 percent, the stay is 12.5 months and the value 1,875. Two points of leak are worth more than most price rises.
+```
+
+## 4 | deep
+### The next customer costs more
+The average cost for each new customer is 500. But the *last* 10,000 rupees perhaps brought only 8 customers: 1,250 each. This **marginal** cost decides whether you should spend more, and the average hides it. So raise the budget of one channel for two weeks, and count what comes on top. And don't trust the channel's own numbers: search, video and mail all claim the same customer. Added up, they often report twice as many orders as you had.
+
+## 5 | t2
+### Test yourself
+```worked Two channels
+given: Video: CAC 300, leak 20 percent. Search: CAC 600, leak 5 percent. Margin 120 a month
+find: LTV ÷ CAC for both
+- Video | 120 ÷ 0.2 = 600, ÷ 300 = 2
+- Search | 120 ÷ 0.05 = 2,400, ÷ 600 = 4
+answer: The “expensive” channel is twice as good. But its money comes back only after five months: can the firm wait so long?
+```
+
+? RFM sorts customers by three letters. Which?
+* How recently, how often, how much they bought
+- Region, family, money
+- Risk, fit, margin
+= Recency says the most about whether they'll come again.
+
+# 5
+
+## 5 | start
+### Why a coin?
+You could show the green button to the people of Pune and the red one to Delhi. But Pune differs from Delhi in a hundred ways. The coin makes both groups alike in *everything*, also in what you've never thought of. Then only one difference is left, and it must be the reason. No clever analysis afterwards can replace that.
+
+## 4 | t1
+### What the result does and doesn't say
+“B is 0.8 points better, p = 0.03” means: if both were equal, we'd see such a difference in 3 of 100 tests. It doesn't mean that B is better with 97 percent certainty, and it says nothing about whether 0.8 points are *worth* the change. So always give the range: “between 0.1 and 1.5 points”. At the lower end, is it still worth it? Then do it.
+
+## 3 | deep
+### Sample size in your head
+A handy rule: n for each group ≈ 16 × p(1 − p) ÷ d². For a rate of 5 percent and a change of 1 point: 16 × 0.0475 ÷ 0.0001 = 7,600. With 1,000 visitors a day for both groups together, that's about 15 days. If it comes out as 200 days, test something bolder, or a number that lies earlier in the funnel.
+
+## 5 | t2
+### Test yourself
+? After two days, B leads with p = 0.04. The plan says 14 days. What do you do?
+* Go on to day 14
+- Stop and take B
+- Stop and take A
+= Whoever looks each day and stops at the first good moment is wrong far more often than in 5 percent of cases.
+
+? The split was planned 50 : 50, and there are 5,200 against 4,800. What now?
+* Don't trust the result: something in the assignment is broken
+- Fine, nearly half
+- Take the larger group
+= By chance, that happens about once in 16,000 times. It's called a *sample ratio mismatch*.
+
+# 6
+
+## 8 | start
+### A result, and then?
+```worked Three more questions
+given: The new checkout raises conversion by 0.3 points. 200,000 visitors a month, 400 rupees margin for each order
+find: What it's worth
+- More orders | 200,000 × 0.003 = 600
+- A month | 240,000 rupees
+- Building and care | 80,000 a month
+answer: Worth it: 160,000 left. If it had been 0.05 points, it would be 40,000 against 80,000, and “significant” would have been a reason to *lose* money.
+```
+
+So three things belong beside each result: **what it brings** in rupees, **what it costs**, and **how sure** we are. Then somebody can decide. A report that ends with “p < 0.05” leaves the work to the reader, and the reader is in a hurry.
+
+| End your report with | Not with |
+| “I'd introduce it, and watch returns for four weeks” | “Further research is needed” |
+| “I'd leave it: 40,000 against 80,000” | “The results are interesting” |
+
+? The result is unclear after the planned time. What do you recommend?
+* Say it openly, and name what the *cheaper* mistake would be
+- Test until it's clear
+- Choose the green one
+= Not knowing is a result, too. If both cost the same, take the simpler version.
+
+## 5 | t1
+### Compare with someone who didn't change
+```worked Did the price campaign work?
+given: Shops with the campaign: 100 → 130. Similar shops without: 100 → 118
+find: The effect
+- With | +30
+- Without | +18
+answer: 12, not 30. The rest was the festival season. The words to remember: “compared with what would have happened anyway”.
+```
+
+## 4 | deep
+### Synthetic neighbours
+If no shop resembles yours, build one: a mixture of others, weighted so that it moved like yours for the two years *before*. After the change, the gap between your shop and its mixture is the effect. Then play the same game with each of the other shops, where nothing happened. If gaps of the same size turn up there, too, yours means nothing. This test with *placebos* is what makes the method honest.
+
+## 4 | t2
+### Test yourself
+```worked Write the last paragraph
+given: Test: +0.4 points (0.1 to 0.7), margin 300, 100,000 visitors a month, cost 20,000 a month
+find: Range in rupees, and your advice
+- Low | 100,000 × 0.001 × 300 = 30,000
+- Likely | 120,000
+- High | 210,000
+answer: “Even at the lower end it brings more than it costs. I'd introduce it now, and look again at returns after a month.”
+```
