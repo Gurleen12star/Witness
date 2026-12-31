@@ -438,13 +438,44 @@ const CASES = [
     file: "app.component.ts",
     lessons: ["ng-8-1", "ng-8-2", "ng-9-1", "ng-9-2"],
   },
+  {
+    stack: "Go hello",
+    task: "go-1-easy",
+    file: "main.go",
+    lessons: ["go-1-1", "go-1-2", "go-2-1", "go-2-2", "go-3-1", "go-3-2"],
+  },
+  {
+    stack: "Go server",
+    task: "go-3-medium",
+    file: "main.go",
+    lessons: ["go-1-1", "go-1-2", "go-2-1", "go-2-2", "go-3-1", "go-3-2"],
+  },
+  {
+    stack: "FastAPI",
+    task: "fastapi-2-medium",
+    file: "main.py",
+    lessons: [
+      "fastapi-1-1",
+      "fastapi-1-2",
+      "fastapi-2-1",
+      "fastapi-2-2",
+      "fastapi-3-1",
+      "fastapi-3-2",
+    ],
+  },
+  {
+    stack: "Django",
+    task: "django-2-easy",
+    file: "shop/views.py",
+    lessons: ["django-1-1", "django-1-2", "django-2-1", "django-2-2", "django-3-1", "django-3-2"],
+  },
 ] as const;
 
 for (const { stack, task, file, lessons } of CASES) {
   test(`${stack}: the starter fails, and the reference answer passes every visible test`, async ({
     page,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const total = getTask(task)?.visibleChecks.length ?? 0;
     const solution = TASKS_PRIVATE[task]?.solution[file];
     expect(solution, "the reference answer").toBeTruthy();

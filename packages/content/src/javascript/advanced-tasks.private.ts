@@ -45,7 +45,7 @@ export const jsAdvancedTasksPrivate: Record<string, TaskPrivate> = {
       call("markOf", [1], { id: 1, mark: 82 }),
       call("markOf", [3], { id: 3, mark: 91 }),
       call("markOf", [0], { id: 0, mark: null }),
-      call("markOf", [100], { id: 100, mark: null }),
+      call("markOf", [7], { id: 7, mark: null }),
     ],
     solution: script(
       `${PRETEND_SERVER}async function markOf(id) {\n  try {\n    const mark = await getMark(id);\n    return { id, mark };\n  } catch (error) {\n    return { id, mark: null };\n  }\n}\n`,

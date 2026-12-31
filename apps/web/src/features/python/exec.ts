@@ -1,18 +1,19 @@
 import type { ExecResult } from "@witness/content";
 import {
+  EVAL_FN,
+  askServer,
   isPyCheck,
+  isServerTask,
   judgeCall,
   judgeOutput,
   type Check,
   type CheckResult,
   type Files,
   type PyCheck,
+  type ServerAnswer,
 } from "@witness/shared";
 import { runPython, type PyRun } from "./runtime";
-
-/** What the server would answer for a Python task, worked out in the browser. */
-const NEEDS_SERVER =
-  "This task runs a web server, which only Witness's servers can do. Sign in to Witness to run it.";
+import WEB_HARNESS from "./web-harness.py?raw";
 
 const lines = (text: string) => text.replace(/\r/g, "").split("\n");
 /** As the server compares: no spaces at the ends of lines, no blank lines at the end. */
@@ -85,6 +86,49 @@ const failed = (run: PyRun, checks: readonly Check[], why: string): ExecResult =
   table: null,
 });
 
+/**
+ * A FastAPI or Django app. It's called in place, request after request, as `web-harness.py` says;
+ * the answers are judged by the same code as the server's.
+ */
+async function execWebApp(files: Files, checks: readonly Check[]): Promise<ExecResult> {
+  const requests = checks.map((check) => {
+    const first = check.kind === "call" ? check.args[0] : null;
+    return check.kind === "call" && check.fn === EVAL_FN ? { exec: first } : first;
+  });
+  // Named here, Django's own parts are downloaded for a Django app only.
+  const needs = Object.keys(files).some((name) => name.startsWith("shop/"))
+    ? "import django, sqlite3"
+    : "import _witness_web, fastapi, pydantic";
+  const run = await runPython(
+    { ...files, "_witness_web.py": WEB_HARNESS, "_witness_start.py": needs },
+    [
+      {
+        kind: "py",
+        label: "requests",
+        test: `import json, _witness_web\n_done = _witness_web.main(${literal(JSON.stringify(requests))})\nraise Fail(json.dumps(_done, default=str))`,
+      },
+    ],
+    { limitMs: 60_000, figures: false, entry: "_witness_start.py" },
+  );
+  if (run.unavailable || run.timedOut || run.error)
+    return failed(run, checks, run.error ?? "It stopped.");
+  const got = run.results[0]?.got ?? "";
+  let done: { answers: ServerAnswer[]; printed: string };
+  try {
+    done = JSON.parse(got) as typeof done;
+  } catch {
+    return failed(run, checks, got.replace(/^error: /, "") || "The app did not start.");
+  }
+  return {
+    results: await askServer(checks, (_, index) =>
+      Promise.resolve(done.answers[index] ?? { ok: false, error: "The app stopped." }),
+    ),
+    printed: done.printed ? tidy(done.printed).split("\n") : [],
+    problems: [],
+    table: null,
+  };
+}
+
 /** Runs a Python task's files and checks in the browser, as the server's Run button does. */
 export async function execPython(files: Files, checks: readonly Check[]): Promise<ExecResult> {
   if (checks.length === 0 || checks.every(isPyCheck)) {
@@ -98,11 +142,12 @@ export async function execPython(files: Files, checks: readonly Check[]): Promis
       figures: run.figures,
     };
   }
-  // A request to a FastAPI or Django app is an object; what is typed at a program is text.
+  if (isServerTask(checks)) return execWebApp(files, checks);
+  // A program is given text and prints text.
   const isProgram = (check: Check): check is Extract<Check, { kind: "call" | "output" }> =>
     check.kind === "output" ||
     (check.kind === "call" && (check.args.length === 0 || typeof check.args[0] === "string"));
-  if (!checks.every(isProgram)) throw new Error(NEEDS_SERVER);
+  if (!checks.every(isProgram)) throw new Error("These checks need Witness's servers.");
 
   const typed = checks.map((check) => {
     const first = check.kind === "call" ? check.args[0] : undefined;

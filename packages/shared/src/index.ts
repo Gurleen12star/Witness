@@ -10,6 +10,7 @@ export * from "./own-cases.js";
 export * from "./flowchart.js";
 export * from "./grading.js";
 export * from "./python.js";
+export * from "./requests.js";
 export * from "./page-checks.js";
 export * from "./css.js";
 export * from "./git.js";

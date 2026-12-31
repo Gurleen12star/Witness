@@ -92,6 +92,7 @@ import {
   readDemoStudent,
   rememberDemoStack,
 } from "@/features/auth/demo";
+import type { BackendLanguage } from "../backends/engine";
 import { execPython } from "../python/exec";
 import type * as PracticeBank from "@witness/content/practice";
 import type { judgeStatic } from "./run/compose";
@@ -533,7 +534,7 @@ function previewProject(id: string): { spec: ProjectSpec; data: ProjectData } {
 }
 
 const NO_SERVER =
-  "Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
+  "This language runs on Witness's servers, and this preview has none. Sign in to Witness to run it.";
 
 export function localSource(): LearnSource {
   return {
@@ -625,12 +626,14 @@ export function localSource(): LearnSource {
       if (!task) throw notFound("task");
       const { files, language, shown } = readyToRun(withOwn(task, own), draft.files);
       if (language === "java" || language === "cpp") return execCompiled(files, shown, language);
+      if (language === "go") return execInEngine(files, shown, language);
       if (language !== "python") throw new Error(NO_SERVER);
       return execPython(files, shown);
     },
     snippet(language, files) {
       if (language === "python") return execPython(files, []);
       if (language === "java" || language === "cpp") return execCompiled(files, [], language);
+      if (language === "go") return execInEngine(files, [], language);
       return Promise.reject(new Error(NO_SERVER));
     },
     recordRun(run) {
@@ -728,7 +731,9 @@ export function localSource(): LearnSource {
           ? (await execPython(ready.files, ready.shown)).results
           : ready.language === "java" || ready.language === "cpp"
             ? (await execCompiled(ready.files, ready.shown, ready.language)).results
-            : browserResults;
+            : ready.language === "go"
+              ? (await execInEngine(ready.files, ready.shown, ready.language)).results
+              : browserResults;
       const results = graded.map((result) =>
         result.hidden || result.label.startsWith(EDGE) ? hideDetails(result) : result,
       );
@@ -1318,6 +1323,10 @@ function testState(testId: string): TestState {
 const execCompiled = async (files: Files, checks: readonly Check[], language: "java" | "cpp") =>
   (await import("../simulate/exec-mini")).execMini(files, checks, language);
 
+/** The server side's other languages, each with an engine of its own in the browser. */
+const execInEngine = async (files: Files, checks: readonly Check[], language: BackendLanguage) =>
+  (await import("../backends/engine")).execBackend(files, checks, language);
+
 /** The kinds of check that need the student's code to run, rather than just be read. */
 const RUNS_CODE = new Set(["call", "output", "scenario", "sql"]);
 
@@ -1337,6 +1346,11 @@ async function gradeInBrowser(sessionId: string): Promise<Record<string, CheckRe
     const { shown: checks, language, ...ready } = readyToRun(question, files);
     if (language === "java" || language === "cpp")
       graded[question.id] = await execCompiled(ready.files, checks, language).then(
+        (done) => done.results,
+        () => checks.map(({ label }) => ({ label, passed: false, got: "It could not run" })),
+      );
+    else if (language === "go")
+      graded[question.id] = await execInEngine(ready.files, checks, language).then(
         (done) => done.results,
         () => checks.map(({ label }) => ({ label, passed: false, got: "It could not run" })),
       );

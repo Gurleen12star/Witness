@@ -41,7 +41,7 @@
         // happens before the clock starts.
         var LIBRARIES = [
           "import re as _re, importlib as _il",
-          "for _name in _re.findall(r'^\\s*(?:from|import)\\s+((?:numpy|scipy|pandas|sklearn|matplotlib|statsmodels|sympy|networkx)[\\w.]*)', _witness_code, _re.M):",
+          "for _name in _re.findall(r'^\\s*(?:from|import)\\s+((?:numpy|scipy|pandas|sklearn|matplotlib|statsmodels|sympy|networkx|fastapi|django|pydantic)[\\w.]*)', _witness_code, _re.M):",
           "    try:",
           "        _il.import_module(_name)",
           "    except Exception:",

@@ -24,3 +24,4 @@ packages/content/src/chapters/text
 packages/content/src/chapters/cards.ts
 packages/content/src/chapters/load.ts
 packages/content/chapters
+apps/web/src/features/backends/vendor
