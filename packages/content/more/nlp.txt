@@ -142,3 +142,904 @@ answer: It would have to have *learned* how each piece is spelled. That a chat m
 - Each piece is a real word
 - They need no vocabulary
 = In the worst case, a word is spelled out letter by letter, but it never gets lost.
+
+## 7 | l2
+### A sack full of words
+Shake a text into a sack: the words are all still there, the order's gone. Count what's in it, and each text becomes a row of numbers. It sounds brutal, and for many tasks it's enough: whether a mail is about football or cooking can be seen from the words alone.
+
+```run From texts to a table
+texts = ["dosa is good", "dosa is not good", "tea is good good"]
+words = sorted({w for t in texts for w in t.split()})
+print("words:", words)
+for t in texts:
+    print([t.split().count(w) for w in words], t)
+```
+
+```worked How large does the table get?
+given: 100,000 reviews, 50,000 different words, 40 different ones for each review
+find: The cells, and those that aren't 0
+- Cells | 100,000 × 50,000 = 5,000,000,000
+- Not 0 | 100,000 × 40 = 4,000,000
+answer: Five billion cells, of which 0.08 percent are filled. So only the filled ones are stored (*sparse*), and it fits into the memory.
+```
+
+| What gets lost | Example | Remedy |
+| Order | “Dog bites man” | Pairs of words (bigrams) |
+| Negation | “not good” | “not_good” as a pair |
+| Relation | “cheap” and “low-cost” | Embeddings |
+
+! Learn the word list from the *training* texts only. A word that first appears in the test is unknown; that's how it'll be in real life, too.
+
+# 2
+
+## 7 | start
+### Counting with a grain of salt
+```worked Which word tells you something?
+given: 1,000 pages. “the” is on 1,000 of them, “best” on 200, “biryani” on 10. On one page: the 50×, best 2×, biryani 5×
+find: The weights (count × log₁₀(1,000 ÷ pages))
+- the | 50 × 0 = 0
+- best | 2 × 0.7 = 1.4
+- biryani | 5 × 2 = 10
+answer: “biryani” wins by far, although “the” is there ten times as often. What's everywhere weighs nothing.
+```
+
+```picture parts Two halves of the weight
+bars | TF | often *here*
+magnifier | IDF | rare *elsewhere*
+```
+
+Why the logarithm? A word that's a thousand times as rare isn't a thousand times as important. The logarithm turns multiplying into adding, and takes the edge off the extremes.
+
+| A search with it finds | And doesn't |
+| “refund” in texts with “refund” | “money back” |
+| Rare names, numbers | Synonyms |
+| In milliseconds, without a GPU | Meaning |
+
+> Take five articles and write down the three words with the highest weight for each. You'll recognise every article by them.
+
+## 7 | l1
+### From counts to weights
+```run Three small texts
+from math import log
+texts = [t.split() for t in ["dosa hot dosa", "tea hot", "tea cold tea"]]
+n = len(texts)
+for word in ["dosa", "hot", "tea", "cold"]:
+    docs = sum(word in t for t in texts)
+    idf = log((1 + n) / (1 + docs)) + 1
+    print(f"{word:5} in {docs} texts, idf {idf:.2f}, weights {[round(t.count(word) * idf, 2) for t in texts]}")
+```
+
+The additional ones (“smoothing”) prevent a division by zero, and see to it that a word that's in every text doesn't weigh exactly 0. Every library does it slightly differently. So numbers from two libraries can't be compared, but the order nearly always is the same.
+
+### Long texts aren't better
+A text that's ten times as long contains everything ten times as often. So each row is brought to length 1. After that, only the *mixture* counts.
+
+```worked Does it matter whether it's said twice?
+given: Text A: (3, 4). Text B is A written twice: (6, 8)
+find: Both after normalising
+- A | length 5: (0.6, 0.8)
+- B | length 10: (0.6, 0.8)
+answer: The same. Whoever says everything twice hasn't said more.
+```
+
+| Setting | Try |
+| `ngram_range` | (1, 2): single words and pairs |
+| `min_df` | 2 or 5: away with typing mistakes |
+| `sublinear_tf` | True: the tenth mention counts little |
+
+> Before you throw out “stop words”, look at the list. “not”, “no” and “without” are mostly on it, and for moods they decide everything.
+
+## 7 | l2
+### A search engine in ten lines
+```run Question against texts
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+pages = ["how to return a parcel", "opening hours of the shop", "refund after a return", "track your parcel"]
+v = TfidfVectorizer()
+table = v.fit_transform(pages)
+for question in ["return parcel", "refund", "money back"]:
+    points = (table @ v.transform([question]).T).toarray().ravel()
+    order = np.argsort(-points)[:2]
+    print(question, "->", [(pages[i], float(points[i].round(2))) for i in order])
+```
+
+The last question shows the limit: no word in common, all points 0, and the order is chance. A good search notices that and says “nothing found”.
+
+### Why it's so quick
+Nobody compares the question with every page. There's an **inverted index**: for each word, a list of the pages on which it stands. “return” → pages 1 and 3. “parcel” → 1 and 4. Only those are looked at.
+
+```worked How many pages are touched?
+given: 10 million pages; “biryani” is on 4,000 of them, “lucknow” on 9,000
+find: The pages looked at for “biryani lucknow”
+- At most | 4,000 + 9,000 = 13,000
+answer: 0.13 percent. That's why such a search answers in milliseconds, even today, in every large search engine, as the first step.
+```
+
+| Mark | Asks |
+| Precision at 10 | How many of the ten shown are useful? |
+| MRR | How far up is the first useful one? |
+| nDCG | Do the best ones stand at the top? |
+
+> Write down 30 questions with the page that belongs at the top. After every change, you'll know in seconds whether it's got better.
+
+# 3
+
+## 7 | start
+### Tell me who you go about with
+```worked Guess the word
+given: “I drank a hot ___ with milk.” “They grow ___ in Assam.” “She poured the ___ into cups.”
+find: The word that fits all three
+- Drink, hot, milk | tea, coffee, cocoa
+- Grows in Assam | tea
+- Cups | tea
+answer: Tea. You've recognised a word by its neighbours alone. A computer does the same with a billion sentences.
+```
+
+Words that have the same neighbours get similar places on the map. Nobody told it that tea and coffee are drinks. They both stand beside “hot”, “cup” and “milk”.
+
+```picture flow From sentences to places
+book | Read | very many sentences
+person | Neighbours | who stands beside whom?
+compass | Push | neighbours closer, strangers further away
+map | Map | 300 directions instead of two
+```
+
+Directions mean something, too: the step from “king” to “queen” is about the same as from “man” to “woman”. It's impressive, and it's also a mirror: if “doctor” stands near “he” and “nurse” near “she” in the texts, then on the map as well.
+
+There's one trouble. Each word has a single place. The “bank” by the river and the “bank” with the money share it, somewhere in between, and it's right for neither.
+
+> Newer models give each word a place *in this sentence*. For that, you need attention, in module 6.
+
+## 8 | l1
+### Calculating with meaning
+```run Four words, two directions
+import numpy as np
+words = {"king": [0.9, 0.8], "queen": [0.9, 0.2], "man": [0.1, 0.8], "woman": [0.1, 0.2], "tea": [0.5, 0.5]}
+v = {w: np.array(x) for w, x in words.items()}
+cos = lambda a, b: a @ b / np.linalg.norm(a) / np.linalg.norm(b)
+target = v["king"] - v["man"] + v["woman"]
+print("king - man + woman =", target.round(2))
+ranked = sorted((w for w in v if w not in ("king", "man", "woman")), key=lambda w: -cos(target, v[w]))
+print("nearest:", ranked)
+```
+
+Here, one direction is “royal”, the other “male”. In a real map, nobody can name the 300 directions, but the calculation works all the same.
+
+! The three input words are excluded, and you should know that. Without this trick, the nearest word is often simply “king” itself. Many a beautiful example owes something to it.
+
+### Which measure?
+```compare Cosine | Dot product | Distance
+Looks at | The angle | Angle and length | The gap
+A frequent word | No advantage | Longer vector: advantage | No clear rule
+Between | -1 and 1 | Anything | 0 and up
+same: If all vectors have length 1, the three give the same order.
+```
+
+```worked Which are nearest?
+given: a = (1, 2), b = (2, 4), c = (2, 1)
+find: The cosine of a and b, and of a and c
+- a and b | (2 + 8) ÷ (√5 × √20) = 10 ÷ 10 = 1
+- a and c | (2 + 2) ÷ (√5 × √5) = 0.8
+answer: 1 and 0.8.
+```
+
+> For a whole sentence: take the mean of its words. It's crude and forgets the order, and for finding similar short texts it's a good first try.
+
+## 7 | l2
+### Three ways to the same map
+```compare Count, then compress | word2vec | GloVe
+Looks at | A table of all neighbours | One window after the other | The table, but cleverly weighted
+Method | SVD | Guess the neighbour | Fit the logarithm of the counts
+New texts | Do it all again | Go on training | Do it all again
+same: All three rest on the same idea: neighbours tell you the meaning.
+```
+
+word2vec turns the question round: “tea” and “cup”: real neighbours, or thrown together at random? For each real pair, it's shown five invented ones. That's called **negative sampling**, and it saves comparing with all 50,000 words each time.
+
+```worked How many pairs does one sentence give?
+given: 10 words, window 2 (two to the left, two to the right)
+find: The number of pairs
+- In the middle | 6 words × 4 = 24
+- Second and last but one | 2 × 3 = 6
+- At the edges | 2 × 2 = 4
+answer: 34 pairs. From a billion words it's billions, and all of it without a single label.
+```
+
+### The size of the window decides what “similar” means
+A small window (2) finds words that can *replace* each other: Monday, Tuesday. A large one (10) finds words on the same *topic*: Monday, office, meeting.
+
+### Unknown words
+“unfriendliest” never came up? **fastText** builds each word from pieces of 3 to 6 letters: `unf`, `friend`, `iest`. So it gets a sensible place all the same. For languages with many endings such as Tamil or Hindi, that helps a lot.
+
+# 4
+
+## 7 | start
+### Counting is guessing
+```worked Your phone's next word
+given: Seen so far: “good morning” 60 times, “good night” 30, “good idea” 10
+find: The chances after “good”
+- All | 100
+- morning | 0.6; night 0.3; idea 0.1
+answer: 60, 30 and 10 percent. That's a complete language model, only a very small one.
+```
+
+A chat assistant does the same thing in principle. It doesn't look at one word before, but at a hundred thousand, and it doesn't count, it calculates. But the question is the same: *what comes next?*
+
+```picture flow Word by word
+speaking | “Once upon” | the beginning
+dice | “a” | drawn by its chance
+loop | “Once upon a” | becomes the new beginning
+dice | “time” | and so on
+```
+
+| Looks back | Knows | Trouble |
+| 1 word | “good” → “morning” | Forgets the topic |
+| 2 words | “very good” → “idea”, not “morning” | Many pairs never seen |
+| 4 words | Nearly quotes | Hardly anything has been seen |
+
+The further it looks back, the better, and the rarer it has seen exactly this. This dilemma was only solved by networks: they notice that “good” and “lovely” are *similar*, and needn't have seen each combination.
+
+> Type only the suggested words on your phone, twenty times in a row. What you're reading is a small model that has forgotten where it was going.
+
+## 7 | l1
+### Chances of a sentence
+```worked How likely is it?
+given: P(I) = 0.1; P(drink ∣ I) = 0.2; P(tea ∣ drink) = 0.3; P(soup ∣ drink) = 0.01
+find: “I drink tea” and “I drink soup”
+- Tea | 0.1 × 0.2 × 0.3 = 0.006
+- Soup | 0.1 × 0.2 × 0.01 = 0.0002
+answer: 30 times as likely. A speech recogniser that isn't sure which of two words it has heard decides like this.
+```
+
+### What's never been seen isn't impossible
+“I drink buttermilk” isn't in the data. So 0, and the whole sentence becomes 0. Nonsense. **Smoothing** takes a little from the frequent ones and gives it to the unseen.
+
+```run Counting with a safety net
+from collections import Counter
+text = "i drink tea . i drink water . you drink tea .".split()
+pairs, single = Counter(zip(text, text[1:])), Counter(text)
+size = len(single)
+for word in ["tea", "water", "buttermilk"]:
+    raw = pairs["drink", word] / single["drink"]
+    kind = (pairs["drink", word] + 1) / (single["drink"] + size)
+    print(f"drink {word}: raw {raw:.2f}, smoothed {kind:.2f}")
+```
+
+Adding 1 is too generous with a large vocabulary: the unseen get too much. Better: if three words were never seen together, look at two; if two weren't either, at one (*backoff*).
+
+! Always calculate with logarithms. The product of 200 chances is smaller than any number the computer knows.
+
+## 7 | l2
+### Between how many words does it hesitate?
+```worked Perplexity by hand
+given: A sentence of 4 words that the model expected with 0.5, 0.25, 0.25 and 0.5
+find: The perplexity
+- Product | 0.5 × 0.25 × 0.25 × 0.5 = 1/64
+- Fourth root of the reciprocal | 64^(1/4) ≈ 2.83
+answer: 2.83. On average it hesitated as if between about three equally likely words.
+```
+
+Small is good. A model that knows nothing hesitates between all 50,000. Counting word pairs brings that down to a few hundred, networks to a small fraction of it.
+
+| Compare only if | Because |
+| The same text was used | Poems are harder than weather reports |
+| The words are cut the same way | Fewer, longer pieces give larger numbers |
+| It hadn't seen the text | Otherwise it's memory |
+
+### What it doesn't say
+Perplexity measures how well it *continues*. Whether it answers well, tells the truth or is polite is something else. After being trained as an assistant, a model often even gets a worse perplexity on ordinary texts, and it's more useful all the same.
+
+```compare Perplexity | A task
+Measures | Surprise at the next word | Whether it can do what you need
+Costs | Nothing: any text will do | Examples with solutions
+same: Good for comparing two versions while training. For choosing one, take your task.
+```
+
+> The loss that's printed while training is the logarithm of it: a loss of 2.3 is a perplexity of e^2.3 ≈ 10.
+
+# 5
+
+## 7 | start
+### Highlighter with rules
+```worked Mark the sentence
+given: “Asha Rao flew from New Delhi to Pune”
+find: The labels
+- Asha Rao | B-PER, I-PER
+- flew from | O, O
+- New Delhi | B-LOC, I-LOC
+- to Pune | O, B-LOC
+answer: Three names in eight words. Without B and I, one couldn't tell whether “New Delhi” is one place or two.
+```
+
+Counting is strict: only if the borders *and* the kind are right does it count. “Delhi” instead of “New Delhi” is wrong, although it's nearly right.
+
+```worked What mark does it get?
+given: 10 real names. The model marks 8, of which 6 are exactly right
+find: Precision, recall and F1
+- Precision | 6 ÷ 8 = 0.75
+- Recall | 6 ÷ 10 = 0.6
+- F1 | 2 × 0.75 × 0.6 ÷ 1.35 ≈ 0.67
+answer: 0.67. By words, it would have got over 90 percent, because most words are “O” and are right by themselves. So never look at accuracy here.
+```
+
+| Kind | Example | Difficult because |
+| Person | Virat Kohli | “Will” is also a verb |
+| Organisation | Tata | Also a family |
+| Place | Goa | Also a football team |
+| Amount | ₹5,000 | Rules are better here |
+
+> Mark 20 sentences by yourself and let a friend do the same. Where you differ, the rules are missing. Write them down before you train anything.
+
+## 7 | l1
+### Building a sorting machine
+```picture flow From the pile to the drawer
+page | Text | a customer's message
+bars | Numbers | TF-IDF, or an embedding
+brain | Decide | a line between the drawers
+scales | Sure? | if not, to a person
+```
+
+```worked From when on does it decide alone?
+given: Of the messages with a confidence over 0.9, 98 percent are right: that's 70 percent of all. The rest is right in 75 percent
+find: How to divide the work with 1,000 messages a day
+- Alone | 700, with 14 mistakes
+- To a person | 300
+answer: 700 done, and 14 mistakes instead of 89. The border between the two is a dial you can turn.
+```
+
+### Which one first?
+| You have | Begin with |
+| No labels | A model with a prompt; or 20 examples and embeddings |
+| A few hundred | Embeddings and logistic regression |
+| Some thousands | TF-IDF and logistic regression, as a rival a small fine-tuned model |
+| Very many, every millisecond counts | The simplest one that's good enough |
+
+### Look at the weights
+A linear model can tell you which words pull into which drawer. If “regards” speaks strongly for “complaint”, it has learned the signature of your most frequent complainer, and not what a complaint is.
+
+! Classes must be able to be told apart by *people*. If two colleagues put every fifth message into different drawers, 80 percent is the best that can be reached.
+
+## 7 | l2
+### Word by word, but not alone
+```worked Why does the neighbour matter?
+given: “May Bank” and “in May”
+find: The label of “May” in each
+- before “Bank” | part of a name: B-ORG
+- after “in” | a month: O
+answer: The same word, two labels. So the model must look to both sides. That's what a network such as BERT is good at.
+```
+
+BERT cuts words into pieces: “Bengaluru” becomes `Bengal ##uru`. But you have one label for each word. The usual way: the first piece gets it, the others are ignored in the loss (-100).
+
+```python Labels for pieces
+def align(labels, word_ids):
+    out, before = [], None
+    for w in word_ids:                       # None for the special signs
+        out.append(-100 if w is None or w == before else labels[w])
+        before = w
+    return out
+```
+
+If this step is wrong, everything's shifted by one, and the network learns something that isn't there. It's *the* classic mistake of this task.
+
+### Rules and models, hand in hand
+Phone numbers, PNRs, amounts, dates: take patterns, they're exact and need no examples. Names, places, companies: take a model. And a list of your own products beats every model as long as it's up to date.
+
+> With a new subject (medicines, court rulings), 500 of your own sentences bring more than the largest general model.
+
+# 6
+
+## 7 | start
+### Looking back at the right word
+```worked Who is “it”?
+given: Scores of “it” for: animal 4, road 2, tired 3
+find: The shares after softmax
+- e to the power | 54.6, 7.4, 20.1; sum 82.1
+- Shares | 0.67, 0.09, 0.24
+answer: Two thirds “animal”, a quarter “tired”. “it” becomes “the tired animal”, in numbers.
+```
+
+Every word asks all the others at the same time, and each comes back a little richer. After twelve rounds, “bank” knows whether it's about a river or money.
+
+```compare Word by word (RNN) | All at once (transformer)
+From the first to the last word | 40 steps | 1 step
+On a graphics card | Mostly waits | Fully used
+Knows the order | By itself | Must be told
+same: Both turn a sentence into numbers that depend on the whole sentence.
+```
+
+```picture parts What's in a transformer?
+eye | Attention | who matters to me?
+brain | Thinking | each word for itself
+loop | Again | 12 to 100 times
+```
+
+> Take a sentence with “it”, “they” or “this”, and draw arrows to what's meant. If one arrow is difficult for you, too, the sentence is badly written.
+
+## 7 | l1
+### Two pupils, two exercises
+```picture parts Fill the gap, or carry on
+book | BERT | “I drink ___ with milk”: sees both sides
+pencil | GPT | “I drink tea with ___”: sees only what's before
+```
+
+From this one difference follows everything else. BERT *understands* a finished text: sorting, finding names, comparing. It can't write, since it never learned to carry on. GPT writes, and understands along the way, because one must understand in order to continue well.
+
+| Task | Take |
+| Sort 10 million mails a day | A small BERT: far cheaper |
+| Answer a mail | GPT |
+| Search by meaning | A BERT that was trained for it |
+| Something new without examples | GPT with a prompt |
+
+```worked What does it cost?
+given: 10 million short texts a day. A small BERT: 2,000 a second on one card at ₹150 an hour. A large model: ₹0.05 for each text
+find: The cost a day
+- BERT | 5,000 s ≈ 1.4 hours ≈ ₹210
+- Large | ₹500,000
+answer: 210 rupees against half a million. Let the large model label some thousand examples, and train the small one with them.
+```
+
+### Two families more
+**T5** and **BART** read with one half and write with the other: good for translating and shortening. **DistilBERT**, **MiniLM**: small pupils of a large teacher, nearly as good and several times as fast.
+
+! The word “understand” is convenient. What's meant: it calculates numbers from which the task can be solved. Don't conclude more from it.
+
+## 7 | l2
+### A head on a trained body
+```python The essentials
+model = AutoModelForSequenceClassification.from_pretrained(name, num_labels=3)
+args = TrainingArguments(
+    "out", learning_rate=2e-5, num_train_epochs=3, weight_decay=0.01,
+    per_device_train_batch_size=16, eval_strategy="epoch",
+    save_strategy="epoch", load_best_model_at_end=True, metric_for_best_model="f1",
+)
+```
+
+The rate is a hundred times smaller than usual. The body already knows a lot; with large steps you'd erase it in the first few minutes. Three rounds are mostly enough, after that it learns your examples by heart.
+
+```worked How long does it take?
+given: 5,000 texts, batch 16, 3 rounds, 6 steps a second
+find: The steps and the time
+- Steps | 5,000 ÷ 16 × 3 ≈ 938
+- Time | 938 ÷ 6 ≈ 156 s
+answer: Two and a half minutes on a graphics card. The work lies in the 5,000 labels, not in the training.
+```
+
+| With little data | Why |
+| Freeze the lower layers | They know language in general |
+| More examples of the rare class | It's forgotten otherwise |
+| Always compare with TF-IDF | It's often surprisingly close |
+
+### Long texts
+BERT reads 512 pieces, about a page. Split longer ones, judge every part, and take the largest or the mean. Or take the beginning *and* the end: in letters, the essential stands there.
+
+> Try three random starts. With small data, the results differ by several points. Whoever reports only the best one is fooling himself.
+
+# 7
+
+## 7 | start
+### School first, then the trade
+```worked How much of what?
+given: Pretraining: 10 trillion words. Fine-tuning: 10,000 examples of 200 words
+find: The ratio
+- Fine-tuning | 2 million words
+- Ratio | 10,000,000,000,000 ÷ 2,000,000 = 5 million to 1
+answer: Five million to one. Nearly everything the model can do comes from reading. The trade is only the finish.
+```
+
+And reading needs no teacher: hide a word, guess it, look. Every text on earth is an exercise with its solution printed along with it. This is called **self-supervised learning**, and it's the reason why it was possible at all.
+
+```layers Built on top of each other
+Your job | hundreds of examples
+Behaviour as an assistant | ten thousands of conversations
+Language and knowledge | trillions of words
+```
+
+| Before | After |
+| For each task, thousands of labels | One base for all tasks |
+| Begin from nothing | Begin from “can read” |
+| Months | An afternoon |
+
+> Think of a child who can read and only has to learn which form goes into which tray. Nobody would teach it the alphabet with your forms.
+
+## 7 | l1
+### Three exercises for reading
+```compare Causal | Masked | Repair
+Exercise | What comes next? | Which word was here? | Give me the deleted parts back
+Family | GPT | BERT | T5
+Can write | Yes | No | Yes
+Learns from each word | Every position | Only the 15 percent hidden | The deleted parts
+same: No labels are needed. The text is question and answer at once.
+```
+
+### What's in the data comes out again
+It has read what's on the net: encyclopedias, recipes, quarrels, prejudices, and far more English than Hindi. That's why it's better in English and knows Mumbai better than Bhopal. Cleaning the data (throwing out doubles, spam and rubbish) has brought more in the last years than many a new idea about the network.
+
+```worked How many times does it see a book?
+given: A book with 100,000 words that's on the net 40 times; and one that's there once
+find: Which one it can quote
+- 40 times | repeated often: passages can be learned by heart
+- Once | mostly only the content
+answer: The first. That's why doubles are removed: less learned by heart, fewer private things that can be drawn out.
+```
+
+### Bigger, or more reading?
+For a given budget there's a good balance: about 20 pieces of text for each weight, said a well-known study in 2022. Later models read far more than that, because it makes them small and *cheap to use* afterwards.
+
+> When you choose a model, ask what it has read, not only how large it is.
+
+## 7 | l2
+### Notes in the margin
+```worked What's trained with LoRA?
+given: A table with 4,096 × 4,096 weights; two thin ones instead with rank 8
+find: The numbers
+- Before | 16.8 million
+- LoRA | 4,096 × 8 × 2 = 65,536
+answer: 0.4 percent. The large table stays untouched, and the two thin ones are added on top of it.
+```
+
+Why's that enough? What's to be learned is mostly simple: another tone, another form. For that, the model needn't be turned in thousands of directions, a few are enough.
+
+```compare LoRA | QLoRA | Everything
+The base | 16 bits | 4 bits | 16 bits, changes
+Memory for 7 billion | About 18 GB | About 8 GB | 80 GB and more
+Result | A small file | The same | 14 GB
+same: With the first two, the large model is read by all, and the notes can be exchanged for each customer.
+```
+
+| Setting | Begin with |
+| Rank r | 8 or 16 |
+| alpha | 2 × r |
+| Where | Queries and values, better all linear layers |
+| Rate | 1e-4 to 2e-4 |
+
+! Use exactly the same conversation template for training and later on. A missing `<user>` mark costs more quality than any setting brings.
+
+> Look at five answers after every round, always to the same questions. The loss doesn't tell you when it begins to repeat itself.
+
+# 8
+
+## 7 | start
+### Two languages in one breath
+```worked How many pieces does it become?
+given: “I am going home” and “मैं घर जा रहा हूँ”, cut by an older model that was built mainly for English
+find: The pieces
+- English | 4
+- Hindi | often 15 to 20, since many letters are cut into bytes
+answer: Four to five times as many for the same statement. You pay for each piece, wait for each piece, and less fits onto the desk. Newer models are clearly better, but a gap is still there.
+```
+
+| Written | Means |
+| “kal aana” | “come tomorrow”: but *kal* is also “yesterday” |
+| “acha”, “accha”, “achha” | The same word three times |
+| “bht acha” | “bahut accha” |
+| “movie dekhne chalein?” | Two languages in one sentence |
+
+There's no wrong way to write it. A model that takes one spelling for right and the others for mistakes doesn't understand half of its users.
+
+```picture flow What helps
+broom | Keep | don't “correct” anything away
+label | Recognise | which language, word by word
+books | Read | real messages, not newspapers
+scales | Measure | for each language on its own
+```
+
+> Collect 50 real messages from your own chats (with permission) and see how your assistant copes with them. That's a more honest test than any table.
+
+## 7 | l1
+### Scripts, signs, and invisible differences
+```run The same word, two inner forms
+import unicodedata
+a = "caf\u00e9"                                # é as one sign
+b = unicodedata.normalize("NFD", a)            # e and an accent, two signs
+print("look the same, equal:", a == b, "| lengths:", len(a), len(b))
+print("after normalising:", unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b))
+```
+
+Two texts that look identical can consist of different codes, and in Hindi it's the same with letters such as क़. A search then finds nothing, although the word is there. So bring everything into *one* form when it comes in, once, at the entrance.
+
+| Task | Good places to look |
+| Models for Indian languages | AI4Bharat: IndicBERT, IndicTrans |
+| Speech | Bhashini, IndicWhisper |
+| Many languages at once | XLM-R, NLLB, larger assistants |
+
+### Learning in one language, using it in another
+Train on English reviews, use it on Hindi ones: with a model that has read many languages, that works surprisingly well, because the same meanings lie close together. Best are *a few* of the target language along with it.
+
+```worked Where do 200 examples help more?
+given: Without Hindi examples 71 percent. With 200 more English ones 72. With 200 Hindi ones 80
+find: The better use of the money
+- English | +1
+- Hindi | +9
+answer: In the language in which it'll be used. One small real set beats a large foreign one.
+```
+
+! Translating everything into English first loses politeness (तू, तुम, आप), jokes and names. For sorting it's good enough, for a conversation not.
+
+## 7 | l2
+### Word by word, which language?
+```worked Mixed how much?
+given: “Bhai order kab aayega, it's already 2 din late”: 9 words, of which bhai, kab, aayega, din are Hindi; “2” belongs to neither
+find: The share of Hindi among the words with a language
+- Words with a language | 8
+- Hindi | 4
+answer: Half. In a table with “language: en” or “language: hi”, there's no place for this sentence.
+```
+
+“order” is English by origin and ordinary Hindi in use. So don't force a decision where there is none: “both” is a valid label.
+
+### Writing it over
+From “aap kaise ho” to “आप कैसे हो”: that's **transliteration**. It isn't a table letter by letter, since “aap” and “ap” should become the same. Models that look at the whole sentence do it well.
+
+```compare Write everything in Devanagari first | Leave it as it is
+For | Tools that only know Hindi script | Models that have read chats
+Loses | English words get a strange look | Nothing
+Danger | Mistakes in the first step stay in it | The model may never have seen it
+same: Measure both on real messages.
+```
+
+### Make data for it
+Take Hindi sentences, replace some words with English ones by the rules people really follow (nouns yes, endings no), and train with them *in addition*. Real messages remain the test.
+
+> Ask the people who write like this whether an answer sounds natural. A model that answers in the Hindi of the evening news to “bhai kab aayega?” has lost.
+
+# 9
+
+## 7 | start
+### Counting common pieces
+```worked BLEU, the simple part
+given: Reference: “the food was great”. Translation: “the food was very good”
+find: The share of words and of pairs that occur in the reference
+- Words | the, food, was: 3 of 5
+- Pairs | “the food”, “food was”: 2 of 4
+answer: 0.6 and 0.5. “very good” counts for nothing, although it means the same.
+```
+
+And that's precisely the weakness. “The meal was excellent” would get next to nothing. The numbers are good for comparing two versions of the *same* system over a thousand sentences. They're worthless for a single sentence.
+
+| Measure | Counts | For |
+| BLEU | Common pieces, from the translation's view | Translating |
+| ROUGE | Common pieces, from the reference's view | Shortening |
+| chrF | Common letter groups | Languages with many endings |
+| BERTScore, COMET | Similar meaning | Better, but slower |
+
+```picture parts Who's the best judge?
+person | A person | expensive, slow, right
+scales | A measure | cheap, quick, rough
+robot | A model | in between
+```
+
+> Before you trust a measure, let ten people judge 50 sentences and see whether the measure agrees with them. If not, it measures something else.
+
+## 7 | l1
+### What each measure overlooks
+```worked Two summaries, one ROUGE
+given: Reference: “The shop closes on 5 May.” A: “The shop closes on 6 May.” B: “From 5 May on, the store is shut.”
+find: Which one the measure prefers
+- A | 5 of 6 words the same
+- B | 4 of 6, and in another order
+answer: A, and A is *wrong*. A single digit decides about right and wrong, and the measure sees one word out of six.
+```
+
+So check separately whatever must not be wrong: numbers, names, “not”. That can be done with a program that compares them with the original.
+
+### Asking people, properly
+Not “how good is it from 1 to 5?”, but two questions: is everything right (*adequacy*)? Does it read well (*fluency*)? Models are often excellent at the second and only sound right at the first. And people let themselves be blinded by it: whoever sees only the translation, not the original, gives a smooth mistake a good mark.
+
+```compare Give marks | Choose between two
+Easy to do | No: what's a 3? | Yes
+Tells you | How good | Which one's better
+Needs | An explained scale with examples | Random order
+same: At least two people for each case, and measure how much they agree.
+```
+
+! Small print matters: BLEU differs by several points depending on how the text is cut into words. Only compare numbers from the same tool (`sacrebleu`), and name the version.
+
+## 7 | l2
+### Small tests, each with a purpose
+```layers Three kinds
+Surprise | the same question in other words: same answer?
+Exact | something that must be right
+Ordinary | what comes every day
+```
+
+The top one is the most instructive. Swap a name, add a typing mistake, turn active into passive: the answer mustn't change. Now insert “not”: it *must* change.
+
+```run Does it react as it should?
+def mood(text):                       # a naive model that only counts words
+    good, bad = {"good", "great"}, {"bad", "late"}
+    words = text.lower().split()
+    return sum(w in good for w in words) - sum(w in bad for w in words)
+pairs = [("the food was good", "the food was not good", "must change"),
+         ("Asha was late", "Zoya was late", "must stay")]
+for a, b, wish in pairs:
+    same = mood(a) == mood(b)
+    print(f"{wish:12} {'stayed' if same else 'changed'}: {b}")
+```
+
+The first pair shows the hole at once. An average of 87 percent on a large test would never have shown it.
+
+| Group | Score |
+| All | 87 |
+| Under 5 words | 91 |
+| With “not” | 58 |
+| Hinglish | 62 |
+
+This table is what you should report. The first line hides the third and the fourth.
+
+> Keep one part locked away that you open only once a quarter. Otherwise you slowly fit yourself to your own test.
+
+# 10
+
+## 7 | start
+### Not one word in common
+```worked Two searches, one question
+given: “my money hasn't come back”; pages: “Refund status”, “Money transfer abroad”, “Come back soon: our newsletter”
+find: What each search puts first
+- By words | “Come back soon” and “Money transfer”: common words
+- By meaning | “Refund status”
+answer: The word search is led astray by common words. The meaning finds what's *meant*.
+```
+
+And the other way round: someone searches for “error E-4471”. For the search by meaning, that's “some error or other”. The word search finds the page at once. So take both, and join the lists.
+
+```picture flow Both, joined
+question | Question | once
+scissors | Words | list 1
+compass | Meaning | list 2
+shuffle | Join | whoever is far up in both wins
+```
+
+| Kind of question | Better |
+| Codes, names, quotes | Words |
+| Described in your own words | Meaning |
+| In another language | Meaning |
+| Two or three words | Mostly both |
+
+> Take the last 100 searches of your site that had no result. For how many is there a suitable page? That's what the search by meaning would bring you.
+
+## 7 | l1
+### A map made for searching
+An ordinary BERT isn't good for searching. Its maps weren't trained so that *question and answer* lie close together. For that, one takes pairs (question, suitable text) and pushes: these two together, all others of the batch away.
+
+```worked How sure is it?
+given: Similarity of the question with the right text 0.8, with two others 0.6 and 0.2; divided by a temperature of 0.1
+find: The share of the right one after softmax
+- Scores | 8, 6, 2
+- e to the power | 2,981, 403, 7.4
+- Share | 2,981 ÷ 3,391 ≈ 0.88
+answer: 88 percent; the loss is -ln 0.88 ≈ 0.13. A small temperature makes small differences large.
+```
+
+### Hard opponents
+From easy ones, nothing's learned: that “refund” has nothing to do with “football” is something it knows. Good training material are texts that are *nearly* right: “refund for tickets” for a question about a refund for shoes. One gets them from the word search: far up in its list, and wrong.
+
+! But check: what's taken for wrong may be right. If two pages answer the same question, and one is pushed away as an enemy, it learns nonsense.
+
+> Some models want a word in front: `query: …` for questions, `passage: …` for texts. It stands on their card. If you forget it, it's some points worse, without any error.
+
+## 7 | l2
+### First a net, then tweezers
+```worked How long does each way take?
+given: 10 million texts. Exact comparison of two texts by a cross-encoder: 5 ms. By map: 10 ms for the best 100
+find: The time to compare everything exactly, and the time in two steps
+- Everything | 10,000,000 × 5 ms = 50,000 s ≈ 14 hours
+- Two steps | 10 ms + 100 × 5 ms = 510 ms, and less in batches
+answer: 14 hours against half a second, with nearly the same result at the top.
+```
+
+```picture parts Two tools
+globe | Net | fast, rough: 100 of 10 million
+magnifier | Tweezers | slow, exact: 5 of 100
+```
+
+What the net doesn't catch, the tweezers can't find. So measure the first step by **recall at 100** (is the right one in there at all?), the second by the order at the top.
+
+| Improves | Which step |
+| More candidates, joined with word search | First |
+| Rephrase the question | First |
+| Reranker | Second |
+| Show the newest first | Afterwards, as a rule |
+
+> If your list is small (up to some ten thousand texts), leave out the index. Comparing everything takes a few milliseconds and misses nothing.
+
+# 11
+
+## 7 | start
+### Two boxes of tools
+```run Why cutting sentences isn't easy
+import re
+text = "Dr. Rao paid Rs. 5,000 on 3 May. She was happy."
+print(text.split(". "))
+short = {"Dr.", "Rs."}
+sentences, now = [], []
+for word in text.split():
+    now.append(word)
+    if word[-1] in ".!?" and word not in short:
+        sentences.append(" ".join(now))
+        now = []
+print(sentences)
+```
+
+Cutting at every full stop makes four pieces out of two sentences: “Dr” and “Rs” end up alone. Every language, every subject has such traps. Ready-made tools know most of them.
+
+```compare NLTK | spaCy | Large model
+Made for | Learning and research | Programs in daily use | Everything, with a prompt
+Speed | Medium | Very fast | Slow
+Same result twice | Yes | Yes | Not always
+Costs for a million texts | Computing time | Computing time | Real money
+same: Each can cut sentences. The question is how many, and how often.
+```
+
+```worked How long for a million invoices?
+given: spaCy (small): 10,000 words a second and core, 8 cores; 200 words for each invoice. Large model: 2 s each, 50 side by side
+find: The time
+- spaCy | 200,000,000 ÷ 80,000 = 2,500 s ≈ 42 min
+- Large | 1,000,000 × 2 ÷ 50 = 40,000 s ≈ 11 hours
+answer: 42 minutes for nothing, against 11 hours and a bill.
+```
+
+> Learn regular expressions well. For dates, numbers and codes, they're still the best tool of all.
+
+## 7 | l1
+### A conveyor belt for text
+```layers What passes over it, read from the bottom
+Your own station | rules of your company
+Names | who, where, how much
+Sentence structure | who does what to whom
+Kinds of words | noun, verb
+Cut | words and sentences
+```
+
+```python Find what you need, leave the rest out
+nlp = spacy.load("en_core_web_sm", exclude=["lemmatizer"])
+for doc in nlp.pipe(texts, batch_size=256, n_process=4):
+    for entity in doc.ents:
+        save(doc.text, entity.text, entity.label_, entity.start_char)
+```
+
+`nlp.pipe` instead of a loop: several times faster. And leave out stations whose results you don't use.
+
+`start_char` is worth gold: with it, you can always show *where* in the original something stood, colour it, or black it out.
+
+```worked Who pays whom?
+given: “Asha was paid by Ravi”, and its structure: paid (verb), Asha (subject, passive), Ravi (agent)
+find: Who gave the money
+- By order of the words | Asha before Ravi: wrong
+- By structure | the agent is Ravi
+answer: Ravi. That's what the structure is good for: it doesn't let itself be fooled by the passive.
+```
+
+! The small model is quick and overlooks names from India. Test it with *your* names before you trust it.
+
+## 7 | l2
+### Everybody does what he's best at
+```python Rules first, then the model
+ruler = nlp.add_pipe("entity_ruler", before="ner")
+ruler.add_patterns([
+    {"label": "PNR", "pattern": [{"TEXT": {"REGEX": r"^\d{10}$"}}]},
+    {"label": "PRODUCT", "pattern": [{"LOWER": "masala"}, {"LOWER": "box"}]},
+])
+```
+
+What the rules have found, the model leaves alone. If they stand *after* it, the model's opinion counts. Decide which one you mean.
+
+| Task | Who does it |
+| Order numbers | A rule |
+| Your own products | A rule: a list |
+| “next Friday” | A rule |
+| Names of people | A model |
+| Is this a complaint? | A model |
+
+```worked How many rules are too many?
+given: 200 rules, of which 12 find 90 percent of all hits; each needs 10 minutes of care a month
+find: What to do with the others
+- Care | 200 × 10 min ≈ 33 hours a month
+- With 12 rules | 2 hours
+answer: Keep the 12, and give the rest to a model. Rules are excellent servants and terrible in crowds.
+```
+
+### Let one teach the other
+Your rules find 5,000 sure cases. With these you train a model, and it finds what the rules overlooked, because it learns from the *surroundings*. This is called weak supervision, and it saves weeks of marking by hand.
+
+> Write tests for both: 100 sentences with what should be found. Every new rule breaks an old one sooner or later.
