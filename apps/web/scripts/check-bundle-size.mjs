@@ -57,6 +57,7 @@ const isSqlWorker = (file) => /\/sql\.worker-[\w-]+\.js$/.test(file);
 
 // One AI course's lessons, downloaded when one of them opens: long lessons on three levels, each
 // with tables, diagrams and code. And the rounds of one role, when one of them opens.
+// Twice as much text in every section took the largest one (machine learning) past 140 KB.
 const COURSE_IDS = [
   "ai_basics|python_zero|dev_tools|python_ml|maths_ml|stats_ml|sql_ds|data_analysis|data_viz",
   "ml|dl|nlp|cv|genai|agents|mlops|time_series|recsys|rl|data_eng|llm_scratch|llm_eval",
@@ -131,7 +132,7 @@ const BUDGETS = [
   // one lesson or task at a time. Splitting it by course is the next step if it grows again.
   { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 240 * KB },
   { label: "Preview practice bank", files: lazy.filter(isPracticeBank), maxBytes: 190 * KB },
-  { label: "AI course", files: lazy.filter(isCourse), maxBytes: 140 * KB, each: true },
+  { label: "AI course", files: lazy.filter(isCourse), maxBytes: 160 * KB, each: true },
   { label: "Rounds and lists", files: lazy.filter(isRole), maxBytes: 60 * KB, each: true },
   { label: "Preview course text and canvas", files: lazy.filter(isCourseText), maxBytes: 690 * KB },
   { label: "College experiments", files: lazy.filter(isExperiments), maxBytes: 145 * KB },

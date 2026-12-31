@@ -108,6 +108,7 @@ const fewerFiles = [
     test: /content\/dist\/chapters\/(?:text|more)\/\w+\.js$/,
     priority: 1,
   },
+  { name: "solved-chapters", test: /content\/dist\/chapters\/solved\/\w+\.js$/, priority: 1 },
   {
     name: "interview-room",
     test: /features\/(?:hiring\/studio|interview)\/[\w-]+\.tsx?$|workspace\/edge-cases/,
@@ -125,6 +126,13 @@ const fewerFiles = [
     test: /features\/desk\/(?:\w+View|\w+Tab|Studio\w*|Sheet\w*|Drill\w*|Road\w*|Trend\w*|Parts\w*|Module\w*|Step\w*)\.tsx$/,
     includeDependenciesRecursively: false,
     priority: 1,
+  },
+  // Components that open by themselves, and that nothing else needs while it loads.
+  {
+    name: "late-parts",
+    test: /\/(?:BoardBlock|NetworkLab|Shortcuts|Advantages|SqlDesk|TheoryTab)\.tsx$/,
+    includeDependenciesRecursively: false,
+    priority: 2,
   },
   // Small helpers that many pages share: one file is quicker than forty requests.
   { name: "site-parts", test: /\/web(?:fs)?\/src\/(?:lib|components|config)\//, priority: 1 },
