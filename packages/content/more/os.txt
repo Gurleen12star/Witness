@@ -1,0 +1,245 @@
+# 1
+
+## 6 | start
+### Watch one being born
+```shell A program becomes a process
+sleep 100 &
+ps -o pid,ppid,stat,cmd | tail -3
+kill %1
+```
+
+The `&` lets it work in the background. `ps` shows its number (PID), its parent (PPID, your shell) and its state: S means that it's sleeping and waiting for something. Most of the 300 processes on your computer are asleep right now. Only a handful really compute.
+
+| State | In plain words |
+| Running | It's on the processor this moment |
+| Ready | It could go on, and waits for its turn |
+| Waiting | It needs something: a key, a file, the network |
+| Zombie | Finished, but the parent hasn't asked for the result yet |
+
+```worked Same program, two processes
+given: You open two windows of the same editor
+find: What they share and what each has for itself
+- Shared | the code on the disk, and in memory, too, since nobody changes it
+- Own | text you've typed, open files, position in the program
+answer: One program, two processes. If one crashes, the other doesn't even notice.
+```
+
+? A program waits for a mouse click. How much of the processor does it use?
+* None
+- All of it
+- Half
+= A waiting process isn't asked again until the click is there.
+
+# 2
+
+## 6 | start
+### Three ways to run one queue
+```worked Three customers at one counter
+given: They come together and need 24, 3 and 3 minutes
+find: The average waiting time in two orders
+- As they came | 0, 24, 27: average 17
+- Shortest first | 0, 3, 6: average 3
+answer: The same work, and nearly six times less waiting. It's the best possible average, with one snag: you must know beforehand how long each takes, and whoever needs 24 may wait for ever if short ones keep coming.
+```
+
+So real systems take turns: everybody gets some milliseconds, and then the next. Nobody waits long for a *first* reaction, and that's what a person at the screen notices.
+
+? The turns are made very short, 0.01 ms each. What happens?
+* The processor mostly switches and hardly works
+- All get faster
+- Nothing changes
+= Each switch costs a few microseconds. Turns of 1 to 100 ms are usual.
+
+# 3
+
+## 5 | start
+### The lost rupee
+```run Two threads, one number
+balance = 100
+def steps(name):
+    global balance
+    read = balance; yield f"{name} reads {read}"
+    balance = read + 50; yield f"{name} writes {balance}"
+a, b = steps("A"), steps("B")
+for line in (next(a), next(b), next(a), next(b)): print(line)
+print("two times +50 on 100 gives", balance)
+```
+
+Each did everything right, and 50 rupees are gone, because B read before A had written. It's a **race**: the result depends on who's faster. It may go well a thousand times, and fail on the day of the exam.
+
+The way out is a lock around both steps: “I'm reading *and* writing now, please wait.”
+
+## 5 | deep
+### Producer and consumer, the classic
+```python
+import threading, collections
+shelf, room = collections.deque(), threading.Condition()
+out = []
+def baker():
+    for loaf in range(5):
+        with room:
+            while len(shelf) == 2: room.wait()
+            shelf.append(loaf); room.notify_all()
+def customer():
+    for _ in range(5):
+        with room:
+            while not shelf: room.wait()
+            out.append(shelf.popleft()); room.notify_all()
+t = [threading.Thread(target=f) for f in (baker, customer)]
+[x.start() for x in t]; [x.join() for x in t]
+print(out)
+```
+
+`while` and not `if`: after waking up, the shelf may be empty again, since somebody else was quicker. This single word is the most frequent exam question about condition variables. (Python in the browser has no threads, so try it on your own computer. It prints `[0, 1, 2, 3, 4]`.)
+
+# 4
+
+## 7 | start
+### Two maps for one city
+```worked Where is address 5,000 really?
+given: Pages of 4,096 bytes. Page table: page 0 → frame 7, page 1 → frame 3
+find: The real address
+- Page | 5,000 ÷ 4,096 = 1, remainder 904
+- Frame | 3
+- Real | 3 × 4,096 + 904 = 13,192
+answer: 13,192. The other program also has an address 5,000, and its table leads somewhere else entirely.
+```
+
+Think of flat numbers. “Flat 12” exists in a thousand houses. With the house beside it, there's no confusion. The program only knows its flat number, and the processor adds the house, a billion times a second.
+
+It has three great advantages. Programs can't look at each other's memory: their maps simply don't lead there. Pieces may lie scattered, and still look like one block. And a piece that isn't needed can go to the disk, with a note “not at home”. If somebody asks for it, a **page fault** fetches it back.
+
+? A program reads an address that's not in its table at all. What happens?
+* It's stopped: “segmentation fault”
+- It gets 0
+- It reads from another program
+= The map has no such place, and the operating system ends the program.
+
+## 4 | deep
+### Count the faults
+```run Which page goes?
+def faults(refs, frames, rule):
+    mem, n = [], 0
+    for r in refs:
+        if r in mem:
+            if rule == "LRU": mem.remove(r); mem.append(r)
+        else:
+            n += 1
+            if len(mem) == frames: mem.pop(0)
+            mem.append(r)
+    return n
+refs = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5]
+for f in (3, 4): print(f, "frames: FIFO", faults(refs, f, "FIFO"), "LRU", faults(refs, f, "LRU"))
+```
+
+More memory and *more* faults with FIFO: 9 and then 10. This is **Belady's anomaly**, and it can't happen with LRU.
+
+# 5
+
+## 6 | start
+### All four, or no deadlock
+Asha has the fork and waits for the knife, Ravi the other way round. For them to starve, four things must be true *at the same time*:
+
+1. A fork can only be used by one person. (**mutual exclusion**)
+2. Both keep what they have while they wait. (**hold and wait**)
+3. Nobody may take it from them. (**no preemption**)
+4. Each waits for the other, in a circle. (**circular wait**)
+
+Break any one of them, and they eat. The easiest one is the circle: “Everybody takes the fork *first*, then the knife.” Now one of them gets the fork, and the other holds nothing.
+
+? Two threads lock A then B, and B then A. How do you repair it?
+* Both take A first
+- Take the locks more quickly
+- Add a third lock
+= A fixed order for all makes a circle impossible.
+
+## 5 | deep
+### Is this state safe?
+```worked The banker's question
+given: 3 units free. P1 has 1 and may need 4 in all, P2 has 4 of 6, P3 has 5 of 8
+find: An order in which all can finish
+- P2 needs 2 more | gives back 6 afterwards: free 3 + 4 = 7
+- P1 needs 3 more | free 8
+- P3 needs 3 more | done
+answer: P2, P1, P3: safe. If P1 asked for 2 now, only 1 would be free. Nobody could finish: the banker says “wait”, although there *are* 2.
+```
+
+# 6
+
+## 7 | start
+### Read one line of `ls -l`
+```text
+-rwxr-x---  1 asha staff  2048 Dec 31 10:20 backup.sh
+```
+
+The first sign says what it is: `-` a file, `d` a folder. Then three groups of three: the **owner** (asha) may read, write and run it. The **group** (staff) may read and run it. All **others** may do nothing.
+
+```worked From letters to a number
+given: rwx r-x ---
+find: The number for chmod (r = 4, w = 2, x = 1)
+- Owner | 4 + 2 + 1 = 7
+- Group | 4 + 1 = 5
+- Others | 0
+answer: `chmod 750 backup.sh`
+```
+
+For a folder, the letters mean something slightly different. `r` lets you see the names, `x` lets you go *in*, and `w` lets you create and delete files in it. So you can delete a file that you mayn't even read, if the folder belongs to you.
+
+| Path | Means |
+| `/home/asha/notes` | From the top of the tree |
+| `notes` | From where I am |
+| `../dev` | One up, then into dev |
+| `~` | My home folder |
+
+? A script says “Permission denied” when you start it with `./run.sh`. What's missing?
+* The x for you: `chmod u+x run.sh`
+- The r for others
+- A space
+= Without x, it's only a text.
+
+# 8
+
+## 5 | start
+### Four ways to talk
+| Way | Like | Good for |
+| Pipe | A tube from one to the other | `ls \| wc -l` |
+| Message queue | A letter box | Letters wait until somebody reads them |
+| Shared memory | One notebook for both | The fastest, but needs a lock |
+| Socket | A telephone | Works between two computers as well |
+
+The first three are only for processes on the same machine. Shared memory is the fastest since nothing is copied, and the most dangerous for the same reason: both write into the same place, and nobody keeps order but you.
+
+# 9
+
+## 5 | start
+### Your first ten minutes
+```shell Look around, make something, clean up
+pwd
+mkdir practice && cd practice
+echo "tea 12" > prices.txt
+echo "dosa 60" >> prices.txt
+cat prices.txt
+grep tea prices.txt
+cd .. && rm -r practice
+```
+
+One `>` begins the file anew, two add at the end. The Tab key completes names, the arrow up brings back the last line, Ctrl+C stops what's running. And there's no recycle bin here: what `rm` deletes is gone. So say `ls` with the same name first, and look at what would be hit.
+
+# 10
+
+## 6 | start
+### Which wall stops whom?
+| Wall | Stops |
+| User and password | Strangers |
+| Rights on files | Another user of the same computer |
+| Kernel and user mode | A program that wants to reach the hardware itself |
+| Container | A program that shouldn't see the others |
+| Virtual machine | Even one that attacks the operating system |
+
+A **container** is a glass room: it has its own view of files, network and processes, but all rooms share one kernel. A **virtual machine** is a house of its own with its own kernel. So a container starts in a blink and is light. A virtual machine takes longer, and its wall is thicker.
+
+? You want to run code from strangers. What's safer?
+* A virtual machine, or a container inside of one
+- A container with all rights
+- Your own user account
+= A mistake in the shared kernel would open all glass rooms at once.

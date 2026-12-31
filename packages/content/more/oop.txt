@@ -1,3 +1,203 @@
+# 1
+
+## 7 | start
+### Plan and thing, side by side
+```run One plan, two accounts
+class Account:
+    def __init__(self, owner):
+        self.owner = owner
+        self.balance = 0
+    def deposit(self, amount):
+        self.balance += amount
+a, b = Account("Asha"), Account("Dev")
+a.deposit(500)
+print(a.owner, a.balance, "|", b.owner, b.balance)
+```
+
+The class was written once. Each object has its *own* owner and its own balance. `deposit` exists only once as well, and knows by `self` (in Java: `this`) whose balance is meant.
+
+| Word | For the account |
+| Class | The form with the empty fields |
+| Object | A form that's filled in |
+| Field | Owner, balance |
+| Method | What it can do: deposit |
+| Constructor | What happens when a new one is made |
+
+```java
+class Account {
+    private final String owner;
+    private long balance;
+    Account(String owner) { this.owner = owner; }
+    void deposit(long amount) { balance += amount; }
+    long balance() { return balance; }
+}
+```
+
+In Java, `private` closes the drawer. Nobody can write `a.balance = -5` from outside; they have to go through the methods, and there the rules stand. This is called **encapsulation**, the first of four big words.
+
+? How many objects does `Account a = new Account("Asha"); Account b = a;` make?
+* One, with two names
+- Two
+- None
+= `new` stands there only once. b is a second arrow to the same one.
+
+## 5 | deep
+### equals and hashCode belong together
+```java
+Set<Point> seen = new HashSet<>();
+seen.add(new Point(1, 2));
+seen.contains(new Point(1, 2));   // false, if only equals was written
+```
+
+A `HashSet` first looks at the *hash* to find the shelf, and only then compares with `equals`. If two equal points have different hashes, it looks on the wrong shelf. So always write both, from the same fields. A `record Point(int x, int y) {}` does it for you, correctly.
+
+And never change a field that's in the hash while the object lies in a set. It stands on the old shelf then, and nobody finds it any more.
+
+# 2
+
+## 7 | start
+### Say it, and each answers in its own way
+```run One loop, three voices
+class Animal:
+    def speak(self): return "…"
+class Dog(Animal):
+    def speak(self): return "Woof"
+class Cat(Animal):
+    def speak(self): return "Meow"
+class Fish(Animal): pass
+for a in (Dog(), Cat(), Fish()): print(type(a).__name__, a.speak())
+```
+
+The loop doesn't ask who's standing there. It only says `speak()`, and the *object* decides. If somebody adds a cow tomorrow, the loop stays as it is. This is **polymorphism**, and it's the real reason for inheritance: not saving lines, but being able to treat different things alike.
+
+The fish has no voice of its own, so it takes the one from the plan above.
+
+A test before each `extends`: say “*is a*” aloud. A dog **is an** animal: fine. A car **is an** engine: nonsense. A car **has an** engine, so the engine becomes a field. When in doubt, take *has a*. It can be changed later, inheritance hardly.
+
+| Word | Means |
+| Overriding | The child writes the same method anew |
+| Overloading | Same name, other parameters, in one class |
+
+? `Animal a = new Dog();` – what does `a.speak()` say in Java?
+* Woof: the object counts, not the type of the variable
+- …
+- It doesn't compile
+= The variable's type decides *whether* you may call, the object decides *which* one runs.
+
+# 3
+
+## 6 | start
+### You know them already
+| Everyday life | Pattern |
+| A plug adapter for travelling | **Adapter**: makes two shapes fit |
+| A newspaper subscription | **Observer**: tell me when there's something new |
+| Coffee, with milk, with sugar, with cream | **Decorator**: wrap one more around it |
+| “Pay by card or cash?” | **Strategy**: exchange the way of doing it |
+| One headmaster for the whole school | **Singleton**: there's only one |
+
+```run Observer in ten lines
+class Shop:
+    def __init__(self): self.readers = []
+    def subscribe(self, f): self.readers.append(f)
+    def new_price(self, item, p):
+        for f in self.readers: f(item, p)
+s = Shop()
+s.subscribe(lambda i, p: print("mail :", i, "now costs", p)); s.subscribe(lambda i, p: print("board:", i, p))
+s.new_price("tea", 12)
+```
+
+The shop knows nothing about mails or boards. That's the gain: a third reader costs one line, and the shop isn't touched.
+
+? When should you use a pattern?
+* When you have the problem it solves
+- In every class
+- Never
+= A pattern without its problem is only more code.
+
+## 5 | deep
+### A builder reads like a sentence
+```java
+Pizza p = Pizza.builder().size(30).cheese(true).topping("olives").build();
+```
+
+Compare it with `new Pizza(30, true, false, false, null, "olives")`. What was the third `false`? A builder names each part, leaves out what isn't needed, and `build()` can check at the end whether everything fits together. For two or three fields, a constructor or a `record` is enough.
+
+The trouble with a **singleton**: it's a global variable in a nice suit. Each test that touches it leaves traces for the next. So create *one* object at the start and hand it to those who need it: there's only one all the same, and a test can bring its own.
+
+# 4
+
+## 6 | start
+### A drawer for each discount
+```run Rules that can be exchanged
+def none(total): return 0
+def ten_percent(total): return total * .1
+def fifty_off(total): return 50 if total >= 300 else 0
+def pay(total, rule): return total - rule(total)
+for rule in (none, ten_percent, fifty_off): print(f"{rule.__name__:12} {pay(400, rule)}")
+best = max((none, ten_percent, fifty_off), key=lambda r: r(400)); print("best for the customer:", best.__name__)
+```
+
+Without this, `pay` would be an `if` with twelve branches, and marketing would change it each month, together with everything that already works. Now a new rule is a new small function. The old ones aren't touched, and each can be tested by itself.
+
+In Java, it's an interface `Discount` with the method `off(total)`, and a class or a lambda for each rule. The name for this is **Strategy**.
+
+? Two discounts should be combined. What do you write?
+* A rule that holds a list of rules and adds them up
+- A new `if`
+- All combinations by hand
+= It's a rule itself, so `pay` doesn't notice anything. (That one is called *Composite*.)
+
+## 5 | deep
+### What may come after what?
+```run A state machine as a small table
+NEXT = {"placed": {"paid", "cancelled"}, "paid": {"sent", "cancelled"}, "sent": {"delivered"}, "delivered": set(), "cancelled": set()}
+class Order:
+    def __init__(self): self.state, self.log = "placed", ["placed"]
+    def go(self, to):
+        if to not in NEXT[self.state]: raise ValueError(f"{self.state} → {to} isn't allowed")
+        self.state = to; self.log.append(to)
+o = Order(); o.go("paid"); o.go("sent")
+try: o.go("cancelled")
+except ValueError as e: print(e)
+print(o.log)
+```
+
+One table replaces thirty scattered `if`s, and anybody can read it, the shop's boss as well. The list `log` gives you **undo** and an answer to “when did this happen?” nearly for free.
+
+# 5
+
+## 7 | start
+### See two of them in code
+```run “Open for new, closed for change”
+class Shape:
+    def area(self): raise NotImplementedError
+class Square(Shape):
+    def __init__(self, a): self.a = a
+    def area(self): return self.a ** 2
+class Circle(Shape):
+    def __init__(self, r): self.r = r
+    def area(self): return round(3.14159 * self.r ** 2, 1)
+def total(shapes): return sum(s.area() for s in shapes)
+print(total([Square(2), Circle(1)]))
+```
+
+A triangle tomorrow? One new class, and `total` stays untouched. With `if type == "square"` in ten places, you'd have to find all ten.
+
+The L is the trickiest. A square *is* a rectangle in mathematics. But if `Rectangle` has `setWidth` and `setHeight`, a square breaks the promise that setting one leaves the other alone. Whoever got a rectangle is surprised. So a child may only be used if it keeps **all promises** of its parent.
+
+| Letter | Ask yourself |
+| S | How many people could ask for changes here? |
+| O | Do I have to touch old code for something new? |
+| L | Would somebody who only knows the parent be surprised? |
+| I | Does anybody have to write empty methods? |
+| D | Can I test this without the real database? |
+
+? A class `Printer` must also implement `fax()` and throws an error in it. Which letter is hurt?
+* I: the interface is too large
+- S
+- O
+= Make two small interfaces out of it.
+
 # 6
 ## 12 | start
 ### When a program grows, order becomes the problem
@@ -80,3 +280,97 @@ A script that reads a file and prints three numbers needs no class. If a class h
 - It needs less memory
 - Python demands it
 = Encapsulation keeps the state valid, and tells you where to look when it isn't.
+
+# 7
+
+## 6 | start
+### From birth to clean-up
+```worked How long does each one live?
+given: `void f() { int n = 5; List<String> list = new ArrayList<>(); list.add("tea"); }`
+find: What happens at the closing bracket
+- `n` | lay on the stack: gone at once
+- `list` (the arrow) | also on the stack: gone
+- The ArrayList | on the heap: nobody points to it any more
+answer: Java's **garbage collector** finds and removes it, some time later. In C++, *you'd* have to do it, or let a smart pointer do it.
+```
+
+The collector asks one question: “Can this object still be reached from anywhere?” So Java can leak as well. A static list to which you only ever add keeps everything alive for ever, however useless it's become.
+
+Files and connections shouldn't wait for the collector. Close them in time: `try (var in = Files.newBufferedReader(path)) { … }` closes even when something goes wrong.
+
+? Two objects point to each other, and nobody else points to them. Are they removed?
+* In Java yes: neither can be reached
+- No, they hold each other
+- Only one of them
+= With mere counting (as `shared_ptr` in C++ does), they'd stay for ever.
+
+# 8
+
+## 3 | t2
+### One more look
+? Does `finally` run if there's a `return` in `try`?
+* Yes, before the value leaves the method
+- No
+- Only with an error
+= So never put a `return` into `finally`: it would swallow the error.
+
+# 9
+
+## 7 | start
+### Draw the tea shop
+```diagram A few boxes and three kinds of arrows
+[Order] -> [OrderLine] : is made of
+[OrderLine] -> [Drink] : names a
+[Tea] -> [Drink] : is a
+[Coffee] -> [Drink] : is a
+```
+
+Four words and three relations, and you can already talk about it: “Can an order have no lines? Can a drink exist without an order?” The second answer decides about the diamond. A **filled** diamond means: the part dies with the whole (an order line without an order makes no sense). An **empty** one: it lives on (a drink stays on the menu).
+
+| Picture | For |
+| Class diagram | What is there, and how does it hang together? |
+| Sequence diagram | Who calls whom, in which order? |
+| Use cases | Who wants what from the system? |
+| States | Placed → paid → sent: what's allowed next? |
+
+Don't draw everything. A drawing with 60 boxes is wallpaper. Take the five classes the conversation is about, and leave out all fields nobody asks for.
+
+? “A team has players. If the team is dissolved, the players live on.” Which diamond?
+* The empty one
+- The filled one
+- None
+= Aggregation, and not composition.
+
+## 3 | t2
+### Read a multiplicity
+```worked Customer 1 —— 0..* Order
+given: These signs at the two ends of the line
+find: Two sentences
+- From left to right | A customer has any number of orders, perhaps none
+- From right to left | An order belongs to exactly one customer
+answer: Always read it in both directions. Most mistakes in models are found by the second sentence.
+```
+
+# 10
+
+## 5 | start
+### Where two cooks collide
+Both read “10 eggs left”, both take 6, both write “4 left”. In truth, there are −2. Reading and writing belong *together*, and only one cook may do it at a time.
+
+```java
+synchronized void take(int n) {
+    if (eggs < n) throw new IllegalStateException("not enough");
+    eggs -= n;
+}
+```
+
+The best remedy is less sharing. If each cook has his own basket and they only add up in the evening, nobody has to wait. And something that never changes (an *immutable* object) may be read by a thousand at once, without any lock.
+
+## 4 | t2
+### Test yourself
+```worked How fast can it get?
+given: A program needs 100 s, 20 of them can't be shared. 4 processors
+find: The best time
+- 20 + 80 ÷ 4 | 40 s
+answer: 2.5 times as fast, not 4. Even with a thousand processors, 20 s remain: Amdahl's law.
+```

@@ -1,3 +1,177 @@
+# 1
+
+## 5 | start
+### Open the envelopes, one by one
+```layers What wraps what
+Your sentence | “GET /tea” (application)
+TCP | from door 51,000 to door 443, piece number 1
+IP | from 192.168.1.5 to 203.0.113.7
+Ethernet or Wi-Fi | from my card to the router's card
+```
+
+The postman only reads the outermost one. The router takes it off, looks at the IP address inside, and puts the whole thing into a *new* outer envelope for the next stretch. The inner ones stay closed until the very end.
+
+That's the beauty of layers: you may change from cable to Wi-Fi, and the web page doesn't notice.
+
+## 4 | deep
+### Fill a pipe
+```worked How long does 1 MB take?
+given: A line with 100 Mbit/s, 40 ms one way
+find: The time until the last bit is there
+- Putting it on the line | 8 Mbit ÷ 100 = 80 ms
+- Travelling | 40 ms
+answer: 120 ms. With a line ten times as fast: 8 + 40 = 48 ms. The travelling stays: more *bandwidth* doesn't make light faster.
+```
+
+How much is under way at the same time? 100 Mbit/s × 80 ms there and back = 8 Mbit = 1 MB. Whoever waits for an answer after each small packet leaves this pipe nearly empty.
+
+# 2
+
+## 5 | start
+### Watch it learn
+```run A switch with an empty head
+table = {}
+def frame(src, dst, port):
+    table[src] = port
+    return f"{src}→{dst}: " + (f"only to port {table[dst]}" if dst in table else "to everybody")
+for f in (("A", "B", 1), ("B", "A", 2), ("A", "B", 1), ("C", "A", 3)): print(frame(*f))
+print(table)
+```
+
+It only learns from *senders*: “A is behind port 1.” As long as it doesn't know B, it shouts into all rooms. After two frames, nobody else is disturbed any more. A **router**, in contrast, doesn't work with these card addresses but with IP, and it connects *networks*.
+
+# 3
+
+## 6 | start
+### Where does the street end?
+```worked Read 192.168.10.77/26
+given: 26 bits for the network, 6 for the house
+find: The street, its first and last house
+- Size | 2⁶ = 64 addresses in each street
+- 77 lies in | 64 to 127
+- Network and broadcast | 192.168.10.64 and .127
+- Houses | .65 to .126: 62 devices
+answer: 192.168.10.64/26. Another device with .130 lives in the next street: to get there, you need the router.
+```
+
+The first address is the name of the street itself, the last one calls all houses at once. Neither can be given to a device. That's where the “minus 2” in all exam tasks comes from.
+
+| Range | Meaning |
+| 10.x, 172.16–31.x, 192.168.x | Private: may be used in any home |
+| 127.0.0.1 | Myself |
+| 169.254.x.x | “I asked for an address, and nobody answered” |
+
+? How many devices fit into a /24?
+* 254
+- 256
+- 24
+= 2⁸ = 256, minus the first and the last.
+
+## 6 | deep
+### Four departments from one network
+```worked Split 192.168.10.0/24
+given: Four departments with up to 60 devices
+find: The four networks
+- Two bits more | /26, 64 addresses each
+- They begin at | .0, .64, .128, .192
+answer: 62 devices each. If one department had 100, take /25 for it first (.0 to .127), then two /26: always the largest first.
+```
+
+**ARP** asks into the room: “Who has 192.168.10.1? Tell me your card's address.” **DHCP** hands out addresses in four steps: *discover, offer, request, acknowledge*. **NAT** lets a whole house share one public address: the router writes down “inside .5, door 51,000 ↔ outside, door 40,001” and puts the right number back on the way in. So nobody can call you from outside, unless you've opened a door on purpose.
+
+# 4
+
+## 6 | start
+### Read a routing table
+```worked Which way for 10.1.2.7?
+given: 10.0.0.0/8 → A, 10.1.0.0/16 → B, 0.0.0.0/0 → C
+find: The way
+- 10.0.0.0/8 | fits
+- 10.1.0.0/16 | fits, and is more exact
+- 0.0.0.0/0 | fits always
+answer: B. The **longest** matching prefix wins. 10.9.9.9 goes to A, and 8.8.8.8 to C, the default way.
+```
+
+It's like signposts: “India”, “Maharashtra”, “Pune”. If one says Pune, you follow it, although the other two aren't wrong.
+
+Each packet carries a number (TTL) that shrinks at each crossing. At 0, it's thrown away, and the sender is told. So lost packets don't circle for ever. `traceroute` uses this cleverly: it sends packets with 1, 2, 3 …, and each crossing gives itself away.
+
+? Two packets of the same mail take different ways. Is that a problem?
+* No: TCP puts them in order at the end
+- Yes, the mail is lost
+- It can't happen
+= IP promises nothing about the way or the order.
+
+## 5 | deep
+### Dijkstra on four routers
+```run The shortest ways from A
+import heapq
+g = {"A": {"B": 1, "C": 4}, "B": {"A": 1, "C": 2, "D": 6}, "C": {"A": 4, "B": 2, "D": 3}, "D": {"B": 6, "C": 3}}
+dist, heap, via = {"A": 0}, [(0, "A", "")], {}
+while heap:
+    d, u, first = heapq.heappop(heap)
+    if u in via: continue
+    via[u] = first
+    for v, w in g[u].items():
+        if d + w < dist.get(v, 99): dist[v] = d + w; heapq.heappush(heap, (d + w, v, first or v))
+print(dist, "| first step:", via)
+```
+
+A only stores the *first step*. All goals go through B, although B isn't directly the nearest to C at first sight (4 against 1 + 2). Link-state protocols (OSPF) let every router do this calculation with the same map. Distance-vector ones only tell their neighbours: “I can reach D for 6.”
+
+# 5
+
+## 7 | start
+### Three steps to say hello
+```sequence The handshake
+Asha -> Dev : SYN, I begin counting at 100
+Dev --> Asha : SYN-ACK, got 100, I begin at 500
+Asha -> Dev : ACK, got 500
+```
+
+Why three and not two? After two, Dev doesn't know whether his answer arrived. Both must know that *both* directions work.
+
+Then each byte is counted. “Got everything up to 1,460, please go on with 1,461.” If something's missing, it's sent again. The program above notices nothing of it, except that it takes a bit longer.
+
+| | TCP | UDP |
+| Promise | Complete and in order | None |
+| Begins with | A handshake | Simply sends |
+| For | Web, mail, files | Calls, games, DNS |
+
+In a video call, a lost word is better forgotten than sent again half a second later. That's why such things use UDP.
+
+? After the handshake, three packets are sent, and the second is lost. What does the receiver say to the third?
+* “I'm still waiting for the second”
+- “Thanks, I've got all of it”
+- Nothing
+= The number always names the first *missing* byte. Three equal answers of this kind, and it's sent again at once.
+
+## 4 | deep
+### Slow start, in numbers
+```worked How many trips for 100 KB?
+given: The window begins with 10 packets of 1.46 KB and doubles with each trip
+find: The trips
+- 1st | 14.6 KB
+- 2nd | 29.2, together 43.8
+- 3rd | 58.4, together 102.2
+answer: Three trips, plus the handshake. With 200 ms each, that's 0.8 seconds, however fast the line is. So keep the first page small.
+```
+
+# 6
+
+## 5 | start
+### Try it yourself
+```shell Look behind the page
+dig +short example.com
+curl -sI https://example.com | head -5
+```
+
+The first line asks for the number, the second only for the *headers* of the page. You'll see `HTTP/2 200`, the kind of content, and how long it may be stored. When a page “doesn't work”, these two lines tell you whether the name, the server or the page is to blame. Nobody needs a browser for that.
+
+## 4 | deep
+### What the certificate really proves
+It proves that whoever holds this key also controls the domain `shop.example.in`. It doesn't prove that the shop is honest. The lock on a fraudster's page is just as real. The chain goes: your browser trusts some 150 authorities, one of them signed an intermediate one, and that one signed the shop. If a single signature doesn't fit, or the name isn't exactly right, the browser warns you. Certificates now live for a few months at most, and robots renew them.
+
 # 7
 ## 12 | start
 ### What a network is made of
@@ -68,3 +242,41 @@ Is the light on at the socket (link)? Do I have an address, and can I reach my o
 - The page contains too many letters
 - Your screen is too large
 = Bandwidth doesn't shorten a distance. Several rounds there and back add up.
+
+# 8
+
+## 5 | start
+### Three ways to share a room
+| Way | In the room | Used by |
+| Take turns by plan | Everybody has a minute | Mobile phones |
+| Listen, then speak | Wait for silence | Wi-Fi |
+| A chairman | Whoever is asked may speak | Bluetooth |
+
+Why does Wi-Fi not simply notice when two speak at once? Your own voice is so loud beside your ear that you can't hear the other one. So it *avoids* collisions (CSMA/CA): listen, wait a random moment, speak, and expect a “got it” in return. If none comes, wait longer, and once more. That's why a full café feels slow, although each device by itself is fast.
+
+# 9
+
+## 5 | start
+### A lock that anybody can close
+Asha sends Dev an open padlock. He puts his letter into a box, snaps the lock shut and sends it back. Only Asha has the key. On the way, everybody could see the *lock*, and nobody can open the box. That's **public-key** cryptography: one key to close, for everybody, and one to open, for you alone.
+
+It's slow. So it's only used at the start, to agree on a secret, and the rest is encrypted with this one shared key. The answer to “symmetric or asymmetric?” is nearly always: *both, one after the other*.
+
+? Dev signs a letter. With which key?
+* With his own private one, and everybody can check it with the public one
+- With Asha's
+- With the public one
+= Signing is the same trick the other way round.
+
+# 10
+
+## 5 | start
+### The formula behind the queue
+```run How long is the wait at the counter?
+service = 1
+for every in (2, 1.25, 1.1, 1.02):
+    load = service / every
+    print(f"a guest every {every} min: busy {load:.0%}, {load / (1 - load):5.1f} people there, each stays {service / (1 - load):5.1f} min")
+```
+
+From 50 to 98 percent, the counter is only twice as busy and the stay 25 times as long. Guests don't come evenly: now three at once, then none. The nearer you are to 100, the less time there is to catch up. So nobody who understands networks plans a line for more than 70 to 80 percent.

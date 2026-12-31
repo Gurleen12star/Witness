@@ -1,3 +1,201 @@
+# 1
+
+## 7 | start
+### Write a question almost in English
+```query Your first five lines
+CREATE TABLE students (roll int, name text, city text, marks int);
+INSERT INTO students VALUES (1, 'Asha', 'Pune', 82), (2, 'Ravi', 'Delhi', 55), (3, 'Meera', 'Pune', 91), (4, 'Dev', 'Kochi', 38);
+SELECT name, marks
+FROM students
+WHERE city = 'Pune'
+ORDER BY marks DESC;
+```
+
+You say *what* you want, not how to find it. Whether the database walks through all rows or looks into an index is its own business. That's why the same question still works when four rows become four million.
+
+| Word | In plain words |
+| SELECT | These columns |
+| FROM | From this table |
+| WHERE | Only rows that fit |
+| ORDER BY | Sorted by this |
+| Primary key | The column that names exactly one row: `roll` |
+
+What does a database give you that a spreadsheet doesn't? Many people may write at the same time. Rules are enforced (“no marks above 100”). And after a power cut, everything that was confirmed is still there.
+
+? Two students are both called Asha. How do you mean exactly one?
+* By the primary key, the roll number
+- By the name
+- By the city
+= Names repeat. A key never does.
+
+## 5 | deep
+### NULL in three questions
+```query Known, unknown, counted
+CREATE TABLE t (x int); INSERT INTO t VALUES (1), (2), (NULL);
+SELECT count(*) AS all_rows, count(x) AS known, avg(x) AS average,
+       (SELECT count(*) FROM t WHERE x <> 1) AS not_one, (SELECT count(*) FROM t WHERE x = 1 OR x <> 1) AS always_true
+FROM t;
+```
+
+3 rows, 2 known, an average of 1.5 (not 1). “Not 1” finds only one row, and even “equal to 1 or not equal to 1” leaves the unknown out. That's three-valued logic: true, false, *unknown*, and `WHERE` only lets true through.
+
+# 2
+
+## 8 | start
+### Four joins, one small example
+```query Who's missing on which side?
+CREATE TABLE students (roll int, name text); CREATE TABLE fees (roll int, paid int);
+INSERT INTO students VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meera');
+INSERT INTO fees VALUES (1, 500), (1, 200), (9, 100);
+SELECT s.name, f.roll AS fee_roll, f.paid
+FROM students s FULL JOIN fees f ON f.roll = s.roll
+ORDER BY s.roll, f.paid;
+```
+
+Asha twice, since she paid twice. Ravi and Meera without a payment. And a payment for number 9, whom nobody knows.
+
+| Join | You'd see |
+| INNER | Only Asha's two rows |
+| LEFT | … and Ravi, Meera |
+| RIGHT | Asha's two, and number 9 |
+| FULL | Everything, as above |
+
+Whoever wants to know “who hasn't paid?” takes the LEFT JOIN and keeps the rows in which nothing was found: `WHERE f.roll IS NULL`. It's the most frequent trick with joins, and it comes up in almost every interview.
+
+! A total of `paid` after joining with a third table can be too high, since each payment then appears several times. Count rows before and after each join.
+
+? What does a join without any ON condition give?
+* Each row with each row: 3 × 3 = 9
+- An error, always
+- Nothing
+= That's the cross product. With large tables, it ends the working day.
+
+## 6 | deep
+### Rank within a group
+```query The best two in each subject
+CREATE TABLE marks (name text, subject text, m int);
+INSERT INTO marks VALUES ('Asha','OS',90),('Ravi','OS',85),('Dev','OS',85),('Asha','DB',70),('Dev','DB',95),('Ravi','DB',60);
+SELECT * FROM (SELECT *, dense_rank() OVER (PARTITION BY subject ORDER BY m DESC) AS place FROM marks) t
+WHERE place <= 2 ORDER BY subject, place, name;
+```
+
+Five rows, since Ravi and Dev share place 2 in OS. With `row_number()`, only one of them would be there, and *which* one would be chance. Say in an interview what should happen with ties *before* you choose the function.
+
+A second classic: the change against the row before, `m - lag(m) OVER (ORDER BY day)`. Without window functions, you'd have to join the table with itself.
+
+# 3
+
+## 6 | start
+### From a sentence to a drawing
+```worked Nouns, verbs, numbers
+given: “A student enrols in several courses. A course has one teacher. For each enrolment, there's a mark.”
+find: The tables
+- Nouns | Student, Course, Teacher
+- “has one” | Course gets the column teacher_id
+- “several” on both sides | a table of its own: Enrolment(roll, course_id, mark)
+answer: Four tables. The mark belongs neither to the student nor to the course, but to the *pair*. That's always how you recognise the table in between.
+```
+
+Ask each relation twice: “How many courses can a student have? How many students can a course have?” If the answer is “many” both times, you need a table in between. If it's “one” on one side, a column is enough.
+
+? Where does “phone number of the student” belong if there may be several?
+* In a table of its own, with the roll number
+- In one column, separated by commas
+- In phone1, phone2, phone3
+= A list in a cell can't be searched or checked properly.
+
+## 5 | deep
+### Find the key by calculation
+```worked The closure of a set
+given: R(A, B, C, D), with A → B and B, C → D
+find: A key
+- A⁺ | A, B: not enough
+- {A, C}⁺ | A, C, B (by A → B), D (by BC → D): everything
+- Without A or without C | not everything
+answer: {A, C} is the only key. A and C never stand on the right of an arrow, so they must be in every key: that's the quick way to begin.
+```
+
+# 4
+
+## 5 | start
+### Three accidents waiting to happen
+In the table above, Rao's phone number stands in each row of his course. **Change it** in one row and forget the other: now he has two. **Delete** the last student of his course: his number is gone as well. **Add** a new teacher without students: there's no place for him.
+
+All three disappear with one idea: *each fact in one place*. Teachers(name, phone), Courses(course, teacher), Enrolments(student, course). The way there is called normalisation, and a short test is enough for everyday life: “Does this column depend on the key, on the *whole* key, and on nothing but the key?”
+
+## 5 | deep
+### Cut without losing anything
+```worked Is the split safe?
+given: R(student, course, teacher) with teacher → course. Split into (student, teacher) and (teacher, course)
+find: Lossless? And are all rules kept?
+- Common column | teacher
+- It fixes the whole second table | yes: lossless
+- Rule “student, course → teacher” | needs both tables now: not kept
+answer: That's BCNF against 3NF in one example. BCNF removes all repetition, and here a rule can no longer be checked in one single table. In practice, one often stays with 3NF.
+```
+
+# 5
+
+## 6 | start
+### All or nothing
+```query A transfer that can't go halfway
+CREATE TABLE accounts (name text PRIMARY KEY, balance int CHECK (balance >= 0));
+INSERT INTO accounts VALUES ('A', 300), ('B', 0);
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE name = 'A';
+UPDATE accounts SET balance = balance + 100 WHERE name = 'B';
+COMMIT;
+SELECT * FROM accounts ORDER BY name;
+```
+
+Between BEGIN and COMMIT, nobody else sees a half-finished state. If the power fails in the middle, everything's as before.
+
+Four letters say it. **A**tomic: all or nothing. **C**onsistent: the rules hold before and after. **I**solated: as if one were alone. **D**urable: what's confirmed survives.
+
+How does it survive? Before changing the table, the database writes into a diary what it's about to do. After a crash, it reads the diary and finishes or undoes. This is the *write-ahead log*.
+
+? The program crashes after the first UPDATE and before COMMIT. Where are the 100 rupees?
+* Still with A
+- Lost
+- With B
+= Without COMMIT, nothing happened.
+
+## 4 | deep
+### Two buyers, one seat
+```worked The lost update
+given: 1 seat free. X reads 1, Y reads 1. X writes 0, Y writes 0. Both have a ticket
+find: Two repairs
+- Lock while reading | `SELECT … FOR UPDATE`: Y waits until X has finished
+- Ask while writing | `UPDATE seats SET free = free - 1 WHERE id = 7 AND free > 0`, then look whether one row was changed
+answer: The second is shorter and needs no waiting. If 0 rows changed, the seat's gone.
+```
+
+# 6
+
+## 6 | start
+### Find a word in a book
+```worked With and without the index
+given: 1 million rows, 100 fit on a page of the disk
+find: Pages to read for one row
+- Page by page | 10,000
+- B⁺-tree, 200 keys a page | 200³ = 8 million, so 3 steps, plus the row itself: 4
+answer: 4 instead of 10,000.
+```
+
+Then why not an index on every column? Each insert must update them all, and they take up room. So: the primary key has one anyway; add one for columns by which you often search or join; and none for columns with two values. “All women” is half of the table, and it's quicker to read it straight through.
+
+| Search | Does the index on (name) help? |
+| `name = 'Asha'` | Yes |
+| `name LIKE 'As%'` | Yes |
+| `name LIKE '%sha'` | No: the beginning is missing |
+| `lower(name) = 'asha'` | Only with an index on `lower(name)` |
+
+? A book's index is sorted by word. Which question can't it answer quickly?
+* “Which words are on page 73?”
+- “Where's *tea*?”
+- “Which words begin with *te*?”
+= For that, you'd need another index, sorted by page.
+
 # 7
 ## 12 | start
 ### Three files, four accidents
@@ -72,3 +270,51 @@ The **administrator** looks after rights, backups and speed. The **designer** de
 - Redundancy
 - Data independence
 = The second one saved a state in which the first one's change wasn't yet contained. Locks or versions prevent it.
+
+# 8
+
+## 5 | start
+### The five tools, and their signs
+| Tool | Sign | SQL |
+| Cut out rows | σ (selection) | `WHERE` |
+| Cut out columns | π (projection) | `SELECT` |
+| Put two tables together | ⋈ (join) | `JOIN` |
+| Everything with everything | × | `CROSS JOIN` |
+| Put below each other, subtract | ∪, − | `UNION`, `EXCEPT` |
+
+```worked In signs: names of students with more than 80
+given: students(roll, name, marks)
+find: The expression
+- First the rows | σ marks > 80 (students)
+- Then the column | π name ( … )
+answer: π name (σ marks > 80 (students)). Read from the inside out. The other way round fails: after cutting to *name*, there are no marks left to compare.
+```
+
+# 9
+
+## 5 | start
+### Three helpers inside the database
+```query A view: a question with a name
+CREATE TABLE marks (name text, m int); INSERT INTO marks VALUES ('Asha', 80), ('Asha', 90), ('Dev', 50);
+CREATE VIEW averages AS SELECT name, avg(m) AS average FROM marks GROUP BY name;
+INSERT INTO marks VALUES ('Dev', 90);
+SELECT * FROM averages ORDER BY name;
+```
+
+Dev's new mark is already in it: a **view** stores the question and not the answer. A **materialised** view stores the answer as well, so it's fast and may be old. A **trigger** does something by itself at each change, for example writes a line in a log. A **procedure** is a small program in the database. Be sparing with the last two: whoever reads the app's code doesn't see them, and wonders.
+
+# 10
+
+## 5 | start
+### Copy it, or cut it?
+**Copies** help when many people *read*: ten machines with the same data. Writing still goes through one, and the copies are a moment behind. **Pieces** help when there's too much, or too many *write*: users A–M here, N–Z there. Now a question about *all* users has to ask everybody.
+
+Most apps never need the second. First come better indexes, then a cache, then copies. Cutting comes last, since it can hardly be undone. The most important choice is the key by which you cut: by user id, evenly; by country, very unevenly.
+
+## 2 | t2
+### One more
+? You post a picture and don't see it when you reload. Why?
+* You wrote to the main machine and read from a copy that's still behind
+- It was lost
+- The cache is full
+= The repair: for a few seconds after writing, read your own things from the main machine.

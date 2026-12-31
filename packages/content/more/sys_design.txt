@@ -1,3 +1,171 @@
+# 1
+
+## 6 | start
+### Three steps every app goes through
+```picture flow Growing up
+house | One machine | program and database together
+shop | Two | the database gets its own
+city | Many | copies of the program behind a distributor
+```
+
+```worked When does the first machine give up?
+given: 5,000 users a day, 20 pages each, peak 5 times the average. One machine can do 200 pages a second
+find: The load at the peak
+- A day | 100,000 pages = 1.2 a second
+- Peak | 6 a second
+answer: 3 percent. One machine is enough for thirty times as many people. Most apps never leave step 1, and that's no shame.
+```
+
+For step 3, the program must *remember nothing itself*. If your cart lies in the memory of machine 1, and the next click lands on machine 2, the cart is empty. So put it into a shared store. Such a program is called *stateless*, and it's what makes copying possible.
+
+? What do you do first when it gets slow?
+* Measure which part is slow
+- Buy ten machines
+- Rewrite it in another language
+= Mostly it's one single query without an index.
+
+## 4 | deep
+### Say what you leave out
+At minute 5, write two lists on the board: *in* and *out*. “In: shorten, open, count clicks. Out: accounts, adverts, own domains.” It protects you from a design for everything and shows judgement. Then the three numbers: how many a second, how much storage in five years, how fast. From these, most decisions follow by themselves, and you can point at them later: “We said 40 writes a second, so one database is enough.”
+
+# 2
+
+## 7 | start
+### The jug on the counter
+```run Does the jug pay off?
+def average(hit, near=1, far=50): return hit * near + (1 - hit) * (near + far)
+for hit in (0, .5, .8, .95, .99): print(f"{hit:.0%} from the jug: {average(hit):5.1f} ms on average, the kitchen gets {1 - hit:.0%} of the work")
+```
+
+From 80 to 95 percent sounds like little. But the kitchen gets only a quarter of the work it had before. That's the real gain.
+
+What goes into the jug? Things that many ask for and that seldom change. How long do they stay? As long as it does no harm if they're old: the film list an hour, the price a minute, the number of seats left not at all.
+
+When it's full, the thing goes out that was asked for *longest ago* (LRU). And one rule above all: the jug may be empty at any time, and the app must still work. It's a helper, not the only copy.
+
+| Where | Example |
+| In the browser | Pictures, for days |
+| Near the visitor (CDN) | Pages, videos |
+| Beside the program (Redis) | Profiles, results |
+
+? The price was changed, and visitors still see the old one. What did you forget?
+* To throw the old one out of the jug when it changes
+- To make the jug larger
+- To restart the browser
+= “Things that are stored twice will differ one day.” Plan for it.
+
+## 4 | deep
+### Three ways it goes wrong
+**Stampede**: a famous entry runs out, and a thousand requests go to the database at once. Let *one* fetch it while the others wait or take the old value. **Penetration**: robots ask for things that don't exist, which never end up in the cache. Store “doesn't exist” as well, for a minute. **Avalanche**: everything was filled at the same second and runs out at the same second. Add a random 10 percent to each time. All three only show up under load, so nobody finds them in testing.
+
+# 3
+
+## 7 | start
+### Copy or cut?
+```worked Which one for which trouble?
+given: Shop A: 20,000 reads and 100 writes a second. Shop B: 40 TB of data and 30,000 writes. One machine can do 5,000 reads or 2,000 writes and holds 10 TB
+find: The remedy for each
+- A | copies: 20,000 ÷ 5,000 = 4 for reading, one for writing
+- B | copies don't help, since each must do all writes: cut into 30,000 ÷ 2,000 = 15 pieces
+answer: Copying multiplies reading. Cutting multiplies reading, writing and storage, and it costs far more trouble.
+```
+
+With copies comes a delay. You change your picture, reload, and see the old one, since you've asked a copy that hasn't heard of it yet. For a “like”, that's fine. For a bank balance, it isn't.
+
+With pieces comes the question: by what do you cut? By user number, evenly, and all of Asha's things lie together. By date, badly: today's piece does all the work while the others sleep.
+
+? The machine that takes all writes dies. What now?
+* One of the copies takes over; what hadn't arrived there yet may be lost
+- Everything's gone
+- Nothing happens
+= Whoever can't afford that waits with each “OK” until a copy has it, too, and is slower for it.
+
+# 4
+
+## 6 | start
+### Sharing, refusing, putting off
+| Tool | At the tea stall | In software |
+| Share | Three counters, one person points the way | Load balancer |
+| Refuse | “At most 5 cups for each” | Rate limiter |
+| Put off | Numbered tickets | Queue |
+
+```run A bucket with tokens
+def bucket(times, size=3, per_second=1):
+    tokens, last, out = size, 0, []
+    for t in times:
+        tokens = min(size, tokens + (t - last) * per_second); last = t
+        out.append(tokens >= 1); tokens -= tokens >= 1
+    return out
+print(bucket([0, 0, 0, 0, 1, 1.5, 5]))
+```
+
+Three at once are fine, the fourth must wait. After that, one a second. A short rush is allowed, a permanent one isn't: just what one wants.
+
+Put into the queue whatever nobody is waiting for: the mail with the receipt, the small picture of the photo, the statistics. The user gets “Thanks!” after 50 ms, and the rest happens afterwards.
+
+? The queue grows and grows. What does it tell you?
+* The workers can't keep up: more of them, or less work
+- It's working well
+- The queue is broken
+= A queue hides a rush. It can't cure a lack.
+
+# 5
+
+## 6 | start
+### Do the sums first
+```worked How long must the code be?
+given: 40 new links a second, kept for 10 years. Letters and digits: 62 signs
+find: The links, and the signs needed
+- Links | 40 × 86,400 × 365 × 10 = 12.6 billion
+- 62⁶ | 57 billion
+- 62⁵ | 0.9 billion: too few
+answer: 6 signs would do, 7 are comfortable (3,500 billion). Storage: 12.6 billion × 500 bytes = 6.3 TB.
+```
+
+```run From a number to a code
+A = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+def code(n):
+    s = ""
+    while n: n, r = divmod(n, 62); s = A[r] + s
+    return s or "0"
+print(code(125), code(12_600_000_000))
+```
+
+A counter and this small function: two links can never get the same code. The snag is that one can guess the next one. If that's bad, mix the number beforehand, or draw random codes and check whether they're free.
+
+? 301 or 302 for forwarding?
+* 302 if you want to count clicks: with 301, the browser remembers and doesn't ask again
+- Always 301
+- 404
+= “Permanent” saves you work and costs you the numbers.
+
+# 6
+
+## 6 | start
+### Plan for the broken one
+```worked How often is something broken?
+given: 1,000 machines, each fails once in 3 years
+find: The failures a day
+- 1,000 ÷ (3 × 365) | 0.9
+answer: Nearly one a day. What's a catastrophe with one machine is a Tuesday with a thousand.
+```
+
+```worked Two in a row, two side by side
+given: Each part works 99 percent of the time
+find: Both together
+- In a row (both needed) | 0.99 × 0.99 = 98 percent
+- Side by side (one is enough) | 1 − 0.01 × 0.01 = 99.99 percent
+answer: Chains make it worse, copies make it better. But only if they don't share the same socket, the same room or the same bug.
+```
+
+Then three habits: a **time limit** for each call, or the slow one drags everybody along. **Try again**, a few times, waiting longer each time. And **do without**: if the recommendations are down, show the bestsellers. Hardly anybody will notice.
+
+? Service A calls B, B calls C, and C hangs. Who's affected?
+* All three, if nobody has a time limit
+- Only C
+- Nobody
+= Their hands are full with waiting. That's how a small fault becomes a large one.
+
 # 7
 ## 12 | start
 ### A kitchen that has to feed a city
@@ -70,3 +238,83 @@ Each improvement costs something. A cache makes things fast and sometimes shows 
 - A larger keyboard for the admin
 - Splitting every table into two
 = The same popular things are read again and again. Out of memory they come a thousand times faster, and the database gets some rest.
+
+# 8
+
+## 6 | start
+### Write a menu that people understand
+| Wish | Request | Answer |
+| See all teas | `GET /teas?limit=20` | 200 and a list |
+| See one | `GET /teas/7` | 200, or 404 |
+| Order | `POST /orders` | 201 and the new number |
+| Change | `PATCH /orders/9` | 200 |
+| Cancel | `DELETE /orders/9` | 204 |
+
+Nouns in the address, the verb is the method. `/getAllTeas` says it twice. And the guest never learns how the kitchen works: if you change the stove, the menu stays.
+
+Be friendly in errors: `422 {"field": "size", "problem": "small, medium or large"}`. The guest is a program written by a tired person at night.
+
+? The app sends “order” twice, because the net was slow. How do you avoid two teas?
+* It sends a number of its own along; the kitchen knows it already the second time
+- Forbid it
+- Wait longer
+= That's an *idempotency key*.
+
+# 9
+
+## 8 | start
+### Find the one hard thing
+| System | The hard thing | The usual answer |
+| Chat | Reach the right phone at once | An open connection, and a list of who's connected where |
+| Video | Huge files, far away | Several sizes, cut into pieces, near the viewer |
+| Taxi | Who's near me *now*? | The map as squares, the drivers in them |
+| Shop on sale day | One item, a thousand buyers | A counter that can't go below 0, and a queue |
+| Feed | One post, a million followers | Write to all beforehand, except for the very famous |
+
+```run Who's near me?
+def cell(lat, lon, size=.01): return (int(lat / size), int(lon / size))
+drivers = {"Dev": (18.521, 73.857), "Ravi": (18.523, 73.851), "Zoya": (18.60, 73.90)}
+grid = {}
+for n, p in drivers.items(): grid.setdefault(cell(*p), []).append(n)
+r, c = cell(18.520, 73.859)
+print([n for dr in (-1, 0, 1) for dc in (-1, 0, 1) for n in grid.get((r + dr, c + dc), [])])
+```
+
+Instead of measuring the distance to 50,000 drivers, look into nine small squares. (Why nine? You might stand right at the edge of yours.)
+
+In an interview, say it in one sentence: “The hard part here is … so I'll spend most of the time on it.” Accounts, log-in and settings are the same in all systems, and nobody wants to hear about them for ten minutes.
+
+? What's hard about “likes” under the video of a star?
+* A million people change the same number at once
+- Storing the number
+- Drawing the heart
+= Collect them in many small counters and add up now and then. Nobody checks whether it's 1,000,342.
+
+# 10
+
+## 7 | start
+### Which instruments belong in the cockpit?
+Four are enough for the start, and they fit every service:
+
+| Instrument | Asks | Example |
+| Traffic | How many are coming? | 240 a second |
+| Errors | How many fail? | 0.3 percent |
+| Time | How long do the slow ones take? | 95 of 100 below 180 ms |
+| Fullness | How near is the limit? | Connections 70 of 100 |
+
+They're known as the *golden signals*. If one moves, you ask further. A cockpit with 200 of them only looks impressive.
+
+```worked What does “three nines” allow?
+given: 99.9 percent in 30 days
+find: The time it may be down
+- 30 × 24 × 60 × 0.001 | 43 minutes
+answer: 43 minutes a month. With 99.99 percent, it's 4: too short for a person to wake up and look. For that, repairs must happen by themselves.
+```
+
+Before the take-off, the pilot also asks: “What do we do if an engine fails?” So write down for each instrument what's to be done when it turns red. An alarm without a next step only wakes people up.
+
+? The mean time is 80 ms and stays there, and customers complain. What do you look at?
+* The slowest 1 and 5 percent
+- The mean once more
+- The colour of the page
+= The mean hides the few who wait for ten seconds.
