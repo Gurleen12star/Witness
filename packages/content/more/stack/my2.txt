@@ -1,0 +1,533 @@
+for: mysql
+# 2
+## 7 | 1
+### Describe the result
+You don't tell the database *how* to search. You say what you'd like to have, and it finds the way itself. The order in which you write isn't the one in which it works, and knowing this saves you a lot of puzzling.
+
+```picture flow Written second, done first
+cabinet | FROM | the table
+check | WHERE | keep the fitting rows
+label | SELECT | pick columns, calculate
+bars | ORDER BY | sort
+scissors | LIMIT | cut off
+```
+
+```sql Everything together
+SELECT name, price, price * 1.05 AS with_tax
+FROM dishes
+WHERE veg = TRUE AND price BETWEEN 40 AND 120
+ORDER BY price DESC, name
+LIMIT 10;
+```
+
+`with_tax` can be used in ORDER BY, but not in WHERE: at that moment, it doesn't exist yet.
+
+### Capitals and text
+MySQL is generous: with the usual collation (`utf8mb4_0900_ai_ci`), `'asha' = 'Asha'` is true, and `'é' = 'e'` as well. `ci` stands for *case insensitive*, `ai` for *accent insensitive*. PostgreSQL sees that differently. Whoever moves from one to the other is surprised by it in the first week.
+
+| Trap | What happens |
+| `WHERE phone = 98200` on a text column | MySQL turns *every* phone number into a number: slow, and the index is of no use |
+| `'5 pieces' + 1` | 6, with a warning at most |
+| `"text"` in double quotes | Works, but elsewhere it's a column's name: take single quotes |
+
+### NULL
+```worked Who has no phone?
+given: Four customers with the phones '981', NULL, '', '982'
+find: The rows for `phone IS NULL`, `phone = ''` and `phone <> '981'`
+- `IS NULL` | 1
+- `= ''` | 1: an empty text is a value
+- `<> '981'` | '' and '982': 2. NULL isn't among them
+answer: 1, 1 and 2. For “comparison that also knows NULL”, MySQL has the sign `<=>`.
+```
+
+! Without ORDER BY, the order is undefined. With LIMIT but without ORDER BY, you get *any* ten rows.
+
+> Go to the console, and use `\G` instead of the semicolon at the end: each row is shown vertically. For wide tables it's a relief.
+
+## 7 | 2
+### Patterns
+`LIKE` knows two signs: `%` for any number of characters, `_` for exactly one. `'%dosa%'` finds it anywhere, `'dosa%'` only at the beginning, `'_osa'` with one letter in front.
+
+The difference isn't only one of meaning. An index is like the register of a book: sorted by the first letter. `'dosa%'` can be looked up. For `'%dosa%'`, the whole book has to be read.
+
+```worked How many rows are read?
+given: 1,000,000 dishes, 300 of them begin with “dosa”; an index on the name
+find: The rows read for `'dosa%'` and `'%dosa%'`
+- `'dosa%'` | jump to the first, then 300 in a row
+- `'%dosa%'` | all 1,000,000
+answer: 300 against a million. For searching within texts, MySQL has a FULLTEXT index and `MATCH … AGAINST`.
+```
+
+### Pages
+`LIMIT 20 OFFSET 40` reads 60 rows and throws away 40. On page 5,000 it's 100,000 for nothing. For a feed without an end, remember the last id instead: `WHERE id < 1042 ORDER BY id DESC LIMIT 20`. It's as quick on the last page as on the first.
+
+And the order must be unambiguous. If three dishes cost the same and you sort by price only, one of them may appear on two pages and another on none. `ORDER BY price, id` takes care of that.
+
+### Each once
+`SELECT DISTINCT city` shows every city once. It looks at *all* columns in the SELECT: `DISTINCT city, name` gives pairs. If you find yourself writing DISTINCT to get rid of duplicates after a join, stop: mostly the join is wrong, and DISTINCT only sweeps it under the carpet.
+
+```compare DISTINCT | GROUP BY
+Asks | Which are there? | Which are there, and how much of each?
+With COUNT | No | Yes
+same: `SELECT DISTINCT city` and `SELECT city … GROUP BY city` give the same rows.
+```
+
+> Put `EXPLAIN` in front of a slow search and look at `rows`. A million? Then an index is missing, or the pattern begins with `%`.
+
+# 3
+## 7 | 1
+### Three commands without a wastebasket
+```sql With both hands on the table
+INSERT INTO dishes (name, price) VALUES ('Dosa', 60), ('Idli', 40);
+UPDATE dishes SET price = price + 5 WHERE id = 1;
+DELETE FROM dishes WHERE id = 2;
+SELECT LAST_INSERT_ID();     -- the first new number of *your* last insert
+```
+
+MySQL has no `RETURNING`. `LAST_INSERT_ID()` belongs to your connection: others who insert at the same time don't disturb it.
+
+| Before you press Enter | How |
+| Which rows? | The same WHERE, with SELECT first |
+| Can I go back? | `START TRANSACTION;` … `ROLLBACK;` or `COMMIT;` |
+| How many? | Read “Rows matched: 1  Changed: 1” |
+
+`SET sql_safe_updates = 1;` refuses every UPDATE and DELETE without a condition on a key. Put it in your own settings: it has saved more than one job.
+
+### Strict or lenient?
+In the past, MySQL was very obliging: a text that was too long got cut off, 31 February became `0000-00-00`. Since version 5.7, the *strict mode* is on by default, and there's an error instead. In old systems it's often switched off. `SELECT @@sql_mode;` tells you where you are.
+
+```worked What's stored?
+given: `name VARCHAR(5)`, and `INSERT … VALUES ('Masala')`
+find: The result with and without strict mode
+- Strict | error: data too long, nothing is stored
+- Lenient | “Masal”, and a warning that nobody reads
+answer: An error is better. Wrong data that nobody notices is the most expensive kind.
+```
+
+! `TRUNCATE TABLE` isn't a quick DELETE. It ends the running transaction, can't be rolled back, and begins counting at 1 again.
+
+> Never change real data by hand without a second pair of eyes. Read your command aloud to somebody. You'll hear the missing WHERE.
+
+## 7 | 2
+### There already? Then change it
+```sql One step instead of two
+INSERT INTO stock (sku, qty) VALUES ('PEN', 7) AS new
+ON DUPLICATE KEY UPDATE qty = stock.qty + new.qty;
+```
+
+MySQL notices the conflict at a primary key or a unique index. Without one, it simply inserts a second row. Older texts write `VALUES(qty)` instead of the name `new`; that still works, but it's on its way out.
+
+```compare ON DUPLICATE KEY UPDATE | REPLACE | INSERT IGNORE
+If it's there | Changes the row | **Deletes** it and inserts anew | Leaves it
+Other columns | Stay | Are gone | Stay
+Foreign keys with CASCADE | Unaffected | Delete the children along with it | Unaffected
+same: All three need a unique key.
+```
+
+`REPLACE` looks so harmless. It has already deleted all orders of a customer whose phone number somebody only wanted to correct.
+
+### How many were hit?
+“Affected rows” counts with its own logic: 1 for a new row, 2 for a changed one, 0 if everything was the same already. With an ordinary UPDATE, it counts only rows that really *changed*. So 0 can mean “not found” or “nothing to do”.
+
+```worked Which number comes?
+given: PEN 10 in stock; the command above with 7, then an UPDATE that sets qty to 17
+find: Affected rows both times
+- Upsert | was there, was changed: 2
+- UPDATE to 17 | it's 17 already: 0
+answer: 2 and 0. If your program treats 0 as “not found”, it's wrong here. Ask for *found* rows in the settings of the connection.
+```
+
+> `INSERT … SELECT` copies rows from one table into another without fetching them. For thousands of rows, that's many times faster than a loop in your program.
+
+# 4
+## 7 | 1
+### Two lists that know each other
+Orders contain only a number: customer 7. Who that is stands in another table. A **join** lays the two beside each other, wherever the number fits. That way, a name is stored once, and if Asha marries, one row is changed, not four hundred.
+
+```picture parts Three kinds, one question: what about those without a partner?
+handshake | INNER JOIN | only pairs
+person | LEFT JOIN | everybody from the left, with gaps
+cross | CROSS JOIN | everybody with everybody
+```
+
+```sql Customers and their orders
+SELECT c.name, o.amount
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id;
+```
+
+With LEFT JOIN, Meena appears, although she's never ordered: with NULL. That's how one finds those *without*: `WHERE o.id IS NULL`.
+
+```worked How many rows?
+given: 3 customers; Asha has 2 orders, Ravi 1, Meena none; one order has no customer
+find: The rows for INNER, LEFT and CROSS JOIN (4 orders in all)
+- INNER | 2 + 1 = 3
+- LEFT from the customers | 3, and Meena with NULL: 4
+- CROSS | 3 × 4 = 12
+answer: 3, 4 and 12. If a query suddenly gives thousands of rows, the ON is missing.
+```
+
+### ON or WHERE?
+With an INNER JOIN it doesn't matter. With LEFT it does: a condition in WHERE on the right table throws the rows with NULL out again, and your LEFT has turned into an INNER.
+
+```sql Only orders from March, but all customers
+LEFT JOIN orders o ON o.customer_id = c.id AND o.placed_on >= '2026-03-01'
+```
+
+! Don't count with `COUNT(*)` after a LEFT JOIN: Meena would have 1 order. `COUNT(o.id)` gives 0, because NULL isn't counted.
+
+> Before each join, ask: how many partners can a row have? One, or many? If it's many, rows get multiplied, and sums get too high.
+
+## 7 | 2
+### The database guards the connections
+Without a rule, an order can point to customer 99, who doesn't exist. Nobody notices, until a report shows a blank line. A **foreign key** makes that impossible: the database refuses, whichever program is asking.
+
+| `ON DELETE` | If the customer is deleted |
+| `RESTRICT` (default) | No, as long as there are orders |
+| `CASCADE` | The orders go too |
+| `SET NULL` | The orders stay, without a customer |
+
+There's no best one. Items of an order belong to it like limbs: CASCADE. Orders of a customer are documents that have to be kept for years: RESTRICT. A task whose worker has left the company: SET NULL.
+
+```worked What's left?
+given: A customer with 3 orders of 4 items each. Orders with CASCADE to the customer, items with CASCADE to the order
+find: How many rows a single `DELETE FROM customers WHERE id = 7` removes
+- Customer | 1
+- Orders | 3
+- Items | 3 × 4 = 12
+answer: 16 rows, and “1 row affected” is reported. Cascades don't show up in the number.
+```
+
+Two things that MySQL demands: both columns must have **exactly** the same type (`INT` and `INT UNSIGNED` don't fit), and both tables must use the InnoDB engine. The message “Cannot add foreign key constraint” rarely says which of the two it is; `SHOW ENGINE INNODB STATUS` does.
+
+> Creating an index on the foreign key is something MySQL does by itself. PostgreSQL doesn't, and there many a slow DELETE is explained by this.
+
+# 5
+## 7 | 1
+### The register at the back of the book
+To find “cardamom” in a cookbook, you don't read 400 pages. You look at the back, where the words are sorted, and jump. An **index** is this register: a sorted copy of one or more columns, with pointers to the rows.
+
+```worked How many steps?
+given: 1,000,000 rows; an index as a tree in which each page has about 500 branches
+find: The pages read, with and without the index
+- Without | all: about 10,000 pages of 100 rows each
+- With | 500 × 500 = 250,000; one level more: 125 million. So 3 levels
+answer: 3 pages (and one for the row) instead of 10,000.
+```
+
+In InnoDB, the table *itself* is such a tree, sorted by the primary key. Every other index doesn't contain an address, but the primary key, with which the row is then looked up. Two consequences: a long primary key (such as a text of 36 characters) makes every index larger, and a random one makes inserting slow, because new rows go in everywhere instead of at the end.
+
+### What it costs
+Each index has to be kept up to date with every INSERT, UPDATE and DELETE. Ten indexes on a table mean eleven writes. So index what's searched, joined and sorted, and delete those that nobody uses.
+
+| Helps | Doesn't help |
+| `WHERE city = 'Pune'` | `WHERE LOWER(city) = 'pune'` |
+| `WHERE name LIKE 'do%'` | `WHERE name LIKE '%sa'` |
+| `WHERE day >= '2026-03-01'` | `WHERE YEAR(day) = 2026` |
+
+In the right-hand column, something is calculated with the value before it's compared, and by that the sorting is lost. Rewrite the condition, or (from MySQL 8 on) create an index on the expression.
+
+! An index on a column with two values (`veg`) is hardly ever used: half of the book has to be read either way, and turning pages back and forth would even take longer.
+
+> `EXPLAIN` and three columns: `type` (ALL is bad), `key` (which index?) and `rows` (how many are read?).
+
+## 7 | 2
+### Sorted by two things
+A phone book is sorted by surname, then by first name. You can quickly find all Sharmas, and Asha Sharma. All Ashas: not. Exactly this applies to an index on `(city, price)`: it helps with the city, with city and price, but not with the price alone. This is called the **leftmost prefix**.
+
+| Query | Uses `(city, price)`? |
+| `city = 'Pune'` | Yes |
+| `city = 'Pune' AND price < 100` | Yes, both |
+| `city = 'Pune' ORDER BY price` | Yes, even the sorting is saved |
+| `price < 100` | No |
+
+The rule for the order: *first what's compared with =, then what's sorted by, then the ranges.* After a range, further columns are of no use for searching.
+
+### An index that's enough by itself
+If everything the query needs is in the index, the table needn't be touched at all. `EXPLAIN` then says `Using index`. For a query that runs a thousand times a second, an additional column in the index can be worth it.
+
+```worked Which index?
+given: `SELECT id, total FROM orders WHERE customer_id = 7 AND status = 'paid' ORDER BY placed_on DESC LIMIT 20`
+find: The best index
+- Compared with = | customer_id, status
+- Sorted by | placed_on
+- So | (customer_id, status, placed_on)
+answer: 20 rows are read, already in the right order. With an index on customer_id alone, all of the customer's orders would be read and sorted.
+```
+
+### Reading EXPLAIN
+| You see | It means |
+| `type: ALL` | The whole table |
+| `type: ref` or `range` | Through the index |
+| `Using filesort` | Sorted separately, not by the index |
+| `Using temporary` | An intermediate table: often with GROUP BY |
+
+`EXPLAIN ANALYZE` really runs the query and shows estimated and actual rows side by side. If they're far apart, the statistics are out of date: `ANALYZE TABLE orders`.
+
+! `(city)` and `(city, price)` together are one too many: the second can do everything the first can.
+
+> Let the slow query log run for a day (`slow_query_log`, `long_query_time = 0.5`). Improve the one that costs most *in sum*, not the one that's slowest once.
+
+# 6
+## 7 | 1
+### All of it, or none of it
+Asha sends Ravi 300 rupees. Two changes: minus here, plus there. If the power fails in between, 300 rupees have vanished. A **transaction** ties both together: either both count, or neither ever happened.
+
+```sql A bracket around both
+START TRANSACTION;
+UPDATE accounts SET balance = balance - 300 WHERE id = 1;
+UPDATE accounts SET balance = balance + 300 WHERE id = 2;
+COMMIT;
+```
+
+| Letter | Promise | Kept by |
+| A, atomic | All or nothing | A log for undoing |
+| C, consistent | The rules hold afterwards | Keys, checks |
+| I, isolated | Others don't see anything half-finished | Versions and locks |
+| D, durable | After COMMIT it stays, even without power | A log on the disk |
+
+### Autocommit
+Without START TRANSACTION, every single command is a transaction of its own, and it's final at once. That's why two UPDATEs without a bracket aren't safe, even if they stand directly below each other in your program.
+
+```worked Where's the money?
+given: 1,000 and 200. The first UPDATE has run; before the second, the connection breaks off
+find: The sum of both accounts, with autocommit and in a transaction
+- With autocommit | 700 + 200 = 900
+- In a transaction | everything is undone: 1,000 + 200 = 1,200
+answer: 900 against 1,200. The difference is exactly the money of one customer.
+```
+
+! Certain commands end the transaction silently: `CREATE TABLE`, `ALTER TABLE`, `TRUNCATE`. In MySQL, there's no ROLLBACK across a change of the tables. In PostgreSQL there is.
+
+> Keep transactions short: never wait for a person, a mail or a foreign server while one is open. All the locks stay for that long.
+
+## 6 | 2
+### Who waits for whom?
+Reading in InnoDB doesn't wait: everybody sees a snapshot. Changing locks the rows concerned until COMMIT. Two people who read, think and then write can trip each other up all the same: both read “1 left”, both sell it.
+
+```compare Lock beforehand | Calculate in the database
+Written | `SELECT … FOR UPDATE` | `UPDATE … SET stock = stock - 1 WHERE id = 7 AND stock > 0`
+Second one | Waits until the first is finished | Hits 0 rows and knows
+Good for | Several steps with rules | A simple count
+same: Neither of them sells the last piece twice.
+```
+
+### When both wait
+One holds row 1 and wants row 2, the other holds row 2 and wants row 1: a **deadlock**. MySQL notices, rolls one back, and reports error 1213. That's no disaster, it's part of the game: run the transaction again. They get rare if everybody takes their rows *in the same order*, for instance by id.
+
+> A procedure in the database is quick, and hard to test and to version. Keep it for rules that must hold whichever program comes along.
+
+# 7
+## 7 | 1
+### Draw first, then CREATE TABLE
+Tables follow from nouns: customer, order, dish. Verbs between them are relationships: a customer *places* orders. For each line, ask in both directions: how many?
+
+```diagram A canteen
+[customers] -> [orders] : one has many
+[orders] -> [order_items] : one has many
+[dishes] -> [order_items] : one appears in many
+```
+
+One to many: the number of the “one” stands in the row of the “many”. `orders.customer_id`, not a list of orders at the customer. Many to many: a table in between.
+
+### Choosing types
+| For | Take | Not |
+| Money | `DECIMAL(10,2)` | `FLOAT`: 0.1 + 0.2 isn't 0.3 |
+| Text of people | `VARCHAR(n)` with `utf8mb4` | `utf8`: that one has no emojis |
+| A moment | `DATETIME` or `TIMESTAMP`, in UTC | A text |
+| Yes or no | `BOOLEAN` (a TINYINT) | `'Y'` and `'N'` |
+| Phone, PIN code | `VARCHAR` | `INT`: the leading zero is gone |
+
+`TIMESTAMP` ends in January 2038 and converts time zones; `DATETIME` does neither.
+
+```worked How does the price get into the order?
+given: Dosa costs 60. Asha orders 2. Next week, dosa costs 70
+find: The total of the old order, if only dish_id and qty are stored
+- Joining with dishes | 2 × 70 = 140
+- What was really paid | 2 × 60 = 120
+answer: 140, and that's wrong. Store the price *at the time* in `order_items`. That isn't duplication: it's another fact.
+```
+
+> Fill your drawing with three real examples by hand. If one of them doesn't fit, better now than after a year.
+
+## 7 | 2
+### Both have many
+An order contains several dishes, a dish is in many orders. Neither can hold the other's number. A table in between holds pairs, and everything that belongs to the *pair*: number, price, note.
+
+```sql The table in between
+CREATE TABLE order_items (
+  order_id INT NOT NULL,
+  dish_id  INT NOT NULL,
+  qty      INT NOT NULL CHECK (qty > 0),
+  price    DECIMAL(8,2) NOT NULL,
+  PRIMARY KEY (order_id, dish_id),
+  FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
+  FOREIGN KEY (dish_id)  REFERENCES dishes (id)
+);
+```
+
+The composite primary key does two jobs: the same dish can't be there twice, and `order_id` is indexed. For the other direction (“in which orders was dosa?”), there's the index of the second foreign key.
+
+### Normal forms in everyday words
+| Form | Rule | Breach |
+| 1 | One value for each cell | `"dosa, idli"` in one column |
+| 2 | Everything depends on the *whole* key | The dish's name in order_items |
+| 3 | Nothing depends on something that isn't a key | City *and* state at the customer |
+
+Together: *every fact stands in exactly one place.* If something is stored twice, there'll be a day on which the two don't agree, and then nobody knows which one is right.
+
+```worked What goes wrong with one flat table?
+given: `orders(id, customer, phone, dish, price)` with 400 rows of Asha; she gets a new number
+find: The rows that have to be changed, flat and normalised
+- Flat | 400, and if one is missed, she has two numbers
+- Normalised | 1
+answer: 400 against 1.
+```
+
+> Break the rules only after measuring, and write down why. A stored total for quick lists is allowed, if somebody is responsible for keeping it right.
+
+# 8
+## 7 | 1
+### A query with a name
+A **view** is a stored question. It contains no data; each time it's asked, the query behind it runs. It's good for three things: a complicated join gets a simple name, a rule stands in one place, and some people see only what they should.
+
+```sql Only the living, without the secrets
+CREATE VIEW active_customers AS
+SELECT id, name, city
+FROM customers
+WHERE deleted_at IS NULL;
+```
+
+Whoever has the right to this view, but not to the table, never sees a phone number.
+
+```compare View | Table with stored results
+Always up to date | Yes | Until the next recalculation
+Speed | Like the query behind it | Quick
+MySQL has it built in | Yes | No: a table of your own and an event
+same: Both look like a table to whoever's asking.
+```
+
+### Soft deleting
+`deleted_at DATETIME NULL` instead of DELETE: it can be undone, and it's known when it happened. The price is that every query must think of it, and that's what the view is for. Uniqueness needs care: MySQL has no partial index. A generated column that's 1 for the living and NULL for the dead helps, since several NULLs are allowed in a unique index.
+
+```worked How fast is it if views are stacked?
+given: View C asks B, B asks A, each joins two tables. A simple look at one row
+find: The tables that are joined
+- C, B and A | up to 6, although one row of one table was wanted
+answer: Six tables for one row. One level of views is a help, three are a labyrinth.
+```
+
+> With data about people, “deleted” must sometimes really mean deleted. Let a job at night remove for good what has been marked for 30 days.
+
+## 7 | 2
+### Something that happens by itself
+A **trigger** runs whenever a row is inserted, changed or deleted, whichever program is behind it. The classic use is a log: who changed which balance, from how much to how much.
+
+```sql Nothing gets past it
+CREATE TRIGGER accounts_audit AFTER UPDATE ON accounts
+FOR EACH ROW
+  INSERT INTO audit_log (account_id, old_balance, new_balance, at)
+  VALUES (OLD.id, OLD.balance, NEW.balance, NOW());
+```
+
+`BEFORE` may still change the values (cut off blanks), `AFTER` only records. The price: it's invisible. Somebody changes one row, three other tables move, and nobody finds the reason in the code. So use few, name them well, and write them into the documentation.
+
+### A backup that nobody has restored isn't one
+| Kind | How | Good for |
+| Logical | `mysqldump --single-transaction` | Small databases, moving |
+| Physical | Percona XtraBackup | Large ones |
+| Binary log | Replays every change | Back to 14:32 |
+
+`--single-transaction` gives a snapshot without stopping anybody. With a dump of last night and the binary log, you can go back to the minute before the mistake.
+
+```worked How much is lost?
+given: A dump every night at 2; somebody deletes a table at 16:00; 300 orders an hour from 9 on
+find: The lost orders without and with the binary log
+- Without | 7 hours × 300 = 2,100
+- With | only what came after 15:59: about 5
+answer: 2,100 against 5.
+```
+
+! A replica isn't a backup. The mistaken DELETE arrives there a second later.
+
+> Once a month, restore a backup on an empty computer and count the rows. Write down how long it took. That's the answer to “when are we back?”.
+
+# 9
+## 7 | 1
+### Look at the neighbours without giving up the rows
+`GROUP BY` turns ten rows into one. A **window function** leaves all ten and writes something beside each: its rank, the sum so far, the difference from the day before.
+
+```sql Three questions in one query
+SELECT day, amount,
+       SUM(amount) OVER (ORDER BY day)                      AS so_far,
+       amount - LAG(amount) OVER (ORDER BY day)             AS change_from_before,
+       RANK() OVER (ORDER BY amount DESC)                   AS place
+FROM sales;
+```
+
+`PARTITION BY city` makes a window of its own for each city: the count begins anew there.
+
+| Function | With 90, 80, 80, 70 |
+| `ROW_NUMBER()` | 1, 2, 3, 4 |
+| `RANK()` | 1, 2, 2, 4 |
+| `DENSE_RANK()` | 1, 2, 2, 3 |
+
+### The best two of each group
+Windows are worked out *after* WHERE. That's why `WHERE place <= 2` isn't possible directly; you need a step around it:
+
+```sql First number, then filter
+WITH ranked AS (
+  SELECT city, name, marks,
+         ROW_NUMBER() OVER (PARTITION BY city ORDER BY marks DESC, name) AS n
+  FROM students
+)
+SELECT city, name, marks FROM ranked WHERE n <= 2;
+```
+
+```worked Rank or row number?
+given: Pune: 91, 85, 85, 70. “The best two of each city”
+find: The rows with ROW_NUMBER, RANK and DENSE_RANK, each up to 2
+- ROW_NUMBER | 91 and one of the 85s: 2 rows
+- RANK | 91, 85, 85: 3 rows
+- DENSE_RANK | 91, 85, 85: 3 rows
+answer: It depends on what's meant: exactly two seats, or everybody who has earned it. Ask before you write.
+```
+
+> The most frequent interview question about SQL is this one: the N best of each group. Practise it until you can write it without looking.
+
+## 6 | 2
+### Queries with paragraphs
+Four nested subqueries read like a sentence with four brackets. `WITH` gives each step a name, and you read from top to bottom. Each step can be tried out alone: put `SELECT * FROM step` below it and look.
+
+```sql Everybody under a boss, however deep
+WITH RECURSIVE team AS (
+  SELECT id, name, 0 AS depth FROM staff WHERE id = 1
+  UNION ALL
+  SELECT s.id, s.name, t.depth + 1
+  FROM staff s JOIN team t ON s.boss_id = t.id
+)
+SELECT * FROM team;
+```
+
+The first part is the start, the second uses what has been found so far, until nothing new comes. If the data has a circle, MySQL stops after 1,000 rounds.
+
+### When one server isn't enough
+```picture flow In this order, please
+magnifier | Queries and indexes | nearly always the solution
+box | Cache | the same question, a thousand times
+computer | Larger machine | surprisingly cheap
+books | Read replicas | many readers, one writer
+puzzle | Split up | only when nothing else helps
+```
+
+```worked How far does one server get?
+given: 5,000 small queries a second on a medium machine; each visitor causes 20 queries on a page and opens a page every 30 seconds
+find: The visitors at the same time
+- Pages a second | 5,000 ÷ 20 = 250
+- Visitors | 250 × 30 = 7,500
+answer: 7,500 people at the same moment, on one machine. Most projects never need the last picture.
+```
+
+A replica is a moment behind. If you save on one and read from the other, your own order is missing for a second. Whoever has just written should read from the main one for a while.
+
+> Before you make it larger, look at the five most expensive queries. In four of five cases, an index is missing.

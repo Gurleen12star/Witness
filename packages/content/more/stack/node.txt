@@ -99,3 +99,303 @@ At first everything stands in one file. From about ten routes on, divide it by j
 - Express sorts the list
 - The route is wrong
 = Turn it into a number first: Number(req.params.id).
+
+# 2
+## 8 | 1
+### Three places where wishes stand
+`GET /shops/pune/dishes?veg=yes&max=100`. Each part has its own job. The *path* says which thing. What comes after the question mark says how you'd like it. The *body* (which a GET doesn't have) brings something along.
+
+| In Express | From | Example |
+| `req.params.city` | `/shops/:city/dishes` | `"pune"` |
+| `req.query.max` | `?max=100` | `"100"` |
+| `req.body` | The JSON | After `express.json()` |
+| `req.get("Accept-Language")` | A header | `"en-IN"` |
+
+**Everything from the address is text.** `"100" > "20"` is false, because texts are compared letter by letter. So turn it into a number at the door, and check whether it worked:
+
+```javascript At the door
+app.get("/shops/:city/dishes", async (req, res) => {
+  const max = req.query.max === undefined ? undefined : Number(req.query.max);
+  if (max !== undefined && !(max > 0))
+    return res.status(400).json({ error: "max must be a number above 0" });
+  res.json(await findDishes({ city: req.params.city, max }));
+});
+```
+
+`!(max > 0)` catches three things at once: letters (`NaN`), zero and negative numbers. And if somebody writes `?max=1&max=2`, `req.query.max` is a *list*. `Number(["1","2"])` is `NaN`, so that's caught, too.
+
+### The order decides
+Express goes through the routes from top to bottom and takes the first one that fits. `/dishes/:id` also fits `/dishes/new`. If it stands above, “new” becomes an id, and you search for a dish with this name.
+
+```worked Which route answers?
+given: In this order: `/dishes/:id`, `/dishes/new`, `/dishes`
+find: Who answers `/dishes/new` and `/dishes`
+- `/dishes/new` | fits `/dishes/:id` with id = "new": the first one
+- `/dishes` | has no second part: the third one
+answer: The first and the third; the second is never reached. The special before the general: put `/dishes/new` on top.
+```
+
+### Routes in files
+From twenty routes on, one file is a warehouse. `express.Router()` is a small app for one topic, which is hung under an address:
+
+```javascript One file for each topic
+// routes/dishes.js
+export const dishes = Router();
+dishes.get("/", list);
+dishes.get("/:id", one);
+
+// app.js
+app.use("/dishes", dishes);
+```
+
+> `app.param("id", …)` or a small middleware checks an id once for all routes. Whatever has to be checked everywhere shouldn't be written everywhere.
+
+## 7 | 2
+### The body comes in pieces
+A request is a stream. The headers are there first, the body arrives later, in packets. `express.json()` collects them, checks the type, reads the JSON and puts the result into `req.body`. Without this line, it's `undefined`. The second most frequent reason: the client has forgotten `Content-Type: application/json`, and Express leaves the body alone out of politeness.
+
+```javascript Set a limit
+app.use(express.json({ limit: "100kb" }));
+```
+
+Without a limit, somebody could send two gigabytes, and your server would try to collect them in its memory.
+
+### Check with a schema
+With `if`, a check of five fields is twenty lines, and one is always forgotten. A schema says what a good body looks like, and gives you a clean object back:
+
+```javascript Rules as data
+const Order = z.object({
+  dish: z.number().int().positive(),
+  pieces: z.number().int().min(1).max(20),
+  note: z.string().trim().max(200).optional(),
+}).strict();
+
+const check = (schema) => (req, res, next) => {
+  const result = schema.safeParse(req.body);
+  if (!result.success)
+    return res.status(422).json({ errors: result.error.flatten().fieldErrors });
+  req.body = result.data;          // only what's allowed
+  next();
+};
+
+app.post("/orders", check(Order), createOrder);
+```
+
+`strict()` refuses unknown fields. So nobody can smuggle in `"price": 1` or `"role": "admin"`. And after the check, the route works with values it can trust: no more `if`s further down.
+
+```worked Which answer?
+given: The schema above and three bodies: `{"dish": 7, "pieces": 0}`, `{"dish": "7", "pieces": 2}`, `{"dish": 7, "pieces": 2`
+find: The status of each
+- The first | readable, but 0 is under 1: 422
+- The second | "7" is text, not a number: 422
+- The third | a bracket is missing: it can't be read at all: 400
+answer: 422, 422 and 400. *Unreadable* and *not allowed* are two different things, and the client has to do something different.
+```
+
+> Send your route the empty body, a list instead of an object, and a text of 10 MB. It has to say no three times, and mustn't crash once.
+
+# 3
+## 7 | 1
+### Three circles of errors
+```layers From expected to never
+Expected | not found, already taken, not allowed: 4xx, with a helpful text
+Outside | database away, service slow: 503, try again
+Our own | undefined has no name: 500, and somebody gets a message
+```
+
+The first kind belongs to daily business. So give it a class of its own; then a route needs one line, and it's clear what the client is told:
+
+```javascript An error that knows its status
+class HttpError extends Error {
+  constructor(status, message, details) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
+}
+
+const dish = await findDish(id);
+if (!dish) throw new HttpError(404, "This dish isn't on the menu");
+```
+
+Every other error, one that isn't an `HttpError`, is one that nobody planned. Its text stays inside: it goes into the log, and the client gets “Something went wrong on our side” with a number.
+
+### What belongs in the answer?
+| Yes | No |
+| What's wrong, in one sentence | The stack trace |
+| Which field | The SQL text |
+| A number for asking | File names, versions |
+
+```worked How long do you search?
+given: 200,000 log lines a day; a user reports “it didn't work at about three”
+find: The lines to go through, without and with a request id
+- Without | an hour around three: about 8,300 lines
+- With | search for `8f3a`: the 6 lines of this request
+answer: 6 instead of 8,300. The id costs one middleware: make it, put it into every log line and into the header of the answer.
+```
+
+> Read each of your error messages as if you were the person who gets it. Does he know what to do next?
+
+## 6 | 2
+### The one at the end of the queue
+Express has one kind of middleware with **four** parameters. It's only called when something has gone wrong. It must stand at the very end, after all routes, since errors are passed on downwards.
+
+```javascript The last station
+app.use((req, res) => res.status(404).json({ error: "No such address" }));
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const known = error instanceof HttpError;
+  if (!known) console.error({ id: req.id, error });
+  res.status(known ? error.status : 500).json({
+    error: known ? error.message : "Something went wrong on our side",
+    details: known ? error.details : undefined,
+    id: req.id,
+  });
+});
+```
+
+The four parameters are the sign by which Express recognises it. If you delete `next` because it's “unused”, it becomes an ordinary middleware, and your error handling is silently gone.
+
+### async and errors
+In Express 5, a rejected promise in a route ends up here by itself. In Express 4 it doesn't: there, the request hangs until the browser gives up. In older projects you'll therefore see a small wrapper around each route, or the package `express-async-errors`.
+
+What gets away from *everybody* is an error in something you've started and not waited for: `sendMail(order)` without `await`. That's an unhandled rejection, and Node ends the process. So either wait for it, or attach a `.catch`.
+
+```compare throw in a route | Error in a timer or without await
+Who catches it | The last station | Nobody
+The user sees | A clean 500 | Nothing, or a hanging page
+The process | Goes on | May end
+same: Both are bugs. The second kind takes the others down with it.
+```
+
+! After an `uncaughtException`, don't carry on. Nobody knows what state the program is in. Log it, finish, and let the platform start a fresh one.
+
+> Build a route `/boom` that throws in three ways: at once, after an `await`, and in a `setTimeout`. See what the client gets each time. You'll learn more from this than from reading.
+
+# 4
+## 5 | 1
+### While the database thinks, Node serves others
+Node has one thread for your code. A query of 50 ms doesn't block it: the request goes out, and until the answer arrives, Node deals with other visitors. That's why a small server manages thousands of connections. What *does* block it is calculating: a loop over ten million entries, a large `JSON.parse`, a synchronous `bcrypt`.
+
+```worked How many visitors at once?
+given: Each request: 2 ms of calculating, 50 ms of waiting for the database
+find: The requests a second, if waiting costs nothing
+- Calculating time in a second | 1,000 ms
+- For each request | 2 ms
+- So | 1,000 ÷ 2 = 500
+answer: Up to 500 a second, although each takes 52 ms. If the calculating were 50 ms, only 20 would be left.
+```
+
+| Side by side | One after the other |
+| `Promise.all([user(), menu()])` | When the second needs the first |
+| At most about ten at a time | When there are hundreds: the pool has only ten connections |
+
+> `await` in a `for` loop over ids is the sign of the *N+1 problem*: one query for the list, and one more for each line. Replace it with one that asks for all: `WHERE id = ANY($1)`.
+
+# 5
+## 5 | 1
+### Two slips: one short, one long
+A single token that's valid for a month is convenient, and if it's stolen, the thief has a month. So there are two. The **access token** lives for 15 minutes and is sent with each request. The **refresh token** lives for weeks, lies in an `HttpOnly` cookie, goes to one address only, and is stored on the server. So it can be taken back.
+
+```sequence After 15 minutes
+App -> API : GET /orders, old access token
+API --> App : 401
+App -> API : POST /refresh (cookie)
+API --> App : new access token, new refresh token
+App -> API : GET /orders, once more
+```
+
+Each refresh token may be used **once**. If an old one turns up again, somebody has a copy: then end all sessions of this account.
+
+```worked What does a thief have?
+given: Access token 15 minutes, taken after 5 minutes. Compared with a single token of 30 days, taken after one day
+find: How long he can use it
+- Short | 10 minutes
+- Long | 29 days
+answer: 10 minutes against 29 days, and in the second case you can't even stop him.
+```
+
+## 4 | 2
+### Guards that can be put together
+```javascript Small ones, one after the other
+const user = (req, res, next) => (req.user ? next() : next(new HttpError(401, "Please log in")));
+const role = (...allowed) => (req, res, next) =>
+  allowed.includes(req.user.role) ? next() : next(new HttpError(403, "Not for you"));
+
+app.delete("/dishes/:id", user, role("admin", "kitchen"), removeDish);
+```
+
+The line of the route now reads like a sentence. `next()` means “go on”, `next(error)` “off to the last station”, and forgetting both means that the request hangs for ever.
+
+! `app.use("/admin", user, role("admin"))` must stand *before* the routes it's supposed to protect. Below them, it's decoration.
+
+# 6
+## 5 | 1
+### Tests against the real app
+Export the app without starting it. Then a test can call it directly, without a port and without a network:
+
+```javascript One file makes it, another starts it
+// app.js
+export function createApp({ dishes }) { /* … */ return app; }
+
+// app.test.js
+const app = createApp({ dishes: memoryDishes([{ id: 1, name: "Dosa", stock: 0 }]) });
+
+test("a sold-out dish can't be ordered", async () => {
+  const response = await request(app).post("/orders").send({ dish: 1, pieces: 1 });
+  assert.equal(response.status, 409);
+  assert.match(response.body.error, /sold out/);
+});
+```
+
+What the app needs is *handed in*. In production that's PostgreSQL, in the test a list. No tricks with replaced modules are needed for this.
+
+| Test for each route | Status |
+| It works | 200 or 201 |
+| Without a login | 401 |
+| With the wrong role | 403 |
+| Somebody else's thing | 404 |
+| Wrong values | 422 |
+
+## 5 | 2
+### Read from the bottom to the top
+```text A typical message
+AssertionError: Expected values to be strictly equal:
+  500 !== 201
+    at orders.test.js:24:10
+```
+
+Not 201, but 500: so the *server* has crashed, and the reason isn't in this line but in the log above it. If it were 422, your test would be sending something wrong. The two numbers alone already tell you where to look.
+
+| You got | Look at |
+| 404 | The address, and the order of the routes |
+| 401 | The header in the test |
+| 422 | The body: print `response.body` |
+| 500 | The log: a stack trace with your file name |
+| A timeout | A missing `await` or `next()` |
+
+> Print the whole answer, not only the status: `console.log(response.status, response.body)`. A good server says itself what's wrong.
+
+# 8
+## 4 | 2
+### In Express, a header is one line
+```javascript Three kinds of answers
+app.use("/assets", express.static("dist", { immutable: true, maxAge: "1y" }));
+
+app.get("/menu", async (req, res) => {
+  res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+  res.json(await getMenu());
+});
+
+app.get("/me/orders", user, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(await getOrders(req.user.id));
+});
+```
+
+`stale-while-revalidate=300` is the friendliest invention among them: for five more minutes after the expiry, the old copy may be shown while a new one is being fetched. Nobody waits, and nobody sees anything older than six minutes.
+
+Express works out an ETag for each JSON answer by itself, and answers 304 if it fits. The query still runs; only the line is relieved.
+
+! `Vary: Accept-Language` is needed if the answer depends on the language. Otherwise a cache gives Hindi to somebody who asked for English.

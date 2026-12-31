@@ -1,0 +1,164 @@
+for: pg
+# 2
+## 8 | 1
+### Say what you want, not how to get it
+In JavaScript you write a loop: go through, compare, collect. In SQL you describe the *result*, and the database finds the way. It knows how many rows there are and which index helps, and it changes its plan when the table grows. Your query stays the same.
+
+```picture flow The order in which it really happens
+cabinet | FROM | which table?
+check | WHERE | which rows?
+label | SELECT | which columns?
+bars | ORDER BY | in which order?
+scissors | LIMIT | how many?
+```
+
+You *write* SELECT first, but it's *carried out* nearly last. This explains a mistake that everybody makes once: a name given in SELECT isn't known in WHERE yet, but in ORDER BY it is.
+
+```sql The name comes too late
+SELECT name, price * 1.05 AS total
+FROM dishes
+WHERE total > 100;          -- error: column "total" does not exist
+
+SELECT name, price * 1.05 AS total
+FROM dishes
+WHERE price * 1.05 > 100
+ORDER BY total DESC;        -- here it's known
+```
+
+### Conditions
+| Written | Finds |
+| `price BETWEEN 50 AND 100` | Both ends included |
+| `city IN ('Pune', 'Delhi')` | One of the list |
+| `name ILIKE '%dosa%'` | Contains it, whatever the case |
+| `phone IS NULL` | Nothing entered |
+| `NOT veg OR price < 50` | Careful: AND binds more tightly than OR |
+
+Put brackets as soon as AND and OR meet. `a OR b AND c` means `a OR (b AND c)`, and hardly ever is that what one has in mind.
+
+### NULL is a third answer
+NULL doesn't mean 0 and not empty, but *unknown*. Is an unknown phone number equal to another unknown one? Unknown. So `= NULL` never finds anything, not even NULL. And `price <> 60` leaves out rows without a price.
+
+```worked How many rows?
+given: Five dishes with the prices 60, 80, NULL, 60, 120
+find: The rows for `price = 60`, `price <> 60` and `price IS NULL`
+- `price = 60` | 2
+- `price <> 60` | 80 and 120: 2
+- `price IS NULL` | 1
+answer: 2 + 2 + 1 = 5. Only with the third do you have them all.
+```
+
+! Without ORDER BY, there's **no** order. That the rows came sorted so far is chance, and it ends one day after a large update.
+
+> Write `SELECT *` only while looking around. In a program, name the columns: then nobody gets a new secret column by accident, and you see what's needed.
+
+## 8 | 2
+### From many rows to one line for each group
+“How much did each city order?” isn't a question about rows but about piles. `GROUP BY city` makes one pile for each city, and functions such as `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` turn each pile into a number.
+
+```query Sales for each city
+CREATE TABLE orders (id INT, city TEXT, amount INT);
+INSERT INTO orders VALUES
+  (1, 'Pune', 200), (2, 'Delhi', 500), (3, 'Pune', 300), (4, 'Goa', NULL), (5, 'Delhi', 100);
+SELECT city, COUNT(*) AS orders, COUNT(amount) AS paid, SUM(amount) AS total
+FROM orders
+GROUP BY city
+ORDER BY total DESC NULLS LAST;
+```
+
+Look at Goa: one order, but `COUNT(amount)` is 0. `COUNT(*)` counts rows, `COUNT(column)` counts values that aren't NULL. And a sum of nothing is NULL, not 0. If you want 0, say so: `COALESCE(SUM(amount), 0)`.
+
+### The rule with the error message
+“column must appear in the GROUP BY clause or be used in an aggregate function”. Everybody meets this sentence. It means: a pile has *several* names; which one should I show? Either group by it too, or say which one you want (`MAX(name)`).
+
+### WHERE or HAVING?
+```compare WHERE | HAVING
+Filters | Rows, before piling up | Piles, afterwards
+Knows SUM and COUNT | No | Yes
+Example | Only orders from March | Only cities with more than 1,000
+same: Both may stand in one query. What can go into WHERE belongs there: fewer rows to pile up.
+```
+
+```worked Which cities remain?
+given: Orders: Pune 200 and 300, Delhi 500 and 100, Goa 50; `WHERE amount >= 100 GROUP BY city HAVING SUM(amount) >= 600`
+find: The result
+- WHERE | Goa's 50 falls away
+- Groups | Pune 500, Delhi 600
+- HAVING | Pune has too little
+answer: Only Delhi with 600.
+```
+
+### Several questions in one pass
+```sql FILTER saves three queries
+SELECT city,
+       COUNT(*) FILTER (WHERE status = 'paid')      AS paid,
+       COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled
+FROM orders GROUP BY city;
+```
+
+! After a join, sums can be too high: if an order has three items, it's there three times, and its amount is counted three times. Add up first, then join.
+
+> Do the sums for one group by hand, with the raw rows in front of you. It takes a minute, and it's the only proof that your query counts what you mean.
+
+# 3
+## 8 | 1
+### Three verbs that change something
+```sql Add, change, remove
+INSERT INTO dishes (name, price) VALUES ('Dosa', 60), ('Idli', 40) RETURNING id;
+UPDATE dishes SET price = price + 5 WHERE city = 'Pune' RETURNING id, price;
+DELETE FROM dishes WHERE id = 7 RETURNING *;
+```
+
+`RETURNING` is a gift of PostgreSQL: you immediately see what has happened, without a second query. With INSERT, it's the way to the new id.
+
+Always name the columns in an INSERT. `INSERT INTO dishes VALUES (…)` relies on their order, and breaks as soon as somebody adds one.
+
+### The most expensive forgotten line
+`UPDATE dishes SET price = 60;`: every dish now costs 60 rupees. There's no question, no wastebasket. Three habits that protect you:
+
+| Habit | How |
+| Look first | Write the WHERE with a SELECT, look at the rows, then replace the beginning |
+| A net | `BEGIN;` before it, `ROLLBACK;` if the number is wrong, `COMMIT;` only then |
+| Read the answer | `UPDATE 1` is good. `UPDATE 48213` isn't |
+
+### Insert, or change if it's there
+```sql Upsert
+INSERT INTO stock (sku, qty) VALUES ('PEN', 7)
+ON CONFLICT (sku) DO UPDATE SET qty = stock.qty + EXCLUDED.qty;
+```
+
+`EXCLUDED` is the row that wanted to get in. For this, there must be a unique index on `sku`: otherwise the database can't know what “there already” means. `DO NOTHING` simply skips it.
+
+Why not look first and then decide? Because somebody else can come between the two steps. This command is *one* step.
+
+```worked How much is in stock?
+given: PEN 10 in stock. The command above runs twice with 7
+find: The stock, with `stock.qty + EXCLUDED.qty` and with `EXCLUDED.qty` alone
+- With adding | 10 + 7 + 7 = 24
+- Without | 7, and 7 again
+answer: 24 and 7. The second form may be repeated without harm, the first may not. Think of which one you need when a message can arrive twice.
+```
+
+! `DELETE FROM orders` with a million rows takes its time and holds locks. `TRUNCATE` empties a table at once, but knows no WHERE, and asks nobody.
+
+> Before every change on real data, write down how many rows it should hit. If the answer is another number: ROLLBACK, and think.
+
+## 6 | 2
+### Soft deleting, and its price
+Deleted is deleted, and tomorrow the customer calls. Many tables therefore have a column `deleted_at`. If it's NULL, the row is alive. Deleting is then an UPDATE, and it can be taken back.
+
+The price: from now on, *every* query must say `WHERE deleted_at IS NULL`, and one will forget it. A view that shows only the living rows, and that everybody uses, takes this burden off you. And uniqueness has to be thought through again: a deleted email should be free. PostgreSQL can do it with a partial index:
+
+```sql Unique among the living
+CREATE UNIQUE INDEX users_email ON users (email) WHERE deleted_at IS NULL;
+```
+
+### Large changes in small bites
+```worked Why not all at once?
+given: 5 million rows to be changed; 100,000 rows take 2 seconds
+find: How long others may have to wait
+- All at once | 50 × 2 = 100 seconds, with every changed row locked until the end
+- In bites of 5,000 | 0.1 seconds each, with others in between
+answer: 100 seconds of standstill, or a thousand short moments that nobody notices.
+```
+
+> Every change to a table that isn't tried out first on a copy is tried out on your customers.

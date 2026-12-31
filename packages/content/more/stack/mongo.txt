@@ -131,3 +131,528 @@ Change a document in the database, not in your program. “Read, add 1, write ba
 - Store the counter as text
 - insertOne with a new counter
 = $inc happens inside the database in one step, so no increase is lost.
+
+# 2
+## 6 | 1
+### A pattern that has to fit
+In `find`, you don't write a condition, you show an example: “give me documents that look like this”. `{ city: "Pune" }` fits every document that has exactly this value. Several fields mean *and*.
+
+```javascript From simple to precise
+db.dishes.find({ city: "Pune", veg: true });
+db.dishes.find({ price: { $gte: 40, $lt: 100 } });
+db.dishes.find({ $or: [{ price: { $lt: 40 } }, { onOffer: true }] });
+db.dishes.find({ "shop.city": "Pune" });             // a field within a field, in quotes
+```
+
+### Lists are special
+`{ tags: "spicy" }` finds documents whose *list* contains “spicy”: no additional operator is needed. But two conditions on a list are checked separately, and that surprises everybody:
+
+```worked Which document fits?
+given: `{ marks: [30, 95] }`, and the query `{ marks: { $gt: 50, $lt: 80 } }`
+find: Does it fit, although no single mark lies between 50 and 80?
+- Is there one over 50? | 95: yes
+- Is there one under 80? | 30: yes
+- Must it be the same one? | no
+answer: It fits. If one element must fulfil both, write `{ marks: { $elemMatch: { $gt: 50, $lt: 80 } } }`.
+```
+
+| Question | Filter |
+| Is the field missing? | `{ phone: { $exists: false } }` |
+| Missing *or* null? | `{ phone: null }` |
+| One of the list | `{ city: { $in: ["Pune", "Goa"] } }` |
+| Begins with | `{ name: /^Do/ }`: uses an index |
+| Contains | `{ name: /do/i }`: reads everything |
+
+! Never put a request's body straight into `find`. If somebody sends `{ "password": { "$ne": null } }` instead of a text, the filter means “any password”. Check that it's a text first.
+
+## 8 | 2
+### In order, a few of them, only what's needed
+```javascript A page of a list
+db.dishes
+  .find({ city: "Pune" }, { name: 1, price: 1, _id: 0 })
+  .sort({ price: 1, _id: 1 })
+  .limit(20);
+```
+
+Whatever order you write these in, MongoDB always sorts first, then skips, then limits. 1 means ascending, -1 descending. The `_id` at the end of the sorting makes it unambiguous: if two dishes cost the same, the order would otherwise be open, and turning pages would show some twice.
+
+### Projection: fetch less
+A document can have 40 fields and a list with 500 comments. For an overview you need two. Either list what you want (`{ name: 1 }`), or what you *don't* want (`{ comments: 0 }`). Mixing isn't allowed, except for `_id`.
+
+```worked What does it save?
+given: 1,000 documents of 20 KB each; the list needs 100 bytes of each
+find: What goes over the line
+- Whole | 1,000 × 20 KB = 20 MB
+- Projected | 1,000 × 0.1 KB = 100 KB
+answer: 100 KB instead of 20 MB: two hundred times less, for one additional line.
+```
+
+`{ comments: { $slice: -3 } }` gives only the last three of a list.
+
+### Turning pages
+`skip(100000)` really walks past 100,000 documents. Better: remember the last one, and continue from there.
+
+```javascript Continue from the last one
+db.dishes.find({ $or: [{ price: { $gt: 60 } }, { price: 60, _id: { $gt: lastId } }] })
+  .sort({ price: 1, _id: 1 }).limit(20);
+```
+
+### Sorting needs an index, or memory
+Without a fitting index, MongoDB sorts in memory, and gives up at 100 MB. With an index on the filtered and the sorted fields, nothing has to be sorted at all: the index is in order already.
+
+> `countDocuments` counts exactly and may take long, `estimatedDocumentCount` answers at once from the notes. For “about 1.2 million dishes”, the second is enough.
+
+# 3
+## 6 | 1
+### Tell it the change, not the result
+You could read the document, change it in your program and write it back. Between the two, somebody else may have changed it, and his change is gone. The operators say to the database *what* should happen, and it does it in one step.
+
+| Operator | Does |
+| `$set` | Sets a field |
+| `$unset` | Removes it |
+| `$inc` | Adds: `{ stock: -1 }` |
+| `$push`, `$pull` | Into a list, out of a list |
+| `$addToSet` | Into the list, if it isn't there yet |
+| `$min`, `$max` | Only if it's smaller, or larger |
+
+! Without an operator, it was once a replacement of the whole document: all other fields gone. Today `updateOne` refuses it. `replaceOne` still does exactly that.
+
+### Changing in a list
+```javascript The one that fits, and all that fit
+db.orders.updateOne(
+  { _id: 7, "items.sku": "PEN" },
+  { $set: { "items.$.qty": 3 } },                     // $: the one that was found
+);
+db.orders.updateMany(
+  {},
+  { $set: { "items.$[cheap].sale": true } },
+  { arrayFilters: [{ "cheap.price": { $lt: 50 } }] },  // all that fit
+);
+```
+
+```worked What's reported?
+given: Asha already lives in Pune; `updateOne({ name: "Asha" }, { $set: { city: "Pune" } })`
+find: matchedCount and modifiedCount
+- Found | 1
+- Changed | it's the same already: 0
+answer: 1 and 0. `matchedCount: 0` means “not found”, and that's what your program should turn into a 404.
+```
+
+> Read the filter of an `updateMany` aloud before you send it off, and try it with `find` first. `{}` means everybody.
+
+## 7 | 2
+### Deleting has no wastebasket
+`deleteOne` removes the first that fits, `deleteMany` all. `deleteMany({})` empties the collection. Three habits help: try the filter with `find`, read the number in the answer, and mark instead of deleting where it matters (`deletedAt: new Date()`).
+
+An elegant way to forget: a **TTL index**. It deletes documents by itself after a certain time. That's made for sessions, codes and temporary things.
+
+```javascript Gone after an hour
+db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 });
+```
+
+### There already? Change it. Otherwise create it
+```javascript Upsert
+db.stock.updateOne(
+  { sku: "PEN" },
+  { $inc: { qty: 7 }, $setOnInsert: { createdAt: new Date() } },
+  { upsert: true },
+);
+```
+
+`$setOnInsert` only counts when it's created. The fields of the filter go into the new document as well.
+
+```worked Two at the same moment
+given: Two programs send the upsert above at the same time; “PEN” isn't there yet
+find: What can happen, without and with a unique index on sku
+- Without | both find nothing, both create: two documents “PEN”
+- With | the second hits the index, and MongoDB tries it again as an update
+answer: Two against one with 14 pieces. An upsert without a unique index is only half a promise.
+```
+
+`findOneAndUpdate` changes and gives you the document back in the same step, before or after the change (`returnDocument: "after"`). It's just right for “take the next task from the queue”: two workers never get the same one.
+
+> For thousands of changes at once there's `bulkWrite`: one trip to the server instead of thousands.
+
+# 4
+## 6 | 1
+### One question decides: is it read together?
+In a relational database, you split everything up and join it when reading. In MongoDB, you may put together what belongs together. An order with its items is *one* document: one read, one write, nothing half-finished.
+
+```compare Embed | Reference
+Read together | Nearly always | Rarely
+Number | A few, with an upper limit | Many, or growing without end
+Changes | Along with the parent | On its own
+Example | Items of an order, addresses | Orders of a customer, comments
+same: Both are right somewhere. The questions your app asks decide, not the data.
+```
+
+A document may have at most 16 MB. That's a lot, but a list that grows with each day gets there. Long before that it becomes slow, since every change moves the whole document.
+
+```worked Do the comments fit in?
+given: A popular post: 50,000 comments of 400 bytes
+find: The size of the document
+- 50,000 × 400 bytes | = 20,000,000 = 20 MB
+answer: It doesn't fit. Put the newest three into the post, and all of them into a collection of their own.
+```
+
+### Copies on purpose
+In the order you store the customer's name and the price *at that time*. That's no mistake, it's a photograph: the bill mustn't change when the price does. A name that should always be up to date is something else; if you copy it, you must change it everywhere.
+
+> Write down the five most frequent questions of your app before you draw a single document. Then for each: how many reads does it need? One is the goal.
+
+## 7 | 2
+### Putting together when reading
+`$lookup` fetches fitting documents from another collection and puts them in as a **list**, even if there's only one.
+
+```javascript Orders with their customer
+db.orders.aggregate([
+  { $match: { status: "open" } },
+  { $lookup: { from: "customers", localField: "customerId", foreignField: "_id", as: "customer" } },
+  { $set: { customer: { $first: "$customer" } } },
+  { $project: { total: 1, "customer.name": 1 } },
+]);
+```
+
+It's like a LEFT JOIN: an order without a customer stays, with an empty list. `$unwind` turns a list into several documents, one for each entry; without `preserveNullAndEmptyArrays`, those with an empty list disappear.
+
+| Rule | Why |
+| `$match` first | Fewer documents to look up for |
+| Index on `foreignField` | Otherwise the whole collection is read for *every* order |
+| `$project` at the end | Send only what's needed |
+
+```worked What's the price of a missing index?
+given: 200 open orders, 100,000 customers
+find: The documents read for the lookup, without and with an index
+- Without | 200 × 100,000 = 20,000,000
+- With | 200 × 1 = 200
+answer: 20 million against 200. `_id` always has an index; if you look for something else, create one.
+```
+
+! If you write a `$lookup` for nearly every query, your data is relational, and MongoDB is only getting in the way. That isn't a defeat, it's an insight: take PostgreSQL.
+
+> When several `$lookup`s hang on one page, ask whether a copied name in the order wouldn't make them all superfluous.
+
+# 5
+## 8 | 1
+### Reading 12 instead of 500,000
+Without an index, MongoDB opens every document and looks: COLLSCAN. With one, it jumps to the place in a sorted list: IXSCAN. `explain` tells you which of the two happens.
+
+```javascript Three numbers to read
+db.orders.find({ customerId: 7 }).explain("executionStats").executionStats;
+// nReturned: 12, totalKeysExamined: 12, totalDocsExamined: 12   ← perfect
+// nReturned: 12, totalKeysExamined: 0,  totalDocsExamined: 500000 ← an index is missing
+```
+
+The rule: *documents read* should be close to *documents returned*. If you read 1,000 to give back 12, there's an index, but the wrong one.
+
+### What an index costs
+It takes up memory, and every write has to maintain it. Indexes work well as long as they fit into RAM. If they don't, each access goes to the disk, and everything becomes slow at once, without anybody having changed anything.
+
+```worked Does it fit into memory?
+given: 20 million orders, 5 indexes of about 40 bytes for each entry; 4 GB of RAM for the cache
+find: The size of the indexes
+- 20,000,000 × 5 × 40 bytes | = 4,000,000,000 = 4 GB
+answer: They fill all of the cache, and nothing's left for the data. Two of them are perhaps never used: `$indexStats` shows it.
+```
+
+### Also in lists
+An index on `tags` has an entry for each tag of each document (multikey). That's what makes the search in lists fast. Two lists in one index aren't allowed, because each would have to be combined with each.
+
+! An index on a large, running collection used to block everything. Today it's gentler, but it still costs time and computing power: do it at night, and one at a time.
+
+> Run your app for a while with the profiler on (`db.setProfilingLevel(1, { slowms: 50 })`). It writes down every query over 50 ms. This list is your list of tasks.
+
+## 7 | 2
+### No twice
+```javascript One email, one account
+db.users.createIndex({ email: 1 }, { unique: true });
+```
+
+Asking beforehand whether it's free isn't enough: two can ask at the same time. Just insert, and turn the error 11000 into “This email is already taken”. If the field is missing in many documents, note that “missing” counts as a value, and may occur only *once*. A partial index only looks at those that have it:
+
+```javascript Unique only where there is one
+db.users.createIndex(
+  { phone: 1 },
+  { unique: true, partialFilterExpression: { phone: { $type: "string" } } },
+);
+```
+
+### Several fields: ESR
+In an index on several fields, the order decides. The rule of thumb is **E**quality, **S**ort, **R**ange: first the fields that are compared with an exact value, then the one that's sorted by, then the one with a range.
+
+```worked Which index?
+given: `find({ city: "Pune", price: { $lt: 100 } }).sort({ rating: -1 })`
+find: The order of the fields
+- Equality | city
+- Sort | rating: -1
+- Range | price
+answer: `{ city: 1, rating: -1, price: 1 }`. With price before rating, the results of the range would have to be sorted in memory.
+```
+
+An index on `{ city, rating, price }` also helps with queries for the city alone, and for city and rating: the beginning counts, as with a phone book. For the price alone it doesn't help.
+
+| Field | Good at the front? |
+| `customerId`, 100,000 values | Yes |
+| `status`, 3 values | Rather after something more precise |
+| `_id` | Has its own already |
+
+> Delete indexes that are the beginning of another: with `{ city: 1, rating: -1 }`, a separate `{ city: 1 }` is superfluous.
+
+# 6
+## 8 | 1
+### One document, one step
+MongoDB guarantees: a change to *one* document is atomic. Nobody ever sees it half done. That's a stronger promise than it sounds, because a good design puts into one document whatever has to agree.
+
+The most frequent mistake is to work in the program with a value that's already old:
+
+```sequence Two sell the last piece
+Asha -> DB : stock? 1
+Ravi -> DB : stock? 1
+Asha -> DB : set stock to 0
+Ravi -> DB : set stock to 0
+```
+
+Both have sold it. Put the condition into the filter, and the database decides:
+
+```javascript Check and change in one step
+const result = await db.dishes.updateOne(
+  { _id: 7, stock: { $gte: 1 } },
+  { $inc: { stock: -1 } },
+);
+if (result.modifiedCount === 0) throw new Error("sold out");
+```
+
+The second one hits nothing, and knows it. No lock, no transaction, no waiting.
+
+```worked How does it end?
+given: Stock 1. Two run the command above at the same moment
+find: The results
+- The first to arrive | fits, stock becomes 0: modifiedCount 1
+- The second | `stock ≥ 1` is no longer true: modifiedCount 0
+answer: One sale, one “sold out”, and never a stock of -1.
+```
+
+> Look for the pattern “read, change in the program, write” in your code. Each place is a mistake that nobody will notice until many people come at once.
+
+## 6 | 2
+### When it has to be several documents after all
+Money moves from one account to another: two documents, one truth. For this there have been **transactions** since version 4, on a replica set.
+
+```javascript All or nothing
+await session.withTransaction(async () => {
+  const from = await accounts.updateOne(
+    { _id: 1, balance: { $gte: 300 } }, { $inc: { balance: -300 } }, { session });
+  if (from.modifiedCount === 0) throw new Error("not enough");
+  await accounts.updateOne({ _id: 2 }, { $inc: { balance: 300 } }, { session });
+});
+```
+
+`session` must be handed along with *every* command. If you forget it, this one runs outside, and it isn't rolled back. `withTransaction` repeats by itself when two get in each other's way, so your function may run several times: no mails, no payments in it.
+
+| Way | When |
+| One document | Always, if it can be designed that way |
+| Condition in the filter | Stock, seats, status |
+| A version number | Somebody edits for minutes |
+| Transaction | Money between two documents |
+
+```worked Two edit the same text
+given: Both load version 4. Asha saves, then Ravi: `updateOne({ _id, version: 4 }, { $set: …, $inc: { version: 1 } })`
+find: The results
+- Asha | fits: version 5
+- Ravi | version 4 isn't there any more: 0 changed
+answer: Ravi hears “somebody was faster”, and nothing gets lost.
+```
+
+> If you need transactions everywhere, your documents are cut too small. Think of the design first.
+
+# 7
+## 8 | 1
+### The app's questions, not the shape of the data
+With tables, you ask: *which things are there, and how do they relate?* With documents, you ask: *what does the app want to know, how often, and how fast?* Two apps with the same data may need two quite different designs.
+
+```picture flow From question to document
+question | Questions | the five most frequent
+scales | Weigh | how often, how large, how fresh?
+puzzle | Design | what's read together lies together
+magnifier | Check | one read for each question?
+```
+
+```worked Which design fits a course platform?
+given: “My courses with progress” 50,000 times a day; “All students of a course” 200 times a day; a course has up to 5,000 students
+find: Where the progress belongs
+- In the course | a list of 5,000 that changes all the time: bad
+- In the student | the first question with one read; his 10 courses are few
+- In a collection `enrolments` | both questions with one index each
+answer: `enrolments` with `{ studentId, courseId, title, percent }`. The title is copied, since it's always shown along with it and hardly ever changes.
+```
+
+### Rules by which a document may be judged
+| Good sign | Warning |
+| One page, one read | Four `$lookup`s for the start page |
+| Lists with an upper limit | “It'll never be that many” |
+| A field has one type | Sometimes text, sometimes number |
+
+MongoDB checks nothing by itself, but it can: with `$jsonSchema`, you tell the collection what a document must look like. Without that, the rules live only in your code, and each script gets around them.
+
+> Take a design you've made and count the reads for every page of the app. If there are more than three, move something.
+
+## 7 | 2
+### Four patterns that come up again and again
+**Counter.** Don't count 40,000 likes each time; keep the number in the post and add with `$inc`. It may be off by one after a crash, so let a job at night check it.
+
+**Subset.** A product has 2,000 reviews, and the page shows 3. Keep the newest three in the product, all of them in a collection. The page needs one read.
+
+**Bucket.** A sensor reports every second. Not 86,400 documents a day, but one for each hour with a list of values, along with the sum and the number.
+
+**Outlier.** 99 percent of posts have few comments, one has a million. Design for the 99, and mark the exception with a flag: `hasMore: true`.
+
+```javascript The newest three, always
+db.products.updateOne(
+  { _id: 7 },
+  {
+    $push: { latest: { $each: [review], $sort: { at: -1 }, $slice: 3 } },
+    $inc: { reviews: 1, stars: review.stars },
+  },
+);
+```
+
+`$push` with `$sort` and `$slice` puts it in, sorts, and cuts off, in one step.
+
+```worked What does the bucket save?
+given: 100 sensors, one value a second, for a year
+find: The number of documents, one by one and by the hour
+- One by one | 100 × 86,400 × 365 ≈ 3,154,000,000
+- By the hour | 100 × 24 × 365 = 876,000
+answer: 3,600 times fewer, and as many index entries fewer too. Since version 5 there are *time series collections* that do this by themselves.
+```
+
+! Copies want to be cared for. For each copied field, write down who changes it when the original changes. If nobody has an answer, don't copy it.
+
+> When a list grows, ask what the worst case is, not the average one. There's always one user with 100 times as many.
+
+# 8
+## 7 | 1
+### Hand out as little as possible
+If a function gives back the whole user, then sooner or later the hash of the password will be in an answer. A projection at the *source* prevents that: what hasn't been fetched can't leak.
+
+```javascript One place that knows what's public
+const PUBLIC = { name: 1, city: 1, _id: 1 };
+export const findUser = (id) => db.users.findOne({ _id: id, deletedAt: null }, { projection: PUBLIC });
+```
+
+`deletedAt: null` finds both: the field is missing, or it's null. That's the soft delete: mark it, don't show it, and really remove it after 30 days with a TTL index.
+
+### Rights by job
+| Program | Right |
+| The app | `readWrite` on *its* database |
+| Reports | `read` |
+| Backup | `backup` |
+| A person | An account of his own, never a shared one |
+
+An app that logs in as `root` turns every hole into a catastrophe. And a MongoDB without a password on the open internet is found within hours: tens of thousands have been emptied that way, with a letter demanding a ransom left in their place.
+
+```worked Which index for the living?
+given: 1,000,000 users, 20,000 of them deleted; everything asks with `deletedAt: null` and the city
+find: A sensible index
+- Equality with both | city, deletedAt
+- Alternative | an index on city only for those that aren't deleted
+answer: `{ city: 1 }` with `partialFilterExpression: { deletedAt: null }`. Smaller, and the deleted ones aren't in it at all.
+```
+
+> Log in with the app's account and try to delete another database. If it works, you know what to do today.
+
+## 6 | 2
+### Who has changed what?
+“Yesterday it said 500 here.” Without a trail, it's one person's word against another's. An audit log is a collection to which you only *add*: who, when, what, before, after.
+
+```javascript Written along with the change
+await session.withTransaction(async () => {
+  const before = await accounts.findOneAndUpdate(
+    { _id: 7 }, { $set: { limit: 800 } }, { session, returnDocument: "before" });
+  await audit.insertOne(
+    { who: user.id, at: new Date(), what: "limit", from: before.limit, to: 800 }, { session });
+});
+```
+
+Both in one transaction, otherwise there will be changes without a trail. The app's account gets only `insert` on this collection, not `update` or `delete`: nobody can wipe out their tracks.
+
+### Backups
+```compare mongodump | Snapshot of the disk | Point in time
+Speed | Slow for large ones | Quick | Quick, with a log
+Back to | Last night | Last night | 14:32
+same: All of them only count once you've restored them.
+```
+
+```worked How long are we away?
+given: 200 GB; restoring at 100 MB a second; plus 20 minutes until somebody has decided it
+find: The time until it runs again
+- 200,000 MB ÷ 100 | = 2,000 s ≈ 33 minutes
+- Together | about 53 minutes
+answer: Nearly an hour, *if* it works at first try. Practise it once, and it's an hour. Without practice, it's a night.
+```
+
+> A replica set protects you against a broken server, not against a wrong `deleteMany`. That arrives on all of them within a second.
+
+# 9
+## 6 | 1
+### A conveyor belt for documents
+`aggregate` takes a list of stations. Each gets what the one before it hands on. That's why you read and build it from top to bottom, and why each step can be tried out: cut the list off after the second station and look at what comes out.
+
+| Station | Like in SQL |
+| `$match` | WHERE, or HAVING if it stands further down |
+| `$group` | GROUP BY |
+| `$project`, `$set` | SELECT |
+| `$sort`, `$limit` | ORDER BY, LIMIT |
+| `$lookup` | LEFT JOIN |
+| `$unwind` | A list becomes rows |
+
+```javascript Best-selling dishes in March
+db.orders.aggregate([
+  { $match: { at: { $gte: new Date("2026-03-01"), $lt: new Date("2026-04-01") } } },
+  { $unwind: "$items" },
+  { $group: { _id: "$items.dish", pieces: { $sum: "$items.qty" } } },
+  { $sort: { pieces: -1 } },
+  { $limit: 5 },
+]);
+```
+
+`_id` in `$group` is what's grouped by; for two things take an object: `{ city: "$city", month: { $month: "$at" } }`. `null` puts everything in one pile.
+
+```worked Step by step
+given: Two orders in March: `[dosa 2, chai 1]` and `[dosa 1]`
+find: What leaves each station
+- `$match` | 2 documents
+- `$unwind` | 3: dosa 2, chai 1, dosa 1
+- `$group` | dosa 3, chai 1
+answer: dosa with 3 pieces, chai with 1. After `$unwind` the order exists several times: whoever adds up `total` now counts too much.
+```
+
+> `$match` belongs at the very beginning: only there does it use an index.
+
+## 6 | 2
+### Turning pages, properly
+`skip` gets slower with every page, a bookmark doesn't. With `$facet`, you get the page and the total number in one go, but it reads everything that fits. Ask whether somebody really needs “1,204,388 hits”; “more than 1,000” is quicker and just as useful.
+
+### Growing up
+```layers What's added, one after the other
+One server | for learning
+Replica set | three copies: if one fails, another takes over in seconds
+Sharding | the data is spread over many
+```
+
+A replica set is the minimum for anything serious. Transactions and change streams need one anyway. `writeConcern: "majority"` means: only say “saved” when most of them have it. Without it, a write that was just confirmed can vanish if the first server dies.
+
+Sharding is another matter: it needs a key by which the data is spread, and this decision is hard to take back.
+
+```worked Which key?
+given: Orders spread by `createdAt`, or by a hash of `customerId`
+find: Where the new orders of the next hour go
+- By time | all to the same server, the one with “now”
+- By hash of the customer | evenly to all, and one customer's orders stay together
+answer: The hash of the customer. A key that keeps growing makes one server work while the others watch.
+```
+
+### Listening
+`watch()` reports every change as an event: refresh a cache, update a search index, notify somebody. It remembers how far it has got, and continues there after an interruption.
+
+> Before you shard: indexes, a larger machine, old data into an archive. Many of the largest websites have managed with one replica set for years.

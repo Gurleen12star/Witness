@@ -117,3 +117,245 @@ A **branch** is nothing but a small label on a commit. **HEAD** is a label that 
 - Delete the repository
 - `git commit --amend`
 = Rewriting shared history breaks everybody else's copy. Reverting only adds something.
+
+# 2
+## 8 | 1
+### A branch is a note with a name on it
+Many people think a branch is a copy of the whole project. It isn't, and that's why it costs nothing. Every commit knows the one before it, so commits form a chain. A **branch** is a movable note that sticks to one commit. When you commit, the note moves one further. That's all: 41 bytes in a file.
+
+```diagram Two notes on one chain
+[A: start] -> [B: menu]
+[B: menu] -> [C: prices, main sticks here]
+[B: menu] -> [D: dark mode, try-dark sticks here]
+```
+
+`HEAD` is a second note: “you are here”. `git switch try-dark` moves it over, and Git puts the files in your folder as they were at that commit.
+
+```bash The daily course
+git switch -c dark-mode      # new branch, and go there
+# … work, then:
+git add style.css
+git commit -m "Add dark colours"
+git switch main              # back; your files look as before
+git merge dark-mode          # bring the work over
+git branch -d dark-mode      # the note isn't needed any more
+```
+
+### Two ways of coming together
+If nothing has happened on `main` in the meantime, Git simply moves the note forward: a **fast-forward**. No new commit, a straight line. If both sides have gone on, Git makes a **merge commit** with two parents. It compares three versions: the common ancestor, yours, theirs. What only one side has changed is taken over without asking.
+
+```worked Does it need a merge commit?
+given: `dark-mode` left main at commit B. In the meantime, main has got the commit C
+find: What happens with `git merge dark-mode`
+- Is main still at B? | no, it's at C
+- So can the note just be moved? | no, C would be lost
+- Compare B, C and D | a new commit with two parents
+answer: A merge commit. If main were still at B, it would be a fast-forward.
+```
+
+### Names and habits
+| Good | Bad | Why |
+| `fix-login-error` | `asha2` | Says what it's about |
+| Lives for two days | Lives for two months | Old branches are painful to merge |
+| One topic | “A few things” | Can be reviewed and taken back |
+
+### Not finished, but I have to switch
+`git stash` puts unfinished changes in a drawer, `git stash pop` takes them out again. For more than an hour, a commit is better: “WIP: half of the form”. You can tidy it up later, and it can't be forgotten in the drawer.
+
+! If you've committed on `main` by accident, nothing's lost: `git switch -c my-branch` creates a note right here, and the commits stay with it. Then set `main` back to where the server is: `git branch -f main origin/main`.
+
+> Draw it: `git log --oneline --graph --all`. Make yourself a short form for it. Whoever can see the picture is no longer afraid of any Git command.
+
+# 3
+## 8 | 1
+### Why the project should live somewhere else too
+On your laptop, the project dies with the laptop. On GitHub there's a second, complete copy, with the whole history. And everybody who works with you has another one. Git doesn't need a centre; people have agreed on one, and it's called **origin**.
+
+```sequence To and fro
+You -> GitHub : push: here are my new commits
+Ravi -> GitHub : push: and mine
+You -> GitHub : fetch: what's new?
+GitHub --> You : Ravi's commits
+You -> You : merge, or rebase
+```
+
+```bash From the folder to GitHub
+git remote add origin git@github.com:asha/chai-point.git
+git push -u origin main     # -u remembers the connection: from now on, just git push
+```
+
+### fetch, pull, push
+| Command | Does |
+| `git fetch` | Fetches the new commits, changes *nothing* in your files |
+| `git pull` | fetch, and then merge straight away |
+| `git push` | Sends yours, if nobody was faster |
+
+`fetch` is never dangerous. If you're unsure, take it first and have a look: `git log main..origin/main` shows what you don't have yet.
+
+### “rejected: fetch first”
+Ravi has pushed before you. GitHub refuses, because your push would throw his commits away. Get his (`git pull --rebase`), solve any contradictions, push again. **Never** reach for `--force` on a shared branch: that's exactly what throws his commits away.
+
+### What doesn't belong there
+```text .gitignore
+node_modules/
+dist/
+.env
+.DS_Store
+```
+
+Everything that can be made again, and everything that's secret. If a password has been pushed once, deleting it in the next commit is no use: it's in the history, and bots find it within minutes. **Change the password.** Only then tidy up the history.
+
+```worked Who has what?
+given: You've committed three times, pushed twice in between (after commit 1 and 2), and Ravi has cloned after commit 2
+find: Which commits are where
+- Your laptop | 1, 2, 3
+- GitHub | 1, 2
+- Ravi | 1, 2
+answer: Commit 3 exists only with you. If the laptop falls into the tea now, it's gone. A push at the end of the day is the cheapest backup there is.
+```
+
+### A repository that invites
+The `README` is the front door. Five things: what it is (one sentence and a picture), how to start it (commands that can be copied), what it's built with, how to help, which licence. Recruiters look at it for ten seconds. Most read *only* this.
+
+> Clone your own project into a new folder and follow your README word for word. At the first place where it gets stuck, a line is missing.
+
+# 4
+## 4 | 1
+### Why the detour?
+You could push straight to `main`. The pull request is the moment in which a second person looks, and the tests run, *before* it concerns everybody. It's less a control than a conversation: this is what I've done, this is why, here I'm unsure.
+
+| Part | A good one |
+| Title | What changes for the user: “Show sold-out dishes in grey” |
+| Description | Why, how to try it, what's *not* included |
+| Size | Under 300 lines; a thousand lines get waved through |
+| Pictures | Before and after, if something can be seen |
+
+```worked How well is it read?
+given: One reviewer reads about 300 lines an hour carefully and gets tired after an hour. Two pull requests: 250 lines and 2,000 lines
+find: The time that would be needed, and what really happens
+- 250 lines | 50 minutes
+- 2,000 lines | nearly 7 hours: nobody does that; “Looks good to me” after 10 minutes
+answer: Small ones are read, large ones are believed.
+```
+
+> Read your own pull request on GitHub before you ask anybody. In the other view you'll find the forgotten `console.log` yourself.
+
+# 5
+## 4 | 2
+### What Git is telling you
+```text The three marks
+<<<<<<< HEAD
+<h1>Our menu</h1>
+=======
+<h1>Today's menu</h1>
+>>>>>>> dark-mode
+```
+
+Above the line is the version of the branch you're *on*, below it the one that's coming in. Git doesn't know which one is right, since both changed the same line since their common ancestor. It isn't an error; it's a question.
+
+| Way | When |
+| Take one | The other one is out of date |
+| Take both | Two new entries in a list |
+| Write something new | Mostly: “Today's menu” in the new design |
+
+After repairing: search for `<<<<` in all files, *start the program*, run the tests. That there are no marks left doesn't mean that it makes sense. Then `git add` and `git commit`. If you've got lost, `git merge --abort` brings you back to where you were before.
+
+! With `rebase`, the two sides are swapped: “ours” is the branch you're rebasing *onto*. It has already led many people to throw away the wrong half.
+
+# 6
+## 5 | 3
+### The way into somebody else's project
+You can't push into a foreign project. So you make a copy of your own (**fork**), work there, and ask them to take it over (**pull request**). That's how nearly all free software comes about.
+
+```picture flow Your first contribution
+magnifier | Find | a label “good first issue”
+chat | Ask | “I'd like to try this. Is somebody on it?”
+shuffle | Fork and branch | with a name that says what
+hammer | Change | small, in their style
+outbox | Pull request | with a link to the issue
+```
+
+Read `CONTRIBUTING.md` first: how it's started, how it's tested, what commits should look like. Start small. Correct a mistake in the documentation, and you've learned the whole way without having to understand a line of the program.
+
+### An issue that gets answered
+Three parts: *what I did*, *what I expected*, *what happened*. Then the version, and the smallest example that shows it. “Doesn't work” gets no answer; an example of ten lines often gets a repair on the same day.
+
+```worked Bring your fork up to date
+given: The original has gone on by 40 commits since you forked it
+find: The commands
+- Add it once | `git remote add upstream <address of the original>`
+- Fetch | `git fetch upstream`
+- Catch up | `git switch main`, `git merge upstream/main`
+- Your branch | `git rebase main` on it
+answer: Four steps. If you never work on `main` of your fork, the third is always a fast-forward.
+```
+
+> Behind every project are people who do it in the evening. A thank-you and some patience get you further than a reminder after two days.
+
+# 7
+## 5 | 1
+### Somebody who always checks
+“Did you run the tests?” “Oh.” With **continuous integration**, that conversation no longer takes place. With each push, a fresh computer gets the code, installs everything and runs the checks. Red means: not into `main`.
+
+```yaml .github/workflows/check.yml
+name: check
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+```
+
+*On* what event, on *which* computer, in *which* steps. Because the computer is empty, it finds what you'll never find: a file you forgot to commit, a package that's installed only at your place.
+
+| Put first | Because |
+| Formatting and lint (10 s) | Cheap, and finds a lot |
+| Unit tests (30 s) | |
+| Building (1 min) | |
+| Tests in the browser (5 min) | Expensive: only if the rest is green |
+
+```worked What does it cost?
+given: 25 pushes a day, 6 minutes each; with a cache and side by side: 2.5 minutes
+find: The time people wait in a month of 22 days
+- Before | 25 × 6 × 22 = 3,300 minutes = 55 hours
+- After | 25 × 2.5 × 22 ≈ 23 hours
+answer: 32 hours less. Quick checks are looked at; slow ones are forgotten.
+```
+
+! Secrets belong in the repository's settings, never in this file. And pull requests from forks deliberately don't get them, or a stranger could print them out.
+
+## 5 | 2
+### A version that can be named
+“Which version does the customer have?” “The one from Tuesday.” A **tag** gives a commit a name that never moves again: `v1.4.0`. The three numbers are a promise: the first breaks something, the second adds something, the third repairs something.
+
+```bash A release in two lines
+git tag -a v1.4.0 -m "Search, and faster start"
+git push origin v1.4.0
+```
+
+GitHub turns this into a *release* page with notes. Write them for the people who use it: “You can now search for dishes”, not “refactor SearchService”.
+
+### A fence around main
+| Rule in the settings | Prevents |
+| Pull request required | A quick push past everybody |
+| Checks must be green | Broken code in main |
+| One approval | “I only changed one line” |
+| No force push | Lost history |
+
+They apply to everybody, the boss too. In your own small project it pays off as well: the fence protects you from yourself at half past eleven at night.
+
+### Taking something back
+```compare git revert | git reset --hard
+Does | A new commit that undoes the old one | Throws commits away
+History | Complete | Changed
+On shared branches | Yes | **Never**
+same: The files look the same afterwards. But with revert, everybody can see what happened.
+```
+
+> `git reflog` remembers where you've been for weeks. Whatever you've committed, you can nearly always get back, even after a `reset --hard`. What was never committed is really gone.

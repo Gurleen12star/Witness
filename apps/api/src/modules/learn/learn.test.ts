@@ -69,7 +69,8 @@ describe("the workspace", () => {
       "node_express",
       "postgresql",
     ]);
-    expect(workspace.next).toEqual({ kind: "lesson", id: "html-1-1" });
+    // The module's chapter comes first.
+    expect(workspace.next).toEqual({ kind: "lesson", id: "html-1-book" });
     expect(workspace.progress).toEqual({ lessons: [], tasks: {}, skipped: [] });
     // New to the web: nothing to test out of.
     expect(workspace.placements).toEqual([]);
@@ -84,9 +85,15 @@ describe("the workspace", () => {
     h.clock.advance(60);
     const again = await c.post("/learn/lessons/html-1-1/complete");
     expect(again.json().completedAt).toBe(first.json().completedAt);
-    await c.post("/learn/lessons/html-1-2/complete");
+    for (const id of ["html-1-2", "html-1-book", "html-1-solved"])
+      await c.post(`/learn/lessons/${id}/complete`);
     const { workspace } = (await c.get("/learn/workspace")).json();
-    expect(workspace.progress.lessons).toEqual(["html-1-1", "html-1-2"]);
+    expect([...workspace.progress.lessons].sort()).toEqual([
+      "html-1-1",
+      "html-1-2",
+      "html-1-book",
+      "html-1-solved",
+    ]);
     expect(workspace.next).toEqual({ kind: "task", id: "html-1-easy" });
   });
 });
