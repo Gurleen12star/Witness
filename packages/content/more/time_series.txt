@@ -73,3 +73,604 @@ Four questions save much trouble. Is each time stamp there exactly once, or are 
 - With the best month of the year
 - With the average of all shops in the world
 = The season makes January low every year. Only the same month tells whether something has changed.
+
+## 9 | l2
+### What to expect before you begin
+```worked Take one week apart by hand
+given: Mon 80, Tue 82, Wed 81, Thu 84, Fri 90, Sat 130, Sun 125. The weeks before rose by 1 a day
+find: Trend, week and rest for Saturday
+- Mean of the week around it (trend) | 672 ÷ 7 = 96
+- Saturday minus trend | 130 − 96 = 34
+- Typical Saturday over many weeks | + 32
+- Rest | 34 − 32 = 2
+answer: 130 = 96 + 32 + 2. The rest is small: nothing special happened on this day.
+```
+
+```run A centred mean removes the week completely
+import numpy as np
+day = np.arange(28)
+week = np.array([-10, -8, -9, -6, 0, 18, 15])
+x = 100 + day + week[day % 7]
+trend = np.convolve(x, np.ones(7) / 7, mode="valid")
+print("trend:", trend[:5].round(1), "… rises by", (trend[1] - trend[0]).round(1), "a day")
+print("three days instead of seven:", np.convolve(x, np.ones(3) / 3, mode="valid")[:7].round(0))
+```
+
+Why exactly seven? Each window of seven days holds each weekday once, so the week's pattern adds up to nothing. With three days, the pattern stays inside, and the “trend” wobbles.
+
+Then check yourself. You know what went in, so compare the trend you found with the true one. The rest should look like noise: no pattern by weekday, no slow wave. If the rest still has a Saturday in it, the week was taken out wrongly.
+
+> At both ends of the series, the window has no neighbours. The first and last three days have no trend value, and the end is what everybody asks about.
+
+? The Saturdays grow with the business: +20 at first, +60 at the end. What helps?
+* Take logarithms first, or multiply instead of adding
+- A longer window
+- Leave out the Saturdays
+= The pattern is a *share* of the level, not a fixed amount.
+
+## 4 | deep
+### Two random walks, one “discovery”
+```run Correlation out of nothing
+import numpy as np
+rng = np.random.default_rng(0)
+hits = diff_hits = 0
+for _ in range(1000):
+    a, b = rng.normal(size=(2, 200)).cumsum(axis=1)
+    hits += abs(np.corrcoef(a, b)[0, 1]) > .5
+    diff_hits += abs(np.corrcoef(np.diff(a), np.diff(b))[0, 1]) > .5
+print(f"levels with |r| > 0.5: {hits / 10:.0f} %, differences: {diff_hits / 10:.0f} %")
+```
+
+Independent walks look related in about a third of cases or more. Compare changes, not levels, unless a test for cointegration says that both really hang together.
+
+# 2
+
+## 5 | start
+### Who's guessing better?
+```run A week of guesses
+real = [50, 52, 49, 80, 51, 53, 50]
+yesterday = [51] + real[:-1]
+same = [50] * 7
+for name, guess in (("like yesterday", yesterday), ("always 50", same)):
+    print(f"{name:15} off by {sum(abs(a - b) for a, b in zip(real, guess)) / 7:.1f} on average")
+```
+
+One odd day (80) costs “like yesterday” twice: on the day itself, and on the day after. That's how each dumb guess has its own weakness.
+
+## 7 | l1
+### Four dull ones to try first
+```run Beat these before you boast
+import numpy as np
+rng = np.random.default_rng(1)
+d = np.arange(210); x = 100 + .2 * d + np.array([0, 2, 1, 4, 10, 40, 35])[d % 7] + rng.normal(0, 4, 210)
+test = range(182, 210)
+rules = {"yesterday": lambda t: x[t - 1], "same weekday last week": lambda t: x[t - 7], "mean of the last 4 same weekdays": lambda t: x[[t - 7, t - 14, t - 21, t - 28]].mean(), "mean of everything": lambda t: x[:t].mean()}
+for name, f in rules.items(): print(f"{np.mean([abs(f(t) - x[t]) for t in test]):5.1f}  {name}")
+```
+
+For anything people do, last week's same day is hard to beat: shops, traffic, electricity, visitors. For prices of shares, yesterday's is, and hardly anybody has ever beaten it for long. The third rule is calmer than the second, since one odd Tuesday only counts a quarter.
+
+| Series | Dull guess |
+| Shares, exchange rates | The last value |
+| Sales, traffic | Same weekday last week |
+| Heating, ice cream | Same day last year |
+| Rare spare parts | 0, or the mean |
+
+? Your model has an error of 12, last week's value has 11. What do you report?
+* That the simple rule is better for now
+- 12, and nothing else
+- That the data is bad
+= A number without its baseline is half a sentence.
+
+## 7 | l2
+### One number people understand
+```worked How much better?
+given: Your error is 8, the baseline's is 10
+find: The skill
+- 1 − 8 ÷ 10 | 0.2
+answer: 20 percent better than the dull guess. 0 means no better, below 0 worse. That can be compared between a kiosk and a city.
+```
+
+```run The same model, two loss measures
+import numpy as np
+real = np.array([1, 2, 100]); a = np.array([2, 4, 100]); b = np.array([1, 2, 80])
+for name, g in (("A", a), ("B", b)):
+    print(name, "mean error", np.abs(g - real).mean().round(1), "| in percent", (np.abs(g - real) / real).mean().round(2))
+```
+
+A is better by pieces, B by percent. Which one is right? Ask what a mistake costs. If 20 missing breads cost money, count pieces. The percent measure is loudest where the numbers are tiny, and with 0 it breaks completely.
+
+! Report the error for the horizon you need. A model that's splendid for tomorrow says nothing about in six weeks.
+
+? A forecast is always 10 too low, another is off by 10, sometimes up, sometimes down. Same mean error. Which is worse for ordering?
+* The first: shelves are empty each day
+- The second
+- Both are the same
+= Look at the *sign* as well: the mean of the errors is the bias, and it's easy to repair.
+
+# 3
+
+## 6 | start
+### Cover the future with your hand
+```picture flow A fair test
+calendar | Today is 1 June | all later days are covered
+crystal | Forecast June | write it down
+eye | Lift the hand | compare
+right | Go on to 1 July | and again
+```
+
+Do this for several months. A model that was brilliant in June and poor in the three others was lucky. The mean over all of them, and the *worst* month, are your two numbers.
+
+```worked Why not simply 80 percent of random days?
+given: Tuesday is covered, Monday and Wednesday are visible
+find: What the model does
+- Mean of both neighbours | nearly right, without any understanding
+answer: In real life nobody shows you Wednesday when you ask about Tuesday.
+```
+
+? The test month is December, and training ended in November. What's still missing?
+* A test in an ordinary month
+- Nothing
+- More Decembers in training only
+= One special month doesn't say how it does in March.
+
+## 6 | l1
+### Walk forward
+```run Four honest tests from one series
+n, first, step = 100, 60, 10
+for i in range(4):
+    end = first + i * step
+    print(f"learn on 0–{end - 1:<3} test on {end}–{end + step - 1:<3}", "█" * (end // 5) + "░" * 2)
+```
+
+Training always lies *before* the test. The window can grow like here, or slide (always the last 60 days). If the world changes quickly, sliding is better, since old days only confuse.
+
+What does it cost to do it wrongly? With random rows, trees and neighbours look up the day before and the day after. An error of 3 in the test becomes 9 in real life. The larger the model, the better it cheats.
+
+| Decide before | Example |
+| How far ahead | 14 days |
+| How often trained again | Each week |
+| How many test windows | At least 4, with one special time in it |
+
+! Choose settings on the first windows, and keep the last one untouched until the very end.
+
+## 6 | l2
+### The question that finds every leak
+Ask of each number: “**When could I have known it?**”
+
+| Column | The day it's about | When known |
+| Sales of Monday | Monday | Tuesday, 6 a.m. |
+| Weather forecast | Tomorrow | Today |
+| Weather, measured | Tomorrow | The day after |
+| Unemployment for May | May | End of June, corrected in August |
+
+```run A leak through scaling
+import numpy as np
+x = np.concatenate([np.full(80, 10.), np.full(20, 100.)])
+print("scaled with everything :", ((x - x.mean()) / x.std())[79].round(2))
+print("scaled with the past   :", (x[79] - x[:80].mean()).round(2))
+```
+
+In the first line, the value −0.5 for day 79 already says that something large is coming. The network learns to read such hints, and in real life they aren't there.
+
+? The last row of the table is a public number that's corrected two months later. Which version do you train with?
+* The one that was known on that day
+- The corrected one, it's more exact
+- The mean of both
+= In real use, you'll only have the first version, too.
+
+## 3 | deep
+### Is A really better than B?
+The errors of neighbouring days are related, so an ordinary t-test sees far too much certainty. The Diebold–Mariano test uses the mean loss difference with a long-run variance: Σ of autocovariances up to h − 1. With few windows, take the correction of Harvey, Leybourne and Newbold, or a block bootstrap on the *differences* with blocks as long as the longest season.
+
+# 4
+
+## 6 | start
+### A memory that fades
+```worked Guess tomorrow with α = 0.5
+given: Guess for Monday 100. Then came 120, 110, 130
+find: The new guess after each day
+- After 120 | 0.5 × 120 + 0.5 × 100 = 110
+- After 110 | 0.5 × 110 + 0.5 × 110 = 110
+- After 130 | 0.5 × 130 + 0.5 × 110 = 120
+answer: 120. You only have to remember *one* number, and still the whole past is in it, fainter and fainter.
+```
+
+How strongly does it react? α is the knob. Near 1, it believes only yesterday and jumps after each odd day. Near 0, it hardly moves, and needs weeks to notice something new.
+
+? One day has 500 instead of 100, because of a festival. Which α suffers more on the next day?
+* A large one
+- A small one
+- Both the same
+= With α = 0.9, the guess for the day after is nearly 460.
+
+## 6 | l1
+### How far back does it look?
+```run The weights of the past
+for a in (.1, .3, .8):
+    w = [a * (1 - a) ** k for k in range(60)]
+    half = next(k for k in range(1, 60) if sum(w[:k]) > .5)
+    print(f"α={a}: yesterday {w[0]:.0%}, a week ago {w[6]:.1%}, half of all weight in the last {half} days")
+```
+
+**Holt** adds a second number that remembers the *slope*, and **Winters** a third for the season. Together they're called *ETS*, and in large competitions this old method (1957!) was often among the best for single, short series.
+
+```worked With a slope
+given: Level 120, slope +2 a day, Saturday factor 1.3
+find: The forecast for Saturday in 5 days
+- Line | 120 + 5 × 2 = 130
+- With the season | 130 × 1.3 = 169
+answer: 169.
+```
+
+! A straight line for ever is brave. For more than some weeks ahead, use a *damped* trend that slowly flattens: it's nearly always better.
+
+? Which α is right?
+* The one with the smallest error on past forecasts
+- Always 0.3
+- The largest
+= The program tries them out. You only check whether the result is plausible.
+
+## 6 | l2
+### See the three letters work
+```run Differences, then memory
+import numpy as np
+rng = np.random.default_rng(0)
+e = rng.normal(size=400); d = np.zeros(400)
+for t in range(1, 400): d[t] = .3 + .6 * d[t - 1] + e[t]
+x = d.cumsum()
+dx = np.diff(x)
+phi = np.corrcoef(dx[1:], dx[:-1])[0, 1]
+print(f"found φ = {phi:.2f} (true 0.6), mean step {dx.mean():.2f} (true {.3 / .4:.2f})")
+last = dx[-1]
+print("next three steps:", [round(float(last := dx.mean() + phi * (last - dx.mean())), 2) for _ in range(3)])
+```
+
+**AR**: today's change is partly yesterday's change once more. **I**: work with changes instead of levels, and add them up at the end. **MA**: yesterday's *surprise* still echoes a little. The three numbers in ARIMA(1, 1, 0) only say how many of each.
+
+Look at the last line: the forecast runs towards the average step. ARIMA forgets, politely and quickly. After a few steps it only knows level and trend. For seasons, there's SARIMA with a second set of three numbers.
+
+> `auto_arima` or AutoETS choose the numbers for you. Then look at the leftovers: if there's still a pattern in them, something is missing.
+
+# 5
+
+## 5 | start
+### Give the tree a diary
+| Date | Yesterday | A week ago | Mean of 7 days | Weekday | **Sales** |
+| Sat 9 May | 90 | 128 | 95 | Sat | 131 |
+| Sun 10 May | 131 | 122 | 96 | Sun | 126 |
+
+Each row is a finished little question: “If yesterday was 90, last Saturday 128, and today is Saturday: what comes?” The tree doesn't know that it's about time. You've put the time into the columns.
+
+? Why isn't the date itself a good column?
+* It never comes back: 9 May 2026 exists only once
+- Dates can't be stored
+- It's too large
+= Weekday, month and “days since the holiday” come back, so one can learn from them.
+
+## 6 | l1
+### Trees can't climb
+```run The ceiling of a tree
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+t = np.arange(200); y = 10 + .5 * t
+a = RandomForestRegressor(20, random_state=0).fit(t[:150, None], y[:150]).predict(t[150:, None])
+lag = np.arange(1, 150)
+b = RandomForestRegressor(20, random_state=0).fit(y[lag - 1][:, None], y[lag] - y[lag - 1]).predict(y[149:199][:, None])
+print("real end:", y[-1], "| tree on the date:", a[-1].round(1), "| tree on the change:", (y[198] + b[-1]).round(1))
+```
+
+A tree can only answer with values it has seen. When sales grow, it stays below its ceiling for ever. So let it predict the *change* or the *ratio* to last week, and add the level afterwards.
+
+| Column | Finds |
+| Lag 1, 7, 14, 28 | What was |
+| Rolling mean and spread, shifted by 1 | Level and unrest |
+| Weekday, month, pay day | Habits |
+| Holiday today, tomorrow, yesterday | Festivals begin the day before |
+| Price, discount | What we do ourselves |
+
+## 6 | l2
+### Three ways to day 14
+| Way | How | Trouble |
+| Step by step (*recursive*) | Use the forecast for day 1 as “yesterday” of day 2 | Mistakes feed on themselves |
+| One model a day (*direct*) | 14 models | 14 times the work, the days don't fit together |
+| Only old lags | For day 14, use lag 14 and older | Gives up fresh news |
+
+```run Small mistakes grow
+x, wrong = 100.0, 101.0
+for day in range(1, 15):
+    x, wrong = 1.05 * x - 5 + 0, 1.05 * wrong - 5
+    if day in (1, 7, 14): print(f"day {day:2}: {wrong - x:.2f} apart")
+```
+
+In practice: one model with the *horizon* as a column (“how many days ahead?”), trained on rows for all 14. It sees by itself that far away the week counts more, and yesterday less.
+
+? For day 5, which “yesterday” does your training row need?
+* The value 5 days before
+- The real one from day 4
+- The mean
+= On the day you forecast, day 4 isn't there yet. Training must look like use.
+
+# 6
+
+## 6 | start
+### What the shelves teach each other
+```run A new product without a history
+history = {"mango juice": [20, 24, 60], "apple juice": [30, 33, 70], "soap": [40, 41, 40]}
+def summer_factor(names):
+    return sum(history[n][2] / history[n][1] for n in names) / len(names)
+print("guava juice, May: 12 pieces. June, like other juices:", round(12 * summer_factor(["mango juice", "apple juice"])))
+print("like soap:", round(12 * summer_factor(["soap"])))
+```
+
+Guava juice has only been there for one month. By itself, it can't tell you anything about June. But the other juices know: in summer, it's more than twice as much. One model for all goods learns such things by itself, if it knows that guava juice *is* a juice.
+
+? What does the common model need to know about each product?
+* Its kind, price and size, so that it can find relatives
+- Only its number
+- Nothing
+= A bare number has no relatives.
+
+## 6 | l1
+### Bring them to one scale
+```run Large and small in one table
+import numpy as np
+city, kiosk = np.array([5000, 5200, 5100, 7000]), np.array([5, 6, 4, 8])
+for name, x in (("city", city), ("kiosk", kiosk)):
+    level = x[:3].mean()
+    print(f"{name:6} last week as a ratio {(x / level).round(2)}")
+```
+
+Without this step, the model only listens to the large shops: an error of 1 percent there outweighs everything a kiosk can do. Divide each series by its own recent level, learn, and multiply back.
+
+Many products sell 0, 0, 1, 0, 0, 3. For these, “1.7 a week” makes sense, and “tomorrow: 0” is nearly always right and useless. Forecast the *sum over the delivery time*, and use a loss made for counts (Poisson, Tweedie).
+
+> Don't look at a million charts. Sort by *error × money* and look at the worst twenty. There you'll find closed shops, wrong units and a product that got a new number.
+
+? Is one global model better than a million small ones?
+* Usually, once there are many short, similar series
+- Never
+- Only with a network
+= They learn from each other. A single series with ten years of history may do better alone.
+
+## 6 | l2
+### Make the parts fit the whole
+```worked Reconcile two shops
+given: Forecasts: Pune 540, Delhi 400, country 1,000. Past errors: Pune ± 30, Delhi ± 10, country ± 20
+find: A set of numbers that adds up
+- Gap | 1,000 − 940 = 60
+- Shared by squared errors | 900 : 100 : 400, together 1,400
+- Pune + 60 × 900 ÷ 1400 = 578.6, Delhi + 4.3 = 404.3, country − 17.1 = 982.9
+answer: 578.6 + 404.3 = 982.9 ✓. Whoever is usually far off gives way the most.
+```
+
+| Way | Good when |
+| Bottom up: add the shops | The parts are regular |
+| Top down: split the country | The parts are noisy |
+| Reconcile (*MinT*) | Always worth a try, often better than both |
+
+Why bother at all? Because the buyer uses the country's number and the shop manager uses hers. If they don't fit, both stop trusting you, although each forecast was fine.
+
+! Reports by *region* and by *product group* must fit as well. Then there isn't one tree but several, over the same leaves.
+
+# 7
+
+## 5 | start
+### Read the past through small windows
+```picture flow What a network does with a year
+calendar | 90 days go in | a window of the past
+brain | It keeps what helps | “Diwali is near, last year it doubled”
+chart-up | 14 days come out | all at once
+```
+
+A tree gets the clues you've made. A network makes its own, from the raw row of numbers. That's its strength *and* its hunger: it needs very many rows to find what you could have told it in one line.
+
+? You have two years of one canteen. What do you take?
+* Trees or smoothing with good columns
+- A large network
+- Nothing, it's impossible
+= 700 days are 700 examples. A network would learn them by heart.
+
+## 6 | l1
+### Honest numbers before you decide
+```run A surprisingly strong straight line
+import numpy as np
+rng = np.random.default_rng(0)
+t = np.arange(1500); x = 10 * np.sin(2 * np.pi * t / 24) + .01 * t + rng.normal(0, 1, 1500)
+L, H = 48, 24
+rows = np.array([x[i:i + L] for i in range(1500 - L - H)]); goal = np.array([x[i + L:i + L + H] for i in range(1500 - L - H)])
+W = np.linalg.lstsq(np.c_[rows[:1100], np.ones(1100)], goal[:1100], rcond=None)[0]
+p = np.c_[rows[1200:], np.ones(len(rows) - 1200)] @ W
+print("linear map:", np.abs(p - goal[1200:]).mean().round(2), "| same hour yesterday:", np.abs(rows[1200:, -24:] - goal[1200:]).mean().round(2))
+```
+
+In 2022, a paper asked “Are Transformers Effective for Time Series Forecasting?” and showed that such a plain linear map beat several celebrated networks on their own test data. Since then, everybody has to compare with it.
+
+Networks earn their place with thousands of related series, with texts and pictures beside the numbers, and when you want ranges for everything from one model (DeepAR, N-HiTS, TFT).
+
+## 5 | l2
+### Try a ready-made one this afternoon
+Models such as Chronos, TimesFM or Moirai have read millions of series. You give them your last 500 values and get a forecast with a range, without training (*zero-shot*). They're a wonderful baseline: ten lines, no tuning.
+
+They don't know your holidays, your prices or that the shop was closed on Tuesday. And one question stays open: was your test series perhaps among the texts it read? Test on data that's newer than the model.
+
+? The ready-made model ties with your own, which took three weeks. Which one do you keep?
+* Compare what each costs to run and to repair, and take the simpler one
+- Your own, out of pride
+- The new one, because it's new
+= Equal error means that other things decide.
+
+# 8
+
+## 5 | start
+### 130 at three in the morning
+| Pulse | At 3 a.m., asleep | At 6 p.m., on the stairs |
+| 60 | normal | rather low |
+| 130 | **call someone** | normal |
+
+The number alone says nothing. It's odd *for this moment*. So an alarm needs two things: what's usual here and now, and how far off is too far.
+
+```run Usual for the hour
+usual = {3: (60, 5), 18: (115, 20)}
+for hour, pulse in ((3, 130), (18, 130), (18, 60)):
+    mean, spread = usual[hour]
+    print(hour, "h, pulse", pulse, "→", f"{(pulse - mean) / spread:+.1f} spreads", "ALARM" if abs(pulse - mean) / spread > 3 else "fine")
+```
+
+? An alarm rings each Saturday, because sales are so high. What's missing?
+* It should compare with other Saturdays
+- A higher limit for all days
+- Fewer sales
+= A higher limit would also hide a bad Tuesday.
+
+## 5 | l1
+### Forecast, compare, and don't let the odd ones teach
+```run Limits that aren't fooled
+import numpy as np
+rng = np.random.default_rng(0)
+err = rng.normal(0, 5, 200); err[[50, 51, 120]] = [90, 24, -23]
+print("plain spread :", err.std().round(1), "→ flags", np.where(np.abs(err) > 3 * err.std())[0])
+mad = 1.4826 * np.median(np.abs(err - np.median(err)))
+print("robust spread:", mad.round(1), "→ flags", np.where(np.abs(err) > 4 * mad)[0])
+```
+
+With the plain spread, one large mistake widens the limit for all others, and a second problem hides behind it. The median doesn't care. And when a day was odd, replace it by its forecast before the model learns from it: otherwise next week's “normal” has the outage in it.
+
+## 6 | l2
+### From 200 alarms to three
+```worked How many false alarms?
+given: 10,000 sensors, each measured once a minute, limit 4 sigma (chance 6 in 100,000)
+find: The false alarms an hour
+- 10,000 × 60 × 0.00006 | 36
+answer: 36 an hour, with nothing wrong at all. The limit must fit the *number* of looks.
+```
+
+```picture flow Sieve the alarms
+clock | Lasting? | 3 of 5 minutes, not one
+link | Together? | 40 sensors in one hall: one event
+money | Does it matter? | sort by damage
+phone | Only now: call |  one message with a chart
+```
+
+Ask those who get the alarms to press “useful” or “not useful”. After a month, you know which rules can go. That's the only number that counts for an alarm system: how many calls were worth it.
+
+? 40 sensors ring at the same second. What's the first guess?
+* One common cause, such as power or the network
+- 40 broken sensors
+- Chance
+= Independent things don't happen at the same second.
+
+# 9
+
+## 5 | start
+### What does the baker need to know?
+```run Bake how many?
+import numpy as np
+rng = np.random.default_rng(0)
+people = rng.normal(50, 8, 100_000).round()
+for bake in (45, 50, 52, 60):
+    gain = 30 * np.minimum(people, bake) - 12 * bake
+    print(f"bake {bake}: {gain.mean():5.0f} rupees a day, sold out on {np.mean(people > bake):.0%} of days")
+```
+
+A bread brings 30 rupees and costs 12. Baking exactly the expected 50 isn't the best: a few more earn more, since a missed customer costs 18 and a leftover only 12. To find that out, you need the *spread*, not only the 50.
+
+## 7 | l1
+### Learn a range directly
+```worked The loss that finds a quantile
+given: We want the 90 percent mark. Too low by 10, or too high by 10
+find: The *pinball* loss for both
+- Too low | 0.9 × 10 = 9
+- Too high | 0.1 × 10 = 1
+answer: Being too low costs nine times as much, so the model moves up until only one day in ten lies above.
+```
+
+```run Check it: which number has the smallest loss?
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.gamma(4, 20, 20_000)
+def pinball(q, p): d = x - q; return np.maximum(p * d, (p - 1) * d).mean()
+for p in (.1, .5, .9):
+    best = min(range(0, 300), key=lambda q: pinball(q, p))
+    print(f"p={p}: best {best}, real quantile {np.quantile(x, p):.0f}")
+```
+
+Gradient boosting has this loss built in: three models, for 10, 50 and 90 percent, and you've got a range. The range may be lopsided, as in real life: far up, little down.
+
+! Now and then the 90 percent line falls below the 50 percent line, since each was learnt by itself. Sort the three numbers, and it's repaired.
+
+? What does the 90 percent mark mean for the baker?
+* With this many breads, 9 of 10 days are enough
+- 90 percent of the breads are sold
+- He's 90 percent sure of the average
+= On one day in ten, more people come than that.
+
+## 6 | l2
+### Count, then widen
+```run Conformal: a promise with one line of maths
+import numpy as np
+rng = np.random.default_rng(0)
+real = rng.normal(100, 10, 600); model = 100 + rng.normal(0, 2, 600)
+too_narrow = 8
+print("promised 90 %, kept:", (np.abs(real[300:] - model[300:]) < too_narrow).mean().round(2))
+width = np.quantile(np.abs(real[:300] - model[:300]), .9 * 301 / 300)
+print("width from old errors:", width.round(1), "→ kept:", (np.abs(real[300:] - model[300:]) < width).mean().round(2))
+```
+
+It takes the errors of past forecasts and makes the range just wide enough that it *would have been* right in 90 percent of cases. It needs no bell curve and no belief in the model.
+
+Then look closer. 90 percent on average can be 99 on weekdays and 40 on holidays. Count for each group. And if the world moves, take only recent errors, or adjust the width each day a little: wider after a miss, narrower after a hit.
+
+? A range of “0 to 1,000” is right on all days. Is it good?
+* No: it's useless. Of all ranges that keep the promise, take the narrowest
+- Yes, perfect
+- Yes, if it's cheap
+= Honest first, then narrow.
+
+# 10
+
+## 3 | start
+### Her rule, and your first try
+Mrs Rao's own rule: “Same as last Saturday, plus ten if there's a wedding.” Write it down as code. It's the baseline, and it contains a clue you didn't have: weddings. Whoever asks first saves a week of modelling.
+
+## 7 | l1
+### Find what was hidden
+```run Demand behind an empty shelf
+import numpy as np
+hours = np.arange(10, 20); usual_share = np.array([.05, .05, .08, .12, .1, .1, .1, .15, .15, .1])
+sold, sold_out_at = 40, 15
+seen = usual_share[hours < sold_out_at].sum()
+print(f"up to {sold_out_at}:00 usually {seen:.0%} of the day is sold → real demand about {sold / seen:.0f}")
+```
+
+40 umbrellas were sold, but the last one went at three in the afternoon. On such days the table shows your *stock*, not the wish. If you train on it, the model learns to order 40, you sell 40, and it feels confirmed: a circle that keeps the shelf empty for ever.
+
+| In the table | Truth |
+| 0 sales, shop closed | Unknown, not 0 |
+| Sold out | *At least* this much |
+| Large sale after a week without goods | Two weeks in one |
+| Discount week | Part of it is taken from next week |
+
+So always store the stock next to the sales. Then mark days that sold out, estimate as above, or leave them out of the training.
+
+? Only days with full shelves are used for training. What's the danger?
+* The quiet days are left over, and you order too little
+- None
+- The model gets slower
+= Sold-out days are the *strong* days. Leaving them out bends the picture downward.
+
+## 6 | l2
+### The order, worked out
+```worked How much to order tonight?
+given: Goods arrive in 2 days, and you order daily. Forecast for 3 days: 150. 95 percent mark: 185. In stock 60, on the way 40
+find: The order
+- Must last | 3 days (2 until arrival, 1 until the next one)
+- Aim, to be enough in 95 percent | 185
+- There already | 60 + 40 = 100
+- Order | 85
+answer: 85. The difference 185 − 150 = 35 is the *safety stock*, the price of not knowing.
+```
+
+Boxes of 12? Then 84 or 96. Goods that spoil in two days? Then the aim goes down. Each of these rules changes the money more than one point of accuracy. So measure at the end what counts: how often was the shelf empty, and how much was thrown away?
+
+> Let people overrule the forecast, and write it down. After three months, compare: where people were better, they know something the model should learn.

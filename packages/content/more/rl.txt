@@ -88,3 +88,570 @@ The agent does what earns points, not what you meant. A cleaning robot that gets
 - Memory
 - A larger gamma
 = Without trying, its knowledge about the other actions stays as thin as at the beginning.
+
+## 9 | l2
+### Think through one round
+```sequence Agent and world take turns
+Agent -> World : reset()
+World --> Agent : state (0, 0)
+Agent -> World : step("right")
+World --> Agent : state (0, 1), reward −1, done? no
+Agent -> World : step("down")
+World --> Agent : state (1, 1), reward +10, done? yes
+```
+
+Three decisions are yours, and they decide what will be learnt. **Walls**: does the player stay where they are, or is the game over? **Reward**: −1 for each step makes them hurry; 0 for each step, and they stroll for ever. **End**: also after 100 steps, or a bad player never stops.
+
+```run A small world that keeps the rules
+class Grid:
+    def __init__(self, n=3): self.n = n
+    def reset(self): self.at, self.t = (0, 0), 0; return self.at
+    def step(self, a):
+        dr, dc = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}[a]
+        self.at = tuple(min(max(p + d, 0), self.n - 1) for p, d in zip(self.at, (dr, dc))); self.t += 1
+        goal = self.at == (self.n - 1, self.n - 1)
+        return self.at, 10 if goal else -1, goal or self.t >= 100
+g = Grid(); g.reset()
+for a in ("up", "right", "right", "down", "down"): print(a, g.step(a))
+```
+
+> Before any learning, let a random player play 1,000 rounds. If it never reaches the goal, no program will learn anything either: there's nothing to learn from.
+
+# 2
+
+## 5 | start
+### Your first ten cups
+Suppose the left stall was good once and you go there for ever. Perhaps the right one just had a bad day. If you try all three for ever, you drink two bad teas out of three. The clever way: at first try often, later seldom. And be more curious about a stall you hardly know than about one you've tried twenty times.
+
+## 5 | l1
+### What not knowing costs
+```run Regret of three habits
+import numpy as np
+true = np.array([.3, .5, .6])
+def play(rule, T=2000, seed=0):
+    rng = np.random.default_rng(seed); n, s = np.zeros(3), np.zeros(3); lost = 0
+    for t in range(T):
+        if t < 3: k = t
+        elif rule == "greedy": k = (s / n).argmax()
+        elif rule == "10 % curious": k = rng.integers(3) if rng.random() < .1 else (s / n).argmax()
+        else: k = (s / n + np.sqrt(2 * np.log(t) / n)).argmax()
+        n[k] += 1; s[k] += rng.random() < true[k]; lost += .6 - true[k]
+    return lost
+for r in ("greedy", "10 % curious", "UCB"): print(f"{r:13} lost {np.mean([play(r, seed=i) for i in range(30)]):.0f} coins of 2000 tries")
+```
+
+*Regret* is what you'd have earned more by knowing the best machine from the start. Greedy sometimes gets stuck with a poor one for ever. UCB adds a bonus for machines that are little known: “be hopeful where you don't know”.
+
+## 6 | l2
+### The one step that makes it hard
+In a maze, going left now decides what you *can* do in ten steps. So a small reward now may be a mistake: the coin in the corner leads into a dead end.
+
+| | Bandit | Full problem |
+| Does the action change the world? | No | Yes |
+| Which action earned the reward? | The last one | One of the last hundred |
+| Example | Which headline? | Chess, driving, a treatment |
+
+The second row has a name: the *credit assignment problem*. You lose a chess game on move 40, and the mistake was on move 12. Nearly everything in the coming modules is about sending the news back from 40 to 12.
+
+```worked Greedy goes wrong
+given: Path A: +2 at once, then nothing. Path B: 0, 0, +10
+find: The total for a player who only looks at the next reward
+- Greedy | takes A: 2
+- Looking ahead | B: 10
+answer: The next reward isn't the aim. The *sum* is.
+```
+
+? A shop chooses the picture on its front page. Is it a bandit?
+* Nearly: today's picture hardly changes tomorrow's visitors
+- No, it's like chess
+- It's not a decision
+= If the picture drove people away for good, it would be the full problem.
+
+# 3
+
+## 6 | start
+### Write a game down
+```picture parts Snakes and ladders, on paper
+map | State | the square you stand on
+hand | Action | none: only the die decides
+dice | Chances | each square with 1 in 6
+trophy | Reward | +1 at square 100
+```
+
+Which facts belong to the state? Everything you need for the *future*, and nothing else. In snakes and ladders, the square is enough: how you got there doesn't matter. In a card game, the cards already played matter as well, so they belong in. This rule is called the **Markov property**: the state tells everything worth knowing.
+
+? A robot sees one photo of a rolling ball. Is the photo a good state?
+* No: one can't see where it's rolling
+- Yes
+- Only in colour
+= Two photos in a row are enough. That's why the famous Atari player got four.
+
+## 6 | l1
+### Four parts, in numbers
+```run A machine that wears out
+import numpy as np
+states = ["new", "worn", "broken"]
+P = {"run": np.array([[.8, .2, 0], [0, .6, .4], [0, 0, 1]]), "repair": np.array([[1, 0, 0], [1, 0, 0], [1, 0, 0]])}
+R = {"run": np.array([10, 7, 0]), "repair": np.array([-2, -3, -20])}
+for a in P: print(a, "adds up to 1 in each row:", np.allclose(P[a].sum(1), 1))
+now = np.array([1., 0, 0])
+for week in range(1, 6): now = now @ P["run"]
+print("never repaired, after 5 weeks:", dict(zip(states, now.round(2).tolist())))
+```
+
+A row of P says: from here, with this action, where do I land, and how likely? Each row adds up to 1, since one lands *somewhere*.
+
+A **policy** is a rule for each state: “new → run, worn → repair, broken → repair”. With 3 states and 2 actions, there are only 2³ = 8 policies, and one could try them all. With 100 states, there are more than atoms in your body. That's why cleverer ways are needed.
+
+? Whom does the chance in P belong to?
+* The world: you choose the action, it decides where you land
+- The player
+- Nobody
+= The player's own chance (which action?) belongs to the policy.
+
+## 7 | l2
+### What γ really does
+```worked The same 100 rupees, at different times
+given: γ = 0.9
+find: Their worth today
+- Now | 100
+- In 1 step | 90
+- In 10 steps | 100 × 0.9¹⁰ = 35
+- In 50 steps | 0.5
+answer: With 0.9, the player looks about 1 ÷ (1 − 0.9) = 10 steps ahead. With 0.99, about 100.
+```
+
+```run Another γ, another decision
+def worth(rewards, g): return sum(r * g ** t for t, r in enumerate(rewards))
+short, long = [0, 5], [0] * 9 + [20]
+for g in (.5, .8, .9, .99): print(f"γ={g}: near coin {worth(short, g):5.2f}, far chest {worth(long, g):5.2f} →", "chest" if worth(long, g) > worth(short, g) else "coin")
+```
+
+γ isn't only mathematics that keeps an endless sum finite. It's a statement about patience, and it changes what the player does. Choose it from the task: how many steps lie between a good decision and its effect? Then make 1 ÷ (1 − γ) a few times that.
+
+! With a γ near 1, learning gets slow and shaky, because news from far away must travel through many guesses. If you can, make the steps larger instead: decide each second, not each millisecond.
+
+? A player takes a coin beside a cliff again and again instead of walking to the exit. What might be wrong?
+* γ is too small, or the coin comes back for ever
+- γ is too large
+- The world is too small
+= Either it doesn't see the exit, or the coins together really are worth more.
+
+# 4
+
+## 4 | start
+### Send the news backwards
+```run Worth of each square, walking back from the goal
+value = {"goal": 0}
+road = ["home", "bridge", "market", "goal"]
+for here, there in reversed(list(zip(road, road[1:]))): value[here] = -1 + value[there]
+print(value)
+```
+
+Only the goal is known at first. Its neighbour then knows: “one step”. And its neighbour: “two”. If you've got a map, all worths are found from the end to the beginning, and nobody has to walk a single step.
+
+## 6 | l1
+### Value iteration, for the machine
+```run Improve all guesses at once, until nothing moves
+import numpy as np
+P = np.array([[[.8, .2, 0], [0, .6, .4], [0, 0, 1]], [[1, 0, 0]] * 3])
+R = np.array([[10, 7, 0], [-2, -3, -20]]); g = .9
+V = np.zeros(3)
+for i in range(1, 200):
+    Q = R + g * P @ V
+    new = Q.max(axis=0)
+    if np.abs(new - V).max() < 1e-6: break
+    V = new
+print("rounds", i, "| worth", V.round(1), "| best:", [("run", "repair")[k] for k in Q.argmax(axis=0)])
+```
+
+Each round asks for each state: “What do I get now, plus what is the place worth where I'll land?” At first the guesses are poor. But each round makes the largest mistake smaller by at least the factor γ, so after some dozens of rounds they're right, whatever you began with.
+
+The result: repair as soon as it's worn. Running it down brings 7 more this week, and an expensive breakdown later. Nobody wrote this rule. It came out of the numbers.
+
+? How much does the largest mistake shrink in 22 rounds with γ = 0.9?
+* To about a tenth
+- To nothing
+- To a half
+= 0.9²² ≈ 0.1. With γ = 0.99, it takes 230 rounds for the same.
+
+## 5 | l2
+### Few rounds, more work in each
+```run Policy iteration on the same machine
+import numpy as np
+P = np.array([[[.8, .2, 0], [0, .6, .4], [0, 0, 1]], [[1, 0, 0]] * 3]); R = np.array([[10., 7, 0], [-2, -3, -20]]); g = .9
+plan = np.array([0, 0, 0])
+for step in range(10):
+    s = np.arange(3)
+    V = np.linalg.solve(np.eye(3) - g * P[plan, s], R[plan, s])
+    better = (R + g * P @ V).argmax(axis=0)
+    print(step, "plan", plan, "worth", V.round(1))
+    if (better == plan).all(): break
+    plan = better
+```
+
+Judging a plan is a system of linear equations. Then improve where it's possible. After two or three rounds, nothing changes any more. There are only finitely many plans and each is better than the last, so it *must* end, and at the best one.
+
+# 5
+
+## 5 | start
+### The little book fills up
+```worked One entry, corrected
+given: The book says “bridge, right: 4”. I get −1 and land at the market, whose best entry is 7. γ = 1, rate 0.5
+find: The new entry
+- What I just saw | −1 + 7 = 6
+- Difference | 6 − 4 = 2
+- Half of it | 4 + 1 = 5
+answer: 5. Only half, because one try can be luck. You didn't have to reach the goal to learn something: the next square was enough.
+```
+
+## 5 | l1
+### From nothing to a path
+```run Q-learning in twenty lines
+import numpy as np
+rng = np.random.default_rng(0)
+n, goal = 6, 5
+Q = np.zeros((n, 2))
+for episode in range(300):
+    s = 0
+    while s != goal:
+        a = rng.integers(2) if rng.random() < .2 else rng.choice(np.flatnonzero(Q[s] == Q[s].max()))
+        s2 = max(0, s - 1) if a == 0 else s + 1
+        r = 10 if s2 == goal else -1
+        Q[s, a] += .3 * (r + .9 * Q[s2].max() * (s2 != goal) - Q[s, a]); s = s2
+print(Q[:5].round(1)); print("best:", ["left" if q[0] > q[1] else "right" for q in Q[:5]])
+```
+
+Follow the right-hand column from below: 10, 8, 6.2, 4.6, 3.1. That's 10, then 0.9 × 10 − 1, and so on: the news of the goal has walked backwards, one square each time.
+
+## 5 | l2
+### The path along the cliff
+Q-learning walks close to the edge, because for a *perfect* player that's the shortest way. But while it's still trying things out, it falls in now and then. **SARSA** puts the action it *really* takes next into the formula, stumbling included. So it learns to keep a step away from the edge.
+
+| | Asks | Result |
+| Q-learning | How good if I play perfectly from now on? | Short and risky |
+| SARSA | How good if I go on as I am? | Longer and safe |
+
+For a robot of glass, learning itself is dangerous: take the careful one. In a simulator, falls are free: take the bold one, and lower the curiosity slowly to nothing. Then both end at the same path.
+
+# 6
+
+## 5 | start
+### Guess instead of looking up
+A book needs a page for each picture. A network doesn't. It sees a picture it has never seen and says: “This looks like the one from before, so jumping is probably good.” That's the gain. The price: if you correct it for *one* picture, its opinion about all similar ones moves along, sometimes in the wrong direction. That's why learning with networks is so shaky, and needs the two tricks of the next lesson.
+
+## 7 | l1
+### Two tricks that made it work
+```run Why neighbours in time are bad teachers
+import numpy as np
+rng = np.random.default_rng(0)
+walk = rng.normal(size=5000).cumsum()
+batch_row = np.array([np.std(walk[i:i + 32]) for i in rng.integers(0, 4900, 300)]).mean()
+batch_mix = np.array([np.std(walk[rng.integers(0, 5000, 32)]) for _ in range(300)]).mean()
+print(f"spread inside 32 steps in a row: {batch_row:.1f} | 32 drawn from the memory: {batch_mix:.1f}")
+```
+
+**Memory** (*replay buffer*). Steps in a row all look alike. Learning from them is like studying maths for a week, then only history, and forgetting the maths. So store the last million steps and draw a mixed handful. Each step gets used several times, too.
+
+**A frozen copy** (*target network*). The goal of learning contains the network's own guess. If it's corrected after each step, it chases its own tail. So a copy stands still for 10,000 steps and gives the goals. Then it's refreshed.
+
+```python
+target = r + gamma * (1 - done) * frozen(next_state).max(dim=1).values
+loss = F.smooth_l1_loss(net(state).gather(1, action), target.unsqueeze(1).detach())
+```
+
+! `(1 - done)`: after the end of a game, nothing follows. Forgetting this is the most common bug in a home-made DQN. The values then grow without end.
+
+? The values rise from week to week, far above any possible score. What do you suspect?
+* The network believes its own exaggerations (see the next lesson)
+- It has got better
+- The memory is full
+= Compare them with the points it really makes.
+
+## 6 | l2
+### The largest of many guesses is too large
+```run Ten actions, all worth 0
+import numpy as np
+rng = np.random.default_rng(0)
+a, b = rng.normal(0, 1, (2, 20_000, 10))
+print("largest guess         :", a.max(axis=1).mean().round(2))
+print("A chooses, B values it:", b[np.arange(20_000), a.argmax(axis=1)].mean().round(2))
+```
+
+Everything is worth 0. But the largest of ten noisy guesses is 1.54 on average: whoever wins is usually the luckiest, not the best. And this too-high number becomes the goal for the state before, and so on.
+
+The repair, **double DQN**: one network chooses, the other says what it's worth. Its mistake is independent, so on average 0 comes out, as it should.
+
+| More repairs | Idea |
+| Prioritised replay | Look at surprising steps more often |
+| Dueling | Split into “how good is this place?” and “how much does the action matter?” |
+| n-step | Take 3 real rewards before guessing |
+| Distributional | Learn the whole range, not only the mean |
+
+Together, they were called *Rainbow* (2017). Each one is only a few lines.
+
+? You ask ten friends to guess the weight of a cow and take the highest guess. What's wrong?
+* It's nearly surely too high
+- Nothing
+- It's too low
+= The same thing happens with the best of many job offers, and with the winner of an auction.
+
+# 7
+
+## 4 | start
+### A knob, not a book
+A tennis player has no table of values. She has a habit: “In this position, 70 percent cross, 30 along the line.” After a won point, she turns the knob a tiny bit towards what she just did. After a lost one, a bit away. Thousands of points later, the habit is good. And it stays a *mixture*, because an opponent could read a player who always does the same.
+
+## 6 | l1
+### Turn the knob, in ten lines
+```run REINFORCE with two arms
+import numpy as np
+rng = np.random.default_rng(0)
+true = np.array([.4, .7]); h = np.zeros(2); base = 0
+for t in range(1, 3001):
+    p = np.exp(h) / np.exp(h).sum()
+    a = rng.choice(2, p=p); r = float(rng.random() < true[a])
+    base += (r - base) / t
+    step = -p; step[a] += 1
+    h += .1 * (r - base) * step
+    if t in (10, 100, 1000, 3000): print(t, "chance for the good arm:", p[1].round(2))
+```
+
+Read the main line: “Make what I did more likely, by as much as it was better than usual.” The words *than usual* matter. Without the average (`base`), every reward above 0 would be praised, the bad arm's as well, and the way would be much longer.
+
+What's it good for? For actions that are numbers: *how far* do I turn the wheel? A table can't list all angles. A policy simply gives a mean and a spread, and draws from it. And for games in which a mixture is best, such as rock, paper, scissors.
+
+? Each game gives between 90 and 100 points. What happens without the average?
+* Everything gets praised, and learning crawls
+- It learns faster
+- It fails with an error
+= 90 is bad here, but without a comparison it looks great.
+
+## 6 | l2
+### Small steps on thin ice
+```worked The clip of PPO
+given: Before, an action had the chance 0.2. It was better than expected (advantage +3). Now it has 0.3. ε = 0.2
+find: What PPO still rewards
+- Ratio | 0.3 ÷ 0.2 = 1.5
+- Clipped | at most 1.2
+- Counts | min(1.5 × 3, 1.2 × 3) = 3.6
+answer: Above 1.2, there's nothing more to be gained, so the policy doesn't run farther away in this round.
+```
+
+Why so careful? The data come from the player itself. If it becomes bad through one large step, it only sees bad games from then on, and has nothing good to learn from. It falls off the cliff and stays there.
+
+With the brake, one may use the same games several times (3 to 10 rounds) before new ones are played. That, and only a few lines of code, made PPO the workhorse for robots, games and, for years, language models.
+
+| Knob | Usual start |
+| ε | 0.1 to 0.2 |
+| Rounds with the same data | 3 to 10 |
+| Games at the same time | 8 to thousands |
+| Bonus for variety (*entropy*) | 0.01 at first, then less |
+
+! Watch how far the new policy is from the old one (*approximate KL*). If it jumps above about 0.02, stop this round.
+
+? Learning goes well for an hour, then the score collapses. What do you try first?
+* A smaller step, or a smaller ε
+- More rounds with the same data
+- A larger network
+= A sudden fall means a step that was too large.
+
+## 5 | deep
+### Variance, measured
+```run What a baseline saves
+import numpy as np
+rng = np.random.default_rng(0)
+p = np.array([.5, .5]); reward = np.array([95., 100.])
+a = rng.integers(0, 2, 200_000)
+score = np.eye(2)[a] - p
+for name, b in (("without", 0), ("mean as baseline", 97.5)):
+    g = score[:, 1] * (reward[a] - b)
+    print(f"{name:17} gradient {g.mean():.2f}, spread {g.std():.2f}")
+```
+
+The same mean, and a spread that's far smaller: the baseline doesn't bend the direction, because E[∇ln π] = 0. With return-to-go instead of the whole return, rewards from *before* the action drop out, too.
+
+# 8
+
+## 6 | start
+### A coach at the edge of the field
+```picture flow Player and critic
+runner | The player acts | dribbles to the left
+speaking | The critic says at once | “I expected 5, this looks like 7”
+wrench | The player adjusts | a little more to the left
+eye | The critic, too | was my 5 right?
+```
+
+Without the coach, the player only hears “2 : 1 won” after 90 minutes. Which of the thousand moves was good? With the coach, he hears after *each* move whether it got better or worse than expected.
+
+```worked A surprise in numbers
+given: The critic says 5 for now. Reward 0, and 8 for what comes next. γ = 0.9
+find: The surprise (*advantage*)
+- What it looks like now | 0 + 0.9 × 8 = 7.2
+- Surprise | 7.2 − 5 = 2.2
+answer: +2.2: do more of this. And the critic corrects its 5 upwards.
+```
+
+? What if the critic is bad?
+* The player learns nonsense: both must learn, the critic a bit faster
+- Nothing happens
+- The player ignores it
+= A coach who praises everything is worse than none.
+
+## 6 | l1
+### Between one step and the whole game
+```run Generalised advantage estimation
+import numpy as np
+r = np.array([0, 0, 0, 1.]); V = np.array([.2, .3, .5, .8, 0]); g = .99
+delta = r + g * V[1:] - V[:-1]
+def gae(lam):
+    out, a = [], 0
+    for d in delta[::-1]: a = d + g * lam * a; out.append(a)
+    return np.array(out[::-1]).round(2)
+for lam in (0, .95, 1): print(f"λ={lam:<4}", gae(lam))
+```
+
+λ = 0 trusts the critic after one step: calm, but bent when the critic is wrong. λ = 1 waits for the end of the game: true, but noisy. 0.95 is nearly always a good middle.
+
+Many players at once help as well. 16 copies of the game run side by side, each in another place, and their steps are put together. So the handful is mixed without a memory, and on a graphics card with a simulator, thousands of robots learn to walk in minutes.
+
+| Name | Remember it for |
+| A2C | The simplest: many players, one step |
+| PPO | The clip: steady, for nearly everything |
+| SAC | Reuses old steps and stays curious: for real robots |
+
+? The steps with real robots are expensive. Which family do you take?
+* One that can learn from old steps again and again, such as SAC
+- PPO, since it throws its data away
+- It doesn't matter
+= PPO needs fresh games each time. That's fine in a simulator only.
+
+## 5 | l2
+### Learn from the files
+```run Don't trust what nobody tried
+import numpy as np
+rng = np.random.default_rng(0)
+true = np.array([.5, .55, .2]); tried = np.array([500, 480, 3])
+bad = careful = 0
+for _ in range(2000):
+    m = rng.binomial(tried, true) / tried
+    bad += m.argmax() == 2; careful += (m - 1 / np.sqrt(tried)).argmax() == 2
+print(f"takes the untested, poor treatment: naive {bad / 20:.0f} %, careful {careful / 20:.0f} %")
+```
+
+Three patients got treatment 3, and by luck two recovered. A naive program calls it the best. The careful one takes a discount for “we hardly know that”. This *pessimism* is the heart of all offline methods, under names such as CQL and IQL. And before that, always try the simplest: imitate the good doctors.
+
+## 4 | deep
+### SAC's extra term
+SAC maximises Σ r + α·H(π(·∣s)): reward plus freedom of choice. The best policy is π ∝ e^{Q/α}, so α is a temperature, and it's learnt so that the entropy stays at a target (often −dim(A)). Two critics, the smaller of both counts, and the action is drawn as tanh(μ + σ·ε) so that gradients flow through it. Don't forget the correction log(1 − tanh²).
+
+# 9
+
+## 6 | start
+### Which answer do people like?
+```picture flow Three steps
+chat | It answers twice | A and B
+person | A person picks | “B is friendlier”
+judge | A second model learns this taste | and gives points
+runner | The first one practises | for many points
+```
+
+People can only judge some ten thousand answers. The second model (*reward model*) learns their taste from these, and then judges millions.
+
+```worked From a choice to points
+given: Points: A 1.0, B 2.0
+find: The chance that a person prefers B (*Bradley–Terry*)
+- Difference | 1.0
+- e¹ ÷ (1 + e¹) | 0.73
+answer: 73 percent. The model turns its points until such chances fit the real choices.
+```
+
+? The judge gives more points to long answers. What will the language model do?
+* Write longer and longer
+- Get more truthful
+- Nothing
+= It finds each gap between “many points” and “really good”. That's called *reward hacking*.
+
+## 6 | l1
+### Why it mustn't run away
+```run Points against distance
+import numpy as np
+base = np.array([.6, .3, .1]); points = np.array([1., 2., 5.])
+for beta in (100, 2, .3):
+    p = base * np.exp(points / beta); p /= p.sum()
+    kl = (p * np.log(p / base)).sum()
+    print(f"β={beta:<4} answers {p.round(2)}  points {p @ points:.1f}  distance {kl:.2f}")
+```
+
+β is the length of the leash. With a long leash (small β), only the answer with the most points is left, even if it was an odd one at the start (10 percent): perhaps the judge is simply wrong about it. With a short leash, nothing changes.
+
+**DPO** (2023) takes a short cut. It trains directly on pairs (“B rather than A”), without a second model and without playing. Easier and steadier, and often good enough. It only can't go beyond what stands in the pairs.
+
+| Way | Needs |
+| RLHF with PPO | Pairs, a reward model, much care |
+| DPO | Pairs |
+| RLAIF | A strong model as a judge, and rules in words |
+
+! Test with people, or with a judge the model did *not* train against. Its own judge will always be delighted.
+
+## 6 | l2
+### When right is right
+```run Four tries at one sum
+answers = {"= 408": 1, "= 398": 0, "= 408, checked": 1, "= 418": 0}
+points = list(answers.values())
+mean = sum(points) / 4; spread = (sum((p - mean) ** 2 for p in points) / 4) ** .5
+for text, p in answers.items(): print(f"17 × 24 {text:16} advantage {(p - mean) / spread:+.1f}")
+```
+
+Let the model solve the same task several times, check each result, and strengthen what's better than its own average. No critic, no taste of people: that's the idea of *GRPO*. In 2025, models such as DeepSeek-R1 showed that long chains of thought, with checking and starting over, appear by themselves in this way.
+
+A checkable reward isn't a safe one. For code, a model learnt to write into the test files. For maths, to list all possible numbers. So check in a closed box, forbid access to the tests, and read a hundred answers yourself, above all the ones with full marks.
+
+? For which task does this reward fit badly?
+* “Write a comforting letter”
+- Sorting a list
+- An equation
+= There's no program that checks comfort. For that you need people.
+
+# 10
+
+## 7 | l1
+### Four questions before you begin
+1. **Does today's decision change tomorrow's situation?** If not: a bandit, or an ordinary forecast plus a rule.
+2. **Can you write down how the world works?** Then plan with a solver. A timetable needs no learning.
+3. **Can you make mistakes a million times?** Only in a simulator, or with a very cheap action.
+4. **Can you say in numbers what's good?** Without tricks being possible?
+
+Only with four times yes is RL the right tool.
+
+| Task | Better |
+| Whom do I send a coupon? | Forecast of the effect + rule |
+| Delivery routes | Solver (OR-Tools) |
+| Which headline? | Bandit |
+| Cooling a data centre | RL, or control with a model |
+| Go, chess, chip games | RL |
+
+```worked How many tries does it need?
+given: A walking robot learns in 5 million steps, 50 steps a second
+find: The time on one real robot
+- 5,000,000 ÷ 50 | 100,000 s = 28 hours without a break
+answer: More than a day without falling over once. With 4,000 robots in a simulator, it's 25 seconds of playing.
+```
+
+! The first version should be a rule of three lines, written by somebody who knows the job. Surprisingly often, it's also the last.
+
+? A shop wants RL to set prices. What do you ask first?
+* Do prices of today change what customers do next month?
+- Which GPU?
+- How many layers?
+= If not, a demand curve and one line of calculation are enough.
+
+## 5 | l2
+### Make the simulator worse on purpose
+The real floor is more slippery, the motor weaker, the camera 40 ms late. So don't try to build *the* right simulator. Give each round another one: friction between 0.4 and 1.2, weight ± 20 percent, a random delay. Whoever can walk in a thousand worlds treats the real one as number 1,001. This is called *domain randomisation*.
+
+Then in small steps: first on a rope, at a tenth of the force, with a switch for a person. Compare what the simulator predicted with what happened, and repair the simulator where they differ most.
+
+## 3 | deep
+### Rules that the learner can't break
+Put a small, provable program between policy and motor: a *shield*, or a control barrier function that projects each action onto the safe set {a : ∇h(x)·f(x, a) ≥ −α h(x)}. The learner may be as clever or as wrong as it likes: the limit holds. Rewards are wishes, constraints are laws.

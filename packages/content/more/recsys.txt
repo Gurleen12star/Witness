@@ -80,3 +80,590 @@ Whoever trains on clicks gets headlines that promise more than they keep. Whoeve
 - He'll like it
 - The film is bad
 = In implicit data, silence isn't a no. That's why missing entries need special treatment.
+
+## 8 | l2
+### Work out one tip by hand
+```worked Which course for Dev?
+given: Likes (1) and nothing (0). Dev: SQL 1, Python 1. Asha: SQL 1, Python 1, Excel 1. Meera: Design 1, Python 1
+find: Who's most like Dev, and what follows
+- Dev and Asha | 2 in common ÷ √(2 × 3) = 0.82
+- Dev and Meera | 1 ÷ √(2 × 2) = 0.5
+- Excel | 0.82, Design | 0.5
+answer: Excel first, then Design. Courses he has already are taken out *before* sorting.
+```
+
+Do the steps in this order, and look at each result before you go on. First the table: who liked what? Then the plain list by popularity: it's your bar, and it must work for somebody without a history. Then the neighbours. At the end the new student, for whom all likenesses are 0: your program should fall back to the popular list, not crash on a division by zero.
+
+> Print *why*: “because Asha, who is like you, took Excel”. When a tip looks strange, this line shows the mistake in a second.
+
+? All of Dev's neighbours liked Python. Do you recommend it to him?
+* No, he has it already
+- Yes, it has the most votes
+- Only on Mondays
+= The most common bug in first versions. For films seen once, it's the same. For rice and soap, it isn't: people buy those again.
+
+# 2
+
+## 7 | start
+### Two friends give advice
+| | Friend one: “Everybody likes it” | Friend two: “It's like yours” |
+| Needs to know about you | Nothing | One thing you liked |
+| Works for a new film | No, nobody has seen it | Yes, he knows what it's about |
+| Gets boring because | All get the same | You only get more of the same |
+
+```run Both friends, asked at once
+films = {"Chess Queen": ({"chess", "drama"}, 40), "Fast Cars 9": ({"cars", "action"}, 95), "The Tournament": ({"chess", "true story"}, 12), "Love in Goa": ({"romance", "beach"}, 80)}
+liked = "Chess Queen"
+others = [f for f in films if f != liked]
+print("popular :", max(others, key=lambda f: films[f][1]))
+print("similar :", max(others, key=lambda f: len(films[f][0] & films[liked][0])))
+```
+
+One says Fast Cars, the other The Tournament, with only 12 fans. Neither is wrong. Good systems ask both, and show a mixture.
+
+? A film comes out today. Which friend can recommend it?
+* The second: he knows what's in it
+- The first
+- Neither
+= Nobody has seen it yet, so there are no votes. But its topics are known.
+
+## 7 | l1
+### Popular, but fairly counted
+```run Ten votes against a thousand
+from math import exp
+things = {"new hit": (90, 100, 2), "old classic": (5000, 9000, 900), "one fan": (1, 1, 5)}
+for name, (likes, shown, days) in things.items():
+    raw = likes / shown
+    careful = (likes + 20 * .3) / (shown + 20)
+    now = careful * exp(-days / 180)
+    print(f"{name:12} raw {raw:.2f}  careful {careful:.2f}  careful and fresh {now:.2f}")
+```
+
+By the raw share, “one fan” wins with 100 percent. Adding 20 invented average votes repairs that. Then age: yesterday's likes count more than those of three years ago.
+
+Popularity isn't one list. *Popular in Pune*, *this week*, *among beginners*: each of these is better than the general one, and needs no idea of the person. For a guest without an account, it's the best you have. And it's the bar every clever system has to jump over. Many don't.
+
+| Trap | Repair |
+| The top list feeds itself | Count likes *per time shown* |
+| A few buy in bulk | Count people, not pieces |
+| Christmas in January | A shorter memory |
+
+? Why divide by how often it was shown?
+* What's always at the top gets clicks because of its place
+- To get smaller numbers
+- It isn't needed
+= 5,000 likes are a lot, unless a million people saw it.
+
+## 7 | l2
+### Rare words count more
+```run Describe films by their topics
+from math import log, sqrt
+films = {"A": "drama chess", "B": "drama love", "C": "chess true", "D": "drama war"}
+docs = {k: v.split() for k, v in films.items()}
+idf = {w: log(4 / sum(w in d for d in docs.values())) for d in docs.values() for w in d}
+vec = {k: {w: idf[w] for w in d} for k, d in docs.items()}
+def cos(a, b):
+    return sum(a[w] * b.get(w, 0) for w in a) / sqrt(sum(v * v for v in a.values()) * sum(v * v for v in b.values()))
+print({w: round(v, 2) for w, v in idf.items()})
+print("like A:", {k: round(cos(vec["A"], vec[k]), 2) for k in "BCD"})
+```
+
+“Drama” is on three of four films and says little. “Chess” is on two and says more, so C comes before B and D.
+
+You don't have to tag by hand any more. A language model turns each description into a vector, a picture model does the same with the poster, and “similar” becomes “close by”.
+
+Its weakness is the *bubble*. Whoever bought one tent gets ten tents. So limit how many of a kind may be in the list, and ask which things *go together* (tent and sleeping bag) rather than which are alike.
+
+? You liked one film about chess. How sure is it that you like chess?
+* Not very: perhaps you liked the actress
+- Completely
+- Not at all
+= The reason isn't in the data. After three likes, a pattern shows.
+
+# 3
+
+## 7 | start
+### Find your twin
+| | Film 1 | Film 2 | Film 3 | Film 4 |
+| Asha | 👍 | 👍 | 👍 | ? |
+| Ravi | 👍 | 👍 | 👍 | 👍 |
+| Zoya | 👎 | 👍 | 👎 | 👎 |
+
+Whom do you ask about film 4? Ravi agrees with Asha three times of three, Zoya once. So Ravi's “yes” counts more. Nobody had to know what the films are *about*. The table alone knew it. That's the magic of this method, and its name is *collaborative filtering*: people help each other without knowing it.
+
+? Somebody has only rated one film. How good is their twin?
+* Hardly to be trusted: one match may be chance
+- Perfect, if it matches
+- They have none
+= Demand at least five in common, or make likeness from few matches smaller.
+
+## 7 | l1
+### Compare things, not people
+```run “People who bought this …”
+from math import sqrt
+baskets = [{"tea", "milk", "sugar"}, {"tea", "milk"}, {"tea", "biscuits"}, {"milk", "bread"}, {"rice", "dal"}, {"tea", "milk", "biscuits"}, {"rice", "milk"}]
+def count(*x): return sum(all(i in b for i in x) for b in baskets)
+for other in ("milk", "biscuits", "rice"):
+    both = count("tea", other)
+    print(f"tea & {other:9} together {both}, cosine {both / sqrt(count('tea') * count(other)):.2f}")
+```
+
+In 2003, Amazon described why it compares *things*: there are far fewer of them than people, and they change more slowly. The table of neighbours is worked out at night and only looked up by day. Your last click counts at once, without any new training.
+
+Divide by how common both are. Otherwise milk is the neighbour of everything, simply because it's in every second basket.
+
+| | People like you | Things like this |
+| Changes | With each click | Slowly |
+| Can explain itself | “Others liked it” | “Because you bought tea” |
+| Ten million people | Heavy | Fine |
+
+! “Bought together” isn't “fits together”. Batteries go with torches. Two different torches were *compared*, and one was sent back.
+
+? The table of neighbours is a week old. How bad is it?
+* Mostly fine, except for new goods
+- Useless
+- It has to be worked out each second
+= Tea and milk will still go together next week.
+
+## 5 | l2
+### One step of learning, by hand
+```worked Nudge two small vectors
+given: Person (1, 0.5), film (0.8, 0.4), rating 2 above average, rate 0.1
+find: The new person vector
+- Guess | 0.8 + 0.2 = 1.0
+- Error | 2 − 1 = 1
+- Change | 0.1 × 1 × (0.8, 0.4) = (0.08, 0.04)
+answer: (1.08, 0.54). The person moves a little towards a film they liked more than expected. Millions of such nudges, and people stand near what they like.
+```
+
+Two numbers for each person and film are only for drawing. Real systems use 50 to 200. The averages of the person (“always gives 5”) and of the film (“everybody likes it”) are taken out first: they explain more than the taste does.
+
+# 4
+
+## 5 | start
+### Read the map
+Distances on this map mean: how probably will you like it? Two films side by side needn't be of the same kind. They're liked by the *same people*. So a cookery show may lie beside a quiz, and nobody can say why, until one sees that both are watched at dinner.
+
+Your own point moves with everything you watch. After five horror films in a row, you live next door to horror. That's useful tonight, and wrong if your cousin borrowed your phone.
+
+## 6 | l1
+### Two towers, one meeting point
+```run A new person gets tips at once
+import numpy as np
+rng = np.random.default_rng(0)
+person_side = {"hindi": [1, 0], "english": [0, 1], "student": [.4, .3], "evening": [.2, 0]}
+item_side = {"hindi song": [1, .1], "english podcast": [.1, 1], "maths in hindi": [.9, .4]}
+user = np.sum([person_side[f] for f in ("hindi", "student", "evening")], axis=0)
+scores = {k: round(float(np.dot(user, v)), 2) for k, v in item_side.items()}
+print("never seen before, and still:", sorted(scores.items(), key=lambda s: -s[1]))
+```
+
+Nobody has to have an own number any more. Language, age, the time of day and the last five clicks go into one network, topic and text of the thing into another. Both end in a vector of the same length, and closeness is the guess.
+
+Why keep both apart until the end? Because then all ten million *things* can be worked out at night and put into an index. When you come, only *your* tower runs, and the index finds the nearest hundred in a few milliseconds.
+
+? What can two towers *not* do?
+* Use facts about the pair, such as “has seen it three times already”
+- Handle new people
+- Be fast
+= Such facts exist only for both together. The next stage uses them.
+
+## 6 | l2
+### The order tells the story
+```run What usually comes next?
+from collections import Counter, defaultdict
+trips = [["tent", "bag", "stove"], ["tent", "bag", "lamp"], ["bag", "stove"], ["phone", "case"], ["tent", "bag", "stove"], ["phone", "charger", "case"]]
+next_after = defaultdict(Counter)
+for t in trips:
+    for a, b in zip(t, t[1:]): next_after[a][b] += 1
+print("after bag:", next_after["bag"].most_common(2))
+print("after tent:", next_after["tent"].most_common(1))
+```
+
+This simple table (*Markov chain*) only looks at the last thing. A small transformer (SASRec, 2018) looks at the last 50, and finds out by itself which of them matter: the same idea as in a language model, with goods in place of words.
+
+It pays where the mood changes quickly: music, videos, a shopping trip. For books, where you read one a month, the general taste says more.
+
+! Train on the past only. If you hide a random click in the middle and guess it, the model sees what came *after*. A phone case after the gap makes the phone easy to guess.
+
+? Someone has just bought a washing machine. What should come next?
+* Things that go with it, not nine more washing machines
+- Similar washing machines
+- The bestseller list
+= “Similar” is right before buying, “goes with it” after.
+
+# 5
+
+## 6 | start
+### Worth of a place
+```worked Two lists with the same three hits
+given: The worth of place k is 1 ÷ log₂(k + 1): 1, 0.63, 0.5, …, place 8: 0.32, 9: 0.30, 10: 0.29
+find: The gain of both lists (*DCG*)
+- List A: 1, 2, 3 | 1 + 0.63 + 0.5 = 2.13
+- List B: 8, 9, 10 | 0.32 + 0.30 + 0.29 = 0.91
+answer: The best possible is 2.13. So A has 1.0, and B 0.43. This share is called *NDCG*, and it's the most used number for lists.
+```
+
+? On a phone, only three tips fit. Which number do you look at?
+* How good the first three are
+- All of the first hundred
+- The mean of everything
+= Whoever measures at 100 improves something nobody sees.
+
+## 6 | l1
+### Four numbers for one list
+```run Judge a list
+from math import log2
+shown = ["a", "b", "c", "d", "e"]; liked = {"b", "e", "z"}
+hits = [x in liked for x in shown]
+print("precision@5:", sum(hits) / 5)
+print("recall@5   :", round(sum(hits) / len(liked), 2))
+print("first hit  :", 1 / (hits.index(True) + 1), "(reciprocal rank)")
+best = sum(1 / log2(k + 2) for k in range(min(5, len(liked))))
+print("NDCG@5     :", round(sum(h / log2(k + 2) for k, h in enumerate(hits)) / best, 2))
+```
+
+| Number | Question | For |
+| Precision | How much of it was good? | Few places |
+| Recall | How much of the good was in it? | The first, rough stage |
+| Reciprocal rank | How far must I scroll to the first good one? | Search |
+| NDCG | Is the best on top? | The final list |
+
+Take the average over **people**, not over clicks. Otherwise ten heavy users decide what's good for everybody. And look at groups: new ones, small towns, other languages.
+
+! “Not clicked” often only means “not seen”. The old system chose what was shown. So these numbers favour lists that look like the old ones. In the end, only a test with real people tells.
+
+## 6 | l2
+### Choose the goal with care
+```run Three goals, three winners
+videos = {"shocking headline": (900, .1, 60), "solid course": (200, .8, 5), "funny clip": (600, .6, 10)}
+goals = {"clicks": lambda c, w, h: c, "watched to the end": lambda c, w, h: c * w, "…minus 10 for each “hide”": lambda c, w, h: c * w - 10 * h}
+for g, f in goals.items(): print(f"{g:28}", max(videos, key=lambda v: f(*videos[v])))
+```
+
+The system does exactly what you ask for, and not what you meant. For clicks, it finds the shocking headline. As soon as staying counts, and hiding hurts, the funny clip wins. And the course? It would only win if somebody asked: “Were you glad you watched it?”
+
+So combine three kinds of signals: quick ones (click), honest ones (finished, saved, came back tomorrow) and rare but clear ones (“less of this”, a question once a month). And keep a number for harm that must not rise, whatever the others do.
+
+? A change brings 5 percent more clicks, and 2 percent fewer people come back next month. Good?
+* No: you're selling the future
+- Yes, more is more
+- It makes no difference
+= The slow number is nearly always the true one.
+
+## 2 | deep
+### Interleaving
+Mix the lists of A and B place by place for the *same* person (team draft), and count from which one the clicks come. Since each person compares both, it needs 10 to 100 times fewer people than an A/B test to find the better ranker. It doesn't measure long-term effects, so it's a sieve before the A/B test.
+
+# 6
+
+## 6 | start
+### Footprints in the sand
+| Footprint | What it might mean | How strong |
+| Watched to the end | Liked it | Strong |
+| Clicked, gone after 5 seconds | Was fooled | Weak, perhaps a *no* |
+| Bought | Needs it, or a present | Strong |
+| Scrolled past | Not seen, not now, or no | Very weak |
+
+```worked How many of each?
+given: 1,000 people see a film. 300 click, 90 finish it, 4 give stars
+find: What you can learn from
+- Stars | 4
+- Finished | 90
+- Clicks | 300
+answer: 20 to 75 times more footprints than stars. They're less clear, but there are plenty.
+```
+
+? Ravi played the same song 40 times. Is he 40 times as happy as with one play?
+* No: he likes it a lot. Count the logarithm, or stop at 10
+- Yes
+- That's a mistake in the data
+= Perhaps he fell asleep with the music on.
+
+## 3 | l1
+### Who's a good “no”?
+Pick some things the person did *not* touch as examples for “no”. Purely random ones are too easy: nobody mixes up a tent and a violin. Popular ones that were ignored teach more, since the person probably saw them. But if you only take the hardest, you catch things they'd have loved and never met. A mixture works best.
+
+## 6 | l2
+### How much is the first place worth?
+```run Take the place out of the clicks
+import numpy as np
+rng = np.random.default_rng(0)
+seen = np.array([1, .6, .35, .2]); good = {"A": .10, "B": .20}
+clicks, shown, corrected = {"A": 0, "B": 0}, {"A": 0, "B": 0}, {"A": 0., "B": 0.}
+for _ in range(40_000):
+    for item, place in (("A", 0), ("B", 3)) if rng.random() < .9 else (("B", 0), ("A", 3)):
+        hit = rng.random() < seen[place] and rng.random() < good[item]
+        clicks[item] += hit; shown[item] += 1; corrected[item] += hit / seen[place]
+for i in "AB": print(i, "raw", round(clicks[i] / shown[i], 3), "| corrected", round(corrected[i] / shown[i], 3), "| true", good[i])
+```
+
+Raw, A looks nearly twice as good as B, only because it nearly always stood on top. If each click is divided by the chance that this place was *seen* at all, the truth comes back.
+
+Where do these chances come from? Swap neighbouring places now and then for a few people. If the same thing gets a third less on place 2, that's the effect of the place. Some teams give the place to the model as a column while training, and set it to “first” for everybody when it's used.
+
+? A thing on place 40 got no clicks. What do you conclude?
+* Nothing: hardly anybody saw it
+- It's bad
+- Take it out
+= No clicks without views aren't an opinion.
+
+# 7
+
+## 4 | start
+### Four sieves, one after the other
+```worked Ten thousand things, 100 ms
+given: Looking closely at one thing takes 0.5 ms, a rough look 0.0001 ms
+find: The time for looking closely at everything, and for two stages
+- Everything closely | 10,000,000 × 0.5 ms = 83 minutes
+- First roughly | 10,000,000 × 0.0001 = 1 s, and with an index 5 ms
+- Then 100 closely | 50 ms
+answer: 55 ms instead of 83 minutes. What the first sieve loses, the second can't bring back: so the first must be generous.
+```
+
+## 6 | l1
+### Several nets into the same lake
+```picture flow From a million to ten
+fish | Fetch | 5 sources with 200 each
+scissors | Clean | sold out, seen, not allowed
+magnifier | Rank | the good model, 500 pairs
+shuffle | Arrange | not three of the same in a row
+```
+
+Why five sources? Each one is blind somewhere. “Like your last click” forgets your other tastes, “popular” knows nobody, “new” knows no history. Together they catch what one alone would miss.
+
+```run Which net catches what?
+nets = {"similar": {1, 2, 3, 4}, "neighbours": {3, 4, 5}, "popular": {9, 1}, "new": {20}}
+wanted = {2, 5, 20}
+found = set().union(*nets.values())
+print("together", len(found & wanted), "of", len(wanted))
+for n in nets: print(f"without {n:11}", len(set().union(*(v for k, v in nets.items() if k != n)) & wanted))
+```
+
+That's how you decide whether a source is worth keeping: leave it out and count what's missing.
+
+? The ranker is brilliant, and the tips are still bad. Where do you look first?
+* Were the good things among the 500 at all?
+- At the ranker again
+- At the colour of the page
+= Measure the *recall* of the first stage by itself.
+
+## 6 | l2
+### Three kinds of columns
+| About | Examples |
+| You | Language, what you usually spend, time since your last visit |
+| The thing | Age, price, share of “finished” in the last week |
+| **You and the thing** | Seen before? Same author as last week? How far from your usual price? |
+
+The third kind carries the most, and it's the reason why this stage is so much better than the first. Trees with 50 such columns are a strong start.
+
+```worked Three guesses, one number
+given: For a tip: click 0.2, bought after the click 0.1, sent back 0.3. A purchase brings 100 rupees, a return costs 60
+find: The value
+- Bought | 0.2 × 0.1 = 0.02
+- Gain | 0.02 × (100 − 0.3 × 60) = 1.64
+answer: 1.64 rupees a view. Sort by it, and clicks alone don't rule any more.
+```
+
+! A chance of 0.2 must really mean 1 in 5. When numbers are multiplied, their mistakes are, too. So check how well they're *calibrated*, not only the order.
+
+? “Average rating of the thing, over all time”: what's dangerous about this column in training?
+* It contains ratings from after the click you're learning from
+- It's too slow
+- Nothing
+= Take the value of that day. Otherwise the model looks into the future.
+
+# 8
+
+## 5 | start
+### Nine times the usual, once the new
+```run Always the favourite, or now and then another?
+import random
+random.seed(4)
+true = {"usual": .6, "round the corner": .8}
+def dinner(curious, days=1000):
+    ate, liked, total = {k: 1 for k in true}, {"usual": 1, "round the corner": 0}, 0
+    for _ in range(days):
+        best = max(true, key=lambda k: liked[k] / ate[k])
+        pick = random.choice(list(true)) if random.random() < curious else best
+        good = random.random() < true[pick]
+        ate[pick] += 1; liked[pick] += good; total += good
+    return total
+print("never curious:", dinner(0), "good dinners | 1 in 10:", dinner(.1))
+```
+
+One bad evening round the corner, and the first person never goes again. The curious one finds out after a few weeks that it was only bad luck.
+
+## 6 | l1
+### Try what you know least about
+```run Thompson sampling
+import numpy as np
+rng = np.random.default_rng(1)
+true = np.array([.04, .05, .07]); a, b = np.ones(3), np.ones(3)
+shown = np.zeros(3, int)
+for _ in range(20_000):
+    k = rng.beta(a, b).argmax()
+    hit = rng.random() < true[k]
+    a[k] += hit; b[k] += 1 - hit; shown[k] += 1
+print("shown:", shown, "| found:", (a / (a + b)).round(3))
+```
+
+For each title, it keeps a belief about how good it is, as a *curve* and not a number. It draws one value from each curve and shows the highest. A title seen seldom has a wide curve, so now and then it draws high and gets its chance. One that's clearly bad hardly ever does. Curiosity fades by itself where the answer is known.
+
+| Way | Tries new things |
+| ε-greedy | In 10 percent of cases, any of them, also the hopeless |
+| Upper bound (UCB) | Always the one with the highest “could still be” |
+| Thompson | By chance, weighted by doubt |
+
+? A title was shown 3 times without a click. What happens next with Thompson?
+* It gets more tries: three views say very little
+- It's never shown again
+- It gets half of all views
+= At a rate of 5 percent, three misses are quite normal.
+
+## 6 | l2
+### Know, or earn?
+| | A/B test | Bandit |
+| Result | “B is better by 1.2 ± 0.4” | “We're now mostly showing B” |
+| Costs | Half see the worse one until the end | Less |
+| Good for | A new design that stays for years | Headlines that live for a day |
+| Weak when | There are 200 versions | The answer comes weeks later |
+
+```worked What does waiting cost?
+given: 100,000 visitors, A brings 4 rupees, B 5
+find: What's lost with a 50/50 test on all, and with a bandit that shows A to 8 percent
+- Test | 50,000 × 1 = 50,000 rupees
+- Bandit | 8,000 rupees
+answer: The bandit is cheaper by 42,000. In return, it can't say how sure it is of the difference, since it hardly showed A.
+```
+
+You can have a bit of both: a bandit that never gives any version less than 5 percent. These 5 percent keep the numbers honest, and they notice when A gets better in winter.
+
+! Bandits take “better now” for “better”. If B is only good on weekends and you begin on a Saturday, it falls in love with B.
+
+? You must decide which of two checkout pages stays for years. What do you take?
+* An A/B test
+- A bandit
+- Your favourite
+= Here, you want to *know*, and the cost of a week of testing is small.
+
+# 9
+
+## 6 | start
+### See the snowball roll
+```run Equal songs, unequal lives
+import random
+random.seed(2)
+plays = [10, 5]
+for day in range(1, 1001):
+    show = 0 if plays[0] >= plays[1] else 1
+    plays[show] += random.random() < .5
+    if day in (10, 100, 1000): print(f"day {day:<5} A {plays[0]:<4} B {plays[1]}")
+```
+
+B never gets another chance, although it's just as good. Five clicks on the first day decided its life. The numbers now “prove” that A is a hundred times as popular, and the next model learns it as a fact.
+
+The way out: show by chance now and then, count likes *per view*, and give new things a small, guaranteed stage.
+
+? Which number would have shown that both songs are equal?
+* Clicks for each time shown
+- Clicks altogether
+- The date of birth of the singer
+= A: half of all views. B: half of all views. The sum alone is blind.
+
+## 7 | l1
+### Break the circle in four places
+| Where | How |
+| Collecting | Keep 1 to 5 percent of views random: clean data |
+| Training | Weigh by the chance of having been shown |
+| Showing | At most 3 of 10 from the same topic |
+| People | A button “less of this”, and one to begin anew |
+
+```run How narrow does a feed get?
+import numpy as np
+def feed(mix, rng, days=300):
+    taste, seen = np.array([.3, .25, .25, .2]), np.ones(4)
+    for _ in range(days):
+        p = (1 - mix) * (seen ** 2 / (seen ** 2).sum()) + mix / 4
+        k = rng.choice(4, p=p); seen[k] += rng.random() < taste[k] * 2
+    return (seen / seen.sum())
+for mix in (0, .2):
+    top = np.mean([feed(mix, np.random.default_rng(s)).max() for s in range(100)])
+    print(f"share of the largest topic with {mix:.0%} mixed in: {top:.0%}")
+```
+
+The person's real taste is spread almost evenly over four topics. The feed without a mixture makes nearly a single one of it. It didn't *find* the taste, it *made* it.
+
+! More of the same isn't always harmless. With diets, anger or conspiracy tales, the narrow feed can hurt people. Here you need rules by people, not only a better mixture.
+
+? You ask people whether the list is good, and they say yes. Is everything fine?
+* Not surely: they can't miss what they've never been shown
+- Yes
+- People always lie
+= So test now and then with something quite different.
+
+## 5 | l2
+### Count who gets seen
+```worked How unequal is it?
+given: 100 sellers. The top 5 get 60 percent of the views, the 50 smallest together 2 percent
+find: The views for each, with 100,000 a day
+- Top 5 | 12,000 each
+- Lowest 50 | 40 each
+answer: 300 to 1. Whether that's fair depends: are they 300 times as good, or were they only there first?
+```
+
+A simple help: each new seller gets 200 views in good places. After that, their own share of clicks decides. It costs little, and without it nobody new would come. Without new ones, the shop grows old. Tell sellers the rules, too: a list that can't be explained looks like cheating.
+
+# 10
+
+## 4 | start
+### Evening five decides
+Show it to three friends, one after another, and say nothing. Watch where they stop and where they laugh. Ask one question: “Which of these ten would you really watch?” Four of ten is good, and one is your next evening's work. And ask a friend with an unusual taste: for the average taste, even popularity does well.
+
+## 6 | l1
+### What goes into the first week
+| Day | Do | Finished when |
+| 2 | Popular by city, seen things out | It works for guests |
+| 3 | “Bought together” table | 20 checked by hand make sense |
+| 4 | Mixture: 6 similar, 3 popular, 1 new | No list is empty |
+| 5 | Test on last week, by time | A number for each step |
+| 6–7 | To 5 percent of users, with a switch | You can go back in a minute |
+
+```run A mixture with a reason for each
+similar, popular, new = ["s1", "s2", "p1", "s3"], ["p1", "p2", "p3"], ["n1"]
+out, why = [], {}
+for source, items, quota in (("like your last", similar, 3), ("popular near you", popular, 2), ("new", new, 1)):
+    for x in items:
+        if x not in out and quota: out.append(x); why[x] = source; quota -= 1
+print([(x, why[x]) for x in out])
+```
+
+The reasons help twice. The user sees “because you liked …”, and you see which source is worth its place.
+
+> Log what was **shown**, with place and source, not only what was clicked. Without this, next month's model has nothing to learn from.
+
+## 7 | l2
+### Four illnesses and their signs
+| Sign | Look at | Cure |
+| Everybody gets the same | How many different things were shown today? | Divide by popularity |
+| Always more of yesterday | How alike are the ten to each other? | At most 3 of a kind |
+| New goods never appear | Age of what's shown | Their own source, a guaranteed stage |
+| Good offline, flat online | Was it split by time? | Test again, honestly |
+
+```run Two numbers for a sick list
+from collections import Counter
+lists = [["hit", "a", "b"], ["hit", "a", "c"], ["hit", "a", "b"], ["hit", "a", "d"]]
+catalogue = 40
+c = Counter(x for l in lists for x in l)
+print(f"coverage {len(c) / catalogue:.0%}, in how many lists is each: {dict(c)}")
+```
+
+Of 40 things, 5 are ever shown. The model looks busy and is really a bestseller list.
+
+Then take ten real people and read their lists with your own eyes: history on the left, tips on the right. It takes half an hour, and finds what no average shows: children's films after a birthday party, a size that isn't sold, a book in a language nobody in the family reads.
+
+? The offline number rises by 8 percent, and in the live test nothing happens. What's a frequent reason?
+* The offline test rewards guessing what the old system showed
+- Live tests are always wrong
+- 8 percent is too little
+= People could only click what they were given.
