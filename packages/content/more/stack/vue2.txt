@@ -1,0 +1,420 @@
+for: vue
+# 2
+## 8 | 1
+### A contract between two components
+A component that shows a dish needs to know *which* one. Its **props** are the list of what it asks for. Written down properly, they're a contract: this is what I'm called, this is what I need, this is what I assume if you say nothing.
+
+```javascript A contract with types and defaults
+const props = defineProps({
+  dish: { type: Object, required: true },
+  compact: { type: Boolean, default: false },
+  tags: { type: Array, default: () => [] },
+});
+```
+
+A list or an object as a default is written as a *function*. Otherwise all cards would share the same list, and a tag that one card adds would turn up on all of them.
+
+```html The colon makes the difference
+<DishCard :dish="dish" :compact="true" />
+<DishCard dish="dish" />   <!-- hands over the word "dish" -->
+```
+
+With a colon, what's between the quotes is JavaScript. Without it, it's text. `price="60"` gives the text “60”, `:price="60"` the number. This one character costs every beginner an hour, once.
+
+### Data flows down
+Props are **only to be read**. If the child changes them, Vue warns you, and rightly so: the parent would hand over its own value again at the next drawing, and the change would be gone. Two honest ways: work out something new from it (`computed`), or tell the parent.
+
+```sequence Down with data, up with messages
+Menu -> Card : here's the dish (prop)
+Card --> Menu : “ordered”, with the id (emit)
+Menu -> Basket : one more of this
+```
+
+### A trap when taking them apart
+`const { dish } = props` was long a mistake: the variable was a copy, and it didn't notice any changes. Since Vue 3.5, `const { dish } = defineProps(...)` works, because the compiler helps. When you hand it to a function, though, hand over a getter: `watch(() => dish.id, …)`, not `watch(dish.id, …)`.
+
+```worked What's shown after the change?
+given: The parent hands over `:price="price"` with 60 and later sets it to 80. The child says: `const shown = ref(props.price)`
+find: What the child shows afterwards
+- At the beginning | shown = 60, a copy
+- After the change | props.price is 80, shown is still 60
+answer: 60. Take `computed(() => props.price)`, or simply the prop itself.
+```
+
+! Arrays and objects are handed over as a reference. `props.tags.push("new")` changes the parent's list, without any warning. It's the quietest way to break the contract.
+
+> If you hand five values of the same object, hand over the object. If you hand over an object and use one field, hand over the field.
+
+## 9 | 2
+### A box around a value
+JavaScript can't tell anybody that a plain number has changed. So Vue puts it into a box with a door: `ref(0)`. Whoever goes in or out through the door, `.value`, is noticed. In the template, Vue opens the door for you; in the script you do it yourself.
+
+```javascript In the script with .value
+const count = ref(0);
+const price = ref(60);
+const total = computed(() => count.value * price.value);
+
+function more() {
+  count.value++;
+}
+```
+
+The mistake that everybody makes: `if (count)` instead of `if (count.value)`. The box itself is always there, so the condition is always true.
+
+```compare ref | reactive
+Holds | Anything | Objects only
+Access | `.value` | Directly
+Replace the whole | `user.value = other` | Not possible: the connection breaks
+Take apart | With `toRefs` | Loses the connection
+same: Both notice changes, deep down as well. Many teams use only `ref`, and have one rule fewer.
+```
+
+### `computed`: a value with a recipe
+It isn't recalculated when something changes, but when somebody asks *and* something has changed. In between, it gives you the stored result. That's why you never store what can be worked out from other values: nobody forgets to update it, because there's nothing to update.
+
+It has no side effects. A `computed` that sorts a list with `sort()` changes the original. Take `toSorted()`.
+
+### Telling the parent
+```javascript Three lines, one contract
+const emit = defineEmits(["order", "remove"]);
+const order = () => emit("order", { id: props.dish.id, pieces: count.value });
+```
+
+Write down which messages exist. The next person reads four lines and knows how to talk to this component. Name the message by what *happened* (`order`), not by what the parent should do about it (`addToBasket`): that's the parent's decision.
+
+### Where does the state belong?
+| Who needs it? | Then it belongs |
+| Only this component | Here, in a `ref` |
+| Two siblings | In their common parent |
+| Half of the app | In a store |
+| Whoever gets the link | In the address |
+
+Begin at the top of this table, and only go further down if you must. Most state that's shared has been shared too early.
+
+```worked How often is it calculated?
+given: `total` is used three times in the template; `count` goes from 1 to 2 and then to 3 within the same function
+find: How often the recipe runs
+- Changes | total is marked as out of date
+- Drawing, once afterwards | the first use calculates, the others take the result
+answer: Once. Vue gathers all the changes of one function, and draws only afterwards.
+```
+
+> After a change, the page isn't drawn yet. If you need the new size of an element, wait: `await nextTick()`.
+
+# 3
+## 8 | 1
+### One pattern, many lines
+`v-for` repeats an element for each entry. `:key` says how a line is recognised, when the order has changed. Take what the database takes: the id.
+
+```html List with number and key
+<li v-for="(dish, i) in dishes" :key="dish.id">
+  {{ i + 1 }}. {{ dish.name }}
+</li>
+```
+
+### What the key prevents
+```worked Text in the wrong line
+given: Three lines A, B, C, each with a text field; “hello” is in B's. A is deleted. Once `:key="dish.id"`, once `:key="i"`
+find: Where “hello” ends up
+- By id | A's line goes, B's line stays B's: “hello” at B
+- By position | lines 0 and 1 stay as elements, and get new content: line 1 now shows C
+- The text field | belongs to the element, so it stays in line 1
+answer: With the position as a key, “hello” is suddenly at C. Vue has reused the element, as it was told to.
+```
+
+The same goes for ticks, open details and running animations. Everything an element remembers by itself wanders off with a wrong key.
+
+### Work before the template
+Filter and sort in a `computed`. The template should only show.
+
+```javascript What's visible, as a recipe
+const visible = computed(() =>
+  dishes.value
+    .filter((dish) => dish.name.toLowerCase().includes(search.value.toLowerCase()))
+    .toSorted((a, b) => a.price - b.price),
+);
+```
+
+`v-if` and `v-for` on the same element are a mistake: `v-if` comes first and doesn't know the entry yet. Filter beforehand, or put a `<template v-for>` around it.
+
+### Objects and ranges
+| Written | Goes through |
+| `item in list` | Entries |
+| `(value, name) in object` | The fields of an object |
+| `n in 5` | 1, 2, 3, 4, 5: from one, not from zero |
+
+### Changing lists
+`push`, `splice` and `list[2] = x` are noticed in Vue 3, unlike in React. You may change lists directly. For long lists that are replaced as a whole and never changed inside, `shallowRef` is much quicker, because Vue doesn't look into each object.
+
+! `Math.random()` or `crypto.randomUUID()` in the `:key` gives every line a new identity at each drawing. Everything's thrown away and rebuilt, and every text field is empty after each letter.
+
+> If you have no id, make one when *creating* the entry, not when drawing it.
+
+## 8 | 2
+### Not there, or only not seen?
+`v-if` decides whether an element **exists**. `v-show` only sets `display: none`. The first costs work with each change, the second costs memory all the time.
+
+```compare v-if | v-show
+When false | Not in the page at all | There, but invisible
+Remembers its state | No, everything begins anew | Yes
+Loads its data | Only when it's shown | At once, even if never seen
+Good for | Rights, errors, large parts | Tabs, menus that are opened often
+same: The visitor sees no difference. Somebody who opens the developer tools does.
+```
+
+From the last row follows a rule: what somebody *mustn't* see never gets a `v-show`. And in truth it shouldn't be sent by the server at all.
+
+### Chains
+```html All four pictures of a page
+<Skeleton v-if="status === 'loading'" />
+<p v-else-if="status === 'failed'" role="alert">
+  The menu couldn't be loaded. <button @click="load">Try again</button>
+</p>
+<p v-else-if="dishes.length === 0">Nothing on the menu today.</p>
+<DishList v-else :dishes="dishes" />
+```
+
+`v-else` must stand directly after its `v-if`. An element in between, even an empty line of text, breaks the chain. If several elements belong together, put `<template v-if>` around them: it leaves no trace in the page.
+
+### The same place, another person
+You switch between two people, and the text that was typed for Asha is still there at Ravi. Vue has seen the same component in the same place, and reused it. Say that it's somebody else: `<ProfileForm :key="person.id" :person="person" />`. Another key means another life. This trick replaces many complicated `watch`es.
+
+```worked What does an empty basket show?
+given: `<p v-if="count">You have {{ count }} pieces</p>` with count = 0, and `<p v-if="count !== null">…</p>`
+find: What appears
+- `v-if="count"` | 0 counts as false: nothing
+- `v-if="count !== null"` | 0 isn't null: “You have 0 pieces”
+answer: Nothing, and “You have 0 pieces”. Decide what you mean: *is there something* or *do we know it*.
+```
+
+### Soft transitions
+Put `<Transition>` around it, and Vue attaches classes at the right moments, also when leaving: it waits with the removal until the animation is over. That's the one thing CSS alone can't do.
+
+! Long conditions don't belong into the template. `v-if="user && user.role === 'admin' && !order.closed"` becomes `v-if="canEdit"`, a `computed` with a name that explains itself.
+
+> Set the state by hand to each of the four pictures and look at them. Most pages have been seen by their makers in only one.
+
+# 5
+## 9 | 2
+### From a click to a stored order
+Reading is simple; writing has more that can go wrong. The input could be invalid, the network gone, the click double, the answer a no. Put all of this into one function with a clear course, and the template stays small.
+
+```javascript A function that sends, with everything it needs
+const sending = ref(false);
+const problem = ref("");
+
+async function send() {
+  if (sending.value) return;            // the second click
+  problem.value = "";
+  sending.value = true;
+  try {
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: basket.items }),
+    });
+    if (!response.ok) throw await problemFrom(response);
+    basket.clear();
+    router.push("/thanks");
+  } catch (error) {
+    problem.value = error.message || "It couldn't be sent. Your basket is still here.";
+  } finally {
+    sending.value = false;
+  }
+}
+```
+
+Note the order: the basket is emptied *after* success. And the last sentence of the error message takes away a fear.
+
+| Moment | What the user should see |
+| Sending | Button locked, “Sending …” |
+| Refused (4xx) | The message at the right field, everything still filled in |
+| Our mistake (5xx) | “It's our fault”, try again |
+| No network | “You're offline”, nothing lost |
+| Success | What has happened, and what comes next |
+
+### After writing, what's shown is out of date
+You've added a dish, and the list doesn't show it. Three ways, each with its price:
+
+```compare Load anew | Insert the answer | Show it at once
+How | Fetch the list again | Put the server's answer in the list | Put your own guess in the list, take it back if it fails
+Correct | Always | If sorting and filters still fit | Until the answer comes, a guess
+Feels | Slower | Quick | Immediate
+same: The server is right in the end. Everything else is only a preview.
+```
+
+Begin with the first. It's one line, and it's right. Change it where it feels sluggish.
+
+```worked Twice the same order?
+given: The request arrives, the server stores it, and the answer is lost in a tunnel. The user sees an error and presses again
+find: The number of orders, without and with a key
+- Without | the second request is a new order: 2
+- With a key that stays the same for this basket | the server recognises it: 1
+answer: Two against one. Make the key when the basket is *opened* (`crypto.randomUUID()`), not when it's sent.
+```
+
+! Don't trust your own list on the way back: prices come from the server, never from the browser. If you send `{ dish: 7, price: 60 }`, somebody will send `price: 1`. Send what is wanted and how much; the server knows what it costs.
+
+> Pull out the network cable in the middle of sending. Then put it back in. Is everything still there? Is the button free again? That's the whole test.
+
+# 7
+## 9 | 1
+### One place for what everybody needs
+The number in the header, the list in the basket, the button on each card: three components far apart, one truth. You could hand the basket through five levels as a prop, and each level in between would have to know about something that doesn't concern it. A **store** stands beside the tree; whoever needs it fetches it.
+
+```javascript A store with Pinia
+export const useBasket = defineStore("basket", () => {
+  const items = ref([]);
+  const count = computed(() => items.value.reduce((n, item) => n + item.pieces, 0));
+
+  function add(dish) {
+    const known = items.value.find((item) => item.id === dish.id);
+    if (known) known.pieces++;
+    else items.value.push({ ...dish, pieces: 1 });
+  }
+  function clear() {
+    items.value = [];
+  }
+  return { items, count, add, clear };
+});
+```
+
+It looks like the inside of a component, and that's what it is: state, recipes, functions, only without a template. All who call `useBasket()` get the same one.
+
+### Don't put everything in
+```compare Belongs in the store | Doesn't
+Example | Basket, logged-in user, theme | Is this menu open?
+Example | What's unsaved in several places | Text in a search field
+Question | Would two distant parts of the app contradict each other? | Does it die with the component?
+same: Both are state. A store that contains everything is a global variable in a nice suit.
+```
+
+What the *server* knows (dishes, orders) is a case of its own. In a store, you have to think of loading, expiry, errors and repetition yourself. Libraries for server state do it for you, and what's left in the store is surprisingly little.
+
+### A trap when taking it apart
+`const { count } = useBasket()` gives a dead copy. `const { count } = storeToRefs(basket)` keeps the connection. Functions may be taken out directly.
+
+### Surviving a reload
+After F5, the store is empty. If the basket should survive, write it to `localStorage` whenever it changes, and read it at the start. Three things to think of: the stored text may be old or broken, so read it in a `try`; the price in it may be out of date, so ask the server at the checkout; and never store tokens or personal data there.
+
+```worked What does count say?
+given: The store above. `add(dosa)`, `add(chai)`, `add(dosa)`
+find: The number of entries, and count
+- items | dosa with 2 pieces, chai with 1: 2 entries
+- count | 2 + 1 = 3
+answer: 2 entries, 3 pieces. The header shows 3, the list has two lines. Decide which one “number” means.
+```
+
+> Give the store verbs, not setters. `basket.add(dish)` can check whether it's sold out. `basket.items = …` from somewhere else can't.
+
+## 9 | 2
+### A function that brings its own memory
+Three pages load something. On each stand the same twelve lines: loading, error, data, `onMounted`. A **composable** gathers such lines: an ordinary function that begins with `use` and may use `ref`, `computed` and the life cycle.
+
+```javascript Written once, used everywhere
+export function useLoaded(address) {
+  const data = ref(null);
+  const problem = ref(null);
+  const loading = ref(false);
+
+  watchEffect(async (onCleanup) => {
+    const stop = new AbortController();
+    onCleanup(() => stop.abort());               // a new address: drop the old request
+    loading.value = true;
+    problem.value = null;
+    try {
+      const response = await fetch(toValue(address), { signal: stop.signal });
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      data.value = await response.json();
+    } catch (error) {
+      if (error.name !== "AbortError") problem.value = error;
+    } finally {
+      if (!stop.signal.aborted) loading.value = false;
+    }
+  });
+  return { data, problem, loading };
+}
+```
+
+`toValue` accepts everything: a text, a `ref`, a function. If it's something that changes, the loading starts again by itself. And the clean-up in the middle solves the problem with the late answer, once for all pages.
+
+```compare Composable | Component | Store
+Has a look | No | Yes | No
+Each use has its own state | Yes | Yes | No, one for all
+Good for | Repeated behaviour | Repeated look | Shared data
+same: All three are made of the same parts: ref, computed, functions.
+```
+
+### Rules that save trouble
+Call it at the top of the `setup`, not within an `if` or after an `await`: Vue has to know which component it belongs to, so it can clean up. Return `ref`s in an ordinary object, so that whoever uses it can take it apart. And clean up whatever you open: a clock, a listener, a connection. If you forget it, ten of them are running after ten visits to the page.
+
+```javascript Open and close, side by side
+export function useOnline() {
+  const online = ref(navigator.onLine);
+  const update = () => (online.value = navigator.onLine);
+  onMounted(() => { addEventListener("online", update); addEventListener("offline", update); });
+  onUnmounted(() => { removeEventListener("online", update); removeEventListener("offline", update); });
+  return online;
+}
+```
+
+### Before you write your own
+VueUse has more than two hundred of them: dark mode, clipboard, size of an element, infinite scrolling. Look there first. Not only because it saves work, but because in the source text you can read how somebody with experience solves it.
+
+! A composable that takes eleven settings has become too clever. Two simple ones are better.
+
+> Look for pairs of `onMounted` and `onUnmounted` in your components. Each pair is a composable that wants to come out.
+
+# 8
+## 8 | 1
+### Recipe or alarm?
+There are two ways to react to a change, and they're mixed up all the time. **`computed`**: *this value follows from others.* **`watch`**: *when this changes, do something.* The first gives you something, the second does something.
+
+```compare computed | watch
+Gives | A value | Nothing
+May have side effects | No | That's what it's for
+Good for | Total, filtered list, “may send” | Saving, loading, logging
+Wrong if | You fetch something in it | You set a value in it that could be computed
+same: Both run only when something they depend on has changed.
+```
+
+```javascript The same task, wrong and right
+watch([price, count], () => { total.value = price.value * count.value; });   // a detour
+
+const total = computed(() => price.value * count.value);                      // a recipe
+```
+
+With the detour, `total` is wrong for a moment, and somebody will forget to add the discount to the list.
+
+### Settings of `watch`
+| Setting | Effect |
+| `immediate: true` | Runs once at the beginning |
+| `deep: true` | Also notices changes deep inside, and costs accordingly |
+| `once: true` | Only the first time |
+| `flush: "post"` | After the page has been drawn |
+
+`watchEffect` is the shorter form: it runs at once and notices by itself what it reads. Practical, but after an `await` it notices nothing any more. What it should react to must be read before that.
+
+### Saving without a storm
+```javascript Save when there's a pause
+let timer;
+watch(draft, (text) => {
+  clearTimeout(timer);
+  timer = setTimeout(() => localStorage.setItem("draft", text), 500);
+});
+```
+
+```worked How many times is it saved?
+given: Somebody types 40 letters, 100 ms apart, with a pause of 500 ms before saving
+find: The number of writes, with and without waiting
+- Without | 40
+- With | each letter resets the clock; only after the last one does it run out: 1
+answer: One write instead of forty, half a second after the last letter.
+```
+
+### Why doesn't my watch run?
+Three reasons, in this order. You handed over a *value* (`watch(props.id, …)`) instead of something that can be watched (`watch(() => props.id, …)`). You watch an object whose *inside* has changed, without `deep`. Or the value has been set to the same one: then nothing has changed.
+
+! A `watch` that sets what it watches runs in circles. If you notice that, what you're after is mostly a rule on *input*: tidy it up there.
+
+> Count the `watch`es in your project. For each, ask whether it could be a `computed`. In my experience, that's true for a good half of them.

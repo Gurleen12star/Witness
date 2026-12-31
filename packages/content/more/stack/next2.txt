@@ -1,0 +1,763 @@
+for: next
+# 2
+## 8 | 1
+### Folders are addresses, layouts are frames
+In Next.js, you don't write a table of routes. The folders *are* the table. `app/menu/page.jsx` is `/menu`. And in each folder there may be a `layout.jsx`: a frame that's put around all pages in it and below it.
+
+```text Frames within frames
+app/
+  layout.jsx            around everything: html, body, header
+  page.jsx              /
+  menu/
+    page.jsx            /menu
+  admin/
+    layout.jsx          around all admin pages: menu on the left
+    users/page.jsx      /admin/users
+    prices/page.jsx     /admin/prices
+```
+
+```javascript A frame has a hole
+export default function AdminLayout({ children }) {
+  return (
+    <div className="admin">
+      <AdminMenu />
+      <main>{children}</main>
+    </div>
+  );
+}
+```
+
+When you go from “Users” to “Prices”, only the hole is exchanged. The menu isn't drawn anew: it keeps its scroll position, its open branches, the text in its search field. That's the actual purpose of layouts, not the saving of a few lines.
+
+### What follows from this
+A layout **isn't run again** when you change between its pages. So it can't know the search parameters of the page, and it's the wrong place for “is this person allowed in here?”. If the check runs only there, it happens at the first entrance and not at the next step. Check in the page, or better, where the data is fetched.
+
+```compare layout.jsx | template.jsx
+When changing page | Stays | Is made anew
+Remembers its state | Yes | No
+Use | Nearly always | An entrance animation, counting visits
+same: Both receive children, and both are placed around the page.
+```
+
+### Folders that aren't addresses
+Two kinds of names help with tidying up. `(shop)` in round brackets groups pages with a frame of their own, without appearing in the address. `_parts` with an underscore is ignored completely: a good place for components that belong to this page only.
+
+```worked Which address does it have?
+given: `app/(shop)/dishes/_parts/Card.jsx` and `app/(shop)/dishes/page.jsx`
+find: What a visitor can open
+- `(shop)` | doesn't count
+- `_parts` | is private
+- `dishes/page.jsx` | /dishes
+answer: Only `/dishes`. A file that isn't called `page` never is a page: that's why you may leave everything lying beside it.
+```
+
+> The root layout is the only one that contains `<html>` and `<body>`. Set `lang` there. It costs two seconds, and every screen reader then pronounces your page correctly.
+
+## 8 | 2
+### Special files for special moments
+Besides `page` and `layout`, Next.js knows a few names, and each stands for a moment that people like to forget.
+
+| File | Is shown |
+| `loading.jsx` | While the page is waiting for its data |
+| `error.jsx` | When something breaks in it |
+| `not-found.jsx` | After `notFound()`, or for an unknown address |
+
+They apply to their folder and everything below it. The frame around them stays: if the page with the prices breaks, the menu on the left still works, and one can go somewhere else.
+
+```layers How they're nested
+layout | stays, whatever happens
+error | catches what breaks below
+loading | shows itself until it's there
+page | your content
+```
+
+`error.jsx` must be a client component, because it has a button: it's handed `error` and `reset`. An error in the *layout* of the same folder isn't caught by it; that one lies outside.
+
+### A real 404
+“This dish doesn't exist” should also be *said* as a status, not only shown. If you call `notFound()`, the visitor gets your friendly page, and the search engine gets 404 and forgets the address. If you just write the sentence into an ordinary page with 200, a thousand empty pages end up in the search results.
+
+```javascript No dish, no page
+export default async function DishPage({ params }) {
+  const { id } = await params;
+  const dish = await getDish(id);
+  if (!dish) notFound();
+  return <Dish dish={dish} />;
+}
+```
+
+### Titles that fit
+```javascript One pattern, and each page fills it in
+export const metadata = {
+  title: { default: "Chai Point", template: "%s | Chai Point" },
+};
+
+// in app/dishes/[id]/page.jsx
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const dish = await getDish(id);
+  return { title: dish?.name ?? "Not found", description: dish?.text };
+}
+```
+
+`getDish` is called twice, once for the title and once for the page. That's no waste, if it's wrapped in React's `cache()`: within one request, the second call gets the result of the first.
+
+```worked What stands in the tab?
+given: The root layout with the pattern above; the menu page with `title: "Menu"`; the start page without a title
+find: The titles
+- Menu | goes into the pattern: “Menu | Chai Point”
+- Start page | takes the default: “Chai Point”
+answer: “Menu | Chai Point” and “Chai Point”. The word that differs stands in front, because a narrow tab shows only the first few letters.
+```
+
+> Build each of the three files for one page and trigger it on purpose: a pause of two seconds, a `throw`, a wrong address. Seeing them once is worth more than believing in them.
+
+# 3
+## 8 | 1
+### One file for ten thousand dishes
+You don't write a page for each dish, but one with a gap. The square brackets in the folder's name are the gap, and what stands in the address arrives as `params`.
+
+| Folder | Fits | `params` |
+| `dishes/[id]` | `/dishes/7` | `{ id: "7" }` |
+| `blog/[year]/[slug]` | `/blog/2026/chai` | `{ year: "2026", slug: "chai" }` |
+| `docs/[...path]` | `/docs/a/b/c` | `{ path: ["a", "b", "c"] }` |
+| `docs/[[...path]]` | also `/docs` alone | `{}` |
+
+Two things to remember. `params` is a promise, so `await params`. And everything in it is **text** that anybody can change: `/dishes/abc`, `/dishes/7%20or%201=1`. Check it before you ask the database, and answer nonsense with `notFound()`.
+
+### Built beforehand, or on demand?
+A page that's the same for everybody can be made while building. Then the visitor gets a finished file, as quickly as a picture. `generateStaticParams` says for which values:
+
+```javascript The hundred favourites in advance
+export async function generateStaticParams() {
+  const popular = await getPopularDishes(100);
+  return popular.map((dish) => ({ id: String(dish.id) }));
+}
+```
+
+The others are made at the first visit and kept from then on. So you don't have to build ten thousand pages at every deployment, and still nobody waits twice.
+
+```worked How long does the build take?
+given: 10,000 dishes, 50 ms for each page; or only the 100 favourites
+find: The time for each
+- All | 10,000 × 0.05 s = 500 s, more than 8 minutes
+- The favourites | 100 × 0.05 s = 5 s
+answer: 5 seconds instead of 8 minutes. And since 100 dishes get most of the visits, hardly anybody notices the difference.
+```
+
+### Addresses for people
+`/dishes/7` works. `/dishes/masala-dosa` tells you what's coming before you click, and a search engine too. If names can change, take both: `/dishes/7-masala-dosa`. The number finds the dish, the rest is for the eyes. If the name in the address is out of date, send people on to the right one with `permanentRedirect`, or you'll have two addresses for one page.
+
+! Don't show ids that count up, if they reveal something. `/orders/1042` tells everybody how many orders you have, and invites them to try 1041. Take random ids there, and check all the same whom the order belongs to.
+
+> Try four addresses for every page with a gap: a good one, an unknown one, nonsense, and one that belongs to somebody else.
+
+## 8 | 2
+### What's asked for stands in the address
+`/dishes?city=pune&sort=price&page=2`: this isn't another page, it's the same one, looked at differently. If you keep filters there and not in `useState`, you get four things for nothing: the back button works, the link can be shared, a reload loses nothing, and the *server* can build the right list straight away.
+
+```javascript The server reads the wishes
+const SORTS = { price: "price ASC", new: "created DESC" };
+
+export default async function DishesPage({ searchParams }) {
+  const { city, sort, page } = await searchParams;
+  const dishes = await getDishes({
+    city: typeof city === "string" ? city : undefined,
+    order: SORTS[sort] ?? SORTS.new,
+    page: Math.max(1, Number(page) || 1),
+  });
+  return <DishList dishes={dishes} />;
+}
+```
+
+Every line checks: the same name can appear twice (then it's a list), `sort` can be anything, `page` can be -3. What comes from an address comes from strangers.
+
+### `Link`, and why not `<a>`
+`<Link href="/menu">` *is* an `<a>`, so everything works that people expect of links. In addition, Next.js fetches the page in advance as soon as the link comes into view. When somebody clicks, it's there already. In large lists that may be too much of a good thing; `prefetch={false}` turns it off.
+
+```compare Link | useRouter().push()
+For | Everything that's clicked to get somewhere | After something has happened: saved, logged in
+Fetches in advance | Yes | Only with `prefetch`
+Open in a new tab | Yes | No
+same: Both change the page without loading the document anew.
+```
+
+### Changing a filter
+The filter itself is a client component, since it reacts to clicks. It changes nothing but the address, and the server does the rest.
+
+```javascript Keep the others, change one
+"use client";
+function CityFilter() {
+  const params = useSearchParams();
+  const path = usePathname();
+  const router = useRouter();
+
+  function choose(city) {
+    const next = new URLSearchParams(params);
+    next.set("city", city);
+    next.delete("page");                       // another filter: back to page 1
+    router.replace(`${path}?${next}`);
+  }
+  // …
+}
+```
+
+The line with `delete` is the one that's forgotten. Whoever's on page 9 and picks a city with twelve dishes sees an empty list, and thinks there are none.
+
+```worked push or replace?
+given: Somebody types “dosa” into a search field that changes the address with each letter
+find: How often he has to press Back to leave
+- `push` | four new entries in the history: 4 times, then he's out
+- `replace` | the entry is overwritten: once
+answer: Take `replace` for typing and sliders, `push` for conscious steps such as the next page.
+```
+
+> Copy the address of a filtered page into a private window. If you see the same thing, you've built it right.
+
+# 4
+## 9 | 1
+### Components that never reach the browser
+In a classic React app, the browser downloads the program for *everything*, also for the footer that never moves. A **server component** runs on the server, and only its result, finished HTML, goes to the visitor. Its code, and the libraries it uses, stay where they are.
+
+```javascript Straight from the database into the page
+import { db } from "@/lib/db";
+import { marked } from "marked";              // 40 KB that nobody has to download
+
+export default async function Recipe({ id }) {
+  const recipe = await db.recipe.find(id);
+  return <article dangerouslySetInnerHTML={{ __html: marked(recipe.text) }} />;
+}
+```
+
+No `useEffect`, no `fetch`, no loading state, no API in between. The component is `async` and waits. What used to be four files is five lines.
+
+| It can | It can't |
+| Read from the database, from files | `useState`, `useEffect` |
+| Use secrets | `onClick` and other events |
+| Use heavy libraries for free | `window`, `localStorage` |
+
+### Where's the border?
+Everything's a server component until a file begins with `"use client"`. This line isn't a label for one component, but a **border**: whatever this file imports goes to the browser along with it.
+
+```diagram One line pulls everything along
+[page.jsx, server] -> [DishList, server]
+[DishList, server] -> [LikeButton, "use client"]
+[LikeButton, "use client"] -> [heart.js: goes along]
+[LikeButton, "use client"] -> [animation library: goes along]
+```
+
+So put the line as far *outwards* as possible: into the button with the heart, not into the page. A `"use client"` at the top of a page turns it back into an ordinary React app.
+
+```worked How much is saved?
+given: A page with 12 components, 220 KB together. Two of them need a click: 18 KB
+find: The JavaScript that's sent, with the line in the page and with the line in those two
+- In the page | 220 KB
+- In the two | 18 KB
+answer: 18 instead of 220 KB: a twelfth. The visitor sees the same page, only sooner.
+```
+
+### Secrets stay at home, if you're careful
+A module with a key can be imported by a client component by accident, and then the key is in the browser. `import "server-only"` in the first line of such a file makes the build fail in this case. One line, and a whole class of accidents is over.
+
+! Whatever you hand to a client component as a prop travels to the browser, in readable form. `<Profile user={user} />` sends along the hash of the password if it's in `user`. Hand over only the fields that are shown.
+
+> Look into the network tab after a click on a `Link`: a file with `_rsc`. That's the result of the server components, as a description of the page. No HTML, and no program either.
+
+## 8 | 2
+### For everything that lives
+As soon as something reacts to people, it needs code in the browser: a counter, a menu, a form with hints, a map. That's what **client components** are for. The name misleads: they too are first drawn on the *server*, so the page appears at once. Then the browser downloads the program and brings the finished HTML to life. This is **hydration**.
+
+```picture flow From the picture to the living page
+page | HTML | can be seen, does nothing yet
+package | Program | is downloaded
+plug | Hydration | clicks are connected
+hand | Alive | the button reacts
+```
+
+Between the first and the last picture, the page looks finished and doesn't react. The more JavaScript, the longer this dead time. That's the real reason for keeping client components small.
+
+### When the two pictures differ
+React expects the browser to draw *the same* as the server did. If not, you read: *Hydration failed because the server rendered HTML didn't match the client*. The causes are always the same:
+
+| Cause | Remedy |
+| `new Date()`, `Math.random()` | Work it out once on the server and hand it over |
+| Time zone or language | Fix both explicitly |
+| `typeof window !== "undefined"` in the drawing | Do it in a `useEffect` |
+| `localStorage` | First draw the default, then read it |
+| `<div>` within a `<p>` | Valid HTML |
+
+### Mixing both
+A client component can't *import* a server component, but it can *receive* one. Hand it over as `children`:
+
+```javascript The frame lives, the content doesn't have to
+// Collapsible is a client component, Recipe a server component
+<Collapsible title="Recipe">
+  <Recipe id={7} />
+</Collapsible>
+```
+
+The recipe is drawn on the server and handed over finished. The frame opens and closes, and doesn't know what's in it. This pattern saves more JavaScript than any other.
+
+```compare Server component | Client component
+Runs | On the server only | On both, then in the browser
+Good for | Loading, showing, large libraries | Clicks, inputs, animation
+Data comes from | The database | Props, or an API
+same: Both are React, both return JSX. Begin with the left one, and change over when you need a hook.
+```
+
+```worked How long is it dead?
+given: 300 KB of JavaScript; 6 megabits a second; 1 ms for each KB to read on a cheap phone
+find: The time between seeing and reacting
+- Loading | 300 × 8 ÷ 6,000 = 0.4 s
+- Reading | 0.3 s
+answer: 0.7 seconds in which a click does nothing. With 60 KB it's 0.14 seconds.
+```
+
+> If you get “useState only works in a client component”, don't put the line at the top of the page. Take out the three lines that need the state, and make a small file of them.
+
+# 5
+## 8 | 1
+### Fetch where it's needed
+On the server, a component may fetch its data itself, right where it's shown. You needn't collect everything at the top and hand it down through five levels. If three components need the same user, each asks for him. Within one request, `cache()` sees to it that the database is asked only once.
+
+```javascript Asked three times, fetched once
+import { cache } from "react";
+import "server-only";
+
+export const getUser = cache(async (id) => {
+  return db.user.findUnique({ where: { id }, select: { id: true, name: true } });
+});
+```
+
+Notice the `select`: only what's needed. Data that hasn't been fetched can't leak.
+
+### The waterfall
+```compare One after the other | Side by side
+Code | `const a = await getA(); const b = await getB();` | `const [a, b] = await Promise.all([getA(), getB()]);`
+Time | a + b | The longer of the two
+Right when | b needs a | They're independent
+same: The result is the same. In the network tab you don't see it: it happens on the server.
+```
+
+```worked A page with four questions
+given: User 40 ms, dishes 120 ms, orders 200 ms, news 90 ms; only the orders need the user
+find: The time one after the other, and well arranged
+- One after the other | 40 + 120 + 200 + 90 = 450 ms
+- Well arranged | user and then orders: 240 ms; dishes and news beside them
+- The longest chain | 240 ms
+answer: 240 instead of 450 ms. Draw what depends on what, and the longest path is your time.
+```
+
+### Straight to the database, or over an API?
+In a server component, calling your own API is a detour: the server sends a request to itself over the network. Take the function that the API uses as well. An API route is needed if somebody *else* asks: a phone app, a partner, the browser.
+
+### Keep the access in one place
+Put all functions that fetch data into one folder, `lib/data/`. In each one, first check who's asking. Then no page can forget it:
+
+```javascript The check lives with the data
+export async function getMyOrders() {
+  const user = await requireUser();            // stops here without a login
+  return db.order.findMany({ where: { userId: user.id }, take: 20 });
+}
+```
+
+! `await` in a `map` without `Promise.all` gives a list of promises, and with a `for` loop, it asks a hundred times one after the other. If you load something for each entry of a list, there's mostly a single query that does it all.
+
+> Write the time each query took into the log, in development (`console.time`). The slowest line on each page is where your next hour is best spent.
+
+## 9 | 2
+### Don't wait for the slowest
+One part of the page is there after 50 ms, another needs 2 seconds. Without further ado, everybody waits for the 2 seconds. With **Suspense**, the server sends what it has at once, and delivers the rest later through the same connection. This is called *streaming*.
+
+```javascript The slow part gets a place of its own
+export default function Page() {
+  return (
+    <>
+      <Header />
+      <TodaysMenu />                              {/* 50 ms */}
+      <Suspense fallback={<ReviewsSkeleton />}>
+        <Reviews />                               {/* 2 s */}
+      </Suspense>
+    </>
+  );
+}
+```
+
+`loading.jsx` does the same for the whole page. The finer you place the borders, the sooner there's something to see. But not around everything: a page on which nine boxes pop up one after the other is restless. Two or three areas are a good measure.
+
+### Four places where something is remembered
+Caching is the topic of Next.js that confuses people most, because there are several stores, one behind the other.
+
+| Store | Keeps | Until |
+| Request memory (`cache()`) | The result of a function | The end of this request |
+| Data cache | Answers of `fetch` and cached functions | Time or a tag |
+| Page cache | Finished pages | The data in them changes, or a deployment |
+| The browser's router | Pages already visited | A short time, or `router.refresh()` |
+
+What's kept by default has changed between the versions, and that's why articles contradict each other. Don't guess: for each query, say *how long* and *under which name*.
+
+```javascript Say it expressly
+const menu = await fetch(url, { next: { revalidate: 60, tags: ["menu"] } });
+// after a change, in an action:
+revalidateTag("menu");
+```
+
+```compare By time | By name
+Written | `revalidate: 60` | `tags: ["menu"]` and `revalidateTag`
+Data is at most | 60 seconds old | Fresh as soon as somebody changes it
+Fits | Foreign data, weather, rates | Your own data, which you change yourself
+same: The first visitor after the expiry gets the old one, and the new one is made in the background.
+```
+
+### Errors stay local
+If the reviews are broken, the menu should still be there. Put an error border around every part that depends on others. What `error.jsx` shows in production contains no details, only a number (`digest`); with it, you find the full message in the server's log.
+
+! As soon as a page reads cookies or the search parameters, it's made anew for each visitor. That's right for “My orders”, and an expensive accident for a page that only wants to know whether to show “Log in” or “Log out”. Put this small part into a Suspense border of its own.
+
+> Look at the output of `next build`: a circle or an ƒ stands before each page, for “static” and “made on each request”. Go through the list and ask whether it agrees with what you intended.
+
+# 6
+## 8 | 1
+### An address without a page
+`app/api/dishes/route.js` has no design. It takes a request and gives an answer, mostly JSON. One function for each verb, with its name:
+
+```javascript A complete route
+export async function GET(request) {
+  const city = request.nextUrl.searchParams.get("city") ?? undefined;
+  return Response.json(await getDishes({ city, limit: 50 }));
+}
+
+export async function POST(request) {
+  const user = await getUser();
+  if (!user) return Response.json({ error: "Please log in" }, { status: 401 });
+
+  const input = Dish.safeParse(await request.json().catch(() => null));
+  if (!input.success)
+    return Response.json({ error: input.error.flatten().fieldErrors }, { status: 422 });
+
+  const dish = await addDish(user, input.data);
+  return Response.json(dish, { status: 201, headers: { Location: `/api/dishes/${dish.id}` } });
+}
+```
+
+Read the order: *who are you, is it readable, are the values right, do it, say what has happened.* It's the same in every framework in the world.
+
+### When do you need one?
+| Situation | Better |
+| A page of your own shows data | A server component |
+| A form of your own changes something | A server action |
+| A phone app, a partner | A route |
+| A payment service reports success (webhook) | A route |
+| A file is made: PDF, CSV | A route |
+| The browser asks while somebody types | A route |
+
+Many projects have thirty routes that only their own pages use. Each is a public door that needs a guard.
+
+### Webhooks: trust the signature, not the sender
+A payment service calls `/api/paid`. Everybody else can do that too. So it signs the message, and you check the signature on the *raw text*, before you read it as JSON. And it sends again if you don't answer quickly, so the same message can come twice. Note its id and ignore repetitions.
+
+```sequence Paid once, reported twice
+Service -> Route : event 81, signed
+Route -> Database : is 81 known? no: book it
+Service -> Route : event 81, again
+Route -> Database : is 81 known? yes: do nothing
+Route --> Service : 200
+```
+
+```worked How many bookings?
+given: 1,000 payments a day; 2 percent of the messages come twice
+find: The wrong bookings in a month without a check
+- Each day | 1,000 × 0.02 = 20
+- In 30 days | 600
+answer: 600 orders sent out twice. One table with ids already seen prevents all of them.
+```
+
+! A route that has only `GET` and doesn't look at the request may be worked out once while building and then never changes. If “now” should mean now, say so: `export const dynamic = "force-dynamic"`.
+
+> Call every route with `curl`, without a login. Whatever answers anyway is open to the whole world.
+
+## 8 | 2
+### When the browser really has to ask
+Most data comes with the page. A few things only exist after the visitor has done something: suggestions while typing, the next twenty entries when scrolling, a number that updates every few seconds. For those, a client component asks a route.
+
+```javascript Suggestions, done properly
+"use client";
+function Search() {
+  const [word, setWord] = useState("");
+  const [hits, setHits] = useState([]);
+
+  useEffect(() => {
+    if (word.length < 2) return setHits([]);
+    const stop = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/search?q=${encodeURIComponent(word)}`, { signal: stop.signal });
+        if (response.ok) setHits(await response.json());
+      } catch (error) {
+        if (error.name !== "AbortError") setHits([]);
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [word]);
+  // …
+}
+```
+
+Three protections are in it: wait for a pause, drop the old request, pack the word for the address. If one is missing, you'll notice it on the train.
+
+### A library is worth it here
+As soon as you do this in three places, take TanStack Query or SWR. They store answers, share them among components, repeat after an error, and refresh when the window comes back into view. The code above shrinks to one line:
+
+```javascript The same with a library
+const { data = [], isPending, error } = useQuery({
+  queryKey: ["search", word],
+  queryFn: ({ signal }) => getHits(word, signal),
+  enabled: word.length >= 2,
+});
+```
+
+### Give it a start
+A client component that only begins to load after hydration shows a spinner on a page that was finished long ago. So fetch the *first* data on the server and hand it over as a prop. The browser only continues.
+
+```compare Load in the browser only | Start from the server
+First picture | Empty, then a spinner | Full
+Search engine sees | Nothing | The content
+Requests | One more | None at the start
+same: Everything after that (scrolling, filtering) is done by the browser.
+```
+
+```worked When can you read something?
+given: The page is there after 300 ms; the program is alive after 900 ms; the request takes 250 ms
+find: The time until the list can be read, both ways
+- Browser only | 900 + 250 = 1,150 ms
+- With data from the server | 300 ms
+answer: 300 instead of 1,150 ms, nearly a second. For the visitor, that's the difference between “quick” and “slow”.
+```
+
+! The route checks everything for itself: who's asking, and whether the values make sense. That the call comes from your own component isn't something it can know.
+
+> Type quickly and look at the network tab. You should see one request with a result, and perhaps a few that are crossed out. Eight finished ones mean that something's missing.
+
+# 7
+## 8 | 1
+### A function of the server, called by a form
+Normally, saving takes four steps: a form, a `fetch`, a route, and an update. A **server action** folds them into one. You write a function with `"use server"`, hand it to a form, and Next.js builds the way there and back.
+
+```javascript Form and action
+async function addDish(formData) {
+  "use server";
+  const user = await requireRole("kitchen");
+  const input = Dish.parse(Object.fromEntries(formData));
+  await db.dish.create({ data: { ...input, by: user.id } });
+  revalidatePath("/menu");
+  redirect("/menu");
+}
+
+export default function NewDish() {
+  return (
+    <form action={addDish}>
+      <input name="name" required />
+      <input name="price" type="number" min="1" required />
+      <button>Save</button>
+    </form>
+  );
+}
+```
+
+The nice thing: it works even before the JavaScript has arrived, because it's an ordinary form. On a slow line, that's no small matter.
+
+### It looks like a function and is a public door
+! Every server action is an address that anybody can call, with any values. That there's no button for it on the page protects nothing. So each one begins with two lines: *who are you and may you do this?*, and *are these values possible?* Never take the user's id from the form; take it from the session.
+
+```layers What stands in every action
+Who? | session, role, whose thing it is
+What? | check the values with a schema
+Do it | write to the database
+Tell | revalidate, then redirect or answer
+```
+
+### Refresh what's been stored
+After writing, somewhere there's still the old list. `revalidatePath("/menu")` throws away the page, `revalidateTag("menu")` all data with this name, wherever it's used. If you forget it, the new dish is in the database and not on the page, and you search for an hour in the wrong place.
+
+`redirect` works by throwing an exception. So don't put it into a `try`: the `catch` would swallow it.
+
+```compare Server action | Route
+Called by | Your own forms and buttons | Anybody: apps, partners
+You write | A function | Address, verbs, JSON
+Works without JavaScript | Yes, in a form | –
+same: Both run on the server, and both need checks at the beginning.
+```
+
+```worked Who may delete?
+given: `async function remove(id) { "use server"; await db.dish.delete({ where: { id } }); }`. The button for it is only shown to admins
+find: Who can delete a dish
+- Through the page | admins
+- By sending the request himself | anybody who has seen the action's number in the network tab, or guesses an id
+answer: Potentially anybody. The missing line is `await requireRole("admin")`, *within* the action.
+```
+
+> Put all actions of a topic in one file, with `"use server"` at the top. Then a review is easy: open each file and look whether every function begins with the question “who?”.
+
+## 8 | 2
+### An answer instead of a crash
+`Dish.parse` throws when a value is wrong, and the visitor sees your error page. Wrong input isn't an accident, though, it's daily business. So *answer* with the problems, and let the form show them.
+
+```javascript The action gives an answer
+"use server";
+export async function addDish(before, formData) {
+  const input = Dish.safeParse(Object.fromEntries(formData));
+  if (!input.success)
+    return { problems: input.error.flatten().fieldErrors, values: Object.fromEntries(formData) };
+  await save(input.data);
+  return { done: true };
+}
+```
+
+```javascript The form shows it
+"use client";
+function DishForm() {
+  const [state, send, sending] = useActionState(addDish, {});
+  return (
+    <form action={send}>
+      <label htmlFor="name">Name</label>
+      <input id="name" name="name" defaultValue={state.values?.name}
+             aria-invalid={Boolean(state.problems?.name)} aria-describedby="name-problem" />
+      <p id="name-problem" role="alert">{state.problems?.name?.[0]}</p>
+      <button disabled={sending}>{sending ? "Saving …" : "Save"}</button>
+    </form>
+  );
+}
+```
+
+`values` goes back as well. React empties the form after an action, and without this line the visitor would have to type everything again because of one wrong field.
+
+### One schema, two sides
+The same rules apply in the browser and on the server. Write them once, with Zod for example, in a file that both import. In the browser they help quickly, on the server they protect.
+
+```javascript The rules, in one place
+export const Dish = z.object({
+  name: z.string().trim().min(2, "At least 2 letters").max(60),
+  price: z.coerce.number().int().min(1, "At least ₹1").max(5000),
+  vegetarian: z.coerce.boolean().default(false),
+});
+```
+
+`coerce` is needed because everything from a form is text. But be careful with the last line: `Boolean("false")` is true. A tick that isn't there isn't sent at all, and only for this reason does it work here.
+
+### Red heart at once
+`useOptimistic` shows the result before the server has answered, and takes it back by itself if the action fails. Good for likes, ticks and sorting. For money: wait for the truth.
+
+```worked Where does each rule belong?
+given: Three rules: the name has at least 2 letters; the price is positive; the name isn't taken yet
+find: Where each can be checked
+- Length and price | in the browser and on the server, the same schema
+- Is it taken? | only the database knows, and only at the moment of writing
+answer: Catch the database's refusal (unique) and turn it into a message at the field `name`, exactly like the others.
+```
+
+! Never tell more than necessary. “This email already has an account” on a public page is an inquiry service for strangers.
+
+> Fill in the form wrongly in three places, and send it. Are all three explained? Is everything still there? Does the cursor stand in the first wrong field? Then it's good.
+
+# 8
+## 8 | 1
+### The right picture, made to measure
+`<Image>` of Next.js does by itself what you'd otherwise do by hand: it makes several sizes, chooses AVIF or WebP, loads only when needed, and reserves the place.
+
+```javascript Two kinds
+import dosa from "./dosa.jpg";
+
+<Image src={dosa} alt="Dosa on a banana leaf" placeholder="blur" />       // size is known
+
+<div style={{ position: "relative", aspectRatio: "4 / 3" }}>
+  <Image src={dish.photo} alt={dish.name} fill
+         sizes="(max-width: 600px) 100vw, 33vw" style={{ objectFit: "cover" }} />
+</div>
+```
+
+With `fill`, `sizes` is important: otherwise the browser assumes that the picture is as wide as the window. In a grid of three columns, it then loads three times too wide.
+
+| Property | When |
+| `preload` or `priority` | For the large picture at the top, *one* on each page |
+| `sizes` | Always with `fill`, and always when it's smaller than the window |
+| `placeholder="blur"` | For photos that are noticed |
+| `unoptimized` | For SVG and tiny icons |
+
+For foreign addresses, list the servers in the configuration. Without this list, anybody could use your server to shrink his pictures, and you'd pay.
+
+### Fonts without jumping
+A web font is fetched, and until it's there, another one stands in its place. When it arrives, all the lines shift. `next/font` downloads the font while building, serves it from your own domain, and adapts the substitute so exactly that hardly anything moves. In addition, no visitor's address goes to a foreign service.
+
+```javascript Once, in the root layout
+import { Inter } from "next/font/google";
+const inter = Inter({ subsets: ["latin"], variable: "--font-text" });
+
+<html lang="en" className={inter.variable}>
+```
+
+If your page has Hindi in it, you need the subset `devanagari`, and a font that has these letters. Otherwise two fonts stand side by side in one line.
+
+```worked How much does a font weigh?
+given: One font with 4 weights at 90 KB each; or one variable font, only Latin, with 48 KB
+find: What's saved for 50,000 visitors who come for the first time
+- Before | 4 × 90 = 360 KB
+- After | 48 KB
+- Saved | 312 KB × 50,000 ≈ 15.6 GB
+answer: 15.6 gigabytes, and the text appears sooner. Two weights are enough for nearly every design, by the way.
+```
+
+! Two pictures marked as urgent get in each other's way. If everything's important, nothing is.
+
+> Throttle the line to “slow 4G” and look at the first two seconds as if you'd never seen the page. What jumps? What's missing? That's your list.
+
+## 8 | 2
+### Find what's heavy
+You can't shrink what you don't see. The *bundle analyser* draws every package as an area. One look, and you know whether the chart library, the date library or the 1,400 icons are to blame.
+
+```picture flow In this order
+magnifier | Measure | which area is the largest?
+question | Ask | does it have to be there at all?
+house | Move | can the server do it?
+hourglass | Later | only on click?
+leaf | Swap | is there a smaller one?
+```
+
+### Fetch it only when it's needed
+An editor, a map, a chart: heavy, and only needed by a few. `dynamic` takes them out of the first load and fetches them when they appear.
+
+```javascript On demand
+const Chart = dynamic(() => import("./Chart"), {
+  loading: () => <div style={{ height: 320 }} aria-busy="true" />,
+});
+```
+
+The placeholder has the height of the real thing. Otherwise everything jumps when it arrives.
+
+### Import exactly
+`import { debounce } from "lodash"` may bring the whole library along; `import debounce from "lodash/debounce"` brings one function. Good modern packages can be shaken out by the build tool, others can't. If you aren't sure, the analyser shows it. And many small helpers are in the language itself by now: `structuredClone`, `Object.groupBy`, `Intl.DateTimeFormat`.
+
+### Foreign scripts
+Statistics, chat, advertising: often they weigh more than your whole app, and nobody has looked at them for years. With `<Script strategy="lazyOnload">` they come last, when the page has long been usable. Better still: ask once a year who still reads these statistics.
+
+| Strategy | Loads | For |
+| `beforeInteractive` | Before everything | Hardly anything: consent, perhaps |
+| `afterInteractive` | After hydration | Statistics |
+| `lazyOnload` | When there's nothing to do | Chat, widgets |
+
+```worked Where does the time go?
+given: A page: 80 KB of your own code, 140 KB chart (seen by 10 percent), 190 KB chat (used by 1 percent)
+find: The average amount if both are loaded only when needed
+- Always | 80 KB
+- Chart | 0.1 × 140 = 14 KB
+- Chat | 0.01 × 190 ≈ 2 KB
+answer: About 96 instead of 410 KB: less than a quarter, and nobody goes without anything.
+```
+
+### The three numbers that count
+Search engines and users look at the same things. **LCP**: when is the largest part visible? Under 2.5 seconds. **INP**: how long does the page take to react to a click? Under 200 ms. **CLS**: how much does the page jump? Under 0.1. Measure them with *real* visitors (`useReportWebVitals`), not only on your own fast computer.
+
+! Don't optimise by feeling. The change that seemed so clever often brings 3 KB, and the forgotten picture has 2 MB.
+
+> Set a budget: “the start page has at most 120 KB of JavaScript”. Let the build fail when it's exceeded. A limit that nobody checks is a wish.

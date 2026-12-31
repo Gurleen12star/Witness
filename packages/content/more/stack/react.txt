@@ -288,3 +288,375 @@ answer: “No dishes”, although they're on their way. “Not known yet” (nul
 - Loading, full, error, empty
 - It doesn't matter
 = Otherwise a failed request would look like endless loading or an empty list.
+
+# 4
+## 7 | 1
+### Who knows what's in the field?
+In ordinary HTML, the text field knows what's in it, and your program asks when it wants to know. In React it's the other way round: the *state* knows, and the field shows what the state says. This is called **controlled**. It sounds complicated, and it has one great advantage: there's only one truth, and everything on the page can use it at once.
+
+```sequence One letter
+Person -> Field : types “a”
+Field -> State : onChange, setName("a")
+State -> Field : value="a", drawn anew
+```
+
+If you write only `value={name}` without `onChange`, nothing can be typed: the field shows stubbornly what the state says, and nobody changes the state. React warns about it in the console.
+
+### One function for all fields
+With ten fields, ten functions are tedious. The field has a `name`, and the function reads it:
+
+```javascript One for all
+const [form, setForm] = useState({ name: "", city: "", news: false });
+
+function change(event) {
+  const { name, type, value, checked } = event.target;
+  setForm((old) => ({ ...old, [name]: type === "checkbox" ? checked : value }));
+}
+```
+
+`{ ...old, [name]: … }`: a new object with everything as before, except for one field. If you wrote `form[name] = value`, React would see the same object and draw nothing.
+
+```compare Controlled | Uncontrolled
+The truth is in | The state | The field itself
+You read it | At any time | When sending, with `FormData`
+Good for | Hints while typing, dependent fields | Simple forms, files
+Draws anew | With every letter | Never
+same: The visitor sees no difference. A mixture of both leads to a warning.
+```
+
+### `undefined` and the warning everybody knows
+“A component is changing an uncontrolled input to be controlled”: at the beginning, the value was `undefined`, because the data was still loading, and then it was a text. Give it an empty text at the start: `value={user?.name ?? ""}`.
+
+```worked How often is it drawn?
+given: A form with 12 fields in one component, and a chart below it that takes 30 ms to draw. Somebody types 20 letters
+find: The time spent on the chart
+- Each letter | sets the state: everything below is drawn, the chart too
+- 20 letters | 20 × 30 = 600 ms
+answer: 600 ms for a chart that hasn't changed. Move the form into a component of its own, and it's 0.
+```
+
+! Numbers: `value` is always a text. If you store `Number(event.target.value)` right away, “1.” becomes 1 while somebody's still typing 1.5. Store the text, and turn it into a number when sending.
+
+> Put `<pre>{JSON.stringify(form, null, 2)}</pre>` below the form while you're building it. You watch the state breathe.
+
+## 7 | 2
+### What happens when it's sent
+A form has a natural end: `onSubmit` on the `<form>`, not `onClick` on the button. Then Enter works too. `preventDefault()` in the first line, or the browser loads the page anew and your state is gone.
+
+```picture flow The course of every form
+question | Check | all rules, all problems at once
+lock | Lock | no second click
+satellite | Send | and wait for the answer
+check | Say so | success or problem, clearly
+```
+
+```javascript The course as code
+async function submit(event) {
+  event.preventDefault();
+  const found = problemsOf(form);
+  setProblems(found);
+  if (Object.keys(found).length > 0) return;
+
+  setStatus("sending");
+  try {
+    await save(form);
+    setStatus("done");
+  } catch (error) {
+    setProblems({ general: error.message });
+    setStatus("idle");
+  }
+}
+```
+
+### One status instead of three flags
+`isSending`, `isDone`, `hasError`: three switches can contradict each other. One variable `status` with the values `idle`, `sending`, `done` can't. That's a small matter in this form, and in a payment with six steps it's what decides.
+
+### Problems don't belong in the state, mostly
+What follows from the form can be worked out: `const problems = problemsOf(form)`. It's only a question of *when they're shown*. Remember which fields have been visited, and show a problem if the field was visited or Send was pressed:
+
+```javascript Worked out, not stored
+const problems = problemsOf(form);
+const show = (field) => (visited[field] || tried ? problems[field] : undefined);
+```
+
+So the message disappears by itself the moment the value is right, and nobody has to remove it.
+
+| Rule | Example of a message |
+| Say what's right, not what's wrong | “8 letters or more”, not “too short” |
+| Name the field, if it isn't beside it | “The end date must be after the start” |
+| Never blame | “We don't know this code”, not “You entered a wrong code” |
+
+### After success
+Don't simply empty the form. Say what has happened, with something to hold on to: “Order 1042 is being prepared, ready at 12:40.” And put the focus there, so it's read aloud.
+
+```worked When does the message appear?
+given: The email is checked with “visited or tried”. Somebody types “asha”, leaves the field, comes back, completes it to “asha@x.in”
+find: What he sees at each step
+- While typing “asha” | not visited yet: nothing
+- After leaving | visited and wrong: the message
+- At “asha@x.in” | right: the message disappears at once
+answer: Help at the right moment, and no scolding while somebody's still writing.
+```
+
+! `disabled` on the button until everything's right looks tidy, and drives people mad: a grey button and no reason. Let them press it, and then say what's missing.
+
+> For large forms, look at React Hook Form together with Zod. But build one by hand first. Otherwise you don't know what they do for you, or what to do when they don't.
+
+# 5
+## 7 | 1
+### An effect is a connection to the outside
+Drawing should be pure: the same props, the same picture. But some things lie *outside* React: the server, a clock, the title of the tab. `useEffect` says: after drawing, bring the outside into line with what's being shown, and **clean up** when that's no longer true.
+
+```javascript Loading, with everything it needs
+useEffect(() => {
+  const stop = new AbortController();
+  setState({ kind: "loading" });
+  fetch(`/api/dishes/${id}`, { signal: stop.signal })
+    .then((response) => {
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      return response.json();
+    })
+    .then((dish) => setState({ kind: "ready", dish }))
+    .catch((error) => {
+      if (error.name !== "AbortError") setState({ kind: "failed", error });
+    });
+  return () => stop.abort();
+}, [id]);
+```
+
+### The list at the end
+| Written | Runs |
+| `[id]` | At the beginning, and whenever id has changed |
+| `[]` | Only at the beginning |
+| nothing | After *every* drawing: almost always a mistake |
+
+Put in everything from the component that's used inside. ESLint watches over it, and it's right. If you leave out `id` because “it runs too often”, you'll show dish 7 at the address of dish 8.
+
+```worked Why does it never stop?
+given: `useEffect(() => { load(filter).then(setDishes); }, [filter])` with `const filter = { city };` in the component
+find: How often it loads
+- Drawing | makes a new object `filter` each time
+- Comparing | the new object isn't the old one: the effect runs
+- `setDishes` | draws anew, and it starts from the beginning
+answer: For ever, until the server blocks you. Put `city` into the list, not the object, and make the object inside the effect.
+```
+
+### Why does everything run twice?
+In development, `StrictMode` mounts every component, takes it away, and mounts it again. That's on purpose: if something goes wrong with it, the clean-up is missing. In production it happens once. Don't switch it off; repair the effect.
+
+### You may not need one
+| What people use an effect for | What's better |
+| A value from other values | Work it out while drawing |
+| Reacting to a click | The function of the click |
+| Resetting a form for another person | `key={person.id}` |
+| Loading data | A library, or the framework |
+
+What's left are real connections to the outside: clocks, sockets, foreign libraries.
+
+> Read each effect as a sentence: “While this page shows dish 7, keep … in step with it.” If the sentence doesn't work, it's not an effect.
+
+## 7 | 2
+### When it goes wrong, where does it land?
+A failed `fetch` lands in the `catch`, and you decide what's shown. An error *while drawing* is something else: `dish.name` when `dish` is `undefined`. Then React takes down the whole page, and the visitor sees white. An **error boundary** catches that and shows a substitute, for this part only.
+
+```layers Several nets instead of one
+Around the app | “Something went wrong. Reload”
+Around each page | the menu still works
+Around each widget | only the reviews are missing
+```
+
+It doesn't catch everything: not errors in click functions, nor in promises. Those need their own `try`. For the boundary itself, take the small package `react-error-boundary`; it brings a button “Try again” along.
+
+### Sending, and what comes after
+After writing, what's on the screen is old. Simplest and always right: load anew. It feels quicker if you put the server's answer into the list. And it's immediate with an optimistic update:
+
+```javascript Red at once, and back if it fails
+async function like(id) {
+  const before = dishes;
+  setDishes((list) => list.map((d) => (d.id === id ? { ...d, liked: true } : d)));
+  try {
+    await post(`/api/dishes/${id}/like`);
+  } catch {
+    setDishes(before);
+    toast("That didn't work. Please try again.");
+  }
+}
+```
+
+Keep the old state *before* you change anything. And say something when you take it back: a heart that's red and then grey again without a word looks like a ghost.
+
+### Repeat, but wisely
+| Failure | Repeat by yourself? |
+| No network, 502, 503, 504 | Yes: after 1, 2, 4 seconds, then give up |
+| 429 | After the time in `Retry-After` |
+| 400, 401, 403, 404, 422 | No: the answer won't change |
+| A POST without a key | No: it might happen twice |
+
+```worked How long does somebody wait?
+given: Three repetitions after 1, 2 and 4 seconds; each try takes up to 5 seconds
+find: The longest time until the error message
+- Four tries | 4 × 5 = 20 s
+- Pauses | 1 + 2 + 4 = 7 s
+answer: 27 seconds in front of a spinner. Far too long: show after a few seconds that you're trying again, and offer a way out.
+```
+
+### Use a library, with understanding
+TanStack Query does all of this: storing, sharing, repeating, refreshing, optimistic updates. The code in this section shows what happens inside. That's what you need when it does something you didn't expect.
+
+! Never show the text of the exception. “TypeError: Cannot read properties of undefined (reading 'map')” helps nobody and frightens some. Send it to your error service, and say something human to the visitor.
+
+> Throw an error on purpose in the smallest component: `if (dish.id === 3) throw new Error("test")`. How much of the page disappears? That's how large your nets are.
+
+# 6
+## 7 | 1
+### A page is a component with an address
+In a React app, there's really only one HTML page. The **router** looks at the address and decides which components are drawn. A click on `<Link>` changes the address without loading anything, and everything outside of the page stays: the header, the music, an open chat.
+
+```javascript The table
+const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <Frame />,                 // header, footer and an <Outlet />
+    children: [
+      { index: true, element: <Menu /> },
+      { path: "dishes/:id", element: <Dish /> },
+      { path: "orders", lazy: () => import("./Orders") },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+]);
+```
+
+`index` is the page at the address of the parent itself. `*` catches everything else; without it, a wrong address gives an empty page. And `lazy` loads the code for the orders only when somebody goes there.
+
+```compare Link | NavLink | useNavigate
+For | Going somewhere | Menus: knows whether it's active | After something has happened
+Is an `<a>` | Yes | Yes | No
+Example | A dish in a list | “Orders” in the header | To “Thank you” after sending
+same: None of them reloads the document. A plain `<a href>` does, and your state is gone.
+```
+
+### What a browser does otherwise
+When a document is loaded, the browser scrolls to the top, sets the title and announces the page. In your app, nobody does. `<ScrollRestoration />` sees to the first (and back to the old place with the back button). You set the title yourself, for instance with `<title>` in the component, which React 19 moves to the right place. And for people who can't see, put the focus on the heading of the new page.
+
+### Reloading gives 404
+Clicking works, F5 doesn't. The server is looking for a file `/orders`. Tell it that every unknown address gets `index.html`: with Netlify it's a line in `_redirects`, with nginx `try_files $uri /index.html`. This is the most frequent question after the first deployment.
+
+```worked What's loaded?
+given: Start page 120 KB, orders 80 KB, admin 200 KB, each loaded with `lazy` except for the start page. Somebody opens the start page, then the orders
+find: The amount loaded, with and without lazy
+- With | 120 + 80 = 200 KB
+- Without | 120 + 80 + 200 = 400 KB, before anything is seen
+answer: 200 KB, of which only 120 were needed for the first picture, instead of 400 at once.
+```
+
+> Go through your app with the keyboard and the back button only. Both are part of what people expect of pages, and both get lost easily when you build pages yourself.
+
+## 7 | 2
+### What comes from the address
+```javascript Two sources
+const { id } = useParams();                     // /dishes/7      → "7"
+const [params, setParams] = useSearchParams();  // ?sort=price
+const sort = params.get("sort") ?? "new";
+```
+
+Both give **text**, and both can be written by anybody. `/dishes/abc` must not crash. Turn it into a number, check it, and show your own “not found” page.
+
+Keep in the address whatever somebody may want to share or find again: search word, filter, page, open tab. If it's in `useState`, it's gone after a reload, and the back button leaves the page instead of undoing the filter.
+
+### Frames within frames
+```javascript The middle part is exchanged
+function AdminFrame() {
+  return (
+    <div className="admin">
+      <AdminMenu />
+      <Outlet />
+    </div>
+  );
+}
+```
+
+`<Outlet />` is where the child page appears. When you go from one admin page to the next, the menu isn't drawn anew and keeps its state. `<Outlet context={…}>` hands something down to all of them.
+
+### Letting in, and leading back
+```javascript A guard as a route
+function NeedsLogin() {
+  const user = useUser();
+  const here = useLocation();
+  if (user === undefined) return <Loading />;          // not known yet
+  if (user === null)
+    return <Navigate to={`/login?next=${encodeURIComponent(here.pathname + here.search)}`} replace />;
+  return <Outlet />;
+}
+```
+
+Three states, not two! After a reload, the app doesn't know yet who's there. If you treat “not known” like “not logged in”, everybody flies to the login page for a moment with each F5. `replace` prevents the back button from leading into a circle.
+
+```diagram The three answers
+(Opens /orders) -> {Who is it?}
+{Who is it?} -> [Wait] : not known yet
+{Who is it?} -> [Login, with the way back] : nobody
+{Who is it?} -> [Orders] : Asha
+```
+
+! The guard protects nothing. The code for the page has been sent, and the API can be called without your app. Only the server can protect data. The guard spares honest people an empty page.
+
+```worked push or replace?
+given: Not logged in, click on /orders, redirected to /login, logged in, back to /orders; now the back button
+find: Where he lands, with and without `replace`
+- Without | on /login, which sends him forward again: he's trapped
+- With | on the page before /orders
+answer: Redirects always take `replace`. A visitor didn't choose to go there, so it doesn't belong in his history.
+```
+
+> Copy the address of your most complicated page, with all filters, into a private window, and log in. If the same page appears afterwards, routing and guards are right.
+
+# 8
+## 6 | 1
+### Test what a person does
+A user doesn't know what a component's state is called. He sees a button “Order”, clicks it, and expects “Thank you”. If the test does the same, it stays right when you rebuild the inside completely, and it fails exactly when a user would notice. That's the idea of Testing Library.
+
+```javascript Search, act, expect
+test("a dish can be put into the basket", async () => {
+  const user = userEvent.setup();
+  render(<Menu dishes={[{ id: 1, name: "Dosa", price: 60 }]} />);
+
+  await user.click(screen.getByRole("button", { name: "Add Dosa" }));
+
+  expect(screen.getByRole("status")).toHaveTextContent("1 in the basket");
+});
+```
+
+### How do you find something?
+| First | `getByRole("button", { name: "Save" })` | As a screen reader finds it |
+| Then | `getByLabelText("Email")` | For fields |
+| Then | `getByText("Thank you")` | For text |
+| Last | `getByTestId("total")` | If nothing else fits |
+
+If you can't find a button with `getByRole`, it isn't a real button, and people without a mouse can't find it either. So the test finds a mistake before it has checked anything.
+
+```compare getBy | queryBy | findBy
+Not there | Error | `null` | Waits, then an error
+For | What must be there | What must *not* be there | What appears later
+same: Each has an “All” form for several hits.
+```
+
+### Waiting properly
+After a click, something is loaded, and the result comes later. `await screen.findByText("Dosa")` looks again and again until it's there. Never write `setTimeout(500)`: on a slow computer it's too short, and on all the others too long.
+
+### Playing the server
+Don't replace `fetch` by hand. *Mock Service Worker* answers at the network's border: your code runs unchanged, and one line plays a 500. So you can test precisely what's hard to provoke otherwise: the error and the empty list.
+
+```worked What should be tested?
+given: A search with a field, a list and a message; 6 hours for tests
+find: The cases that are worth it, in this order
+- Types “do” | sees two dishes
+- Types “xyz” | sees “Nothing found”
+- The server answers 500 | sees the message and “Try again”
+- Clicks it | sees the dishes
+answer: Four tests, half an hour. Colours, distances and the name of the state variable aren't in them.
+```
+
+! Whoever looks for `.css-1x2y3z` or calls `component.state` tests the inside. Such tests break with every tidying up and find no real mistake.
+
+> Delete a line in your component that does something important, and run the tests. If everything stays green, you know what's missing.
