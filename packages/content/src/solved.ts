@@ -79,6 +79,11 @@ export function allocate(
     for (const { at, module, score } of pairs) {
       const mine = chosen[module];
       if (!mine || used.has(at) || mine.length >= round || score < 0.9) continue;
+      if (
+        problems[at]?.task.language === "shell" &&
+        !TERMINAL.test(modules[module]?.title.split("\n")[0] ?? "")
+      )
+        continue;
       mine.push(at);
       used.add(at);
     }
@@ -98,6 +103,10 @@ export function allocate(
     }),
   );
 }
+
+/** Work in a terminal belongs where the system is used, not where its insides are explained. */
+const TERMINAL =
+  /linux|files|network|dns|names|tcp|address|physical|security|processes and|git|shell/i;
 
 const HOW_HARD: Record<Difficulty, string> = {
   easy: "to warm up",
@@ -164,7 +173,7 @@ function wordRows(problems: readonly SolvedProblem[]): string[][] {
 
 /** Names of checks that say nothing to a reader. */
 const DULL_LABEL =
-  /^(?:Hidden case|Another (?:input|sheet)|This sheet|These tables|The same (?:tables|folders)|It runs$|Test \d)/i;
+  /^(?:Hidden case|Another (?:input|sheet)|This sheet|These tables|The same (?:tables|folders)|Gives the right rows|Works on other rows|It runs$|Test \d)/i;
 const HELP = /^One way to begin:/;
 
 /** Calls of the examples, printed under the finished program. */

@@ -1,4 +1,4 @@
-import { chapterOfModule } from "./chapters/index.js";
+import { chapterOfModule, solvedOfModule } from "./chapters/index.js";
 import type {
   Course,
   CourseId,
@@ -46,7 +46,9 @@ export function course(
           title: moduleTitle,
           summary: moduleSummary,
           ready,
-          lessonIds: ready ? [...chapterOfModule(moduleId), ...lessonIds] : lessonIds,
+          lessonIds: ready
+            ? [...chapterOfModule(moduleId), ...lessonIds, ...solvedOfModule(moduleId)]
+            : lessonIds,
           taskIds:
             taskIds ??
             (ready ? [`${moduleId}-easy`, `${moduleId}-medium`, `${moduleId}-hard`] : []),

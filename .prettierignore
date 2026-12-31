@@ -25,3 +25,5 @@ packages/content/src/chapters/cards.ts
 packages/content/src/chapters/load.ts
 packages/content/chapters
 apps/web/src/features/backends/vendor
+packages/content/src/chapters/solved
+packages/content/src/chapters/solved-load.ts

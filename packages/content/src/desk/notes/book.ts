@@ -228,7 +228,7 @@ export function addSolved(
     const found = allocate(
       modules.map((module) => ({
         id: idOf(module),
-        title: `${named(module)} ${module.lessons.map(({ title }) => title).join(" ")}`,
+        title: `${named(module)}\n${module.lessons.map(({ title }) => title).join(" ")}`,
         text: module.lessons
           .flatMap(({ id, blocks }) => [textOf(blocks), textOf(more[id] ?? [])])
           .join(" "),
