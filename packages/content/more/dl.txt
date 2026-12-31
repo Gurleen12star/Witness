@@ -136,6 +136,35 @@ At the beginning it knows nothing: the loss is 0.693, which is ln 2, the value o
 - It needs too much memory
 = Following a slope needs a slope. A step is flat to the left and right of its edge.
 
+## 7 | l2
+### Learning only from mistakes
+The perceptron looks at one example after the other. Right? Do nothing. Wrong? Add the example to the weights if it should have been a yes, subtract it if it should have been a no. With each mistake, the line turns a little in the right direction.
+
+```worked Three examples by hand
+given: Weights (0, 0), bias 0; a tie counts as no. Examples: (2, 1) yes, (-1, 1) no, (1, 2) yes
+find: The weights after one round
+- (2, 1) yes | score 0: no, wrong. Add: weights (2, 1), bias 1
+- (-1, 1) no | score -2 + 1 + 1 = 0: no, right
+- (1, 2) yes | score 2 + 2 + 1 = 5: yes, right
+answer: (2, 1) and bias 1. One mistake was enough.
+```
+
+### The problem that stopped a whole field
+XOR: yes, if exactly one of two switches is on. Draw the four corners of a square: the yeses lie diagonally opposite each other. No straight line separates them. In 1969 a book proved that, and the money for neural networks dried up for years. The solution was known in principle: *two* lines, and somebody who puts them together. What was missing was a way to train them.
+
+```run Two hand-made neurons solve it
+step = lambda s: int(s > 0)
+for a in (0, 1):
+    for b in (0, 1):
+        either = step(a + b - 0.5)
+        both = step(a + b - 1.5)
+        print(a, b, "->", step(either - both - 0.5))
+```
+
+“Either, but not both”: that's how the second layer uses the opinions of the first.
+
+> If somebody tells you a method “can't do” something, ask: with one layer, or in general?
+
 # 2
 ## 8 | start
 ### Why one layer isn't enough
@@ -188,6 +217,61 @@ With enough neurons, a single hidden layer can imitate any reasonable function, 
 - 25
 - 120
 = 20 × 5 weights plus one bias per neuron.
+
+## 8 | l1
+### A whole layer is one multiplication
+Ten neurons each read the same three inputs. You could calculate ten sums one by one. Or you write the weights into a table with ten rows and three columns, and multiply once. That isn't only shorter: graphics cards are built to do exactly this, thousands of sums at the same time.
+
+```worked Count the shapes and the weights
+given: A network 784 → 128 → 10, a batch of 32 pictures
+find: The shapes on the way, and the number of weights
+- Input | 32 × 784
+- Times W₁ (784 × 128) | 32 × 128
+- Times W₂ (128 × 10) | 32 × 10
+- Weights | 784 × 128 + 128 + 128 × 10 + 10 = 101,770
+answer: 101,770 numbers to learn, most of them in the first layer.
+```
+
+Write the shapes beside every line of your code. Nine of ten errors in deep learning are shape errors, and they're found on paper in a minute.
+
+### Why the bend in between is essential
+Without an activation function, two layers one after the other are again only one: a multiplication times a multiplication is a multiplication. A hundred layers would be no better than one. The bend makes the difference.
+
+| Function | Shape | For |
+| ReLU | 0 below zero, otherwise itself | The default inside |
+| GELU, SiLU | ReLU with a soft corner | Transformers |
+| Sigmoid | 0 to 1 | A yes or no at the end |
+| Softmax | Shares that add up to 1 | One of many at the end |
+
+! A ReLU neuron that gives 0 for every example has a slope of 0 and never learns again: it's *dead*. If you find many of them, the learning rate was too large.
+
+## 8 | l2
+### From scores to shares
+The last layer gives raw scores, the **logits**: 2.0 for cat, 1.0 for dog, 0.1 for bird. Softmax raises e to each of them and divides by the sum. Differences become ratios.
+
+```worked By hand
+given: Logits 2.0, 1.0, 0.1; the truth is “cat”
+find: The shares and the loss
+- e to the power | 7.39, 2.72, 1.11; sum 11.21
+- Shares | 0.66, 0.24, 0.10
+- Loss | -ln 0.66 ≈ 0.42
+answer: 0.42. If the truth were “bird”, it would be -ln 0.10 ≈ 2.3.
+```
+
+Only the share of the right class counts. How the rest is spread among the wrong ones doesn't matter to the loss.
+
+### The first number tells you whether everything's all right
+At the beginning, the network knows nothing, and all classes get the same share. With 10 classes, the loss must be -ln(1/10) = 2.30. Is it 7? Then the start values are too large. Is it 0.1? Then the answer leaks into the input. This check costs one line and saves evenings.
+
+### Never calculate it in two steps
+e to the power of 1,000 is too large for the computer: `inf`, then `inf / inf` = `nan`. So subtract the largest logit first, and calculate the logarithm together with softmax (*log-sum-exp*). Ready-made losses do this. That's why they want **logits**, not shares:
+
+```compare Right | Wrong
+Last layer | Without softmax | With softmax
+Loss | `CrossEntropyLoss(logits, y)` | `CrossEntropyLoss(softmax(logits), y)`
+What happens | It learns | It learns too, but badly: softmax twice, no error message
+same: The shapes fit in both cases. That's why nobody notices.
+```
 
 # 3
 ## 9 | start
@@ -251,6 +335,65 @@ One could wiggle every weight and look. With a million weights, that'd be a mill
 - 4
 = Along a path one multiplies, across paths one adds.
 
+## 8 | l1
+### Who's to blame, and by how much?
+The result is wrong. The last layer passes the blame back to the one before it, and that one to its predecessor, each one according to its weight. That's backpropagation: the chain rule, organised so that nothing is calculated twice.
+
+```worked A tiny network, there and back
+given: x = 2, w₁ = 0.5, w₂ = 3, target 5. h = w₁x, y = w₂h, L = (y - 5)²
+find: The slopes for w₂ and w₁
+- Forwards | h = 1, y = 3, L = 4
+- dL/dy | 2(3 - 5) = -4
+- dL/dw₂ | -4 × h = -4
+- dL/dh | -4 × w₂ = -12
+- dL/dw₁ | -12 × x = -24
+answer: -4 and -24. Both are negative, so both weights should grow. w₁ has the larger effect, since its change is multiplied by w₂ and x.
+```
+
+Notice what's needed: for dL/dw₂ the h from the way forwards. So all intermediate results have to be kept, and that's what fills the memory of a graphics card during training.
+
+### The price
+Going back costs about twice as much as going forwards, whether there are ten weights or ten billion. Compare that with trying out: change one weight, run everything, look; with a billion weights, a billion runs. Without this trick there'd be no deep learning.
+
+```picture flow One step of learning
+road | Forwards | keep every intermediate result
+target | Loss | how wrong?
+loop | Backwards | blame, layer by layer
+hammer | Update | each weight a little
+```
+
+> Do this example once on paper with your own numbers. Afterwards, `loss.backward()` is no longer a spell, only a very fast bookkeeper.
+
+## 7 | l2
+### A second opinion
+A wrong slope doesn't crash anything. The network only learns a bit worse, and you look for the reason everywhere else. So check: change one weight by a tiny ε, in both directions, and measure the loss. This gives the slope too, slowly, but beyond doubt.
+
+```run The two must agree
+import numpy as np
+rng = np.random.default_rng(0)
+x, y = rng.normal(size=(5, 3)), rng.normal(size=5)
+w = rng.normal(size=3)
+loss = lambda w: np.mean((x @ w - y) ** 2)
+by_rule = 2 * x.T @ (x @ w - y) / 5
+eps = 1e-5
+by_trying = np.array([(loss(w + eps * e) - loss(w - eps * e)) / (2 * eps) for e in np.eye(3)])
+print(by_rule.round(6))
+print(by_trying.round(6))
+print("relative difference:", f"{np.linalg.norm(by_rule - by_trying) / np.linalg.norm(by_rule):.0e}")
+```
+
+| Relative difference | Verdict |
+| Under 1e-7 | Right |
+| 1e-5 | Probably right, perhaps a corner such as in ReLU |
+| Over 1e-3 | Wrong |
+
+### How small should ε be?
+Too large, and you measure the bend of the curve. Too small, and you subtract two nearly equal numbers, and only rounding is left. 1e-5 with `float64` is a good middle. With `float32` it doesn't work at all: too few digits.
+
+Take both sides, w + ε and w - ε. The error then shrinks with ε² instead of ε, for the same effort.
+
+! Switch off everything that's random (dropout) before you check, or you're comparing two different functions.
+
 # 4
 ## 8 | start
 ### Downhill in the fog
@@ -302,3 +445,873 @@ answer: 7,820 small corrections. An **epoch** is once through all the examples.
 - More epochs
 - A larger learning rate
 = The steps leap over the valley. Shorter ones find their way in.
+
+## 7 | l1
+### Finding it in one minute
+Begin with a tiny rate and double it every few steps. Draw the loss against the rate. First nothing happens, then it falls, then it explodes. Take a value a little *before* the steepest part ends, about a tenth of where it explodes.
+
+```picture flow Three phases of a training
+runner | Warm up | from 0 to the full rate, in the first few hundred steps
+mountain | Hold and glide | the great part of the learning
+leaf | Land softly | ever smaller, to settle down
+```
+
+Why warm up? In the first steps, the slopes are wild, since everything's random. A full step in a random direction can do damage that takes hours to repair.
+
+```compare SGD with momentum | Adam, AdamW
+Step size | The same for all weights | One of its own for each
+Forgives a poor rate | No | More or less
+Typical rate | 0.1 | 0.001, and 0.00001 for fine-tuning
+Used for | Pictures, classic networks | Nearly everything today
+same: Both remember the direction of the last steps, like a heavy ball rolling down.
+```
+
+```worked What momentum does
+given: Slope always 1, rate 0.1, momentum 0.9
+find: The step after a long time
+- v = 0.9v + 1 | in the end v = 1 ÷ (1 - 0.9) = 10
+- Step | 0.1 × 10 = 1
+answer: Ten times as large as without. In a constant direction it gathers speed; where the slope jumps to and fro, it cancels itself out.
+```
+
+> If you double the batch, you may usually double the rate too: a mean over more examples is more reliable.
+
+## 7 | l2
+### Neither whispering nor shouting
+A signal goes through fifty layers. If each one makes it a little smaller, nothing arrives; if a little larger, it explodes. 0.9⁵⁰ is 0.005, 1.1⁵⁰ is 117. So the weights must be drawn so that the spread stays the same from layer to layer.
+
+```worked How large should they be?
+given: A neuron adds up n = 512 inputs with spread 1, weights with spread s
+find: s, so that the output has a spread of 1 as well
+- Variance of the sum | n × s² = 512 s²
+- Should be 1 | s = 1 ÷ √512 ≈ 0.044
+- With ReLU, which throws away half | √2 ÷ √512 ≈ 0.0625
+answer: The first is Xavier's rule, the second He's. PyTorch does something similar by itself; you must think of it when you write layers of your own.
+```
+
+### How large should the batch be?
+```compare Small (16 to 64) | Large (1,000 and more)
+Slope | Noisy | Exact
+Uses the graphics card | Partly | Fully
+Often generalises | A little better | A little worse without a good schedule
+Memory | Little | A lot
+same: One round through the data sees each example once.
+```
+
+Does your batch not fit into memory? Add up the slopes of four small ones before you take a step (*gradient accumulation*). For the network, it's the same as one large one.
+
+! Shuffle before each round. If all cats come first and then all dogs, the network learns “everything's a cat”, then “everything's a dog”.
+
+# 5
+
+## 7 | start
+### One page, line by line
+```worked What happens in the five lines
+given: `opt.zero_grad(); out = model(x); loss = f(out, y); loss.backward(); opt.step()`
+find: What each one does
+- `zero_grad` | wipes the slopes of the last step
+- `model(x)` | goes forwards, and notes every calculation
+- `f(out, y)` | one number: how wrong?
+- `backward` | goes back through the notes, fills in `.grad`
+- `step` | moves each weight against its slope
+answer: Without the first, the slopes add up from step to step, and the network runs in the wrong direction with ever larger steps.
+```
+
+```picture parts Three things that must be in the same place
+chip | Model | on the graphics card
+package | Data | on the graphics card
+question | “Expected all tensors on the same device” | one of the two wasn't
+```
+
+| Mistake | You notice it by |
+| `model.eval()` forgotten when testing | Results that differ each time |
+| `loss` added up instead of `loss.item()` | Memory grows until it breaks |
+| Softmax before `CrossEntropyLoss` | Learns, but badly |
+| Not shuffled | The loss jumps in waves |
+
+> Always overfit one single batch first. If the network can't learn 8 examples by heart, there's a bug, and more data won't find it.
+
+## 7 | l1
+### Shape, type, place
+Every tensor has three properties, and nearly every error message is about one of them. **Shape**: 32 × 3 × 224 × 224. **Type**: `float32` for data, `int64` for class numbers. **Place**: `cpu` or `cuda`. Print all three when something's wrong.
+
+```worked How much memory?
+given: 64 pictures with 3 × 224 × 224 numbers in float32
+find: The size
+- Numbers | 64 × 150,528 = 9,633,792
+- Bytes | × 4 ≈ 38.5 million
+answer: 38.5 MB for the input alone. In float16 half of that. Inside the network it's a hundred times as much, since every intermediate result is kept.
+```
+
+### The same memory, another view
+`view`, `transpose` and slices copy nothing; they look at the same numbers in another way. That's quick, and it has a consequence: change the view, and the original changes too. `reshape` copies if it must, `clone` always.
+
+### Broadcasting: a gift and a trap
+A row of 3 fits every row of a 5 × 3 table: it's repeated in thought. Handy. But a tensor with 5 numbers and one with 5 × 1 give a **5 × 5** table when subtracted, without any error. The mean of it is a loss, the network learns nonsense, and you search all night. Before the loss, always check: `assert out.shape == y.shape`.
+
+! `with torch.no_grad():` when testing. Otherwise PyTorch keeps all the notes for a way back that never comes, and the memory's full after a few batches.
+
+## 7 | l2
+### A loop you can trust
+```python The whole thing, with all that belongs to it
+for epoch in range(epochs):
+    model.train()
+    for x, y in train_loader:
+        x, y = x.to(device), y.to(device)
+        optimizer.zero_grad(set_to_none=True)
+        loss = loss_fn(model(x), y)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+        scheduler.step()
+
+    model.eval()
+    with torch.no_grad():
+        score = evaluate(model, val_loader)
+    if score > best:
+        best = score
+        torch.save({"model": model.state_dict(), "epoch": epoch, "best": best}, "best.pt")
+```
+
+Three lines beyond the famous five: **clip** the slopes, so a single strange batch doesn't blow everything up; **evaluate** after every round; **keep** the best state, not the last one.
+
+```compare train() | eval()
+Dropout | On | Off
+Batch norm | Mean of this batch | The stored mean
+Slopes | Yes | Not automatically off: that's what no_grad is for
+same: The weights are the same. Only the behaviour differs.
+```
+
+```worked How long will it take?
+given: 50,000 pictures, batch 128, 0.09 s a step, 30 rounds
+find: The time
+- Steps in a round | 50,000 ÷ 128 ≈ 391
+- A round | 391 × 0.09 ≈ 35 s
+- All | 30 × 35 s ≈ 18 min
+answer: 18 minutes. Work it out *before* you start, not after three hours.
+```
+
+> Save the optimizer's state as well if you want to continue later. Adam without its memory begins with a jolt.
+
+# 6
+
+## 8 | start
+### Four ways to make life harder
+```picture parts What each one says to the network
+dice | Dropout | “Today somebody's missing. Can you do it without him?”
+picture | Augmentation | “The cat is mirrored. Still a cat.”
+scales | Weight decay | “Say it with smaller numbers.”
+stop | Early stopping | “Enough. You're beginning to learn by heart.”
+```
+
+```worked How strong is dropout really?
+given: A layer with 100 neurons and a dropout of 0.5; at the test, all are there
+find: Why the outputs are scaled while training
+- While training | on average 50 active: the sum is half as large
+- At the test | 100 active: twice as large
+- Remedy | divide the active ones by 0.5 while training
+answer: Then the sum is the same on average in both cases. Libraries do this for you, if you switch over with `eval()`.
+```
+
+How do you see whether it's needed? If training is at 99 percent and validation at 80, yes. If both are at 80, dropout only makes it worse: the network isn't learning too much, but too little.
+
+> The best brake is more data. If you can get a thousand real examples more in a week, that beats every trick on this page.
+
+## 7 | l1
+### In the order in which it helps
+| Step | Effort | Effect |
+| More real data | High | Largest |
+| Change what you have (augment) | Small | Large, with pictures |
+| Begin with a trained network | Small | Large |
+| Weight decay 0.01 to 0.1 | A number | Medium |
+| Dropout 0.1 to 0.5 | A line | Medium |
+| Label smoothing 0.1 | A number | Small |
+
+Augment only in ways that keep the *meaning*. A mirrored cat is a cat. A mirrored “b” is a “d”, and an X-ray turned round has the heart on the wrong side.
+
+### Stopping in time
+Watch the validation loss. As long as it falls, go on. If it hasn't improved for five rounds, stop, and go back to the best state. That's **patience**.
+
+```worked When does it stop?
+given: Validation loss 0.90, 0.71, 0.62, 0.63, 0.61, 0.64, 0.66, 0.65, 0.67; patience 3
+find: The round where it stops, and the state that's kept
+- Best | round 5 with 0.61
+- Without improvement | rounds 6, 7, 8
+answer: It stops after round 8 and takes the weights from round 5.
+```
+
+### Strange, but true
+Very large networks sometimes get *better* again after the point at which they've learned everything by heart. This is called **double descent**. In practice it means: a large network with good brakes is mostly better than a small one that's “just right”.
+
+! Augment only the training pictures. If you distort the validation too, you're measuring something else.
+
+## 7 | l2
+### Batch or layer?
+```compare Batch norm | Layer norm
+Averages over | All examples of the batch, for each feature | All features of one example
+With a batch of 1 | Breaks | Fine
+Training and testing | Behave differently | Behave the same
+Home | Pictures (CNN) | Text (transformers)
+same: Both learn a scale and a shift afterwards, so nothing's lost.
+```
+
+```worked Layer norm by hand
+given: One example with the values 2, 4, 6
+find: The normalised values
+- Mean | 4
+- Spread | √((4 + 0 + 4) ÷ 3) ≈ 1.63
+- Values | -1.22, 0, 1.22
+answer: -1.22, 0, 1.22. Whether the input was 2, 4, 6 or 200, 400, 600, the next layer sees the same.
+```
+
+What's it good for? The network becomes less touchy: about the start values, about the learning rate, about the depth. Why exactly is still being argued about; that it helps isn't.
+
+### The shortcut that made depth possible
+Instead of y = f(x), take y = **x + f(x)**. If the layer has nothing to say, f becomes 0, and x passes through unharmed. The slope, too, has a free road back. Without these *residual connections*, there are no networks with a hundred layers, and no language models.
+
+> In transformers, the norm stands *before* the layer today, not after it. This “pre-norm” trains more calmly. If you read an older drawing, look which one it is.
+
+# 7
+
+## 7 | start
+### Sliding a window, with numbers
+```worked One small picture, one small window
+given: A picture row by row: 0 0 9 9 / 0 0 9 9 / 0 0 9 9. The window -1 0 1 in three rows
+find: The two results
+- At the left | (-1 × 0 + 1 × 9) three times = 27
+- One further | (-1 × 0 + 1 × 9) three times = 27
+answer: 27 and 27: “here it goes from dark to bright”. On an even area the result is 0. The window is a detector for upright edges.
+```
+
+Nobody writes these numbers in today. The network finds them itself: in the first layer edges and colours, then corners and patterns, then eyes and wheels, at the end faces and cars.
+
+```layers What each layer sees
+Last | “dog”
+Late | ear, nose, wheel
+Middle | corners, fur, circles
+First | edges, spots of colour
+```
+
+The same window searches the whole picture. So it needs to learn a cat's ear only once, wherever the cat sits. That's called **weight sharing**, and it's the reason why it can do with so few weights.
+
+| | Ordinary layer | Convolution |
+| Weights for 224 × 224 × 3 to 64 features | Millions | 1,792 |
+| Knows what's neighbouring | No | Yes |
+
+> Draw a photo in black and white on squared paper and go over it with a window by hand. After ten minutes, you've understood what most people only repeat.
+
+## 7 | l1
+### Working out the sizes
+```worked How large is the output?
+given: Input 224, window 3, padding 1, stride 2
+find: The size, by (n + 2p - k) ÷ s + 1
+- Inside | 224 + 2 - 3 = 223
+- Divided by 2, rounded down | 111
+- Plus 1 | 112
+answer: 112 × 112. With stride 1 it would stay 224: padding 1 fits window 3.
+```
+
+Weights: 3 × 3 × channels in × channels out, plus one bias for each channel out. From 3 to 64: 9 × 3 × 64 + 64 = 1,792. The size of the picture doesn't appear in it at all.
+
+### How much does one point see?
+A point after the first 3 × 3 layer sees 3 × 3 pixels. After the second, 5 × 5, after the third 7 × 7. With strides in between, it grows faster. This is the **receptive field**. If it's smaller than the thing you're looking for, the network can't recognise it, however long you train.
+
+Two layers of 3 × 3 see as much as one of 5 × 5, with fewer weights (18 instead of 25) and one bend more. That's why nearly everybody uses 3 × 3.
+
+```picture parts Three words you'll meet everywhere
+ruler | Stride | how far the window jumps
+house | Padding | a frame of zeros around it
+scissors | Pooling | keep only the largest of four
+```
+
+! Order of the dimensions: PyTorch wants channels, height, width. Pictures from a file come as height, width, channels. `permute(2, 0, 1)`, not `reshape`: reshape shreds the picture without a word.
+
+## 7 | l2
+### Why deeper was worse, and then wasn't
+56 layers did worse than 20, even on the training pictures. That can't be overfitting. The deep network could simply copy the 20 layers and do nothing in the rest. But “do nothing” turned out to be hard to learn. ResNet turned it round: doing nothing is the default (x passes through), and the layer only learns the *difference*.
+
+| Network | Year | Known for |
+| LeNet | 1998 | Reads postcodes |
+| AlexNet | 2012 | Shows that depth and graphics cards pay off |
+| VGG | 2014 | Only 3 × 3, very regular |
+| ResNet | 2015 | Shortcuts, 152 layers |
+| EfficientNet | 2019 | Depth, width and size grow together |
+| ViT | 2020 | Cuts the picture into pieces and treats them like words |
+
+### Hardly anybody starts from zero
+```worked How much training do you save?
+given: ResNet-50 on 1.2 million pictures: days on several cards. Your task: 2,000 photos of leaves in 5 classes
+find: A sensible way
+- Take the trained network | edges, patterns and shapes are known already
+- New last layer | 2,048 × 5 + 5 = 10,245 weights
+- Train only this one | minutes
+- Then the last block too, at a tenth of the rate | half an hour
+answer: Half an hour instead of days, and better, because 2,000 photos would never be enough to begin from nothing.
+```
+
+> Prepare your pictures *exactly* as the original network got them: size, order of the colours, mean and spread. A wrong mean costs ten points, and nobody sees an error.
+
+# 8
+
+## 7 | start
+### The notepad
+```picture flow Word by word
+notebook | Empty note | before the first word
+book | “I grew up in Kerala” | note: Kerala
+book | “so I speak fluent …” | note: Kerala, language wanted
+speaking | Next word | Malayalam
+```
+
+With each word, the network takes the old note and the new word, and writes a new note. It's the *same* small network each time, whatever the length of the text.
+
+```worked What's left after 20 words?
+given: The note is multiplied by 0.8 in each step; then by 0.95
+find: What remains of the first word after 20 steps
+- 0.8²⁰ | ≈ 0.012
+- 0.95²⁰ | ≈ 0.36
+answer: 1 percent, or 36. If each step takes away a fifth, the beginning is as good as forgotten. That's the *vanishing gradient*, told as a story.
+```
+
+The **LSTM** therefore gets a second line that hardly anything is multiplied with, and three gates that decide: what's thrown away, what's written down, what's said. If the forget gate stays at 1, a fact survives for hundreds of steps.
+
+| | RNN | LSTM | GRU | Transformer |
+| Memory | Short | Long | Long | Everything in view |
+| Side by side on the card | No | No | No | Yes |
+
+> Are they still needed? For language hardly. For sensors on a small chip that sends one value after another, a GRU is often still the right tool.
+
+## 7 | l1
+### Three gates, in plain words
+```layers What happens at each step in an LSTM
+Output gate | what do I say aloud?
+Input gate | what of the new thing is worth writing down?
+Forget gate | what in the old note can go?
+```
+
+Each gate is a number between 0 and 1 for each place in the note, worked out from the old state and the new word. 0 closes, 1 lets everything through. A new sentence begins with a new person: the forget gate drops the old one.
+
+```worked One value of the note
+given: Old value 0.8, forget gate 0.9, candidate 0.5, input gate 0.2
+find: The new value
+- Kept | 0.8 × 0.9 = 0.72
+- Added | 0.5 × 0.2 = 0.10
+answer: 0.82. It's an *addition*, not a further multiplication: that's why the slope survives the way back.
+```
+
+### Batches of different lengths
+Sentences have 5 or 50 words, a batch must be a rectangle. So the short ones are filled up with empty words, and a **mask** says which ones don't count. If you forget the mask, the network learns from emptiness: the loss looks fine, because empty words are so easily guessed.
+
+### Long texts in pieces
+Going back through 10,000 steps needs too much memory. One goes back 200 steps, cuts, and carries the note on (*truncated backpropagation*). What lies further back still has an effect, but nothing is learned from it any more.
+
+! Clip the slopes. In recurrent networks, one long sentence can multiply them so often that everything becomes `nan`.
+
+## 7 | l2
+### The bottleneck, and the way out
+Read forty words, close the book, and write the translation from memory. That's how the first translators worked, and with long sentences they forgot the beginning. The idea that changed everything: **leave the book open**. For each word being written, look at *all* words that were read, and choose which ones matter now.
+
+```worked Where does it look?
+given: Three read words with the scores 2, 0, 1 for the word that's to be written now
+find: The weights of the attention
+- e to the power | 7.39, 1, 2.72; sum 11.11
+- Weights | 0.67, 0.09, 0.24
+answer: 67 percent of the attention goes to the first word. The mixture of all three, with these weights, is what the writer gets to see.
+```
+
+Two years later somebody asked: if attention is so good, do we still need the network that reads word by word? The answer was no, and it's called the transformer.
+
+### Writing out: greedy or with foresight
+```compare Greedy | Beam search | Drawing
+Takes | The best word each time | Keeps the 5 best beginnings | At random, by the shares
+Good for | Quick, short | Translation, speech | Stories, conversation
+Danger | A good start, a poor end | Dull, too short sentences | Nonsense
+same: The network is the same. Only the way of choosing differs.
+```
+
+### Practising with a crutch
+While training, the writer gets the *right* previous word, even if it had guessed wrong (*teacher forcing*). At the test, it has to live with its own mistakes. That's like practising a dance with somebody who catches every wrong step: the first real evening is hard.
+
+> Try to translate one sentence with 40 words from memory. After that, nobody needs to explain the bottleneck to you.
+
+# 9
+
+## 8 | start
+### Asking, offering, giving
+In a library, you have a question. On each book's back stands what it's about. You compare, take the ones that fit, and read what's *in* them. Attention does the same with three small lists of numbers for each word.
+
+```picture parts Three roles of every word
+question | Query | what am I looking for?
+label | Key | what am I about?
+book | Value | what do I have to say?
+```
+
+```worked “it” is looking for its animal
+given: Query of “it”: (1, 0). Keys: animal (2, 0), street (0, 2), tired (1, 1)
+find: The attention weights
+- Scores | 2, 0, 1
+- Softmax | 0.67, 0.09, 0.24
+answer: “it” takes 67 percent of its meaning from “animal”. Nobody told it to: the numbers in query and key were learned.
+```
+
+All words do this at the same time. That's why a graphics card can work on the whole sentence at once, instead of word by word as before. And that's why it needs to be told the *order*: without a position added to each word, “dog bites man” and “man bites dog” would be the same thing.
+
+| Price | With 1,000 words | With 100,000 |
+| Pairs to compare | 1 million | 10,000 million |
+
+> Look at the last row and you understand why long texts are expensive, and why so many clever people work on shortening it.
+
+## 8 | l1
+### Why divide by the root?
+The scores are sums over d numbers. With d = 512 they easily reach ±50, and then softmax gives one word everything and the others nothing. It becomes a hard decision, and the slope is 0. Dividing by √d brings the scores back to a size at which something can still be learned.
+
+```run It makes a difference
+import numpy as np
+rng = np.random.default_rng(1)
+soft = lambda s: np.exp(s - s.max()) / np.exp(s - s.max()).sum()
+for d in (4, 512):
+    q, keys = rng.normal(size=d), rng.normal(size=(5, d))
+    print(d, "raw:", soft(keys @ q).round(2), " divided:", soft(keys @ q / np.sqrt(d)).round(2))
+```
+
+### Several heads
+One head may look for the subject, another for the previous word, a third for the matching bracket. Instead of one attention with 512 numbers, take 8 with 64 each, side by side, and put the results together. It costs the same.
+
+```worked Shapes in a head
+given: A batch of 2 sentences of 10 words, width 512, 8 heads
+find: The shapes
+- Q, K, V for each head | 2 × 8 × 10 × 64
+- Scores | 2 × 8 × 10 × 10
+- Result, put together | 2 × 10 × 512
+answer: It goes in with 2 × 10 × 512 and comes out the same. That's why one can stack blocks as often as one likes.
+```
+
+### Not looking ahead
+Whoever learns to guess the next word mustn't see it. The **causal mask** sets the scores of all later words to minus infinity, and softmax makes 0 of that. If you forget it, the loss falls wonderfully, and the network can do nothing.
+
+## 7 | l2
+### A block has two halves
+```layers One block, from bottom to top
+Feed-forward | each word thinks about what it's heard
+Attention | the words talk to each other
+```
+
+Around each half runs a shortcut (x + …), and before each there's a norm. That's all. GPT-2 had 12 to 48 of these blocks, today's large models have around a hundred.
+
+```worked How many weights does a block have?
+given: Width d = 768, the inner layer four times as wide
+find: The weights, without the small ones
+- Q, K, V and the output | 4 × 768² ≈ 2.36 million
+- Feed-forward | 2 × 768 × 3,072 ≈ 4.72 million
+- Together | ≈ 7.1 million; with 12 blocks ≈ 85 million
+answer: Two thirds sit in the feed-forward part, not in the famous attention.
+```
+
+### Position
+Attention doesn't know the order. So each word gets its place added: with fixed waves (sine and cosine), with a learned list, or, as is usual today, by *rotating* queries and keys (**RoPE**). With rotation, only the distance of two words counts, and that carries over better to longer texts.
+
+```compare Encoder (BERT) | Decoder (GPT) | Both (T5)
+May look | In both directions | Only back
+Good at | Understanding, sorting | Writing | From text to text
+same: The blocks are the same. The mask makes the difference.
+```
+
+! If you compare numbers of parameters, look at the *training data* as well. A model of 8 billion with much good text is better today than one with 175 billion from 2020.
+
+# 10
+
+## 7 | start
+### Three recipes, one kitchen
+```worked How does an autoencoder know what matters?
+given: Pictures of 784 numbers must go through a gap of 16 and come out the same
+find: What's bound to happen
+- 784 numbers don't fit through | so only the essential can be passed on
+- “An 8, slanted, thin” | is short enough
+- Noise | costs room and is dropped
+answer: The gap forces it to understand. In the 16 numbers lies the picture's description, and nobody has told it what to describe.
+```
+
+```picture parts Who learns what from whom?
+box | Autoencoder | squeeze it together, and unfold it again
+detective | GAN | a forger against an inspector
+snow | Diffusion | take the snow away, step by step
+```
+
+The **GAN** is a competition: one network forges banknotes, the other checks them. Both get better, until the forgeries are perfect. It gives sharp pictures, and it's as restless as you'd expect of two rivals: if one gets too strong, the other learns nothing any more. **Diffusion** is slower and calmer, and that's why it has won.
+
+| | Sharp | Varied | Quick | Calm to train |
+| VAE | No | Yes | Yes | Yes |
+| GAN | Yes | Not always | Yes | No |
+| Diffusion | Yes | Yes | No | Yes |
+
+> Before you generate pictures of real people: ask them. And label what's been made by a machine. The technology is neutral, its use isn't.
+
+## 7 | l1
+### A map you can draw from
+An ordinary autoencoder puts each picture at some place on the map, with emptiness in between. If you draw a random place, you get garbage. The **VAE** gives each picture not a point but a small *cloud*, and pushes all clouds towards the middle. The map becomes dense, and every place on it means something. Halfway between a 3 and an 8 lies something in between.
+
+```compare Reconstruction | Pull to the middle
+Wants | The picture should come out the same | All clouds should look like the standard one
+Alone | Clouds shrink to points | Everything's the same cloud
+same: The loss is the sum of both. The weight between them decides whether it's sharp or tidy.
+```
+
+### Why GANs get stuck
+The forger finds one banknote that always gets through, and makes only this one: **mode collapse**. The inspector learns to refuse it, the forger moves on to the next. They chase each other in circles and never learn the whole range.
+
+```worked When is the inspector lost?
+given: His loss for real and forged, if he can no longer tell them apart, says 0.5 for both
+find: The loss: -ln 0.5 - ln 0.5
+- | 0.69 + 0.69 = 1.39
+answer: 1.39 is balance. If his loss falls towards 0, he's too strong, and the forger gets no useful hint any more.
+```
+
+### How good are they?
+You can't measure beauty, but you can compare *crowds*: do the features of 10,000 made pictures have the same mean and spread as those of real ones? That's the **FID**, smaller is better. It says nothing about the single picture, and nothing about whether it was copied from the training data. For the second, search for the nearest real one.
+
+## 7 | l2
+### Easy there, hard back
+```worked How much of the picture is left?
+given: In each step, the picture is multiplied by √0.98, and noise is added
+find: The share of the original (in energy) after 50 and 200 steps
+- 50 | 0.98⁵⁰ ≈ 0.36
+- 200 | 0.98²⁰⁰ ≈ 0.018
+answer: After 50 steps a third, after 200 only snow. And you needn't go through the steps one by one: the formula jumps to any of them at once. That's why training is so simple.
+```
+
+One step of training: take a photo, choose a random step, add the noise for it, and ask the network: *what noise did I add?* The loss is an ordinary squared error. No rival, no trick.
+
+When generating, it begins with pure snow, guesses the noise, takes away a little of it, and does so 20 to 50 times.
+
+```picture flow From words to a picture
+speaking | Your sentence | turned into numbers
+snow | Snow | in a small, hidden space
+loop | 30 steps | away with the noise, towards the sentence
+picture | Unfold | from 64 × 64 to 512 × 512
+```
+
+The hidden space is the trick behind Stable Diffusion (*latent diffusion*): it works on a compressed picture with 48 times fewer numbers.
+
+### How strictly does it obey?
+The network guesses twice: with your sentence and without. The *difference* is what the sentence means, and it's multiplied (**guidance**, typically 7). At 1 it does what it likes, at 20 it obeys so slavishly that the colours burn.
+
+> The number of steps is a trade: 20 instead of 50 costs little quality and saves more than half of the time.
+
+# 11
+
+## 7 | start
+### Three suitcases, with numbers
+```worked Does it fit on the phone?
+given: 7 billion weights; the phone has 6 GB free
+find: The size with 16, 8 and 4 bits
+- 16 bits | 14 GB: no
+- 8 bits | 7 GB: no
+- 4 bits | 3.5 GB: yes
+answer: With 4 bits, and something's left for the conversation itself. The answers get a little worse, mostly less than you'd fear.
+```
+
+**Quantising** rounds: instead of 0.73914 one stores “step 12 of 16”. **Pruning** throws away what hardly matters. **Distilling** lets a small pupil learn from the large teacher, not only the right answer, but also *how sure* the teacher is about each one. “90 percent dog, 9 percent wolf, 0 percent car” says more than “dog”.
+
+```compare Quantise | Prune | Distil
+Work | Minutes to hours | Days | Weeks
+Smaller by | 2 to 4 times | 1.5 to 2 times | As much as you like
+Quicker | Yes | Only if whole parts go | Yes
+same: Measure on your own task before and after. The average hides what has broken.
+```
+
+> Before you make it small, ask whether a smaller model could do the job from the start. It's the cheapest of all methods, and it gets forgotten most often.
+
+## 7 | l1
+### Is it the kitchen or the waiter?
+If the graphics card stands at 30 percent, a faster one is of no use: it's waiting for data. Nine of ten slow trainings are slow because reading and preparing pictures takes too long.
+
+| You see | Bottleneck | Remedy |
+| Card at 30 percent, processor full | Data | More workers, prepare beforehand |
+| Card at 100 percent | Calculation | Mixed precision, compile |
+| “Out of memory” | Memory | Smaller batch, checkpointing |
+
+```worked Where does the memory go?
+given: A model with 100 million weights in float32, trained with Adam
+find: The memory without the intermediate results
+- Weights | 400 MB
+- Slopes | 400 MB
+- Adam's two memories | 800 MB
+answer: 1.6 GB, before a single picture has gone in. The intermediate results come on top, and often they're the largest part.
+```
+
+### Three levers with much effect for little work
+**Mixed precision**: calculate in 16 bits, keep the weights in 32. About twice as fast, half the memory. **`torch.compile`**: one line, often 20 to 40 percent. **Checkpointing**: throw away intermediate results and work them out again on the way back: a third less speed, far less memory.
+
+! Measuring on a graphics card has a trap: it works in the background. If you stop the clock without `torch.cuda.synchronize()`, you've measured how fast the *orders* were given.
+
+## 7 | l2
+### Rounding without falling over
+```worked Eight bits by hand
+given: Weights between -1.27 and 1.27; stored in whole numbers from -127 to 127
+find: 0.5037 stored and read back
+- Step size | 1.27 ÷ 127 = 0.01
+- Stored | 0.5037 ÷ 0.01 = 50.37, so 50
+- Read back | 0.50
+answer: 0.50 instead of 0.5037, an error of under 1 percent. But if a single weight is 12.7, the step becomes 0.1, and all others get coarse. One outlier ruins it: that's why each row gets a step of its own.
+```
+
+```compare Afterwards (PTQ) | While training (QAT)
+Needs | A few hundred examples | Data and training time
+Quality at 8 bits | Nearly the same | The same
+At 4 bits and below | Noticeable, depending on the method | Clearly better
+same: In the end, both are the same format on the device.
+```
+
+### Teacher and pupil
+The pupil gets two marks: does he hit the truth, and does he spread his certainty like the teacher? The teacher's shares are made softer first (*temperature*), so the small numbers can be seen too. In them lies the knowledge that a wolf resembles a dog, and a car doesn't.
+
+### Pruning, honestly
+You can often remove 80 percent of the weights without much loss. But zeros scattered here and there don't make the calculation faster, since the graphics card multiplies them all the same. Only when whole channels or heads go does it get quicker.
+
+> Try three sizes on the *real device*, with the battery in view. A desktop tells you nothing about a phone that slows down after a minute because it's getting warm.
+
+# 12
+
+## 7 | start
+### The doctor's list
+```picture flow From the simplest to the hardest
+eye | Look at the data | ten examples, exactly as they go in
+person | One batch | can it learn 8 examples by heart?
+scales | First loss | is it -ln(1/classes)?
+snail | Rate | ten times smaller, ten times larger
+detective | Only then | search in the network
+```
+
+```worked What does the first loss say?
+given: 10 classes, and the first loss is 2.31; in another run 11.4
+find: What's right and what isn't
+- Expected | -ln(0.1) = 2.30
+- 2.31 | all's well
+- 11.4 | very sure of itself and wrong: start values too large, or inputs not scaled
+answer: The second one is ill before it's learned anything.
+```
+
+| Symptom | First suspicion |
+| Loss doesn't move at all | Rate 0, slopes 0, or the labels are shuffled |
+| `nan` | Rate too large, or a logarithm of 0 |
+| Training good, test like guessing | The preparation differs between the two |
+| Always the same class | Classes very uneven, or the last layer's dead |
+
+> Change *one* thing at a time and write it down. Whoever changes three and gets better doesn't know why; whoever gets worse doesn't either.
+
+## 7 | l1
+### Show what the network really sees
+Not the file, but the tensor, a line before `model(x)`. Turn it back into a picture. How often does one find: the colours swapped, the picture cut off, all labels shifted by one. The network can't complain about it. It learns what can be learned from garbage.
+
+```python Four lines that save a night
+x, y = next(iter(train_loader))
+print(x.shape, x.dtype, x.min().item(), x.max().item(), x.mean().item())
+print(y[:16])
+show(x[0])          # turned back into a picture, with its label
+```
+
+### The test with eight examples
+Take a single batch, switch off dropout and augmentation, and train on it 200 times. The loss must go to nearly 0. If it doesn't, there's a bug in the model, the loss or the update. If it does, the machinery works, and the reason lies in the data or the settings.
+
+```worked What does it tell you?
+given: One batch of 8 is learned to 0.001; on all data, the loss stays at 2.3 (10 classes)
+find: Where to look
+- The machinery | works
+- 2.3 = guessing | nothing's learned from the whole
+- Suspects | rate too small, labels wrong when loading, not shuffled
+answer: Look at the loader, not at the network.
+```
+
+! Compare with something simple. A logistic regression on the same data gets 82 percent, and your network 70? Then the network's broken, not the task too hard.
+
+## 7 | l2
+### Four shapes
+| Curve | Diagnosis | Next step |
+| Both fall and lie close together | Still learning | Longer, or larger |
+| Training falls, validation rises | Learning by heart | Brakes, more data |
+| Both flat and high | Too simple, or rate too small | More freedom |
+| Jagged like a saw | Rate too large, or batch too small | Halve, or double |
+
+```worked Reading two numbers
+given: People manage 98 percent. Training 91, validation 89
+find: Where there's more to gain
+- Up to people | 98 - 91 = 7 points
+- From training to validation | 2 points
+answer: The first gap. A larger model or longer training, not more regularisation. If it were 98 and 85, it'd be the other way round.
+```
+
+### What else belongs into the diary
+The size of the slopes in each layer: if it falls by a factor of ten with every layer, nothing reaches the first. The ratio of step to weight: around a thousandth is healthy. The share of dead neurons. The learning rate, since half of all surprises come from a schedule that did something else than you thought.
+
+### One curve is no proof
+Run it with three random starts. If the results spread by 1 point, then an “improvement” of 0.4 is nothing. Most tables with a gain of 0.3 measure the weather.
+
+> Look at the 20 mistakes with the largest loss. Often a third of them are wrong labels, and you've found out more than from all the curves together.
+
+# 13
+
+## 7 | start
+### Learning about you from your friends
+```worked One round of passing on
+given: Asha knows Ravi (20 years) and Meena (30). Her own guess: 40. New = half her own, half the mean of her friends
+find: Asha's value after one round
+- Friends | (20 + 30) ÷ 2 = 25
+- New | (40 + 25) ÷ 2 = 32.5
+answer: 32.5. After a second round, the friends of the friends have had their say as well.
+```
+
+That's a **graph neural network**: everybody asks his neighbours, mixes the answer with his own knowledge, and all do it at once. After k rounds you know something about everybody within k steps.
+
+```picture parts Where things hang together
+person | Networks | who knows whom?
+station | Maps | which station is next to which?
+testtube | Molecules | which atom is bound to which?
+cart | Shops | who has bought what?
+```
+
+Two or three rounds are mostly enough. After ten, everybody has asked everybody, and all have the same value: **oversmoothing**. It's like a rumour that has been all around the village: everybody tells the same.
+
+> Always try first what an ordinary model with good columns can do: number of friends, mean of the friends. On many graphs, it's hard to beat.
+
+## 7 | l1
+### A list of numbers for each thing
+An embedding is a table: a row for each town, 16 numbers wide. The number of the town says which row. At the beginning they're random; the training pushes towns that behave alike closer together. Nobody told it that Pune and Mumbai are near. It noticed that people there order similar things.
+
+```worked How large is the table?
+given: 5,000 towns, 16 numbers each; compared with one-hot into a layer of 128
+find: The weights
+- Embedding | 5,000 × 16 = 80,000
+- One-hot into 128 | 5,000 × 128 = 640,000
+answer: An eighth, and each town gets a place on a map instead of a drawer of its own.
+```
+
+How wide? A rule of thumb: the fourth root of the number, times something between 4 and 8. For 5,000 towns: 8.4 × 6 ≈ 50 at most; 16 to 32 will do.
+
+### Nearly every table gets better with it
+Customers, products, postcodes, weekdays: whatever has a number that isn't an amount. The learned rows can be used elsewhere, for instance in a forest, or for “similar products”: the angle between two rows says how alike they are.
+
+| Case | Remedy |
+| A town that's new | A row “unknown”, trained with rare ones |
+| Towns with 3 rows of data | Put them together as “rare” |
+| Thousands of columns | Share one table |
+
+! Don't put a customer's number in as an *amount*. 4711 isn't larger than 12, it's only somebody else.
+
+## 7 | l2
+### Neighbours that are asked
+```compare GCN | GraphSAGE | GAT
+Mixes | All neighbours, weighted by their number | A random sample of them | Learns whom to listen to
+New nodes | Difficult | Easy | Easy
+Very large graphs | Difficult | Made for it | With a sample
+same: Ask, mix, transform, and that two or three times.
+```
+
+```worked How many are asked?
+given: 100 friends on average, 3 rounds, all of them; compared with samples of 10, 10 and 5
+find: The number of people looked at for one answer
+- All | 100³ = 1,000,000
+- Sample | 10 × 10 × 5 = 500
+answer: 500 instead of a million. Without sampling, a graph with a hundred million nodes couldn't be trained.
+```
+
+### Three kinds of questions
+About a *node*: is this account genuine? About a *link*: will these two become friends? About the *whole*: is this molecule poisonous? For the third, everything is added up at the end into one description.
+
+### The leak that's typical of graphs
+If you want to predict links, the links in the test mustn't be in the graph the network looks at. Otherwise it only has to look them up. And split by time if the graph grows: on the test day, tomorrow's friendships didn't exist yet.
+
+> Compare with “most frequent label among the neighbours”. If the network beats this only slightly, stay with counting.
+
+# 14
+
+## 7 | start
+### The same meal in another kitchen
+```compare PyTorch | Keras
+You write | The loop yourself | `compile` and `fit`
+You see | Every step | The result
+Good for | Research, unusual things | Usual things, quickly
+Below it | Itself | TensorFlow, JAX or PyTorch
+same: Layers, losses and optimisers are the same ideas with nearly the same names.
+```
+
+```worked What does the summary say?
+given: `Dense(64)` after an input of 20 columns, then `Dense(1)`
+find: The parameters that `summary()` shows
+- First | 20 × 64 + 64 = 1,344
+- Second | 64 + 1 = 65
+answer: 1,409. If the number isn't what you expected, the shape of the input isn't what you think.
+```
+
+`fit` takes a few little helpers, **callbacks**: `EarlyStopping` stops in time, `ModelCheckpoint` keeps the best, `ReduceLROnPlateau` turns down the rate when it stalls. Three lines that others have to write by hand.
+
+| Loss | When |
+| `binary_crossentropy` | Yes or no, one output with sigmoid |
+| `categorical_crossentropy` | One of many, target as 0 0 1 0 |
+| `sparse_categorical_crossentropy` | One of many, target as a number |
+
+! `from_logits=True` if the last layer has no softmax. If you forget it, no error comes, only a poor result.
+
+> Learn *one* well, and be able to read the other. After a week with either, the ideas carry over in an afternoon.
+
+## 7 | l1
+### Three ways to write a network
+```layers From simple to free
+Subclassing | anything goes, but nobody can look inside
+Functional | several inputs, branches, shortcuts
+Sequential | one layer after the other
+```
+
+The middle one is the best for most things: Keras knows the plan, can draw it, check the shapes and store it completely.
+
+```python A network with two inputs and a shortcut
+text = keras.Input((200,), name="text")
+price = keras.Input((1,), name="price")
+x = keras.layers.Embedding(20_000, 32)(text)
+x = keras.layers.GlobalAveragePooling1D()(x)
+x = keras.layers.Concatenate()([x, price])
+out = keras.layers.Dense(1, activation="sigmoid")(x)
+model = keras.Model([text, price], out)
+```
+
+### Feeding it without waiting
+`tf.data` prepares while the card is calculating: `.map(prepare).cache().shuffle(10_000).batch(64).prefetch(AUTOTUNE)`. The order matters. `cache` after the expensive part and *before* augmenting, or every round sees the same distorted pictures. `shuffle` before `batch`, or only the batches get shuffled, not the examples.
+
+```worked How much does prefetch bring?
+given: Preparing 40 ms, calculating 60 ms for each batch
+find: The time for one step
+- One after the other | 100 ms
+- Overlapping | the longer of the two: 60 ms
+answer: 60 instead of 100 ms, for one word at the end of the line.
+```
+
+> Put the preparation (scaling, splitting text) *into* the model as a layer. Then nobody can forget it later on the phone.
+
+## 7 | l2
+### Where people stumble when changing
+| | Keras | PyTorch |
+| Picture | Height, width, channels | Channels, height, width |
+| Weights of a layer | Inputs × outputs | Outputs × inputs |
+| Dropout in the test | Off by itself with `predict` | `model.eval()` |
+| Momentum of the batch norm | 0.99: how much stays | 0.1: how much is new |
+
+The last line is a classic: the same word, the opposite meaning. Copy a network with 0.99, and it behaves strangely.
+
+### Onto the phone
+```picture flow Four stations
+factory | Train | on the large computer
+box | Convert | to LiteRT (once TensorFlow Lite)
+scissors | Quantise | from 32 to 8 bits
+phone | Measure | on a real, cheap device
+```
+
+```worked Is it quick enough?
+given: 12 MB in float32; 90 ms on the phone; a camera with 15 pictures a second
+find: Whether it keeps up, before and after quantising (four times smaller, about 2.5 times faster)
+- Time for a picture | 1,000 ÷ 15 ≈ 67 ms
+- Before | 90 ms: no
+- After | 36 ms and 3 MB: yes
+answer: Yes, with room to spare. And 3 MB instead of 12 also means that more people download the app.
+```
+
+Compare the *answers* of the converted model with those of the original on a hundred examples, not only the speed. If they differ, it's mostly the preparation: on the phone somebody scales to 0…1, and in training it was -1…1.
+
+! Not every operation exists on the small device. Convert on the *first* day with an untrained network, not after three weeks of training.
