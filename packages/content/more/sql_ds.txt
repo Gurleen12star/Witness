@@ -97,6 +97,62 @@ FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY
 - LIMIT
 = WHERE sees single rows before they're grouped, HAVING sees the finished groups.
 
+## 9 | l1
+### Building conditions that mean what you say
+`WHERE` lets a row through if the condition is *true*. Everything hangs on formulating it exactly.
+
+| Wish | Written | Beware |
+| Between 100 and 500, both included | `amount BETWEEN 100 AND 500` | With times of day, the last day is cut off |
+| One of several | `city IN ('Pune', 'Delhi')` | |
+| Begins with A | `name LIKE 'A%'` | `%` any number of signs, `_` exactly one |
+| Capital letters don't matter | `lower(city) = 'pune'` or `ILIKE` | ILIKE is only in PostgreSQL |
+| Nothing entered | `email IS NULL` | Never `= NULL` |
+| Not this one | `city <> 'Pune'` | Rows with NULL vanish too! |
+
+The last line has caused many wrong reports. “All customers not from Pune” doesn't contain those whose city is unknown. If you want them, write `city IS DISTINCT FROM 'Pune'`, or `(city <> 'Pune' OR city IS NULL)`.
+
+```worked AND before OR
+given: WHERE city = 'Pune' OR city = 'Delhi' AND amount > 1000
+find: What the database reads
+- AND binds more tightly than OR | city = 'Pune' OR (city = 'Delhi' AND amount > 1000)
+- So | *all* from Pune, however small, and only the large ones from Delhi
+answer: Not what was meant. Write brackets as soon as AND and OR occur together.
+```
+
+### Columns that aren't in the table
+You may calculate in `SELECT`, join texts, and distinguish cases. The new column exists only in the result.
+
+```query Calculate, name, distinguish
+CREATE TABLE items (name text, price numeric, stock int);
+INSERT INTO items VALUES ('Tea', 20, 100), ('Lamp', 450, 0), ('Rice', 60, 8), ('Salt', 15, NULL);
+SELECT name,
+       round(price * 1.18, 2) AS with_tax,
+       CASE
+         WHEN stock IS NULL THEN 'not counted'
+         WHEN stock = 0     THEN 'sold out'
+         WHEN stock < 10    THEN 'order soon'
+         ELSE 'fine'
+       END AS state
+FROM items
+ORDER BY price DESC;
+```
+
+`CASE` works from the top to the bottom and takes the first one that fits, like `if … elif`. If none fits and there's no `ELSE`, NULL comes out.
+
+### The order that nobody promised
+Without `ORDER BY`, the rows come in *any* order. That it was the right one yesterday is luck. After an update or an index, it can be different. The same goes for `LIMIT 10` without `ORDER BY`: ten rows, any ones. And if two have the same value, their order is open as well. So add a second, unique column: `ORDER BY amount DESC, id`.
+
+`DISTINCT` removes repeated *result rows*, not repeated values of a single column. If you write `SELECT DISTINCT city, name`, a city still appears as often as it has different names. And if you find yourself writing `DISTINCT` to get rid of strange duplicates, a join is probably wrong.
+
+> Learn to read queries from the middle: first FROM, then WHERE, and SELECT last. That's the order in which they work.
+
+? Customers: Pune, Delhi, NULL. How many rows does `WHERE city <> 'Pune'` return?
+* 1
+- 2
+- 3
+- 0
+= Only Delhi. With NULL, the comparison is unknown, and unknown isn't let through.
+
 # 2
 ## 8 | start
 ### Many rows in, few rows out

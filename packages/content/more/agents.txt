@@ -74,3 +74,73 @@ Four numbers are enough to begin with: how many requests, how long the slowest f
 - Change the API key
 - Shorten the user's question and send it to three models at once
 = 429 means “too fast”. Pushing harder makes it worse for everybody, including you.
+
+## 9 | l1
+### Treat it like the post
+Sending a letter, you know: it takes time, it may be lost, and the answer may not be what you asked for. Nobody gets the idea of standing at the letter box without moving until the answer comes. With a call over the network it's the same, and with a language model there's a fourth thing: even if everything went well, *the content* can be useless.
+
+```picture parts Four things that can go wrong
+hourglass | Too slow | no answer in 30 seconds
+stop | Refused | too many requests, wrong key
+puzzle | Wrong form | text in place of JSON
+question | Wrong content | sounds good, isn't true
+```
+
+The first two are found by the network, the third by a check, the fourth only by an evaluation. Four different nets, and they can't stand in for one another.
+
+### Check the form before you believe it
+```run A guard between the model and your program
+import json
+
+def read_order(text):
+    """Returns (order, None) or (None, why not)."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        return None, "no JSON in the answer"
+    try:
+        data = json.loads(text[start:end + 1])
+    except json.JSONDecodeError as e:
+        return None, f"broken JSON: {e.msg}"
+    if not isinstance(data.get("item"), str) or not data["item"]:
+        return None, "item is missing"
+    n = data.get("quantity")
+    if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 20:
+        return None, f"quantity {n!r} isn't a whole number from 1 to 20"
+    return {"item": data["item"], "quantity": n}, None
+
+for answer in ('Sure! {"item": "dosa", "quantity": 2}', '{"item": "dosa", "quantity": "two"}',
+               '{"item": "dosa" "quantity": 2}', "I'd be happy to help!"):
+    print(read_order(answer))
+```
+
+What does one do with the reason? Send it back: “Your answer wasn't valid: quantity 'two' isn't a whole number. Please answer again.” With this message, the second attempt nearly always succeeds. After two attempts, stop, and hand over to a fallback. Many providers can also force the form (structured output). Then the *form* is certain, but the *content* must still be checked: quantity 19 can be valid and nonsense.
+
+### Four limits, and one that's always forgotten
+| Limit | Typical | Protects against |
+| Time per call | 30 s | Hanging |
+| Attempts | 2 to 3 | Making it worse |
+| Length of the answer | As much as needed | Costs, endless text |
+| Money per user and day | A fixed sum | An abuser, a bug in a loop |
+
+The last one is forgotten until the first bill. A loop that calls itself by mistake costs nothing with an ordinary function. Here it costs, per round.
+
+```worked What does a loop without a brake cost?
+given: A bug calls the model twice a second, 3,000 pieces each time, ₹100 per million pieces (an invented tariff). It's noticed after a weekend of 60 hours
+find: The sum
+- Calls | 2 × 3,600 × 60 = 432,000
+- Pieces | 432,000 × 3,000 = 1.296 billion
+- Costs | 1,296 × ₹100 = ₹129,600
+answer: About ₹1.3 lakh, for nothing. A daily limit of ₹2,000 would have stopped it within the first hour.
+```
+
+### Show something while waiting
+Eight seconds before an empty page seem like an eternity. If the text appears piece by piece (**streaming**), the first word comes after half a second, and people begin to read. The total time's the same, the feeling a completely different one. The price: you can't check the whole before showing it. So stream what's read by people, never what a program works on.
+
+> Write down for each call: which model, which prompt version, how many pieces, how long, what came out. Without this line, tomorrow's “it was better yesterday” can't be examined.
+
+? The model answers with valid JSON, but the quantity is 500. What catches that?
+* A check of the content in your program
+- The network's time limit
+- JSON.parse
+- A repetition after 429
+= The form is right. Only a rule about sensible values notices it.

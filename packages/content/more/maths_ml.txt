@@ -84,3 +84,55 @@ Dot product: 2 + 8 + 8 = 18. Lengths: √9 = 3 and √36 = 6. 18 ÷ (3·6) = **1
 - They have nothing to do with each other
 - One of them hasn't bought anything
 = Negative means an angle of more than 90 degrees: where one is above average, the other is below.
+
+## 9 | l1
+### Rows, columns, and who's the vector
+In a table of data, *each row* is a vector: one person, one flat, one picture. Its length is the number of features. But *each column* is a vector as well: all ages, all prices. Its length is the number of examples. Both ways of looking are needed. Comparing two people means comparing two rows. Asking whether size and price go together means comparing two columns.
+
+$ X has the shape (n, d) | n examples stand below one another, d features side by side.
+
+```worked Standardise a column by hand
+given: Ages 20, 30, 40. Income 200, 500, 800 (in thousands)
+find: Both columns on a common scale
+- Age | mean 30, standard deviation (÷ n) √(200/3) ≈ 8.16
+- 20, 30, 40 | become −1.22, 0, 1.22
+- Income | mean 500, standard deviation ≈ 244.9
+- 200, 500, 800 | become −1.22, 0, 1.22 as well
+answer: Two columns that looked entirely different are the same after scaling. The unit has vanished; what's left is “how unusual is this value in its column?”.
+```
+
+### Length and direction
+A vector carries two pieces of information. If you divide it by its length, you get a **unit vector**: only the direction is left. For texts that's often what you want. A long article about cricket and a short one point in the same direction, although one contains the words ten times as often.
+
+```run The same direction, a different length
+import numpy as np
+
+short = np.array([2.0, 1.0, 0.0])      # how often: cricket, ball, tax
+long_ = np.array([20.0, 10.0, 0.0])
+other = np.array([1.0, 0.0, 9.0])
+
+def cos(a, b):
+    return a @ b / (np.linalg.norm(a) * np.linalg.norm(b))
+
+print("distance:", round(np.linalg.norm(short - long_), 1), "vs", round(np.linalg.norm(short - other), 1))
+print("cosine:  ", round(cos(short, long_), 2), "vs", round(cos(short, other), 2))
+```
+
+By distance, the short article resembles the one about tax more. By angle, it's exactly like the long one. The wrong measure gives a wrong answer without any error in the calculation.
+
+### Mixing vectors
+2 cups of recipe A and 3 cups of recipe B give a mixture: 2a + 3b. That's a **linear combination**. All the mixtures one can make from a few vectors are called their **span**. Two arrows that don't lie on one line reach every point of the paper. If the second is only a multiple of the first, it brings nothing new: the two are **linearly dependent**.
+
+In data, this happens constantly. “Price in rupees” and “price in dollars” are two columns with *one* piece of information. For a linear regression that's poison: it can distribute the weight between the two at will, and the individual numbers become meaningless.
+
+### What an empty dimension costs
+Every additional column makes the space larger, and the points in it lonelier. With 10 boxes per axis, 2 columns have 100 boxes, and 10 columns ten thousand million. A thousand examples leave nearly all of them empty. In very high dimensions, all points are about equally far from one another, and “nearest neighbour” loses its meaning. That's why more columns don't automatically make a model better.
+
+> For each vector, first say in one sentence what its entries mean. “Entry 3 is the number of rooms.” If you can't, you can't interpret a result either.
+
+? Two columns: temperature in °C and the same in °F. What's true?
+* Together they contain no more information than one of them
+- Twice the information
+- They're at right angles
+- One of them must be random
+= One can be calculated exactly from the other: they're dependent (with a constant).

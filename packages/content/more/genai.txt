@@ -64,3 +64,56 @@ A model that has only learned to continue text is an odd companion. Ask it “Wh
 - The answers become longer
 - The model learns more slowly
 = It sharpens the distribution. Whether the favourite is right is another question.
+
+## 9 | l1
+### A list of probabilities, that's all
+What a language model returns isn't a sentence and not even a word. It's a long list: for each piece of the vocabulary, how probable it is as the next one. The rest is done by a small program round it. If you've understood this list, you understand what the settings do, why the same question gets different answers, and how one can see that a model is unsure.
+
+```run Look into the list, and measure how sure it is
+import math
+
+cases = {
+    "The capital of France is": {"Paris": .96, "a": .02, "the": .01, "Lyon": .01},
+    "My favourite colour is":   {"blue": .31, "green": .24, "red": .23, "black": .22},
+}
+for text, p in cases.items():
+    entropy = -sum(q * math.log2(q) for q in p.values())
+    print(f"{text!r}: best {max(p, key=p.get)!r}, entropy {entropy:.2f} bits, like {2 ** entropy:.1f} equal choices")
+```
+
+In the first, it's practically certain. In the second, it hesitates as if between four equal ones. This number, the **entropy**, is useful: at places with high entropy, an invented detail is more likely than elsewhere. It isn't a detector of lies, though: a model can also be very sure and wrong.
+
+### The probability of a whole sentence
+$ p(sentence) = p(w₁) × p(w₂ ∣ w₁) × p(w₃ ∣ w₁, w₂) × … | Each piece, given everything in front of it.
+
+```worked Why one adds logarithms
+given: A sentence of 50 pieces, each with probability 0.1
+find: The product, and a better way
+- Product | 0.1⁵⁰ = 10⁻⁵⁰
+- With 400 pieces | 10⁻⁴⁰⁰: smaller than any number the computer knows: 0
+- Logarithm | 400 × ln 0.1 = −921: no problem
+answer: Multiplying becomes adding, and nothing vanishes. That's why everywhere in the literature there are *log-probabilities*.
+```
+
+From this it also follows that long sentences are always less probable than short ones. Whoever compares two answers divides by the length, otherwise the shortest one always wins.
+
+### The start decides
+The model only sees what's in front. “The most famous scientist from India is” and “A list of the most famous scientists from India: 1.” ask for nearly the same thing, and lead to different lists. That's the whole secret of good prompts: you choose the *beginning* in such a way that the continuation you want becomes the most probable one. An example of the desired form in front, and the form follows. A role (“You're a careful tax adviser”), and the tone follows.
+
+| You see | Probably because |
+| Different answers to the same question | A piece is drawn at random |
+| It repeats itself in circles | Each repetition makes the next more probable |
+| It breaks off in the middle | The limit of pieces is reached |
+| It continues your question rather than answering | It isn't an assistant, only the raw model |
+
+### What it does *not* contain
+There's no place where “I don't know” stands by itself. If somebody asks about a person who doesn't exist, some year of birth will still be the most probable. Models trained as assistants have learned to say in such cases that they're unsure, sometimes too seldom, sometimes too often. So for facts give it the source, and ask it to answer *only* from it, with the place.
+
+> When comparing two models or prompts, look at the probabilities, if the interface provides them (often called logprobs). They tell more than a single answer drawn at random.
+
+? The entropy at one place is very high. What does it mean?
+* The model spreads its probability over many pieces: it's undecided
+- The answer is wrong
+- The answer is certainly right
+- The text is too long
+= High entropy means many roughly equal choices. That's about certainty, not about truth.

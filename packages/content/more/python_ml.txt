@@ -91,3 +91,61 @@ Immutable objects (int, float, str, tuple) can't be changed after they're made; 
 - [3]
 - An error
 = `b + [3]` builds a new list and binds b to it. Only changing the list itself, as append does, would be seen through a.
+
+## 9 | l1
+### From a value to a structure
+Real data nearly always comes nested: a list of customers, each a dictionary, in it a list of orders, each a dictionary again. Whoever can walk through such a structure safely can deal with any web interface in the world. The trick is to say, from the outside to the inside, what one has in one's hand.
+
+```run Walk in, step by step
+shop = {
+    "city": "Pune",
+    "customers": [
+        {"name": "Asha", "orders": [{"item": "tea", "price": 20}, {"item": "lamp", "price": 450}]},
+        {"name": "Ravi", "orders": []},
+    ],
+}
+print(type(shop["customers"]).__name__, "of", type(shop["customers"][0]).__name__)
+print(shop["customers"][0]["orders"][1]["item"])
+
+for c in shop["customers"]:
+    total = sum(o["price"] for o in c["orders"])
+    print(f"{c['name']:5} {len(c['orders'])} orders, {total} rupees")
+
+rows = [(c["name"], o["item"], o["price"]) for c in shop["customers"] for o in c["orders"]]
+print(rows)
+```
+
+The last line is the most useful of all: it makes a *flat table* out of the nested thing, one row per order. That's the form in which every tool for data analysis wants it. But notice that Ravi has vanished, since he has no orders. Whether that's right depends on the question.
+
+### Two loops in one line
+`for c in customers for o in c["orders"]` is read from left to right like two loops inside each other. The first is the outer one. More than two, and nobody understands it any more: write ordinary loops then.
+
+### Unpacking
+| Written | Gives |
+| `name, price = ("tea", 20)` | Two names at once |
+| `first, *rest = [1, 2, 3]` | 1 and [2, 3] |
+| `for i, x in enumerate(xs)` | Place and value |
+| `for a, b in zip(xs, ys)` | Two rows side by side |
+| `dict(zip(names, prices))` | Two lists become a dictionary |
+
+`zip` stops at the shorter one, silently. If both must be equally long, write `zip(xs, ys, strict=True)`, and a missing value becomes a message rather than a riddle.
+
+```worked What's missing without a warning?
+given: names has 100 entries, prices 99, since one line of the file was empty in the middle. `dict(zip(names, prices))`
+find: The result
+- zip | stops at 99
+- From the empty line on | every price is shifted by one place
+answer: The last name is missing, and worse: from the middle on, *all prices belong to the wrong thing*. No error appears. That's why strict=True, and why one keeps things that belong together in one row from the start.
+```
+
+### Types, for people and for tools
+`def mean(xs: list[float]) -> float:` says what's meant to go in and what comes out. Python doesn't check it. Your editor does, and so does a tool such as mypy, *before* you run it. In a program of twenty lines, that's a matter of taste. In one that five people work on, it saves days.
+
+> With unknown nested data, always first `print(type(x), len(x))`, then `x[0]` or `list(x)[:3]`. Three short looks rather than ten thousand lines in the console.
+
+? `list(zip([1, 2, 3], ["a", "b"]))` gives …
+* [(1, 'a'), (2, 'b')]
+- An error
+- [(1, 'a'), (2, 'b'), (3, None)]
+- [1, 2, 3, 'a', 'b']
+= The shorter one decides, without any message.

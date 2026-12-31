@@ -87,3 +87,78 @@ Not everybody needs everything. A model whose result is used once in a presentat
 - More decimals
 - The colour of the chart
 = With a spread of several points between seeds, half a point may be pure chance.
+
+## 8 | l1
+### Where chance hides
+“I've set the seed, and it's still different every time.” That's the most frequent sentence in this field. There isn't *one* chance in a program but several, and each has its own starting number.
+
+| Source | What one does |
+| Python's `random` | `random.seed(0)` |
+| NumPy | `rng = np.random.default_rng(0)`, and pass it on |
+| The library for networks | Its own seed, also for each card |
+| Order of the files in a folder | Sort: `sorted(path.glob("*.csv"))` |
+| Order in a set | Sort before you go through it |
+| Several threads load data | A seed per worker |
+| Adding up on the graphics card | Special settings, and it gets slower |
+
+The fourth line surprises people. An operating system returns the files in the order it likes. On your computer it's always the same, on the server another one, and there the first 80% are different files.
+
+```run The invisible difference: the order
+import random
+
+files = ["c.csv", "a.csv", "b.csv", "e.csv", "d.csv"]           # as this computer lists them
+elsewhere = ["a.csv", "b.csv", "c.csv", "d.csv", "e.csv"]       # as another one does
+
+def split(names, seed=0):
+    names = list(names)
+    random.Random(seed).shuffle(names)
+    return names[:4], names[4:]
+
+print("same seed, test file:", split(files)[1], split(elsewhere)[1])
+print("sorted first:        ", split(sorted(files))[1], split(sorted(elsewhere))[1])
+```
+
+### Splitting so that it stays
+A seed has a weakness: if one row is added, *everything* is shuffled anew, and examples wander from the test into the training. Better: let the *name* of each example decide. From the id, a number is calculated, always the same. If it's below 20 out of 100, the example belongs to the test, today and in two years.
+
+```run A split that survives new data
+import hashlib
+
+def is_test(id_, share=20):
+    return int(hashlib.md5(str(id_).encode()).hexdigest(), 16) % 100 < share
+
+before = {i for i in range(1000) if is_test(i)}
+after = {i for i in range(1500) if is_test(i)}
+print("share:", len(before) / 1000, "| all old test cases still there:", before <= after)
+print("anyone wandered from training to test:", any(i in after and i not in before for i in range(1000)))
+```
+
+### How exactly is “the same”?
+```compare Bit for bit equal | Equal within noise
+Means | The last decimal place agrees | The conclusion agrees
+Costs | Often slower, tied to one machine | Several seeds
+Needed for | Finding bugs, audits | Nearly everything else
+same: Both presuppose that code, data and settings are written down.
+```
+
+Don't chase the last decimal place across different computers. It isn't worth it. What has to be reproducible is the *statement*: “B is better than A by about two points”, whoever calculates it.
+
+### The recipe card
+```yaml Everything that's needed, next to the result
+run: 2026-05-03-a
+code: 4f1c2ab            # commit, without uncommitted changes
+data: sales.parquet sha256 9be1…
+split: hash of customer_id, 20% test
+seed: [0, 1, 2, 3, 4]
+params: {learning_rate: 0.1, depth: 6}
+result: {rmse: 7.9, spread: 0.3}
+```
+
+> Test your repeatability on *yourself*: calculate the best result from last week again, today. If it doesn't work, it's easier to repair now than in a year.
+
+? The seed is fixed, but on the server other files land in the test. What's the first thing to look at?
+* The order in which the files are listed: sort them before shuffling
+- The size of the graphics card
+- The learning rate
+- The operating system's language
+= The same shuffling of a different order gives a different split.

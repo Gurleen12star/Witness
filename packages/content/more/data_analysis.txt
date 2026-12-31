@@ -79,6 +79,69 @@ A slice such as `sales[0]` or `sales[:, 1:3]` doesn't copy anything. It's a **vi
 - A single number
 = The axis that's named disappears: the 100 rows are averaged away, one mean per column is left.
 
+## 9 | l1
+### Making arrays, and turning them round
+| Command | Gives |
+| `np.array([1, 2, 3])` | From a list |
+| `np.zeros((3, 4))`, `np.ones(5)` | Filled |
+| `np.arange(0, 10, 2)` | 0, 2, 4, 6, 8: without the end |
+| `np.linspace(0, 1, 5)` | 5 values, *with* the end |
+| `np.random.default_rng(0).normal(size=100)` | Chance, repeatable |
+| `a.reshape(3, 4)` | The same numbers, another form |
+| `a.reshape(-1, 4)` | “You work out the first number” |
+| `a.T` | Rows and columns exchanged |
+
+`reshape` moves nothing in memory. It only changes the way of reading: one after the other, row by row. That's why the number of elements must be the same: 12 become (3, 4) or (2, 6), never (5, 2).
+
+```run The same twelve numbers, four forms
+import numpy as np
+
+a = np.arange(12)
+print(a.reshape(3, 4))
+print(a.reshape(3, 4).T.shape, a.reshape(2, -1).shape, a.reshape(2, 3, 2).shape)
+table = a.reshape(3, 4)
+print("row 1:", table[1], " column 2:", table[:, 2], " corner:", table[:2, -2:].tolist())
+```
+
+### (5,), (5, 1) and (1, 5)
+These three look alike and aren't. The first is a row *without* a direction, one number in the shape. The second is a column: five rows, one column. The third a row: one row, five columns. Many mysterious results come from calculating with (5,) and (5, 1).
+
+```worked Why does it become 5 by 5?
+given: y has the shape (5,), the prediction p has (5, 1). `(y - p).shape`
+find: The result
+- Shapes, aligned to the right | (5) and (5, 1)
+- Filled up on the left with 1 | (1, 5) and (5, 1)
+- Every 1 is stretched | (5, 5)
+answer: 25 differences rather than 5, and the mean error calculated from them is wrong, without any message. Bring both to the same shape first: p.ravel().
+```
+
+This mistake has spoiled more machine learning experiments than any other. That's why experienced people write `assert y.shape == p.shape` in front of every loss.
+
+### Calculate without a loop
+Whatever you do with an array happens to each element: `a * 2`, `np.sqrt(a)`, `a > 5`. Between two arrays of the same shape, place by place. Beware: `A * B` is place by place; the matrix product is `A @ B`.
+
+```run How much quicker is it?
+import time
+import numpy as np
+
+n = 500_000
+xs = list(range(n))
+a = np.arange(n, dtype=np.float64)
+
+start = time.perf_counter(); s1 = sum(x * x for x in xs); slow = time.perf_counter() - start
+start = time.perf_counter(); s2 = float((a * a).sum());   fast = time.perf_counter() - start
+print("same result:", abs(s1 - s2) / s1 < 1e-9, "| at least 5 times quicker:", slow > 5 * fast)
+```
+
+> If you write a loop over an array, stop briefly and ask: “Can I say it for the whole column?” Nearly always yes. Where not, because each value depends on the one before, a loop is all right.
+
+? `np.arange(12).reshape(5, 2)`. What happens?
+* An error: 12 numbers don't fit into 10 places
+- The last two are cut off
+- Zeros are added
+- It becomes (6, 2)
+= The number of elements must stay the same.
+
 # 2
 ## 8 | start
 ### A table that knows its names

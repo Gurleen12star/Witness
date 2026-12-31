@@ -166,7 +166,7 @@ export const DESK_LESSONS: Lesson[] = [
   {"id":"ai-dl-2-l2","title":"Cross-entropy: The Loss for Many Classes","minutes":13,"blocks":[]},
   {"id":"ai-dl-3-l1","title":"Backpropagation: The Chain Rule, Layer by Layer","minutes":17,"blocks":[]},
   {"id":"ai-dl-3-l2","title":"Gradient Checking: Proving Your Backprop Is Right","minutes":14,"blocks":[]},
-  {"id":"ai-nlp-1-l1","title":"From a Sentence to Tokens","minutes":12,"blocks":[]},
+  {"id":"ai-nlp-1-l1","title":"From a Sentence to Tokens","minutes":15,"blocks":[]},
   {"id":"ai-nlp-1-l2","title":"Bag of Words","minutes":14,"blocks":[]},
   {"id":"ai-nlp-2-l1","title":"Why Rare Words Matter: TF-IDF","minutes":14,"blocks":[]},
   {"id":"ai-nlp-2-l2","title":"Ranking Documents for a Query","minutes":14,"blocks":[]},

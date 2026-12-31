@@ -71,3 +71,55 @@ same: Both have a mean, a median and a spread.
 - The maximum, 400 lakh
 - The spread, 360 lakh
 = One palace moves the mean to a price that no flat in the list has.
+
+## 9 | l1
+### Two classes with the same average
+Class A: 58, 59, 60, 61, 62. Class B: 20, 40, 60, 80, 100. Both have a mean of 60 and a median of 60. A teacher who prepares the same lesson for both makes a big mistake. In A, everybody needs the same. In B, two are lost and two are bored. The spread isn't an appendix to the mean, it's the second half of the message.
+
+| Measure | A | B | Says |
+| Range | 4 | 80 | From the smallest to the largest: hangs on two values |
+| Mean absolute deviation | 1.2 | 24 | On average so far from the middle |
+| Standard deviation (n − 1) | 1.58 | 31.6 | The usual one, squares inside |
+| Interquartile range | 2 | 40 | The width of the middle half: calm with outliers |
+
+### What's the standard deviation good for?
+If the values are distributed roughly like a bell, about 68% lie within one standard deviation of the mean, about 95% within two, 99.7% within three. For *any* shape there's a weaker guarantee: at least 75% within two, at least 89% within three.
+
+```run Check both rules on two very different shapes
+import random, statistics as st
+
+random.seed(2)
+bell = [random.gauss(100, 15) for _ in range(20_000)]
+skew = [random.expovariate(1 / 100) for _ in range(20_000)]      # like waiting times
+for name, xs in (("bell", bell), ("waiting times", skew)):
+    m, s = st.mean(xs), st.pstdev(xs)
+    shares = [sum(abs(x - m) <= k * s for x in xs) / len(xs) for k in (1, 2, 3)]
+    print(f"{name:14}", " ".join(f"{p:.1%}" for p in shares), "| median", round(st.median(xs)), "mean", round(m))
+```
+
+With the waiting times, the mean lies far above the median. A few very long ones pull it up, as with incomes. If you see “mean clearly larger than median”, you know the picture without having drawn it: a long tail to the right.
+
+### The z-score: how unusual is that?
+$ z = (x − mean) ÷ standard deviation | How many standard deviations away from the middle?
+
+```worked In which exam were you better?
+given: Maths: 70 marks, class mean 60, standard deviation 10. Art: 80 marks, mean 75, standard deviation 2.5
+find: The better result, compared with the class
+- Maths | (70 − 60) ÷ 10 = 1.0
+- Art | (80 − 75) ÷ 2.5 = 2.0
+answer: Art, clearly: two standard deviations above the mean. The ten additional marks themselves prove nothing.
+```
+
+& z-score
+
+### What happens when you convert?
+If every value gets 5 more, the mean rises by 5, and the spread *doesn't change*: the class has only moved. If every value is doubled, both double. The variance quadruples, since squares are in it. This is asked in practically every exam, and one needn't learn it by heart: think of the class on a ruler, being moved or stretched.
+
+> Always write mean and spread together, “60 ± 10”, and say what the ± stands for. Standard deviation and standard error are constantly confused, and that makes a result look ten times as certain.
+
+? Every salary in a company rises by ₹5,000. What happens to the standard deviation?
+* It stays the same
+- It rises by 5,000
+- It doubles
+- It falls
+= All move by the same amount, so their distances from one another don't change.
