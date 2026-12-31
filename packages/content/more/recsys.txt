@@ -1,0 +1,82 @@
+# 1
+## 12 | start
+### Too much of everything
+A village shop has 200 things on its shelves, and you see all of them. An online shop has 200 million. A music service has a hundred million songs; if you listened day and night, you'd need several hundred years. Where there's more than anybody can look at, *choosing* becomes the real service. A recommender system answers, for each person and each moment, one question: out of all this, which ten things do I show now?
+
+It's not the same as search. In a search, the person says what he wants. Here he says nothing, and you have to guess it from what he did before.
+
+```compare Search | Recommendation
+The person gives | A question | Nothing, only his history
+Right means | It answers the question | He likes it, perhaps without having known it
+Danger | Finds nothing | Shows the same again and again
+same: Both sort a huge pile and show only its top.
+```
+
+### The large, empty table
+Write people as rows and films as columns, and into each cell what this person thinks of this film. That table is the picture in the head of everybody who works on this. And its most important property: it's almost completely empty.
+
+```worked How empty is it?
+given: 1 million people, 50,000 films, on average 40 films rated per person
+find: The share of filled cells
+- Cells | 1,000,000 × 50,000 = 50 billion
+- Filled | 1,000,000 × 40 = 40 million
+- Share | 40 million ÷ 50 billion = 0.0008
+answer: 0.08%. Of 10,000 cells, 8 are filled. The job is to guess the other 9,992.
+```
+
+### Stars and footprints
+Where do the entries come from? Rarely from stars, since hardly anybody rates. Mostly from what people *do*: clicked, watched to the end, bought, came back.
+
+| | Explicit: stars, thumbs | Implicit: clicks, time, purchases |
+| How much there is | Little | Very much |
+| How clear | He says what he thinks | A click may be curiosity or a mistake |
+| “Not liked” | Is there: one star | Missing: not clicked may mean not seen |
+| Who's in it | The very pleased and the very angry | Everybody |
+
+The third line is the most important one. If you haven't watched a film, that doesn't mean you dislike it. Most likely you've never heard of it. The empty cells aren't a “no”.
+
+### Three schools
+**“People like you.”** Find people whose taste resembles yours, and show what they liked and you don't know yet. It needs no knowledge about the things at all. **“More of that kind.”** Look at the properties of what you liked (genre, author, price) and find similar things. It works for new things too, but never surprises. **“Learned positions.”** Give each person and each thing a position in a space, so that people stand near what they like. This idea, in ever larger form, carries the big systems.
+
+```run People like you, in fifteen lines
+ratings = {
+    "Asha":  {"Heist": 5, "Robots": 4, "Wedding": 1},
+    "Ravi":  {"Heist": 5, "Robots": 5, "Space": 5, "Wedding": 1},
+    "Meera": {"Heist": 2, "Wedding": 5, "Paris": 5, "Space": 2},
+}
+
+def alike(a, b):
+    both = ratings[a].keys() & ratings[b].keys()
+    # 1 when they always agree, 0 when they're four stars apart
+    return 1 - sum(abs(ratings[a][f] - ratings[b][f]) for f in both) / (4 * len(both))
+
+me = "Asha"
+votes = {}
+for other in ratings:
+    if other != me:
+        print(me, "and", other, round(alike(me, other), 2))
+        for film, stars in ratings[other].items():
+            if film not in ratings[me]:
+                votes.setdefault(film, []).append((alike(me, other), stars))
+for film, v in votes.items():
+    print(film, round(sum(w * s for w, s in v) / sum(w for w, _ in v), 2))
+```
+
+“Space” gets 4.64: Ravi resembles Asha and counts nearly fully, Meera hardly at all. But look at “Paris”: a perfect 5, though the only person behind it is the one who resembles Asha least. A real system therefore trusts a score only when several similar people stand behind it.
+
+### Two stages, because time is short
+You have a tenth of a second and a hundred million songs. So first a quick, rough method fetches some hundred candidates (**retrieval**). Then a slow, careful model puts them in order (**ranking**). At the end come rules that no model learns by itself: no more than two by the same artist, nothing already bought, nothing sold out.
+
+### What does “good” mean?
+Whoever trains on clicks gets headlines that promise more than they keep. Whoever trains on watching time gets what one can't stop watching, and that isn't always what one is glad about the next morning. The number you train on *is* the behaviour you'll get. So good teams measure several: clicks, returning after a week, complaints, variety. And there's a circle to watch: people can only click what they're shown, and from the clicks the model learns what to show. Popular things become more popular. A small share of chance keeps the circle open.
+
+! “We recommend a fridge to people who've just bought a fridge.” Ask of every thing whether one needs it again soon.
+
+> The lazy opponent here is called “the most popular ones”. Many a clever system has lost against it. Measure it first.
+
+? A user has never opened a certain film. What does that say about his taste?
+* Almost nothing: he probably never saw it offered
+- He dislikes it
+- He'll like it
+- The film is bad
+= In implicit data, silence isn't a no. That's why missing entries need special treatment.

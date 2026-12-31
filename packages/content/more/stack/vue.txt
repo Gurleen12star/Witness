@@ -1,0 +1,147 @@
+# 1
+## 10 | 1
+### HTML that can do a little more
+Vue was made by somebody who found the others too heavy. Its basic idea: whoever knows HTML, CSS and JavaScript should be able to begin *this afternoon*. So a Vue file looks like a small web page, with three parts. The markup stays HTML and only gets additional attributes, recognisable by the `v-`.
+
+```syntax html The three parts of a .vue file
+<script setup>
+import { ref } from "vue";
+const count = ref(0);
+</script>
+<template>
+<button @click="count++">{{ count }}</button>
+</template>
+<style scoped>
+button { color: teal; }
+</style>
+---
+<script setup> | the logic; what's declared here is known in the template
+ref(0) | a value that's watched: if it changes, the page follows
+<template> | the markup, ordinary HTML with extras
+@click="count++" | on a click: short for `v-on:click`
+{{ count }} | show the value; here *without* `.value`
+<style scoped> | styles for this component only
+```
+
+### Why `ref`, and what's the `.value` for?
+A number in JavaScript is dumb: when it's changed, nobody finds out. So Vue puts it into a small box. The box has one door, `.value`, and whoever goes through is noticed. When the *template* reads the box, Vue writes down: “this place depends on it”. If something new is put in, Vue knows exactly which places have to be drawn again, and only these.
+
+```compare In the script | In the template
+Read | `count.value` | `count`
+Change | `count.value++` | `count++`
+Why | You have the box in your hand | Vue unpacks it for you
+same: It's the same box.
+```
+
+```worked The button that does nothing
+given: `let count = 0;` in the script, `<button @click="count++">{{ count }}</button>` in the template
+find: What's shown after three clicks
+- count | does become 3
+- But | an ordinary variable tells nobody
+- The page | still shows 0
+answer: 0. With `const count = ref(0)` it shows 3. If a page “doesn't notice”, first look for a missing ref.
+```
+
+For objects there's `reactive({ … })`, without `.value`. That sounds more convenient and has a trap: if you take it apart (`const { name } = state`), the pieces are no longer connected. That's why many take `ref` for everything.
+
+### The commonest directives
+| Written | Short | Does |
+| `v-bind:src="photo"` | `:src="photo"` | Sets an attribute from data |
+| `v-on:click="save"` | `@click="save"` | Listens for an event |
+| `v-model="name"` | | Field and data hold each other in step |
+| `v-if`, `v-else` | | There, or not there at all |
+| `v-show` | | Always there, sometimes invisible |
+| `v-for="x in list"` | | Once for each |
+
+`v-if` or `v-show`? If something is switched back and forth often (a menu), `v-show`: it stays there and is only hidden. If it's rarely needed (a page for administrators), `v-if`: then it's never built at all.
+
+> Install the Vue devtools for your browser. You see the tree of components, each `ref` with its value, and may change it by hand. That replaces fifty `console.log`s.
+
+? In the script, how do you raise `const n = ref(5)` by one?
+* `n.value++`
+- `n++`
+- `n = n + 1`
+- `ref(n + 1)`
+= n is the box, not the number. Only in the template does Vue open it by itself.
+
+## 10 | 2
+### Which pieces?
+Look at a page and draw boxes with a pencil. What repeats becomes a component. What has a name becomes a component. What one person could look after by himself becomes a component.
+
+```diagram A menu page as a tree
+[App] -> [SiteHeader]
+[App] -> [DishList]
+[App] -> [SiteFooter]
+[DishList] -> [DishCard]
+[DishCard] -> [PriceTag]
+```
+
+Names consist of at least two words, `DishCard` rather than `Card`. The reason: official HTML tags always have one, so there can never be a collision.
+
+### A list from data
+```html One card for each dish
+<script setup>
+import { ref } from "vue";
+import DishCard from "./DishCard.vue";
+const dishes = ref([
+  { id: 1, name: "Dosa", price: 60 },
+  { id: 2, name: "Idli", price: 40 },
+]);
+</script>
+
+<template>
+  <DishCard v-for="dish in dishes" :key="dish.id" :dish="dish" />
+</template>
+```
+
+`:key` gives each line a name by which Vue recognises it after sorting and deleting. Take the id, not the position. Otherwise what was typed into line 2 suddenly stands in line 1 after deleting.
+
+! `v-if` and `v-for` don't belong on the same element. `v-if` is worked out first and doesn't know the variable of the loop yet. Filter the list beforehand with a `computed`, or put a `<template v-for>` round it.
+
+### A box with a slot
+Some components are frames: a card, a window, a button with something in it. They leave a hole, the **slot**, and whoever uses them fills it.
+
+```html The frame, and its use
+<!-- BaseCard.vue -->
+<template>
+  <section class="card">
+    <header><slot name="title">Without a title</slot></header>
+    <slot />
+  </section>
+</template>
+
+<!-- in use -->
+<BaseCard>
+  <template #title>Today</template>
+  <p>Masala dosa with coconut chutney</p>
+</BaseCard>
+```
+
+What stands *inside* the slot tag is the replacement if nobody brings anything. With named slots there can be several holes: title, content, foot.
+
+### Styles that stay at home
+With `<style scoped>`, the styles apply only to this component. Vue gives every element a secret mark and adds it to the selectors. Without `scoped`, `.title` applies everywhere, and two people who both like the name fight without knowing it.
+
+```compare Without scoped | With scoped
+Applies to | The whole app | This component
+Good for | Basics: fonts, colours, resetting | Everything else
+Children | Are hit too | Only their outermost element
+same: Both are ordinary CSS.
+```
+
+```worked Who's responsible for the distance?
+given: `DishCard` has `margin: 20px` in its own styles. In the list it fits, in the sidebar it's too much
+find: A better place
+- The card | knows how it looks inside
+- The distance to others | is a matter of whoever arranges the cards
+answer: No outer distances in the component. The parent sets them, best with `gap` in a grid. Then the card can be used everywhere.
+```
+
+> Begin a new component by writing how you'd like to *use* it: `<DishCard :dish="dish" @order="add" />`. If this line reads well, the inside will too.
+
+? Why are component names made of at least two words?
+* So that they never collide with an HTML tag
+- It's faster
+- Vue forbids short files
+- Because of the styles
+= HTML tags have one word. `Header` could be confused with `<header>`.

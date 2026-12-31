@@ -1,0 +1,159 @@
+# 1
+## 10 | start
+### Before the first line: what a computer can do
+A computer looks clever, and it isn't. Its processor knows a few dozen kinds of small step: fetch a number from memory, add two numbers, compare them, store the result, go on at another place. That's all. It does these steps a few billion times a second and never gets bored, and out of that come films, maps and chat programs. So programming never means “making the machine understand”. It means cutting a wish into steps so small that no understanding is needed.
+
+Try it with something you know. “Make tea” is a wish. A friend can do it, because he fills the gaps himself: he knows where the kettle stands and that the water has to be hot. A machine has no such knowledge. For it, the recipe needs every step, in the right order, with nothing left out.
+
+| You say | The gap a person fills | What a program must say |
+| Boil water | How much? In what? | Put 200 ml into the kettle, switch it on, wait until it reaches 100 °C |
+| Add sugar | How much, for whom? | If the guest wants sugar: add one spoon. Otherwise: add none |
+| Serve it | To whom, when? | For each guest: pour one cup and put it on the table |
+
+Look at the right column. There's a *step* (“put 200 ml”), a *decision* (“if the guest wants sugar”) and a *repetition* (“for each guest”). Every program ever written is built from these three. The rest of this course gives them their Python names.
+
+@ Algorithm | A finite sequence of clearly defined steps that turns an input into the wanted output. | A recipe so exact that nobody needs to think while following it. | Long division as you learned it in class 4.
+
+@ Program | An algorithm written in a language that a computer can carry out. | The recipe, typed. | The app that adds up your electricity units.
+
+### Input, work, output
+Nearly every program has the same outline. Something comes in, something is done with it, something goes out. When you're stuck with a task, write down these three before you write any code.
+
+```picture flow A bill at the shop
+cart | Input | the prices of three items
+gear | Work | add them, take off the discount
+receipt | Output | one line with the total
+```
+
+```run Input, work, output: change the prices and run it again
+prices = [120, 45, 60]        # input
+total = sum(prices)           # work
+total = total - total * 0.10  # work: ten per cent off
+print("To pay:", total)       # output
+```
+
+Read it line by line, as the machine does: from the top to the bottom, one line after the other. The first line stores three prices under one name. The second adds them: 225. The third takes away a tenth: 202.5. The fourth shows the result. What stands behind `#` is a note for people, and Python skips it.
+
+### Three kinds of mistake, and all of them are normal
+Everybody's programs break, every day, also after twenty years in the job. It helps to know which kind of break it is, for each has its own cure.
+
+| Kind | What happens | Example | Cure |
+| Syntax error | Python can't read the line, nothing runs at all | A bracket is missing | Look at the line it names, and the one above |
+| Runtime error | It starts, then stops in the middle | Dividing by zero | Read the last line of the message first |
+| Logic error | It runs to the end, and the answer is wrong | You added where you should have multiplied | Work out one small case by hand and compare |
+
+The third kind is the dangerous one, for nobody warns you. That's why good programmers always calculate one small example on paper *before* they trust a program.
+
+```worked Find the mistake without a computer
+given: A program should give the average of 4, 8 and 6. It calculates 4 + 8 + 6 / 3.
+find: What it shows, and why
+- Division comes before addition | 6 / 3 = 2
+- Then the sum | 4 + 8 + 2 = 14
+- The right order needs brackets | (4 + 8 + 6) / 3 = 18 / 3 = 6
+answer: It shows 14.0 in place of 6.0. No error message appears, since every line is allowed: a logic error.
+```
+
+### Why Python, of all languages
+There are hundreds of languages. Python is the one most people start with, and it's also what professionals use for data, artificial intelligence, automation and many websites. Its lines read nearly like English, and it does much of the housekeeping (memory, types) by itself. The price is speed: a loop in Python runs some ten to a hundred times slower than the same loop in C. For most tasks that doesn't matter, because the slow part is a person or a network. Where it matters, Python calls parts that are written in C, and you'll meet them in the data courses.
+
+> Type every example yourself, don't copy it. Your fingers learn where the brackets go, and the small mistakes on the way teach more than the finished program.
+
+! Don't learn by heart. Nobody knows all the commands. What you should be able to do is say in your own words what each line does. If you can't, change the line, run it, and see what's different.
+
+```exam
+2 | What is an algorithm? Name two properties it must have.
+A finite sequence of exact steps that turns an input into an output. It must end after finitely many steps, and every step must be unambiguous.
+
+5 | Tell syntax, runtime and logic errors apart with an example each.
+**Syntax**: the text breaks the rules of the language, for example a missing closing bracket; the program doesn't start. **Runtime**: the text is fine, but a step can't be done, for example 5 / 0; the program stops there. **Logic**: everything runs, but the result is wrong, for example a missing pair of brackets in an average. Only the first two are reported by the machine; the third is found by comparing with a case worked out by hand.
+```
+? A program runs to the end without a message and prints a wrong total. Which kind of mistake is it?
+* A logic error
+- A syntax error
+- A runtime error
+- No mistake, since Python didn't complain
+= Python only checks that each step can be done, not that it's the step you meant.
+
+## 10 | l1
+### From your text to a running program
+You type text. The processor only knows numbers. Somebody has to translate, and there are two classic ways.
+
+```compare Compiler | Interpreter
+When it translates | The whole text, before the first run | Bit by bit, while the program runs
+What you get | A file of machine instructions | Nothing extra: you need the interpreter each time
+Finds errors in reading | All before the start | Before the start as well, but errors in doing only when the line is reached
+Speed of the finished program | High | Lower
+Typical languages | C, C++, Rust, Go | Python, Ruby, the shell
+same: Both need text that follows the rules of the language exactly.
+```
+
+Python does a little of both. It first turns your file into a compact form called **bytecode**, and then a program called the interpreter works through this bytecode, instruction by instruction. You never have to start the first step yourself. It's the reason why a missing bracket in line 90 is reported at once, though line 1 hasn't run yet, while a division by zero in line 90 is only noticed when line 90 has its turn.
+
+```diagram What happens when you press run
+(Your text) -> [Check the grammar] -> [Bytecode] -> [Interpreter works line by line] -> (Result)
+[Check the grammar] -> (SyntaxError) : text can't be read
+[Interpreter works line by line] -> (Error with a line number) : a step can't be done
+```
+
+### Words, grammar, meaning
+Languages for people and for machines have the same three layers, and certificates for beginners ask for their names.
+
+| Layer | Question it answers | In English | In Python |
+| Lexis | Which words exist? | “table” is a word, “tabel” isn't | `print` is known, `prnt` isn't |
+| Syntax | How may words be put together? | “Eats dog the” breaks the rules | `print "Hi"` lacks its brackets |
+| Semantics | What does the sentence mean? | “The table eats” is correct and nonsense | `price = -5` is correct Python and a nonsense price |
+
+Some words are reserved. `if`, `for`, `while`, `def`, `return`, `True`, `None` and about thirty more are **keywords**: Python has given them a meaning, and you can't use them as names of your own.
+
+```run Python can tell you its own keywords
+import keyword
+
+print(len(keyword.kwlist), "keywords")
+print(keyword.kwlist[:12])
+print("Is 'price' reserved?", keyword.iskeyword("price"))
+print("Is 'class' reserved?", keyword.iskeyword("class"))
+```
+
+### Space at the start of a line has a meaning
+In most languages, blocks of lines are held together by curly brackets. Python uses the space at the beginning of the line: **indentation**. Four spaces mean “this line belongs to the one above that ends in a colon”. So layout isn't decoration, it's grammar.
+
+```run The last line belongs to no block, so it always runs
+temperature = 41
+if temperature > 38:
+    print("That's a fever.")
+    print("Please rest.")
+print("Measured:", temperature)
+```
+
+Change 41 to 36 and run it again. The two indented lines disappear, the last one stays. Now put four spaces in front of the last line: it joins the block, and disappears too. This single idea explains half of all beginners' questions.
+
+### Notes for the reader
+Lines are written once and read many times, often by you, three months later. Comments help, if they say what the code can't.
+
+```compare A useless comment | A useful comment
+Text | `x = x + 1  # add one to x` | `x = x + 1  # the first row is the header`
+What it says | What the line does | Why the line is there
+When the code changes | Quickly becomes wrong | Usually still true
+same: Python ignores both.
+```
+
+### Two ways to work
+In the **interactive shell** you type one line and see its value at once. That's ideal for trying something. In a **script**, a file ending in `.py`, the lines are kept, and run all together. There, a value on its own line shows nothing: if you want to see it, you need `print`. Many people lose half an hour to this difference, once.
+
+```worked What appears on the screen?
+given: A script with three lines: `3 + 4`, then `print(3 + 4)`, then `print("3 + 4")`
+find: The output
+- Line 1 | the sum is worked out and thrown away: nothing appears
+- Line 2 | the sum is worked out and shown: 7
+- Line 3 | text in quotes isn't worked out: 3 + 4
+answer: Two lines: `7` and `3 + 4`. In the shell, line 1 would have shown 7 as well.
+```
+
+> Read programs aloud. “Print, open bracket, quote, Hello …” sounds silly and trains the eye for the signs that must come in pairs.
+
+? In a script, a line consists only of `10 * 5`. What appears?
+* Nothing: the value is worked out and forgotten
+- 50
+- An error message
+- 10 * 5
+= Only the interactive shell shows a bare value. A script needs print.

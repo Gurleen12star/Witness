@@ -1,0 +1,78 @@
+# 1
+## 10 | start
+### Eight switches
+In a memory cell are eight tiny switches, each on or off. That's all there is. Everything else, numbers, letters, pictures, is an agreement about what a pattern of switches should mean. If you give the switches the values 128, 64, 32, 16, 8, 4, 2, 1 and add those that are on, you get every whole number from 0 to 255 in exactly one way.
+
+```worked 77 as switches, and back
+given: 77
+find: The pattern in 8 bits
+- 128 doesn't fit | 0
+- 64 fits, 13 left | 1
+- 32, 16 don't fit | 0 0
+- 8 fits, 5 left | 1
+- 4 fits, 1 left | 1
+- 2 doesn't, 1 does | 0 1
+answer: 01001101. Check: 64 + 8 + 4 + 1 = 77.
+```
+
+### Four tools
+| Sign | Name | Result is 1 if | What it's used for |
+| `&` | and | both are 1 | Look at a switch, or switch off |
+| OR | or, an upright stroke in code | at least one is 1 | Switch on |
+| `^` | exclusive or | they differ | Turn over, find differences |
+| `~` | not | it was 0 | Turn everything over |
+
+And two that shift: `x << 1` pushes everything to the left and doubles; `x >> 1` halves and rounds down. `1 << k` is a pattern in which only switch k is on. With it, everything can be put together.
+
+```run Switch on, look, turn over
+light = 0b0101_0000
+k = 2
+print("look at 4:   ", (light >> 4) & 1)
+light = light | (1 << k)
+print("2 switched on:", format(light, "08b"))
+light = light & ~(1 << 6)
+print("6 switched off:", format(light, "08b"))
+light = light ^ 0b1111
+print("last four over:", format(light, "08b"))
+```
+
+### Two tricks that are worth it
+**The magic of ^.** x ^ x is 0, x ^ 0 is x, and the order doesn't matter. In a list, every number occurs twice, only one stands alone. Put `^` between all of them: the pairs vanish, the lonely one is left. One walk, no memory.
+
+**The lowest switch.** x & (x − 1) switches off the lowest one that's on. Why? Subtracting 1 turns the lowest 1 into 0 and all the zeros to its right into ones; everything to the left stays. The “and” then removes exactly this part. If the result is 0, there was only one switch on: x was a power of two.
+
+```sim How many switches are on? One round per switch
+==> python
+x = 44
+count = 0
+while x:
+    x = x & (x - 1)
+    count = count + 1
+print(count)
+```
+
+### Negative numbers
+How do you write −5 when there are only zeros and ones? One agrees that the leftmost switch counts *negative*: −128 rather than +128. Then −5 = −128 + 123, so 11111011. Quick recipe: turn everything over and add 1. The advantage is so great that all computers do it like this: the adder needn't know anything about signs. 7 + (−5) is simply added, the overflow falls off on the left, and 2 remains.
+
+With 8 bits, the range goes from −128 to 127. 127 + 1 becomes −128. That's called overflow, and in languages with fixed sizes it happens silently.
+
+### A set in a single number
+With 32 switches one can note which of 32 things are there. “Union” becomes “or”, “intersection” becomes “and”, and all 2ⁿ selections of n things are simply the numbers from 0 to 2ⁿ − 1. Rights in an operating system, colours of a pixel, moves in a chess program: everywhere bits stand for yes and no, because 64 questions are answered in a single step.
+
+```run All selections of three things
+things = ["tea", "milk", "sugar"]
+for mask in range(1 << len(things)):
+    chosen = [t for i, t in enumerate(things) if mask >> i & 1]
+    print(format(mask, "03b"), chosen)
+```
+
+> Write patterns under one another on squared paper. In decimal, bit tricks look like magic. In binary, one sees why they work.
+
+! `&` binds more weakly than `==` in C++ and Java. Write brackets: `(x & 1) == 0`.
+
+? In a list each number occurs twice except 9. What is the ^ of all of them?
+* 9
+- 0
+- 18
+- It depends on the order
+= Equal pairs cancel to 0, and 0 ^ 9 is 9.

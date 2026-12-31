@@ -1,0 +1,68 @@
+# 5
+## 10 | start
+### Two people who need each other
+A farmer will harvest wheat in October and fears that the price will fall. A baker will need wheat in October and fears that it will rise. If both agree today on a price for October, both sleep better. Nobody has lied, nobody has gambled, and both are better off. This is the origin of every financial market: **moving risk from the one who doesn't want it to somebody who can bear it.**
+
+A market does three jobs, and people who only see the flashing numbers overlook them.
+
+| Job | Means | Without it |
+| Raising money | A company sells shares and builds a factory | Only the rich could build |
+| Finding a price | Millions of opinions become one number | Nobody knows what a thing is worth |
+| Being able to sell | Out again at any time | You'd be tied to a purchase for ten years |
+
+### Who's standing there?
+```picture parts Four kinds of participants
+factory | Hedger | wants to lose a risk
+target | Investor | wants to own something for years
+chart-up | Speculator | has an opinion about the price
+scales | Market maker | always offers both, lives on the difference
+```
+
+The fourth is the one this track is about. Imagine the money changer at the airport. He buys dollars at 82 and sells at 84. He has no opinion on the dollar. He lives on the 2 rupees, and his fear is another: that he sits on a mountain of dollars when the rate falls. That's the whole business of a market maker, only that he does it ten thousand times a second, and the difference is not 2 rupees but a paisa.
+
+### Two prices, not one
+“What does the share cost?” There's no answer to that. There are two: at which price is somebody willing to *buy* right now (**bid**), and at which to *sell* (**ask**). In between lies the **spread**. Whoever's in a hurry pays it.
+
+```worked What haste costs
+given: Bid 99.95, ask 100.05. You buy 200 shares at once and sell them again at once.
+find: The loss, though the price hasn't moved
+- Buy | at the ask: 200 × 100.05 = 20,010
+- Sell | at the bid: 200 × 99.95 = 19,990
+- Difference | 20
+answer: ₹20, exactly 200 times the spread of 0.10. Somebody has earned them by waiting where you were in a hurry.
+```
+
+### How the queue is ordered
+All waiting orders stand in a list, the **order book**. On the left who wants to buy, the highest offer on top. On the right who wants to sell, the lowest on top. Who's served first? The better *price*. And at the same price, who came *earlier*. This second rule explains why companies pay millions for being a millionth of a second quicker: it's a place in the queue.
+
+```run A small order hits a book
+asks = [(100.05, 300), (100.10, 500), (100.20, 1000)]   # price, how many are for sale
+
+def buy_now(quantity):
+    paid, left = 0, quantity
+    for price, there in asks:
+        take = min(left, there)
+        paid, left = paid + take * price, left - take
+        if not left:
+            break
+    return paid / quantity
+
+for q in (100, 300, 800, 1500):
+    print(f"{q:5} shares: {buy_now(q):.4f} on average")
+```
+
+The more you want at once, the more you pay: you eat your way up through the queue. This is called **market impact**, and it's the reason why large investors cut an order into thousands of small ones.
+
+& order-book
+
+### Does it add anything?
+Fair question. For quick trading, one can say: spreads have become much narrower over the decades, so ordinary buyers pay less. Against it, one can say: part of the race for microseconds is a race for the place in the queue that benefits nobody but the winner, and in a crisis the quick ones can disappear just when they're needed. Economists still argue about it. You should know both sides before you're asked.
+
+! What stands in this course explains how markets work. It isn't advice to buy or sell anything, and most people who trade daily with their own savings lose money.
+
+? A market maker buys at 50.00 and sells at 50.02. What is he most afraid of?
+* That the price moves while he holds a lot
+- That the spread is too narrow to see
+- That nobody has an opinion
+- That the farmer sleeps badly
+= His profit per share is tiny. One move against a large stock eats up thousands of such profits.

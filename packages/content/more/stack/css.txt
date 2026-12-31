@@ -1,0 +1,116 @@
+# 1
+## 10 | 1
+### How a rule finds its elements
+CSS does two things: it *finds* elements, and *dresses* them. Dressing is easy, there you can look things up. Finding is where the skill lies, for a page has hundreds of elements and you want exactly these three. That's why it's worth learning selectors properly, once.
+
+| Selector | Finds | Read it as |
+| `p` | All paragraphs | Every p |
+| `.card` | Everything with class="card" | Every one with the label “card” |
+| `#menu` | The one with id="menu" | The one called “menu” |
+| `.card p` | Paragraphs somewhere inside a card | A p in a card |
+| `.card > p` | Only direct children | A p directly in a card |
+| `h2 + p` | The p directly after an h2 | A p right behind an h2 |
+| `a:hover` | A link under the mouse | A link, at the moment |
+| `li:nth-child(odd)` | Rows 1, 3, 5 | Every second one |
+| `input[type="email"]` | Fields for mail | An input with this attribute |
+
+**Read selectors from right to left.** `.menu li a` means: an `a`, which is in an `li`, which is in something with the class menu. The browser searches in this way too.
+
+```worked Which elements are hit?
+given: `<div class="card"><p>A</p><section><p>B</p></section></div><p>C</p>`
+find: What `.card p`, `.card > p` and `p` find
+- `.card p` | anywhere inside: A and B
+- `.card > p` | directly inside: only A
+- `p` | everywhere: A, B and C
+answer: Two, one, three. The small sign > makes the difference.
+```
+
+### Class or id?
+```compare Class | Id
+How many per page | As many as you like | Exactly one
+Several on an element | Yes: `class="card big"` | No
+Strength in a conflict | Moderate | Very strong
+Use it for | Looks | Jumping to a place, labels for fields, JavaScript
+same: You choose both names, and names say *what it is*, not how it looks.
+```
+
+For looks, take classes, always. An id is so strong that you'll fight against it later. And call a class `warning`, not `red-text`. When warnings become orange next year, `red-text` is a lie in forty places.
+
+### Three places, and why only one is good
+CSS can stand in the element (`style="…"`), in the head (`<style>`), or in a file of its own. Only the file can be used by all pages, only the file is stored by the browser so that the second page opens at once, and only there do you find everything again. If your styles don't work, check in this order: is the path in `<link>` right? Is the file saved? Does the *browser* show an old copy (Ctrl + Shift + R)?
+
+### Units: how large is large?
+| Unit | Means | Good for |
+| `px` | A point on the screen, fixed | Thin lines, shadows |
+| `rem` | Multiple of the root's font size, mostly 16 px | Font sizes, distances |
+| `em` | Multiple of the element's own font size | Padding of a button that grows with it |
+| `%` | Part of the parent | Widths |
+| `vw`, `vh` | Hundredth of the window | Large opening pictures |
+
+Why `rem` and not `px` for text? Some people set larger letters in their browser, because they see badly. With `rem`, your page follows their wish. With `px`, it ignores them. 1.5rem is 24 px in the normal case.
+
+! A single forgotten semicolon or brace silently disables the rule, and often the next one too. No message appears. If a rule “doesn't work”, first look at the line *above* it.
+
+> Paint a border round everything when you don't understand something: `* { outline: 1px solid red; }`. Suddenly you see all the boxes, and mostly the mistake as well.
+
+? Which selector finds only the links in the navigation?
+* `nav a`
+- `nav, a`
+- `a nav`
+- `.nav.a`
+= A space means “inside”. With a comma you'd hit all navs and all links.
+
+## 10 | 2
+### When two rules want different things
+`p { color: black }` stands at the top, `.warning { color: red }` below, and an element is both. Who wins? CSS decides by a fixed procedure, the **cascade**. It asks four questions, one after the other, and stops as soon as one gives an answer.
+
+1. **How important?** `!important` beats everything normal.
+2. **How precise?** The more precise selector wins.
+3. **How late?** With equal precision, what stands further down wins.
+4. **Nobody said anything?** Then some things are inherited from the parent, all others have their standard value.
+
+### Counting precision
+Write three numbers next to each other: ids, classes, tags. Compare from the left, as with a version number.
+
+| Selector | Ids | Classes, `:hover`, `[…]` | Tags |
+| `p` | 0 | 0 | 1 |
+| `.card p` | 0 | 1 | 1 |
+| `nav ul li a` | 0 | 0 | 4 |
+| `.menu a:hover` | 0 | 2 | 1 |
+| `#top a` | 1 | 0 | 1 |
+
+```worked Which colour does the link get?
+given: `nav ul li a { color: blue }`, further down `.link { color: green }`, and at the very bottom `a { color: gray }`
+find: The colour of `<nav><ul><li><a class="link">`
+- First rule | 0, 0, 4
+- Second | 0, 1, 0
+- Third | 0, 0, 1
+- Compare from the left | ids equal; classes: only the second has one
+answer: Green. A single class beats any number of tags. That the grey rule stands last doesn't help, since position only counts when the precision is equal.
+```
+
+### What's inherited
+Properties of *text* are passed on to children: colour, font, size, line height. Properties of *boxes* aren't: border, distance, width, background. That's sensible. If you set the font on `body`, the whole page should have it. If you give `body` a border, not every paragraph should get one. Fields and buttons are an exception: they don't take over the font by themselves, one tells them `font: inherit`.
+
+### `!important` is a loan
+It solves today's problem at once and creates tomorrow's: the next one who wants to change something needs `!important` too. After a year the word stands everywhere, and is worth nothing. In your own code there's nearly always a better way: a class in place of a tag, a rule in a better place. Useful only against foreign styles that you can't change.
+
+```diagram A rule doesn't work: where to look
+(It doesn't work) -> {Does it appear in the Styles panel, F12?} : no -> [Selector doesn't match, or the file isn't loaded]
+{Does it appear in the Styles panel, F12?} -> {Is it crossed out?} : yes
+{Is it crossed out?} -> [A stronger rule wins: it stands above] : yes
+{Is it crossed out?} -> {Is there a yellow triangle?} : no
+{Is there a yellow triangle?} -> [Typing error in name or value] : yes
+{Is there a yellow triangle?} -> [It works, but means something else than you think] : no
+```
+
+The tools of the browser answer the question in ten seconds. Guessing takes ten minutes.
+
+> Keep all selectors flat: one class, seldom two. Then precision never becomes a topic, and rules can be moved without anything breaking.
+
+? `.card { color: red }` stands in the file before `.note { color: blue }`. An element has class="note card". Which colour?
+* Blue: equally precise, and it stands later in the file
+- Red: it comes second in the class attribute
+- Both mixed
+- Black
+= The order in the attribute plays no part. Only the order in the CSS file counts.

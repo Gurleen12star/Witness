@@ -34,6 +34,7 @@ import {
   findModule,
   findTest,
   getLesson,
+  openLesson,
   getPlacement,
   getTask,
   LESSONS as LISTED,
@@ -92,16 +93,21 @@ function grade(files: Files, checks: Check[]): CheckResult[] {
 
 const getTaskIn = (id: string) => TASKS.find((task) => task.id === id);
 
+/** With their text, also the chapters and what's added to the sections of full stack. */
+const OPENED = await Promise.all(
+  LESSONS.map(async (lesson) => (await openLesson(lesson.id)) ?? lesson),
+);
+
 describe("lessons", () => {
   it("have unique ids, unique check ids and known figures", () => {
     expect(new Set(LESSONS.map((lesson) => lesson.id)).size).toBe(LESSONS.length);
-    const checkIds = LESSONS.flatMap((lesson) =>
+    const checkIds = OPENED.flatMap((lesson) =>
       lesson.blocks.flatMap((block) => (block.type === "check" ? [block.id] : [])),
     );
     expect(new Set(checkIds).size).toBe(checkIds.length);
     // The text of a course's notes is loaded with the course: notes.test.ts reads it.
     const later = new Set(NOTE_LESSONS.map((lesson) => lesson.id));
-    for (const lesson of LESSONS) {
+    for (const lesson of OPENED) {
       if (later.has(lesson.id)) continue;
       expect(lesson.blocks.length, lesson.id).toBeGreaterThan(2);
       expect(lesson.minutes).toBeGreaterThan(0);
@@ -117,7 +123,7 @@ describe("lessons", () => {
   });
 
   it("only draw flowcharts that follow the rules", () => {
-    for (const lesson of LESSONS) {
+    for (const lesson of OPENED) {
       const charts = [
         ...lesson.blocks.flatMap((block) => (block.type === "flowchart" ? [block.chart] : [])),
         ...(lesson.practice?.flowchart ? [lesson.practice.flowchart] : []),
@@ -130,7 +136,7 @@ describe("lessons", () => {
   });
 
   it("never put raw markup in text, which is shown as text", () => {
-    for (const lesson of LESSONS) {
+    for (const lesson of OPENED) {
       for (const block of lesson.blocks) {
         const texts =
           block.type === "p" || block.type === "note" || block.type === "h"
@@ -139,7 +145,9 @@ describe("lessons", () => {
               ? block.items
               : [];
         for (const text of texts)
-          expect(text.replace(/`[^`]*`/g, ""), lesson.id).not.toMatch(/<[a-z!/]/i);
+          expect(text.replace(/`[^`]*`/g, ""), lesson.id).not.toMatch(
+            /<\/?[a-z][a-z0-9]*(\s[^>]*)?>|<!--|<!doctype/i,
+          );
       }
     }
   });
@@ -332,10 +340,10 @@ describe("placement tests", () => {
   it("leave skipped modules off the path", () => {
     const courses = COURSES.filter((course) => course.id === "html").map(outlineOf);
     const empty = { lessons: [], tasks: {}, skipped: [] };
-    expect(nextStep(courses, empty)).toEqual({ kind: "lesson", id: "html-1-1" });
+    expect(nextStep(courses, empty)).toEqual({ kind: "lesson", id: "html-1-book" });
     expect(nextStep(courses, { ...empty, skipped: ["html-1", "html-2"] })).toEqual({
       kind: "lesson",
-      id: "html-3-1",
+      id: "html-3-book",
     });
     const everything = Array.from({ length: 13 }, (_, index) => `html-${index + 1}`);
     expect(nextStep(courses, { ...empty, skipped: everything })).toBeNull();
@@ -380,17 +388,17 @@ describe("setup by level", () => {
           paces: { html: "fast" },
         },
       ),
-    ).toEqual({ kind: "lesson", id: "html-1-1" });
+    ).toEqual({ kind: "lesson", id: "html-1-book" });
     expect(nextStep(courses, empty, { paces: { html: "full" } })).toEqual({
       kind: "lesson",
-      id: "html-1-1",
+      id: "html-1-book",
     });
   });
 
   it("leaves a course taken as a short check until the rest is done", () => {
     expect(nextStep(courses, empty, { paces: { html: "check", css: "full" } })).toEqual({
       kind: "lesson",
-      id: "css-1-1",
+      id: "css-1-book",
     });
   });
 });

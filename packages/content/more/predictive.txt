@@ -1,0 +1,61 @@
+# 1
+## 12 | start
+### A forecast is a decision aid, not a crystal ball
+The canteen must decide tonight how many meals to cook tomorrow. Too many means waste, too few means hungry people. Whether the forecast “412” is exactly right doesn't interest anybody. What interests is: is the decision better than without it? That changes how one should talk about forecasts. Not “tomorrow it'll be 412”, but “probably between 380 and 440; if hungry people are worse for you than leftovers, cook 440”.
+
+@ Point forecast | A single number as the expected future value. | The best guess. | 412 meals.
+
+@ Prediction interval | A range in which the future value lies with a stated probability. | The guess with its honesty. | With 80% probability between 380 and 440.
+
+### How to measure a mistake
+```worked Three measures for the same four days
+given: Real: 100, 200, 50, 400. Predicted: 110, 180, 60, 360.
+find: MAE, RMSE and MAPE
+- Errors | 10, 20, 10, 40
+- MAE: mean of the sizes | 80 ÷ 4 = 20
+- RMSE: square, average, root | √((100 + 400 + 100 + 1,600) ÷ 4) = √550 ≈ 23.5
+- MAPE: in per cent of the real value | (10% + 10% + 20% + 10%) ÷ 4 = 12.5%
+answer: 20 meals, 23.5 meals, 12.5%. Three numbers, three points of view on the same mistakes.
+```
+
+| Measure | Says | Be careful |
+| MAE | Off by so much on average | Treats all misses alike |
+| RMSE | The same, but large misses count more | One bad day dominates |
+| MAPE | In per cent, comparable between products | Explodes near 0, and prefers forecasts that are too low |
+| MASE | Compared with the lazy forecast | Below 1 means: better than doing nothing |
+
+The last one deserves more fame. “12% error” says nothing without a comparison. For electricity it'd be bad, for umbrellas excellent. “30% better than simply taking last week” says everything.
+
+### Test as it will be used
+In use you always stand at a certain day and look forward. Test in exactly that way. Stand on 1 March, forget everything after it, predict a week, compare. Go a week further, and again. This is called **backtesting** with a moving window. One gets not one number but twenty, and sees whether the method is always decent or was lucky once.
+
+```run Stand on each day and predict the next: lazy against average
+sales = [50, 52, 49, 55, 60, 58, 63, 66, 64, 70, 73, 71]
+lazy = avg = 0
+for today in range(4, len(sales)):
+    known = sales[:today]                  # nothing after today may be used
+    lazy += abs(sales[today] - known[-1])
+    avg += abs(sales[today] - sum(known[-4:]) / 4)
+days = len(sales) - 4
+print("like yesterday:         off by", round(lazy / days, 2))
+print("average of four days:   off by", round(avg / days, 2))
+```
+
+Here the average loses. The numbers rise, and an average always limps behind a rise. With numbers that merely swing round a fixed level, it would win. No method is the best everywhere, so one measures.
+
+### What makes a series predictable?
+Electricity of a city: very well, since millions of habits average out. Sales of one product in one shop: badly, for whether one customer comes or not decides everything. Share prices: practically not at all, for whatever was predictable has already been bought. So before you promise something, ask three things: do we understand what drives it? Is there much past? Does the forecast itself change the behaviour?
+
+And add up before you forecast, if the decision allows. The sum of 100 products is far easier to predict than each single one, since the errors partly cancel.
+
+### Judgement and machine
+People know things that aren't in any table: a wedding in the hall next door, a strike announced for Friday. Machines don't get tired and have no favourite wish. The best practice combines them: the model makes the first number, a person may change it, *with a written reason*. After three months you compare. Usually it turns out that large, well-founded changes helped, and the many small ones did harm.
+
+> Always send a range. If somebody insists on one number, ask what's worse for him, too much or too little, and give him the matching end.
+
+? A forecast has a MASE of 1.15. What does that mean?
+* It's worse than the lazy forecast
+- It's 15% better than the lazy one
+- It's off by 15%
+- It hits 115 of 100 days
+= Below 1 is better than the simple comparison, above 1 is worse. Then use the simple one.

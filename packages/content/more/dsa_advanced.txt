@@ -1,0 +1,76 @@
+# 1
+## 10 | start
+### What happens when you type “ca” into your phone
+At once it offers “call”, “car”, “cat”. In a list of 200,000 words, it can't look through them all at every key press. It uses a tree in which each *edge* is a letter. Words that begin alike share the beginning. You type “c”, go down one level, “a”, one more, and everything that hangs below *is* the list of suggestions. This tree is called a **trie**.
+
+```sim Three words share their beginning
+==> python
+root = {}
+for word in ["car", "cat", "dog"]:
+    at = root
+    for letter in word:
+        if letter not in at:
+            at[letter] = {}
+        at = at[letter]
+    at["end"] = True
+print(root)
+```
+
+| Question | Hash table | Trie |
+| Is “cat” in it? | O(length) | O(length) |
+| Which words begin with “ca”? | Look at *all* words | Go down 2 steps |
+| Words in alphabetical order | Sort first | Simply walk through |
+| Memory | Less | More: many small nodes |
+
+So the trie isn't faster for the ordinary question. It can do something the other can't. Remember why the mark “end” is needed: without it, nobody would know whether “ca” was a word itself or merely the way to one.
+
+```worked How much is shared?
+given: car, card, care, cat
+find: Nodes in the trie, against the letters of all words
+- Letters | 3 + 4 + 4 + 3 = 14
+- Nodes below the root | c, a, r, d, e, t = 6
+answer: 6 instead of 14. With real dictionaries the beginnings are shared by thousands.
+```
+
+### Who belongs together?
+The second structure of this module answers a quite different question. People keep making friends, one pair after another, and in between one asks again and again: “Do these two belong to the same circle, directly or through others?” One could walk through the graph each time. It's quicker with **union-find**: every circle has a speaker. Who wants to know where he belongs asks “who's your speaker?”, upwards, until somebody names himself. Two belong together if they have the same speaker. Joining two circles means: one speaker gets another speaker above him.
+
+```run Groups that grow together
+parent = {x: x for x in "ABCDEFG"}
+
+def speaker(x):
+    while parent[x] != x:
+        parent[x] = parent[parent[x]]     # shorten the way for next time
+        x = parent[x]
+    return x
+
+def join(a, b):
+    a, b = speaker(a), speaker(b)
+    if a == b:
+        return False                      # they already belonged together
+    parent[a] = b
+    return True
+
+for a, b in ("AB", "CD", "BC", "AD", "EF"):
+    print(a, b, "joined" if join(a, b) else "already together: this line would close a circle")
+print("A and D together?", speaker("A") == speaker("D"), "| A and E?", speaker("A") == speaker("E"))
+print("groups:", len({speaker(x) for x in parent}))
+```
+
+Two small tricks make it nearly unbelievably fast. When asking, hang everybody directly under the speaker, so that the next question is shorter. And when joining, put the *smaller* group under the larger one. With both, a question costs practically a constant amount, for any number of elements that will ever exist.
+
+### Where they occur
+| Structure | In the real world |
+| Trie | Suggestions, spell checking, routers (which network does this address belong to?), word games |
+| Union-find | Kruskal's cheapest network, finding joined areas in a picture, “do these accounts belong to the same person?” |
+
+What union-find *can't* do: separate again. Whoever has been joined stays joined. If lines are to be removed, it's worth trying to run the film backwards: begin with the end, and turn the removing into an adding.
+
+> Two questions tell you whether this module helps: Is it about *beginnings of words*? Then a trie. Is it about *“connected or not?” while lines are being added*? Then union-find.
+
+? Why does each word in a trie need a mark at its end?
+* Otherwise a word that's the beginning of another couldn't be told from a mere way
+- To save memory
+- So that letters aren't doubled
+- To sort the words
+= After “card” is entered, the path “car” exists as well, whether or not “car” was ever put in.

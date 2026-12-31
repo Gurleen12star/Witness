@@ -1,0 +1,69 @@
+# 1
+## 12 | start
+### A conversation, not a quiz
+“Design a system that suggests videos.” That's the whole task. No numbers, no data, no hint what's meant by good. Many who can train every model by heart are silent here, or begin with “I'd take a transformer”. Both miss what's being asked. This round wants to see how you turn a vague wish into a plan, as you would on your first Monday in the job. There's no right answer, but there's a right *way*.
+
+```picture flow Forty-five minutes, cut into six
+chat | Clarify, 5 min | for whom, what for, how large?
+target | Goal, 5 min | which number should rise?
+box | Data, 8 min | what do we have, what's missing?
+brain | Model, 12 min | simple first, then better
+gear | Running it, 10 min | speed, load, failures
+eye | Watching, 5 min | how do we notice that it's bad?
+```
+
+### Questions that show experience
+| Ask | Because the answer changes … |
+| Who sees the result, and what do they do with it? | Whether it must be explainable |
+| How many people, how many per second at the peak? | Whether a large model is possible at all |
+| How quickly must it answer? | One stage or two |
+| What does a wrong result cost, in both directions? | The threshold and the metric |
+| What is done today, without a model? | The line you have to beat |
+| Are there labels, and how late do they arrive? | How you train and how you watch |
+
+Three or four of these are enough. Whoever asks twenty steals his own time.
+
+### From wish to number
+The wish is “users should be happier”. Nobody can train that. So one builds a chain: the **business goal** (people stay with us), a **product number** that moves within weeks (returning on the seventh day), and a **model number** that can be calculated today (does the clicked film stand near the top?). Say all three, and say where the chain can break: the model number rises, the product number doesn't.
+
+```worked A rough calculation in two minutes
+given: 10 million people a day, each opens the app 5 times, 20 suggestions per opening. The peak is 3 times the average.
+find: Requests and scored items per second
+- Openings per day | 10 million × 5 = 50 million
+- Per second on average | 50 million ÷ 86,400 ≈ 580
+- At the peak | 580 × 3 ≈ 1,740
+- If 500 candidates are scored each time | 1,740 × 500 = 870,000 per second
+answer: Around 900,000 scorings a second at the peak. A model that takes 1 ms per item on one core would need some 900 cores. So: a small model, or a cheap one first and the good one only for the best 100.
+```
+
+One such calculation changes the whole design, and that's its purpose. Round boldly: 86,400 seconds are “about 100,000”.
+
+### The simple version first
+Say aloud: “I'd begin with something simple that we can release in two weeks: the most popular videos per language. That gives us a line to beat, and above all it collects the data we don't have yet.” Only then build up. Whoever starts with the simplest thing seems more experienced, not less.
+
+| Version | What | Why it isn't enough yet |
+| 0 | Popular per language | The same for everybody |
+| 1 | Similar to what you've watched | Never surprises, new users get nothing |
+| 2 | Two stages: fetch 500, then rank | Needs a store for features and training every day |
+| 3 | Learns from watching time, with rules for variety | Must be watched closely |
+
+### What happens on a bad day?
+This part is missing in most answers and impresses the most. What if the model doesn't answer in time? (Show the popular ones from a store.) What if a new version is bad? (Give it to 1% first; one switch back.) What about a new user without history? (Ask three questions, or popular in his city.) What if the labels only come after thirty days, as with loans? (Watch the inputs: do they still look like those of the training?)
+
+### How such a talk is judged
+```compare Weak | Strong
+Start | A model's name | Two questions about the goal
+Numbers | None, or false precision | Rough, and said to be rough
+Choices | “X is the best” | “X, since here speed matters more than the last per cent. The price is …”
+Mistakes | Defended | “Good point, then I'd change …”
+same: Both may end up with the same model.
+```
+
+> Speak in trade-offs. The most valuable sentence in the whole conversation has the form “I choose A over B because of C, and if D changes, I'd take B”.
+
+? In the first minute you're asked to design fraud detection. What comes first?
+* Asking what a missed fraud and a false alarm each cost
+- Naming a model
+- Drawing the servers
+- Choosing the cloud provider
+= The two costs decide the metric, the threshold and whether people check cases. Everything else hangs on them.

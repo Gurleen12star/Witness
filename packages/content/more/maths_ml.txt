@@ -1,0 +1,86 @@
+# 1
+## 10 | start
+### Why data becomes arrows
+A pupil who is 160 cm tall and weighs 50 kg can be written as (160, 50). Draw that on squared paper: 160 to the right, 50 up. The person has become a *point*, or, if you draw a line from the origin, an *arrow*. As soon as people, words or pictures are arrows, geometry can answer questions about them. “Do these two resemble each other?” becomes “Are these two points close?” That one step is the beginning of nearly all machine learning.
+
+And nothing stops at two numbers. With height, weight, age and marks you have four, and an arrow in a space of four dimensions. Nobody can imagine it, and nobody needs to: all formulas go on working, with more terms.
+
+| Thing | Turned into | How many numbers |
+| A flat | Size, rooms, floor, age | 4 |
+| A small grey picture of 28 by 28 dots | The brightness of each dot | 784 |
+| A word in a language model | A learned position | Some hundreds to some thousands |
+| A customer of a shop | Spending per category | 20 |
+
+### The three things you do with arrows
+**Adding** puts one arrow onto the tip of another: walk 3 east and 1 north, then 1 east and 2 north, and you've gone 4 east and 3 north. **Multiplying by a number** stretches: twice (3, 1) is (6, 2), the same direction, double the length; minus one turns it round. The third, the **dot product**, is the heart of the matter: multiply place by place, then add.
+
+$ a · b = a₁b₁ + a₂b₂ + … + aₙbₙ | Two arrows go in, one number comes out.
+
+```worked A shopping bill is a dot product
+given: Quantities q = (3, 2, 5) for apples, bread, eggs. Prices p = (20, 40, 6) rupees.
+find: The bill
+- Apples | 3 × 20 = 60
+- Bread | 2 × 40 = 80
+- Eggs | 5 × 6 = 30
+answer: q · p = 170 rupees. You've calculated dot products since class 3.
+```
+
+A neuron in a network does exactly this: inputs times weights, added up. A recommendation does it: your taste times the film's properties. A search engine does it: question times document. When people say that a graphics card is good for AI, they mean that it calculates very many dot products at the same time.
+
+### What the sign tells you
+The dot product also has a picture. It's large and positive when both arrows point the same way, zero when they stand at a right angle, negative when they point against each other.
+
+$ a · b = ‖a‖ ‖b‖ cos θ | Length times length times the cosine of the angle between them.
+
+| Angle | cos θ | Meaning for data |
+| 0° | 1 | Same direction: the same taste, whatever the amount |
+| 90° | 0 | Nothing in common |
+| 180° | −1 | Exact opposites |
+
+& cosine
+
+### Three ways to measure “far”
+For the same two points there's more than one distance, and the choice changes the answer.
+
+```worked From (1, 2) to (4, 6)
+given: Two points in a town with a grid of streets
+find: Three distances
+- Euclid, as the crow flies | √(3² + 4²) = 5
+- Manhattan, along the streets | 3 + 4 = 7
+- Chebyshev, the largest single difference | max(3, 4) = 4
+answer: 5, 7 and 4. Euclid punishes one large difference most; Manhattan is calmer with outliers.
+```
+
+! Distances only make sense when the numbers have comparable sizes. Income in rupees (500,000) next to age (30): the income drowns the age completely. That's why data is brought to a common scale before methods that measure distances.
+
+```run Watch how the scale decides who is “nearest”
+import numpy as np
+
+# income in rupees, age in years
+me = np.array([500_000, 25])
+a = np.array([501_000, 70])
+b = np.array([520_000, 26])
+print("raw:    a", round(np.linalg.norm(me - a)), " b", round(np.linalg.norm(me - b)))
+
+spread = np.array([100_000, 15])  # a typical difference in each column
+print("scaled: a", round(np.linalg.norm((me - a) / spread), 2),
+      " b", round(np.linalg.norm((me - b) / spread), 2))
+```
+
+Unscaled, the 70-year-old is “nearest” to you, because 1,000 rupees less than 20,000 decide everything. Scaled, it's the 26-year-old, as any person would have said.
+
+> When you see a formula with a big Σ, write it out for three numbers, by hand. After that it's no longer a formula but a habit.
+
+```exam
+2 | Are (2, −3) and (6, 4) at a right angle?
+2·6 + (−3)·4 = 12 − 12 = 0. Yes.
+
+5 | Calculate the cosine similarity of (1, 2, 2) and (2, 4, 4) and explain the result.
+Dot product: 2 + 8 + 8 = 18. Lengths: √9 = 3 and √36 = 6. 18 ÷ (3·6) = **1**. The second arrow is twice the first: same direction. Cosine similarity ignores the length, so it's suited to texts of different length, and unsuited when the amount itself matters.
+```
+? The dot product of two customers' profiles, measured as differences from the average, is strongly negative. What does it suggest?
+* They like opposite things
+- They're the same person
+- They have nothing to do with each other
+- One of them hasn't bought anything
+= Negative means an angle of more than 90 degrees: where one is above average, the other is below.

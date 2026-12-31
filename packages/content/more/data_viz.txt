@@ -1,0 +1,70 @@
+# 1
+## 10 | start
+### A chart is an answer, so there must be a question
+Most bad charts are bad for one reason: nobody said what they should show. The program offered a picture and somebody took it. Turn it round. Write your question in one sentence first, and the sentence chooses the chart for you.
+
+| The question contains … | Kind of question | First choice | Why it works |
+| “most, least, more than” | Comparing | Bars, sorted | Lengths from a common line are read most exactly |
+| “since, trend, over the year” | Change over time | Line | The eye follows the slope |
+| “how are they spread” | Distribution | Histogram, box plot | Shows shape, not only the middle |
+| “the more … the more” | Relation | Scatter plot | Each point is one case |
+| “what share” | Parts of a whole | Bars in per cent, one stacked bar | Shares can be compared |
+| “where” | Place | Map, only if the place matters | Otherwise bars are better |
+
+### How the eye reads
+Pictures work because certain things are seen before one starts thinking: a red dot among grey ones, one long bar among short ones. But the eye isn't equally exact for everything. It compares positions along a line very well, lengths well, angles badly, areas worse, and shades of colour hardly at all. So put the most important number on *position or length*, and use colour only to say “this one” or “these belong together”.
+
+```worked Why the pie loses
+given: Five shares: 23, 21, 20, 19, 17 per cent
+find: How well they can be put in order
+- As a pie | five slices of nearly the same angle: from 61° to 83°
+- As sorted bars | from 23 down to 17: the order is visible at once
+answer: The pie needs numbers written on every slice to be understood. Then a table would have done.
+```
+
+A pie isn't forbidden. With two or three very different parts (“three quarters of our students are from the city”) it's fine. With seven slices and a legend in seven colours it's a puzzle.
+
+### Where charts lie
+It rarely needs a wrong number. The usual tricks work with correct ones, and most of them happen by accident.
+
+- **The cut axis.** Bars of 98 and 100 look almost the same. If the axis begins at 97, one bar is three times as long as the other. Bars must begin at zero. Lines needn't, since there the slope speaks, not the length.
+- **The lucky window.** Every share price rises if you choose the start cleverly. Show a longer period than you need.
+- **Two axes.** With one scale left and another right, any two lines can be made to cross. Draw two charts under one another.
+- **Totals without a base.** The most accidents happen in the largest city. Of course. Per 100,000 inhabitants, the picture may be the opposite.
+- **Three dimensions.** What stands in front looks larger. There's no case in which a 3D bar helps the reader.
+
+```run A chart from letters: the same two numbers on two axes
+def bars(start):
+    print(f"axis starts at {start}")
+    for name, value in (("last year", 98), ("this year", 100)):
+        length = round((value - start) / (100 - start) * 30)
+        print(f"  {name} {'#' * length} {value}")
+
+bars(0)
+bars(97)
+```
+
+Same numbers, no lie in either line, and yet the second picture shouts “tripled!”.
+
+### The title says the result
+“Sales by region, Q3” is a label. “South has overtaken North since August” is a statement. The reader has five seconds; give him the statement in the title, and the label small beneath it. If you can't write such a sentence, you probably don't know yet what the chart is for, and then more colours don't help either.
+
+```compare A chart for finding out | A chart for telling
+Made for | Yourself | Others
+How many | Thirty in an hour | One in an hour
+Title | None needed | The finding, as a sentence
+Colours | The program's | One strong one for what matters, grey for the rest
+same: Both need labelled axes with units.
+```
+
+### Before you show it to anybody
+Print it in black and white: can the lines still be told apart? About one man in twelve sees red and green badly, so never let the message hang on these two alone. Then the squint test: half close your eyes. What still stands out should be the thing you want to say.
+
+> Take away until it breaks: the frame, the grid, the shadow, the legend (write the names at the lines). Each thing that goes makes the rest louder.
+
+? A manager wants to see how the number of daily users developed over two years. Which chart comes first?
+* A line chart
+- A pie chart
+- Bars sorted by size
+- A scatter plot
+= Time runs from left to right, and the slope of the line shows the change. Sorting by size would destroy the order of the days.

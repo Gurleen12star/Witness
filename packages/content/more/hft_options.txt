@@ -1,0 +1,57 @@
+# 5
+## 10 | start
+### A price today for a day to come
+A sack of rice costs ₹1,000 today. You want to fix today at what price you'll buy it in a year. What's fair? Many think: that depends on whether rice becomes dearer. Astonishingly, it doesn't, at least as long as rice can be stored at no cost. Look at the seller. He can buy the rice today and put it into the shed. For that he needs ₹1,000, which he borrows at 8%. In a year he owes ₹1,080. For 1,080 he can deliver without any risk. If he asks for more, others will do the same more cheaply. If he asks for less, you're the one with the free gain.
+
+$ F = S × (1 + r)ᵀ, or with continuous interest F = S eʳᵀ | S: price today, r: interest, T: years.
+
+@ Arbitrage | A riskless profit without own capital, from prices that don't fit together. | Money that's lying in the street. | Buying at 1,000, selling forward at 1,100, paying 80 interest: 20 are left.
+
+@ Forward, future | An agreement to buy or sell something at a fixed price on a fixed day. | The price is agreed today, everything else happens later. | A sack of rice in a year for ₹1,080.
+
+```worked Somebody offers 1,100
+given: Rice 1,000 today, interest 8%, a forward price of 1,100
+find: The free gain
+- Today | borrow 1,000, buy the sack, sell it forward at 1,100
+- In a year | hand over the sack, receive 1,100, pay back 1,080
+answer: ₹20 for certain, wherever the price of rice stands by then. Since everybody wants that, everybody sells forward, and the price falls to 1,080. That's how prices are found in this course: not by prophecy, but by asking “at which price is there nothing to be had for free?”
+```
+
+### Money has a date
+₹100 in a year isn't worth ₹100 today, for today's money could be earning interest. To turn future money into today's, you divide by the growth. That's called **discounting**, and it's the most frequent calculation in the whole of finance.
+
+```run What is a promise worth today?
+rate = 0.08
+for years in (1, 5, 10, 30):
+    print(f"100 rupees in {years:2} years are worth {100 / (1 + rate) ** years:6.2f} today")
+
+coupons = [8, 8, 108]     # a bond: 8 each year, and 100 back at the end
+for r in (0.06, 0.08, 0.10):
+    print(f"market rate {r:.0%}: the bond is worth", round(sum(c / (1 + r) ** (t + 1) for t, c in enumerate(coupons)), 2))
+```
+
+The bond shows a rule that's asked in every interview: when interest rates rise, bond prices *fall*. Nobody wants the old bond with 8% any more if new ones pay 10%, unless it becomes cheaper.
+
+### From “must” to “may”
+With a forward you *have to* buy, even if the rice costs only ₹700 by then. An **option** gives you the right without the duty. A call is the right to buy, a put the right to sell. Since you can only win from the day on which you hold it, it can't be free. How much it costs is the question of the whole course.
+
+| Rice in a year | Forward at 1,080 | Call at 1,080 |
+| 1,300 | +220 | +220 |
+| 1,080 | 0 | 0 |
+| 700 | −380 | 0: you let it lapse |
+
+& option-payoff
+
+### Why randomness is needed all the same
+For the forward, chance didn't matter. For the option it does: the more the price *swings*, the more valuable is a right without a duty. Large rises bring you more, large falls cost you nothing extra. So an option's price contains an opinion about how wild it's going to be. Direction plays no part in it, and that surprises everybody at first.
+
+A simple picture of such a price is a walk in which a coin decides at each step: up or down. Many tiny steps give a cloud whose width grows with the root of time. From this picture, the most famous formula in finance is built in the modules to come.
+
+! Selling options brings small, regular gains and now and then a very large loss. That it went well for three years proves nothing.
+
+? Interest is 5%, a share stands at 200 and pays no dividend. What's the fair forward price in a year?
+* 210
+- 200
+- It depends on whether the share rises
+- 190
+= Buying today on credit costs 200 × 1.05 = 210 in a year. Any other price would allow a riskless profit.

@@ -1,0 +1,85 @@
+# 1
+## 12 | start
+### Nobody notices water pipes until they burst
+Open a tap, and water comes. Behind it are a reservoir, filters, pumps, pressure gauges and people on night duty. Data is the same. Somebody opens a dashboard and sees “Yesterday's sales: ₹4.2 lakh”. For this one number, during the night, a hundred thousand receipts were fetched from forty shops, checked, freed of duplicates, converted into rupees and added up. **Data engineering** builds and looks after these pipes.
+
+```picture flow The way of one number
+shop | Sources | till, app, web server, partners
+truck | Fetch | in portions, or as a stream
+abacus | Clean and join | types, duplicates, currencies
+house | Store | a warehouse, made for questions
+chart-up | Use | dashboard, model, report
+```
+
+| Role | Asks | Typical tool |
+| Data engineer | Does it arrive, complete and on time? | SQL, Python, a scheduler |
+| Analytics engineer | Does each number have *one* definition? | SQL models with tests |
+| Data analyst | What does it tell us? | SQL, dashboards |
+| Data scientist | What will happen? | Statistics, models |
+
+### Two databases for two kinds of question
+The database behind the till must save one receipt in milliseconds, thousands of times a minute, and never lose one. A report wants the opposite: read fifty million receipts, but only two columns, and add them up. No arrangement on the disk is good for both.
+
+```compare For running the business (OLTP) | For questions (OLAP)
+Typical request | One order, by its number | All orders of the year, by city
+Rows per request | One to ten | Millions
+On the disk | Row by row | Column by column
+Written | All the time, one by one | In large portions
+same: Both speak SQL, and that's exactly why they're mixed up.
+```
+
+```worked Why columns side by side are faster
+given: 50 million orders, 40 columns, 8 bytes per value. The question needs the sum of one column by a second one.
+find: What has to be read from the disk
+- Row by row | 50 million × 40 × 8 = 16 GB
+- Only two columns | 50 million × 2 × 8 = 0.8 GB
+answer: A twentieth, before any compression. And a column of similar values compresses very well, so in practice the difference is often larger still.
+```
+
+### Portions or a stream?
+**Batch** means: once an hour or once a night, a large portion. Simple, cheap, easy to repeat. **Streaming** means: every event at once. Necessary for card fraud, since tomorrow morning is too late. Everything else costs more in streaming than it brings: more machines, harder errors, people on call at night. So ask first: *what would anybody do differently with a number that's five minutes old rather than one hour?* If nobody has an answer, take batch.
+
+### ETL or ELT?
+Three letters: Extract, Transform, Load. Earlier, storage was expensive, so one cleaned first and stored only what was needed. Today storage is cheap, so the raw data are loaded as they are and transformed *in* the warehouse. The great advantage: when somebody finds a mistake in the cleaning after three months, the raw data are still there, and everything can be calculated again.
+
+### The golden rule: running twice does no harm
+Pipelines break. At night the network fails, at half past three somebody starts the job again. If it now adds yesterday's sales a second time, the number is wrong and nobody notices.
+
+```run Two ways to load a day, each started twice by accident
+day = [("2026-05-01", "Pune", 700), ("2026-05-01", "Delhi", 300)]
+
+# careless: add at the end
+table = []
+for attempt in range(2):
+    table += day
+print("just added:   ", sum(r[2] for r in table))
+
+# careful: throw the day away first, then write it
+table = []
+for attempt in range(2):
+    table = [r for r in table if r[0] != "2026-05-01"] + day
+print("day replaced: ", sum(r[2] for r in table))
+```
+
+The second way has the property called **idempotent**: once or five times, the result is the same. Build every step like that, and a night-time breakdown becomes a click on “once more”.
+
+### When silence is the error
+A program that crashes is harmless: everybody sees it. Bad is a pipe through which something wrong flows quietly. So every good pipeline checks itself, at the entrance and at the exit.
+
+| Check | Question | Example of an alarm |
+| Fresh | How old is the newest row? | Older than 26 hours |
+| Volume | About as many as usual? | 40% fewer than last Tuesday |
+| Complete | Are there gaps where none may be? | `customer_id` is empty in 3% |
+| Unique | Does each key occur once? | 212 double order numbers |
+| Sensible | Within limits? | An amount below 0 |
+
+> For each table, somebody's name must be known. “The data team” is nobody at three in the morning.
+
+! Never change a column that others use without telling them. Your harmless “renamed `amt` to `amount`” stops eleven reports. An agreement about the columns, a **data contract**, prevents that.
+
+? A nightly job crashes halfway and is started again. Which property prevents double rows?
+* That it is idempotent
+- That it runs in the cloud
+- That it's written in Python
+- That it's a stream
+= Idempotent means a repeat leaves the same state as a single run.

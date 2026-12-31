@@ -1,0 +1,101 @@
+# 1
+## 10 | 1
+### One waiter for the whole restaurant
+Most servers hire a worker for each guest. If a hundred come, there are a hundred workers, and most of them stand about waiting for the kitchen. Node.js has *one* waiter. He takes an order, hands it to the kitchen, and goes straight to the next table. When a dish is ready, a bell rings, and he carries it out. As long as the waiter never stops, one is enough for thousands of guests.
+
+```picture flow The waiter's round, called the event loop
+bell | Take | the next finished thing
+gear | Do | run your function to its end
+outbox | Hand over | file, network, database: others do that
+loop | Again | without a pause
+```
+
+From this follow the strength and the weakness of Node.js. Everything that consists of *waiting* (databases, other servers, files) it does brilliantly. Everything that consists of *calculating* blocks it: while your function works out prime numbers for three seconds, no other guest gets an answer. Not one.
+
+```compare Good for Node | Bad for Node
+Typical | Web APIs, chats, streams | Changing pictures, large calculations
+Why | Nearly all of the time is waiting | The one waiter is busy
+Way out | Nothing needed | Other threads, another service, a queue
+same: The language is the same as in the browser.
+```
+
+```worked What does a blocking line cost?
+given: 200 requests per second. One of the functions reads a file with `readFileSync`, which takes 10 ms
+find: Can the server keep up?
+- Per second | 200 × 10 ms = 2,000 ms of work
+- Available | 1,000 ms
+answer: No. The queue grows without end. With `await readFile(...)` others do the reading, and the waiter needs hardly any time per request.
+```
+
+### What a server without a framework has to do
+With the built-in module `http`, ten lines are enough for a server. But you'd have to take apart the address, collect the body piece by piece, set the headers, and remember never to leave a request without an answer. Express takes this off your hands. What it gives you is basically two ideas: **routes** (which function for which address?) and **middleware** (what happens before it, for all?).
+
+```diagram A request passes through a row of functions
+(Request) -> [Write a log line] -> [Read JSON] -> [Who is it?] -> [Your route] -> (Response)
+[Who is it?] -> (401) : no valid token
+[Your route] -> [Error handler] : something was thrown
+```
+
+Each function gets `req`, `res` and `next`. It must do exactly one of two things: answer, or call `next()`. If it does neither, the browser waits until it gives up. If it does both, you read “Cannot set headers after they are sent”. These two are the most frequent mistakes of the first weeks. The second is nearly always a forgotten `return` before `res.json(...)`.
+
+### The order counts
+Middleware is worked through in the order in which it was written. `express.json()` must stand *before* the routes that want to read a body. The function for “not found” stands after all routes, and the error handler at the very end. It's recognised by having *four* parameters: `(err, req, res, next)`. Leave one out and it isn't an error handler any more.
+
+> Put the port into an environment variable, `process.env.PORT ?? 3000`. In the cloud, the operator decides which door is free, not you.
+
+? A route calculates for 5 seconds without waiting for anything. What do the others notice?
+* All other requests wait for these 5 seconds as well
+- Nothing: each has its own thread
+- Only those on the same route wait
+- Node starts a second server
+= There's one thread for your code. While it calculates, it can't do anything else.
+
+## 10 | 2
+### The answer is more than the content
+Three things go out: a status, headers, content. `res.json(x)` sets the content type and turns the object into text. `res.status(201)` sets the number. The order is always: first the status, then the content, for with the content the envelope is closed.
+
+| You write | Status | When |
+| `res.json(item)` | 200 | Read successfully |
+| `res.status(201).json(item)` | 201 | Something new exists now |
+| `res.status(204).end()` | 204 | Deleted, nothing to say |
+| `res.status(404).json({ error })` | 404 | There's no such thing |
+| `next(err)` | 500, from your handler | Something unforeseen |
+
+### Paths with gaps
+`app.get("/menu/:id", …)` catches what stands in the place of `:id`, in `req.params.id`. It's always *text*. `"7" === 7` is false, and so `items.find(i => i.id === req.params.id)` finds nothing, without any error message. This line has cost every Node developer at least an hour of life once.
+
+```javascript Convert, check, then look
+app.get("/menu/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "The id must be a number" });
+  const item = menu.find((m) => m.id === id);
+  if (!item) return res.status(404).json({ error: "There's no such dish" });
+  res.json(item);
+});
+```
+
+Notice the shape: first throw out everything that doesn't fit, each time with `return`. What remains at the end is the good case, not nested. This is called an early return, and it reads like a list.
+
+### Errors in things that take time
+If something goes wrong in an `async` function, a promise is rejected. In Express 5 this lands in your error handler by itself. In Express 4 it doesn't: the request hangs until the browser gives up, and in the console stands “unhandled rejection”. Look into `package.json` to see which one you have. In version 4, you need `try { … } catch (e) { next(e) }`.
+
+```worked Two hundred with an error in it
+given: An API answers `200 {"success": false, "error": "not found"}`
+find: Who's misled
+- The browser's cache | may store the answer as valid
+- `response.ok` in the front end | is true
+- Monitoring | shows 100% success
+answer: Everybody who looks at the number, and all programs do. The number says *whether*, the text says *why*.
+```
+
+### Keep the parts apart
+At first everything stands in one file. From about ten routes on, divide it by jobs: *routes* take the request apart and answer, *services* contain the rules, a third part talks to the database. The test is simple: could you use the rule “no more than 50 per order” from a script on the command line too? If it stands in the middle of the route, no.
+
+> Try all bad cases, not only the good one: an unknown id, a word in place of a number, an empty body, broken JSON. Four calls with `curl`, one minute.
+
+? Why does `menu.find(m => m.id === req.params.id)` always return undefined, although the dish exists?
+* The parameter is text, the id a number, and === doesn't convert
+- find only works with texts
+- Express sorts the list
+- The route is wrong
+= Turn it into a number first: Number(req.params.id).

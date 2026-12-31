@@ -1,0 +1,76 @@
+# 1
+## 12 | start
+### What a cell really contains
+You see “18%” in a cell. What's in it is 0.18. You see “05-Aug-26”, and what's in it is a whole number, somewhere above 46,000: the count of days since the beginning of the year 1900. A sheet always keeps two things apart: the **value** and the **clothes** it wears, called the format. Most of the strange things that happen to beginners come from mixing up the two.
+
+| You see | In the cell | So this works |
+| 18% | 0.18 | `=A1*200` gives 36 |
+| 05-Aug-26 | A day number | `=A1+30` is thirty days later |
+| 06:00 | 0.25 | A quarter of a day |
+| ₹1,200.50 | 1200.5 | You can add it up |
+| 1200 on the left edge | Text! | SUM leaves it out, silently |
+
+The last line costs companies money. Numbers that come from another program are often text. You notice it by their position: text sticks to the left edge, numbers to the right. `=ISNUMBER(A1)` tells you for certain, and `=VALUE(A1)` turns it into a number.
+
+### A formula is a machine with pipes
+A formula doesn't contain numbers, it contains *addresses*. `=B2*C2` says: “take whatever lies there now”. If B2 changes, everything that hangs on it is calculated again, in the right order, in a blink. That's the whole idea behind the most successful program of all time, and it leads to the most important rule: **a number that may change stands in exactly one cell**, with a label next to it.
+
+```excel Change the tax in G1 and watch everything that hangs on it
+D2:D4: =B2*C2
+D5: =SUM(D2:D4)
+D6: =D5*$G$1
+D7: =D5+D6
+---
+Item | Units | Price | Amount | | Tax | 18%
+Notebook | 10 | 35
+Pen | 40 | 12
+Bag | 2 | 850
+Sum
+Tax
+To pay
+```
+
+Write 18% into the formula itself, and in the year in which it becomes 12% you'll search through forty sheets. And you'll forget one.
+
+### The seven messages, and what they want to tell you
+A cell full of `#` signs isn't angry. It gives a name to the problem, and the name nearly tells you the cure.
+
+| Message | Means | Usual reason |
+| `#DIV/0!` | Divided by zero | An empty cell below the fraction line |
+| `#N/A` | Not found | A lookup without a partner, often because of a space at the end |
+| `#NAME?` | I don't know this word | A typing error, or text without quotes |
+| `#VALUE!` | Wrong kind | You're calculating with text |
+| `#REF!` | The address is gone | A row or column was deleted |
+| `#NUM!` | Impossible number | The root of a negative one |
+| `#####` | No mistake at all | The column is too narrow |
+
+`=IFERROR(A1/B1, 0)` hides a message. Use it only when you know *which* one you're hiding. Wrapped round everything, it hides the bug that would have saved you.
+
+```worked Find the mistake in the average
+given: Ten shops send their sales. Two haven't sent anything yet: one cell is empty, the other contains 0. The eight others have 100 each.
+find: What `=AVERAGE(...)` shows, and what's right
+- Empty cells | aren't counted: 9 cells are left
+- Zero | is a number, and is counted
+- AVERAGE | 800 ÷ 9 = 88.9
+answer: 88.9, and that's neither the average of the eight that reported (100) nor of all ten (80). Empty and 0 are two different statements. Decide which one “not sent yet” is, and write it that way.
+```
+
+### Order that lets others work with it
+Machines, and colleagues, can work with a sheet if it follows four simple rules. One row is one case. One column is one property. There's exactly one line of headings. And there are no empty rows, no joined cells and no totals in the middle of the data. Totals belong on another sheet. Whoever keeps to this can sort, filter and build a pivot table with two clicks. Whoever doesn't, spends the afternoon repairing.
+
+```compare A sheet for reading | A sheet for calculating
+Joined cells | Look nice | Break sorting and filters
+Colours with a meaning | “Yellow is unpaid” | A column “paid” with yes or no
+Months | Side by side, twelve columns | One below the other, one column “month”
+Notes | Anywhere | In a column of their own
+same: One can make the left one from the right one, hardly ever the other way round.
+```
+
+> Four keys save an hour a week: Ctrl + arrow jumps to the end of the data, Ctrl + Shift + arrow selects up to there, F2 shows what a formula reads, and F4 puts in the dollar signs.
+
+? A column of numbers sticks to the left edge, and SUM shows 0. What's wrong?
+* The numbers are stored as text
+- The column is too narrow
+- SUM only works with 100 rows
+- The cells are locked
+= Text aligns to the left and is left out by SUM without a word. VALUE turns it into numbers.

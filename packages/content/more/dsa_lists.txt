@@ -1,0 +1,80 @@
+# 4
+## 10 | start
+### A treasure hunt instead of a street
+In an array, everybody lives in one street, neatly side by side. In a **linked list** everybody lives anywhere in the city, and each one only knows the address of the next. If you want to visit the fifth, you have to ask your way through the first four. That's slow. In return, a newcomer needs no room between two houses. He moves in anywhere, and two addresses are rewritten.
+
+```compare Array | Linked list
+The i-th element | Calculated: O(1) | Walk there: O(n)
+Insert at the front | Everybody moves: O(n) | Two addresses: O(1)
+Insert where I'm standing | O(n) | O(1)
+Memory per value | Only the value | The value and an address, or two
+In reality | Fast, since side by side | Slow, since scattered
+same: Going through all of them costs O(n) in both.
+```
+
+@ Node | An element of a linked structure, holding a value and one or more references. | A box with something in it and a slip that says where the next box is. | (7 → next)
+
+### Never let go of the thread
+Inserting consists of two assignments, and their order decides about life and death. The new node must *first* take hold of the rest. If you turn the arrow of the predecessor first, nobody knows any more where the rest is. It's still in memory and can't be found.
+
+```sim Insert 25 between 20 and 30: first hold on, then let go
+==> python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+head = Node(10, Node(20, Node(30)))
+new = Node(25)
+place = head.next
+new.next = place.next
+place.next = new
+at = head
+while at is not None:
+    print(at.value)
+    at = at.next
+```
+
+### Turning it round: the classic
+“Reverse a linked list” has been asked in interviews for decades, since it shows in five lines whether somebody has understood references. Three fingers are needed: where I come from, where I am, where I'm going.
+
+```run Three fingers: before, now, after
+class Node:
+    def __init__(self, value, next=None):
+        self.value, self.next = value, next
+
+def show(n):
+    out = []
+    while n:
+        out.append(str(n.value))
+        n = n.next
+    return " -> ".join(out)
+
+head = Node(1, Node(2, Node(3, Node(4))))
+print(show(head))
+before, now = None, head
+while now:
+    after = now.next      # note where it goes on
+    now.next = before     # turn the arrow round
+    before, now = now, after
+print(show(before))
+```
+
+Draw it. Really, on paper, with boxes and arrows, and rub out an arrow for each line. Whoever does that three times never forgets it again. Whoever only reads it forgets it by tomorrow.
+
+### Two runners
+How do you find the middle without knowing the length? Let two walk: one takes a step, the other two. When the quick one has arrived, the slow one stands in the middle. And if the list bites its own tail somewhere? Then the quick one never arrives, but at some point catches up with the slow one from behind, like on a running track. With this one idea you find the middle, the last-but-k and circles.
+
+### Where such lists really live
+Honestly: in everyday programs you'll rarely write one yourself, an array is mostly faster. But the thought lives everywhere: in the undo history of an editor, in the memory management of the operating system, in the chains of a hash table, in a cache that throws out what hasn't been used for longest, and in every tree, which is nothing but a list with more than one “next”.
+
+> Put a helper node in front of the first one, a so-called dummy. Then the first has a predecessor like all others, and half the special cases vanish.
+
+! `at.next.value` crashes when `at.next` is nothing. Before each dot, ask: can the thing in front of it be empty?
+
+? In which order are the arrows set when inserting a node after p?
+* First new.next = p.next, then p.next = new
+- First p.next = new, then new.next = p.next
+- The order doesn't matter
+- Only p.next = new is needed
+= The other way round, p.next already points to new, and new would point to itself.

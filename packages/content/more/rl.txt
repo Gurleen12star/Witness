@@ -1,0 +1,90 @@
+# 1
+## 12 | start
+### Learning without a teacher who knows the answer
+In supervised learning somebody stands beside the machine and says after each example: “The right answer would have been *cat*.” Now teach a child to ride a bicycle. Nobody can say: “At second 2.4, turn the handlebar by 3.1 degrees.” You only see whether it falls or rides on. **Reinforcement learning** is made for this: the learner tries, the world answers with a number, and from many such numbers a skill has to come.
+
+```picture flow Round and round
+eye | State | what do I see?
+hand | Action | what do I do?
+globe | World | something changes
+gift | Reward | a number: how good was that?
+```
+
+| Word | Meaning | Chess | A robot that walks |
+| Agent | The one who decides | The player | The control program |
+| State | What is known now | The board | Angles and speeds of the joints |
+| Action | What it may do | A legal move | Force on each motor |
+| Reward | A number after each step | +1 for a win, otherwise 0 | Metres forward, minus the falls |
+| Policy | The rule from state to action | “In this position, that move” | The learned way to move |
+| Episode | From start to end | One game | Until it falls |
+
+### Three things that make it hard
+**The bill comes later.** You lose the game at move 40, but the mistake was at move 12. Which of the forty moves gets the blame? This is called the problem of credit.
+
+**You only see what you try.** If the first restaurant was nice, you can go there for ever and never learn that a better one stands round the corner. **Exploration** (try something new) and **exploitation** (use what you know) pull in opposite directions, and you have to pay for both.
+
+**The data change while you learn.** A better player gets into other positions than a bad one. The pile of examples isn't fixed as before, the learner makes it himself.
+
+### Now or later? The discount
+₹100 today or ₹100 in a year? Rewards that lie further ahead are multiplied by a factor γ, “gamma”, once per step, usually between 0.9 and 0.999.
+
+$ G = r₁ + γ r₂ + γ² r₃ + … | The return: all future rewards, the later the less.
+
+```worked Two ways to the treasure
+given: Path A gives 5 at once and then nothing. Path B gives nothing twice and then 7. γ = 0.9, then γ = 0.5.
+find: Which one is better
+- A | 5 in both cases
+- B with 0.9 | 0 + 0 + 0.81 × 7 = 5.67: B wins
+- B with 0.5 | 0 + 0 + 0.25 × 7 = 1.75: A wins
+answer: Gamma is patience as a number. The same world, another gamma, another best behaviour.
+```
+
+A handy rule: with γ, the agent looks about 1 ÷ (1 − γ) steps ahead. 0.9 means ten steps, 0.99 a hundred.
+
+### The smallest world: slot machines
+Three machines, each with its own unknown chance of winning. There are no states, only the choice of the arm. Even here the dilemma is complete.
+
+```run Always the best so far, or try something now and then?
+import random
+
+def play(eps, seed, pulls=1000, chance=(0.3, 0.5, 0.6)):
+    rng = random.Random(seed)
+    wins, tries = [0, 0, 0], [0, 0, 0]
+    total = 0
+    for _ in range(pulls):
+        if rng.random() < eps:
+            arm = rng.randrange(3)                      # explore
+        else:                                           # exploit
+            arm = max(range(3), key=lambda a: wins[a] / tries[a] if tries[a] else 0)
+        won = rng.random() < chance[arm]
+        wins[arm] += won
+        tries[arm] += 1
+        total += won
+    return total
+
+for eps in (0.0, 0.1, 0.5):
+    runs = [play(eps, s) for s in range(200)]
+    print(f"explore {eps:.0%}: {sum(runs) / 200:.0f} wins on average")
+print("somebody who knew it from the start: about 600")
+```
+
+Never exploring gets stuck on the first machine that ever pays. Exploring half the time knows everything and uses it too little. The best lies in between, and it should sink with time: a newcomer to a city tries much, an old resident has his places.
+
+### Be careful what you reward
+The agent does what earns points, not what you meant. A cleaning robot that gets points for collected dirt learns to tip the bin out and collect again. A boat in a race game found that driving in circles and hitting the same three targets brings more than finishing. That isn't a joke but the most important practical lesson of the field: **write the reward for the goal, not for what you believe to be the way to it**, and then watch what comes out.
+
+### Where it's used, and where not
+| Good fit | Bad fit |
+| Games and simulators: millions of tries cost nothing | Whenever a wrong try is expensive or dangerous |
+| Cooling a data centre, timing lights | If right answers are known: supervised learning is easier |
+| Polishing language models with judgements | If one decision doesn't influence the next |
+| Robots, trained in simulation first | If nobody can say what the reward is |
+
+> Ask first whether a decision changes the *next* situation. If it doesn't, you don't need the whole apparatus: a slot-machine method is enough.
+
+? An agent always takes the best action known so far. What does it lack?
+* Exploration: it may never find out about something better
+- A reward
+- Memory
+- A larger gamma
+= Without trying, its knowledge about the other actions stays as thin as at the beginning.

@@ -1,0 +1,71 @@
+# 1
+## 12 | start
+### Where is “the cloud”?
+In large halls without windows, at the edge of some town. There stand tens of thousands of computers without screens, cooled, guarded, with two power supplies. You rent a piece of one, by the second. That's all “cloud” means: *somebody else's computer, reachable over the net, paid by use*. The interesting part isn't where it stands, but that you can have a hundred of them in a minute and give them back in an hour.
+
+| Model | You look after | They look after | Everyday picture |
+| Your own server room | Everything | Nothing | Your own kitchen |
+| Infrastructure (IaaS) | System, programs, data | Building, power, machines | A rented kitchen |
+| Platform (PaaS) | Program and data | The system as well | A restaurant kitchen with staff |
+| Software (SaaS) | Your data and who may log in | Everything else | Ordering in |
+
+The certificates of all large providers ask for this table, and with it for the **shared responsibility**: the provider guards the building and the machines; *you* answer for who gets the key to your data. Most leaks in the news weren't broken locks but storage that somebody had set to “public”.
+
+### Why nearly every server speaks Linux
+It costs nothing, can be operated entirely by text, runs for years without a restart, and one can automate every step. You have no mouse there. You connect with `ssh`, get a line to type into, and the machine may be 8,000 kilometres away.
+
+```syntax shell Coming in, with a key in place of a password
+ssh -i ~/.ssh/shop_key asha@203.0.113.10
+---
+ssh | an encrypted connection to another machine's shell
+-i ~/.ssh/shop_key | the private key: it never leaves your computer
+asha | the user's name over there
+203.0.113.10 | the address of the machine
+```
+
+The key consists of two parts. The public half lies on the server like a padlock, the private half is with you. A password can be guessed; a key of this length can't.
+
+### Five questions when a server is in trouble
+Someone writes at night: “The site is down.” Don't guess. Go through the same five questions each time, from the outside to the inside.
+
+| Question | Command | What you look for |
+| Is the machine alive, how loaded is it? | `uptime` | Load larger than the number of cores |
+| Is there memory left? | `free -h` | “available” close to 0 |
+| Is the disk full? | `df -h` | 100% |
+| Is the program running? | `systemctl status shop` | “failed”, or restarted a minute ago |
+| What does it say itself? | `journalctl -u shop -n 50` | The first error, not the last |
+
+```worked The most frequent culprit
+given: `df -h` shows 100% for `/`. The site can't store sessions any more.
+find: What to do, step by step
+- Find the large ones | `du -xh / --max-depth=2`, then sort: /var/log has 38 GB
+- Look closer | one log file, written since March, never cut
+- First aid | empty it: `truncate -s 0 app.log`. Deleting alone doesn't free space while the program keeps the file open
+- Cure | set up rotation: a new file daily, keep 7, compress
+answer: Not a clever attack, but a diary nobody ever closed. And an alarm at 80% would have told you on Tuesday.
+```
+
+### Pets and cattle
+In former times each server had a name, was cared for by hand and healed when it was ill. Nobody knew exactly any more what had been changed on it in five years. Today one describes in a file how a machine should look, and lets a program build it. If one is ill, it's thrown away and a new one started from the same file. That's called **infrastructure as code**. The file lies in Git: every change has a date, an author and a reason, and one can go back.
+
+```compare By hand | From a file
+The second server | Another afternoon | One minute
+What was changed in May? | Nobody knows | `git log`
+After a fire | Panic | Run it again elsewhere
+A mistake | On one machine | On all of them: so test first
+same: Somebody has to understand what's being set up.
+```
+
+### Costs that surprise people
+Three things make bills explode: machines that nobody switched off (a test server runs 720 hours a month, not the 8 you needed it), data that leaves the cloud (coming in is mostly free, going out isn't), and storage in which every old version is kept. Set a budget alarm on the first day, before you create anything at all.
+
+! Keys never belong in the program or in Git. Robots search public repositories round the clock, and a key that's found is used within minutes.
+
+> Write down what you type while repairing. On the third time it becomes a script, and then nobody has to get up at night.
+
+? A disk is full. You delete the huge log file, but the space doesn't come back. Why?
+* The running program still holds the file open
+- Linux only deletes at midnight
+- The file was too large to delete
+- `df` is always a day behind
+= The space is only freed when the last program closes the file. Restart the program, or empty the file in place of deleting it.

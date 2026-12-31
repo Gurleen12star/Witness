@@ -1,0 +1,82 @@
+# 1
+## 10 | start
+### Never work out the same thing twice
+I write on the board: 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 = ? You count: eight. Now I add “+ 1” on the right. You answer “nine” in a tenth of a second. Why so quickly? You didn't count again, you *remembered* the eight. That's all of dynamic programming. The name is unfortunate; “careful remembering” would say more.
+
+It helps when two things come together: the answer for the large case can be built from answers for smaller ones, and the *same* smaller ones are needed again and again.
+
+```worked Climbing stairs
+given: You may take 1 or 2 steps at a time. In how many ways can you climb 5 steps?
+find: The number, from small to large
+- 1 step | 1 way
+- 2 steps | 2 ways: 1+1, or 2
+- 3 steps | the last jump was a 1 (before it: 2 ways) or a 2 (before it: 1 way): 3
+- 4 steps | 3 + 2 = 5
+- 5 steps | 5 + 3 = 8
+answer: 8. The key was one sentence: *look at the last step.* ways(n) = ways(n − 1) + ways(n − 2).
+```
+
+### Two ways to remember
+```compare From the top, with notes (memo) | From the bottom, with a table
+Direction | From the large to the small | From the small to the large
+Looks like | The recursion, plus a dictionary | A loop
+Works out | Only what's needed | Everything
+Danger | The stack | The wrong order of filling
+same: The same states, the same formula, the same result.
+```
+
+```sim A table that fills itself
+==> python
+n = 6
+ways = [0] * 7
+ways[0] = 1
+ways[1] = 1
+for i in range(2, 7):
+    ways[i] = ways[i - 1] + ways[i - 2]
+print(ways)
+```
+
+### Four questions, always the same
+Every task of this kind is solved with the same four, and usually the first is the hard one.
+
+1. **State**: what do I have to know to describe a smaller case? (Here: how many steps.)
+2. **Formula**: how does the answer follow from smaller ones? (Look at the last decision.)
+3. **Start**: which cases can I answer without calculating?
+4. **Order**: in which sequence do I fill, so that everything I need is already there?
+
+The cost can then be read off: number of states times the work per state.
+
+### A choice at each place
+Houses in a row, each with a sum of money. You may collect from any, but never from two neighbours. How much at most? At each house there are only two possibilities: leave it out, then it's as much as up to the house before; or take it, then it's as much as up to the one before that, plus this sum.
+
+$ best(i) = max( best(i − 1), best(i − 2) + money(i) ) | Leave it, or take it.
+
+```run Take it or leave it, with only two notes
+money = [6, 7, 1, 30, 8, 2, 4]
+
+before, last = 0, 0            # best up to the house before last, and up to the last
+for m in money:
+    before, last = last, max(last, before + m)
+    print(f"house with {m:2}: best so far {last}")
+```
+
+The table wasn't even needed: only the last two entries are ever read. Whoever notices this makes O(n) of memory into O(1), and gets an extra point in the interview.
+
+### How do I recognise it?
+| Words in the task | Suggests |
+| “In how many ways …” | Adding up over the last decision |
+| “The largest, smallest, longest … with the rule that …” | Max or min over the last decision |
+| “Is it possible to …” | True or false in the table |
+| Two strings | A table with two dimensions |
+| n up to 5,000 | n² is allowed: a strong hint |
+
+And if a simple greedy rule were right, you wouldn't need any of it. So try to break the greedy rule first. If you find a counterexample, and it's the same small questions that return again and again, this is the way.
+
+> First write the slow recursion, without any remembering. If it's right, a dictionary makes it fast in two lines. Whoever begins with the table begins with the hardest part.
+
+? What must be true for remembering to help at all?
+* The same smaller questions come up several times
+- The input is sorted
+- All numbers are positive
+- There's only one solution
+= If every smaller case occurs just once, as in merge sort, there's nothing to be saved.

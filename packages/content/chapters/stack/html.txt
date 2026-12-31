@@ -244,7 +244,7 @@ answer: A leading `/` starts at the root, `..` climbs one folder, `#` stays on t
 ```
 
 ### Link text that says where it goes
-Someone who uses a screen reader can ask for a list of all links. If yours says “click here, click here, read more, click here”, the list is useless. The text of a link should make sense on its own: not “Click <u>here</u> for the timetable” but “See the <u>timetable for December</u>”.
+Someone who uses a screen reader can ask for a list of all links. If yours says “click here, click here, read more, click here”, the list is useless. The text of a link should make sense on its own: not “Click **here** for the timetable” but “See the **timetable for December**”.
 
 > Opening a new tab with `target="_blank"` takes the Back button away. Do it only when leaving would lose something, such as a half-filled form.
 

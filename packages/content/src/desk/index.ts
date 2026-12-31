@@ -1,3 +1,5 @@
+import { grown } from "../more.js";
+import { MORE } from "./more.generated.js";
 import {
   DESK_COURSE_IDS,
   DESK_COURSES_INFO,
@@ -136,25 +138,34 @@ export const DESK_COURSES: Course[] = DESK_COURSE_IDS.map((id) =>
   ),
 );
 
+/** With what `packages/content/more` adds to them. */
+const withMoreText = (lessons: Lesson[]) =>
+  lessons.map((lesson) => {
+    const more = MORE[lesson.id];
+    return more ? grown(lesson, more) : lesson;
+  });
+
 export const DESK_LESSONS: Lesson[] = [
-  ...zeroLessons,
-  ...pythonLessons,
-  ...mathsLessons,
-  ...descentLessons,
-  ...statsLessons,
-  ...dataLessons,
-  ...mlLessons,
-  ...dlLessons,
-  ...nlpLessons,
-  ...genaiLessons,
-  ...sqlLessons,
-  ...vizLessons,
-  ...cvLessons,
-  ...agentsLessons,
-  ...mlopsLessons,
-  ...scratchLessons,
-  ...startLessons,
-  ...startLessonsTwo,
+  ...withMoreText([
+    ...zeroLessons,
+    ...pythonLessons,
+    ...mathsLessons,
+    ...descentLessons,
+    ...statsLessons,
+    ...dataLessons,
+    ...mlLessons,
+    ...dlLessons,
+    ...nlpLessons,
+    ...genaiLessons,
+    ...sqlLessons,
+    ...vizLessons,
+    ...cvLessons,
+    ...agentsLessons,
+    ...mlopsLessons,
+    ...scratchLessons,
+    ...startLessons,
+    ...startLessonsTwo,
+  ]),
   ...NOTE_LESSONS,
 ];
 export { DESK_TASKS, DESK_PREFIX };

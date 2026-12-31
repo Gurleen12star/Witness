@@ -1,0 +1,96 @@
+# 4
+## 12 | start
+### A problem isn't a program yet
+“Find the cheapest flight.” Between this sentence and working code lie several steps that beginners like to skip, and that's why they sit in front of an empty screen. The way is always the same, whether for a school exercise or in a large company.
+
+```picture flow From the sentence to the program
+chat | Understand | what comes in, what goes out?
+pencil | By hand | solve one small example on paper
+clipboard | Plan | steps in words, or a flowchart
+computer | Code | step by step into a language
+testtube | Test | ordinary, empty, extreme
+```
+
+The second station is the most important. Solve a small example yourself, *slowly*, and watch what your eyes and your finger do. Your finger remembers the cheapest so far, goes to the next, compares. That's already the algorithm. You only have to write down what your finger did.
+
+```sim The finger that remembers the smallest
+==> python
+prices = [480, 350, 620, 310, 400]
+best = prices[0]
+for p in prices:
+    if p < best:
+        best = p
+print(best)
+```
+
+### What makes a recipe an algorithm
+| Property | Question | It's missing when … |
+| Input | What does it get? | “Sort it.” Sort what? |
+| Output | What does it deliver? | It works, and shows nothing |
+| Definite | Is each step unambiguous? | “Add a little salt” |
+| Finite | Does it end? | A loop whose condition never becomes false |
+| Effective | Can each step really be done? | “Write down all decimal places of π” |
+
+### Two that do the same, and one is a thousand times faster
+Correct isn't enough. A telephone book has a million names. Who reads from the beginning needs half a million looks on average. Who opens it in the middle and throws away the wrong half needs twenty.
+
+```run Count the looks yourself
+def from_the_start(n, wanted):
+    looks = 0
+    for i in range(n):
+        looks += 1
+        if i == wanted:
+            return looks
+
+def by_halving(n, wanted):
+    low, high, looks = 0, n - 1, 0
+    while low <= high:
+        middle = (low + high) // 2
+        looks += 1
+        if middle == wanted:
+            return looks
+        if middle < wanted:
+            low = middle + 1
+        else:
+            high = middle - 1
+
+for n in (1_000, 1_000_000):
+    print(f"n = {n:>9,}: one by one {from_the_start(n, n - 1):>9,} looks, halving {by_halving(n, n - 1)}")
+```
+
+A thousand times as many names mean a thousand times the work for the first method, and just ten more looks for the second. Describing exactly this difference in *growth* is what the big O of the next modules is for: O(n) against O(log n). It isn't about seconds on your laptop, but about what happens when the input becomes large.
+
+& growth
+
+### Pseudocode: thinking without commas
+Between the plan and the code there's a language halfway: words with the shape of a program. No computer understands it, every person does. In interviews, two minutes of pseudocode save ten minutes of repairs.
+
+```text In words
+set best to the first price
+for each price
+    if it is smaller than best
+        best becomes this price
+tell best
+```
+
+### Trace it with your finger
+If you don't know what a program does, *be* the computer. Draw a table with one column per variable and one row per round. It's slow and it always works.
+
+```worked A trace
+given: total = 0, then for i in 1, 2, 3, 4: if i is even, total becomes total + i
+find: total at the end
+- i = 1 | odd: total stays 0
+- i = 2 | even: 2
+- i = 3 | odd: 2
+- i = 4 | even: 6
+answer: 6. Four rows in a table, and no guessing.
+```
+
+> First make it right, then make it clear, then make it fast, in this order. A fast wrong answer is only wrong sooner.
+
+? An algorithm repeats “halve the number” until the number is exactly 1. Which input shows that it isn't finite when you calculate with decimals?
+* 3, since halving gives 1.5, 0.75 … and never exactly 1
+- 8
+- 1
+- 1024
+= Powers of two reach 1. With 3 the value jumps past 1 and the loop never ends.

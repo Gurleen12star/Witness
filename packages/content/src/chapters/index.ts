@@ -1,6 +1,8 @@
 import type { Lesson } from "@witness/shared";
 import { STACK_CHAPTERS } from "./cards.js";
+import { longer } from "../longer.js";
 import { STACK_CHAPTER_FILES } from "./load.js";
+import { STACK_MORE_FILES, STACK_MORE_MINUTES } from "./more-load.js";
 
 /**
  * The long chapters of the full stack courses, written in `packages/content/chapters/stack`. A file
@@ -39,4 +41,19 @@ export async function openStackChapter(id: string): Promise<Lesson | undefined> 
       ),
     }
   );
+}
+
+/** A section's minutes with those of the text that `packages/content/more/stack` adds to it. */
+export const withMinutes = (lesson: Lesson): Lesson => {
+  const more = STACK_MORE_MINUTES[lesson.id];
+  return more ? { ...lesson, minutes: lesson.minutes + more } : lesson;
+};
+
+/** The section with that text, which is downloaded when it's opened. */
+export async function withStackMore(lesson: Lesson | undefined): Promise<Lesson | undefined> {
+  if (!lesson || !STACK_MORE_MINUTES[lesson.id]) return lesson;
+  const [prefix = ""] = lesson.id.split("-");
+  const files = await Promise.all((STACK_MORE_FILES[prefix] ?? []).map((open) => open()));
+  const more = files.flatMap((file) => file.MORE[lesson.id.slice(prefix.length)] ?? []);
+  return more.length ? longer(lesson, more) : lesson;
 }

@@ -1,0 +1,130 @@
+# 1
+## 10 | 1
+### The problem before the solution
+Without a framework, you build a page and then *change it by hand*: find the counter, set its text; find the list, add a line; find the button, lock it. With three things on the page, that's fine. With fifty that hang on one another you forget one at some point, and the counter says 3 while four articles lie in the basket.
+
+React turns it round. You no longer say *how* the page is to be changed. You describe what it should look like *for a given state*. If the state changes, React calls your description again, compares the new picture with the old one, and changes only what's different.
+
+$ picture = f(state) | The whole of React in one line: a function turns data into a page.
+
+```compare By hand (imperative) | React (declarative)
+You write | The steps of the change | The result for each state
+New state | Find and change everything concerned | Change the state, that's all
+Forgotten places | Your problem | Don't exist
+same: In the end, the same elements stand in the page.
+```
+
+### What JSX really is
+JSX looks like HTML in the middle of JavaScript, and is neither. Before running, a tool turns it into ordinary function calls. When you know that, all the odd rules explain themselves.
+
+```jsx On top what you write, below what it becomes
+const hello = <h1 className="big">Hello {name}</h1>;
+
+const same = React.createElement("h1", { className: "big" }, "Hello ", name);
+```
+
+| Rule | Reason |
+| `className`, not `class` | `class` is a reserved word in JavaScript |
+| Only *one* outer element | A function returns one value. If you need a wrapper without a trace: `<>…</>` |
+| `<br />`, with a slash | Every element must be closed |
+| Components begin with a capital | `<card>` would be an HTML tag, `<Card>` is your function |
+| Curly brackets take *expressions* | An `if` has no value, `a ? b : c` has one |
+
+### What appears, and what doesn't
+In curly brackets, texts and numbers are shown. `true`, `false`, `null` and `undefined` show *nothing*. From this comes the common way of writing “only if”: `{isNew && <Badge />}`. With one trap.
+
+```worked The mysterious zero
+given: `{items.length && <List items={items} />}` with an empty list
+find: What appears on the page
+- `items.length` | 0
+- `0 && …` | returns the 0, not false
+- React shows numbers | 0
+answer: A lonely 0 in the page. Write `{items.length > 0 && …}`. Everybody builds this mistake once.
+```
+
+### Safe by itself
+What stands in curly brackets is always treated as text. If somebody calls himself `<script>steal()</script>`, exactly this text appears on the page, and nothing is carried out. This takes care of the most frequent security hole of the web. There's one door round it, and its name is meant as a warning: `dangerouslySetInnerHTML`.
+
+> A component must be *pure*: same input, same picture. No `Math.random()`, no `Date.now()`, no changing of foreign variables while drawing. React may call your function as often as it likes, and in development it does so twice, on purpose, to find such sins.
+
+? What appears for `{false && <p>Hi</p>}`?
+* Nothing
+- false
+- Hi
+- An error
+= false, null and undefined aren't drawn. Beware only of 0 and NaN.
+
+## 10 | 2
+### Where to cut
+A page is a tree of components. The art lies in cutting it at the right places. Three signs that something wants to be its own component: it occurs *more than once*; it has a *name* you use when talking (“the product card”); or the function no longer fits on a screen.
+
+```diagram A shop's page, cut into parts
+[App] -> [Header]
+[App] -> [ProductList]
+[App] -> [Footer]
+[Header] -> [Search]
+[Header] -> [BasketIcon]
+[ProductList] -> [ProductCard]
+[ProductCard] -> [Price]
+```
+
+But don't cut too early either. A component that's used once and needs eleven inputs isn't a simplification but a detour. The way that has proved itself: write it in one piece first, and take it apart where it hurts.
+
+### Lists and the `key`
+```jsx From data to elements
+function Menu({ dishes }) {
+  return (
+    <ul>
+      {dishes.map((dish) => (
+        <li key={dish.id}>{dish.name}: ₹{dish.price}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+Why does React insist on a `key`? Imagine a class photo on which the names are missing. A new pupil joins at the front, everybody moves up. Without names you'd think that *each* one had turned into another person. With names you see: one new, the others have moved. The key is this name.
+
+```worked Why the position is a bad key
+given: Three to-do lines with text fields, `key={index}`. In line 1 (index 0) you've typed “urgent”. Now the first line is deleted.
+find: What React believes
+- Before | keys 0, 1, 2
+- After | keys 0, 1
+- React's conclusion | number 2 has vanished, 0 and 1 are the same as before
+answer: The wrong field is removed, and “urgent” now stands beside a different task. With `key={todo.id}` it's right. The position is only allowed if the list never changes.
+```
+
+### `children`: a box with room for anything
+Some components don't know what'll be in them: a card, a window, a frame. What you write *between* the tags arrives as `children`.
+
+```jsx A frame for everything
+function Card({ title, children }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+<Card title="Today">
+  <p>Masala dosa</p>
+  <button>Order</button>
+</Card>
+```
+
+This is called **composition**, and in React it replaces nearly everything for which other languages need inheritance. In place of a `RedCardWithButton` that inherits from `Card`, there's one Card and something put into it.
+
+### One direction only
+Data flows from the top to the bottom: the parent gives the child something, the child can't change it. If the child wants to report something, the parent gives it a function along: `<Search onSearch={setQuery} />`. That looks laborious and is the reason why, with a wrong value on the page, you only need to search *upwards*.
+
+! Never define a component inside another one. At each drawing it would be a new, foreign function, and everything the person has typed in it would be thrown away.
+
+> Write the data first, as an example object, then the component for it. Whoever begins with the look builds the wrong inputs.
+
+? A list can be sorted and lines can be deleted. What's a good key?
+* The id of each record
+- The position in the list
+- Math.random()
+- The text of the line, even if two can be equal
+= It must be unique and stay the same. A random number would be new at every drawing and destroy everything.

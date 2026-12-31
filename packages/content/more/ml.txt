@@ -1,0 +1,134 @@
+# 1
+## 12 | start
+### The flat, a little more slowly
+You want to sell a flat of 900 square feet. What do you do? You look at what similar flats went for, and guess something in between. That's already the whole of supervised learning. There are examples with known answers (sold flats), a new case without one (yours), and a rule that leads from the first to the second. The machine differs from you in two points only: it looks at a hundred thousand flats, and it must write its rule down exactly.
+
+| Word in the books | In our case | How it's written |
+| Example, instance | One sold flat | A row |
+| Feature, predictor | Size, floor, age, district | x, a column |
+| Target, label | The price it really got | y |
+| Model | The rule from size to price | f, with adjustable numbers |
+| Parameters | “₹6,000 per square foot, plus 3 lakh” | w and b |
+| Prediction | The price it guesses for yours | ŷ, read “y hat” |
+| Loss | How wrong the guess is | for example (y − ŷ)² |
+
+```run A machine with two screws: turn them yourself
+flats = [(500, 33), (700, 46), (900, 56), (1200, 76)]  # square feet, lakh
+
+def total_error(per_foot, base):
+    return sum((price - (per_foot * size + base)) ** 2 for size, price in flats)
+
+for per_foot, base in [(0.05, 0), (0.07, 0), (0.06, 3), (0.06, 5)]:
+    print(per_foot, base, "error:", round(total_error(per_foot, base), 1))
+```
+
+The model here is the line “per_foot × size + base”. The two numbers are its screws. For each setting, the function says how badly it does over all examples. *Learning* now means nothing but this: search for the setting with the smallest error. You can do it by hand with two screws. A large language model has hundreds of billions of them, and the search is still the same idea.
+
+### The one rule that must never be broken
+How good is the machine? If you test it on the flats it has learned from, it may simply have remembered them. So part of the data is locked away *before* anything else happens, and only taken out at the end.
+
+```picture flow Three piles, three jobs
+books | Training | the model learns its numbers here
+scales | Validation | you compare models and settings here
+lock | Test | opened once, at the very end
+```
+
+A common split is 70, 15 and 15 per cent. With millions of examples, 98, 1 and 1 is enough, for ten thousand test cases already measure exactly. And two cautions. If the data has dates, split by time: learn from the past, test on what came after. If one person appears several times (ten X-rays of the same patient), all of that person's rows belong in *one* pile, otherwise the model recognises the person rather than the illness.
+
+```worked The model that was too good
+given: A model for hospital stays reaches 99% in the test. Among its features is “name of the discharge letter”.
+find: What's wrong
+- When is the prediction needed? | On the first day
+- When does the letter exist? | On the last day
+- What does the feature contain? | Practically the answer
+answer: Leakage: the future was among the inputs. In real use the column is empty, and the model is worthless. When a result is too good, search for the leak first.
+```
+
+### The stages of a real project
+People imagine machine learning as choosing clever models. In an actual project, that's an afternoon. This is the usual course, and every certificate for ML engineers is built along it:
+
+1. **Say the goal** in numbers: which decision gets better, and by how much must it, to be worth the trouble?
+2. **Get the data** and find out how it came to be. Who's missing? What does an empty field mean?
+3. **Look** at it: distributions, gaps, strange values.
+4. **Lock away the test data.**
+5. **Build a stupid model**: always the average, always the most frequent class. That's the line to beat.
+6. **Prepare**: fill gaps, scale numbers, turn words into columns. Learn every such step from the training pile only.
+7. **Train several models** and compare them on the validation pile.
+8. **Test once**, write down the result, whatever it is.
+9. **Put it to use** and keep watching: the world changes, and the model doesn't notice.
+
+> Step 5 is skipped most often and is worth the most. If “always the average” is off by 8 lakh and your network by 7.5, you now know how little it has learned.
+
+### When you shouldn't use it at all
+If a rule fits on a card, write the rule. If there are thirty examples, ask an expert. If a mistake costs a life and nobody can check, leave it. And if nobody can say what they'd do differently with the prediction, the most beautiful model changes nothing.
+
+```exam
+2 | What's the difference between a parameter and a hyperparameter?
+Parameters are learned from the data (weights, base price). Hyperparameters are set by the person before training (depth of a tree, learning rate, number of neighbours).
+
+5 | Why are three piles needed and not two?
+The training pile fits the parameters. If one picks the best of 50 settings by their result on a second pile, that result is too good by selection: the winner was partly lucky. An honest number for the outside world therefore needs a third pile that took part in no decision.
+```
+? Who chooses “at most 5 levels” for a decision tree?
+* A person, or a search on the validation data: it's a hyperparameter
+- The training, from the examples
+- The test data
+- Nobody, it's fixed by mathematics
+= Training decides what is asked at each branching. How deep it may go is set beforehand.
+
+## 9 | l1
+### What “similar” quietly assumes
+Every model that predicts something new relies on an assumption nobody can prove: *the new cases come from the same world as the old ones*. Statisticians write it as i.i.d.: independent and identically distributed. Independent means that one example says nothing about the next. Identically distributed means that all come from the same source. Both are often violated, and most failures in practice begin there.
+
+| What's violated | Example | What you see |
+| Not independent | 50 photos of the same dog in training and test | Splendid test, bad reality |
+| Inputs change | The shop opens in a new city: other customers | Errors creep up |
+| The link changes | After a new tax, the same flat costs something else | Errors jump |
+| Only a selection is seen | Loans: you know only how *approved* ones went | The model knows nothing about the others |
+
+### Three ingredients of every method
+Whatever method you meet in this course, ask three questions about it, and you've understood it.
+
+$ choose f from a family F, so that the average loss on the training data is smallest | Family, loss, search: everything else is detail.
+
+**Which family?** All straight lines; all trees with at most 32 leaves; all networks of this form. **Which loss?** Squared distance for numbers; log-loss for probabilities. **Which search?** Solving an equation, trying greedily, walking downhill.
+
+| Method | Family | Loss | Search |
+| Linear regression | Planes | Squared error | An equation, solved exactly |
+| Logistic regression | A plane, squeezed into 0 to 1 | Log-loss | Walking downhill |
+| Decision tree | Questions with yes and no | Impurity | Greedy: the best next question |
+| Neural network | Many layers of planes and bends | Whatever suits | Walking downhill in small batches |
+
+### Two people, one data set
+Whether you want to *predict* or to *understand* changes the work. A bank that only needs to know who'll pay back will accept a model nobody can read. A doctor who asks which habit causes the illness needs one that can be read, and besides that an experiment, for a model only finds what appears *together*. Umbrellas predict rain excellently. Handing out umbrellas makes no rain.
+
+```compare Predicting | Explaining
+Question | What will happen in the next case? | How does it hang together?
+Good if | The error on new data is small | The effect is estimated without bias
+Model | May be a black box | Should be readable
+Danger | Leakage, a changed world | Hidden causes that act on both
+same: Both begin with looking at how the data came about.
+```
+
+```run Learning is searching: the best straight line by trying 40,000 of them
+flats = [(500, 33), (700, 46), (900, 56), (1200, 76)]
+best = None
+for i in range(200):            # rupees per foot, in lakh: 0.000 to 0.199
+    for j in range(200):        # base: 0.0 to 19.9 lakh
+        w, b = i / 1000, j / 10
+        error = sum((y - (w * x + b)) ** 2 for x, y in flats)
+        if best is None or error < best[0]:
+            best = (error, w, b)
+error, w, b = best
+print(f"best line: {w} lakh per foot + {b} lakh, error {error:.2f}")
+print("your flat of 1000 feet:", round(w * 1000 + b, 1), "lakh")
+```
+
+It works, and it shows at the same time why nobody does it like this. With 2 screws and 200 positions each, there are 40,000 settings. With 10 screws there would be 200¹⁰, a number with 24 digits. That's why the next modules need better ways of searching.
+
+? A model for exam results was trained on city schools and is used in villages. Which assumption is broken?
+* That old and new cases come from the same distribution
+- That the loss must be squared
+- That a model has parameters
+- That there's a validation pile
+= The inputs come from another world than the examples. The test result from the city says little about the village.

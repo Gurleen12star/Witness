@@ -1,0 +1,85 @@
+# 4
+## 10 | start
+### Points and lines, nothing more
+Seven friends. Some know each other, some don't. Draw a point for each and a line for each friendship: that's a **graph**. Cities and roads, web pages and links, courses and “must be done before”, computers and cables: the same drawing each time. If a problem can be drawn like this, fifty years of finished methods are at your disposal. Recognising it is often the hardest part.
+
+| Problem | Points | Lines | Kind |
+| Friends of friends | People | Know each other | Undirected |
+| Followers | People | A follows B | Directed |
+| Journey planner | Stations | Track with minutes | With weights |
+| Order of courses | Courses | Needed before | Directed, must be without a circle |
+| A maze | Fields | Passage to the neighbour | Undirected, never drawn as such |
+
+### How do you store a drawing?
+```compare Matrix | Lists of neighbours
+Looks like | A table: 1 if there's a line | Next to each point, its neighbours
+Memory | n² | n + m
+“Is there a line from a to b?” | At once | Look through the list
+“Who are a's neighbours?” | A whole row, n | Only as many as there are
+Good for | Few points, very many lines | Nearly everything real
+same: Both hold exactly the same information.
+```
+
+```worked How much is wasted?
+given: A network with 1 million people, 150 friends each on average
+find: The cells of the matrix and those that are used
+- Matrix | 10⁶ × 10⁶ = 10¹² cells
+- Used | 10⁶ × 150 = 1.5 × 10⁸
+answer: 0.015%. The matrix would need a thousand gigabytes even at one byte a cell, to store nearly nothing but zeros. Real graphs are *sparse*.
+```
+
+### Two ways to explore a cave
+You stand at a point and want to see everything that can be reached. **In breadth**: first all direct neighbours, then their neighbours, like rings on water. **In depth**: always on and on along one passage, until it goes no further, then back to the last fork. Both visit each point once and each line at most twice, so both cost O(n + m). They differ in a single thing: one keeps the open places in a *queue*, the other in a *stack*.
+
+```sim Rings on the water: breadth-first
+==> python
+roads = {"A": ["B", "C"], "B": ["A", "D"], "C": ["A", "D"], "D": ["B", "C", "E"], "E": ["D"]}
+steps = {"A": 0}
+queue = ["A"]
+while queue:
+    at = queue.pop(0)
+    for to in roads[at]:
+        if to not in steps:
+            steps[to] = steps[at] + 1
+            queue.append(to)
+print(steps)
+```
+
+| You want | Take | Because |
+| The fewest steps | Breadth | It reaches everything nearer first |
+| Is there a way at all? | Either | Both find it |
+| A circle, or an order of tasks | Depth | One sees what's still “open” |
+| The shortest way with different lengths | Neither: Dijkstra | Fewest steps isn't the shortest way |
+
+! Mark a point as seen when you put it *into* the queue, not when you take it out. Otherwise it gets in several times, and in dense graphs the queue bursts.
+
+### The graph nobody drew
+In a maze of characters, there's no list of neighbours. You calculate them: up, down, left, right, if it isn't a wall. The same with “from COLD to WARM, changing one letter at a time”: the points are words, a line joins two that differ in one letter. If in a task you read “least number of steps, moves, changes”, think of breadth-first, whatever it's about.
+
+```run The way out of a maze, with four neighbours from arithmetic
+from collections import deque
+
+maze = ["S.#.",
+        "..#.",
+        "#...",
+        "..#E"]
+seen, queue = {(0, 0): 0}, deque([(0, 0)])
+while queue:
+    r, c = queue.popleft()
+    if maze[r][c] == "E":
+        print("out after", seen[r, c], "steps")
+        break
+    for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+        if 0 <= nr < 4 and 0 <= nc < 4 and maze[nr][nc] != "#" and (nr, nc) not in seen:
+            seen[nr, nc] = seen[r, c] + 1
+            queue.append((nr, nc))
+```
+
+> Four questions before the first line: Directed? Weights? Can there be circles? Is everything connected? The answers nearly choose the method.
+
+? Which method finds the way with the fewest edges?
+* Breadth-first search
+- Depth-first search
+- Sorting the edges
+- Any of them
+= It visits the points in order of their distance, so the first arrival is the shortest.

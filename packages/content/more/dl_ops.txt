@@ -1,0 +1,72 @@
+# 1
+## 12 | start
+### Two kinds of workers
+A processor (CPU) is like a team of 16 excellent craftsmen. Each can do everything, thinks ahead, jumps from task to task. A graphics card (GPU) is like a hall with several thousand simple helpers who all do *the same* thing at the same moment, each on his own piece. For a tax return you want the craftsmen. For painting a million fence posts, the hall.
+
+Networks are fence posts. Multiplying two matrices consists of very many small, equal and independent steps. That, and nothing mysterious, is why AI and graphics cards belong together.
+
+| | CPU | GPU |
+| Cores | Some 8 to 128 strong ones | Thousands of simple ones |
+| Good at | Decisions, varied tasks, short reactions | The same for very many numbers |
+| Memory | Large, moderately fast | Smaller, very fast |
+| Bad at | Millions of equal steps | “If this, then that” in every row |
+
+### Why the expensive card is bored
+You rent a card for a lot of money an hour, start the training, look at the display: 23% used. That's the normal case in the first run, and the reason is nearly always the same: it waits. The pictures have to be fetched from the disk, unpacked, cut and carried across, and all that is done by the craftsmen.
+
+```picture flow A batch on its way
+folder | Disk | read the files
+gear | CPU | unpack, resize, turn
+truck | The bus | carry it to the card
+chip | GPU | calculate, forwards and back
+```
+
+```worked Who holds everything up?
+given: Per batch: reading and preparing 120 ms, carrying 10 ms, calculating 40 ms. All one after the other.
+find: The use of the card, and what 4 preparing helpers bring
+- One after the other | 40 ÷ (120 + 10 + 40) = 23.5%
+- 4 helpers, in advance | a finished batch every 30 ms, faster than the card needs
+- Now the card determines the pace | 40 + 10 = 50 ms: 80%
+answer: From 170 ms to 50 ms per batch: 3.4 times as fast, without touching the model and without renting a better card.
+```
+
+A faster card would have helped hardly at all: 10 ms rather than 40 would only have brought 140 instead of 170 ms. **First find what holds you up, then spend money.** The law behind it has a name: Amdahl's law.
+
+$ speed-up = 1 ÷ ((1 − p) + p ÷ s) | p: the share that gets faster, s: how many times faster.
+
+```run Amdahl: a part that's not sped up sets the limit
+def speedup(p, s):
+    return 1 / ((1 - p) + p / s)
+
+for p in (0.235, 0.50, 0.95):
+    print(f"share {p:.1%}:", [round(speedup(p, s), 2) for s in (2, 4, 100)],
+          " at most", round(1 / (1 - p), 2))
+```
+
+### Memory: the second wall
+“CUDA out of memory” is the message everybody in this job knows by heart. What takes up the space while training?
+
+| What | How much | For 1 billion parameters |
+| The weights | 4 bytes each, 2 in half precision | 4 GB, or 2 GB |
+| The slopes | The same again | 4 GB |
+| Adam's memory | Twice the same | 8 GB |
+| Intermediate results | Grows with the size of the batch | Often the largest item |
+
+So training needs a multiple of what merely using the model does: 16 GB here plus the intermediate results. The first remedies, in this order: a smaller batch; half precision; adding up the slopes over several small batches; throwing intermediate results away and calculating them again when they're needed.
+
+### Numbers with fewer digits
+Computers can store a number with 32, 16, 8 or 4 bits. Fewer bits mean less memory, less to carry, and mostly more speed. The price is precision. For training, 16 bits are usual, with some calculations kept at 32. For running a finished model, 8 and even 4 bits often cost surprisingly little quality. This is called **quantisation**, and it's the reason why models that needed a data centre three years ago run on a laptop today.
+
+### Measure, don't guess
+Three figures belong in every log: samples per second, the use of the card in per cent, and the memory at its peak. Then change *one* thing and look again. And beware of a trap: “100% used” only says that the card was busy with something at every moment. Whether it was doing its work well is only said by the samples per second.
+
+> Before the great run of three days: one of ten minutes with a hundredth of the data. It finds four of five mistakes, and costs nothing.
+
+! Save the state of training regularly, together with that of the optimiser, and try at least once whether you can continue from it. A backup nobody has ever restored isn't a backup.
+
+? The card is used at 25%, the processor at 100%. What's the best next step?
+* Speed up the preparation of the data: more helpers, or do it beforehand
+- Rent a faster card
+- Make the model smaller
+- Lower the learning rate
+= The card is waiting for data. Everything that only speeds up the card doesn't change the waiting.

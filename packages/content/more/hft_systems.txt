@@ -1,0 +1,82 @@
+# 5
+## 10 | start
+### From a price to an order: the way through the house
+In a restaurant, the waiter calls out a new order, the cook looks at what's in stock, the boss tastes whether it can go out, and somebody carries it to the table. A trading system has the same stations, only that everything together lasts a few millionths of a second.
+
+```picture flow Once through the system
+antenna | Feed handler | understands the exchange's messages
+book | Order book | what does the market look like now?
+brain | Strategy | do we want something?
+shield | Risk check | may we?
+rocket | Gateway | off to the exchange
+```
+
+And beside it, not in a hurry, stands a sixth: whoever notes everything. The log is what one reads when somebody asks at night why 4,000 orders went out at 14:31:07.
+
+| Part | Takes in | Gives out | Typical mistake |
+| Feed handler | Packets | “100 at 99.95 added” | A packet got lost and nobody noticed |
+| Order book | Changes | Best prices, amounts | A gap makes the book wrong *for ever* |
+| Strategy | The book | A wish | Reacts to its own orders |
+| Risk check | A wish | Yes or no | Is bypassed “just this once” |
+| Gateway | An order | A message | Doesn't know what became of it |
+
+### Two kinds of post
+Prices go to *everybody*, quickly and without a receipt (UDP, multicast). It's like a loudspeaker at a station: if you didn't hear it, it's gone. That's why every message carries a number. After 1,041 comes 1,043? Then one is missing, and the book can no longer be trusted until it's been fetched.
+
+Orders, on the other hand, go *individually* and with a receipt (TCP). Here nothing may get lost, for behind each one stands money.
+
+```run A gap in the numbers: when do we stop trusting the book?
+feed = [(1, "+100 @ 99.95"), (2, "+200 @ 99.94"), (4, "-100 @ 99.95"), (3, "+300 @ 99.96"), (5, "+50 @ 99.95")]
+expected, waiting, safe = 1, {}, True
+for number, text in feed:
+    waiting[number] = text
+    if number > expected and safe:
+        safe = False
+        print(f"got {number}, expected {expected}: gap! no trading")
+    while expected in waiting:
+        print(f"  apply {expected}: {waiting.pop(expected)}")
+        expected += 1
+    if not waiting and not safe:
+        safe = True
+        print("  gap closed: trading again")
+```
+
+### The life of an order
+```diagram The states of an order
+(New) -> [Sent] -> {Exchange says} : accepted -> [Working]
+{Exchange says} -> (Rejected) : no
+[Working] -> [Partly filled] -> (Filled)
+[Working] -> [Cancel sent] -> (Cancelled)
+[Cancel sent] -> (Filled) : too late, it was quicker
+```
+
+The last arrow is what people forget. You cancel, and *while* your message is on its way, somebody buys. So an order may still be filled after you've cancelled it. A system that doesn't expect this believes it owns nothing, and owns 1,000.
+
+### The most important part is the slowest thinking one
+In August 2012 a trading firm in the USA brought new software into use. On one of eight servers the old version remained. In about 45 minutes it lost more than 400 million dollars. No brilliant opponent, no crash of the market: a forgotten machine. From such stories come the limits that stand *before* the gateway today, simple, stupid, and impossible to talk round.
+
+| Check | Question |
+| Price | Is it within a few per cent of the last one? |
+| Size | Does nobody order ten million by mistake? |
+| Position | Would we own more than allowed? |
+| Rate | More than 1,000 orders a second? |
+| Loss | More lost today than allowed? Then everything off |
+
+The last is called the **kill switch**. It must work even if everything else has gone mad, and it's tried out regularly, like a fire extinguisher.
+
+```worked What does the check cost?
+given: The whole way takes 5 microseconds. The check takes 0.2.
+find: Its share, and whether it's worth it
+- Share | 0.2 ÷ 5 = 4%
+- One accident every ten years | possibly the whole company
+answer: 4%, and nobody who has seen such a morning argues about it.
+```
+
+> Build the replay first: a program that plays yesterday's messages into the system, in the same order. With it, every mistake of the day can be repeated at leisure at night.
+
+? Your cancel message is on its way. What must your program still expect?
+* That the order gets filled all the same
+- Nothing more: it's cancelled
+- That the exchange closes
+- That the price stays the same
+= Until the exchange confirms the cancellation, the order lives, and can be filled at any moment.

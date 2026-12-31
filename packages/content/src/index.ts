@@ -63,7 +63,12 @@ import { SERVER_COURSES } from "./server/courses.js";
 import { SERVER_LESSONS } from "./server/lessons.js";
 import { DESK_LESSONS } from "./desk/generated/cards.js";
 import { openDeskLesson } from "./desk/open.js";
-import { openStackChapter, STACK_CHAPTER_LESSONS } from "./chapters/index.js";
+import {
+  openStackChapter,
+  STACK_CHAPTER_LESSONS,
+  withMinutes,
+  withStackMore,
+} from "./chapters/index.js";
 import { DESK_TASKS } from "./desk/tasks.generated.js";
 
 import { ALL_COURSES } from "./all-courses.js";
@@ -225,7 +230,7 @@ export const LESSONS: Lesson[] = [
   ...nodeIntermediateLessons,
   ...nodeAdvancedLessons,
   ...DESK_LESSONS,
-];
+].map(withMinutes);
 import { DESK_TASK_CARDS } from "./desk/generated/cards.js";
 import { getRepoTask, REPO_TASKS } from "./repo/rounds.js";
 
@@ -266,7 +271,7 @@ const taskById = new Map(TASKS.map((task) => [task.id, task]));
 export const getLesson = (id: string): Lesson | undefined => lessonById.get(id);
 /** A lesson with its text: that of an AI course is downloaded with its course. */
 export const openLesson = async (id: string): Promise<Lesson | undefined> =>
-  (await openStackChapter(id)) ?? (await openDeskLesson(id)) ?? getLesson(id);
+  (await openStackChapter(id)) ?? (await openDeskLesson(id)) ?? withStackMore(getLesson(id));
 // Bank and foundry problems that a module has as its tasks: named here, opened elsewhere.
 const cardById = new Map(
   [...DESK_TASK_CARDS, ...BANK_CARDS].map((card) => [card.id, card] as const),

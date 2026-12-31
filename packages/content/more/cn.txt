@@ -1,0 +1,70 @@
+# 7
+## 12 | start
+### What a network is made of
+Two computers and a cable are already a network. Everything that comes afterwards, up to the whole internet, answers one question: how does it stay orderly when there are more? Official syllabuses such as the one for Cisco's CCNA begin with the same cast of characters.
+
+| Device | Job | Works with | Everyday picture |
+| Cable, fibre, radio | Carries signals | Bits | The road |
+| Switch | Joins devices in one building | Hardware addresses (MAC) | The postman who knows each door in the house |
+| Access point | The same, without a cable | Radio | A door to the house in the air |
+| Router | Joins different networks | IP addresses | The sorting office between towns |
+| Firewall | Decides who may pass | Rules | The doorman |
+| Server, client | One offers, one asks | Programs | Shop and customer |
+
+### Cut into parcels
+How do you send a film of 2 GB so that others can use the line too? By cutting it into parcels of about 1,500 bytes. Each parcel carries the address of the receiver and a number, and travels by itself. If one gets lost, only that one is sent again. Several people share the line without having to agree. This is called **packet switching**, and it's the decision to which the internet owes its existence. The old telephone did it differently: for each talk, a line of its own, even while both were silent.
+
+```worked How many parcels?
+given: A photo of 3 MB (3,000,000 bytes), 1,460 bytes of payload per parcel
+find: The number of parcels, and the overhead with 40 bytes of header each
+- Parcels | 3,000,000 ÷ 1,460 = 2,054.8: so 2,055
+- Headers | 2,055 × 40 = 82,200 bytes
+- Share | 82,200 ÷ 3,000,000 = 2.7%
+answer: 2,055 parcels, with under three per cent for the envelopes.
+```
+
+### Fast is two things
+A lorry full of hard disks is a line with an enormous width and a terrible delay. **Bandwidth** says how much gets through per second. **Latency** says how long a single bit is on its way. More bandwidth helps with a film. For a click on a page, latency counts.
+
+| Part of the delay | Comes from | Can be shortened by |
+| Sending | Length of the parcel ÷ speed of the line | A faster line |
+| Travelling | Distance ÷ some 200,000 km per second in fibre | Only by being nearer |
+| Waiting | Queues in routers | Less traffic, better rules |
+| Working | Reading the address | Faster devices |
+
+```run From Delhi to Bengaluru and back
+distance_km = 2_100
+light_in_fibre = 200_000                       # km per second
+one_way = distance_km / light_in_fibre * 1000  # milliseconds
+print("one way:", one_way, "ms, there and back:", 2 * one_way, "ms")
+
+size_bits = 1500 * 8
+for name, speed in (("10 Mbit/s", 10e6), ("1 Gbit/s", 1e9)):
+    print(f"sending one parcel at {name}: {size_bits / speed * 1000:.3f} ms")
+```
+
+At 1 Gbit/s, sending takes twelve millionths of a second. The way takes 21 thousandths, and no money in the world makes it shorter. That's why large sites place copies of their pages in many cities.
+
+### Layers: everybody does one job
+Nobody can solve everything at once: voltages on the wire, addresses, lost parcels, the language of web pages. So the work was divided into layers. Each one talks only to its neighbours, and can be exchanged without the others noticing. Your browser needn't know whether you're using fibre or radio.
+
+```layers From the application down to the wire
+Application | what is said: web pages, mail, names (HTTP, DNS)
+Transport | from program to program, complete and in order (TCP, UDP)
+Internet | from network to network, the way through the world (IP)
+Link | from device to neighbour (Ethernet, Wi-Fi)
+```
+
+On the way down, each layer puts the parcel into another envelope. At the other end they're opened in the reverse order. With this one picture you can sort every term that comes up in the following modules.
+
+### Finding a fault, from the bottom to the top
+Is the light on at the socket (link)? Do I have an address, and can I reach my own router (internet)? Can I reach an address outside, such as with `ping` (internet)? Does the *name* turn into an address (application: DNS)? Does the server answer on the right port (transport)? Whoever asks in this order finds in five minutes what others search for all day. And if addresses work but names don't, it's DNS. It's astonishingly often DNS.
+
+> Learn to tell bit from byte. Lines are sold in megabits per second, files are measured in megabytes. A line with 100 Mbit/s carries at most 12.5 MB per second.
+
+? A web page from the other side of the world opens slowly, though your line has 1 Gbit/s. What's the likely cause?
+* Latency: each question and answer has to travel the long way
+- The line is too narrow
+- The page contains too many letters
+- Your screen is too large
+= Bandwidth doesn't shorten a distance. Several rounds there and back add up.

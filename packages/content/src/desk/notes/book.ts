@@ -1,6 +1,7 @@
 import { DESK_COURSE_IDS, type Block, type DeskCourseId, type SimSource } from "@witness/shared";
 import { cutCourse, type CourseTexts } from "../course-file.js";
 import { DESK_PREFIX } from "../prefix.js";
+import { withMore } from "../../more.js";
 import { parseNotes, type NotesModule } from "./parse.js";
 
 /**
@@ -101,6 +102,43 @@ export function addLong(
       }),
     ];
   });
+}
+
+/**
+ * More text for sections a course already has: `packages/content/more/<course>.txt`. Under a
+ * module's `# number` stands `## 10 | start`, the end of the section's id, and what is added to it.
+ */
+export function addMore(
+  notes: [DeskCourseId, NotesModule[]][],
+  more: Read,
+): [DeskCourseId, NotesModule[]][] {
+  return notes.map(([course, modules]) => {
+    const text = more(course);
+    if (text === null) return [course, modules];
+    const added = withMore(text, DESK_PREFIX[course], `more/${course}.txt`);
+    const lessons = modules.map((module) => ({
+      ...module,
+      lessons: module.lessons.map((lesson) => added.to(lesson)),
+    }));
+    // Sections named l1, l2 … may stand in the courses' own code: `renderMore` is for those.
+    const lost = added.left().filter((id) => !/-l\d+$/.test(id));
+    if (lost.length) throw new Error(`more/${course}.txt: there's no section ${lost.join(", ")}`);
+    return [course, lessons];
+  });
+}
+
+/** The same for the sections that are written in the courses' own code, as a file of its own. */
+export function renderMore(more: Read): string {
+  const rows = DESK_COURSE_IDS.flatMap((course) => {
+    const text = more(course);
+    if (text === null) return [];
+    return [...withMore(text, DESK_PREFIX[course], `more/${course}.txt`).parts].filter(([id]) =>
+      /-l\d+$/.test(id),
+    );
+  });
+  return `import type { Block } from "@witness/shared";\n\n/** Written by \`pnpm gen:desk\` from packages/content/more: don't edit. */\n// prettier-ignore\nexport const MORE: Record<string, Block[]> = {\n${rows
+    .map(([id, blocks]) => `  ${JSON.stringify(id)}: ${JSON.stringify(blocks)},`)
+    .join("\n")}\n};\n`;
 }
 
 /** The order a module is read in: the easy start, the chapters, the longer lesson, the revision. */

@@ -1,0 +1,236 @@
+for: spring django fastapi aspnet go
+# 1
+## 12 | 1
+### A conversation in two sentences
+A server is a program that waits. All day long, it does nothing but listen at a door. Somebody knocks and says one sentence, the server answers with one sentence, and both forget each other. This exchange is called **HTTP**, and it's so simple that you can read it with your own eyes.
+
+```text What really goes over the wire
+GET /menu?veg=true HTTP/1.1
+Host: cafe.example
+Accept: application/json
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 27
+
+[{"name":"Dosa","price":60}]
+```
+
+The upper part is the **request**: a verb (`GET`), an address (`/menu`), a question mark with extra wishes, and then lines with details, the headers. The lower part is the **response**: a number (`200`), headers again, an empty line, and the content. Every framework in the world, whichever language, does nothing but take this text apart for you and put the answer together.
+
+```diagram From the click to the answer
+(Browser) -> [Address becomes a number: DNS] -> [Connection to port 443] -> [Server program] -> {Which route fits?}
+{Which route fits?} -> [Your function] : found
+{Which route fits?} -> (404 Not Found) : none
+[Your function] -> [Database] -> [Your function]
+[Your function] -> (Response with a status and JSON)
+```
+
+### Address and port
+One computer runs many programs that listen. To keep them apart, each one has a door number, the **port**. 80 is for unencrypted web pages, 443 for encrypted ones, 5432 belongs to PostgreSQL. While building, people take 3000, 5000, 8000 or 8080. `localhost` means “this computer itself”. If you read “address already in use”, another program already stands at that door, mostly your own from an hour ago that you've forgotten to stop.
+
+### The verbs
+| Verb | Means | Changes something? | Harmless when repeated? |
+| GET | Give me | No | Yes |
+| POST | Here's something new | Yes | **No**: twice makes two |
+| PUT | Replace it by this | Yes | Yes |
+| PATCH | Change just this part | Yes | Not always |
+| DELETE | Away with it | Yes | Yes: gone stays gone |
+
+The right-hand column is worth an interview question of its own: “What does idempotent mean?” Doing it twice has the same effect as doing it once. That's why a browser asks before it sends a form a second time.
+
+! A GET must never delete or change anything. Search engines and preloading programs click on every link they see. There have been shops that a search robot emptied in one night in this way.
+
+### The server forgets everything
+Between two requests, the server has no idea who you are. HTTP is **stateless**. That sounds like a defect and is its greatest strength: any of a hundred equal servers can answer any request. If something has to be remembered, it lies in the database, and the browser brings along a slip with each request: a cookie or a token.
+
+```compare Web page from the server | API
+Answer | HTML, ready to look at | JSON, data only
+For | People with a browser | Programs: apps, other servers, your front end
+Changes when | The look changes | The data's form changes
+same: Both are HTTP. Only the content of the answer is different.
+```
+
+> Try every address without a browser as well: `curl -i http://localhost:8000/menu`. The `-i` shows the status and headers too, and mostly the riddle is solved there.
+
+? A form that orders something is sent twice through a double click, and two orders arise. Which verb was it probably?
+* POST: repeating it creates a second one
+- GET
+- DELETE
+- PUT
+= POST isn't idempotent. Remedies: lock the button, and send a unique order number along.
+
+## 12 | 2
+### A route is a pattern
+The server has a list of patterns with a function for each. A request comes in, the list is gone through, the first match wins. In the pattern, there can be a *gap* that catches any value.
+
+| Pattern | Address | What's caught |
+| `/menu` | `/menu` | Nothing |
+| `/menu/{id}` | `/menu/7` | id = 7 |
+| `/shops/{shop}/menu/{id}` | `/shops/pune/menu/7` | shop = pune, id = 7 |
+
+```worked The word that was taken for a number
+given: Two routes, in this order: `/menu/{id}` and `/menu/today`. Somebody asks for `/menu/today`
+find: What happens, in a framework that takes the first match
+- First pattern | fits: id = "today"
+- Turning it into a number | fails: an error 400 or 422
+- Second pattern | is never tried
+answer: Put fixed addresses *before* those with gaps. (Some frameworks sort by precision themselves. Don't rely on it in your head.)
+```
+
+What's caught is always *text* at first. From the address comes `"7"`, never the number 7. Whether it's converted for you depends on the framework. That somebody can send `/menu/abc` or `/menu/-1` does not.
+
+### Good addresses
+An address names a *thing*, the verb says what's done with it. So: nouns, in the plural, and no verbs in the path.
+
+```compare Unclear | Clear
+All dishes | `/getAllMenuItems` | `GET /menu`
+One | `/menuItem?id=7` | `GET /menu/7`
+New | `/createMenuItem` | `POST /menu`
+Change | `/updateItem/7` | `PATCH /menu/7`
+Delete | `/menu/7/delete` | `DELETE /menu/7`
+same: The computer doesn't care. Those who work with your API after you do.
+```
+
+### The number that says it all
+Before anybody reads the content, he looks at the status. The first digit gives the family.
+
+| Family | Says | The most important |
+| 2xx | It worked | 200 fine, 201 created, 204 done, nothing to say |
+| 3xx | Look elsewhere | 301 moved for good, 304 nothing new |
+| 4xx | **You** made a mistake | 400 malformed, 401 who are you?, 403 I know you, but no, 404 doesn't exist, 409 conflict, 422 understood but invalid, 429 too fast |
+| 5xx | **I** made a mistake | 500 crashed, 502 and 503 not reachable |
+
+The commonest mistake of young APIs: always 200, and in the text it says `"error": "not found"`. Then every program that uses your API has to read texts in order to know whether something went wrong. No monitoring notices anything, and at night nobody's woken up.
+
+401 or 403? 401: you haven't shown your ticket. 403: I've seen it, and it isn't valid for this hall.
+
+### Always the same form
+Decide on *one* form for errors and stick to it everywhere, for example `{"error": {"code": "not_found", "message": "There's no dish 99"}}`. The message is for people, the code for programs. And never send the internal error text outside: a message containing the name of a table or the path of a file is a present to attackers. Outside: “Something went wrong, number 8f3a”. Inside, in the log, under this number: everything.
+
+> Write a list of all routes as a table before the first line of code: verb, address, what comes in, what goes out, which statuses. Half an hour, and it becomes the best documentation you'll ever have.
+
+? Somebody logged in tries to delete another person's order. Which status?
+* 403
+- 401
+- 404 is the only possible one
+- 200 with an error text
+= We know who he is; he isn't allowed to. (Some APIs answer 404 on purpose, so as not to reveal that the order exists.)
+
+# 2
+## 12 | 1
+### Three places where data can hide
+A request can bring data in three places, and each has its purpose. Whoever mixes them up builds APIs that nobody can guess.
+
+| Place | Looks like | For | Example |
+| In the path | `/menu/7` | *Which* thing | The dish 7 |
+| In the query | `?veg=true&page=2` | Filter, sort, page | Only vegetarian, second page |
+| In the body | JSON below the headers | New or changed content | The new dish |
+
+A rule of thumb: could you leave it out, and the question would still make sense? Then it belongs in the query. `/menu` without `?veg=true` is a sensible question. `/menu/` without the 7 is a different one.
+
+A GET has no body. And what stands in the address stands in *logs*, in the history of the browser, on the screen in the café. Passwords and tokens therefore never belong in the query.
+
+### JSON, exactly
+JSON looks like JavaScript, and it's stricter.
+
+```text Allowed, and what isn't
+{
+  "name": "Dosa",
+  "price": 60,
+  "veg": true,
+  "tags": ["south", "breakfast"],
+  "oldPrice": null
+}
+```
+
+Names always in *double* quotes. No comma after the last entry. No comments. There's no type for dates, so they travel as text in the form `2026-05-01T09:30:00Z`, where the Z stands for world time. And there's only one kind of number: whoever sends an id with 19 digits to JavaScript gets back a slightly different one. So send very long ids as text.
+
+And the header `Content-Type: application/json` must be there. If it's missing, many frameworks don't read the body at all, and you wonder about empty fields.
+
+```worked Everything in the query is text
+given: `/menu?veg=false&max=100`, and the code says “if veg is set, show only vegetarian”
+find: What the visitor gets
+- veg | contains the *text* "false"
+- A non-empty text | counts as “yes” in many languages
+answer: Only vegetarian dishes, though he wanted the opposite. Convert deliberately: compare with the text "true".
+```
+
+### Never everything at once
+`GET /orders` returns ten rows today. In a year, there are two hundred thousand, and the request pulls the server down. So every list has a limit from the beginning, even if nobody asked for one: `?limit=20`, at most 100.
+
+```compare By page | By marker
+Written | `?page=3&limit=20` | `?after=8431&limit=20`
+Jump to page 50 | Yes | No
+Very far back | Slow: everything before is counted | Always quick
+New entries arrive meanwhile | Rows appear twice or never | Stays right
+same: Both tell the client in the answer how it goes on.
+```
+
+> In the answer to a list, always return an object, `{"items": [...], "next": 8451}`, never a bare list. Then something can be added later without breaking the others' programs.
+
+? Where does the search word for a list of products belong?
+* In the query: `/products?search=tea`
+- In the path: `/products/search/tea`
+- In the body of a GET
+- In a header of your own
+= It filters a list. Without it the question still makes sense, so it's a wish, not a name.
+
+## 12 | 2
+### Trust nobody, not even your own front end
+“But the form only allows positive numbers!” The form, yes. But nobody has to use your form. With one line in a terminal anybody can send your server whatever he likes: minus three dishes, a name with a million letters, a text where a number belongs. **Checks in the browser are politeness towards honest people. Checks on the server are protection.** You need both, and only the second is indispensable.
+
+```run Checking in three layers: form, type, sense
+def check_order(data):
+    problems = {}
+    name = data.get("name")
+    if not isinstance(name, str) or not name.strip():
+        problems["name"] = "is needed"
+    elif len(name) > 100:
+        problems["name"] = "at most 100 letters"
+    n = data.get("quantity")
+    if isinstance(n, bool) or not isinstance(n, int):
+        problems["quantity"] = "must be a whole number"
+    elif not 1 <= n <= 50:
+        problems["quantity"] = "between 1 and 50"
+    extra = data.keys() - {"name", "quantity"}
+    if extra:
+        problems["unknown"] = sorted(extra)
+    return problems or "fine"
+
+print(check_order({"name": "Dosa", "quantity": 2}))
+print(check_order({"name": "  ", "quantity": -3}))
+print(check_order({"name": "Dosa", "quantity": "2", "price": 1}))
+```
+
+(In Python here, since it can be run on this page; the thought is the same in your language.) Look at two things. *All* problems are collected, not only the first. Whoever fills in a form with four mistakes doesn't want to send it four times. And the last example tried to bring its own price along. If you simply store everything that arrives, somebody sets his own price or makes himself an administrator. This is called **mass assignment**, and it has hit large companies. So take only the fields you expect.
+
+### What's checked where
+| Layer | Question | Example | Status |
+| Form | Is it readable at all? | Broken JSON | 400 |
+| Type and limits | Does every field fit? | quantity = -3 | 422 (or 400) |
+| Rule of the business | Does it make sense *now*? | The dish is sold out | 409 |
+| Rights | May this person? | Another person's order | 403 |
+| Database | Last safety net | `UNIQUE`, `CHECK`, `NOT NULL` | 409 |
+
+Why the database as well, when everything has been checked? Because between checking and storing, a thousandth of a second passes. Two people take the same user name at the same moment. Both checks say “free”. Only the rule `UNIQUE` in the database stops the second one.
+
+### Checking isn't cleaning
+Don't try to filter out “dangerous signs”. The list is never complete, and a Mr O'Brien can no longer register. Two things protect against attacks, both without filtering. SQL gets values *separately* from the command (parameters), never glued together. And text is only converted when it's *shown*, by the template or by React.
+
+```worked The famous apostrophe
+given: `"SELECT * FROM users WHERE name = '" + name + "'"` with the name `x' OR '1'='1`
+find: What the database reads
+- Put together | WHERE name = 'x' OR '1'='1'
+- '1'='1' | is always true
+answer: All users come back. With a parameter (`WHERE name = $1`) the same text would simply be a very strange name that nobody has.
+```
+
+> Write the checks as a *description* of the data (a schema), not as thirty ifs. Every framework has something for that. Then the check, the documentation and the types are one and the same thing.
+
+? Why is a check in the browser not enough?
+* Anybody can talk to the server directly, without your page
+- Browsers calculate wrongly
+- JavaScript is too slow
+- It's enough if the form is well made
+= The browser belongs to the visitor. What happens there, he decides.

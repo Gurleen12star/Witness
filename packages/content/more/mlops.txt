@@ -1,0 +1,89 @@
+# 1
+## 12 | start
+### The dish nobody could cook again
+In March a colleague trained a model with 91.4%. In May the boss asks for the same with new data. The colleague runs his notebook and gets 88.9%. Which file did he use in March? Which settings? Had he removed the double rows before or after the split? Nobody knows. Three weeks of work are not a result but an anecdote.
+
+**MLOps** is the collection of habits by which this doesn't happen. The word joins “machine learning” and “operations”, the running of systems. It isn't a tool you buy, though many tools are sold under this name.
+
+@ Reproducible | The same code, data and environment give the same result again. | Cook it again and it tastes the same. | Running the training of March in May and getting 91.4% once more.
+
+### Four things must be written down
+An ordinary program is determined by its code. A model depends on four things, and if one is missing the result can't be made again.
+
+| What | What changes | How it's kept |
+| Code | Each repair, each idea | Git: note the number of the commit |
+| Data | New rows, corrected rows | A frozen copy, or a fingerprint of the file |
+| Settings | Learning rate, depth, which columns | A file, not numbers in a cell |
+| Environment | Version of each library, the machine | A lock file, a container |
+
+And a fifth thing that isn't a secret but is forgotten: the **seed**, the starting number of chance.
+
+```run Same data, same code: chance alone moves the result
+import random
+
+def experiment(seed):
+    rng = random.Random(seed)
+    # a model that's right with probability 0.80, tested on 200 cases
+    return sum(rng.random() < 0.80 for _ in range(200)) / 200
+
+results = [experiment(s) for s in range(10)]
+print("ten seeds:", results)
+print("best:", max(results), " worst:", min(results), " mean:", round(sum(results) / 10, 3))
+```
+
+All ten “models” are equally good, by construction. Yet the best and the worst differ by several points. So when somebody says “my change brought one per cent”, ask how many seeds he tried.
+
+### A fingerprint for data
+How do you prove that two files are the same without comparing them line by line? You calculate a **hash**: a short number that comes out completely different at the smallest change. Git does the same with your code.
+
+```run One changed digit, a completely different fingerprint
+import hashlib
+
+a = "id,price\n1,700\n2,300\n"
+b = "id,price\n1,700\n2,301\n"
+for name, text in (("march.csv", a), ("copy of march", a), ("may.csv", b)):
+    print(f"{name:14}", hashlib.sha256(text.encode()).hexdigest()[:16])
+```
+
+Write this fingerprint next to the result, and in a year you still know whether it's the same file.
+
+### A diary that writes itself
+For the first ten experiments a sheet of paper is enough. From the thirtieth on it isn't. Tools for tracking note, at each run, by themselves: settings, results, versions, and the finished model as a file. Afterwards you can sort all runs by result and compare any two.
+
+```compare Notes by hand | A tracker
+Effort at the start | None | Half an hour
+What gets written down | What one thinks of | Everything, always
+After 200 runs | Chaos | A table you can sort
+Who can read it | You, for a few weeks | The whole team
+same: It only helps if one also writes down *why* one tried something.
+```
+
+### From notebook to service
+```picture flow The way of a model into the world
+testtube | Trying out | notebook, one person
+package | Pipeline | every step can be run again
+label | Registry | versions with names and approvals
+rocket | Release | first for a few, then for all
+eye | Watching | does it still fit the world?
+```
+
+At each arrow, something is lost if nobody pays attention. The most frequent loss: in training, the average age was calculated one way, in the running service another way. Same name, different number. The model gets inputs it has never seen, and no error message appears. The cure is to use *one and the same* piece of code for both.
+
+### How far should you go?
+Not everybody needs everything. A model whose result is used once in a presentation needs clean code and a frozen file. A model that decides about loans every night needs automatic tests, a way back to the old version in a minute, alarms, and a list of who approved what.
+
+| Stage | Training | Release | Watching |
+| 0 | By hand, in a notebook | Somebody copies a file | None |
+| 1 | One command runs everything | By hand, with a checklist | Numbers once a week |
+| 2 | Automatic with new data | Automatic after tests | Alarms, automatic way back |
+
+> A good test for any project: give a colleague only the address of the repository. Can she have your number on her screen by the evening?
+
+! Never store large data files or passwords in Git. Data gets its own store, and Git keeps only the fingerprint. A password in the history stays there, even after you delete the line.
+
+? A colleague reports +0.5 points after a change, with one seed. What do you ask for first?
+* The results over several seeds, before and after
+- A larger model
+- More decimals
+- The colour of the chart
+= With a spread of several points between seeds, half a point may be pure chance.

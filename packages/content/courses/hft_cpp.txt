@@ -444,7 +444,7 @@ print("by_value copies only the Base part: the object is sliced, and what arrive
 1. What's the name for what happened in by_value?
 2. What does `override` protect you from?
 3. How would a `std::vector<Base>` behave?
-> **Slicing.** `override` makes the compiler complain when the signature doesn't match, for example when const is missing. A vector<Base> slices every child; keep `unique_ptr<Base>` or a variant.
+> **Slicing.** `override` makes the compiler complain when the signature doesn't match, for example when const is missing. A `vector<Base>` slices every child; keep `unique_ptr<Base>` or a variant.
 == Questions
 ? Templates are turned into code:
 * When compiling, once for each set of types

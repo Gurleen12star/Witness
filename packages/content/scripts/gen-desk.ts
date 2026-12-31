@@ -6,7 +6,16 @@ import { parseAsked } from "../src/desk/asked/parse.js";
 import { parseDesigns } from "../src/desk/designs/parse.js";
 import { DESK_PREFIX } from "../src/desk/prefix.js";
 import { courseReader } from "../src/desk/course-file.js";
-import { addChapters, addLong, inBookOrder, putTraces, readOrder, withBook } from "../src/desk/notes/book.js";
+import {
+  addChapters,
+  addLong,
+  addMore,
+  inBookOrder,
+  putTraces,
+  readOrder,
+  renderMore,
+  withBook,
+} from "../src/desk/notes/book.js";
 import { recordPrograms } from "./record-programs.js";
 import { cutGiven, type ReadGiven } from "../src/desk/workbook/engines.js";
 import { runAll } from "./run-engines.js";
@@ -51,6 +60,12 @@ const given: ReadGiven = (name, language) => {
   if (!existsSync(file)) throw new Error(`there's no given/${name}.txt`);
   return cutGiven(readFileSync(file, "utf8"), language);
 };
+
+// Before anything reads the courses: what is added to their sections.
+write(
+  "../src/desk/more.generated.ts",
+  renderMore((course) => text("more", course)),
+);
 
 // The workbook first: its problems are part of the bank. Only new or changed ones are run.
 const book = readWorkbook(read("workbook"), given);
@@ -110,9 +125,11 @@ for (const [path, text] of Object.entries(renderBank())) write(`../src/desk/bank
 const { DESK_TASKS_BY_MODULE, levelsIn } = await import("../src/desk/workbook/levels.js");
 const notes = addChapters(readNotes(read("notes")), chapters);
 const levels = levelsIn(notes, DESK_TASKS_BY_MODULE);
-const whole = addLong(
-  inBookOrder(withDeep(notes, read("deep")), chapters),
-  (course) => text("chapters", course),
+const whole = addMore(
+  addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
+    text("chapters", course),
+  ),
+  (course) => text("more", course),
 );
 putTraces(whole, recordPrograms(whole, at("../textbook/traces.json")));
 const full = withWorkbook(whole, book, (course, number) =>
@@ -126,6 +143,10 @@ write("../src/desk/labs/studio-notes.ts", renderStudioNotes(studios));
 
 // Last, because it reads the files above.
 const { renderDeskCards } = await import("../src/desk/generated-render.js");
+const { DESK_LESSONS: everyLesson } = await import("../src/desk/index.js");
+const { MORE } = await import("../src/desk/more.generated.js");
+const lost = Object.keys(MORE).filter((id) => !everyLesson.some((lesson) => lesson.id === id));
+if (lost.length) throw new Error(`more/: there's no section ${lost.join(", ")}`);
 for (const [path, text] of Object.entries(renderDeskCards()))
   write(`../src/desk/generated/${path}`, text);
 

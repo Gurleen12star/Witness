@@ -1,0 +1,74 @@
+# 1
+## 10 | start
+### Why not simply work with prices?
+A share at 2,000 and one at 50. The first rose by 20 today, the second by 2. Which did better? In rupees the first, in truth the second: 4% against 1%. Prices can't be compared, **returns** can. There's a second reason: prices wander about without a fixed level, last year's average says nothing about this year's. Returns, on the other hand, swing round a value near zero, and statistics needs something like that.
+
+$ simple: r = P₁ ÷ P₀ − 1, logarithmic: ℓ = ln(P₁ ÷ P₀) | For small moves nearly the same.
+
+```compare Simple returns | Log returns
+Over several days | Must be multiplied | Can be added
+Over several shares | Can be averaged with their weights | Can't, strictly
++50%, then −50% | Looks like zero, is −25% | +0.405 − 0.693 = −0.288
+Typical use | Portfolios, reports | Models, long series
+same: At 1% they differ only in the fourth decimal place.
+```
+
+### Risk as a number
+The standard deviation of returns is called **volatility** here. To compare days with years, one uses a rule that sounds strange at first: it grows with the *root* of time.
+
+$ σ per year = σ per day × √252 | About 252 trading days a year.
+
+```worked From a day to a year
+given: A share swings by 1.5% a day
+find: Volatility per year and per week
+- Year | 1.5% × √252 = 1.5% × 15.87 ≈ 23.8%
+- Week of 5 days | 1.5% × 2.236 ≈ 3.35%
+answer: About 24% a year. Why the root? Ups and downs partly cancel. Over four days one moves only twice as far as in one day, not four times. A handy rule: 16% a year is 1% a day.
+```
+
+### The bell curve lies at the edges
+Much in textbooks assumes that returns are normally distributed. In the middle, that's roughly right. At the edges, it's dangerously wrong. According to the bell curve, a day beyond five standard deviations should occur once in several thousand years. In real markets such days come every few years. One says that the distribution has **fat tails**.
+
+```run How rare should a “5 sigma day” be?
+import math, random
+
+def beyond(k):                        # both sides of a normal distribution
+    return math.erfc(k / math.sqrt(2))
+
+for k in (2, 3, 5):
+    print(f"beyond {k} sigma: once in {1 / beyond(k) / 252:10.1f} years")
+
+random.seed(3)
+def fat():                            # calm days, and now and then a wild one
+    return random.gauss(0, 1) if random.random() < 0.95 else random.gauss(0, 4)
+days = [fat() for _ in range(252 * 40)]
+s = (sum(d * d for d in days) / len(days)) ** 0.5
+print("a mixture of calm and wild days, 40 years:", sum(abs(d) > 5 * s for d in days), "such days")
+```
+
+You need no mystical force for that: a mixture of many calm days and a few wild ones is enough.
+
+### Three facts that hold nearly everywhere
+1. **Fat tails**: extreme days are far more frequent than the bell curve allows.
+2. **Storms come in groups**: the *direction* of tomorrow is hardly predictable, the *size* of the swing quite well. After a wild day comes, more often than not, another wild one.
+3. **Falls are faster than rises.** The way up takes the stairs, the way down the lift.
+
+### The most seductive number
+The **Sharpe ratio** divides the return above the safe interest rate by the volatility: how much gain per unit of trembling? 1 is decent, 2 is very good. And it can be faked wonderfully, without anybody lying. Whoever tries 200 strategies on old data will find one with a Sharpe of 2 by pure chance. Whoever sells insurance against crashes has a splendid value for years, until the crash.
+
+```worked How sure is a Sharpe ratio?
+given: A strategy ran for one year with a Sharpe of 1. The uncertainty is about √(1 ÷ years).
+find: What that says
+- Uncertainty after one year | about 1
+- Range | from −1 to 3
+answer: After one year, one can't tell skill from luck. For a Sharpe of 1, one needs about four years until the value stands two uncertainties away from zero.
+```
+
+> Always calculate returns first and then look at them: a histogram, and the ten worst days by name. The ten worst days teach you more than the mean.
+
+? A share swings by 2% a day. About how much in 16 days?
+* 8%
+- 32%
+- 2%
+- 4%
+= 2% × √16 = 8%.

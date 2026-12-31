@@ -18,6 +18,7 @@ import { DESK_COURSES, DESK_LESSONS, DESK_PREFIX } from "../index.js";
 import {
   addChapters,
   addLong,
+  addMore,
   inBookOrder,
   putTraces,
   readOrder,
@@ -52,8 +53,11 @@ const book = readWorkbook(read("workbook"), (name, language) =>
 /** And the longer lessons: an easy start, how it's used at work, and the research level. */
 const traces = JSON.parse(whole("textbook/traces.json")) as Traces;
 const deep = putTraces(
-  addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
-    text("chapters", course),
+  addMore(
+    addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
+      text("chapters", course),
+    ),
+    (course) => text("more", course),
   ),
   traces,
 );

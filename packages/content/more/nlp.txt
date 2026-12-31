@@ -1,0 +1,72 @@
+# 1
+## 12 | start
+### Why language is hard for a machine
+For you, “bank” is no problem. You see “I sat on the bank of the river” and never once think of money. The machine sees four letters. Everything you use without noticing (the words around it, what you know of the world, who's speaking, irony) has to be brought in from somewhere. These are the main obstacles, and each later module of this course removes one of them.
+
+| Obstacle | Example | Why it hurts |
+| Ambiguous words | “bank”, “light”, “run” | One form, many meanings |
+| Many forms, one meaning | “run, runs, ran”, “colour, color” | A program sees different words |
+| Order matters | “Dog bites man”, “Man bites dog” | The same words, another story |
+| Reference | “The cup fell off the table and it broke” | What is “it”? |
+| Unspoken knowledge | “It's cold in here” | It's a request to close the window |
+| Negation far away | “I wouldn't say the film was good” | “good” is in it, the judgement is bad |
+
+### The path every text takes
+Whatever the task, from a spam filter to a chat assistant, text passes the same stations.
+
+```picture flow From letters to a decision
+page | Raw text | with links, emojis, strange spaces
+scissors | Tokens | cut into pieces
+label | Numbers | each piece gets its number
+compass | Vectors | each number becomes a position in space
+brain | Model | works with the positions
+```
+
+The middle stations look like small print, and they decide a great deal. If the cutting is wrong, no model in the world can repair it afterwards.
+
+### Letters are numbers already
+A file contains no letters, only numbers from 0 to 255. Which number stands for which character is laid down in a table. The world has agreed on **Unicode**: every character has a number, from A (65) to अ (2309) to 😀 (128512). How these numbers are put into the file is called the **encoding**, nearly always UTF-8. English letters take one byte, अ takes three, an emoji four. If somebody opens the file with the wrong table, you see “cafÃ©” in place of “café”: the bytes are right, the reading is wrong.
+
+```run The same word, seen by the machine
+for word in ["cat", "café", "नमस्ते", "😀"]:
+    data = word.encode("utf-8")
+    print(f"{word}: {len(word)} characters, {len(data)} bytes, first codes {[ord(c) for c in word][:3]}")
+```
+
+Look at the third line. “नमस्ते” looks like four signs and consists of six characters, since vowel signs and the joining mark count separately. If you cut such a word in the wrong place, you get broken pieces. That's one reason why models cost more, and work a little worse, in many Indian languages than in English.
+
+### Cleaning, with a cool head
+Old textbooks begin with a long list: everything in small letters, throw away punctuation, remove words such as “the” and “not”, cut words to their stem. Each of these steps throws information away. Sometimes that's right, often it's harmful.
+
+| Step | Helps when | Harms when |
+| Lower case | Counting words in search | “US” becomes “us” |
+| Remove frequent words | Finding the topic of a text | “not good” becomes “good” |
+| Cut to the stem | Little data, counting methods | “university” and “universe” become the same |
+| Remove punctuation | Word lists | “Really?” and “Really!” |
+
+For counting methods with little data, some cleaning helps. For modern models, leave the text nearly as it is: they were trained on natural text and make use of everything.
+
+```worked What a removed word costs
+given: A review: “The food was not good, not fresh, not cheap.” The list of words to remove contains: the, was, not.
+find: What the model still sees
+- Remove | food good fresh cheap
+- Judge | three words of praise
+answer: The worst review becomes the best one. Always look at ten examples after cleaning, with your own eyes.
+```
+
+### The tasks, by what goes in and what comes out
+| In | Out | Name | Example |
+| A text | One label | Classification | Spam, mood, topic |
+| A text | A label per word | Tagging | Which words are names, places, amounts? |
+| Two texts | A number | Similarity | Is this question a duplicate? |
+| A text | A text | Generation | Translate, shorten, answer |
+| A question and many texts | The right places | Retrieval | Search, answering from documents |
+
+> When a new task lands on your desk, find its line in this table first. Then you know which metric belongs to it, and which kind of model.
+
+? Why does “cafÃ©” appear on a web page?
+* UTF-8 bytes were read with the wrong table of characters
+- The file was damaged on the way
+- The letter é doesn't exist in Unicode
+- The browser is too old for French
+= é is two bytes in UTF-8. A one-byte table shows them as two separate characters.

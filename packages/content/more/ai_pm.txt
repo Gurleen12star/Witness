@@ -1,0 +1,74 @@
+# 1
+## 12 | start
+### The hammer and the nail
+Since everybody talks about AI, every problem looks like a case for it. A good product manager begins the other way round: not with “where can we put AI?” but with “what's the trouble, for whom, and what does it cost today?” In astonishingly many cases, a form, a rule or a clearer sentence on the page solves it for good, in a week.
+
+```diagram Three questions before anyone trains anything
+(A problem) -> {Can a rule solve it?} : yes -> [Write the rule]
+{Can a rule solve it?} -> {Are there examples of right answers?} : no
+{Are there examples of right answers?} -> [Collect first, by hand] : no
+{Are there examples of right answers?} -> {Is a mistake now and then bearable?} : yes
+{Is a mistake now and then bearable?} -> [AI proposes, a person decides] : no
+{Is a mistake now and then bearable?} -> [A trial with AI] : yes
+```
+
+### What's different about a product that's sometimes wrong
+A button for “delete” deletes, always. A summary written by a model is right in, say, 94 of 100 cases. That isn't a bug one day to be repaired; it's a property. So the product has to be built for the six cases too.
+
+| Classic product | Product with AI |
+| Works, or has a bug | Is right with a certain probability |
+| Is finished at some point | Grows worse if nobody looks after it |
+| The same for all | Better for some groups than for others |
+| Costs nearly nothing per user | Every use costs money |
+| Specification: “it does X” | Specification: “it does X in at least 90% of these 200 cases, and never Y” |
+
+The last line changes your most important document. A requirement without a list of examples can't be checked. Whoever writes the examples decides what the product is.
+
+### The sum before the project
+```worked Is it worth it? Sorting letters in an insurance office
+given: 2,000 letters a day, 1.5 minutes each, an hour costs ₹300. A model sorts 85% by itself, 3% of those wrongly. A wrong one costs 20 minutes. Running it costs ₹2,000 a day.
+find: The saving per day
+- Today | 2,000 × 1.5 ÷ 60 = 50 hours: ₹15,000
+- By hand from now on | 300 letters: 7.5 hours: ₹2,250
+- Mistakes | 1,700 × 3% = 51 letters × 20 min = 17 hours: ₹5,100
+- Total new | 2,250 + 5,100 + 2,000 = ₹9,350
+answer: ₹5,650 a day saved. And the calculation shows what to work on: not on sorting more than 85%, but on the 3%. Mistakes cost more than all the letters still sorted by hand.
+```
+
+Such a sum takes ten minutes and prevents projects of half a year. Change the numbers: at 8% wrong ones, it's a loss.
+
+```run From which error rate on does it no longer pay?
+def saving(wrong):
+    today = 2000 * 1.5 / 60 * 300
+    by_hand = 300 * 1.5 / 60 * 300
+    repair = 1700 * wrong * 20 / 60 * 300
+    return today - (by_hand + repair + 2000)
+
+for wrong in (0.01, 0.03, 0.05, 0.08):
+    print(f"{wrong:.0%} wrong: {saving(wrong):7.0f} rupees a day")
+```
+
+### Two kinds of wrong
+A spam filter can let an advertisement through, or it can throw away the letter with the job offer. The first is annoying, the second a disaster. The model has a screw, the threshold, with which one kind is exchanged for the other. **Where it stands is a product decision**, not a technical one, and it belongs to you. Say it in a sentence: “We'd rather let ten advertisements through than lose one real letter.”
+
+### Building for the six cases
+Good products make mistakes *cheap*. They show where an answer comes from, so that one can check it with a click. They propose rather than act: “Shall I send this?” They can be undone. They say when they're unsure, and give the case to a person. And they make correcting easy, and learn from it: every correction is a new example.
+
+### A plan in stages
+```picture flow Four stages, and at each one you may stop
+hand | By hand | do 50 cases yourself, find out what “good” is
+testtube | Trial | 200 cases, measured, no user
+shield | With a safety net | a person approves every result
+rocket | On its own | first 1%, then 10%, then everybody
+```
+
+At the end of each stage stands a number that was agreed *beforehand*. If it's missed, one stops or changes the plan. Without it, every trial is “promising” for ever.
+
+> Do the task yourself for a day before you hand it to a machine. You'll find out that a third of the letters don't belong in any category. No model would have told you.
+
+? A model sorts 85% of the letters by itself, and yet money is being lost. What's the most likely reason?
+* The few wrong ones cost more than the many right ones save
+- 85% is always too little
+- The model is too small
+- Letters can't be sorted
+= The cost of a mistake decides, not the share that runs automatically.

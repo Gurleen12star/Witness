@@ -1,0 +1,86 @@
+# 4
+## 10 | start
+### Guess my number
+I think of a number from 1 to 100. You say “50”, I say “larger”. With one question, 50 candidates have gone. You say “75”, then “62” … and after seven questions at most you have it. Not because you're lucky, but because each question throws away half. From 1 to a *billion*, it takes only 30.
+
+$ steps ≤ ⌊log₂ n⌋ + 1 | log₂ asks: how often can I halve n until 1 is left?
+
+| n | One after another, worst case | Halving |
+| 100 | 100 | 7 |
+| 1,000,000 | 1,000,000 | 20 |
+| 1,000,000,000 | 1,000,000,000 | 30 |
+
+```sim Halve the drawer: look for 23
+==> python
+a = [2, 5, 8, 12, 16, 23, 38, 56]
+low = 0
+high = 7
+where = -1
+while low <= high:
+    mid = (low + high) // 2
+    if a[mid] == 23:
+        where = mid
+        break
+    if a[mid] < 23:
+        low = mid + 1
+    else:
+        high = mid - 1
+print(where)
+```
+
+### The price: it must be sorted
+“Larger” only means “further to the right” if there's an order. In an unsorted list, a look into the middle says nothing about the rest. So it's worth calculating: sorting costs n log n. If you search only once, simply walk through. If you search a thousand times, sort first.
+
+```worked Does sorting pay?
+given: 1,000,000 values, unsorted
+find: From how many searches on is it worth sorting?
+- Sorting | 1,000,000 × 20 = 20 million steps
+- One search afterwards | 20 steps
+- One walk without sorting | 500,000 on average
+- Break-even | 20 million ÷ 500,000 = 40
+answer: From about 40 searches on. (And if you only ask “is it in there?”, a hash table is cheaper still.)
+```
+
+### Why nearly everybody gets it wrong the first time
+The idea takes a minute, the borders take a career. Three places are where it breaks:
+
+1. **`while low <= high` or `<`?** If the last remaining candidate is still to be checked, it needs `<=`.
+2. **`mid + 1` or `mid`?** If you've just seen that `mid` isn't it, leave it out. Otherwise `low` stays where it is, and the loop runs for ever.
+3. **`(low + high) / 2`** can overflow in C++ or Java when both are large. `low + (high − low) / 2` can't.
+
+The cure isn't learning by heart but a sentence: *“If the value is there at all, it lies between low and high, both included.”* It must be true before the loop, and stay true in each round. Check every line against it.
+
+### The much larger idea
+Halving isn't about lists. It works wherever a row of answers looks like this: no, no, no, **yes, yes, yes**. Then one can search for the border. “What's the smallest lorry that carries everything within 5 days?” With 10 tonnes it doesn't work, with 11 it doesn't, from 15 on it always does. You try the middle, and throw away half of all the sizes, without there being any list at all.
+
+```run Search for the border: the smallest lorry that needs at most 5 days
+loads = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+def days(capacity):
+    used, room = 1, capacity
+    for w in loads:                      # the order must be kept
+        if w > room:
+            used, room = used + 1, capacity
+        room -= w
+    return used
+
+low, high = max(loads), sum(loads)
+while low < high:
+    mid = (low + high) // 2
+    if days(mid) <= 5:
+        high = mid                       # it's enough: perhaps a smaller one too
+    else:
+        low = mid + 1                    # too small
+print("smallest capacity:", low, "with", days(low), "days; one less needs", days(low - 1))
+```
+
+& binary-search
+
+> If in a task you read “the smallest possible maximum” or “the largest possible minimum”, think of this at once.
+
+? A loop sets `low = mid` instead of `low = mid + 1`. What may happen?
+* It runs for ever when low and high are neighbours
+- It becomes twice as fast
+- The list gets unsorted
+- Nothing, both mean the same
+= With low = 4 and high = 5, mid is 4 again, and nothing changes any more.

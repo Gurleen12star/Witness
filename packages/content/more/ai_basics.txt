@@ -1,0 +1,78 @@
+# 1
+## 10 | start
+### Rules written by people, and rules found in data
+For fifty years, people made computers useful by writing down rules. The tax program knows the tax because somebody typed the tax law into it. That works wonderfully wherever a rule can be stated. Now try to state the rule by which you recognise your mother's face, a joke, or the letter “a” in somebody else's handwriting. You can do it in a tenth of a second and can't say how. For such tasks, writing rules fails.
+
+Machine learning turns the work round. In place of rules you give the computer many examples together with the right answers, and it searches for a rule that fits them.
+
+```compare Classic program | Machine learning
+You provide | Rules and data | Data and the right answers
+The computer provides | Answers | A rule, stored as numbers
+Good for | Tax, payroll, booking seats | Faces, speech, spam, prices
+Can you read the rule? | Yes, line by line | Mostly not
+When the world changes | Change the rule | Train again with new examples
+same: Both only follow instructions. Neither of them wants anything.
+```
+
+@ Artificial intelligence | The field that builds systems which do tasks that would need intelligence if a person did them. | Making machines do things we'd call clever. | A program that plays chess, also one with hand-written rules.
+
+@ Machine learning | The part of AI in which a system improves at a task through data instead of through explicitly programmed rules. | Learning from examples. | A spam filter that has seen a million mails marked “spam” or “not spam”.
+
+@ Deep learning | Machine learning with neural networks of many layers, which find their own features in raw data. | Learning with many layers stacked on one another. | Speech recognition in your phone.
+
+@ Generative AI | Models that produce new text, pictures, sound or code that resemble their training data. | It makes things rather than sorting them. | A chat assistant that drafts a letter.
+
+These four fit into one another like boxes: generative AI today is made with deep learning, which is a kind of machine learning, which is a part of AI. The certificates of the large cloud companies nearly always start with a question about exactly this order.
+
+### Three ways to learn
+| Way | What the examples look like | What comes out | From daily life |
+| Supervised | Each with its right answer | A prediction for a new case | Will this loan be paid back? |
+| Unsupervised | Without answers | Groups, or odd ones out | Which customers resemble each other? |
+| By reward | A world to try things in, and points | A way of acting | A robot learns to walk |
+
+Supervised learning again has two forms. If the answer is a number, it's called **regression** (the price of a flat). If the answer is one of several names, it's **classification** (spam or not). This has nothing to do with the difficulty; it only depends on what is asked.
+
+```worked Which kind of task is it?
+given: (a) minutes until the food arrives, (b) is this X-ray normal, (c) sort 10,000 articles by topic though nobody has named the topics, (d) a program that learns a board game by playing against itself
+find: The kind of learning for each
+- (a) | answers known from old orders, and a number: supervised, regression
+- (b) | answers known from doctors, two classes: supervised, classification
+- (c) | no answers: unsupervised, clustering
+- (d) | trying and points: learning by reward
+answer: Regression, classification, clustering, reinforcement learning
+```
+
+### What a chat assistant really does
+A large language model has read an enormous amount of text and has learned one thing from it: which piece of text probably comes next. If you write “The capital of France is”, then “Paris” is far more probable than “cheese”. It writes one piece, adds it to the text, and asks itself the same question again. Out of this simple loop come letters, summaries and programs.
+
+```picture flow One piece after another
+chat | Your question | becomes a row of small pieces
+brain | The model | a probability for every possible next piece
+dice | A choice | one piece is picked and added
+loop | Again | until the answer is complete
+```
+
+From that, both its strength and its weakness follow. It writes fluently about nearly everything. But “probable” isn't “true”. Where the model has seen little, it still produces something that *sounds* right: an invented book, a wrong date, a law that doesn't exist. This is called a **hallucination**, and it isn't a small bug that will be gone tomorrow, but a consequence of how the thing works. What helps: give it the documents to answer from, let it name its sources, and check what matters.
+
+### Where it helps, and where you'd better not use it
+| Question before you start | If yes | If no |
+| Can you state the rule simply? | Write the rule, no AI needed | AI may help |
+| Are there examples, and are they right? | Learning is possible | Collect first |
+| Is a mistake now and then acceptable? | Fine | A person must check each case |
+| Can you measure whether it's good? | Go on | Define that first |
+
+A calculator that's right 97% of the time would be useless. A search that puts the right photo among the first ten 97% of the time is excellent. The same number, two judgements: it depends on what a mistake costs.
+
+### Fair, private, explainable
+A model learns what's in its examples, including what's unjust in them. If a company mostly hired men for twenty years, a model trained on these decisions learns to prefer men, without anybody having programmed that. So people who build such systems ask four questions: Is it **fair** to all groups? Does it protect **personal data**? Can one **explain** a decision to the person it concerns? And **who is responsible** when it's wrong? In many countries, some of these are now matters of law, not of politeness.
+
+> When you read “AI does X”, ask three things: what went in as examples, what exactly was measured, and compared with what?
+
+! Never paste passwords, customers' data or secret plans into a public chat tool. What leaves your computer is out of your hands.
+
+? A shop's program gives 5% off for every order above ₹1,000. Is that machine learning?
+* No: a person wrote the rule, nothing was learned from examples
+- Yes, because it decides something by itself
+- Yes, because it works with data
+- Only if it runs in the cloud
+= Learning means that the rule comes from the data. Here it comes from a person.

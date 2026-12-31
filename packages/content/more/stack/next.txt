@@ -1,0 +1,126 @@
+# 1
+## 10 | 1
+### What React leaves open
+React draws components. It doesn't say how an address becomes a page, how data gets there before the visitor sees something, how pictures are shrunk, or how a search engine finds anything at all. In an ordinary React app the server first sends a nearly empty page and a large pack of JavaScript; only when this has been loaded and run does something appear. Next.js fills these gaps: it can put the page together *on the server* and send finished HTML.
+
+```compare React alone, in the browser | Next.js
+First answer of the server | An empty frame and a script | The finished page
+Something visible | After loading and running | At once
+Search engines see | At first nothing | The text
+An address | You install a router | A folder
+Database | Only through an API | Directly, in a server component
+same: You write the same components.
+```
+
+### From folder to address
+The rule is short: *a folder is a piece of the address, and only a `page.jsx` in it makes it reachable*. Other files with fixed names have a job as well.
+
+| File | Job |
+| `page.jsx` | The page itself |
+| `layout.jsx` | The frame round this page and all below it |
+| `loading.jsx` | What's shown while data is on its way |
+| `error.jsx` | What's shown when something breaks |
+| `not-found.jsx` | The page for 404 |
+| `route.js` | No page, but an API |
+
+And folders with special brackets:
+
+| Folder | Address | Caught |
+| `app/blog/[slug]` | `/blog/first-post` | slug = "first-post" |
+| `app/docs/[...path]` | `/docs/a/b/c` | path = ["a", "b", "c"] |
+| `app/(shop)/cart` | `/cart` | Round brackets only sort, they don't appear |
+| `app/_parts` | none | The underscore makes it private |
+
+```worked Which file shows /shop/tea?
+given: `app/shop/page.jsx`, `app/shop/[item]/page.jsx`, `app/shop/tea/page.jsx`, `app/layout.jsx`
+find: What's shown
+- Fixed name against gap | the fixed one wins: `app/shop/tea/page.jsx`
+- Round it | `app/layout.jsx`
+- For /shop/milk | `[item]` with item = "milk"
+answer: The page in `tea`, framed by the layout. Without a folder `tea`, `[item]` would have caught it.
+```
+
+### Two kinds of components
+In the App Router, every component is at first a **server component**. It runs on the server only, its code never reaches the browser. It may read from the database, and it can't react to clicks. If you need `useState`, `onClick` or `window`, write `"use client"` in the first line: a **client component**.
+
+```diagram Server or client?
+(A component) -> {Does it react to clicks or remember something?} : yes -> ["use client"]
+{Does it react to clicks or remember something?} -> {Does it need data or secrets?} : no
+{Does it need data or secrets?} -> [Server component] : yes
+{Does it need data or secrets?} -> [Server component, the normal case] : no
+```
+
+Keep the client parts *small and at the edge*. Not the whole page becomes a client component because of a heart to click on, but only the heart. Every line under `"use client"` is loaded by every visitor on his phone.
+
+! What a client component receives is visible in the browser. Never pass a whole user record with its password hash when only the name is shown.
+
+> If you read an error such as “useState only works in a client component”, don't write `"use client"` at the very top at once. Ask first whether the little part that needs it can be taken out.
+
+? The folder `app/about` contains only `styles.css`. What does `/about` show?
+* 404: without page.jsx a folder isn't an address
+- An empty page
+- The stylesheet
+- The home page
+= Only page.jsx (or route.js) makes a folder reachable.
+
+## 10 | 2
+### What `<Link>` does in secret
+An ordinary `<a>` throws the page away and fetches a new one: everything flashes white, the music stops, what was typed is gone. `<Link>` fetches only what changes. The frame stays, with everything in it. And even before you click, Next.js fetches the pages whose links are visible (in the finished version, not while developing). That's why it feels as if there were no waiting at all.
+
+| Situation | Take |
+| To a page of your own | `<Link href="/menu">` |
+| To a foreign website | `<a href="https://…">` |
+| After sending a form, on the server | `redirect("/thanks")` |
+| After a click, in the browser | `router.push("/thanks")` |
+| Without an entry in the history | `router.replace(…)` |
+| Fetch the data of this page again | `router.refresh()` |
+
+A button that leads somewhere is a link, not a button with `onClick`. Only a link can be opened in a new tab, copied, and found by search engines and screen readers.
+
+### State belongs in the address
+Somebody filters shoes by size 42 and colour red, and sends his friend the address. She sees *all* shoes. Why? The filter lay in `useState`, so only in his browser. Things that somebody may want to share, bookmark or reach with the back button belong in the address: `/shoes?size=42&color=red`.
+
+```compare In useState | In the address
+After reloading | Gone | Still there
+Send it to somebody | Impossible | Copy the address
+Back button | Leaves the page | Undoes the last filter
+Good for | Is the menu open? | Search, filter, page, tab
+same: Both change what's on the page.
+```
+
+### Which one is active?
+Good navigation shows where one is. `usePathname()` gives the current address, only in client components. So the navigation becomes a small client component.
+
+```jsx The link knows whether it's the current one
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+export function NavLink({ href, children }) {
+  const active = usePathname() === href;
+  return (
+    <Link href={href} aria-current={active ? "page" : undefined} className={active ? "on" : ""}>
+      {children}
+    </Link>
+  );
+}
+```
+
+`aria-current="page"` tells screen readers the same as the colour tells the eye. One word, and the page is usable for more people.
+
+```worked Why is the input empty after clicking?
+given: A search field stands in `app/layout.jsx`, another in `app/page.jsx`. One types into both and clicks on a `<Link>` to `/menu`
+find: What's still there
+- The layout | stays, with its state: the text remains
+- The page | is exchanged: the text is gone
+answer: What should survive the change of pages belongs in the layout. That's why players, chat windows and menus stand there.
+```
+
+> `useRouter` comes from `next/navigation`. If you get it from `next/router`, that's the old router, and the error message doesn't tell you so clearly.
+
+? A visitor should be able to share the filtered list. Where does the filter belong?
+* In the address, as search parameters
+- In useState
+- In localStorage
+- In the layout
+= Only the address travels along when somebody copies the link.

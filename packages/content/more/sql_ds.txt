@@ -1,0 +1,98 @@
+# 1
+## 10 | start
+### What a database gives you that a sheet doesn't
+A small shop keeps its orders in a spreadsheet, and that works until two people type at the same time, until somebody sorts one column without the others, or until there are three million rows. A relational database solves these three problems with one idea: data lies in **tables** with fixed columns, and nobody touches the tables directly. You *ask* the database, in a language called SQL, and the database decides how to find the answer.
+
+| Word | Meaning | In a table of orders |
+| Row, record | One thing, one event | Order 17 |
+| Column, field | One property, always of the same type | `amount`, a number |
+| Primary key | The column whose value names a row uniquely | `id` |
+| Foreign key | A column pointing to a row of another table | `customer_id` |
+| NULL | Nothing known here | `delivered_on` before it arrives |
+
+@ Query | A request to a database, written in SQL, that describes the wanted result. | A question with an exact grammar. | “Name and amount of all orders above 500.”
+
+### You say what, not how
+In Python you'd write: go through all rows, look at each amount, remember those above 500. In SQL you write only what you want. *How* is decided by a part of the database called the planner: read everything, or use an index, or take two processors. That's why the same query still works when the table is a thousand times as large.
+
+```query Read it aloud: it's nearly an English sentence
+CREATE TABLE orders (id int PRIMARY KEY, customer text, city text, amount int);
+INSERT INTO orders VALUES
+  (1, 'Asha', 'Pune', 700), (2, 'Ravi', 'Delhi', 300),
+  (3, 'Meera', 'Pune', 1200), (4, 'John', 'Kochi', 550),
+  (5, 'Asha', 'Pune', 90);
+SELECT customer, amount
+FROM orders
+WHERE amount > 500
+ORDER BY amount DESC;
+```
+
+Change 500 to 100, `DESC` to `ASC`, and add `AND city = 'Pune'` to the line with `WHERE`. Three small changes, three different questions.
+
+### The order you write isn't the order it works
+This one table explains most beginners' errors in SQL.
+
+| Written | Worked through | What happens there |
+| 5th `SELECT` | after GROUP BY and HAVING | Columns are picked, new names are given |
+| 1st `FROM` | first | The tables are fetched and joined |
+| 2nd `WHERE` | second | Rows are thrown away |
+| 3rd `GROUP BY` | third | Rows are put into groups |
+| 4th `HAVING` | fourth | Groups are thrown away |
+| 6th `ORDER BY` | nearly last | The result is sorted |
+| 7th `LIMIT` | last | Only the first few remain |
+
+So you can't use a name given in `SELECT` inside `WHERE`: when the rows are filtered, the name doesn't exist yet. In `ORDER BY` you can, since that comes later.
+
+```worked Why does this query fail?
+given: SELECT amount * 1.18 AS with_tax FROM orders WHERE with_tax > 500
+find: The reason, and a repair
+- WHERE works before SELECT | with_tax hasn't been calculated yet
+- Repair 1 | WHERE amount * 1.18 > 500
+- Repair 2 | put the calculation into a query inside FROM and filter outside
+answer: “column with_tax does not exist”. Write the expression again in WHERE.
+```
+
+### Every question has the same skeleton
+When somebody asks a business question, fill in five blanks before you type:
+
+1. **Which table** holds it? (FROM)
+2. **Which rows** count? (WHERE)
+3. **Per what** is it asked: per city, per day, per customer? (GROUP BY)
+4. **Which number** is wanted: how many, sum, average? (COUNT, SUM, AVG)
+5. **In which order**, and how many lines? (ORDER BY, LIMIT)
+
+“Which three cities brought in the most money in May?” becomes: orders; those of May; per city; the sum of the amount; largest first, three lines. Whoever does this on paper has the query nearly finished.
+
+```query The five blanks, filled in
+CREATE TABLE orders (id int, city text, amount int, day date);
+INSERT INTO orders VALUES
+  (1, 'Pune', 700, '2026-05-02'), (2, 'Delhi', 300, '2026-05-03'),
+  (3, 'Pune', 1200, '2026-05-09'), (4, 'Kochi', 550, '2026-05-11'),
+  (5, 'Delhi', 900, '2026-04-30'), (6, 'Agra', 100, '2026-05-20');
+SELECT city, SUM(amount) AS money
+FROM orders
+WHERE day >= '2026-05-01' AND day < '2026-06-01'
+GROUP BY city
+ORDER BY money DESC
+LIMIT 3;
+```
+
+Delhi's order of 30 April is missing, and rightly so. Notice how the month is written: from the first of May *inclusive* to the first of June *exclusive*. That stays right when the column also holds a time of day, and it doesn't care how many days a month has.
+
+! `=` never finds a NULL, for “unknown equals unknown” is itself unknown. Ask with `IS NULL`.
+
+> Start every new query with `SELECT * FROM table LIMIT 10`. Look at the data with your own eyes before you add it up.
+
+```exam
+2 | What's the difference between a primary key and a foreign key?
+A primary key names each row of its own table uniquely and is never NULL. A foreign key holds the primary key of a row in another (or the same) table and so joins the two.
+
+5 | In which order are the clauses of a query worked through? What follows for aliases?
+FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT. An alias from SELECT is known only from there on: usable in ORDER BY, not in WHERE. (Some systems allow it in GROUP BY as an extra.)
+```
+? Which part of a query throws away whole groups?
+* HAVING
+- WHERE
+- ORDER BY
+- LIMIT
+= WHERE sees single rows before they're grouped, HAVING sees the finished groups.

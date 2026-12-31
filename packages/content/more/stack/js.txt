@@ -1,0 +1,146 @@
+# 1
+## 12 | 1
+### Where JavaScript lives
+HTML is the skeleton, CSS the clothes, JavaScript the muscles. A page without it is a printed sheet: beautiful, and nothing moves. With it, a click can add an article to the basket, a map can be dragged, and new messages appear without the page being loaded again. It's the only language that every browser in the world understands, and outside the browser it runs on servers too, in Node.js.
+
+```picture flow What happens to your line
+page | Text | your file
+magnifier | Reading | is the grammar right?
+gear | Engine | turns it into machine code while running
+computer | Result | in the console or on the page
+```
+
+A script is read from top to bottom, one statement after another. If a line breaks, everything after it is *not* carried out. So if the button at the bottom “suddenly doesn't work”, the cause often stands twenty lines above it. Look into the console first (F12): red text with a line number.
+
+### Three ways to show something
+| Written | Appears | For |
+| `console.log(x)` | In the console | You, while building |
+| `document.body.textContent = x` | On the page | The visitor |
+| `alert(x)` | In a window that blocks everything | Practically never |
+
+`console.log` can do more than most people know. `console.log({ price, count })`, with curly brackets, shows the *names* together with the values. `console.table(list)` draws a table. This saves a lot of “which of the numbers was that again?”.
+
+### Statement and expression
+An **expression** has a value: `3 + 4`, `"Hi"`, `price * 2`. A **statement** does something: `let x = 5;`, `if (…) { … }`. Wherever a value is expected, any expression may stand, also a long one. That's why `console.log(3 + 4 * 2)` works: first it's calculated, then shown.
+
+```worked Which value comes out?
+given: `console.log(2 + 3 * 4)`, `console.log("2" + 3)`, `console.log("6" / 2)`, `console.log(0.1 + 0.2)`
+find: The four lines
+- 2 + 3 * 4 | multiplication first: 14
+- "2" + 3 | a text is involved, so plus means joining: "23"
+- "6" / 2 | dividing makes no sense with text, so it's turned into a number: 3
+- 0.1 + 0.2 | 0.30000000000000004
+answer: 14, "23", 3, 0.30000000000000004. The second and third are famous traps, the fourth isn't JavaScript's fault: every computer that counts in twos has it.
+```
+
+For money, therefore, don't calculate with 19.99 but with whole paise: 1999. At the very end, divide by 100 for showing it.
+
+### Semicolons, brackets, capitals
+Capital and small letters count: `Console.log` doesn't exist. Round brackets call something, curly ones hold a block together, square ones belong to lists. JavaScript puts missing semicolons in by itself, and once in a hundred times in the wrong place. The classic: `return` alone on its line, the value below it. Then nothing is returned. Write the value on the same line, let a formatter such as Prettier do the rest, and never think about it again.
+
+### A plan before the code
+```diagram The bill, before a line is written
+(Start) -> [Read price and number] -> [Total = price × number] -> {Total above 1000?} : yes -> [Take off 10%]
+{Total above 1000?} -> [Show the total] : no
+[Take off 10%] -> [Show the total] -> (End)
+```
+
+With this picture, writing becomes copying: every box is a line, every diamond an `if`. Beginners who draw first are, measured by the clock, quicker than those who type at once.
+
+```javascript The same as code
+const price = 350;
+const count = 4;
+let total = price * count;
+if (total > 1000) {
+  total = total * 0.9;
+}
+console.log("To pay:", total); // To pay: 1260
+```
+
+> Change something small in each example and *predict* what will happen before you run it. If you were wrong, you've just learned something. If you were right, too.
+
+? What does `console.log("5" + 5)` show?
+* 55
+- 10
+- An error
+- 5 5
+= With a text on one side, + joins. Number("5") + 5 would be 10.
+
+## 12 | 2
+### `const`, `let`, and why there's also `var`
+A variable is a name for a value. `const` means: this name stays with this value. `let` means: later it may get another. Take `const`, always, until the program forces you to use `let`. Then everybody who reads sees at a glance which things *move*, and those are mostly few.
+
+```compare const | let
+Assign again | Error | Allowed
+Must have a value at once | Yes | No
+Is valid in | Its block `{ }` | Its block `{ }`
+Contents of a list or object | Can still be changed! | Can be changed
+same: Both exist only from their line onwards.
+```
+
+The second to last row surprises many. `const list = [1, 2]` forbids `list = [3]`, but not `list.push(3)`. What's fixed is the *label*, not what it's stuck on. `var` is the old way. It ignores blocks, and has thereby caused so many errors that it's no longer used in new code. You still have to recognise it when reading.
+
+### Seven kinds of value, and one that contains them
+| Type | Examples | Good to know |
+| number | `42`, `3.14`, `NaN` | One type for whole and decimal numbers |
+| string | `"tea"`, `` `Hello ${name}` `` | With backticks you can insert values |
+| boolean | `true`, `false` | Result of comparisons |
+| undefined | | Nobody has set anything yet |
+| null | `null` | Somebody said on purpose: nothing |
+| bigint | `12n` | Whole numbers beyond 9 quadrillion |
+| symbol | | Rare: unique keys |
+| object | `{ }`, `[ ]`, functions | Everything else |
+
+`typeof x` tells you the type. With one historic mistake that can never be repaired, since too many pages rely on it: `typeof null` is `"object"`.
+
+### Two equals signs too few
+`==` compares after converting, `===` compares strictly.
+
+| Comparison | `==` | `===` |
+| `5` and `"5"` | true | false |
+| `0` and `""` | true | false |
+| `null` and `undefined` | true | false |
+| `NaN` and `NaN` | false | false |
+
+Always use `===`. The table on the left has rules that nobody can remember without mistakes. And for the last row there's `Number.isNaN(x)`.
+
+### What counts as “false”?
+In a condition, every value is turned into yes or no. Exactly these count as no: `false`, `0`, `""`, `null`, `undefined`, `NaN` (and the rare `0n`). *Everything* else is yes, including the text `"0"`, the text `"false"`, and an empty list `[]`.
+
+```worked The article that costs nothing
+given: `const price = 0; const shown = price || "unknown";`
+find: What `shown` contains, and the repair
+- `||` | takes the right side if the left counts as no
+- 0 | counts as no
+- Result | "unknown", though the price is known: free
+- Repair | `price ?? "unknown"`: takes the right side only for null and undefined
+answer: “unknown” instead of 0. For standard values, `??` is nearly always what you mean.
+```
+
+### Copy or the same?
+Numbers and texts are copied when assigned. Objects and lists aren't: there, two names point to the same thing.
+
+```javascript One list, two names
+const a = [1, 2];
+const b = a;
+b.push(3);
+console.log(a);          // [1, 2, 3]   the same list
+
+const c = [...a];        // three dots: a real copy, one level deep
+c.push(4);
+console.log(a.length);   // 3
+```
+
+With React, this will become the most important page of the whole course. Remember now: whoever wants to change something without disturbing others makes a copy first.
+
+### Names that explain
+Use small letters at the beginning and capitals for each new word: `totalPrice`. Yes-or-no values as a question: `isOpen`, `hasPaid`. Lists in the plural: `items`. A name may be long if it saves a comment. `x`, `data2` and `temp` always cost somebody ten minutes later.
+
+> If you don't know which type something has, it's faster to ask than to think: `console.log(typeof x, x)`.
+
+? `const cart = []; cart.push("tea");` What happens?
+* It works: const only forbids assigning the name anew
+- Error: cart is constant
+- The list stays empty
+- cart becomes "tea"
+= The label stays on the same list. The list's contents may change.

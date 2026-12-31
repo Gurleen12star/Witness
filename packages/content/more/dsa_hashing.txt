@@ -1,0 +1,68 @@
+# 4
+## 10 | start
+### The idea: calculate where it must lie
+In the cloakroom of a theatre hang five hundred coats. Without a system, the attendant would look through them all. With a number on the hook she goes straight there. Now a cleverer variant: no numbers at all, but a *rule* that turns your name into a hook. “Take the sum of the letters, and of that the remainder when dividing by 500.” She calculates, goes, and holds your coat. Such a rule is called a **hash function**, and the row of hooks is the **hash table**.
+
+@ Hash function | A function that maps keys of any size to a fixed range of numbers. | It turns anything into the number of a drawer. | “Asha” → 4
+
+```sim Four names, seven drawers
+==> python
+names = ["Asha", "Ravi", "Meera", "John"]
+drawers = [""] * 7
+for name in names:
+    n = len(name) * 3 + ord(name[0])
+    spot = n % 7
+    while drawers[spot] != "":
+        spot = (spot + 1) % 7
+    drawers[spot] = name
+print(drawers)
+```
+
+### What a good rule needs
+1. **The same key, the same drawer.** Always, otherwise nothing is ever found again.
+2. **Quick to calculate**, for it's needed at every step.
+3. **Spread evenly.** “First letter of the name” is a bad rule: S is crowded, X is empty.
+
+```worked Good and bad remainders
+given: The keys 10, 20, 30, 40, 50 in a table with 10 drawers, and in one with 7
+find: The drawers
+- Remainder by 10 | 0, 0, 0, 0, 0: all in one drawer
+- Remainder by 7 | 3, 6, 2, 5, 1: each in its own
+answer: A prime number as size protects against patterns in the keys. With 10, everything that ends in 0 piles up.
+```
+
+### Two want the same hook
+It can't be avoided. As soon as there are more possible names than hooks, two will meet somewhere: a **collision**. And it happens surprisingly early. In a room of only 23 people, it's more likely than not that two share a birthday, although there are 365 days.
+
+```compare Chains | Open addressing
+What happens | A small list hangs on each hook | Go on to the next free hook
+Full? | Never quite, only slower | At the latest with n elements
+Deleting | Easy | Needs a mark “somebody was here”
+Memory | Scattered | Side by side, friendly to the processor
+Used by | Java's HashMap | Python's dict
+same: Both stay fast only while there's enough free room.
+```
+
+How full a table is, is called the **load factor**: elements ÷ drawers. From about 0.7 on it gets uncomfortable, so the table is made larger in time, and *everything is sorted in again*, since the remainder by 1,000 is a different one than by 500.
+
+& hashing
+
+### What does it cost?
+On average, putting in, finding and deleting take O(1), no matter how many elements there are. In the worst case, if all land in one drawer, O(n). In an exam you name both. And you pay in two other coins: memory for empty drawers, and the loss of any order. “Give me the smallest” is something a hash table can't do better than by looking at everything.
+
+| You need | Take |
+| Is it in there? How often? What belongs to it? | Hash table |
+| The smallest, the next larger, all between 5 and 9 | Balanced tree, or a sorted list |
+| The 7th element | Array |
+
+### Which things may be a key?
+Only something that doesn't change. If the key changes after it's been put in, the rule leads to another drawer, and it's never found again. That's why Python accepts texts, numbers and tuples as keys, but no lists.
+
+> Whenever you write “for each one, look through all the others” in a solution, stop. Nearly always a hash table turns the inner loop into one look.
+
+? Why must all elements be sorted in anew when a hash table grows?
+* The drawer depends on the size of the table
+- To sort them alphabetically
+- Because the keys change
+- To delete duplicates
+= hash(key) % size gives another remainder with another size.

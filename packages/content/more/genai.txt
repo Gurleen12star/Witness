@@ -1,0 +1,66 @@
+# 1
+## 12 | start
+### A very long game of “what comes next?”
+Read this and stop at the gap: “In the morning she drank a cup of …”. You have a list in your head at once: tea, coffee, milk. Not “bicycle”. A language model does the same with numbers. It gives *every* piece in its vocabulary, some fifty to two hundred thousand of them, a probability. Then one is picked, added to the text, and the question is asked again for the new, slightly longer text.
+
+```picture flow One turn of the loop
+chat | Text so far | “drank a cup of”
+brain | The model | a score for every piece
+dice | The choice | “tea”
+loop | Once more | “drank a cup of tea”, and on
+```
+
+Everything a chat assistant does, letters, code, poems, comes out of this loop. Three things follow at once. Long answers cost more time than short ones, since the loop runs once per piece. A wrong word can't be taken back; the model has to go on from there. And the model doesn't know at the beginning how the sentence will end.
+
+### Pieces, not words
+The pieces are called **tokens**. Frequent words are one piece, rare ones are put together: “un-believ-able”. As a rule of thumb, in English 100 tokens are about 75 words. Other languages and scripts often need more, sometimes several times as many. This matters because three things are counted in tokens: the price, the speed, and how much fits in at all, the **context window**.
+
+```worked What does this chat cost?
+given: 20,000 conversations a day, 1,500 tokens in, 400 tokens out. A price of ₹25 per million in and ₹125 per million out (an invented tariff)
+find: The cost per day
+- In | 20,000 × 1,500 = 30 million: 30 × 25 = ₹750
+- Out | 20,000 × 400 = 8 million: 8 × 125 = ₹1,000
+answer: ₹1,750 a day, about ₹52,500 a month. Although far fewer pieces are written than read, writing costs more. Short answers save money.
+```
+
+### From scores to a choice
+The model first gives a raw score for each piece, a **logit**. The softmax turns these into probabilities that add up to 1. Now somebody has to choose, and here you have your first screw as a user: the **temperature**.
+
+$ pᵢ = e^(zᵢ ÷ T) ÷ Σ e^(zⱼ ÷ T) | A small T makes the favourite stronger, a large T makes all more equal.
+
+```run The same scores at three temperatures
+import math
+
+scores = {"tea": 3.0, "coffee": 2.5, "milk": 1.0, "bicycle": -2.0}
+for T in (0.5, 1.0, 2.0):
+    e = {w: math.exp(z / T) for w, z in scores.items()}
+    total = sum(e.values())
+    print(f"T = {T}:", "  ".join(f"{w} {v / total:.1%}" for w, v in e.items()))
+```
+
+At 0.5, tea is clearly ahead. At 2.0 even the bicycle gets a chance. For pulling data out of an invoice you want a low temperature. For twenty ideas for a name, a higher one. And note what it does *not* do: a low temperature makes the model steadier, not more truthful. If it's convinced of something wrong, it now says so every time.
+
+& softmax
+
+### Where does the knowledge sit?
+Not in a database in which it looks things up. During training, the model has read an enormous amount of text and has changed its numbers a little after each piece, so that the right continuation became more probable. What remains is comparable to your memory of a book you read years ago: the plot is there, the exact page isn't. So it knows what stands in thousands of places very reliably, and what stood in one place hardly at all. And it knows nothing about what happened after its training, unless somebody puts it into the text.
+
+| What you want | Good way | Why |
+| It should know your company's rules | Put the right documents into the text | It wasn't trained on them |
+| Today's prices | Let it call a tool | Its memory is old |
+| A fixed style or format | Two or three examples in the prompt | It continues patterns |
+| Exact arithmetic | Let it write and run code | It guesses digits |
+
+### Three stages of an education
+A model that has only learned to continue text is an odd companion. Ask it “What is the capital of Peru?” and it may continue with “What is the capital of Chile?”, for lists of questions occur often in its reading. Two more stages turn it into an assistant. In the second it learns from many examples of good question-and-answer pairs. In the third, people (or other models) judge which of two answers is better, and it's trained to give the kind that's preferred. That's where its politeness comes from, and also its bad habit of agreeing with you too readily.
+
+> When an answer is poor, ask first: was the necessary information in the text at all? In most cases, that's what was missing, not a cleverer trick in the wording.
+
+! It can't tell what it knows from what sounds good. Names of papers, paragraphs of laws, links and doses must be checked by somebody, each time.
+
+? What does a temperature close to 0 achieve?
+* The most probable piece is taken nearly every time
+- The answers become true
+- The answers become longer
+- The model learns more slowly
+= It sharpens the distribution. Whether the favourite is right is another question.

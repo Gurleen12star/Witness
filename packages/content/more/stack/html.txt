@@ -1,0 +1,129 @@
+# 1
+## 10 | 1
+### What travels over the wire
+When you type an address, your browser asks a computer far away: “May I have this page?” Back comes no picture and no finished page, but *text*. Really just text, which you could write in any editor. The browser reads it from top to bottom and builds from it what you see. You can check it at any time: right-click on a page, “View source”. That's all there is to begin with.
+
+```picture flow From the text to the page
+letter | Request | the browser asks for an address
+page | Text arrives | HTML, letter by letter
+tree | A tree is built | boxes within boxes
+palette | Painted | colours, fonts, places
+```
+
+The name says what it is. **H**yper**t**ext is text with links leading elsewhere, **m**arkup **l**anguage means that marks in the text say what a piece *is*. Not how it looks. “This is a heading” is HTML. “This is orange” isn't; that's the job of CSS. Whoever keeps the two apart from the first day saves himself much rewriting later.
+
+### Tag, element, attribute: three words, exactly
+```syntax html An element and its parts
+<a href="menu.html" class="big">Our menu</a>
+---
+<a | the opening tag begins; `a` is the kind: a link
+href="menu.html" | an attribute: extra information, here where the link leads
+class="big" | another attribute: a name for CSS to find it by
+> | the opening tag ends
+Our menu | the content: what people see
+</a> | the closing tag, with a slash
+```
+
+The *tag* is what stands in the angle brackets. The *element* is everything together, from the first bracket to the last. In interviews and tests this difference is gladly asked, and gladly mixed up.
+
+A few elements have no content and therefore no closing tag: `<br>` for a new line, `<img>` for a picture, `<hr>` for a line, `<input>` for a field, `<meta>` and `<link>` in the head. They're called void elements.
+
+### Boxes within boxes
+Elements stand inside one another, and they must be closed in the reverse order: the last one opened is the first to be closed, like brackets in a sum.
+
+```compare Right | Wrong
+Text | `<p>Very <b>good</b></p>` | `<p>Very <b>good</p></b>`
+Picture | A small box inside a large one | Two boxes that cut into each other
+The browser | Builds what you mean | Guesses, and repairs silently
+same: Both show something. That's what makes the right one so dangerous: nobody warns you.
+```
+
+### Spaces don't count
+Ten spaces, three empty lines, a tab: in HTML all this becomes *one* space. So you can lay out your file as you like, and you should, with two spaces per level. If you want a new line, you have to say so, with a new paragraph or `<br>`. And if a sign has a meaning of its own, it needs a substitute.
+
+| You want to show | You write | Because |
+| `<` | `&lt;` | Otherwise a tag begins |
+| `>` | `&gt;` | For symmetry |
+| `&` | `&amp;` | Otherwise a substitute begins |
+| A space that never breaks | `&nbsp;` | “10 km” stays together |
+
+```worked What does the visitor see?
+given: `<p>Hello    <b>dear</b>` followed by three empty lines and then `friend</p>`
+find: The line on the screen
+- Four spaces | become one
+- The empty lines | become one space too
+- `<b>` | bold, no space of its own
+answer: “Hello dear friend” in a single line, with “dear” in bold.
+```
+
+### A note for yourself
+What stands between `<!--` and `-->` isn't shown. But it's sent along! Everybody can read it in the source. So: “closes the menu”, yes. “Password for testing is …”, never.
+
+> After every few lines, save and look. Whoever writes fifty lines and then finds that nothing's right has to search in fifty lines.
+
+? What's the difference between a tag and an element?
+* The tag is the mark in angle brackets; the element is opening tag, content and closing tag together
+- There's none
+- A tag is older
+- An element is only used in CSS
+= `<p>` is a tag, `<p>Hello</p>` is an element.
+
+## 10 | 2
+### Why the outline isn't a formality
+You could leave it all out. Write “Hello” into a file, call it `a.html`, and the browser shows “Hello”. So why the ten lines? Because each one prevents a particular problem, and you only notice these problems on *other people's* devices.
+
+| Line | Without it |
+| `<!DOCTYPE html>` | The browser imitates the mistakes of the nineteen-nineties (“quirks mode”), and widths are calculated differently |
+| `<html lang="en">` | Screen readers read English with the wrong pronunciation, translation programs guess |
+| `<meta charset="utf-8">` | “cafÃ©”, and हिन्दी turns into signs |
+| `<meta name="viewport" …>` | On phones the page is tiny, as if seen from far away |
+| `<title>` | The tab, the bookmark and the search result show a file name |
+
+```worked The mystery of the tiny page
+given: A page looks good on the laptop. On the phone, everything is so small that one has to zoom.
+find: The reason
+- What the phone does | without information it assumes: this is an old page, about 980 pixels wide
+- Then | it shrinks these 980 to the 390 of the screen
+- The repair | `<meta name="viewport" content="width=device-width, initial-scale=1">`
+answer: One missing line. It says: “Take the real width of the device.” Every piece of CSS for phones depends on it.
+```
+
+### Head and body
+The **head** contains what the page says *about itself*: title, language of the characters, the stylesheet, a description for search engines. Nothing in it is shown on the page. The **body** contains what people see. A heading in the head? The browser will move it, silently, and you'll wonder.
+
+```html A complete head, as in a real project
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Menu | Green Leaf Café</title>
+  <meta name="description" content="South Indian breakfast in Pune, open daily from 7.">
+  <link rel="icon" href="leaf.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+```
+
+A good title goes from the special to the general: “Menu | Green Leaf Café”, not the other way round. In a tab one often sees only the first twelve letters.
+
+### Files, folders, addresses
+A website is a folder. The page that's to open first is called `index.html`. Links from one file to another are written like paths.
+
+| Written | Leads to |
+| `menu.html` | A file in the same folder |
+| `pictures/dosa.jpg` | Into the folder `pictures` |
+| `../index.html` | One folder up |
+| `/menu.html` | From the top of the website |
+| `https://example.com/` | Another website |
+
+Three habits from the start: small letters only, no spaces, hyphens in place of them: `our-menu.html`. On your laptop, `Menu.html` and `menu.html` may be the same. On the server they're two files, and there one of them doesn't exist. This is the most frequent reason for “but it works on my machine”.
+
+### Check it as professionals do
+Press F12. In the “Elements” tab you see the tree the browser has *really* built, with its repairs. If something looks different from what you wrote, a bracket is missing just before it. The free validator of the W3C reads your page and lists every mistake with its line.
+
+> Learn the outline by understanding, not by heart. Editors write it for you: in many, `!` and the Tab key are enough.
+
+? A page shows “à¤¹à¤¿” in place of Hindi letters. What's missing?
+* `<meta charset="utf-8">`, or the file wasn't saved in UTF-8
+- `<title>`
+- The viewport line
+- A Hindi keyboard
+= The bytes are read with the wrong table of characters.

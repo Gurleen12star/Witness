@@ -1,0 +1,72 @@
+# 7
+## 12 | start
+### A kitchen that has to feed a city
+You cook well for four. Now four thousand are coming. Not a single recipe changes, and yet everything does: one stove isn't enough, somebody has to take the orders, ingredients must be ready beforehand, and if a cook falls ill it has to go on. **System design** is this step for software: from “works for me” to “works for everybody, also on Diwali evening, also when a machine burns out”.
+
+| In the kitchen | In the system |
+| More cooks | More servers |
+| The waiter who shares out the guests | Load balancer |
+| Chopped onions, ready to use | Cache |
+| Slips on the order rail | Queue |
+| The cookery book in the office | Database |
+| A copy of it at home | Replica, backup |
+
+### First: what is it to do, and how well?
+Two kinds of requirement are kept apart, always.
+
+```compare What it does (functional) | How well (non-functional)
+Asks | Which buttons are there? | How fast, how many, how reliable?
+Example | “Shorten a long link” | “In under 100 ms, for 99.9% of requests”
+Decides | The data and the interfaces | The architecture
+Forgotten | Rarely | Nearly always
+same: Both must be known before you draw the first box.
+```
+
+Two systems with the same buttons can look completely different inside, depending on whether a hundred or a hundred million people press them.
+
+### Numbers in the head
+Nobody expects exact calculations. One expects you to know whether it's about 10 or 10,000 per second.
+
+| Remember | Value |
+| Seconds in a day | 86,400, say 100,000 |
+| 1 million a day | About 12 per second |
+| Peak compared with the average | 2 to 5 times |
+| Read from memory | 0.1 microseconds |
+| Read from an SSD | 100 microseconds |
+| There and back within a data centre | 0.5 milliseconds |
+| There and back round half the world | 150 to 250 milliseconds |
+
+```worked A service that shortens links
+given: 100 million new links a month, each read 100 times. 500 bytes per link, kept for 5 years.
+find: Writes, reads, storage
+- Writes per second | 100 million ÷ (30 × 86,400) ≈ 39
+- Reads per second | 39 × 100 ≈ 3,900, at the peak about 10,000
+- Storage | 100 million × 60 months × 500 bytes = 3 TB
+answer: Writing is easy, storage fits on a single disk, reading is the work. So: put the popular links into memory. The whole design follows from three lines of arithmetic.
+```
+
+### Larger, or more?
+If a machine is too slow, one can buy a **larger** one or put **several** side by side. Larger is simple, needs no change in the program, and ends at some point, at a high price. Several side by side have no end, but bring all the difficult questions: who gets which request? Where does the shopping basket lie if the next click lands on another machine? The first trick against this: the servers themselves remember *nothing*. What has to last lies in a shared store. Then each request can go to any machine, and one that dies isn't missed.
+
+### How reliable is it?
+```run Nines, and what chains do to them
+year = 365 * 24 * 60
+for a in (0.99, 0.999, 0.9999):
+    print(f"{a:.2%} available: {year * (1 - a):7.0f} minutes a year away")
+print(f"five parts in a chain, each 99.9%: {0.999 ** 5:.3%}")
+print(f"two copies side by side, each 99%:  {1 - 0.01 ** 2:.2%}")
+```
+
+The last two lines contain half the wisdom of the trade. Every part that *must* work makes the whole weaker. Every second copy that *can* step in makes it stronger, as long as both don't hang on the same plug.
+
+### There's no best design, only a suitable one
+Each improvement costs something. A cache makes things fast and sometimes shows something old. Copies of the database save you when one burns, and may differ from one another for a moment. A queue swallows a rush, and the answer comes later. Good designers don't say “that's the best way”, they say “I give up this to get that, because here that counts more”.
+
+> Draw the simplest version that works first: one client, one server, one database. Then ask: what breaks first when ten times as many come? Improve only that. Repeat.
+
+? Reads outnumber writes 100 to 1. What usually brings the most?
+* A cache in front of the database
+- A queue for the reads
+- A larger keyboard for the admin
+- Splitting every table into two
+= The same popular things are read again and again. Out of memory they come a thousand times faster, and the database gets some rest.

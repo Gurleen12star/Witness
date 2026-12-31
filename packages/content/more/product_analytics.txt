@@ -1,0 +1,69 @@
+# 1
+## 12 | start
+### “It's going well” isn't a number
+Three people from the same company answer the question how the app is doing. The first: “Splendid, two million downloads!” The second: “Good, the average session is nine minutes.” The third: “Bad. Of a hundred who came in January, six are still here.” All three numbers are right. Only the third says whether there'll be a company next year.
+
+A **metric** is a number with an exact definition, by which one can see whether something gets better. The definition is the hard part.
+
+```worked What is an “active user”?
+given: On 1 May, 1,000 people get a push message. 400 phones wake the app in the background, 150 people open it, 60 do something in it, 12 order.
+find: How many are active on that day
+- The app was running | 400
+- Opened | 150
+- Did something | 60
+- Got the value | 12
+answer: Any of the four, depending on the definition. So a report without a definition is a report without content. Choose the one nearest to the value: here “did something”, or even “ordered”.
+```
+
+### Vanity and truth
+```compare Looks good | Helps to decide
+Examples | Total downloads, users registered so far | Returning after 7 days, orders per active user
+Can fall? | No, it only adds up | Yes
+What do you do when it changes? | Celebrate | Look for the cause
+same: Both come from the same events.
+```
+
+A simple test: can the number go *down*? If it can only rise, it isn't a measure but a monument.
+
+### The five stations of a user
+```picture flow From stranger to regular
+megaphone | Come | where from, at what cost?
+star | First success | did he get the value once?
+loop | Return | does he come back?
+coin | Pay | how much, how often?
+handshake | Recommend | does he bring others?
+```
+
+Look at the stations in this order of *importance*, not of time: first the returning. If a bucket has a hole, pouring in more water doesn't help. Only when enough stay does it pay to bring more.
+
+```run A leaking bucket: what grows, and what doesn't
+def after(months, new_per_month, stay):
+    users = 0
+    for _ in range(months):
+        users = users * stay + new_per_month
+    return round(users)
+
+for new, stay in ((1000, 0.60), (2000, 0.60), (1000, 0.90)):
+    print(f"{new} new a month, {stay:.0%} stay: after 1 year {after(12, new, stay):6}, after 3 years {after(36, new, stay):6}")
+```
+
+Doubling the advertising doubles the users, and there it stops. Improving the staying from 60% to 90% quadruples them in the long run, at the same cost. The level at which it ends can be calculated: new ones ÷ share that leaves. 1,000 ÷ 0.4 = 2,500, and 1,000 ÷ 0.1 = 10,000.
+
+### One star, and its guards
+Many teams choose one number that expresses the value for the users best: messages sent, nights booked, lessons finished. It's called the **North Star**. It has to fulfil three things: if it rises, users have got more; a team can influence it; and it runs ahead of the money.
+
+But any single number can be cheated, even without bad will. If the goal is “more messages”, the fastest way is to send annoying ones. So beside the star stand **guardrails**, numbers that mustn't get worse: complaints, uninstalled apps, loading time, returns. A change that lifts the star and breaks a rail isn't a success.
+
+> For each metric, write one card: name, definition in one sentence, who counts and who doesn't (test accounts!), which table, who answers for it. Twenty such cards end more arguments than any dashboard.
+
+### When a number jumps
+Tuesday: minus 20%. Before you look for deep reasons, go through the shallow ones in this order. Is the *data* complete (did a job fail)? Did the *counting* change (a new version, another definition)? Is it the *calendar* (holiday, weekend, month's end)? Is it only *one* part: one country, one version, one channel? Three of four alarms end here, within a quarter of an hour.
+
+! An average over all users hides nearly everything. Always look at new and old users, and at phone types, separately, before you draw a conclusion.
+
+? Which of these numbers can't show that a product is getting worse?
+* Total registered users since the start
+- Share that returns after 7 days
+- Orders per active user
+- Complaints per 1,000 orders
+= It only adds up. Even if everybody left tomorrow, it wouldn't fall.

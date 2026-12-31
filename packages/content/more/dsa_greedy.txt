@@ -1,0 +1,78 @@
+# 1
+## 10 | start
+### Always take what looks best right now
+You have to give 67 rupees in change. You take the largest that fits: 50, then 10, then 5, then 2. Four pieces, and it can't be done with fewer. You never looked back, never tried an alternative. Such a method is called **greedy**: at each step take what's best at this moment, and never regret it. It's simple, it's fast, and sometimes it's wrong.
+
+```worked The same method, other coins
+given: Coins of 1, 3 and 4. Pay 6.
+find: Greedy, and the best
+- Greedy | 4, then 1, then 1: three coins
+- Better | 3 + 3: two coins
+answer: With Indian coins greed is right, with these it isn't. The method can't know that. *You* have to prove it.
+```
+
+### Sharing one room
+A room, many requests with start and end. As many talks as possible should take place, whichever. By what do you choose?
+
+| Greedy by … | Sounds good, because | Counterexample |
+| The earliest start | Begins at once | One that lasts the whole day blocks everything |
+| The shortest | Takes little time | A short one can lie across two long ones |
+| The fewest overlaps | Disturbs the least | Can be broken with a cleverly built case |
+| **The earliest end** | Leaves the most for the rest | None: it can be proved |
+
+```sim Earliest end first
+==> python
+talks = [(1, 4), (3, 5), (0, 6), (5, 7), (8, 9), (5, 9)]
+talks.sort(key=lambda t: t[1])
+free = 0
+taken = []
+for start, end in talks:
+    if start >= free:
+        taken.append((start, end))
+        free = end
+print(taken)
+```
+
+### How do you prove something like that?
+With an exchange. Take any best plan. If its first talk isn't the one that ends earliest, swap it for that one. Does something collide? No: it ends earlier than the one before, so there's only more room afterwards. The plan is still valid and has the same number of talks. So there's a best plan that begins with our choice. For the rest, the same argument again. This **exchange argument** proves the majority of greedy methods, and it's what an interviewer wants to hear when he asks “Why is that right?”.
+
+### Two things must hold
+- **The greedy choice is safe**: some best solution contains it.
+- **The rest is the same problem, only smaller**: nothing that comes later overturns the choice.
+
+If the first one is missing, one has to compare *all* choices, and is back at dynamic programming. A good test: does taking the best now ever take away something from me that I'd need more urgently later?
+
+```compare Greedy | Dynamic programming
+Decides | Once, at once | After having tried all options
+Looks back | Never | Everything is in the table
+Costs | Mostly sorting: n log n | Often n², plus memory
+Right? | Only with a proof | Always, if the table is right
+same: Both build the solution from smaller parts.
+```
+
+### A knapsack that shows the border
+Fill a bag that holds 10 kg. With sugar, rice and salt you can take *part* of a sack: greedy by “value per kilo” is perfect, for the bag gets full to the last gram. With TV sets you can't take half of one. Then the thing with the best value per kilo may block a place into which two others would have fitted. A tiny difference in the task, and the simple way is wrong.
+
+```run Same rule, two worlds
+things = [("A", 6, 90), ("B", 5, 70), ("C", 5, 70)]   # name, kilos, value
+room, value = 10, 0
+for name, kg, worth in sorted(things, key=lambda t: -t[2] / t[1]):
+    part = min(1, room / kg)
+    value, room = value + part * worth, room - part * kg
+print("cutting allowed, greedy:", value)
+
+room, value = 10, 0
+for name, kg, worth in sorted(things, key=lambda t: -t[2] / t[1]):
+    if kg <= room:
+        value, room = value + worth, room - kg
+print("whole things, greedy:   ", value, "  but B and C together:", 140)
+```
+
+> Before you trust a greedy idea, spend three minutes on trying to break it: with two or three tiny cases, by hand. That's cheaper than half an hour of wrong code.
+
+? What does one counterexample prove about a greedy rule?
+* That it isn't always right
+- Nothing, it may be an exception
+- That the problem has no solution
+- That it's too slow
+= A single case with a wrong result is enough. A thousand right ones, on the other hand, prove nothing.

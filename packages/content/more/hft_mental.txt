@@ -1,0 +1,65 @@
+# 1
+## 10 | start
+### Why calculate in your head when there are computers?
+In the first round at many trading firms you have, say, 80 sums in 8 minutes. Nobody there believes that you'll calculate without a machine later. They want to see something else: whether numbers are *alive* for you. Whoever sees at once that 7 × 13 is a little less than 100 also notices when a program shows a price that can't be. And in a conversation at the desk, there's no time for a calculator.
+
+The good news: it's not a talent. It's about fifteen tricks and ten minutes a day.
+
+### Large first
+In school you learned to begin at the back, with the ones, and to carry. That's made for paper. In your head, begin at the *front*. The first partial result is already nearly the answer, and you never have to keep a row of digits in mind.
+
+```worked 47 + 86, and 623 − 287
+given: Two sums, without paper
+find: The way of thinking
+- 47 + 86 | 47 + 80 = 127, plus 6 = 133
+- 623 − 287 | minus 300 = 323, plus 13 back = 336
+answer: 133 and 336. The second one shows trick two: go to the next round number, and repair afterwards.
+```
+
+### Multiplying: cut it apart
+| Trick | Example | Thought |
+| Cut into tens and ones | 7 × 48 | 7 × 40 + 7 × 8 = 280 + 56 = 336 |
+| Round, then repair | 19 × 23 | 20 × 23 − 23 = 437 |
+| Halve one, double the other | 16 × 35 | 8 × 70 = 560 |
+| Round a middle: (a − b)(a + b) = a² − b² | 47 × 53 | 50² − 3² = 2,491 |
+| Times 11 | 11 × 63 | 6, 6 + 3, 3: 693 |
+| Times 25 | 25 × 36 | 36 ÷ 4 × 100 = 900 |
+| Squares ending in 5 | 65² | 6 × 7 = 42, then 25: 4,225 |
+
+The fourth is worth gold: whenever two factors lie equally far from a round number, one square and one small square are enough.
+
+```run Check the trick with the middle for a hundred cases at once
+right = all((50 - d) * (50 + d) == 2500 - d * d for d in range(100))
+print("always right:", right)
+for a, b in ((47, 53), (38, 42), (96, 104), (29, 31)):
+    m, d = (a + b) // 2, (b - a) // 2
+    print(f"{a} x {b} = {m}^2 - {d}^2 = {m * m} - {d * d} = {a * b}")
+```
+
+### Per cent backwards
+8% of 25 is as much as 25% of 8, so 2. Since a × b ÷ 100 doesn't care which one carries the per cent sign, always take the pleasant direction. 36% of 50 is 50% of 36: 18. 4% of 75 is 75% of 4: 3.
+
+And learn a few fractions by heart: 1/6 = 0.167, 1/7 = 0.143, 1/8 = 0.125, 1/9 = 0.111, 1/11 = 0.0909, 1/12 = 0.083. Then 5/8 is 0.625 without calculating.
+
+### Is that plausible?
+Before you answer, three quick looks. The **size**: 48 × 52 must be about 2,500. The **last digit**: 7 × 8 ends in 6, so 47 × 58 ends in 6 too. The **sum of the digits**: if a number is divisible by 9, its digit sum is as well. Such checks take half a second and catch most slips.
+
+```worked Which one is right? 37 × 43 = 1,591, 1,581 or 1,691
+given: Three offers
+find: The right one, without fully calculating
+- Last digit | 7 × 3 = 21: all end in 1, no help
+- Middle | 40² − 3² = 1,600 − 9
+answer: 1,591. With the right trick, the check was already the answer.
+```
+
+### Time against accuracy
+Tests usually deduct a point for a mistake. So leave out what would take you longer than ten seconds, and come back at the end. Practise daily but briefly: ten minutes, always with a clock. After three weeks most people are at double their speed. After that it grows slowly.
+
+> Say the partial results half aloud. Hearing them keeps them in your head and leaves your eyes free for the next sum.
+
+? What is 48 × 52?
+* 2,496
+- 2,500
+- 2,504
+- 2,396
+= 50² − 2² = 2,500 − 4.

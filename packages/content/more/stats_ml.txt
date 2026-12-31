@@ -1,0 +1,73 @@
+# 1
+## 10 | start
+### One number instead of a hundred
+Somebody asks: “How did your class do?” You won't read out forty marks. You'll say one number, and with it you make a decision: what do you leave out? Descriptive statistics is the art of leaving out honestly. Three numbers answer three different questions, and most arguments about “the average” are arguments between them.
+
+| Name | How to get it | Answers | Weak point |
+| Mean | Sum ÷ count | How much for each, if shared equally? | One extreme value pulls it away |
+| Median | The middle one after sorting | What does the person in the middle have? | Doesn't notice how far away the ends are |
+| Mode | The most frequent value | What is typical? | There may be several, or none |
+
+```worked The billionaire walks into the tea shop
+given: Nine guests earn ₹20,000 a month each. A tenth comes in with ₹10,000,000.
+find: Mean and median before and after
+- Before | mean 20,000, median 20,000
+- New sum | 9 × 20,000 + 10,000,000 = 10,180,000
+- New mean | 10,180,000 ÷ 10 = 1,018,000
+- New median | the 5th and 6th of the sorted ones: 20,000
+answer: On average everybody in the shop is now a millionaire. Nobody has become richer. The median says it: 20,000.
+```
+
+That's why honest reports on income, house prices and waiting times give the median. And why a job advertisement that boasts of the “average salary” should make you ask for it.
+
+### How much do the values differ?
+Two bowlers both give away 6 runs per over on average. One gives 6, 6, 6, 6. The other 0, 12, 0, 12. For a captain, those are two different people. So a mean without a measure of **spread** is half a sentence.
+
+$ s² = Σ (xᵢ − x̄)² ÷ (n − 1) | The variance: average squared distance from the mean.
+
+```worked Standard deviation in five small steps
+given: 2, 4, 4, 6, 9
+find: Mean, variance, standard deviation
+- Mean | 25 ÷ 5 = 5
+- Distances | −3, −1, −1, 1, 4
+- Squares | 9, 1, 1, 1, 16: together 28
+- Variance | 28 ÷ (5 − 1) = 7
+- Root | √7 ≈ 2.65
+answer: Mean 5, standard deviation about 2.65: a typical value lies some two and a half away from the middle.
+```
+
+Why square? Because otherwise the plus and the minus distances cancel to exactly zero, always. Why the root at the end? To get back from “squared marks” to marks. And why n − 1 rather than n? Because you've used the data once already, to calculate the mean; the values lie a little closer to *their own* mean than to the true one, and dividing by one less makes up for it.
+
+& outlier
+
+### Looking before calculating
+There are four little data sets, famous in every statistics course, with the same means, the same spreads and the same correlation. Drawn, they look completely different: a cloud, a curve, a line with one outlier, a column with one far point. The lesson costs nothing: draw first, calculate afterwards.
+
+```run A bar chart made of letters: see the shape at once
+marks = [35, 42, 48, 51, 55, 55, 58, 61, 62, 63, 66, 68, 71, 72, 75, 78, 84, 95]
+for low in range(30, 100, 10):
+    inside = [m for m in marks if low <= m < low + 10]
+    print(f"{low}-{low + 9} {'#' * len(inside)}")
+```
+
+Four words describe such a shape: the **centre** (where is the hill?), the **spread** (how wide?), the **skew** (is one tail longer?) and the **outliers** (who stands alone?). If the tail goes to the right, as with incomes, the mean lies to the right of the median.
+
+### A sample isn't everybody
+You ask 200 people in front of a cinema how often they go to the cinema. The arithmetic can be perfect, and the result is still worthless: you asked where the cinema-goers are. More people don't cure it; 20,000 in front of the cinema give the same error, only with more confidence.
+
+```compare Population | Sample
+What it is | Everybody you want to talk about | Those you really measured
+Size | N, often unknown | n
+Mean | μ, usually never known exactly | x̄, calculated
+Danger | None, but expensive | Chosen badly, it lies
+same: Both have a mean, a median and a spread.
+```
+
+> Never write down an average without two companions: how many cases, and how far they spread. “4.6 stars” from 3 people and from 3,000 are two different sentences.
+
+? House prices in a town: five flats cost 40, 42, 45, 48 and 400 lakh. Which number describes a typical flat best?
+* The median, 45 lakh
+- The mean, 115 lakh
+- The maximum, 400 lakh
+- The spread, 360 lakh
+= One palace moves the mean to a price that no flat in the list has.

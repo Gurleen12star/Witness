@@ -1,0 +1,82 @@
+# 6
+## 12 | start
+### When a program grows, order becomes the problem
+A program of fifty lines needs no order. You can keep it in your head. With five thousand lines nobody can, and with five hundred thousand, written by thirty people, the question is no longer “how do I calculate this?” but “where does it stand, and what breaks if I touch it?” Object-oriented programming is an answer to *that* question. It doesn't make computers faster. It makes large programs bearable for people.
+
+The idea: put data together with the functions that belong to them, and close the lid.
+
+```compare Loose data and functions | Objects
+A bank account | A number in some list, changed by anyone | A thing that knows its balance and guards it
+Who may change it? | Every line of the program | Only its own methods
+Find a wrong balance | Search the whole program | Look into one class
+Add a new kind | Change every `if` in many places | Write one new class
+same: The same calculation happens in the end.
+```
+
+@ Class | A blueprint that defines the data and the behaviour of a kind of object. | The cutter for biscuits. | `Account`, with a balance and the methods deposit and withdraw.
+
+@ Object | A concrete instance of a class, with its own state. | One biscuit. | Asha's account with ₹700.
+
+```run A thing that guards itself
+class Account:
+    def __init__(self, owner):
+        self.owner = owner
+        self._balance = 0            # the underscore says: hands off
+
+    def deposit(self, amount):
+        if amount <= 0:
+            raise ValueError("only positive amounts")
+        self._balance += amount
+
+    def withdraw(self, amount):
+        if amount > self._balance:
+            raise ValueError("not enough money")
+        self._balance -= amount
+
+    def balance(self):
+        return self._balance
+
+a, b = Account("Asha"), Account("Ravi")
+a.deposit(700)
+a.withdraw(200)
+print(a.owner, a.balance(), "|", b.owner, b.balance())
+try:
+    b.withdraw(50)
+except ValueError as why:
+    print("refused:", why)
+```
+
+One class, two objects, and each has a balance of its own. Notice where the rule “never below zero” stands: in one place. Nobody can forget it, for there's no other way to the balance.
+
+### Four ideas, one sentence each
+| Idea | In one sentence | Everyday picture |
+| Encapsulation | The inside is changed only through a few doors | A cash machine: you press buttons, you don't reach into the safe |
+| Abstraction | Show what it does, hide how | A steering wheel, not the axle |
+| Inheritance | A special kind takes over what the general one can do | A savings account *is* an account |
+| Polymorphism | The same request, each answers in its own way | “Draw yourself”, says one to circle and square |
+
+The last one is the most important, and the one that's explained worst. Its use is this: a program that says `shape.draw()` needs no change when somebody invents a new shape next year. The long chain of `if it's a circle … else if it's a square …` disappears.
+
+### “Is a” or “has a”?
+A car *is* a vehicle. A car *has* an engine. The first is inheritance, the second composition, and choosing wrongly is the most expensive beginner's mistake. Say the sentence aloud. “A stack is a list”? Then one could insert into the middle of a stack, and it would no longer be one. So: a stack *has* a list, and only shows what a stack may do. When in doubt, take “has a”. It binds less tightly and can be changed later.
+
+```worked Which relation is it?
+given: (a) Manager and employee, (b) house and door, (c) square and rectangle, whose width and height can be set separately
+find: “Is a” or “has a”
+- (a) | a manager is an employee: inheritance fits
+- (b) | a house has doors: composition
+- (c) | mathematically yes, in code no: set the width of a square to 5 and its height would have to change as well. Whoever expects a rectangle is surprised
+answer: Inheritance, composition, and better neither. What counts is the behaviour, not the word in the dictionary.
+```
+
+### When you don't need it
+A script that reads a file and prints three numbers needs no class. If a class has only one method besides its constructor, it's a function in a costume. Objects pay when there's *state that lives on* and *rules that protect it*, or when there are several kinds of the same thing.
+
+> Look for the nouns and the verbs in the task. “A customer *puts* articles into a *basket*.” Nouns are candidates for classes, verbs for methods. Then throw half of them away again.
+
+? Why is it useful that the balance can only be changed through methods?
+* The rule about it stands in one place and can't be bypassed by accident
+- The program runs faster
+- It needs less memory
+- Python demands it
+= Encapsulation keeps the state valid, and tells you where to look when it isn't.

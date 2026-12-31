@@ -1,0 +1,75 @@
+# 7
+## 12 | start
+### What goes wrong with files
+A college keeps its records in three files: marks, fees, hostel. Each office has its own. It works for a term. Then Asha moves house. The hostel changes her address, the fees office doesn't, and the reminder goes to an empty house. On the same day two clerks open the marks file at the same time; the second one to save wipes out the first one's work. In the evening the power fails in the middle of saving, and half the file is empty.
+
+| Trouble with files | Name | What a DBMS does about it |
+| The same address in three places | Redundancy | Stored once, pointed to |
+| Two different addresses for one person | Inconsistency | Rules that are checked at each change |
+| Two people save at the same moment | Lost update | Locks or versions |
+| Power fails halfway | Broken state | All or nothing, with a diary on disk |
+| Everybody can read the salaries | No protection | Rights per table, even per column |
+| Every new question needs a program | Inflexible | A language for questions |
+
+@ Database | An organised collection of related data. | The data itself. | All students, courses and marks of a college.
+
+@ DBMS | The software that stores, protects and answers questions about a database. | The keeper of the data. | PostgreSQL, Oracle, MySQL.
+
+### Three views of the same thing
+Nobody wants to know on which track of the disk Asha's marks lie. So one divides into three levels, a picture that's asked for in nearly every exam.
+
+```layers Three levels, from the user to the disk
+View level | what this user sees: a parent sees one child's marks
+Logical level | which tables and columns exist, and how they belong together
+Physical level | in which files and blocks it lies, with which indexes
+```
+
+The use lies in the walls between them. The administrator can add an index (physical), and no table changes. One can add a column (logical), and the old views go on working. This is called **data independence**: physical for the first case, logical for the second, and the second is harder to reach.
+
+### Four promises: ACID
+A transfer of ₹500 consists of two steps: take it from A, give it to B. Between the two, the money exists nowhere. A **transaction** ties the steps into one packet.
+
+| Letter | Promise | For the transfer |
+| Atomicity | All or nothing | Never only taken away |
+| Consistency | Rules hold before and after | No balance below zero, the sum stays the same |
+| Isolation | Others don't see half-finished work | Nobody reads the moment in between |
+| Durability | What's confirmed stays | Also if the power fails one second later |
+
+```sql A transfer that fails as a whole
+CREATE TABLE account (name text PRIMARY KEY, balance int CHECK (balance >= 0));
+INSERT INTO account VALUES ('Asha', 700), ('Ravi', 100);
+BEGIN;
+UPDATE account SET balance = balance + 500 WHERE name = 'Ravi';
+ROLLBACK;
+BEGIN;
+UPDATE account SET balance = balance - 200 WHERE name = 'Asha';
+UPDATE account SET balance = balance + 200 WHERE name = 'Ravi';
+COMMIT;
+SELECT name, balance FROM account ORDER BY name;
+```
+
+At the end Asha has 500 and Ravi 300. The first packet was withdrawn: Ravi's 500 never happened. The second was confirmed. Together there are still 800, before and after.
+
+### From sentences to tables
+Design begins with a sentence: “A *student* takes several *courses*, and each course has many students.” The nouns become tables, the verbs become relations. Here each side has many of the other, and that can't be stored in one column. It takes a third table in the middle.
+
+```worked How many tables?
+given: Students, courses, and who takes which course with which mark
+find: The tables and their keys
+- student | (roll, name), key: roll
+- course | (code, title), key: code
+- takes | (roll, code, mark), key: both together, each pointing to its table
+answer: Three. The mark belongs to neither the student alone nor the course alone, but to the pair. That's why it lives in the middle table.
+```
+
+### Who works with a database
+The **administrator** looks after rights, backups and speed. The **designer** decides which tables there are. The **programmer** builds what others click on. The **end user** clicks, and doesn't know that there's a database at all. And that last fact is the greatest compliment for the first three.
+
+> A backup is only one when it has been restored once. Put a date in the calendar for trying it.
+
+? Two clerks change the same record at the same time, and one change disappears. What's that called?
+* A lost update
+- A dirty disk
+- Redundancy
+- Data independence
+= The second one saved a state in which the first one's change wasn't yet contained. Locks or versions prevent it.

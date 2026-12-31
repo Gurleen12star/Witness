@@ -1,0 +1,80 @@
+# 1
+## 10 | start
+### Why not simply a Python list?
+A Python list can hold anything: a number, next to it a word, next to that another list. To make this possible, it doesn't store the values side by side, but addresses of objects that are scattered over the memory. When you add a million numbers, Python has to follow a million addresses and ask at each: “What are you? A number? Which kind?” A NumPy **array** takes another road. All elements have the *same* type and lie side by side, like eggs in a tray. Nobody has to ask, and the processor can take several at a time.
+
+```compare Python list | NumPy array
+Contents | Anything, mixed | One type for all
+In memory | Addresses, scattered objects | Values side by side
+Memory for a million whole numbers | Some 35 MB or more | 8 MB
+`x + 1` | An error | Adds 1 to each element
+Can grow | Yes, `append` is cheap | No: a new array is made
+same: Counting starts at 0, and slices are written the same way.
+```
+
+@ Vectorised | An operation applied to whole arrays at once by compiled code, without a loop in Python. | One command for all of them. | `prices * 1.18` in place of a loop over a million prices.
+
+### Shape first, then everything else
+Every array knows its **shape**. `(5,)` is a row of five numbers. `(3, 4)` is a table with three rows and four columns. `(100, 28, 28)` is a pile of a hundred little pictures. Eight of ten error messages in data work talk about shapes, so make it a habit to print `x.shape` before you think about anything else.
+
+```run A table, and what you can ask it
+import numpy as np
+
+sales = np.array([
+    [12, 15, 11, 20],   # shop A, four weeks
+    [30, 28, 35, 31],   # shop B
+    [ 5,  9,  4,  6],   # shop C
+])
+print("shape:", sales.shape)
+print("all together:", sales.sum())
+print("per week  (axis=0):", sales.sum(axis=0))
+print("per shop  (axis=1):", sales.sum(axis=1))
+print("best week of each shop:", sales.argmax(axis=1) + 1)
+```
+
+`axis` confuses everybody at the beginning. Think of it like this: the axis you name is the one that *disappears*. The table has the shape (3 shops, 4 weeks). `sum(axis=0)` removes the first number, the shops, and what's left has the length 4: one number per week. `sum(axis=1)` removes the weeks and leaves one per shop.
+
+### Asking with a mask
+Compare an array with a number and you don't get one answer but a whole row of True and False. Put that row into the square brackets, and only the places with True remain. It's the most useful trick of the whole library.
+
+```run Filter, count, replace: three times the same idea
+import numpy as np
+
+temps = np.array([31, 35, -999, 38, 29, -999, 41])  # -999: the sensor failed
+good = temps[temps > -100]
+print("valid values:", good)
+print("hot days:", (good > 34).sum())        # True counts as 1
+print("share of hot days:", (good > 34).mean())
+print("filled:", np.where(temps < -100, good.mean().round(1), temps))
+```
+
+Look at the line with `sum`: it counts, since True is 1 and False is 0. And `mean` of such a row is a share. Two words, and you've replaced a loop with a counter.
+
+```worked The average that a broken sensor spoils
+given: 31, 35, −999, 38, 29, −999, 41
+find: The mean with and without the marks for “failed”
+- With | (31 + 35 + 38 + 29 + 41 − 1998) ÷ 7 = −1824 ÷ 7 ≈ −260.6
+- Without | 174 ÷ 5 = 34.8
+answer: −260.6 against 34.8. Marks such as −999, 0 or 9999 for “missing” are found in nearly every real file. Look for them first.
+```
+
+### Copy or window?
+A slice such as `sales[0]` or `sales[:, 1:3]` doesn't copy anything. It's a **view**: a window on the same memory. If you change something in the window, the original changes. That saves a lot of time and causes a lot of confusion. A selection with a mask or a list of positions, on the other hand, is always a copy.
+
+| Selection | Gives | Changing it changes the original? |
+| `a[2:5]` | A view | Yes |
+| `a[:, 0]` | A view | Yes |
+| `a[a > 3]` | A copy | No |
+| `a[[0, 2]]` | A copy | No |
+| `a[2:5].copy()` | A copy, on purpose | No |
+
+! Whole numbers have a fixed size in NumPy. In a type of 8 bits, 200 + 100 isn't 300 but 44, without any warning: the counter has run over, like a mileage meter. The usual 64 bits are safe for nearly everything.
+
+> When a calculation goes wrong, print three things of every array: `shape`, `dtype`, and the first few values. The mistake is nearly always visible there.
+
+? `x` has the shape (100, 3). What is the shape of `x.mean(axis=0)`?
+* (3,)
+- (100,)
+- (100, 3)
+- A single number
+= The axis that's named disappears: the 100 rows are averaged away, one mean per column is left.

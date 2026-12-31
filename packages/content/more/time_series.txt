@@ -1,0 +1,75 @@
+# 1
+## 12 | start
+### Why the date changes everything
+In most data sets the order of the rows doesn't matter. You may shuffle a table of flats, and nothing is lost. Shuffle a year of temperatures and you've destroyed the most important thing in it. In a **time series** each value has neighbours, and today resembles yesterday more than it resembles a day in another season.
+
+Two consequences run through the whole course. First, the values are *not independent*, so many formulas from basic statistics are too optimistic here. Secondly, there's only one direction: tomorrow may never help to predict today, not even by accident.
+
+| Series | Distance between values | What repeats itself |
+| Temperature | One hour | The day, the year |
+| Electricity | 15 minutes | Day, week, year |
+| Shop's sales | One day | Week, festivals |
+| Share price | From milliseconds to days | Practically nothing |
+| Heartbeat | 4 milliseconds | Each beat |
+
+### Take it apart
+Nearly every series can be thought of as a sum of three.
+
+```picture parts Three voices in one song
+chart-up | Trend | the slow, long direction
+loop | Season | what comes back at fixed intervals
+dice | Rest | what neither of the two explains
+```
+
+```worked Four quarters of an ice cream shop
+given: Sales: 10, 30, 40, 20. A year later: 14, 34, 44, 24.
+find: Trend and season
+- Average of year 1 | 100 ÷ 4 = 25
+- Average of year 2 | 116 ÷ 4 = 29: the trend is +4 per year, +1 per quarter
+- Season, roughly | distance from the year's average: −15, +5, +15, −5
+answer: The 24 at the end isn't a “collapse from 44”. It's a normal fourth quarter, and even 4 better than last year's.
+```
+
+This example contains the most common mistake in business reports: comparing with the quarter before, in place of the same quarter of the year before. In December, everything grows. In January, everything falls. Neither is news.
+
+If the swings grow along with the level (a summer peak of 5 at sales of 20, and of 50 at sales of 200), trend and season are *multiplied*, not added. Then take the logarithm first, and it becomes a sum again.
+
+### A forecast that costs nothing
+Before you try any model, write down what the laziest ones achieve. In time series they're embarrassingly good.
+
+| Name | Tomorrow will be … | Hard to beat for |
+| Naive | like today | Share prices, exchange rates |
+| Seasonal naive | like the same day last week, or last year | Sales, electricity |
+| Drift | like today plus the average change so far | Slow growth |
+| Mean | like the average of all days | Values that swing round a fixed level |
+
+```run Two lazy forecasts on three weeks of a canteen
+weeks = [[80, 95, 97, 90, 70, 20, 15], [84, 99, 96, 95, 74, 22, 13], [82, 101, 99, 93, 71, 24, 16]]
+days = [v for week in weeks for v in week]
+naive = [abs(days[i] - days[i - 1]) for i in range(7, 21)]
+seasonal = [abs(days[i] - days[i - 7]) for i in range(7, 21)]
+print("like yesterday:       off by", round(sum(naive) / 14, 1), "meals on average")
+print("like a week ago:      off by", round(sum(seasonal) / 14, 1), "meals on average")
+```
+
+A model that's off by 5 meals here isn't good but useless: a look at last week's sheet does better.
+
+### Is today still like yesterday? Autocorrelation
+How strongly does a value depend on the one k steps before? You shift the series by k and calculate the correlation with itself: the **autocorrelation**. For the canteen, it's high at 7, 14 and 21. Drawn over k, it shows at a glance which rhythms are in the data, and what a model should look back at.
+
+### The trap with two rising lines
+Take any two things that grow over the years: the number of phones and the number of films made. Their correlation is close to 1, without one having the least to do with the other. Whatever has a trend correlates with everything else that has a trend. So before you compare two series, look at the *changes* from day to day, not the levels.
+
+! Never split a time series by chance into training and test. The model would know Tuesday and Thursday and “predict” Wednesday. Cut at a date: before it learn, after it test.
+
+### Before the first model
+Four questions save much trouble. Is each time stamp there exactly once, or are hours missing? Which time zone, and what happened on the day the clocks changed? Does a 0 mean “nothing sold” or “shop closed”? And when is a value *known*? If the sales of Monday are only in the system on Wednesday, a forecast for Tuesday may not use them, even if the finished table shows them neatly in their place.
+
+> Draw the series first, whole, and then two weeks of it enlarged. Holidays, gaps and broken sensors jump out at you.
+
+? Sales in January are 30% below December. What's the sensible comparison?
+* With January of last year
+- With December, since it's the most recent month
+- With the best month of the year
+- With the average of all shops in the world
+= The season makes January low every year. Only the same month tells whether something has changed.

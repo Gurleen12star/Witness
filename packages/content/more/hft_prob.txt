@@ -1,0 +1,70 @@
+# 7
+## 10 | start
+### Which mathematics do you really need?
+Less than you fear, but that part properly. Nobody will ask you to prove deep theorems at a trading desk. You'll be asked to move safely among a handful of tools, so safely that you can think about the *problem* and not about the rearranging.
+
+| Tool | You need it for |
+| Sums and series | “How long do I wait on average?” |
+| Logarithm and exponential function | Returns, growth, the bell curve |
+| Derivative | Finding a best value, sensitivities |
+| Integral | Probabilities for continuous things |
+| Vectors and matrices | Many shares at once, regression |
+| Counting | Cards, dice, coins |
+
+### The series you'll meet everywhere
+$ 1 + r + r² + r³ + … = 1 ÷ (1 − r), if ∣r∣ < 1 | The geometric series.
+
+You needn't learn it by heart, for it can be *seen*. Call the sum S. Multiply by r: everything moves up one place, only the 1 at the front is missing. So S − rS = 1, and there it stands.
+
+```worked How long until the first six?
+given: A fair die is thrown until a six appears
+find: The expected number of throws
+- With the trick of the first step | one throw is always needed; with probability 5/6 we stand at the beginning again
+- As an equation | E = 1 + (5/6) E
+- Solve | E ÷ 6 = 1
+answer: E = 6. No infinite sum had to be calculated. “After the first step I'm back in the same situation” is the most useful sentence in the whole of interview mathematics.
+```
+
+### e, and why it turns up everywhere
+₹1 at 100% interest for a year. Paid once: 2. Twice 50%: 1.5² = 2.25. Every month: 2.613. Every second: 2.71828 … It doesn't grow without limit but approaches a number, e. So e is the growth of something that at every moment grows in proportion to itself. For small x, a formula follows that you'll use daily:
+
+$ eˣ ≈ 1 + x, and ln(1 + x) ≈ x, if x is small | At x = 0.01 the error is about 0.00005.
+
+That's why traders like to calculate with logarithms: returns of several days can simply be *added*, where otherwise one would have to multiply.
+
+```run Plus 10%, then minus 10%: you're not back where you were
+import math
+
+price = 100 * 1.10 * 0.90
+print("price:", round(price, 2))
+a, b = math.log(1.10), math.log(0.90)
+print("simple returns add to", 0.10 - 0.10, "- misleading")
+print("log returns add to", round(a + b, 5), "-> price", round(100 * math.exp(a + b), 2))
+```
+
+### Derivative: how sensitive is it?
+Forget the rules for a moment. The derivative answers: “If I turn this screw a little, by how much does the result move?” For an option there are five such screws, each with a Greek letter. And where the derivative is zero, there's a peak or a valley, so one finds the best value.
+
+```worked The best bet
+given: A game: with probability 0.6 you win your stake, otherwise it's gone. You bet the same share f of your money each time.
+find: The f with the fastest growth
+- Growth per round | g(f) = 0.6 ln(1 + f) + 0.4 ln(1 − f)
+- Derivative = 0 | 0.6 ÷ (1 + f) = 0.4 ÷ (1 − f)
+- Solve | 0.6 − 0.6f = 0.4 + 0.4f, so f = 0.2
+answer: 20%, no more, although the game is clearly in your favour. Whoever always bets everything is broke with certainty sooner or later. This is known as the Kelly rule.
+```
+
+### Vectors in one sentence
+If you hold several shares, your holding is a vector w, and the expected returns are a vector μ. Your expected gain is the dot product w · μ. The risk isn't simply a sum, for shares move together: it's wᵀΣw, with a table Σ that says how each moves with each. More linear algebra isn't needed for the beginning, but this much must sit.
+
+### Estimating is a tool too
+√2 ≈ 1.414, √3 ≈ 1.732, e ≈ 2.718, π ≈ 3.142, ln 2 ≈ 0.693, ln 10 ≈ 2.303, 2¹⁰ ≈ 1,000. From ln 2 comes the rule of 70: at p per cent growth, something doubles in about 70 ÷ p years. At 7% that's ten years.
+
+> With each formula, make up a tiny case whose answer you know. If it fails there, it isn't the case that's wrong.
+
+? A coin is thrown until the first head. How many throws on average?
+* 2
+- 1
+- 3
+- Infinitely many
+= E = 1 + ½E, so E = 2.

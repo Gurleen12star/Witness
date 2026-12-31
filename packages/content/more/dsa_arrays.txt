@@ -1,0 +1,67 @@
+# 4
+## 10 | start
+### A street where all houses are equally wide
+Why can a computer reach the millionth element as quickly as the first? Because nothing has to be searched. All elements are equally large and lie without gaps one behind the other. Whoever knows where the street begins, and how wide a house is, *calculates* where number 7 stands.
+
+$ address of a[i] = start + i × size of one element | One multiplication, one addition, no matter how large i is.
+
+```worked The address of a[7]
+given: The array starts at address 2,000, each number takes 4 bytes
+find: Address of a[7], and why counting starts at 0
+- Distance | 7 × 4 = 28
+- Address | 2,028
+- The first element | 2,000 + 0 × 4 = 2,000
+answer: 2,028. The index isn't a house number but a *distance from the start*. The first house is zero steps away.
+```
+
+### What's cheap and what's dear
+The same property that makes reading so fast makes inserting slow. If a new house is to stand between number 2 and number 3, everybody behind it has to move one place further.
+
+| Operation | Cost | Why |
+| Read or change `a[i]` | O(1) | Calculated |
+| Search for a value, unsorted | O(n) | One must look at each |
+| Search for a value, sorted | O(log n) | Halve again and again |
+| Append at the end | O(1) on average | There's mostly room |
+| Insert or delete at the front | O(n) | Everybody moves |
+
+```sim Inserting: watch how everybody makes room
+==> python
+a = [10, 20, 40, 50, 0]
+i = 4
+while i > 2:
+    a[i] = a[i - 1]
+    i = i - 1
+a[2] = 30
+print(a)
+```
+
+Notice the direction: from the back to the front. If you begin at the front, the 40 overwrites the 50 before it has moved.
+
+### An array that grows
+Python's list, Java's `ArrayList` and C++'s `vector` seem to have no fixed size. The trick: they take more room than they need. If it's full, they fetch a street that's considerably larger and move everything there. Moving is expensive, but it happens so rarely that it hardly counts, spread over all appends.
+
+```run How rarely does it move?
+import sys
+
+a, moves, before = [], 0, 0
+for i in range(100_000):
+    a.append(i)
+    size = sys.getsizeof(a)
+    if size != before:
+        moves, before = moves + 1, size
+print("100000 appends, new room was needed", moves, "times")
+```
+
+### Neighbours are fast
+The processor never fetches a single number from memory, but always a neat packet of 64 bytes, so sixteen numbers of 4 bytes at once. Whoever goes through an array from front to back gets fifteen of sixteen as a gift. Whoever jumps about waits every time. That's why an array beats cleverer structures in practice astonishingly often, although the big O says otherwise.
+
+> Before you use an index, ask: can it be −1? Can it be n? These two cause more crashes than everything else together.
+
+! In Python, `a[-1]` is the last element and not an error. A wrong index of −1 therefore stays unnoticed. In C++ you read foreign memory, and anything may happen.
+
+? Why does inserting at the front of an array cost O(n)?
+* All elements behind it have to move one place
+- The address has to be searched
+- The array has to be sorted first
+- The first place is always locked
+= Without gaps, a new element only fits if everybody makes room.

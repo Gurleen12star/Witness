@@ -1,0 +1,63 @@
+# 1
+## 12 | start
+### Why not go on sending spreadsheets?
+Every Monday somebody opens five exports, copies them into one sheet, updates twelve formulas and sends the result to thirty people. On Tuesday there are thirty versions. In March that person falls ill. **Business intelligence** tools were made to end exactly this: the steps are recorded once, repeat themselves every night, and all look at the same page.
+
+```picture flow Five rooms of one house
+folder | Get | connect to files, databases, web
+broom | Prepare | Power Query: clean and shape
+blocks | Model | tables and how they belong together
+abacus | Measure | DAX: numbers with a definition
+chart-up | Show and share | report, workspace, app
+```
+
+The Microsoft exam for this job, PL-300, is divided in nearly the same way: preparing data, modelling it, visualising and analysing, and managing and securing. The first three have the same weight. So whoever only learns to draw nice charts has learned a quarter.
+
+### What belongs in which room
+Most trouble comes from doing a job in the wrong room.
+
+| Job | Right room | Why not elsewhere |
+| Split “Pune, MH” into two columns | Prepare | Once, when loading, not at every click |
+| Join twelve monthly files | Prepare | A folder as a source also takes the thirteenth by itself |
+| Profit per order | Prepare, or a column | It belongs to a single row |
+| Profit margin in per cent | Measure | It has to be calculated anew for each group |
+| “Same month last year” | Measure | Depends on what the reader has chosen |
+
+The margin deserves a second look, for it's the classic mistake.
+
+```worked Why a ratio must never be a column
+given: Order 1: sales 100, profit 50. Order 2: sales 900, profit 90.
+find: The margin of both together
+- As a column per order | 50% and 10%, and the average is 30%
+- As a measure: sum ÷ sum | 140 ÷ 1,000 = 14%
+answer: 14% is right. A ratio is calculated from sums, after filtering, not averaged from rows.
+```
+
+### Loading or asking each time?
+```compare Import | DirectQuery
+Where the data lies | A compressed copy in the report's memory | Stays in the source
+Speed of a click | Very fast | As fast as the source
+How fresh | As of the last refresh | Now
+Size | Limited by memory | Practically unlimited
+Good for | Nearly everything | Huge tables, or numbers by the minute
+same: The report looks the same to its reader.
+```
+
+Begin with Import. Only when the data don't fit, or somebody can really act within minutes, does the other become worth its slowness.
+
+### Two kinds of tables
+In a good model there are tables of things that **happened** (sales, calls, visits), long and narrow, with numbers to add up. They're called fact tables. And there are tables of things that **exist** (customers, products, days), short and broad, with words to filter by. They're called dimensions. Draw the facts in the middle and the dimensions round them, and you get a star. This **star schema** isn't a matter of beauty: the engine is built for it, and nearly every formula becomes simpler.
+
+A table with all days, without gaps, always belongs to it, even if you already have a date in the sales. Without it, days on which nothing was sold don't exist, and “compared with last year” goes wrong.
+
+### Before others see it
+Who may see what? The manager in Pune should see only Pune. That isn't solved with five reports but with one, and with a rule for the rows, called **row-level security**. Where does it refresh, at what time, and who gets a message when it fails? What's it called, and who answers for it? These questions belong to the job as much as the colours do.
+
+> Name each step in Power Query by what it does: “only paid orders” rather than “Filtered Rows3”. Your successor will thank you, and in half a year you're that successor.
+
+? A report has to show the profit margin per region. Where is the margin calculated?
+* In a measure, as sum of profit divided by sum of sales
+- As a column in each row, then averaged
+- In the source file, by hand
+- In the title of the chart
+= Only a measure is worked out again for each region, from the sums that remain after filtering.

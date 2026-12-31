@@ -1,0 +1,93 @@
+# 1
+## 10 | start
+### From one value to a whole column
+In school mathematics a letter stands for one number. In data work, a name mostly stands for *many*: all prices, all ages, all temperatures of a year. Thinking in whole columns is the step that divides “I know some Python” from “I work with data in Python”, and it's worth going slowly here.
+
+Say you have the temperatures of a week in Fahrenheit and want Celsius. The beginner's way is a loop with an empty list and `append`. The data way states what is wanted, for each element, in one line.
+
+```run Three ways to the same list: read them from top to bottom
+fahrenheit = [68, 77, 95, 104, 86]
+
+# 1. step by step
+celsius = []
+for f in fahrenheit:
+    celsius.append(round((f - 32) * 5 / 9, 1))
+print(celsius)
+
+# 2. a list comprehension: the same loop, in one line
+print([round((f - 32) * 5 / 9, 1) for f in fahrenheit])
+
+# 3. only the hot days
+print([f for f in fahrenheit if f > 90])
+```
+
+Read a comprehension from the middle: *for each f in fahrenheit*, *if* it passes the test, take *this expression*. In brackets you get a list; with curly brackets a set or a dictionary; with round ones a generator that hands out one value at a time and needs almost no memory.
+
+| Written | Gives | Memory |
+| `[x * x for x in data]` | A list with all results | All at once |
+| `{x % 3 for x in data}` | A set, without repeats | One per different value |
+| `{w: len(w) for w in words}` | A dictionary | One entry per word |
+| `(x * x for x in data)` | A generator | One value at a time |
+
+### Which container for which job?
+Four containers cover nearly everything. Choosing the right one isn't a matter of taste: it decides whether your program needs a second or an hour.
+
+| Container | Order | Can change | Finding a value | Use it for |
+| List `[ ]` | Yes | Yes | Looks at each element | A column, a series of measurements |
+| Tuple `( )` | Yes | No | Looks at each element | A record: (name, age, city) |
+| Set `{ }` | No | Yes | At once | “Have I seen this already?” |
+| Dictionary `{k: v}` | As inserted | Yes | At once, by key | Looking something up, counting |
+
+```run The same question, asked of a list and of a set
+import time
+
+ids = list(range(200_000))
+as_set = set(ids)
+wanted = range(199_000, 199_300)
+
+start = time.perf_counter()
+found = sum(1 for w in wanted if w in ids)
+slow = time.perf_counter() - start
+
+start = time.perf_counter()
+found = sum(1 for w in wanted if w in as_set)
+fast = time.perf_counter() - start
+
+print(found, "found both times")
+print("the set was at least 100 times faster:", slow > 100 * fast)
+```
+
+The list is walked from the start for each question. The set calculates from the value where it must lie, and looks only there. With 300 questions and 200,000 elements, that's sixty million comparisons against three hundred.
+
+### Names are labels, not boxes
+The most expensive misunderstanding in Python: `b = a` copies *nothing*. It sticks a second label onto the same object. If the object can change (list, dictionary, table), the change is visible under both names.
+
+```worked Two names, one list
+given: a = [1, 2, 3], then b = a, then b.append(4)
+find: What a contains
+- `b = a` | both names point to the same list
+- `b.append(4)` | this one list gets longer
+- a | is still a label on it
+answer: [1, 2, 3, 4]. If you want a copy: b = a.copy(). For lists inside lists you need copy.deepcopy.
+```
+
+! The same trap waits in functions. `def add(x, basket=[])` creates the empty list *once*, when the function is defined. Every call without a basket then shares it. Write `basket=None` and create the list inside.
+
+### How professionals set up their work
+A data project lives longer than one evening. Three habits cost five minutes and save days. **One environment per project**: `python -m venv .venv`, so that project A may use another version of a library than project B. **A list of what's installed**, `requirements.txt`, with versions, so that a colleague gets the same numbers. And **notebooks for exploring, files for keeping**: in a notebook the cells can be run in any order, so what you see may come from a cell you've deleted since. Before you believe a result, choose “Restart and run all”.
+
+> If a loop only fills a list, it's a comprehension. If it needs two `if`s and a `try`, leave it a loop: nobody gets points for the shortest line.
+
+```exam
+2 | Why is `x in my_set` faster than `x in my_list`?
+A set is a hash table: the position is calculated from the value, on average O(1). A list is searched from the front, O(n).
+
+5 | Explain mutable and immutable types and show a consequence for function calls.
+Immutable objects (int, float, str, tuple) can't be changed after they're made; an “assignment” binds the name to a new object. Mutable ones (list, dict, set) can. A function receives a reference to the object: if it does `data.append(1)`, the caller sees the change; if it does `n = n + 1`, only the local name is bound anew, and the caller's value stays. Functions should therefore return new objects, or say clearly in their name that they change something.
+```
+? After `a = [1, 2]`, `b = a`, `b = b + [3]`: what is `a`?
+* [1, 2]
+- [1, 2, 3]
+- [3]
+- An error
+= `b + [3]` builds a new list and binds b to it. Only changing the list itself, as append does, would be seen through a.

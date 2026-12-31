@@ -1,0 +1,77 @@
+# 1
+## 12 | start
+### A new kind of machine, an old kind of care
+A bridge may only be opened when somebody has calculated its load. A medicine must be tested before it's sold. For systems with AI, such customs are only just being formed. But the thought behind them is old: whoever builds something powerful thinks *beforehand* about how it can do harm, and to whom.
+
+Harm rarely needs bad intent. The four roads that lead to it look quite harmless.
+
+| Road | Example | Who's hurt |
+| It's wrong | A health bot names a wrong dose | The one who trusted it |
+| It's right on average, wrong for some | Speech recognition understands one dialect badly | A group nobody tested |
+| Somebody abuses it | Forged voice of a relative asks for money | Third parties |
+| It works too well | Nobody checks any more, until the day it fails | Everybody, all at once |
+
+The fourth is the most underrated. At 60% right, people check each case. At 99% nobody checks, and the one mistake in a hundred passes unseen.
+
+### Hazard, risk, measure
+@ Hazard | A possible source of harm. | What could go wrong. | The bot answers questions about medicines.
+
+@ Risk | The combination of how probable a harm is and how severe it would be. | How bad, times how likely. | A wrong dose: rare, but possibly deadly.
+
+@ Mitigation | A measure that lowers the probability or the severity of a harm. | What we do about it. | On questions of dose, it only quotes the leaflet and points to a pharmacist.
+
+```run A risk list that sorts itself
+risks = [  # name, how likely 1-5, how severe 1-5
+    ("answers rudely", 3, 2),
+    ("invents a dose", 2, 5),
+    ("reveals another user's data", 1, 5),
+    ("too slow at the peak", 4, 1),
+    ("worse in Hindi than in English", 5, 3),
+]
+for name, likely, severe in sorted(risks, key=lambda r: (-r[1] * r[2], -r[2])):
+    print(f"{likely * severe:3}  {name}")
+```
+
+A product of two rough grades is a crude tool. Its value lies in the discussion that precedes it. One rule in addition: whatever has severity 5 is dealt with, no matter how improbable it seems. Multiplying must not make a death disappear.
+
+### Several nets, each with holes
+No single measure is tight. That's why one hangs several behind one another, and a mistake has to find the hole in *each*.
+
+```picture flow Five nets, one behind the other
+book | Training | the model learns to refuse some things
+shield | Input check | known attacks, forbidden topics
+key | Few rights | it can't do what it mustn't
+magnifier | Output check | personal data, dangerous content
+person | A person | for steps that can't be undone
+```
+
+```worked What several nets are worth
+given: Three independent checks let through 10%, 20% and 5% of the bad cases
+find: What gets through all three
+- Multiply | 0.10 × 0.20 × 0.05 = 0.001
+answer: One in a thousand. But only if they fail independently. If all three are the same model with three different prompts, they fall for the same trick, and the calculation is worthless.
+```
+
+### Fair to whom?
+Fairness sounds like one property and is several, and they can contradict one another. Should the same *share* of both groups be accepted? Should of those who'd really pay back the same share be accepted? Should a score of 0.7 mean the same in both groups? If the groups differ in their base rate, one can prove that these wishes can't all be fulfilled at once, except in special cases. So somebody has to decide which one counts here, and give reasons. That's a decision for people, not a setting for the software.
+
+What always works: measure *separately for each group*. An error of 5% on average can be 2% here and 19% there. And leaving out the column “gender” doesn't help much: the postcode, the school and the first name tell it anyway.
+
+### What the rules ask
+The laws differ from country to country and are changing quickly. The direction is similar everywhere: the more a system decides about people's lives (work, credit, health, police), the more is required. Usually that means: know your data, test and write down, let a person intervene, tell people that they're dealing with a machine, report accidents. Look up what applies where you work; what stands here is the spirit, not the letter.
+
+### Questions before every release
+1. Who could be harmed, also someone who never uses it?
+2. What's the worst plausible case, and how would we notice it?
+3. For which group is it worst, and did we measure that?
+4. How do we switch it off, and who may do it on a Sunday?
+5. What do we tell the person concerned, and where can he complain?
+
+> Let someone attack your system who hasn't built it. In an hour, a curious colleague finds more than you in a week, for you know how it's *meant* to be used.
+
+? Why isn't it enough to remove the column “gender” from the data?
+* Other columns, such as job or school, carry the same information
+- The model needs it to be accurate
+- It's forbidden by law everywhere
+- Then the table has too few columns
+= Such stand-ins are called proxies. Only measuring the results per group shows whether it's fair.

@@ -1,0 +1,71 @@
+# 5
+## 10 | start
+### Why there's a language for hurry
+A program in Python asks at each step: “What are you? A number? Which kind?” For a website, nobody notices. But if between a price arriving and your answer there's only a millionth of a second, every question is one too many. C++ asks nothing while running, since everything was settled *beforehand*, when translating. In return it demands more from you: you have to say what you mean, exactly.
+
+| What happens | Roughly how long |
+| One simple step of the processor | 0.3 billionths of a second |
+| Reading from the nearest cache | 1 billionth |
+| Reading from main memory | 80 to 100 billionths |
+| Asking the operating system for something | 100 to 1,000 billionths |
+| A packet across the hall and back | Some 1,000 to 10,000 billionths |
+
+Look at the second and third lines. Whoever finds his data in the cache is a hundred times quicker than one who has to fetch it. That's why in this language one can determine *where* things lie. That's its real speciality, more than anything else.
+
+### What happens between text and program
+```diagram From your text to machine code
+(main.cpp) -> [Preprocessor: puts in the headers] -> [Compiler: checks types, makes it fast] -> [Object file]
+[Object file] -> [Linker: joins all the parts] -> (Program)
+```
+
+The compiler isn't an enemy but the best colleague you'll have. What it finds costs you a second. What it doesn't find because you ignored its warning costs you a night. Always switch on all the warnings: `-Wall -Wextra`.
+
+```cpp The first program, with everything that matters
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> prices{101, 99, 105};   // knows its size, tidies up after itself
+    long long total = 0;                      // say how large it may become
+    for (int p : prices) total += p;
+    std::cout << "average " << double(total) / prices.size() << '\n';
+}
+```
+
+Three things are different from Python. Each variable has a type that never changes. Dividing two whole numbers cuts off the decimals, so one of them is made into a `double`. And it isn't the space at the beginning that holds a block together, but the curly brackets.
+
+### Value, address, second name
+In Python, a name is a label on an object. In C++, a variable *is* the place in memory. If you write `b = a`, everything is copied. That's clear and safe, and expensive with a million elements. So there are two ways of not copying.
+
+```compare Pointer `int* p = &a` | Reference `int& r = a`
+What it is | A variable containing an address | A second name
+Can it be empty? | Yes: `nullptr` | No
+Can it point elsewhere later? | Yes | No
+How to reach the value | `*p` | `r`
+same: Both avoid copying, and both become dangerous if the original is gone.
+```
+
+The ordinary way of handing something large to a function is `const std::vector<int>& data`: “I only look, I don't copy, and I promise not to change anything.” You'll read this line thousands of times.
+
+### Two kinds of memory
+What you create in a function lies on the **stack**: extremely quick, and gone when the function ends. What has to live longer or is very large lies on the **heap**. In old programs one had to give it back oneself. If one forgot, memory leaked. If one did it twice, the program crashed. Today one lets objects take care of it: a `std::vector` or `std::unique_ptr` returns its memory by itself when its life ends. This idea has the unwieldy name RAII and is the most important one in modern C++.
+
+```worked What's wrong here?
+given: A function creates `int x = 5;` and returns `&x`
+find: Why that's a disaster
+- x lies on the stack of the function | it lives only as long as the function runs
+- After the return | the place belongs to somebody else
+- Whoever reads there | gets something at random, often even the 5, for a while
+answer: A dangling pointer. The nasty part: in the test it often works. This is called *undefined behaviour*, and tools such as `-fsanitize=address` find it.
+```
+
+> Rule for the first year: no `new`, no `delete`. Whoever uses `vector`, `string` and `unique_ptr` avoids nine of ten classical mistakes, and loses no speed.
+
+! An `int` ends at about 2.1 billion. The product of two prices goes beyond it easily, and nothing warns you. For sums of money, `long long`.
+
+? What does `7 / 2` give in C++?
+* 3
+- 3.5
+- 4
+- An error
+= Both are whole numbers, so the result is too. `7 / 2.0` would be 3.5.

@@ -1,0 +1,66 @@
+# 1
+## 10 | start
+### Two people clear a shelf
+Imagine a long shelf of books, sorted by thickness, and you need two that are together exactly 16 cm thick. One person tries each book with every other: with 1,000 books that's half a million attempts. Two people do it better. One stands at the thin end, the other at the thick one. Is the pair too thick? Then the right one takes a step inwards. Too thin? Then the left one. After at most 999 steps they meet, and you know it for certain.
+
+```sim Too large: right moves. Too small: left moves
+==> python
+books = [2, 4, 5, 7, 9, 11, 14]
+left = 0
+right = 6
+while left < right:
+    both = books[left] + books[right]
+    if both == 16:
+        break
+    if both > 16:
+        right = right - 1
+    else:
+        left = left + 1
+print(books[left], books[right])
+```
+
+### Why no pair is overlooked
+That's the question which separates the method from a trick. Suppose the thickest book together with the *thinnest* is already too thick. Then it's too thick with *each* of the others, for they're all thicker than the thinnest. So the thickest can go, for ever, without our having tried a single one of its other pairs. Each step throws away a whole row of pairs in one go. This argument only works because the shelf is sorted.
+
+$ from n(n − 1) ÷ 2 pairs to at most n − 1 steps | With a million elements: 500 billion against a million.
+
+### Three shapes of the same idea
+| Shape | How they walk | Typical tasks |
+| Towards each other | From both ends to the middle | Pairs with a sum, mirror words, water between walls |
+| In the same direction | A quick one looks, a slow one writes | Remove duplicates, move zeros to the end |
+| A window | Right opens, left follows | The longest piece with some property |
+
+The second shape deserves a look, since it needs no additional memory. The quick one reads each element. Only when it finds something worth keeping does the slow one write it to its place and take a step.
+
+```sim Remove duplicates from a sorted list, in place
+==> python
+a = [3, 3, 5, 8, 8, 8, 9]
+slow = 0
+for fast in range(1, 7):
+    if a[fast] != a[slow]:
+        slow = slow + 1
+        a[slow] = a[fast]
+print(a[:slow + 1])
+```
+
+& two-pointers
+
+### When does it work?
+Ask one question: *can I say after each comparison with certainty which of the two may move, without losing a solution?* If the answer hangs on luck, it isn't a task for two pointers. In a sorted row, the sum gives the direction. In an unsorted one it says nothing, and you first have to sort (n log n), or you take a hash table.
+
+```worked Sort first, or a hash table?
+given: Find two numbers with the sum 16. The list isn't sorted, and the original places are wanted
+find: The better way
+- Sort and two pointers | n log n, but the places get mixed up
+- Hash table | n, and the places stay known, n of extra memory
+answer: The hash table. If the list were sorted already, or memory were scarce, two pointers would win.
+```
+
+> Say aloud for each pointer what it means: “Everything left of slow is finished.” Such a sentence is called an invariant. With it, the borders fall into place by themselves.
+
+? The smallest and the largest number are together too small. Which pointer moves, and why?
+* The left one: the smallest is too small even with the largest partner
+- The right one: it's too large
+- Both at once
+- Neither, there's no solution
+= With every other partner the smallest would give an even smaller sum. So it can go.

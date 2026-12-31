@@ -1,5 +1,6 @@
 import type { Block } from "@witness/shared";
-import { parseNotes } from "../desk/notes/parse.js";
+import { minutesFor, parseNotes } from "../desk/notes/parse.js";
+import { withMore } from "../more.js";
 
 export type StackChapter = { number: number; title: string; minutes: number; blocks: Block[] };
 
@@ -19,7 +20,10 @@ export function readStackChapters(text: string): { prefixes: string[]; chapters:
 const HEAD = "/** Written by `pnpm gen:chapters` from packages/content/chapters: don't edit. */\n";
 
 /** The generated files, by path in `src/chapters`. */
-export function renderStackChapters(files: [name: string, text: string][]): Record<string, string> {
+export function renderStackChapters(
+  files: [name: string, text: string][],
+  more: [prefix: string, text: string][] = [],
+): Record<string, string> {
   const read = files.map(([name, text]) => {
     try {
       return { name, ...readStackChapters(text) };
@@ -42,6 +46,29 @@ export function renderStackChapters(files: [name: string, text: string][]): Reco
         ),
       )
       .join("\n")}\n];\n`;
+  // What is added to the other sections. `for: spring go` on top: the same text for those courses.
+  const added = more.map(([name, text]) => {
+    const names = /^for: (.+)$/m.exec(text)?.[1] ?? name;
+    const { parts } = withMore(text.replace(/^for: .+$/m, ""), "", `more/stack/${name}.txt`);
+    return { name, prefixes: names.trim().split(/\s+/), parts: [...parts] };
+  });
+  for (const { name, parts } of added)
+    out[`more/${name}.ts`] =
+      `import type { Block } from "@witness/shared";\n\n${HEAD}/** By the end of a section's id: “-1-2” is the second section of module 1. */\n// prettier-ignore\nexport const MORE: Record<string, Block[]> = {\n${parts.map(([id, blocks]) => `  ${JSON.stringify(id)}: ${JSON.stringify(blocks)},`).join("\n")}\n};\n`;
+  const minutes = new Map<string, number>();
+  const loads = new Map<string, string[]>();
+  for (const { name, prefixes, parts } of added)
+    for (const prefix of prefixes) {
+      loads.set(prefix, [...(loads.get(prefix) ?? []), `() => import("./more/${name}.js")`]);
+      for (const [id, blocks] of parts)
+        minutes.set(prefix + id, (minutes.get(prefix + id) ?? 0) + minutesFor(blocks));
+    }
+  out["more-load.ts"] =
+    `import type { Block } from "@witness/shared";\n\n${HEAD}// prettier-ignore\nexport const STACK_MORE_FILES: Record<string, (() => Promise<{ MORE: Record<string, Block[]> }>)[] | undefined> = {\n${[...loads].map(([prefix, files]) => `  ${prefix}: [${files.join(", ")}],`).join("\n")}\n};\n\n/** The minutes that the added text takes. */\n// prettier-ignore\nexport const STACK_MORE_MINUTES: Record<string, number> = {\n${[
+      ...minutes,
+    ]
+      .map(([id, count]) => `  ${JSON.stringify(id)}: ${String(count)},`)
+      .join("\n")}\n};\n`;
   out["load.ts"] =
     `import type { StackChapter } from "./render.js";\n\n${HEAD}export const STACK_CHAPTER_FILES: Record<\n  string,\n  (() => Promise<{ CHAPTERS: StackChapter[] }>) | undefined\n> = {\n${read.map(({ name }) => `  ${/^\w+$/.test(name) ? name : JSON.stringify(name)}: () => import("./text/${name}.js"),`).join("\n")}\n};\n`;
   return out;

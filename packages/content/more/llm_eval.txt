@@ -1,0 +1,71 @@
+# 1
+## 12 | start
+### Why “it looks good” isn't enough
+You change one sentence of the prompt, ask your three favourite questions, and all three answers have become better. So you release it. The next day complaints arrive: the bot now answers in English when asked in Hindi. You had never tried that. The trouble with systems that produce text is that *every* change affects *everything*, and the eye only sees what it looks at.
+
+| An ordinary program | A system with a language model |
+| The same input, the same output | Each time a little different |
+| Right or wrong | Better or worse, and for whom? |
+| A change affects one place | A change affects all answers |
+| A test compares two values | A test must judge a text |
+
+An **evaluation**, in short an *eval*, is a fixed list of tasks, a rule by which each answer is judged, and a number at the end. With it, “I have the feeling” becomes “87 of 100, before it was 82”.
+
+### The luck of the demo
+```worked How convincing is a perfect demo?
+given: A system is right 80% of the time. You show 5 questions.
+find: The chance that all five are fine
+- One is fine | 0.8
+- Five in a row | 0.8⁵ = 0.328
+answer: In every third demo, a system that fails one user in five looks flawless.
+```
+
+And that's with questions chosen by chance. In a demo one chooses the ones that worked yesterday.
+
+### How many tasks does one need?
+A share measured with n tasks has an uncertainty. A handy formula for the range in which the true value lies about 95 times in 100:
+
+$ p ± 2 × √(p(1 − p) ÷ n) | Four times as many tasks halve the uncertainty.
+
+```run How exact is “85 per cent”?
+import math
+
+for n in (20, 100, 400, 2000):
+    margin = 2 * math.sqrt(0.85 * 0.15 / n)
+    print(f"{n:5} tasks: 85% means {0.85 - margin:.1%} to {min(1, 0.85 + margin):.1%}")
+```
+
+With 20 tasks, 85% and 75% can't be told apart. With 100, a difference of ten points becomes visible, not one of two. Before you announce an improvement, check whether it's larger than the noise. And if you compare two versions on the *same* tasks, count only the tasks where they differ: that's much more sensitive.
+
+### Where do good tasks come from?
+| Source | Good for | Watch out |
+| Real questions of users, without personal data | The daily business | Rare but dangerous cases are missing |
+| Mistakes that were reported | They must never return | Only grows if somebody enters them |
+| Experts who think up hard cases | The borders | Too clever, unlike real questions |
+| Written by a model, checked by people | Many variants quickly | All in the same style |
+
+Begin with 30 to 50. Sort them into groups: ordinary, difficult, forbidden, off-topic, other languages. Look at the result *per group*. An average of 88% may hide 97% for ordinary questions and 40% for Hindi.
+
+### Ways to judge, from hard to soft
+```picture flow From cheap and certain to expensive and fine
+check | Code decides | right number? valid form? contains the name?
+book | Compared | with a model answer
+robot | A model judges | by written rules
+teacher | A person judges | for the hard cases
+```
+
+Always take the leftmost way that's possible. If the answer is to be a date, compare dates and don't ask a second model whether it likes the text. If a model has to judge, give it questions with yes or no (“Does it name the deadline?”) rather than “rate from 1 to 10”, and check on 50 cases whether it agrees with people.
+
+### From error to category
+The most productive hour of the whole job needs no software. Take 50 bad answers and write one short note next to each: “wrong document found”, “right document, wrong number”, “too long”, “invented a rule”. Then count. Nearly always, two or three kinds make up most of it, and it's now clear what to repair first. Teams that skip this hour swap models for weeks although the search was at fault.
+
+! If you tune the prompt until your test list is perfect, you've trained on the test. Keep a second list that's opened rarely.
+
+> Write the test for a mistake before you repair it. Then you see it fail, see it pass, and it'll never come back unnoticed.
+
+? Version B solves 43 of 50 tasks, version A 41 of 50. What do you conclude?
+* Nothing certain: the difference lies within the noise
+- B is clearly better
+- A is clearly better
+- Both are useless
+= With 50 tasks the uncertainty is about ±10 points. Two tasks more can be chance.

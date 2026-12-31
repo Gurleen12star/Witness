@@ -1,0 +1,85 @@
+# 1
+## 10 | start
+### Ask somebody who has it a little easier
+You sit in the last row of a dark cinema and want to know which row it is. You ask the person in front of you. He doesn't know either, and asks the one in front of him. The one in the first row simply *knows*: “one”. Then the answer comes back, each adds one, and it reaches you. Nobody counted, everybody only did two small things: ask, and add one.
+
+That's recursion. It consists of exactly three parts, and if one is missing it doesn't work.
+
+| Part | In the cinema | In the code |
+| The simple case | The first row knows its number | `if n == 1: return 1` |
+| A smaller problem | The one in front of me | `row(n - 1)` |
+| Make mine out of it | Plus one | `return row(n - 1) + 1` |
+
+```sim Going down, and coming back up
+==> python
+def fact(n):
+    if n == 1:
+        return 1
+    rest = fact(n - 1)
+    return n * rest
+
+print(fact(4))
+```
+
+Follow the simulation and look at the pile: the calls stand on top of one another, each waiting for the one above it. fact(4) can't multiply before fact(3) has answered. Only when 1 comes back does the pile shrink again.
+
+### The leap of faith
+Beginners try to follow every call in the head and get lost at the third. Don't. *Believe* that the function already works for the smaller case, and only check two things: is the simple case right? And if the answer for the smaller one is right, do I build the right one out of it? If both hold, it's right for all. In mathematics this is called induction, and it's the same thought.
+
+```worked Write one yourself: the sum of the digits
+given: 5,274 should give 18
+find: The three parts
+- The simple case | a number below 10 is its own sum
+- Smaller | cut off the last digit: 5,274 → 527
+- Put together | digits(527) + 4
+answer: digits(n) = n if n < 10, otherwise digits(n // 10) + n % 10. Believe that digits(527) is 14: then 14 + 4 = 18. Right.
+```
+
+### When it explodes
+A function that calls itself *once* makes a chain. One that calls itself *twice* makes a tree, and trees grow frighteningly.
+
+```run Counting the calls of Fibonacci
+calls = 0
+
+def fib(n):
+    global calls
+    calls += 1
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+
+for n in (5, 10, 20, 25):
+    calls = 0
+    value = fib(n)
+    print(f"fib({n}) = {value:6}   calls: {calls:7,}")
+
+known = {}
+def quick(n):
+    if n < 2:
+        return n
+    if n not in known:
+        known[n] = quick(n - 1) + quick(n - 2)
+    return known[n]
+
+print("with a memory, fib(90) =", quick(90))
+```
+
+The trouble isn't the recursion but the forgetting: fib(3) is calculated afresh thousands of times. As soon as it writes down what it has worked out, the monster becomes tame. That's the bridge to dynamic programming.
+
+& recursion
+
+### Recursion or loop?
+```compare Recursion | Loop
+Reads like | The definition of the problem | The course of the work
+Memory | One slip per level | Mostly constant
+Fits | Trees, folders in folders, all combinations | Lists, counting
+Danger | The pile overflows (in Python at about 1,000) | Runs for ever
+same: Each can be turned into the other, if need be with a stack of one's own.
+```
+
+> Say one sentence before you write: “This function returns, for a given n, …”. If you can't finish the sentence, the function isn't ready to be written.
+
+? What happens if the simple case is missing?
+* It calls itself until the stack is full, and crashes
+- It returns 0
+- It runs once and stops
+- The computer finds a simple case itself
+= Without an end, one slip after another is put on the pile.

@@ -1,0 +1,72 @@
+# 6
+## 10 | start
+### One cook, and a kitchen with long ways
+A cook works incredibly quickly: three billion movements a second. But what he needs lies in different places. The salt stands next to him. The rice is in the cupboard. The onions are in the cellar. If he walks to the cellar for each single onion, he spends his day on the stairs, however quick his hands are. *That's* a modern computer. The hands haven't been the problem for thirty years. The ways are.
+
+| Where | How far, in time | If one step were a second |
+| Register | 0.3 ns | 1 second |
+| L1 cache | 1 ns | 3 seconds |
+| L2 cache | 4 ns | 12 seconds |
+| L3 cache | 15 to 40 ns | 1 to 2 minutes |
+| Main memory | 80 to 100 ns | 5 minutes |
+| SSD | 100,000 ns | 4 days |
+| Network, there and back over an ocean | 150,000,000 ns | More than 10 years |
+
+Read the right-hand column twice. Fast programs aren't written by clever commands but by *seldom going to the cellar*.
+
+### Take a whole crate
+When the cook does go down, he doesn't bring one onion but a crate. Memory works the same way: always 64 bytes at once, a **cache line**. If your data lie next to one another, the next fifteen numbers come for free. If they're scattered, each one costs a walk.
+
+```run The same sum, along the shelves and across them
+import time
+import numpy as np
+
+n = 3000
+a = np.ones((n, n))                 # rows lie side by side in memory
+
+def timed(f):
+    best = 1e9
+    for _ in range(3):
+        start = time.perf_counter()
+        f()
+        best = min(best, time.perf_counter() - start)
+    return best
+
+along = timed(lambda: sum(a[i, :].sum() for i in range(n)))
+across = timed(lambda: sum(a[:, j].sum() for j in range(n)))
+print("same result:", a.sum() == n * n)
+print("across is slower:", across > along)
+print("9 million numbers each time")
+```
+
+Same numbers, same amount of arithmetic. Only the *order* is different. The factor is usually between 3 and 20.
+
+### An assembly line in the processor
+A command isn't done in one go. Fetch, understand, carry out, write back. As with laundry, one doesn't wait until the first load is dry before washing the second one: while one is drying, the next is in the machine. This is a **pipeline**, and that's why several commands are being worked on at every moment.
+
+It gets stuck at an `if`. Which way does it go on? The processor doesn't wait, it *guesses*, by what happened the last few times. If it's right (well over 95% in ordinary programs), nothing was lost. If it's wrong, everything begun has to be thrown away: 15 to 20 steps lost.
+
+```worked What does guessing wrong cost?
+given: A loop over 1 million elements with one `if`. A wrong guess costs 15 steps, everything else 2 steps per round.
+find: The cost with sorted and with random data
+- Sorted | the answer changes once: nearly no wrong guesses: 2 million steps
+- Random | half are guessed wrongly: 500,000 × 15 = 7.5 million on top
+answer: 2 against 9.5 million, nearly five times as slow, for exactly the same work. Predictable is fast.
+```
+
+### Average speed is the wrong question
+For a website, the mean counts. In trading, the *worst* moments count, for the market moves just when a lot is happening. If a system answers in 2 microseconds and in 200 one time in a thousand, it has a problem precisely at the most important second of the day. That's why one speaks of the 99th percentile (**p99**), and of **jitter**, the trembling of the answering time.
+
+Where does the trembling come from? The operating system interrupts and lets somebody else have a turn. Memory is requested. A lock is waited for. A page is read from the disk. Almost everything that you'll learn in this course has the aim of keeping these four away from the *hot path*: request everything beforehand, reserve a core for yourself, avoid locks, never touch the disk.
+
+### Measure, for you're guessing wrongly too
+Even experienced people guess wrongly where the time goes. So: a measurement first (`perf` counts cache misses and wrong guesses for you), then *one* change, then measure again. And beware of the compiler: if your test doesn't use its result, it's removed altogether, and you admire a program that does nothing in 0 nanoseconds.
+
+> When somebody shows you a faster program, ask: faster on average or in the worst case? With the cache warm or cold? On which machine?
+
+? Why is it quick to go through an array from front to back?
+* Neighbours arrive together in one cache line, and the processor fetches the next one ahead
+- Because arrays are always small
+- Because the compiler removes the loop
+- Because arrays lie in registers
+= One access brings 64 bytes. And a regular pattern is recognised and fetched beforehand.

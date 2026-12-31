@@ -1,0 +1,74 @@
+# 6
+## 12 | start
+### Four questions, each harder than the last
+A shop's sales fell by 12% in June. Whoever only reports this has done the first of four jobs. Analysts, and the certificates for them, sort their work by the question it answers.
+
+| Kind | Question | For the shop | What it needs |
+| Descriptive | What happened? | Sales fell by 12% | Clean data, honest totals |
+| Diagnostic | Why? | Only the shop at the station lost; its street was dug up | Comparing groups |
+| Predictive | What will happen? | July will stay about 10% low | A model, and past data |
+| Prescriptive | What should we do? | Move staff and stock to the other shop | Goals, costs, a decision |
+
+Each step stands on the one below. A forecast built on wrongly added sales is wrong with three decimals. That's why this course spends its whole time on the first two: they're the part that's needed every day, and the part most often done badly.
+
+### What kind of number is it?
+Before you calculate with a column, ask what its values *allow*. A postcode consists of digits, and yet the average postcode is nonsense. There are four levels.
+
+| Scale | What you may do | Examples | Middle value |
+| Nominal | Only: same or different | City, blood group, postcode | Mode |
+| Ordinal | Also: more or less | School grades in words, T-shirt sizes, stars | Median |
+| Interval | Also: add and subtract | Temperature in °C, year | Mean |
+| Ratio | Also: multiply, “twice as much” | Weight, price, age | Mean, all others |
+
+20 °C isn't “twice as warm” as 10 °C, for zero degrees isn't “no warmth” but an agreement. 20 kg *is* twice as heavy as 10 kg. The difference looks pedantic, until somebody writes “satisfaction rose by 30%” because the average of stars went from 3.0 to 3.9.
+
+```worked Which middle is allowed?
+given: Answers to “How was the service?”: very bad, good, good, okay, very good, good, bad
+find: A middle that makes sense
+- The scale | words with an order, unknown distances: ordinal
+- Sorted | very bad, bad, okay, good, good, good, very good
+- The 4th of 7 | good
+answer: The median is “good”. A mean would need the assumption that from “bad” to “okay” is as far as from “good” to “very good”.
+```
+
+### Who did you ask?
+The whole group you want to know something about is the **population**. What you really have is a **sample**. A good one is a small picture of the whole; a bad one is a picture of who was easy to reach.
+
+- **By chance**: everybody has the same chance. The standard, if you have a list of everybody.
+- **In layers**: divide first (by city, by age), then by chance in each part. Better when groups differ strongly.
+- **In clusters**: draw 20 schools by chance and ask everybody there. Cheap, less exact.
+- **Whoever comes by**: quick, and nearly always slanted.
+
+Three kinds of slant occur again and again. In **self-selection**, the angry ones and the enthusiasts write reviews, the others don't. With **survivors**, you study companies that exist today and don't see those that went bankrupt with the same strategy. And in **leading questions**, “Don't you agree that …?” gets its answer before anybody thinks.
+
+### The way of a project
+```picture flow Six stations, and mostly you go back once
+chat | Ask | which decision hangs on it?
+folder | Get | where from, who collected it, when?
+broom | Clean | types, gaps, duplicates
+magnifier | Explore | distributions, groups, outliers
+chart-up | Show | one finding per picture
+handshake | Decide | what do we do on Monday?
+```
+
+About half the time goes into the third station, and that isn't bad luck but the job. Keep a diary there: “dropped 14 rows with amount below 0, all of them test bookings, confirmed by the till team on 3 June”. In three months somebody will ask, and it'll be you.
+
+### An honest table is better than a clever chart
+```run Averages of averages: a mistake that's in half of all reports
+shops = {"station": (900, 45_000), "park": (100, 20_000)}  # customers, takings
+per_shop = {name: money / people for name, (people, money) in shops.items()}
+print("per customer:", per_shop)
+print("average of the averages:", sum(per_shop.values()) / 2)
+print("the real average:       ", sum(m for _, m in shops.values()) / sum(p for p, _ in shops.values()))
+```
+
+125 against 65. Both shops count the same in the first number, although one has nine times as many customers. Rule: never average averages; go back to the sums and the counts.
+
+> Ask before each analysis: “If the result is A, what will you do? And if it's B?” If both answers are the same, nobody needs the analysis.
+
+? Which middle value may be used for T-shirt sizes S, M, L, XL?
+* The median
+- The mean
+- The standard deviation
+- None at all
+= The sizes have an order, so there's a middle one. The distances between them aren't defined, so there's no mean.

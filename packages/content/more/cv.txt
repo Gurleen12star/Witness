@@ -1,0 +1,74 @@
+# 1
+## 12 | start
+### What a camera writes down
+Behind the lens sits a chip with millions of tiny wells. While the shutter is open, light falls in, and each well counts how much. After that, all that's left of the sunset is a table of numbers. Each entry is a **pixel**. 0 means no light, 255 means as much as the scale allows. That's the whole of what a machine gets to see: no cat, no sky, only a table.
+
+For colour, there are three such tables, one each for red, green and blue. So a photo has three dimensions: height, width, channels.
+
+```run Build a picture by hand and look at it as text
+import numpy as np
+
+pic = np.zeros((7, 9), dtype=np.uint8)
+pic[1:6, 4] = 255        # a vertical stroke
+pic[3, 1:8] = 255        # a horizontal one
+for row in pic:
+    print("".join("#" if v > 127 else "." for v in row))
+print("shape:", pic.shape, " bright pixels:", (pic > 127).sum(), "of", pic.size)
+```
+
+You've just drawn a plus sign by changing numbers. Filters, face recognition and self-driving cars do nothing else in principle: numbers in, numbers out.
+
+### How large is a picture?
+```worked A photo from a phone
+given: 4,000 × 3,000 pixels, 3 colours, 1 byte per value
+find: The size in memory, and what a model gets
+- Values | 4,000 × 3,000 × 3 = 36,000,000
+- Memory | 36 MB, though the JPEG on the phone has only 4 MB
+- Shrunk to 224 × 224 × 3 | 150,528 values
+answer: The model sees less than half a per cent of the numbers. For “cat or dog” that's plenty. For a tiny crack in a bridge, the crack may be gone.
+```
+
+JPEG gets its 4 MB by leaving out what the eye hardly notices: fine changes of colour in small blocks. For holiday photos that's wonderful. For medical pictures and for learning from measurements, PNG or a raw format is safer, since they lose nothing.
+
+### The traps of the first week
+Four small things cost beginners whole days, because no error message appears and the pictures are merely “somehow wrong”.
+
+| Trap | What you see | Cure |
+| BGR in place of RGB | Blue faces | One well-known library reads blue first: turn the channels round |
+| Height before width | A picture lying on its side, or an index error | `picture[y, x]`: the row comes first |
+| 0 to 255 or 0 to 1 | All black or all white | Print the smallest and the largest value |
+| Channels first or last | “expected 3 channels, got 224” | (3, H, W) here, (H, W, 3) there: `transpose` |
+
+! `uint8` runs over. 200 + 100 gives 44, a bright place turns dark. Convert to decimals before you calculate, and cut back to 0 to 255 at the end.
+
+### Why seeing is harder than it looks
+Move the cat ten pixels to the right. For you, nothing has changed. In the table, nearly *every* number has. The same happens with evening light, a turned head, a chair in front of it. A method that compares pixel with pixel fails at once.
+
+| What changes | What a good method must do |
+| Position | Find the thing everywhere |
+| Size | Recognise it near and far |
+| Light | Look at differences, not absolute brightness |
+| Angle | Know several views |
+| Covered parts | Get by with pieces |
+| Within the class | Accept a thin and a fat cat |
+
+From this list one can nearly derive the network that won: small windows that slide over the whole picture (position), look at differences (light), and are stacked, so that ever larger pieces come into view (size). You'll build it in the modules to come.
+
+### The four questions one can ask of a picture
+```picture parts From rough to fine
+label | Classification | what is in it?
+target | Detection | where, with a box?
+scissors | Segmentation | which pixels exactly?
+person | Pose | how do the joints stand?
+```
+
+Each step costs more work, above all when labelling. To put one name on a photo takes two seconds, a box ten, an exact outline several minutes. So take the roughest question that still solves your problem. Whether a parking space is free can be answered with “yes or no”; nobody needs the outline of the car.
+
+> Always look at twenty pictures *after* all the preparation, exactly as the network gets them. Half of all bugs in image projects can be seen with the naked eye there.
+
+? A photo has the shape (3000, 4000, 3). What is the 3000?
+* The height: the number of rows
+- The width
+- The number of colours
+- The brightness
+= In a table the row comes first, so the height stands in front.

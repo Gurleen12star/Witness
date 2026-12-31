@@ -1,0 +1,62 @@
+# 1
+## 10 | start
+### Build the smallest one first
+Whoever wants to understand a car engine takes a moped apart. In this course the moped is a model that knows only one thing: which letter tends to follow which. It's called a **bigram model**, “bi” for two. It writes nonsense, but it already has everything the great models have: a vocabulary, training data, probabilities, a loss, a way of writing. Everything that follows (attention, layers, billions of numbers) improves one single point: how much of the text before is taken into account.
+
+| Part | In the moped | In a large model |
+| Vocabulary | 27 signs | Some 100,000 pieces |
+| Looks back | 1 sign | Up to a million pieces |
+| Numbers inside | 27 × 27 = 729 | Hundreds of billions |
+| Learned by | Counting | Walking downhill |
+| Writes by | Throwing dice, sign by sign | The same |
+
+```worked Counting by hand
+given: The text “banana.” with the full stop as the sign for the end
+find: What follows the letter a
+- a stands at places 2, 4 and 6
+- After them | n, n, the full stop
+- Probabilities | n: 2/3, full stop: 1/3, all others: 0
+answer: After “a” comes “n” with 67%. That's the whole training for one row of the table.
+```
+
+### The danger of zero
+In our text no “x” ever came after “a”. So the model says: impossible, probability 0. If it now meets “taxi”, it's infinitely surprised, and the calculation breaks. Remedy: pretend that you've seen each pair once more than you really have. This is called **smoothing**. It takes a little from the frequent pairs and gives it to those never seen. Large models have no such zeros, for a softmax never gives exactly 0.
+
+### Measuring surprise
+How good is a model of text? One doesn't ask whether it guessed the next sign correctly. One asks how much probability it gave to the sign that really came.
+
+$ loss = −(1 ÷ N) Σ ln p(sign that came) | 0 would be a prophet. ln 27 ≈ 3.30 is somebody who guesses blindly among 27 signs.
+
+```run Surprise, for four degrees of confidence
+import math
+
+for p in (1.0, 0.5, 0.1, 1 / 27):
+    print(f"gave it {p:.3f}  ->  surprise {abs(math.log(p)):.2f}")
+print("perplexity of a loss of 2.45:", round(math.exp(2.45), 1))
+```
+
+The last line shows a clearer way of saying the same thing. e to the power of the loss is called **perplexity**: with a loss of 2.45, the model hesitates as if it had to choose among about 11.6 equally probable signs. Before training it was 27.
+
+### What the moped can't do
+It forgets everything except the last sign. After “q” it knows that “u” follows. But in “the queen took off her …” the word “queen” decides about the end, and it's long gone. One could look back two signs, or three. Then the table grows: 27² rows, 27³, and with ten signs it's larger than any computer's memory, and nearly every row empty, since hardly any sequence of ten occurs twice.
+
+```worked How the table explodes
+given: 27 signs, one row for every possible past
+find: The number of rows for 1, 3, 5 and 10 signs of memory
+- 1 | 27
+- 3 | 27³ = 19,683
+- 5 | 27⁵ ≈ 14.3 million
+- 10 | 27¹⁰ ≈ 2 × 10¹⁴
+answer: Counting is a dead end. One needs a function that *calculates* the probabilities from the past, and treats similar pasts similarly. That's what a neural network is for.
+```
+
+Exactly at this point the history of language models turns: from tables to networks. The next modules follow it, step by step, and at each step you can measure the loss and see what the new part was worth.
+
+> Always write down the loss of blind guessing, ln of the size of the vocabulary. If your untrained network doesn't start near it, there's a mistake in the code.
+
+? A model has a vocabulary of 65 signs and hasn't been trained. Near which loss should it begin?
+* ln 65 ≈ 4.17
+- 0
+- 65
+- 1
+= All 65 are equally probable: −ln(1/65) = ln 65.

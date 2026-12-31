@@ -1,0 +1,65 @@
+# 1
+## 10 | start
+### The emergency room doesn't sort
+In an emergency room, it's not who comes first that's treated first, but who's worst off. So somebody has to know at every moment who the most urgent one is. Must he sort all the waiting people for that? No. Nobody needs to know who's 17th. One needs *only* the first, again and again, while new ones keep coming in. A **heap** does exactly this, and because it promises less than a sorted list, it's cheaper.
+
+| | Unsorted list | Sorted list | Heap |
+| New one arrives | O(1) | O(n) | O(log n) |
+| Who's the most urgent? | O(n) | O(1) | O(1) |
+| Call him in | O(n) | O(1) | O(log n) |
+| Both a million times | Hopeless | Hopeless | Two seconds |
+
+### One rule: no child before its parent
+Think of a tree that's filled level by level, from left to right, without gaps. In a **min-heap**, one rule holds for each node: *it's not larger than its children*. From this follows that the smallest stands at the top. Nothing follows about left and right: the second smallest is one of the two children, but which one is open.
+
+Since there are no gaps, no arrows are needed. The tree lies in an array, and the family is found by arithmetic.
+
+$ children of i: 2i + 1 and 2i + 2, parent of i: (i − 1) ÷ 2, rounded down | Counting from 0.
+
+```sim A 2 arrives and climbs up
+==> python
+heap = [3, 8, 5, 12, 9, 7, 2]
+i = 6
+while i > 0:
+    parent = (i - 1) // 2
+    if heap[i] >= heap[parent]:
+        break
+    heap[i], heap[parent] = heap[parent], heap[i]
+    i = parent
+print(heap)
+```
+
+Sinking works the other way: if the top is taken away, the *last* one takes its place and sinks, always swapping with the *smaller* of its children. Why with the smaller? Because this one becomes the parent of the other, and a parent mustn't be larger. Both ways are at most as long as the tree is high: log₂ n.
+
+### The task it's famous for
+“Find the 10 largest among a billion numbers.” Sorting everything would be a waste, and it doesn't even fit into memory. Take a *small* heap of 10 places. At the top stands the smallest of the ten best so far, the doorman. Every new number has to be larger than he is, otherwise it doesn't get in.
+
+```run The ten best of a million, with ten places of memory
+import heapq, random
+
+random.seed(1)
+best, exchanged = [], 0
+for _ in range(1_000_000):
+    x = random.randrange(10**9)
+    if len(best) < 10:
+        heapq.heappush(best, x)
+    elif x > best[0]:                 # better than the weakest of the ten
+        heapq.heapreplace(best, x)
+        exchanged += 1
+print("smallest of the top ten:", min(best))
+print("only", exchanged, "of a million numbers had to enter the heap")
+```
+
+It sounds the wrong way round and isn't: for the largest ones you take a *min*-heap, since one must always be able to throw out the smallest.
+
+### Building one from a heap of disorder
+One might insert n elements one by one: n log n. But it's quicker to put them all into the array as they are, and to let them sink, from the last parent backwards. That costs only O(n). The reason: half the nodes are leaves and needn't move at all, a quarter sinks at most one level, an eighth two. The many have a short way, only the few at the top a long one.
+
+> In Python there's only a min-heap. For the largest first, put in the negative values, or pairs such as `(-priority, name)`.
+
+? You want the 5 largest of a very long stream. Which heap do you take?
+* A min-heap with 5 places
+- A max-heap with 5 places
+- A min-heap with all numbers
+- None: you must sort
+= The smallest of the five stands on top and is thrown out as soon as something larger arrives.

@@ -1,0 +1,86 @@
+# 4
+## 10 | start
+### Everything that branches is a tree
+A folder contains folders. A chapter contains sections. A company has a head, below her department heads, below them teams. A web page consists of boxes in boxes. All of these have the same shape: one beginning, and from each point branches that never grow together again. In computer science it's drawn upside down, with the root at the top.
+
+| Word | Means | In a folder tree |
+| Root | The only node without a parent | The top folder |
+| Leaf | Without children | A file |
+| Depth of a node | Steps from the root | How deeply nested |
+| Height of the tree | Longest way down | The deepest nesting |
+| Subtree | A node with everything below it | A folder with all its contents |
+
+@ Tree | A connected graph without cycles; with n nodes it has exactly n − 1 edges. | From each point to each other there's exactly one way. | 7 folders, 6 lines between them.
+
+Why n − 1? Each node except the root hangs on exactly one line, the one to its parent. Whoever knows this reason needn't learn the formula.
+
+### How much fits in
+If every node has at most two children, it's called a **binary tree**. Level by level, the number of places doubles: 1, 2, 4, 8.
+
+```worked How low can a tree with a million nodes be?
+given: Every level completely filled
+find: The number of levels
+- Up to level k | 1 + 2 + 4 + … = 2ᵏ⁺¹ − 1 places
+- 19 levels below the root | 2²⁰ − 1 = 1,048,575
+answer: 20 levels are enough for a million. If it's badly built, each node with a single child, there are a million levels. Between these two extremes lies the whole art of the coming modules.
+```
+
+### Four walks through the garden
+A list has one obvious order. A tree has several. Three of them differ only in *when* you say the name of the node: before the children, between them, or after them.
+
+```sim Left, myself, right: the sorted walk
+==> python
+class Node:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+
+def walk(n):
+    if n is None:
+        return
+    walk(n.left)
+    print(n.value)
+    walk(n.right)
+
+root = Node(20, Node(10), Node(30))
+walk(root)
+```
+
+| Walk | Order | Good for |
+| Preorder | Myself, left, right | Copying a tree, printing a table of contents |
+| Inorder | Left, myself, right | Sorted output of a search tree |
+| Postorder | Left, right, myself | Folder sizes: first the children, then the sum |
+| Level by level | From top to bottom, with a queue | The nearest thing first |
+
+### Nearly every tree task has one form
+Ask yourself: “If my two children had already answered, what would I say?” The height: the larger of the two answers, plus one. The number: both added, plus one. Is it balanced: both are, and their heights differ by at most one. This question solves perhaps two thirds of all tasks about trees.
+
+```run One pattern, three answers
+def tree(v, l=None, r=None):
+    return (v, l, r)
+
+t = tree(8, tree(3, tree(1), tree(6, tree(4))), tree(10, None, tree(14)))
+
+def height(n):
+    return 0 if n is None else 1 + max(height(n[1]), height(n[2]))
+
+def count(n):
+    return 0 if n is None else 1 + count(n[1]) + count(n[2])
+
+def total(n):
+    return 0 if n is None else n[0] + total(n[1]) + total(n[2])
+
+print("levels:", height(t), " nodes:", count(t), " sum:", total(t))
+```
+
+! Some books count the height in nodes, others in lines. A single node then has the height 1 or 0. Say which one you mean before you calculate; in exams, whole questions hang on it.
+
+> Test every tree function with four trees: none at all, a single node, only left children, and a nicely full one.
+
+? A tree has 50 nodes. How many edges does it have?
+* 49
+- 50
+- 51
+- That can't be known
+= Every node except the root has exactly one edge to its parent.

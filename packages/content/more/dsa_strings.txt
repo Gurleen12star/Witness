@@ -1,0 +1,76 @@
+# 4
+## 10 | start
+### Beads with numbers on them
+A string looks like something special, and it's an array whose elements are characters. Nearly everything that holds for arrays holds here too: `s[i]` at once, counting from 0, searching costs one look per character. Two things are different. First, each character is secretly a number. Secondly, in many languages a string *can't be changed* once it's made.
+
+| Character | Number | Useful |
+| `'0'` | 48 | `'7' − '0'` is 7 |
+| `'A'` | 65 | Capital letters come first |
+| `'a'` | 97 | Small minus capital is 32 |
+| Space | 32 | Is a character like any other |
+
+```worked From a letter to its place in the alphabet
+given: The letter 'e'
+find: Its number from 0 to 25
+- Code of 'e' | 101
+- Code of 'a' | 97
+- Difference | 101 − 97 = 4
+answer: 4. With this one subtraction an array of 26 counters replaces a whole hash table.
+```
+
+### Unchangeable: what that costs
+When you write `s = s + "x"` in Python or Java, nothing is appended. A *new* string is made, everything is copied, and the old one is thrown away. For one time that's fine. In a loop over n characters, 1 + 2 + 3 + … + n characters are copied, so n²/2.
+
+```run How many characters are copied?
+def copied_by_adding(n):
+    return sum(range(1, n + 1))
+
+for n in (1_000, 100_000):
+    print(f"{n:>7,} letters one by one: {copied_by_adding(n):>13,} copied; collected and joined: {n:,}")
+
+parts = []
+for word in ["hash", "maps", "are", "fun"]:
+    parts.append(word.capitalize())
+print(" ".join(parts))
+```
+
+The cure is the same in all languages: collect the pieces in something that may grow (a list and `join` in Python, `StringBuilder` in Java) and put them together once at the end.
+
+### Three words that get mixed up
+```compare Substring | Subsequence
+Rule | A piece without gaps | Letters may be left out, the order stays
+From “ACTOR” | “CTO” | “ATR”
+How many (n letters) | n(n + 1) ÷ 2 | 2ⁿ, with the empty one
+Usual idea | A window that slides | A table (dynamic programming)
+same: In both, the letters stay in their order.
+```
+
+And a **subset** doesn't care about order at all. Read the task twice: this one word decides whether 15 or 32 candidates exist for five letters, and whether your solution takes a millisecond or a century.
+
+### Turning round and mirror words
+The first exercise in every course: is a word the same forwards and backwards? Two fingers, one from the front, one from the back, walk towards each other.
+
+```sim Two fingers meet
+==> python
+s = "level"
+left = 0
+right = len(s) - 1
+same = True
+while left < right:
+    if s[left] != s[right]:
+        same = False
+    left = left + 1
+    right = right - 1
+print(same)
+```
+
+The trouble begins in reality: “A man, a plan …” with capital letters, commas and spaces. Ask *before* you code whether they count. This question alone gives you a point in an interview.
+
+> Four cases for every string task: the empty string, a single letter, all letters equal, and letters with accents or emojis.
+
+? A loop appends one letter 10,000 times to an unchangeable string. About how many characters are copied?
+* About 50 million
+- 10,000
+- 20,000
+- None
+= 1 + 2 + … + 10,000 ≈ 10,000² ÷ 2.

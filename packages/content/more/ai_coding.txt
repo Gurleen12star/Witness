@@ -1,0 +1,87 @@
+# 1
+## 10 | start
+### What's really being tested
+For half an hour you solve a small puzzle while somebody watches. In the job, you'll hardly ever do that. So why do so many companies ask it? Because it shows several things at once: whether you ask before you begin, whether you can turn an idea into code, whether you know what your solution costs, and how you behave when stuck. The right solution in silence often gets fewer points than a slower one that's explained.
+
+| Minute | What you do | What you say |
+| 0 to 3 | Understand | “May numbers be negative? Can the list be empty? How long is it?” |
+| 3 to 6 | An example by hand | “For 2, 7, 11 and target 9, the answer is the first two.” |
+| 6 to 10 | The simple way, and what it costs | “Two loops: n². For a million that's too slow.” |
+| 10 to 25 | The better way, written cleanly | “I remember what I've seen, in a dictionary.” |
+| 25 to 30 | Test | “Empty list, one element, twice the same number.” |
+
+### The two favourites
+Behind a remarkable number of first questions stand two things: the **array**, where every place can be reached at once by its number, and the **hash table**, where a value can be found at once by its content. An array answers “what stands at place 7?” immediately. A hash table answers “is 42 in it, and where?” immediately. Many solutions consist of using both together.
+
+```worked From n² to n: one memory is enough
+given: Find two numbers in 8, 3, 11, 5 that add up to 16
+find: The steps with a dictionary of numbers seen
+- 8 | needs 8, not seen yet: note 8
+- 3 | needs 13, not seen: note 3
+- 11 | needs 5, not seen: note 11
+- 5 | needs 11, seen at place 2: done
+answer: Places 2 and 3, after one walk. The two loops would have tried all 6 pairs; with a million numbers it would be 500 billion pairs against a million steps.
+```
+
+The question to be learned from this isn't “how does two-sum go?” but: **what would I have to remember on the way, so that I needn't look back?** It solves hundreds of tasks.
+
+```run The same question three times: what must I remember?
+from collections import Counter
+
+def first_repeat(items):            # remember: what I've seen
+    seen = set()
+    for x in items:
+        if x in seen:
+            return x
+        seen.add(x)
+
+def same_letters(a, b):             # remember: how often each occurs
+    return Counter(a) == Counter(b)
+
+def longest_run(nums):              # remember: which numbers exist
+    have, best = set(nums), 0
+    for n in have:
+        if n - 1 not in have:       # only start at the beginning of a run
+            end = n
+            while end in have:
+                end += 1
+            best = max(best, end - n)
+    return best
+
+print(first_repeat([4, 7, 2, 7, 4]), same_letters("listen", "silent"), longest_run([9, 1, 4, 3, 2, 10]))
+```
+
+Look at the third one. There's a loop inside a loop, and yet it's fast: the inner one only begins at the start of a run, so each number is touched at most twice. Say this sentence in an interview, for the person opposite is waiting for it.
+
+### How large may n be? The table to know by heart
+A computer manages some 10⁷ to 10⁸ simple steps a second in Python and compiled languages respectively. So the size of the input betrays which solution is wanted.
+
+| n up to | Bearable | Typical idea |
+| 20 | 2ⁿ | Try all selections |
+| 500 | n³ | Three loops, tables with two dimensions |
+| 5,000 | n² | Two loops |
+| 1,000,000 | n log n, n | Sorting, hashing, two pointers |
+| 10⁹ and more | log n, 1 | Binary search, a formula |
+
+### When you're stuck
+Being stuck isn't the end, silence is. Go through this list aloud: Do a tiny example by hand and watch *yourself*: what did your eye do? Would it help if the list were sorted? What would I calculate twice in the simple way? Which information would save me the inner loop? And if nothing comes: “I'll write the simple version first, then we have something that's right.” That's a good answer, not a defeat.
+
+### Tests that find most errors
+| Case | Why it breaks things |
+| Empty | `nums[0]` crashes |
+| One element | Loops from the second on do nothing |
+| All equal | Dictionaries overwrite |
+| Negative numbers, zero | A sum gets smaller, dividing fails |
+| Already sorted, sorted backwards | The worst case of many methods |
+| Very large | Time, and overflow in other languages |
+
+! Don't use `x in my_list` inside a loop. It looks like one step and is a loop itself. Turn the list into a set first.
+
+> Practise aloud, with a clock, also alone. Thinking and speaking at the same time is a skill of its own, and it can be trained in two weeks.
+
+? The input has up to 200,000 elements. Which running time should you aim for?
+* O(n log n) or O(n)
+- O(n²)
+- O(2ⁿ)
+- O(n³)
+= 200,000² is 40 billion steps: far too much for the usual one or two seconds.

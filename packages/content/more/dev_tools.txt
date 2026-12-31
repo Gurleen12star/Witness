@@ -1,0 +1,124 @@
+# 1
+## 10 | start
+### What really happens when you type a line
+The window with the blinking cursor is called a **terminal**. It only shows letters and passes on your keys. Behind it runs a second program, the **shell** (often `bash` or `zsh`), which reads your line, understands it and starts other programs. They're two different things, and knowing that clears up a lot: the colours and the font belong to the terminal, the commands belong to the shell.
+
+```picture flow From your fingers to the answer
+keyboard | You | type a line and press Enter
+computer | Terminal | carries the letters
+gear | Shell | cuts the line into words, finds the program
+box | Program | does the work and prints text
+```
+
+A line is cut at the spaces. The first word is the program, everything after it are its **arguments**. Those starting with a dash are **options** that change how it works.
+
+```syntax shell The parts of a command
+ls -l -a projects
+---
+ls | the program: list what's in a folder
+-l | an option: the long form, with size and date
+-a | another option: also the hidden files
+projects | the argument: which folder
+```
+
+### Where am I? The idea of the current folder
+In a file window you see the folder you're in. In the terminal you must know it. The shell always stands in exactly one folder, and every name you type is read from there. Nine out of ten messages saying “No such file or directory” mean: the file exists, but you're standing somewhere else.
+
+| Sign | Means | Example |
+| `/` at the front | From the very top: an absolute path | `/home/asha/notes.txt` |
+| No `/` at the front | From where I stand: a relative path | `notes.txt` |
+| `.` | This folder | `./run.sh` |
+| `..` | One folder up | `cd ..` |
+| `~` | My home folder | `cd ~/projects` |
+
+```worked Follow the path
+given: You stand in /home/asha/projects/shop. You type `cd ../../music`, then `cat ./list.txt`.
+find: Which file is shown
+- `..` once | /home/asha/projects
+- `..` again | /home/asha
+- then music | /home/asha/music
+- `./list.txt` | the file list.txt in this folder
+answer: /home/asha/music/list.txt
+```
+
+### Ten commands that carry you through the first month
+| Command | Does | Easy to remember |
+| `pwd` | Shows where you are | print working directory |
+| `ls` | Lists what's here | list |
+| `cd name` | Goes into a folder | change directory |
+| `mkdir name` | Makes a folder | make directory |
+| `cp a b` | Copies | copy |
+| `mv a b` | Moves, and renames | move |
+| `rm a` | Deletes, for ever | remove |
+| `cat a` | Shows a short file | concatenate |
+| `less a` | Shows a long one, `q` leaves | less is more |
+| `man ls` | The manual of a command | manual |
+
+! `rm` knows no waste bin. What's gone is gone. Before you delete with a pattern such as `rm *.log`, type the same line with `ls` in front of it and look at what it would hit.
+
+### Three habits that make you fast
+**Tab** completes names. Type `cd pro` and press Tab: the shell writes the rest. That's not only quicker, it also proves that the folder exists. The **arrow up** brings back the last line, so you never type a long one twice. And **Ctrl + R** searches everything you've typed before. People who seem to type incredibly fast in the terminal mostly hardly type at all.
+
+### Why bother, when there's a mouse?
+Because a click can't be repeated, sent to a friend, or done by a machine at three in the morning. A line of text can. Servers usually have no screen at all; the terminal is the only door. And every tool you'll meet later (Git, Python's package manager, Docker, the cloud) shows its full powers only here.
+
+```compare Clicking | Typing
+Learned in | Minutes | A few weeks
+Rename 300 files | 300 times | One line
+Do the same next month | Remember it all | Arrow up
+Tell a colleague | A page of screenshots | One line in a chat
+same: Both work on the very same files.
+```
+
+> Work in a practice folder for the first days. Make one with `mkdir playground`, go in, and break whatever you like.
+
+? You type `cat notes.txt` and get “No such file or directory”, but you can see the file in your file window. What is the most likely reason?
+* The shell stands in another folder than the file
+- The file is empty
+- `cat` can't read text files
+- The file is too large
+= Names without a slash are read from the current folder. `pwd` tells you which one it is.
+
+## 8 | l1
+### Success or failure: the number nobody shows you
+Every program that ends hands the shell a small number, its **exit code**. 0 means “all went well”; any other number means a problem. You don't see it, but you can ask: `echo $?` prints the last one. Whole automated factories of software depend on this little number: the machine that tests your code looks at nothing else.
+
+| Written | Means |
+| `a ; b` | First a, then b, whatever happened |
+| `a && b` | b only if a succeeded |
+| `a` OR `b`, written with two upright strokes | b only if a failed |
+
+So `mkdir report && cd report` is safer than two separate lines: if the folder can't be made, you don't end up somewhere else and work on in the wrong place.
+
+### Variables of the shell
+The shell can remember values too. `NAME=Asha` sets one (no spaces round the equals sign!), and `$NAME` uses it. Some exist from the start and steer how programs behave. The most important one is `PATH`: a list of folders in which the shell looks for programs. When you've installed something and still read “command not found”, its folder isn't in this list.
+
+```diagram How the shell finds a program
+(You type python3) -> {Is there a slash in the name?} : yes -> [Take exactly this file]
+{Is there a slash in the name?} -> [Look through the folders of PATH, one after the other] : no
+[Look through the folders of PATH, one after the other] -> {Found?} : yes -> [Start the first match]
+{Found?} -> (command not found) : no
+```
+
+That also explains why you must write `./run.sh` for a script in your own folder. The current folder isn't in PATH, on purpose: otherwise somebody could put a harmful program called `ls` into a folder and wait for you to visit it.
+
+### Rights
+In the long listing, a line starts with something like `-rwxr-x---`. Leave out the first sign (it tells a file from a folder) and read the nine others in threes: owner, group, all others. Each three are read, write, execute.
+
+```worked Read the rights
+given: -rwxr-x---
+find: Who may do what, and the number for `chmod`
+- Owner rwx | read, write, execute: 4 + 2 + 1 = 7
+- Group r-x | read and execute: 4 + 1 = 5
+- Others --- | nothing: 0
+answer: chmod 750. The owner may do all, the group may read and run it, nobody else sees anything.
+```
+
+> `chmod 777` makes many problems disappear and creates a bigger one: from then on, everybody on the machine may change the file. Find out who really needs which right.
+
+? What does `mkdir backup && cp *.txt backup/` do if the folder `backup` already exists?
+* Nothing is copied, because mkdir fails and && stops there
+- It copies the files all the same
+- It deletes the old folder
+- It copies into a folder called backup2
+= mkdir ends with an exit code other than 0, so the second part isn't started. `mkdir -p` doesn't complain about a folder that exists.
