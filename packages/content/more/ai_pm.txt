@@ -72,3 +72,360 @@ At the end of each stage stands a number that was agreed *beforehand*. If it's m
 - The model is too small
 - Letters can't be sorted
 = The cost of a mistake decides, not the share that runs automatically.
+
+## 8 | l2
+### Four lines before any project
+```worked Is the idea worth building?
+given: Support gets 3,000 mails a month, 8 minutes each, 300 rupees an hour. The AI solves 40 percent, 3 percent of these wrongly, a wrong one costs 500. AI and care: 25,000 a month
+find: The value a month
+- Time saved | 3,000 × 0.4 × 8 ÷ 60 × 300 = 48,000
+- Wrong ones | 3,000 × 0.4 × 0.03 × 500 = 18,000
+- Running | 25,000
+- Left | 48,000 − 18,000 − 25,000 = 5,000
+answer: 5,000 rupees. Hardly worth three months of building. And now the useful question: what would have to change?
+```
+
+```run Turn each knob once
+def value(solved=.4, wrong=.03, harm=500, running=25_000, mails=3000):
+    done = mails * solved
+    return round(done * 8 / 60 * 300 - done * wrong * harm - running)
+print("now", value())
+for name, change in {"solves 60 %": {"solved": .6}, "wrong only 1 %": {"wrong": .01}, "running half": {"running": 12_500}, "twice the mails": {"mails": 6000}}.items(): print(f"{name:16} {value(**change):>7,}")
+```
+
+Now everyone in the room sees where to work. Not on “a better model”, but on *fewer wrong ones*, for example by letting the AI only answer the five simple kinds of mails. The sum doesn't decide for you. It tells you what the quarrel is really about.
+
+? Three numbers in the sum are guesses. What do you do?
+* Write a careful and a hopeful value for each, and measure first the one that changes the most
+- Don't do the sum
+- Take the hopeful ones
+= Usually one of the three decides everything, and it can often be measured in a week.
+
+# 2
+
+## 5 | start
+### Go and watch
+The team had a wonderful model that recognised plant diseases. The farmers didn't use it: they knew the disease. What they didn't know was where to get the remedy at a fair price before Sunday. One day in a field would have shown it, and saved eight months.
+
+So go there. Sit beside somebody for an hour, and say as little as possible. Where do they sigh? Where do they write something on paper although there's a computer? The slip of paper beside the screen is the best product idea in the building.
+
+## 6 | l1
+### Questions that bring the truth
+| Don't ask | Ask |
+| “Would you use it?” | “When did it last happen to you? Tell me.” |
+| “How much would you pay?” | “What did you do about it? What did that cost?” |
+| “Do you like the idea?” | *(don't mention the idea at all)* |
+| “Is that a problem?” | “What else did you try?” |
+
+People are kind. They praise your idea and never use it. But nobody invents a *memory* to please you. If somebody can't remember when it last happened, it isn't a problem, however much they nod.
+
+After five or six conversations with the same kind of person, you'll hear the same story again. Then stop asking and start building. If you hear six different stories, you've got six different groups.
+
+? Somebody says: “Great, send me a link when it's ready!” How much is that worth?
+* Little. More: “Can I pay now?” or “Take me along on Monday”
+- Very much
+- It's a contract
+= Time, money or their good name: only what costs them something is a signal.
+
+## 5 | l2
+### Four blanks
+“**[Who]** loses **[how much]** each **[how often]** because **[what happens]**. Today they manage with **[what]**.”
+
+“Shop owners in small towns lose about 4 hours each week, because orders come as voice messages and must be typed in. Today their children do it in the evening.” You see the people. You can count the hours. And you know your real competitor: not another firm, but the *daughter*. She's free, patient, and understands the dialect.
+
+If a solution sneaks into the sentence (“… because they have no AI assistant”), cross it out. A sentence with a solution in it can't be wrong, and so it can't teach you anything.
+
+# 3
+
+## 6 | start
+### What do you give the intern?
+| Task | Give it? |
+| A first draft of an invitation | Yes, you'll read it |
+| Sorting 500 mails by topic | Yes, check 20 |
+| “How many customers did we have in May?” | Only if he can look it up |
+| Signing contracts | No |
+| Sending a mail to all | Only after you've seen it |
+
+The pattern: he's wonderful where a mistake is *cheap and visible*, and dangerous where it's *dear and hidden*. He never says “I don't know” by himself. So for each task, ask: “How would I notice that it's wrong?” If you find no answer, don't give it away.
+
+? He writes ten summaries. Nine are perfect, in the tenth he invented a number. What do you change?
+* Every number must come with its place in the text, and a program checks it
+- You fire him
+- Nothing, 90 percent is good
+= You don't make him perfect. You make his mistakes visible.
+
+## 6 | l1
+### Plan for a colleague like that
+**He forgets everything overnight.** Each conversation begins at zero, so give him what he needs, each time. **He says what sounds good**, right or wrong, in the same calm voice. **He's never the same twice**: the same task, another wording. **He believes what's on paper**, even if a stranger wrote it.
+
+From these four follow the four parts of nearly every AI product: a memory you fill (documents, the customer's history), sources beside the answer, tests with many tries, and rights that don't depend on his good will.
+
+```worked How often must he be right?
+given: Checking an answer takes 1 minute, writing it yourself 6. A wrong one that slips through costs 30
+find: The time for each task, when he's right in 80 percent and you check everything
+- Check | 1 minute, always
+- Write yourself when it's wrong | 0.2 × 6 = 1.2 minutes
+- Together | 2.2 against 6 minutes
+answer: Worth it already at 80 percent, *because* checking is quick. If checking took 5 minutes, it wouldn't be, even at 90.
+```
+
+## 5 | l2
+### Find the edge for your own task
+Difficult for people and difficult for the machine are two different lists. It explains tax law and miscounts the r's in “strawberry”. So nobody can tell you from outside whether it can do *your* task. Not the advert, not a list of best models, and not your intuition.
+
+There's one way, and it takes an hour: twenty real cases, from easy to nasty, with your own judgement beside each. The edge usually lies elsewhere than you thought. Repeat it every half year. The edge moves outwards, and what failed in spring may be easy in autumn.
+
+# 4
+
+## 5 | start
+### A number that can go wrong
+“10,000 chats” can only rise. Good or bad, it looks like success. A useful number can also tell you off: “6 of 10 people had their question answered without calling.” If it falls to 5, somebody has to do something. Ask of any number: *what would I do differently tomorrow if it fell?* If nothing, it's decoration.
+
+## 6 | l1
+### Let the good number grow slowly
+| Easy to count | Better |
+| Answers generated | Drafts that were *sent* with little change |
+| Users who tried it | Users who come back in week 4 |
+| Minutes in the app | Tasks finished |
+| 👍 clicks | Questions that needed no second try |
+
+One number to steer by, and two or three that guard it. For a writing help: “letters sent each week in which at least half came from the draft”, guarded by “complaints” and “cost for each letter”. If the first rises and a guard falls, you haven't won.
+
+```run Same total, two products
+week1 = {"A": 1000, "B": 400}
+keep = {"A": .5, "B": .9}
+for p in "AB":
+    users = [round(week1[p] * keep[p] ** w) for w in range(6)]
+    print(p, users, "← looks better at first" if p == "A" else "← is better")
+```
+
+? “Time in the app” rises after a new AI function. Good?
+* Unclear: perhaps they need longer for the same thing
+- Yes
+- No
+= For a game, more time is good. For a tax form, less is.
+
+## 5 | l2
+### Where on the way do they get lost?
+```worked A funnel with one hole
+given: 1,000 hear of it, 400 try it, 120 get a useful first result, 90 come back, 70 after a month
+find: The largest loss
+- Hear → try | 40 percent
+- Try → useful | 30 percent
+- Useful → back | 75 percent
+- Back → month | 78 percent
+answer: Whoever gets something out of it, stays. The hole is *before*: 280 people tried it and saw nothing good. Not adverts help, but a better first minute.
+```
+
+In AI products, this hole is nearly always the empty box: “Ask me anything!” – and people don't know what. Three good examples to click on, made from their own data, help more than a better model.
+
+# 5
+
+## 6 | start
+### The sheet with three columns
+| Question | What must be in it | What mustn't |
+| “I want my money back” | 14 days, the form | A promise |
+| “ur app sucks” | An apology, a question back | An insult |
+| “Is the shop open on 1 January?” | “Closed” | An invented time |
+
+Take real sentences, with their mistakes and their anger. Twenty rows are an afternoon. Then run them, and give each a ✓ or ✗ yourself.
+
+Now you have something no engineer can give you: a clear picture of what *good* means. Change something, run the twenty again, compare. It's the difference between “it feels better” and “17 instead of 13”.
+
+? Why should *you* write it and not the engineers?
+* You know the customers and what's bad for them
+- They have no time
+- It's not technical
+= What counts as good is a decision about the product.
+
+## 6 | l1
+### Decide what “good enough” is before you see the number
+```worked Set the limit from the harm
+given: 1,000 answers a day. A slightly wrong one costs an annoyed customer, a dangerous one a lawsuit
+find: Two limits instead of one
+- Slightly wrong | at most 1 in 20
+- Dangerous (wrong medicine) | none in 300 special cases, and a person for all such questions
+answer: “95 percent” alone would allow 50 mistakes a day, without saying *which*.
+```
+
+Write these limits down before the first result arrives. Afterwards, everybody finds reasons why 88 is nearly 90. And say what happens *below* the limit: “Then we launch without question type 3”, not “then we'll see”.
+
+A good test set belongs to somebody. That's you. Each week, three to five new cases from real life come in, and the ones that no longer fit go out. After half a year, it's the most valuable document of the product. Models come and go, the test stays.
+
+? The engineers want to remove five “unfair” cases. What do you ask?
+* “Do customers write like this?” If yes, they stay
+- “How much would the number rise?”
+- Nothing
+= Unfair is what life is.
+
+## 5 | l2
+### Four questions for “we're at 87 percent”
+**Of what?** 87 of 100 easy cases is little, 87 of 100 nasty ones a lot. **How sure?** With 100 cases, 87 means “between 79 and 92”. **What are the 13?** Thirteen typing mistakes, or thirteen times wrong allergy advice? **And before?** 85 with the old one means: perhaps no difference at all.
+
+Then ask to *see* five of the 13. Read them aloud in the meeting. It takes three minutes, changes the discussion completely, and nobody ever talks about “87” in the abstract again.
+
+# 6
+
+## 5 | start
+### Choose for this one use
+For a chess game against a friend, quick is everything. For a medical letter, good is. For sorting ten million mails, cheap is. There's no “best model”, only the best one *for this use*. So don't write “the best AI” in your plan, but: “An answer within 2 seconds, right in 9 of 10 cases, for less than 50 paise.” That sentence can be tested, and somebody can build it.
+
+## 7 | l1
+### The sum for one customer
+```run Does a customer earn or cost money?
+def month(price, uses, tokens_in, tokens_out, in_price=100, out_price=500):
+    cost = uses * (tokens_in * in_price + tokens_out * out_price) / 1e6
+    return round(cost, 1), round(price - cost, 1)
+for name, uses in (("tries it now and then", 20), ("normal", 200), ("lives in it", 6000)): print(f"{name:22} costs {month(299, uses, 3000, 400)[0]:>7} → left of ₹299: {month(299, uses, 3000, 400)[1]}")
+```
+
+With ordinary software, your most loyal customer is your best one. With AI, he may be the one who ruins you: he pays the same 299 and costs 3,000. So each AI product needs an answer to the question of the heavy user: a limit, a second price, or a cheaper way for the bulk of his questions.
+
+| Lever | Effect |
+| Shorter prompts, fewer pages | Often −50 percent |
+| Small model for easy questions | −70 percent for that part |
+| Repeated answers from a store | Nearly free |
+| Night jobs in bulk | Often half price |
+
+Prices of models fall quickly. Don't build a business that only works at *today's* price, and don't rely on tomorrow's either: do the sum for both.
+
+? Free users make up 90 percent and cost money each day. What do you decide first?
+* What they may do for free, and what it costs you a month at most
+- Forbid free use
+- Wait for lower prices
+= “Free” is an advert. An advert has a budget.
+
+## 6 | l2
+### Which two, for whom?
+| Moment | Must be | May be |
+| While typing (suggestions) | Quick: below 300 ms | A bit wrong: ignored in a blink |
+| Asking a question | Quick at the *beginning* | 10 seconds to the end |
+| A report overnight | Good | Slow |
+| A million product texts | Cheap | Checked by samples |
+
+```worked What is a second worth?
+given: 100,000 searches a day, each second more loses 7 percent of the buyers, 2 percent buy for 600 rupees
+find: The loss for one second more
+- Buyers lost | 100,000 × 0.02 × 0.07 = 140
+- In rupees | 84,000 a day
+answer: A better model that takes a second longer must bring in more than 84,000 a day. (Take your own percentages. These are invented.)
+```
+
+There's a fourth wish that people forget: **steady**. One that takes 2 seconds each time feels better than one with 1 second on average and 15 now and then. So ask for the slowest twentieth, and not for the mean.
+
+? Your assistant needs 12 seconds for a good answer. What can you do without making it faster?
+* Show what it's doing, and the first lines at once
+- Hide the clock
+- Nothing
+= Waiting with something to look at is only half as long.
+
+# 7
+
+## 4 | start
+### Cardboard for an AI product
+You needn't build the AI for it. Sit in the next room and type the answers yourself while a friend believes that he's talking to the machine. (Tell him afterwards.) In one afternoon, you'll learn what people really ask, how long they're willing to wait, and where they get angry. This trick is called *Wizard of Oz*, and it's cheaper than any prototype.
+
+## 6 | l1
+### Your day, hour by hour
+| Hour | Do |
+| 1 | Write ten real questions on a sheet |
+| 2–3 | A prompt in a chat window, by hand, until 6 of 10 are fine |
+| 4–5 | A small page: one box, one button, the answer |
+| 6 | Show it to three people. Say *nothing* |
+| 7 | Write down where they stopped |
+| 8 | Decide: go on, change it, or throw it away |
+
+It's allowed to be ugly. It mustn't be *untrue*: use real questions and real documents, or you'll learn something about a world that doesn't exist.
+
+And then do what's hardest: throw it away. A prototype is there to answer a question, not to be built on. It has no rights, no tests, no limits. “We'll just clean it up a bit” has cost many teams half a year.
+
+? The three people are delighted. What do you still not know?
+* Whether they'd come back next week, and whether the hard cases work
+- Whether it's possible
+- Whether it's pretty
+= Delight on the first day is cheap. Try it with them for a week.
+
+## 5 | l2
+### Four screens for the bad case
+1. **It isn't sure.** Say so, and show two choices instead of one answer.
+2. **It's wrong.** How does one correct it? With one click, and the correction must be *kept*.
+3. **It doesn't know.** Where does the person go now? A name, a number, a button.
+4. **It takes long, or is down.** What works without it?
+
+Draw these four *before* the beautiful one. In reviews, ask to see them first. An app with a modest AI and four good screens for mistakes feels reliable. One with a brilliant AI and none of them feels like a trap after a week. And show where an answer comes from: a link to the page turns “believe me” into “look here”.
+
+# 8
+
+## 5 | start
+### Three minutes, one page
+Write the page so that somebody can say **yes** or **no** at the end. The first sentence is what you want: “I need two people for four weeks.” Then why: who loses what today, in numbers. Then what you'll have after four weeks, and how one sees whether it works. At the bottom: what could go wrong, and when you'd stop. No history, no technology, no “leveraging synergies”. If the boss only reads the first line, she must still know what it's about.
+
+## 4 | l1
+### One example line for each part
+“**We lose** 4 hours a day answering the same five questions. **We'd try** an assistant that answers only these five, from our own pages. **It works if** 6 of 10 are solved without a person by 1 March, with no wrong word about refunds. **It costs** 2 people for 4 weeks and 20,000 a month. **We stop if** it's below 4 of 10 after three weeks. **We need from you:** a yes by Friday.” Six sentences. The rest is an appendix.
+
+## 5 | l2
+### Say no so that they come back
+“No” with a reason is a gift: “Not now, because the refund questions cost us ten times as much. If your topic comes up more than 50 times a month, call me.” So the other person knows what would have to change, and you know what you're waiting for.
+
+Sort ideas with three questions: how often does it happen, how much does it hurt, how sure are we that AI can do it? The third needs a *try*, not an opinion: an afternoon with twenty cases. Many quarrels about priorities end when somebody has simply looked.
+
+# 9
+
+## 5 | start
+### Ten people whom you know by name
+Give it to ten people first, and call each one after three days. Not a form, a call. You'll hear things nobody writes: “I didn't dare to press it, I thought it sends at once.” Repair that, then a hundred, then a tenth of all. At each step there's a number that must be right before you go on, and a switch that takes you back. Opening the door is easy. Being able to close it again is the art.
+
+## 5 | l1
+### The steps, with a limit for each
+| Step | Who | Goes on if |
+| 0 | Your own team, for a week | Nobody is embarrassed |
+| 1 | 10 friends | 7 use it a second time |
+| 2 | 1 percent | No serious mistake, cost as planned |
+| 3 | 10, 50 percent | The main number is better, guards aren't worse |
+| 4 | All | The way back stays ready for a month |
+
+Look at the *new* kind of questions at each step: the 1 percent ask things your friends never did. That's normal. It's why the steps are there. If nothing new comes up any more, you may go faster.
+
+## 4 | l2
+### A calendar for afterwards
+**Each day**: cost, speed, share of “asked again”. **Each week**: read thirty conversations, together with an engineer. **Each month**: new cases into the test, old promises checked. **When the provider announces something new**: run the test, decide in a day. **Each half year**: do we still need this? Put it into the calendar *before* the launch. Afterwards, the next project is always more exciting.
+
+# 10
+
+## 6 | start
+### Translate in both directions
+| Engineer | Boss | You say |
+| “Recall is up three points” | ? | “We now find 9 of 10 thefts instead of 8.7. That's 40,000 a month” |
+| “We need to refactor retrieval” | ? | “Answers come from old documents. Two weeks, then complaints about it stop” |
+| ? | “Make it smarter” | “Which question does it fail at? Show me one” |
+| ? | “When is it done?” | “It works for five of eight kinds. The next one by Friday” |
+
+Notice what happens in the middle column: a technical word becomes a *person* or an *amount*. And in the other direction, a wish becomes an *example*. That's your job, ten times a day. It sounds small, and without it, both sides work on different products.
+
+? The boss read about a new model and wants it by Monday. What do you do?
+* Run the test set on it, and show both numbers and the cost
+- Say no
+- Switch by Monday
+= Neither yes nor no: a table.
+
+## 5 | l1
+### Five questions engineers like
+- “What's the simplest thing that could work?”
+- “How would we *notice* that it's wrong?”
+- “Which part are you least sure about? Can we try that one first?”
+- “What does it cost for each use, and what if ten times as many come?”
+- “Can you show me three cases where it fails?”
+
+And three sentences they don't like: “It's just a prompt, isn't it?”, “ChatGPT can do that, too”, “How hard can it be?” If you don't understand something, say so. Asking for an explanation in simple words shows respect. Nodding, and finding out in the launch meeting, doesn't.
+
+## 5 | l2
+### Whom to ask, and when
+| Who | Ask them | Too late is |
+| Design | How is it wrong, gracefully? | When the pictures are done |
+| Law and privacy | May we use this data at all? | After training |
+| Support | What do people really complain about? | After the launch |
+| Security | What's the worst it could be talked into? | The week before |
+| The people whose work changes | What would help you, what do you fear? | When they read about it |
+
+The last row is forgotten most often, and it decides the most. People who were asked repair a poor tool. People who weren't quietly let a good one die.

@@ -69,3 +69,571 @@ Three things make bills explode: machines that nobody switched off (a test serve
 - The file was too large to delete
 - `df` is always a day behind
 = The space is only freed when the last program closes the file. Restart the program, or empty the file in place of deleting it.
+
+## 8 | l2
+### Read three things, in this order
+```run Who's knocking, what's full, which door is open?
+from collections import Counter
+log = """10.0.0.5 GET / 200
+203.0.113.9 POST /login 401
+203.0.113.9 POST /login 401
+203.0.113.9 POST /login 401
+10.0.0.7 GET /cart 500
+203.0.113.9 POST /login 401""".splitlines()
+print("status:", Counter(l.split()[-1] for l in log)); print("most 401s from:", Counter(l.split()[0] for l in log if l.endswith("401")).most_common(1))
+doors = {22: "0.0.0.0", 443: "0.0.0.0", 5432: "0.0.0.0"}
+print("shouldn't be open to the world:", [p for p, a in doors.items() if a == "0.0.0.0" and p not in (80, 443)])
+```
+
+Begin with *what's true right now*, and don't guess. Is the disk full? A full disk makes the strangest errors, since nothing can be written any more, not even the log that would tell you. Then: who's calling, and with which answer? Four hundred failed log-ins from one address is somebody trying passwords. Then: which doors are open to the whole world? A database (5432) never belongs among them.
+
+| Command | Question |
+| `df -h` | Which disk is full? |
+| `free -m` | How much memory is left? |
+| `ss -tlnp` | Which program listens at which door? |
+| `journalctl -u shop --since "1 hour ago"` | What did the service say? |
+| `chmod 600 key.pem` | Only I may read this file |
+
+Rights come in threes: owner, group, others. 6 is read and write, 4 is read, 0 is nothing. `777` means that everybody may do everything, and it's the fingerprint of somebody who gave up.
+
+> Change one thing, look again, write it down. At three in the morning, your notes are the only colleague you have.
+
+? “Permission denied” on a key file, although it's yours. `ls -l` shows `-rw-rw-rw-`. What's wrong?
+* Others may read it, and the program refuses such a key: `chmod 600`
+- The file is broken
+- The disk is full
+= SSH protects you from yourself here.
+
+# 2
+
+## 6 | start
+### Read a recipe
+```text
+FROM python:3.13-slim        # start with a kitchen that has Python
+COPY . /app                  # put my things on the table
+RUN pip install -r /app/requirements.txt
+CMD ["python", "/app/main.py"]
+```
+
+Four lines, and anyone in the world gets the same cake. `docker build -t cake .` bakes it, `docker run cake` serves it. The baked one is called an *image*: it never changes. If you want another cake, you change the recipe and bake again.
+
+What about the plate? A running image is a *container*. You can have ten of them from one image, and if you drop one, you take the next. So never keep anything on the plate you still need tomorrow.
+
+? You repair a file inside a running container. Tomorrow it's restarted. What's left?
+* Nothing: the repair belongs into the recipe
+- The repair
+- Half of it
+= It starts from the image, which knows nothing of your repair.
+
+## 6 | l1
+### Why the order of lines costs minutes
+```run Which layers are baked again?
+recipe = ["FROM python", "COPY requirements.txt", "RUN pip install", "COPY code", "CMD"]
+minutes = {"FROM python": .1, "COPY requirements.txt": 0, "RUN pip install": 3, "COPY code": .05, "CMD": 0}
+def build(order, changed):
+    first = order.index(changed); return round(sum(minutes[l] for l in order[first:]), 2)
+print("code last :", build(recipe, "COPY code"), "min"); bad = ["FROM python", "COPY requirements.txt", "COPY code", "RUN pip install", "CMD"]
+print("code first:", build(bad, "COPY code"), "min")
+```
+
+From the first changed line on, everything below is baked again. So what rarely changes stands on top.
+
+A layer never gets smaller, either. If line 5 adds 400 MB and line 6 deletes them, the image still carries 400 MB: the deletion only *hides* them. So clean up in the same line: `RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*`.
+
+`docker history cake` shows the size of each layer. Look at it once, and you'll find the one with the surprise.
+
+## 5 | l2
+### Look inside when it doesn't work
+| Question | Command |
+| Does it run at all? | `docker ps -a` (also shows the dead ones) |
+| Why did it die? | `docker logs shop` |
+| What does it look like inside? | `docker exec -it shop sh` |
+| Who takes the memory? | `docker stats` |
+
+An exit code of 137 mostly means: too much memory, and it was killed. 1 means that your program stopped with an error: read the log. And 0 after a second? Then your program was simply *finished*. A container lives as long as its main program, and a script that ends takes it along.
+
+For data, use a volume: `-v shopdata:/var/lib/data`. It outlives every container.
+
+## 4 | deep
+### Same input, same hash?
+Two builds of the same Dockerfile usually give different images: time stamps, `apt` packages of today, the order of files. Reproducible builds pin the base by *digest* (`python@sha256:…`), pin packages, and set `SOURCE_DATE_EPOCH`. Then anybody can check that the published image really came from the published code. Signing it (cosign) and keeping a list of its parts (SBOM) answers “are we affected?” within minutes when the next hole becomes known.
+
+# 3
+
+## 5 | start
+### One page for the whole band
+```yaml
+services:
+  web:
+    build: ./web
+    ports: ["8080:80"]
+  api:
+    build: ./api
+    environment: { DB_HOST: db }
+  db:
+    image: postgres:17
+    volumes: [data:/var/lib/postgresql/data]
+volumes: { data: {} }
+```
+
+`docker compose up` starts all three, `docker compose down` stops them. Look at `DB_HOST: db`: the musicians call each other **by name**. The api finds the database under the name `db`, wherever it stands. Only the web page has a door to the street (`ports`). The database has none, and that's how it should be.
+
+## 6 | l1
+### Wait until they're really ready
+```yaml
+  api:
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 15
+```
+
+Started isn't ready. A database needs some seconds before it answers, and an api that calls too early falls over. With a health check, compose waits. Without the condition, `depends_on` only looks at the *start*.
+
+Still, teach your program to try again. In real life, the database sometimes restarts in the middle of the day, and nobody starts the api afterwards.
+
+| Command | Does |
+| `docker compose up -d --build` | Builds and starts in the background |
+| `docker compose logs -f api` | Follows one voice |
+| `docker compose down -v` | Stops, and **deletes the data as well** |
+
+? The api says “connection refused” to `localhost:5432`, although the database runs. Why?
+* Inside the api's container, `localhost` is the api itself: use `db`
+- The port is wrong
+- The database is broken
+= Each container has its own “here”.
+
+## 5 | l2
+### One image, three places
+```run Settings come from outside
+import os
+def settings(env):
+    s = {"DB_HOST": env.get("DB_HOST", "localhost"), "DEBUG": env.get("DEBUG", "0") == "1"}
+    missing = [k for k in ("DB_PASSWORD",) if k not in env]
+    if missing: raise SystemExit(f"cannot start, missing: {missing}")
+    return s
+print(settings({"DB_HOST": "db", "DB_PASSWORD": "x", "DEBUG": "1"}))
+try: settings({"DB_HOST": "db"})
+except SystemExit as e: print(e)
+```
+
+It refuses to start, with a clear sentence. That's better than starting and failing at the first customer. Passwords come from a secret store or a file with narrow rights, never from the image and never from Git. And one program for each box: if web server and nightly job sit in one, you can't restart the one without the other.
+
+# 4
+
+## 5 | start
+### Say what you want, not how
+You don't tell the harbour master: “Start a box on computer 3.” You tell him: “I always want five boxes of the shop running.” He counts, again and again. Four? He starts one. Six? He stops one. If a whole computer dies, he counts again and puts the lost boxes elsewhere, before you've even woken up. This is the one idea behind Kubernetes: **a wish, and somebody who never stops comparing**.
+
+## 6 | l1
+### Your wish in a file
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: shop }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: shop } }
+  template:
+    metadata: { labels: { app: shop } }
+    spec:
+      containers:
+        - name: shop
+          image: registry.example/shop:1.4.2
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { memory: 512Mi }
+```
+
+| Word | In plain words |
+| Pod | One running box (or a few that belong together) |
+| Deployment | “I want 3 of these, in version 1.4.2” |
+| Service | One address in front of all three |
+| Ingress | The door to the internet |
+
+The labels are the glue. The service sends its visitors to everything with `app: shop`, whatever the pods are called today. A typing mistake in a label is the classic: everything runs, and nobody gets in.
+
+```shell The four commands of the first week
+kubectl get pods
+kubectl describe pod shop-7d9f
+kubectl logs shop-7d9f --previous
+kubectl apply -f shop.yaml
+```
+
+`describe` shows the events at the bottom, and there the reason stands: “image not found”, “not enough memory”.
+
+? A pod shows `CrashLoopBackOff`. What does it mean?
+* It starts, dies, and is started again, with longer and longer pauses
+- The network is slow
+- It's being updated
+= Read the log of the *previous* one: there's the last word before it died.
+
+## 6 | l2
+### Two questions, two very different answers
+| Question | “No” leads to |
+| **Alive?** (`livenessProbe`) | It's killed and started again |
+| **Ready?** (`readinessProbe`) | It gets no visitors, but lives on |
+
+Now the famous mistake. Somebody lets “alive?” check the database, too. The database is slow for a minute. All pods say “not alive”, all are killed at once, all start again at once and ask the poor database for everything anew. A small cough became a total outage.
+
+So “alive?” only asks: “Am I stuck myself?” And “ready?” may ask: “Can I do my work?”
+
+```worked How large should a pod be?
+given: Usually 180 MB and 0.1 cores, at peak 390 MB and 0.6 cores
+find: Requests and limits
+- Request (what's reserved) | 200 MB, 0.15 cores
+- Memory limit | 500 MB: above it, the pod is killed
+- CPU limit | often none: above it, it's only slowed down
+answer: Memory can't be shared out later, computing time can. So a limit for memory is needed, one for CPU often does harm.
+```
+
+? Without `requests`, what goes wrong?
+* The master doesn't know how much fits, and puts too much on one computer
+- Nothing
+- The pod doesn't start
+= He plans with what you *say*, not with what you use.
+
+# 5
+
+## 5 | start
+### Hire for the evening, not for the year
+Before, one bought computers for the largest crowd and let them sleep for the rest of the week. Now one rents helpers by the minute. The trick is the *when*: a helper needs a minute or two until he's working. If you only call him when the queue reaches the door, he comes too late. So look at how fast it's growing, or simply at the calendar: Sunday, 7 p.m., call three more.
+
+## 7 | l1
+### The formula behind it
+```run How many pods does it want?
+from math import ceil
+def wanted(now, load, target=60, low=3, high=20): return max(low, min(high, ceil(now * load / target)))
+pods = 3
+for minute, load_total in enumerate([150, 300, 600, 900, 900, 300, 120]):
+    load = load_total / pods
+    new = wanted(pods, load)
+    print(f"min {minute}: {pods:>2} pods at {load:4.0f} % → {new}"); pods = new
+```
+
+`now × load ÷ target`. The target of 60 percent leaves room for the minute in which new helpers are still putting on their aprons. With 95 percent as a target, everything is full before help arrives.
+
+Growing should be quick and shrinking slow. If you let helpers go at each short pause, you call them back two minutes later: the number swings up and down (*flapping*). So wait about five minutes before shrinking.
+
+And ask whether the number of pods is the bottleneck at all. If all of them wait for one database, twice as many pods only mean twice as many people pushing at the same door.
+
+| Signal | Good for |
+| CPU | Work that computes |
+| Requests a second for each pod | Web services |
+| Length of the queue | Jobs in the background |
+
+? What do you scale by, if the pods mostly wait for a slow service outside?
+* By the number of open requests, since the CPU is asleep
+- By CPU
+- By memory
+= The load is there, only not in the processor.
+
+## 7 | l2
+### Exchange the tyres while driving
+```picture flow A rolling update
+rocket | One new pod starts | version 1.5
+question | “Ready?” | not yet: no visitors
+check | Ready | visitors come, one old pod may go
+right | The next one | until all are new
+```
+
+```worked How many pods are there in the meantime?
+given: 10 pods, `maxSurge: 2`, `maxUnavailable: 1`
+find: The largest and smallest number
+- At most | 10 + 2 = 12
+- At least working | 10 − 1 = 9
+answer: Between 9 and 12. Your database must be able to stand 12 at once.
+```
+
+For some minutes, **both versions are alive**. That has consequences many forget. Version 1.5 mustn't delete a column that 1.4 still reads. A message written by 1.5 must be readable for 1.4. So change in steps: add first, then use, and delete a week later.
+
+And the old pod needs a proper goodbye. It gets the signal `SIGTERM`: take no new visitors, finish the ones you have, then leave. Without it, a few people get an error with each update, and nobody ever finds out why.
+
+! If “ready?” is always yes, the rolling update rolls a broken version through to the very end. The check is the only brake there is.
+
+? 1 percent of users get errors with each update, for a few seconds. What's probably missing?
+* The proper goodbye: finishing open requests after SIGTERM
+- More pods
+- A faster build
+= They were in the middle of an answer when the pod was switched off.
+
+# 6
+
+## 6 | start
+### What the robot can take off your hands
+```picture flow Each push starts the same row
+testtube | Test | does everything still work?
+package | Pack | build the image
+truck | Deliver | to the test server
+people | Ask | “Shall it go live?”
+```
+
+Without a robot, the evening of a release is a ritual with a list of 23 steps, and step 14 gets forgotten. With a robot, nobody is nervous: it does the same 23 steps each day, and it never has a bad day.
+
+So release often and small. If five lines changed since yesterday and something breaks, you know where to look. If it's three months of work, good luck.
+
+? Which step would you never leave to the robot alone at first?
+* The last one, to all users: let a person press the button
+- The tests
+- The packing
+= Later, when tests and the way back are good, it may do that as well.
+
+## 7 | l1
+### The whole way in one file
+```yaml
+name: ship
+on: { push: { branches: [main] } }
+permissions: { contents: read, packages: write }
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: docker build -t ghcr.io/me/shop:${{ github.sha }} . && docker push ghcr.io/me/shop:${{ github.sha }}
+      - run: ./deploy.sh staging ${{ github.sha }} && ./smoke.sh https://staging.example
+```
+
+The image is called by the **commit**, not `latest`. So one can always say which code is running, and going back means naming the older one. It's built *once*, and exactly this image goes to test and then live. If you build it again for each place, you test one thing and ship another.
+
+The last line is the most useful one: after delivering, open the page and buy something, by program. “Deployed” only means that a file was copied. “Smoke test passed” means that it works.
+
+| Slow? | Usual help |
+| Downloads each time | Cache for packages and layers |
+| Tests one after another | Four machines side by side |
+| Everything for each change | Only what the change touches |
+
+? The tag `latest` runs on five servers. Which version is it?
+* Nobody knows: each one took the latest of the day it started
+- The newest
+- The same everywhere
+= So always use a tag that never moves.
+
+## 6 | l2
+### Guard the one who has all keys
+| Danger | Protection |
+| Passwords in the file | Secrets, and better: no lasting passwords at all (*OIDC*) |
+| A strange building block changes overnight | Pin it to a commit, not to `@v4` |
+| A pull request from a stranger reads the secrets | Forks get none |
+| One person can push to live alone | A second one must agree |
+
+In 2025, a widely used building block for GitHub pipelines was altered by attackers so that it printed secrets into the logs. Whoever had pinned it to a commit wasn't hit. Whoever had written a tag got the altered one without noticing.
+
+With OIDC, the pipeline shows the cloud a kind of ID card: “I'm the pipeline of this project, branch main.” It gets a key that's valid for 15 minutes. There's nothing left that could be stolen from a drawer.
+
+! A secret that was in a log once is no longer one. Change it, then clean up.
+
+# 7
+
+## 5 | start
+### The plan is the truth
+A house without a plan can only be repaired by the one who built it. With a plan, anybody can build it again, elsewhere, tomorrow. It's the same with servers: forty clicks live in one head, forty lines live in Git, with a date, an author and a reason. And you can *read* them before anything happens: “This will delete a database.” Good to know, *before* you press yes.
+
+## 6 | l1
+### Plan, read, then apply
+```text
+resource "aws_s3_bucket" "photos" {
+  bucket = "shop-photos-${var.env}"
+}
+resource "aws_db_instance" "main" {
+  engine              = "postgres"
+  instance_class      = var.env == "live" ? "db.m6g.large" : "db.t4g.micro"
+  allocated_storage   = 50
+  deletion_protection = true
+}
+```
+
+```text
+$ terraform plan
+  ~ aws_db_instance.main: instance_class: "db.t4g.micro" → "db.m6g.large"
+-/+ aws_s3_bucket.photos must be replaced (bucket: new name)
+Plan: 1 to add, 1 to change, 1 to destroy.
+```
+
+Learn three signs: `+` new, `~` changed in place, `-/+` **destroyed and made anew**. The third one on a bucket with photos means: all photos gone, because somebody “only” changed the name. That's why one reads the plan aloud, and lets a second person read it, too.
+
+You only write *what* there should be. In which order it's made, the program finds out itself: the network before the database, the database before the service.
+
+? Why `var.env` and not two files for test and live?
+* Both stay alike, and only what's meant to differ does
+- It's shorter
+- Two files are forbidden
+= If test and live drift apart, your test proves nothing.
+
+## 5 | l2
+### Two people, one memory
+The state file says: “This line in the text is that database over there.” If it's lost, Terraform thinks that nothing exists and wants to build everything anew. If two people work with two copies, each destroys what the other has built. So it lies in one shared place, with a **lock** (one at a time) and with old versions kept. It also holds passwords in plain text, so hardly anybody may read it.
+
+And what if someone clicks in the web page after all? That's *drift*: plan and reality differ. A nightly `plan` that should say “no changes” finds it the next morning.
+
+# 8
+
+## 5 | start
+### Three instruments, three questions
+| Instrument | Question | In software |
+| Dial | How much, right now? | Metrics: 230 orders a minute |
+| Flight recorder | What exactly happened? | Logs: “order 47 failed: card expired” |
+| Route on the map | Where did the time go? | Traces: 1.9 of 2.1 s in the search |
+
+The dial tells you *that* something's wrong, the route *where*, and the recorder *why*. You need all three, and mostly in this order. And a bell, for the times when nobody is looking.
+
+## 6 | l1
+### Counters, and what to ask them
+```run From a counter to “per second”
+samples = [(0, 100), (15, 130), (30, 190), (45, 10), (60, 55)]
+def rate(s):
+    grown = sum((b - a) if b >= a else b for (_, a), (_, b) in zip(s, s[1:]))
+    return grown / (s[-1][0] - s[0][0])
+print("requests a second:", round(rate(samples), 2), "| the restart at second 45 was noticed")
+```
+
+A counter only ever rises. The number itself (55) says nothing. What counts is how *fast* it rises, and that's what `rate(...)` works out, restarts included.
+
+```text
+sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))
+histogram_quantile(0.95, sum by (le) (rate(http_duration_seconds_bucket[5m])))
+```
+
+First: the share of failed requests. Second: the time in which 95 of 100 are finished. With these two and the number of requests, you've got the most important dials of any web service.
+
+! Never put a user's name or an order number into a *label*. Each new value makes a new curve. With a million users, Prometheus runs out of memory. Single cases belong in the log.
+
+## 6 | l2
+### Ring for people, not for machines
+```worked Is the bell worth it?
+given: Promise: 99.9 percent of requests are fine in 30 days
+find: The time of failure allowed, and when to ring
+- Allowed | 0.1 percent of 43,200 minutes = 43 minutes
+- 100 percent failure | the budget is gone after 43 minutes: ring at once
+- 0.2 percent failure | gone after 15 days: a note for the morning is enough
+answer: How *fast* the budget burns decides whether somebody has to get up.
+```
+
+A good message holds four things: what users feel (“1 of 8 payments fails”), since when, a link to the picture, and the first step from the handbook. Whoever wakes at three can't think. They can read.
+
+Count each month how often it rang and how often somebody really had to do something. If it's less than half, throw out bells, not people.
+
+? The CPU is at 95 percent, all answers come quickly. Does it ring?
+* No: nobody suffers
+- Yes, 95 is dangerous
+- Only on weekdays
+= A machine that's busy is a machine that's worth its money.
+
+# 9
+
+## 6 | start
+### When does renting pay?
+```worked Three hours, or three years?
+given: Buying: 3 lakh. Renting: 200 rupees an hour
+find: The hours at which both cost the same
+- 300,000 ÷ 200 | 1,500 hours
+- At 3 hours a week | about 10 years
+- Day and night | 62 days
+answer: For three hours a week, rent. For something that runs day and night, buying (or a long contract) is far cheaper.
+```
+
+Renting has another advantage that isn't in the sum: tomorrow you can have ten of them, and next week none. And one danger: **forgetting to switch it off**. A forgotten computer costs 200 × 24 × 30 = 144,000 rupees a month. Everybody does it once. Set an alarm for the bill *before* you rent the first one.
+
+? What should you set up on the very first day in a cloud?
+* A limit with a mail: “You've spent 500 rupees”
+- The largest computer
+- Three regions
+= It takes five minutes and has saved many students' savings.
+
+## 6 | l1
+### Five things under a hundred names
+| Need | AWS | Google | Azure |
+| A computer | EC2 | Compute Engine | Virtual Machines |
+| Run a container, I don't care where | Fargate, App Runner | Cloud Run | Container Apps |
+| Files | S3 | Cloud Storage | Blob Storage |
+| A database | RDS | Cloud SQL | Database for PostgreSQL |
+| Who may do what | IAM | IAM | Entra ID, RBAC |
+
+Learn one of them well, and you can read the others with this table beside you.
+
+How much do you want to do yourself? With a bare computer: updates, backups, everything. With a *managed* database, somebody else gets up at night. It costs perhaps twice as much, and for a small team it's nearly always the right choice: your nights are dearer than the difference.
+
+```worked Which one for a small service?
+given: 100,000 requests a day of 200 ms, one gigabyte of memory
+find: The hours of real work
+- 100,000 × 0.2 s | 20,000 s = 5.6 hours
+answer: The service sleeps for 18 of 24 hours. Something that's paid by the *request* and scales down to zero fits better than a computer that waits.
+```
+
+? What does “region ap-south-1” decide?
+* Where your data lies (Mumbai), how fast it's there, and which law applies
+- Only the price
+- The colour of the page
+= Data of Indian users is best kept near them.
+
+## 5 | l2
+### Find the four eaters
+```run Where does the money go?
+bill = {"computers": 61000, "forgotten disks": 8000, "traffic to the internet": 14000, "logs kept for ever": 12000, "database": 25000}
+total = sum(bill.values())
+for k, v in sorted(bill.items(), key=lambda x: -x[1]): print(f"{k:24} {v / total:>4.0%} {'█' * (v // 4000)}")
+print("test machines off at night and on weekends save", f"{1 - 50 / 168:.0%} of their price")
+```
+
+Test machines are used for 50 of 168 hours a week. A small program that switches them off in the evening is the best-paid program you'll ever write. Give each thing a label with its owner. What has none is announced, and switched off a week later.
+
+# 10
+
+## 5 | start
+### Walk round the house
+Which doors lead to the street? Only two should: 80 and 443. The database is the safe: it stands in an inner room, without a window. For the keys, one rule: everybody gets their own, only for the rooms they need. If one key opens everything and ten people have a copy, you'll never know who was in the safe last night.
+
+## 6 | l1
+### Two hundred milliseconds, step by step
+```sequence Behind the address
+Browser -> DNS : where does shop.in live?
+DNS --> Browser : 203.0.113.7, valid for 5 minutes
+Browser -> Server : shall we speak? (TCP)
+Browser -> Server : in secret! Here's my part of the key (TLS)
+Server --> Browser : my part, and my ID card
+Browser -> Server : GET /
+Server --> Browser : 200, the page
+```
+
+Each arrow costs one trip. From Mumbai to Singapore and back takes about 60 ms, to Virginia about 200. Three trips before the first word: that's 600 ms, and no faster server helps. That's why pictures and pages are stored near the visitor (a *CDN*), and why HTTP/3 saves a trip.
+
+| Tool | Shows |
+| `dig shop.in` | Which address belongs to the name |
+| `curl -v https://shop.in` | Each step of the talk |
+| `traceroute shop.in` | The way there |
+
+? You moved the shop to another server, and half of the visitors still land on the old one. Why?
+* Their DNS answer is still valid for a while
+- The new server is slow
+- They like the old one
+= Lower the time a day before the move, and leave the old one running a little longer.
+
+## 6 | l2
+### Close these five first
+| Open door | Close it like this |
+| `0.0.0.0/0` on port 22 or 5432 | Only from the inner network, or through a gateway |
+| A bucket that everybody can read | “Block public access” for the whole account |
+| Old packages with known holes | A weekly robot (Dependabot, Renovate) |
+| One key for everything | Small roles, second factor for people |
+| Keys in the code | A scanner before each commit (gitleaks) |
+
+```run How long does a password last?
+for name, signs, length in (("8 small letters", 26, 8), ("8 of everything", 94, 8), ("6 random words", 7776, 6), ("16 of everything", 94, 16)):
+    seconds = signs ** length / 1e11
+    print(f"{name:18} {seconds:.0e} s = {seconds / 86400 / 365:.0e} years at 100 billion tries a second")
+```
+
+Length beats odd signs. Better still: no passwords for SSH, only keys, and no SSH from outside at all.
+
+A new server gets its first strange visitor within minutes, as robots try all addresses there are. They aren't looking for *you*. They're looking for anybody who left a door open. So the five above already keep out nearly all of them.
+
+? A secret key was on GitHub for ten minutes. What do you do first?
+* Make it invalid and create a new one
+- Delete the commit
+- Hope
+= Robots read new commits within seconds. Deleting comes too late.

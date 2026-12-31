@@ -85,3 +85,503 @@ Being stuck isn't the end, silence is. Go through this list aloud: Do a tiny exa
 - O(2ⁿ)
 - O(n³)
 = 200,000² is 40 billion steps: far too much for the usual one or two seconds.
+
+## 8 | l2
+### Say this before you write
+1. **Repeat the task** in your own words: “So I get a list, and I give back the two positions.”
+2. **Ask about the edges**: “Can it be empty? Can numbers repeat? Is there always an answer?”
+3. **One example by hand**, aloud.
+4. **The simple way and its cost**: “Two loops, n². Then I'd use a dictionary: n.”
+5. Only now, write.
+
+```run A warm-up with everything that belongs to it
+def top_words(text, k):
+    counts = {}
+    for w in text.lower().split():
+        w = w.strip(".,!?")
+        if w: counts[w] = counts.get(w, 0) + 1
+    return sorted(counts, key=lambda w: (-counts[w], w))[:k]
+print(top_words("Tea, tea! Coffee? tea coffee milk", 2)); print(top_words("", 3)); print(top_words("b a", 5))
+```
+
+Three calls: the usual case, the empty one, and one with a tie and too large a k. Write them down as soon as the function stands, *without being asked*. It takes thirty seconds and is what most candidates leave out.
+
+Then look at the time. With 25 minutes for three tasks, each has eight. If you're stuck after five, say so: “I'll write the simple version so that something runs, then improve it.” A slow solution that works beats a clever one that's half finished.
+
+? You've finished a task and have two minutes left. What do you do?
+* Try it with the empty case, and say the time and memory aloud
+- Begin the next one at once
+- Make the names shorter
+= A bug you find yourself is a plus. One they find is a minus.
+
+# 2
+
+## 6 | start
+### Three tools do most of the work
+```run Split, find, cut
+import re
+answer = "Sure! The price is ₹1,240 (incl. tax). Source: [3]"
+print(answer.split("Source:")[1].strip())
+print(int(re.search(r"₹([\d,]+)", answer)[1].replace(",", "")))
+words = "one two three four five six seven".split()
+print([" ".join(words[i:i + 3]) for i in range(0, len(words), 2)])
+```
+
+The last line cuts a text into pieces that overlap: *one two three*, *three four five*. That's needed for each search over documents, and it's asked in nearly every AI interview. Notice the end: the last piece may be short, and may hold nothing new.
+
+? With pieces of 3 and a step of 2, how much do two neighbours share?
+* One word
+- Two words
+- Nothing
+= 3 − 2 = 1. The step is the size minus the overlap.
+
+## 6 | l1
+### One window, many questions
+```run Longest piece without a repeated letter
+def longest(s):
+    last, start, best = {}, 0, ""
+    for i, c in enumerate(s):
+        if last.get(c, -1) >= start: start = last[c] + 1
+        last[c] = i
+        if i - start + 1 > len(best): best = s[start:i + 1]
+    return best
+for s in ("abcabcbb", "bbbb", "pwwkew", ""): print(repr(s), "→", repr(longest(s)))
+```
+
+Two hands on the text: the right one goes forward one letter at a time, the left one only follows when it must. Neither ever goes back, so the whole text is walked through at most twice, although it looks like all pieces are tried.
+
+The same picture solves “at most k different letters”, “shortest piece that contains all of these”, “largest sum of k neighbours”. When a task says *piece*, *window* or *substring*, think of two hands first.
+
+! `last.get(c, -1) >= start` and not just `c in last`. A letter that lies *before* the window doesn't count any more. Try “abba”: without this check, the left hand jumps backwards.
+
+## 6 | l2
+### Brackets with a message that helps
+```run Where is it broken?
+def check(text):
+    pairs, stack = {")": "(", "]": "[", "}": "{"}, []
+    for i, c in enumerate(text):
+        if c in "([{": stack.append((c, i))
+        elif c in pairs:
+            if not stack or stack[-1][0] != pairs[c]: return f"{c} at {i} doesn't fit"
+            stack.pop()
+    return f"{stack[-1][0]} at {stack[-1][1]} was never closed" if stack else "fine"
+for t in ("(a[b]c)", "(a[b)c]", "f(x", ")"): print(f"{t:9} {check(t)}")
+```
+
+In AI roles, the next question is nearly always: “And now an answer of a model that was cut off: `{"a": [1, 2`?” With the same stack you can *repair* it: append the missing closers in reverse order.
+
+For everything beyond brackets, take a parser: `json.loads` for JSON, `ast.literal_eval` for Python values. A regular expression can't count how deep it is. “I'd use a parser here, because it can be nested” is a sentence that earns points.
+
+? The text is `"(("` a million times. What does your program need?
+* Memory for a million entries in the stack
+- Nothing
+- A second stack
+= In the worst case, the stack is as long as the text: O(n).
+
+# 3
+
+## 6 | start
+### Play the computer
+```run Predict before you press Run
+a = [1, 2, 3]
+b = a
+b += [4]
+print(a)
+a = a + [5]
+print(a, b)
+x = "5" * 2 + str(5 * 2)
+print(x)
+```
+
+Go through it on paper with a small table: a name on the left, the *thing* it points to on the right. `b = a` draws a second arrow to the same list. `b += [4]` changes this list. `a = a + [5]` makes a new one and bends only the arrow of a.
+
+With this table, most such tasks solve themselves. Whoever only reads the code “feels” the answer and is wrong at just the place that was built for it.
+
+? What does `print([] is [], [] == [])` give?
+* `False True`
+- `True True`
+- `False False`
+= Two separate lists with equal content: equal, but not the same one.
+
+## 7 | l1
+### The five that come again and again
+```run One surprise in each line
+print([i for i in range(3)], (i := 7), i)
+def f(x, seen=[]): seen.append(x); return len(seen)
+print(f("a"), f("b"), f("c"))
+print(bool("False"), bool([0]), 0.1 + 0.2 == 0.3)
+t = ([1], 2)
+try: t[0] += [9]
+except TypeError: print("error, and still:", t)
+print(sorted([3, 1, 2]) , [3, 1, 2].sort())
+```
+
+- The loop variable of a comprehension stays inside. That of a `for` loop doesn't.
+- A default list is made **once** and remembers.
+- Every text that isn't empty counts as true, `"False"` as well.
+- The tuple can't be changed, but the list in it can. `+=` does both: first it changes the list, then it tries to put it back into the tuple, and *that* fails.
+- `sort` changes the list and gives back `None`. `sorted` makes a new one.
+
+Say the *reason*, not only the result: “It prints 1 2 3, since the default list is made when the function is defined.” In such a round, the sentence is worth more than the number.
+
+> Try small variations in a free minute. Five minutes a day for two weeks, and hardly anything can surprise you.
+
+? `x = [[0]] * 3; x[0].append(1); print(x)`?
+* `[[0, 1], [0, 1], [0, 1]]`
+- `[[0, 1], [0], [0]]`
+- An error
+= Three arrows to one single inner list.
+
+## 5 | l2
+### When is it looked up?
+```run Late, lazy, and used up
+fs = [lambda: n for n in range(3)]
+print([f() for f in fs])
+g = (x * k for x in [1, 2]) if (k := 10) else None
+k = 100
+print(list(g), list(g))
+def outer():
+    try: return "try"
+    finally: print("finally first")
+print(outer())
+print(round(0.5), round(1.5), round(2.5), -7 // 2, -7 % 2)
+```
+
+The generator takes `k` only when it's asked, so it uses 100, and it's empty the second time. `finally` runs before the value leaves the function. And `round` goes to the *even* neighbour, so that long sums don't drift upwards.
+
+# 4
+
+## 6 | start
+### Sentence by sentence into code
+“**For each** city, the **total** of **paid** orders, the **largest first**.” Every bold word is one move:
+
+| Word | Move |
+| paid | Filter: `df[df.paid]` |
+| for each | Group: `.groupby("city")` |
+| total | Sum: `["amount"].sum()` |
+| largest first | Sort: `.sort_values(ascending=False)` |
+
+```run Four words, four moves
+import pandas as pd
+df = pd.DataFrame({"city": ["Pune", "Delhi", "Pune"], "paid": [True, True, False], "amount": [100, 300, 900]})
+print(df[df.paid].groupby("city")["amount"].sum().sort_values(ascending=False))
+```
+
+Underline the words in the task first, then write. The most common mistake isn't pandas, it's a word that was read over: *paid*.
+
+? “… and only cities with more than 5 orders.” Where does this filter belong?
+* After grouping
+- Before grouping
+- Into the sorting
+= The number of orders only exists once the groups are there.
+
+## 6 | l1
+### The top one in each group
+```run The question that always comes
+import pandas as pd
+df = pd.DataFrame({"city": ["Pune", "Pune", "Delhi", "Delhi", "Delhi"], "name": ["Asha", "Dev", "Meera", "Ravi", "Zoya"], "sales": [70, 90, 40, 80, 80]})
+print(df.loc[df.groupby("city")["sales"].idxmax()])
+df["rank"] = df.groupby("city")["sales"].rank(method="dense", ascending=False).astype(int)
+print(df[df["rank"] == 1])
+```
+
+The first way is short and loses Zoya, who has just as many as Ravi. The second keeps both. **Ask**: “What should happen in a tie?” The question alone puts you ahead of most.
+
+| Move | pandas |
+| New column by group | `groupby(…).transform(…)` |
+| Several numbers at once | `.agg(n=("id", "size"), total=("x", "sum"))` |
+| Rows to columns | `pivot_table(index=…, columns=…, values=…, aggfunc="sum")` |
+| Change against yesterday | `sort_values("day").groupby("shop")["x"].diff()` |
+
+! Without sorting first, `diff` and `shift` compare rows that merely happen to stand next to each other.
+
+? How do you get each row's share of its city?
+* `df.sales / df.groupby("city")["sales"].transform("sum")`
+- `df.sales / df.sales.sum()`
+- `df.groupby("city")["sales"].sum()`
+= `transform` keeps every row, so you can divide row by row.
+
+## 4 | l2
+### Say how it scales
+In a data round, the second question is: “And with a billion rows?” Three sentences are enough: “I'd filter by the date first, since the table is cut into days. I'd sum up in the database and only fetch the result. For the join, I'd check that the key is unique on one side.” Then show the number of rows before and after, as you'd do in real life.
+
+# 5
+
+## 5 | start
+### kNN in the time it takes to boil an egg
+```run Four steps, eight lines
+import numpy as np
+def knn(X, y, q, k=3):
+    d = ((X - q) ** 2).sum(axis=1)
+    near = np.argpartition(d, k)[:k]
+    labels, n = np.unique(y[near], return_counts=True)
+    return labels[n.argmax()]
+X = np.array([[1, 1], [1, 2], [2, 1], [8, 8], [9, 8]]); y = np.array(["tea", "tea", "tea", "coffee", "coffee"])
+print(knn(X, y, np.array([2, 2])), knn(X, y, np.array([8, 9])))
+```
+
+Say while you write: “Distance to all, the k smallest, a vote. No root needed, since it doesn't change the order. `argpartition` instead of sorting everything.” They want to hear these three remarks.
+
+## 5 | l1
+### Logistic regression, ready to say aloud
+```run Fifteen lines you should know by heart
+import numpy as np
+def fit(X, y, rate=.5, steps=500, l2=1e-3):
+    w, b = np.zeros(X.shape[1]), 0.
+    for _ in range(steps):
+        p = 1 / (1 + np.exp(-np.clip(X @ w + b, -30, 30)))
+        w -= rate * (X.T @ (p - y) / len(y) + l2 * w); b -= rate * (p - y).mean()
+    return w, b
+rng = np.random.default_rng(0); X = rng.normal(size=(500, 2)); y = (X @ [2, -1] + .5 > 0).astype(float)
+w, b = fit(X, y); print("weights", w.round(1), "right:", (((X @ w + b) > 0) == y).mean())
+```
+
+For linear regression, only one line is different: `p = X @ w + b`. The slope has the same form in both. If you say that, you've understood it. `clip` protects from overflow, and the bias isn't punished by `l2`.
+
+## 5 | l2
+### k-means, with its two traps
+```run Assign, move, repeat
+import numpy as np
+def kmeans(X, k, rng, steps=50):
+    C = X[rng.choice(len(X), k, replace=False)]
+    for _ in range(steps):
+        a = ((X[:, None] - C[None]) ** 2).sum(-1).argmin(1)
+        new = np.array([X[a == j].mean(0) if (a == j).any() else X[rng.integers(len(X))] for j in range(k)])
+        if np.allclose(new, C): break
+        C = new
+    return C, a, ((X - C[a]) ** 2).sum()
+rng = np.random.default_rng(0); X = np.concatenate([rng.normal(m, .3, (50, 2)) for m in (0, 3, 6)])
+print("mistake of ten starts:", sorted(round(float(kmeans(X, 3, rng)[2])) for _ in range(10)))
+```
+
+Trap one: an empty group gives a mean of nothing, `nan`. Trap two: a poor start gets stuck, as the large numbers at the end show. So start several times, or use k-means++.
+
+# 6
+
+## 4 | start
+### Always the same five steps
+Forward, loss, backward, step, check. Say them aloud at the beginning, and write them as empty comment lines. Now you can't get lost, and your listener knows where you are. Then fill in one after the other, with the shape of each table beside it: `# (n, 3) @ (3, 8) → (n, 8)`. Most mistakes in this task are shapes, and the comment finds them before the computer does.
+
+## 5 | l1
+### The way back in six lines
+```run Forward, back, checked
+import numpy as np
+rng = np.random.default_rng(0)
+X, y = rng.normal(size=(6, 3)), rng.integers(0, 2, 6)
+W1, W2 = rng.normal(size=(3, 4)), rng.normal(size=(4, 2))
+def run(W1, W2):
+    h = np.maximum(X @ W1, 0); z = h @ W2
+    p = np.exp(z - z.max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+    return h, p, -np.log(p[range(6), y]).mean()
+h, p, loss = run(W1, W2)
+dz = p.copy(); dz[range(6), y] -= 1; dz /= 6
+dW2 = h.T @ dz; dh = dz @ W2.T; dh[h <= 0] = 0; dW1 = X.T @ dh
+E = np.zeros_like(W1); E[1, 2] = 1e-6
+print("by formula", dW1[1, 2].round(6), "| measured", ((run(W1 + E, W2)[2] - run(W1 - E, W2)[2]) / 2e-6).round(6))
+```
+
+The whole memory work is: **“probability minus truth”** at the output, then times the transposed table on each way back, and zero where ReLU was closed.
+
+## 6 | l2
+### Four pieces, each in three lines
+```run Norm, dropout, Adam
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.normal(5, 3, (4, 6))
+norm = (x - x.mean(-1, keepdims=True)) / np.sqrt(x.var(-1, keepdims=True) + 1e-5)
+print("layer norm, each row: mean", np.abs(norm.mean(-1)).max().round(6), "spread", norm.std(-1).round(3))
+keep = .8; drop = x * (rng.random(x.shape) < keep) / keep
+print("dropout keeps the mean about the same:", x.mean().round(2), drop.mean().round(2))
+w, m, v = 5., 0., 0.
+for t in range(1, 201):
+    g = 2 * w; m = .9 * m + .1 * g; v = .999 * v + .001 * g * g
+    w -= .1 * (m / (1 - .9 ** t)) / (np.sqrt(v / (1 - .999 ** t)) + 1e-8)
+print("Adam from 5 towards 0:", round(w, 3))
+```
+
+They ask about details here. *Why divide by keep?* So that the sum stays the same on average, and nothing has to change when the model is used. *Why the correction in Adam?* m and v begin at 0 and would be far too small at first. *Layer norm or batch norm?* The first looks along the row, the second down the column, and only the second behaves differently in training and use.
+
+? Dropout is still on while you're testing. What do you see?
+* Another answer for the same input each time, and a worse score
+- Nothing
+- An error
+= In PyTorch, `model.eval()` turns it off.
+
+# 7
+
+## 6 | l1
+### Find all four
+```python
+for epoch in range(10):
+    for x, y in loader:
+        out = torch.softmax(model(x), dim=1)
+        loss = nn.CrossEntropyLoss()(out, y)
+        loss.backward()
+        opt.step()
+    acc = (model(x_test).argmax(1) == y_test).float().mean()
+    print(epoch, loss, acc)
+```
+
+Read it line by line, and ask of each: *what should happen here, and does it?*
+
+1. **softmax twice**: `CrossEntropyLoss` does it itself. It learns, only slowly and never well.
+2. **No `opt.zero_grad()`**: old slopes pile up.
+3. **No `model.eval()` and no `torch.no_grad()`** while testing: dropout stays on, memory fills up.
+4. **Never `model.train()` again** afterwards, if you add eval.
+
+| More favourites | Sign |
+| Labels as floats or with an extra dimension | An error, or a silent broadcast |
+| Learning rate of 0.1 with Adam | The loss jumps |
+| Test data scaled by itself | Good in the notebook, bad in life |
+| `shuffle=False` with sorted labels | The loss swings |
+
+Notice that no single one gives an error message. That's what makes this round so good, and so close to real work.
+
+? Which line would you write first when you take over such a loop?
+* A check whether it can learn 10 examples by heart
+- A new model
+- More epochs
+= If it can't, there's a bug, and all other thoughts are a waste.
+
+## 4 | l2
+### Halve the suspects
+Say your plan aloud: “First I'll check the data, since that's cheapest: shapes, smallest and largest value, five labels by eye. Then one batch: is the first loss near ln(classes)? Then ten examples by heart.” After each check, half of the possible reasons are gone. Write down what's been excluded, so that you don't test it twice. And when you've found it, say how you'd *prevent* it: a test, an `assert` on the shape. That's the sentence that makes you a colleague.
+
+# 8
+
+## 5 | start
+### Four helpers everybody needs
+```run Try again, politely
+import random
+random.seed(2)
+def retry(f, tries=4, sleep=lambda s: print(f"  wait {s:.1f} s")):
+    for n in range(tries):
+        try: return f()
+        except TimeoutError:
+            if n == tries - 1: raise
+            sleep(random.uniform(0, 2 ** n))
+calls = iter([TimeoutError, TimeoutError, "answer"])
+def ask():
+    r = next(calls)
+    if r is TimeoutError: raise r
+    return r
+print(retry(ask))
+```
+
+The other three: a **store** for repeated questions, a **limit** for calls a minute, and a **reader** that gets JSON out of a chatty answer. Each has about ten lines. `sleep` is handed in from outside, so a test doesn't have to wait.
+
+## 6 | l1
+### Get JSON out of a chatty answer
+```run Find the first complete object
+import json
+def first_json(text):
+    d = json.JSONDecoder()
+    for i, c in enumerate(text):
+        if c in "{[":
+            try: return d.raw_decode(text[i:])[0]
+            except ValueError: continue
+    return None
+for t in ('Sure! ```json\n{"city": "Pune", "n": 2}\n``` Anything else?', "I can't do that.", 'Set {a} gives {"ok": true}'): print(first_json(t))
+```
+
+`raw_decode` reads one object and doesn't mind what comes after. The third example shows why one goes on after a failure: `{a}` looks like JSON and isn't.
+
+They'll ask: “And if it's still invalid?” Your plan: check it against the fields you need, send it back **once** with the error message, then give up in an orderly way. Never an endless loop, since each round costs money.
+
+```run A limit for calls a minute
+from collections import deque
+class Limiter:
+    def __init__(self, n, window): self.n, self.window, self.times = n, window, deque()
+    def allow(self, now):
+        while self.times and now - self.times[0] >= self.window: self.times.popleft()
+        if len(self.times) < self.n: self.times.append(now); return True
+        return False
+l = Limiter(3, 60); print([l.allow(t) for t in (0, 10, 20, 30, 59, 61)])
+```
+
+Time comes in as an argument here as well. Whoever writes helpers in this way never needs to explain that they think about testing.
+
+? What does the limiter use in memory?
+* At most n times
+- One entry for each call ever made
+- Nothing
+= Old times leave at the front, and refused calls aren't stored.
+
+## 6 | l2
+### A stop word cut in half
+```run Hold back what could become the stop word
+def stream(bits, stop):
+    buf = ""
+    for bit in bits:
+        buf += bit
+        if stop in buf: yield buf.split(stop)[0]; return
+        hold = next((k for k in range(min(len(stop) - 1, len(buf)), 0, -1) if stop.startswith(buf[-k:])), 0)
+        if len(buf) > hold: yield buf[:len(buf) - hold]; buf = buf[len(buf) - hold:]
+    yield buf
+print(list(stream(["Hel", "lo <E", "N", "D> secret"], "<END>")))
+print(list(stream(["a < b ", "is <E", "asy"], "<END>")))
+```
+
+“<E” may be the beginning of `<END>`, or a perfectly normal text. So keep back just this end, no more, and let everything else go at once. In the second example, it's let go as soon as it's clear that it's harmless.
+
+The naive solution, checking each bit by itself, passes with nice test data and fails in life. That's why it's asked. Try the edges aloud: stop word at the very beginning, the stream ends in the middle of it, an empty bit.
+
+# 9
+
+## 4 | start
+### A plan for the hour
+0–5 questions, 5–10 the picture: a loop, three tools, a limit. 10–30 the smallest thing that runs *from end to end*, with a fake model. 30–45 errors: a wrong tool name, a tool that crashes, a circle. 45–55 two tests, and the best and worst case shown. The last five: “What would I do with another day?” If you've got nothing to show after 30 minutes, cut something out.
+
+## 4 | l1
+### The loop, as short as possible
+```run An agent in fifteen lines
+def agent(model, tools, question, limit=5):
+    log = [("user", question)]
+    for _ in range(limit):
+        kind, name, arg = model(log)
+        if kind == "answer": return name
+        try: result = tools[name](arg)
+        except Exception as e: result = f"error: {type(e).__name__}: {e}"
+        log.append((name, result))
+    return "I couldn't finish this."
+def fake(log):
+    if len(log) == 1: return "tool", "calc", "17*24"
+    return "answer", f"It's {log[-1][1]}", None
+print(agent(fake, {"calc": lambda s: eval(s, {"__builtins__": {}})}, "17 × 24?")); print(agent(lambda log: ("tool", "nope", ""), {}, "?"))
+```
+
+The error goes back *into the talk*, so the model can repair it. (And say aloud that `eval` isn't for strangers' input.)
+
+## 5 | l2
+### The sheet they fill in
+| They note | You show it by |
+| Did it work at all? | Something runs after 20 minutes |
+| Did they ask first? | Three questions, and assumptions said aloud |
+| Is it readable? | Names, small functions, no dead code |
+| What about errors? | One tool crashes on purpose, and it goes on |
+| Do they know its limits? | “It breaks when …”, before anybody asks |
+
+Notice what isn't there: the cleverest prompt, the newest library. If you're allowed to use an AI assistant, use it for the boring parts, *read* every line, and say what you changed. Accepting something you can't explain is the quickest way out.
+
+# 10
+
+## 5 | start
+### Let them hear you think
+Imagine cooking with a friend on the phone. If you're silent, he only hears pots. If you say “I'm frying the onions now, because they need longest”, he can call out: “You've forgotten the garlic!” An interview is the same. They *want* to help you, and a hint isn't a minus. But they can only help if they know where you are. So: a sentence before each block of code, a sentence after it, and “let me think for a minute” when you need silence.
+
+## 5 | l1
+### Sentences for the difficult moments
+| Moment | Say |
+| You don't understand the task | “Let me try with an example. For [2, 7] and 9, should it be [0, 1]?” |
+| You're stuck | “I know the slow way. I'm looking for a way to avoid the second loop” |
+| You notice a mistake | “Wait, that fails for an empty list. I'll repair it” |
+| A hint | “Ah, so I could store what I've seen. Then …” |
+| You've never heard of it | “I don't know that. I'd guess it does … Is that right?” |
+
+Practise them aloud, alone, with an easy task and a timer. It feels silly for three days. Record yourself once: you'll hear at once where you go silent for a minute.
+
+## 5 | l2
+### Ten minutes that count more than ten tasks
+Write four lines: **what was asked** (in your own words), **where I got stuck**, **what they said**, **what I'd do now**. Then solve the task again, from zero, without looking. And again after three days: only then has it stuck.
+
+After five rounds, look for the pattern. “Four times of five I lost time at the edges” is something one can practise. “I was bad” isn't. And separate the two things you can't judge from outside: a no often has nothing to do with you. Somebody inside got the job, or the budget was cut. What's in your hands is the next hour of practice.

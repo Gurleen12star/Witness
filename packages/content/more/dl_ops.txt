@@ -70,3 +70,540 @@ Three figures belong in every log: samples per second, the use of the card in pe
 - Make the model smaller
 - Lower the learning rate
 = The card is waiting for data. Everything that only speeds up the card doesn't change the waiting.
+
+## 8 | l2
+### Read the clock before you change anything
+```worked Who's holding it up?
+given: One step takes 400 ms. Fetching data 260, on the card 120, saving and logging 20
+find: What a twice as fast card, or twice as many loaders, would bring
+- Faster card | 260 + 60 + 20 = 340 ms: 15 percent
+- Twice the loaders | 130 + 120 + 20 = 270 ms: a third
+answer: The card waits for most of the time. A new card costs lakhs and brings little here. Two more loaders cost nothing.
+```
+
+```run Load beside, not in front
+def step(load, card, workers=1, ahead=False):
+    load = load / workers
+    return max(load, card) if ahead else load + card
+for name, k in (("one loader, one after another", {}), ("fetches ahead", {"ahead": True}), ("4 loaders, ahead", {"workers": 4, "ahead": True})):
+    print(f"{name:30} {step(260, 120, **k):.0f} ms, card busy {120 / step(260, 120, **k):.0%}")
+```
+
+When data is fetched *while* the card is computing, only the slower of both counts, and no longer the sum. That's `num_workers` and `prefetch_factor` in PyTorch.
+
+`nvidia-smi` shows “100 percent”, and still it can be slow: the number only says that *something* was running. Measure examples a second. Write this number down before each change and after it, and change one thing at a time.
+
+! Measuring on a graphics card has a trap: it works on in the background. Call `torch.cuda.synchronize()` before you stop the clock, or you measure how fast you can *ask*.
+
+? The card is busy 95 percent of the time, and training is still too slow. What comes next?
+* Half precision, `torch.compile`, a better model: now the card itself counts
+- More loaders
+- A faster disk
+= The brake has moved. Look for it again.
+
+# 2
+
+## 6 | start
+### Pack the suitcase on paper
+```worked What's in it while training?
+given: A model with 100 million weights, 4 bytes each
+find: The memory without the activations
+- Weights | 0.4 GB
+- Slopes, one for each weight | 0.4 GB
+- Adam's two notes for each weight | 0.8 GB
+- Together | 1.6 GB
+answer: Four times the model itself. And then the largest part is still to come: all the numbers the layers keep on the way (*activations*), and they grow with the batch.
+```
+
+That's why “out of memory” is nearly always repaired by a smaller batch. The first 1.6 GB don't shrink with it, but the rest does.
+
+| Only *using* a model | Training it |
+| Weights | Weights × 4, plus activations |
+
+? A model runs fine on your card, and training it fails. How can that be?
+* Training needs slopes, notes and activations as well
+- The card is broken
+- Training data is too large
+= Using needs about a quarter, often far less.
+
+## 6 | l1
+### Two sums for the back of an envelope
+```run Will it fit?
+def train_gb(params_b, act_gb_per_example, batch, bytes_=4): return params_b * (bytes_ + bytes_ + 2 * 4) + act_gb_per_example * batch
+for batch in (32, 16, 8): print(f"1.5 billion weights, batch {batch}: {train_gb(1.5, .9, batch):.0f} GB", "fits into 40" if train_gb(1.5, .9, batch) < 40 else "doesn't fit into 40")
+def use_gb(params_b, bits): return params_b * bits / 8
+print("7 billion for use: 16 bits", use_gb(7, 16), "GB, 4 bits", use_gb(7, 4), "GB")
+```
+
+How do you find the 0.9 GB for each example? Run once with a batch of 1 and once with 2, look at `torch.cuda.max_memory_allocated()`, and subtract. Two short runs, and you can calculate every other batch.
+
+If memory grows *slowly over hours*, it isn't size but a leak. The usual one: `total += loss` keeps the whole path of calculation alive. `total += loss.item()` keeps a number.
+
+? The error comes after exactly 3,000 steps, not at the start. What do you suspect?
+* A very long example, or a leak
+- Too many weights
+- A slow disk
+= Print the shape of the batch that failed.
+
+## 5 | l2
+### What each trick costs
+```run The same answer from four small batches
+import numpy as np
+rng = np.random.default_rng(0)
+X, y, w = rng.normal(size=(32, 5)), rng.normal(size=32), rng.normal(size=5)
+g = lambda X, y: 2 * X.T @ (X @ w - y) / len(y)
+print("identical:", np.allclose(g(X, y), sum(g(X[i:i + 8], y[i:i + 8]) for i in range(0, 32, 8)) / 4))
+```
+
+Four times 8 gives exactly the slopes of 32. Don't forget to divide by 4. Only batch norm notices a difference, since it looks at just 8 at a time.
+
+**Checkpointing** throws the numbers of some layers away and computes them again on the way back: about 30 percent more time for less than half of the memory. Take it when nothing else helps.
+
+# 3
+
+## 6 | start
+### How finely must you measure?
+For baking, a kitchen scale is enough. Nobody weighs flour to a thousandth of a gram. Training is like this: each step is a rough correction anyway, because it has only seen a handful of examples.
+
+```run What gets lost?
+import numpy as np
+x = 3.14159265358979
+for t in (np.float64, np.float32, np.float16): print(f"{t.__name__:8} {float(t(x)):.10f}  largest number {float(np.finfo(t).max):.0e}")
+print("0.0001 added to 1 in float16:", np.float16(1) + np.float16(.0001))
+```
+
+Look at the last line. In 16 bits, a small correction to a larger number simply disappears. That's why one *computes* with 16 bits, but keeps the weights themselves in 32.
+
+? Which part mustn't be done in 16 bits?
+* Adding many tiny corrections to the weights
+- Multiplying large tables
+- Loading pictures
+= Rounding away each correction means standing still.
+
+## 6 | l1
+### Three lines in the loop
+```python
+scaler = torch.amp.GradScaler("cuda")                 # only for fp16
+for x, y in loader:
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        loss = loss_fn(model(x), y)
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    opt.step(); opt.zero_grad(set_to_none=True)
+```
+
+`autocast` decides for each operation: multiplying in 16 bits, sums and softmax in 32. You don't have to change the model.
+
+| Format | Digits | Range | Use |
+| float32 | 7 | Huge | Weights, sums |
+| **bfloat16** | 2–3 | As large as float32 | The easy choice for new cards |
+| float16 | 3–4 | Up to 65,504 | Older cards, needs scaling |
+
+bfloat16 is coarser than float16 and still more pleasant, since its *range* is that of 32 bits: nothing falls off the edge.
+
+```worked What does it bring?
+given: 10 GB of activations, 300 ms a step
+find: Typical values with 16 bits
+- Memory | about 5 GB, so a batch twice as large
+- Time | 120 to 180 ms
+answer: Nearly twice as fast for three lines. It's the first thing to try.
+```
+
+? The loss becomes `nan` after switching to fp16. First step?
+* Take bfloat16, or use the scaler
+- A larger learning rate
+- More data
+= Something grew beyond 65,504, or shrank to 0.
+
+## 6 | l2
+### Lift small numbers over the edge
+```run Why the loss is multiplied by 65,536
+import numpy as np
+g = 2e-8
+print("in float16:", np.float16(g), "→ gone")
+s = 65536.
+lifted = np.float16(g * s); print("lifted first:", lifted, "→ back in float32:", np.float32(lifted) / np.float32(s))
+with np.errstate(over="ignore"): big = np.float16(3.0 * s)
+print("but a large slope becomes", big)
+```
+
+Multiply the *loss*, and all slopes grow with it. Divide them again before the step. If something becomes infinite on the way, the step is skipped and the factor halved. After 2,000 good steps, it's doubled. So it finds the right height by itself.
+
+Skipping a step now and then is normal. If *every* step gets skipped, a real `nan` sits in the model. Then look for it: `torch.autograd.set_detect_anomaly(True)` names the place, slowly. Usual suspects: a logarithm of 0, a division by a sum that's 0, a row with only padding in the softmax.
+
+! Clip the slopes only after `scaler.unscale_(opt)`. Otherwise you cut the lifted ones, which means nearly all of them.
+
+# 4
+
+## 5 | start
+### Who carries the vegetables?
+```worked How many helpers does the cook need?
+given: The card eats 1,000 pictures a second. One helper opens and cuts 120
+find: The helpers
+- 1000 ÷ 120 | 8.3, so 9
+answer: Nine helpers (*workers*), and a table where ten finished plates wait. If your computer only has four cores, the card will be hungry, whatever it cost.
+```
+
+Or cut the vegetables the day before: shrink all pictures once to the right size and save them. That often helps more than more helpers, since the largest part of the work is done only once and not in each epoch.
+
+## 7 | l1
+### Four settings and one habit
+```python
+loader = DataLoader(data, batch_size=256, shuffle=True,
+                    num_workers=8,            # helpers
+                    pin_memory=True,          # a faster way to the card
+                    persistent_workers=True,  # don't hire anew each epoch
+                    prefetch_factor=4)        # plates waiting for each helper
+x = x.to("cuda", non_blocking=True)
+```
+
+The habit: before any training, let the loader run **alone** for 200 batches and measure the pictures a second. Then the card alone, always with the same batch. Two numbers, and you know who's waiting for whom.
+
+```run Two measurements decide
+loader, card = 950, 2400
+print(f"the training will reach about {min(loader, card)} pictures a second")
+print(f"the card waits {1 - loader / card:.0%} of the time" if loader < card else "the data is quick enough")
+```
+
+| Slow because | Help |
+| Large JPEGs are opened | Save them smaller, or decode on the card |
+| Python loops change pictures | Do it in batches, on the card |
+| Reading over the network | Copy to the local disk first |
+| One huge lock | Processes and not threads |
+
+! Each helper is a copy of your program. If your data set keeps a list of a million names, eight helpers may eat eight times the memory. Keep it in one NumPy array.
+
+? With 16 helpers it's slower than with 8. Why?
+* There are only 8 cores, and they get in each other's way
+- The card is full
+- 16 isn't allowed
+= Try 2, 4, 8, 12 and take the best. It takes two minutes.
+
+## 5 | l2
+### Pack them into a few large boxes
+```worked Why small files are slow
+given: 1 million files of 100 KB. The disk finds 5,000 files a second or reads 2 GB a second
+find: The time for one pass
+- As single files | 1,000,000 ÷ 5,000 = 200 s, only for the *finding*
+- In boxes of 1 GB | 100 GB ÷ 2 GB = 50 s
+answer: A quarter of the time, and on network disks it's often a twentieth.
+```
+
+Boxes (tar files as in WebDataset, Parquet, or *shards*) are read from front to back. And shuffling? Mix the order of the boxes, and keep a bowl of some thousand examples from which you draw at random. It isn't perfect, but good enough, if the boxes were filled in random order in the first place.
+
+# 5
+
+## 6 | l1
+### Same model, other examples
+```run Average the slopes, and all stay equal
+import numpy as np
+rng = np.random.default_rng(0)
+X, y = rng.normal(size=(64, 3)), rng.normal(size=64)
+cards = [np.zeros(3) for _ in range(4)]
+for step in range(50):
+    slopes = [2 * X[i::4].T @ (X[i::4] @ cards[i] - y[i::4]) / 16 for i in range(4)]
+    mean = sum(slopes) / 4
+    cards = [w - .1 * mean for w in cards]
+alone = np.zeros(3)
+for step in range(50): alone -= .1 * 2 * X.T @ (X @ alone - y) / 64
+print("all cards equal:", all(np.allclose(c, cards[0]) for c in cards), "| same as one card with the whole batch:", np.allclose(cards[0], alone))
+```
+
+Each card takes a quarter of the examples and works out its slopes. Then they tell each other, and all take the *mean*. So they stay exactly equal, without ever exchanging the weights.
+
+```shell
+torchrun --nproc_per_node=4 train.py
+```
+
+```worked How much faster?
+given: One card: 200 ms a step. Talking takes 15 ms
+find: The gain with 4 cards
+- For the same work | 200 ÷ 4 + 15 = 65 ms
+- Factor | 200 ÷ 65 = 3.1
+answer: 3.1 instead of 4. The smaller the piece for each card, the more the talking weighs.
+```
+
+! Four times the batch usually wants a larger learning rate and a gentle start (*warm-up*). And each card needs *other* examples: that's what `DistributedSampler` with `set_epoch(epoch)` is for.
+
+? You save the model. Which card does it?
+* Only card 0, the others wait
+- All four, into the same file
+- None
+= Four at once into one file gives rubbish.
+
+## 6 | l2
+### Three ways to cut a model
+| Cut | Picture | Good for |
+| **Along the layers** (pipeline) | A belt: card 1 does layers 1–20, card 2 21–40 | Slow connections |
+| **Through each layer** (tensor) | Four people lift one table together | Fast connections, inside one machine |
+| **Only the storage** (FSDP, ZeRO) | Each keeps a quarter of the book and borrows pages | The easiest: hardly any change |
+
+Begin with the third. Each card holds an eighth of the weights, slopes and notes. When a layer's turn comes, the pieces are fetched, used, and thrown away again. It costs talking, and saves memory in nearly the same proportion.
+
+```worked 70 billion on 8 cards with 80 GB?
+given: 2 bytes for each weight, and training notes of about 8 more
+find: Whether it fits
+- Weights | 140 GB, 17.5 on each card
+- With all notes | 70 × 10 = 700 GB, 87.5 on each
+answer: For *using* it, plenty of room. For training all of it, not even 8 cards suffice. For a LoRA training, they do easily.
+```
+
+? The four cards sit in two machines with a slow cable. Which cut suffers most?
+* Through each layer: it talks at every single step
+- The pipeline
+- None
+= The more often you talk, the better the cable must be.
+
+# 6
+
+## 5 | start
+### What belongs in the save?
+In a game, saving the level isn't enough. You want your gold, your lives and the open doors as well. For a training: the weights, Adam's notes, the learning rate, how far you are in the data, and the state of the dice. If you only save the weights, the loss jumps up after loading and needs hours to calm down, because Adam has lost its memory.
+
+## 6 | l1
+### Test the going on, not only the saving
+```run Stopped in the middle, same result?
+import numpy as np
+def train(steps, state=None):
+    s = state or {"w": np.zeros(2), "m": np.zeros(2), "t": 0, "rng": np.random.default_rng(0)}
+    s = {**s, "w": s["w"].copy(), "m": s["m"].copy()}
+    for _ in range(steps):
+        x = s["rng"].normal(size=2); g = (s["w"] @ x - x @ [1, 2]) * x
+        s["m"] = .9 * s["m"] + g; s["w"] = s["w"] - .02 * s["m"]; s["t"] += 1
+    return s
+whole = train(200)["w"]
+half = train(100); full = train(100, half)["w"]
+half = train(100); poor = train(100, {"w": half["w"], "m": np.zeros(2), "t": 100, "rng": np.random.default_rng(0)})["w"]
+print("everything saved:", np.allclose(whole, full), "| only the weights saved:", np.allclose(whole, poor))
+```
+
+Do this test *before* the long run: 20 steps in one go, against 10, stop, load, 10 more. The losses must agree to the last digit, or nearly.
+
+Write into a new file and rename it at the end. If the power fails while saving, you'd otherwise have destroyed the old save *and* not finished the new one. Keep the last three, and the best.
+
+## 6 | l2
+### The old formula, used
+```worked How often should you save?
+given: Saving takes 2 minutes. A failure every 20 hours on average
+find: The best distance √(2 × C × M), and the loss
+- In minutes | √(2 × 2 × 1200) = 69 minutes
+- Lost by saving | 2 ÷ 69 = 2.9 percent
+- Lost by failures | half a distance each time: 35 ÷ 1200 = 2.9 percent
+answer: About each hour. At the best point, both losses are equal: that's how you can check it.
+```
+
+Make saving itself cheap. Copy the weights into main memory (seconds), go on training, and write them to the disk in the background. Then C is 5 seconds and not 2 minutes, and you may save every 14 minutes.
+
+On rented machines that can be taken away at any time (*spot*, often 60 to 90 percent cheaper), you get a warning of 30 seconds to 2 minutes. Catch the signal and save at once. With good saves, the cheap machines are the best deal there is.
+
+? The machine is taken away 10 minutes after the last save. What's lost?
+* 10 minutes of work
+- Everything
+- Nothing
+= That's all a good save costs you.
+
+# 7
+
+## 6 | start
+### Three ways into a small suitcase
+```picture parts Make it smaller
+scissors | Cut off | weights that are nearly 0 (*pruning*)
+ruler | Measure more coarsely | 8 bits in place of 32 (*quantisation*)
+teacher | Teach a small one | it learns from the large one (*distillation*)
+```
+
+| | Smaller | Effort | Typical loss |
+| 8 bits | 4 times | Minutes | Hardly any |
+| 4 bits | 8 times | An hour | Little |
+| Distil | As you like | Days | Depends on the task |
+| Cut off | 2 times | Days | Only useful if whole parts go |
+
+Begin with the ruler. It's quick, it can be undone, and it's enough for most phones.
+
+? 90 percent of the weights were set to 0. Is the model ten times as fast?
+* No: a 0 is multiplied like any other number, unless whole rows or special chips are used
+- Yes
+- It's slower
+= Cut out whole heads or channels, and it gets faster for real.
+
+## 6 | l1
+### From minus to plus, in 256 steps
+```run Squeeze and look at the damage
+import numpy as np
+x = np.array([-1.2, 0., .37, 2.8])
+s = (x.max() - x.min()) / 255; z = round(-x.min() / s)
+q = np.clip(np.round(x / s) + z, 0, 255).astype(int); back = (q - z) * s
+print("stored:", q, "| back:", back.round(3), "| largest mistake", np.abs(back - x).max().round(4), "= at most half a step", round(s / 2, 4))
+```
+
+Notice that 0 comes back as *exactly* 0. That's on purpose: a network is full of zeros, and a tiny mistake in each would add up.
+
+For the weights, that's easy, since you know them. For the numbers that flow through while it's working, you must know the range beforehand: run a few hundred typical examples and note the smallest and largest (*calibration*). Use real ones: with pictures from the day, a night photo falls off the edge.
+
+After squeezing, test again, by group. The average falls by 0.3 percent, and perhaps one rare class has lost 6.
+
+## 6 | l2
+### Learn from the doubts of the teacher
+```run What “soft” answers tell
+import numpy as np
+z = np.array([9., 6., 1.])
+def soft(z, T): e = np.exp(z / T); return (e / e.sum()).round(3)
+for T in (1, 3): print(f"T={T}: cat, lynx, car =", soft(z, T))
+```
+
+The label only says “cat”. The teacher says more: “cat, and a little like a lynx, and not at all like a car”. In this *little* lies its whole experience. With a higher temperature it becomes visible, and the student learns from each picture what otherwise takes a hundred.
+
+DistilBERT (2019) is the known example: 40 percent smaller, 60 percent faster, and 97 percent of the understanding.
+
+For language models, one mostly does something simpler: the large one writes 50,000 good answers, and the small one learns from them. For *one* task, a small model can then be as good as the large one, at a fiftieth of the price.
+
+! Read the terms of use. Many providers forbid training a competing model on their answers.
+
+? The student is as good as the teacher on your task. On which questions will it be worse?
+* On all that weren't in the teaching
+- On none
+- On easy ones
+= It has learned a profession, not the whole education.
+
+# 8
+
+## 5 | start
+### Freeze the sketch
+A workshop drawing has notes in pencil and three versions of each corner. For the factory, one makes a clean plan: each step fixed, nothing left open. A program called a *compiler* reads the plan and finds short cuts: “These three steps go together”, “This result is never used”. Then it often runs twice as fast, without Python, on a phone or in a car.
+
+## 7 | l1
+### Export, then compare
+```python
+model.eval()
+torch.onnx.export(model, (example,), "model.onnx", dynamo=True,
+                  input_names=["x"], output_names=["y"], dynamic_shapes={"x": {0: "batch"}})
+import onnxruntime as ort
+a = model(example).detach().numpy()
+b = ort.InferenceSession("model.onnx").run(None, {"x": example.numpy()})[0]
+assert abs(a - b).max() < 1e-4
+```
+
+The last line belongs to it, always. Test with several examples and several batch sizes.
+
+```run The trap with “if”
+f = lambda x: [v * 2 for v in x] if sum(x) > 0 else [0 for _ in x]
+recorded = lambda x: [v * 2 for v in x]
+for x in ([1, 2], [-1, -2]): print(x, "original", f(x), "| recorded with the first example", recorded(x))
+```
+
+Recording follows *one* example through the program and only sees one branch. Whatever would've happened with another example isn't in the plan, and there's no error. So avoid `if` on values inside the model, or use tools that keep both branches.
+
+| Goes to | Usual form |
+| Server with an NVIDIA card | TensorRT, or `torch.compile` and stay with PyTorch |
+| Server without a card | ONNX Runtime, OpenVINO |
+| iPhone | Core ML |
+| Android | LiteRT (once TensorFlow Lite), ExecuTorch |
+
+? The exported model gives other answers for a batch of 8 than for 1. What was forgotten?
+* To say that the batch size may change, or `eval()` before exporting
+- The labels
+- The learning rate
+= With batch norm in training mode, the neighbours in the batch have a say.
+
+## 6 | l2
+### Bus or taxi?
+```run Waiting for a full bus
+def serve(batch, fixed=8, each=1.5, arrivals=200):
+    work = fixed + each * batch; fill = 1000 * (batch - 1) / arrivals / 2
+    return round(1000 * batch / work), round(fill + work, 1)
+for b in (1, 4, 16, 64): print(f"batch {b:>2}: up to {serve(b)[0]:>4} a second, one waits about {serve(b)[1]:>5} ms")
+```
+
+Alone, each request pays the fixed 8 ms by itself. Sixteen share them. But the first one has to wait until the bus is full.
+
+So one sets **two** limits: leave when 16 are in, *or* after 5 ms, whichever comes first. At night the bus leaves nearly empty, and nobody waits long. At noon it's full after 2 ms. This is called *dynamic batching*, and tools such as Triton or TorchServe do it for you.
+
+Decide by the promise and not by the best number: “99 of 100 within 100 ms”. Then take the largest batch that still keeps it.
+
+? Visitors come in at 10 a second. What does a batch of 64 bring?
+* Nothing: it would take 6 seconds to fill
+- 64 times the speed
+- Less memory
+= Without a crowd, there's nothing to share.
+
+# 9
+
+## 5 | start
+### Everybody gets on and off as they like
+A normal bus drives from start to end, and all get off together. If one person goes to the last stop, everybody waits for them. The better bus stops after *each word*: whoever has finished gets off, and whoever's waiting gets on. Nobody waits for the long story of their neighbour. This one idea makes a language model serve ten times as many people with the same card.
+
+## 6 | l1
+### Count the seats
+```worked How many can ride along?
+given: A card with 24 GB. The model needs 8. Each word of a conversation needs 0.1 MB of notes, and conversations have 2,000 words
+find: The number of conversations at the same time
+- Free, with a reserve | 24 × 0.9 − 8 = 13.6 GB
+- One conversation | 2,000 × 0.1 = 200 MB
+- Together | 68
+answer: 68. Not the computing but the *notes* are the limit. Shorter conversations, or half as many bits, and it's twice as many.
+```
+
+Older kitchens kept 4,000 places free for each guest, “in case it gets long”. Most were never used. vLLM (2023) hands out small pages only when they're needed, like an operating system with memory. Then hardly anything is wasted.
+
+And if all begin with the same 1,000 words of instructions? They're worked out once and used by everybody (*prefix caching*). So put what's always the same at the front, and what's special at the end.
+
+## 5 | l2
+### Which knob for which complaint?
+| Complaint | Turn |
+| “It takes ages before anything comes” | More cards, shorter prompts, prefix cache |
+| “It writes too slowly” | Fewer at the same time, fewer bits |
+| “It stops for a moment while writing” | Long prompts block the others: read them in pieces (*chunked prefill*) |
+| “It's too expensive” | More at the same time |
+
+The first and the last row pull in opposite directions. So measure with *your* mixture of lengths, not with the one from the advert. A load test with 200 real questions from your log takes ten minutes, and turns a debate into a table.
+
+**Speculative decoding** is a nice trick: a small model quickly guesses five words, the large one checks all five in a single step. If four are right, you've gained three steps, and the text is exactly what the large one would have written.
+
+# 10
+
+## 6 | start
+### Pack before you climb
+```picture flow The days before the summit
+runner | Ten minutes on the hill | does it learn 10 examples by heart?
+tent | One night outside | 1 percent of the run, everything included
+clipboard | The plan | who watches, when do we turn back?
+mountain | The climb | with a save each hour
+```
+
+Nearly all failures come from things one could have seen at the foot of the mountain. A wrong path to the data. A test set that lies inside the training set. A disk that's full after two days. The trial night finds them for 1 percent of the money.
+
+? The trial run is fine. What else do you try on purpose?
+* Pull the plug in the middle, and see whether it goes on
+- A larger model at once
+- Nothing
+= If you haven't tried it, you don't know whether your saves work.
+
+## 6 | l1
+### The sum on one sheet
+```worked What will it cost?
+given: 6 × 10²⁰ calculations. A card does 4 × 10¹⁴ a second on paper, really 40 percent of it. 8 cards at 200 rupees an hour
+find: Days and rupees
+- Really | 1.6 × 10¹⁴ for each card, 1.28 × 10¹⁵ together
+- Time | 6 × 10²⁰ ÷ 1.28 × 10¹⁵ = 469,000 s = 130 hours
+- Money | 130 × 8 × 200 = 208,000 rupees
+- With failures and a second try | about 3 lakh
+answer: 5.4 days and 3 lakh. If you only have two, decide *now* what gets smaller.
+```
+
+Then the question before all others: does it have to be trained from zero? Fine-tuning an open model costs a hundredth. Asking a finished one well costs nothing.
+
+| Must be ready before the start | |
+| Test set, closed away | Otherwise you'll never know how good it is |
+| A small run with a known result | To compare |
+| Limits: “If X by day 2, we stop” | Because on day 2 nobody wants to stop |
+
+## 5 | l2
+### Read the curves like a doctor
+| You see | It means | Do |
+| Training falls, validation rises | Learning by heart | Stop, take the save before |
+| Both flat from the start | Rate too small, or a bug | Learn 10 examples first |
+| A sudden peak, then fine | A strange batch | Look at it, clip the slopes |
+| The length of the slopes rises and rises | It's about to explode | Halve the rate, go back one save |
+| Speed falls by a third | Data or a sick card | Not the model! |
+
+Afterwards, write one page: what we wanted, what came out, what it cost, what we'd do differently. Attach the exact settings. In half a year, this page is worth more than the weights, because someone will want to do it once more.
