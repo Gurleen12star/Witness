@@ -162,3 +162,759 @@ result: {rmse: 7.9, spread: 0.3}
 - The learning rate
 - The operating system's language
 = The same shuffling of a different order gives a different split.
+
+## 9 | l2
+### What one line of the diary holds
+```run A tracker in fifteen lines
+import json, hashlib, time
+runs = []
+def track(settings, train):
+    score = train(**settings)
+    runs.append({"id": len(runs) + 1, "settings": settings, "data": hashlib.sha256(b"orders-2026-12").hexdigest()[:8], "code": "a1b2c3d", "score": round(score, 3)})
+    return score
+model = lambda depth, rate: 0.8 + 0.02 * depth - 0.004 * depth ** 2 - abs(rate - .1)
+for depth in (1, 3, 5):
+    for rate in (.05, .1):
+        track({"depth": depth, "rate": rate}, model)
+for r in sorted(runs, key=lambda r: -r["score"])[:3]: print(json.dumps(r))
+```
+
+Four things make a run repeatable: the **settings**, the **data** (its fingerprint), the **code** (the commit) and the **surroundings** (the versions). The score alone is worth nothing. “0.836” without the other four is a number nobody can find again.
+
+| Write down | Because one day someone asks |
+| Settings | “Which learning rate was that?” |
+| Data hash | “Was March in it already?” |
+| Commit, and whether files were changed | “Which code?” |
+| Score on validation, *and* its spread | “Is it really better?” |
+| Time and cost | “Can we afford it weekly?” |
+| A sentence: why this run? | “What were we thinking?” |
+
+! Commit before you run. If the code has unsaved changes, the commit in the diary is a lie. Good tools save the difference as well.
+
+? 40 runs, and the best one is 0.3 points ahead. Is it the best?
+* Perhaps only lucky: repeat the top three with other seeds
+- Yes, it has the highest score
+- No, never
+= The more you try, the luckier the winner. Compare the difference with the spread between seeds.
+
+## 5 | deep
+### Is the difference larger than the noise?
+```run Paired seeds
+import numpy as np
+rng = np.random.default_rng(0)
+split = rng.normal(0, .02, 10)
+a = .80 + split + rng.normal(0, .004, 10); b = .806 + split + rng.normal(0, .004, 10)
+d = b - a
+print(f"unpaired: {b.mean() - a.mean():.4f} ± {2 * np.sqrt(a.var(ddof=1) / 10 + b.var(ddof=1) / 10):.4f}")
+print(f"paired  : {d.mean():.4f} ± {2 * d.std(ddof=1) / 10 ** .5:.4f}")
+```
+
+The same seeds and splits for both models take the shared luck out. Unpaired, the difference drowns; paired, it stands clear.
+
+# 2
+
+## 6 | start
+### Which data was in Tuesday's model?
+On Monday, 10,000 rows. On Tuesday someone deleted doubles, on Wednesday 500 new ones came. On Friday the boss asks why Tuesday's model was better. Without a photo of Tuesday's table, nobody will ever know.
+
+```worked Can't I just copy the folder?
+given: 20 GB, one copy a day, of which 1 percent changes
+find: The space for 100 days
+- Copies | 2,000 GB
+- Only what's new | 20 + 100 × 0.2 = 40 GB
+answer: A tool that stores only the difference needs a fiftieth.
+```
+
+? What goes into Git, and what into the data store?
+* Git gets a small note with the fingerprint, the store gets the data
+- Both go into Git
+- Only the code is kept
+= The note is a few lines long and changes together with the code. So each commit knows its data.
+
+## 9 | l1
+### How a data version works
+```run A store that names things by their content
+import hashlib
+store = {}
+def put(rows):
+    names = []
+    for i in range(0, len(rows), 3):
+        block = "\n".join(rows[i:i + 3]).encode()
+        name = hashlib.sha256(block).hexdigest()[:8]
+        store[name] = block; names.append(name)
+    return names
+day1 = put([f"order {i}" for i in range(12)])
+day2 = put([f"order {i}" for i in range(12)] + ["order 12", "order 13"])
+print("day 1", day1); print("day 2", day2)
+print("blocks stored:", len(store), "instead of", len(day1) + len(day2))
+```
+
+The name of a block *is* its content. Equal blocks have equal names and are stored once. Yesterday's version is only a list of names, so going back takes a second.
+
+```shell The same with DVC
+dvc add data/orders.parquet
+git add data/orders.parquet.dvc .gitignore
+git commit -m "Orders up to 31 December, doubles removed"
+dvc push
+git checkout v1.4 && dvc checkout
+```
+
+The last line is the reward: code *and* data as they were at version 1.4, together.
+
+| Way | Good for |
+| DVC | Files, small teams, works with Git |
+| Delta Lake, Iceberg | Large tables: “as of 1 December” in SQL |
+| A folder for each day, never changed | The simplest thing that works |
+| lakeFS | Branches for a whole data lake |
+
+! Never overwrite raw data. A mistake in cleaning can be repaired if the raw file is still there. If not, it stays for ever.
+
+? Two people change the same table on the same day. What do versions give you?
+* You see both changes, and can go back to either
+- They prevent mistakes
+- The newer one is right
+= Versions don't make anything right. They make it findable.
+
+## 9 | l2
+### PSI, worked out
+```run How far has the world moved?
+import numpy as np
+def psi(train, now, bins=10):
+    edges = np.quantile(train, np.linspace(0, 1, bins + 1)); edges[0], edges[-1] = -np.inf, np.inf
+    e = np.histogram(train, edges)[0] / len(train); a = np.clip(np.histogram(now, edges)[0] / len(now), 1e-4, None)
+    return ((a - e) * np.log(a / e)).sum()
+rng = np.random.default_rng(0)
+train = rng.normal(35, 10, 10_000)
+for name, now in {"same people": rng.normal(35, 10, 2000), "3 years older": rng.normal(38, 10, 2000), "a student campaign": np.concatenate([rng.normal(35, 10, 1200), rng.normal(20, 2, 800)])}.items():
+    print(f"{name:20} PSI {psi(train, now):.2f}")
+```
+
+| PSI | Rule of thumb |
+| Below 0.1 | Calm |
+| 0.1 to 0.25 | Look |
+| Above 0.25 | Something happened |
+
+The third case is the interesting one. The *mean* hardly moved much, but a new group arrived. PSI looks at the whole shape.
+
+What do you do when it rings? First look for the boring reason: a changed unit, a renamed field, an outage. It's that in most cases. Only then think about people having changed. And only when the *score* suffers, train again.
+
+! Drift in the inputs isn't yet damage. Many shifts don't bother the model at all. If you get real answers later (was it fraud?), watch the score itself. PSI is the replacement for the time until then.
+
+? PSI is 0.02 for each single column. Can something still be wrong?
+* Yes: the *relation* between columns or to the answer may have changed
+- No
+- Only with missing values
+= Income and age may each look the same, while rich young people became normal. Column by column, you don't see it.
+
+# 3
+
+## 6 | start
+### Pack a suitcase for a stranger
+```picture flow What must be in it?
+brain | The weights | what it learned
+page | The recipe | how the inputs are prepared
+label | The versions | which libraries
+check | An example | input, and the right answer
+```
+
+The example is the part everybody forgets. With it, the server can check at the start: “For this input I must say 0.83.” If it says something else, it doesn't open at all.
+
+? The model gets the age in years, the app sends the date of birth. What happens?
+* It answers nonsense, politely
+- It notices
+- The app crashes
+= The number fits as a number. Only a recipe that travels along, or a check of the range, notices.
+
+## 9 | l1
+### Save it, load it, prove it
+```run A model that proves itself after loading
+import json, math
+from pathlib import Path
+model = {"version": "2026-12-31", "features": ["m2", "rooms"], "mean": [70, 2.5], "scale": [20, 1], "w": [12.0, 3.0], "b": 40.0}
+def predict(m, row):
+    x = [(row[f] - a) / s for f, a, s in zip(m["features"], m["mean"], m["scale"])]
+    return m["b"] + sum(w * v for w, v in zip(m["w"], x))
+model["golden"] = [{"in": r, "out": predict(model, r)} for r in ({"m2": 50, "rooms": 1}, {"m2": 90, "rooms": 3})]
+Path("model.json").write_text(json.dumps(model))
+def load(path):
+    m = json.loads(Path(path).read_text())
+    assert all(math.isclose(predict(m, g["in"]), g["out"], rel_tol=1e-6) for g in m["golden"]), "wrong answers"
+    return m
+print("loaded and checked:", load("model.json")["version"], predict(model, {"rooms": 2, "m2": 65}))
+```
+
+Notice the last call: the fields come in another order, and it still works, since the model carries the *names* of its features. With a bare list of numbers, rooms would have been taken for square metres.
+
+| Format | Takes along |
+| `state_dict`, safetensors | Only weights: you need the class as well |
+| ONNX | Weights and the calculation, runs without Python |
+| joblib of a pipeline | Everything, but only with the same version |
+
+! Never load a pickle from strangers. Loading can run any program, and that's not a bug but how it's made. For weights from the internet, take safetensors.
+
+? You update scikit-learn on the server. The old joblib file loads with a warning. What do you do?
+* Check the golden examples, or train and save again with the new version
+- Ignore it, it's only a warning
+- Delete the file
+= It may load and still calculate a little differently.
+
+## 9 | l2
+### Good input, clear errors
+```run A door that says why it's closed
+RULES = {"m2": (float, 5, 1000), "rooms": (int, 1, 20)}
+def check(row):
+    problems = {}
+    for name, (kind, low, high) in RULES.items():
+        if name not in row: problems[name] = "missing"
+        elif isinstance(row[name], bool) or not isinstance(row[name], (int, kind)): problems[name] = f"should be a number, is {row[name]!r}"
+        elif not low <= row[name] <= high: problems[name] = f"{row[name]} isn't between {low} and {high}"
+    for extra in row.keys() - RULES.keys(): problems[extra] = "unknown field"
+    return problems
+def api(row):
+    problems = check(row)
+    if problems: return 422, {"problems": problems}
+    return 200, {"price": 20 + .4 * row["m2"] + 5 * row["rooms"], "model": "2026-12-31"}
+for row in ({"m2": 60, "rooms": 2}, {"m2": "60", "rooms": 0, "city": "Pune"}, {}):
+    print(*api(row))
+```
+
+It names **all** problems at once. Someone who has to send five times to learn of five mistakes gives up at the third. And the good answer says which *version* spoke: when a price looks strange in March, you know whom to ask.
+
+| Number | Whose mistake |
+| 422 | The caller's: wrong input |
+| 503 | Ours: not ready yet, try later |
+| 500 | Ours: a bug. Say nothing about the inside to the outside, write everything into the log |
+
+What about values the model has never seen, such as a flat with 600 m²? It's allowed, and still the model only guesses. Answer, and add `"outside_training": true`. Then the app can say “rough estimate”.
+
+! “unknown field” helps against a silent mistake: somebody sends `room` instead of `rooms`, and you'd fill in the average without a word.
+
+? An input is missing. When may you fill in the average?
+* When training did it in the same way, and the answer says so
+- Always
+- Never
+= Same recipe in both kitchens, and no secrets from the caller.
+
+## 4 | deep
+### A parity test between two languages
+If the model trains in Python and answers in Java, Go or on a phone, keep 1,000 rows with their outputs and compare in CI: largest difference below 10⁻⁵ for float32, and *equal decisions* at the threshold. The usual suspects are text (lower-casing, Unicode), dates (time zone), missing values (NaN against 0), and rounding (half up against half to even).
+
+# 4
+
+## 7 | start
+### A counter with a small window
+```sequence Ask, and get an answer
+App -> Counter : “65 m², 2 rooms?”
+Counter -> Model : prepared numbers
+Model --> Counter : 0.62
+Counter --> App : “about 62 lakh”
+```
+
+The app doesn't need to know how the model works, or in which language it's written. It knows the address, what to send, and what comes back. So you can exchange the model on Monday, and nobody notices.
+
+```worked How quick must it be?
+given: The page may take 300 ms. Network 60 ms, database 80 ms, drawing 100 ms
+find: What's left for the model
+- 300 − 60 − 80 − 100 | 60 ms
+answer: 60 ms, and that for the slow cases, too. A better model that takes 200 ms isn't better here.
+```
+
+| When does the answer have to be there? | Way |
+| At once, for this person | The counter (*online*) |
+| Tomorrow morning, for all | One night shift (*batch*), results in a table |
+| As soon as something happens | A stream |
+
+Many projects begin with the counter, although the night shift would do: it's ten times simpler and cheaper.
+
+? Recommendations are shown each morning in a mail. What fits?
+* Batch, at night
+- Online, at each opening
+- A stream
+= All the answers are needed at one known moment.
+
+## 5 | l1
+### Alive, ready, useful
+Give the service three addresses. `/health` says “I'm alive”. `/ready` says “the model is loaded, send me work”: only then does the platform send visitors. `/predict` does the job. Without `/ready`, the first visitors after each update meet a service that's still loading, and get errors.
+
+And write one line for each answer: time, version, inputs (without names), output, milliseconds. It's your only witness when something goes wrong, and next year's training data.
+
+## 5 | l2
+### Why it's suddenly so slow
+```worked The queue
+given: One worker, 50 ms each, so at most 20 a second
+find: The average waiting, W = 50 ms ÷ (1 − load), for a simple queue
+- 10 a second | load 0.5: 100 ms
+- 18 a second | load 0.9: 500 ms
+- 19.8 a second | load 0.99: 5,000 ms
+answer: From 90 to 99 percent load, it's ten times slower. Plan for 60 to 70 percent.
+```
+
+The way out: more workers, putting several requests together, storing repeated answers, and at the end refusing politely (429). A fast “no” is better than a “yes” after 30 seconds, when the visitor is gone.
+
+# 5
+
+## 5 | start
+### Recipe, dish, plate
+```layers What's what?
+Dockerfile | the recipe, a text of ten lines
+Image | the frozen dish, the same for ever
+Container | the dish on a plate, warm and being eaten
+```
+
+From one image you can start a hundred containers. If one breaks, throw it away and take the next: nothing inside it is precious. What should stay (pictures, the database) lives outside.
+
+? You changed the code. What do you do?
+* Build a new image and start it
+- Repair the running container by hand
+- Restart the computer
+= A repair by hand is gone with the next start, and nobody knows it was there.
+
+## 6 | l1
+### Ten lines, in the right order
+```text
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src/ src/
+COPY model/ model/
+RUN useradd app && chown -R app /app
+USER app
+EXPOSE 8000
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+```worked Why the requirements first?
+given: Installing takes 3 minutes, copying the code 1 second. You change the code 20 times a day
+find: The building time with both orders
+- Code first | each change makes the installing below it start again: 20 × 3 min = 1 hour
+- Requirements first | their layer is still valid: 20 × 1 s
+answer: What changes rarely goes to the top.
+```
+
+? The app runs in the container, and your browser can't reach it. Why, probably?
+* It listens on `127.0.0.1`, that's only inside
+- Docker is too old
+- The model is too large
+= `--host 0.0.0.0` listens outward, and `-p 8000:8000` opens the door.
+
+## 4 | l2
+### What not to pack
+Put `.git`, `data/`, `.venv`, `.env` and notebooks into `.dockerignore`. A key that was copied once stays in its layer, even if a later line deletes it: whoever gets the image, gets the key. Hand keys over at the start (`--env-file`), or through the platform's secret store. And let a scanner look for known holes (`trivy image …`) with each build.
+
+# 6
+
+## 5 | start
+### What the robot does while you sleep
+```picture flow Within five minutes
+rocket | You push a change |  at 23:10
+testtube | The robot runs all tests | on a clean computer
+check | Green | it may go in
+cross | Red | a mail with the exact line
+```
+
+You sleep better, too: whatever breaks is found *before* anybody uses it. And since the robot begins with an empty computer each time, it also finds what you only forgot to write down.
+
+## 6 | l1
+### The file that tells the robot
+```yaml
+name: checks
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: ruff check . && pytest -q
+      - run: python train.py --rows 500 --epochs 1   # does training still start?
+      - run: python check_model.py --min-score 0.80
+```
+
+The two last lines are what makes it a robot for *machine learning*. A tiny training on 500 rows takes seconds and finds broken paths and shapes. The real training doesn't belong here: it takes hours.
+
+! Tests that sometimes fail for no reason train people to press “again”. Repair or delete them the same day.
+
+## 5 | l2
+### Doors, written down
+```run May this model go live?
+old = {"score": .861, "worst group": .81, "ms": 42}
+new = {"score": .868, "worst group": .74, "ms": 47}
+doors = {"score at least as good": new["score"] >= old["score"] - .002, "no group loses more than 2 points": new["worst group"] >= old["worst group"] - .02, "below 60 ms": new["ms"] < 60}
+for name, ok in doors.items(): print("✓" if ok else "✗", name)
+print("live" if all(doors.values()) else "stays outside")
+```
+
+The average is better, and one group pays for it. Without the second door, nobody would have noticed. A person signs at the end, and *their* name stands in the log, not “the team”.
+
+# 7
+
+## 7 | start
+### Milk, not honey
+Honey keeps for ever, milk doesn't. A model is milk. It learned how the world was on the day of the photo. New phones, new words, new prices, a pandemic: it notices none of it by itself.
+
+| What changes | Example | How fast |
+| People | A new age group comes | Months |
+| Things | New products without a history | Weeks |
+| The rules | A new tax | One day |
+| Cheats | Learn how the filter works | Hours |
+
+```run The same model, year by year
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.uniform(0, 10, 2000); w = np.polyfit(x, 3 * x + 5 + rng.normal(0, 2, 2000), 1)
+for year, slope in enumerate((3, 3.1, 3.4, 4)):
+    y = slope * x + 5 + rng.normal(0, 2, 2000)
+    print(f"year {year}: mean error {np.abs(np.polyval(w, x) - y).mean():.1f}")
+```
+
+Nobody touched the model. The world moved, and the error more than doubled.
+
+? What's the best sign that a model has become bad?
+* Its answers compared with what really happened
+- Its age
+- That it answers more slowly
+= Some models are fresh after three years, others are off after three days. Only the truth tells.
+
+## 5 | l1
+### Three things to watch
+| Look at | How soon do you know? | Finds |
+| Inputs: gaps, ranges, shapes | At once | Broken pipes, new groups |
+| Outputs: share of “yes”, mean | At once | A model that says the same to all |
+| Truth: score by week and group | Days to months | Real decay |
+
+```worked When does the truth come?
+given: A loan model, and whether someone pays shows itself after 12 months
+find: What you do until then
+- Early sign | the first missed payment after 1 month
+- Stand-in | a small group is checked by hand
+answer: Don't wait a year. Look for a sign that comes early and points in the same direction.
+```
+
+## 4 | l2
+### A good alarm in one line
+“**Prices are 0 for 12 percent of requests since 21:40** (usual: 0). Dashboard: … First step: roll back, page 3 of the handbook.” What, since when, how far from usual, where to look, what to do. Compare: “Model anomaly detected.” The second one gets switched off in a week. Each month, delete alarms after which nobody did anything.
+
+## 3 | deep
+### Loss under label shift, without labels
+If only P(y) moves, the new class shares can be found from the predictions alone: solve C·w = μ with C the confusion matrix from validation and μ the mean prediction now (black-box shift estimation, Lipton et al., 2018). Then re-weight the probabilities. For covariate shift, a classifier that tells old from new inputs gives the weights p/(1 − p), and its AUC is an honest drift score.
+
+# 8
+
+## 6 | start
+### First the canary
+Miners once took a canary along. If it fell silent, they got out. New software goes to a few people first, and one watches.
+
+```picture flow Step by step
+eye | Shadow | it runs along, nobody sees its answers
+bird | 1 percent | watch for an hour
+people | 10, then 50 percent | a day each
+check | All | and keep the old one for a week
+```
+
+```worked How many are hit when it's bad?
+given: 100,000 users, a bug that hits 1 in 20, found after an hour in which a tenth of them come by
+find: The people with trouble
+- All at once | 100,000 ÷ 10 ÷ 20 = 500
+- 1 percent first | 5
+answer: Five friendly mails instead of 500 angry ones.
+```
+
+? The canary is fine for an hour at night. Is that enough?
+* No: at night there are few people, and other ones
+- Yes
+- Only on Sundays
+= It should see a whole day, with the rush hour in it.
+
+## 5 | l1
+### Always the same person, the same side
+```run Split by a hash, not by a coin
+import hashlib
+def group(user, percent):
+    n = int(hashlib.sha256(f"price-v7:{user}".encode()).hexdigest(), 16) % 100
+    return "new" if n < percent else "old"
+print([group(u, 10) for u in ("asha", "asha", "asha")])
+at10 = {u for u in range(5000) if group(u, 10) == "new"}; at30 = {u for u in range(5000) if group(u, 30) == "new"}
+print(f"{len(at10) / 50:.1f} % and {len(at30) / 50:.1f} %, the first group stays in:", at10 <= at30)
+```
+
+With a coin, Asha would see price A in the morning and B at noon. With a hash she always gets the same, without storing anything. When you go from 10 to 30 percent, the first ones stay where they are.
+
+## 6 | l2
+### The way back in two minutes
+| Kind of change | Way back |
+| New model | Point the name “live” to the old version |
+| New code | Start the old image |
+| New feature | Switch it off (*feature flag*), no new release |
+| New column in the database | Add it first, delete the old one weeks later |
+
+The last row is where most rollbacks fail: the old program can't read the new table any more. So change databases in small steps that fit *both* versions.
+
+```shell Practise it on a quiet afternoon
+kubectl rollout undo deployment/prices
+kubectl rollout status deployment/prices
+```
+
+> Measure the time from “stop!” to “the old one is running”. If it's more than five minutes, that's your next task, before the next feature.
+
+? At 3 a.m. all prices are 0. What do you do first?
+* Go back to the last version
+- Look for the reason
+- Write to the boss
+= First stop the damage. The reason will still be there tomorrow.
+
+# 9
+
+## 6 | start
+### A clever stranger works for you
+You rent a mind that you didn't train, that can change overnight, and that answers a little differently each time. You wouldn't let a stranger write to your customers unread, either. So:
+
+- **Write down what you ask.** The question (*prompt*) is part of your program. It belongs into Git, with a version.
+- **Keep 50 examples** with good answers. Run them after each change.
+- **Check the answer** before it goes on: is it the shape you asked for? Does it mention something that isn't true?
+- **Count the money** for each day and each user.
+
+? The provider brings out a better model. What do you do?
+* Run your 50 examples on it first, then switch
+- Switch at once
+- Never switch
+= “Better on average” can be worse for *your* task.
+
+## 6 | l1
+### Two programs, compared
+| | Classic model | Language model from outside |
+| Changes when | You train | You, or the provider |
+| Is tested with | A score | Examples, rules and a second model as a judge |
+| Costs | Mostly fixed | For each word |
+| Goes wrong by | Being off | Inventing, refusing, being talked into things |
+| Version of | Data + code | Prompt + model name + settings |
+
+```run A test set for a prompt
+def fake_model(prompt, text):
+    return {"mood": "angry" if "!" in text or "never" in text else "fine"}
+cases = [("Where's my parcel?!", "angry"), ("Thanks, all good", "fine"), ("I'll never order again", "angry"), ("What a surprise, late again.", "angry")]
+wrong = [(t, w, fake_model("v3", t)["mood"]) for t, w in cases if fake_model("v3", t)["mood"] != w]
+print(f"{len(cases) - len(wrong)} of {len(cases)} right"); print("look at:", wrong)
+```
+
+Each complaint from real life becomes a new case. After half a year, these cases are worth more than the prompt.
+
+! Fix the exact name of the model with its date, not the alias “latest”. Otherwise your program changes on a day somebody else chooses.
+
+## 5 | l2
+### A bill, and four ways to shrink it
+```worked What does a month cost?
+given: 20,000 questions a day, 1,500 pieces of text in, 300 out. Invented prices: 25 rupees per million in, 125 out
+find: The bill, and with half of it from the cache
+- In | 20,000 × 1,500 = 30 million: 750 rupees
+- Out | 6 million: 750 rupees
+- 30 days | 45,000 rupees
+answer: 45,000 rupees, and 22,500 when half of the questions are repeated and stored.
+```
+
+Shorter prompts, a small model for easy questions, stored answers, a limit for the length. For bad days: a timeout, one second try, a second provider, and at the end an honest sentence: “I can't answer right now.”
+
+# 10
+
+## 7 | start
+### The fire drill
+```picture flow Half an hour, once a month
+dice | Pick a disaster | “the database is gone”
+clock | Start the watch | who notices, and how?
+book | Follow the handbook | is it right? can it be found?
+pencil | Write down three gaps | and close them this week
+```
+
+In the first drill, you'll find out that the handbook lies on the server that's just “burning”. That's exactly what it's for.
+
+| Role | Does only this |
+| Leader | Decides, doesn't type |
+| Fixer | Types, doesn't answer mails |
+| Speaker | Tells the others every 20 minutes |
+| Writer | Notes the time and what was done |
+
+In a small team, one person has two roles. But never let the fixer be the speaker as well: nobody can think and answer the phone at once.
+
+? What's the most important number after a real fire?
+* How long users had trouble
+- How many mistakes a colleague made
+- How many alarms rang
+= Everything else serves to make this one shorter.
+
+## 6 | l1
+### The first ten minutes
+| Minute | Do |
+| 0–1 | “I'm on it.” Otherwise three people start, or nobody |
+| 1–3 | How bad? How many users, since when, does money get lost? |
+| 3–6 | What changed last? A release, a table, a provider? Go back |
+| 6–8 | Is it better? Look at the same number as before |
+| 8–10 | Tell the others what's known, and when the next news comes |
+
+```run What changed shortly before?
+alarm = 21 * 60 + 40
+changes = {"new model": 9 * 60, "field renamed by the app team": 21 * 60 + 31, "newsletter sent": 18 * 60}
+for name, minute in sorted(changes.items(), key=lambda c: alarm - c[1]):
+    print(f"{alarm - minute:>4} min before: {name}")
+```
+
+Most fires begin with a change, and usually the last one. That's why “what's new?” is a better first question than “what's wrong?”.
+
+## 4 | l2
+### Five times why
+Prices were 0. Why? The field was empty. Why? It had been renamed. Why did nobody notice? No test looks at the *contract* between both teams. Why not? Nobody owns it. There's the repair: a test for the contract, with an owner. “Be more careful” isn't a repair. Each repair has a name and a date, or it doesn't exist.
+
+## 3 | deep
+### Spending the budget
+```worked How fast is it burning?
+given: 99.9 percent in 30 days, so 0.1 percent may fail. Now 1.44 percent fail
+find: The burn rate and when the budget is gone
+- Burn rate | 1.44 ÷ 0.1 = 14.4
+- Gone after | 30 days ÷ 14.4 = 50 hours
+answer: Ring at once for a rate of 14.4 over an hour (2 percent of the budget gone), and only write a ticket for a rate of 1 over three days.
+```
+
+# 11
+
+## 5 | start
+### One recipe card for both kitchens
+```run Two people count “7 days”
+from datetime import datetime, timedelta
+now = datetime(2026, 5, 8, 12)
+orders = [now - timedelta(days=d, hours=h) for d, h in ((0, 1), (3, 0), (6, 23), (7, 5), (7, 11))]
+print("exactly 7 × 24 hours :", sum(now - o <= timedelta(days=7) for o in orders))
+print("the last 7 dates     :", sum((now.date() - o.date()).days < 7 for o in orders))
+print("dates, today included:", sum((now.date() - o.date()).days <= 7 for o in orders))
+```
+
+Three honest readings of the same sentence, and three different numbers. If training uses one and the app the other, the model gets something it never learned from.
+
+## 5 | l1
+### Write it once, or compare each day
+```python
+def orders_last_7_days(events, at):
+    """Full 168 hours before `at`, without `at` itself."""
+    start = at - timedelta(days=7)
+    return sum(start <= e < at for e in events)
+```
+
+Best: this one function is used by both. If that isn't possible (SQL there, Java here), then compare. Write down what the service computed for 1,000 requests, compute the same again the next day from the table, and count how many differ. Above 1 percent, somebody gets a mail. This difference has a name, *training–serving skew*, and it's one of the most expensive silent mistakes there are.
+
+## 5 | l2
+### How old may it be?
+| Feature | May be old | Way |
+| City, age | A month | Nightly table |
+| Orders this week | A day | Nightly table |
+| Payments in 10 minutes | Seconds | Stream, kept in Redis |
+| What's in the cart now | Nothing | Sent along with the question |
+
+```worked Is fresher worth it?
+given: Fraud model. Daily features catch 71 percent, 10-minute ones 84. 1,000 cases a month at 3,000 rupees
+find: What the stream may cost
+- 13 points more | 130 cases = 390,000 rupees a month
+answer: Here it's worth it. For film tips, the same stream would bring next to nothing.
+```
+
+> Store with each value *when* it was computed. A feature that hasn't been refreshed for three days looks exactly like a fresh one.
+
+# 12
+
+## 5 | start
+### The bill nobody shows
+```worked Ravi's dosa forecast, a year long
+given: Building 40,000 once. A month: server 800, two hours of care at 500, data 200
+find: The first year, and the gain from 60,000 less waste
+- Running | 12 × 2,000 = 24,000
+- First year | 64,000 against 60,000
+- Second year | 24,000 against 60,000
+answer: The first year is a small loss, from the second on it pays. Whoever only counts the building decides wrongly in both directions.
+```
+
+? What's usually the largest part after the start?
+* The hours of the people who look after it
+- Electricity
+- The training
+= Computers are cheap. Attention isn't.
+
+## 7 | l1
+### A table for your next idea
+| Once | Every month |
+| Labelling | Computers for answers |
+| Building | Storage and data |
+| Connecting to the app | People: alarms, questions, new training |
+| Checks (law, privacy) | Provider's bill |
+
+```run When does it pay back?
+def month_of_break_even(build, run, gain, months=60):
+    total = -build
+    for m in range(1, months + 1):
+        total += gain - run
+        if total >= 0: return m
+    return None
+for name, args in {"dosa forecast": (40_000, 2_000, 5_000), "chatbot": (900_000, 120_000, 150_000), "nice idea": (300_000, 40_000, 35_000)}.items():
+    print(f"{name:14} pays back after", month_of_break_even(*args), "months")
+```
+
+`None` is the most useful answer of the three. The third idea loses money each month, for ever, however good its accuracy is.
+
+Be careful with the gain. “Saves two hours a day” is only money if somebody does something else in these two hours. And count the mistakes, too: what does one wrong answer cost, and how many are there?
+
+> Do the calculation with three numbers for the gain: careful, likely, hopeful. If only the hopeful one pays, begin with a small trial.
+
+? The simple rule brings 80 percent of the gain at 5 percent of the cost. What do you do?
+* Take the rule, and go to the next problem
+- Build the model anyway
+- Do both
+= The best project is often the one you don't have to maintain.
+
+## 5 | l2
+### Say goodbye on time
+Write down at the *start* when you'll stop: “If it saves less than 20,000 a month by June, we switch it off.” In June, that's a fact and not a quarrel. Then switch it off for a week and see who calls. If nobody does, take away the alarms, the nightly jobs and the access rights, keep the last version and a page of what you learned, and tell the team what it does better without this one.
+
+# 13
+
+## 6 | start
+### See how the three fit together
+```sequence A normal Wednesday
+You -> DVC : fetch the data of version 12
+You -> MLflow : a new run, depth 6
+MLflow --> You : 0.87, the best so far
+You -> MLflow : put a sticker on it: “candidate”
+You -> Streamlit : show it to the sales team
+```
+
+DVC remembers *what went in*, MLflow *what came out*, and Streamlit lets others *touch* it. All three are free and run on your laptop. Begin with MLflow: the diary helps from the first day on, even when you work alone.
+
+? A colleague asks which data the best model saw. Where do you look?
+* In the MLflow run: the hash of the data stands there, if you noted it
+- In your memory
+- In Streamlit
+= The tools only connect if you write the link down. One line: `mlflow.log_param("data", hash)`.
+
+## 5 | l1
+### Six lines in your training
+```python
+import mlflow
+mlflow.set_experiment("dosa-forecast")
+with mlflow.start_run(run_name="weather added"):
+    mlflow.log_params({"depth": 6, "rate": 0.1, "data": data_hash})
+    model.fit(X, y)
+    mlflow.log_metric("val_error", error)
+    mlflow.sklearn.log_model(model, name="model")
+```
+
+`mlflow ui` opens a page with all runs as a table: sort, choose two, compare. When a model should go live, register it and give it the alias `champion`. The service loads `models:/dosa@champion`, and going back means moving the alias. The code of the service doesn't change.
+
+## 4 | l2
+### A demo in ten lines
+```python
+import streamlit as st
+st.title("How many dosas tomorrow?")
+day = st.selectbox("Weekday", ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
+rain = st.toggle("Rain")
+st.metric("Prepare", predict(day, rain), delta="+12 against last week")
+st.caption("Wrong by 14 on average. Ravi decides.")
+```
+
+The caption is part of the demo. Show a bad case as well, before somebody finds it: that builds more trust than ten good ones.

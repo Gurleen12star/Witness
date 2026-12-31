@@ -820,7 +820,7 @@ The `total` inside is a name of its own, and it's gone when the function ends. S
 ### Let the tests lead you
 ```picture flow Small steps, always green
 page | Read one test | what goes in, what should come out?
-pencil | Write the smallest thing that passes |
+pencil | Write the smallest thing that passes | no more than that
 runner | Run | one more is green
 ```
 

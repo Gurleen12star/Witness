@@ -764,9 +764,9 @@ def count(text: str):
 Start it with `uvicorn main:app --reload`, and open `http://localhost:8000/count?text=hello there`. You get `{"words": 2, "letters": 11}`. And under `/docs` there's a finished page where anybody can try it: FastAPI writes it from your type hints.
 
 ```picture flow What happens with your sentence
-globe | Someone opens the address |
+globe | Someone opens the address | with a text in it
 door | The app finds the function | `/count` → `count`
-gear | It counts |
+gear | It counts | words and letters
 letter | The answer goes back | as JSON
 ```
 

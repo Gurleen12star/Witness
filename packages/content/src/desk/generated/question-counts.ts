@@ -2,9 +2,9 @@ import type { DeskCourseId } from "@witness/shared";
 
 /** Written by `pnpm gen:desk`: don't edit. */
 export const QUESTION_COUNTS: Record<DeskCourseId, number> = {
-  ai_basics: 68,
-  python_zero: 125,
-  dev_tools: 82,
+  ai_basics: 76,
+  python_zero: 130,
+  dev_tools: 98,
   python_ml: 93,
   maths_ml: 96,
   stats_ml: 103,
@@ -14,10 +14,10 @@ export const QUESTION_COUNTS: Record<DeskCourseId, number> = {
   ml: 147,
   dl: 146,
   nlp: 87,
-  cv: 85,
+  cv: 105,
   genai: 115,
   agents: 130,
-  mlops: 102,
+  mlops: 120,
   time_series: 82,
   recsys: 81,
   rl: 81,

@@ -124,3 +124,743 @@ Then the values are brought into a small range: divide by 255, take off the mean
 - Outside the picture
 - 50 from the bottom
 = The row comes first and counts downwards.
+
+## 9 | l2
+### Three steps, with real numbers
+```run Grey, crop, shrink
+import numpy as np
+rgb = np.array([[[255, 0, 0], [0, 255, 0]], [[0, 0, 255], [255, 255, 255]]], dtype=float)
+grey = rgb @ [0.299, 0.587, 0.114]
+print("red, green, blue, white as grey:", grey.round().ravel())
+photo = np.arange(36.).reshape(6, 6)
+side = 4; top = left = (6 - side) // 2
+crop = photo[top:top + side, left:left + side]
+print("middle 4 × 4:\n", crop)
+print("half the size, by averaging 2 × 2:\n", crop.reshape(2, 2, 2, 2).mean(axis=(1, 3)))
+```
+
+Why isn't grey the plain average? Our eyes are far more sensitive to green than to blue. Pure green looks bright, pure blue nearly black. The three weights copy the eye.
+
+| Step | Why | Careful |
+| Resize to 224 × 224 | A network wants one size | Keep the proportions, or faces get fat |
+| Crop the middle | Cut away the edge | The thing may stand at the edge |
+| Divide by 255 | Numbers from 0 to 1 train better | Do it exactly *once* |
+| Subtract the mean, divide by the spread | The scale the network saw in training | Same numbers when it's used |
+
+Shrinking needs a little blur first. If you simply take every fourth dot, fine stripes turn into thick, false ones (*aliasing*): you know it from striped shirts on TV.
+
+! The most common bug in vision is boring: OpenCV reads colours as BGR, everybody else as RGB. The model then sees blue faces, and is 5 to 20 percent worse, without any error.
+
+? Your model was trained on numbers from 0 to 1. In the app, it gets 0 to 255. What happens?
+* It answers, and mostly wrongly
+- An error message
+- Nothing, it adapts
+= The shape fits, so nobody complains. Print the smallest and largest value at the entrance.
+
+## 4 | deep
+### Gamma, felt
+Average a black and a white dot in stored values, and you get 128. But seen from afar, a black-and-white pattern gives half of the *light*, which is stored as about 188. So shrinking in gamma space darkens fine bright details. For photographs of leaves, nobody notices. For astronomy, night scenes and measuring brightness, convert to linear light first, and back afterwards.
+
+# 2
+
+## 8 | start
+### Slide it by hand
+```worked One step of a window
+given: The part [[1, 2], [3, 4]] and the window [[1, 0], [0, −1]]
+find: The number to note down
+- Multiply place by place | 1 × 1, 2 × 0, 3 × 0, 4 × (−1)
+- Add | 1 + 0 + 0 − 4 = −3
+answer: −3. Then the window moves one step to the right, and the same begins again.
+```
+
+```run What different windows look for
+import numpy as np
+pic = np.array([[0, 0, 9, 9]] * 4)
+windows = {"left–right edge": [[-1, 1], [-1, 1]], "top–bottom edge": [[-1, -1], [1, 1]], "average": [[.25, .25], [.25, .25]]}
+for name, w in windows.items():
+    out = np.array([[(pic[r:r + 2, c:c + 2] * w).sum() for c in range(3)] for r in range(3)])
+    print(f"{name:16}", out[0])
+```
+
+The first window shouts (18) exactly where dark meets bright, and says 0 elsewhere. The second finds nothing, since there's no such edge. Each window is a tiny question to the picture.
+
+Nobody writes these windows by hand any more. The network finds out by itself which questions help to tell a cat from a dog. In the first layer, it nearly always invents the edge windows again.
+
+? A window of 3 × 3 slides over a picture of 5 × 5. How large is the result?
+* 3 × 3
+- 5 × 5
+- 2 × 2
+= It fits into 5 − 3 + 1 = 3 places in each direction.
+
+## 9 | l1
+### Size, step, border
+```worked The formula for the size
+given: Input n = 224, window k = 7, border p = 3, step s = 2
+find: The size of the output
+- (n + 2p − k) ÷ s + 1 | (224 + 6 − 7) ÷ 2 + 1 = 112.5, rounded down
+answer: 112. Halved in both directions, a quarter of the numbers.
+```
+
+```run How many weights does it save?
+def conv(k, a, b): return (k * k * a + 1) * b
+def dense(n, a, b): return (n * n * a + 1) * (n * n * b)
+print(f"3 × 3 windows, 3 → 64 channels: {conv(3, 3, 64):,} weights")
+print(f"everything with everything, 224 × 224: {dense(224, 3, 64):,} weights")
+```
+
+1,792 against half a trillion. It works because of two facts about pictures. What belongs together lies close together (*locality*), so a small window is enough. And an ear is an ear wherever it is (*shared weights*), so the same window may be used everywhere.
+
+Real windows go through all channels at once. For a colour picture, a 3 × 3 window has 27 weights and not 9. 64 such windows make 64 new pictures, called *feature maps*, and the next layer looks at these.
+
+| Word | Meaning |
+| Stride 2 | Moves two steps, output half as large |
+| Padding “same” | A border of zeros, so the size stays |
+| 1 × 1 window | Mixes channels, doesn't look at neighbours |
+| Depthwise | Each channel by itself: far cheaper, for phones |
+
+! In deep learning, “convolution” doesn't turn the window round, as mathematicians do. Since the weights are learnt, it makes no difference, except when you compare with `scipy.signal.convolve`.
+
+? A layer has 10 windows of 5 × 5 on a picture with 1 channel. How many weights with bias?
+* 260
+- 250
+- 25
+= (5 × 5 × 1 + 1) × 10.
+
+## 9 | l2
+### Edges, strength and direction
+```run Sobel on a tilted edge
+import numpy as np
+y, x = np.mgrid[0:7, 0:7]
+pic = (x + y > 6) * 100.
+gx = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]); gy = gx.T
+def slide(p, k):
+    n = p.shape[0] - 2
+    return np.array([[(p[r:r + 3, c:c + 3] * k).sum() for c in range(n)] for r in range(n)])
+a, b = slide(pic, gx), slide(pic, gy)
+print("strength:\n", np.hypot(a, b).round().astype(int))
+print("direction in the middle:", np.degrees(np.arctan2(b, a))[2, 2], "degrees")
+```
+
+Two windows, one for each direction. Put together, they give the strength of the edge and the way it points. Outlines of things in one step, without any training: enough to find a sheet of paper on a table.
+
+```run Pooling: keep the loudest
+import numpy as np
+f = np.array([[1, 3, 0, 2], [5, 2, 1, 0], [0, 1, 7, 2], [2, 0, 3, 4]])
+b = f.reshape(2, 2, 2, 2)
+print("max\n", b.max(axis=(1, 3)), "\nmean\n", b.mean(axis=(1, 3)))
+```
+
+Max pooling asks “is there an edge *somewhere* here?” and forgets where exactly. So the answer hardly changes if the cat moves by a dot. It also makes the picture smaller, and the next window sees twice as much of the world.
+
+| Layers of 3 × 3 | One number sees |
+| 1 | 3 × 3 dots |
+| 2 | 5 × 5 |
+| 2, with pooling in between | 8 × 8 |
+
+! For tasks that need the exact place (cutting out, reading fine print), pooling throws away what you need. There, one uses it sparingly, or brings the fine maps back later.
+
+? Why do small windows in several layers beat one large window?
+* Fewer weights, and a bend after each layer
+- They're more exact
+- Large windows aren't allowed
+= Two 3 × 3 see as much as one 5 × 5, with 18 weights instead of 25.
+
+## 5 | deep
+### The effective field is smaller
+```run How much of the field really counts?
+import numpy as np
+k = np.ones(3) / 3; w = np.ones(1)
+for _ in range(20): w = np.convolve(w, k)
+order = np.sort(w)[::-1].cumsum()
+print("theoretical field", len(w), "| 95 % of the weight lies in", int((order < .95).sum()) + 1)
+```
+
+Many layers of small windows act like a bell curve: the field grows with the number of layers, its *effective* part only with the root (Luo et al., 2016). So a network with a field of 300 dots may in truth decide from 80. Dilated windows, larger strides or attention widen it.
+
+# 3
+
+## 7 | start
+### A first cat detector that fails
+“Pointed ears” – the fox has them, too. “Whiskers” – not to be seen from behind. “Four legs” – the table. Each rule you write has an exception, and after 50 rules nobody understands them. So one turns it round: show thousands of pictures with the right answer, and let the program find what counts.
+
+```picture flow Learning from pictures
+camera | Show a photo | this one is a cat
+question | It guesses | “dog, 60 percent”
+cross | It's told | “no, cat”
+wrench | It turns its wheels a little | next time: 55 percent
+```
+
+A million small turns later, it's right nearly always.
+
+| In the box | For how long |
+| Training pictures | Seen again and again |
+| Validation pictures | Now and then, to choose the best state |
+| Test pictures | Once, at the very end |
+
+? The program gets 100 percent on the pictures it learned from and 60 on new ones. What happened?
+* It learned the pictures by heart
+- It's nearly perfect
+- The new pictures are broken
+= Like a pupil who knows the answers of last year's exam. More pictures, or a smaller model, help.
+
+## 6 | l1
+### Why the simple one breaks
+```run Shift the picture by one dot
+import numpy as np
+bar = np.zeros((6, 6)); bar[:, 2] = 1
+moved = np.roll(bar, 1, axis=1)
+w = np.where(bar == 1, 1., -1.)
+print("template score, same place:", (w * bar).sum(), "| moved by one dot:", (w * moved).sum())
+best = lambda p: max((p[r:r + 3, c:c + 1]).sum() for r in range(4) for c in range(6))
+print("sliding window, best place:", best(bar), best(moved))
+```
+
+The flat classifier has one weight for each dot. It knows the bar only at column 2. Move it by one, and the score turns from +6 to −6. The sliding window doesn't care where the bar stands.
+
+For ten classes, there are ten such templates, and the highest score wins. *Softmax* turns the scores into shares that add up to 1, and the cross-entropy punishes a small share for the right class.
+
+```worked The size of the flat model
+given: 224 × 224 × 3 numbers, 10 classes
+find: The weights
+- 150,528 × 10 | 1,505,280
+answer: 1.5 million weights, and it can't even find a cat that sits a little to the left.
+```
+
+? What does a convolutional network do that a flat one can't?
+* Recognise the same thing in another place
+- Work with colours
+- Have more than one class
+= Because the same window is used everywhere.
+
+## 9 | l2
+### A complete small network
+```python
+import torch.nn as nn
+net = nn.Sequential(
+    nn.Conv2d(3, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),   # 32 → 16
+    nn.Conv2d(32, 64, 3, padding=1), nn.BatchNorm2d(64), nn.ReLU(), nn.MaxPool2d(2),  # 16 → 8
+    nn.Conv2d(64, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(),
+    nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(128, 10))
+```
+
+Read it as a story: the picture gets smaller and the number of channels larger. At first many places with little meaning, at the end few places with much. The average over all places makes 128 numbers of each picture, and one simple layer decides from these.
+
+```run Count the weights by hand
+conv = lambda k, a, b: (k * k * a + 1) * b
+layers = {"conv 3→32": conv(3, 3, 32), "conv 32→64": conv(3, 32, 64), "conv 64→128": conv(3, 64, 128), "norm": 2 * (32 + 64 + 128), "linear": 128 * 10 + 10}
+print(layers, "| together", sum(layers.values()))
+```
+
+| Before a long run | Because |
+| Can it learn 10 pictures by heart? | If not, there's a bug |
+| Is the first loss about ln 10 = 2.3? | It should be guessing at first |
+| Look at a batch as pictures, with labels | Labels are swapped surprisingly often |
+| Save the best state after each epoch | Free computers stop without asking |
+
+`model.train()` before training, `model.eval()` and `torch.no_grad()` before testing: batch norm and dropout behave differently in both. Forgetting it costs a few percent, and nobody tells you.
+
+! A free GPU is given to you for some hours. Save to your own drive, not to the machine: it's empty tomorrow.
+
+? The first loss is 9.7 with 10 classes. What do you think?
+* Something's wrong at the start: weights too large, or the pictures aren't scaled
+- Good, there's much to learn
+- The learning rate is too small
+= Guessing evenly costs ln 10 ≈ 2.3. Much more means sure and wrong.
+
+# 4
+
+## 6 | start
+### What's already known
+Someone has shown a network 1.2 million pictures of 1,000 things. On the way it learned what edges, fur, wheels and leaves look like. All that helps with *your* ill leaves as well, although nobody ever showed it one.
+
+```picture flow Borrowed, then finished
+books | Trained by others | 1.2 million pictures
+lock | Freeze it | the eyes stay as they are
+seedling | A new head | “ill” or “healthy”
+clock | Train an hour | with 400 photos
+```
+
+```worked How much is left to learn?
+given: A borrowed network with 11 million weights, which gives 512 numbers per picture. Two classes
+find: The weights of the new head
+- 512 × 2 + 2 | 1,026
+answer: A thousand instead of eleven million. For that, 400 photos are enough.
+```
+
+? Your pictures are X-rays, and the network knows holiday photos. Does it still help?
+* Yes, less: edges and textures are useful there, too
+- No, not at all
+- It's even better
+= The early layers fit nearly everything. The later ones have to be trained along.
+
+## 5 | l1
+### Do the slow part once
+```run Features first, then a tiny model
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+rng = np.random.default_rng(0)
+W = rng.normal(size=(64, 2000))
+eyes = lambda pictures: np.maximum(pictures @ W.T, 0)
+healthy = rng.normal(0, 1, (200, 2000)); ill = rng.normal(0, 1, (200, 2000)) + 1.2 * W[3] / np.linalg.norm(W[3]) * 4
+X, y = eyes(np.vstack([healthy, ill])), np.repeat([0, 1], 200)
+i = rng.permutation(400)
+head = LogisticRegression(max_iter=2000).fit(X[i[:80]], y[i[:80]])
+print(f"right on new leaves: {head.score(X[i[80:]], y[i[80:]]):.0%}, from 80 examples")
+```
+
+Since the eyes don't change, their answers don't either. Work them out once, save them, and each try with the head takes a second instead of a quarter of an hour.
+
+## 6 | l2
+### How much to let go
+| Your pictures | Few (hundreds) | Many (ten thousands) |
+| Like the old ones | Only the head | Head, then the last layers |
+| Quite different | Head on *earlier* features | Everything, gently |
+
+```python
+for p in model.parameters(): p.requires_grad = False
+model.fc = nn.Linear(512, 2)                       # new, so it learns
+# after a few epochs: let the last block go, ten times more gently
+for p in model.layer4.parameters(): p.requires_grad = True
+opt = torch.optim.AdamW([{"params": model.fc.parameters(), "lr": 1e-3},
+                         {"params": model.layer4.parameters(), "lr": 1e-4}])
+```
+
+First the head alone. Its random start would otherwise send large, senseless corrections into the good old weights and destroy them on the first day. Afterwards the rest, with a small step: it should be polished, not rebuilt.
+
+> Always run the head alone as a first try, and write down its score. If fine-tuning isn't clearly better, keep the simple one.
+
+? The training score rises to 100, the validation score falls. What now?
+* Freeze more, or change the pictures more (next lesson)
+- Free more layers
+- Train longer
+= It has begun to learn your 400 photos by heart.
+
+# 5
+
+## 7 | start
+### Which changes are allowed?
+| Change | Cat | The digit 6 | X-ray of a chest |
+| Mirror | fine | becomes nonsense | the heart is on the wrong side |
+| Turn a little | fine | fine | fine |
+| Upside down | rare | becomes a 9! | never happens |
+| Darker | fine | fine | fine |
+
+The rule: the change mustn't change the *right answer*. Ask yourself for each one: “Would I still give the same label?” If not, leave it out.
+
+```run One small picture, four versions
+import numpy as np
+p = np.array([[0, 1, 0], [0, 1, 1], [0, 0, 1]])
+for name, q in {"original": p, "mirrored": p[:, ::-1], "turned": np.rot90(p), "darker": (p * .6)}.items():
+    print(f"{name:9}", q.tolist())
+```
+
+? Do you change the test pictures as well?
+* No, they show how good it is on real ones
+- Yes, in the same way
+- Only mirroring
+= The test should look like real life. (Asking about several versions and averaging is a separate trick.)
+
+## 7 | l1
+### Fresh each time, never saved
+```run The same photo in ten epochs
+import numpy as np
+rng = np.random.default_rng(0)
+def change(p):
+    if rng.random() < .5: p = p[:, ::-1]
+    top, left = rng.integers(0, 9, 2)
+    p = p[top:top + 24, left:left + 24]
+    return np.clip(p * rng.uniform(.8, 1.2) + rng.uniform(-.1, .1), 0, 1)
+photo = rng.random((32, 32))
+seen = {change(photo).tobytes() for _ in range(10)}
+print("different versions in 10 epochs:", len(seen))
+```
+
+The changes are made while loading, by chance, anew each time. So the network never sees exactly the same picture twice, and learning by heart gets hard. Nothing is stored on the disk.
+
+| Strength | Sign |
+| Too weak | Training score far above validation |
+| Right | Both rise together |
+| Too strong | Training score stays low, people can't recognise the things either |
+
+> Print a page with 25 changed pictures and look at it. If *you* can't say what's on them, neither can the network.
+
+? Your satellite photos have no “up”. What may you use that would be wrong for cats?
+* Turning by any angle
+- Mirroring
+- Brightness
+= From above, each direction is as good as any other.
+
+## 5 | l2
+### Mixup, worked out
+```worked Two pictures become one
+given: A cat (1, 0) and a dog (0, 1), mixed with λ = 0.7
+find: The new picture and its label
+- Picture | 0.7 × cat + 0.3 × dog, dot by dot
+- Label | (0.7, 0.3)
+answer: The network should say “70 percent cat”. It learns to be less sure between the classes, and becomes more robust.
+```
+
+For rare classes: show them more often (*oversampling*) with strong changes, or weigh their mistakes more heavily. For odd cases such as photos with nothing on them, make a class of their own: “none of these”. Otherwise the network has to call a shoe a cat.
+
+# 6
+
+## 6 | l1
+### One box, compared
+```run Intersection over union
+def iou(a, b):
+    w = max(0, min(a[2], b[2]) - max(a[0], b[0])); h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    both = w * h
+    return both / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - both)
+truth = (10, 10, 50, 50)
+for name, box in {"perfect": truth, "shifted by 5": (15, 15, 55, 55), "shifted by 20": (30, 30, 70, 70), "far too large": (0, 0, 100, 100)}.items():
+    print(f"{name:14} {iou(truth, box):.2f}")
+```
+
+A shift of only 5 dots, hardly to be seen, already costs 0.38. So 0.5 is a fair limit and 0.75 a strict one.
+
+## 6 | l2
+### From marks to a curve
+```worked Precision and recall, box by box
+given: 4 cars in the picture. Boxes by certainty: 0.95 right, 0.9 right, 0.7 wrong, 0.6 right, 0.4 wrong
+find: Both numbers after each box
+- 0.95 | 1 of 1, found 1 of 4
+- 0.9 | 2 of 2, found 2 of 4
+- 0.7 | 2 of 3, found 2 of 4
+- 0.6 | 3 of 4, found 3 of 4
+- 0.4 | 3 of 5, found 3 of 4
+answer: With a high limit you're right but miss half, with a low one you find more and shout more often for nothing. The *average precision* is the area below this curve.
+```
+
+Which limit do you take? That depends on the harm. For counting cars, 0.6 is fine. For a car that brakes by itself, a missed child is worse than braking for nothing: go low, and add a second sensor.
+
+! Look at the *misses* as pictures: small things, half-hidden ones, bad light. One evening with 100 missed boxes says more than ten more epochs.
+
+? A second box lies on a car that was already found. How is it counted?
+* As wrong
+- As right
+- Not at all
+= One car, one box. That's why double boxes are cleared away before (*non-maximum suppression*).
+
+# 7
+
+## 6 | start
+### A picture and its colouring book
+```run Count the dots of a river
+picture = ["..~~....", "...~~...", "....~~..", "....~~~."]
+print("\n".join(picture))
+river = sum(row.count("~") for row in picture)
+print(f"{river} of {len(picture) * len(picture[0])} dots are river: {river / 32:.0%}")
+print("a frame around it would hold", 4 * 5, "dots")
+```
+
+The frame holds twice as many dots as the river. For areas (how much forest? how large is the wound?), only colouring in gives a useful answer.
+
+| Question | Tool |
+| Is there a river? | Classification |
+| Where are the boats? | Boxes |
+| How large is the river? | Colouring, *semantic* segmentation |
+| Which dots belong to boat 1, which to boat 2? | *Instance* segmentation |
+
+A dot-by-dot label costs a person several minutes a picture, a box some seconds. So take the cheapest answer that's good enough for the question.
+
+? Three cows stand close together. You need to count them. What do you need?
+* Instance segmentation or boxes
+- Semantic segmentation
+- Classification
+= Semantic segmentation gives one large cow-coloured patch.
+
+## 6 | l1
+### Down, up, and across
+```picture flow A U-Net on one line
+picture | 256 × 256 | fine, but knows nothing
+magnifier | Shrink | 16 × 16: “there's a tumour somewhere”
+ruler | Grow again | 256 × 256: where exactly?
+link | Shortcuts | the fine edges from the beginning
+```
+
+Going down, the network learns *what* it is and forgets *where*. The shortcuts bring the fine maps from the way down to the way up. Without them, all borders look like cotton wool.
+
+```worked What size is the answer?
+given: A picture of 256 × 256, 4 classes
+find: The numbers that come out
+- For each dot | 4 scores
+- Together | 256 × 256 × 4 = 262,144
+answer: The class with the highest score at each dot makes the coloured picture.
+```
+
+? Why isn't it enough to classify each dot by its own colour?
+* A grey dot can be road, sky or an elephant: the surroundings decide
+- It would be too fast
+- Colours aren't numbers
+= Each dot needs a view of its neighbourhood, and that's what the way down gives.
+
+## 6 | l2
+### Accuracy fools you here
+```run A tumour of one percent
+import numpy as np
+truth = np.zeros((100, 100), int); truth[40:50, 40:50] = 1
+answers = {"“nothing here”": np.zeros_like(truth), "good": np.zeros_like(truth), "too large": np.zeros_like(truth)}
+answers["good"][41:50, 40:50] = 1; answers["too large"][30:60, 30:60] = 1
+for name, a in answers.items():
+    both = (a & truth).sum()
+    print(f"{name:15} accuracy {(a == truth).mean():.2%}  Dice {2 * both / (a.sum() + truth.sum()):.2f}")
+```
+
+The lazy answer has 99 percent accuracy, *more* than the third one, which at least finds the tumour. Dice only asks about the tumour: 0 for the lazy one.
+
+So train with it as well: a mix of cross-entropy (steady) and Dice loss (looks at the small thing). And cut your training pieces so that half of them contain a tumour. Otherwise the network sees hundreds of empty ones in a row and learns to say “nothing”.
+
+! Report the score for each *patient*, not for all dots together. One large tumour would otherwise outshine ten small ones that were missed.
+
+# 8
+
+## 7 | start
+### Words in a sentence, pieces in a photo
+```run Cut a picture into words
+import numpy as np
+photo = np.arange(64).reshape(8, 8)
+p = 4
+pieces = photo.reshape(2, p, 2, p).swapaxes(1, 2).reshape(4, p * p)
+print("pieces:", pieces.shape[0], "| numbers in each:", pieces.shape[1])
+print("first piece:", pieces[0].tolist())
+```
+
+```worked How long is the “sentence”?
+given: A photo of 224 × 224, pieces of 16 × 16
+find: The number of pieces
+- In each direction | 224 ÷ 16 = 14
+- Together | 14 × 14 = 196
+answer: 196 “words”. An ordinary sentence for a language model.
+```
+
+Then each piece may look at every other piece. The one with the ear asks: “Is there a tail somewhere?” In a CNN, the news would have to travel through many layers for that.
+
+Since the pieces are only a list, the model wouldn't know which one was at the top. So each gets a small *address* added to it: “I'm row 2, column 5”.
+
+| | CNN | Vision transformer |
+| Knows from birth | Neighbours belong together | Nothing |
+| Needs | Fewer pictures | Many more, or a pretrained one |
+| Sees at once | A small window | Everything |
+
+? You've got 2,000 pictures, and nothing pretrained. What do you take?
+* A CNN
+- A vision transformer
+- Both are equally good
+= Without millions of examples, the transformer first has to discover that neighbours belong together.
+
+## 6 | l1
+### One head of attention over patches
+```run Who looks at whom?
+import numpy as np
+names = ["ear", "sky", "sky", "tail"]
+x = np.array([[1., .1], [0, 1], [0, .9], [.9, 0]])
+score = x @ x.T / 2 ** .5 * 4
+w = np.exp(score) / np.exp(score).sum(1, keepdims=True)
+for n, row in zip(names, w.round(2)): print(f"{n:5} looks at", dict(zip(["ear", "sky1", "sky2", "tail"], row.tolist())))
+```
+
+The ear and the tail find each other, although they're far apart in the picture. Sky looks at sky.
+
+A **class token**, an extra “word” at the front, collects the answer from all pieces, and the head decides from it. Newer models simply take the average of all pieces instead.
+
+| Name | Pieces | Weights |
+| ViT-S/16 | 196 | 22 million |
+| ViT-B/16 | 196 | 86 million |
+| ViT-L/14 | 256 | 300 million |
+
+! Another picture size means another number of pieces, and the addresses no longer fit. They're stretched (*interpolated*), and a short extra training helps afterwards.
+
+## 6 | l2
+### Search photos with a sentence
+```run Zero-shot, in small
+import numpy as np
+unit = lambda v: np.array(v) / np.linalg.norm(v)
+photo = unit([.9, .2, .1])
+texts = {"a photo of a dog": unit([1, .1, 0]), "a photo of a cat": unit([.2, 1, 0]), "a photo of a car": unit([0, .1, 1])}
+s = np.array([photo @ t for t in texts.values()])
+p = np.exp(s * 4) / np.exp(s * 4).sum()
+print({k: round(float(v), 2) for k, v in zip(texts, p)})
+```
+
+No training at all: you write the classes as sentences and see which one lies nearest to the picture. New class? Write a new sentence.
+
+Three things to know. The *wording* matters: “a photo of a dog” works better than “dog”, since captions look like that. It's weak at counting and at “left of”. And it has the prejudices of the internet, because its captions come from there.
+
+? You want to sort 50,000 old photos by topics, and there are no labels. Where do you begin?
+* CLIP with ten sentences, then check 200 by hand
+- Label 50,000 photos
+- Train a network from zero
+= In an hour you'll know whether it's good enough. If not, its answers are a good start for labelling.
+
+# 9
+
+## 6 | start
+### What stands on the paper?
+```picture flow From photo to table
+camera | Photo of the bill | slanted, with a shadow
+scissors | Straighten | find the four corners
+magnifier | Find the lines | boxes around text
+letter | Read | “TOTAL 1,240.00”
+calculator | Understand | total = 1240
+```
+
+The last step is the hardest. Reading “1,240.00” is easy. Knowing that it's the *total*, and not the phone number, needs the words beside it.
+
+```worked Is 99 percent good?
+given: Each letter is right in 99 of 100 cases, an amount has 7 signs
+find: The amounts that are completely right
+- All 7 right | 0.99⁷ = 0.93
+answer: 7 of 100 amounts are wrong. So check by calculating: do the lines add up to the total?
+```
+
+? A program reads “O” instead of “0” in amounts. What's the simplest help?
+* A rule: in an amount there are only digits, commas and points
+- A larger network
+- Better paper
+= What you know about the field is worth more than another percent of reading.
+
+## 6 | l1
+### Clean first, read second
+```run Black or white, with a threshold that finds itself
+import numpy as np
+rng = np.random.default_rng(0)
+paper = np.concatenate([rng.normal(200, 12, 9000), rng.normal(70, 15, 1000)]).clip(0, 255)
+def otsu(x):
+    best = (0, 0)
+    for t in range(1, 255):
+        a, b = x[x < t], x[x >= t]
+        if len(a) and len(b):
+            v = len(a) * len(b) * (a.mean() - b.mean()) ** 2
+            best = max(best, (v, t))
+    return best[1]
+t = otsu(paper)
+print("threshold", t, "| ink", f"{(paper < t).mean():.1%}")
+```
+
+Otsu's method tries all limits and takes the one that separates both groups best. With a shadow over half of the page, one limit for all isn't enough: then it's computed for each neighbourhood (`cv2.adaptiveThreshold`).
+
+| Trouble | First help |
+| Slanted | Find the four corners, straighten |
+| Shadow | Local threshold |
+| Small print | Enlarge before reading: letters at least 20 dots high |
+| Handwriting | Another model, trained for it |
+
+? What brings the most with bad photos of bills?
+* Ask the user for a better one: “Please hold it closer”
+- A newer model
+- More colours
+= A friendly hint while taking the photo beats every clean-up afterwards.
+
+## 4 | l2
+### Trust, but calculate
+```run Three checks for one bill
+bill = {"date": "2026-12-31", "items": [{"name": "Rice", "amount": 540.0}, {"name": "Oil", "amount": 310.0}], "tax": 42.5, "total": 829.5}
+from datetime import date
+problems = []
+if abs(sum(i["amount"] for i in bill["items"]) + bill["tax"] - bill["total"]) > .01: problems.append("the sum isn't the total")
+if date.fromisoformat(bill["date"]) > date(2027, 1, 1): problems.append("a date in the future")
+if any(i["amount"] <= 0 for i in bill["items"]): problems.append("an amount below 0")
+print(problems or "book it")
+```
+
+892.50 was read as 829.50: two digits changed places. Models that read a whole page invent *plausible* numbers when they can't read one. The sum finds it. Whatever fails a check goes to a person, with the picture beside it.
+
+# 10
+
+## 7 | start
+### Which pictures are worth a look?
+```run Look only when something changed
+import numpy as np
+rng = np.random.default_rng(0)
+video = np.repeat(rng.random((3, 8, 8)), [40, 5, 55], axis=0) + rng.normal(0, .01, (100, 8, 8))
+last, looked = None, []
+for i, frame in enumerate(video):
+    if last is None or np.abs(frame - last).mean() > .1:
+        looked.append(i); last = frame
+print("looked at", len(looked), "of", len(video), "pictures:", looked)
+```
+
+Three looks instead of a hundred, and each new scene was found. Your eyes do the same: a still room gets boring, and a movement at the edge wakes you at once.
+
+| Question | How often to look |
+| How many cars pass? | 5 times a second |
+| Is the shelf empty? | Once a minute |
+| Did somebody fall? | 10 times a second, and *several in a row* |
+
+The last row shows what a photo can't tell: sitting down and falling down look the same in the middle. Only the order of the pictures decides.
+
+? A camera counts people at a door. Someone stands in it for ten seconds. How do you avoid counting them ten times?
+* Give each person a number and follow them from picture to picture
+- Only count every tenth
+- Look once an hour
+= That's called *tracking*: the same box, a little farther on, keeps its number.
+
+## 6 | l1
+### Tracking with overlap
+```run The simplest tracker there is
+def overlap(a, b): return max(0, min(a[1], b[1]) - max(a[0], b[0])) / (max(a[1], b[1]) - min(a[0], b[0]))
+frames = [[(0, 10)], [(3, 13), (50, 60)], [(6, 16), (47, 57)], [(44, 54)]]
+tracks, number = {}, 0
+for t, boxes in enumerate(frames):
+    new = {}
+    for box in boxes:
+        k = max(tracks, key=lambda k: overlap(tracks[k], box), default=None)
+        if k is None or overlap(tracks[k], box) < .3 or k in new:
+            number += 1; k = number
+        new[k] = box
+    tracks = new
+    print(t, tracks)
+```
+
+Person 1 walks to the right and leaves, person 2 comes from the other side. In real life, two people cross and hide each other. Then a guess of the movement helps (*Kalman filter*), and a comparison of the clothes.
+
+## 5 | l2
+### Why it falls from 96 to 70
+| Change | Find it | Help |
+| Camera hangs higher | Compare the first 100 real pictures with training | Photos from the real place |
+| Yellow light | Mean colour each day | Change colours in training |
+| Dust on the lens | Sharpness falls week by week | An alarm, and a cloth |
+| New product | Many unsure answers | “I don't know” goes to a person |
+
+> Collect test pictures in the factory *before* you train, on three days and in two shifts. The number from the lab is a hope, and this one is a promise.
+
+# 11
+
+## 5 | l1
+### The same tools, seen from inside
+```run Find an edge, clean it
+import numpy as np
+img = np.zeros((9, 9)); img[2:7, 2:7] = 200; img[4, 4] = 0; img[0, 8] = 200
+bw = img > 100
+def near(m, f):
+    p = np.pad(m, 1)
+    return f([np.roll(np.roll(p, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1)], axis=0)[1:-1, 1:-1]
+closed = near(near(bw, np.any), np.all)
+opened = near(near(closed, np.all), np.any)
+print("dots before", bw.sum(), "| hole filled", bool(closed[4, 4]), "| speck gone", not opened[0, 8], "| after", opened.sum())
+```
+
+First grow, then shrink: holes close. First shrink, then grow: specks vanish. Two tiny operations, and a noisy picture becomes countable.
+
+## 6 | l2
+### Measure in millimetres
+```worked How large is the screw?
+given: A coin of 25 mm covers 200 dots. The screw is 312 dots long
+find: Its length
+- One dot | 25 ÷ 200 = 0.125 mm
+- Screw | 312 × 0.125 = 39 mm
+answer: 39 mm. Both must lie at the same distance from the camera, or the sum is wrong.
+```
+
+For each thing found, OpenCV gives you area, outline and the smallest box around it. Filter with common sense: a coin is round (4π × area ÷ outline² close to 1), and at least 500 dots large. Then nobody counts the dust.
+
+| Classical tools win when | A network wins when |
+| Light and camera are fixed | Everything changes |
+| The thing has a clear shape or colour | It looks different each time |
+| You've got no pictures to train with | There are thousands |
+
+? Coins on a dark table, always the same lamp. What do you take?
+* Threshold, clean, count the patches
+- A detector with a GPU
+- A language model
+= Twenty lines, a millisecond, and you can explain every result.
