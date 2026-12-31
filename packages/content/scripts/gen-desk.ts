@@ -4,8 +4,6 @@ import { fileURLToPath } from "node:url";
 import { DESK_COURSE_IDS, type DeskCourseId } from "@witness/shared";
 import { parseAsked } from "../src/desk/asked/parse.js";
 import { parseDesigns } from "../src/desk/designs/parse.js";
-import { readSolved, solvedProblem } from "../src/solved-read.js";
-import type { SolvedProblem } from "../src/solved.js";
 import { DESK_PREFIX } from "../src/desk/prefix.js";
 import { courseReader } from "../src/desk/course-file.js";
 import {
@@ -128,21 +126,9 @@ for (const [path, text] of Object.entries(renderBank())) write(`../src/desk/bank
 const { DESK_TASKS_BY_MODULE, levelsIn } = await import("../src/desk/workbook/levels.js");
 const notes = addChapters(readNotes(read("notes")), chapters);
 const levels = levelsIn(notes, DESK_TASKS_BY_MODULE);
-const titles = new Map(
-  (await import("../src/desk/index.js")).DESK_COURSES.flatMap(({ levels }) =>
-    levels.flatMap(({ modules }) => modules.map(({ id, title }) => [id, title] as const)),
-  ),
-);
-const { getFoundrySecret, getFoundryTask } = await import("../src/foundry/private.js");
-const written = new Map<string, SolvedProblem[]>();
-for (const file of ["dsa", "hft"])
-  for (const entry of readSolved(readFileSync(at(`../solved/${file}.txt`), "utf8"), file)) {
-    const [task, secret] = [getFoundryTask(entry.id), getFoundrySecret(entry.id)];
-    if (!task || !secret) throw new Error(`solved/${file}.txt: there's no ${entry.id}`);
-    const id = `${DESK_PREFIX[entry.course as DeskCourseId]}-${String(entry.module)}`;
-    written.set(id, [...(written.get(id) ?? []), solvedProblem(entry, task, secret)]);
-  }
+const { moduleTitles, writtenSolved } = await import("../src/desk/notes/written.js");
 const { BANK_BUILT } = await import("../src/desk/bank/private.js");
+const titles = moduleTitles();
 const whole = addSolved(
   addMore(
     addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
@@ -151,7 +137,7 @@ const whole = addSolved(
     (course) => text("more", course),
   ),
   (course) => BANK_BUILT.filter((problem) => problem.course === course),
-  written,
+  writtenSolved((name) => readFileSync(at(`../solved/${name}.txt`), "utf8")),
   (await import("../src/desk/more.generated.js")).MORE,
   (course, number) => titles.get(`${DESK_PREFIX[course]}-${String(number)}`),
 );

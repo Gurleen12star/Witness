@@ -176,15 +176,15 @@ function freeRun(text: string, given: string, language: EngineLanguage): EngineR
       found[1] ?? "",
       found[2] ?? "",
     ]);
-    const found = judgeDax(text, {
-      kind: "dax",
-      label: "",
-      model: "shops",
-      by,
-      measures,
-      expected: [],
-    });
-    return { results: [], output: [], problems: found.problems ?? [], table: found.table ?? null };
+    try {
+      const check = { kind: "dax", label: "", model: "shops", by, measures, expected: [] } as const;
+      const { problems = [], table = null } = judgeDax(text, { ...check, expected: [] });
+      return { results: [], output: [], problems, table };
+    } catch (error) {
+      // The “by” line names a table or a column that isn't there.
+      const problem = error instanceof Error ? error.message : "This report can't be drawn";
+      return { results: [], output: [], problems: [problem], table: null };
+    }
   }
   const files = given
     .split(/^==> /m)

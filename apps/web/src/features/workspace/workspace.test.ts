@@ -36,7 +36,11 @@ describe("where a student is", () => {
     expect(locate(courses, { kind: "task", id: "nope" })).toBeUndefined();
     const { previous, next } = neighbours(courses, { kind: "lesson", id: "html-1-2" });
     expect(previous).toEqual({ kind: "lesson", id: "html-1-1" });
-    expect(next).toEqual({ kind: "task", id: "html-1-easy" });
+    expect(next).toEqual({ kind: "lesson", id: "html-1-solved" });
+    expect(neighbours(courses, { kind: "lesson", id: "html-1-solved" }).next).toEqual({
+      kind: "task",
+      id: "html-1-easy",
+    });
     // The foundation's last task leads into the next level, and HTML's last task into CSS.
     expect(neighbours(courses, { kind: "task", id: "html-5-hard" }).next).toEqual({
       kind: "lesson",
@@ -54,9 +58,10 @@ describe("where a student is", () => {
     // The chapter comes first, then the short lessons.
     expect(nextLesson(module, none)).toBe("html-1-book");
     expect(nextLesson(module, { ...none, lessons: ["html-1-book", "html-1-1"] })).toBe("html-1-2");
-    expect(lessonsDone(module, { ...none, lessons: ["html-1-book", "html-1-1", "html-1-2"] })).toBe(
-      true,
-    );
+    const written = ["html-1-book", "html-1-1", "html-1-2"];
+    // The solved problems come last, before the module's own tasks.
+    expect(nextLesson(module, { ...none, lessons: written })).toBe("html-1-solved");
+    expect(lessonsDone(module, { ...none, lessons: [...written, "html-1-solved"] })).toBe(true);
     // A module the placement test skipped counts as done.
     expect(lessonsDone(module, { ...none, skipped: ["html-1"] })).toBe(true);
     expect(nextLesson(module, { ...none, skipped: ["html-1"] })).toBeUndefined();
@@ -76,8 +81,8 @@ describe("where a student is", () => {
       lessons: ["html-1-book", "html-1-1"],
       tasks: { "html-1-easy": { points: 100, solved: true } },
     });
-    expect(share).toBeCloseTo(3 / 79);
-    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(12 / 79);
+    expect(share).toBeCloseTo(3 / 92, 5);
+    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(14 / 92, 5);
   });
 
   it("reads only well-formed ids from the address", () => {

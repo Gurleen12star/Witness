@@ -194,11 +194,14 @@ A *calculated column* walks through the table and sees one row at a time. A *mea
 
 ## 6 | deep
 ### Three kinds of “share”
-```dax Share of everything, of the selection, of the group
-Share of all      = DIVIDE([Sales], CALCULATE([Sales], ALL(Product)))
-Share of selected = DIVIDE([Sales], CALCULATE([Sales], ALLSELECTED(Product)))
-Share of category = DIVIDE([Sales], CALCULATE([Sales], ALLEXCEPT(Product, Product[Category])))
+```dax Which column adds up to 100 percent within each category?
+-- by Products[Category], Products[Product]
+Sales = SUM(Sales[Amount])
+Share of all = DIVIDE([Sales], CALCULATE([Sales], ALL(Products)))
+Share of category = DIVIDE([Sales], CALCULATE([Sales], ALLEXCEPT(Products, Products[Category])))
 ```
+
+With `ALLSELECTED(Products)` in place of `ALL`, the share would count only what the *user* has chosen in the slicers.
 
 ```worked The same cell, three numbers
 given: Tea sells 200. All products 1,000. The user has selected drinks and sweets (800). Drinks 500
@@ -227,8 +230,10 @@ answer: The same number three times, Pune's. If only the row for Pune should sho
 = Remove only what you mean: `ALL(Product)`.
 
 ### One more
-```dax Share of the category in everything
-Share % = DIVIDE( [Sales], CALCULATE( [Sales], ALLSELECTED( Products[Category] ) ) )
+```dax What does each category sell, as a share of everything? Change ALLSELECTED to ALL.
+-- by Products[Category]
+Sales = SUM(Sales[Amount])
+Share = DIVIDE([Sales], CALCULATE([Sales], ALLSELECTED(Products[Category])))
 ```
 
 Above the line: this cell's sales. Below: the same, with the filter on the category lifted, but the slicers of the user still count. `ALL` instead would ignore the slicers, too. `DIVIDE` returns empty instead of an error if there's nothing below.
@@ -248,11 +253,15 @@ answer: A tile that only says “40,000” makes everybody ask back. One that sa
 
 For all this, Power BI needs a **calendar table**: one row for each day, without gaps, for whole years. The functions for time move a window over it: “the same days, a year earlier”. With gaps in the calendar they land beside it.
 
-```dax The three lines you need first
-Last year = CALCULATE([Sales], SAMEPERIODLASTYEAR('Date'[Date]))
-Change    = [Sales] - [Last year]
-Change %  = DIVIDE([Change], [Last year])
+```dax The three lines you need first. Which quarters are better than a year ago?
+-- by Dates[Year], Dates[Quarter]
+Sales = SUM(Sales[Amount])
+Last Year = CALCULATE([Sales], SAMEPERIODLASTYEAR(Dates[Date]))
+Change = [Sales] - [Last Year]
+Growth = DIVIDE([Change], [Last Year])
 ```
+
+In 2025, there's nothing to compare with, so the cells stay empty. And don't read the total row here: it sets *two* years against one.
 
 ? On 10 May, the report compares May with the whole of last May. What does everybody see?
 * A terrible fall that isn't one
@@ -294,9 +303,12 @@ On the 12th, “this month against last” compares 12 days with 30. Everybody g
 
 ## 4 | deep
 ### Hide the future
-```dax Only where there are sales
-Sales YTD = VAR last = CALCULATE(MAX(Sales[Date]), ALL(Sales))
-RETURN IF(MIN('Date'[Date]) <= last, TOTALYTD([Sales], 'Date'[Date]))
+```dax April 2025 had no sales. Why does it still show a number, and where does the sum begin again?
+-- by Dates[Year], Dates[MonthNo]
+Sales = SUM(Sales[Amount])
+Sales YTD =
+  VAR last = CALCULATE(MAX(Sales[Date]), ALL(Sales))
+  RETURN IF(MIN(Dates[Date]) <= last, TOTALYTD([Sales], Dates[Date]))
 ```
 
 Without the condition, the line for the running year goes on flat from today to December and looks as if sales had stopped. An empty value ends the line where the data ends. Small things like this decide whether people trust a report at first sight.
@@ -317,14 +329,16 @@ answer: It's calmer than the single month and always a bit late. Show both: the 
 ```
 
 ### One more
-```dax Mean of the last three full months
-Mean 3M = AVERAGEX( DATESINPERIOD( 'Date'[Date], EOMONTH( MAX( 'Date'[Date] ), -1 ), -3, MONTH ), [Sales] )
+```dax A mean over the months of each quarter. What changes with VALUES(Dates[Date])?
+-- by Dates[Year], Dates[Quarter]
+Sales = SUM(Sales[Amount])
+Mean a month = AVERAGEX(VALUES(Dates[MonthNo]), [Sales])
 ```
 
-? This gives the mean for each *day*, not for each month. How do you get months?
-* AVERAGEX over VALUES('Date'[Month]) within the period
-- Multiply by 3
-- Use SUM
+? With `VALUES(Dates[Date])`, the number gets far smaller. Why?
+* Then it's the mean for each *day* with sales, not for each month
+- It's an error
+- The sales are divided by 3
 = AVERAGEX goes through whatever its first table holds. Days in, daily mean out.
 
 # 5
@@ -358,9 +372,11 @@ If two have 900, `RANKX` gives both rank 1 and the next one rank 3. With `Dense`
 
 ## 8 | t1
 ### Top five and the rest
-```dax Two measures that always add up
-Top 5  = CALCULATE([Sales], KEEPFILTERS(TOPN(5, ALLSELECTED(Product[Name]), [Sales])))
-Others = CALCULATE([Sales], ALLSELECTED(Product[Name])) - CALCULATE([Sales], TOPN(5, ALLSELECTED(Product[Name]), [Sales]))
+```dax The three best products, and all the others. Do they add up?
+-- by Products[Product]
+Sales = SUM(Sales[Amount])
+Top 3 = CALCULATE([Sales], KEEPFILTERS(TOPN(3, ALL(Products[Product]), [Sales])))
+Others = [Sales] - [Top 3]
 ```
 
 ```worked Segments by value
@@ -384,7 +400,7 @@ To group by a segment in a chart, you need a small table with the names A, B, C,
 
 ## 6 | deep
 ### Titles that say something
-```dax A headline that changes with the data
+```text A headline that changes with the data
 Headline = VAR change = [Change %]
 RETURN SELECTEDVALUE(City[Name], "All cities") & ": " & FORMAT([Sales], "#,0") & " rupees, "
  & IF(ISBLANK(change), "no comparison", FORMAT(ABS(change), "0%") & IF(change >= 0, " more", " less") & " than last year")

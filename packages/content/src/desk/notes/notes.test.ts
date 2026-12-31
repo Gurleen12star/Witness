@@ -19,12 +19,16 @@ import {
   addChapters,
   addLong,
   addMore,
+  addSolved,
   inBookOrder,
   putTraces,
   readOrder,
   withBook,
   type Traces,
 } from "./book.js";
+import { BANK_BUILT } from "../bank/private.js";
+import { MORE } from "../more.generated.js";
+import { moduleTitles, writtenSolved } from "./written.js";
 import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
 import { parseNotes } from "./parse.js";
 import { courseReader } from "../course-file.js";
@@ -52,16 +56,23 @@ const book = readWorkbook(read("workbook"), (name, language) =>
 );
 /** And the longer lessons: an easy start, how it's used at work, and the research level. */
 const traces = JSON.parse(whole("textbook/traces.json")) as Traces;
+const titles = moduleTitles();
 const deep = putTraces(
-  addMore(
-    addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
-      text("chapters", course),
+  addSolved(
+    addMore(
+      addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
+        text("chapters", course),
+      ),
+      (course) => text("more", course),
     ),
-    (course) => text("more", course),
+    (course) => BANK_BUILT.filter((problem) => problem.course === course),
+    writtenSolved((name) => whole(`solved/${name}.txt`)),
+    MORE,
+    (course, number) => titles.get(`${DESK_PREFIX[course]}-${String(number)}`),
   ),
   traces,
 );
-const levels = levelsIn(deep, DESK_TASKS_BY_MODULE);
+const levels = levelsIn(notes, DESK_TASKS_BY_MODULE);
 const full = withWorkbook(deep, book, (course, number) =>
   levels(`${DESK_PREFIX[course]}-${number}`),
 );

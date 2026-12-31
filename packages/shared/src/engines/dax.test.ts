@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluate, type DaxCell, type DaxModel } from "./dax.js";
+import { runEngine } from "./judge.js";
 
 const days = (from: string, count: number) =>
   Array.from({ length: count }, (_, i) =>
@@ -161,5 +162,16 @@ describe("measures", () => {
       error: expect.stringMatching(/“\)” is missing/),
     });
     expect(by("1 / 0")).toMatchObject({ error: expect.stringMatching(/DIVIDE/) });
+  });
+});
+
+describe("a report that can't be drawn", () => {
+  it("says which table or column of the “by” line is missing", () => {
+    const run = (by: string) =>
+      runEngine({ "measures.dax": `-- by ${by}\nTotal = SUM(Sales[Amount])\n` }, [], "dax")
+        .problems;
+    expect(run("Products[Category]")).toEqual([]);
+    expect(run("Products[Name]")).toEqual(["Products has no column Name"]);
+    expect(run("Shops[City]")).toEqual(["There's no table called Shops"]);
   });
 });
