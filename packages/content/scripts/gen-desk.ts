@@ -4,12 +4,14 @@ import { fileURLToPath } from "node:url";
 import { DESK_COURSE_IDS, type DeskCourseId } from "@witness/shared";
 import { parseAsked } from "../src/desk/asked/parse.js";
 import { parseDesigns } from "../src/desk/designs/parse.js";
+import { OUTLINES } from "../src/desk/outlines.js";
 import { DESK_PREFIX } from "../src/desk/prefix.js";
 import { courseReader } from "../src/desk/course-file.js";
 import {
   addChapters,
   addLong,
   addMore,
+  addSolved,
   inBookOrder,
   putTraces,
   readOrder,
@@ -125,11 +127,20 @@ for (const [path, text] of Object.entries(renderBank())) write(`../src/desk/bank
 const { DESK_TASKS_BY_MODULE, levelsIn } = await import("../src/desk/workbook/levels.js");
 const notes = addChapters(readNotes(read("notes")), chapters);
 const levels = levelsIn(notes, DESK_TASKS_BY_MODULE);
-const whole = addMore(
-  addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
-    text("chapters", course),
+const { BANK_BUILT } = await import("../src/desk/bank/private.js");
+const whole = addSolved(
+  addMore(
+    addLong(inBookOrder(withDeep(notes, read("deep")), chapters), (course) =>
+      text("chapters", course),
+    ),
+    (course) => text("more", course),
   ),
-  (course) => text("more", course),
+  (course) => BANK_BUILT.filter((problem) => problem.course === course),
+  (await import("../src/desk/more.generated.js")).MORE,
+  (course, number) => {
+    const outline = Object.entries(OUTLINES).find(([id]) => id === course)?.[1];
+    return outline && Object.values(outline).flat()[number - 1]?.[0];
+  },
 );
 putTraces(whole, recordPrograms(whole, at("../textbook/traces.json")));
 const full = withWorkbook(whole, book, (course, number) =>

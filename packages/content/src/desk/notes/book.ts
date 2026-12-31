@@ -1,8 +1,10 @@
 import { DESK_COURSE_IDS, type Block, type DeskCourseId, type SimSource } from "@witness/shared";
 import { cutCourse, type CourseTexts } from "../course-file.js";
+import { titleCase } from "../title-case.js";
 import { DESK_PREFIX } from "../prefix.js";
+import { allocate, solvedBlocks, textOf, type SolvedProblem } from "../../solved.js";
 import { withMore } from "../../more.js";
-import { parseNotes, type NotesModule } from "./parse.js";
+import { minutesFor, parseNotes, type NotesModule } from "./parse.js";
 
 /**
  * The textbook: `packages/content/textbook/<course>.txt`. Under `# 3` stand the chapters of a
@@ -210,4 +212,50 @@ export function putTraces(notes: [DeskCourseId, NotesModule[]][], traces: Traces
           program.trace = trace;
         }
   return notes;
+}
+
+/** “Solved Problems” in each module that has problems of its own, before the revision and the lab. */
+export function addSolved(
+  notes: [DeskCourseId, NotesModule[]][],
+  problemsOf: (course: DeskCourseId) => SolvedProblem[],
+  more: Record<string, Block[]>,
+  titleOf: (course: DeskCourseId, number: number) => string | undefined,
+): [DeskCourseId, NotesModule[]][] {
+  return notes.map(([course, modules]) => {
+    const named = (module: NotesModule) =>
+      titleCase(module.title ?? titleOf(course, module.number) ?? "This module");
+    const idOf = (module: NotesModule) => `${DESK_PREFIX[course]}-${String(module.number)}`;
+    const found = allocate(
+      modules.map((module) => ({
+        id: idOf(module),
+        title: `${named(module)} ${module.lessons.map(({ title }) => title).join(" ")}`,
+        text: module.lessons
+          .flatMap(({ id, blocks }) => [textOf(blocks), textOf(more[id] ?? [])])
+          .join(" "),
+      })),
+      problemsOf(course),
+    );
+    return [
+      course,
+      modules.map((module) => {
+        const problems = found.get(idOf(module));
+        if (!problems) return module;
+        const blocks = solvedBlocks(problems, `“${named(module)}”`, module.number);
+        const end = module.lessons.findIndex(
+          (lesson) => /-(?:lab|check)$/.test(lesson.id) || /^Revision/.test(lesson.title),
+        );
+        const at = end < 0 ? module.lessons.length : end;
+        const solved = {
+          id: `${idOf(module)}-solved`,
+          title: `Solved Problems: ${named(module)}`,
+          minutes: minutesFor(blocks),
+          blocks,
+        };
+        return {
+          ...module,
+          lessons: [...module.lessons.slice(0, at), solved, ...module.lessons.slice(at)],
+        };
+      }),
+    ];
+  });
 }
