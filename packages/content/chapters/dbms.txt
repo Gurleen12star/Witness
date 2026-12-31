@@ -372,3 +372,302 @@ Star: dimensions flat (product with brand name): fewer joins, simple. Snowflake:
 - Delete one side
 - Nothing can happen
 = Consistency before availability. For likes it'd be the other way round.
+
+# 1
+## 18 | Tables, SQL, and Thinking in Sets
+A cook who has learned to bake cakes by recipe has difficulties when he's suddenly only supposed to *describe* the cake. That's how it is with SQL for programmers. You don't write what's done step by step, but how the result looks. The database finds the way. Whoever accepts that finds SQL easy. Whoever keeps thinking in loops fights it for years.
+
+@ Relation | A set of tuples over the same attributes; no order, no duplicates. | A table in which every row occurs once. | {(1, Asha), (2, Ravi)}
+
+$ SELECT columns FROM table WHERE condition | “Of these rows, those for which it's true, and of them these columns.”
+
+### Rules that stand at the table
+```query Rules, and rows that respect them
+CREATE TABLE dept (code text PRIMARY KEY, title text NOT NULL);
+CREATE TABLE staff (
+  id int PRIMARY KEY,
+  name text NOT NULL,
+  dept text REFERENCES dept(code),
+  salary int CHECK (salary > 0),
+  email text UNIQUE
+);
+INSERT INTO dept VALUES ('ENG', 'Engineering'), ('HR', 'People');
+INSERT INTO staff VALUES
+  (1, 'Asha', 'ENG', 90, 'asha@x.in'), (2, 'Ravi', 'ENG', 70, NULL),
+  (3, 'Meera', 'HR', 60, 'm@x.in'),    (4, 'John', NULL, 50, NULL);
+SELECT dept, count(*) AS people, count(email) AS with_email, avg(salary)::int AS average
+FROM staff GROUP BY dept ORDER BY dept NULLS LAST;
+```
+
+Three things to discover: `count(*)` counts rows, `count(email)` only those with a value. NULL is allowed several times although `email` is UNIQUE, for unknown isn't equal to unknown. And John without a department forms a group of his own.
+
+### The third answer: “I don't know”
+Conditions in SQL have not two answers but three: true, false, unknown. `WHERE` lets only *true* through.
+
+| Condition with NULL | Result |
+| `NULL = 5` | unknown |
+| `NULL = NULL` | unknown |
+| `NOT unknown` | unknown |
+| `unknown AND false` | false |
+| `unknown OR true` | true |
+
+```worked The query that finds nobody
+given: staff.dept contains 'ENG', 'ENG', 'HR', NULL. Wanted: departments without staff, with `WHERE code NOT IN (SELECT dept FROM staff)`
+find: Why the result is empty, even if a department SALES has nobody
+- NOT IN means | code ≠ 'ENG' and code ≠ 'HR' and code ≠ NULL
+- The last part | is unknown
+- true AND unknown | unknown: thrown away
+answer: A single NULL in the list empties the result. Use `NOT EXISTS`, which only asks whether there's a row.
+```
+
+### WHERE or HAVING?
+```compare WHERE | HAVING
+Looks at | Single rows | Finished groups
+When | Before grouping | Afterwards
+May use sum, count | No | Yes
+Faster | Yes: fewer rows are grouped | Only if it has to be
+same: Both throw something away.
+```
+
+### Building questions like a mason
+Difficult questions are solved in layers. “Which departments pay above the company's average?” First: the average of the company (one number). Second: the average per department. Third: compare. Write each layer by itself, look at the result, and only then put them together. Nobody writes long queries in one go, not even after twenty years.
+
+> Predict the number of rows before each query. If something else comes out, you've understood something wrongly: the data or the query. Both are worth knowing.
+
+```exam
+2 | DELETE, TRUNCATE and DROP?
+DELETE removes chosen rows, row by row, and can be rolled back. TRUNCATE empties the whole table quickly. DROP removes the table itself with its structure.
+
+5 | Find the second highest salary, also when the highest occurs several times.
+`SELECT max(salary) FROM staff WHERE salary < (SELECT max(salary) FROM staff);` With equal highest values it's still right, since *less than* is required; if there's no second one, NULL comes back. More general: `dense_rank() OVER (ORDER BY salary DESC) = 2`.
+```
+? A column is UNIQUE and contains NULL three times. Is that allowed in standard SQL?
+* Yes: NULLs don't count as equal to each other
+- No
+- Only in the primary key
+- Only once
+= Unknown compared with unknown isn't true, so there's no duplicate.
+
+# 4
+## 18 | Normal Forms: Every Fact in One Place
+A school writes everything into one large list: pupil, class, class teacher, teacher's phone. It works splendidly until the teacher of 7B gets a new number. It has to be changed in forty rows. One is forgotten. From now on, the list contains two truths, and nobody can say which one is right. Normalising means arranging tables in such a way that this *can't happen*.
+
+```worked Three accidents in one table
+given: enrol(student, course, teacher, room). Each course has one teacher, each teacher one room
+find: The three anomalies
+- Change | the teacher moves to another room: in all rows of all his courses
+- Insert | a new course without students can't be entered at all
+- Delete | the last student leaves, and with him the knowledge of who teaches the course
+answer: The cause is the same all three times: the table contains facts about three different things.
+```
+
+### Who determines whom?
+$ X → Y | If two rows agree in X, they must agree in Y. “X determines Y.”
+
+student → name, course → teacher, teacher → room. Such rules come from *reality*, not from the data. From ten rows one can see that a rule is violated, never that it always holds.
+
+What follows from what's given is found with the **closure**: begin with some attributes, and add again and again whatever they determine. If in the end everything's in it, they're a key.
+
+```run The closure, and from it the keys
+from itertools import combinations
+
+attrs = set("SCTR")                                   # student, course, teacher, room
+rules = [("C", "T"), ("T", "R")]                      # course -> teacher, teacher -> room
+
+def closure(xs):
+    have = set(xs)
+    while True:
+        more = {b for a, bs in rules if set(a) <= have for b in bs} - have
+        if not more:
+            return have
+        have |= more
+
+print("C+ =", "".join(sorted(closure("C"))))
+keys = []
+for n in range(1, 5):
+    for xs in combinations(sorted(attrs), n):
+        if closure(xs) == attrs and not any(set(k) <= set(xs) for k in keys):
+            keys.append("".join(xs))
+print("keys:", keys)
+```
+
+### The steps, each with one sentence
+| Form | Demands | Violated by |
+| 1NF | One value per cell | “maths, physics” in one field |
+| 2NF | Nothing depends on *part* of the key | course → teacher, with the key (student, course) |
+| 3NF | Nothing depends on a non-key | teacher → room |
+| BCNF | Every determinant is a key | An overlap of keys that 3NF still allows |
+
+An old saying sums it up: every attribute depends on the key (1NF), on the whole key (2NF), and on nothing but the key (3NF).
+
+```diagram The large table is cut
+[enrol: student, course, teacher, room] -> [takes: student, course]
+[enrol: student, course, teacher, room] -> [course: course, teacher]
+[enrol: student, course, teacher, room] -> [teacher: teacher, room]
+```
+
+### Cutting without losing
+Not every cut is allowed. After joining, exactly the old table has to come out again, without additional, invented rows. The test for two parts: *what they have in common must be a key of one of them.* takes and course share `course`, and that's the key of the second: good. If you cut into (student, teacher) and (course, room), nothing is in common, and joining combines everybody with everything.
+
+```compare 3NF | BCNF
+Redundancy from dependencies | Possible in rare cases | None
+All rules can be checked in one table | Always achievable | Sometimes not
+Lossless | Always achievable | Always achievable
+same: In practice, most tables in 3NF are in BCNF as well.
+```
+
+### And when does one do it on purpose the other way?
+For reports over millions of rows, one stores things twice on purpose, since joining costs. For history, one has to: the price *at the time of buying* belongs in the order. But then it's a decision with a reason, and somebody keeps the copies the same. First normalise, then, if a measurement demands it, back a little.
+
+> Say about each table: “One row is one …”. If you need an “and” for it, cut it.
+
+```exam
+5 | R(A, B, C, D) with A → B, B → C, key AD. Highest normal form? Cut it into BCNF.
+Key: AD (A⁺ = ABC, with D everything). A → B: A is a part of the key, B isn't: 2NF violated, so **1NF**. Cut by B → C: R1(B, C), R2(A, B, D). In R2, A → B violates it: R3(A, B), R4(A, D). Result: (B, C), (A, B), (A, D), all in BCNF; lossless, since B is a key of R1 and A of R3; all dependencies are kept.
+```
+? Key (student, course), and course → teacher holds. Which form is violated first?
+* 2NF: teacher depends on only a part of the key
+- 1NF
+- 3NF
+- BCNF only
+= A part of the key alone determines a non-key attribute.
+
+# 5
+## 18 | Transactions: All or Nothing, Even in a Crowd
+On a cheque, there's no half. Either the money has left one account and arrived in the other, or nothing has happened. A database has to keep this promise even if the power fails between the two steps, and even if a thousand others write at the same time. For the first there's a diary, for the second there are locks or versions.
+
+### The diary that's written first
+**Write-ahead logging** has one rule: *before* a page of data is changed on the disk, the change stands in the log, and the log is safely on the disk. If the power fails, one reads the log. What was confirmed is done again (redo). What wasn't is taken back (undo).
+
+```worked After the crash
+given: Log: T1 begins; T1 A: 700→500; T2 begins; T2 C: 90→80; T1 B: 100→300; T1 commit; T2 D: 10→20; crash
+find: What happens to T1 and T2
+- T1 | has a commit in the log: redo, A = 500, B = 300
+- T2 | has none: undo, D back to 10, C back to 90
+answer: T1 has happened, T2 never has. It doesn't matter which pages had already reached the disk.
+```
+
+### What goes wrong in a crowd
+| Name | What happens | Example |
+| Dirty read | Read what's never confirmed | He sees 500, the other rolls back |
+| Unrepeatable read | Read twice, two values | 700, then 500 |
+| Phantom | The same question, additional rows | 10 orders, then 11 |
+| Lost update | Two write, one vanishes | Stock 5: both sell one, 4 remains |
+| Write skew | Both check, both change something different | Two doctors go off duty, each saw the other one there |
+
+```compare Read committed | Serialisable
+Dirty reads | None | None
+Unrepeatable reads, phantoms | Possible | None
+Write skew | Possible | None
+Price | Small | Waiting, or being asked to try again
+same: Both are chosen per transaction. The first is the standard in many systems.
+```
+
+### Is this order allowed?
+Transactions may be interleaved as long as the result is the same as if they'd run *one after the other*. The test: draw an arrow from T1 to T2 whenever both touch the same thing, at least one writes, and T1 was first. If there's no circle, all's well.
+
+```run Is this schedule serialisable?
+def check(schedule):
+    edges = set()
+    for i, (t1, op1, x1) in enumerate(schedule):
+        for t2, op2, x2 in schedule[i + 1:]:
+            if t1 != t2 and x1 == x2 and "W" in (op1, op2):
+                edges.add((t1, t2))
+    circle = any((b, a) in edges for a, b in edges)     # enough for two transactions
+    return sorted(edges), "circle: no" if circle else "no circle: yes"
+
+print(check([("T1", "R", "A"), ("T1", "W", "A"), ("T2", "R", "A"), ("T2", "W", "A"), ("T1", "R", "B"), ("T2", "R", "B")]))
+print(check([("T1", "R", "A"), ("T2", "R", "A"), ("T1", "W", "A"), ("T2", "W", "A")]))
+```
+
+The second one is the lost update: both read before either writes.
+
+### Locks or versions
+With **two-phase locking**, a transaction collects its locks, and as soon as it's given one back, it may take no more. That guarantees a valid order, and can lead to deadlocks. With **MVCC**, nobody overwrites anything: a new version is written next to the old one, and each reader sees the state at the moment when he began. *Readers don't block writers, and writers don't block readers.* That's why nearly all modern systems work like this. Somebody has to clear away the old versions afterwards; in PostgreSQL it's called vacuum.
+
+### For your own program
+Three patterns against the lost update: calculate *in* the database (`set stock = stock - 1 where id = 7 and stock > 0`); lock when reading (`select … for update`); or a version number that's checked when writing. And keep transactions *short*. Never wait for a person or a foreign server while one is open.
+
+> A database may cancel your transaction at any time, because of a deadlock or because it can't be put in order. So every program needs a loop round it that tries again.
+
+```exam
+5 | Which ACID property is achieved by what?
+Atomicity: log with undo. Durability: log with redo, written before the commit is confirmed. Isolation: locks, or versions with checks. Consistency: rules of the schema plus correct programs; the other three help with it.
+```
+? Two sell the last article at the same time. Which single statement prevents a stock of −1?
+* UPDATE … SET stock = stock − 1 WHERE id = 7 AND stock > 0
+- SELECT stock, then UPDATE in the program
+- A larger server
+- Two separate transactions without a condition
+= Checking and changing happen in one step. The second one changes 0 rows, and the program knows it.
+
+# 6
+## 18 | Indexes, Plans, and How the Data Lies on the Disk
+Look for the word “monsoon” in a book of 800 pages. Without an index, you read all of it. With the index at the back, two looks. But the index itself takes twenty pages, and if the book were changed every day, somebody would have to correct it every day. That's the whole trade: quicker reading against more room and slower writing.
+
+### The disk thinks in pages
+A database never fetches a row from the disk but always a whole page of about 8 KB. So one counts not rows but *pages*. 100 rows lying together may cost one page; 100 scattered ones, 100 pages.
+
+### A tree that's broad, not tall
+```worked How many steps for a hundred million rows?
+given: A B+ tree page holds 200 entries
+find: The height
+- 1 level | 200
+- 2 levels | 40,000
+- 3 levels | 8 million
+- 4 levels | 1.6 billion
+answer: 4, and the upper two or three are always in memory anyway. So one or two trips to the disk rather than reading a million pages.
+```
+
+In a **B+ tree**, the inner nodes contain only signposts, all the data hangs on the leaves, and the leaves are linked to one another. That's why it can do both: find *one* (go down), and find a *range* (go down, then along the leaves). A hash index is quicker for exactly one value and can do nothing with ranges, sorting or beginnings of words.
+
+### When it's used, and when it isn't
+| Query, with an index on (city, age) | Used? | Why |
+| `city = 'Pune'` | Yes | The first column |
+| `city = 'Pune' and age > 30` | Yes, fully | First equal, then a range |
+| `age > 30` | Hardly | A telephone book doesn't help with first names |
+| `lower(city) = 'pune'` | No | It contains city, not lower(city): make an index on the expression |
+| `city like 'Pu%'` | Usually | A beginning (depending on the collation) |
+| `city like '%ne'` | No | The end isn't sorted |
+
+And if a condition hits 40% of all rows, the database reads the *whole* table on purpose. That's no mistake. Jumping back and forth 400,000 times costs more than reading everything once in a row.
+
+```run Which way is cheaper? The planner's sum
+ROWS, PER_PAGE = 1_000_000, 100
+PAGES = ROWS // PER_PAGE
+SEQ, RANDOM = 1.0, 4.0                # a jump costs about four times a page in a row
+
+for share in (0.0001, 0.001, 0.01, 0.10):
+    hits = int(ROWS * share)
+    by_index = 3 * RANDOM + min(hits, PAGES) * RANDOM
+    whole = PAGES * SEQ
+    print(f"{share:7.2%} of the rows: index {by_index:8,.0f}   whole table {whole:7,.0f}   -> {'index' if by_index < whole else 'whole table'}")
+```
+
+### Joining: three ways
+```compare Nested loop | Hash join
+How | For each row on the left, look on the right | Put the smaller one into a hash table, walk through the larger
+Good when | Few rows on the left, index on the right | Many rows, comparing with “=”
+Bad when | Many on the left, no index | Memory isn't enough
+same: The result is identical. The planner chooses.
+```
+
+The third is **sort-merge**: sort both, then go through them like two piles of cards. Excellent if they're already sorted, and it can also deal with ranges.
+
+### Ask what it does
+`EXPLAIN ANALYZE` shows the plan and the real times. Read it from the inside outwards and look for three things: a *Seq Scan* on a large table with few hits (an index is missing); a large difference between *estimated* and *real* number of rows (outdated statistics: `ANALYZE`); and a step that's repeated 100,000 times.
+
+! Each additional index makes every insert slower. Three well-chosen ones on several columns are better than ten on single ones.
+
+> Order of the columns in an index: first those compared with “=”, then those with a range, then those that are sorted by.
+
+```exam
+5 | Clustered and secondary index?
+Clustered: the rows themselves lie in the order of the index, so there's only one per table; ranges are very fast. Secondary: contains the key and a pointer to the row (or its primary key); each hit costs an additional access, unless all wanted columns are in the index (covering index).
+```
+? A query hits 50% of a large table. What will a good planner do, and is it right?
+* Read the whole table: that's cheaper than half a million jumps
+- Always use the index
+- Refuse
+- Build a new index
+= An index pays for few hits. Reading in a row is much cheaper per page than jumping.

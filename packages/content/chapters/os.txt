@@ -227,3 +227,385 @@ Namespaces: own view (PIDs, network, mounts, users); cgroups: limits (CPU, memor
 - The network cable
 - Nothing
 = That's why they're light, and less strictly separated.
+
+# 1
+## 18 | Processes: What It Means to Run
+A cookery book on the shelf does nothing. Only when somebody stands in the kitchen, has a page open, flour on the table and a pot on the stove is something being cooked. The book is the *program*, the cooking is the *process*. Three people can cook from the same book at the same time, each at a different line, each with a pot of his own. In the same way, one program becomes three processes when you open three terminals.
+
+@ Process | A program in execution, with its own address space, registers, open files and state. | A program that's living at the moment. | Two windows of the same editor.
+
+### What belongs to one
+```layers The memory of a process, from the top to the bottom
+Stack | slips for each function call: grows downwards
+Free space | room for both to grow
+Heap | what's requested while running: grows upwards
+Data | global variables
+Text | the machine code: may only be read, and is shared
+```
+
+Besides that, the operating system keeps a card for each process, the **PCB**: number, state, where it stopped, contents of the registers, open files, owner, priority. If the process is interrupted, everything needed to go on is on this card. That's why your music doesn't notice that it was stopped fifty times during the last second.
+
+### Three states, and why there's no arrow missing
+```diagram The life of a process
+(New) -> [Ready]
+[Ready] -> [Running] : the scheduler picks it
+[Running] -> [Ready] : its time is up
+[Running] -> [Waiting] : asks for the disk
+[Waiting] -> [Ready] : the data is there
+[Running] -> (Finished)
+```
+
+Why is there no arrow from “waiting” to “running”? Because when the data arrives, somebody else is using the processor. One queues up again. And why none from “ready” to “waiting”? Because only somebody who's running can ask for something. This question is popular, since it shows whether the picture has been learned by heart or understood.
+
+```worked How much of the time is the processor busy?
+given: Each process waits for the disk 80% of the time. There are n of them in memory at once
+find: Use of the processor for n = 1, 4, 10
+- All wait at the same time | 0.8ⁿ
+- Busy | 1 − 0.8ⁿ
+- 1, 4, 10 | 20%, 59%, 89%
+answer: That's the reason for running many programs at once: not that they're quicker by themselves, but that one can calculate while the others wait. It's a simple model (it assumes they're independent), and shows the direction well.
+```
+
+### Changing over costs something
+At a **context switch**, the registers are stored on one card and loaded from the other. That takes some microseconds, during which nothing useful happens. The hidden price is larger: the caches are full of the other one's data, and the new one begins slowly. So changing too often makes everything slow, changing too rarely makes everything jerky.
+
+### A child is born
+```c The famous puzzle: how many lines?
+int main() {
+    fork();
+    fork();
+    printf("hello\n");
+}
+```
+
+`fork()` makes a copy, and *both* go on after the line. After the first there are two, after the second four. So “hello” appears four times; with n forks one after another, 2ⁿ times. The two can be told apart by the return value: the child gets 0, the parent the number of the child. Usually the child then calls `exec`, and so puts a different program into its own body. That's how your shell starts every command.
+
+A child that has finished leaves its card until the parent collects the result with `wait`. If the parent doesn't, it's a **zombie**: dead, but still on the list. If the *parent* dies first, the child is an **orphan** and is adopted by process number 1.
+
+! A zombie can't be killed, since it's already dead. One has to deal with its parent.
+
+> Type `ps aux` and `top`. Look for the column STAT: R runs, S sleeps, Z is a zombie, T is stopped. Theory in one line.
+
+```exam
+2 | Program and process: the difference.
+A program is a passive file with instructions. A process is its execution with state: memory, registers, open files.
+
+5 | What does the OS do at a context switch?
+Interrupt or system call; into kernel mode; store registers, program counter, stack pointer in the PCB of the old one; change its state; the scheduler chooses the next; switch the page table (possibly empty the TLB); load the registers of the new one from its PCB; back to user mode at the stored place.
+
+5 | `for (i = 0; i < 3; i++) fork();` How many processes are there in the end, how many new ones?
+Each round doubles: 2³ = 8 altogether, 7 of them new.
+```
+? A process is waiting for the disk, and the data arrives. In which state is it next?
+* Ready
+- Running
+- Finished
+- New
+= The processor belongs to somebody else at the moment. It queues up again.
+
+# 2
+## 18 | CPU Scheduling: Who's Next?
+In a doctor's waiting room sit six people, there's one doctor. In order of arrival? Then the one with a splinter waits behind five long examinations. The short ones first? Then the long case may never have his turn. Each a few minutes, then back to the waiting room? Fair, but everybody has to come in and out several times. None of these is *right*. They're good at different things, and exactly this is what the whole topic is about.
+
+$ turnaround = completion − arrival, waiting = turnaround − burst | The two formulas for every sum.
+
+| Goal | Matters to | Is measured by |
+| Much work done | Data centre at night | Throughput, use of the processor |
+| Quick answer | Person at a keyboard | Response time |
+| Nobody forgotten | Everybody | Longest waiting time |
+| On time without fail | Airbag, music | Missed deadlines |
+
+### The convoy
+```worked Order changes everything, the work stays the same
+given: Three jobs arrive at time 0: 24, 3 and 3 long
+find: Average waiting time in this order, and with the short ones first
+- 24, 3, 3 | waits 0, 24, 27: average 17
+- 3, 3, 24 | waits 0, 3, 6: average 3
+answer: 17 against 3, though the processor does the same work and is finished at the same time, 30. A long one in front holds up everybody: the convoy effect.
+```
+
+Why is “shortest first” optimal for the average wait? Swap two neighbours so that the shorter comes first. The shorter one gains the length of the longer one, the longer one loses only the length of the shorter. The sum gets smaller. So as long as a longer one stands before a shorter one, it can be improved.
+
+### In turn: the time slice
+```run Round robin, with the size of the slice as a screw
+from collections import deque
+
+def round_robin(jobs, slice_, switch=0):
+    queue, time, waits = deque((n, b) for n, b in jobs.items()), 0, {}
+    while queue:
+        name, left = queue.popleft()
+        run = min(slice_, left)
+        time += run
+        if left > run:
+            queue.append((name, left - run))
+        else:
+            waits[name] = time - jobs[name]
+        if queue:
+            time += switch
+    return waits, time
+
+jobs = {"A": 24, "B": 3, "C": 3}
+for s in (1, 4, 100):
+    waits, end = round_robin(jobs, s, switch=0.2)
+    print(f"slice {s:3}: average wait {sum(waits.values()) / 3:5.2f}, all done at {end:.1f}")
+```
+
+& round-robin
+
+If the slice is gigantic, it's “first come, first served”. If it's tiny, changing over eats everything up. The usual rule: about 80% of the bursts should be shorter than the slice.
+
+### Starving, and growing older
+With priorities, somebody unimportant may wait for ever, if more important ones keep coming. The remedy is called **ageing**: whoever waits becomes a little more important with every minute. At some point even the least important is the most important.
+
+And a trap that once brought a robot on Mars to restart itself again and again: a *low* one holds a lock that a *high* one needs; a *middle* one keeps displacing the low one. So the highest waits for the middle one, although they have nothing to do with each other. This is **priority inversion**. The remedy: whoever holds the lock inherits the priority of whoever's waiting for it.
+
+### What your computer really does
+Nobody knows beforehand how long something will take. So real systems *learn* it: whoever uses up his slice completely is probably calculating and sinks to a queue with lower priority and longer slices. Whoever goes away early (keyboard, network) stays on top. That's the **multilevel feedback queue**, and that's why typing stays smooth while a film is being converted. Linux takes a different thought: it keeps account of how much time each has already had, and always lets the one with the least go next.
+
+```compare Non-preemptive | Preemptive
+Can the OS interrupt? | No, only at the end or when waiting | Yes, at any time
+Switches | Few | Many
+Reaction | Bad: one can block everything | Good
+Examples | First come first served, shortest job first | Round robin, shortest remaining time
+same: Both choose from the same queue of those who are ready.
+```
+
+> In exams, always draw the Gantt chart first, even if nobody asks for it. Then the two formulas, one line per process, and the averages last.
+
+```exam
+10 | Arrival and burst: P1 (0, 7), P2 (2, 4), P3 (4, 1), P4 (5, 4). Shortest remaining time first: chart, waiting and turnaround times.
+0–2 P1 (5 left). At 2 P2 comes with 4 < 5: 2–4 P2 (2 left). At 4 P3 with 1 < 2: 4–5 P3. At 5 P4 comes (4); P2 has 2 left: 5–7 P2. Then P4 (4) before P1 (5): 7–11 P4, 11–16 P1. **Turnaround**: P1 16, P2 5, P3 1, P4 6; average 28 ÷ 4 = **7**. **Waiting**: P1 9, P2 1, P3 0, P4 2; average 12 ÷ 4 = **3**.
+```
+? Round robin with an extremely large time slice behaves like …
+* First come, first served
+- Shortest job first
+- Priority scheduling
+- Not at all
+= Nobody uses up the slice, so everyone runs to the end, in order of arrival.
+
+# 3
+## 18 | Threads and Locks: Working Together Without Losing Anything
+A husband and wife share an account with ₹1,000. At the same moment, both stand at a machine, in different cities, and want ₹800 each. Both machines look: “1,000, that's enough.” Both pay out. Both write back “200”. ₹1,600 have been paid out, and the account says 200. No machine made a mistake. The mistake lies *between* the steps.
+
+@ Critical section | The part of a program that accesses shared data and must not be executed by more than one thread at a time. | The narrow bridge: one after another. | Reading the balance, checking, writing back.
+
+### Threads and processes
+```compare Process | Thread
+Memory | Its own | Shared with the others
+Creating | Expensive | Cheap
+Talk to each other | Pipes, messages | Simply a variable
+One crashes | The others go on | All die together
+same: The scheduler gives both of them turns on the processor.
+```
+
+That sharing is the whole advantage and the whole danger. Each thread has its *own* stack and registers. Heap, global variables and open files belong to all.
+
+### What a good solution needs
+1. **Only one inside** at any time (mutual exclusion).
+2. **Progress**: if nobody's inside, whoever wants to get in gets in.
+3. **Bounded waiting**: nobody waits for ever while others keep going in.
+
+Simply a variable `busy`? Two look at the same time, both see “free”, both go in. The mistake has merely moved. That's why the *hardware* must help: a command that looks and sets in one inseparable step (**test-and-set**, **compare-and-swap**). Every lock in the world is built on it.
+
+```run Compare and swap: only one of two gets through
+class Cell:
+    def __init__(self, v): self.v = v
+    def cas(self, expected, new):          # in hardware: one single step
+        if self.v == expected:
+            self.v = new
+            return True
+        return False
+
+balance = Cell(1000)
+seen_a = balance.v                          # both read 1000
+seen_b = balance.v
+print("A pays out:", balance.cas(seen_a, seen_a - 800))
+print("B pays out:", balance.cas(seen_b, seen_b - 800))   # somebody changed it: no!
+seen_b = balance.v                          # read again, check again
+print("B looks again:", seen_b, "- enough?", seen_b >= 800)
+```
+
+### Mutex and semaphore
+A **mutex** is a key: one has it, and only that one may give it back. A **semaphore** is a counter for a car park: `wait` lowers it, `signal` raises it, at 0 one waits. With the start value 1 it looks like a mutex, with one difference: it doesn't belong to anybody, so another thread may raise it. That's exactly what one uses for “tell me when you're finished”.
+
+```worked The classic: a shelf with 5 places
+given: Producers put things in, consumers take things out. `empty = 5`, `full = 0`, `mutex = 1`
+find: The right order, and what happens if it's swapped
+- Producer | wait(empty), wait(mutex), put in, signal(mutex), signal(full)
+- Consumer | wait(full), wait(mutex), take out, signal(mutex), signal(empty)
+- Swapped (mutex first), shelf full | the producer holds the mutex and waits for room; the consumer can't get in to make room
+answer: Deadlock. Rule: first wait for the *condition*, then take the lock.
+```
+
+### Which one is the narrow place?
+More threads don't make everything faster. If 20% of a program has to go through one lock, four threads bring at most 2.5 times the speed, and a thousand at most 5. The lock is the till at which everybody queues. So: hold it briefly, do nothing slow inside, and rather have several small ones than one for all.
+
+! `if (queue.empty()) wait();` is wrong. After waking, somebody else may have been quicker. Always `while (queue.empty()) wait();`.
+
+> When searching for such a mistake, don't believe a test that passed. Think: “Where could the other one come in between?” after *every* line that touches something shared.
+
+```exam
+5 | Dining philosophers: why does the simple solution hang, and name two remedies.
+If all five take the left fork at the same time, each waits for the right one: a circle. Remedies: one takes the right one first (breaks the circle); at most four may sit down (a semaphore with 4); both forks are taken only together, inside a critical section.
+```
+? What's the difference between a mutex and a semaphore with the start value 1?
+* The mutex belongs to whoever took it; a semaphore may be raised by anybody
+- None at all
+- A semaphore is faster
+- A mutex can count
+= Ownership makes the difference, and with it possible aids such as inheriting priority.
+
+# 5
+## 16 | Deadlocks: When Everybody Waits Politely
+On a narrow bridge, two cars meet in the middle. Each says: “You first back.” Neither did anything wrong, neither is broken, and they'll still be standing there tomorrow. A deadlock isn't an error that produces a message. It's *silence*.
+
+### Four conditions, and you only have to break one
+| Condition | On the bridge | Can it be broken? |
+| Only one can use it | One lane | Sometimes: copies, or read-only |
+| Hold and wait | He stands there and waits for the rest | Take everything at once or nothing |
+| Nobody takes it away | No crane | Take it back after a time limit |
+| A circle | Each waits for the other | **A fixed order for all** |
+
+The last line is what's used in practice. Number all locks, and take them only in rising order. Then no circle can arise: somebody would have to wait for a smaller number while holding a larger one, and nobody does.
+
+```run Two transfers, each correct by itself
+def plan(order_rule, a, b):
+    """Which account is locked first?"""
+    return sorted([a, b]) if order_rule else [a, b]
+
+for rule in (False, True):
+    first = plan(rule, "A", "B")       # transfer from A to B
+    second = plan(rule, "B", "A")      # at the same moment from B to A
+    holds = {first[0]: "T1"}
+    if second[0] in holds:
+        print("with a fixed order: T2 waits at the first lock, T1 finishes")
+    else:
+        print(f"without: T1 holds {first[0]} and wants {first[1]}, T2 holds {second[0]} and wants {second[1]}: deadlock")
+```
+
+### Is there still a way out? The banker
+A careful banker lends only as much as he can still serve *at least one* customer completely with. The customer pays everything back, and with that he serves the next. If a sequence can be found in which everybody finishes, the state is called **safe**.
+
+```worked Safe or not?
+given: 10 pieces in all. A has 5 and needs up to 9. B has 2 and needs up to 4. C has 1 and needs up to 7. Free: 2
+find: A safe order
+- Still needed | A 4, B 2, C 6
+- B can finish with 2 | gives back 4: now 4 are free
+- A can finish with 4 | gives back 9: now 9 are free
+- C can finish with 6 | everybody is done
+answer: Safe: B, A, C. Now C asks for one more. Then 1 is free, C needs 5, A 4, B 2: enough for nobody. The banker says “not now”. (Unsafe doesn't mean deadlocked: perhaps nobody asks for his maximum. But it can no longer be guaranteed.)
+```
+
+### How many are enough?
+$ resources needed ≥ n × (k − 1) + 1 | n processes, each needs up to k.
+
+Three processes, each needs two printers. In the worst case, each holds one: three are taken, nobody can go on. With a *fourth*, at least one finishes. So 3 × 1 + 1 = 4.
+
+### What do real systems do?
+Desktop systems mostly do nothing: it's so rare that a restart is cheaper than constant checking. Databases do the opposite: they look for circles in the graph “who's waiting for whom”, choose a victim, roll it back and report an error. That's why every program that uses a database must be able to repeat a transaction.
+
+| Strategy | Idea | Price |
+| Prevent | Make one of the four conditions impossible | Rules for all programmers |
+| Avoid | Check each request beforehand: banker | Everybody must know his maximum |
+| Detect and cure | Look now and then, sacrifice one | Lost work |
+| Ignore | Restart | The one evil day |
+
+> If a program hangs and uses *no* processor time, think of a deadlock. If it hangs and uses 100%, it's an endless loop.
+
+```exam
+2 | Deadlock and starvation: the difference.
+In a deadlock a group waits in a circle, for ever, and none of them can go on. When starving, one waits because others are always preferred; the system as a whole goes on.
+
+5 | A resource graph has a circle. Is it a deadlock?
+If each resource exists only once: yes, certainly. With several copies: only possibly, since somebody outside the circle may give a copy back.
+```
+? Every thread always takes locks in rising order of their numbers. Which condition is made impossible?
+* The circle
+- Only one can use it
+- Nobody takes it away
+- Hold and wait
+= In a circle, at least one would have to wait for a smaller number than he holds.
+
+# 4
+## 18 | Memory and Paging: Addresses That Aren't Real
+Every program believes that memory belongs to it alone and begins at 0. Your browser believes it, your player believes it, and both are wrong. Between what a program calls an address and the place on the chip stands a translator. With this single trick, the operating system solves three problems: programs can't disturb one another, memory needn't be in one piece, and there may be more programs than room.
+
+@ Virtual address | The address a program uses. | A room number on the ticket. | 0x4000.
+
+@ Physical address | The real location in main memory. | The real door. | Frame 91, byte 0.
+
+### Cut everything into equal pieces
+Memory is divided into **frames**, a program's addresses into **pages**, both equally large, mostly 4 KB. Any page fits into any frame. A list per process, the **page table**, says which lies where.
+
+```worked Translate an address by hand
+given: Pages of 4 KB (4,096 bytes). Virtual address 8,200. Page table: 0 → 5, 1 → 9, 2 → 3
+find: The physical address
+- Page | 8,200 ÷ 4,096 = 2, remainder 8
+- Frame | page 2 lies in frame 3
+- Address | 3 × 4,096 + 8 = 12,296
+answer: 12,296. Only the front part is translated. The remainder, the offset, stays the same.
+```
+
+& paging
+
+### Why it isn't twice as slow
+Strictly speaking, each access would now need two: first the table, then the data. So the processor keeps a small, very fast slip with the last translations, the **TLB**.
+
+$ time = h × (t + m) + (1 − h) × (t + 2m) | h: hit rate, t: TLB, m: memory. One level of table.
+
+With 98% hits, 1 ns for the TLB and 100 ns for memory: 0.98 × 101 + 0.02 × 201 = 103 ns. Three per cent more, in place of a hundred. It works because programs stay in the same place for a while: loops, lists, functions. This property is called **locality**, and half of computer science lives on it.
+
+### More than fits in
+A page needn't be in memory at all. If it's needed, there's a **page fault**: the program is stopped, the page is fetched from the disk, the table corrected, and the *same* command carried out again. The program notices nothing except the time, and that's enormous: a disk is about a thousand times as slow as memory, even an SSD.
+
+```run Which page has to go? Three rules on the same sequence
+def faults(seq, frames, rule):
+    mem, count = [], 0
+    for i, p in enumerate(seq):
+        if p in mem:
+            if rule == "LRU":
+                mem.remove(p); mem.append(p)
+            continue
+        count += 1
+        if len(mem) == frames:
+            if rule == "best":           # needs to know the future
+                future = seq[i + 1:]
+                out = max(mem, key=lambda q: future.index(q) if q in future else 10**9)
+                mem.remove(out)
+            else:
+                mem.pop(0)
+        mem.append(p)
+    return count
+
+seq = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5]
+for rule in ("FIFO", "LRU", "best"):
+    print(f"{rule:4}: 3 frames {faults(seq, 3, rule)}, 4 frames {faults(seq, 4, rule)}")
+```
+
+Look at the first line: with *more* memory, FIFO makes *more* mistakes. This is Belady's anomaly, and it can't happen with LRU or the best rule.
+
+### When the computer only shovels
+If too many programs run at the same time, each has too few frames. Each constantly needs pages that another has just thrown out. The disk rattles, the processor is idle, nothing happens. That's called **thrashing**. The worst reaction would be to start still more programs because the processor's idle. The right one: stop some, so that the others have enough.
+
+```compare Paging | Segmentation
+Pieces | All equal | As large as the thing: code, stack, data
+Gaps | A little waste inside the last page | Holes between the pieces
+Visible to the programmer | No | Yes
+same: Both turn a virtual address into a physical one by a table.
+```
+
+> If a computer suddenly becomes slow as treacle, look at memory and swap first, not at the processor. `free -h` and `vmstat 1` show it.
+
+```exam
+2 | Internal and external fragmentation?
+Internal: unused room *inside* an allotted piece (the last page). External: enough free room in total, but in pieces that are too small.
+
+5 | 32-bit addresses, 4 KB pages, 4 bytes per entry. How large is a one-level page table? What helps?
+Offset 12 bits, so 20 bits for the page number: 2²⁰ entries × 4 bytes = 4 MB per process, mostly for unused addresses. Two levels: an outer table with 1,024 entries points to inner ones, which exist only where something is used.
+```
+? Pages of 1,024 bytes, address 3,100. Which page, which offset?
+* Page 3, offset 28
+- Page 3, offset 100
+- Page 2, offset 28
+- Page 31, offset 0
+= 3 × 1,024 = 3,072, and 3,100 − 3,072 = 28.

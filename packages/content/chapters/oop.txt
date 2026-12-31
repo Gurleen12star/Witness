@@ -1,0 +1,894 @@
+# 1
+## 22 | Classes and Objects: A Plan, and What's Built From It
+An architect draws one plan. From it, forty houses are built. They all have the same rooms, but in one lives Asha and in another Ravi, one has a red door, another a blue one. Whoever paints Asha's door changes nothing on the plan and nothing on Ravi's house. That's the whole relation between a class and its objects, and most mistakes in the first weeks come from mixing up the plan and the house.
+
+@ State | The values of an object's fields at a given moment. | What it knows right now. | Balance 700, owner Asha.
+
+@ Behaviour | The operations an object offers. | What one can ask it to do. | deposit, withdraw.
+
+@ Identity | The property that distinguishes an object from all others, even those with equal state. | Which one it is. | Two different ₹100 notes.
+
+```picture parts Three things every object has
+notebook | State | what it knows
+hand | Behaviour | what it can do
+label | Identity | which one it is
+```
+
+### What `self` or `this` is
+A class's methods exist only *once* in memory, however many objects there are. So how does the method know whose balance is meant? The object is handed over in secret as the first argument. Python shows this openly (`self`), Java, C++ and C# hide it behind the word `this`. `a.deposit(50)` is only a nicer way of writing `Account.deposit(a, 50)`.
+
+```run The secret first argument, made visible
+class Lamp:
+    made = 0                      # belongs to the class: one for all
+
+    def __init__(self, room):
+        self.room = room          # belongs to the object: one each
+        self.on = False
+        Lamp.made += 1
+
+    def switch(self):
+        self.on = not self.on
+        return f"{self.room}: {'on' if self.on else 'off'}"
+
+a, b = Lamp("kitchen"), Lamp("hall")
+print(a.switch())
+print(Lamp.switch(b))             # exactly the same call, written out
+print(a.switch())
+print("lamps made:", Lamp.made)
+```
+
+### One for all, or one each?
+```compare Field of the object | Field of the class (static)
+How many | One per object | A single one
+Reached by | `a.room` | `Lamp.made`
+Good for | Whatever differs | Counters, constants, settings
+Danger | None in particular | Everybody changes the same: a hidden global variable
+same: Both are declared inside the class.
+```
+
+In Python a famous trap waits here. If you write a *list* as a class field, all objects share it.
+
+```worked The basket that belongs to everybody
+given: `class Basket: items = []` and a method `add(self, x): self.items.append(x)`. Two baskets a and b; a.add("tea")
+find: What b.items contains
+- `self.items` | b has no such field of its own, so the class is asked
+- The class has one list | the same for both
+answer: ["tea"]. Create the list in the constructor instead: `self.items = []`. Then each has its own.
+```
+
+### What a constructor is for
+A constructor has one task: when it's finished, the object is *valid*. No half-finished account without an owner, no date with month 13. If the values make no sense, it throws an error, and no object comes into being at all. This one habit saves hundreds of checks later, for every method may rely on it.
+
+### Equal or the same?
+Two notes of ₹100 are *equal* in value but aren't *the same*. In Java, `==` asks for objects “the same?” and `equals` asks “equal?”. In Python it's `is` and `==`. If you write no comparison of your own, “equal” means “the same”, and two identical points count as different.
+
+| Rule | Why |
+| Whoever defines equality also defines the hash | Otherwise the object isn't found again in a set |
+| Equal objects have the same hash | The hash decides which drawer is searched |
+| Fields used for equality shouldn't change | Otherwise it lies in the wrong drawer |
+
+### How open should it be?
+`private`: only the class itself. `protected`: also its children. `public`: everybody. Begin with private, always, and open only what somebody really needs. Taking something back that was public breaks other people's programs; opening something later harms nobody.
+
+! Getters and setters for every field aren't encapsulation. They're public fields with more typing. Offer what one wants to *do* (`withdraw(50)`), not what one would have to rummage in (`setBalance(getBalance() - 50)`).
+
+> Ask of every class: “What's its one sentence?” If the word “and” appears in it, there are probably two classes in it.
+
+```exam
+2 | Class and object: the difference in two sentences.
+A class describes the structure and behaviour of a kind of thing. An object is a concrete instance of it at runtime, with its own state and identity.
+
+5 | What are static members? Give one sensible and one harmful use.
+They belong to the class, not to an object, and exist once. Sensible: constants, or a factory method such as `Date.parse`. Harmful: changeable shared state (a static list of current users): hidden dependencies between places far apart, tests influence one another, and with threads there are races.
+
+10 | Design a class for a bank account. Give reasons for each decision on visibility, constructor, equality and errors.
+**State**: number (unchangeable, private with a read method), owner, balance in paise as a whole number (no floating point). **Constructor**: checks that the number isn't empty and the opening amount isn't negative; otherwise an exception, so that no invalid account ever exists. **Behaviour**: `deposit(amount)`, `withdraw(amount)`, `balance()`. No `setBalance`, since it would bypass the rules. **Errors**: a negative amount is a mistake of the caller (IllegalArgument); too little money is a normal event of the business (an exception or result type of its own, so that it can be treated separately). **Equality**: by the account number, since the balance changes; the hash accordingly. **Invariant**: balance ≥ 0 holds after the constructor and after each method, and since only methods change it, it always holds. **Extension**: an overdraft limit becomes a field with the standard value 0, and the check becomes balance − amount ≥ −limit.
+```
+? `class A: x = []`. Two objects are made, and one appends to x. What does the other see?
+* The appended value too: both read the same list of the class
+- An empty list
+- An error
+- A copy
+= The list was created once, with the class. A field of its own is only made by `self.x = []`.
+
+# 7
+## 20 | Birth, Life and Death of an Object
+You rent a hall for a wedding: keys, lights, chairs. In the evening somebody has to give it all back. If nobody does, the next wedding stands before a locked door. Objects also hold on to things that others need: memory, open files, connections, locks. The question “who gives it back, and when?” is answered differently by each language, and whoever knows the answer writes programs that still run after a month.
+
+```picture flow A life in four stations
+gift | Construction | memory, then the constructor
+hand | Use | methods are called
+broom | Tidying up | files closed, locks opened
+bin | Gone | the memory is free again
+```
+
+### In which order?
+When a child object is made, first the *parent's* part is built, then the fields, then the child's constructor body. When it's destroyed, exactly the other way round. It's like a house: first the foundation, then the roof; and when pulling it down, first the roof. This order is a favourite of exams.
+
+```run Watch the order
+log = []
+
+class Engine:
+    def __init__(self): log.append("engine built")
+
+class Vehicle:
+    def __init__(self): log.append("vehicle part built")
+
+class Car(Vehicle):
+    def __init__(self):
+        super().__init__()
+        self.engine = Engine()
+        log.append("car part built")
+
+Car()
+print(" -> ".join(log))
+```
+
+### Copying: how deep?
+```compare Shallow copy | Deep copy
+Copies | The fields, addresses included | Everything that can be reached from there
+Two objects then | Share their inner lists | Are fully independent
+Cost | Small | Can be large
+Danger | One changes, the other sees it | Circles, files, connections can't be copied
+same: The outer object is a new one in both.
+```
+
+In C++, a shallow copy is worse than a surprise. If two objects hold the same address of memory and *both* give it back, the program crashes. From this came the **rule of three**: whoever has to write one of destructor, copy constructor or copy assignment himself nearly always needs all three. With moving, it became five. The modern advice is the **rule of zero**: use members that tidy up after themselves (`std::string`, `std::vector`, `std::unique_ptr`), and write none at all.
+
+### Three ways of tidying up
+| Way | Languages | When | Weak point |
+| Tied to the block (RAII) | C++, Rust | At the closing bracket, certain | One has to think about who owns it |
+| Counting references | Python, Swift | When the last name lets go | Two that hold each other never fall to zero |
+| Garbage collector | Java, C#, Go, JavaScript | Sometime | One doesn't know when |
+
+```worked Two who hold each other
+given: a.friend = b and b.friend = a. Then the names a and b are deleted. Memory is managed by counting.
+find: Do the two disappear?
+- a | is still held by b.friend: count 1
+- b | is still held by a.friend: count 1
+answer: No, though nobody can reach them any more. Python therefore has a second collector that looks for such circles now and then. In C++ with `shared_ptr`, it leaks; one of the two directions has to be a `weak_ptr`.
+```
+
+### Memory isn't everything
+A garbage collector only cares about memory. A file that's open stays open until somebody closes it, and an operating system allows only so many. So one never relies on “sometime”. Every language has a construct that closes *for certain*, also when an error flies through it.
+
+| Language | Construct |
+| Python | `with open(path) as f:` |
+| Java | `try (var in = Files.newInputStream(p)) { … }` |
+| C# | `using var f = File.OpenRead(p);` |
+| C++ | The destructor, by itself |
+
+```run Closed for certain, even with an error in the middle
+class Door:
+    def __enter__(self):
+        print("opened")
+        return self
+    def __exit__(self, kind, error, trace):
+        print("closed, error:", kind.__name__ if kind else "none")
+        return True                 # swallow the error, only for this demonstration
+
+with Door():
+    print("inside")
+    1 / 0
+print("the program goes on")
+```
+
+### Leaks in languages without leaks
+Java can't leak memory? It can. An object that's still *reachable* is never collected, even if nobody needs it any more. The classic places: a static map used as a cache without a limit, listeners that never sign off, and a stack that only lowers its counter but keeps the old reference.
+
+> Decide in one word who owns something. “The order owns its lines.” If two answers are possible, that's exactly where the leak will be.
+
+```exam
+2 | Why shouldn't one rely on finalisers?
+It's not certain when, or whether at all, they run. Resources would stay occupied for an unknown time.
+
+5 | Explain RAII with an example.
+Resource Acquisition Is Initialisation: the constructor acquires the resource, the destructor releases it. The life of a local object ends at the end of the block, also with an exception; so releasing can't be forgotten. Example: `std::lock_guard g(m);` locks the mutex and opens it at the end of the block, whichever return is taken.
+```
+? A Java program keeps every loaded picture in a static map. Memory grows without end. Why doesn't the collector help?
+* The pictures are still reachable through the map
+- Static fields aren't counted
+- Pictures are too large to collect
+- It only runs at the end of the program
+= Reachable means in use, as far as the collector knows. A cache needs a limit.
+
+# 2
+## 22 | Inheritance and Polymorphism, Used With Care
+A plug fits any socket in the country, whether there's a lamp or a fridge behind the wire. The socket doesn't ask what's plugged in. It only knows: whatever has this plug can be supplied with power. That's polymorphism: the caller knows the *plug*, not the device. Inheritance is one way to give many devices the same plug. It's not the only one, and rarely the best.
+
+@ Subtype polymorphism | The ability to use an object of any subtype where its supertype is expected, with the subtype's behaviour. | One request, many answers. | `shape.area()` for circles and squares.
+
+### The chain of ifs, and how it disappears
+```run A new shape without touching the old code
+import math
+
+class Circle:
+    def __init__(self, r): self.r = r
+    def area(self): return math.pi * self.r ** 2
+
+class Box:
+    def __init__(self, a, b): self.a, self.b = a, b
+    def area(self): return self.a * self.b
+
+def total(shapes):                     # knows no single kind of shape
+    return round(sum(s.area() for s in shapes), 2)
+
+print(total([Circle(1), Box(2, 3)]))
+
+class Triangle:                        # added a year later, by somebody else
+    def __init__(self, g, h): self.g, self.h = g, h
+    def area(self): return self.g * self.h / 2
+
+print(total([Circle(1), Box(2, 3), Triangle(4, 5)]))
+```
+
+`total` wasn't changed. Without polymorphism there'd be an `if … elif … elif` with all kinds in it, and not only here but in *every* function that has to do with shapes.
+
+### Who decides, and when?
+```compare Overloading | Overriding
+Same name, but | Different parameters | The same parameters, in the child
+Decided | When translating, by the declared types | When running, by the real object
+Purpose | Convenience | Different behaviour
+Example | `print(int)`, `print(String)` | `Dog.speak()` replaces `Animal.speak()`
+same: Both are called polymorphism in textbooks: static and dynamic.
+```
+
+```worked What's printed? (Java)
+given: `class A { void f(){ print("A"); } void g(){ f(); } }`, `class B extends A { void f(){ print("B"); } }`, then `A x = new B(); x.g();`
+find: The output
+- x is declared as A | so only methods known to A may be called: g is one
+- g stands in A | and calls f(), that is, this.f()
+- this | is in reality a B
+answer: B. The declared type decides *what* may be called, the real object decides *which version* runs.
+```
+
+### What the machine does
+Each class with virtual methods has a table with the addresses of its versions. Each object carries a hidden pointer to the table of its class. A call means: look at the pointer, look into the table, jump. That costs about two steps more than a direct call, and it prevents the compiler from inserting the function on the spot. In nearly all programs that doesn't matter. In C++, one has to order it with `virtual`; in Java and Python it's the normal case.
+
+! In C++, a class that's meant to be inherited from needs a **virtual destructor**. Otherwise `delete` through a pointer to the parent only clears away the parent's half.
+
+### When a child breaks its parent's promise
+A penguin is a bird. If `Bird` has a method `fly()`, what does the penguin do? Throw an error? Then every program that lets birds fly crashes one day. The rule that's violated here is named after Barbara Liskov: *wherever the parent is expected, the child must be usable without surprise.* It may demand less and deliver more, never the other way round. The mistake wasn't the penguin but the promise that all birds can fly.
+
+### Inherit or contain?
+| | Inherit | Contain (compose) |
+| Relation | Is a | Has a |
+| Binding | Very tight: a change in the parent hits all children | Loose: only what's visible from outside |
+| Change while running | No | Yes: put in another part |
+| Several at once | Difficult, or forbidden | Any number |
+
+Coffee with milk, with sugar, with cream, with milk and sugar … With inheritance, that's a class for each combination: with 4 extras, 16 classes. With composition: one coffee with a list of extras.
+
+> Inherit from interfaces, contain implementations. With this one sentence you're right in nine cases of ten.
+
+```exam
+2 | Abstract class or interface?
+An abstract class can contain state and finished methods, and one can only inherit from one (in Java and C#). An interface describes ability without state (default methods aside), and a class can have many of them.
+
+5 | What's the diamond problem, and how do three languages solve it?
+D inherits from B and C, both of them from A. Is A's state in D once or twice, and whose version of a method counts? C++: twice, unless one inherits `virtual`; ambiguous calls must be named. Java, C#: no multiple inheritance of classes, only of interfaces; if two default methods collide, D must override. Python: a fixed order (MRO, by the C3 procedure), visible in `D.__mro__`.
+```
+? A class `Stack` inherits from `ArrayList`. What's the main objection?
+* It also offers methods such as insert-in-the-middle, which break the idea of a stack
+- It becomes slower
+- Lists can't be inherited from
+- It uses too much memory
+= “Is a” isn't true here. A stack that *contains* a list only shows push, pop and peek.
+
+# 8
+## 20 | Exceptions, Generics and Collections
+You ask a friend to fetch a parcel. Three things can happen: he brings it; he comes back and says “closed today”; or on the way he breaks his leg. The second is an ordinary answer, the third interrupts everything. Good programs distinguish the two. Whoever treats everything as an accident, or every accident as an ordinary answer, builds programs that nobody understands.
+
+### The way an exception takes
+```diagram It rises until somebody catches it
+[read_file: file is missing] -> [load_settings: doesn't catch] -> [start_app: catches, uses standard settings] -> (The program goes on)
+[start_app: catches, uses standard settings] -> [finally: tidied up on every floor on the way]
+```
+
+The error leaves the function at once, then the one that called it, and so on, up to the first that has a matching `catch`. On each floor, `finally` runs. If nobody catches it, the program ends with the list of all floors, the stack trace. Read it from the end where *your* code first appears.
+
+```run The order in which things happen
+def f(x):
+    try:
+        print("  try", x)
+        return 10 / x
+    except ZeroDivisionError:
+        print("  except")
+        return -1
+    else:
+        print("  never: the return came first")
+    finally:
+        print("  finally, always")
+
+for x in (5, 0):
+    print("result:", f(x))
+```
+
+### Rules that save evenings
+| Rule | Because |
+| Catch only what you can *deal* with | An error that's swallowed turns up elsewhere, disguised |
+| Never an empty `catch` | It's the most expensive line there is |
+| Throw early, catch late | Where it arises you know the cause, further up you know what to do |
+| Pass on the cause (`raise X from e`) | Otherwise the trace ends in the middle |
+| Not for ordinary cases | “Not found” in a search is an answer, no accident |
+
+```compare Checked (Java) | Unchecked
+The compiler insists | Catch it or declare it | No
+Meant for | Trouble outside: file, network | Mistakes in the program: null, wrong index
+Criticism | Leads to empty catch blocks | One doesn't see what may fly
+same: Both take the same way upwards.
+```
+
+### Generics: one text for all types
+Without generics, a list contains “anything”. You put in texts and by mistake a number, and it crashes only when it's taken out, far away. With `List<String>`, the compiler refuses the number *at the place of the mistake*. The type becomes a parameter, like the value of a function.
+
+```run A box that knows what belongs in it
+from typing import Generic, TypeVar
+
+T = TypeVar("T")
+
+class Box(Generic[T]):
+    def __init__(self, kind: type[T]) -> None:
+        self.kind, self.items = kind, []
+    def put(self, x: T) -> None:
+        if not isinstance(x, self.kind):
+            raise TypeError(f"only {self.kind.__name__}, not {type(x).__name__}")
+        self.items.append(x)
+
+names = Box(str)
+names.put("Asha")
+try:
+    names.put(7)
+except TypeError as e:
+    print("refused:", e)
+print(names.items)
+```
+
+Java forgets the types after translating (**type erasure**): while running, there's only a `List`. That's why `new T()` isn't possible there. C++ does the opposite and makes a separate copy for each type: quick, but larger programs and long error messages.
+
+```worked Is a list of dogs a list of animals?
+given: `List<Animal> a = dogs;` where dogs is a List<Dog>
+find: Why Java forbids that
+- Suppose it were allowed | then `a.add(new Cat())` would be fine
+- But a and dogs are the same list | there'd be a cat among the dogs
+answer: That's why not. To *read*: `List<? extends Animal>`. To *write*: `List<? super Dog>`. Remember it as “producer extends, consumer super”.
+```
+
+### Which container?
+| Need | Java | C++ | Python |
+| Row with positions | ArrayList | vector | list |
+| No repeats | HashSet | unordered_set | set |
+| Key and value | HashMap | unordered_map | dict |
+| Sorted by key | TreeMap | map | sort, or a library |
+| First in, first out | ArrayDeque | deque, queue | deque |
+| Always the smallest | PriorityQueue | priority_queue | heapq |
+
+! Never change a list while you're walking through it. In Java you get a ConcurrentModificationException, in Python nothing at all, and an element is quietly skipped.
+
+> Write error messages for the person who'll read them at three in the morning: what was expected, what arrived, for which order number.
+
+```exam
+2 | Does `finally` run if `return` stands in the `try` block?
+Yes, after the return value has been worked out and before the function is left. (A `return` in `finally` would replace the value: avoid it.)
+
+5 | What does type erasure mean and which two things aren't possible because of it?
+Java's compiler checks generic types and then removes them. While running, `List<String>` and `List<Integer>` are the same class. Not possible: `new T()` or `new T[]`, `x instanceof List<String>`, and two overloads that differ only in the type argument.
+```
+? A search finds no customer with this number. Is that an exception?
+* Usually not: it's an expected answer, for example null, Optional or None
+- Always
+- Only in Java
+- Yes, and the program should end
+= Exceptions are for what interrupts the normal course. Not finding is part of searching.
+
+# 9
+## 18 | Drawing Classes: UML and Relationships
+Before a house is built, there's a drawing. Not because the bricklayer couldn't manage without one, but because five people have to have the *same* house in their heads. UML is an agreed language for such drawings of programs. Nobody needs all fourteen kinds of diagram. Four are enough for exams, conversations and design rounds.
+
+```picture parts The four you need
+box | Class diagram | what exists, and how is it connected?
+chat | Sequence diagram | who says what to whom, in which order?
+person | Use case diagram | who wants what from the system?
+loop | State diagram | which states does one thing go through?
+```
+
+### A class in a box
+```text Three compartments
++-------------------------------+
+| Account                       |
++-------------------------------+
+| - number: String              |
+| - balance: long = 0           |
+| # limit: long                 |
++-------------------------------+
+| + deposit(amount: long): void |
+| + balance(): long             |
++-------------------------------+
+```
+
+Minus means private, plus public, the hash protected, the tilde the same package. What's underlined is static, what's in italics is abstract.
+
+### Six lines, from loose to tight
+| Relation | Line | Sentence | Example |
+| Dependency | Dashed, open arrow | Uses it for a moment | Report uses Printer |
+| Association | Solid | Knows it permanently | Teacher and Course |
+| Aggregation | Empty diamond | Has it, but it can live alone | Team and Player |
+| Composition | Filled diamond | Has it, and it dies along | House and Room |
+| Inheritance | Empty triangle | Is a | Savings account and Account |
+| Realisation | Empty triangle, dashed | Fulfils the interface | Circle and Drawable |
+
+The diamond always stands at the *whole*. The triangle always points to the *more general* one. These two are swapped most often in exams.
+
+```compare Aggregation | Composition
+If the whole vanishes | The part goes on living | The part vanishes too
+Belongs to | Possibly several | Exactly one
+In code | Receives it from outside | Creates it itself
+Example | A playlist and its songs | An order and its lines
+same: Both say “has a”, with a diamond at the whole.
+```
+
+### How many?
+At the ends of a line stand numbers: `1`, `0..1`, `*` (any), `1..*` (at least one), `2..5`. Read it *across*: the number at the far end says how many of those belong to *one* at this end.
+
+```worked From a sentence to a diagram
+given: “A library has many books. Every copy of a book can be borrowed by at most one member, a member borrows at most five copies.”
+find: Classes, lines, numbers
+- Nouns | Library, Book, Copy, Member
+- Book and copy | one title, several copies on the shelf: 1 to 1..*. Composition
+- Member and copy | 0..1 to 0..5
+- Date of return | belongs to neither of the two but to the pair: a class Loan of its own
+answer: Five classes. The most important insight is Loan: when a relation has properties of its own, it becomes a class.
+```
+
+### A conversation from top to bottom
+```sequence Buying a ticket
+Customer -> App : choose seat 14
+App -> SeatService : hold(14, 10 min)
+SeatService --> App : held
+App -> Payment : charge(₹450)
+Payment --> App : paid
+App -> SeatService : book(14)
+App --> Customer : ticket
+```
+
+Time runs downwards. Solid arrows are calls, dashed ones are answers. Drawing the conversation shows at once what's missing in the class diagram: here nobody has yet said what happens if the payment *doesn't* succeed. That's what these drawings are for.
+
+### How a thing changes
+A state diagram is drawn for *one* object. An order is new, paid, sent, delivered, and may only be cancelled in the first two. If you write such rules as five yes-or-no fields (`isPaid`, `isSent` …), there are 32 combinations, of which four make sense. With one field `status` there are only the sensible ones.
+
+! A diagram with forty classes explains nothing. Draw at most seven to ten boxes, and only the fields one needs to understand the point.
+
+> In a design round, first draw boxes with names only, then the lines, then the numbers, and the methods at the end. Whoever begins with the methods gets lost.
+
+```exam
+2 | What does a filled diamond mean?
+Composition: the part belongs to exactly one whole and doesn't survive it. The diamond stands on the side of the whole.
+
+5 | Draw in words the class diagram for a cinema: cinema, halls, seats, films, showings, bookings.
+Cinema ◆1 – 1..* Hall (composition). Hall ◆1 – 1..* Seat. Film 1 – * Showing, Hall 1 – * Showing: showing has a start time and a price. Booking * – 1 Showing, Booking * – 1..* Seat, Booking * – 1 Customer. Rule: a seat may occur at most once per showing; so the pair (showing, seat) is unique.
+```
+? A house is pulled down, and its rooms vanish with it. Which relation?
+* Composition
+- Aggregation
+- Inheritance
+- Dependency
+= The part doesn't outlive the whole: filled diamond at the house.
+
+# 3
+## 20 | Building and Joining Objects: Creational and Structural Patterns
+Carpenters say “dovetail” and mean a joint that can't be pulled apart. One word in place of a five-minute explanation. Design patterns are such words for programmers. They weren't invented but collected: solutions that good people had come upon independently, again and again. You don't use them to look clever, but when you have exactly the trouble they cure.
+
+### Making things
+| Pattern | The trouble | The idea |
+| Factory method | `if type == "pdf": …` when creating, in ten places | One place decides which class is built |
+| Abstract factory | Parts must match: all dark or all light | One factory per family |
+| Builder | A constructor with eleven parameters | Set step by step, build at the end |
+| Prototype | Building from scratch is expensive | Copy a finished one |
+| Singleton | There must be only one | The class guards its only instance |
+
+```run A builder: readable, and valid at the end
+class Pizza:
+    def __init__(self, size, toppings, extra_cheese):
+        self.text = f"{size} cm with {', '.join(toppings) or 'nothing'}{' and extra cheese' if extra_cheese else ''}"
+
+class PizzaBuilder:
+    def __init__(self, size):
+        self._size, self._toppings, self._cheese = size, [], False
+    def add(self, topping):
+        self._toppings.append(topping)
+        return self                      # so that calls can be chained
+    def extra_cheese(self):
+        self._cheese = True
+        return self
+    def build(self):
+        if len(self._toppings) > 4:
+            raise ValueError("at most four toppings")
+        return Pizza(self._size, self._toppings, self._cheese)
+
+print(PizzaBuilder(30).add("onion").add("corn").extra_cheese().build().text)
+```
+
+Compare that with `Pizza(30, ["onion", "corn"], True, False, None, 2)`. What was the `False` again? In Python, named arguments often do the same job; in Java there's no way round the builder.
+
+**Singleton** is the best-known and least-loved one. It's a global variable in a dinner jacket: everybody can reach it, nobody declares it, and tests get in one another's way. If you need only one, make only one, at the start of the program, and hand it to whoever needs it.
+
+### Joining things
+```picture parts Four that you'll meet constantly
+plug | Adapter | the plug doesn't fit
+gift | Decorator | add something, wrap it round
+door | Facade | one simple door before a complicated house
+detective | Proxy | a stand-in who looks first
+```
+
+```compare Decorator | Proxy
+Built like | Has the same interface, contains the original | Exactly the same
+Purpose | *Adds* something | *Controls* access
+Example | Compressing round writing a file | Load the picture only when it's looked at
+Who puts it on? | The user, as many as he likes | Mostly nobody notices
+same: From outside, neither can be told from the original.
+```
+
+```run Wrapping, as often as you like
+class Coffee:
+    def cost(self): return 40
+    def name(self): return "coffee"
+
+class With:
+    def __init__(self, drink, what, price):
+        self.drink, self.what, self.price = drink, what, price
+    def cost(self): return self.drink.cost() + self.price
+    def name(self): return f"{self.drink.name()} + {self.what}"
+
+order = With(With(Coffee(), "milk", 10), "cream", 20)
+print(order.name(), "=", order.cost())
+```
+
+```worked Which pattern is it?
+given: (a) an old library wants dates as text, your program has date objects; (b) a file system in which a folder can contain folders; (c) before each call it's checked whether the user is allowed; (d) 10,000 trees in a game share one picture
+find: The names
+- (a) | the plug doesn't fit: adapter
+- (b) | a part and a whole are treated alike: composite
+- (c) | a stand-in checks: proxy
+- (d) | the common part is stored once: flyweight
+answer: Adapter, composite, proxy, flyweight.
+```
+
+! Patterns are medicine, not food. A factory for a single class, an interface with only one implementation: that's a cure without an illness. Three simple lines are better than five clever classes.
+
+> Learn them by the *trouble*, not by the diagram. In an interview, nobody asks “draw the bridge”, but “you have three shapes and three colours, how do you avoid nine classes?”
+
+```exam
+2 | Adapter and facade: the difference?
+An adapter makes an existing interface fit a different one that's expected. A facade gives several complicated parts a new, simpler interface.
+
+5 | Why is a singleton difficult to test, and what's done instead?
+It's fetched inside the method, invisible from outside, so one can't replace it by a dummy; its state survives from one test to the next. Instead: the object is created once at the start and handed over by the constructor (dependency injection). A test then hands over a simple stand-in.
+```
+? A stream is to be encrypted and compressed, in any combination. Which pattern fits?
+* Decorator
+- Singleton
+- Factory
+- Prototype
+= Each addition wraps the stream and looks like one itself, so they can be put round one another freely.
+
+# 4
+## 20 | Behaviour: Strategy, Observer, State and Command
+Structure says which boxes there are. Behaviour says how they talk with one another, and it's there that programs become tangled. The four patterns of this chapter have one thing in common: they take something that's buried *inside* a method (a rule, a reaction, a state, an action) and make a thing of it, which one can hold in one's hand, exchange and store.
+
+| Pattern | What becomes an object | Typical sentence |
+| Strategy | A way of calculating | “Which discount rule applies today?” |
+| Observer | An interest in news | “Tell me when it changes” |
+| State | A state with its rules | “In this state, that isn't possible” |
+| Command | An action | “Do it, note it, undo it” |
+| Template method | A course with gaps | “Always the same, only step 3 differs” |
+| Chain | A row of people responsible | “If not me, then the next” |
+
+### Strategy: exchange the rule
+```run Three rules, one till
+rules = {
+    "none":     lambda total: total,
+    "festival": lambda total: total * 0.8,
+    "over1000": lambda total: total - 150 if total > 1000 else total,
+}
+
+def bill(prices, rule):
+    return rules[rule](sum(prices))
+
+for name in rules:
+    print(f"{name:9} {bill([700, 500], name):.0f}")
+```
+
+In languages where functions are values, a strategy is often just a function. In textbooks there's an interface with three classes. The thought is the same: the till doesn't know the rules, and a fourth one doesn't touch it.
+
+### Observer: tell me when it changes
+```sequence One changes, all find out
+Chart -> Price : subscribe
+Alarm -> Price : subscribe
+Price -> Price : value becomes 105
+Price --> Chart : update(105)
+Price --> Alarm : update(105)
+```
+
+The price doesn't know what a chart is. It only knows a list of people who want to be told. Every button with a click function, every message queue and every reactive web framework lives on this. Three traps: whoever never *unsubscribes* stays in memory for ever; the order of the messages isn't guaranteed; and if A changes B and B changes A, they talk till the crash.
+
+### State: when `if` gets out of hand
+```diagram A vending machine
+[Waiting] -> [Has money] : coin
+[Has money] -> [Giving out] : choose
+[Has money] -> [Waiting] : cancel, money back
+[Giving out] -> [Waiting] : done
+[Giving out] -> [Empty] : last one sold
+```
+
+With ifs, every method asks: “Am I waiting? Do I have money? Am I empty?” Four states and four actions give sixteen cases, scattered over the program. With the pattern, each state is an object that knows only its own four answers.
+
+```compare Strategy | State
+Who chooses? | The caller, from outside | The object itself, by what happens
+Do they know one another? | No | Yes: one leads to the next
+How often does it change? | Seldom | All the time
+same: The diagram looks identical: an object holds another and passes the call on.
+```
+
+### Command: an action to hold in your hand
+If “insert text” is an object with `do()` and `undo()`, one can put it on a stack. Undo means: take the topmost, call `undo()`, put it on a second stack for “redo”. The same objects can also be put into a queue, sent over the network, or written into a log and played again after a crash.
+
+```run Undo and redo with two piles
+class Insert:
+    def __init__(self, text): self.text = text
+    def do(self, doc): return doc + self.text
+    def undo(self, doc): return doc[: -len(self.text)]
+
+doc, done, undone = "", [], []
+
+def run(cmd):
+    global doc
+    doc = cmd.do(doc)
+    done.append(cmd)
+    undone.clear()                  # a new action makes the old redo invalid
+
+run(Insert("Hello"))
+run(Insert(" world"))
+print(repr(doc))
+cmd = done.pop(); doc = cmd.undo(doc); undone.append(cmd)
+print("undo:", repr(doc))
+cmd = undone.pop(); doc = cmd.do(doc); done.append(cmd)
+print("redo:", repr(doc))
+```
+
+```worked Which one fits?
+given: (a) the user chooses between car, bus and walking for the route; (b) several windows show the same table; (c) a request passes login, rate limit and logging; (d) exports to PDF and CSV have the same steps, only the writing differs
+find: The names
+- (a) | the caller picks a way of calculating: strategy
+- (b) | several are told about a change: observer
+- (c) | one after the other may stop it: chain of responsibility
+- (d) | a fixed course with a gap: template method
+answer: Strategy, observer, chain, template method.
+```
+
+> If you find the third `if status == …` in the same class, stop. That's the moment for the state pattern, not earlier.
+
+```exam
+2 | What's the difference between pushing and pulling with observers?
+Push: the subject sends the new values along. Pull: it only says “something has changed”, and the observer fetches what it needs.
+
+5 | How does the command pattern help with crashes?
+Every command is written to a log before it's carried out. After a crash, the last stored state is loaded and the commands after it are carried out again. Databases work by this principle. Condition: the commands always have the same effect and contain everything they need.
+```
+? A text editor needs undo. Which pattern is the obvious one?
+* Command
+- Singleton
+- Adapter
+- Factory
+= Every action is an object with do and undo, and lies on a stack.
+
+# 5
+## 22 | SOLID and the Low-Level Design Round
+You're asked to design a car park in 45 minutes, as classes. Nobody expects finished code. They want to see whether you ask, whether your parts have *one* job each, and what has to be touched when a new wish comes. The five SOLID rules are nothing but five ways of asking this last question.
+
+| Letter | Rule | Test question |
+| S | One reason to change per class | Who'd call because of this class? If two people: split it |
+| O | Open to additions, closed to changes | Can I add a new kind without opening old code? |
+| L | A child can replace its parent | Would anybody be surprised? |
+| I | Several small interfaces rather than one large one | Does somebody have to implement methods he doesn't need? |
+| D | Depend on interfaces, not on concrete classes | Can I put in a dummy for a test? |
+
+### S and D in one example
+```run From a knot to parts that can be tested
+class Order:
+    def __init__(self, items): self.items = items
+    def total(self): return sum(price for _, price in self.items)
+
+class Checkout:                          # depends on abilities, not on names
+    def __init__(self, store, notify):
+        self.store, self.notify = store, notify
+    def finish(self, order):
+        self.store(order)
+        self.notify(f"Thanks! {order.total()} rupees")
+
+# in real use these would be a database and an email service; in a test, two lists
+saved, sent = [], []
+Checkout(saved.append, sent.append).finish(Order([("tea", 40), ("samosa", 20)]))
+print(len(saved), "order saved;", sent[0])
+```
+
+Had `Checkout` created its own database connection and mail server inside, every test would send a real email. Handing in what one needs from outside is called **dependency injection**, and despite its name it's this simple.
+
+```worked Which rule is broken?
+given: (a) `Report` calculates, formats and prints; (b) `if type == "upi" … elif type == "card" …` in the payment; (c) `Machine` has print, scan and fax, and the simple printer throws an error for fax; (d) `Square` inherits from `Rectangle` with setWidth and setHeight
+find: The letters
+- (a) | three reasons to change: S
+- (b) | a new way of paying opens old code: O
+- (c) | forced to have fax: I, and with the error also L
+- (d) | whoever expects a rectangle is surprised: L
+answer: S, O, I, L. In real code one rarely finds only one of them.
+```
+
+### The round, step by step
+```picture flow Forty-five minutes
+chat | Ask, 5 min | how many floors, which vehicles, how is it paid?
+clipboard | Use cases, 5 min | drive in, drive out, pay
+blocks | Classes, 10 min | nouns, then relations
+gear | Core code, 15 min | the two methods that matter
+question | What if, 10 min | new vehicle, two entrances at once
+```
+
+**The car park.** Nouns: car park, floor, spot, vehicle, ticket, price rule. A vehicle has a size, and so has a spot; the vehicle fits if its size isn't larger. A ticket joins vehicle, spot and time of entry. The price rule is a strategy, since it's certain to change.
+
+```run The core: find a spot, leave again, pay
+import math
+
+SIZES = {"bike": 1, "car": 2, "truck": 3}
+
+class Spot:
+    def __init__(self, name, size): self.name, self.size, self.vehicle = name, size, None
+
+class CarPark:
+    def __init__(self, spots, price):
+        self.spots, self.price, self.tickets = spots, price, {}
+
+    def enter(self, plate, kind, hour):
+        free = [s for s in self.spots if s.vehicle is None and s.size >= SIZES[kind]]
+        if not free:
+            return None
+        spot = min(free, key=lambda s: s.size)          # don't waste a large one
+        spot.vehicle = plate
+        self.tickets[plate] = (spot, hour)
+        return spot.name
+
+    def leave(self, plate, hour):
+        spot, since = self.tickets.pop(plate)
+        spot.vehicle = None
+        return self.price(hour - since)
+
+per_hour = lambda hours: 20 + 10 * max(0, math.ceil(hours) - 1)   # 20 for the first, then 10 each
+park = CarPark([Spot("A1", 1), Spot("B1", 2), Spot("C1", 3)], per_hour)
+print(park.enter("KA01", "car", 9), park.enter("KA02", "car", 10), park.enter("KA03", "car", 11))
+print("pays", park.leave("KA01", 11.5))
+print(park.enter("KA03", "car", 12))
+```
+
+### The questions that follow
+*Two entrances at once?* Both find B1 free. Finding and occupying has to be one inseparable step: a lock, or in a database an `update … where vehicle is null` whose number of changed rows is checked. *10,000 spots?* Don't go through them all: a pile of free spots per size. *Electric cars?* A spot gets abilities, not a subclass. *Different prices at weekends?* Another rule; `CarPark` doesn't notice.
+
+### Three more rules with short names
+**DRY**: every piece of *knowledge* stands in one place. (Two lines that look alike by chance aren't a repetition.) **KISS**: the simplest thing that works. **YAGNI**: don't build what nobody has asked for. The last two are the antidote to too much of the first five.
+
+> Speak about the change, not the letter. “Tomorrow there'll be payment by UPI: then I write one class and touch nothing else” is worth more than “because of the open-closed principle”.
+
+```exam
+5 | Explain dependency inversion and dependency injection.
+Inversion is the principle: the important part (ordering) defines an interface, and the detail (database) fulfils it; so the arrow of dependency points to the important part. Injection is a technique for it: the concrete object is handed in from outside, mostly by the constructor, rather than being created inside.
+
+10 | Design a snakes and ladders game: classes, relations, core course, two extensions.
+**Classes**: Board (size, jumps: from → to), Player (name, position), Dice (roll()), Game (players in a queue, board, dice). Snake and ladder are the same: a jump, downwards or upwards; two classes would be an invention without use. **Course**: take the player from the front; roll; new = position + roll; if new > size, stay; otherwise jump = board.jumps.get(new, new); on the last field he has won, otherwise back to the end of the queue. **Tests**: hand in a dice that returns fixed numbers (dependency inversion). **Extension 1**: two dice, or “a six may roll again”: another Dice or rule object (strategy). **Extension 2**: play over the network: Game reports events (observer), and the display listens. **Checking the board**: no jump begins on the last field, no jump ends at the beginning of another, no circles.
+```
+? A new way of paying forces you to change five existing classes. Which rule is violated?
+* Open to additions, closed to changes
+- One reason to change
+- Small interfaces
+- None
+= A new kind should be a new class, not a tour through the old ones.
+
+# 10
+## 20 | Threads, Tests and Modern Style
+Two cooks salt the same soup, each looks first: “no salt in it yet”, each puts some in. Every one of them did everything right, and the soup is ruined. That's how programs with several threads break: each line is right, only *in between* something happened. And because it only happens now and then, the usual testing doesn't find it.
+
+### Why `count = count + 1` isn't one step
+```worked Two add one, and one is lost
+given: count = 5. Threads A and B each run count = count + 1
+find: A course after which 6 comes out
+- A reads 5 | then the operating system switches
+- B reads 5 | and writes 6
+- A goes on | and writes 5 + 1 = 6
+answer: 6 in place of 7. Reading, calculating and writing are three steps, and in between everything is possible.
+```
+
+```run The lost update, made visible with a fixed order
+count = 5
+
+def add_one():
+    global count
+    seen = count        # read
+    yield               # here the operating system may switch
+    count = seen + 1    # write
+
+a, b = add_one(), add_one()
+next(a); next(b)                       # both have read
+for t in (a, b):
+    next(t, None)                      # both write
+print("after two additions:", count)
+
+count = 5
+for t in (add_one(), add_one()):       # one after the other, as with a lock
+    next(t); next(t, None)
+print("with a lock:", count)
+```
+
+### Four ways out, from the best to the worst
+| Way | How | Price |
+| Share nothing | Each has its own data, messages in between | Copies |
+| Share, but never change | Immutable objects | A new object per change |
+| Finished tools | AtomicInteger, ConcurrentHashMap, queues | One has to know them |
+| Lock | synchronized, mutex | Waiting, deadlocks, forgotten places |
+
+The second one deserves more fame. An object that can't be changed can be read by a thousand threads without a single lock. That's why texts are immutable in Java, Python and C#. To make a class like that: all fields fixed, no setters, and hand out copies of inner lists.
+
+! A lock only protects if *everybody* takes it, also those who only read. And two locks are taken in the same order everywhere. Otherwise each waits for the other, for ever.
+
+### Tests that are worth something
+```compare Unit test | Integration test
+Tests | One class, without the outside world | Several parts, a real database
+Lasts | Milliseconds | Seconds
+When it fails | You know where | You know that
+How many | Many | Fewer, for the joints
+same: Both run by themselves, after each change.
+```
+
+A good test has three parts: **arrange, act, assert**. Prepare, do *one* thing, compare. And its name is a sentence: `withdraw_more_than_balance_is_refused`. When it turns red, you know what's broken without having read a line of code.
+
+Good cases aren't found by diligence but by *borders*. If something is allowed from 1 to 50, test 0, 1, 50 and 51. What lies between tells you hardly anything new.
+
+```run Borders instead of a hundred cases
+def discount(total):
+    if total < 0:
+        raise ValueError("negative")
+    return 0 if total < 500 else 10 if total < 2000 else 20
+
+cases = {0: 0, 499: 0, 500: 10, 1999: 10, 2000: 20}
+for total, expected in cases.items():
+    assert discount(total) == expected, (total, discount(total))
+try:
+    discount(-1)
+    print("should have been refused!")
+except ValueError:
+    print("all borders fine")
+```
+
+### Functions as values
+```compare The old way | The modern way
+Sort by price | A class with a compare method | `list.sort(comparing(Item::price))`
+Filter and add up | A loop with a counter | `filter`, `map`, `sum`
+Read it like | Instructions | A sentence
+same: The result, and mostly the speed too.
+```
+
+A lambda is a small function without a name. Used well, it makes the *what* visible and the *how* invisible. Used badly, it's a riddle over six lines. The border lies at about one line: anything longer deserves a name.
+
+### Small habits of modern code
+Data without behaviour belongs in a `record` (Java) or `dataclass` (Python): equality, hash and output come for free. In place of `null`, return an `Optional` or an empty list, so that nobody forgets the check. In place of texts such as `"PAID"`, use an `enum`, and the compiler finds the typing error.
+
+> If something is hard to test, that isn't a problem of the test. It's the first sign that a class does too much, or creates by itself what should be handed to it.
+
+```exam
+2 | What's a race condition?
+The result depends on the accidental order in which threads access shared data, at least one of them writing, without coordination.
+
+5 | How does one build an immutable class in Java? Why is it safe for threads?
+Class `final`, all fields `private final`, no setters, constructor copies lists handed in, methods return copies or unmodifiable views. Safe, since after construction nobody writes: without writing there's no race, and `final` guarantees that other threads see the finished fields.
+```
+? What's special about immutable objects with threads?
+* They can be shared without a lock, since nobody writes
+- They're faster to create
+- They need no memory
+- They can only be used by one thread
+= A race needs at least one who writes.

@@ -1,6 +1,6 @@
 # 7
 ## 12 | start
-### What goes wrong with files
+### Three files, four accidents
 A college keeps its records in three files: marks, fees, hostel. Each office has its own. It works for a term. Then Asha moves house. The hostel changes her address, the fees office doesn't, and the reminder goes to an empty house. On the same day two clerks open the marks file at the same time; the second one to save wipes out the first one's work. In the evening the power fails in the middle of saving, and half the file is empty.
 
 | Trouble with files | Name | What a DBMS does about it |
@@ -11,7 +11,6 @@ A college keeps its records in three files: marks, fees, hostel. Each office has
 | Everybody can read the salaries | No protection | Rights per table, even per column |
 | Every new question needs a program | Inflexible | A language for questions |
 
-@ Database | An organised collection of related data. | The data itself. | All students, courses and marks of a college.
 
 @ DBMS | The software that stores, protects and answers questions about a database. | The keeper of the data. | PostgreSQL, Oracle, MySQL.
 

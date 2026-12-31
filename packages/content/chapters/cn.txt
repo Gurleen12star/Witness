@@ -293,3 +293,456 @@ Control: calculates routes/rules; data: forwards packets by them.
 - It deletes pictures
 - It switches off encryption
 = Distance is the part of the delay that money for bandwidth doesn't solve.
+
+# 2
+## 18 | Neighbours on a Cable: The Data Link Layer
+Between Delhi and New York lie perhaps twenty stretches. On each one, two devices stand face to face, joined by a cable, a fibre or the air. The data link layer looks after exactly *one* such stretch. It answers three questions: Where does a message begin and end? Did it arrive undamaged? And which of the neighbours is meant?
+
+@ Frame | The unit of data of the link layer: header, payload and a check value. | A letter in its envelope, for the next stretch only. | 1,500 bytes of content with 18 bytes round it.
+
+### Where does it begin?
+The wire carries an endless row of zeros and ones. One agrees on a mark, say `01111110`. But what if exactly this occurs in the content? Then the sender inserts a zero after *every* five ones in a row, and the receiver takes it out again. In the content, six ones in a row can now never occur, so the mark is unmistakable. This is **bit stuffing**.
+
+```run Stuff it, and take it out again
+def stuff(bits):
+    out, ones = "", 0
+    for b in bits:
+        out += b
+        ones = ones + 1 if b == "1" else 0
+        if ones == 5:
+            out, ones = out + "0", 0
+    return out
+
+def unstuff(bits):
+    out, ones, i = "", 0, 0
+    while i < len(bits):
+        out += bits[i]
+        ones = ones + 1 if bits[i] == "1" else 0
+        i += 1
+        if ones == 5:
+            i, ones = i + 1, 0          # skip the stuffed zero
+    return out
+
+data = "011111101111110"
+sent = stuff(data)
+print("sent:    ", sent)
+print("same again:", unstuff(sent) == data)
+```
+
+### Did it arrive in one piece?
+The simplest idea: count the ones, and add a bit so that their number is even. One flipped bit is noticed, two aren't. Much stronger is the **CRC**: the message is read as a long number and divided by an agreed one, by a kind of division without carrying. The remainder is sent along. The receiver divides too; if the remainder isn't zero, something's broken. In Ethernet, the remainder has 32 bits, and practically every disturbance is found.
+
+```worked CRC with small numbers
+given: Message 1101, agreed divisor 1011 (so 3 check bits)
+find: The remainder and what's sent
+- Append three zeros | 1101000
+- 1101 xor 1011 | 0110, bring down: 1100
+- 1100 xor 1011 | 0111, bring down: 1110
+- 1110 xor 1011 | 0101, bring down: 1010
+- 1010 xor 1011 | 0001
+answer: Remainder 001. Sent is 1101001. If the receiver divides this by 1011, 000 comes out.
+```
+
+Finding or repairing? To *find* is cheap: throw it away, have it sent again. To *repair* needs more additional bits, but no question back. A cable finds. A space probe, whose answer takes hours, repairs.
+
+### Sending again, sensibly
+```compare Stop and wait | Sliding window
+Sends | One, then waits for the receipt | Several, without waiting
+On a long line | Idle nearly all of the time | Fully used
+Needs | Numbers 0 and 1 | More numbers, and memory
+same: Each frame has a number and a clock. If the clock runs out, it's sent again.
+```
+
+$ use = N ÷ (1 + 2a), at most 1, with a = travelling time ÷ sending time | N: window size.
+
+```worked How large must the window be?
+given: Sending takes 1 ms, travelling one way 20 ms
+find: The use with stop-and-wait, and the window for 100%
+- a | 20
+- N = 1 | 1 ÷ 41 = 2.4%
+- 100% | N = 41
+answer: Without a window, the line is idle for 97.6% of the time.
+```
+
+If one gets lost, there are two schools. **Go-back-N** sends it and everything after it again: simple for the receiver. **Selective repeat** sends only the missing one: the receiver has to store the others in the meantime.
+
+### The switch: a box that learns
+Every network card has an address of 48 bits, burnt in, the **MAC address**. A switch begins knowing nothing. If a frame arrives at socket 3 from address A, it notes: “A lives at 3”. If it knows the target, it sends only there. If it doesn't, it sends to all but the one it came from, and the answer teaches it the rest. After a few seconds, it knows the house.
+
+If somebody connects two switches with *two* cables, for safety's sake, unknown frames circle for ever, and multiply. Within a second the network's dead. That's why switches agree among themselves on a tree without circles (**spanning tree**) and switch the superfluous cable off until it's needed.
+
+> `arp -a` shows which hardware addresses your computer has just got to know, `ip link` your own.
+
+```exam
+2 | What's the difference between a MAC and an IP address?
+MAC: 48 bits, belongs to the card, only of use on this stretch. IP: belongs to the place in the network, of use worldwide. On the way, the MAC addresses change at every router, the IP addresses don't (leaving NAT aside).
+
+5 | Sequence numbers of 3 bits. Maximum window for go-back-N and selective repeat, with reason.
+Go-back-N: 2³ − 1 = 7. With 8, the receiver couldn't tell a complete repetition from eight new ones if all receipts were lost. Selective repeat: 2³ ÷ 2 = 4, since the old and new windows of the receiver mustn't overlap.
+```
+? A switch gets a frame for an address it doesn't know. What does it do?
+* It sends it to all sockets except the one it came from
+- It throws it away
+- It sends it back
+- It asks the router
+= The one meant answers, and with that the switch learns where he lives.
+
+# 8
+## 16 | Sharing the Air and the Wire: Who May Speak?
+Ten people in a dark room, nobody sees the others, and everybody can only be understood if he speaks alone. How does one hold a conversation? One could go round in turn. One could have a chairman. Or everybody simply begins, and if two speak at once, both stop and wait for a moment. Networks have tried all three.
+
+```compare Fixed shares | Whoever wants to
+How | Everybody has his time or frequency | Speak, and repair collisions
+Little going on | Wasteful: empty shares | Excellent: at once
+Much going on | Orderly and fair | More and more collisions
+Example | Mobile phones, partly | Ethernet with a shared cable, Wi-Fi
+same: At any moment only one can be understood on the same channel.
+```
+
+### ALOHA: just start
+On the islands of Hawaii, in about 1970, they simply sent, and if no receipt came, again after a random time. If the starts are random, one can calculate how much gets through at best: 18%. If one may only begin at the stroke of a clock, twice as much, 37%. A tiny rule, and double the yield.
+
+```run ALOHA with a clock: try it out
+import random
+
+random.seed(1)
+def share(stations, p, slots=20_000):
+    good = 0
+    for _ in range(slots):
+        speaking = sum(random.random() < p for _ in range(stations))
+        good += speaking == 1
+    return good / slots
+
+for p in (0.01, 0.02, 0.05, 0.10):
+    print(f"50 stations, each speaks with p = {p:.2f}: {share(50, p):.0%} of the slots are useful")
+```
+
+At p = 1/50, *one* wants to speak on average, and just there lies the best value: about 37%. Anything more eager makes it worse for all.
+
+### Listen before you speak, and listen while speaking
+Old Ethernet with a shared cable did two things. Before speaking, listen (**carrier sense**). While speaking, keep listening: if something else comes back than what I'm sending, there's been a collision (**collision detection**). Then both stop and wait a random time. After each further collision, the range from which one draws is doubled: 0 to 1, 0 to 3, 0 to 7 … So the network adapts to the crowd by itself.
+
+```worked Why does an Ethernet frame need at least 64 bytes?
+given: 10 Mbit/s, the signal needs up to 25.6 µs to the other end
+find: The shortest frame with which a collision is certainly noticed
+- Worst case | there and back: 51.2 µs
+- As long as that I must still be sending | 51.2 µs × 10 Mbit/s = 512 bits
+answer: 64 bytes. Whoever has finished earlier would never find out that his frame was destroyed at the far end. Shorter contents are filled up.
+```
+
+Today, each device has its own cable to the switch and may speak and listen at the same time. There are no collisions any more. The smallest size has remained.
+
+### Why the air is different
+```picture parts Two troubles that don't exist on a cable
+eye | Hidden | A and C both reach B, but don't hear each other
+megaphone | Too loud | your own transmitter drowns every collision
+```
+
+Since one can't hear while sending in the air, one avoids collisions beforehand: listen, wait a random time, send, and wait for a *receipt* for each single frame. And against the hidden neighbour there's a small conversation: “May I?” (RTS), “You may, for 2 ms” (CTS). C doesn't hear the question, but it does hear the answer, and keeps quiet. All this costs time: of “600 Mbit/s” on the box, about half arrives.
+
+> If your Wi-Fi is slow, it's often not the line but the neighbour on the same channel. An app that shows channels, and changing to a free one, sometimes brings more than a new contract.
+
+```exam
+5 | After the third collision in a row, from which range is the waiting time drawn? What's the probability that two stations collide again?
+0 to 2³ − 1 = 7, so 8 values of 51.2 µs each. Both draw the same value with 1/8 = 12.5%.
+```
+? Why doesn't Wi-Fi use collision detection?
+* A sender's own signal is so strong that it can't hear another one meanwhile
+- Radio waves never collide
+- It's forbidden
+- The frames are too long
+= So collisions are avoided beforehand and every frame is confirmed.
+
+# 3
+## 18 | IP Addresses and Subnets: Street and House Number
+A postman in Mumbai who gets a letter for Pune, Baner Road 7 doesn't look at the house number at all. He only looks at “Pune”. An IP address works the same way: the front part names the network, the back part the device in it. Routers in the world look only at the front part. Without this division, each one would have to know billions of single addresses.
+
+```worked Take an address apart
+given: 192.168.10.77/26
+find: Network, broadcast address, number of usable addresses
+- /26 | 26 bits network, 6 bits device
+- Block size | 2⁶ = 64: networks begin at 0, 64, 128, 192
+- 77 | lies between 64 and 127
+answer: Network 192.168.10.64, broadcast 192.168.10.127, usable 65 to 126: 62 devices. The first and last address of a block can't be given to devices.
+```
+
+This one trick is enough for nearly all sums: **block size = 2 to the number of device bits**, and then see into which block the number falls. No binary conversion needed.
+
+| Prefix | Mask | Block | Usable |
+| /24 | 255.255.255.0 | 256 | 254 |
+| /25 | 255.255.255.128 | 128 | 126 |
+| /26 | 255.255.255.192 | 64 | 62 |
+| /27 | 255.255.255.224 | 32 | 30 |
+| /28 | 255.255.255.240 | 16 | 14 |
+| /30 | 255.255.255.252 | 4 | 2: a line between two routers |
+
+& subnet
+
+### Cut a cake for four departments
+```run Largest first, then nothing gets stuck
+import ipaddress
+
+need = {"Sales": 50, "Lab": 100, "Boss": 5, "Guests": 25}
+free = [ipaddress.ip_network("10.0.5.0/24")]
+for name, hosts in sorted(need.items(), key=lambda kv: -kv[1]):
+    prefix = 32
+    while 2 ** (32 - prefix) - 2 < hosts:
+        prefix -= 1
+    block = next(n for n in sorted(free) if n.prefixlen <= prefix)
+    free.remove(block)
+    mine = next(block.subnets(new_prefix=prefix)) if block.prefixlen < prefix else block
+    if mine != block:
+        free += block.address_exclude(mine)
+    print(f"{name:7} needs {hosts:3}: {mine}  ({mine.num_addresses - 2} usable)")
+```
+
+Why the largest first? Whoever begins with the small ones breaks up the cake, and in the end there's enough room in total, but no piece that's large enough and begins at the right place.
+
+### What happens when I open a page?
+1. **DHCP**: “I'm new here.” “You're 10.0.5.20, the exit is 10.0.5.1, names are known by 10.0.5.2.”
+2. **Same network?** My address and the target, both cut off at the prefix: equal or not?
+3. **ARP**: if equal, I ask everybody: “Who has this IP? Tell me your MAC.” If not equal, I ask for the MAC of the *exit*.
+4. **Off to the router**, which looks again only at the front part.
+
+A question that catches many: to a target on the other side of the world, the frame carries as target the MAC of *my router* and the IP of the *distant server*. The envelope changes at every stretch, the letter inside doesn't.
+
+### Which way is taken if several fit?
+If 10.0.0.0/8 and 10.0.5.0/24 both stand in the table and the target is 10.0.5.9, the *more precise* one wins, the one with the longer prefix. 0.0.0.0/0 fits everything and is therefore only used when nothing else does: the default route.
+
+### Too few addresses
+32 bits give 4.3 billion addresses, fewer than there are people. The plaster is called **NAT**: at home everybody has private addresses (10…, 172.16 to 31…, 192.168…), and the router appears outside with a single one. In a table, it notes by port numbers who's meant with an answer. The cure is called IPv6, with 128 bits: enough for every grain of sand. Both have been living side by side for decades.
+
+> Type `ip addr` and `ip route`, and explain each number. Whoever can do that at his own computer can do it in the exam.
+
+```exam
+5 | A computer has 172.16.35.123/20. Network and broadcast?
+/20: in the third byte 4 bits belong to the network, block size 2⁴ = 16. 35 lies in the block 32 to 47. Network **172.16.32.0**, broadcast **172.16.47.255**, usable 2¹² − 2 = 4,094.
+
+5 | Combine 192.168.4.0/24 to 192.168.7.0/24 into one entry.
+4 = 00000100, 7 = 00000111: the first six bits of the third byte are equal. So 16 + 6 = 22: **192.168.4.0/22**.
+```
+? How many devices can be numbered in a /28?
+* 14
+- 16
+- 28
+- 30
+= 4 device bits give 16 addresses, minus network and broadcast.
+
+# 4
+## 16 | Routing: Asking at Every Crossing
+Nobody on the internet knows the whole way. Each router knows only this much: “for this direction, go out there”. You ask at each crossing, and are sent on. That this works at all, with a hundred thousand networks and lines that break at any time, is a small miracle, and it rests on two ideas and on a lot of mistrust between companies.
+
+```compare Distance vector | Link state
+What I know | What my neighbours tell me: “to X, 5” | The whole map
+What I tell | My whole table, only to neighbours | My own roads, to everybody
+Calculation | Bellman-Ford | Dijkstra
+Bad news | Spreads slowly | Spreads quickly
+Example | RIP | OSPF
+same: In the end each has a table: target, next neighbour.
+```
+
+### Believe the neighbour
+$ D(x) = min over neighbours v of ( cost to v + Dᵥ(x) ) | One's own best way leads through some neighbour.
+
+```run Let the tables talk until nobody learns anything new
+links = {("A", "B"): 1, ("B", "C"): 2, ("A", "C"): 7, ("C", "D"): 1}
+nodes = "ABCD"
+cost = {n: {} for n in nodes}
+for (a, b), c in links.items():
+    cost[a][b] = cost[b][a] = c
+
+D = {n: {m: 0 if m == n else cost[n].get(m, 99) for m in nodes} for n in nodes}
+rounds = 0
+while True:
+    new = {n: {m: min([D[n][m]] + [cost[n][v] + D[v][m] for v in cost[n]]) for m in nodes} for n in nodes}
+    if new == D:
+        break
+    D, rounds = new, rounds + 1
+    print(f"round {rounds}: A knows {D['A']}")
+```
+
+### Counting to infinity
+Good news travels quickly, bad news slowly. If the line from C to D breaks, C would have to say “unreachable”. But B says at the same moment: “I can get to D, 3 away” (through C!). C believes it, and says 5. Then B says 7, C 9 … Both send each other round in circles. The remedies: don't tell somebody about a way that leads *through himself* (**split horizon**), and regard 16 as infinite, as RIP does.
+
+### Look at the map
+With link state, every router sends its own connections to *all*. So everybody has the same map and calculates the shortest ways himself, with Dijkstra: always finish the nearest one that isn't finished yet, and improve its neighbours.
+
+```worked Dijkstra on the same map from A
+given: A–B 1, B–C 2, A–C 7, C–D 1
+find: The order and distances
+- Finished A (0) | B = 1, C = 7
+- Finished B (1) | C = min(7, 1 + 2) = 3
+- Finished C (3) | D = 4
+- Finished D (4) | done
+answer: A 0, B 1, C 3, D 4. The direct line A–C is never used.
+```
+
+### Between companies, money counts
+Within a network one wants the *shortest* way. Between networks one wants the *cheapest* and the permitted one. A provider doesn't carry foreign traffic for nothing just because it'd be shorter. That's why another language is spoken between the roughly hundred thousand networks: **BGP**. It announces not distances but whole paths: “to 203.0.113.0/24 through me, 64500, 64510”. Whoever finds himself in the path has recognised a circle and throws it away.
+
+And BGP trusts. If somebody announces by mistake or with intent “that's my address”, part of the world sends him its traffic. Such incidents have taken large websites off the net for hours. Signed announcements (RPKI) are slowly helping.
+
+> `traceroute` (`tracert` in Windows) makes the way visible. It sends packets that may live for one, two, three stations, and whoever throws one away reports himself.
+
+```exam
+2 | What does the TTL field prevent?
+That packets circle for ever when tables contradict each other: each router lowers it by 1, at 0 the packet is thrown away and the sender told.
+
+5 | Why does OSPF divide large networks into areas?
+Every change makes all routers calculate again and be informed. With areas, details stay inside, and only summaries pass through the backbone (area 0): smaller tables, fewer calculations, limited effect of faults.
+```
+? Two routers keep raising their distance to a target that's no longer there. What's that called?
+* Counting to infinity
+- Thrashing
+- Spanning tree
+- Fragmentation
+= Each believes the other still has a way, which really leads through himself.
+
+# 5
+## 20 | TCP and UDP: Safe or Quick?
+You want to send somebody a book, but the post only takes postcards, loses some of them, and mixes up the order. What do you do? You number the cards. The receiver confirms what's arrived. What isn't confirmed is sent again. And you don't throw a thousand cards into the letter box at once. That's TCP: a safe line, built upon an unsafe one, solely by the two ends.
+
+```compare TCP | UDP
+Arrives? | Yes, or you're told | Perhaps
+In order? | Yes | No
+Beginning | A greeting: one trip there and back | None
+Header | 20 bytes or more | 8 bytes
+For | Pages, mail, files | Calls, games, DNS, live video
+same: Both add port numbers, so that it's clear which *program* is meant.
+```
+
+Why would anybody want the unsafe one? In a phone call, a word that comes two seconds late is worthless. A crackle's better than a pause.
+
+### Three sentences to begin with
+```sequence Both agree on where they start counting
+Client -> Server : SYN, my numbers start at 700
+Server --> Client : SYN + ACK, mine at 300, I expect 701
+Client -> Server : ACK, I expect 301
+```
+
+Why three and not two? Each side has to know two things: the other hears *me*, and I hear *him*. After two messages the server doesn't yet know whether its answer arrived. Without the third, an old, delayed SYN could open a connection that nobody wants.
+
+When closing, it takes four: each direction is closed by itself. And whoever closed first stays for a while in **TIME_WAIT**, for his last confirmation might have got lost. That's why a server that's restarted immediately sometimes says “address already in use”.
+
+### Two brakes
+The **receiver** says in each confirmation how much room it still has: flow control. It protects *him*. The **network** says nothing; one has to notice from lost packets that it's full. That's congestion control, and it protects *everybody*.
+
+```run The sawtooth: careful up, sharply down
+window, limit, history = 1, 16, []
+for trip in range(1, 25):
+    history.append(window)
+    if window >= 24:                      # the network can't take more: a loss
+        limit = window // 2
+        window = limit                    # halve it (fast recovery)
+    elif window < limit:
+        window = min(window * 2, limit)   # slow start: doubling
+    else:
+        window += 1                       # careful: one more per trip
+for i, w in enumerate(history, 1):
+    print(f"{i:2} {'#' * w} {w}")
+```
+
+At the start it doubles per trip (which is oddly called “slow start”), from a threshold on it grows by one, and at a loss it halves. So thousands of connections share a line fairly without knowing of each other. The internet nearly collapsed in 1986 before this was built in.
+
+```worked How long does a small page take?
+given: 60 KB, 1,500 bytes per packet, window at the start 10 packets, round trip 100 ms, bandwidth enormous
+find: The time, including the greeting
+- Packets | 40
+- Greeting | 100 ms
+- Trips | 10, then 20, then the remaining 10: three trips = 300 ms
+answer: 400 ms, without the bandwidth playing any part. For small things, only the distance counts. That's why one keeps connections open and moves servers nearer.
+```
+
+### When is it lost?
+If the confirmation doesn't come in time, it's sent again. But how long is “in time”? TCP measures constantly how long the trips take, and adds four times the usual fluctuation. And there's a faster sign: if the *same* confirmation comes three more times, something is missing in the middle while later things are arriving. Then it's sent again at once.
+
+> With `ss -tan` you see all connections of your computer with their states. ESTABLISHED, LISTEN and TIME_WAIT are the ones you should be able to explain.
+
+```exam
+2 | What's a SYN flood?
+An attacker sends very many SYNs and never the third message. The server keeps memory for half-open connections until it has no room. Remedy: SYN cookies, that is, remember nothing before the third message.
+
+5 | Window 64 KB, round trip 100 ms. What's the maximum throughput, and what helps?
+64 KB per 100 ms = 640 KB/s ≈ 5.2 Mbit/s, however quick the line is. Remedy: the window scale option, a shorter way, several connections.
+```
+? Why does a video call prefer UDP?
+* A late packet is useless, so waiting for repetition would only disturb
+- UDP is encrypted
+- UDP has no ports
+- TCP can't carry sound
+= The newest picture is wanted, not a complete collection of old ones.
+
+# 6
+## 18 | Names, HTTP and the Way to a Page
+You type an address, press Enter, and three tenths of a second later a page stands there. In between, the telephone book of the world was consulted, a secret agreed on in public, a question asked and answered. “What happens when you type a URL?” is one of the most popular interview questions, since anybody can go as deep into it as he's able to.
+
+```picture flow Four stations
+book | Name | becomes an address: DNS
+handshake | Connection | TCP, with a greeting
+key | Secret | TLS: certificate and a common key
+letter | Question and answer | HTTP
+```
+
+### The telephone book nobody owns
+```sequence Who knows www.cafe.example?
+Browser -> Resolver : www.cafe.example?
+Resolver -> Root : who looks after .example?
+Root --> Resolver : ask these
+Resolver -> TLD : who looks after cafe.example?
+TLD --> Resolver : ask this one
+Resolver -> Owner : www?
+Owner --> Resolver : 203.0.113.5, valid for 300 s
+Resolver --> Browser : 203.0.113.5
+```
+
+You ask one, and he goes round: that's called recursive. He himself is only ever sent on: iterative. The second question is answered from memory, for as long as the owner allows, the **TTL**. That's why a change of address “hasn't arrived yet” for some people: they still have the old one in memory. Whoever plans to move lowers the TTL a day *before*.
+
+| Entry | Says |
+| A, AAAA | The name has this IPv4, IPv6 address |
+| CNAME | The name is another name for … |
+| MX | Mail for this domain goes there |
+| TXT | Free text: proof that the domain is yours, rules for mail |
+| NS | These servers look after the zone |
+
+### A secret in public
+```compare HTTP | HTTPS
+Anyone on the way can | Read and change everything | See only which host you're visiting
+Is it really the bank? | Nobody knows | The certificate proves it
+Speed | One trip less | With TLS 1.3 one trip more, hardly noticeable
+same: The language is the same, HTTPS puts it into an envelope.
+```
+
+A **certificate** says: “This key belongs to cafe.example”, signed by an authority your browser trusts. Three checks: is the name right, is it still valid, is the signature genuine? Then both agree on a common key for this conversation, and from then on everything's encrypted. A padlock means “nobody's listening in”. It does *not* mean “these are honest people”: swindlers have certificates too.
+
+### Three generations
+```compare HTTP/1.1 | HTTP/2
+Requests per connection | One after another | Many at once
+Header | Text, repeated each time | Compressed
+Trouble | One slow one blocks the rest | A lost packet stops all of them, for TCP waits
+same: GET, POST, status codes and headers stayed the same.
+```
+
+HTTP/3 solves the last one: it runs over QUIC, which is built on UDP and knows that the streams don't depend on one another. If a packet of picture 3 is lost, picture 4 is shown anyway.
+
+### Memory without a server
+```worked Three visits to the same page
+given: The picture has `Cache-Control: max-age=3600` and `ETag: "v7"`
+find: What's sent over the net
+- First visit | the whole picture: 200
+- After ten minutes | nothing at all: still valid
+- After two hours | “I have v7, is it still right?” Answer: 304, without content
+answer: 1 × 200 KB, then 0, then some 200 bytes. Files whose name changes with each version (`app.3f9a.js`) may be kept for a year.
+```
+
+> `dig +trace example.com` shows the whole walk through DNS, `curl -v https://example.com` the greeting, the certificate and the headers. Two commands, and this chapter becomes visible.
+
+```exam
+10 | What happens after typing https://shop.example/cart and pressing Enter?
+**Before**: the browser checks HSTS and its cache. **Name**: browser cache → system → resolver → root, TLD, owner; result an IP with TTL. **Way**: is the target in my network? No: ARP for the router's MAC; frames to the router, NAT, routing hop by hop, BGP between networks. **Connection**: TCP greeting (1 round trip), or QUIC. **TLS 1.3**: ClientHello with key share, server's answer with certificate; checks of name, validity, chain (1 round trip). **Request**: GET /cart with cookies; load balancer → app server → cache or database → answer 200 with HTML, compressed. **Page**: HTML becomes a tree, CSS and scripts are fetched (over the same connection, from the CDN, much from the cache), layout, painting, scripts run. **Afterwards**: the connection stays open for a while.
+```
+? A website moves to a new address. Some people still land on the old one for a day. Why?
+* Their resolver keeps the old answer until its TTL runs out
+- The browser is broken
+- Routers forget slowly
+- The certificate is old
+= DNS answers are kept for as long as the owner allowed.
