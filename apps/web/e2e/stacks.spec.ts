@@ -493,19 +493,24 @@ for (const { stack, task, file, lessons } of CASES) {
     // The starter as given: a task that starts from a working page still must not pass yet.
     for (const [path] of changed) await pasteCode(page, starter[path] ?? "", path);
     await run(page);
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText(
       new RegExp(`\\d+/${total}`),
       { timeout: 120_000 },
     );
-    await expect(page.getByRole("tab", { name: /Tests/ })).not.toContainText(`${total}/${total}`);
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).not.toContainText(
+      `${total}/${total}`,
+    );
 
     for (const [path, code] of changed) await pasteCode(page, code as string, path);
     // A starter may be broken on purpose, so only what the answer logs counts.
     problems.length = 0;
     await run(page);
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`${total}/${total}`, {
-      timeout: 120_000,
-    });
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText(
+      `${total}/${total}`,
+      {
+        timeout: 120_000,
+      },
+    );
 
     // Nothing the page does should be logged as an error (a refused request, a CSP violation, ...).
     // The stand-in database fails on purpose, and the answer logs it, as the lesson advises.
@@ -549,7 +554,7 @@ test("SQL: the result tab shows the rows of the student's query", async ({ page 
   );
   await run(page);
   // A finished run shows its tests first; the student then opens the Result tab for the rows.
-  await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/1", {
+  await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("0/1", {
     timeout: 120_000,
   });
   await page.getByRole("tab", { name: /Result/ }).click();
@@ -569,7 +574,9 @@ test("A page task: after the checks, the preview shows the page as the student b
   await expect(page.locator("#task-title")).toBeVisible();
   await pasteCode(page, solution, "script.js");
   await run(page);
-  await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("4/4", { timeout: 60_000 });
+  await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("4/4", {
+    timeout: 60_000,
+  });
   await page.getByRole("tab", { name: /Preview/ }).click();
   // The checks added and removed tasks; the preview must be back to the empty page.
   await expect

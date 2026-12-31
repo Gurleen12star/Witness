@@ -235,14 +235,15 @@ test("beside a task: plan with Witty, syntax cards, and a locked step-by-step so
   await page.getByText("If and else", { exact: true }).click();
   await expect(page.getByText("=== compares value and type")).toBeVisible();
 
-  await helpers.getByRole("tab", { name: "Step-by-step solution" }).click();
+  // The solution has a tab of its own beside the problem.
+  await page.getByRole("tab", { name: /^Solution/ }).click();
   await expect(
     page.getByText(/Opens once you solve it, or after 2 honest submissions/),
   ).toBeVisible();
   await expectAccessible(page, "task helpers");
 
   // The plan is kept on this device.
-  await page.reload();
+  await page.goto("/learn/?task=js-2-medium");
   await page.getByRole("tab", { name: "Plan with Witty" }).click();
   await expect(page.getByLabel("Your plan, in plain words")).toHaveValue(
     "Read the marks then return the grade",

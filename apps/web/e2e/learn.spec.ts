@@ -199,11 +199,11 @@ test.describe("writing and running code", () => {
     await page.goto("/learn/?task=js-1-medium");
     await typeCode(page, "function area(width, height) {\nreturn width + height;");
     await page.getByRole("button", { name: /^Run/ }).click();
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/2");
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("0/2");
     await expect(page.getByText("Expected").first()).toBeVisible();
     await typeCode(page, "function area(width, height) {\nreturn width * height;");
     await page.keyboard.press("ControlOrMeta+Enter");
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("2/2");
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("2/2");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.locator("[data-editor=monaco] .view-lines")).toContainText("width * height", {
@@ -237,7 +237,7 @@ test.describe("writing and running code", () => {
     await make("pages/projects.html");
     await typeCode(page, '<h1>Projects</h1>\n<a href="../index.html">Home</a>');
     await page.getByRole("button", { name: /^Run/ }).click();
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("4/4");
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("4/4");
     // Links between the student's own pages open them in the preview.
     await page.getByRole("tab", { name: "Preview" }).click();
     await pageFrame(page).getByRole("link", { name: "My projects" }).click();
@@ -253,7 +253,7 @@ test.describe("writing and running code", () => {
     await page.goto("/learn/?task=js-1-easy");
     await typeCode(page, "let i = 0;\nwhile (true) {\ni = i + 1;");
     await page.getByRole("button", { name: /^Run/ }).click();
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/1", {
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("0/1", {
       timeout: 15_000,
     });
     await page.getByRole("tab", { name: /Console/ }).click();
@@ -439,7 +439,7 @@ test.describe("writing and running code", () => {
     await page.goto("/learn/?task=js-1-medium");
     await typeCode(page, "function area(width, height) {\nreturn widht * height;");
     await page.getByRole("button", { name: /^Run/ }).click();
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/2");
+    await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("0/2");
     await page.getByLabel("Ask Witty").fill("write the code for me");
     await page.keyboard.press("Enter");
     await expect(
