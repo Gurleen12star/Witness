@@ -67,3 +67,420 @@ same: Both may end up with the same model.
 - Drawing the servers
 - Choosing the cloud provider
 = The two costs decide the metric, the threshold and whether people check cases. Everything else hangs on them.
+
+## 8 | l2
+### Four numbers you should know by heart
+| Number | Handy value |
+| Seconds in a day | 86,400, say 100,000 |
+| Peak against average | 3 times |
+| One vector of 768 numbers in float32 | 3 KB |
+| One row of a log | 0.5 to 1 KB |
+
+```worked From users to machines, aloud
+given: 20 million daily users, 10 calls each. One machine answers 200 a second
+find: The machines you need
+- Calls a day | 200 million
+- On average | 200,000,000 ÷ 100,000 = 2,000 a second
+- At the peak | 6,000 a second
+- Machines | 6,000 ÷ 200 = 30, and half as many again as a reserve: 45
+answer: About 45. Nobody minds whether it's 40 or 55. They mind whether you'd have said 3 or 3,000.
+```
+
+```run The same as a tool you can reuse
+def plan(users, calls, per_machine, bytes_per_call=1000, days=90):
+    avg = users * calls / 86_400
+    return {"average/s": round(avg), "peak/s": round(3 * avg), "machines": round(3 * avg / per_machine * 1.5), f"log for {days} days, TB": round(users * calls * bytes_per_call * days / 1e12, 1)}
+for name, args in {"video feed": (20e6, 10, 200), "office assistant": (5000, 8, 2)}.items(): print(name, plan(*args))
+```
+
+Say each step aloud, round boldly, and end with a judgement: “That fits on one machine” or “That needs a cluster”. The number itself is only the way there.
+
+? Someone says 300 million users. What do you ask first?
+* “A month or a day, and how many at the same time?”
+- “Which cloud?”
+- “Which language?”
+= Between monthly users and calls a second lie three factors, and each can be ten.
+
+# 2
+
+## 4 | start
+### Try it on three wishes
+| Wish | Question for a model |
+| “Happier users” | Will this person come back within 7 days? |
+| “Less fraud” | Will this payment be disputed? |
+| “Better drivers” | How many minutes will this trip take? |
+
+Each question on the right has an answer that shows itself *later, by itself*. That's the test of a good one: tomorrow the world tells you whether you were right.
+
+## 6 | l1
+### Five minutes that decide the round
+1. **Who's it for, and what do they do now?** Without the system, that is.
+2. **What gets better if it works?** Time watched? Fewer complaints? Money?
+3. **How many, how fast?** 20 million a day, below 200 ms.
+4. **What have we got?** Clicks since when, labels from whom?
+5. **What mustn't happen?** Dangerous videos for children, for example.
+
+Write the answers in a corner of the board. You'll point at them for the whole hour: “We said 200 ms, so this model is out.” Then say your question in one sentence: “For a user and a video: how likely is it that they watch more than half?” From there, everything else follows.
+
+? The interviewer says “just assume something”. What do you do?
+* Name an assumption, write it down, go on
+- Insist on an answer
+- Design for all cases
+= They want to see that you *notice* the gap, not that you close it perfectly.
+
+## 6 | l2
+### One of each, and a guard
+```worked When both numbers disagree
+given: Offline, the new ranker is 3 percent better (NDCG). In the live test, watch time is +0.1 ± 0.4 percent
+find: What you believe
+- Live range | from −0.3 to +0.5: nothing shown
+answer: The world wins. Possible reasons: the offline data favours the old system, the first ten places hardly changed, or the model has become slower by 40 ms.
+```
+
+Name three kinds of numbers in an interview. One for the **desk**: quick, for each experiment. One for the **world**: what the company lives on. And **guards** that mustn't get worse: speed, complaints, share of small creators, cost.
+
+How are they linked? If the desk number has been right in eight of ten past experiments about the direction, trust it for sorting ideas. If not, look for another one before you build another model.
+
+? Which guard would you choose for a news app that maximises reading time?
+* Share of people who still use it after three months
+- Number of articles
+- Accuracy of the model
+= Time can be bought with outrage. Whether people stay can't.
+
+## 4 | deep
+### Uplift, in four boxes
+Of customers who'd cancel, some stay *because* of a coupon, some leave anyway, some would have stayed without it, and a few leave because you reminded them. Only the first group is worth money. A model for P(cancel) can't see the difference; you need τ(x) = P(stay ∣ coupon, x) − P(stay ∣ none, x), learnt from a randomised campaign, and judged by a Qini curve and not by AUC.
+
+# 3
+
+## 6 | start
+### Sort the clues by their clock
+| Clue for a taxi time | Known since | Changes |
+| Distance | The moment you ask | Never |
+| Rush hour | Always | Hourly |
+| Jam on the bridge | 2 minutes ago | Each minute |
+| Rain | The forecast of this morning | Hourly |
+| How long the trip *really* took | **Only afterwards** | – |
+
+The last one is the answer and must never be among the clues. It sounds obvious. But it sneaks in: “average speed of this trip” is worked out from the real time, and it stands quite innocently in the same table.
+
+? A table has the column “driver was late”. May it be used?
+* No, that's only known at the end
+- Yes, it helps a lot
+- Only for long trips
+= The better a clue looks, the more carefully you should ask *when* it was written.
+
+## 7 | l1
+### Where do the labels come from?
+| Source | Good | Bad |
+| What people do anyway (clicks) | Free, millions | Only for what was shown |
+| What happens later (paid back?) | True | Comes after months |
+| People who label | Exactly your question | Expensive, slow, they disagree |
+| A large model | Cheap, quick | Its mistakes become yours |
+
+```worked How long until the first model?
+given: Fraud shows itself after 45 days on average. 0.1 percent of 500,000 payments a day
+find: The known cases after 60 days
+- Days that are “ripe” | 60 − 45 = 15
+- Cases | 15 × 500 = 7,500
+answer: Enough to begin with. But the newest tricks aren't in it yet. So add a sign that comes early, such as “customer called”.
+```
+
+Say in the interview what's *missing* in the data. Declined payments have no label: nobody knows whether they'd have been honest. New cities have no history. People who left don't click. A design that names its blind spots is worth more than one with a larger model.
+
+? For the first weeks there's no data at all. What do you propose?
+* A rule by an expert that also collects data
+- Wait
+- Buy a large model
+= The rule serves people from day one, and its log becomes the training set.
+
+## 6 | l2
+### Three speeds, three paths
+```picture parts The same model, fed three ways
+moon | Slow, once a night | age, taste of the last month
+clock | Medium, every few minutes | what's popular right now
+lightning | Fast, with the question itself | last five clicks, place, device
+```
+
+```worked Is the fast path worth it?
+given: 80 features. The test without the 6 fast ones: 2.1 points worse. Without the 74 slow ones: 6 points worse
+find: The order of building
+- First | the slow ones: 6 points for a nightly table
+- Then | the fast ones that come with the question, no new system needed
+- Last | the medium path with a stream
+answer: Begin with the cheap ones. A stream is a system of its own, with people who get called at night for it.
+```
+
+What comes along *with the question* costs nearly nothing and is perfectly fresh. Many forget this path and build a stream for something the app knows already.
+
+! Whatever you compute in two places must be compared: the value the service used, against the one from the table, each day for a sample.
+
+## 3 | deep
+### Undo the downsampling
+```run Back to true probabilities
+def true_p(p, w): return p / (p + (1 - p) / w)
+for p in (.1, .5, .9): print(f"model says {p} on data with 1 % of the negatives → really {true_p(p, .01):.4f}")
+```
+
+The order doesn't change, so a ranker needs no correction. A price or an expected value does.
+
+# 4
+
+## 5 | start
+### Fish, sort, arrange
+Nobody can look closely at ten million videos in half a second. So: a wide net first (ten million → 500, very roughly), then a careful look (500 → a score each), and then a bit of good taste (not five cooking videos in a row, nothing seen yesterday). Three steps, and each one has another job. Most weak answers in interviews forget the first or the last.
+
+## 6 | l1
+### The sentence for each box
+| Box | Say this |
+| Candidates | “Two towers plus trending plus subscriptions, 500 together, 20 ms” |
+| Ranking | “Trees or a small network, 200 features, several goals: watch, like, hide” |
+| Arranging | “Mix topics, a place for new creators, rules for safety” |
+| Data | “Log what was *shown*, with its place” |
+| Learning | “Daily, tested on tomorrow” |
+| Watching | “Watch time, hides, age of videos, delay” |
+
+```worked How large is the index?
+given: 10 million videos, 128 numbers each
+find: The memory in float32, and in one byte for each number
+- float32 | 10⁷ × 128 × 4 = 5 GB
+- 1 byte | 1.3 GB
+answer: It fits into one machine. So copies are needed for the *load*, not for the size.
+```
+
+Then say what you leave out on purpose: “In version one, no sequence model. I'd add it when the simple one is measured.” It shows that you could, and that you have priorities.
+
+? You have five minutes left and haven't talked about ranking. What do you do?
+* Give it two sentences, and offer to go deeper where they want
+- Rush through everything
+- Go on with the index
+= The whole picture first, depth afterwards. An hour that ends in the first box is a pity.
+
+## 5 | l2
+### “And a brand-new video?”
+It has no clicks, so towers based on clicks don't know it. Three answers together: describe it by its *content* (picture, sound, text), so that it lies near similar ones. Give it 200 guaranteed views with people who like such things. And measure whether it did better than expected *for these people*, not in general.
+
+Then comes the next question, always: “And if someone uploads a thousand videos to use that?” A limit for each account, and trust that grows with age. An interview is a chain of such questions. Don't be afraid of them: each one is an invitation to show the next idea.
+
+# 5
+
+## 6 | start
+### A tenth of a second, cut into slices
+```picture flow What happens after “Pay”
+phone | The payment arrives | 0 ms
+magnifier | Fetch clues | 15 ms: usual shops, last hour
+brain | The model | 10 ms: 0.02 or 0.93
+scales | The decision | let through, ask, stop
+```
+
+Not every suspicious payment is stopped. In the middle there's a third way: “Please confirm in your app”. It costs an honest customer ten seconds, and a thief everything.
+
+? The computer with the clues doesn't answer. What does the system do?
+* A simple rule decides: small amounts through, large ones ask
+- It waits
+- It stops all payments
+= “No answer” must have a prepared answer. For a bank, silence at noon is front-page news.
+
+## 5 | l1
+### Let money choose the limit
+```run Three doors instead of one
+def cheapest(p, amount, annoy=40, ask=4, stop_rate=.95):
+    cost = {"let through": p * amount, "ask": ask + p * amount * (1 - stop_rate), "stop": (1 - p) * annoy}
+    return min(cost, key=cost.get), {k: round(v, 1) for k, v in cost.items()}
+for p, amount in ((.001, 500), (.02, 5000), (.9, 5000)): print(p, amount, *cheapest(p, amount))
+```
+
+With 0.1 percent risk and 500 rupees, let it through: the damage expected is half a rupee. With 2 percent and 5,000, ask. With 90 percent, stop it. There's no single limit for all. It depends on the *amount*, and it falls out of three costs you can discuss with the bank.
+
+## 5 | l2
+### They read your answers, too
+Whoever is stopped tries again with 499 rupees, another card, another city. After a week, your best clue is worthless. So plan for change: rules that people can add within an hour, training each day, and clues that are hard to fake, such as *how many cards has this device seen?*
+
+Links tell more than single payments. 40 accounts with the same phone are one person. And let 0.5 percent of the stopped ones through on purpose, small amounts only. Otherwise you never learn whether you're still right, and your model slowly learns only from its own opinion.
+
+# 6
+
+## 5 | start
+### Guess, but show both
+Look at what you know: he searched for “ios update” a minute ago, so probably the phone. Three weeks ago she bought flour and yeast, so probably the fruit. And without any hint? Show both, half and half, and see where the finger goes. The click is the answer, for this person and for the next thousand who type the same.
+
+Then there's what people *don't* type. “kurta wedding” means: festive, not cheap, perhaps in a hurry. “pain left arm” isn't a search for a sleeve.
+
+## 6 | l1
+### One query, taken apart
+```run Words, rules and the rest
+import re
+q = "red cotton kurta under 800"
+price = re.search(r"under (\d+)", q); colours, materials = {"red", "blue"}, {"cotton", "silk"}
+words = q.replace(price[0], "").split()
+print({"max_price": int(price[1]), "colour": [w for w in words if w in colours], "material": [w for w in words if w in materials], "thing": [w for w in words if w not in colours | materials]})
+```
+
+A price is a **hard** rule: 950 is wrong, however beautiful. A colour is nearly hard: dark red is fine. “Kurta” is the thing itself, and there similar words count as well (“kurti”).
+
+Then search twice: by **words** (finds “XK-200” and exact names) and by **meaning** (finds “festive” for “wedding”). Put both lists together, for example by adding 1 ÷ (60 + place). And sort the best 200 carefully: does it fit, is it in stock, do people buy it, do they send it back?
+
+? Searching by meaning finds nothing useful for “B08X4”. Why?
+* A code has no meaning, only letters: the search by words must do it
+- The index is broken
+- The model is too small
+= That's why serious searches always keep both.
+
+## 5 | l2
+### Three mirrors for a search
+**Labels** say whether it fits. **Behaviour** says whether it helped: did somebody click, buy, or type the same thing in other words? The last sign, *reformulated within 30 seconds*, is one of the most honest there are. And **empty results**: 5 percent of all queries find nothing, and each of these is a customer who wanted something. Print the hundred most frequent of them each week. Half are typing mistakes, a quarter are things you should sell.
+
+# 7
+
+## 5 | l1
+### Rights first, then answers
+| Box | Decision | Because |
+| Reading | One reader for each kind of file | Tables die in a general one |
+| Pieces | Along headings, 400 words, title in front | Found *and* understood |
+| Search | Words + meaning + careful sorting | Names and codes, too |
+| **Rights** | Filter *in* the search | Nobody sees what they may not |
+| Answer | With places, or “I can't find that” | Trust |
+| Feedback | 👍 👎 and “asked again” | What to repair next |
+
+In the interview, bring up the rights yourself. It's the question that separates a demo from something a company can use: the trainee asks for “salaries of the board”, the document is in the index, and the model would gladly sum it up.
+
+## 5 | l2
+### The bill, and the first crack
+```worked What a year costs
+given: 40,000 questions a day, 3,000 pieces in and 300 out. Invented prices: 100 and 400 rupees per million. 250 working days
+find: The cost
+- In | 120 million a day = 12,000 rupees
+- Out | 12 million = 4,800 rupees
+- A year | 16,800 × 250 = 42 lakh rupees
+answer: 42 lakh, about 840 rupees for each employee. If it saves each one an hour in the year, it pays.
+```
+
+What breaks first? Not the model: the *documents*. Two versions of the travel rules, a scan nobody can read, a table over three pages. So plan a page that lists questions without an answer, by department. Then the owners of the documents repair them, and your assistant gets better without any work on it.
+
+# 8
+
+## 6 | start
+### Three ways to serve more people
+```picture parts The lemonade stand grows
+people | More sellers | the same thing, side by side
+box | Prepared jugs | what's often wanted is ready
+ticket | A queue with numbers | nobody shoves, all get their turn
+```
+
+In computers they're called *copies*, *cache* and *queue*. Nearly every design that serves millions is made of these three and a great deal of care.
+
+```worked What does the cache save?
+given: 10,000 questions a second, 80 percent of them already prepared
+find: What reaches the slow part
+- 10,000 × 0.2 | 2,000 a second
+answer: A fifth. But if the cache is empty after a restart, all 10,000 arrive at once. Many large outages began exactly like that.
+```
+
+? What can't be solved by more sellers?
+* If there's only one lemon press
+- Many customers
+- A hot day
+= Look for the one thing they all share. In real systems, that's mostly the database.
+
+## 6 | l1
+### Numbers for the back of the hand
+| Thing | Time |
+| Read from memory | 0.0001 ms |
+| Ask a cache in the same building | 1 ms |
+| Ask a database with an index | 5 ms |
+| A tree model for 500 things | 10 ms |
+| Mumbai to the US and back | 200 ms |
+| First word of a large language model | 300 to 1,000 ms |
+
+```run Where do my 200 ms go?
+steps = {"network": 60, "clues (3 at once)": max(5, 8, 12), "candidates": 20, "ranking": 15, "rules": 3}
+total = sum(steps.values())
+for k, v in steps.items(): print(f"{k:18} {v:>3} ms {'█' * (v // 3)}")
+print("together", total, "→ left:", 200 - total)
+```
+
+Three things asked *at the same time* only cost as much as the slowest. Asked one after another, they'd be 25 ms. Say this in the interview: it's a small sentence with a large effect.
+
+And leave a reserve. If the usual case needs 195 of 200 ms, the slow tenth is already too late.
+
+? The answer must be there in 100 ms, and your users sit in three parts of the world. What follows?
+* Machines in each part, since the way alone takes 200 ms
+- A faster model
+- A larger cache in one place
+= Nothing travels faster than light. Move the answer closer.
+
+## 6 | l2
+### For each box: and if it's gone?
+| Gone | Instead |
+| Ranking model | Sort by popularity |
+| Fresh clues | Those from last night |
+| Candidates from the towers | Subscriptions and trends |
+| Language model | A second provider, or search results without a text |
+| Everything | A stored page, and an honest sentence |
+
+Go through your picture box by box and say one sentence for each. It takes a minute and impresses more than a further box. The rule behind it: **a poorer answer beats none**.
+
+Then protect what's left. A time limit on each call, or the slow one pulls all others down. A few repeated tries, never endless ones. A switch that stops asking a dead part for a while. And don't let every machine start its repair at the same second.
+
+? The model answers after 5 seconds instead of 20 ms. Is that better than being gone?
+* No, worse: everybody waits, and the queue fills up
+- Yes, it still works
+- The same
+= Slow is the most dangerous way of failing. Treat it as gone after 50 ms.
+
+# 9
+
+## 6 | start
+### Every “because” has an “unless”
+“I take trees, *because* the data is a table and we need 10 ms, *unless* we get pictures as well.” In this one sentence there's a choice, a reason and the point at which you'd change your mind. Practise it with everyday things: “I take the bus, because it's raining, unless it's full.”
+
+| Weak | Strong |
+| “XGBoost is best” | “Trees, because it's a table with 80 columns” |
+| “We could use Kafka” | “A nightly job is enough: nobody acts within the hour” |
+| “It depends” | “It depends on *how fresh*. Below a minute: a stream” |
+
+? They ask: “Why not a neural network?” What's a good beginning?
+* “I'd take one if …”
+- “Because I don't know them well”
+- “Networks are bad”
+= You show that you know the other way and *when* it's right.
+
+## 5 | l1
+### How the hour is spent
+| Minutes | On |
+| 0–8 | Questions, numbers, the aim |
+| 8–15 | The whole picture in seven boxes |
+| 15–35 | Two boxes in depth: usually data and model |
+| 35–45 | Measuring, live test, what breaks |
+| 45–55 | Their questions |
+
+Say where you are: “That's the overview. I'd go deeper into the data now, or would you rather hear about serving?” So you keep the thread, and they get what they're looking for. Watch their face and their pen: if they stop writing, you're too deep.
+
+And talk while you think. Two minutes of silence with a brilliant result at the end can't be marked. A spoken detour can.
+
+## 5 | l2
+### When to give way
+First ask what's behind it: “Which part, the storage or the calls?” Then calculate, aloud: “6,000 a second at 200 per machine: 30 machines. That's fine, I think. Do you see something I don't?”
+
+If they're right, say it quickly and gladly: “Yes, the write load. Then I'd split by user.” Nothing impresses more than somebody who changes a design in thirty seconds because of a good reason. If they're testing you, stay: a calm “I'd still do it, because …” is what they hoped for. What loses points is changing your mind at each frown.
+
+# 10
+
+## 5 | start
+### Make your own fourth plan
+Take something you use each day: the search in your music app, the order of the messages, the price of a taxi. Give yourself 45 minutes, a sheet of paper and a clock. Fill in: question, data, model, how it's measured, what happens when it's gone. Then explain it to a friend who isn't from the field. Where they frown, your plan has a hole.
+
+## 5 | l1
+### Two plans, one skeleton
+| | Arrival time | Spam |
+| Question | Minutes, as a range | Spam: yes or no, how sure? |
+| A mistake costs | Too early promised: anger | A lost good mail: much worse than a spam seen |
+| Fresh clue | Cooks busy right now | Same text to 10,000 people |
+| Enemy | None | Yes, learns daily |
+| Fallback | Mean for this restaurant and hour | Let it through, with a warning |
+
+The rows are always the same. Learn the rows, and not the answers: then a task you've never heard of doesn't scare you.
+
+## 4 | l2
+### The three questions they ask here
+**“How does it know the rules?”** It doesn't: a program knows them. The model reads what the customer wants, and code decides whether 14 days have passed. **“And if somebody writes ‘ignore your rules’?”** Then the code still says no. **“How do you know it's good?”** 200 old cases with a known end, a small world for testing, and the *amount wrongly paid out*, in rupees.
