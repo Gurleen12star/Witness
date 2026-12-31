@@ -37,6 +37,17 @@
           }, ms);
         }
 
+        // The first import of a large library can take longer than the program that uses it: it
+        // happens before the clock starts.
+        var LIBRARIES = [
+          "import re as _re, importlib as _il",
+          "for _name in _re.findall(r'^\\s*(?:from|import)\\s+((?:numpy|scipy|pandas|sklearn|matplotlib|statsmodels|sympy|networkx)[\\w.]*)', _witness_code, _re.M):",
+          "    try:",
+          "        _il.import_module(_name)",
+          "    except Exception:",
+          "        pass",
+        ].join("\n");
+
         // Python keeps every module it has imported, so without this a second run would still use
         // the first run's helper files. Each run starts with an empty folder and no old modules.
         var FRESH = [
@@ -58,6 +69,7 @@
           // Not a real address: every request for a file under it goes to Witness, by name.
           "var HOME = 'https://python.invalid/';",
           "var FRESH = " + JSON.stringify(FRESH) + ";",
+          "var LIBRARIES = " + JSON.stringify(LIBRARIES) + ";",
           "var pyodide = null; var out = [];",
           "var asked = {}; var given = {}; var scripts = {}; var missing = '';",
           "function need(name) {",
@@ -111,6 +123,8 @@
           "      .map(function (n) { return data.files[n]; }).join('\\n') + '\\n' +",
           "      data.job.checks.map(function (c) { return c.test; }).join('\\n');",
           "    await pyodide.loadPackagesFromImports(code + (data.job.figures ? '\\nimport matplotlib' : ''));",
+          "    pyodide.globals.set('_witness_code', code);",
+          "    pyodide.runPython(LIBRARIES);",
           "    var root = '/home/pyodide/work';",
           "    pyodide.runPython(FRESH);",
           "    pyodide.FS.chdir(root);",

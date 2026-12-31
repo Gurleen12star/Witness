@@ -124,7 +124,29 @@ export function ChapterReader({
   useEffect(() => {
     if (!loaded || opened.current) return;
     opened.current = true;
-    if (sections?.[0]?.id !== start) go(start, false);
+    if (sections?.[0]?.id === start) return;
+    go(start, false);
+    // Programs and drawings above it arrive a moment later and push it down: stay with it until
+    // they're in, or until the student moves.
+    const text = page.current;
+    const target = document.getElementById(`section-${start}`);
+    if (!text || !target) return;
+    let top = target.getBoundingClientRect().top;
+    const growing = new ResizeObserver(() => {
+      const now = target.getBoundingClientRect().top;
+      if (Math.abs(now - top) > 1) target.scrollIntoView({ behavior: "instant", block: "start" });
+      top = target.getBoundingClientRect().top;
+    });
+    const leave = () => {
+      growing.disconnect();
+      window.clearTimeout(late);
+      for (const moved of ["wheel", "touchstart", "pointerdown", "keydown"])
+        window.removeEventListener(moved, leave);
+    };
+    const late = window.setTimeout(leave, 5000);
+    for (const moved of ["wheel", "touchstart", "pointerdown", "keydown"])
+      window.addEventListener(moved, leave, { passive: true });
+    growing.observe(text);
   }, [loaded, sections, start, go]);
 
   // Which section is being read, and how far the whole chapter is.

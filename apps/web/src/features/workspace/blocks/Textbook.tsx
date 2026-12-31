@@ -11,6 +11,24 @@ const Simulation = lazy(() =>
 
 type Of<T extends TextbookBlock["type"]> = Extract<TextbookBlock, { type: T }>;
 
+/** Something wider than a phone, that scrolls inside itself: the keyboard has to reach it too. */
+function Sideways({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div role="group" aria-label={label} tabIndex={0} className={`overflow-x-auto ${className}`}>
+      {children}
+    </div>
+  );
+}
+
 /** The parts of a textbook chapter: each drawn as a good book would draw it. */
 export default function Textbook({
   block,
@@ -202,7 +220,10 @@ function Syntax({ block }: { block: Of<"syntax"> }) {
   const { lines, pieces } = place(block.code, block.parts);
   return (
     <figure className="@container min-w-0 rounded-2xl border border-line-strong bg-[var(--code-bg)] p-4">
-      <div className="overflow-x-auto [font-family:var(--font-code)] text-[0.9375rem] leading-[1.7] text-ink @xl:text-[1rem]">
+      <Sideways
+        label={block.caption}
+        className="[font-family:var(--font-code)] text-[0.9375rem] leading-[1.7] text-ink @xl:text-[1rem]"
+      >
         {lines.map((text, l) => {
           const row = pieces[l] ?? [];
           return (
@@ -255,7 +276,7 @@ function Syntax({ block }: { block: Of<"syntax"> }) {
             </div>
           );
         })}
-      </div>
+      </Sideways>
       <ol className="mt-3 grid gap-1.5 border-t border-line pt-3 @xl:sr-only">
         {block.parts.map((part, i) => (
           <li key={i} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-1.5 text-[0.875rem]">
@@ -424,7 +445,7 @@ function Worked({ block }: { block: Of<"worked"> }) {
 function Compare({ block }: { block: Of<"compare"> }) {
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-line-strong">
-      <div className="overflow-x-auto">
+      <Sideways label="Comparison">
         <table className="w-full min-w-[30rem] text-left text-[0.9rem]">
           <thead className="bg-surface">
             <tr>
@@ -453,7 +474,7 @@ function Compare({ block }: { block: Of<"compare"> }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Sideways>
       {block.same.length > 0 && (
         <div className="border-t border-line bg-surface px-4 py-3 text-[0.9rem]">
           <p className="font-semibold text-ink">
@@ -574,7 +595,7 @@ function Fields({ block }: { block: Of<"fields"> }) {
   const wide = Math.max(...block.rows.map((row) => row.reduce((n, f) => n + f.size, 0)));
   return (
     <Figure caption={block.caption}>
-      <div className="overflow-x-auto">
+      <Sideways label={block.caption}>
         <div className="min-w-[32rem]">
           <p className="mb-1 flex justify-between font-mono text-[0.6875rem] text-muted">
             <span>0</span>
@@ -599,7 +620,7 @@ function Fields({ block }: { block: Of<"fields"> }) {
             </div>
           ))}
         </div>
-      </div>
+      </Sideways>
     </Figure>
   );
 }
@@ -623,7 +644,7 @@ function Gantt({ block }: { block: Of<"gantt"> }) {
   const share = (n: number) => `${String((n / end) * 100)}%`;
   return (
     <Figure caption={block.caption}>
-      <div className="overflow-x-auto">
+      <Sideways label={block.caption}>
         <div className="min-w-[30rem] px-2">
           {block.lanes.map((lane) => (
             <div
@@ -667,7 +688,7 @@ function Gantt({ block }: { block: Of<"gantt"> }) {
             </div>
           </div>
         </div>
-      </div>
+      </Sideways>
     </Figure>
   );
 }
@@ -682,7 +703,7 @@ function Sequence({ block }: { block: Of<"sequence"> }) {
   const height = 60 + messages.length * row + 14;
   return (
     <Figure caption={block.caption}>
-      <div className="overflow-x-auto">
+      <Sideways label={block.caption}>
         <svg
           role="img"
           aria-label={messages.map((m) => `${m.from} to ${m.to}: ${m.text}`).join(". ")}
@@ -763,7 +784,7 @@ function Sequence({ block }: { block: Of<"sequence"> }) {
             );
           })}
         </svg>
-      </div>
+      </Sideways>
     </Figure>
   );
 }

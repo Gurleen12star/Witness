@@ -566,7 +566,19 @@ test("Python runs in the page: a lesson's program with scikit-learn, and a grade
   await withPlan(page);
   await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
   await page.goto("ai/?tab=learn&lesson=ai-ml-8-l3");
-  await page.getByRole("button", { name: "Run", exact: true }).first().click();
+  // The address opens the chapter at this section, and stays there while the ones above it load.
+  await page.waitForTimeout(2500);
+  const top = await page
+    .locator("[data-section='ai-ml-8-l3']")
+    .evaluate((section) => section.getBoundingClientRect().top);
+  expect(top).toBeGreaterThan(0);
+  expect(top).toBeLessThan(200);
+  // The chapter shows every section of the module: this one's program, not the first on the page.
+  await page
+    .locator("[data-section='ai-ml-8-l3']")
+    .getByRole("button", { name: "Run", exact: true })
+    .first()
+    .click();
   await expect(page.getByText("3 groups, silhouette 0.78")).toBeVisible({ timeout: 120_000 });
   await page.goto("learn/?task=ai-zero-1-easy");
   await expect(page.locator("#task-title")).toBeVisible();

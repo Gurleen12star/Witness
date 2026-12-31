@@ -47,13 +47,13 @@ export function PyCell({
   async function run() {
     setBusy(true);
     const files: Files = { "main.py": text };
-    const local = await runPython(files, [], { limitMs: 20_000, figures: true });
+    const local = await runPython(files, [], { limitMs: 30_000, figures: true });
     if (!local.unavailable) {
       setOutput({
         printed: local.printed.length || !local.error ? local.printed : [local.error],
         figures: local.figures,
         error: Boolean(local.error),
-        ms: local.ms,
+        ms: local.timedOut ? null : local.ms,
         where: "browser",
       });
     } else if (server) {
