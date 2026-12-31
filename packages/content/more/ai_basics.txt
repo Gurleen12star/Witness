@@ -76,3 +76,303 @@ A model learns what's in its examples, including what's unjust in them. If a com
 - Yes, because it works with data
 - Only if it runs in the cloud
 = Learning means that the rule comes from the data. Here it comes from a person.
+
+# 2
+
+## 5 | start
+### Teach it yourself, in one minute
+| Weight | Skin | Fruit |
+| 150 g | smooth | apple |
+| 170 g | smooth | apple |
+| 140 g | rough | orange |
+| 160 g | rough | orange |
+
+Now 155 g and rough. You said “orange” at once, although this fruit isn't in the table. You found a rule nobody told you: the skin decides, the weight doesn't. That's exactly what a learning program does, only with thousands of columns.
+
+? In all your training pictures, dogs stand on grass and wolves in snow. What might the program learn?
+* That snow means wolf
+- What a wolf looks like
+- Nothing
+= It takes whatever separates the examples best. This really happened in a well-known experiment. So show it dogs in snow, too.
+
+# 3
+
+## 7 | start
+### Say the question, and you know the kind
+| You hear | Kind | Example |
+| “Which one is it?” | Classification | Spam or not |
+| “How much?” | Regression | Price of a flat |
+| “Which belong together?” | Clustering | Groups of customers |
+| “What's strange here?” | Anomaly detection | A stolen card |
+| “Make me a new one” | Generation | A text, a picture |
+
+```worked Three wishes, sorted
+given: A bank says: find fraud, guess next month's cash, write the letters to customers
+find: The kind for each
+- Find fraud | with known cases: which one is it? Without: what's strange?
+- Next month's cash | how much?
+- Letters | make a new one
+answer: Three questions, so three different tools. “We want AI” isn't a question yet.
+```
+
+Notice the first line: the same wish can be two kinds, depending on whether you *have* old cases with the answer written beside them. Always ask for that first.
+
+? “How many days will this parcel need?” Which kind?
+* How much?
+- Which one is it?
+- What's strange here?
+= The answer is a number on a scale. “On time or late?” would be a choice between two.
+
+## 3 | deep
+### The choice of the loss is the choice of the answer
+The same model answers a different question for each loss: with squared error it learns the mean, with absolute error the median, with pinball loss a quantile, and with log loss a probability. So “predict the delivery time” is incomplete. The kitchen wants the median, the promise to the customer the 90 percent quantile.
+
+# 4
+
+## 6 | start
+### A picture, a sound and a sentence become numbers
+```run A tiny picture of a 7
+seven = [[9, 9, 9, 9], [0, 0, 9, 0], [0, 9, 0, 0], [0, 9, 0, 0]]
+for row in seven:
+    print("".join("██" if v else "··" for v in row), row)
+print("as one row for a model:", [v for row in seven for v in row])
+```
+
+```worked How many numbers are in a photograph?
+given: 12 million dots, each with red, green and blue
+find: The numbers
+- All together | 12,000,000 × 3 = 36,000,000
+answer: 36 million for one picture. That's why pictures are made smaller first, often to 224 × 224 dots: 150,528 numbers.
+```
+
+| World | Numbers |
+| Picture | Brightness of each dot |
+| Sound | Air pressure, 16,000 times a second |
+| Sentence | A number for each piece of a word |
+| Place | Latitude, longitude |
+
+? Words get numbers: cat = 1, dog = 2, table = 3. What's bad about it?
+* It says that a dog is nearer to a table than a cat is, which means nothing
+- Numbers are too short
+- Computers can't store it
+= The numbers must carry *meaning*. So each word gets many numbers, and similar words get similar ones.
+
+## 4 | core
+### Ready-made first, build second
+Many of these tasks can be bought for a fraction of a rupee per call: reading text from pictures, speech to text, translation. Build your own only when your case is special (cracks in *your* tiles, words of *your* trade), and measure the ready-made one on 50 of your own examples before you decide.
+
+## 4 | deep
+### What a learnt representation does
+A network trained on millions of pictures has layers that move from edges to parts to things. Its last layer but one turns a picture into about 1,000 numbers in which *near* means *similar*. On top of it, a simple linear model with 100 examples of your own is often enough. That's transfer learning, and the reason why small companies can use vision at all.
+
+# 5
+
+## 4 | start
+### Play the machine for a moment
+“The tea is too …” You think: hot, sweet, expensive. Not: elephant. You've just done it: you gave each word a chance, from the words before. The machine then draws one, writes it down, and asks again with the longer text.
+
+It follows that it doesn't look anything up. It writes what *sounds* right. For “the capital of France”, both are the same. For the phone number of your uncle, it invents one that looks like a phone number.
+
+## 4 | core
+### A good prompt, taken apart
+| Part | Example |
+| Role and reader | “You explain to a 12-year-old.” |
+| Task | “Explain why the sky is blue.” |
+| Limits | “At most 80 words, no formulas.” |
+| Example | “Style: ‘Imagine a …’” |
+| If unsure | “Say so if you don't know.” |
+
+Change one part at a time, and compare on the same five questions. Whoever changes everything at once learns nothing.
+
+# 6
+
+## 6 | start
+### What happens when you press “send”
+```sequence From your program to the model and back
+Your program -> AI service : photo + secret key
+AI service -> AI service : checks the key, runs the model
+AI service --> Your program : “tiger”, 0.97
+Your program -> You : “I'm quite sure it's a tiger”
+```
+
+```worked What does it cost?
+given: A service takes 0.12 rupees a photo. 5,000 photos a day
+find: The bill for a month
+- A day | 600 rupees
+- 30 days | 18,000 rupees
+answer: Cheaper than a computer of your own with somebody who looks after it. With 500,000 photos a day, the sum changes, and one calculates again.
+```
+
+The **key** is like the key to your house: whoever has it can spend your money. It never goes into a web page, a photo of your screen or GitHub.
+
+? The service is down for an hour. What should your app do?
+* Say so kindly, and go on with what works without it
+- Crash
+- Ask again a thousand times a second
+= Whatever you rent can be gone for a while. Plan that hour beforehand.
+
+## 3 | deep
+### Test it like any supplier
+Write 200 questions of your own with the right answers, and run them against the service each week. The provider changes the model, and your numbers tell you before your users do. Fix the version where that's possible, store each answer with version and date, and keep a second supplier behind the same small interface.
+
+# 7
+
+## 6 | start
+### One request, step by step
+```picture flow “Book me a train to Nashik on Friday”
+brain | Think | I need the trains on Friday
+wrench | Use a tool | search: 3 trains
+brain | Think | 8:10 fits, costs 240
+person | Ask | “Shall I book it?”
+wrench | Use a tool | book
+```
+
+Between each step, the agent looks at the result and decides anew. If the 8:10 is full, it takes the next one. A plain program would have needed a line for each case.
+
+And notice the fourth step. It *asks* before spending money. A good agent does the harmless things (searching) by itself, and stops before what can't be undone (paying, deleting, sending).
+
+? Which of these should an agent never do without asking?
+* Send a mail to all customers
+- Look up the weather
+- Write a draft
+= A draft can be thrown away. A mail that's been sent can't.
+
+## 4 | core
+### Three levels of trust
+| Level | It may | Example |
+| Propose | Show a draft | A reply that you send |
+| Do and report | Things that can be undone | Move a mail to a folder |
+| Do alone | Small, checked, limited | Refunds below 100 rupees |
+
+Begin at the first level, count how often the person changes the draft, and move up only when that's rare.
+
+## 3 | deep
+### What reliability costs
+```worked Ten steps
+given: Each step works in 95 of 100 cases
+find: The chance that all ten work, with and without a check that repairs half of the failures
+- Without | 0.95¹⁰ = 0.60
+- With | 0.975¹⁰ = 0.78
+answer: Fewer steps and a check after each one bring more than a slightly better model.
+```
+
+# 8
+
+## 6 | start
+### Three real troubles
+| Trouble | What it looks like | What helps |
+| **Unfair** | Good candidates are sorted out, since the past did so | Compare the results for each group |
+| **Wrong** | An invented law, told in a sure voice | Sources, and a person who checks |
+| **Nosy** | Customers' letters are used for training | Collect less, ask first |
+
+```worked A fair-looking average
+given: 90 percent right altogether. Group A: 900 people, 95 percent right. Group B: 100 people
+find: Group B's share
+- All right | 0.9 × 1000 = 900
+- Group A | 0.95 × 900 = 855
+- Group B | 900 − 855 = 45 of 100
+answer: For B, it's worse than tossing a coin, and the average hides it. So always look at the groups one by one.
+```
+
+? The company deletes the column “gender” from the data. Is the model fair now?
+* Not surely: other columns, such as the school, can tell it, too
+- Yes
+- Yes, if the average is good
+= Columns that stand in for the deleted one are called *proxies*. You only see the unfairness if you *measure* it by group, and for that you need the column.
+
+## 5 | core
+### A short test before launch
+1. Write down **who** could be harmed, and how. Ask people from these groups.
+2. Test **each group** by itself, with at least 100 examples each.
+3. Try to **break it**: insults, other languages, empty fields, trick questions.
+4. Decide **who can stop it**, and how a person can complain.
+
+```run Groups, side by side
+right = {"English": (188, 200), "Hindi": (171, 200), "Hinglish": (124, 200)}
+for name, (ok, n) in right.items():
+    print(f"{name:9} {ok / n:.0%} {'← fix before launch' if ok / n < .8 else ''}")
+```
+
+# 9
+
+## 6 | start
+### Ask Ravi before you ask the computer
+“What do you do at six in the morning?” – “I decide how many dosas to prepare.” – “How do you decide?” – “Like yesterday, a bit more on Mondays.” – “And when it's wrong?” – “Then I throw 40 away, or people go home hungry.”
+
+In four sentences, he's told you everything: the **decision** (how many), the **moment** (six o'clock), the **method today** (yesterday plus a bit) and the **cost** (40 dosas). The computer only has to beat *yesterday plus a bit*.
+
+```worked What's it worth?
+given: 40 dosas thrown away a day at 15 rupees, a third less with better forecasts
+find: The saving in a year of 300 days
+- A day | 40 × 15 ÷ 3 = 200 rupees
+- A year | 60,000 rupees
+answer: Worth a few weeks of work, but not a team of five.
+```
+
+? What do you compare your first model with?
+* What Ravi does today
+- A random number
+- 100 percent
+= If it isn't better than his rule, he's right to keep his rule.
+
+## 4 | core
+### The first two weeks
+| Days | What | Done when |
+| 1–2 | Collect: dosas sold each day, last year | A table with 300 rows |
+| 3 | Simple rule: same weekday last week | An error to beat |
+| 4–6 | First model: weekday, holiday, weather | Better than the rule |
+| 7–10 | Ravi uses it next to his own guess | Both numbers in a list |
+
+## 5 | deep
+### The best number isn't the average
+```run Newsvendor with real days
+import numpy as np
+rng = np.random.default_rng(0)
+demand = rng.normal(200, 30, 20_000)
+too_few, too_many = 25, 15
+q = too_few / (too_few + too_many)
+def cost(n):
+    return (too_few * np.maximum(demand - n, 0) + too_many * np.maximum(n - demand, 0)).mean()
+best = np.quantile(demand, q)
+print(f"quantile {q:.3f} → {best:.0f} dosas, cost {cost(best):.0f}; the average, 200 → {cost(200):.0f}")
+```
+
+A lost customer costs more than a wasted dosa, so prepare more than the average.
+
+# 10
+
+## 6 | start
+### A day in four jobs
+| Time | Data analyst | ML engineer |
+| 9:30 | “Why did sales fall in Pune?” | A model answers more slowly since last night |
+| 11:00 | Two queries, one chart | Finds the change, rolls it back |
+| 15:00 | Shows it to the sales team | Trains a new version on fresh data |
+| 17:00 | One sentence: “The app update of the 3rd” | Writes the test that was missing |
+
+Both spend less time on models than people think, and more on data, questions and explaining. That's good news: these are things you can begin with today, without a graphics card.
+
+| You enjoy | Look at |
+| Asking “why?”, telling people | Data analyst, product analyst |
+| Building things that run | ML engineer, data engineer |
+| Mathematics and patience | Research |
+| Talking to users, deciding | AI product manager |
+
+? You're in your second year and unsure. What's the best next step?
+* One small project of each kind, a weekend each
+- Read about jobs for half a year
+- Wait until the fourth year
+= You find out what you like by doing it, and you'll have three projects to show.
+
+## 4 | core
+### One page people read to the end
+The first line under the title is the result: “Predicts dosa sales with an error of 14 instead of 31.” Then the question, the data, what didn't work, and how to start it with one command. A recruiter gives you a minute. What didn't work is the part that shows you really did it.
+
+## 5 | deep
+### Read one paper properly
+```picture flow Three passes
+eye | 10 minutes | title, abstract, figures, conclusion
+book | 1 hour | the method, without the proofs
+chip | a week | rebuild the smallest experiment
+```
+
+Note three sentences for each paper: what they claim, what they show, and what's missing in between. After twenty papers, the third sentence is your list of possible research questions. Professors can tell within two mails whether somebody has such a list.

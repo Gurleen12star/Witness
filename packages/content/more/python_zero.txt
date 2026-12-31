@@ -158,6 +158,56 @@ answer: Two lines: `7` and `3 + 4`. In the shell, line 1 would have shown 7 as w
 - 10 * 5
 = Only the interactive shell shows a bare value. A script needs print.
 
+## 5 | l4
+### Plan the card before you type
+```picture flow Three lines, three decisions
+pencil | Draw it on paper | what stands where?
+label | Which parts change? | name, town, numbers
+key | Which parts repeat? | the frame: `"=" * 30`
+```
+
+```run A frame that always fits
+name, town = "Meera", "Kochi"
+line = f"{name} from {town}"
+print("+" + "-" * (len(line) + 2) + "+")
+print("| " + line + " |")
+print("+" + "-" * (len(line) + 2) + "+")
+```
+
+Change the name to a longer one, and the frame grows with it, because its width is *worked out* and not typed. That's the difference between a drawing and a program. If a line doesn't look right, count the characters: a space is one, too.
+
+- Text needs quotes, numbers don't.
+- A comma in `print` puts a space between two things.
+- `print()` with nothing makes an empty line.
+
+## 5 | l5
+### Read the message like a detective
+| Python says | It usually means |
+| `SyntaxError: '(' was never closed` | A closing bracket is missing, often one line *above* |
+| `unterminated string literal` | A quote is missing |
+| `NameError: name 'pirce' is not defined` | A typing mistake, or missing quotes |
+| `TypeError: can only concatenate str` | Text and number were joined with `+` |
+| `IndentationError` | A space too many at the beginning |
+
+Always go to the **last line** of the message first: it says what's wrong. Then look at the line number. Repair *one* mistake, and run again. Whoever changes five things at once doesn't know afterwards which one helped.
+
+> The number shown is the line where Python gave up. The mistake can be one line earlier.
+
+## 6 | deep
+### See the stages yourself
+```run What Python makes of your line
+import ast, dis
+source = "total = price * 3"
+print(ast.dump(ast.parse(source).body[0])[:96], "…")
+for step in dis.get_instructions(compile(source, "demo", "exec")):
+    if step.opname not in ("RESUME", "RETURN_CONST", "RETURN_VALUE", "LOAD_CONST") or step.argval == 3:
+        print(step.opname, step.argval if step.argval is not None else "")
+```
+
+First the text becomes a tree: “assign to *total* the product of *price* and 3”. Then the tree becomes small steps for a virtual machine: fetch price, fetch 3, multiply, store. The machine is a program written in C, and only *it* runs on the processor.
+
+That explains two things. A `SyntaxError` comes before anything runs, because the tree can't be built. A `NameError` comes in the middle, after the lines before have already worked.
+
 # 2
 ## 9 | start
 ### What really happens at the equals sign
@@ -213,6 +263,79 @@ Whole division and remainder belong together, and you'll need them constantly: 1
 - Nothing
 - An error
 = y was stuck onto the value 10. That x moves on later doesn't concern y.
+
+## 5 | l2
+### Which kind is it?
+```run Ask Python
+for value in (5, 5.0, "5", True, "5" * 3, 5 * 3):
+    print(repr(value), type(value).__name__)
+```
+
+`"5" * 3` is `"555"`, and `5 * 3` is 15. The same signs, and the kind decides what they mean.
+
+## 5 | l3
+### Columns that line up
+```run Width and decimals
+for item, price in (("tea", 12), ("samosa", 7.5), ("lunch", 120)):
+    print(f"{item:<8}{price:>8.2f}")
+```
+
+`<8` means left within eight places, `>8.2f` right with two decimals. The points stand below each other, as on a real bill.
+
+## 5 | l4
+### Work it out by hand first
+```worked The bill that your program must match
+given: 3 teas at 12 rupees, 2 samosas at 7.50, tax 5 percent
+find: The total
+- Food | 3 × 12 + 2 × 7.50 = 51
+- Tax | 51 × 0.05 = 2.55
+- Total | 53.55
+answer: ₹53.55. Write this number down *before* you run the program. If both agree, you may trust it.
+```
+
+All numbers stand once, at the top, with a name: `TAX = 0.05`. When the tax changes, you change one line. If the 0.05 were hidden in four places, you'd find three of them.
+
+```run Percent, the usual trap
+price = 200
+print(price * 0.05, "is the tax,", price * 1.05, "is the price with tax")
+print(price + 5, "is wrong: that adds five rupees")
+```
+
+## 5 | l5
+### Dividing with a remainder
+```worked 7,384 seconds, step by step
+given: 7,384 seconds
+find: Hours, minutes, seconds
+- Hours | 7384 // 3600 = 2, remainder 184
+- Minutes | 184 // 60 = 3, remainder 4
+answer: 2 h 3 min 4 s. `//` says how often it fits, `%` says what's left over.
+```
+
+```run The same pair, everywhere
+print(17 // 5, 17 % 5)
+print("17 sweets for 5 children: each gets", 17 // 5, "and", 17 % 5, "are left")
+print("Is 17 even?", 17 % 2 == 0)
+```
+
+This pair turns up again and again: change in coins, weeks and days, the pages of a list, who comes next in a round. When something “wraps round”, think of `%`.
+
+! Hours first, then what's left. If you compute `7384 // 60`, you get 123 minutes: true, but not what you wanted.
+
+## 6 | deep
+### Money doesn't belong in floats
+```run Paise are whole numbers
+from decimal import Decimal
+print(0.1 + 0.2, "|", 10 + 20, "paise |", Decimal("0.10") + Decimal("0.20"))
+a = b = [1, 2]
+b.append(3)
+print(a, a is b)
+x = y = 5
+y += 1
+print(x, y)
+print("largest whole number a float still knows exactly:", 2 ** 53, float(2 ** 53) + 1 == 2 ** 53)
+```
+
+0.1 has no finite binary form, just as 1 ÷ 3 has no finite decimal one. So count money in paise, or use `Decimal` made from *text*. The second part shows two names on one list: `append` changes the object for both. Numbers can't be changed, so `y += 1` binds y to a new one, and x keeps the old.
 
 # 3
 ## 9 | start
@@ -273,6 +396,53 @@ Three ifs inside one another are hard to read. Often it can be laid flat by deal
 - Never
 - Only if x is 1
 = The part after `or` is simply the number 2, and every number except 0 counts as true.
+
+## 4 | l4
+### Slabs, by hand
+```worked 250 units
+given: The first 100 units at 3 rupees, the next 100 at 5, the rest at 8 (invented)
+find: The bill
+- First 100 | 300
+- Next 100 | 500
+- Last 50 | 400
+answer: ₹1,200. The common mistake: 250 × 8 = 2,000. Only the units *above* a limit cost more, not all of them. Income tax works in the same way.
+```
+
+Test your program at the edges: 0, 100, 101, 200, 201. If 101 units suddenly cost much more than 100, you've made the mistake above.
+
+## 5 | l5
+### Four years that test everything
+| Year | ÷ 4 | ÷ 100 | ÷ 400 | Leap year? |
+| 2024 | yes | no | no | yes |
+| 2025 | no | no | no | no |
+| 1900 | yes | yes | no | **no** |
+| 2000 | yes | yes | yes | **yes** |
+
+Why so complicated? The earth needs 365.2422 days for one round. One day more every 4 years is a little too much, so three of four century years are left out: 365 + 1/4 − 1/100 + 1/400 = 365.2425. Four rows are enough to test your program, since each takes another way through the rule.
+
+```run One line, once you understand it
+for year in (2024, 2025, 1900, 2000):
+    print(year, year % 4 == 0 and (year % 100 != 0 or year % 400 == 0))
+```
+
+## 6 | deep
+### Truth tables, printed
+```run De Morgan, checked in all cases
+from itertools import product
+for a, b in product([False, True], repeat=2):
+    print(a, b, "|", not (a and b), (not a) or (not b), "|", not (a or b), (not a) and (not b))
+print([bool(x) for x in (0, "", [], None, "0", [0], -1)])
+```
+
+“Not (rainy and cold)” is the same as “not rainy, or not cold”. The two columns between the bars are always equal, in all four cases: that's a proof, since there are no more. The last line shows what counts as false: 0, empty things and `None`. But `"0"` is a text with one character, and so it's true. That's a classic when reading input.
+
+```run The second half isn't even looked at
+def loud():
+    print("asked!")
+    return True
+print(False and loud())
+print(True or loud())
+```
 
 # 4
 ## 9 | start
@@ -351,6 +521,53 @@ If your program seems to hang, press Ctrl + C. Then ask of each `while`: what ch
 - 4, 8
 = It begins with 1, steps by 4, and stops before 10.
 
+## 5 | l4
+### The first two years by hand
+```worked Check the first rows
+given: ₹10,000 at 7 percent, plus ₹2,000 at the end of each year
+find: The money after one and after two years
+- Year 1 | 10,000 × 1.07 + 2,000 = 12,700
+- Year 2 | 12,700 × 1.07 + 2,000 = 15,589
+answer: Print these two rows first. If your loop shows 12,840 for year 1, it adds the 2,000 *before* the interest: the wrong order.
+```
+
+A loop is needed because you don't know how often: `while money < goal`. Before you run it, ask: does each round bring me closer to the end? With 0 percent and nothing added, this loop would run for ever.
+
+> The “rule of 72”: money doubles in about 72 ÷ percent years. With 7 percent, that's about 10. It's a quick check for your result.
+
+## 5 | l5
+### Make a table of the rows
+```worked A pyramid with 4 rows
+given: Row 1 has one star, row 2 three, row 3 five
+find: Spaces and stars for row r of n
+- Row 1 | 3 spaces, 1 star
+- Row 2 | 2 spaces, 3 stars
+- Row r | n − r spaces, 2r − 1 stars
+answer: `" " * (n - r) + "*" * (2 * r - 1)` for r from 1 to n.
+```
+
+Whenever a pattern confuses you, write down the numbers for three rows and look for the rule. The loop is then a single line. If your pyramid leans, one of both numbers is off by one: print them next to each row, and you'll see which.
+
+! `range(1, n)` ends *before* n. For n rows you need `range(1, n + 1)`.
+
+## 6 | deep
+### Counting the work of two loops
+```run How the number of rounds grows
+for n in (10, 100, 1000):
+    single = sum(1 for _ in range(n))
+    pairs = n * (n - 1) // 2
+    print(f"n={n:<5} one loop {single:<6} each pair {pairs}")
+```
+
+```worked Prove that a loop is right
+given: total = 0, then for each x: total += x
+find: Why total is the sum at the end
+- Before round 1 | total = 0, the sum of nothing ✓.
+- If it holds before a round | after adding x, it's the sum including x ✓.
+- At the end | all values were added
+answer: True at the start, kept in each round, useful at the end. Three sentences, and the loop is right for *every* list, not only for the ones you tried.
+```
+
 # 5
 ## 9 | start
 ### Counting from zero, and from the back
@@ -416,6 +633,86 @@ print("-".join(["2026", "05", "01"]), "una" in "Pune", "un" in "Pune")
 - [2, 3, 4]
 - [1, 2]
 = From place 1 up to, but not including, place 3.
+
+## 5 | l1
+### Change it in place
+```run Add, remove, replace
+marks = [70, 82, 91]
+marks.append(65)
+marks[0] = 75
+marks.remove(91)
+print(marks, len(marks), max(marks), 82 in marks)
+print("last:", marks[-1], "| taken out:", marks.pop(), "| left:", marks)
+```
+
+! `marks = marks.append(65)` destroys your list: `append` changes it and gives back `None`.
+
+## 5 | l3
+### Cut an address into its parts
+```run Find, cut, join
+mail = "  Asha.Rao@example.com "
+clean = mail.strip().lower()
+name, domain = clean.split("@")
+print(name, "|", domain, "|", domain.endswith(".com"))
+print(" ".join(part.title() for part in name.split(".")))
+print(clean[0], clean[-3:], clean.find("@"), clean.replace("example", "school"))
+```
+
+Texts can't be changed. Each method gives back a *new* text, so `mail.strip()` alone does nothing visible: you have to keep the answer. After that line, `mail` itself still has its spaces.
+
+? What's `"Pune"[1]`?
+* `u`
+- `P`
+- `n`
+= Counting starts at 0: P is 0, u is 1.
+
+## 5 | l4
+### Three steps, in the right order
+```worked Follow one name
+given: `"  dev "`, and `"Dev"` is on the list already
+find: What happens to it
+- strip | `"dev"`
+- title | `"Dev"`
+- Is it there already? | yes, so skip it
+answer: Clean first, compare afterwards. The other way round, “ dev ” and “Dev” are two guests, and you cook for one too many.
+```
+
+Decide what to do with an empty line: after `strip()` it's `""`, and `if name:` lets only real names through. At the end, sort the list: `sorted(guests)`. Whoever checks the list at the door will thank you.
+
+> Print the number before and after cleaning. “14 lines, 9 guests” shows at once if you threw away too much.
+
+## 5 | l5
+### Go round the end of the alphabet
+```worked Why Z becomes C
+given: Letters numbered 0 to 25, shift 3
+find: The new number of Z (25)
+- Add | 25 + 3 = 28
+- Wrap round | 28 % 26 = 2
+answer: 2 is C. For decoding, subtract 3 and wrap in the same way: Python's `%` also gives a positive number for −1 % 26, namely 25.
+```
+
+```run From letter to number and back
+print(ord("A"), ord("Z"), chr(65 + 2))
+print((ord("Y") - 65 + 3) % 26, chr((ord("Y") - 65 + 3) % 26 + 65))
+```
+
+Spaces and full stops stay as they are: `if letter.isalpha()`. This cipher only looks secret. There are just 25 shifts, and a program tries them all in no time.
+
+## 6 | deep
+### How a list grows, and how long a text is
+```run Room in reserve
+import sys
+sizes, x = [], []
+for i in range(40):
+    x.append(i); sizes.append(sys.getsizeof(x))
+print("grew at:", [i + 1 for i in range(1, 40) if sizes[i] != sizes[i - 1]])
+for text in ("Asha", "आशा", "👩‍🎓"):
+    print(text, "characters", len(text), "| bytes in UTF-8", len(text.encode()))
+```
+
+The list doesn't ask for new room at each `append`, only now and then, and then for more than it needs. So adding is cheap on average.
+
+The last part surprises everybody: आशा has three characters, since the vowel signs count by themselves, and the student with her hat is three characters in one picture (woman, joiner, hat). “One character” on the screen isn't always one for Python.
 
 # 6
 ## 9 | start
@@ -486,6 +783,96 @@ Say in one sentence what it does. If you need “and” for it, it's two. And if
 - An error
 - The last value it calculated
 = Python adds `return None` in thought.
+
+## 5 | l1
+### Two halves of a function
+```run Make it, then use it
+def bill(price, pieces):
+    total = price * pieces
+    return total
+
+print(bill(12, 3))
+lunch = bill(60, 2) + bill(12, 2)
+print("lunch for two:", lunch)
+```
+
+Reading the `def` part does *nothing* yet. Python only remembers it. The work begins with the call `bill(12, 3)`: price becomes 12, pieces 3, and the answer takes the place of the call. So you can go on calculating with it, as in the third line.
+
+? A function has no `return`. What does `x = f()` put into x?
+* `None`
+- 0
+- The last value printed
+= Without `return`, the answer is “nothing”, and Python's name for it is `None`.
+
+## 4 | l2
+### Inside stays inside
+```run Two totals that don't know each other
+total = 100
+def add_tax(price):
+    total = price * 1.05
+    return total
+print(add_tax(200), total)
+```
+
+The `total` inside is a name of its own, and it's gone when the function ends. So others may use your function without knowing which names you chose. What goes in comes through the brackets, and what goes out through `return`.
+
+## 5 | l4
+### Let the tests lead you
+```picture flow Small steps, always green
+page | Read one test | what goes in, what should come out?
+pencil | Write the smallest thing that passes |
+runner | Run | one more is green
+```
+
+Begin with the function that needs no other: the average. Then the grade for *one* number. Only then the report, which calls both. Whoever begins with the report has three open problems at once.
+
+```worked The edges of the grades
+given: A from 80, B from 60, C from 40, else F
+find: Grades for 80, 79.5, 40 and 39.9
+- 80 | A, since “from 80” includes it: `>=`
+- 79.5 | B. Don't round before you've decided
+- 40 and 39.9 | C and F
+answer: These four find nearly every mistake in such a function.
+```
+
+! An empty list of marks has no average. Decide what the report says then, before the division by 0 decides for you.
+
+## 5 | l5
+### A safe way to tidy up
+1. **Run it** and keep what it prints. That's your proof later on.
+2. **Name one thing.** `0.1` becomes `DISCOUNT`. Run it: the same output?
+3. **Make one function** from the piece that's repeated. Replace the *first* place. Run it.
+4. **Replace the other places**, one after another.
+5. Compare with the output of step 1.
+
+```run The same three times becomes once
+DISCOUNT = 0.1
+def price_line(name, price):
+    return f"{name}: {price * (1 - DISCOUNT):.2f}"
+for name, price in (("tea", 12), ("dosa", 60), ("lassi", 40)):
+    print(price_line(name, price))
+```
+
+This is called **refactoring**: better inside, the same outside. If you change what it does *and* how it's written at the same time, you can't tell a mistake from an improvement.
+
+## 6 | deep
+### A function that remembers
+```run Closures, and the trap with loops
+def counter():
+    n = 0
+    def step():
+        nonlocal n
+        n += 1
+        return n
+    return step
+a, b = counter(), counter()
+print(a(), a(), a(), "|", b())
+print([f() for f in [lambda: i for i in range(3)]], [f() for f in [lambda i=i: i for i in range(3)]])
+```
+
+`a` and `b` each keep their own n, although `counter` ended long ago. In the last line, the three small functions look up `i` only when they're *called*, and by then it's 2 for all. `i=i` stores the value at the moment of making them.
+
+A **pure** function gives the same answer for the same input, and changes nothing outside. It can be tested in one line, stored in a cache (`functools.lru_cache`) and run in parallel. Keep the impure parts (reading, printing, the clock) at the edge.
 
 # 7
 ## 9 | start
@@ -558,6 +945,70 @@ Does the order count, and may things repeat? A list. Do a few different things b
 - An error
 = Keys are unique, and the later value wins.
 
+## 5 | l1
+### Ask safely
+```run What if it isn't there?
+phone = {"Asha": 98101, "Dev": 98202}
+phone["Meera"] = 98303
+print(phone["Asha"], phone.get("Ravi", "not known"), "Ravi" in phone)
+for name, number in phone.items():
+    print(f"{name:6} {number}")
+```
+
+`phone["Ravi"]` stops the program with a `KeyError`. Use it where the key *must* be there, and `get` where it may be missing.
+
+## 4 | l4
+### Three questions, one walk
+```run Collect by a key
+sales = [{"item": "tea", "price": 12, "time": "morning"}, {"item": "dosa", "price": 60, "time": "noon"}, {"item": "tea", "price": 12, "time": "noon"}]
+money = {}
+for sale in sales:
+    money[sale["time"]] = money.get(sale["time"], 0) + sale["price"]
+print(money, "| best:", max(money, key=money.get))
+```
+
+This one line, `d[k] = d.get(k, 0) + x`, answers “how much for each …?” for any question. Change `"time"` to `"item"`, and you know what each product brought in. Learn it by heart. In a few weeks you'll write the same in pandas, and in SQL as `GROUP BY`.
+
+? What does `max(money)` give without `key=money.get`?
+* The key that comes last in the alphabet
+- The largest amount
+- An error
+= Walking over a dictionary gives its keys, so it compares the words.
+
+## 5 | l5
+### Two ideas, one better than the other
+```worked listen and silent
+given: Two words
+find: Whether they hold the same letters
+- Idea 1 | Sort both: e i l n s t = e i l n s t ✓.
+- Idea 2 | Count both: {l:1, i:1, s:1, t:1, e:1, n:1}, equal ✓.
+answer: Both are right. Sorting is shorter to write, counting needs only one walk through each word.
+```
+
+To *group* a whole list, you need something that's equal for all words that belong together: the sorted letters. Use them as the key of a dictionary, and put each word into the list below its key. That trick, finding a **key** that's the same for equals, solves many interview questions.
+
+! “Dormitory” and “dirty room” are anagrams, too, once capitals and spaces are gone. Clean first.
+
+## 6 | deep
+### Watch two keys collide
+```run A tiny table with eight places
+def place(key, size=8):
+    return sum(ord(c) for c in key) % size
+table = {}
+for word in ("tea", "eat", "dosa", "milk"):
+    table.setdefault(place(word), []).append(word)
+print(table)
+try:
+    {[1, 2]: "x"}
+except TypeError as e:
+    print(e)
+print(hash(1) == hash(1.0) == hash(True), {1: "a", True: "b"})
+```
+
+“tea” and “eat” land in the same place, because this simple hash ignores the order. That's allowed: the table then compares the keys themselves. With many collisions, though, finding gets as slow as in a list. So real hashes mix well, and the table grows when it's about two thirds full.
+
+A list can't be a key: if it changed, its address would be wrong. And 1, 1.0 and `True` are one and the same key.
+
 # 8
 ## 8 | start
 ### A mistake is a message
@@ -629,3 +1080,243 @@ Change only *one* thing at a time, otherwise you don't know what helped. Make th
 - The text is too long
 - Python is out of date
 = Something that should be a text is None. Look for where it was made.
+
+## 5 | l2
+### Ask again, politely
+```run Keep the try block small
+def to_number(text):
+    try:
+        return int(text)
+    except ValueError:
+        return None
+for typed in ("12", "twelve", " 7 "):
+    n = to_number(typed)
+    print(repr(typed), "→", "please type digits" if n is None else n * 2)
+```
+
+Only the line that can fail stands inside `try`. If you put the whole program in, a typing mistake of *yours* would also be answered with “please type digits”.
+
+## 5 | l4
+### Corner the bug in four questions
+| Question | How to find out |
+| Which input gives a wrong answer? | Take the smallest one |
+| What should come out? | Work it out by hand |
+| Where does it first differ? | `print` in the middle, then halve again |
+| Why? | Say it aloud, then change *one* thing |
+
+```run The four usual suspects
+marks = [40, 55, 80]
+print(sum(marks[1:]), "← skipped the first")
+print(sum(range(1, 5)), "← 5 was wanted, too: range(1, 6)")
+print([m for m in marks if m > 40], "← should 40 pass?")
+best = 0
+for t in (-5, -2): best = max(best, t)
+print(best, "← started at 0, and nothing was larger")
+```
+
+A bug without an error message is the expensive kind. Nobody notices it but the customer.
+
+## 5 | l5
+### List what can go wrong first
+| Typed | Should say |
+| `12 / 4` | 3.0 |
+| `12 / 0` | “Can't divide by zero” |
+| `12 / zero` | “Not a number: zero” |
+| `12 4` | “Please type: number sign number” |
+| *(empty)* | the same |
+| `12 ^ 4` | “I don't know ^” |
+
+Turn this list into tests before you write the calculator. Each row is a kind of failure with a sentence that helps the person go on. “Error!” isn't such a sentence.
+
+! Never use `eval(text)` as a shortcut. It would run *anything* somebody types, including a line that deletes your files.
+
+## 6 | deep
+### Halving, counted
+```worked How many looks do you need?
+given: A program of 1,000 lines gives a wrong number at the end
+find: The checks needed when you halve each time
+- After 1 check | 500 lines are left
+- After 5 | about 31
+- After 10 | 1
+answer: Ten well-placed prints instead of reading 1,000 lines. `git bisect` does the same with versions: 1,000 commits, ten tests.
+```
+
+```run Shrink a failing input automatically
+def fails(xs):
+    return any(a > b for a, b in zip(xs, xs[1:])) and len(xs) > 1
+xs = [3, 9, 1, 7, 2, 8]
+changed = True
+while changed:
+    changed = False
+    for i in range(len(xs)):
+        smaller = xs[:i] + xs[i + 1:]
+        if fails(smaller):
+            xs, changed = smaller, True
+            break
+print("smallest input that still fails:", xs)
+```
+
+# 9
+
+## 5 | start
+### Cut it small enough
+“An app for my town” is never finished. “A program that tells me which bus comes next, for *one* stop” is done on Sunday. A good first project has one user (you), one screen, and data you can type in yourself.
+
+| Day | Aim |
+| 1 | It works for one fixed example |
+| 2 | It works for any input |
+| 3 | It remembers, in a file |
+| 4 | Someone else tries it, and you watch |
+
+## 5 | l2
+### Text in, text out
+```run Write, add, read
+from pathlib import Path
+file = Path("notes.txt")
+file.write_text("buy milk\n", encoding="utf-8")
+with open(file, "a", encoding="utf-8") as f:
+    f.write("call Dev\n")
+for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+    print(number, line)
+```
+
+`"w"` begins anew and **deletes what was there**. `"a"` adds at the end. Mixing up these two letters has cost many people their notes. And say `encoding="utf-8"` each time, or हिन्दी turns into strange signs on another computer.
+
+## 5 | l4
+### Build it in slices
+```picture flow Each step already works
+page | 1. Read a file | print the rows
+abacus | 2. Add up | one total
+label | 3. Total for each kind | the dictionary trick
+pencil | 4. Add a new one | and save
+```
+
+After each slice, you've got a program that does something. If you stop on Tuesday, you still have a small tracker, not a heap of parts.
+
+Decide the row before the code: `2026-12-31;food;120;lunch`. The date as year-month-day sorts by itself. The amount is a whole number. The kind is one of five words that you check, or you'll soon have “food”, “Food” and “fod”.
+
+## 5 | l5
+### Look at the mess first
+```run Five small rules, one after the other
+import re
+text = "  HELLOOO!!!  call me at 98765 43210 😀  visit http://x.example  "
+steps = [("spaces", r"\s+", " "), ("links", r"https?://\S+", "<link>"), ("phone", r"\b\d{5} ?\d{5}\b", "<phone>"), ("!!!", r"([!?.])\1+", r"\1"), ("ooo", r"(\w)\1{2,}", r"\1")]
+for name, find, put in steps:
+    text = re.sub(find, put, text).strip()
+    print(f"{name:7}", text)
+```
+
+The order matters: if “ooo” came first, a link could be damaged. And ask for each rule what it destroys. “HELLOOO” and “hello” differ in *mood*, and a program that looks for angry customers needs just that. Keep the original beside the cleaned text, always.
+
+## 6 | deep
+### Ports, not walls
+```run The rules know nothing about files
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class Expense:
+    kind: str
+    paise: int
+def totals(expenses):
+    out = {}
+    for e in expenses:
+        out[e.kind] = out.get(e.kind, 0) + e.paise
+    return out
+def parse(line):
+    kind, rupees = line.split(";")
+    return Expense(kind, round(float(rupees) * 100))
+print(totals(map(parse, ["food;120", "bus;15.50", "food;80"])))
+```
+
+`totals` can be tested without a file, a keyboard or a clock. Tomorrow the rows come from a database or a website, and only `parse` changes. That's the idea behind long words such as *hexagonal architecture*: the core decides, the edge talks to the world, and the arrows of knowledge point inwards.
+
+# 10
+
+## 7 | start
+### Close the program, open it again
+```run Yesterday's list is still there
+import json
+from pathlib import Path
+file = Path("list.json")
+things = json.loads(file.read_text()) if file.exists() else []
+things.append("milk")
+file.write_text(json.dumps(things))
+print("first run :", things)
+things = json.loads(file.read_text())
+things.append("rice")
+file.write_text(json.dumps(things))
+print("second run:", things)
+```
+
+`file.exists()` handles the very first day, when there's nothing yet. Forgetting it is the most common mistake in such programs: they work for you, and crash for everybody who starts them for the first time.
+
+| Kind of file | Good for |
+| `.txt` | Lines of text |
+| `.csv` | Tables, opens in Excel |
+| `.json` | Lists and dictionaries, as they are |
+
+? Where's the list while the program runs, and where afterwards?
+* First in memory, and after writing on the disk
+- Always on the disk
+- Always in memory
+= Memory is quick and forgets. The disk is slow and remembers.
+
+## 7 | l1
+### with closes the door
+```run Even when something goes wrong
+try:
+    with open("day.txt", "w", encoding="utf-8") as f:
+        f.write("tea;12\n")
+        raise ValueError("the power went out")
+except ValueError as e:
+    print("stopped:", e)
+print("closed?", f.closed, "| saved:", open("day.txt", encoding="utf-8").read().strip())
+```
+
+What you write first goes into a small basket (*buffer*), and only gets to the disk when the basket is full or the file is closed. Without `with`, the last lines can be missing after a crash.
+
+- `line.strip()` takes away the `\n` at the end of each line read.
+- `for line in f` reads one line at a time, so a file larger than your memory is no problem.
+- A path such as `"data/day.txt"` begins at the folder from which the program was *started*, which isn't always where it lies.
+
+? You open an existing file with `"w"` and write nothing. What's in it?
+* Nothing, it's empty now
+- What was in it before
+- An error message
+= `"w"` empties the file at the moment of opening.
+
+## 7 | l2
+### One function for each verb
+```run Load, save, and everything else
+import json
+from pathlib import Path
+FILE = Path("shop.json")
+def load():
+    return json.loads(FILE.read_text(encoding="utf-8")) if FILE.exists() else {}
+def save(things):
+    FILE.write_text(json.dumps(things, ensure_ascii=False, indent=2), encoding="utf-8")
+def add(name, price):
+    things = load(); things[name] = price; save(things)
+def total():
+    return sum(load().values())
+add("rice", 60); add("चाय", 12); add("rice", 65)
+print(load(), "total", total())
+```
+
+Adding “rice” twice changes the price and doesn't make a second entry, because the name is the key. `ensure_ascii=False` keeps चाय readable in the file, and `indent=2` lets you open it in an editor and read it.
+
+> Break it on purpose: put a letter into the file by hand and start the program. What should it say? “The list can't be read, I kept it as shop.broken.json” is a friendly answer.
+
+## 6 | deep
+### Two programs, one file
+```run The update that gets lost
+import json
+from pathlib import Path
+file = Path("count.json"); file.write_text("5")
+a = json.loads(file.read_text())
+b = json.loads(file.read_text())
+file.write_text(json.dumps(a + 1))
+file.write_text(json.dumps(b + 1))
+print("two people added one each: 5 →", file.read_text())
+```
+
+Both read 5, both write 6, and one is lost (*lost update*). For files, the remedies are a lock, or a small database: SQLite puts read and write into one transaction. The rule of thumb: one user, one file; two users, a database.

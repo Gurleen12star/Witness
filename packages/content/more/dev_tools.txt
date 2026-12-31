@@ -122,3 +122,700 @@ answer: chmod 750. The owner may do all, the group may read and run it, nobody e
 - It deletes the old folder
 - It copies into a folder called backup2
 = mkdir ends with an exit code other than 0, so the second part isn't started. `mkdir -p` doesn't complain about a folder that exists.
+
+## 6 | l2
+### What a path really is
+```run Join, go up, tidy
+def walk(here, path):
+    parts = [] if path.startswith("/") else here.strip("/").split("/")
+    for part in path.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            parts = parts[:-1]
+        else:
+            parts.append(part)
+    return "/" + "/".join(p for p in parts if p)
+for path in ("notes", "../dev", "/etc", "./a/../b", "../../../.."):
+    print(f"{path:12} → {walk('/home/asha', path)}")
+```
+
+Four rules, and they explain every path you'll ever see. A `/` in front begins at the top. `..` goes one up. `.` stays. Everything else goes down. Above the top there's nothing, so too many `..` do no harm.
+
+Your terminal needs the same three parts as the real one: the folder you're in (`pwd`), a way to split the line into words (`cd notes` → `["cd", "notes"]`), and a function for each word. An unknown word gets a friendly answer and no crash.
+
+> Test the odd cases: `cd` with nothing goes home, `cd nowhere` says so, and `ls` of an empty folder prints nothing.
+
+# 2
+
+## 6 | start
+### Make your first toolbox
+```shell Three lines for each new project
+python -m venv .venv
+source .venv/bin/activate
+pip install pandas
+```
+
+After the second line, your prompt shows `(.venv)`: now `python` and `pip` mean the ones in *this* folder. On Windows, the line is `.venv\Scripts\activate`. If something goes wrong, delete the folder `.venv` and make it again: your own code isn't in there.
+
+| Goes to GitHub | Stays with you |
+| Your code | `.venv` (hundreds of MB) |
+| `requirements.txt` | Passwords |
+
+? You open a new terminal, and `import pandas` fails. What did you forget?
+* To activate the environment
+- To install Python
+- To save the file
+= Each new terminal begins outside of the toolbox.
+
+## 7 | l1
+### Look at where you are
+```run Which Python am I?
+import sys, sysconfig
+print("version    ", sys.version.split()[0])
+print("in a room  ", sys.prefix != sys.base_prefix)
+print("packages in", sysconfig.get_path("purelib").split("/")[-1])
+```
+
+`sys.prefix` is the room, `sys.base_prefix` the house. If both are the same, you're installing into the whole house, and the next project may break.
+
+| Tool | Good for |
+| `venv` + `pip` | Always there, enough for most |
+| `uv` | The same, 10 to 100 times faster, with a lock file |
+| `conda` | When things outside of Python are needed (CUDA, GDAL) |
+| Docker | When the whole system must be the same |
+
+! Never `sudo pip install`. It writes into the Python your operating system needs itself. A broken system tool is a bad way to learn this.
+
+? Two projects with 400 MB of the same packages each. Is that waste?
+* A little space, and worth it: neither can break the other
+- Yes, share one environment
+- It's not possible
+= Disk is cheap, and an afternoon of searching isn't. Tools like uv even share the files behind the scenes.
+
+## 6 | l2
+### Reading a version number
+```worked May it be updated?
+given: You use 2.3.1. New: 2.3.2, 2.4.0, 3.0.0
+find: What the numbers promise (*semantic versioning*)
+- 2.3.2 | only repairs: take it
+- 2.4.0 | new things, old ones still work: take it, run the tests
+- 3.0.0 | something you use may be gone: read the notes first
+answer: `pandas>=2.3,<3` allows the first two and keeps out the third.
+```
+
+| File | Written by | Says |
+| `pyproject.toml` | You | “I need pandas 2.x” |
+| Lock file (`uv.lock`, or `pip freeze`) | The program | “Exactly 2.3.1, and these 14 it needs itself” |
+
+You need both: the first for people, the second for machines. The server installs from the lock file, so it gets *exactly* what you tested.
+
+> Update on purpose, once a month, with the tests running. Not by accident, on the evening of the launch.
+
+## 3 | deep
+### Typosquatting, seen
+In 2017, packages turned up on PyPI whose names were one small slip away from famous ones, such as `urllib` for `urllib3`, and waited for typing mistakes. Later came *dependency confusion*: a public package with the name of a company's internal one, and a higher version. So pin with hashes (`pip install --require-hashes`), let one index win for internal names, and look at a new dependency before you add it: who maintains it, how many depend on it, when was the last release?
+
+# 3
+
+## 6 | start
+### Two places for two moods
+| | Notebook | Script |
+| For | Trying, looking | Doing it again |
+| Order | You run cells in any order | Always from top to bottom |
+| Pictures | Right below | Saved as files |
+| Runs at night, alone | No | Yes |
+
+```picture flow The way of an idea
+testtube | Try it | in a notebook
+scissors | Cut out what works | into functions
+page | Keep it | in a `.py` file
+clock | Let it run | every night
+```
+
+A chef tries a recipe in the kitchen, with notes on the wall. The restaurant then cooks from the clean card. Both are needed, and nobody serves from the wall.
+
+? You run cell 5 before cell 2, and it works. What may happen tomorrow?
+* It fails, because the values from yesterday are gone
+- Nothing, it's saved
+- It runs faster
+= The notebook keeps values in memory, not in the file. “Restart and run all” shows the truth.
+
+## 6 | l1
+### The hidden value
+```run A notebook, played through
+cells = {1: "price = 100", 2: "price = price * 1.18", 3: "print(round(price, 2))"}
+def play(order):
+    memory = {}
+    for n in order:
+        exec(cells[n], memory)
+print("in order      :", end=" "); play([1, 2, 3])
+print("cell 2 twice  :", end=" "); play([1, 2, 2, 3])
+```
+
+The same file, two answers, and nobody sees the difference by reading. The small number in the brackets beside each cell tells you the real order: `[7]` above `[4]` is a warning.
+
+- Write cells that can run twice: `gross = price * 1.18` instead of `price = price * 1.18`.
+- Before you show it to anybody: *Restart and run all*.
+- One notebook, one question. The file name says which one.
+
+? Which cell is safe to run twice?
+* `df = raw.dropna()`
+- `df = df.drop(columns="a")`
+- `total += 5`
+= It begins with `raw` each time. The second fails at the second run, and the third counts twice.
+
+## 6 | l2
+### Move one piece out
+```run Before: ten lines in a cell. After: one call
+import types
+source = '''
+def clean(rows):
+    """Drop rows without an amount, and turn text into numbers."""
+    return [{**r, "amount": float(r["amount"])} for r in rows if r["amount"]]
+'''
+cleaning = types.ModuleType("cleaning"); exec(source, cleaning.__dict__)
+print(cleaning.clean([{"amount": "5"}, {"amount": ""}, {"amount": "7.5"}]))
+```
+
+In real life, the text stands in `cleaning.py`, and the notebook says `from cleaning import clean`. With `%load_ext autoreload` and `%autoreload 2` in the first cell, changes in the file arrive at once, without a restart.
+
+Now the function can get a test, a colleague can use it, and Git shows a change of two lines instead of 400 lines of JSON.
+
+> The sign that it's time: you copy a cell into a second notebook.
+
+## 4 | deep
+### Parameters and proof
+`papermill` runs a notebook with other values and saves the filled result: a report for each city. `jupytext` keeps a `.py` twin that Git can compare, and `nbstripout` removes the outputs before each commit, along with the customer data in them. In CI, `pytest --nbmake` runs all notebooks from top to bottom, so none of them dies in silence.
+
+# 4
+
+## 6 | start
+### Save points, like in a game
+```shell The five commands of the first week
+git init
+git add story.txt
+git commit -m "Write the first page"
+git log --oneline
+git restore story.txt
+```
+
+`add` puts something into the basket, `commit` takes a photo of the basket, with a sentence. `restore` brings a file back to the last photo. Whatever is in a photo can hardly get lost again.
+
+```worked How often?
+given: You work from 9 to 12. At 11:50 you break everything
+find: What you lose
+- One commit at 9 | 2 hours 50 minutes
+- One each half hour | 20 minutes at most
+answer: A commit costs ten seconds. Make one whenever something works.
+```
+
+? What belongs into the sentence?
+* Why, or what's different now: “Count refunds as negative”
+- “Changes”
+- The date
+= Git knows the date and the changes by itself. It doesn't know the reason.
+
+## 5 | l1
+### Look before you save
+```shell A safe habit
+git status
+git diff
+git add -p
+git diff --staged
+git commit -m "Reject orders without a city"
+```
+
+`git add -p` asks for each piece whether it goes in. So the forgotten `print("HERE")` stays out, and two different things become two commits. Later you can take back one without the other.
+
+! A password that was in a commit stays in the history, even if the next commit removes it. Change the password first, and clean up afterwards.
+
+## 6 | l2
+### Which way back?
+| What happened | Command |
+| File changed, not saved in a commit | `git restore file` |
+| Added too much | `git restore --staged file` |
+| Last message has a typing mistake | `git commit --amend` |
+| A commit was wrong, others have it already | `git revert abc123` |
+| Reset too far, all seems lost | `git reflog`, then `git reset --hard HEAD@{1}` |
+
+`revert` makes a *new* commit that undoes the old one: history stays honest. `reset` moves the branch back, as if it had never happened. Use `reset` only for what nobody else has seen.
+
+```shell A conflict, solved
+git switch -c new-price
+git commit -am "Raise the price"
+git switch main
+git merge new-price
+```
+
+If both sides changed the same line, Git stops and shows both between `<<<<<<<` and `>>>>>>>`. Delete the three marks, keep what's right (perhaps a mix of both), run the tests, and commit. A conflict isn't an error: it's a question only a person can answer.
+
+## 5 | deep
+### Objects, by hand
+```run Git's name for a file
+import hashlib
+def blob(text):
+    data = text.encode()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+print(blob("hello\n"))
+print(blob("hello!\n")[:12], "← one sign more, another name")
+```
+
+Try `echo hello | git hash-object --stdin`: it prints the same first line. The name follows from the content, so equal files are stored once, and any change in an old commit changes all names after it. A branch is a file with 41 characters in it: that's why it's free.
+
+# 5
+
+## 5 | start
+### Who changes what, when
+```picture flow Four friends, one book
+page | Take a copy | your own branch
+pencil | Write your chapter | nobody is disturbed
+people | Show it | “please read this”
+check | Put it in | when somebody said yes
+```
+
+The word for “please read this” is **pull request**. It shows only what's *different*, line by line, and there's room to talk beside each line.
+
+? Two people changed different chapters. What does Git do when both are put together?
+* It takes both, without asking
+- It asks which one is right
+- It keeps the newer one
+= Only the same lines, changed in two ways, need a person.
+
+## 6 | l1
+### One round, from start to finish
+```shell A small change, done properly
+git switch main && git pull
+git switch -c fix-tax-rounding
+git commit -am "Round tax once, at the end"
+git push -u origin fix-tax-rounding
+gh pr create --fill
+```
+
+| Good pull request | Bad one |
+| One thing, below 300 lines | Three features and a clean-up |
+| “Why” in the first sentence | “Updated files” |
+| Shows how it was tested | “Works for me” |
+| A picture, if something looks different | |
+
+```worked Why small ones win
+given: A reader finds most mistakes at up to 400 lines an hour, and gets tired after an hour
+find: What happens with 2,000 lines
+- Careful reading | 5 hours
+- What really happens | 10 minutes and “looks good”
+answer: Five changes of 400 lines are read, one of 2,000 is nodded through.
+```
+
+? Your branch is two weeks old, and `main` has moved on. What do you do before asking for a review?
+* Bring `main` into your branch, solve conflicts, run the tests
+- Nothing
+- Delete `main`
+= Whoever knows the change best should solve the conflicts: you.
+
+## 5 | l2
+### Words that help
+| Instead of | Better |
+| “This is wrong” | “With an empty list, this divides by 0. Is that meant to happen?” |
+| “Why did you do it like this?” | “I'd have expected a dict here. What's the reason for the list?” |
+| “Use X” | “X would save the loop. Not urgent” |
+| *(silence)* | “Nice, I didn't know this function” |
+
+Say how important it is: *must*, *could*, *question*. Read first **what** it's meant to do, then the tests, then the code. And look for what's missing: the empty case, the test, the note for users.
+
+When your own code is reviewed, answer each remark, even if only with “done”. “Good point, but I'd rather do that separately” is a fine answer, too.
+
+# 6
+
+## 6 | start
+### Order a tea over the web
+```sequence A guest and a waiter
+Browser -> Server : GET /menu
+Server --> Browser : 200 OK, the menu
+Browser -> Server : POST /orders, “1 tea”
+Server --> Browser : 201 Created, order number 7
+Browser -> Server : GET /orders/9
+Server --> Browser : 404 Not Found
+```
+
+| Word | In the tea shop |
+| GET | “May I see …?” Nothing changes |
+| POST | “I'd like a new …” |
+| DELETE | “Please cancel …” |
+| 200 | “Here you are” |
+| 404 | “We don't have that” |
+| 500 | “The kitchen is on fire” |
+
+? You see “404”. Whose mistake is it probably?
+* Mine: the address is wrong
+- The server is broken
+- The internet is down
+= Numbers beginning with 4 mean: something's wrong with the *question*. With 5: something's wrong over there.
+
+## 7 | l1
+### Take a request apart
+```run What's in an address?
+from urllib.parse import urlsplit, parse_qs, urlencode
+address = "https://api.example.com:443/v1/orders?city=New+Delhi&limit=2#top"
+u = urlsplit(address)
+print(u.scheme, "|", u.hostname, "|", u.port, "|", u.path)
+print(parse_qs(u.query))
+print(urlencode({"city": "Pimpri & Chinchwad", "limit": 2}))
+```
+
+Never glue the question part together by hand. A space, `&` or a letter such as ñ in a name would break the address. `urlencode` turns them into safe signs, and `requests.get(url, params={…})` does it for you.
+
+```shell The same request by hand
+curl -i "https://api.example.com/v1/orders?limit=2" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/json"
+```
+
+`-i` shows the headers of the answer as well. When a program can't reach a service, try it with `curl` first: then you know whether the program or the service is wrong. `$TOKEN` comes from the environment and doesn't stand in your history.
+
+? Where does a search word belong in a request that only reads?
+* Into the address, after the `?`
+- Into the body of a GET
+- Into the name of the server
+= GET requests can be stored, repeated and shared as a link. So everything that matters stands in the address.
+
+## 6 | l2
+### Decide by the first digit
+```run A small helper that knows what to do
+def next_step(status, retry_after=None):
+    if status < 300: return "use the answer"
+    if status == 401: return "log in again"
+    if status == 403: return "logged in, but not allowed: ask someone"
+    if status == 429: return f"too fast: wait {retry_after or 1} s, then again"
+    if status < 500: return "my request is wrong: don't repeat it"
+    return "their trouble: try again, waiting longer each time"
+for s in (200, 400, 401, 403, 404, 429, 503):
+    print(s, next_step(s, 30 if s == 429 else None))
+```
+
+Then look at the **headers**: `Content-Type` says whether it's really JSON. Many a program crashed because an error page came as HTML with the number 200. Then the body, and there first the shape: is it a list, or an object with the list inside?
+
+! A 200 doesn't always mean success. Some services answer `200 {"error": "no such user"}`. Read the documentation, and check for it once.
+
+## 4 | deep
+### ETag in practice
+```worked Save the traffic
+given: A list of 200 KB is asked for once a minute and changes once an hour
+find: The data a day, without and with `If-None-Match`
+- Without | 1,440 × 200 KB = 288 MB
+- With | 24 × 200 KB + 1,416 × about 0.3 KB = 5.2 MB
+answer: The server answers 304 without a body when nothing changed. The same tag protects writing: `If-Match` refuses a change that's based on an old version (412).
+```
+
+# 7
+
+## 6 | start
+### Ask for the weather
+```python
+import requests
+answer = requests.get("https://api.open-meteo.com/v1/forecast",
+                      params={"latitude": 18.52, "longitude": 73.86, "current": "temperature_2m"},
+                      timeout=10)
+answer.raise_for_status()
+print(answer.json()["current"]["temperature_2m"], "°C in Pune")
+```
+
+```run Read such an answer without the net
+import json
+text = '{"current": {"time": "2026-05-01T12:00", "temperature_2m": 38.4}, "current_units": {"temperature_2m": "°C"}}'
+data = json.loads(text)
+print(list(data))
+print(data["current"]["temperature_2m"], data["current_units"]["temperature_2m"])
+```
+
+`raise_for_status()` turns a bad number into an error you notice. Then you walk down the dictionary, one step at a time. Print `list(data)` first when you don't know the shape.
+
+? What happens without `timeout`?
+* The program may wait for ever
+- It waits 10 seconds
+- Python refuses
+= One dead server, and your nightly job hangs until somebody notices on Monday.
+
+## 7 | l1
+### Wait longer each time
+```run Three tries, with a little luck in between
+import random
+random.seed(1)
+class Flaky:
+    def __init__(self, bad): self.bad = bad
+    def get(self):
+        self.bad -= 1
+        return 503 if self.bad >= 0 else 200
+def fetch(server, tries=4):
+    waited = 0
+    for n in range(tries):
+        status = server.get()
+        if status == 200: return f"ok after {n + 1} tries, waited {waited:.1f} s"
+        if status < 500 and status != 429: return f"gave up at once: {status}"
+        waited += random.uniform(0, 2 ** n)
+    return f"gave up after {tries} tries"
+print(fetch(Flaky(2))); print(fetch(Flaky(9)))
+```
+
+1, 2, 4, 8 seconds: *exponential backoff*. The random part (*jitter*) keeps a thousand programs from knocking again in the same second. And only errors that can pass are repeated: 503 or 429 yes, 400 never.
+
+| Missing | What happens |
+| Timeout | Hangs for ever |
+| Checking the status | Works on with an error page |
+| Retry | One hiccup ruins the night |
+| A limit for retries | Hammers a sick server until it dies |
+
+! Repeating a POST may order twice. Send an **idempotency key**: a random number for this order. The server recognises the second try.
+
+? The server says 404. How often do you repeat?
+* Not at all
+- Three times
+- Until it works
+= What doesn't exist won't exist in two seconds.
+
+## 6 | l2
+### Page after page, without missing any
+```run A generator that turns pages
+def server(after=0, size=3):
+    rows = list(range(1, 9))
+    page = [r for r in rows if r > after][:size]
+    return {"items": page, "next": page[-1] if page and page[-1] < rows[-1] else None}
+def all_items():
+    after = 0
+    while after is not None:
+        answer = server(after)
+        yield from answer["items"]
+        after = answer["next"]
+print(list(all_items()))
+```
+
+With page *numbers*, a row slips through when somebody adds one while you're reading. “Everything after number 6” (*cursor*) can't lose any.
+
+```worked How long does it take?
+given: 50,000 rows, 100 a page, 0.3 s a call, at most 10 calls a second
+find: The time one after another, and with 5 at once
+- Calls | 500
+- One after another | 150 s
+- Five at once | 30 s, about 17 calls a second would be too many: limited to 10, so 50 s
+answer: 50 seconds. The limit of the service decides, not your computer.
+```
+
+> Store each answer as it came, before you change anything. If you find a mistake tomorrow, you don't have to ask 500 times again.
+
+## 2 | deep
+### Circuit breaker
+After, say, five failures in a row, stop asking for 30 seconds and answer at once with a stand-in. Then let a single call try. Without it, all your threads wait for a dead service, and *your* service dies along with it: a cascade.
+
+# 8
+
+## 5 | start
+### Your first test in two minutes
+```run One function, three questions
+def discount(total):
+    return total * 0.9 if total > 500 else total
+def test_small(): assert discount(100) == 100
+def test_large(): assert discount(1000) == 900
+def test_edge():  assert discount(500) == 500
+for test in (test_small, test_large, test_edge):
+    test(); print("passed:", test.__name__)
+```
+
+Change `>` to `>=` and run again: only `test_edge` complains, and it says exactly where. That's how a test earns its keep, on the day somebody “just quickly” changes something.
+
+? When should a test fail at least once?
+* Right after writing it, before the code is there or by breaking it on purpose
+- Never
+- At the customer's
+= A test that can't fail checks nothing. See it red once.
+
+## 7 | l1
+### Many cases, one test
+```python
+import pytest
+from shop import discount
+
+@pytest.mark.parametrize("total, expected", [(0, 0), (500, 500), (501, 450.9), (1000, 900)])
+def test_discount(total, expected):
+    assert discount(total) == pytest.approx(expected)
+
+def test_refuses_negative():
+    with pytest.raises(ValueError, match="negative"):
+        discount(-1)
+```
+
+```run What parametrize does
+def discount(total):
+    if total < 0: raise ValueError("negative total")
+    return total * 0.9 if total > 500 else total
+for total, expected in [(0, 0), (500, 500), (501, 450.9), (1000, 900)]:
+    print(f"test_discount[{total}-{expected}]", "PASSED" if abs(discount(total) - expected) < 1e-6 else "FAILED")
+```
+
+Each row is a test of its own, so you see all failures and not only the first.
+
+| Command | Does |
+| `pytest -x` | Stops at the first failure |
+| `pytest -k discount` | Only tests with that word |
+| `pytest --lf` | Only those that failed last time |
+| `pytest --cov` | Which lines were never run |
+
+> Name a test like a sentence: `test_empty_cart_costs_nothing`. When it fails at night, the name alone tells you what broke.
+
+? 100 percent of the lines are covered. Is the program right?
+* No: covered means *run*, not *checked*
+- Yes
+- Only for small programs
+= A test without `assert` covers everything and proves nothing.
+
+## 5 | l2
+### Hand things in from outside
+```run A clock and a store you can control
+from datetime import date
+def greeting(name, today):
+    return f"Happy New Year, {name}!" if (today.month, today.day) == (1, 1) else f"Hello, {name}"
+class FakeStore:
+    def __init__(self): self.rows = []
+    def save(self, row): self.rows.append(row)
+def order(item, store): store.save({"item": item}); return len(store.rows)
+print(greeting("Asha", date(2027, 1, 1)), "|", greeting("Asha", date(2027, 1, 2)))
+s = FakeStore(); order("tea", s); print(order("dosa", s), s.rows)
+```
+
+If the function asked for `date.today()` itself, the first case could only be tested once a year. For a model, test what must hold: the output has the right shape, probabilities add up to 1, a larger flat isn't cheaper with all else equal, and the score on a small fixed set stays above a limit.
+
+## 2 | deep
+### Is the test suite any good?
+**Mutation testing** answers it: a tool (`mutmut`) changes `<` to `<=`, deletes a line, swaps + and −, and runs the tests. Changes that nobody notices mark holes. A hundred percent of coverage with half of the mutants alive is common.
+
+# 9
+
+## 5 | start
+### Ask for the way, then walk it once
+```picture flow Your first morning in strange code
+book | Read the README | what is it for?
+runner | Run it | does it start?
+eye | Look at one screen | which button?
+magnifier | Search its words | `git grep "Pay now"`
+pin | Note the path | button → function → table
+```
+
+After an hour, you know *one* street from beginning to end. That's worth more than a glance at every house. Tomorrow you walk a second one, and in two weeks the map draws itself.
+
+? You understand nothing in a file with 2,000 lines. What do you do?
+* Look only at the names of the functions first
+- Read from line 1 to 2,000
+- Rewrite it
+= The names are the table of contents.
+
+## 6 | l1
+### Four questions to Git
+```shell Let the history explain it
+git log --oneline -15 -- src/tax.py
+git blame -L 40,60 src/tax.py
+git log -S "0.18" --oneline
+git shortlog -sn --since="1 year"
+```
+
+Which files change most? Who wrote this line, and with what reason? When did this number come in? Whom can I ask? The answers are often in no document, and always in here.
+
+```run Find the important files
+import re
+from collections import Counter
+log = "src/tax.py src/cart.py\nsrc/tax.py\nsrc/tax.py src/pay.py\nREADME.md\nsrc/cart.py src/tax.py"
+print(Counter(re.findall(r"\S+\.py", log)).most_common(3))
+```
+
+Files that change often *and* are long are where bugs live. Begin there. A file nobody has touched in four years probably works.
+
+> Write down each word you don't know: “What's a *settlement* here?” Half of strange code is strange *business*.
+
+## 6 | l2
+### Pin it down before you touch it
+```run A test for what is, not for what should be
+def old_price(n, vip):
+    p = n * 100
+    if n > 10: p = p * 0.9
+    if vip: p = p - 50
+    if p < 0: p = 0
+    return p
+golden = {(n, vip): old_price(n, vip) for n in (0, 1, 10, 11, 50) for vip in (False, True)}
+def new_price(n, vip):
+    rate = 90 if n > 10 else 100
+    return max(0, n * rate - (50 if vip else 0))
+print("differences:", {k: (v, new_price(*k)) for k, v in golden.items() if new_price(*k) != v} or "none")
+```
+
+This is a **characterisation test**. It doesn't ask whether the old behaviour is *right*, only whether it's still the same. Perhaps somebody relies on the strange 50 rupees. Once it's pinned down, you can tidy up without fear, and change the rule itself later, in a separate commit.
+
+! “I'll just rewrite it, that's quicker” is nearly always wrong. The ugly `if` in line 214 is a customer from 2019 who called at night.
+
+# 10
+
+## 6 | start
+### A counter in twelve lines
+```python
+from fastapi import FastAPI
+app = FastAPI()
+
+@app.get("/count")
+def count(text: str):
+    return {"words": len(text.split()), "letters": len(text)}
+```
+
+Start it with `uvicorn main:app --reload`, and open `http://localhost:8000/count?text=hello there`. You get `{"words": 2, "letters": 11}`. And under `/docs` there's a finished page where anybody can try it: FastAPI writes it from your type hints.
+
+```picture flow What happens with your sentence
+globe | Someone opens the address |
+door | The app finds the function | `/count` → `count`
+gear | It counts |
+letter | The answer goes back | as JSON
+```
+
+? Somebody calls `/count` without a text. What comes back?
+* 422, with a sentence that `text` is missing
+- 0 words
+- The app crashes
+= The type hint `text: str` without a default means: it's needed. FastAPI checks it before your function is called.
+
+## 6 | l1
+### Describe what goes in and out
+```run Check the input at the door
+from pydantic import BaseModel, Field, ValidationError
+class Flat(BaseModel):
+    m2: float = Field(gt=0, le=1000)
+    rooms: int = Field(ge=1, le=20)
+    city: str
+print(Flat(m2="65", rooms=2, city="Pune"))
+try:
+    Flat(m2=-5, rooms="many", city="Pune")
+except ValidationError as e:
+    for problem in e.errors():
+        print(problem["loc"][0], "→", problem["msg"])
+```
+
+`"65"` becomes 65.0, and nonsense is refused, with a reason for *each* field. So your function only ever sees good values. Load the model **once** when the app starts, not at each call: loading may take seconds, and predicting takes milliseconds.
+
+? Where do you load the model file?
+* Once, at the start of the app
+- In the function, at each call
+- In the browser
+= Otherwise each visitor waits for the loading.
+
+## 6 | l2
+### From your laptop to the world
+| Step | Check |
+| `requirements.txt` with versions | Does it start in a fresh folder? |
+| Listen on `0.0.0.0` and the port from `$PORT` | Otherwise nobody outside gets in |
+| Keys as environment variables | `git grep` finds none in the code |
+| `/health` answers 200 | The platform restarts it when it doesn't |
+| HTTPS | The platform does it for you |
+| A limit for each visitor | 60 calls a minute, for example |
+
+```worked Can it take the crowd?
+given: One prediction takes 50 ms, one process, and 30 visitors come in one second
+find: How long the last one waits
+- In one second | 1000 ÷ 50 = 20 predictions
+- 30 visitors | 1.5 s of work
+answer: The last one waits 1.5 seconds. Two processes halve it. Measure this before you show the link to your whole college.
+```
+
+! Free platforms put a service to sleep when nobody calls. The first visitor then waits up to a minute. Open the page yourself five minutes before the demo.
