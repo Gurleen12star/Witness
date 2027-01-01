@@ -62,6 +62,7 @@ const SimulationTab = lazy(() =>
   import("../sim/SimulationTab").then((m) => ({ default: m.SimulationTab })),
 );
 const SimRoom = lazy(() => import("../sim/SimRoom").then((m) => ({ default: m.SimRoom })));
+const PairRoom = lazy(() => import("../pair/PairRoom").then((m) => ({ default: m.PairRoom })));
 const PracticeTab = lazy(() => import("./PracticeTab").then((m) => ({ default: m.PracticeTab })));
 const RoadmapsTab = lazy(() => import("./RoadmapsTab").then((m) => ({ default: m.RoadmapsTab })));
 const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m.ProjectView })));
@@ -357,6 +358,23 @@ export function DeskPage({
           student={student}
           onLeave={() => navigate({ tab: "simulation" })}
           onFinished={() => void refresh()}
+        />
+      </Suspense>
+    );
+
+  if (route.tab === "hiring" && route.view?.startsWith("pair-"))
+    return (
+      <Suspense
+        fallback={
+          <main id="ai-main" className="grid min-h-dvh place-items-center bg-canvas text-muted">
+            Preparing the room…
+          </main>
+        }
+      >
+        <PairRoom
+          key={route.view}
+          id={route.view}
+          onLeave={() => navigate({ tab: "hiring", view: "pair" })}
         />
       </Suspense>
     );

@@ -38,6 +38,9 @@ export type HiringDesk = {
   /** The AI interview, made for one job. */
   interviewHref: string;
   onInterview: () => void;
+  /** The rounds where the candidate works with an AI assistant. */
+  pairHref: string;
+  onPair: () => void;
 };
 
 type Props = { desk: HiringDesk; source: LearnSource; journey: string | null };
@@ -102,6 +105,33 @@ function InterviewBanner({ desk }: { desk: HiringDesk }) {
   );
 }
 
+function PairBanner({ desk }: { desk: HiringDesk }) {
+  return (
+    <a
+      href={desk.pairHref}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+        event.preventDefault();
+        desk.onPair();
+      }}
+      className="dash-rise dash-lift group flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-2xl border border-line-strong bg-canvas p-5 [--dash-delay:60ms] sm:p-6"
+    >
+      <span className="min-w-0 flex-1 basis-72">
+        <span className="block text-[1.1875rem] leading-tight font-semibold tracking-[-0.01em]">
+          AI coding rounds
+        </span>
+        <span className="mt-1.5 block max-w-[62ch] text-[0.9375rem] text-pretty text-muted">
+          Sixty minutes with an assistant that writes for you and is sometimes wrong. You steer it,
+          check every change, and explain the result.
+        </span>
+      </span>
+      <span className="inline-flex min-h-10 w-fit items-center rounded-lg bg-ink px-4 text-[0.875rem] font-semibold text-canvas">
+        See the rounds
+      </span>
+    </a>
+  );
+}
+
 /** Companies offered before a student searches or asks for more. */
 const SUGGESTED = 5;
 
@@ -141,7 +171,10 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
     <div className="space-y-8">
       <TabHeading title={desk.title ?? "Hiring journeys"} lead={desk.lead} />
 
-      <InterviewBanner desk={desk} />
+      <div className="grid min-w-0 gap-4">
+        <InterviewBanner desk={desk} />
+        <PairBanner desk={desk} />
+      </div>
 
       <section
         aria-labelledby="pick-title"

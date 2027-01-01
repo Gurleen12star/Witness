@@ -96,6 +96,10 @@
     "./questions": {
       "types": "./dist/desk/questions.d.ts",
       "default": "./dist/desk/questions.js"
+    },
+    "./pair": {
+      "types": "./dist/pair/index.d.ts",
+      "default": "./dist/pair/index.js"
     }
   },
   "files": [

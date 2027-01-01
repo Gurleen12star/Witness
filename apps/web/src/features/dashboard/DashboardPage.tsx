@@ -30,6 +30,7 @@ const SimRoom = lazy(() => import("../sim/SimRoom").then((m) => ({ default: m.Si
 /** A round's id in the address, as the id of its room. */
 const roomIdOf = (round: string) => (/^(?:fs|r)-/.test(round) ? round : `r-${round}`);
 const loadRoom = (id: string) => import("@witness/content/rooms").then((m) => m.loadRoom(id));
+const PairRoom = lazy(() => import("../pair/PairRoom").then((m) => ({ default: m.PairRoom })));
 const RepoTab = lazy(() => import("./RepoTab").then((module) => ({ default: module.RepoTab })));
 const CollegeTab = lazy(() =>
   import("../college/CollegeTab").then((module) => ({ default: module.CollegeTab })),
@@ -262,6 +263,26 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
           allLabel="All repo rounds"
           onLeave={() => navigate({ tab: "repo", course: null, practiceCourse: null })}
           onFinished={() => void refresh("workspace")}
+        />
+      </Suspense>
+    );
+
+  // So does a round with the AI assistant.
+  if (route.tab === "hiring" && route.view?.startsWith("pair-"))
+    return (
+      <Suspense
+        fallback={
+          <main id="main" className="grid min-h-dvh place-items-center bg-canvas text-muted">
+            Preparing the room…
+          </main>
+        }
+      >
+        <PairRoom
+          key={route.view}
+          id={route.view}
+          onLeave={() =>
+            navigate({ tab: "hiring", course: null, practiceCourse: null, view: "pair" })
+          }
         />
       </Suspense>
     );

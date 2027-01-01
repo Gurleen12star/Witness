@@ -28,9 +28,12 @@ const InterviewTab = lazy(() =>
   import("../interview/InterviewTab").then((m) => ({ default: m.InterviewTab })),
 );
 
+const PairShelf = lazy(() => import("../pair/PairShelf").then((m) => ({ default: m.PairShelf })));
+
 const PARTS = [
   { view: undefined, label: "Companies" },
   { view: "interview", label: "AI interview" },
+  { view: "pair", label: "AI coding round" },
   { view: "roles", label: "Role paths" },
   { view: "topics", label: "Questions by topic" },
   { view: "check", label: "Check a job advert" },
@@ -112,6 +115,8 @@ export function HiringTab({
       onNavigate({ tab: "learn", ...(isDeskCourseId(course) ? { course } : {}) }),
     interviewHref: searchFor({ tab: "hiring", view: "interview" }),
     onInterview: () => onNavigate({ tab: "hiring", view: "interview" }),
+    pairHref: searchFor({ tab: "hiring", view: "pair" }),
+    onPair: () => onNavigate({ tab: "hiring", view: "pair" }),
     onRepo: () => onNavigate({ tab: "simulation", ...(mine ? { role: mine } : {}) }),
   };
   if (route.role)
@@ -128,7 +133,18 @@ export function HiringTab({
   // A link from before, to a company's sheet, opens its journey.
   const journey = route.round ?? (route.company ? `${JOURNEY[track]}${route.company}` : null);
   if (journey) return <Journeys desk={desk} source={source} journey={journey} />;
-  if (route.view === "interview" && track !== "ai_ml" && track !== "data_science")
+  const shelf = (
+    <PairShelf
+      track={track}
+      href={(round) => searchFor({ tab: "hiring", view: round })}
+      onOpen={(round) => onNavigate({ tab: "hiring", view: round })}
+    />
+  );
+  if (
+    (route.view === "interview" || route.view === "pair") &&
+    track !== "ai_ml" &&
+    track !== "data_science"
+  )
     return (
       <div className="grid min-w-0 gap-6">
         <a
@@ -142,8 +158,12 @@ export function HiringTab({
         >
           All of Hiring
         </a>
-        <Suspense fallback={<p className="py-10 text-muted">Opening the interview…</p>}>
-          <InterviewTab track={track} source={source} role={state.answers.role} />
+        <Suspense fallback={<p className="py-10 text-muted">Opening…</p>}>
+          {route.view === "pair" ? (
+            shelf
+          ) : (
+            <InterviewTab track={track} source={source} role={state.answers.role} />
+          )}
         </Suspense>
       </div>
     );
@@ -164,6 +184,8 @@ export function HiringTab({
         <Suspense fallback={<p className="py-10 text-muted">Opening the interview…</p>}>
           <InterviewTab track={track} source={source} role={state.answers.role} />
         </Suspense>
+      ) : view === "pair" ? (
+        <Suspense fallback={<p className="py-10 text-muted">Opening…</p>}>{shelf}</Suspense>
       ) : view === "check" ? (
         <CompanyCheckView notes={notes} onNotes={keep} fallback={mine} onNavigate={onNavigate} />
       ) : view === "topics" ? (
