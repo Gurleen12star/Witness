@@ -100,6 +100,10 @@
     "./pair": {
       "types": "./dist/pair/index.d.ts",
       "default": "./dist/pair/index.js"
+    },
+    "./match": {
+      "types": "./dist/match/index.d.ts",
+      "default": "./dist/match/index.js"
     }
   },
   "files": [

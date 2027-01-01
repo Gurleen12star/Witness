@@ -41,6 +41,9 @@ export type HiringDesk = {
   /** The rounds where the candidate works with an AI assistant. */
   pairHref: string;
   onPair: () => void;
+  /** The student's resume against a job advert. */
+  matchHref: string;
+  onMatch: () => void;
 };
 
 type Props = { desk: HiringDesk; source: LearnSource; journey: string | null };
@@ -105,30 +108,48 @@ function InterviewBanner({ desk }: { desk: HiringDesk }) {
   );
 }
 
-function PairBanner({ desk }: { desk: HiringDesk }) {
+/** The other two ways to get ready for one job, side by side under the interview. */
+function MoreWays({ desk }: { desk: HiringDesk }) {
+  const ways = [
+    {
+      title: "AI coding rounds",
+      text: "Sixty minutes with an assistant that writes for you and is sometimes wrong. Steer it, check every change, explain the result.",
+      action: "See the rounds",
+      href: desk.pairHref,
+      open: desk.onPair,
+    },
+    {
+      title: "Resume and job match",
+      text: "What an advert asks for, what your resume really shows, and what to learn or write next. Read in your browser only.",
+      action: "Compare them",
+      href: desk.matchHref,
+      open: desk.onMatch,
+    },
+  ];
   return (
-    <a
-      href={desk.pairHref}
-      onClick={(event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
-        event.preventDefault();
-        desk.onPair();
-      }}
-      className="dash-rise dash-lift group flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-2xl border border-line-strong bg-canvas p-5 [--dash-delay:60ms] sm:p-6"
-    >
-      <span className="min-w-0 flex-1 basis-72">
-        <span className="block text-[1.1875rem] leading-tight font-semibold tracking-[-0.01em]">
-          AI coding rounds
-        </span>
-        <span className="mt-1.5 block max-w-[62ch] text-[0.9375rem] text-pretty text-muted">
-          Sixty minutes with an assistant that writes for you and is sometimes wrong. You steer it,
-          check every change, and explain the result.
-        </span>
-      </span>
-      <span className="inline-flex min-h-10 w-fit items-center rounded-lg bg-ink px-4 text-[0.875rem] font-semibold text-canvas">
-        See the rounds
-      </span>
-    </a>
+    <ul className="grid min-w-0 gap-4 md:grid-cols-2">
+      {ways.map((way) => (
+        <li key={way.title} className="min-w-0">
+          <a
+            href={way.href}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+              event.preventDefault();
+              way.open();
+            }}
+            className="dash-rise dash-lift flex h-full min-w-0 flex-col rounded-2xl border border-line-strong bg-canvas p-5 [--dash-delay:60ms] sm:p-6"
+          >
+            <span className="text-[1.1875rem] leading-tight font-semibold tracking-[-0.01em]">
+              {way.title}
+            </span>
+            <span className="mt-1.5 text-[0.9375rem] text-pretty text-muted">{way.text}</span>
+            <span className="mt-auto pt-4 text-[0.875rem] font-semibold text-signal">
+              {way.action}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -173,7 +194,7 @@ function HiringIndex({ desk }: { desk: HiringDesk }) {
 
       <div className="grid min-w-0 gap-4">
         <InterviewBanner desk={desk} />
-        <PairBanner desk={desk} />
+        <MoreWays desk={desk} />
       </div>
 
       <section

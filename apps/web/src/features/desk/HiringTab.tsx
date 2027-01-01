@@ -9,15 +9,26 @@ import {
   type SimRoleId,
 } from "@witness/shared";
 import type { LearnSource } from "@/features/workspace/source";
-import { lazy, Suspense, type CSSProperties, useState } from "react";
+import { lazy, Suspense, type CSSProperties, useMemo, useState } from "react";
 import { Ring } from "@/features/dashboard/parts";
 import { RoleScene } from "../sim/RoleScene";
 import { simResults } from "../sim/scores";
 import { CompanyCheckView } from "./CompanyCheckView";
+import { DESK_PAGE } from "./desk-home";
 import { DESKS } from "./desks";
 import { loadNotes, saveNotes, type HiringNotes } from "./hiring-store";
 import { HiringTab as Journeys, type HiringDesk } from "../hiring/HiringTab";
-import { plainClick, searchFor, taskHref, testPage, tasksById, type DeskRoute } from "./model";
+import {
+  courseById,
+  courseProgress,
+  doneSets,
+  plainClick,
+  searchFor,
+  taskHref,
+  testPage,
+  tasksById,
+  type DeskRoute,
+} from "./model";
 import { Arrow, ViewHead } from "./parts";
 import { PartsNav } from "./PartsNav";
 import { PLAN_ROLE, readyFor } from "./ready";
@@ -30,10 +41,13 @@ const InterviewTab = lazy(() =>
 
 const PairShelf = lazy(() => import("../pair/PairShelf").then((m) => ({ default: m.PairShelf })));
 
+const MatchView = lazy(() => import("../match/MatchView").then((m) => ({ default: m.MatchView })));
+
 const PARTS = [
   { view: undefined, label: "Companies" },
   { view: "interview", label: "AI interview" },
   { view: "pair", label: "AI coding round" },
+  { view: "match", label: "Resume match" },
   { view: "roles", label: "Role paths" },
   { view: "topics", label: "Questions by topic" },
   { view: "check", label: "Check a job advert" },
@@ -71,6 +85,7 @@ export function HiringTab({
     setNotes(next);
     saveNotes(next);
   };
+  const done = useMemo(() => doneSets(state), [state]);
   const mine = PLAN_ROLE[state.answers.role ?? ""];
   const first = state.answers.companies?.[0];
   const words = DESKS[track].hiring;
@@ -117,6 +132,8 @@ export function HiringTab({
     onInterview: () => onNavigate({ tab: "hiring", view: "interview" }),
     pairHref: searchFor({ tab: "hiring", view: "pair" }),
     onPair: () => onNavigate({ tab: "hiring", view: "pair" }),
+    matchHref: searchFor({ tab: "hiring", view: "match" }),
+    onMatch: () => onNavigate({ tab: "hiring", view: "match" }),
     onRepo: () => onNavigate({ tab: "simulation", ...(mine ? { role: mine } : {}) }),
   };
   if (route.role)
@@ -133,6 +150,15 @@ export function HiringTab({
   // A link from before, to a company's sheet, opens its journey.
   const journey = route.round ?? (route.company ? `${JOURNEY[track]}${route.company}` : null);
   if (journey) return <Journeys desk={desk} source={source} journey={journey} />;
+  const match = (
+    <MatchView
+      from={DESK_PAGE[track]}
+      share={(id) => {
+        const course = isDeskCourseId(id) ? courseById(id) : undefined;
+        return course ? courseProgress(course, done).share : null;
+      }}
+    />
+  );
   const shelf = (
     <PairShelf
       track={track}
@@ -141,7 +167,7 @@ export function HiringTab({
     />
   );
   if (
-    (route.view === "interview" || route.view === "pair") &&
+    (route.view === "interview" || route.view === "pair" || route.view === "match") &&
     track !== "ai_ml" &&
     track !== "data_science"
   )
@@ -161,6 +187,8 @@ export function HiringTab({
         <Suspense fallback={<p className="py-10 text-muted">Opening…</p>}>
           {route.view === "pair" ? (
             shelf
+          ) : route.view === "match" ? (
+            match
           ) : (
             <InterviewTab track={track} source={source} role={state.answers.role} />
           )}
@@ -186,6 +214,8 @@ export function HiringTab({
         </Suspense>
       ) : view === "pair" ? (
         <Suspense fallback={<p className="py-10 text-muted">Opening…</p>}>{shelf}</Suspense>
+      ) : view === "match" ? (
+        <Suspense fallback={<p className="py-10 text-muted">Opening…</p>}>{match}</Suspense>
       ) : view === "check" ? (
         <CompanyCheckView notes={notes} onNotes={keep} fallback={mine} onNavigate={onNavigate} />
       ) : view === "topics" ? (
