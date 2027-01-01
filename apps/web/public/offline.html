@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <title>No internet | Witness</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Self-contained on purpose: this page must never depend on the app's own files. -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --canvas: #ffffff;
+        --ink: #0a0a0a;
+        --muted: #5c5c5a;
+        --line: #e2e2e0;
+        --signal: #c2410c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #000000;
+          --ink: #f5f5f5;
+          --muted: #a1a1a1;
+          --line: #262626;
+          --signal: #ff6b1a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        overflow-wrap: anywhere;
+        padding: 1.5rem;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          1rem/1.6 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 32rem;
+        border-top: 2px solid var(--signal);
+        padding-top: 1.5rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem);
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0.75rem 0 0;
+        color: var(--muted);
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1.75rem;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        height: 2.75rem;
+        padding: 0 1.25rem;
+        border-radius: 0.5rem;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      a.primary {
+        background: var(--ink);
+        color: var(--canvas);
+      }
+      a.secondary {
+        border: 1px solid var(--line);
+        color: var(--ink);
+      }
+      a:focus-visible {
+        outline: 2px solid var(--signal);
+        outline-offset: 3px;
+      }
+      ul {
+        padding-left: 1.2rem;
+      }
+      li {
+        margin-top: 0.4rem;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>No internet</h1>
+      <p>
+        This page isn't kept on this device yet. Pages you opened before still work, and so does
+        every course you saved.
+      </p>
+      <ul>
+        <li><a href="/dashboard/">Full stack</a></li>
+        <li><a href="/ai/">AI and machine learning</a></li>
+        <li><a href="/data/">Data science</a></li>
+        <li><a href="/dsa/">DSA</a></li>
+        <li><a href="/fundamentals/">CS fundamentals</a></li>
+        <li><a href="/hft/">High-frequency trading</a></li>
+      </ul>
+    </main>
+  </body>
+</html>

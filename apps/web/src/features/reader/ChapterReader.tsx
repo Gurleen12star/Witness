@@ -1,4 +1,4 @@
-import type { Block, Files, Flowchart } from "@witness/shared";
+import type { Block, CourseId, Files, Flowchart } from "@witness/shared";
 import {
   useCallback,
   useEffect,
@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { HindiNote, type HindiSections } from "@/features/hindi/HindiNote";
 import type { ServerRun } from "@/features/python/PyCell";
 import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
 import { RichText } from "@/features/workspace/blocks/RichText";
@@ -42,6 +43,8 @@ type Props = {
   finish: { label: string; go: () => void };
   /** The element that scrolls, when that isn't the page. */
   scroller?: RefObject<HTMLElement | null> | undefined;
+  /** The module whose main idea can be read in Hindi. */
+  hindi?: { course: CourseId; module: string } | undefined;
   /** Shown under the contents: the module's other parts. */
   beside?: ReactNode;
 };
@@ -83,6 +86,7 @@ export function ChapterReader({
   after,
   finish,
   scroller,
+  hindi,
   beside,
 }: Props) {
   const [answered, setAnswered] = useState<Set<string>>(new Set());
@@ -90,6 +94,7 @@ export function ChapterReader({
   const [read, setRead] = useState(0);
   const [saving, setSaving] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [inHindi, setInHindi] = useState<HindiSections | null>(null);
   const page = useRef<HTMLElement>(null);
   const loaded = sections !== null;
 
@@ -293,6 +298,9 @@ export function ChapterReader({
                 ))}
             </dl>
           )}
+          {hindi && (
+            <HindiNote key={hindi.module} {...hindi} sections={sections} onSections={setInHindi} />
+          )}
           {loaded && (
             <details className="mt-5 rounded-xl border border-line lg:hidden">
               <summary className="cursor-pointer px-3 py-2.5 text-[0.9375rem] font-semibold">
@@ -326,9 +334,9 @@ export function ChapterReader({
                   </span>
                   <span className="min-w-0 break-words">{section.title}</span>
                 </h2>
-                <div className="max-w-[50rem]">
+                <div className="max-w-[50rem]" lang={inHindi?.[section.id] ? "hi" : undefined}>
                   <LessonBlocks
-                    blocks={section.blocks}
+                    blocks={inHindi?.[section.id] ?? section.blocks}
                     answered={answered}
                     onAnswered={(check) => setAnswered((set) => new Set(set).add(check))}
                     onTry={onTry ?? (() => undefined)}

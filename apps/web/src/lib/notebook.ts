@@ -30,6 +30,8 @@ const DEVICE = new Set(
     "think-tab",
     "tour-done",
     "ai-round-intro",
+    "data-saver",
+    "hindi",
   ].map((name) => PREFIX + name),
 );
 
@@ -135,6 +137,8 @@ async function send(leaving = false): Promise<void> {
 
 /** Takes the last student's work off this browser. */
 function clear() {
+  // The account's answers kept for reading without internet are this student's too (see sw.js).
+  if ("caches" in globalThis) void caches.delete("witness-answers").catch(() => undefined);
   for (const store of [localStorage, sessionStorage])
     for (const key of Object.keys(store))
       if (key.startsWith(PREFIX) && !DEVICE.has(key)) store.removeItem(key);

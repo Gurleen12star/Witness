@@ -24,6 +24,8 @@ export default defineConfig({
   reporter: CI ? [["github"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // A service worker answers before a test can; only the offline tests have one.
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

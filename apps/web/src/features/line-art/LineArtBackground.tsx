@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { prefersReducedMotion, subscribeToMotion } from "@/lib/motion";
+import { savesData } from "@/lib/saver";
 import { subscribeToTheme } from "@/lib/theme";
 import type { LineArtController } from "./renderer";
 
@@ -13,7 +14,7 @@ export function LineArtBackground() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || typeof window.matchMedia !== "function") return;
+    if (!canvas || typeof window.matchMedia !== "function" || savesData()) return;
 
     let controller: LineArtController | undefined;
     let cancelled = false;

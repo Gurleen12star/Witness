@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Witness",
   "short_name": "Witness",
   "description": "AI can write code. Can you? Learn to code, not to prompt.",
@@ -27,5 +28,27 @@
     }
   ],
   "lang": "en-IN",
-  "categories": ["education", "developer tools"]
+  "categories": [
+    "education",
+    "developer tools"
+  ],
+  "scope": "/",
+  "shortcuts": [
+    {
+      "name": "Full stack",
+      "url": "/dashboard/"
+    },
+    {
+      "name": "AI and machine learning",
+      "url": "/ai/"
+    },
+    {
+      "name": "DSA",
+      "url": "/dsa/"
+    },
+    {
+      "name": "CS fundamentals",
+      "url": "/fundamentals/"
+    }
+  ]
 }

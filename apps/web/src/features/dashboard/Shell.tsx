@@ -59,7 +59,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
         Skip to the content
       </a>
       <header className="dash-header sticky top-0 z-30 border-b border-line bg-canvas/[0.97] supports-[backdrop-filter]:bg-canvas/75">
-        <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[1320px] min-[1700px]:max-w-[1640px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "dashboard" })} />
           <div className="shrink-0">
             <TrackSwitch current="full_stack" from="dashboard" />
@@ -67,11 +67,11 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
           <TabBar
             route={route}
             go={go}
-            className="ml-1 hidden xl:flex 2xl:ml-4"
+            className="ml-1 hidden xl:flex min-[1700px]:ml-4"
             menuOpen={Boolean(menu)}
             onMenu={toggleMenu}
           />
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {preview && (
               <span
                 className="hidden text-[0.75rem] text-muted lg:inline xl:hidden min-[1760px]:inline"
@@ -172,7 +172,7 @@ function TabBar({
   }, [route.tab, mobile]);
 
   return (
-    <nav aria-label="Dashboard" className={`relative ${className}`}>
+    <nav aria-label="Dashboard" className={`relative min-w-0 ${className}`}>
       <ul
         ref={list}
         className="relative flex min-w-0 items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -181,12 +181,15 @@ function TabBar({
           const open = navTabOf(route.tab) === tab.id;
           return (
             <Fragment key={tab.id}>
-              <li className="flex shrink-0 items-center">
+              {/* On a small laptop the bar is full, and the initials at its end lead there too. */}
+              <li
+                className={`flex shrink-0 items-center ${!mobile && tab.id === "profile" ? "max-[1759px]:hidden" : ""}`}
+              >
                 <a
                   href={searchFor({ tab: tab.id, course: null, practiceCourse: null })}
                   onClick={go(tab.id)}
                   aria-current={open ? "page" : undefined}
-                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 xl:px-2 2xl:px-3 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
+                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 xl:px-2 min-[1700px]:px-3 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
                 >
                   {tab.label}
                 </a>

@@ -12,6 +12,7 @@ import {
   inlineScriptHashes,
   securityHeaders,
 } from "./headers-lib.mjs";
+import { offlineList } from "./offline-lib.mjs";
 import {
   assertInOrder,
   atDepth,
@@ -120,5 +121,11 @@ const csp = buildCsp({
 const headers = securityHeaders(csp);
 await writeFile(`${distDir}/_headers`, buildHeadersFile(headers));
 await writeFile(`${distDir}/staticwebapp.config.json`, buildAzureConfig(headers));
+
+// What a saved course needs besides its lessons (see public/sw.js). A preview has no service worker.
+if (!relativeBase) {
+  const manifest = JSON.parse(await readFile(`${distDir}/.vite/manifest.json`, "utf8"));
+  await writeFile(`${distDir}/offline.json`, JSON.stringify(offlineList(manifest)));
+}
 
 await rm(ssrDir, { recursive: true, force: true });

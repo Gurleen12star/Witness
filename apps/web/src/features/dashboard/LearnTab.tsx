@@ -1,4 +1,5 @@
 import { ShelfCard } from "@/features/desk/cards";
+import { SaveCourse } from "@/features/offline/SaveCourse";
 import { PlayShelf } from "@/features/play/PlayShelf";
 import type { Look } from "@/features/desk/look";
 import { PRACTICE_META } from "./practice-meta";
@@ -366,6 +367,13 @@ function Roadmap({
                   Adds it to your workspace's course map.
                 </span>
               )}
+              <SaveCourse
+                id={course.id}
+                title={course.title}
+                lessons={course.levels.flatMap((level) =>
+                  level.modules.flatMap((module) => (module.ready ? module.lessonIds : [])),
+                )}
+              />
             </div>
           )
         )}

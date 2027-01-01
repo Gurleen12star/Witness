@@ -4,6 +4,7 @@ import type * as MonacoSetup from "./monaco-setup";
 import { explainAt, explainWord } from "@witness/content";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
 import { codeFont, familyOf, loadCodeFont, useCodeFont } from "./font-state";
+import { useSaver } from "@/lib/saver";
 import { PlainEditor } from "./PlainEditor";
 
 type Monaco = typeof MonacoSetup;
@@ -81,8 +82,13 @@ const getServerTheme = () => "light" as const;
 export function CodeEditor(props: Props) {
   const [api, setApi] = useState<Monaco | null>(null);
   const [failed, setFailed] = useState(false);
+  const saver = useSaver();
+  const [asked, setAsked] = useState(false);
+  // Downloaded already, it costs nothing more.
+  const waits = saver && !asked && !loading;
 
   useEffect(() => {
+    if (waits) return;
     let live = true;
     loadMonaco().then(
       (loaded) => live && setApi(loaded),
@@ -91,10 +97,10 @@ export function CodeEditor(props: Props) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [waits]);
 
   if (!api || failed) {
-    return (
+    const plain = (
       <PlainEditor
         value={props.value}
         onChange={props.onChange}
@@ -105,6 +111,19 @@ export function CodeEditor(props: Props) {
         onPasteBlocked={props.onPasteBlocked}
         onBurst={props.onBurst}
       />
+    );
+    if (!waits) return plain;
+    return (
+      <div className="relative h-full min-h-0">
+        {plain}
+        <button
+          type="button"
+          onClick={() => setAsked(true)}
+          className="absolute right-3 bottom-3 z-10 h-8 rounded-md border border-line-strong bg-canvas px-2.5 text-[0.75rem] font-medium text-muted hover:text-ink"
+        >
+          Load the full editor (1 MB)
+        </button>
+      </div>
     );
   }
   return <MonacoEditor api={api} {...props} />;

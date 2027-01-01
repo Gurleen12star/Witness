@@ -1,3 +1,4 @@
+import { lessonsWaiting, sendLater, sendWaiting, waiting, type Waiting } from "@/lib/outbox";
 import { apiBase, call, LearnError, post, send } from "./call";
 import type { ContestBoard, ContestHome, ContestTrack } from "@witness/content/contests";
 import type {
@@ -264,6 +265,33 @@ const KEEPALIVE_LIMIT = 50_000;
 /** A page opens with the browser's own copy when the account's is this slow. */
 const NOTEBOOK_WAIT_MS = 4000;
 
+/** Sends it, or keeps it for when there's internet again. Only for what may arrive late. */
+async function nowOrLater(config: AuthConfig, entry: Waiting): Promise<void> {
+  try {
+    await call(config, entry.path, { method: entry.method, body: entry.body });
+  } catch (error) {
+    if (error instanceof LearnError && error.kind === "offline" && sendLater(entry)) {
+      window.addEventListener("online", () => void sendRest(config), { once: true });
+      return;
+    }
+    throw error;
+  }
+}
+const sendRest = (config: AuthConfig) =>
+  waiting().length
+    ? sendWaiting(async ({ path, method, body }) => {
+        try {
+          await call(config, path, { method, body });
+          return true;
+        } catch (error) {
+          // No connection, or logged out: it waits. Anything else is the account's last word.
+          if (error instanceof LearnError && /^(?:offline|signed-out|failed)$/.test(error.kind))
+            throw error;
+          return false;
+        }
+      })
+    : Promise.resolve(0);
+
 export function remoteSource(config: AuthConfig): LearnSource {
   return {
     local: false,
@@ -358,26 +386,38 @@ export function remoteSource(config: AuthConfig): LearnSource {
         (await call<{ leaderboard: BoardEntry[] }>(config, `learn/projects/${id}/leaderboard`))
           .leaderboard,
     },
-    workspace: async () =>
-      (await call<{ workspace: Workspace }>(config, "learn/workspace")).workspace,
+    workspace: async () => {
+      await sendRest(config);
+      const { workspace } = await call<{ workspace: Workspace }>(config, "learn/workspace");
+      const late = lessonsWaiting();
+      if (!late.length) return workspace;
+      const { progress } = workspace;
+      return {
+        ...workspace,
+        progress: { ...progress, lessons: [...new Set([...progress.lessons, ...late])] },
+      };
+    },
     lesson: async (id) =>
       (await call<{ lesson: Lesson }>(config, `learn/lessons/${encodeURIComponent(id)}`)).lesson,
     task: (id) => call(config, `learn/tasks/${encodeURIComponent(id)}`),
-    completeLesson: async (id) => {
-      await call(config, `learn/lessons/${encodeURIComponent(id)}/complete`, post());
-    },
-    saveDraft: async (taskId, draft) => {
-      await call(config, `learn/tasks/${encodeURIComponent(taskId)}/draft`, {
+    completeLesson: (id) =>
+      nowOrLater(config, {
+        path: `learn/lessons/${encodeURIComponent(id)}/complete`,
+        method: "POST",
+        body: "{}",
+      }),
+    saveDraft: (taskId, draft) =>
+      nowOrLater(config, {
+        path: `learn/tasks/${encodeURIComponent(taskId)}/draft`,
         method: "PUT",
         body: JSON.stringify(draft),
-      });
-    },
-    saveNote: async (taskId, note) => {
-      await call(config, `learn/tasks/${encodeURIComponent(taskId)}/note`, {
+      }),
+    saveNote: (taskId, note) =>
+      nowOrLater(config, {
+        path: `learn/tasks/${encodeURIComponent(taskId)}/note`,
         method: "PUT",
         body: JSON.stringify({ note }),
-      });
-    },
+      }),
     recordRun: async (run) =>
       (await call<{ run: { id: string; createdAt: string } }>(config, "learn/runs", post(run))).run,
     runs: async (refId) =>

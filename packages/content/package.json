@@ -108,6 +108,10 @@
     "./campus": {
       "types": "./dist/campus.d.ts",
       "default": "./dist/campus.js"
+    },
+    "./hindi": {
+      "types": "./dist/hindi/index.d.ts",
+      "default": "./dist/hindi/index.js"
     }
   },
   "files": [

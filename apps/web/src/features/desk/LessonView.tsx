@@ -81,6 +81,7 @@ function Chapter({
       title={module.title}
       summary={module.summary}
       start={id}
+      hindi={{ course: course.id, module: module.id }}
       crumbs={
         <button
           type="button"

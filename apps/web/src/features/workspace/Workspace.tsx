@@ -915,6 +915,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               title={place.module.title}
               summary={place.module.summary}
               start={content.lesson.id}
+              hindi={{ course: place.course.id, module: place.module.id }}
               crumbs={place.course.title}
               sections={[
                 {

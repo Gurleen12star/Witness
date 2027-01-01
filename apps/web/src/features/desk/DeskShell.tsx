@@ -55,7 +55,7 @@ export function DeskShell({
         Skip to the content
       </a>
       <header className="dash-header sticky top-0 z-30 border-b border-line bg-canvas/[0.97] supports-[backdrop-filter]:bg-canvas/75">
-        <div className="mx-auto flex h-14 max-w-[1320px] min-w-0 items-center gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[1320px] min-[1700px]:max-w-[1640px] min-w-0 items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "ai" })} />
           <TrackSwitch current={track} from="ai" />
           <Tabs
@@ -173,12 +173,16 @@ function Tabs({
         {DESK_TABS.filter((tab) => !DESKS[track].without.includes(tab.id)).map((tab) => {
           const open = route.tab === tab.id;
           return (
-            <li key={tab.id} className="flex shrink-0 items-center">
+            <li
+              key={tab.id}
+              // On a small laptop the bar is full, and the initials at its end lead there too.
+              className={`flex shrink-0 items-center ${!mobile && tab.id === "profile" ? "max-[1759px]:hidden" : ""}`}
+            >
               <a
                 href={searchFor({ tab: tab.id })}
                 onClick={go(tab.id)}
                 aria-current={open ? "page" : undefined}
-                className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 xl:px-1.5 xl:text-[0.8125rem] 2xl:text-[0.875rem] ${
+                className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 xl:px-1.5 xl:text-[0.8125rem] min-[1700px]:text-[0.875rem] ${
                   tab.id === "learn" ? "pr-1 xl:pr-1" : ""
                 } ${open ? "text-ink" : "text-muted hover:text-ink"}`}
               >

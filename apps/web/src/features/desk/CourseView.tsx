@@ -21,6 +21,7 @@ import {
   type ModuleOf,
   type Step,
 } from "./steps";
+import { SaveCourse } from "@/features/offline/SaveCourse";
 import { StepLink } from "./StepLink";
 import { primaryButton } from "./styles";
 
@@ -132,6 +133,11 @@ export function CourseView({
               <Arrow />
             </StepLink>
           )}
+          <SaveCourse
+            id={id}
+            title={course.title}
+            lessons={ready.flatMap((module) => module.lessonIds)}
+          />
           {info.needs.length > 0 && (
             <p className="flex min-w-0 flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
               Take first:

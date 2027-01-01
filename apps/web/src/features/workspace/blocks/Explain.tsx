@@ -9,7 +9,8 @@ export function Definition({ block }: { block: Extract<Block, { type: "define" }
     ...(block.example ? [{ name: "Example", text: block.example }] : []),
   ];
   return (
-    <section
+    <div
+      role="group"
       aria-label={block.term}
       className="min-w-0 overflow-hidden rounded-2xl border border-line bg-canvas"
     >
@@ -33,7 +34,7 @@ export function Definition({ block }: { block: Extract<Block, { type: "define" }
           </div>
         ))}
       </dl>
-    </section>
+    </div>
   );
 }
 
@@ -52,11 +53,16 @@ export function LessonTable({ block }: { block: Extract<Block, { type: "table" }
         <table className="w-full border-collapse text-left text-[0.9375rem]">
           <thead className="bg-surface">
             <tr>
-              {block.head.map((cell, at) => (
-                <th key={at} scope="col" className="px-3.5 py-2.5 align-bottom font-semibold">
-                  <RichText text={cell} />
-                </th>
-              ))}
+              {block.head.map((cell, at) =>
+                // The corner over the names of the rows has nothing to say, so it's no heading.
+                cell.trim() ? (
+                  <th key={at} scope="col" className="px-3.5 py-2.5 align-bottom font-semibold">
+                    <RichText text={cell} />
+                  </th>
+                ) : (
+                  <td key={at} />
+                ),
+              )}
             </tr>
           </thead>
           <tbody>

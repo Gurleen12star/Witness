@@ -1,3 +1,4 @@
+import { DataPanel } from "@/features/offline/DataPanel";
 import type { Attendance, ProfileChanges, ProfileView } from "@witness/content";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Achievements } from "@/features/dashboard/Achievements";
@@ -318,6 +319,7 @@ export function ProfilePage({
           <Achievements report={report} hard={hard} longest={attendance.longest} />
         </Panel>
         {plan}
+        <DataPanel />
         {children}
       </div>
     </div>
