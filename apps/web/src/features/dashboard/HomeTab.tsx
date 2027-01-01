@@ -18,6 +18,7 @@ import { ActivityChart } from "./charts";
 import { DailyChallenge } from "./DailyChallenge";
 import { Bar, Figure, Heatmap, Panel, TabHeading } from "./parts";
 import { Robot } from "@/components/witty/WittyPop";
+import { courseShare } from "@/features/workspace/progress";
 import { PlanPanel } from "./PlanPanel";
 import { RevisionStrip } from "../revision/RevisionStrip";
 import { REVISION_ROUTE } from "./own-routes";
@@ -35,7 +36,7 @@ export function HomeTab({ data, onNavigate }: Props) {
     streak > 1
       ? `${count(streak, "day")} in a row. Keep it going today.`
       : streak === 1
-        ? "You learned yesterday or today. Come back tomorrow to start a streak."
+        ? "One day done. Learn again the next day and it's a streak."
         : "Write some code today and your streak starts.";
 
   const next = workspace.next;
@@ -157,7 +158,17 @@ export function HomeTab({ data, onNavigate }: Props) {
           </div>
         </Panel>
 
-        {profile.plan && <PlanPanel plan={profile.plan} />}
+        {profile.plan && (
+          <PlanPanel
+            plan={profile.plan}
+            shareOf={({ id, label }) => {
+              const course = workspace.courses.find((c) =>
+                id === "deploy" ? c.id === "git" : c.title === label,
+              );
+              return course ? courseShare(course, workspace.progress) : 0;
+            }}
+          />
+        )}
 
         <Panel className="p-5 sm:p-6 lg:col-span-12" delay={3} label="What you've done">
           <div className="flex flex-wrap items-center justify-between gap-3">

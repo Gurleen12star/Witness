@@ -88,7 +88,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
     streak > 1
       ? `${count(streak, "day")} in a row. Keep it going today.`
       : streak === 1
-        ? "You learned yesterday or today. Come back tomorrow to start a streak."
+        ? "One day done. Learn again the next day and it's a streak."
         : "Finish one small thing today and your streak starts.";
 
   return (

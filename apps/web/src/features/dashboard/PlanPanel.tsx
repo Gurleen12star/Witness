@@ -29,7 +29,14 @@ const VIEWS = [
  * The plan the questionnaire made, on the dashboard. The workflow view draws it as connected steps
  * on a calendar; the written view reads like a short document of what each step is for.
  */
-export function PlanPanel({ plan }: { plan: Plan }) {
+export function PlanPanel({
+  plan,
+  shareOf,
+}: {
+  plan: Plan;
+  /** How much of a step's course is done, from 0 to 1. */
+  shareOf: (step: { id: string; label: string }) => number;
+}) {
   const [view, setView] = useState<View>("flow");
   const steps = schedule(plan);
   const lastWeek = steps.at(-1)?.toWeek ?? plan.weeks;
@@ -146,6 +153,7 @@ export function PlanPanel({ plan }: { plan: Plan }) {
             >
               {steps.map((step, index) => {
                 const tag = PACE_TAG[step.pace];
+                const done = Math.round(shareOf(step) * 100);
                 return (
                   <li
                     key={step.id}
@@ -192,6 +200,7 @@ export function PlanPanel({ plan }: { plan: Plan }) {
                         <span>
                           {step.hours} {step.hours === 1 ? "hour" : "hours"}
                         </span>
+                        <span className="ml-auto tabular-nums">{done}% done</span>
                       </p>
                       <span
                         className="plan-meter mt-3 block h-1 overflow-hidden rounded-full bg-surface"
@@ -199,9 +208,7 @@ export function PlanPanel({ plan }: { plan: Plan }) {
                       >
                         <span
                           className="plan-meter-fill block h-full rounded-full bg-signal"
-                          style={{
-                            width: `${Math.max(8, Math.round((step.hours / Math.max(plan.totalHours, 1)) * 100 * 2.5))}%`,
-                          }}
+                          style={{ width: `${done}%` }}
                         />
                       </span>
                     </div>
