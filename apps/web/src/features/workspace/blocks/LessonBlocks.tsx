@@ -12,6 +12,7 @@ import { CheckQuestion } from "./CheckQuestion";
 import { CodeBlock } from "./CodeBlock";
 import { LessonFigure } from "./Figures";
 import { Meaning, PartHeading, Videos } from "./LessonParts";
+import { MathText } from "./MathText";
 import { RichText } from "./RichText";
 import { WrittenQuestion } from "./WrittenQuestion";
 import { Definition, LessonTable } from "./Explain";
@@ -272,7 +273,7 @@ export function LessonBlocks({
                 {run.map((formula, i) => (
                   <figure key={i} className="min-w-0">
                     <p className="overflow-x-auto text-center font-serif text-[1.125rem] leading-relaxed whitespace-pre-wrap text-ink italic">
-                      {formula.text}
+                      <MathText text={formula.text} />
                     </p>
                     {formula.caption && (
                       <figcaption className="mt-0.5 text-center text-[0.8125rem] text-muted not-italic">

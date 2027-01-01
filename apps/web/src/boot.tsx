@@ -3,7 +3,6 @@ import { createRoot, hydrateRoot, type RootOptions } from "react-dom/client";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary";
 import { PageFallback } from "./components/errors/SectionFallback";
 import { reportError, watchUncaughtErrors } from "./lib/errors";
-import { startOffline } from "./lib/offline";
 import { reportWebVitals } from "./lib/vitals";
 import "./styles/index.css";
 
@@ -47,12 +46,11 @@ export function boot(page: ReactNode) {
   }
 
   reportWebVitals(import.meta.env.VITE_VITALS_ENDPOINT);
-  startOffline();
-  // Its code comes only when the connection goes, and by then it has to be here: so a moment later.
+  // What keeps Witness going without internet, once the page itself is through.
   setTimeout(() => {
     void import("./features/offline/mount").then(
-      ({ mountOfflineBar }) => mountOfflineBar(),
+      ({ goOffline }) => goOffline(),
       () => undefined,
     );
-  }, 4000);
+  }, 1500);
 }

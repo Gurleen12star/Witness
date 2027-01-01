@@ -3,6 +3,7 @@ import { lazy, Suspense, useId, useState, type CSSProperties, type ReactNode } f
 import type { Trace } from "../../simulate/trace";
 import { CodeBlock } from "./CodeBlock";
 import { Pictures } from "./Pictures";
+import { MathText } from "./MathText";
 import { RichText } from "./RichText";
 
 const Simulation = lazy(() =>
@@ -157,7 +158,7 @@ export default function Textbook({
             <dl className="border-t border-line">
               {block.formulas.map((f) => (
                 <div
-                  key={f.text}
+                  key=<MathText text={f.text} />
                   className="grid gap-x-5 gap-y-0.5 border-b border-line px-4 py-2.5 last:border-b-0 sm:grid-cols-2"
                 >
                   <dt className="min-w-0 font-serif text-[1.0625rem] italic break-words text-ink">

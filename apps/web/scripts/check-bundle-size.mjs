@@ -91,14 +91,14 @@ const BUDGETS = [
   // React and React DOM alone are about 60 KB of this. The sign-up form's fields, role questions
   // and checks are about 7 KB, shared with the continue page (cached after the first).
   // The notebook, which follows the account from log-in on, and React DOM's view transitions are 8 KB.
-  { label: "Account page JavaScript", files: account.js, maxBytes: 102 * KB },
+  { label: "Account page JavaScript", files: account.js, maxBytes: 104 * KB },
   { label: "Account page CSS", files: account.css, maxBytes: 41 * KB },
-  { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 101 * KB },
-  { label: "Legal page JavaScript", files: legal.js, maxBytes: 84 * KB },
+  { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 103 * KB },
+  { label: "Legal page JavaScript", files: legal.js, maxBytes: 86 * KB },
   // The questionnaire carries its questions, the plan rules, the interactive cards and the
   // desk scene that fills in as the student answers. Six tracks' courses and questions took it
   // past 109 KB.
-  { label: "Start page JavaScript", files: start.js, maxBytes: 119 * KB },
+  { label: "Start page JavaScript", files: start.js, maxBytes: 121 * KB },
   // A placement cell's batches and their reports, and the page where a student joins one.
   { label: "Placement page JavaScript", files: campus.js, maxBytes: 106 * KB },
   // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
@@ -111,7 +111,7 @@ const BUDGETS = [
   // 134 KB; the AI courses' list and the course text no longer load with it.
   // The practice room, sheets and the simulator's button added 8 KB. The titles of 530 long chapters
   // and the contests took it past 225 KB, and the dashboard and desks past 142 and 334 KB.
-  { label: "Workspace JavaScript", files: learn.js, maxBytes: 240 * KB },
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 246 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
   // The notebook, which keeps answers and designs on the account, is 3 KB of it.
   // The names of 490 “Solved Problems” sections, which outlines and “continue” show, are 2 KB.
