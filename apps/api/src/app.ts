@@ -89,6 +89,10 @@ export async function buildApp(
     requestTimeout: 30_000,
     return503OnClosing: true,
     genReqId: () => crypto.randomUUID(),
+    rewriteUrl: ({ url = "/" }) =>
+      config.API_PATH && url.startsWith(`${config.API_PATH}/`)
+        ? url.slice(config.API_PATH.length)
+        : url,
   });
   app.decorate("deps", deps);
 

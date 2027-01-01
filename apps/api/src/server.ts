@@ -41,7 +41,7 @@ const app = await buildApp(
             api: githubClient(
               config.GITHUB_CLIENT_ID,
               config.GITHUB_CLIENT_SECRET,
-              `${config.API_ORIGIN}${GITHUB_CALLBACK_PATH}`,
+              `${config.API_ORIGIN}${config.API_PATH}${GITHUB_CALLBACK_PATH}`,
             ),
             box: secretBox(config.GITHUB_TOKEN_KEY),
           }

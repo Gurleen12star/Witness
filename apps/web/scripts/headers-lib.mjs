@@ -39,7 +39,9 @@ export function buildCsp({ scriptHashes, endpoints }) {
     `script-src 'self' 'wasm-unsafe-eval' ${scriptHashes.join(" ")}`.trim(),
     "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
+    // What a student recorded, and a Hindi note read aloud, play from the page's own memory.
+    "media-src 'self' blob:",
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
     "form-action 'self'",
@@ -101,7 +103,7 @@ export function securityHeaders(csp) {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     // The microphone is for talking to Witty, on this site only, and only when the student asks.
-    "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()",
     "Cross-Origin-Opener-Policy": "same-origin",
   };
 }

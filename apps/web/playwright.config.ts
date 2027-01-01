@@ -62,7 +62,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm exec vite preview --port ${PORT} --strictPort`,
+    command: `node scripts/serve-dist.mjs --port ${PORT}`,
     port: PORT,
     reuseExistingServer: !CI,
     timeout: 60_000,

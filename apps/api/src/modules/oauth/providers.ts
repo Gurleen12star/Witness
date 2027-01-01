@@ -20,7 +20,7 @@ export interface IdentityProvider {
 export type Providers = Partial<Record<OAuthProvider, IdentityProvider>>;
 
 export const callbackUrl = (config: Config, provider: OAuthProvider) =>
-  `${config.API_ORIGIN}/auth/oauth/${provider}/callback`;
+  `${config.API_ORIGIN}${config.API_PATH}/auth/oauth/${provider}/callback`;
 
 /** Lets students with several accounts pick one, instead of being signed in with the last used. */
 const chooseAccount = (url: URL) => {

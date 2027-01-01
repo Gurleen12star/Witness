@@ -16,6 +16,14 @@ const schema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     APP_ORIGIN: origin,
     API_ORIGIN: origin,
+    /**
+     * A path in front of every route, such as "/api", when the website's own host passes that path
+     * on to this server (Azure Static Web Apps does). Callback URLs then have it too.
+     */
+    API_PATH: z
+      .string()
+      .regex(/^(?:\/[a-z0-9-]+)?$/)
+      .default(""),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     /** Youngest age that may have an account at all. Under 18 also needs a parent's consent. */
     MIN_AGE: z.coerce.number().int().min(SHARED_MIN_AGE).max(17).default(SHARED_MIN_AGE),
