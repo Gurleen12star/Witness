@@ -127,13 +127,21 @@ const fewerFiles = [
     includeDependenciesRecursively: false,
     priority: 1,
   },
-  // Components that open by themselves, and that nothing else needs while it loads.
+  // Components that open by themselves, and that nothing else needs while it loads. The editor's
+  // and the dashboards' stay apart: one file with both would start the other page as well.
   {
     name: "late-parts",
-    test: /\/(?:BoardBlock|NetworkLab|Shortcuts|Advantages|SqlDesk|TheoryTab)\.tsx$/,
+    test: /\/(?:BoardBlock|NetworkLab|Shortcuts|Advantages|SqlDesk|TheoryTab|EngineCell|PlacementOffer|PracticeDrawer|PyCell|ShellTerminal|SimStudio|Tour|CourseDrawer|PracticeRoom|SubmissionPage|TestRoom)\.tsx$/,
     includeDependenciesRecursively: false,
     priority: 2,
   },
+  {
+    name: "late-rooms",
+    test: /\/(?:MatchView|PairRoom|PairShelf|RevisionView|VivaView|MarksView|LabManual|FixesView)\.tsx$/,
+    includeDependenciesRecursively: false,
+    priority: 2,
+  },
+  { name: "hindi", test: /content\/dist\/hindi\//, priority: 1 },
   // Small helpers that many pages share: one file is quicker than forty requests.
   { name: "site-parts", test: /\/web(?:fs)?\/src\/(?:lib|components|config)\//, priority: 1 },
   {
