@@ -1,7 +1,9 @@
 import type { DeskCourseId, Lesson } from "@witness/shared";
 
 /** Written by `pnpm gen:desk` from packages/content/notes: don't edit. */
-export const NOTE_FILES: Partial<Record<DeskCourseId, () => Promise<{ LESSONS: Lesson[] }>>> = {
+export const NOTE_FILES: Partial<
+  Record<DeskCourseId, () => Promise<{ LESSONS: Lesson[] }>>
+> = {
   ai_basics: () => import("./text/ai_basics.js"),
   python_zero: () => import("./text/python_zero.js"),
   dev_tools: () => import("./text/dev_tools.js"),

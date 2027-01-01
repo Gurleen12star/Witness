@@ -67,7 +67,8 @@ export function Diagram({ block }: { block: Extract<Block, { type: "diagram" }> 
             <path
               d={line.path}
               fill="none"
-              className="stroke-line-strong"
+              className="stroke-muted"
+              strokeOpacity="0.6"
               strokeWidth="1.8"
               markerEnd={`url(#${arrow})`}
               markerStart={line.both ? `url(#${arrow})` : undefined}

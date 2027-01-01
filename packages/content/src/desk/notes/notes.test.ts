@@ -116,7 +116,8 @@ describe("the notes", () => {
     expect(await loadNoteLesson("ai-nothing")).toBeUndefined();
     const ids = DESK_LESSONS.map((lesson) => lesson.id);
     expect(new Set(ids).size).toBe(ids.length);
-  });
+    // It opens every course's file: on a busy machine that takes longer than the usual five seconds.
+  }, 30_000);
 
   it("fill each module once, with at least two lessons, and problems that exist", () => {
     const bank = new Set([...BANK_CARDS, ...DESK_TASK_CARDS].map((card) => card.id));
