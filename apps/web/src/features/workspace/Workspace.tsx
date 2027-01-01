@@ -1145,7 +1145,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         <button
           type="button"
           onClick={() => changeLayout({ coach: true })}
-          className="fixed right-5 bottom-10 z-20 hidden h-12 items-center gap-2 rounded-full bg-signal pr-5 pl-3 text-[0.9375rem] font-semibold text-on-signal shadow-lg transition-transform hover:-translate-y-0.5 lg:inline-flex"
+          // With the output closed, its tab bar is down here: the button stays clear of its arrow.
+          className={`fixed right-5 ${layout.output ? "bottom-10" : "bottom-[5.5rem]"} z-20 hidden h-12 items-center gap-2 rounded-full bg-signal pr-5 pl-3 text-[0.9375rem] font-semibold text-on-signal shadow-lg transition-transform hover:-translate-y-0.5 lg:inline-flex`}
         >
           <WittyOrb mood="idle" size={30} />
           Ask Witty

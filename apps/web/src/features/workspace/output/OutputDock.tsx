@@ -185,7 +185,8 @@ export function OutputDock({
             role="tabpanel"
             id={`${base}-result-panel`}
             aria-labelledby={`${base}-result`}
-            className="absolute inset-0 overflow-auto"
+            // Room at the end, so the last test can be scrolled clear of the Ask Witty button.
+            className="absolute inset-0 overflow-auto lg:pb-14"
           >
             {resultView}
           </div>
@@ -195,7 +196,7 @@ export function OutputDock({
             role="tabpanel"
             id={`${base}-console-panel`}
             aria-labelledby={`${base}-console`}
-            className="absolute inset-0 overflow-auto p-2 font-mono text-[0.8125rem]"
+            className="absolute inset-0 overflow-auto p-2 font-mono text-[0.8125rem] lg:pb-14"
           >
             {result?.problems.map((problem) => (
               <ConsoleLine

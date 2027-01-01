@@ -75,7 +75,10 @@ function AllProblems({ data, onNavigate }: Omit<Props, "topic" | "source">) {
               <p className="text-[0.8125rem] text-muted">Solved</p>
               <p className="mt-1 font-mono text-[2rem] leading-none font-medium tabular-nums">
                 {tally.solved}
-                <span className="text-[1rem] text-muted"> / {tally.total}</span>
+                <span className="text-[1rem] text-muted">
+                  {" "}
+                  / {tally.total.toLocaleString("en-IN")}
+                </span>
               </p>
             </div>
             <dl className="flex gap-5 text-[0.8125rem]">
@@ -483,7 +486,7 @@ function PracticeSets({ data, onNavigate }: Omit<Props, "topic" | "source">) {
           <p className="text-[0.8125rem] text-muted">Solved across every set</p>
           <p className="mt-1 font-mono text-[2rem] leading-none font-medium tabular-nums">
             {tally.solved}
-            <span className="text-[1rem] text-muted"> / {tally.total}</span>
+            <span className="text-[1rem] text-muted"> / {tally.total.toLocaleString("en-IN")}</span>
           </p>
         </div>
         <dl className="flex gap-6 text-[0.8125rem]">

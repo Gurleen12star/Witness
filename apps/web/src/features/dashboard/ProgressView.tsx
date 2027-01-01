@@ -57,7 +57,7 @@ export function ProgressView({
           <Figure
             value={String(report.practice)}
             label="Practice solved"
-            hint={`of ${tally.total}`}
+            hint={`of ${tally.total.toLocaleString("en-IN")}`}
           />
           <Figure value={report.points.toLocaleString("en-IN")} label="Points earned" />
         </div>
