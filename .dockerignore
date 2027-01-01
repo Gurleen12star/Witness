@@ -1,0 +1,12 @@
+# The images are built from the source alone.
+**/node_modules
+**/dist
+**/dist-ssr
+**/.env
+**/.env.local
+**/test-results
+**/playwright-report
+.git
+apps/web
+infra
+docs

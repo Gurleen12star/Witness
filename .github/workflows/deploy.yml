@@ -1,0 +1,52 @@
+# Puts a commit on Azure. Started by hand: it costs money, and it replaces what students use.
+# One-time setup, in docs/imagine-cup/deploy.md: an identity GitHub may act as, and these
+# variables of the "production" environment: AZURE_CLIENT_ID, AZURE_TENANT_ID,
+# AZURE_SUBSCRIPTION_ID, WITNESS_ALERT_EMAIL, and WITNESS_CHAT_MODEL if Witty has a model.
+name: Deploy to Azure
+
+on:
+  workflow_dispatch:
+    inputs:
+      resource_group:
+        description: Resource group
+        default: witness
+        required: true
+      region:
+        description: Region
+        default: centralindia
+        required: true
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy
+        env:
+          WITNESS_YES: "1"
+          WITNESS_ALERT_EMAIL: ${{ vars.WITNESS_ALERT_EMAIL }}
+          WITNESS_CHAT_MODEL: ${{ vars.WITNESS_CHAT_MODEL }}
+          WITNESS_VOICE_MODEL: ${{ vars.WITNESS_VOICE_MODEL }}
+          RESOURCE_GROUP: ${{ inputs.resource_group }}
+          REGION: ${{ inputs.region }}
+        run: infra/deploy.sh "$RESOURCE_GROUP" "$REGION"

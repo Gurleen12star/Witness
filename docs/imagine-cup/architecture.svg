@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960" width="1600" height="960" font-family="'IBM Plex Sans Variable','IBM Plex Sans','Segoe UI',system-ui,sans-serif" role="img" aria-label="Architecture of Witness on Azure">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0a0a0a"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="52" font-size="30" font-weight="700" fill="#0a0a0a" text-anchor="start">Witness on Azure</text>
+<text x="40" y="80" font-size="16" font-weight="400" fill="#5c5c5a" text-anchor="start">Azure services have an orange border. Everything is made by one Bicep file, infra/main.bicep.</text>
+<rect x="40" y="150" width="290" height="225" rx="12" fill="#fff" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="58" y="180" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Student's browser</text>
+<text x="58" y="204" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Lessons, labs and simulations</text>
+<text x="58" y="225" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Runs JavaScript, SQL and Python</text>
+<text x="58" y="246" font-size="15" font-weight="400" fill="#454543" text-anchor="start">on the device (WebAssembly)</text>
+<text x="58" y="267" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Service worker: saved courses</text>
+<text x="58" y="288" font-size="15" font-weight="400" fill="#454543" text-anchor="start">open without internet</text>
+<text x="58" y="309" font-size="15" font-weight="400" fill="#454543" text-anchor="start">On-device Hindi translation</text>
+<text x="58" y="330" font-size="15" font-weight="400" fill="#454543" text-anchor="start">where the browser has it</text>
+<rect x="40" y="440" width="290" height="92" rx="12" fill="#fff" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="58" y="470" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Placement cell's browser</text>
+<text x="58" y="494" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Batch progress, with each</text>
+<text x="58" y="515" font-size="15" font-weight="400" fill="#454543" text-anchor="start">student's consent</text>
+<rect x="420" y="210" width="250" height="130" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="438" y="240" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Static Web Apps</text>
+<text x="438" y="264" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Website, worldwide</text>
+<text x="438" y="285" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Same address for /api:</text>
+<text x="438" y="306" font-size="15" font-weight="400" fill="#454543" text-anchor="start">no third-party cookies</text>
+<path d="M330 275 L414 275" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#a)" />
+<text x="372" y="262" font-size="14" fill="#0a0a0a" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="5">HTTPS</text>
+<path d="M330 486 L375 486 L375 310 L414 310" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#a)" />
+<rect x="740" y="110" width="560" height="640" rx="18" fill="#f7f7f6" stroke="#a8a8a4" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="760" y="138" font-size="15" font-weight="650" fill="#5c5c5a" text-anchor="start">Virtual network</text>
+<rect x="770" y="160" width="300" height="170" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="788" y="190" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Container Apps: API</text>
+<text x="788" y="214" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Node.js, 1 to 5 copies by load</text>
+<text x="788" y="235" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Accounts, lessons, grading</text>
+<text x="788" y="256" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Checks every answer on</text>
+<text x="788" y="277" font-size="15" font-weight="400" fill="#454543" text-anchor="start">the server, with hidden tests</text>
+<path d="M670 275 L764 275" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#a)" />
+<text x="717" y="262" font-size="14" fill="#0a0a0a" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="5">/api</text>
+<rect x="770" y="400" width="300" height="200" rx="18" fill="#fff1e8" stroke="#a8a8a4" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="790" y="428" font-size="15" font-weight="650" fill="#5c5c5a" text-anchor="start">Nothing gets out of here</text>
+<rect x="790" y="440" width="260" height="140" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="808" y="470" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Container Apps: runner</text>
+<text x="808" y="494" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Students' Python, Java, C++,</text>
+<text x="808" y="515" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Go, C# and MySQL programs</text>
+<text x="808" y="536" font-size="15" font-weight="400" fill="#454543" text-anchor="start">No keys, no database, no</text>
+<text x="808" y="557" font-size="15" font-weight="400" fill="#454543" text-anchor="start">internet, no root rights</text>
+<path d="M1030 330 L1030 434" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#a)" />
+<text x="1018" y="370" font-size="14" fill="#0a0a0a" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="5">program and its checks</text>
+<rect x="1110" y="160" width="160" height="170" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="1128" y="190" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">PostgreSQL</text>
+<text x="1128" y="214" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Flexible Server</text>
+<text x="1128" y="235" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Private address</text>
+<text x="1128" y="256" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Daily backups</text>
+<path d="M1070 235 L1104 235" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#a)" />
+<rect x="1110" y="440" width="160" height="140" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="1128" y="470" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Content Safety</text>
+<text x="1128" y="494" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Prompt Shields</text>
+<text x="1128" y="515" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Private</text>
+<text x="1128" y="536" font-size="15" font-weight="400" fill="#454543" text-anchor="start">endpoint</text>
+<path d="M1070 300 L1088 300 L1088 500 L1104 500" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#a)" />
+<text x="770" y="640" font-size="15" font-weight="400" fill="#454543" text-anchor="start">The runner's network rules allow only what Azure needs to start it.</text>
+<text x="770" y="662" font-size="15" font-weight="400" fill="#454543" text-anchor="start">A student's program can't reach the database, the API or the internet.</text>
+<text x="770" y="705" font-size="15" font-weight="600" fill="#0a0a0a" text-anchor="start">Accounts and progress are stored in Central India.</text>
+<rect x="1340" y="110" width="230" height="640" rx="18" fill="#f7f7f6" stroke="#a8a8a4" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="1360" y="138" font-size="15" font-weight="650" fill="#5c5c5a" text-anchor="start">AI services and email</text>
+<rect x="1360" y="150" width="190" height="100" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="1378" y="180" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Azure OpenAI</text>
+<text x="1378" y="204" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Witty: hints, mock</text>
+<text x="1378" y="225" font-size="15" font-weight="400" fill="#454543" text-anchor="start">interviews, voice</text>
+<rect x="1360" y="275" width="190" height="100" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="1378" y="305" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">AI Translator</text>
+<text x="1378" y="329" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Lessons in Hindi,</text>
+<text x="1378" y="350" font-size="15" font-weight="400" fill="#454543" text-anchor="start">each made once</text>
+<rect x="1360" y="400" width="190" height="100" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="1378" y="430" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">AI Speech</text>
+<text x="1378" y="454" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Hindi notes read</text>
+<text x="1378" y="475" font-size="15" font-weight="400" fill="#454543" text-anchor="start">aloud, made once</text>
+<path d="M1000 160 L1000 92 L1455 92 L1455 104" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#a)" />
+<text x="1215" y="84" font-size="14" fill="#0a0a0a" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="5">Typed questions pass Content Safety first</text>
+<rect x="1360" y="525" width="190" height="120" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="1378" y="555" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Email</text>
+<text x="1378" y="579" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Communication</text>
+<text x="1378" y="600" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Services: account</text>
+<text x="1378" y="621" font-size="15" font-weight="400" fill="#454543" text-anchor="start">emails</text>
+<rect x="40" y="780" width="1530" height="150" rx="18" fill="#f7f7f6" stroke="#a8a8a4" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="60" y="808" font-size="15" font-weight="650" fill="#5c5c5a" text-anchor="start">Running it</text>
+<rect x="60" y="820" width="286" height="92" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="78" y="850" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Key Vault</text>
+<text x="78" y="874" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Every secret; read by the</text>
+<text x="78" y="895" font-size="15" font-weight="400" fill="#454543" text-anchor="start">app's own identity</text>
+<rect x="362" y="820" width="286" height="92" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="380" y="850" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Container Registry</text>
+<text x="380" y="874" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Images, built in Azure</text>
+<text x="380" y="895" font-size="15" font-weight="400" fill="#454543" text-anchor="start">from the source</text>
+<rect x="664" y="820" width="286" height="92" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="682" y="850" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Monitor and Insights</text>
+<text x="682" y="874" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Logs, outside checks every</text>
+<text x="682" y="895" font-size="15" font-weight="400" fill="#454543" text-anchor="start">15 minutes, alert emails</text>
+<rect x="966" y="820" width="286" height="92" rx="12" fill="#fff" stroke="#c2410c" stroke-width="2"/>
+<text x="984" y="850" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">Cost Management</text>
+<text x="984" y="874" font-size="15" font-weight="400" fill="#454543" text-anchor="start">A budget, with warnings</text>
+<text x="984" y="895" font-size="15" font-weight="400" fill="#454543" text-anchor="start">at 50, 80 and 100%</text>
+<rect x="1268" y="820" width="286" height="92" rx="12" fill="#fff" stroke="#0a0a0a" stroke-width="1.5"/>
+<text x="1286" y="850" font-size="18" font-weight="650" fill="#0a0a0a" text-anchor="start">GitHub Actions</text>
+<text x="1286" y="874" font-size="15" font-weight="400" fill="#454543" text-anchor="start">Tests on each change;</text>
+<text x="1286" y="895" font-size="15" font-weight="400" fill="#454543" text-anchor="start">deploys without keys (OIDC)</text>
+</svg>
