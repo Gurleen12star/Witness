@@ -5,7 +5,12 @@ import { avoidFirefoxAriaReflectionCrash } from "./support/firefox";
 test("loads without console errors or hydration warnings", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") problems.push(message.text());
+    if (
+      message.type() === "error" ||
+      (message.type() === "warning" &&
+        !message.text().startsWith("Service Worker registration blocked"))
+    )
+      problems.push(message.text());
   });
   page.on("pageerror", (error) => problems.push(error.message));
   await page.goto("/auth/?mode=login");

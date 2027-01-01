@@ -23,7 +23,7 @@ follow, the internet drops, and placement cells learn who is ready only when com
 - **Six tracks**: full stack, AI and ML, data, DSA, CS fundamentals, and high-frequency trading, with 651
   modules, labs, timed tests and the hiring rounds of each job.
 - **AI coding rounds**: the assistant is sometimes wrong on purpose, and the score is what the student
-  caught. This is the skill employers ask for now and no course trains.
+  caught. Employers have begun to test this skill, and few courses train it.
 - **For India**: every module's main idea in Hindi, whole chapters by translation, and courses that open
   without internet.
 - **For placement cells**: a batch report with each student's consent, showing who has stopped and which

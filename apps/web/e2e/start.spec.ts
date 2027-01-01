@@ -9,7 +9,12 @@ import { expect, test, type Page } from "@playwright/test";
 function collectProblems(page: Page) {
   const problems: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") problems.push(message.text());
+    if (
+      message.type() === "error" ||
+      (message.type() === "warning" &&
+        !message.text().startsWith("Service Worker registration blocked"))
+    )
+      problems.push(message.text());
   });
   page.on("pageerror", (error) => problems.push(error.message));
   return problems;

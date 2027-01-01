@@ -272,7 +272,10 @@ export const privacy = (contact: string): LegalSection[] => [
         </p>
         <ul>
           <li>Microsoft Azure, which hosts Witness and its database in India.</li>
-          <li>Our email provider, which delivers account emails.</li>
+          <li>
+            Azure's email service, which delivers account emails, and Azure's AI services: a
+            question you ask Witty goes there to be answered, and isn't used to train their models.
+          </li>
           <li>Google, Microsoft or GitHub, only if you choose to sign in with them.</li>
         </ul>
         <p>

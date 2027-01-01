@@ -6,18 +6,21 @@ import { Player } from "./Player";
 import type { Program, SimLanguage, Trace } from "./trace";
 
 /** A way to run the student's code: one of the task's examples, or the program as it is. */
-type Way = { label: string; typed?: string; args?: readonly JsonValue[] };
+type Way = { label: string; typed?: string; args?: readonly JsonValue[]; fn?: string };
 
 function waysFor(task: PublicTask | null): Way[] {
   if (task?.solve) {
     const { fn, cases } = task.solve;
     return cases.map(({ args }) => ({ label: solveCall(fn, args), args }));
   }
-  const typed = (task?.visibleChecks ?? []).flatMap((check) => {
+  const typed = (task?.visibleChecks ?? []).flatMap((check): Way[] => {
     if (check.kind !== "call") return [];
     const [first] = check.args;
-    return typeof first === "string" && check.fn.startsWith("__run")
-      ? [{ label: check.label, typed: first }]
+    if (check.fn.startsWith("__run"))
+      return typeof first === "string" ? [{ label: check.label, typed: first }] : [];
+    // A function of the student's own: it runs only when a test calls it.
+    return /^[A-Za-z_$][\w$]*$/.test(check.fn) && !check.fn.startsWith("__")
+      ? [{ label: check.label, fn: check.fn, args: check.args }]
       : [];
   });
   return typed.length > 0 ? typed : [{ label: "The program from its first line" }];
@@ -71,6 +74,7 @@ export function SimStudio({
       files,
       ...(chosen.typed === undefined ? {} : { typed: chosen.typed }),
       ...(task?.solve && chosen.args ? { solve: { fn: task.solve.fn, args: chosen.args } } : {}),
+      ...(chosen.fn && chosen.args ? { call: { fn: chosen.fn, args: chosen.args } } : {}),
     };
     import("./trace")
       .then(({ traceProgram }) => traceProgram(program))

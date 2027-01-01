@@ -36,6 +36,8 @@ export type Program = {
   typed?: string;
   /** For a problem: its function and the test to follow. */
   solve?: { fn: SolveFn; args: readonly JsonValue[] };
+  /** For a task that asks for a function: the test that calls it. Without it nothing would run. */
+  call?: { fn: string; args: readonly JsonValue[] };
 };
 
 const OWN: Record<SimLanguage, RegExp> = {
@@ -101,9 +103,10 @@ const quoted = (value: string) =>
 async function tracePython(program: Program, code: string): Promise<Done> {
   const { runPython } = await import("../python/runtime");
   const { solve } = program;
+  const asked = solve ? { fn: "_solve", args: solve.args } : program.call;
   // The helpers of a problem stand before the student's code here, and aren't followed.
   const given = solve ? (solveFiles({ "main.py": "" }, solve.fn, "python")["main.py"] ?? "") : "";
-  const call = solve ? `_answer = _solve(${solve.args.map(pythonLiteral).join(", ")})` : null;
+  const call = asked ? `_answer = ${asked.fn}(${asked.args.map(pythonLiteral).join(", ")})` : null;
   const check: PyCheck = {
     kind: "py",
     label: "steps",
@@ -135,14 +138,14 @@ raise Fail(_json.dumps(_got))
       out: got.out,
       error: got.error,
       cut: got.cut,
-      ...(solve ? { answer: got.error ? "" : JSON.stringify(got.answer ?? null) } : {}),
+      ...(asked ? { answer: got.error ? "" : JSON.stringify(got.answer ?? null) } : {}),
     };
   } catch {
     throw new Error(text.replace(/^error: /, "").split("\n")[0] || "Python did not start here.");
   }
 }
 
-async function traceScript({ solve }: Program, code: string): Promise<Done> {
+async function traceScript({ solve, call }: Program, code: string): Promise<Done> {
   const [{ instrumentForSteps }, { stepRuntime }, { withHiddenRunner }] = await Promise.all([
     import("./js-instrument"),
     import("./js-runtime"),
@@ -160,14 +163,15 @@ async function traceScript({ solve }: Program, code: string): Promise<Done> {
   const around = solve
     ? (solveFiles({ "script.js": "" }, solve.fn, "javascript")["script.js"] ?? "")
     : "";
+  const asked = solve ? { fn: "__solve", args: solve.args } : call;
   const safe = (text: string) => text.replace(/<\/(script)/gi, "<\\/$1");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>
 var __t = (${stepRuntime.toString()})(1500), __error = null, __at = 0;
 var __s = __t.s, __q = __t.t; __t.s = function (l, v) { __at = l; return __s(l, v); }; __t.t = function (l, v, x) { __at = l; return __q(l, v, x); };
 window.addEventListener("error", function (e) { __error = __error || { kind: "runtime", message: e.error ? e.error.name + ": " + e.error.message : e.message, line: __at }; e.preventDefault(); });
 </script></head><body><script>${safe(ready.code)}</script>${
-    solve
-      ? `<script>${safe(around)}\ntry { var __answer = __solve(${solve.args.map((a) => safe(JSON.stringify(a))).join(", ")}); } catch (e) { __error = __error || { kind: "runtime", message: e.name + ": " + e.message, line: __at }; }</script>`
+    asked
+      ? `<script>${safe(around)}\ntry { var __answer = ${asked.fn}(${asked.args.map((a) => safe(JSON.stringify(a))).join(", ")}); } catch (e) { __error = __error || { kind: "runtime", message: e.name + ": " + e.message, line: __at }; }</script>`
       : ""
   }<script>setTimeout(function () { var a = __t.answer(); a.error = __error; a.answer = JSON.stringify(typeof __answer === "undefined" ? null : __answer); parent.postMessage({ source: "witness-run", type: "done", trace: JSON.stringify(a) }, "*"); }, 30);</script></body></html>`;
   const message = await withHiddenRunner((runner) => runner.page(html, 8_000));
@@ -180,6 +184,6 @@ window.addEventListener("error", function (e) { __error = __error || { kind: "ru
     ...got,
     code,
     steps: narrate(got.steps, code),
-    ...(solve ? {} : { answer: undefined }),
+    ...(asked ? {} : { answer: undefined }),
   } as Done;
 }

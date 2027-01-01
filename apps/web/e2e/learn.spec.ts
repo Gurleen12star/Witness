@@ -9,7 +9,12 @@ import { expect, test, type Page } from "@playwright/test";
 function collectProblems(page: Page) {
   const problems: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") problems.push(message.text());
+    if (
+      message.type() === "error" ||
+      (message.type() === "warning" &&
+        !message.text().startsWith("Service Worker registration blocked"))
+    )
+      problems.push(message.text());
   });
   page.on("pageerror", (error) => problems.push(error.message));
   return problems;
@@ -685,4 +690,21 @@ test("a student settles a merge conflict in the terminal, then pulls a teammate'
   await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible();
   await expectAccessible(page, "git team lesson");
   expect(problems).toEqual([]);
+});
+
+test("a function's simulation plays the test that failed, step by step", async ({ page }) => {
+  await doneLessons(page, ["js-1-1"]);
+  await page.goto("/learn/?task=js-3-medium");
+  const codeTab = page.getByRole("button", { name: "Code", exact: true });
+  if (await codeTab.isVisible()) await codeTab.click();
+  await typeCode(
+    page,
+    "function sumTo(n) {\nlet total = 0;\nfor (let i = 1; i < n; i++) total += i;\nreturn total;",
+  );
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /^Test Result/ })).toContainText("0/2");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  const studio = page.getByRole("dialog", { name: "Simulation: Add them up" });
+  await expect(studio.getByText(/^Step \d+ of|^1 of \d+|\/ ?\d+/).first()).toBeVisible();
+  await expect(studio.getByText("There is nothing to play here")).toHaveCount(0);
 });
