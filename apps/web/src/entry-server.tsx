@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/errors/ErrorBoundary";
 import { PageFallback } from "./components/errors/SectionFallback";
 import { AuthPage } from "./features/auth/AuthPage";
 import { ContinuePage } from "./features/auth/ContinuePage";
+import { CampusPage } from "./features/campus/CampusPage";
 import { LegalPage } from "./features/legal/LegalPage";
 import { StartPage } from "./features/onboarding/StartPage";
 import { WorkspacePage } from "./features/workspace/WorkspacePage";
@@ -25,6 +26,7 @@ const pages: Record<PageId, () => ReactNode> = {
   continue: () => <ContinuePage />,
   legal: () => <LegalPage />,
   start: () => <StartPage />,
+  campus: () => <CampusPage />,
   learn: () => <WorkspacePage />,
   dashboard: () => <DashboardPage />,
   ai: () => <DeskPage track="ai_ml" />,

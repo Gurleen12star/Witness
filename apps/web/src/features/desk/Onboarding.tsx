@@ -28,7 +28,7 @@ import {
   type DeskTrackId,
 } from "@witness/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Words } from "@/features/dashboard/parts";
+import { Words } from "@/features/dashboard/Words";
 import { OptionCards } from "@/features/onboarding/OptionCards";
 import { DeskPreview } from "./DeskPreview";
 import { coursesForTrack } from "./model";

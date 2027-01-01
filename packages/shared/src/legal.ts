@@ -5,5 +5,5 @@
  */
 export const LEGAL_VERSIONS = {
   terms: "2026-12-08",
-  privacy: "2026-12-08",
+  privacy: "2027-01-01",
 } as const;

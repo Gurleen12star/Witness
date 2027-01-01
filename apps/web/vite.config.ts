@@ -187,6 +187,7 @@ export default defineConfig({
         continue: page("./auth/continue/index.html"),
         legal: page("./legal/index.html"),
         start: page("./start/index.html"),
+        campus: page("./campus/index.html"),
         learn: page("./learn/index.html"),
         dashboard: page("./dashboard/index.html"),
         ai: page("./ai/index.html"),

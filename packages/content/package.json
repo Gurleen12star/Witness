@@ -104,6 +104,10 @@
     "./match": {
       "types": "./dist/match/index.d.ts",
       "default": "./dist/match/index.js"
+    },
+    "./campus": {
+      "types": "./dist/campus.d.ts",
+      "default": "./dist/campus.js"
     }
   },
   "files": [

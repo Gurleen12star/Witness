@@ -34,6 +34,7 @@ const PAGES = [
   { id: "continue", file: "auth/continue/index.html" },
   { id: "legal", file: "legal/index.html" },
   { id: "start", file: "start/index.html" },
+  { id: "campus", file: "campus/index.html" },
   { id: "learn", file: "learn/index.html" },
   { id: "dashboard", file: "dashboard/index.html" },
   { id: "ai", file: "ai/index.html" },

@@ -12,12 +12,21 @@ import { LineArtBackground } from "@/features/line-art/LineArtBackground";
  * the logo, the theme switch and a way home, and a footer with the legal links. `page` is the
  * page it frames, so its links work from that folder.
  */
-export function PageShell({ page, children }: { page: PageId; children: ReactNode }) {
+export function PageShell({
+  page,
+  quiet = false,
+  children,
+}: {
+  page: PageId;
+  /** No drawing behind it, for a page full of numbers. */
+  quiet?: boolean;
+  children: ReactNode;
+}) {
   const home = pageHref("home", { from: page });
   return (
     <>
       <SkipLink />
-      <LineArtBackground />
+      {!quiet && <LineArtBackground />}
       <CursorAura />
       <header>
         <Container className="flex h-16 items-center justify-between gap-6">

@@ -275,6 +275,13 @@ export const privacy = (contact: string): LegalSection[] => [
           <li>Our email provider, which delivers account emails.</li>
           <li>Google, Microsoft or GitHub, only if you choose to sign in with them.</li>
         </ul>
+        <p>
+          If you join your college's placement batch with its code, the person who made the batch
+          sees your name, the roll number you typed, how many lessons, tasks and tests you finished,
+          your test marks, the days you learned on, and the modules where you got stuck. They never
+          see your code, chats, notes, resume, mock interviews or email address. You choose to join,
+          and it stops the moment you leave the batch.
+        </p>
         <p>We share data with authorities only when Indian law requires it.</p>
       </>
     ),

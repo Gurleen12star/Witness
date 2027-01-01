@@ -528,6 +528,7 @@ export function DeskPage({
                 view: route.view,
                 href: (view) => searchFor({ tab: "college", view }),
                 onOpen: (view) => navigate({ tab: "college", view }),
+                campusHref: (query) => pageHref("campus", { from: "ai", query }),
                 lessonHref: (course, lesson) =>
                   deskHref(
                     trackOfCourse(course),

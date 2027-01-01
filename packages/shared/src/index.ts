@@ -41,3 +41,4 @@ export * from "./own-case.js";
 export * from "./full-stack.js";
 export * from "./engines/index.js";
 export * from "./solve.js";
+export * from "./campus.js";

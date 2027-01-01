@@ -16,6 +16,7 @@ const account = pageAssets(manifest, "auth/index.html");
 const continuePage = pageAssets(manifest, "auth/continue/index.html");
 const legal = pageAssets(manifest, "legal/index.html");
 const start = pageAssets(manifest, "start/index.html");
+const campus = pageAssets(manifest, "campus/index.html");
 const learn = pageAssets(manifest, "learn/index.html");
 const dashboard = pageAssets(manifest, "dashboard/index.html");
 // One desk serves five tracks from five pages, all with the same entry chunk.
@@ -27,6 +28,7 @@ const lazy = lazyChunks(manifest, [
   "auth/continue/index.html",
   "legal/index.html",
   "start/index.html",
+  "campus/index.html",
   "learn/index.html",
   "dashboard/index.html",
   DESK,
@@ -85,18 +87,20 @@ const BUDGETS = [
   // styles and the sign-up form's fields took it past 12 KB, and the questionnaire's
   // transitions past 13 KB. The workspace (editor, flowcharts, output, coach, tests) shares it too,
   // which is cheaper than a second stylesheet that every signed-in page would load.
-  { label: "Landing page CSS", files: home.css, maxBytes: 39 * KB },
+  { label: "Landing page CSS", files: home.css, maxBytes: 41 * KB },
   // React and React DOM alone are about 60 KB of this. The sign-up form's fields, role questions
   // and checks are about 7 KB, shared with the continue page (cached after the first).
   // The notebook, which follows the account from log-in on, and React DOM's view transitions are 8 KB.
   { label: "Account page JavaScript", files: account.js, maxBytes: 102 * KB },
-  { label: "Account page CSS", files: account.css, maxBytes: 39 * KB },
+  { label: "Account page CSS", files: account.css, maxBytes: 41 * KB },
   { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 101 * KB },
   { label: "Legal page JavaScript", files: legal.js, maxBytes: 84 * KB },
   // The questionnaire carries its questions, the plan rules, the interactive cards and the
   // desk scene that fills in as the student answers. Six tracks' courses and questions took it
   // past 109 KB.
   { label: "Start page JavaScript", files: start.js, maxBytes: 119 * KB },
+  // A placement cell's batches and their reports, and the page where a student joins one.
+  { label: "Placement page JavaScript", files: campus.js, maxBytes: 106 * KB },
   // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
   // React and React DOM are about 60 KB of it. The workspace runs five kinds of task now (web
   // page, script, Express server, React app, SQL), so it also carries their run glue and the SQL
@@ -111,14 +115,14 @@ const BUDGETS = [
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
   // The notebook, which keeps answers and designs on the account, is 3 KB of it.
   // The names of 490 “Solved Problems” sections, which outlines and “continue” show, are 2 KB.
-  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 150 * KB },
-  { label: "Dashboard CSS", files: dashboard.css, maxBytes: 39 * KB },
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 154 * KB },
+  { label: "Dashboard CSS", files: dashboard.css, maxBytes: 41 * KB },
   // The desk of every track but full stack: its frame and first tab, and the list of every course, problem and round, which
   // the menu, the search and the plan all read. The other tabs load when a student points at them.
   // It lists five tracks: 56 courses, some 2,000 lessons and 1,500 problems by title. The next step,
   // if it grows again, is a list for each track.
   // It also draws all five desks, so that changing the track downloads nothing and loads no page.
-  { label: "Desk JavaScript", files: desk.js, maxBytes: 356 * KB },
+  { label: "Desk JavaScript", files: desk.js, maxBytes: 362 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },

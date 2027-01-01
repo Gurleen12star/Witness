@@ -169,10 +169,16 @@
   .profile-part[data-empty] {
     display: none !important;
   }
-  .profile-sheet {
+  body:has(.campus-report) :is(header, footer, nav, [data-noprint]) {
+    display: none !important;
+  }
+  :is(.profile-sheet, .campus-report) {
     print-color-adjust: exact;
   }
-  .profile-sheet :is(section, li) {
+  :is(.profile-sheet, .campus-report) :is(section > ul, li, tr) {
+    break-inside: avoid;
+  }
+  .profile-sheet section {
     break-inside: avoid;
   }
 }

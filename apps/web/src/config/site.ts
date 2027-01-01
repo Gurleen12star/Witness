@@ -41,7 +41,7 @@ export const navigation = [
 ] as const;
 
 export type PageId =
-  "home" | "auth" | "continue" | "legal" | "start" | "learn" | "dashboard" | DeskPageId;
+  "home" | "auth" | "continue" | "legal" | "start" | "campus" | "learn" | "dashboard" | DeskPageId;
 
 /** The desks: one page for each track, all built from the same parts. */
 export const DESK_PAGES = ["ai", "data", "fundamentals", "dsa", "hft"] as const;
@@ -71,6 +71,13 @@ export const pageMeta: Record<
     path: "/start/",
     title: "Set up your learning | Witness",
     description: "A few questions so Witness builds a learning plan and workspace that fit you.",
+    indexed: false,
+  },
+  campus: {
+    path: "/campus/",
+    title: "Placement batches | Witness",
+    description:
+      "For placement cells: see how a batch is preparing, who needs a nudge and which topics are hard.",
     indexed: false,
   },
   learn: {
@@ -143,6 +150,7 @@ const FOLDERS: Record<PageId, string> = {
   continue: "auth/continue/",
   legal: "legal/",
   start: "start/",
+  campus: "campus/",
   learn: "learn/",
   dashboard: "dashboard/",
   ai: "ai/",

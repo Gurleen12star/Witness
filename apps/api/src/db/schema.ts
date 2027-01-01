@@ -317,6 +317,24 @@ export interface DeskProjectScoresTable {
   updated_at: UpdatedAt;
 }
 
+export interface CampusBatchesTable {
+  id: string;
+  owner_id: string;
+  name: string;
+  college: string;
+  code: string;
+  open: Defaulted<boolean>;
+  created_at: Defaulted<Date>;
+}
+
+export interface CampusMembersTable {
+  id: string;
+  batch_id: string;
+  user_id: string;
+  roll: string;
+  joined_at: Defaulted<Date>;
+}
+
 export interface Database {
   users: UsersTable;
   password_credentials: PasswordCredentialsTable;
@@ -345,6 +363,8 @@ export interface Database {
   custom_roadmaps: CustomRoadmapsTable;
   desk_plans: DeskPlansTable;
   notebook_notes: NotebookNotesTable;
+  campus_batches: CampusBatchesTable;
+  campus_members: CampusMembersTable;
   ai_project_scores: DeskProjectScoresTable;
 }
 

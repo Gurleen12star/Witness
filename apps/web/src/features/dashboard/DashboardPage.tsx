@@ -374,6 +374,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
                     practiceCourse: null,
                     view: view ?? null,
                   }),
+                campusHref: (query) => pageHref("campus", { from: "dashboard", query }),
                 lessonHref: (course, lesson) =>
                   deskHref(
                     trackOfCourse(course),

@@ -1,6 +1,7 @@
 import { lazy, Suspense, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { LearnSource } from "@/features/workspace/source";
 import { ViewHead } from "../desk/parts";
+import { primaryButton, quietButton } from "../desk/styles";
 import { loadSheets, loadVivas } from "./store";
 
 const LabShelf = lazy(() => import("./LabShelf").then((m) => ({ default: m.LabShelf })));
@@ -22,6 +23,8 @@ export type CollegeDesk = {
   onOpen: (view: string | undefined) => void;
   /** The textbook's lesson, wherever its track is. */
   lessonHref: (course: string, lesson: string) => string;
+  /** The page of placement batches. */
+  campusHref: (query: string) => string;
 };
 
 const TOOLS: { id: CollegePart; title: string; text: string; does: string[]; scene: ReactNode }[] =
@@ -206,6 +209,28 @@ function Overview({
           </li>
         ))}
       </ul>
+      <section
+        aria-labelledby="college-batch"
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-3xl border border-line bg-surface p-5 sm:p-7"
+      >
+        <div className="min-w-0 max-w-[40rem]">
+          <h2 id="college-batch" className="text-[1.125rem] font-semibold">
+            Placement Batch
+          </h2>
+          <p className="mt-1 text-[0.9375rem] text-pretty text-muted">
+            Your placement cell can follow how its batch is preparing. Join with their code, or make
+            a batch if you are the placement cell. Nobody sees your code or mock interviews.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a href={desk.campusHref("?join=")} className={primaryButton}>
+            Join with a code
+          </a>
+          <a href={desk.campusHref("")} className={quietButton}>
+            For placement cells
+          </a>
+        </div>
+      </section>
       {(sheet || viva) && (
         <section aria-labelledby="college-last" className="min-w-0">
           <h2 id="college-last" className="text-[1.125rem] font-semibold">

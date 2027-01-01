@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Words } from "@/features/dashboard/parts";
+import { Words } from "@/features/dashboard/Words";
 
 /**
  * A view's heading, in the dashboard's language: the title writes itself in word by word, an
