@@ -17,6 +17,7 @@ import * as roadmapTracks from "./0015_roadmap_tracks.js";
 import * as deskPlans from "./0016_desk_plans.js";
 import * as notebooks from "./0017_notebooks.js";
 import * as campus from "./0018_campus.js";
+import * as hindi from "./0019_hindi.js";
 
 /**
  * Every migration, in order. Listed by hand rather than read from the folder, so the compiled
@@ -42,4 +43,5 @@ export const migrations: Record<string, Migration> = {
   "0016_desk_plans": deskPlans,
   "0017_notebooks": notebooks,
   "0018_campus": campus,
+  "0019_hindi": hindi,
 };

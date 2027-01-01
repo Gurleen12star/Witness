@@ -6,6 +6,8 @@ import { scheduleSweep } from "./lib/housekeeping.js";
 import { createPasswordHasher } from "./lib/passwords.js";
 import { createBreachCheck, noBreachCheck } from "./lib/pwned.js";
 import { createMailer } from "./mail/create.js";
+import { createLanguage } from "./azure/language.js";
+import { withShield } from "./azure/shield.js";
 import { createCoachAi } from "./modules/coach/openai.js";
 import { githubClient } from "./modules/github/client.js";
 import { GITHUB_CALLBACK_PATH } from "./modules/github/routes.js";
@@ -31,7 +33,8 @@ const app = await buildApp(
     breachCheck: config.BREACH_CHECK ? createBreachCheck() : noBreachCheck,
     providers: createProviders(config, systemClock),
     grader,
-    ai: createCoachAi(config),
+    ai: withShield(createCoachAi(config), config),
+    language: createLanguage(config),
     github:
       config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET && config.GITHUB_TOKEN_KEY
         ? {

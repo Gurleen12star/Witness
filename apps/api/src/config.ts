@@ -67,6 +67,28 @@ const schema = z
     OPENAI_API_KEY: z.string().min(1).optional(),
     OPENAI_CHAT_MODEL: z.string().min(1).optional(),
     OPENAI_REALTIME_MODEL: z.string().min(1).optional(),
+    /* Azure AI Content Safety: shields Witty's model from messages written to trick it. */
+    AZURE_CONTENT_SAFETY_ENDPOINT: z.url().optional(),
+    AZURE_CONTENT_SAFETY_KEY: z.string().min(1).optional(),
+    /* Azure AI Translator: whole lessons in Hindi, each translated once and kept. */
+    AZURE_TRANSLATOR_KEY: z.string().min(1).optional(),
+    AZURE_TRANSLATOR_REGION: z
+      .string()
+      .regex(/^[a-z0-9]+$/)
+      .optional(),
+    /* Azure AI Speech: the Hindi notes read aloud, each made once and kept. */
+    AZURE_SPEECH_KEY: z.string().min(1).optional(),
+    AZURE_SPEECH_REGION: z
+      .string()
+      .regex(/^[a-z0-9]+$/)
+      .optional(),
+    AZURE_SPEECH_VOICE: z
+      .string()
+      .regex(/^[\w-]+$/)
+      .default("hi-IN-SwaraNeural"),
+    /* Azure Communication Services: account emails. Production can't start without a mailer. */
+    AZURE_EMAIL_CONNECTION: z.string().min(1).optional(),
+    AZURE_EMAIL_SENDER: z.string().min(3).optional(),
     /** The most model calls one student may cause in a day; then Witty's built-in brain answers. */
     AI_DAILY_CALLS: z.coerce.number().int().min(1).max(10_000).default(150),
     /** The most voice sessions (up to ten minutes each) one student may start in a day. */

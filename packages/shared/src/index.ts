@@ -42,3 +42,4 @@ export * from "./full-stack.js";
 export * from "./engines/index.js";
 export * from "./solve.js";
 export * from "./campus.js";
+export * from "./block-text.js";

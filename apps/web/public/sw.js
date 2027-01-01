@@ -79,7 +79,7 @@ async function fresh(event, name, key, most) {
   }
 }
 
-const ANSWERED = /\/(?:learn|me|campus)\/|\/auth\/session$/;
+const ANSWERED = /\/(?:learn|me|campus|hindi)\/|\/auth\/session$/;
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || request.headers.has("range")) return;

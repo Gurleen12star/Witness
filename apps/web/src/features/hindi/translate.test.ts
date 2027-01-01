@@ -10,7 +10,8 @@ describe("a chapter in Hindi", () => {
     expect(await inHindi("Use **len** with `len(x)` and `x[1]` here", fake)).toBe(
       "हि(Use len with `len(x)` and `x[1]` here)",
     );
-    expect(await inHindi("`a = 1`", fake)).toBe("`a = 1`");
+    const code: Block[] = [{ type: "p", text: "`a = 1`" }];
+    expect(await blocksInHindi(code, fake)).toEqual(code);
   });
   it("stays in English when the translator loses a piece of code", async () => {
     const careless = { translate: () => Promise.resolve("कुछ और") };

@@ -1,3 +1,4 @@
+import type { Language } from "./azure/language.js";
 import cookie from "@fastify/cookie";
 import type { GitHubConnector } from "./modules/github/service.js";
 import cors from "@fastify/cors";
@@ -31,6 +32,8 @@ export type Deps = {
   grader: Grader;
   /** Azure OpenAI for Witty, where configured; empty otherwise. */
   ai: CoachAi;
+  /** Azure Translator and Speech for Hindi, where configured; empty otherwise. */
+  language: Language;
   /** Saving tests to students' GitHub repositories, where configured. */
   github: GitHubConnector | null;
 };

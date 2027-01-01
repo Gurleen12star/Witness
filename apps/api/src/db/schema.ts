@@ -1,4 +1,4 @@
-import type { DeskTrackId, IntegrityKind } from "@witness/shared";
+import type { Block, DeskTrackId, IntegrityKind } from "@witness/shared";
 import type {
   CheckResult,
   Files,
@@ -317,6 +317,20 @@ export interface DeskProjectScoresTable {
   updated_at: UpdatedAt;
 }
 
+export interface HindiLessonsTable {
+  lesson_id: string;
+  source: string;
+  blocks: Block[];
+  created_at: Defaulted<Date>;
+}
+
+export interface HindiSpeechTable {
+  module_id: string;
+  source: string;
+  audio: Buffer;
+  created_at: Defaulted<Date>;
+}
+
 export interface CampusBatchesTable {
   id: string;
   owner_id: string;
@@ -364,6 +378,8 @@ export interface Database {
   desk_plans: DeskPlansTable;
   notebook_notes: NotebookNotesTable;
   campus_batches: CampusBatchesTable;
+  hindi_lessons: HindiLessonsTable;
+  hindi_speech: HindiSpeechTable;
   campus_members: CampusMembersTable;
   ai_project_scores: DeskProjectScoresTable;
 }

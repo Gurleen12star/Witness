@@ -1,7 +1,14 @@
 import type { Block, CourseId } from "@witness/shared";
 import { useEffect, useRef, useState } from "react";
 import { canSpeak, speak, stopSpeaking } from "@/features/workspace/coach/voice";
-import { blocksInHindi, canTranslate, openTranslator } from "./translate";
+import { defaultAuthConfig } from "@/features/auth/auth";
+import {
+  blocksInHindi,
+  canTranslate,
+  hindiServer,
+  openTranslator,
+  type HindiServer,
+} from "./translate";
 
 const KEY = "witness-hindi";
 const wanted = () => {
@@ -39,6 +46,8 @@ export function HindiNote({
   const [failed, setFailed] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [able, setAble] = useState(false);
+  const [server, setServer] = useState<HindiServer | null>(null);
+  const player = useRef<HTMLAudioElement | null>(null);
   const [whole, setWhole] = useState<"off" | "working" | "on">("off");
   const [news, setNews] = useState("");
   // Another chapter, or a change of mind, ends the translation under way.
@@ -48,6 +57,7 @@ export function HindiNote({
     () => () => {
       turn.current++;
       stopSpeaking();
+      player.current?.pause();
     },
     [],
   );
@@ -61,6 +71,7 @@ export function HindiNote({
         () => live && setFailed(true),
       );
     void canTranslate().then((can) => live && setAble(can));
+    void hindiServer(defaultAuthConfig).then((found) => live && setServer(found));
     return () => {
       live = false;
     };
@@ -71,8 +82,7 @@ export function HindiNote({
     setOpen(next);
     setFailed(false);
     if (!next) {
-      stopSpeaking();
-      setSpeaking(false);
+      quiet();
       backToEnglish();
     }
     try {
@@ -81,6 +91,34 @@ export function HindiNote({
     } catch {
       // Without storage the choice lasts for this chapter.
     }
+  };
+  const quiet = () => {
+    stopSpeaking();
+    player.current?.pause();
+    setSpeaking(false);
+  };
+  /** In the server's natural voice where there is one, else in the browser's own. */
+  const listen = async () => {
+    if (!text) return;
+    setSpeaking(true);
+    const over = () => setSpeaking(false);
+    if (server?.speech) {
+      try {
+        const url = URL.createObjectURL(await server.audio(module));
+        const audio = new Audio(url);
+        player.current = audio;
+        audio.onended = audio.onpause = () => {
+          URL.revokeObjectURL(url);
+          over();
+        };
+        await audio.play();
+        return;
+      } catch {
+        // The browser's own voice, then.
+      }
+    }
+    if (canSpeak()) speak(text, "hi-IN", over);
+    else over();
   };
   const backToEnglish = () => {
     turn.current++;
@@ -95,24 +133,31 @@ export function HindiNote({
     setWhole("working");
     setNews("Getting ready…");
     try {
-      const translator = await openTranslator((share) => {
-        if (!over()) setNews(`Downloading Hindi once: ${String(Math.round(share * 100))}%`);
-      });
+      // The browser's own translator costs nobody anything, so it goes first.
+      const translator = able
+        ? await openTranslator((share) => {
+            if (!over()) setNews(`Downloading Hindi once: ${String(Math.round(share * 100))}%`);
+          })
+        : null;
       const done: Record<string, Block[]> = {};
       for (const [i, section] of sections.entries()) {
-        if (over()) return translator.destroy?.();
+        if (over()) return translator?.destroy?.();
         setNews(`Translating part ${String(i + 1)} of ${String(sections.length)}…`);
-        done[section.id] = await blocksInHindi(section.blocks, translator);
-        if (over()) return translator.destroy?.();
+        done[section.id] = translator
+          ? await blocksInHindi(section.blocks, translator)
+          : ((await server?.blocks(section.id)) ?? section.blocks);
+        if (over()) return translator?.destroy?.();
         onSections({ ...done });
       }
-      translator.destroy?.();
+      translator?.destroy?.();
       setWhole("on");
-      setNews("Translated by your browser. Programs, formulas and questions stay in English.");
+      setNews(
+        `Translated by ${able ? "your browser" : "a machine"}. Programs, formulas and questions stay in English.`,
+      );
     } catch {
       if (over()) return;
       backToEnglish();
-      setNews("Your browser couldn't translate this chapter. Try again in a while.");
+      setNews("This chapter couldn't be translated. Try again in a while.");
     }
   };
 
@@ -139,20 +184,19 @@ export function HindiNote({
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-2 empty:hidden">
-            {text && canSpeak() && (
+            {text && (server?.speech || canSpeak()) && (
               <button
                 type="button"
                 className={button}
                 onClick={() => {
-                  if (speaking) stopSpeaking();
-                  else speak(text, "hi-IN", () => setSpeaking(false));
-                  setSpeaking(!speaking);
+                  if (speaking) quiet();
+                  else void listen();
                 }}
               >
                 {speaking ? "Stop" : "Listen"}
               </button>
             )}
-            {able && sections && whole === "off" && (
+            {(able || server?.lessons) && sections && whole === "off" && (
               <button type="button" className={button} onClick={() => void translate()}>
                 Whole chapter in Hindi
               </button>
