@@ -172,8 +172,8 @@ Say these aloud: “*I* didn't take it”, “I didn't *take* it”. The words a
 | A space that doesn't break | `&nbsp;` |
 
 ```worked What does the browser show?
-given: `<p>5 &lt; 7   and
-   7 &gt; 5</p>`
+given: First line: `<p>5 &lt; 7   and`
+given: Second line: `   7 &gt; 5</p>`
 find: The text on the page
 - The references become characters | 5 < 7 and 7 > 5
 - Three spaces and the line break become one space | “7 and 7”

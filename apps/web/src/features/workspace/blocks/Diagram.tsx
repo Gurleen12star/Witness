@@ -45,7 +45,7 @@ export function Diagram({ block }: { block: Extract<Block, { type: "diagram" }> 
       <svg
         role="img"
         aria-label={`${block.caption}. ${said}.`}
-        viewBox={`0 0 ${drawn.width} ${drawn.height}`}
+        viewBox={`${drawn.left} 0 ${drawn.width} ${drawn.height}`}
         className="mx-auto block h-auto w-full"
         style={{ maxWidth: drawn.width }}
       >

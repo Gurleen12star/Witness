@@ -337,7 +337,7 @@ Everything is in one table, and three things go wrong:
 The cure is to store each fact in **one** place: cut the table along its dependencies.
 
 ```diagram Ask three questions, one after the other
-{Is each cell a single value?} -> {Does every column need the whole key?} : 1NF -> {Does it need nothing but the key?} : 2NF -> Third normal form : 3NF
+{Is each cell a single value?} : 1NF -> {Does every column need the whole key?} : 2NF -> {Does it need nothing but the key?} : 3NF -> Third normal form
 ```
 
 “The key, the whole key, and nothing but the key.”

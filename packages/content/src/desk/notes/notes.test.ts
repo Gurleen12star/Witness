@@ -30,7 +30,7 @@ import { BANK_BUILT } from "../bank/private.js";
 import { MORE } from "../more.generated.js";
 import { moduleTitles, writtenSolved } from "./written.js";
 import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
-import { parseNotes } from "./parse.js";
+import { parseDiagram, parseNotes } from "./parse.js";
 import { courseReader } from "../course-file.js";
 import { DESK_TASK_CARDS } from "../generated/cards.js";
 import { cutGiven } from "../workbook/engines.js";
@@ -173,6 +173,43 @@ describe("the notes", () => {
     expect(() => parseNotes("Hello", "ai-x")).toThrow(/line 1/);
     expect(() => parseNotes("# 1\n## Title only", "ai-x")).toThrow(/line 2/);
     expect(() => parseNotes("# 1\n## 5 | A\n~ nothing | a | b", "ai-x")).toThrow(/no lab/);
+  });
+});
+
+describe("a diagram written as text", () => {
+  const read = (...lines: string[]) => {
+    const block = parseDiagram(lines, "A picture");
+    if (block.type !== "diagram") throw new Error("not a diagram");
+    return block;
+  };
+
+  it("writes an answer on the arrow that leaves its question", () => {
+    const { nodes, edges } = read(
+      "(Start) -> {Enough?} : yes -> Clean",
+      "{Enough?} : no -> [Get more]",
+    );
+    expect(nodes.map(({ text, shape }) => `${text} ${shape}`)).toEqual([
+      "Start round",
+      "Enough? choice",
+      "Clean box",
+      "Get more box",
+    ]);
+    expect(edges).toEqual([
+      { from: "Start", to: "Enough?" },
+      { from: "Enough?", to: "Clean", label: "yes" },
+      { from: "Enough?", to: "Get more", label: "no" },
+    ]);
+  });
+
+  it("writes words at the end of a line on the arrow before them", () => {
+    expect(read("A -> B : sends").edges).toEqual([{ from: "A", to: "B", label: "sends" }]);
+  });
+
+  it("no lesson shows the marks it was written with", () => {
+    for (const { id, blocks } of everyLesson)
+      for (const block of blocks)
+        if (block.type === "diagram")
+          for (const { text } of block.nodes) expect(text, id).not.toMatch(/^[[{(].+[\]})] : /);
   });
 });
 

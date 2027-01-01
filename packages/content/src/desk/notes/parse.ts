@@ -34,7 +34,7 @@ import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } fr
  *   ```query What to try        PostgreSQL the student can change and run, its tables included
  *   ```network Title            a small network to repair: see boards.ts for its lines
  *   ```board tables Task        a whiteboard (tables, classes or system): see boards.ts
- *   ```diagram Caption          boxes and arrows, a chain on each line: A -> (B) -> {C?} : yes
+ *   ```diagram Caption          boxes and arrows, a chain on each line: A -> {B?} : yes -> (C)
  *   | a | b |                   a table: the first line is its header, “^ text” under it a caption
  *   @ Term | formal | simple | example       a definition three ways
  *   ```sim …                    and the other parts of a textbook chapter: see textbook.ts
@@ -86,7 +86,7 @@ const SHAPES: [RegExp, DiagramNode["shape"]][] = [
   [/^\[(.+)\]$/, "box"],
 ];
 
-/** `(Start) -> Clean -> {Enough data?} : yes` becomes boxes and arrows; a box is named by its text. */
+/** `(Start) -> {Enough data?} : yes -> Clean` becomes boxes and arrows; a box is named by its text. */
 export function parseDiagram(lines: string[], caption: string): Block {
   const nodes = new Map<string, DiagramNode>();
   const edges: DiagramEdge[] = [];
@@ -98,19 +98,30 @@ export function parseDiagram(lines: string[], caption: string): Block {
     else if (found) known.shape = found[1];
     return text;
   };
+  // `{Enough data?} : yes -> Clean`: the words after a box are written on the arrow that leaves it.
+  // At the end of a line no arrow leaves, so they're written on the one that came in.
+  const worded = /^(\(.+?\)|\{.+?\}|\[\[.+?\]\]|\[.+?\]) : (.+)$/;
   for (const line of lines.map((entry) => entry.trim()).filter(Boolean)) {
-    const [chain = "", label] = line.split(/ : (?=[^>]*$)/);
-    const [first = "", ...rest] = chain.split(/ (?=<?-> )/);
-    let from = box(first.trim());
-    rest.forEach((entry, at) => {
-      const to = box(entry.replace(/^<?-> /, "").trim());
-      edges.push({
-        from,
-        to,
-        ...(label && at === rest.length - 1 ? { label: label.trim() } : {}),
-        ...(entry.startsWith("<") ? { both: true as const } : {}),
-      });
+    const pieces = line.split(/ (?=<?-> )/);
+    let from = "";
+    let said: string | undefined;
+    pieces.forEach((entry, at) => {
+      const raw = entry.replace(/^<?-> /, "").trim();
+      const last = at === pieces.length - 1;
+      const words = worded.exec(raw) ?? (last ? /^(.+?) : (.+)$/.exec(raw) : null);
+      const to = box((words?.[1] ?? raw).trim());
+      const own = words?.[2]?.trim();
+      if (last && said && own) throw new Error(`two words for one arrow: ${line}`);
+      const label = last ? (said ?? own) : said;
+      if (at > 0)
+        edges.push({
+          from,
+          to,
+          ...(label ? { label } : {}),
+          ...(entry.startsWith("<") ? { both: true as const } : {}),
+        });
       from = to;
+      said = own;
     });
   }
   if (nodes.size < 2 || !edges.length || !caption)

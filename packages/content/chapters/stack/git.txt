@@ -109,8 +109,8 @@ bin | Or forgotten | delete it, nothing is lost on the road
 People imagine a branch as a copy. It isn't. Commits form a chain, each pointing to the one before. A branch is a **file with 40 letters** in it: the name of one commit. `HEAD` says which branch you're on.
 
 ```diagram Two branches after a few commits
-[A] -> [B] -> [C] -> [D : main]
-[C] -> [X] -> [Y : new-menu]
+[A] -> [B] -> [C] -> [D (main)]
+[C] -> [X] -> [Y (new-menu)]
 ```
 `C` is where they parted. `D` was made on `main`, `X` and `Y` on `new-menu`. Nobody knows of the other's commits yet, and nothing was copied.
 
@@ -175,9 +175,9 @@ $ git switch new-menu
 $ git merge main
 ~~~
 ~~~diagram Afterwards
-[A] -> [B] -> [F : main]
-[B] -> [M1 half menu] -> [M2 merge : new-menu]
-[F] -> [M2 merge : new-menu]
+[A] -> [B] -> [F (main)]
+[B] -> [M1 half menu] -> [M2 merge (new-menu)]
+[F (main)] -> [M2 merge (new-menu)]
 ~~~
 The half-finished work is safe in its own branch and doesn't reach `main`. The repair starts from `main`, so it contains nothing of the menu. Its merge is a fast-forward, since `main` hadn't moved. Then `main` is merged into `new-menu`, so that the repair is there as well and the branches don't drift apart. Instead of the first commit, `git stash` would have done, but a commit has a name and can't be forgotten.
 ```
@@ -443,9 +443,9 @@ Conflicts | All at once | Commit by commit
 same: The files are the same in the end.
 ```
 ```diagram Before and after a rebase
-[A] -> [B] -> [C : main]
-[B] -> [X] -> [Y : mine, before]
-[C] -> [X'] -> [Y' : mine, after]
+[A] -> [B] -> [C (main)]
+[B] -> [X] -> [Y (mine, before)]
+[C (main)] -> [X'] -> [Y' (mine, after)]
 ```
 The golden rule: **never rebase commits that others already have**. They would keep the old ones, you'd have the new ones, and both would meet in the next merge. On your own branch that nobody else uses, rebase as you like.
 

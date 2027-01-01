@@ -428,7 +428,7 @@ print(f"usual {m:.0f} ± {2 * s:.0f}, yesterday {yesterday}: {(yesterday - m) / 
 Sales are a product: **visitors × conversion × order value**. One of the three fell. Then cut that one by channel, device, city, product, until the fall sits in one place.
 
 ```diagram Halve the question at every step
-Sales fell -> {Visitors, conversion or value?} -> {Which channel or device?} : conversion -> {Since when?} : Android -> A release at 11:00 : Tuesday
+Sales fell -> {Visitors, conversion or value?} : conversion -> {Which channel or device?} : Android -> {Since when?} : Tuesday -> A release at 11:00
 ```
 
 ```run Which of the three explains the fall? Change one number at a time.
