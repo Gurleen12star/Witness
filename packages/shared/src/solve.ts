@@ -525,6 +525,7 @@ export function solveChecks(fn: SolveFn, cases: readonly SolveCase[], language: 
         kind: "py",
         label: name,
         test: `expect_equal(_solve(${args.map(pythonLiteral).join(", ")}), ${pythonLiteral(expected)})`,
+        want: pythonLiteral(expected),
       };
     if (language === "javascript")
       return { kind: "call", label: name, fn: "__solve", args: [...args], expected };

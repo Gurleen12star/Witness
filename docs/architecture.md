@@ -47,6 +47,12 @@ use `components/`, `lib/` and other features' exported parts; `components/` neve
 | `sim`         | Repo rounds and the whiteboard                                             |
 | `labs`        | The visualizations                                                         |
 | `hiring`      | Rounds and interviews                                                      |
+| `pair`        | AI coding rounds: an assistant that makes planned mistakes                 |
+| `revision`    | The daily revision: what a student is about to forget                      |
+| `match`       | Resume and job match, worked out in the browser                            |
+| `campus`      | Placement batches: the report a college sees, and a student's consent      |
+| `hindi`       | The idea of a module in Hindi, read or heard; the whole chapter translated |
+| `offline`     | Saving a course, the data saver, and what waits to be sent                 |
 | `catalog`     | The public pages about tracks and courses                                  |
 
 **Pages.** Each folder with an `index.html` is a page with its own bundle. `scripts/prerender.mjs`
@@ -57,11 +63,20 @@ renders all of them to HTML at build time, and writes the public pages under `/t
 **Size.** Views load when a student points at a link to them; engines when they first run. `pnpm size`
 fails when a page grows past its budget. Raise a budget only with a reason beside it.
 
+**Offline.** `public/sw.js` keeps the pages a student opened and the courses they saved
+(`scripts/offline-lib.mjs` lists each course's files at build time). Work done offline waits in
+`src/lib/outbox.ts`. The service worker runs only when the site is at the root of its address.
+
+**Testing what ships.** `scripts/serve-dist.mjs` serves `dist/` with the real security headers, and
+the browser tests use it: a page that the live site would block fails here too.
+
 ## How a submission is graded
 
 1. The browser runs the visible tests (Python in WebAssembly, SQL in PGlite, sheets and shells in
    our own engines).
-2. On Submit, the API runs visible and hidden tests in a sandbox with limits on time and memory.
+2. On Submit, the API runs visible and hidden tests in a sandbox with limits on time and memory. On
+   a server this happens in the **runner** (`apps/api/src/runner.ts`), a second container with no keys,
+   no database and no way out to the network; the API reaches it at `RUNNER_URL`.
 3. It stores the result, and answers with what passed, never with a hidden test's data.
 4. Without an API (`VITE_DEMO=true`), the browser grades the visible tests and keeps progress in
    `localStorage`. That's what the preview uses.
@@ -77,6 +92,18 @@ student's log-in, or logging out, clears it.
 
 Use `readNote` and `writeNote` for anything that belongs to the student. Use `localStorage` only for
 choices about the device, such as the theme, and add those keys to `DEVICE` in `notebook.ts`.
+
+## What a college sees
+
+A placement cell makes a batch and gets a code. A student who types the code reads what's shared, then
+agrees, and can leave at any time. The report (`apps/api/src/modules/campus`) holds activity, solved
+tasks and test marks. It never holds code, chats or mock interviews.
+
+## Azure
+
+`infra/main.bicep` describes all of it, and each service is optional in the code: without a key, the
+API says so and the feature rests (`apps/api/src/azure`). Hindi translation and speech are made once
+for each lesson and kept in the database. [imagine-cup/deploy.md](imagine-cup/deploy.md) has the steps.
 
 ## Where to look
 

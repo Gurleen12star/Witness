@@ -110,11 +110,14 @@ export function readPyAnswer(stdout: string): PyAnswer | null {
 export function pyResults(checks: readonly PyCheck[], answer: PyAnswer | null): CheckResult[] {
   return checks.map((check, index) => {
     const found = answer?.results[index];
-    if (found && found.label === check.label) return found;
+    // What the test wants is known even when the program stops before giving anything back.
+    const want = check.want === undefined ? {} : { expected: check.want };
+    if (found && found.label === check.label)
+      return found.passed || found.expected !== undefined ? found : { ...want, ...found };
     return {
       label: check.label,
       passed: false,
-      expected: "",
+      ...want,
       got: `error: ${answer?.error ?? "The program did not finish."}`,
     };
   });
@@ -357,7 +360,7 @@ def main(job):
     for item in job.get("checks", []):
         label = item.get("label", "")
         if error is not None:
-            results.append({"label": label, "passed": False, "expected": "", "got": "error: " + error.splitlines()[0]})
+            results.append({"label": label, "passed": False, "got": "error: " + error.splitlines()[0]})
             continue
         scope = dict(namespace)
         scope.update(helpers)
@@ -376,7 +379,7 @@ def main(job):
                 result["got"] = str(failed)
             results.append(result)
         except BaseException as caught:
-            results.append({"label": label, "passed": False, "expected": "", "got": f"error: {type(caught).__name__}: {caught}"})
+            results.append({"label": label, "passed": False, "got": f"error: {type(caught).__name__}: {caught}"})
         finally:
             sys.stdout = real
     try:

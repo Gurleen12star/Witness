@@ -54,6 +54,13 @@ export function sameValue(a: unknown, b: JsonValue): boolean {
   );
 }
 
+/** What a check wants, when that can be shown: it's known even when the code never ran. */
+export function wanted(check: Check): Pick<CheckResult, "expected"> {
+  if (check.kind === "call") return { expected: show(check.expected) };
+  if (check.kind === "output") return { expected: check.expected.join("\n") };
+  return check.kind === "py" && check.want !== undefined ? { expected: check.want } : {};
+}
+
 export function judgeCall(
   check: Extract<Check, { kind: "call" }>,
   outcome: CallOutcome,

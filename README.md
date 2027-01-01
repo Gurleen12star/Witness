@@ -20,7 +20,9 @@ witness/
   packages/
     shared/         Types, rules and engines that the browser and the server both use
     content/        Every course, lab, question and problem, with their answers
-  docs/             architecture, authoring, production readiness, decisions (adr/)
+  deploy/           Dockerfiles for the API and for the runner that runs students' programs
+  infra/            Azure, written as code (Bicep), and `deploy.sh`, which sets it all up
+  docs/             architecture, authoring, production readiness, decisions (adr/), Imagine Cup
   .github/          CI
 ```
 
@@ -77,7 +79,13 @@ Endpoints are read at build time and also go into the Content-Security-Policy, s
 `scripts/prerender.mjs` renders every page to static HTML with SEO tags. It also writes a public page
 for each track and each course (`/tracks/…`, `/courses/…`), `robots.txt` and `sitemap.xml`. The result in `apps/web/dist` is fully static and can be served by any static host.
 
-### Deploying
+### Deploying to Azure
+
+`infra/deploy.sh` sets up everything and puts the site online; `docs/imagine-cup/deploy.md` says what
+it needs and what it costs. After that, `.github/workflows/deploy.yml` deploys each release. Students'
+programs run in a container of their own, the runner, whose network lets nothing out.
+
+### Deploying to another host
 
 The build also writes the security headers for the two common static hosts:
 

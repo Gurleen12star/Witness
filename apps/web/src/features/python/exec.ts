@@ -6,6 +6,7 @@ import {
   isServerTask,
   judgeCall,
   judgeOutput,
+  wanted,
   type Check,
   type CheckResult,
   type Files,
@@ -78,7 +79,7 @@ const failed = (run: PyRun, checks: readonly Check[], why: string): ExecResult =
   results: checks.map((check) => ({
     label: check.label,
     passed: false,
-    expected: "",
+    ...wanted(check),
     got: `error: ${why.split("\n")[0] ?? why}`,
   })),
   printed: run.printed,

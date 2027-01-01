@@ -710,7 +710,7 @@ export type Check = (
    * namespace with the Witness helpers (`check`, `close`, `shape_of`, `imports`, `printed`,
    * `source`). It passes unless it raises. The same harness runs in the browser and on the server.
    */
-  | { kind: "py"; label: string; test: string }
+  | { kind: "py"; label: string; test: string; /** The answer it wants, to show. */ want?: string }
 ) & { page?: FilePath };
 
 export type JsonValue =

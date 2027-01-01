@@ -404,7 +404,6 @@ async function programChecks(
       results.push({
         label: check.label,
         passed: false,
-        expected: "",
         got: "error: This check does not apply here.",
       });
       continue;

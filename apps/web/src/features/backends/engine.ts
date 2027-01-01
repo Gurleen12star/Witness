@@ -5,6 +5,7 @@ import {
   isServerTask,
   judgeCall,
   judgeOutput,
+  wanted,
   type Check,
   type CheckResult,
   type Files,
@@ -122,7 +123,7 @@ export async function execBackend(
     results: checks.map((check) => ({
       label: check.label,
       passed: false,
-      expected: "",
+      ...wanted(check),
       got: `error: ${problem.split("\n")[0] ?? problem}`,
     })),
     printed: printed ? tidy(printed).split("\n") : [],
