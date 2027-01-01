@@ -1,12 +1,14 @@
 import { spawn, spawnSync } from "node:child_process";
+import { chown, readdir } from "node:fs/promises";
+import { join } from "node:path";
 
 /**
  * Runs a program the student wrote. Each run gets its own folder and a scrubbed environment, a
  * clock, a cap on what it may print, and (where the machine allows it) no network. A run that
  * overruns is ended together with everything it started.
  *
- * This is one layer. In production the whole API runs in a container with no secrets and no
- * network of its own (see `deploy/runner.Dockerfile`), so a student's program has nothing to reach.
+ * This is one layer. In production these programs run in a container of their own, with no
+ * secrets and no way out (see `deploy/runner.Dockerfile`), so they have nothing to reach.
  */
 export type Outcome = {
   code: number | null;
@@ -31,6 +33,31 @@ export type RunOptions = {
   /** The most one file it writes may hold. Builds need more room than a student program. */
   fileMb?: number | null;
 };
+
+/**
+ * In the runner's container the server is root and students' programs are somebody with no rights
+ * (WITNESS_RUN_UID), so a program can't read what the server holds in its memory or environment.
+ * That user needs a real home: .NET keeps its locks there.
+ */
+function runAs(): number | null {
+  const id = Number(process.env["WITNESS_RUN_UID"]);
+  return process.getuid?.() === 0 && Number.isInteger(id) && id > 0 ? id : null;
+}
+/** Put before a command, gives up root's rights for good: the network goes first, as root. */
+function drop(): string[] {
+  const id = runAs();
+  return id === null
+    ? []
+    : ["setpriv", `--reuid=${id}`, `--regid=${id}`, "--clear-groups", "--no-new-privs", "--"];
+}
+/** Gives a run's folder, and all in it, to whoever the program will run as. */
+export async function own(dir: string): Promise<void> {
+  const id = runAs();
+  if (id === null) return;
+  await chown(dir, id, id);
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true }))
+    await chown(join(entry.parentPath, entry.name), id, id);
+}
 
 let namespaces: boolean | null = null;
 /** Whether this machine lets a process be started with no network. Looked at once. */
@@ -69,7 +96,7 @@ export function run(command: string, args: string[], options: RunOptions): Promi
     .filter(Boolean)
     .join("; ");
   const wrapped = !options.network && canIsolateNetwork() ? ["unshare", "-n", "--"] : [];
-  const line = `${limits}; exec ${[...wrapped, command, ...args].map(quote).join(" ")}`;
+  const line = `${limits}; exec ${[...wrapped, ...drop(), command, ...args].map(quote).join(" ")}`;
   const child = spawn("bash", ["-c", line], {
     cwd: options.cwd,
     env: cleanEnv(options.cwd, options.env),
@@ -143,7 +170,7 @@ export function converse(
   ]
     .filter(Boolean)
     .join("; ");
-  const inner = `${limits}; exec ${[command, ...args].map(quote).join(" ")}`;
+  const inner = `${limits}; exec ${[...drop(), command, ...args].map(quote).join(" ")}`;
   const line = canIsolateNetwork()
     ? `exec unshare -n -- bash -c ${quote(`${LOOPBACK} ${inner}`)}`
     : inner;

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { askRunner, runnerAt } from "./remote.js";
 import type { Check, CheckResult, Files, NativeLanguage } from "@witness/shared";
 import {
   PY_HARNESS,
@@ -17,7 +18,7 @@ import {
   type PyCheck,
   type ServerAnswer,
 } from "@witness/shared";
-import { converse, run, type Conversation } from "./sandbox.js";
+import { converse, own, run, type Conversation } from "./sandbox.js";
 
 /**
  * Runs and grades programs in Python, Java, Go, C# and C++. A task is one of two kinds:
@@ -87,6 +88,8 @@ export function runNative(
   checks: readonly Check[],
   language: NativeLanguage,
 ): Promise<NativeRun> {
+  const at = runnerAt();
+  if (at) return askRunner<NativeRun>(at, { kind: "native", files, checks, language });
   return turn(() => runOne(files, checks, language));
 }
 
@@ -135,6 +138,7 @@ async function runOne(
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, text);
     }
+    await own(dir);
     if (language === "python" && usesPyHarness(checks))
       return await pyChecks(dir, checks as readonly PyCheck[], entries, clean);
     const server = isServerTask(checks);

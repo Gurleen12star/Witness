@@ -33,7 +33,21 @@ describe("loadConfig", () => {
         NODE_ENV: "production",
         APP_ORIGIN: "https://witness.app",
         API_ORIGIN: "https://api.witness.app",
+        RUNNER_URL: "http://runner.internal",
+        RUNNER_TOKEN: "a-token-of-the-runner",
       }).NODE_ENV,
     ).toBe("production");
+  });
+
+  it("runs students' programs in a container of their own in production, or says it's meant", () => {
+    const live = {
+      ...base,
+      NODE_ENV: "production",
+      APP_ORIGIN: "https://witness.app",
+      API_ORIGIN: "https://api.witness.app",
+    };
+    expect(() => loadConfig(live)).toThrow(/RUNNER_URL: students' programs/);
+    expect(() => loadConfig({ ...live, RUNNER_URL: "http://runner" })).toThrow(/RUNNER_TOKEN/);
+    expect(loadConfig({ ...live, RUN_PROGRAMS_HERE: "true" }).RUNNER_URL).toBeUndefined();
   });
 });

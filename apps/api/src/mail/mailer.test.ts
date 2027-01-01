@@ -25,6 +25,7 @@ describe("mailers", () => {
       DATABASE_URL: "postgres://u:p@h:5432/d",
       APP_ORIGIN: "https://witness.app",
       API_ORIGIN: "https://api.witness.app",
+      RUN_PROGRAMS_HERE: "true",
     });
     expect(() => createMailer(config, {} as never)).toThrow(/production/);
   });

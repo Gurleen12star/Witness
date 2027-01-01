@@ -144,6 +144,17 @@ export async function buildApp(
         error: { code: "invalid_request", message: "Check the highlighted details.", fields },
       });
     }
+    // Every way of running code has a queue with an end: the student waits a little, no more.
+    if (error.name.endsWith("BusyError"))
+      return reply
+        .status(503)
+        .header("Retry-After", "10")
+        .send({
+          error: {
+            code: "busy",
+            message: "Many students are running code right now. Wait ten seconds and run it again.",
+          },
+        });
     // Fastify's own client errors (bad JSON, body too large, wrong content type) are safe to name.
     const status = "statusCode" in error && error.statusCode ? error.statusCode : 500;
     if (status < 500) {

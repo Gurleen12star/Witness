@@ -93,6 +93,14 @@ const schema = z
     AI_DAILY_CALLS: z.coerce.number().int().min(1).max(10_000).default(150),
     /** The most voice sessions (up to ten minutes each) one student may start in a day. */
     AI_DAILY_VOICE: z.coerce.number().int().min(1).max(100).default(4),
+    /*
+     * Where students' programs run (Python, Java, C++, Go, C# and MySQL): a container of its own,
+     * with its token. Without it they run beside this server, which production refuses unless
+     * RUN_PROGRAMS_HERE says that's meant.
+     */
+    RUNNER_URL: z.url().optional(),
+    RUNNER_TOKEN: z.string().min(16).optional(),
+    RUN_PROGRAMS_HERE: z.literal("true").optional(),
     /** Worker threads that grade submissions. Unset: the cores less one, between 1 and 4. */
     GRADER_WORKERS: z.coerce.number().int().min(1).max(32).optional(),
     /** A submission that grades for longer than this is stopped. */
@@ -109,7 +117,15 @@ const schema = z
         message: "name a model, or the key is never used",
       });
     }
+    if (config.RUNNER_URL && !config.RUNNER_TOKEN)
+      context.addIssue({ code: "custom", path: ["RUNNER_TOKEN"], message: "the runner needs it" });
     if (config.NODE_ENV !== "production") return;
+    if (!config.RUNNER_URL && !config.RUN_PROGRAMS_HERE)
+      context.addIssue({
+        code: "custom",
+        path: ["RUNNER_URL"],
+        message: "students' programs need a container of their own in production",
+      });
     // In production every origin must be https, or cookies marked Secure would never be sent.
     for (const key of ["APP_ORIGIN", "API_ORIGIN"] as const) {
       if (!config[key].startsWith("https://")) {

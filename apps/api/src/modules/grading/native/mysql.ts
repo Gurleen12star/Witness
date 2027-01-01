@@ -5,6 +5,7 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createConnection, type Connection } from "mysql2/promise";
+import { askRunner, runnerAt } from "./remote.js";
 import type { Check, Files, SqlOutcome } from "@witness/shared";
 
 type SqlCheck = Extract<Check, { kind: "sql" }>;
@@ -125,7 +126,10 @@ const plain = (cell: unknown): unknown => {
 };
 
 export function runMysql(files: Files, checks: readonly SqlCheck[]): Promise<SqlOutcome[]> {
-  return checks.length === 0 ? Promise.resolve([]) : turn(() => runAll(files, checks));
+  if (checks.length === 0) return Promise.resolve([]);
+  const at = runnerAt();
+  if (at) return askRunner<SqlOutcome[]>(at, { kind: "mysql", files, checks });
+  return turn(() => runAll(files, checks));
 }
 
 async function runAll(files: Files, checks: readonly SqlCheck[]): Promise<SqlOutcome[]> {
