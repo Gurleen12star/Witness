@@ -1,3 +1,4 @@
+import { rememberQuestion } from "@/features/revision/store";
 import type { DeskCourseId } from "@witness/shared";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Ring } from "@/features/dashboard/parts";
@@ -75,6 +76,9 @@ export function TimedQuiz({
         seconds: spent.current[question.id] ?? 0,
       };
     });
+    for (const { question, right } of list)
+      if (!right && question.block.type === "check")
+        rememberQuestion({ ...question.block, id: question.id });
     setMarked({ list, used });
     const right = list.filter((entry) => entry.right).length;
     onDone(

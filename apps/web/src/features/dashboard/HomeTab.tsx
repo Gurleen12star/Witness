@@ -12,12 +12,15 @@ import {
   taskHref,
   type CourseState,
   type Route,
+  searchFor,
 } from "./model";
 import { ActivityChart } from "./charts";
 import { DailyChallenge } from "./DailyChallenge";
 import { Bar, Figure, Heatmap, Panel, TabHeading } from "./parts";
 import { Robot } from "@/components/witty/WittyPop";
 import { PlanPanel } from "./PlanPanel";
+import { RevisionStrip } from "../revision/RevisionStrip";
+import { REVISION_ROUTE } from "./own-routes";
 
 type Props = { data: DashboardData; onNavigate: (route: Route) => void };
 
@@ -56,6 +59,8 @@ export function HomeTab({ data, onNavigate }: Props) {
           </span>
         </div>
       </TabHeading>
+
+      <RevisionStrip href={searchFor(REVISION_ROUTE)} onOpen={() => onNavigate(REVISION_ROUTE)} />
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
         <Panel className="p-5 sm:p-6 lg:col-span-8" delay={1} label="Continue learning">

@@ -426,6 +426,7 @@ function Asked({
         <p className="text-[0.875rem]">The question couldn't be loaded. Close it and try again.</p>
       ) : question.block.type === "check" ? (
         <CheckQuestion
+          id={question.id}
           question={question.block.question}
           options={question.block.options}
           answer={question.block.answer}

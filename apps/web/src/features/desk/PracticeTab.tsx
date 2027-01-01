@@ -14,6 +14,7 @@ import { ShelfCard } from "./cards";
 import { DESKS } from "./desks";
 import { coursesForTrack, plainClick, searchFor, type DeskRoute } from "./model";
 import { ViewHead } from "./parts";
+import { DESK_PAGE } from "./desk-home";
 import { PartsNav } from "./PartsNav";
 import { LEVELS, timeText } from "./levels";
 import { DESIGN_SET, LevelRings, PracticeSet } from "./PracticeSet";
@@ -33,12 +34,18 @@ const FixesView = lazy(() =>
 const SeriesView = lazy(() => import("./SeriesView").then((m) => ({ default: m.SeriesView })));
 const PapersView = lazy(() => import("./PapersView").then((m) => ({ default: m.PapersView })));
 
+const RevisionView = lazy(() =>
+  import("../revision/RevisionView").then((m) => ({ default: m.RevisionView })),
+);
+
 type Part = {
-  view: "sheets" | "drills" | "papers" | "fixes" | "placement" | "interview" | undefined;
+  view:
+    "revision" | "sheets" | "drills" | "papers" | "fixes" | "placement" | "interview" | undefined;
   label: string;
 };
 const EVERYWHERE: readonly Part[] = [
   { view: undefined, label: "Problems" },
+  { view: "revision", label: "Daily Revision" },
   { view: "fixes", label: "Quick Fixes" },
   { view: "placement", label: "Placement Sheets" },
   { view: "interview", label: "Interview Sheets" },
@@ -113,7 +120,13 @@ export function PracticeTab({
           <div className="min-h-96 animate-pulse rounded-2xl bg-surface" aria-hidden="true" />
         }
       >
-        {view === "fixes" ? (
+        {view === "revision" ? (
+          <RevisionView
+            from={DESK_PAGE[rest.track]}
+            finished={rest.state.progress.lessons}
+            source={rest.source}
+          />
+        ) : view === "fixes" ? (
           <FixesView
             courses={coursesForTrack(rest.track)}
             course={route.set}

@@ -16,13 +16,23 @@ import {
 import { Bar, DifficultyLabel, DoneMark, Panel, Pill, TabHeading } from "./parts";
 import { PRACTICE_META } from "./practice-meta";
 import { SheetPage, SheetsPanel } from "./Sheets";
-import { SHEET_PREFIX } from "./own-routes";
+import { REVISION_ROUTE, SHEET_PREFIX } from "./own-routes";
+import type { LearnSource } from "@/features/workspace/source";
+
+const RevisionView = lazy(() =>
+  import("../revision/RevisionView").then((m) => ({ default: m.RevisionView })),
+);
 
 const FixesView = lazy(() => import("../fixes/FixesView").then((m) => ({ default: m.FixesView })));
 /** Quick fixes live under this tab as `topic=fixes`, and one of them as `topic=fixes_<id>`. */
 const FIXES = "fixes";
 
-type Props = { data: DashboardData; topic: string | null; onNavigate: (route: Route) => void };
+type Props = {
+  data: DashboardData;
+  source: LearnSource;
+  topic: string | null;
+  onNavigate: (route: Route) => void;
+};
 
 const COURSE_NAMES: Record<string, string> = Object.fromEntries(
   Object.entries(PRACTICE_META).map(([id, meta]) => [id, meta.name]),
@@ -37,7 +47,7 @@ const STATUSES: { id: PracticeFilter["status"]; label: string }[] = [
 ];
 
 /** Every problem in one list to filter, like a problem set. */
-function AllProblems({ data, onNavigate }: Omit<Props, "topic">) {
+function AllProblems({ data, onNavigate }: Omit<Props, "topic" | "source">) {
   const { practice } = data;
   const [filter, setFilter] = useState<PracticeFilter>({
     ...NO_FILTER,
@@ -357,7 +367,22 @@ function SegmentBar({ tally }: { tally: ReturnType<typeof practiceTally> }) {
  * The Practice tab. With no course picked, a card for each course's set; with one, that set's
  * page: its banner, then its problems topic by topic. "all" lists every problem in one table.
  */
-export function PracticeTab({ data, topic, onNavigate }: Props) {
+export function PracticeTab({ data, source, topic, onNavigate }: Props) {
+  if (topic === REVISION_ROUTE.practiceCourse)
+    return (
+      <div className="grid min-w-0 gap-6">
+        <div>
+          <BackToSets onNavigate={onNavigate} />
+        </div>
+        <Suspense fallback={<div className="min-h-96 animate-pulse rounded-2xl bg-surface" />}>
+          <RevisionView
+            from="dashboard"
+            finished={data.workspace.progress.lessons}
+            source={source}
+          />
+        </Suspense>
+      </div>
+    );
   if (topic === "all") return <AllProblems data={data} onNavigate={onNavigate} />;
   if (topic?.startsWith(FIXES)) {
     const to = (course?: string, fix?: string): Route => ({
@@ -431,7 +456,7 @@ function Monogram({ courseId, size = "md" }: { courseId: string; size?: "md" | "
 }
 
 /** A card per course, like a shelf of problem sets. */
-function PracticeSets({ data, onNavigate }: Omit<Props, "topic">) {
+function PracticeSets({ data, onNavigate }: Omit<Props, "topic" | "source">) {
   const { practice } = data;
   const tally = practiceTally(practice);
   return (
@@ -477,6 +502,22 @@ function PracticeSets({ data, onNavigate }: Omit<Props, "topic">) {
           <SegmentBar tally={tally} />
         </div>
       </Panel>
+
+      <button
+        type="button"
+        onClick={() => onNavigate(REVISION_ROUTE)}
+        className="dash-rise dash-lift flex w-full min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-2xl border border-line bg-canvas p-5 text-left sm:p-6"
+      >
+        <span className="min-w-0 flex-1 basis-72">
+          <span className="block text-[1.25rem] font-semibold tracking-[-0.01em]">
+            Daily Revision
+          </span>
+          <span className="mt-1 block max-w-[62ch] text-[0.9375rem] text-pretty text-muted">
+            What you got wrong comes back after 1, 3, 7 and 21 days. Ten minutes a day.
+          </span>
+        </span>
+        <span className="text-[0.875rem] font-semibold text-signal">Open it</span>
+      </button>
 
       <button
         type="button"
@@ -591,7 +632,7 @@ function CoursePractice({
   data,
   courseId,
   onNavigate,
-}: Omit<Props, "topic"> & { courseId: string }) {
+}: Omit<Props, "topic" | "source"> & { courseId: string }) {
   const { practice } = data;
   const meta = PRACTICE_META[courseId];
   const problems = practice.problems.filter((problem) => problem.courseId === courseId);

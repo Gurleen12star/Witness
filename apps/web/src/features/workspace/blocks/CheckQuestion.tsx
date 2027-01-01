@@ -1,8 +1,11 @@
 import { useId, useState } from "react";
+import { rememberQuestion } from "@/features/revision/store";
 import { QuestionText } from "./QuestionText";
 import { RichText } from "./RichText";
 
 type Props = {
+  /** With an id, a wrong answer comes back in the daily revision. */
+  id?: string;
   question: string;
   options: string[];
   answer: number;
@@ -17,6 +20,7 @@ type Props = {
 
 /** A quick check: pick an answer, see why it's right or wrong, try again until it's right. */
 export function CheckQuestion({
+  id,
   question,
   options,
   answer,
@@ -59,6 +63,8 @@ export function CheckQuestion({
                 onChange={() => {
                   setPicked(index);
                   onPick?.(index === answer);
+                  if (id && index !== answer)
+                    rememberQuestion({ id, question, options, answer, why });
                   if (index === answer) onCorrect();
                 }}
               />

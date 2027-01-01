@@ -381,6 +381,7 @@ function Quiz({
         </p>
         {now.block.type === "check" ? (
           <CheckQuestion
+            id={now.id}
             question={now.block.question}
             options={now.block.options}
             answer={now.block.answer}

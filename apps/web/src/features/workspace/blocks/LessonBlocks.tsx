@@ -375,6 +375,7 @@ export function LessonBlocks({
             return (
               <CheckQuestion
                 key={block.id}
+                id={block.id}
                 question={block.question}
                 options={block.options}
                 answer={block.answer}

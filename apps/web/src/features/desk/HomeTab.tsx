@@ -5,6 +5,7 @@ import { Robot } from "@/components/witty/WittyPop";
 import { ActivityChart } from "@/features/dashboard/charts";
 import { count, firstName, greeting } from "@/features/dashboard/model";
 import { Bar, Figure, Heatmap, Panel } from "@/features/dashboard/parts";
+import { RevisionStrip } from "../revision/RevisionStrip";
 import { DeskPlanPanel } from "./DeskPlanPanel";
 import { DESKS, labsFor } from "./desks";
 import { StudioCards } from "./StudioCards";
@@ -19,6 +20,7 @@ import {
   type TaskCard,
   type DeskRoute,
   type DeskTab,
+  searchFor,
 } from "./model";
 import { Arrow, ViewHead } from "./parts";
 import { useProblems, type Problem } from "./problems";
@@ -108,6 +110,11 @@ export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: 
             </span>
           </div>
         }
+      />
+
+      <RevisionStrip
+        href={searchFor({ tab: "practice", view: "revision" })}
+        onOpen={() => onNavigate({ tab: "practice", view: "revision" })}
       />
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-12 lg:gap-5">

@@ -385,7 +385,12 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
           )}
           {route.tab === "repo" && <RepoTab data={data} onNavigate={navigate} />}
           {route.tab === "practice" && (
-            <PracticeTab data={data} topic={route.practiceCourse} onNavigate={navigate} />
+            <PracticeTab
+              data={data}
+              source={source}
+              topic={route.practiceCourse}
+              onNavigate={navigate}
+            />
           )}
           {route.tab === "progress" && <ProgressTab data={data} onNavigate={navigate} />}
           {route.tab === "profile" && (

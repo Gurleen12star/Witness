@@ -9,6 +9,7 @@ import {
   type PracticeList,
   PRACTICE_SECTIONS,
 } from "@witness/content";
+import { rememberTask } from "@/features/revision/store";
 import type { Files, Flowchart, Lesson } from "@witness/shared";
 import {
   lazy,
@@ -496,6 +497,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       );
       codeArea.current?.showSubmission(outcome.results);
       setSubmission(outcome);
+      rememberTask(content.task.id, content.task.title, outcome.passed);
       // Like a judge: the verdict, its numbers and every past submission open at once.
       setSubmissionsOpen(true);
       setContent({
