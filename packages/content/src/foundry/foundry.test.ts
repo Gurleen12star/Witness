@@ -37,6 +37,17 @@ describe("the foundry", () => {
     expect(few(twins)).toEqual([]);
   });
 
+  it("names nothing with a word that one of the languages keeps for itself", () => {
+    const kept =
+      /^(and|as|assert|async|await|auto|bool|boolean|break|byte|case|catch|char|class|const|continue|def|default|del|delete|do|double|elif|else|enum|except|extends|extern|false|final|finally|float|for|friend|from|function|global|goto|if|import|in|inline|int|interface|is|lambda|let|long|namespace|native|new|nonlocal|not|null|operator|or|package|pass|private|protected|public|raise|register|return|short|signed|static|struct|super|switch|template|this|throw|throws|true|try|typedef|typeof|union|unsigned|using|var|virtual|void|volatile|while|with|xor|yield)$/;
+    const wrong = ALL.flatMap(({ id, problem }) =>
+      [problem.name ?? "solve", ...problem.params.map(([name]) => name)]
+        .filter((name) => kept.test(name))
+        .map((name) => `${id}: ${name}`),
+    );
+    expect(few(wrong)).toEqual([]);
+  });
+
   it("writes ids that addresses and the database accept, and reads them back", () => {
     for (const { id, course, problem } of ALL) {
       expect(id).toMatch(/^[a-z0-9][a-z0-9-]{0,63}$/);

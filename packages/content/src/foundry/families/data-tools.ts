@@ -1134,13 +1134,13 @@ const models = (): Problem[] => [
     5,
     ["regularisation"],
     [
-      "For y ≈ w × x without a constant, ridge regression gives w = Σ x·y / (Σ x² + lambda). Return w (0 if there's nothing to divide by).",
+      "For y ≈ w × x without a constant, ridge regression gives w = Σ x·y / (Σ x² + penalty). Return w (0 if there's nothing to divide by).",
       FIVE,
     ],
     [
       ["x", "int[]", nums(-9, 9, 2)],
       ["y", "int[]", nums(-30, 30, 2)],
-      ["lambda", "int", whole(0, 50, 1000)],
+      ["penalty", "int", whole(0, 50, 1000)],
     ],
     "double",
     (x, y, l) => {
@@ -1149,10 +1149,10 @@ const models = (): Problem[] => [
     },
     [
       "Two sums.",
-      "The larger lambda, the closer to 0.",
+      "The larger the penalty, the closer to 0.",
       "It costs a little on the training data and wins on new data.",
     ],
-    "Adding lambda to the top.",
+    "Adding the penalty to the top.",
     {
       fit: ([a, b, l]) => {
         const n = Math.min(a.length, b.length);

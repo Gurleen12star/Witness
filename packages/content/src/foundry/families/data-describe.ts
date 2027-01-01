@@ -1468,12 +1468,12 @@ const forecasts = (): Problem[] =>
         3,
         ["forecast", "validation"],
         [
-          `Test a rule on the past: ${g.text}. Forecast each month from index \`from\` on, using only the months before it. An error is the true value minus the forecast. Return ${e.text}.`,
+          `Test a rule on the past: ${g.text}. Forecast each month from index \`first\` on, using only the months before it. An error is the true value minus the forecast. Return ${e.text}.`,
           FIVE,
         ],
         [
           ["past", "int[]", PAST],
-          ["from", "int", whole(3, 3)],
+          ["first", "int", whole(3, 3)],
         ],
         "double",
         (y, from) => e.get(y.slice(from).map((v, i) => v - g.get(y.slice(0, from + i)))),
@@ -1684,10 +1684,10 @@ const decisions = (): Problem[] => [
     "medium",
     5,
     ["demand", "newsvendor"],
-    "`demand` lists what was asked for on past days. Each unit too few costs `short`, each unit too many costs 1. Return the order quantity from `demand` with the smallest total cost over all these days; of equal ones, the smallest.",
+    "`demand` lists what was asked for on past days. Each unit too few costs `shortage`, each unit too many costs 1. Return the order quantity from `demand` with the smallest total cost over all these days; of equal ones, the smallest.",
     [
       ["demand", "int[]", nums(1, 60, 3)],
-      ["short", "int", whole(1, 5, 20)],
+      ["shortage", "int", whole(1, 5, 20)],
     ],
     "int",
     (d, c) => {

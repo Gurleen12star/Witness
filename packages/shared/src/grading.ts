@@ -54,9 +54,13 @@ export function sameValue(a: unknown, b: JsonValue): boolean {
   );
 }
 
+/** What a whole program printed is shown as it stands; quotes would look like a part of it. */
+const showIn = (check: Extract<Check, { kind: "call" }>, value: unknown) =>
+  check.fn === "__run" && typeof value === "string" && value.trim() ? value : show(value);
+
 /** What a check wants, when that can be shown: it's known even when the code never ran. */
 export function wanted(check: Check): Pick<CheckResult, "expected"> {
-  if (check.kind === "call") return { expected: show(check.expected) };
+  if (check.kind === "call") return { expected: showIn(check, check.expected) };
   if (check.kind === "output") return { expected: check.expected.join("\n") };
   return check.kind === "py" && check.want !== undefined ? { expected: check.want } : {};
 }
@@ -65,14 +69,14 @@ export function judgeCall(
   check: Extract<Check, { kind: "call" }>,
   outcome: CallOutcome,
 ): CheckResult {
-  const expected = show(check.expected);
+  const expected = showIn(check, check.expected);
   if (!outcome.ok)
     return { label: check.label, passed: false, expected, got: `error: ${outcome.error}` };
   return {
     label: check.label,
     passed: sameValue(outcome.value, check.expected),
     expected,
-    got: show(outcome.value),
+    got: showIn(check, outcome.value),
   };
 }
 
