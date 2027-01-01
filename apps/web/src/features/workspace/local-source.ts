@@ -534,7 +534,19 @@ function previewProject(id: string): { spec: ProjectSpec; data: ProjectData } {
 }
 
 const NO_SERVER =
-  "This language runs on Witness's servers, and this preview has none. Sign in to Witness to run it.";
+  "This code runs on Witness's servers, and this preview has none. Sign in to Witness to run it.";
+
+/**
+ * What only Witness's servers run: ASP.NET, MySQL, and Java programs built on Spring. Saying so is
+ * honest; running Spring code in the browser's small Java would call a right answer wrong.
+ */
+function needServer(files: Files, language: RunLanguage) {
+  const spring =
+    language === "java" &&
+    Object.values(files).some((text) => text?.includes("org.springframework."));
+  if (spring || language === "csharp" || language === "mysql")
+    throw new LearnError("refused", NO_SERVER);
+}
 
 export function localSource(): LearnSource {
   return {
@@ -625,16 +637,18 @@ export function localSource(): LearnSource {
       const task = await openTask(taskId);
       if (!task) throw notFound("task");
       const { files, language, shown } = readyToRun(withOwn(task, own), draft.files);
+      needServer(files, language);
       if (language === "java" || language === "cpp") return execCompiled(files, shown, language);
       if (language === "go") return execInEngine(files, shown, language);
       if (language !== "python") throw new Error(NO_SERVER);
       return execPython(files, shown);
     },
-    snippet(language, files) {
+    async snippet(language, files) {
+      needServer(files, language);
       if (language === "python") return execPython(files, []);
       if (language === "java" || language === "cpp") return execCompiled(files, [], language);
       if (language === "go") return execInEngine(files, [], language);
-      return Promise.reject(new Error(NO_SERVER));
+      throw new Error(NO_SERVER);
     },
     recordRun(run) {
       const runs = loadRuns();
@@ -726,6 +740,7 @@ export function localSource(): LearnSource {
           : task,
         draft.files,
       );
+      needServer(ready.files, ready.language);
       const graded =
         ready.language === "python"
           ? (await execPython(ready.files, ready.shown)).results

@@ -1,23 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { highlight, TOKEN_CLASS, type CodeLanguage } from "../highlight";
-
-const NAMES: Record<CodeLanguage, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-  jsx: "React (JSX)",
-  sql: "SQL",
-  python: "Python",
-  java: "Java",
-  go: "Go",
-  cpp: "C++",
-  c: "C",
-  excel: "Excel",
-  dax: "DAX",
-  shell: "Terminal",
-  csharp: "C#",
-  text: "Text",
-};
+import { nameOfCode } from "./code-name";
 
 /** Highlighted code with line numbers. Long lines scroll sideways rather than wrap. */
 export function CodeBlock({
@@ -33,10 +16,11 @@ export function CodeBlock({
   action?: ReactNode;
 }) {
   const lines = useMemo(() => splitLines(code, language), [code, language]);
+  const name = nameOfCode(code, language);
   return (
     <figure className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-1.5">
-        <span className="font-mono text-[0.75rem] text-muted">{caption ?? NAMES[language]}</span>
+        <span className="font-mono text-[0.75rem] text-muted">{caption ?? name}</span>
         {action}
       </div>
       <pre
@@ -44,7 +28,7 @@ export function CodeBlock({
         // Long lines scroll sideways, so keyboard users need to reach it to scroll it.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        aria-label={`${NAMES[language]} code`}
+        aria-label={`${name} code`}
       >
         <code className="grid min-w-max grid-cols-[auto_1fr]">
           {lines.map((line, index) => (
